@@ -1,0 +1,14 @@
+[Unit]
+Description=AI PharmAgent curator backlog and eligible SWM publication
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/aipharmagent-cg
+EnvironmentFile=/root/aipharmagent-cg/.env
+UMask=0077
+ExecStart=/usr/bin/flock -n /run/lock/aipharmagent-foundation.lock /usr/bin/node /root/aipharmagent-cg/scripts/curator-loop.mjs
+# Extraction 17min + preparation 2min + reuse resolution 8min + publication 8min; 40min total.
+TimeoutStartSec=40min
+Nice=10

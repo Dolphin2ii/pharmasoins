@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "sourceHost": "reclamacie.com",
+  "verifiedAt": "2026-10-30",
+  "rightsStatus": "unknown-human-source-rights-check-required",
+  "documents": [
+    { "id": "anticoag-boite-a-outil", "url": "https://reclamacie.com/ajustements/Anticoag-boite-a-outil.pdf", "sha256": "7d38f1693453546a852b084503134dbda5cd311cb1b15270e37c05469713b03a", "bytes": 8018779, "pages": 44 },
+    { "id": "asthme-boite-a-outil", "url": "https://reclamacie.com/ajustements/Asthme-boite-a-outil.pdf", "sha256": "5fb6b2506efe4562f8f27166f55e5ed5060f798a84bfac0abd390b403ce56e8c", "bytes": 13778581, "pages": 99 },
+    { "id": "dlp-boite-a-outil", "url": "https://reclamacie.com/ajustements/DLP-boite-a-outil.pdf", "sha256": "9004b750b7c1c90672838901e21b78669ede81ec27aee50b0713335923474096", "bytes": 5366551, "pages": 36 },
+    { "id": "dm-boite-a-outil", "url": "https://reclamacie.com/ajustements/DM-boite-a-outil.pdf", "sha256": "e07c11af8d3f1badef5d3564993d7a22acf83971b63ed6f155a82db041652573", "bytes": 11280724, "pages": 114 },
+    { "id": "hta-boite-a-outil", "url": "https://reclamacie.com/ajustements/HTA-boite-a-outil.pdf", "sha256": "4bbd918463042c48d71093031748ab654b26973a2719b8cd295dc0cd782f2594", "bytes": 2314774, "pages": 42 },
+    { "id": "hypot4-boite-a-outil", "url": "https://reclamacie.com/ajustements/HypoT4-boite-a-outil.pdf", "sha256": "1b3a4558d7477f745e3b5e9374c69ea946dcd229026fe34aa2816dfa0ec37719", "bytes": 543835, "pages": 21 },
+    { "id": "mpoc-boite-a-outil", "url": "https://reclamacie.com/ajustements/MPOC-boite-a-outil.pdf", "sha256": "b2de99fd0c9cc6900a2d269da5438c4c09172dd890f8882d657f53888b52b0fa", "bytes": 11184292, "pages": 74 },
+    { "id": "migraine-boite-a-outil", "url": "https://reclamacie.com/ajustements/Migraine-boite-a-outil.pdf", "sha256": "f762e0f5f42a072e0ef28ed00a4968a51537dab6c93f4562b89789ca8a9aae18", "bytes": 2883806, "pages": 73 },
+    { "id": "tdah-boite-a-outil", "url": "https://reclamacie.com/ajustements/TDAH-boite-a-outil.pdf", "sha256": "7028810f9f57ab617ab6e2ac74d8c8d4dcf833b6222dfb32004f503c7bf66327", "bytes": 4714279, "pages": 94 }
+  ]
+}

@@ -1,0 +1,12 @@
+[Unit]
+Description=Collect AI PharmAgent professional sources and prepare review candidates
+
+[Timer]
+OnBootSec=10min
+OnUnitInactiveSec=6h
+RandomizedDelaySec=5min
+Persistent=true
+Unit=aipharmagent-ingest.service
+
+[Install]
+WantedBy=timers.target

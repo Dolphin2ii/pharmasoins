@@ -1,0 +1,163 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { resolveSourceReuse, verifyResolvedRights } from '../scripts/resolve-source-reuse.mjs';
+import { SOURCES } from '../scripts/opq-excerpts.mjs';
+const hash = value => createHash('sha256').update(value).digest('hex');
+async function fixture(t, url = SOURCES.delegation) {
+  const inbox = await fs.mkdtemp('/tmp/opencode/source-reuse-');
+  t.after(() => fs.rm(inbox, { recursive: true, force: true }));
+  const dir = path.join(inbox, 'source'); await fs.mkdir(dir);
+  const source = { '@graph': [{ sourceDocument: { '@id': url }, sourceHash: hash('original'), sourceQuote: 'Synthetic source', pageNumber: 1 }] };
+  const save = async () => {
+    const raw = JSON.stringify(source);
+    await fs.writeFile(path.join(dir, 'source.jsonld'), raw);
+    await fs.writeFile(path.join(dir, 'intake.receipt.json'), JSON.stringify({ contextGraphId: 'aipharmagent', slug: 'source', payloadHash: hash(raw), status: 'written', layer: 'working-memory', shared: false }));
+  };
+  await save();
+  return { inbox, dir, source, save, slug: 'source' };
+}
+test('non-grant hosts stay blocked without acquisition; an exact INESSS notice can resolve', async t => {
+  const blocked = await fixture(t, 'urn:pharmagent:asthme-boite-a-outil:doc');
+  const before = await fs.readdir(blocked.dir);
+  const result = await resolveSourceReuse({ ...blocked, stage: true, fetchOriginal: () => assert.fail('No compatible permission policy') });
+  assert.equal(result.status, 'blocked'); assert.equal(result.shared, false);
+  assert.deepEqual(await fs.readdir(blocked.dir), before);
+  const url = 'https://www.inesss.qc.ca/fileadmin/doc/INESSS/Outils/Guides_ITSS/ITSS_Syphilis_WEB_FR.pdf';
+  const f = await fixture(t, url);
+  const notice = 'Toute reproduction totale ou partielle de ce document à des fins non commerciales est autorisée, à condition d’en mentionner la source.';
+  const bytes = pdf(notice.replace('’', "'"));
+  const original = Buffer.from(bytes); const index = original.indexOf(Buffer.from("d'en")); original[index + 1] = 0x92;
+  f.source['@graph'][0].sourceHash = hash(original); await f.save();
+  const resolved = await resolveSourceReuse({ ...f, fetchOriginal: async () => ({ url, bytes: original, originalSha256: hash(original), totalPages: 1 }), stage: true });
+  assert.equal(resolved.status, 'resolved');
+  assert.equal(JSON.parse(await fs.readFile(path.join(f.dir, 'publication-eligibility.json'))).policy, 'INESSS-noncommercial-attribution');
+});
+test('reacquisition refuses changed raw originals and metadata privacy flags without creating rights', async t => {
+  const f = await fixture(t);
+  for (const metadataBlocked of [false, true]) {
+    await assert.rejects(resolveSourceReuse({ ...f, stage: true, fetchOriginal: async () => ({ url: SOURCES.delegation, originalSha256: hash('different'), metadataBlocked }) }), /mismatch|privacy/);
+  }
+  assert.deepEqual((await fs.readdir(f.dir)).sort(), ['intake.receipt.json', 'source.jsonld']);
+});
+test('forged local grant and altered PDF cannot establish original rights', async t => {
+  const f = await fixture(t);
+  const rights = { policy: 'OPQ-partial-reproduction', url: SOURCES.delegation, originalSha256: hash('original'), pageNumber: 1, quote: 'La reproduction partielle de ce document est autorisée à condition d’en mentionner la source.' };
+  await fs.writeFile(path.join(f.dir, 'publication-rights.txt'), rights.quote);
+  await assert.rejects(verifyResolvedRights({ ...f, rights }), /ENOENT/);
+  await fs.writeFile(path.join(f.dir, 'publication-original.pdf'), '%PDF-forged local permission');
+  await assert.rejects(verifyResolvedRights({ ...f, rights }), /hash mismatch/);
+  rights.url = 'https://www.opq.org.evil.example/synthetic.pdf';
+  await assert.rejects(verifyResolvedRights({ ...f, rights }), /Source-bound original/);
+});
+test('resolver rejects symlinks and inconsistent embedded original hashes', async t => {
+  const f = await fixture(t);
+  f.source['@graph'].push({ ...f.source['@graph'][0], sourceHash: hash('different') }); await f.save();
+  await assert.rejects(resolveSourceReuse(f), /Consistent original hash/);
+  const file = path.join(f.dir, 'source.jsonld'); await fs.rename(file, `${file}.old`); await fs.symlink(`${file}.old`, file);
+  await assert.rejects(resolveSourceReuse(f), /ELOOP/);
+});
+
+function pdf(text) {
+  const stream = `BT /F1 10 Tf 20 700 Td ${text.split('\n').map((line, index) => `${index ? '0 -14 Td ' : ''}(${line}) Tj`).join(' ')} ET`;
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1200 800] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', `<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}\nendstream`];
+  let value = '%PDF-1.4\n'; const offsets = [0];
+  for (let i = 0; i < objects.length; i++) { offsets.push(Buffer.byteLength(value, 'latin1')); value += `${i + 1} 0 obj\n${objects[i]}\nendobj\n`; }
+  const start = Buffer.byteLength(value, 'latin1');
+  value += `xref\n0 6\n0000000000 65535 f \n${offsets.slice(1).map(n => String(n).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${start}\n%%EOF`;
+  return Buffer.from(value, 'latin1');
+}
+test('same-hash original grants are extracted, staged without changing source, and independently reparsed', async t => {
+  const f = await fixture(t);
+  const bytes = pdf('La reproduction partielle de ce document est autorisée à condition d’en mentionner la source.'.replace('’', "'"));
+  // WinAnsi apostrophe 0x92 retains the exact OPQ typographic permission.
+  const original = Buffer.from(bytes); const index = original.indexOf(Buffer.from("d'en")); original[index + 1] = 0x92;
+  f.source['@graph'][0].sourceHash = hash(original); await f.save();
+  const before = await fs.readFile(path.join(f.dir, 'source.jsonld'));
+  const fetchOriginal = async () => ({ url: SOURCES.delegation, bytes: original, originalSha256: hash(original), totalPages: 1 });
+  assert.equal((await resolveSourceReuse({ ...f, fetchOriginal })).status, 'resolved');
+  await assert.rejects(fs.stat(path.join(f.dir, 'publication-original.pdf')), { code: 'ENOENT' });
+  assert.equal((await resolveSourceReuse({ ...f, fetchOriginal, stage: true })).status, 'resolved');
+  assert.deepEqual(await fs.readFile(path.join(f.dir, 'source.jsonld')), before);
+  const record = JSON.parse(await fs.readFile(path.join(f.dir, 'publication-eligibility.json')));
+  assert.equal(await verifyResolvedRights({ ...f, rights: record.rightsEvidence }), hash(original));
+  assert.equal((await resolveSourceReuse({ ...f, stage: true, fetchOriginal: () => assert.fail('Existing record preserved') })).status, 'blocked');
+  await fs.writeFile(path.join(f.dir, 'publication-original.pdf'), pdf('No permission.'));
+  await assert.rejects(verifyResolvedRights({ ...f, rights: record.rightsEvidence }), /hash mismatch/);
+});
+
+test('wrapped INESSS notices preserve raw quotations and require explicit matching policy', async t => {
+  const url = 'https://www.inesss.qc.ca/synthetic.pdf';
+  for (const notice of [
+    'Toute reproduction totale ou partielle de ce document est autorisée, à condition que la source soit mentionnée.',
+    "Toute reproduction totale ou partielle de ce document à des fins non commerciales est autorisée, à condition d'en mentionner la source.",
+    'This document may be reproduced in whole or in part for noncommercial purposes, provided the source is mentioned.',
+  ]) {
+    const f = await fixture(t, url);
+    const bytes = pdf(notice.replace('document ', 'document\n'));
+    f.source['@graph'][0].sourceHash = hash(bytes); await f.save();
+    const fetchOriginal = async () => ({ url, bytes, originalSha256: hash(bytes), totalPages: 1000 });
+    assert.equal((await resolveSourceReuse({ ...f, fetchOriginal, stage: true })).status, 'resolved');
+    const { rightsEvidence: rights } = JSON.parse(await fs.readFile(path.join(f.dir, 'publication-eligibility.json')));
+    assert.match(rights.quote, /document\n/);
+    assert.equal(await verifyResolvedRights({ ...f, rights }), hash(bytes));
+    await assert.rejects(verifyResolvedRights({ ...f, rights: { ...rights, quote: rights.quote.replace(/\s+/g, ' ') } }), /Exact original/);
+    await assert.rejects(verifyResolvedRights({ ...f, rights: { ...rights, policy: undefined } }), /Source-bound/);
+    await assert.rejects(verifyResolvedRights({ ...f, rights: { ...rights, policy: 'OPQ-partial-reproduction' } }), /Source-bound/);
+    const other = rights.policy === 'INESSS-attribution' ? 'INESSS-noncommercial-attribution' : 'INESSS-attribution';
+    await assert.rejects(verifyResolvedRights({ ...f, rights: { ...rights, policy: other } }), /Exact original/);
+  }
+});
+
+test('missing and modified notices stop at real page count without staging', async t => {
+  for (const text of ['No reproduction permission.', 'Toute reproduction totale ou partielle de ce document est autorisée, à condition que la source soit mentionnée et autorisation obtenue.']) {
+    const f = await fixture(t, 'https://www.inesss.qc.ca/synthetic.pdf');
+    const bytes = pdf(text); f.source['@graph'][0].sourceHash = hash(bytes); await f.save();
+    const result = await resolveSourceReuse({ ...f, stage: true, fetchOriginal: async url => ({ url, bytes, originalSha256: hash(bytes), totalPages: 1000 }) });
+    assert.equal(result.status, 'blocked');
+    assert.deepEqual((await fs.readdir(f.dir)).sort(), ['intake.receipt.json', 'source.jsonld']);
+  }
+});
+
+test('only exact HTTPS PDF source hosts are acquired or independently accepted', async t => {
+  for (const url of [
+    'http://www.inesss.qc.ca/synthetic.pdf', 'https://www.inesss.qc.ca:443/synthetic.pdf',
+    'https://user@www.inesss.qc.ca/synthetic.pdf', 'https://www.inesss.qc.ca.evil.test/synthetic.pdf',
+    'https://sub.inesss.qc.ca/synthetic.pdf', 'https://www.opq.org/synthetic.html',
+    'https://www.opq.org/synthetic.pdf?download=1', 'file:///www.opq.org/synthetic.pdf',
+  ]) {
+    const f = await fixture(t, url);
+    assert.equal((await resolveSourceReuse({ ...f, fetchOriginal: () => assert.fail('Forbidden acquisition') })).status, 'blocked');
+    await assert.rejects(verifyResolvedRights({ ...f, rights: { url, policy: 'INESSS-attribution' } }), /Source-bound/);
+  }
+});
+
+test('legacy OPQ policy inference still requires exact original permission', async t => {
+  const f = await fixture(t);
+  const bytes = pdf("La reproduction partielle de ce document est autorisée à condition d'en mentionner la source.");
+  f.source['@graph'][0].sourceHash = hash(bytes); await f.save();
+  await resolveSourceReuse({ ...f, stage: true, fetchOriginal: async url => ({ url, bytes, originalSha256: hash(bytes) }) });
+  const { rightsEvidence: rights } = JSON.parse(await fs.readFile(path.join(f.dir, 'publication-eligibility.json')));
+  delete rights.policy;
+  assert.equal(await verifyResolvedRights({ ...f, rights }), hash(bytes));
+  await assert.rejects(verifyResolvedRights({ ...f, rights: { ...rights, quote: 'Forged permission' } }), /Exact original/);
+});
+
+test('binary digit noise in PDF streams does not count as patient data; real page identifiers still block', async t => {
+  const f = await fixture(t);
+  const notice = 'La reproduction partielle de ce document est autorisée à condition d’en mentionner la source.'.replace('’', "'");
+  const bytes = pdf(notice);
+  // Uncompressed object comments are exactly where the old raw-byte scan saw "494 494 494".
+  const original = Buffer.concat([Buffer.from(bytes.subarray(0, 9)), Buffer.from('% 494 494 494\n'), bytes.subarray(9)]);
+  const typographic = Buffer.from(original); const index = typographic.indexOf(Buffer.from("d'en")); typographic[index + 1] = 0x92;
+  f.source['@graph'][0].sourceHash = hash(typographic); await f.save();
+  const result = await resolveSourceReuse({ ...f, stage: true, fetchOriginal: async () => ({ url: SOURCES.delegation, bytes: typographic, originalSha256: hash(typographic) }) });
+  assert.equal(result.status, 'resolved');
+  assert.equal(JSON.parse(await fs.readFile(path.join(f.dir, 'publication-eligibility.json'))).originalChars > 0, true);
+  const other = await fixture(t);
+  const patient = pdf(`${notice.replace('’', "'")}\nPatient: Tremblay`);
+  other.source['@graph'][0].sourceHash = hash(patient); await other.save();
+  await assert.rejects(resolveSourceReuse({ ...other, stage: true, fetchOriginal: async () => ({ url: SOURCES.delegation, bytes: patient, originalSha256: hash(patient) }) }), /privacy/);
+});

@@ -1,0 +1,13 @@
+[Unit]
+Description=AI PharmAgent automated backend regression and syntax checks
+After=network.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/aipharmagent-cg
+UMask=0077
+# Tests use synthetic fixtures; no production environment file or graph credentials.
+ExecStart=/usr/bin/npm test
+ExecStart=/usr/bin/npm run check
+TimeoutStartSec=5min
+Nice=10

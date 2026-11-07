@@ -1,0 +1,18 @@
+[Unit]
+Description=AI PharmAgent collection, curation and automatically eligible source-backed publication
+After=network-online.target aipharmagent-mcp.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/aipharmagent-cg
+EnvironmentFile=/root/aipharmagent-cg/.env
+UMask=0077
+# Independent inputs continue even if one official source is unavailable; errors remain in the journal.
+ExecStart=-/usr/bin/flock -n /run/lock/aipharmagent-vault.lock /usr/bin/node /root/aipharmagent-cg/scripts/vault.mjs --limit=10
+ExecStart=-/usr/bin/flock -n /run/lock/aipharmagent-pl67.lock /usr/bin/node /root/aipharmagent-cg/scripts/extract-pl67.mjs
+ExecStart=-/usr/bin/flock -n /run/lock/aipharmagent-reclamacie.lock /usr/bin/node /root/aipharmagent-cg/scripts/reclamacie-sources.mjs --stage --limit=9
+ExecStart=/usr/bin/flock -n /run/lock/aipharmagent-foundation.lock /usr/bin/node /root/aipharmagent-cg/scripts/foundation-loop.mjs
+# Foundation worst-case stage budget is 54min; reserve headroom for earlier inputs.
+TimeoutStartSec=2h
+Nice=10

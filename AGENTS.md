@@ -1,0 +1,38 @@
+# AI PharmAgent development handoff
+
+## Load first
+
+1. Read `docs/dev-memory.md` for current state, decisions, release gates and next actions.
+2. Read `docs/features.md` for the feature inventory and acceptance checks.
+3. Read the relevant linked implementation/review docs and connected code before changing it. Memory is a handoff, not evidence that a feature works today.
+
+## Non-negotiable boundaries
+
+- Pharmacy services, credentials and graph scope must remain separate from `trac-marketing` and TRACaBot.
+- Clinical graph ID stays `aipharmagent`: intake writes private WM; readers query SWM only. No fallback to drafts.
+- SWM is a source-backed discovery and retrieval layer, not a certification of clinical correctness. Automatic WM-to-SWM publication is authorized without prepublication human clinical review, provided all automated eligibility checks pass.
+- Automated publication requires validated structure, exact source support, complete provenance, duplicate/version handling, and existing privacy and source-reuse safeguards. A citation alone is insufficient. Unsupported, unresolved, privacy-blocked or reuse-blocked material stays in private WM.
+- The curator may perform bounded retrieval of permitted authoritative originals to resolve missing evidence. It must never invent citations, reconstruct unsupported claims or bypass acquisition restrictions.
+- Automatically published material must be explicitly labeled "automatically curated; not human verified". Never fabricate human approvals or mark automated checks as human review.
+- Human-reviewed evidence must retain a separate, exact-payload-bound verification status. Verify the platform's VM semantics before using VM as that status.
+- Clinical applicability and proposed patient-specific actions require pharmacist verification at use time. An agent's automated assessment is not human verification.
+- This policy authorizes coordinated changes to publication gates, curator behavior, reader contracts, schemas, readiness checks, tests and documentation. Do not enable automatic publication until connected safeguards and status labeling have been implemented and tested.
+- No patient records or identifiers in shared knowledge, development memory or conversation exports. Do not save credentials, private raw source text or full chat transcripts here.
+- Patient attachments and clinical actions belong in a separately organization-authorized client/system. MCP access does not certify confidentiality or authorize clinical writes.
+- Permission to practise, date applicability, reimbursement eligibility and actual claim submission/payment are separate questions.
+- Never place development memory in `inbox/`, `clippings/` or the dedicated Obsidian source intake folder. Development notes are not clinical evidence.
+- Keep primary-source provenance, exact quotations, effective dates, restrictions and source-reuse checks. Never bypass privacy checks because a source is official.
+
+## Work and verification
+
+- Make the smallest complete change, including connected callers, tests and fixtures. Fix concrete review findings without re-planning unless the specification is wrong.
+- Run `npm test` and `npm run check`; use targeted tests while iterating. Record failures and untested boundaries honestly.
+- For UI changes, check desktop/mobile, keyboard access, errors and overflow. For ingestion/retrieval changes, check limits, privacy, provenance, retry behavior and WM/SWM isolation.
+- Clinical accuracy needs a qualified pharmacist, not a passing test suite. Use synthetic cases, never patient records, for development checks.
+- Restart/deploy only pharmacy components. Copy only public site assets; never publish private folders or environment files.
+- End meaningful work by updating `docs/dev-memory.md` and affected rows in `docs/features.md`: changed behavior, verification, blockers and next action. Do not copy chat histories.
+- This directory had no Git repository at the last checkpoint. Do not claim a commit, CI or backup exists without checking.
+
+## Optional external memory
+
+Local Markdown is the canonical development handoff. Do not enable global MCP services or reuse another project's credentials merely for memory. If a development DKG mirror is added later, use an explicitly verified separate `aipharmagent-dev` scope and pharmacy-only authorization, private development WM only, no sharing or chain publication. Never relax the clinical server's hardcoded graph to support this.

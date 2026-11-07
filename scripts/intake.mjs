@@ -1,0 +1,224 @@
+#!/usr/bin/env node
+import { htmlText } from './html-text.mjs';
+import { spawn } from "node:child_process";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { createHash } from "node:crypto";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { GRAPH_ID, chunk, dkgRequest, ensureGraph, slug, triplesForEntity } from "./dkg.mjs";
+import { INTAKE_PHI } from "./curate.mjs";
+import { verifySourceReceipt } from "./source-integrity.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+export const MAX_BYTES = 8 * 1024 * 1024;
+export const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const MAX_OUTPUT = 16 * 1024 * 1024;
+const ALLOWED_HOSTS = new Set(["www.inesss.qc.ca", "inesss.qc.ca", "www.ramq.gouv.qc.ca", "ramq.gouv.qc.ca", "www.opq.org", "opq.org", "www.publicationsduquebec.gouv.qc.ca", "reclamacie.com", "www.reclamacie.com", "www.legisquebec.gouv.qc.ca", "legisquebec.gouv.qc.ca", "msss.gouv.qc.ca", "publications.msss.gouv.qc.ca"]);
+const hash = (value) => createHash("sha256").update(value).digest("hex");
+
+function run(cmd, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const output = [];
+    let size = 0;
+    let error;
+    const stop = (message) => { error ||= new Error(message); child.kill("SIGKILL"); };
+    const timer = setTimeout(() => stop("Conversion timed out"), 30000);
+    child.stdout.on("data", (buf) => {
+      size += buf.length;
+      if (size > MAX_OUTPUT) stop("Conversion output exceeds 16 MB");
+      else output.push(buf);
+    });
+    child.stderr.on("data", (buf) => { size += buf.length; if (size > MAX_OUTPUT) stop("Conversion output exceeds 16 MB"); });
+    child.on("error", (err) => { clearTimeout(timer); reject(err); });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (error || code !== 0) reject(error || new Error(`${cmd} failed (${code})`));
+      else resolve(Buffer.concat(output).toString("utf8"));
+    });
+  });
+}
+
+async function pdfText(file, temp) {
+  const extracted = await run("pdftotext", ["-q", "-enc", "UTF-8", file, "-"]);
+  const info = await run("pdfinfo", [file]);
+  const pages = Number(info.match(/^Pages:\s+(\d+)\s*$/m)?.[1]);
+  if (!Number.isInteger(pages) || pages < 1) throw new Error("Cannot determine PDF page count");
+  const values = extracted.split("\f");
+  if (values.at(-1) === "") values.pop();
+  if (values.length > pages) throw new Error("PDF text page count mismatch");
+  const missing = Array.from({ length: pages }, (_, index) => index).filter((index) => !values[index]?.trim());
+  // shortcut: scanned or mixed PDFs are limited to 10 pages, increase only with a background conversion budget.
+  if (missing.length && pages > 10) throw new Error("PDF needs OCR but exceeds the 10-page OCR cap; split it before intake");
+  let size = Buffer.byteLength(extracted);
+  for (const index of missing) {
+    const image = path.join(temp, `page-${index + 1}`);
+    await run("pdftoppm", ["-f", String(index + 1), "-l", String(index + 1), "-singlefile", "-scale-to", "2000", "-png", file, image]);
+    const value = await run("tesseract", [`${image}.png`, "stdout", "-l", "fra+eng", "--psm", "6"]);
+    size += Buffer.byteLength(value);
+    if (size > MAX_OUTPUT) throw new Error("Conversion output exceeds 16 MB");
+    if (!value.trim()) throw new Error(`PDF page ${index + 1} has no extractable text after OCR; manual review required`);
+    values[index] = value;
+    await fs.rm(`${image}.png`, { force: true });
+  }
+  return values.join("\f");
+}
+
+async function bounded(stream, limit = MAX_BYTES) {
+  const parts = [];
+  let size = 0;
+  for await (const part of stream) {
+    const bytes = Buffer.from(part);
+    size += bytes.length;
+    if (size > limit) throw new Error(`Source exceeds ${limit / 1024 / 1024} MB`);
+    parts.push(bytes);
+  }
+  return Buffer.concat(parts);
+}
+
+function draft({ name, source, text, mediaType, sourceHash, acquiredAt }) {
+  if (text.includes("\u0000")) throw new Error("Embedded NUL in source text");
+  if (text.trim().length < 40) throw new Error("Extracted text is too short to stage");
+  if (INTAKE_PHI.test(text) || INTAKE_PHI.test(source)) throw new Error("Possible PHI in source; de-identify before intake");
+  const entities = [];
+  const pages = text.split("\f");
+  for (const [page, value] of pages.entries()) {
+    for (let start = 0; start < value.length; start += 12000) {
+      // Whitespace-only chunks have no evidence and break review validation.
+      if (!value.slice(start, start + 12000).trim()) continue;
+      const index = entities.length;
+      entities.push({
+        "@id": `https://aipharmagent.com/ka/${slug(name)}/${index ? `segment-${index + 1}` : "doc"}`,
+        "@type": "pharm:SourceDraft",
+        name,
+        sourceDocument: { "@id": source },
+        sourceQuote: value.slice(start, start + 12000),
+        pageNumber: page + 1,
+        segmentNumber: index + 1,
+        citation: `${source}#page=${page + 1}`,
+        description: `Draft extracted from ${mediaType}. Not reviewed. Not shared.`,
+        mediaType,
+        ...(sourceHash ? { sourceHash, acquiredAt } : {}),
+        needsHumanReview: true,
+        reviewStatus: "draft",
+      });
+    }
+  }
+  return { "@context": "https://aipharmagent.com/ontology#", "@graph": entities };
+}
+
+async function readSource({ file, url, text, source }) {
+  if ([file, url, text].filter((value) => value !== undefined && value !== "").length !== 1) throw new Error("Pass one of --file, --url, or --text");
+  if (source !== undefined && (typeof source !== "string" || !/^(https:\/\/|urn:)[^\s<>]+$/.test(source))) throw new Error("Source must be an HTTPS URL or URN");
+  if (file) {
+    const handle = await fs.open(file, "r");
+    try {
+      const stat = await handle.stat();
+      if (!stat.isFile() || stat.size > MAX_FILE_BYTES) throw new Error("File missing or over 50 MB");
+      return { bytes: await bounded(handle.createReadStream({ autoClose: false }), MAX_FILE_BYTES), ext: path.extname(file).toLowerCase(), source: source || `urn:aipharmagent:file:${encodeURIComponent(path.basename(file))}`, label: path.basename(file) };
+    } finally { await handle.close(); }
+  }
+  if (url) {
+    const address = new URL(url);
+    if (address.protocol !== "https:" || address.username || address.password || (address.port && address.port !== "443") || !ALLOWED_HOSTS.has(address.hostname)) throw new Error("URL is not an allowed public pharmacy source");
+    const response = await fetch(address, { redirect: "error", signal: AbortSignal.timeout(20000) });
+    if (!response.ok) { await response.body?.cancel(); throw new Error(`Fetch ${response.status}`); }
+    if (Number(response.headers.get("content-length")) > MAX_BYTES) { await response.body?.cancel(); throw new Error("Source exceeds 8 MB"); }
+    const type = response.headers.get("content-type") || "";
+    return { bytes: await bounded(response.body), ext: type.includes("pdf") || address.pathname.toLowerCase().endsWith(".pdf") ? ".pdf" : ".html", source: source || address.href, label: address.pathname.split("/").filter(Boolean).pop() || address.hostname };
+  }
+  if (typeof text !== "string" || Buffer.byteLength(text) > MAX_BYTES) throw new Error("Text must be a string under 8 MB");
+  return { bytes: Buffer.from(text), ext: ".txt", source: source || "urn:aipharmagent:operator-note", label: "note" };
+}
+
+export async function ingest(input, { dryRun = false } = {}) {
+  const raw = await readSource(input);
+  if ([".txt", ".md", ".html", ".csv"].includes(raw.ext)) {
+    if (raw.bytes.length > MAX_BYTES) throw new Error("Text source exceeds 8 MB");
+    if (raw.bytes.includes(0)) throw new Error("Embedded NUL in source text");
+  }
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), "aipharm-intake-"));
+  try {
+    const snapshot = path.join(temp, `raw${raw.ext}`);
+    await fs.writeFile(snapshot, raw.bytes, { mode: 0o600 });
+    let text;
+    let mediaType = "text/plain";
+    if (raw.ext === ".pdf") {
+      text = await pdfText(snapshot, temp);
+      mediaType = "application/pdf";
+    } else if ([".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp"].includes(raw.ext)) {
+      text = await run("tesseract", [snapshot, "stdout", "-l", "fra+eng", "--psm", "6"]);
+      mediaType = "image";
+    } else if ([".txt", ".md", ".html", ".csv"].includes(raw.ext)) {
+      text = raw.bytes.toString("utf8");
+      if (raw.ext === ".html") {
+        text = htmlText(text);
+        mediaType = "text/html";
+      }
+    } else throw new Error("Use a PDF, image, or text file");
+    const textual = [".txt", ".md", ".html", ".csv"].includes(raw.ext);
+    for (const encoding of ["utf8", "latin1"]) {
+      const value = raw.bytes.toString(encoding);
+      // Binary syntax (including PDF font widths) is not prose; still screen labelled raw metadata.
+      const fields = textual ? [value] : value.match(/\b(?:NAM|NAS|RAMQ|SIN|patient(?:e)?|nom\s+(?:du|de\s+la)\s+patient|patient\s+name|date\s+de\s+naissance|naissance|DOB|born|né(?:e)?\s+le)\b[^\r\n]{0,256}/gi) || [];
+      if (fields.some((field) => INTAKE_PHI.test(field) || /\b(?:NAM|RAMQ)\s*[:#=-]?\s*[A-Z]{4}\d{8}\b/i.test(field))) throw new Error("Possible PHI in raw source; de-identify before intake");
+    }
+    const sourceHash = hash(raw.bytes);
+    const version = hash(JSON.stringify({ sourceHash, source: raw.source, text, mediaType }));
+    const name = `${slug(input.name || raw.label).slice(0, 14)}-${version}`;
+    const dir = path.join(process.env.AIPHARM_INBOX || path.join(root, "inbox"), name);
+    const jsonldPath = path.join(dir, `${name}.jsonld`);
+    const receiptPath = path.join(dir, "intake.receipt.json");
+    const result = { contextGraphId: GRAPH_ID, slug: name, version, sourceHash, chars: text.length, layer: "working-memory", shared: false, jsonldPath };
+    // Validate even on retries: an allowlisted origin never bypasses the PHI guard.
+    const payload = draft({ name, source: raw.source, text, mediaType, sourceHash, acquiredAt: Date.now() });
+    if (dryRun) return result;
+    await fs.mkdir(dir, { recursive: true, mode: 0o700 });
+    await fs.chmod(dir, 0o700);
+    const lock = await fs.open(path.join(dir, ".intake.lock"), "wx", 0o600).catch((error) => {
+      if (error.code === "EEXIST") throw new Error("Intake already running; remove .intake.lock only after confirming its process stopped");
+      throw error;
+    });
+    try {
+      let receiptExists = true;
+      try { await fs.lstat(receiptPath); }
+      catch (error) { if (error.code !== "ENOENT") throw error; receiptExists = false; }
+      if (receiptExists) {
+        const staged = JSON.parse(await fs.readFile(jsonldPath, "utf8"));
+        const receipt = await verifySourceReceipt({ dir, slug: name, payload: staged });
+        if (receipt.version !== version || receipt.sourceHash !== sourceHash) throw new Error("Invalid intake receipt");
+        return { ...result, ...receipt, idempotent: true };
+      }
+      await fs.writeFile(path.join(dir, `raw${raw.ext}`), raw.bytes, { mode: 0o600, flag: "wx" }).catch((error) => { if (error.code !== "EEXIST") throw error; });
+      let staged = payload;
+      try { staged = JSON.parse(await fs.readFile(jsonldPath, "utf8")); }
+      catch (error) {
+        if (error.code !== "ENOENT") throw error;
+        await fs.writeFile(jsonldPath, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600, flag: "wx" });
+      }
+      // A reviewer can edit the local JSON-LD; retries must never ingest that as the original draft.
+      const acquiredAt = staged["@graph"]?.[0]?.acquiredAt;
+      const expected = { ...payload, "@graph": payload["@graph"].map((entity) => ({ ...entity, acquiredAt })) };
+      if (!Number.isFinite(acquiredAt) || JSON.stringify(staged) !== JSON.stringify(expected)) throw new Error("Staged draft changed; refusing unsafe retry");
+      const quads = staged["@graph"].flatMap(triplesForEntity);
+      await ensureGraph();
+      await dkgRequest("POST", "/api/knowledge-assets", { contextGraphId: GRAPH_ID, name });
+      for (const part of chunk(quads, 400)) await dkgRequest("POST", `/api/knowledge-assets/${name}/wm/write`, { contextGraphId: GRAPH_ID, quads: part });
+      const receipt = { ...result, status: "written", payloadHash: hash(JSON.stringify(staged)), writtenAt: Date.now(), triples: quads.length };
+      const pending = path.join(dir, ".intake.receipt.tmp");
+      await fs.writeFile(pending, `${JSON.stringify(receipt, null, 2)}\n`, { mode: 0o600 });
+      await fs.rename(pending, receiptPath);
+      return receipt;
+    } finally { await lock.close(); await fs.rm(path.join(dir, ".intake.lock")); }
+  } finally { await fs.rm(temp, { recursive: true, force: true }); }
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const flag = (name) => args.find((arg) => arg.startsWith(`${name}=`))?.slice(name.length + 1) || (args.includes(name) && !args[args.indexOf(name) + 1]?.startsWith("--") ? args[args.indexOf(name) + 1] : undefined);
+  const result = await ingest({ file: flag("--file"), url: flag("--url"), text: flag("--text"), name: flag("--slug"), source: flag("--source") }, { dryRun: args.includes("--dry-run") });
+  console.log(JSON.stringify(result, null, 2));
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) main().catch((error) => { console.error(error.message); process.exitCode = 1; });
+export { ALLOWED_HOSTS, draft };

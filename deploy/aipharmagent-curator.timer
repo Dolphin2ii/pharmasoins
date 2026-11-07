@@ -1,0 +1,10 @@
+[Unit]
+Description=Continuous bounded AI PharmAgent curator backlog
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+Unit=aipharmagent-curator.service
+
+[Install]
+WantedBy=timers.target

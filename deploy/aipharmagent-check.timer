@@ -1,0 +1,11 @@
+[Unit]
+Description=Run AI PharmAgent backend checks daily
+
+[Timer]
+OnBootSec=15min
+OnUnitInactiveSec=24h
+RandomizedDelaySec=5min
+Unit=aipharmagent-check.service
+
+[Install]
+WantedBy=timers.target

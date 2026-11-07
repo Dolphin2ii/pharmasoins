@@ -1,0 +1,34 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { createHash } from "node:crypto";
+import { promisify } from "node:util";
+import { execFile } from "node:child_process";
+import { reviewQueue } from "../scripts/review-queue.mjs";
+
+const exec = promisify(execFile);
+test("CLI connects actual review-queue output to preparation, preserves unknown pages and protects template edits", async (t) => {
+  const inbox = await fs.mkdtemp("/tmp/opencode/prepare-review-cli-");
+  t.after(() => fs.rm(inbox, { recursive: true, force: true }));
+  await fs.mkdir(path.join(inbox, "synthetic"));
+  const quote = "Synthetic source for local workflow testing only.";
+  await fs.writeFile(path.join(inbox, "synthetic/synthetic.jsonld"), JSON.stringify({ "@graph": [{ "@type": "pharm:SourceDraft", sourceDocument: "urn:test:synthetic", sourceQuote: quote, needsHumanReview: true, reviewStatus: "draft" }] }));
+  const source = JSON.parse(await fs.readFile(path.join(inbox, "synthetic/synthetic.jsonld"), "utf8"));
+  await fs.writeFile(path.join(inbox, "synthetic/intake.receipt.json"), JSON.stringify({ status: "written", contextGraphId: "aipharmagent", slug: "synthetic", layer: "working-memory", shared: false, payloadHash: createHash("sha256").update(JSON.stringify(source)).digest("hex") }));
+  const [proposal] = await reviewQueue({ inbox, slug: "synthetic", run: async () => ({ candidates: [{ claim: "Synthetic claim only.", topic: "Test", jurisdiction: "unknown", effectiveDate: null, uncertainty: "Unvalidated test fixture.", evidence: [{ segment: 0, pageNumber: null, quote }] }], warnings: [] }) });
+  assert.equal(proposal.status, "review-needed");
+  const args = ["scripts/prepare-review.mjs", "--slug", "synthetic"];
+  const options = { env: { ...process.env, AIPHARM_INBOX: inbox } };
+  const prepared = JSON.parse((await exec(process.execPath, args, options)).stdout);
+  const payload = JSON.parse(await fs.readFile(prepared.payloadPath, "utf8"));
+  assert.equal(Object.hasOwn(payload["@graph"][0], "pageNumber"), false);
+  assert.deepEqual(JSON.parse(payload["@graph"][0].sourceEvidence), [{ sourceDocument: "urn:test:synthetic", sourceQuote: quote, pageNumber: null }]);
+  assert.equal(Object.hasOwn(payload["@graph"][0], "effectiveDate"), false);
+  const payloadBytes = await fs.readFile(prepared.payloadPath, "utf8");
+  await fs.writeFile(prepared.reviewTemplatePath, "human template edits");
+  await assert.rejects(exec(process.execPath, args, options), (error) => /overwrite changed file/.test(error.stderr));
+  assert.equal(await fs.readFile(prepared.payloadPath, "utf8"), payloadBytes);
+  assert.equal(await fs.readFile(prepared.reviewTemplatePath, "utf8"), "human template edits");
+  await assert.rejects(exec(process.execPath, ["scripts/prepare-review.mjs", "--approve"], options), (error) => /Usage:/.test(error.stderr));
+});

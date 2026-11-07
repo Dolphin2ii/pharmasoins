@@ -1,0 +1,36 @@
+# Runtime, private and source-original material is never committed.
+node_modules/
+.env
+.env.*
+!.env.example
+*.env
+*.log
+
+# Private intake, collector state, quarantine, rights originals and legacy corpora.
+/data/
+/inbox/
+/clippings/
+/kg/jsonld/
+*.pdf
+*.tif
+*.tiff
+*.receipt.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite3
+*.db
+
+# Session/tool output and plans; only versioned agent profiles are source.
+.opencode/**
+!.opencode/agents/
+!.opencode/agents/**
+
+# Local editor/OS files and stray backups.
+.DS_Store
+.idea/
+.vscode/
+coverage/
+AGENTS.md.backup-*

@@ -1,0 +1,12 @@
+{
+  "synthetic": true,
+  "notice": "Fictitious nonidentifying workflow tests only. No treatment answers or approved clinical claims.",
+  "cases": [
+    { "id": "anticoagulation", "scenario": "Synthetic anticoagulation review; no patient details.", "requirements": [{ "id": "anticoagulation-review", "term": "anticoagul", "topic": "anticoagulation" }], "webQuery": "site:inesss.qc.ca anticoagulants guide suivi Québec" },
+    { "id": "renal-dose-followup", "scenario": "Synthetic renal-dose and follow-up evidence check; no laboratory or patient values.", "requirements": [{ "id": "renal-dose", "term": "rénale", "topic": "renal-dose" }, { "id": "followup", "term": "suivi", "topic": "renal-followup" }], "webQuery": "site:inesss.qc.ca fonction rénale ajustement posologique suivi" },
+    { "id": "minor-condition", "scenario": "Synthetic minor-condition workflow; no symptoms or identifying details.", "requirements": [{ "id": "minor-condition", "term": "mineure", "topic": "minor-condition" }], "webQuery": "site:opq.org conditions mineures pharmacien Québec" },
+    { "id": "red-flags", "scenario": "Synthetic escalation evidence check; no triage or treatment recommendation.", "requirements": [{ "id": "red-flags", "term": "alarme", "topic": "red-flags" }], "webQuery": "site:inesss.qc.ca signes alarme orientation pharmacien" },
+    { "id": "legal-future", "scenario": "Synthetic future-dated provision check; a scheduled date is not proof of commencement.", "requiresAuthorityVerification": true, "requirements": [{ "id": "commencement", "term": "entrée en vigueur", "topic": "legal-commencement" }], "webQuery": "site:legisquebec.gouv.qc.ca pharmaciens entrée en vigueur règlement" },
+    { "id": "ramq-vs-authority", "scenario": "Synthetic distinction between remuneration and professional authority; neither establishes the other.", "requiresAuthorityVerification": true, "requirements": [{ "id": "billing", "term": "rémunération", "topic": "ramq-billing" }, { "id": "authority", "term": "habilitation", "topic": "professional-authority" }], "webQuery": "site:opq.org habilitation pharmacien site:ramq.gouv.qc.ca rémunération" }
+  ]
+}

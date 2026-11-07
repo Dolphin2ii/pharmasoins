@@ -1,0 +1,98 @@
+{
+  "version": 2,
+  "jurisdiction": "QC",
+  "purpose": "Evidence checklist for pharmacist assistance, not clinical rules or an assertion of authorization, entry into force, eligibility or reimbursement. Covered means a human reviewed evidence addressing one requirement; unknown remains a gap.",
+  "topics": [
+    {
+      "id": "legal-scope",
+      "label": "Champ d’exercice et entrée en vigueur",
+      "requirements": [
+        {"id":"legal-in-force","domain":"legal","requirement":"Identifier pour chaque activité le texte opposable, la disposition habilitante, ses modifications et sa date réelle d’entrée en vigueur; distinguer annonce, sanction et mise en vigueur.","sourceAuthorityNeeds":["official-legislation"],"status":"unknown"},
+        {"id":"legal-conditions","domain":"legal","requirement":"Documenter les conditions, limites, formation, habilitation et obligations professionnelles propres à l’activité, sans déduire une permission d’un résumé ou d’un tarif.","sourceAuthorityNeeds":["official-legislation","professional-regulator"],"status":"unknown"}
+      ]
+    },
+    {
+      "id": "assessment-prescribing",
+      "label": "Évaluation et prescription",
+      "requirements": [
+        {"id":"assessment-authority","domain":"legal","requirement":"Vérifier séparément l’autorité en vigueur et les conditions de chaque activité d’évaluation ou de prescription envisagée.","sourceAuthorityNeeds":["official-legislation","professional-regulator"],"status":"unknown"},
+        {"id":"assessment-eligibility","domain":"clinical","requirement":"Documenter indication, critères d’inclusion, antécédents, diagnostic différentiel et données nécessaires à l’évaluation.","sourceAuthorityNeeds":["professional-regulator","clinical-guideline"],"status":"unknown"},
+        {"id":"assessment-exclusions-referral","domain":"clinical","requirement":"Documenter exclusions, signes d’alarme, degré d’urgence, destination et délais d’orientation; ne pas transformer une absence de données en admissibilité.","sourceAuthorityNeeds":["professional-regulator","clinical-guideline"],"status":"unknown"},
+        {"id":"therapeutic-selection","domain":"clinical","requirement":"Documenter options non pharmacologiques et pharmacologiques, choix de traitement et alternatives selon l’indication.","sourceAuthorityNeeds":["clinical-guideline"],"status":"unknown"},
+        {"id":"therapeutic-dosing","domain":"clinical","requirement":"Documenter dose, voie, fréquence, durée et critères d’ajustement ou d’arrêt pour le traitement considéré.","sourceAuthorityNeeds":["clinical-guideline","official-product-monograph"],"status":"unknown"},
+        {"id":"therapeutic-safety","domain":"clinical","requirement":"Documenter allergies, contre-indications, interactions, effets indésirables et précautions pertinentes.","sourceAuthorityNeeds":["clinical-guideline","official-product-monograph"],"status":"unknown"}
+      ]
+    },
+    {
+      "id": "therapy-management",
+      "label": "Ajustement, prolongation et substitution",
+      "requirements": [
+        {"id":"management-authority","domain":"legal","requirement":"Vérifier séparément l’autorité en vigueur pour ajustement, cessation, prolongation et substitution, y compris en rupture d’approvisionnement.","sourceAuthorityNeeds":["official-legislation","professional-regulator"],"status":"unknown"},
+        {"id":"management-clinical-criteria","domain":"clinical","requirement":"Documenter critères cliniques, continuité du traitement, équivalence pertinente, exclusions et surveillance pour chaque intervention.","sourceAuthorityNeeds":["professional-regulator","clinical-guideline"],"status":"unknown"}
+      ]
+    },
+    {
+      "id": "testing-monitoring",
+      "label": "Analyses, tests et surveillance",
+      "requirements": [
+        {"id":"testing-authority","domain":"legal","requirement":"Vérifier distinctement l’autorité en vigueur pour prescrire, effectuer et interpréter chaque analyse ou test, ainsi que les conditions d’accès aux résultats.","sourceAuthorityNeeds":["official-legislation","professional-regulator"],"status":"unknown"},
+        {"id":"testing-clinical-criteria","domain":"clinical","requirement":"Documenter indication, choix du test, limites, préparation, interprétation et seuils pertinents selon la source applicable.","sourceAuthorityNeeds":["clinical-guideline","professional-regulator"],"status":"unknown"},
+        {"id":"testing-results-followup","domain":"clinical","requirement":"Documenter réception des résultats, responsabilité de suivi, résultats critiques, communication et orientation urgente.","sourceAuthorityNeeds":["clinical-guideline","professional-regulator"],"status":"unknown"}
+      ]
+    },
+    {
+      "id": "prevention-administration",
+      "label": "Prévention, vaccination et administration",
+      "requirements": [
+        {"id":"administration-authority","domain":"legal","requirement":"Vérifier l’autorité en vigueur, produits, voies, populations, conditions et formation pour chaque activité d’administration ou de vaccination.","sourceAuthorityNeeds":["official-legislation","professional-regulator"],"status":"unknown"},
+        {"id":"administration-safety","domain":"clinical","requirement":"Documenter admissibilité clinique, précautions, matériel, mesures d’urgence, surveillance et déclaration des événements pertinents.","sourceAuthorityNeeds":["clinical-guideline","professional-regulator","official-product-monograph"],"status":"unknown"},
+        {"id":"prevention-counselling","domain":"clinical","requirement":"Documenter conseils préventifs, limites de l’intervention et critères d’orientation.","sourceAuthorityNeeds":["clinical-guideline","professional-regulator"],"status":"unknown"}
+      ]
+    },
+    {
+      "id": "minor-conditions",
+      "label": "Conditions courantes et problèmes de santé",
+      "requirements": [
+        {"id":"minor-conditions-authority","domain":"legal","requirement":"Vérifier les conditions ou listes officiellement applicables et leurs restrictions; ne pas présumer d’une liste élargie à partir d’une annonce PL67.","sourceAuthorityNeeds":["official-legislation","professional-regulator"],"status":"unknown"},
+        {"id":"minor-conditions-assessment","domain":"clinical","requirement":"Documenter pour chaque problème les antécédents ou traitements antérieurs requis, critères d’inclusion, diagnostic différentiel, exclusions, signes d’alarme et orientation.","sourceAuthorityNeeds":["clinical-guideline","professional-regulator"],"status":"unknown"}
+      ]
+    },
+    {
+      "id": "special-populations",
+      "label": "Populations et situations particulières",
+      "requirements": [
+        {"id":"renal-hepatic-safety","domain":"clinical","requirement":"Documenter évaluation de la fonction rénale ou hépatique, limites d’emploi, adaptation posologique et surveillance selon le traitement.","sourceAuthorityNeeds":["clinical-guideline","official-product-monograph"],"status":"unknown"},
+        {"id":"pregnancy-lactation-safety","domain":"clinical","requirement":"Documenter grossesse et allaitement, limites des données, options et situations nécessitant orientation.","sourceAuthorityNeeds":["clinical-guideline","official-product-monograph"],"status":"unknown"},
+        {"id":"pediatric-safety","domain":"clinical","requirement":"Documenter limites d’âge ou de poids, calcul et validation de dose pédiatrique, formulation et suivi.","sourceAuthorityNeeds":["clinical-guideline","official-product-monograph"],"status":"unknown"},
+        {"id":"vulnerable-populations","domain":"clinical","requirement":"Documenter personnes âgées, fragilité, immunosuppression, polymédication, capacité et obstacles à l’accès aux soins.","sourceAuthorityNeeds":["clinical-guideline","professional-regulator"],"status":"unknown"}
+      ]
+    },
+    {
+      "id": "documentation-followup",
+      "label": "Dossier, consentement et suivi",
+      "requirements": [
+        {"id":"documentation-requirements","domain":"legal","requirement":"Vérifier les obligations applicables de tenue de dossier, justification, traçabilité, confidentialité et conservation.","sourceAuthorityNeeds":["official-legislation","professional-regulator"],"status":"unknown"},
+        {"id":"consent-requirements","domain":"legal","requirement":"Vérifier les obligations de consentement et de capacité, information à fournir et documentation requise.","sourceAuthorityNeeds":["official-legislation","professional-regulator"],"status":"unknown"},
+        {"id":"communication-requirements","domain":"legal","requirement":"Vérifier les obligations de communication au patient, au prescripteur et aux autres professionnels ainsi que les modalités et délais applicables.","sourceAuthorityNeeds":["official-legislation","professional-regulator"],"status":"unknown"},
+        {"id":"clinical-followup","domain":"clinical","requirement":"Documenter décision partagée, conseils au patient, objectifs, efficacité, innocuité, échéancier, critères d’arrêt et plan d’orientation.","sourceAuthorityNeeds":["clinical-guideline","professional-regulator"],"status":"unknown"}
+      ]
+    },
+    {
+      "id": "ramq-billing",
+      "label": "RAMQ et rémunération, indépendantes de l’autorité clinique",
+      "requirements": [
+        {"id":"ramq-service-eligibility","domain":"billing","requirement":"Vérifier séparément service assuré, admissibilité du patient et du professionnel et situations non assurées; aucune permission clinique n’en découle.","sourceAuthorityNeeds":["official-ramq"],"status":"unknown"},
+        {"id":"ramq-codes-fees","domain":"billing","requirement":"Vérifier codes, tarifs, modalités de facturation et restrictions de cumul applicables.","sourceAuthorityNeeds":["official-ramq"],"status":"unknown"},
+        {"id":"ramq-documentation-effective-date","domain":"billing","requirement":"Vérifier pièces justificatives, dates d’effet, modifications, exclusions et traitement des rejets.","sourceAuthorityNeeds":["official-ramq"],"status":"unknown"}
+      ]
+    },
+    {
+      "id": "source-governance",
+      "label": "Actualité des sources et sécurité",
+      "requirements": [
+        {"id":"source-currency","domain":"governance","requirement":"Documenter version, date de vérification, lien exact, citation, abrogation ou remplacement et gestion des contradictions.","sourceAuthorityNeeds":["documented-review-process"],"status":"unknown"},
+        {"id":"human-review-privacy","domain":"governance","requirement":"Documenter révision humaine qualifiée, incertitudes, absence de données identifiantes et limites d’usage; les propositions IA ne constituent pas une révision.","sourceAuthorityNeeds":["documented-review-process"],"status":"unknown"}
+      ]
+    }
+  ]
+}

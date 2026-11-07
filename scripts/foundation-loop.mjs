@@ -1,0 +1,75 @@
+#!/usr/bin/env node
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { randomUUID } from 'node:crypto';
+import { acquireLoopLock } from './loop-lock.mjs';
+const exec = promisify(execFile);
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+
+export function stageTimeoutMs(script) {
+  // Two documents may each need two 120-second curator attempts, plus CLI startup.
+  return script === 'collect.mjs' ? 900000 : script === 'review-queue.mjs' ? 540000 : 360000;
+}
+
+async function command(script, args, root) {
+  try {
+    const { stdout } = await exec(process.execPath, [path.join(ROOT, 'scripts', script), ...args], { cwd: root, timeout: stageTimeoutMs(script), maxBuffer: 8 * 1024 * 1024 });
+    return { ok: true, data: JSON.parse(stdout) };
+  } catch (error) {
+    let data;
+    try { data = JSON.parse(error.stdout); } catch { /* Keep failure bounded and private; never echo subprocess output. */ }
+    return { ok: false, data, error: error.killed ? 'Stage timed out' : 'Stage failed; inspect private journal and stage report' };
+  }
+}
+
+export async function foundationLoop({ root = ROOT, run = command, dryRun = false } = {}) {
+  const dir = path.join(root, 'data/discovery');
+  const report = { startedAt: new Date().toISOString(), dryRun, automaticApproval: false, automaticPublication: true, stages: [] };
+  if (dryRun) return { ...report, planned: ['discovery-feedback --curator', 'collect adaptive targets', 'review-queue', 'prepare-review', 'publish-eligible', 'promote-approved', 'refresh coverage feedback'] };
+  await fs.mkdir(dir, { recursive: true, mode: 0o700 });
+  const lock = path.join(dir, 'loop.lock');
+  await acquireLoopLock(lock);
+  const stage = async (name, args = []) => {
+    let result;
+    try { result = await run(`${name}.mjs`, args, root); }
+    catch { result = { ok: false, error: 'Stage execution failed' }; }
+    report.stages.push({ name, ...result });
+    return result;
+  };
+  try {
+    const discovery = await stage('discovery-feedback', ['--curator']);
+    if (discovery.ok) await stage('collect', ['--config', path.join(dir, 'targets.json'), '--limit=10', '--max-pages=40']);
+    else report.stages.push({ name: 'collect', ok: false, skipped: 'No validated discovery configuration' });
+    const curated = await stage('review-queue', ['--max=2']);
+    // Even partial extraction runs may contain valid proposals; invalid proposals still fail preparation.
+    for (const item of Array.isArray(curated.data) ? curated.data : []) {
+      if (item.status === 'review-needed' && item.candidates !== 0 && /^[a-z0-9][a-z0-9-]{0,150}$/.test(item.slug)) {
+        const prepared = await stage('prepare-review', ['--slug', item.slug]);
+        if (prepared.ok) {
+          await stage('resolve-source-reuse', [item.slug, '--stage']);
+          await stage('publish-eligible', ['--slug', item.slug]);
+        }
+      }
+    }
+    await stage('promote-approved', ['--limit=5']);
+    await stage('discovery-feedback');
+    report.finishedAt = new Date().toISOString();
+    const temporary = path.join(dir, `loop-${randomUUID()}.tmp`);
+    try {
+      await fs.writeFile(temporary, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
+      await fs.rename(temporary, path.join(dir, 'last-loop.json'));
+    } finally { await fs.rm(temporary, { force: true }); }
+    return report;
+  } finally { await fs.rm(lock, { force: true }); }
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const args = process.argv.slice(2);
+  if (args.some(arg => arg !== '--dry-run')) throw new Error('Usage: foundation-loop.mjs [--dry-run]');
+  foundationLoop({ dryRun: args.includes('--dry-run') }).then(report => {
+    console.log(JSON.stringify(report, null, 2));
+    if (report.stages.some(stage => !stage.ok)) process.exitCode = 1;
+  }).catch(error => { console.error(error.message); process.exitCode = 1; });
+}

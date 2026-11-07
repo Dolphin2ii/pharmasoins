@@ -1,0 +1,17 @@
+{
+  "@context": "https://aipharmagent.com/ontology#",
+  "@graph": [
+    {
+      "@id": "https://aipharmagent.com/ka/demo-pass/doc",
+      "@type": "pharm:ClinicalCandidate",
+      "claim": "Exemple fictif: assertion de test, sans avis clinique.",
+      "topic": "Fixture de test",
+      "name": "Exemple de source revue",
+      "sourceDocument": { "@id": "https://aipharmagent.com/ka/demo-pass/doc" },
+      "sourceQuote": "Exemple fictif: un extrait revu, sans patient.",
+      "description": "Fixture de test. Pas une ligne directrice.",
+      "needsHumanReview": false,
+      "reviewStatus": "reviewed"
+    }
+  ]
+}

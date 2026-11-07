@@ -1,0 +1,11 @@
+{
+  "file": "demo-pass.jsonld",
+  "status": "pass",
+  "noPhi": true,
+  "note": "Fixture only. No patient data.",
+  "reviewer": "Fixture pharmacist",
+  "sourceReviewed": true,
+  "clinicalReviewed": true,
+  "privacyReviewed": true,
+  "payloadHash": "fa0a560ca770c2ed6284c8764b973ef3f5b845c4c832ca267cd9922f27b4001a"
+}

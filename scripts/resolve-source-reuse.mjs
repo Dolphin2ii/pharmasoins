@@ -1,0 +1,193 @@
+#!/usr/bin/env node
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import { constants } from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+import { verifySourceReceipt } from './source-integrity.mjs';
+import { INTAKE_PHI } from './curate.mjs';
+const hash = value => createHash('sha256').update(value).digest('hex');
+const GRANTS = {
+  'OPQ-partial-reproduction': { host: 'opq.org', text: 'La reproduction partielle de ce document est autorisée à condition d’en mentionner la source.' },
+  'INESSS-attribution': { host: 'inesss.qc.ca', text: 'Toute reproduction totale ou partielle de ce document est autorisée, à condition que la source soit mentionnée.' },
+  'INESSS-noncommercial-attribution': { host: 'inesss.qc.ca', text: 'Toute reproduction totale ou partielle de ce document à des fins non commerciales est autorisée, à condition d’en mentionner la source.', translations: ['This document may be reproduced in whole or in part for noncommercial purposes, provided the source is mentioned.'] },
+};
+const MAX = 8 * 1024 * 1024;
+async function read(file, limit = MAX) {
+  const handle = await fs.open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const stat = await handle.stat();
+    if (!stat.isFile() || stat.size > limit) throw new Error('Invalid original rights artifact');
+    const bytes = Buffer.alloc(limit + 1);
+    let size = 0;
+    while (size < bytes.length) {
+      const result = await handle.read(bytes, size, bytes.length - size, null);
+      if (!result.bytesRead) break;
+      size += result.bytesRead;
+    }
+    if (size > limit) throw new Error('Oversized original rights artifact');
+    return bytes.subarray(0, size);
+  } finally { await handle.close(); }
+}
+function originalHash(source, url) {
+  const segments = source['@graph'];
+  if (!Array.isArray(segments) || !segments.length || segments.some(item => item.sourceDocument?.['@id'] !== url)) throw new Error('Single original required');
+  const hashes = segments.map(item => {
+    // Selected OPQ intake hashes the wrapper; its receipt-bound provenance retains the PDF hash.
+    const embedded = item.sourceQuote?.match(/^Original PDF SHA256: ([a-f0-9]{64})$/m)?.[1];
+    return embedded || item.sourceHash;
+  });
+  if (!/^[a-f0-9]{64}$/.test(hashes[0] || '') || hashes.some(value => value !== hashes[0])) throw new Error('Consistent original hash required');
+  return hashes[0];
+}
+function sourceHost(value) {
+  try {
+    const url = new URL(value);
+    const authority = value.match(/^https:\/\/([^/]+)/)?.[1];
+    if (url.protocol !== 'https:' || url.username || url.password || url.port || authority !== url.hostname || url.search || url.hash || !url.pathname.toLowerCase().endsWith('.pdf')) return '';
+    return ['opq.org', 'www.opq.org', 'inesss.qc.ca', 'www.inesss.qc.ca'].includes(url.hostname) ? url.hostname.replace(/^www\./, '') : '';
+  } catch { return ''; }
+}
+function permission(text, host, policy) {
+  for (const [name, grant] of Object.entries(GRANTS)) {
+    if (grant.host !== host || policy && name !== policy) continue;
+    for (const sentence of [grant.text, ...(grant.translations || [])]) {
+      const pattern = sentence.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+').replace(/’/g, "['’]");
+      const quote = text.match(new RegExp(`(?<!\\S)${pattern}(?=\\s|$)`))?.[0];
+      if (quote) return { policy: name, quote };
+    }
+  }
+}
+async function pdfInfo(bytes) {
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'aipharm-rights-'));
+  try {
+    const file = path.join(temp, 'original.pdf');
+    await fs.writeFile(file, bytes, { mode: 0o600 });
+    const info = await new Promise((resolve, reject) => {
+      const child = spawn('pdfinfo', [file], { timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'] });
+      let text = '', size = 0;
+      child.stdout.on('data', chunk => { size += chunk.length; if (size > 256 * 1024) child.kill(); else text += chunk.toString('utf8'); });
+      child.on('error', reject);
+      child.on('close', code => code === 0 && size <= 256 * 1024 ? resolve(text) : reject(new Error('Bounded PDF inspection failed')));
+    });
+    const pages = Number(info.match(/^Pages:\s+(\d+)\s*$/m)?.[1]);
+    if (!Number.isInteger(pages) || pages < 1 || pages > 1000 || !/^Encrypted:\s+(?:no\s*$|yes\s+\([^\n]*\bcopy:yes\b[^\n]*\)\s*$)/m.test(info) || /copy:\s*no/i.test(info) || INTAKE_PHI.test(info)) throw new Error('PDF page count, permissions or privacy refusal');
+    return pages;
+  } finally { await fs.rm(temp, { recursive: true, force: true }); }
+}
+async function extract(bytes, page) {
+  if (!Number.isInteger(page) || page < 1 || page > 1000) throw new Error('Rights page must be 1..1000');
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'aipharm-rights-'));
+  const file = path.join(temp, 'original.pdf');
+  try {
+    await fs.writeFile(file, bytes, { mode: 0o600 });
+    return await new Promise((resolve, reject) => {
+      const child = spawn('pdftotext', ['-f', String(page), '-l', String(page), '-layout', '-enc', 'UTF-8', file, '-'], { timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'] });
+      let text = '', size = 0;
+      child.stdout.on('data', chunk => { size += chunk.length; if (size > 256 * 1024) child.kill(); else text += chunk.toString('utf8'); });
+      child.on('error', reject);
+      child.on('close', code => code === 0 && size <= 256 * 1024 ? resolve(text) : reject(new Error('Bounded rights conversion failed')));
+    });
+  } finally { await fs.rm(temp, { recursive: true, force: true }); }
+}
+async function documentText(bytes) {
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'aipharm-rights-'));
+  const file = path.join(temp, 'original.pdf');
+  try {
+    await fs.writeFile(file, bytes, { mode: 0o600 });
+    return await new Promise((resolve, reject) => {
+      // Whole-document text is only measured for the cumulative excerpt budget; no content is retained.
+      const child = spawn('pdftotext', ['-layout', '-enc', 'UTF-8', file, '-'], { timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'] });
+      let text = '', size = 0;
+      child.stdout.on('data', chunk => { size += chunk.length; if (size > 4 * 1024 * 1024) child.kill(); else text += chunk.toString('utf8'); });
+      child.on('error', reject);
+      child.on('close', code => code === 0 && size <= 4 * 1024 * 1024 ? resolve(text) : reject(new Error('Bounded whole-document conversion failed')));
+    });
+  } finally { await fs.rm(temp, { recursive: true, force: true }); }
+}
+export async function originalTextChars({ dir }) {
+  const bytes = await read(path.join(dir, 'publication-original.pdf'));
+  if (bytes.subarray(0, 5).toString() !== '%PDF-') throw new Error('Original is not PDF');
+  return (await documentText(bytes)).length;
+}
+export async function verifyResolvedRights({ dir, source, rights }) {
+  const host = sourceHost(rights?.url);
+  const policy = rights?.policy ?? (host === 'opq.org' ? 'OPQ-partial-reproduction' : undefined);
+  const grant = GRANTS[policy];
+  if (!grant || host !== grant.host || rights.url !== source['@graph']?.[0]?.sourceDocument?.['@id']) throw new Error('Source-bound original required');
+  const bytes = await read(path.join(dir, 'publication-original.pdf'));
+  if (bytes.subarray(0, 5).toString() !== '%PDF-' || hash(bytes) !== originalHash(source, rights.url) || rights.originalSha256 !== hash(bytes)) throw new Error('Original rights hash mismatch');
+  const pages = await pdfInfo(bytes);
+  if (!Number.isInteger(rights.pageNumber) || rights.pageNumber < 1 || rights.pageNumber > Math.min(pages, 10)) throw new Error('Rights page outside bounded original');
+  const text = await extract(bytes, rights.pageNumber);
+  const found = permission(text, host, policy);
+  if (INTAKE_PHI.test(text) || !found || rights.quote !== found.quote || rights.host && rights.host !== grant.host) throw new Error('Exact original permission required');
+  return hash(bytes);
+}
+async function acquire(url) {
+  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(30000) });
+  if (!response.ok || Number(response.headers.get('content-length')) > MAX) { await response.body?.cancel(); throw new Error('Original unavailable or oversized'); }
+  const chunks = []; let size = 0;
+  for await (const chunk of response.body) {
+    if ((size += chunk.length) > MAX) { await response.body.cancel().catch(() => {}); throw new Error('Original oversized'); }
+    chunks.push(chunk);
+  }
+  const bytes = Buffer.concat(chunks);
+  if (bytes.subarray(0, 5).toString() !== '%PDF-') throw new Error('Original is not PDF');
+  return { url, bytes, originalSha256: hash(bytes) };
+}
+export async function resolveSourceReuse({ inbox = process.env.AIPHARM_INBOX || path.resolve('inbox'), slug, stage = false, fetchOriginal = acquire } = {}) {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,159}$/.test(slug || '')) throw new Error('Source slug required');
+  const dir = path.resolve(inbox, slug);
+  let current = path.parse(dir).root;
+  for (const part of dir.slice(current.length).split(path.sep).filter(Boolean)) {
+    current = path.join(current, part);
+    if (!(await fs.lstat(current)).isDirectory()) throw new Error('Directory symlink refused');
+  }
+  const raw = (await read(path.join(dir, `${slug}.jsonld`), 256 * 1024)).toString('utf8');
+  const source = JSON.parse(raw);
+  await verifySourceReceipt({ dir, slug, payload: source });
+  const url = source['@graph']?.[0]?.sourceDocument?.['@id'];
+  const host = sourceHost(url);
+  if (!host) return { status: 'blocked', shared: false, reason: 'No recognized source-specific permission for this host' };
+  try {
+    const existing = JSON.parse((await read(path.join(dir, 'publication-eligibility.json'), 256 * 1024)).toString('utf8'));
+    if (existing.sourceHash !== hash(raw)) throw new Error('Existing rights source mismatch');
+    return { status: 'blocked', shared: false, reason: 'Existing rights record preserved; publisher must independently revalidate' };
+  } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const expected = originalHash(source, url);
+  const original = await fetchOriginal(url);
+  if (original.metadataBlocked || original.url !== url || original.originalSha256 !== expected) throw new Error('Original reacquisition mismatch or privacy refusal');
+  const bytes = original.bytes || await read(original.originalFile);
+  if (bytes.length > MAX || bytes.subarray(0, 5).toString() !== '%PDF-' || hash(bytes) !== expected) throw new Error('Reacquired original bytes mismatch');
+  // Compressed PDF streams are binary noise for identifier patterns; privacy is checked on real metadata and extracted text.
+  const originalChars = (await documentText(bytes)).length;
+  const last = Math.min(10, await pdfInfo(bytes));
+  for (let pageNumber = 1; pageNumber <= last; pageNumber++) {
+    const text = await extract(bytes, pageNumber);
+    if (INTAKE_PHI.test(text)) throw new Error('Rights page privacy refusal');
+    const found = permission(text, host);
+    if (!found) continue;
+    const { policy, quote } = found;
+    const publisher = host === 'opq.org' ? 'Ordre des pharmaciens du Québec' : 'Institut national d’excellence en santé et en services sociaux';
+    const record = { version: 1, sourceHash: hash(raw), authoritativeOriginal: true, reuseScope: 'public-evidence-excerpts-and-derived-claims', permission: 'permitted', sourceUrls: [url], policy, originalChars, rightsEvidence: { policy, url, quote, pageNumber, originalSha256: expected, locator: `Original PDF page ${pageNumber}; reproduction notice` }, attribution: `${publisher}. ${url}` };
+    if (stage) {
+      if ((await read(path.join(dir, `${slug}.jsonld`), 256 * 1024)).toString('utf8') !== raw) throw new Error('Source changed');
+      for (const [name, content] of [['publication-original.pdf', bytes], ['publication-eligibility.json', Buffer.from(JSON.stringify(record, null, 2) + '\n')]]) {
+        try { await fs.writeFile(path.join(dir, name), content, { mode: 0o600, flag: 'wx' }); }
+        catch (error) { if (error.code !== 'EEXIST' || !(await read(path.join(dir, name))).equals(content)) throw error; }
+      }
+    }
+    if ((await read(path.join(dir, `${slug}.jsonld`), 256 * 1024)).toString('utf8') !== raw) throw new Error('Source changed');
+    await verifySourceReceipt({ dir, slug, payload: source });
+    return { status: 'resolved', dryRun: !stage, shared: false, pageNumber };
+  }
+  return { status: 'blocked', shared: false, reason: 'No exact source permission in original pages' };
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const args = process.argv.slice(2);
+  if (args.length < 1 || args.length > 2 || (args[1] && args[1] !== '--stage')) throw new Error('Usage: resolve-source-reuse.mjs SLUG [--stage]');
+  resolveSourceReuse({ slug: args[0], stage: args[1] === '--stage' }).then(result => console.log(JSON.stringify(result))).catch(() => { console.error('Source reuse resolution failed; inspect provenance/privacy privately.'); process.exitCode = 1; });
+}

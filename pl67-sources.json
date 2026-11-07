@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "asOf": "2026-10-29",
+  "jurisdiction": "Québec",
+  "audit": "docs/pl67-source-audit.md",
+  "layer": "working-memory",
+  "shared": false,
+  "needsHumanReview": true,
+  "reviewStatus": "human_review",
+  "clinicalApproval": false,
+  "notice": "Source intake only. No clinical endorsement, publication, billing eligibility or activation of future legal authority. Legal metadata is an as-of audit annotation, not a determination of current law.",
+  "sources": [
+    {
+      "id": "S1",
+      "name": "pl67-statute-2024-c31",
+      "url": "https://www.publicationsduquebec.gouv.qc.ca/fileadmin/Fichiers_client/lois_et_reglements/LoisAnnuelles/fr/2024/2024C31F.PDF",
+      "documentKind": "assented_statute",
+      "legalStatus": "enacted_with_provision_specific_commencement",
+      "effectiveDate": null,
+      "provenance": "2024, chapter 31; printed pp. 17–18, 24–25; ss. 51 and 87",
+      "commencement": "Section 87 provides commencement on 2024-11-07 with enumerated exceptions deferred to the first implementing regulation. Do not assign one commencement date to all provisions; s. 51(2)(c) renewal-ceiling removal is not in that deferred list.",
+      "failureSuggestion": "If blank/scanned pages trigger the existing OCR cap, request a selected extract of printed pp. 17–18 and 24–25 with original URL, original-file hash, printed/PDF page mapping and extraction provenance for separate human-reviewed intake. Do not bypass OCR or privacy guards."
+    },
+    {
+      "id": "S2",
+      "name": "pl67-gazette-2635",
+      "url": "https://www.publicationsduquebec.gouv.qc.ca/fileadmin/gazette/pdf_encrypte/gaz_entiere/2635-F.pdf",
+      "documentKind": "official_gazette_final_regulations",
+      "legalStatus": "published_scheduled_not_yet_in_force",
+      "publicationDate": "2026-09-02",
+      "effectiveDate": "2026-12-09",
+      "provenance": "Décret 1340-2026, printed pp. 5398–5401, s. 19; Décret 1341-2026, printed pp. 5402–5404, s. 8 (p. 5404). Date applies to these regulations, not the entire Gazette issue.",
+      "failureSuggestion": "If the full Gazette exceeds the existing 8 MB intake cap, cannot be extracted or triggers the privacy guard, request a selected extract of printed pp. 5398–5405 with original URL, issue/date, printed and PDF page mapping, original-file hash and extraction provenance for separate human-reviewed intake. Do not bypass the cap or substitute an untraceable summary."
+    },
+    {
+      "id": "S3",
+      "name": "pl67-opq-statement",
+      "url": "https://www.opq.org/presse/soins-et-services-pharm-encore-mieux-adaptes-aux-besoins-de-la-population/",
+      "documentKind": "regulator_implementation_statement",
+      "legalStatus": "nonbinding_guidance_on_scheduled_changes",
+      "publicationDate": "2026-08-20",
+      "effectiveDate": null,
+      "scheduledActivitiesEffectiveDate": "2026-12-09",
+      "provenance": "Dated OPQ statement confirms scheduled commencement and progressive implementation, not an enactment.",
+      "attestationStatus": "Advanced-pharmacotherapy attestation regulation remains a separate pending/unverified dependency; a master's degree alone does not confer authority."
+    },
+    {
+      "id": "S4-landing",
+      "auditSource": "S4",
+      "name": "pl67-opq-guide-landing",
+      "url": "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/",
+      "documentKind": "regulator_guide_landing_page",
+      "legalStatus": "nonbinding_guidance_on_scheduled_changes",
+      "publicationDate": "2026-10-14",
+      "effectiveDate": null,
+      "scheduledActivitiesEffectiveDate": "2026-12-09",
+      "provenance": "OPQ landing page for the S4 implementation guide; not an enactment."
+    },
+    {
+      "id": "S4",
+      "name": "pl67-opq-guide",
+      "url": "https://www.opq.org/wp-content/uploads/2026/10/Guide_act_prof_ph_avant_9_dec.pdf",
+      "documentKind": "regulator_implementation_guide",
+      "legalStatus": "nonbinding_future_effective_guidance",
+      "effectiveDate": "2026-12-09",
+      "provenance": "Watermark: En vigueur à partir du 9 décembre 2026. Guide explains laws/regulations; it is not an enactment. Advanced attestation discussed on printed p. 27.",
+      "attestationStatus": "Future attestation holders are distinct from degree holders; regulation/credential readiness must be verified separately.",
+      "failureSuggestion": "If the privacy guard rejects illustrative scenarios, do not disable it or treat them as approved clinical rules. Request a human-reviewed de-identified selected extract preserving original URL, original-file hash, printed/PDF page mapping and extraction provenance."
+    }
+  ]
+}

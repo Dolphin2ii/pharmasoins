@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+process.env.AIPHARM_READER_TOKEN = 'test-reader';
+process.env.AIPHARM_OWNER_TOKEN = 'test-owner';
+const { createApp, sameToken } = await import('../server.mjs');
+
+test('empty tokens never authenticate and duplicated role tokens fail closed', async () => {
+  assert.equal(sameToken('', ''), false);
+  assert.equal(sameToken('test-reader', ''), false);
+  const oldOwner = process.env.AIPHARM_OWNER_TOKEN;
+  try {
+    process.env.AIPHARM_OWNER_TOKEN = process.env.AIPHARM_READER_TOKEN;
+    const duplicate = await import('../server.mjs?duplicate-role-test');
+    assert.throws(() => duplicate.createApp(), /tokens must be different/);
+    process.env.AIPHARM_OWNER_TOKEN = '';
+    const readerOnly = await import('../server.mjs?reader-only-test');
+    assert.doesNotThrow(() => readerOnly.createApp());
+  } finally { process.env.AIPHARM_OWNER_TOKEN = oldOwner; }
+});
+
+test('owner staging tool is invisible and inaccessible to reader', async () => {
+  const server = createApp().listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  const call = async (token, method, params) => {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/mcp`, {
+      method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    });
+    const raw = await res.text();
+    return JSON.parse(raw.split('\n').find(line => line.startsWith('data:'))?.slice(5) || raw);
+  };
+  try {
+    const reader = await call('test-reader', 'tools/list', {});
+    assert.deepEqual(reader.result.tools.map(t => t.name).sort(), ['get_evidence', 'graph_info', 'search_evidence', 'search_graph']);
+    const owner = await call('test-owner', 'tools/list', {});
+    assert.ok(owner.result.tools.some(t => t.name === 'stage_source'));
+    const denied = await call('test-reader', 'tools/call', { name: 'stage_source', arguments: { text: 'source', noPatientData: true } });
+    assert.ok(denied.error || denied.result?.isError);
+  } finally {
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
+});

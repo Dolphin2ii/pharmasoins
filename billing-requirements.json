@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "purpose": "Reference-evidence coverage only; not clinical authorization, a claimability verdict or claims adjudication.",
+  "requirements": [
+    { "field": "service-type", "roles": ["entente", "ramq-instruction"], "question": "Which exact service and billing rule apply, without confusing rule numbers with tariff items?" },
+    { "field": "eligibility", "roles": ["entente", "ramq-instruction"], "question": "What service-specific eligibility criteria and exclusions must the pharmacist verify?" },
+    { "field": "professional-authority", "roles": ["law"], "question": "Which provision and commencement instrument authorize this professional activity on the service date?" },
+    { "field": "patient-insurance", "roles": ["entente", "ramq-instruction"], "question": "Which patient coverage regime and payer apply, separately from professional authority?" },
+    { "field": "encounter-modality", "roles": ["entente", "ramq-instruction"], "question": "Which encounter, setting, provider and modality restrictions apply?" },
+    { "field": "restrictions", "roles": ["entente", "ramq-instruction"], "question": "Which exclusions, accessory-service and zero-tariff restrictions apply?" },
+    { "field": "prior-authorization", "roles": ["entente", "ramq-instruction"], "question": "Is prior authorization required, and what source establishes the requirement or its non-applicability?" },
+    { "field": "frequency", "roles": ["entente", "ramq-instruction"], "question": "Which frequency limits, intervals, prior-service history and measurement periods must be checked?" },
+    { "field": "cumulative-fees", "roles": ["entente", "ramq-instruction"], "question": "Which concurrent acts, bundled fees and non-cumulation rules must be checked?" },
+    { "field": "required-documentation", "roles": ["entente", "ramq-instruction"], "question": "Which records, clinical rationale, plans, invoices and transmissions are required?" },
+    { "field": "follow-up", "roles": ["entente", "ramq-instruction"], "question": "Which follow-up, duration, transfer and termination obligations apply?" },
+    { "field": "service-delivered", "roles": ["entente", "ramq-instruction"], "question": "What constitutes the completed service, and which authorized encounter record must the pharmacist inspect to confirm delivery?" },
+    { "field": "effective-date-version", "roles": ["entente", "ramq-instruction"], "question": "Which exact payment version, amendments, implementation dates and retroactivity instructions apply on the service date?" }
+  ]
+}
