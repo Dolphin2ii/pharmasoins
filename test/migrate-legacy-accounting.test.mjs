@@ -5,7 +5,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { applyLegacyAccounting, planLegacyAccounting } from '../scripts/migrate-legacy-accounting.mjs';
 import { publishedCharsForOriginal } from '../scripts/publish-eligible.mjs';
-import { originalTextChars } from '../scripts/resolve-source-reuse.mjs';
+import { originalTextChars, verifyResolvedRights } from '../scripts/resolve-source-reuse.mjs';
 import { payloadHash } from '../scripts/curate.mjs';
 import { triplesForEntity } from '../scripts/dkg.mjs';
 import { acquireOwnerLock, releaseOwnerLock } from '../scripts/owner-lock.mjs';
@@ -647,4 +647,263 @@ test('a timed-out/truncated record does not block a valid sibling', async t => {
   assert.equal(plan.eligible, 1);
   assert.equal(plan.blocked, 1);
   assert.notEqual(bad.slug, good.slug);
+});
+
+async function legacyOpqFolder(t, inbox, slug = 'legacy-opq', variant = '') {
+  const dir = path.join(inbox, slug); await fs.mkdir(dir, { recursive: true });
+  const url = `https://www.opq.org/${slug}.pdf`;
+  let pageText = `${permission}\n${quote}\n${'Synthetic context only. '.repeat(100)}`;
+  if (variant === 'privacy') pageText = `Patient Exemple\n${pageText}`;
+  const original = sourcePdf(pageText.replace(/’/g, "'"));
+  const originalSha = sha(original);
+  const excerptDir = await fs.mkdtemp('/tmp/opencode/opq-excerpts-');
+  t.after(() => fs.rm(excerptDir, { recursive: true, force: true }));
+  const excerptName = `delegation-${originalSha.slice(0, 12)}.pdf`;
+  await fs.writeFile(path.join(excerptDir, excerptName), original, { mode: 0o600 });
+  if (variant === 'no-excerpt') await fs.rm(path.join(excerptDir, excerptName));
+  if (variant === 'duplicate-excerpt') await fs.writeFile(path.join(excerptDir, 'prescription-copy.pdf'), original, { mode: 0o600 });
+  if (variant === 'symlink-excerpt') await fs.symlink(path.join(excerptDir, excerptName), path.join(excerptDir, 'alias.pdf'));
+  if (variant === 'oversize-excerpt') {
+    await fs.writeFile(path.join(excerptDir, 'oversize.pdf'), '');
+    await fs.truncate(path.join(excerptDir, 'oversize.pdf'), 8 * 1024 * 1024 + 1);
+  }
+  const embeddedLine = variant === 'missing-embed' ? '' : `Original PDF SHA256: ${originalSha}\n`;
+  const pageLine = variant === 'page-out-of-bounds' ? 'Original PDF page: 2/2' : variant === 'page-mismatch' ? 'Original PDF page: 1/1' : 'Original PDF page: 1/1';
+  const segmentPage = variant === 'page-out-of-bounds' || variant === 'page-mismatch' ? 2 : 1;
+  const base = { '@type': 'pharm:SourceDraft', sourceDocument: { '@id': url }, sourceQuote: `${embeddedLine}${pageLine}\n--- Original page text ---\n${pageText}`, sourceHash: 'a'.repeat(64), pageNumber: segmentPage, needsHumanReview: true, reviewStatus: 'draft' };
+  const graph = [base];
+  if (variant === 'two-embeds') graph.push({ ...base, sourceQuote: base.sourceQuote.replace(originalSha, 'b'.repeat(64)) });
+  if (variant === 'mixed-source-hash') graph.push({ ...base, sourceHash: 'b'.repeat(64) });
+  if (variant === 'mixed-graph') graph.push({ ...base, sourceDocument: { '@id': `${url}?other` } });
+  if (variant === 'duplicate-hash-same-segment') base.sourceQuote = `${base.sourceQuote.replace(embeddedLine, `${embeddedLine}${embeddedLine}`)}`;
+  if (variant === 'conflict-hash-same-segment') base.sourceQuote = `${base.sourceQuote.replace(embeddedLine, `${embeddedLine}Original PDF SHA256: ${'b'.repeat(64)}\n`)}`;
+  if (variant === 'missing-declaration-second') graph.push({ ...base, sourceQuote: base.sourceQuote.replace(embeddedLine, '') });
+  if (variant === 'malformed-declaration-second') graph.push({ ...base, sourceQuote: base.sourceQuote.replace(embeddedLine, 'Original PDF SHA256: not-a-hash\n') });
+  const source = { '@graph': graph };
+  const sourceText = JSON.stringify(source);
+  await fs.writeFile(path.join(dir, `${slug}.jsonld`), sourceText);
+  const receiptBody = { contextGraphId: 'aipharmagent', slug, payloadHash: sha(sourceText), status: 'written', layer: 'working-memory', shared: false };
+  if (variant === 'receipt') receiptBody.payloadHash = '0'.repeat(64);
+  await fs.writeFile(path.join(dir, 'intake.receipt.json'), JSON.stringify(receiptBody));
+  const locator = 'Original OPQ PDF page 1; reproduction notice';
+  const storedQuote = variant === 'wrong-quote' ? 'Different synthetic permission.' : permission;
+  const eligibility = { version: 1, sourceHash: variant === 'stale-eligibility' ? 'b'.repeat(64) : sha(sourceText), sourceUrls: [url], authoritativeOriginal: true, reuseScope: 'public-evidence-excerpts-and-derived-claims', permission: 'permitted', policy: 'OPQ-partial-reproduction', attribution: `Ordre des pharmaciens du Québec. ${url}`, rightsEvidence: { segment: 0, quote: storedQuote, url, locator } };
+  if (variant === 'present-invalid-hash') { eligibility.rightsEvidence.originalSha256 = 'not-a-hash'; eligibility.rightsEvidence.pageNumber = 1; }
+  if (variant === 'present-invalid-page') { eligibility.rightsEvidence.originalSha256 = originalSha; eligibility.rightsEvidence.pageNumber = 0; }
+  if (variant === 'present-wrong-hash') { eligibility.rightsEvidence.originalSha256 = 'b'.repeat(64); eligibility.rightsEvidence.pageNumber = 1; }
+  const eligibilityText = JSON.stringify(eligibility);
+  await fs.writeFile(path.join(dir, 'publication-eligibility.json'), eligibilityText);
+  const entity = { '@id': `urn:pharmagent:auto-${slug}`, '@type': 'pharm:ClinicalCandidate', claim: quote, recommendation: quote, topic: 'Synthetic', jurisdiction: 'unknown', uncertainty: 'Test only.',
+    sourceDocument: { '@id': url }, sourceQuote: quote, pageNumber: 1, sourceEvidence: JSON.stringify([{ sourceDocument: url, sourceQuote: quote, pageNumber: 1 }]),
+    publicationStatus: STATUS, humanVerification: 'not-human-verified', needsHumanReview: true, reviewStatus: 'automatically-curated',
+    reusePolicy: 'OPQ-partial-reproduction', reuseEligibilityHash: sha(eligibilityText), reuseRightsUrl: { '@id': url }, reuseRightsQuote: storedQuote,
+    reuseRightsLocator: locator, reuseAttribution: eligibility.attribution };
+  const payload = { '@graph': [entity] };
+  const payloadId = payloadHash(payload); const asset = `automated-${payloadId}`;
+  await fs.writeFile(path.join(dir, `${asset}.jsonld`), `${JSON.stringify(payload, null, 2)}\n`);
+  const quads = payload['@graph'].flatMap(triplesForEntity);
+  await fs.writeFile(path.join(dir, `${asset}.receipt.json`), JSON.stringify({ contextGraphId: 'aipharmagent', sourceSlug: slug, payloadHash: payloadId, assetName: asset, triples: quads.length, candidates: 1, publicationStatus: STATUS, humanVerification: 'not-human-verified', shared: true, sharedAt: new Date().toISOString() }));
+  if (variant === 'artifact-different') await fs.writeFile(path.join(dir, 'publication-original.pdf'), sourcePdf('Different synthetic artifact.'));
+  if (variant === 'present-wrong-hash') await fs.writeFile(path.join(dir, 'publication-original.pdf'), original, { mode: 0o600 });
+  if (variant === 'accounting-no-artifact') await fs.writeFile(path.join(dir, 'publication-accounting.json'), JSON.stringify({ version: 1, sourceHash: sha(sourceText), url, originalSha256: originalSha, originalChars: 1, historicalPayloadHashes: [payloadId] }));
+  const request = async (method, route, body) => {
+    if (method !== 'POST' || route !== '/api/query' || body.contextGraphId !== 'aipharmagent' || body.view !== 'shared-working-memory') throw new Error('unexpected remote operation');
+    const rows = quads.filter(quad => body.sparql.includes(`<${quad.subject}>`)).map(quad => ({ s: quad.subject, p: quad.predicate, o: quad.object }));
+    if (variant === 'swm') rows.push({ s: 'urn:synthetic:extra', p: 'urn:synthetic:extra', o: '"extra"' });
+    return { results: { bindings: rows } };
+  };
+  return { dir, slug, url, sourceText, eligibility, eligibilityText, original, originalSha, excerptDir, excerptName, payload, payloadId, asset, request };
+}
+
+async function snapshotFiles(dir) {
+  const result = {};
+  for (const name of (await fs.readdir(dir)).sort()) {
+    const stat = await fs.lstat(path.join(dir, name));
+    result[name] = { mode: stat.mode & 0o777, sha256: sha(await fs.readFile(path.join(dir, name))) };
+  }
+  return result;
+}
+
+test('legacy OPQ hash/page derivation stays read-only until apply, then writes exactly two files', async t => {
+  const inbox = await temporary(t);
+  const f = await legacyOpqFolder(t, inbox);
+  const before = await snapshotFiles(f.dir);
+  const plan = await planLegacyAccounting({ inbox, request: f.request, excerptDir: f.excerptDir });
+  assert.equal(plan.eligible, 1);
+  assert.equal(plan.alreadyMigrated, 0);
+  assert.equal(plan.blocked, 0);
+  assert.equal(plan.records[0].derived, true);
+  assert.deepEqual(await snapshotFiles(f.dir), before, 'dry run writes nothing');
+
+  const backupRoot = await temporary(t);
+  const applied = await applyLegacyAccounting({ inbox, request: f.request, backupRoot, excerptDir: f.excerptDir });
+  assert.equal(applied.applied, 1);
+  assert.equal(applied.appliedArtifacts, 1);
+  assert.equal(applied.blocked, 0);
+  const after = await snapshotFiles(f.dir);
+  assert.deepEqual(Object.keys(after).filter(name => !before[name]).sort(), ['publication-accounting.json', 'publication-original.pdf']);
+  for (const name of Object.keys(before)) assert.deepEqual(after[name], before[name], `unchanged ${name}`);
+  assert.equal(after['publication-original.pdf'].mode, 0o600);
+  assert.equal(after['publication-accounting.json'].mode, 0o600);
+  assert.deepEqual(await fs.readFile(path.join(f.dir, 'publication-original.pdf')), f.original);
+  const accounting = JSON.parse(await fs.readFile(path.join(f.dir, 'publication-accounting.json'), 'utf8'));
+  assert.deepEqual(accounting, { version: 1, sourceHash: sha(f.sourceText), url: f.url, originalSha256: f.originalSha, originalChars: applied.records[0].originalChars, historicalPayloadHashes: [f.payloadId] });
+  // The source, eligibility, payload and receipt are byte-identical: reuseEligibilityHash is unchanged.
+  assert.deepEqual(JSON.parse(await fs.readFile(path.join(f.dir, 'publication-eligibility.json'), 'utf8')), f.eligibility);
+
+  const manifest = JSON.parse(await fs.readFile(applied.manifest, 'utf8'));
+  assert.equal((await fs.stat(applied.manifest)).mode & 0o777, 0o600);
+  assert.equal((await fs.stat(path.dirname(applied.manifest))).mode & 0o777, 0o700);
+  assert.equal(manifest.records.length, 1);
+  const entry = manifest.records[0];
+  assert.deepEqual(entry.willCreate, { artifact: true, accounting: true });
+  assert.equal(entry.artifactSource.endsWith(f.excerptName), true);
+  assert.deepEqual(entry.preWriteFiles.map(file => file.name).sort(), Object.keys(before).sort());
+  for (const file of entry.preWriteFiles) assert.equal(after[file.name].sha256, file.sha256, `preWrite hash ${file.name}`);
+
+  const idempotent = await planLegacyAccounting({ inbox, request: f.request, excerptDir: f.excerptDir });
+  assert.equal(idempotent.eligible, 0);
+  assert.equal(idempotent.alreadyMigrated, 1);
+  assert.equal(idempotent.blocked, 0);
+  const rerun = await applyLegacyAccounting({ inbox, request: f.request, backupRoot, excerptDir: f.excerptDir });
+  assert.equal(rerun.applied, 0);
+  assert.equal(rerun.manifest, null);
+  assert.deepEqual(await snapshotFiles(f.dir), after);
+
+  // The real budget reader accepts the derived folder and counts its committed payload.
+  const budget = await publishedCharsForOriginal(inbox, { url: f.url, originalSha256: f.originalSha },
+    { currentDir: path.join(inbox, 'not-this-source'), currentAsset: 'none', currentHash: 'none' }, f.request);
+  assert.equal(budget.used, quote.length);
+  assert.ok(budget.limit >= quote.length);
+
+  // Rollback limited to the manifest-created files restores the pre-apply folder exactly.
+  for (const name of ['publication-original.pdf', 'publication-accounting.json']) await fs.rm(path.join(f.dir, name));
+  assert.deepEqual(await snapshotFiles(f.dir), before);
+});
+
+test('a residual unaccounted published folder still fails the budget gate after derived applies', async t => {
+  const inbox = await temporary(t);
+  const f = await legacyOpqFolder(t, inbox);
+  const backupRoot = await temporary(t);
+  await applyLegacyAccounting({ inbox, request: f.request, backupRoot, excerptDir: f.excerptDir });
+  await record(t, inbox, 'residual');
+  await assert.rejects(publishedCharsForOriginal(inbox, { url: f.url, originalSha256: f.originalSha },
+    { currentDir: path.join(inbox, 'not-this-source'), currentAsset: 'none', currentHash: 'none' }, f.request),
+  /Immutable publication accounting missing/);
+});
+
+test('legacy OPQ derivation rejects conflicting or ambiguous provenance without writing', async t => {
+  const cases = [
+    ['missing-embed', 'original-hash-ambiguous'],
+    ['two-embeds', 'original-hash-ambiguous'],
+    ['duplicate-hash-same-segment', 'original-hash-ambiguous'],
+    ['conflict-hash-same-segment', 'original-hash-ambiguous'],
+    ['missing-declaration-second', 'original-hash-ambiguous'],
+    ['malformed-declaration-second', 'original-hash-ambiguous'],
+    ['mixed-source-hash', 'eligibility-source-mismatch'],
+    ['mixed-graph', 'eligibility-source-mismatch'],
+    ['present-invalid-hash', 'original-unverified'],
+    ['present-invalid-page', 'original-unverified'],
+    ['present-wrong-hash', 'original-hash-mismatch'],
+    ['stale-eligibility', 'eligibility-source-mismatch'],
+    ['page-mismatch', 'original-page-invalid'],
+    ['page-out-of-bounds', 'rights-page-out-of-bounds'],
+    ['wrong-quote', 'permission-unverified'],
+    ['privacy', 'privacy-screening-failed'],
+    ['receipt', 'unexpected-migration-error'],
+    ['swm', 'swm-mismatch'],
+    ['artifact-different', 'original-artifact-mismatch'],
+    ['accounting-no-artifact', 'original-artifact-missing'],
+    ['no-excerpt', 'original-artifact-missing'],
+    ['duplicate-excerpt', 'original-hash-ambiguous'],
+    ['symlink-excerpt', 'state-unsafe'],
+    ['oversize-excerpt', 'original-invalid'],
+  ];
+  for (const [variant, category] of cases) {
+    const inbox = await temporary(t);
+    const f = await legacyOpqFolder(t, inbox, 'legacy-opq', variant);
+    const before = await snapshotFiles(f.dir);
+    const plan = await planLegacyAccounting({ inbox, request: f.request, excerptDir: f.excerptDir });
+    assert.equal(plan.eligible, 0, variant);
+    assert.equal(plan.blocked, 1, variant);
+    assert.equal(plan.blockedRecords[0].category, category, variant);
+    assert.deepEqual(await snapshotFiles(f.dir), before, `${variant} dry run`);
+    if (variant === 'artifact-different' || variant === 'accounting-no-artifact') {
+      const backupRoot = await temporary(t);
+      const applied = await applyLegacyAccounting({ inbox, request: f.request, backupRoot, excerptDir: f.excerptDir });
+      assert.equal(applied.applied, 0, variant);
+      assert.equal(applied.manifest, null, variant);
+      assert.deepEqual(await snapshotFiles(f.dir), before, `${variant} apply`);
+    }
+  }
+});
+
+test('a partial derived apply resumes, never overwrites, and never treats a missing original as success', async t => {
+  const inbox = await temporary(t);
+  const f = await legacyOpqFolder(t, inbox);
+  const backupRoot = await temporary(t);
+  const plan = await planLegacyAccounting({ inbox, request: f.request, excerptDir: f.excerptDir });
+  assert.equal(plan.eligible, 1);
+  // Simulate a crash after the artifact copy but before accounting.
+  await fs.copyFile(path.join(f.excerptDir, f.excerptName), path.join(f.dir, 'publication-original.pdf'));
+  await fs.chmod(path.join(f.dir, 'publication-original.pdf'), 0o600);
+  const resumed = await applyLegacyAccounting({ inbox, request: f.request, backupRoot, excerptDir: f.excerptDir });
+  assert.equal(resumed.applied, 1);
+  assert.equal(resumed.appliedArtifacts, 0);
+  const manifest = JSON.parse(await fs.readFile(resumed.manifest, 'utf8'));
+  assert.deepEqual(manifest.records[0].willCreate, { artifact: false, accounting: true });
+
+  // A different artifact is never overwritten.
+  const other = await temporary(t);
+  const g = await legacyOpqFolder(t, other);
+  await fs.writeFile(path.join(g.dir, 'publication-original.pdf'), sourcePdf('Different synthetic artifact.'));
+  const blocked = await planLegacyAccounting({ inbox: other, request: g.request, excerptDir: g.excerptDir });
+  assert.equal(blocked.eligible, 0);
+  assert.equal(blocked.blockedRecords[0].category, 'original-artifact-mismatch');
+
+  // The excerpt disappearing before apply aborts with no write at all.
+  const third = await temporary(t);
+  const h = await legacyOpqFolder(t, third);
+  assert.equal((await planLegacyAccounting({ inbox: third, request: h.request, excerptDir: h.excerptDir })).eligible, 1);
+  await fs.rm(path.join(h.excerptDir, h.excerptName));
+  const aborted = await applyLegacyAccounting({ inbox: third, request: h.request, backupRoot: await temporary(t), excerptDir: h.excerptDir });
+  assert.equal(aborted.applied, 0);
+  assert.equal(aborted.manifest, null);
+  await assert.rejects(fs.access(path.join(h.dir, 'publication-original.pdf')), { code: 'ENOENT' });
+  await assert.rejects(fs.access(path.join(h.dir, 'publication-accounting.json')), { code: 'ENOENT' });
+});
+
+test('conflicting or duplicate embedded declarations cannot be bypassed by a matching accounting value', async t => {
+  for (const variant of ['conflict-hash-same-segment', 'duplicate-hash-same-segment']) {
+    const inbox = await temporary(t);
+    const f = await legacyOpqFolder(t, inbox, 'legacy-opq', variant);
+    const first = f.sourceText.match(/Original PDF SHA256: ([a-f0-9]{64})/)[1];
+    await fs.copyFile(path.join(f.excerptDir, f.excerptName), path.join(f.dir, 'publication-original.pdf'));
+    await fs.writeFile(path.join(f.dir, 'publication-accounting.json'), JSON.stringify({ version: 1, sourceHash: sha(f.sourceText), url: f.url, originalSha256: first, originalChars: 1, historicalPayloadHashes: [f.payloadId] }));
+    await assert.rejects(publishedCharsForOriginal(inbox, { url: f.url, originalSha256: first },
+      { currentDir: path.join(inbox, 'x'), currentAsset: 'none', currentHash: 'none' }, f.request),
+    /Immutable publication accounting original mismatch/, variant);
+  }
+});
+
+test('duplicate, conflicting, malformed or partially declared embedded hashes are refused downstream', async t => {
+  const dir = await temporary(t);
+  const bytes = sourcePdf('Synthetic embedded declaration fixture.');
+  await fs.writeFile(path.join(dir, 'publication-original.pdf'), bytes);
+  const url = 'https://www.inesss.qc.ca/fileadmin/doc/INESSS/Outils/Guides_ITSS/ITSS_Syphilis_WEB_FR.pdf';
+  const grant = 'Toute reproduction totale ou partielle de ce document à des fins non commerciales est autorisée, à condition d’en mentionner la source.';
+  const hashLine = `Original PDF SHA256: ${sha(bytes)}\n`;
+  const page = `${hashLine}Original PDF page: 1/1\n${grant}\n`;
+  const segment = quote => ({ sourceDocument: { '@id': url }, sourceQuote: quote, sourceHash: 'a'.repeat(64), pageNumber: 1 });
+  const rights = { url, policy: 'INESSS-noncommercial-attribution', originalSha256: sha(bytes), pageNumber: 1, quote: grant };
+  const graphs = [
+    [segment(`${page}${hashLine}`)],
+    [segment(`${page}Original PDF SHA256: ${'b'.repeat(64)}\n`)],
+    [segment(`${page}Original PDF SHA256: not-a-hash\n`)],
+    [segment(`${page}  Original PDF SHA256: ${'b'.repeat(64)}\n`)],
+    [segment(page), segment(`Original PDF page: 1/1\n${grant}\n`)],
+  ];
+  for (const graph of graphs) {
+    await assert.rejects(verifyResolvedRights({ dir, source: { '@graph': graph }, rights }), /Consistent original hash/);
+  }
 });

@@ -83,14 +83,29 @@ async function read(file, limit = MAX) {
     return bytes.subarray(0, size);
   } finally { await handle.close(); }
 }
+// Exactly one valid `Original PDF SHA256` declaration per segment when any segment declares one;
+// every declaration must agree. A duplicate (even identical), a graph mixing declared and undeclared
+// segments, or a malformed value is invalid. No declaration at all is not a declaration.
+export function graphOriginalHash(segments) {
+  if (!Array.isArray(segments) || !segments.length) return { declared: false, hash: null };
+  // A leading-space or otherwise malformed declaration is still a declaration and must be rejected.
+  const lines = segments.map(item => typeof item.sourceQuote === 'string' ? item.sourceQuote.match(/^[ \t]*Original PDF SHA256:.*$/gm) || [] : []);
+  if (!lines.some(segment => segment.length > 0)) return { declared: false, hash: null };
+  const hashes = lines.map(segment => segment.length === 1 ? segment[0].match(/^Original PDF SHA256: ([a-f0-9]{64})$/)?.[1] ?? null : null);
+  const [first] = hashes;
+  if (!first || hashes.some(hash => hash !== first)) return { declared: true, hash: null };
+  return { declared: true, hash: first };
+}
 function originalHash(source, url) {
   const segments = source['@graph'];
   if (!Array.isArray(segments) || !segments.length || segments.some(item => item.sourceDocument?.['@id'] !== url)) throw new Error('Single original required');
-  const hashes = segments.map(item => {
-    // Selected OPQ intake hashes the wrapper; its receipt-bound provenance retains the PDF hash.
-    const embedded = item.sourceQuote?.match(/^Original PDF SHA256: ([a-f0-9]{64})$/m)?.[1];
-    return embedded || item.sourceHash;
-  });
+  // Selected OPQ intake hashes the wrapper; its receipt-bound provenance retains the PDF hash.
+  const declared = graphOriginalHash(segments);
+  if (declared.declared) {
+    if (!declared.hash) throw new Error('Consistent original hash required');
+    return declared.hash;
+  }
+  const hashes = segments.map(item => item.sourceHash);
   if (!/^[a-f0-9]{64}$/.test(hashes[0] || '') || hashes.some(value => value !== hashes[0])) throw new Error('Consistent original hash required');
   return hashes[0];
 }
@@ -219,6 +234,31 @@ export async function verifyOriginalPassages({ dir, rights, passages }) {
     if (!extracted.get(passage.pageNumber).some(text => text.includes(passage.sourceQuote))) throw new Error('Passage is not supported by the independently extracted original page');
   }
   return pages;
+}
+// Legacy OPQ eligibility records written by an older route carry the original PDF hash and page only
+// inside the receipt-bound source segment. Derive the two absent values from that bound graph; never
+// override present values and never invent a grant. Unavailable results carry a fixed reason only.
+export function legacyRightsEvidence(source, rights) {
+  if (!rights || typeof rights !== 'object' || rights.originalSha256 !== undefined || rights.pageNumber !== undefined) return { status: 'present' };
+  const graph = source?.['@graph'];
+  if (!Array.isArray(graph) || !graph.length) return { status: 'unavailable', reason: 'eligibility-source-mismatch' };
+  const segment = rights.segment;
+  if (!Number.isInteger(segment) || segment < 0 || segment >= graph.length) return { status: 'unavailable', reason: 'eligibility-segment-invalid' };
+  const entity = graph[segment];
+  if (!Number.isInteger(entity?.pageNumber) || entity.pageNumber < 1) return { status: 'unavailable', reason: 'original-page-invalid' };
+  const page = typeof entity.sourceQuote === 'string' ? entity.sourceQuote.match(/^Original PDF page: (\d+)\/(\d+)/m) : null;
+  if (!page || Number(page[1]) !== entity.pageNumber || Number(page[2]) < entity.pageNumber) return { status: 'unavailable', reason: 'original-page-invalid' };
+  const declared = graphOriginalHash(graph);
+  if (!declared.declared || !declared.hash) return { status: 'unavailable', reason: 'original-hash-ambiguous' };
+  const graphHashes = new Set();
+  for (const item of graph) {
+    // The wrapper sourceHash differs from the embedded PDF hash in these legacy graphs, but each
+    // must be single and consistent or the graph is mixed.
+    if (typeof item.sourceHash !== 'string' || !/^[a-f0-9]{64}$/.test(item.sourceHash)) return { status: 'unavailable', reason: 'eligibility-source-mismatch' };
+    graphHashes.add(item.sourceHash);
+  }
+  if (graphHashes.size !== 1) return { status: 'unavailable', reason: 'eligibility-source-mismatch' };
+  return { status: 'derived', originalSha256: declared.hash, pageNumber: entity.pageNumber, segment };
 }
 export async function verifyResolvedRights({ dir, source, rights }) {
   const host = sourceHost(rights?.url);

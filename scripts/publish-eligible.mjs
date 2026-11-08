@@ -6,7 +6,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { prepareReview } from './prepare-review.mjs';
 import { verifySourceReceipt } from './source-integrity.mjs';
-import { originalTextChars, reuseFailureCategory, verifyOriginalArtifact, verifyOriginalPassages, verifyResolvedRights } from './resolve-source-reuse.mjs';
+import { graphOriginalHash, legacyRightsEvidence, originalTextChars, reuseFailureCategory, verifyOriginalArtifact, verifyOriginalPassages, verifyResolvedRights } from './resolve-source-reuse.mjs';
 import { acquireOwnerLock, assertOwnerLock, releaseOwnerLock } from './owner-lock.mjs';
 import { assertPublicIds, INTAKE_PHI, payloadHash } from './curate.mjs';
 import { parseSourceEvidence } from './source-evidence.mjs';
@@ -128,9 +128,13 @@ async function accountingFor(dir) {
 async function embeddedOriginalHash(dir, slug) {
   try {
     const source = JSON.parse(await read(path.join(dir, `${slug}.jsonld`)));
-    const embedded = source['@graph']?.map((item) => typeof item.sourceQuote === 'string' ? item.sourceQuote.match(/^Original PDF SHA256: ([a-f0-9]{64})$/m)?.[1] : undefined).find(Boolean);
+    const declared = graphOriginalHash(source['@graph']);
+    if (declared.declared) {
+      if (!declared.hash) throw new Error('Original hash declaration is ambiguous');
+      return declared.hash;
+    }
     const sourceHash = source['@graph']?.[0]?.sourceHash;
-    return embedded || (/^[a-f0-9]{64}$/.test(sourceHash || '') ? sourceHash : '');
+    return /^[a-f0-9]{64}$/.test(sourceHash || '') ? sourceHash : '';
   } catch (error) { if (error.code === 'ENOENT') return undefined; throw error; }
 }
 async function originalLockIdentities(dir) {
@@ -180,7 +184,9 @@ async function reuseEligible(record, evidence, sourceHash, sources, source, dir)
   if (grants[record.policy]) {
     const permission = grants[record.policy];
     const segment = source['@graph']?.[rights?.segment];
-    const embedded = source['@graph'].map(item => typeof item.sourceQuote === 'string' ? item.sourceQuote.match(/^Original PDF SHA256: ([a-f0-9]{64})$/m)?.[1] : undefined).find(Boolean);
+    const declared = graphOriginalHash(source['@graph']);
+    if (declared.declared && !declared.hash) throw new PublicationIntegrityBlocked('eligibility-record-integrity', 'Original hash declaration is ambiguous');
+    const embedded = declared.declared ? declared.hash : undefined;
     const sourceHashCandidate = source['@graph']?.[0]?.sourceHash;
     const originalSha256 = rights?.originalSha256 || embedded || (/^[a-f0-9]{64}$/.test(sourceHashCandidate || '') ? sourceHashCandidate : '');
     if (!rights || typeof rights.url !== 'string' || typeof rights.quote !== 'string' || !sources.has(rights.url)
@@ -285,9 +291,10 @@ export async function publishedCharsForOriginal(inbox, { url, originalSha256 }, 
     const sourceText = await read(path.join(other, `${entry.name}.jsonld`));
     if (digest(sourceText) !== accounting.sourceHash) throw new Error('Immutable publication accounting source mismatch');
     const sourceGraph = JSON.parse(sourceText)['@graph'] || [];
-    const embedded = sourceGraph.map((item) => typeof item.sourceQuote === 'string' ? item.sourceQuote.match(/^Original PDF SHA256: ([a-f0-9]{64})$/m)?.[1] : undefined).find(Boolean);
+    const declared = graphOriginalHash(sourceGraph);
+    if (declared.declared && !declared.hash) throw new Error('Immutable publication accounting original mismatch');
     const sourceHash = sourceGraph[0]?.sourceHash;
-    const originalSha256 = embedded || sourceHash;
+    const originalSha256 = declared.declared ? declared.hash : sourceHash;
     if (!/^[a-f0-9]{64}$/.test(originalSha256 || '') || originalSha256 !== accounting.originalSha256
       || !sourceGraph.some((item) => item.sourceDocument?.['@id'] === accounting.url)) throw new Error('Immutable publication accounting original mismatch');
     const keys = [`sha256:${accounting.originalSha256}`, `url:${accounting.url}`];
@@ -380,9 +387,14 @@ export async function publishedCharsForOriginal(inbox, { url, originalSha256 }, 
         if (eligibility?.version !== 1 || eligibility.sourceHash !== record.sourceHash
           || !Array.isArray(eligibility.sourceUrls) || !eligibility.sourceUrls.includes(record.url)
           || eligibility.rightsEvidence?.url !== record.url
-          || eligibility.rightsEvidence?.originalSha256 !== record.hash
           || !['OPQ-partial-reproduction', 'INESSS-attribution', 'INESSS-noncommercial-attribution'].includes(eligibility.policy)) throw new Error('Legacy publication eligibility binding mismatch');
-        try { await verifyResolvedRights({ dir: record.other, source: record.source, rights: { ...eligibility.rightsEvidence, policy: eligibility.policy } }); }
+        // A legacy OPQ record may carry the original hash/page only in the receipt-bound source
+        // segment. Use the same strict derivation as the migration; present values always win.
+        const derived = eligibility.policy === 'OPQ-partial-reproduction' ? legacyRightsEvidence(record.source, eligibility.rightsEvidence) : { status: 'present' };
+        const originalSha256 = eligibility.rightsEvidence?.originalSha256 ?? (derived.status === 'derived' ? derived.originalSha256 : undefined);
+        const pageNumber = eligibility.rightsEvidence?.pageNumber ?? (derived.status === 'derived' ? derived.pageNumber : undefined);
+        if (originalSha256 !== record.hash) throw new Error('Legacy publication eligibility binding mismatch');
+        try { await verifyResolvedRights({ dir: record.other, source: record.source, rights: { ...eligibility.rightsEvidence, policy: eligibility.policy, originalSha256, pageNumber } }); }
         catch { throw new Error('Legacy publication rights no longer verify'); }
         if (!receipt) throw new Error('Legacy publication receipt missing');
         if (!record.historicalPayloadHashes?.includes(hash)) throw new Error('Legacy publication payload binding missing');
