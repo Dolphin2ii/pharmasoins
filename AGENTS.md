@@ -8,7 +8,7 @@
 
 ## Non-negotiable boundaries
 
-- Pharmacy services, credentials and graph scope must remain separate from `trac-marketing` and TRACaBot.
+- Pharmacy services and graph scope must remain separate from `trac-marketing` and TRACaBot. One explicit owner-authorized exception: DKG daemon access may use the existing shared node-operator token already used by the `tracabot` node. That is shared node administration, not per-graph authorization; the hardcoded `aipharmagent` graph is an application constraint, not server-enforced isolation. Do not reuse another project's application credentials, services or graph data, and never copy this token elsewhere.
 - Clinical graph ID stays `aipharmagent`: intake writes private WM; readers query SWM only. No fallback to drafts.
 - SWM is a source-backed discovery and retrieval layer, not a certification of clinical correctness. Automatic WM-to-SWM publication is authorized without prepublication human clinical review, provided all automated eligibility checks pass.
 - Automated publication requires validated structure, exact source support, complete provenance, duplicate/version handling, and existing privacy and source-reuse safeguards. A citation alone is insufficient. Unsupported, unresolved, privacy-blocked or reuse-blocked material stays in private WM.

@@ -11,6 +11,8 @@ Quebec pharmacy source intake, structured candidate extraction, and read-only sh
 
 Reader and owner tokens plus the writer hash live only in private `.env`. Never distribute owner/node credentials. This service uses bearer authentication, **not OAuth**; clients without bearer-header support cannot connect directly. The requested writer password is low-entropy: change it before wider exposure.
 
+Daemon access uses one explicit `DKG_API_TOKEN` from private `.env`; there is no generic `~/.dkg/auth.token` fallback. By owner authorization, that value is the existing node-operator token shared with the `tracabot` node. It is shared node administration, not a per-graph credential: the hardcoded `aipharmagent` graph is an application constraint, not server-enforced isolation. Anyone holding it can act as node operator, so it stays out of clients, logs and Git and is not copied elsewhere. The exception does not authorize reuse of TRACaBot services, configuration, application tokens or graph data.
+
 ## Development continuity
 
 Start with [AGENTS.md](AGENTS.md), [development memory](docs/dev-memory.md) and the [feature inventory](docs/features.md). Keep these curated local notes outside clinical intake; update them after meaningful work. No DKG development mirror or backup is configured by these files. The source repository is private; a private Git repository is not a backup of excluded private originals, patient data, credentials or runtime state.
