@@ -140,7 +140,9 @@ export async function verifyRecord({ inbox, slug, request }) {
     throw new LegacyBlocked(verificationCategory(error, 'original-verification-failed'), error.message);
   }
   const originalChars = await originalTextChars({ dir }).catch(() => { throw new LegacyBlocked('original-conversion-failed'); });
-  if (eligibility.originalChars !== undefined && eligibility.originalChars !== originalChars) throw new LegacyBlocked('eligibility-chars-mismatch');
+  // Stored sizes may exceed the deterministic measurement only through the retired per-chunk
+  // UTF-8 decoding (which could only inflate); a stored size below it is refused.
+  if (eligibility.originalChars !== undefined && eligibility.originalChars < originalChars) throw new LegacyBlocked('eligibility-chars-mismatch');
   const assets = names.filter(name => /^automated-[a-f0-9]{64}\.jsonld$/.test(name)).sort();
   if (!assets.length) throw new LegacyBlocked('published-asset-missing');
   const eligibilityHash = sha(eligibilityText);
@@ -174,7 +176,17 @@ export async function verifyRecord({ inbox, slug, request }) {
   try {
     const existing = JSON.parse((await readBounded(accountingPath, MAX_FILE)).toString('utf8'));
     accountingPresent = true;
-    if (JSON.stringify(existing) !== JSON.stringify(expectedAccounting)) throw new LegacyBlocked('accounting-conflict');
+    const sameKeys = JSON.stringify(Object.keys(existing).sort()) === JSON.stringify(Object.keys(expectedAccounting).sort());
+    const sameImmutable = existing.version === expectedAccounting.version
+      && existing.sourceHash === expectedAccounting.sourceHash
+      && existing.url === expectedAccounting.url
+      && existing.originalSha256 === expectedAccounting.originalSha256
+      && JSON.stringify(existing.historicalPayloadHashes) === JSON.stringify(expectedAccounting.historicalPayloadHashes);
+    // A stored size at or above the deterministic measurement is compatible (retired decoder
+    // inflation); below it is a conflict and is refused.
+    if (!sameKeys || !sameImmutable || !Number.isSafeInteger(existing.originalChars) || existing.originalChars < originalChars) {
+      throw new LegacyBlocked('accounting-conflict');
+    }
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }

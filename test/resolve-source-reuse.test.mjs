@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { resolveSourceReuse, verifyResolvedRights, ReuseAcquisitionError, reuseFailureCategory, pdfMetadataIssue } from '../scripts/resolve-source-reuse.mjs';
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+import { resolveSourceReuse, verifyResolvedRights, ReuseAcquisitionError, reuseFailureCategory, pdfMetadataIssue, originalTextChars, verifyOriginalArtifact, verifyOriginalPassages, decodeUtf8Chunks } from '../scripts/resolve-source-reuse.mjs';
 import { SOURCES } from '../scripts/opq-excerpts.mjs';
 const hash = value => createHash('sha256').update(value).digest('hex');
 async function fixture(t, url = SOURCES.delegation) {
@@ -195,4 +197,63 @@ test('binary digit noise in PDF streams does not count as patient data; real pag
   const patient = pdf(`${notice.replace('’', "'")}\nPatient: Tremblay`);
   other.source['@graph'][0].sourceHash = hash(patient); await other.save();
   await assert.rejects(resolveSourceReuse({ ...other, stage: true, fetchOriginal: async () => ({ url: SOURCES.delegation, bytes: patient, originalSha256: hash(patient) }) }), /privacy/);
+});
+
+
+test('chunked UTF-8 decoding is deterministic at every split position', () => {
+  const text = 'AéB — ‘x’ 漢字\f';
+  const bytes = Buffer.from(text, 'utf8');
+  assert.equal(decodeUtf8Chunks([bytes]), text);
+  for (let index = 1; index < bytes.length; index++) {
+    const decoded = decodeUtf8Chunks([bytes.subarray(0, index), bytes.subarray(index)]);
+    assert.equal(decoded, text, `split at byte ${index}`);
+    assert.equal(decoded.includes('\uFFFD'), false);
+  }
+  assert.equal(decodeUtf8Chunks(Array.from(bytes, (_, index) => bytes.subarray(index, index + 1))), text);
+});
+
+async function fakePdfTools(t) {
+  const bin = await fs.mkdtemp('/tmp/opencode/fake-pdftools-');
+  t.after(() => fs.rm(bin, { recursive: true, force: true }));
+  // Emit a multi-byte character split across two pipe writes; the retired per-chunk decoder
+  // would replace it with U+FFFD and change the measured length.
+  await fs.writeFile(path.join(bin, 'pdftotext'), `#!/bin/sh
+if [ "$1" = "-f" ]; then printf 'A\\303'; sleep 0.05; printf '\\251B'; else printf 'A\\303'; sleep 0.05; printf '\\251B\\f'; fi
+`, { mode: 0o755 });
+  await fs.writeFile(path.join(bin, 'pdfinfo'), `#!/bin/sh
+printf 'Pages: 1\\nEncrypted: no\\n'
+`, { mode: 0o755 });
+  return bin;
+}
+
+test('PDF measurement is deterministic across chunk boundaries and processes; stored sizes are upper bounds', async t => {
+  const bin = await fakePdfTools(t);
+  const dir = await fs.mkdtemp('/tmp/opencode/chunked-original-');
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const bytes = Buffer.from('%PDF-1.4 synthetic chunked fixture');
+  await fs.writeFile(path.join(dir, 'publication-original.pdf'), bytes);
+  const expected = Buffer.from('AéB\f', 'utf8').toString('utf8').length;
+  const before = process.env.PATH;
+  process.env.PATH = `${bin}:${before}`;
+  t.after(() => { process.env.PATH = before; });
+
+  assert.equal(await originalTextChars({ dir }), expected);
+  for (let index = 0; index < 5; index++) assert.equal(await originalTextChars({ dir }), expected);
+  assert.equal(await verifyOriginalArtifact({ dir, originalSha256: hash(bytes), originalChars: expected + 2 }), expected);
+  await assert.rejects(verifyOriginalArtifact({ dir, originalSha256: hash(bytes), originalChars: expected - 1 }), /size mismatch/);
+  await assert.rejects(verifyOriginalArtifact({ dir, originalSha256: hash('other'), originalChars: expected }), /identity or size mismatch/);
+
+  const rights = { url: 'https://www.opq.org/synthetic.pdf', originalSha256: hash(bytes) };
+  assert.equal(await verifyOriginalPassages({ dir, rights, passages: [{ sourceDocument: rights.url, sourceQuote: 'AéB', pageNumber: 1 }] }), 1);
+  await assert.rejects(verifyOriginalPassages({ dir, rights, passages: [{ sourceDocument: rights.url, sourceQuote: 'AéC', pageNumber: 1 }] }), /not supported/);
+
+  const moduleUrl = pathToFileURL(path.resolve('scripts/resolve-source-reuse.mjs')).href;
+  const code = `import { originalTextChars } from ${JSON.stringify(moduleUrl)}; console.log(await originalTextChars({ dir: ${JSON.stringify(dir)} }));`;
+  const lengths = [];
+  for (let index = 0; index < 5; index++) {
+    const child = spawnSync(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, PATH: `${bin}:${before}` }, encoding: 'utf8' });
+    assert.equal(child.status, 0, child.stderr.slice(0, 200));
+    lengths.push(Number(child.stdout.trim()));
+  }
+  assert.deepEqual([...new Set(lengths)], [expected], 'cross-process measurement is identical');
 });

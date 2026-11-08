@@ -63,6 +63,22 @@ test('expected source refusals degrade stages without turning them into pipeline
   assert.equal(foundationExitFailure(report), true, 'unclassified prepare failure remains a hard stage failure');
 });
 
+test('a known legacy publication attention block does not fail the loop', async t => {
+  const root = await fs.mkdtemp('/tmp/opencode/foundation-');
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const report = await foundationLoop({ root, run: async (script) => {
+    if (script === 'collect.mjs') return { ok: true, data: { status: 'completed' } };
+    if (script === 'review-queue.mjs') return { ok: true, data: [{ status: 'review-needed', slug: 'synthetic', candidates: 1 }] };
+    if (script === 'publish-eligible.mjs') return { ok: true, data: { status: 'blocked', integrity: true, category: 'publication-accounting-missing' } };
+    return { ok: true, data: {} };
+  } });
+  const publish = report.stages.find(stage => stage.name === 'publish-eligible');
+  assert.equal(publish.ok, true);
+  assert.equal(publish.data.status, 'blocked');
+  assert.equal(publish.data.integrity, true);
+  assert.equal(foundationExitFailure(report), false, 'known legacy attention is not an operational failure');
+});
+
 test('integrity and unknown resolver failures stay critical; acquisition refusals degrade', async t => {
   const cases = [
     ['receipt-integrity', undefined], ['state-unsafe', undefined], ['original-verification-failed', undefined], ['original-inspection-failed', undefined],

@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
-import { publishEligible, publishEligibleBatch } from '../scripts/publish-eligible.mjs';
+import { publishEligible, publishEligibleBatch, publishedCharsForOriginal } from '../scripts/publish-eligible.mjs';
 import { prepareReview } from '../scripts/prepare-review.mjs';
 import { originalTextChars } from '../scripts/resolve-source-reuse.mjs';
 import { acquireOwnerLock, releaseOwnerLock } from '../scripts/owner-lock.mjs';
@@ -744,7 +744,12 @@ test('historical accounting rejects tampered assets and missing immutable record
   const missing = await transitiveBudgetFixtures(t);
   assert.equal((await publishEligible({ ...missing.a, slug: 'one', dryRun: false })).status, 'published');
   await fs.unlink(path.join(missing.a.dir, 'publication-accounting.json'));
-  await assert.rejects(publishEligible({ ...missing.c, slug: 'three', dryRun: false }), /Immutable publication accounting missing/);
+  const before = missing.c.calls.length;
+  const blocked = await publishEligible({ ...missing.c, slug: 'three', dryRun: false });
+  assert.equal(blocked.status, 'blocked');
+  assert.equal(blocked.integrity, true);
+  assert.equal(blocked.category, 'publication-accounting-missing');
+  assert.equal(missing.c.calls.slice(before).filter(({ route }) => route !== '/api/query').length, 0, 'no remote mutation');
 });
 
 test('transitive hash/URL aliases share one bounded budget component in parallel', async t => {
@@ -801,11 +806,107 @@ test('deleting accounting plus eligibility cannot erase a published or unpublish
   const published = await transitiveBudgetFixtures(t);
   assert.equal((await publishEligible({ ...published.a, slug: 'one', dryRun: false })).status, 'published');
   for (const name of ['publication-accounting.json', 'publication-eligibility.json']) await fs.unlink(path.join(published.a.dir, name));
-  await assert.rejects(() => publishEligible({ ...published.c, slug: 'three', dryRun: false }), /Immutable publication accounting missing/);
+  const blockedPublished = await publishEligible({ ...published.c, slug: 'three', dryRun: false });
+  assert.equal(blockedPublished.status, 'blocked');
+  assert.equal(blockedPublished.integrity, true);
+  assert.equal(blockedPublished.category, 'publication-accounting-missing');
 
   const unpublished = await transitiveBudgetFixtures(t);
   for (const name of ['publication-accounting.json', 'publication-eligibility.json']) await fs.unlink(path.join(unpublished.bridge.dir, name));
-  await assert.rejects(() => publishEligible({ ...unpublished.c, slug: 'three', dryRun: false }), /Immutable publication accounting missing/);
+  const blockedUnpublished = await publishEligible({ ...unpublished.c, slug: 'three', dryRun: false });
+  assert.equal(blockedUnpublished.status, 'blocked');
+  assert.equal(blockedUnpublished.integrity, true);
+  assert.equal(blockedUnpublished.category, 'publication-accounting-missing');
+});
+
+test('a historical stored size that is an upper bound still binds new payloads and never raises the cap', async t => {
+  const { c } = await transitiveBudgetFixtures(t);
+  const accountingPath = path.join(c.dir, 'publication-accounting.json');
+  const eligibilityPath = path.join(c.dir, 'publication-eligibility.json');
+  const accounting = JSON.parse(await fs.readFile(accountingPath));
+  const eligibility = JSON.parse(await fs.readFile(eligibilityPath));
+  accounting.originalChars += 2;
+  eligibility.originalChars += 2;
+  await fs.writeFile(accountingPath, JSON.stringify(accounting));
+  await fs.writeFile(eligibilityPath, JSON.stringify(eligibility));
+  const published = await publishEligible({ ...c, slug: 'three', dryRun: false });
+  assert.equal(published.status, 'published');
+  const asset = JSON.parse(await fs.readFile(path.join(c.dir, `${published.assetName}.jsonld`)));
+  assert.equal(asset['@graph'][0].reuseOriginalChars, accounting.originalChars, 'payload binds the immutable accounting value');
+  assert.equal((await publishEligible({ ...c, slug: 'three', dryRun: false })).status, 'reused');
+});
+
+test('present accounting identity, size or schema mismatch is hard while a genuine missing sidecar is attention', async t => {
+  const run = (inbox, args) => spawnSync(process.execPath, ['scripts/publish-eligible.mjs', ...args], {
+    cwd: path.resolve('.'), env: { ...process.env, AIPHARM_INBOX: inbox }, encoding: 'utf8',
+  });
+  for (const [name, mutate] of [
+    ['sourceHash', (accounting) => { accounting.sourceHash = '0'.repeat(64); }],
+    ['size', (accounting) => { accounting.originalChars -= 1; }],
+    ['schema', (accounting) => { delete accounting.url; }],
+  ]) {
+    const f = await fixture(t);
+    const accountingPath = path.join(f.dir, 'publication-accounting.json');
+    const accounting = JSON.parse(await fs.readFile(accountingPath));
+    mutate(accounting);
+    await fs.writeFile(accountingPath, JSON.stringify(accounting));
+    const single = run(f.inbox, ['--slug', 'source']);
+    assert.equal(single.status, 1, name);
+    const payload = JSON.parse(single.stdout);
+    assert.equal(payload.status, 'failed', name);
+    assert.equal(payload.category, 'publication-accounting-mismatch', name);
+    const batch = run(f.inbox, ['--batch', '--max=1']);
+    assert.equal(batch.status, 1, name);
+    const cursorPath = path.join(f.inbox, 'publication-cursor.json');
+    let cursor = JSON.parse(await fs.readFile(cursorPath));
+    assert.equal(cursor.deferrals.source.hard, true, name);
+    assert.equal(cursor.deferrals.source.category, 'publication-accounting-mismatch', name);
+    // A later genuine-missing soft block cannot downgrade the persisted hard deferral.
+    await fs.unlink(accountingPath);
+    cursor.deferrals.source.until = Date.now() - 1;
+    await fs.writeFile(cursorPath, JSON.stringify(cursor));
+    const retry = run(f.inbox, ['--batch', '--max=1']);
+    assert.equal(retry.status, 1, `${name} retention`);
+    cursor = JSON.parse(await fs.readFile(cursorPath));
+    assert.equal(cursor.deferrals.source.hard, true, `${name} retention`);
+    assert.equal(cursor.deferrals.source.category, 'publication-accounting-mismatch', `${name} retention`);
+  }
+  // A present eligibility size below the deterministic measurement is also hard.
+  const f = await fixture(t);
+  const eligibilityPath = path.join(f.dir, 'publication-eligibility.json');
+  const eligibility = JSON.parse(await fs.readFile(eligibilityPath));
+  eligibility.originalChars -= 1;
+  await fs.writeFile(eligibilityPath, JSON.stringify(eligibility));
+  const single = run(f.inbox, ['--slug', 'source']);
+  assert.equal(single.status, 1);
+  assert.equal(JSON.parse(single.stdout).category, 'publication-accounting-mismatch');
+});
+
+test('the known residual accounting block is attention while a present mismatch stays critical', async t => {
+  const { a } = await transitiveBudgetFixtures(t);
+  assert.equal((await publishEligible({ ...a, slug: 'one', dryRun: false })).status, 'published');
+  await fs.unlink(path.join(a.dir, 'publication-accounting.json'));
+  const cli = (inbox, slug) => spawnSync(process.execPath, ['scripts/publish-eligible.mjs', '--slug', slug], {
+    cwd: path.resolve('.'), env: { ...process.env, AIPHARM_INBOX: inbox }, encoding: 'utf8',
+  });
+  let result = cli(a.inbox, 'three');
+  assert.equal(result.status, 0);
+  const attention = JSON.parse(result.stdout);
+  assert.equal(attention.status, 'blocked');
+  assert.equal(attention.integrity, true);
+  assert.equal(attention.category, 'publication-accounting-missing');
+
+  // A present but mismatched accounting on another record is still a hard failure, not attention.
+  const broken = await transitiveBudgetFixtures(t);
+  const accountingPath = path.join(broken.a.dir, 'publication-accounting.json');
+  const accounting = JSON.parse(await fs.readFile(accountingPath));
+  accounting.sourceHash = '0'.repeat(64);
+  await fs.writeFile(accountingPath, JSON.stringify(accounting));
+  result = cli(broken.a.inbox, 'three');
+  assert.equal(result.status, 1);
+  const hard = JSON.parse(result.stdout);
+  assert.equal(hard.status, 'failed');
+  assert.equal(hard.category, 'publication-accounting-mismatch');
 });
 
 test('an edited historical size cannot buy excerpt space; the original artifact is re-measured', async t => {
@@ -820,8 +921,17 @@ test('an edited historical size cannot buy excerpt space; the original artifact 
   const raw = JSON.stringify(tiny.source);
   await fs.writeFile(path.join(tiny.dir, 'tiny.jsonld'), raw);
   await fs.writeFile(path.join(tiny.dir, 'intake.receipt.json'), JSON.stringify({ contextGraphId: 'aipharmagent', slug: 'tiny', payloadHash: hash(raw), status: 'written', layer: 'working-memory', shared: false }));
-  await fs.writeFile(path.join(tiny.dir, 'publication-accounting.json'), JSON.stringify({ version: 1, sourceHash: hash(raw), url: 'https://www.opq.org/endpoint-two.pdf', originalSha256: hash(original), originalChars: 1000 }));
-  await assert.rejects(publishEligible({ ...c, slug: 'three', dryRun: false }), /Original artifact size mismatch/);
+  const accountingPath = path.join(tiny.dir, 'publication-accounting.json');
+  await fs.writeFile(accountingPath, JSON.stringify({ version: 1, sourceHash: hash(raw), url: 'https://www.opq.org/endpoint-two.pdf', originalSha256: hash(original), originalChars: 1000 }));
+  const measuredChars = await originalTextChars({ dir: tiny.dir });
+  assert.ok(measuredChars < 1000, 'fixture claim is inflated');
+  const args = { url: 'https://www.opq.org/endpoint-two.pdf', originalSha256: hash(original) };
+  const none = { currentDir: path.join(a.inbox, 'none'), currentAsset: 'none', currentHash: 'none' };
+  const budget = await publishedCharsForOriginal(a.inbox, args, none, c.request);
+  assert.equal(budget.used, 55, 'existing component spend still counts');
+  assert.equal(budget.limit, Math.floor(measuredChars / 4), 'the stored claim buys no excerpt cap');
+  await fs.writeFile(accountingPath, JSON.stringify({ version: 1, sourceHash: hash(raw), url: 'https://www.opq.org/endpoint-two.pdf', originalSha256: hash(original), originalChars: measuredChars - 1 }));
+  await assert.rejects(publishedCharsForOriginal(a.inbox, args, none, c.request), /Original artifact size mismatch/);
 });
 
 test('ordinary never-resolved intake is skipped by the budget scan', async t => {

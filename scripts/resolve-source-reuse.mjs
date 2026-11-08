@@ -61,6 +61,12 @@ export function reuseFailureCategory(error) {
   if (/slug required|slug/i.test(text)) return 'invalid-input';
   return 'unexpected-reuse-error';
 }
+// Decode the complete child output once. Decoding each pipe chunk separately corrupts a
+// multi-byte UTF-8 character split across a chunk boundary and made the measured size nondeterministic.
+export function decodeUtf8Chunks(chunks) {
+  return Buffer.concat(chunks).toString('utf8');
+}
+
 async function read(file, limit = MAX) {
   const handle = await fs.open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
@@ -127,10 +133,10 @@ async function pdfInfo(bytes) {
     await fs.writeFile(file, bytes, { mode: 0o600 });
     const info = await new Promise((resolve, reject) => {
       const child = spawn('pdfinfo', [file], { timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'] });
-      let text = '', size = 0;
-      child.stdout.on('data', chunk => { size += chunk.length; if (size > 256 * 1024) child.kill(); else text += chunk.toString('utf8'); });
+      const chunks = []; let size = 0;
+      child.stdout.on('data', chunk => { size += chunk.length; if (size > 256 * 1024) child.kill(); else chunks.push(chunk); });
       child.on('error', reject);
-      child.on('close', code => code === 0 && size <= 256 * 1024 ? resolve(text) : reject(new Error('Bounded PDF inspection failed')));
+      child.on('close', code => code === 0 && size <= 256 * 1024 ? resolve(decodeUtf8Chunks(chunks)) : reject(new Error('Bounded PDF inspection failed')));
     });
     const issue = pdfMetadataIssue(info);
     if (issue === 'invalid') throw new Error('Original PDF page metadata invalid');
@@ -148,10 +154,10 @@ async function extract(bytes, page) {
     await fs.writeFile(file, bytes, { mode: 0o600 });
     return await new Promise((resolve, reject) => {
       const child = spawn('pdftotext', ['-f', String(page), '-l', String(page), '-layout', '-enc', 'UTF-8', file, '-'], { timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'] });
-      let text = '', size = 0;
-      child.stdout.on('data', chunk => { size += chunk.length; if (size > 256 * 1024) child.kill(); else text += chunk.toString('utf8'); });
+      const chunks = []; let size = 0;
+      child.stdout.on('data', chunk => { size += chunk.length; if (size > 256 * 1024) child.kill(); else chunks.push(chunk); });
       child.on('error', reject);
-      child.on('close', code => code === 0 && size <= 256 * 1024 ? resolve(text) : reject(new Error('Bounded rights conversion failed')));
+      child.on('close', code => code === 0 && size <= 256 * 1024 ? resolve(decodeUtf8Chunks(chunks)) : reject(new Error('Bounded rights conversion failed')));
     });
   } finally { await fs.rm(temp, { recursive: true, force: true }); }
 }
@@ -163,10 +169,10 @@ async function documentText(bytes) {
     return await new Promise((resolve, reject) => {
       // Whole-document text is only measured for the cumulative excerpt budget; no content is retained.
       const child = spawn('pdftotext', ['-layout', '-enc', 'UTF-8', file, '-'], { timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'] });
-      let text = '', size = 0;
-      child.stdout.on('data', chunk => { size += chunk.length; if (size > 4 * 1024 * 1024) child.kill(); else text += chunk.toString('utf8'); });
+      const chunks = []; let size = 0;
+      child.stdout.on('data', chunk => { size += chunk.length; if (size > 4 * 1024 * 1024) child.kill(); else chunks.push(chunk); });
       child.on('error', reject);
-      child.on('close', code => code === 0 && size <= 4 * 1024 * 1024 ? resolve(text) : reject(new Error('Bounded whole-document conversion failed')));
+      child.on('close', code => code === 0 && size <= 4 * 1024 * 1024 ? resolve(decodeUtf8Chunks(chunks)) : reject(new Error('Bounded whole-document conversion failed')));
     });
   } finally { await fs.rm(temp, { recursive: true, force: true }); }
 }
@@ -180,7 +186,10 @@ export async function verifyOriginalArtifact({ dir, originalSha256, originalChar
   if (bytes.subarray(0, 5).toString() !== '%PDF-' || hash(bytes) !== originalSha256
     || !Number.isSafeInteger(originalChars) || originalChars < 1) throw new Error('Original artifact identity or size mismatch');
   const measured = (await documentText(bytes)).length;
-  if (measured !== originalChars) throw new Error('Original artifact size mismatch');
+  // The artifact hash above is the exact identity. A stored size may exceed the deterministic
+  // measurement only because the historical decoder inflated multi-byte characters; a stored size
+  // below the measurement is never accepted. Callers use the returned measurement for caps.
+  if (measured > originalChars) throw new Error('Original artifact size mismatch');
   return measured;
 }
 export async function verifyOriginalPassages({ dir, rights, passages }) {

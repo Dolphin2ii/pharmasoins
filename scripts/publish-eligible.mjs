@@ -49,7 +49,7 @@ const NONHARD_COMPAT = new Set([...Object.keys(BLOCK_ACTIONS), ...SOFT_INTEGRITY
 function integrityCategory(message) {
   const text = String(message || '');
   if (/Immutable publication accounting missing|accounting is missing or does not match|No verified publication accounting component/i.test(text)) return 'publication-accounting-missing';
-  if (/Immutable publication accounting (?:source|original) mismatch/i.test(text)) return 'publication-accounting-mismatch';
+  if (/Immutable publication accounting (?:source|original) mismatch|Invalid immutable publication accounting/i.test(text)) return 'publication-accounting-mismatch';
   if (/Committed publication receipt/i.test(text)) return 'publication-receipt-mismatch';
   if (/Historical publication (?:payload hash|accounting binding)/i.test(text)) return 'historical-payload-mismatch';
   if (/Publication inputs changed|Source changed/i.test(text)) return 'publication-state-changed';
@@ -146,7 +146,11 @@ async function originalLockIdentities(dir) {
     if (typeof originalSha256 === 'string' && /^[a-f0-9]{64}$/.test(originalSha256)) identities.push(`sha256:${originalSha256}`);
     if (typeof record?.rightsEvidence?.url === 'string') identities.push(`url:${record.rightsEvidence.url}`);
     return identities;
-  } catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    // A present but invalid/unsafe accounting record is a hard integrity failure, not missing.
+    throw new PublicationIntegrityError('publication-accounting-mismatch', 'Immutable publication accounting is invalid');
+  }
 }
 function publicOriginal(value) {
   assertPublicIds({ sourceDocument: value }, 'eligibility');
@@ -205,12 +209,28 @@ async function reuseEligible(record, evidence, sourceHash, sources, source, dir)
       throw new PublicationIntegrityError(hard, 'Independent original artifact and permission required for publication');
     }
     const measured = await originalTextChars({ dir });
-    // Always use a measured finite budget; a forged or omitted value cannot buy extra excerpt space.
-    if (record.originalChars !== undefined && measured !== record.originalChars) throw new PublicationIntegrityBlocked('publication-accounting-mismatch', 'Original size mismatch');
-    const accounting = await accountingFor(dir);
-    if (!accounting || accounting.sourceHash !== sourceHash || accounting.originalSha256 !== originalSha256
-      || accounting.url !== rights.url || accounting.originalChars !== measured) throw new PublicationIntegrityBlocked('publication-accounting-missing', 'Immutable publication accounting is missing or does not match the verified original');
-    record.originalChars = measured;
+    // Always use the deterministic measurement; a forged/omitted stored value cannot buy extra
+    // excerpt space. The stored size is an upper bound only (the historical decoder could inflate
+    // multi-byte characters); a present stored size below the measurement is a hard mismatch.
+    if (record.originalChars !== undefined && measured > record.originalChars) {
+      throw new PublicationIntegrityError('publication-accounting-mismatch', 'Original size mismatch');
+    }
+    let accounting;
+    try { accounting = await accountingFor(dir); }
+    catch { throw new PublicationIntegrityError('publication-accounting-mismatch', 'Immutable publication accounting is invalid'); }
+    if (!accounting) {
+      // Genuine ENOENT: the known legacy missing sidecar stays private attention.
+      throw new PublicationIntegrityBlocked('publication-accounting-missing', 'Immutable publication accounting is missing; legacy source stays private');
+    }
+    if (accounting.sourceHash !== sourceHash || accounting.originalSha256 !== originalSha256
+      || accounting.url !== rights.url || measured > accounting.originalChars) {
+      // A present sidecar with a different identity or an under-measured size is a hard mismatch.
+      throw new PublicationIntegrityError('publication-accounting-mismatch', 'Immutable publication accounting does not match the verified original');
+    }
+    // The payload's binding field must equal the immutable accounting value written at resolution
+    // (a pre-fix upper bound for historical folders); the cap above and downstream use the
+    // deterministic measurement, never this stored value.
+    record.originalChars = accounting.originalChars;
     return { hash: verified, rights: { ...rights, policy: record.policy, originalSha256, pageNumber } };
   }
   throw new EligibilityBlocked('Unknown public reuse policy; only exact source-contained OPQ or INESSS grants are currently supported', 'unknown-policy');
@@ -409,9 +429,9 @@ export async function publishedCharsForOriginal(inbox, { url, originalSha256 }, 
   let total = 0, minChars = null, currentLocal = false, currentReceipt = false;
   const seen = new Set();
   for (const record of component) {
-    minChars = minChars === null ? record.chars : Math.min(minChars, record.chars);
-    // The stored size is only a claim: re-measure every component member's staged original.
-    await verifyOriginalArtifact({ dir: record.other, originalSha256: record.hash, originalChars: record.chars });
+    // The stored size is only an upper-bound claim: the cap uses the deterministic measurement.
+    const measured = await verifyOriginalArtifact({ dir: record.other, originalSha256: record.hash, originalChars: record.chars });
+    minChars = minChars === null ? measured : Math.min(minChars, measured);
     for (const payload of record.payloads) {
       if (record.other === currentDir && payload.name === currentAsset && payload.hash === currentHash) {
         // The prospective payload itself is not new spend; whether it may proceed over budget
@@ -517,6 +537,11 @@ async function regenerate(inbox, slug, dir, { candidateIndexes, maxCandidates, r
         budget = await publishedCharsForOriginal(inbox, { ...record.rightsEvidence, originalSha256: originalHash }, { currentDir: dir, currentAsset, currentHash: payloadHash(payload) }, request, { verifyRemote });
       } catch (error) {
         if (error instanceof EligibilityBlocked) throw error;
+        // The known residual legacy-accounting gap on some other record is attention, not an
+        // operational failure; a present/mismatched accounting or payload stays a hard error.
+        if (error?.message === 'Immutable publication accounting missing; legacy source stays private') {
+          throw new PublicationIntegrityBlocked('publication-accounting-missing', error.message);
+        }
         const category = integrityCategory(error?.message);
         throw new PublicationIntegrityError(category, error?.message);
       }

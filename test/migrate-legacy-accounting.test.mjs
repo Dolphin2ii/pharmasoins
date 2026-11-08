@@ -57,6 +57,7 @@ async function record(t, inbox, slug = 'legacy-source', variant = '') {
   if (variant === 'wrong-quote') eligibility.rightsEvidence.quote = 'Different synthetic permission.';
   if (variant === 'wrong-page') eligibility.rightsEvidence.pageNumber = 2;
   if (variant === 'wrong-chars') eligibility.originalChars += 1;
+  if (variant === 'wrong-chars-low') eligibility.originalChars -= 1;
   const eligibilityText = JSON.stringify(eligibility);
   if (variant === 'truncated') await fs.writeFile(path.join(dir, 'publication-eligibility.json'), 'x'.repeat(256 * 1024 + 1));
   else await fs.writeFile(path.join(dir, 'publication-eligibility.json'), eligibilityText);
@@ -156,7 +157,7 @@ test('unverifiable legacy records stay blocked by category', async t => {
     ['missing-original', 'original-artifact-missing'],
     ['wrong-quote', 'permission-unverified'],
     ['wrong-page', 'rights-page-out-of-bounds'],
-    ['wrong-chars', 'eligibility-chars-mismatch'],
+    ['wrong-chars-low', 'eligibility-chars-mismatch'],
     ['receipt-mismatch', 'receipt-mismatch'],
     ['swm-absent', 'swm-absent'],
     ['swm-mismatch', 'swm-mismatch'],
@@ -170,6 +171,13 @@ test('unverifiable legacy records stay blocked by category', async t => {
     assert.equal(plan.eligible, 0, variant);
     assert.deepEqual(plan.blockedRecords.map(item => item.category), [category], variant);
   }
+  // The retired decoder could only inflate a stored size. An inflated legacy value is eligible and
+  // the plan records the deterministic measurement; the cap never uses the stored value.
+  const inbox = await temporary(t);
+  const inflated = await record(t, inbox, 'legacy-source', 'wrong-chars');
+  const plan = await planLegacyAccounting({ inbox, request: inflated.request });
+  assert.equal(plan.eligible, 1);
+  assert.equal(plan.records[0].originalChars, await originalTextChars({ dir: inflated.dir }));
 });
 
 test('copy-prohibited originals remain blocked', async t => {
@@ -202,6 +210,33 @@ test('apply is write-once, idempotent, leaves remote state untouched, and is man
   assert.equal(rolledBack.eligible, 1, 'owner-directed removal of the newly created sidecar restores the pre-migration plan');
 });
 
+test('an already-migrated sidecar with a larger historical stored size stays idempotent and is not rewritten', async t => {
+  const inbox = await temporary(t);
+  const backup = await temporary(t);
+  const f = await record(t, inbox);
+  await applyLegacyAccounting({ inbox, request: f.request, backupRoot: backup });
+  const accountingPath = path.join(f.dir, 'publication-accounting.json');
+  const accounting = JSON.parse(await fs.readFile(accountingPath, 'utf8'));
+  accounting.originalChars += 2;
+  const tampered = `${JSON.stringify(accounting, null, 2)}\n`;
+  await fs.writeFile(accountingPath, tampered);
+  const plan = await planLegacyAccounting({ inbox, request: f.request });
+  assert.equal(plan.alreadyMigrated, 1);
+  assert.equal(plan.blocked, 0);
+  const again = await applyLegacyAccounting({ inbox, request: f.request, backupRoot: backup });
+  assert.equal(again.applied, 0);
+  assert.equal(await fs.readFile(accountingPath, 'utf8'), tampered, 'existing sidecar is never rewritten');
+  const measured = await originalTextChars({ dir: f.dir });
+  const budget = await publishedCharsForOriginal(inbox, { url: f.url, originalSha256: f.eligibility.rightsEvidence.originalSha256 },
+    { currentDir: path.join(inbox, 'not-this-source'), currentAsset: 'none', currentHash: 'none' }, f.request);
+  assert.equal(budget.limit, Math.floor(measured / 4), 'cap uses the deterministic measurement');
+  accounting.originalChars -= 3; // below the measurement
+  await fs.writeFile(accountingPath, JSON.stringify(accounting));
+  const lowered = await planLegacyAccounting({ inbox, request: f.request });
+  assert.equal(lowered.alreadyMigrated, 0);
+  assert.deepEqual(lowered.blockedRecords.map(item => item.category), ['accounting-conflict']);
+});
+
 test('applied legacy accounting is accepted by the actual budget reader only while independent provenance verifies', async t => {
   const inbox = await temporary(t);
   const backup = await temporary(t);
@@ -222,10 +257,16 @@ test('applied legacy accounting is accepted by the actual budget reader only whi
 
   const accountingPath = path.join(f.dir, 'publication-accounting.json');
   const accounting = JSON.parse(await fs.readFile(accountingPath, 'utf8'));
+  const base = await budget();
   accounting.originalChars += 1;
   await fs.writeFile(accountingPath, JSON.stringify(accounting));
+  const inflated = await budget();
+  assert.equal(inflated.used, base.used, 'inflated stored size adds no spend');
+  assert.equal(inflated.limit, base.limit, 'inflated stored size adds no cap');
+  accounting.originalChars -= 2; // now below the deterministic measurement
+  await fs.writeFile(accountingPath, JSON.stringify(accounting));
   await assert.rejects(budget(), /Original artifact size mismatch|accounting/);
-  await fs.writeFile(accountingPath, `${JSON.stringify({ ...accounting, originalChars: accounting.originalChars - 1 }, null, 2)}\n`);
+  await fs.writeFile(accountingPath, `${JSON.stringify({ ...accounting, originalChars: accounting.originalChars + 1 }, null, 2)}\n`);
 
   const residual = path.join(inbox, 'legacy-residual');
   await fs.mkdir(residual);
