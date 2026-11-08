@@ -48,9 +48,12 @@ async function loadStatus() {
     };
     document.getElementById('base-version').textContent = number(data.sourceVersion) ? `Version ${format(data.sourceVersion)}` : 'Non disponible';
     const pipeline = data.pipeline;
-    if (['completed', 'degraded'].includes(pipeline?.status) && number(pipeline.totalStages) && number(pipeline.degradedStages) && pipeline.degradedStages <= pipeline.totalStages) {
-      document.getElementById('pipeline-date').textContent = `${dateText(pipeline.lastCompletedAt)} · heure du Québec`;
-      document.getElementById('pipeline-stages').textContent = `${format(pipeline.degradedStages)} / ${format(pipeline.totalStages)}`;
+    if (['completed', 'degraded', 'failed'].includes(pipeline?.status) && number(pipeline.totalStages)
+      && number(pipeline.criticalStages) && number(pipeline.degradedStages)
+      && pipeline.criticalStages + pipeline.degradedStages <= pipeline.totalStages) {
+      const label = pipeline.status === 'failed' ? 'Cycle en échec' : pipeline.status === 'degraded' ? 'Cycle dégradé' : 'Cycle terminé';
+      document.getElementById('pipeline-date').textContent = `${label} · ${dateText(pipeline.lastCompletedAt)} · heure du Québec`;
+      document.getElementById('pipeline-stages').textContent = `${format(pipeline.criticalStages)} échecs · ${format(pipeline.degradedStages)} dégradées / ${format(pipeline.totalStages)}`;
     }
     const coverage = data.reviewedCoverage;
     if (coverage?.status === 'reported' && number(coverage.total) && number(coverage.unknown) && coverage.unknown <= coverage.total) {

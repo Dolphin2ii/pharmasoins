@@ -22,7 +22,7 @@ export async function publicStatus({ root = ROOT, inbox = process.env.AIPHARM_IN
   };
   result.sourceVersion = count(coverage.version) ? coverage.version : null;
   const requirements = coverage.topics.flatMap(topic => topic.requirements || []);
-  result.pipeline = { status: 'unavailable', lastCompletedAt: null, degradedStages: null, totalStages: null };
+  result.pipeline = { status: 'unavailable', lastCompletedAt: null, criticalStages: null, degradedStages: null, totalStages: null };
   result.reviewedCoverage = { status: 'unavailable', total: requirements.length, unknown: requirements.length, reviewed: 0 };
   result.publicationInventory = { status: 'unavailable', automaticallyCuratedCount: 0, automaticallyCuratedRequirements: 0, humanReviewedCount: 0,
     humanVerification: 'not-human-verified', clinicalReady: false, remoteReadbackVerified: false };
@@ -66,10 +66,14 @@ export async function publicStatus({ root = ROOT, inbox = process.env.AIPHARM_IN
     }
   }
   const loop = await optionalJSON(path.join(root, 'data/discovery/last-loop.json'));
-  if (loop?.dryRun === false && timestamp(loop.finishedAt) && Array.isArray(loop.stages) && loop.stages.length > 0 && loop.stages.length <= 100
+  // The 8 MiB optionalJSON read bound is the hard data limit; no arbitrary stage-count cap.
+  // Critical stages are the ones that made the loop exit 1 (!ok without an expected degraded mark).
+  if (loop?.dryRun === false && timestamp(loop.finishedAt) && Array.isArray(loop.stages) && loop.stages.length > 0
     && loop.stages.every(stage => stage && typeof stage.ok === 'boolean')) {
-    const degraded = loop.stages.filter(stage => !stage.ok || stage.degraded === true).length;
-    result.pipeline = { status: degraded ? 'degraded' : 'completed', lastCompletedAt: timestamp(loop.finishedAt), degradedStages: degraded, totalStages: loop.stages.length };
+    const critical = loop.stages.filter(stage => !stage.ok && stage.degraded !== true).length;
+    const degraded = loop.stages.filter(stage => stage.degraded === true).length;
+    result.pipeline = { status: critical ? 'failed' : degraded ? 'degraded' : 'completed', lastCompletedAt: timestamp(loop.finishedAt),
+      criticalStages: critical, degradedStages: degraded, totalStages: loop.stages.length };
   }
   const report = await optionalJSON(path.join(root, 'data/discovery/report.json'));
   if (report?.version === 1 && report.layer === 'working-memory' && report.shared === false && report.clinicalApproval === false) {

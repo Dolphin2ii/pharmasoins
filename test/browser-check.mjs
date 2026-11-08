@@ -8,7 +8,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=
 let statusMode = 'ok';
 let writerMode = 'success';
 let writerCalls = 0;
-const status = (overrides = {}) => ({ officialDocuments: 42, sourceSegments: 221, candidateCount: 42, proposals: 5, sharedClinicalReady: false, updatedAt: '2026-11-07T12:00:00.000Z', sourceVersion: 12, pipeline: { status: 'degraded', lastCompletedAt: '2026-11-07T11:00:00.000Z', degradedStages: 1, totalStages: 4 }, reviewedCoverage: { status: 'reported', total: 31, unknown: 31, reviewed: 0 }, independentSourceNeeds: 1, ...overrides });
+const status = (overrides = {}) => ({ officialDocuments: 42, sourceSegments: 221, candidateCount: 42, proposals: 5, sharedClinicalReady: false, updatedAt: '2026-11-07T12:00:00.000Z', sourceVersion: 12, pipeline: { status: 'failed', lastCompletedAt: '2026-11-07T11:00:00.000Z', criticalStages: 2, degradedStages: 1, totalStages: 6 }, reviewedCoverage: { status: 'reported', total: 31, unknown: 31, reviewed: 0 }, independentSourceNeeds: 1, ...overrides });
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://127.0.0.1');
@@ -60,6 +60,8 @@ for (const width of [1440, 390, 320]) {
     check(`${route} ${width}px same-origin only`, requests.every((value) => value.startsWith(base) || value.startsWith('data:')), requests.filter((value) => !value.startsWith(base)).join(','));
     if (route === '/') {
       check(`home ${width}px status displayed`, (await page.locator('#count-documents').textContent()) === '42');
+      check(`home ${width}px pipeline critical/degraded aggregate`, (await page.locator('#pipeline-stages').textContent()) === '2 échecs · 1 dégradées / 6');
+      check(`home ${width}px pipeline failed status`, (await page.locator('#pipeline-date').textContent()).includes('Cycle en échec'));
       check(`home ${width}px clinical non-claim`, (await page.locator('#status-message').textContent()).includes('ne démontre pas'));
     }
     if (route === '/patient-demo.html') check(`demo ${width}px no storage`, metrics.storage === 0);

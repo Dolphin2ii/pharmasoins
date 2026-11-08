@@ -44,9 +44,11 @@ test('pipeline reports bounded aggregates and rejects corrupt, mismatched and pr
     await write('data/discovery/report.json', report);
     await write('data/discovery/last-loop.json', { dryRun: false, finishedAt: '2026-10-29T12:00:00Z', stages: [{ ok: true }, { ok: false, error: 'PRIVATE /secret/patient.pdf' }], reviewed: 1000 });
     const result = await publicStatus({ root });
-    assert.deepEqual(result.pipeline, { status: 'degraded', lastCompletedAt: '2026-10-29T12:00:00.000Z', degradedStages: 1, totalStages: 2 });
+    assert.deepEqual(result.pipeline, { status: 'failed', lastCompletedAt: '2026-10-29T12:00:00.000Z', criticalStages: 1, degradedStages: 0, totalStages: 2 });
     await write('data/discovery/last-loop.json', { dryRun: false, finishedAt: '2026-10-29T12:00:00Z', stages: [{ ok: true, degraded: true }, { ok: true }] });
-    assert.deepEqual((await publicStatus({ root })).pipeline, { status: 'degraded', lastCompletedAt: '2026-10-29T12:00:00.000Z', degradedStages: 1, totalStages: 2 });
+    assert.deepEqual((await publicStatus({ root })).pipeline, { status: 'degraded', lastCompletedAt: '2026-10-29T12:00:00.000Z', criticalStages: 0, degradedStages: 1, totalStages: 2 });
+    await write('data/discovery/last-loop.json', { dryRun: false, finishedAt: '2026-10-29T12:00:00Z', stages: [{ ok: false, degraded: true }] });
+    assert.deepEqual((await publicStatus({ root })).pipeline, { status: 'degraded', lastCompletedAt: '2026-10-29T12:00:00.000Z', criticalStages: 0, degradedStages: 1, totalStages: 1 });
     assert.deepEqual(result.reviewedCoverage, { status: 'reported', total: 1, unknown: 1, reviewed: 0 });
     assert.equal(result.independentSourceNeeds, 1);
     assert.equal(result.sharedClinicalReady, false);
@@ -66,7 +68,15 @@ test('pipeline reports bounded aggregates and rejects corrupt, mismatched and pr
     report.coverage.automaticallyCuratedCount = 1;
     await write('data/discovery/report.json', report);
     assert.equal((await publicStatus({ root })).publicationInventory.status, 'unavailable');
-    for (const value of [null, { dryRun: false, finishedAt: 'PRIVATE', stages: [] }, { dryRun: false, finishedAt: '2026-10-29T12:00:00Z', stages: Array(101).fill({ ok: true }) }]) {
+    const realistic = Array.from({ length: 485 }, (_, index) => index < 7 ? { ok: false } : index < 12 ? { ok: false, degraded: true } : { ok: true });
+    await write('data/discovery/last-loop.json', { dryRun: false, finishedAt: '2026-10-29T12:00:00Z', stages: realistic });
+    assert.deepEqual((await publicStatus({ root })).pipeline, { status: 'failed', lastCompletedAt: '2026-10-29T12:00:00.000Z', criticalStages: 7, degradedStages: 5, totalStages: 485 });
+    const large = Array.from({ length: 3008 }, () => ({ ok: true }));
+    await write('data/discovery/last-loop.json', { dryRun: false, finishedAt: '2026-10-29T12:00:00Z', stages: large });
+    assert.deepEqual((await publicStatus({ root })).pipeline, { status: 'completed', lastCompletedAt: '2026-10-29T12:00:00.000Z', criticalStages: 0, degradedStages: 0, totalStages: 3008 });
+    for (const value of [null, { dryRun: false, finishedAt: 'PRIVATE', stages: [] },
+      { dryRun: false, finishedAt: '2026-10-29T12:00:00Z', stages: [{ ok: 'yes' }] },
+      { dryRun: false, finishedAt: '2026-10-29T12:00:00Z', stages: [null] }]) {
       await write('data/discovery/last-loop.json', value);
       assert.equal((await publicStatus({ root })).pipeline.status, 'unavailable');
     }

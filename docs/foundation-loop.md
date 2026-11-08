@@ -22,7 +22,7 @@ systemctl show aipharmagent-ingest.service -p Result -p ExecMainStatus
 journalctl -u aipharmagent-ingest.service -n 60 --no-pager
 ```
 
-Inspect journals privately; do not publish raw source text or credentials. `data/discovery/last-loop.json` distinguishes curator-selected priorities, deterministic fallback, collection failures and successful WM intake. `/status` exposes only aggregate readiness/freshness. No arbitrary browsing agent is scheduled: the existing curator-guided collector is the bounded implementation. HTTP 403, dynamic/authenticated material and unsupported indexes remain explicit acquisition tasks, not justification to bypass access/privacy limits.
+Inspect journals privately; do not publish raw source text or credentials. `data/discovery/last-loop.json` distinguishes curator-selected priorities, deterministic fallback, collection failures and successful WM intake. The loop processes every curated item (no new fan-out cap or work drop); the persisted report is bounded by the 8 MiB optional-read limit. `status.mjs` exposes only aggregate `criticalStages`/`degradedStages`/`totalStages`, reports `failed` when a critical stage exists, and keeps malformed or oversized reports unavailable; never stage detail. `/status` exposes only aggregate readiness/freshness. No arbitrary browsing agent is scheduled: the existing curator-guided collector is the bounded implementation. HTTP 403, dynamic/authenticated material and unsupported indexes remain explicit acquisition tasks, not justification to bypass access/privacy limits.
 
 ## Failure classification and retry fairness (2026-11-08)
 

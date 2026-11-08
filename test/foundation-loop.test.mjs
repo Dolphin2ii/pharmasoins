@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { foundationLoop, foundationExitFailure, stageTimeoutMs } from '../scripts/foundation-loop.mjs';
 import { acquireLoopLock, releaseLoopLock } from '../scripts/loop-lock.mjs';
+import { publicStatus } from '../status.mjs';
+import path from 'node:path';
 test('foundation loop feeds validated discovery into scraping and checks automated eligibility separately from human promotion', async t => {
   const root = await fs.mkdtemp('/tmp/opencode/foundation-');
   t.after(() => fs.rm(root, { recursive: true, force: true }));
@@ -61,6 +63,22 @@ test('expected source refusals degrade stages without turning them into pipeline
   const publish = report.stages.find(stage => stage.name === 'publish-eligible');
   assert.equal(publish.ok, false); assert.equal(publish.degraded, undefined, 'publication integrity gaps remain critical, not degraded');
   assert.equal(foundationExitFailure(report), true, 'unclassified prepare failure remains a hard stage failure');
+});
+
+test('the foundation processes every curated item and its large report stays readable by public status', async t => {
+  const root = await fs.mkdtemp('/tmp/opencode/foundation-large-');
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const items = Array.from({ length: 1001 }, (_, index) => ({ status: 'review-needed', slug: `synthetic-${index}`, candidates: 1 }));
+  const report = await foundationLoop({ root, run: async (script) => {
+    if (script === 'review-queue.mjs') return { ok: true, data: items };
+    if (script === 'collect.mjs') return { ok: true, data: { status: 'completed' } };
+    return { ok: true, data: {} };
+  } });
+  assert.equal(report.stages.length, 5 + 3 * items.length, 'no curated item is dropped');
+  assert.equal(Object.hasOwn(report, 'truncated'), false);
+  await fs.writeFile(path.join(root, 'coverage.json'), JSON.stringify({ topics: [] }));
+  await fs.writeFile(path.join(root, 'official-sources.json'), JSON.stringify({ sources: [] }));
+  assert.deepEqual((await publicStatus({ root })).pipeline, { status: 'completed', lastCompletedAt: report.finishedAt, criticalStages: 0, degradedStages: 0, totalStages: report.stages.length });
 });
 
 test('a known legacy publication attention block does not fail the loop', async t => {

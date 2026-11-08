@@ -25,20 +25,41 @@ test('base facts render aggregates without echoing operational content or claimi
   vm.runInNewContext(site, { document, navigator: {}, Intl, Date, AbortSignal,
     fetch: async () => ({ ok: true, json: async () => ({ officialDocuments: 3, sourceSegments: 9, candidateCount: 2, proposals: 1,
       sharedClinicalReady: true, sourceVersion: 2, updatedAt: '2026-10-29T12:00:00Z',
-      pipeline: { status: 'degraded', lastCompletedAt: '2026-10-29T12:00:00Z', degradedStages: 2, totalStages: 6, error: 'PRIVATE patient.pdf' },
+      pipeline: { status: 'failed', lastCompletedAt: '2026-10-29T12:00:00Z', criticalStages: 2, degradedStages: 1, totalStages: 6, error: 'PRIVATE patient.pdf' },
       reviewedCoverage: { status: 'reported', total: 10, unknown: 8, reviewed: 2 }, independentSourceNeeds: 1 }) }) });
   await new Promise(setImmediate);
   assert.equal(get('base-version').textContent, 'Version 2');
-  assert.equal(get('pipeline-stages').textContent, '2 / 6');
+  assert.equal(get('pipeline-stages').textContent, '2 échecs · 1 dégradées / 6');
+  assert.match(get('pipeline-date').textContent, /Cycle en échec/);
   assert.equal(get('coverage-unknown').textContent, '8 / 10');
   assert.equal(get('independent-needs').textContent, '1');
   assert.doesNotMatch(get('status-message').textContent, /prête|validés/);
   assert.doesNotMatch(get('pipeline-date').textContent, /PRIVATE|patient/);
   const html = await fs.readFile(new URL('../site/index.html', import.meta.url), 'utf8');
   assert.match(html, /État documentaire de la base/);
+  assert.match(html, /Étapes en échec ou dégradées/);
   assert.match(html, /pas une validation clinique/);
   assert.match(html, /50 Mo \(50 MiB\) maximum/);
   assert.match(html, /réclamation réellement transmise ou payée sont distincts/);
+});
+
+test('pipeline aggregates distinguish critical from degraded and do not render an incomplete old shape', async () => {
+  const { get, document } = fixture();
+  vm.runInNewContext(site, { document, navigator: {}, Intl, Date, AbortSignal,
+    fetch: async () => ({ ok: true, json: async () => ({ officialDocuments: 1, sourceSegments: 1, candidateCount: 0, proposals: 0,
+      sharedClinicalReady: false, updatedAt: '2026-10-29T12:00:00Z',
+      pipeline: { status: 'degraded', lastCompletedAt: '2026-10-29T12:00:00Z', criticalStages: 0, degradedStages: 2, totalStages: 6 } }) }) });
+  await new Promise(setImmediate);
+  assert.equal(get('pipeline-stages').textContent, '0 échecs · 2 dégradées / 6');
+  assert.match(get('pipeline-date').textContent, /Cycle dégradé/);
+  const legacy = fixture();
+  vm.runInNewContext(site, { document: legacy.document, navigator: {}, Intl, Date, AbortSignal,
+    fetch: async () => ({ ok: true, json: async () => ({ officialDocuments: 1, sourceSegments: 1, candidateCount: 0, proposals: 0,
+      sharedClinicalReady: false, updatedAt: '2026-10-29T12:00:00Z',
+      pipeline: { status: 'completed', lastCompletedAt: '2026-10-29T12:00:00Z', degradedStages: 0, totalStages: 6 } }) }) });
+  await new Promise(setImmediate);
+  assert.equal(legacy.get('pipeline-stages').textContent, '');
+  assert.doesNotMatch(legacy.get('pipeline-date').textContent, /Cycle (?:terminé|dégradé|en échec)/);
 });
 
 test('status only renders genuine nonnegative aggregate counts, never upgrades clinical coverage', async () => {
