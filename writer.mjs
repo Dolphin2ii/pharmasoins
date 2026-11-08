@@ -3,8 +3,19 @@ import { scryptSync, timingSafeEqual } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { isIP } from "node:net";
 import { stageContribution } from "./scripts/contribution.mjs";
 import { MAX_BYTES, MAX_FILE_BYTES } from "./scripts/intake.mjs";
+
+const TRUSTED_PROXIES = new Set((process.env.AIPHARM_TRUSTED_PROXIES || "127.0.0.1,::1,::ffff:127.0.0.1,172.18.0.1,::ffff:172.18.0.1")
+  .split(",").map((value) => value.trim()).filter(Boolean));
+
+// Forwarded client addresses are trusted only from the local reverse proxy; direct peers cannot rotate X-Real-IP.
+export function rateLimitKey(req) {
+  const peer = String(req.socket?.remoteAddress || "");
+  const forwarded = req.headers?.["x-real-ip"];
+  return TRUSTED_PROXIES.has(peer) && typeof forwarded === "string" && isIP(forwarded) ? forwarded : (peer || "unknown");
+}
 
 export function verifyPassword(password, encoded = process.env.AIPHARM_WRITER_PASSWORD_HASH || "") {
   const [salt, hex] = encoded.split(":");
@@ -22,7 +33,7 @@ export function mountWriter(app, ingest) {
     if (req.headers.origin && req.headers.origin !== "https://aipharmagent.com") return res.sendStatus(403);
     const now = Date.now();
     for (const [key, value] of attempts) if (value.until <= now) attempts.delete(key);
-    const address = req.headers["x-real-ip"] || req.socket.remoteAddress;
+    const address = rateLimitKey(req);
     const previous = attempts.get(address) || { count: 0, until: now + 60000 };
     if (previous.count >= 10 || attempts.size >= 1000) return res.status(429).json({ error: "Too many attempts; retry in one minute" });
     const match = /^Basic ([A-Za-z0-9+/=]+)$/.exec(req.headers.authorization || "");

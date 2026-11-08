@@ -43,6 +43,8 @@ function run(cmd, args) {
 async function pdfText(file, temp) {
   const extracted = await run("pdftotext", ["-q", "-enc", "UTF-8", file, "-"]);
   const info = await run("pdfinfo", [file]);
+  // pdfinfo decodes PDF string metadata (including hex), unlike the raw-byte screen below.
+  if (INTAKE_PHI.test(info)) throw new Error("Possible PHI in PDF metadata; de-identify before intake");
   const pages = Number(info.match(/^Pages:\s+(\d+)\s*$/m)?.[1]);
   if (!Number.isInteger(pages) || pages < 1) throw new Error("Cannot determine PDF page count");
   const values = extracted.split("\f");

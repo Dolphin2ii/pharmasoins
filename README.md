@@ -62,11 +62,11 @@ journalctl -u aipharmagent-ingest.service -n 100 --no-pager
 systemctl list-timers aipharmagent-ingest.timer
 ```
 
-CLI scripts do not load `.env` implicitly; use `--env-file`. Locks prevent overlap. After a killed process, inspect the lock PID and confirm it is no longer running before removing a stale lock. Never delete a live lock or private intake receipts.
+CLI scripts do not load `.env` implicitly; use `--env-file`. Locks prevent overlap. Shared loop/publication locks use `/usr/bin/flock`: the kernel releases them when the holder exits, and the lock file is never deleted or rewritten by this code. Stop old loop services before deploying flock-based code, and never replace or delete a live lock file; a path replacement creates a different inode and is unsupported. Never delete live locks or private intake receipts.
 
 ## Operations and limits
 
-MCP: `aipharmagent-mcp.service`, bridge bind `172.18.0.1:27133`. Static site deploy: copy public HTML/CSS/JS/llms.txt only to `/root/npm/data/aipharmagent.com/`; never copy `.env`, `inbox`, collector state, or vault content. Nginx locations: `site/nginx-mcp.conf`. Restart only pharmacy service for code changes.
+MCP: `aipharmagent-mcp.service`, bridge bind `172.18.0.1:27133`. Static site deploy: copy public HTML/CSS/JS/llms.txt only to `/root/npm/data/aipharmagent.com/`; never copy `.env`, `inbox`, collector state, or vault content. Record `sha256sum` of the source and live copies, keep the previous live copy until the byte match passes, and roll back by restoring that copy. Nginx locations: `site/nginx-mcp.conf`. Restart only pharmacy service for code changes.
 
 Nine legacy clinical toolboxes remain unreviewed in WM. Verified corpus checkpoint: 25 official INESSS/PL67 document versions and extracts, 133 cited segments; clinical proposals include 42 candidates awaiting human review. Primary legal extracts preserve original PDF page references and hashes. These counts are an initial checkpoint, not a permanent coverage claim. Automatically curated source-backed excerpts have been published in SWM and verified through SWM-only retrieval at a dated checkpoint; they carry the exact label `automatically curated; not human verified`. That checkpoint is not current inventory, clinical coverage or human verification. Clinical readiness requires qualified human review and wider source coverage, including a working RAMQ acquisition route.
 

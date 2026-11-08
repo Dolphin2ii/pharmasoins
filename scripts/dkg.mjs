@@ -1,5 +1,3 @@
-import fs from "node:fs/promises";
-
 export const GRAPH_ID = "aipharmagent";
 if (process.env.AIPHARM_GRAPH_ID && process.env.AIPHARM_GRAPH_ID !== GRAPH_ID) {
   throw new Error("AIPHARM_GRAPH_ID cannot retarget this connector");
@@ -12,15 +10,10 @@ export function daemonUrl() {
 }
 
 export async function loadToken() {
+  // Explicit pharmacy-scoped credentials only. Never borrow a generic daemon token file.
   if (process.env.DKG_API_TOKEN?.trim()) return process.env.DKG_API_TOKEN.trim();
   if (process.env.DKG_AUTH_TOKEN?.trim()) return process.env.DKG_AUTH_TOKEN.trim();
-  try {
-    const raw = await fs.readFile(`${process.env.HOME || "/root"}/.dkg/auth.token`, "utf8");
-    const line = raw.split(/\n/).find((item) => item.trim() && !item.trim().startsWith("#"));
-    return (line || "").trim();
-  } catch {
-    return "";
-  }
+  return "";
 }
 
 export async function dkgRequest(method, route, body, { token, timeoutMs = 60000 } = {}) {

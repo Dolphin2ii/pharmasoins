@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
-import { acquireLoopLock } from './loop-lock.mjs';
+import { acquireLoopLock, releaseLoopLock } from './loop-lock.mjs';
 const exec = promisify(execFile);
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 
@@ -31,7 +31,7 @@ export async function foundationLoop({ root = ROOT, run = command, dryRun = fals
   if (dryRun) return { ...report, planned: ['discovery-feedback --curator', 'collect adaptive targets', 'review-queue', 'prepare-review', 'publish-eligible', 'promote-approved', 'refresh coverage feedback'] };
   await fs.mkdir(dir, { recursive: true, mode: 0o700 });
   const lock = path.join(dir, 'loop.lock');
-  await acquireLoopLock(lock);
+  const lockToken = await acquireLoopLock(lock);
   const stage = async (name, args = []) => {
     let result;
     try { result = await run(`${name}.mjs`, args, root); }
@@ -63,7 +63,7 @@ export async function foundationLoop({ root = ROOT, run = command, dryRun = fals
       await fs.rename(temporary, path.join(dir, 'last-loop.json'));
     } finally { await fs.rm(temporary, { force: true }); }
     return report;
-  } finally { await fs.rm(lock, { force: true }); }
+  } finally { await releaseLoopLock(lock, lockToken); }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const args = process.argv.slice(2);

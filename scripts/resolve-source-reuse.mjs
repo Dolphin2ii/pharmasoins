@@ -112,6 +112,32 @@ export async function originalTextChars({ dir }) {
   if (bytes.subarray(0, 5).toString() !== '%PDF-') throw new Error('Original is not PDF');
   return (await documentText(bytes)).length;
 }
+export async function verifyOriginalArtifact({ dir, originalSha256, originalChars }) {
+  const bytes = await read(path.join(dir, 'publication-original.pdf'));
+  if (bytes.subarray(0, 5).toString() !== '%PDF-' || hash(bytes) !== originalSha256
+    || !Number.isSafeInteger(originalChars) || originalChars < 1) throw new Error('Original artifact identity or size mismatch');
+  const measured = (await documentText(bytes)).length;
+  if (measured !== originalChars) throw new Error('Original artifact size mismatch');
+  return measured;
+}
+export async function verifyOriginalPassages({ dir, rights, passages }) {
+  if (!rights || typeof rights.url !== 'string' || !/^[a-f0-9]{64}$/.test(rights.originalSha256 || '')) throw new Error('Verified original identity required');
+  if (!Array.isArray(passages) || !passages.length || passages.length > 20) throw new Error('Original passage list out of bounds');
+  const bytes = await read(path.join(dir, 'publication-original.pdf'));
+  if (bytes.subarray(0, 5).toString() !== '%PDF-' || hash(bytes) !== rights.originalSha256) throw new Error('Original rights hash mismatch');
+  const pages = await pdfInfo(bytes);
+  const extracted = new Map();
+  for (const passage of passages) {
+    if (!passage || passage.sourceDocument !== rights.url || !Number.isInteger(passage.pageNumber) || passage.pageNumber < 1 || passage.pageNumber > Math.min(pages, 1000)
+      || typeof passage.sourceQuote !== 'string' || !passage.sourceQuote.trim() || passage.sourceQuote.length > 4000) {
+      throw new Error('Passage page or source is not bound to the verified original');
+    }
+    // Strip only the single pdftotext page separator; all quotation whitespace stays exact.
+    if (!extracted.has(passage.pageNumber)) extracted.set(passage.pageNumber, (await extract(bytes, passage.pageNumber)).replace(/\f$/, ''));
+    if (!extracted.get(passage.pageNumber).includes(passage.sourceQuote)) throw new Error('Passage is not supported by the independently extracted original page');
+  }
+  return pages;
+}
 export async function verifyResolvedRights({ dir, source, rights }) {
   const host = sourceHost(rights?.url);
   const policy = rights?.policy ?? (host === 'opq.org' ? 'OPQ-partial-reproduction' : undefined);
@@ -175,7 +201,8 @@ export async function resolveSourceReuse({ inbox = process.env.AIPHARM_INBOX || 
     const record = { version: 1, sourceHash: hash(raw), authoritativeOriginal: true, reuseScope: 'public-evidence-excerpts-and-derived-claims', permission: 'permitted', sourceUrls: [url], policy, originalChars, rightsEvidence: { policy, url, quote, pageNumber, originalSha256: expected, locator: `Original PDF page ${pageNumber}; reproduction notice` }, attribution: `${publisher}. ${url}` };
     if (stage) {
       if ((await read(path.join(dir, `${slug}.jsonld`), 256 * 1024)).toString('utf8') !== raw) throw new Error('Source changed');
-      for (const [name, content] of [['publication-original.pdf', bytes], ['publication-eligibility.json', Buffer.from(JSON.stringify(record, null, 2) + '\n')]]) {
+      const accounting = { version: 1, sourceHash: hash(raw), url, originalSha256: expected, originalChars };
+      for (const [name, content] of [['publication-original.pdf', bytes], ['publication-eligibility.json', Buffer.from(JSON.stringify(record, null, 2) + '\n')], ['publication-accounting.json', Buffer.from(JSON.stringify(accounting, null, 2) + '\n')]]) {
         try { await fs.writeFile(path.join(dir, name), content, { mode: 0o600, flag: 'wx' }); }
         catch (error) { if (error.code !== 'EEXIST' || !(await read(path.join(dir, name))).equals(content)) throw error; }
       }

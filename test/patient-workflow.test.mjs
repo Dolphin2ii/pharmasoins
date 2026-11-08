@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, rm, stat, symlink, mkdir, chmod } from 'node:fs/promises';
 import { randomBytes, randomUUID, createCipheriv } from 'node:crypto';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { spawn } from 'node:child_process';
 import { createClinicalWorkflow } from '../clinical/workflow.mjs';
 
 const slots = [
@@ -140,4 +142,32 @@ test('cross-instance lock fails closed and symlink/private-path checks reject un
   // systemd UMask=0077 must not turn this deliberately unsafe fixture private.
   await chmod(join(root, 'public'), 0o755);
   await assert.rejects(createClinicalWorkflow({ ...config, directory: join(root, 'public') }), /private/);
+});
+
+test('separate processes contend for one slot without duplicate bookings', async (t) => {
+  const { config } = await fixture(t);
+  const script = `import { createClinicalWorkflow } from ${JSON.stringify(pathToFileURL(resolve('clinical/workflow.mjs')).href)};
+const config = JSON.parse(process.env.SYNTH_CONFIG);
+config.key = Buffer.from(config.key, 'hex');
+try {
+  const workflow = await createClinicalWorkflow(config);
+  const receipt = await workflow.submit(JSON.parse(process.env.SYNTH_INPUT));
+  console.log(JSON.stringify({ ok: true, id: receipt.appointment.id }));
+} catch (error) { console.log(JSON.stringify({ ok: false, error: error.message })); }`;
+  const input = () => ({ synthetic: true, requestId: randomUUID(), consent: true, reviewedByPatient: true, contact: { name: 'Synthetic Example', phone: '+1 514 555-0100' }, reason: 'Synthetic callback request', answers: { concern: 'Synthetic test only' }, preferredSlot: slots[0].start, callbackConsent: true });
+  const run = (value) => new Promise((resolveRun, reject) => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', script], {
+      cwd: resolve('.'),
+      env: { ...process.env, SYNTH_CONFIG: JSON.stringify({ ...config, key: config.key.toString('hex') }), SYNTH_INPUT: JSON.stringify(value) },
+    });
+    let out = '', err = '';
+    child.stdout.on('data', (chunk) => { out += chunk; });
+    child.stderr.on('data', (chunk) => { err += chunk; });
+    child.on('error', reject);
+    child.on('close', () => { try { resolveRun(JSON.parse(out.trim())); } catch { reject(new Error(err || 'child produced no result')); } });
+  });
+  const results = await Promise.all([run(input()), run(input())]);
+  assert.equal(results.filter((result) => result.ok).length, 1);
+  const reopened = await createClinicalWorkflow(config);
+  assert.equal((await reopened.listInbox()).length, 1);
 });

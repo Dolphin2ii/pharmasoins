@@ -108,8 +108,8 @@ export async function assertCuratorDeployment({ configHome = process.env.XDG_CON
   } catch (error) { if (error.code !== 'ENOENT') throw error; }
 }
 
-export async function runCurator(prompt, { timeoutMs = 120000 } = {}) {
-  await assertCuratorDeployment();
+export async function runCurator(prompt, { timeoutMs = 120000, configHome = process.env.XDG_CONFIG_HOME || path.join(homedir(), '.config') } = {}) {
+  await assertCuratorDeployment({ configHome });
   const { scheduledSession, finishScheduledSession } = await import('./scheduled-session.mjs');
   const session = scheduledSession({ directory: root, agent: 'aipharmagent-curator', model: '9router/cx/gpt-6.1-sol' });
   return new Promise((resolve, reject) => {

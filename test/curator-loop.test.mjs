@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { curatorLoop, QUEUE_TIMEOUT_MS, PREPARE_TIMEOUT_MS, PUBLISH_TIMEOUT_MS } from '../scripts/curator-loop.mjs';
 import { reviewQueue } from '../scripts/review-queue.mjs';
 import { prepareReview } from '../scripts/prepare-review.mjs';
+import { acquireLoopLock, releaseLoopLock } from '../scripts/loop-lock.mjs';
 
 async function temporary(t) {
   const root = await fs.mkdtemp('/tmp/opencode/curator-loop-');
@@ -106,7 +107,7 @@ test('partial queue errors and failed preparation do not block later valid rows;
   assert.ok(!saved.includes('PRIVATE SOURCE TEXT'));
   assert.ok(!saved.includes('../invalid'));
   assert.equal((await fs.stat(file)).mode & 0o777, 0o600);
-  await assert.rejects(fs.stat(path.join(root, 'data/discovery/loop.lock')), { code: 'ENOENT' });
+  assert.equal((await fs.stat(path.join(root, 'data/discovery/loop.lock'))).isFile(), true);
 });
 
 test('queue throws are reported without preparing or exposing exception text; existing lock is preserved', async t => {
@@ -123,9 +124,10 @@ test('queue throws are reported without preparing or exposing exception text; ex
   assert.equal(report.published, 1);
   assert.equal(report.shared, true);
   const lock = path.join(root, 'data/discovery/loop.lock');
-  await fs.writeFile(lock, 'active');
-  await assert.rejects(curatorLoop({ root, run: () => assert.fail('locked') }), /Loop lock invalid/);
-  assert.equal(await fs.readFile(lock, 'utf8'), 'active');
+  const token = await acquireLoopLock(lock);
+  await assert.rejects(curatorLoop({ root, run: () => assert.fail('locked') }), /Another bounded loop/);
+  await releaseLoopLock(lock, token);
+  assert.equal((await fs.stat(lock)).isFile(), true);
 });
 
 test('hourly units share the ingestion lock and budget both curator correction attempts', async () => {

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { foundationLoop, stageTimeoutMs } from '../scripts/foundation-loop.mjs';
+import { acquireLoopLock, releaseLoopLock } from '../scripts/loop-lock.mjs';
 test('foundation loop feeds validated discovery into scraping and checks automated eligibility separately from human promotion', async t => {
   const root = await fs.mkdtemp('/tmp/opencode/foundation-');
   t.after(() => fs.rm(root, { recursive: true, force: true }));
@@ -17,7 +18,7 @@ test('foundation loop feeds validated discovery into scraping and checks automat
   assert.deepEqual(calls[3].args, ['--slug', 'official-test']);
   assert.equal(report.automaticApproval, false);
   assert.ok(await fs.stat(`${root}/data/discovery/last-loop.json`));
-  await assert.rejects(fs.stat(`${root}/data/discovery/loop.lock`), { code: 'ENOENT' });
+  assert.equal((await fs.stat(`${root}/data/discovery/loop.lock`)).isFile(), true);
 });
 test('failed discovery skips scraping but does not block previously approved promotion', async t => {
   const root = await fs.mkdtemp('/tmp/opencode/foundation-');
@@ -34,9 +35,11 @@ test('dry-run is side-effect free and overlapping loops are rejected', async t =
   await foundationLoop({ root, dryRun: true, run: () => assert.fail('no subprocess') });
   await assert.rejects(fs.stat(`${root}/data`), { code: 'ENOENT' });
   await fs.mkdir(`${root}/data/discovery`, { recursive: true });
-  await fs.writeFile(`${root}/data/discovery/loop.lock`, 'active');
-  await assert.rejects(foundationLoop({ root }), /Loop lock invalid/);
-  assert.equal(await fs.readFile(`${root}/data/discovery/loop.lock`, 'utf8'), 'active');
+  const lock = `${root}/data/discovery/loop.lock`;
+  const token = await acquireLoopLock(lock);
+  await assert.rejects(foundationLoop({ root }), /Another bounded loop/);
+  await releaseLoopLock(lock, token);
+  assert.equal((await fs.stat(lock)).isFile(), true);
 });
 
 test('stage timeout allows both documents their bounded curator correction attempts', () => {

@@ -3,27 +3,33 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { publishEligible, publishEligibleBatch } from '../scripts/publish-eligible.mjs';
 import { prepareReview } from '../scripts/prepare-review.mjs';
 import { originalTextChars } from '../scripts/resolve-source-reuse.mjs';
+import { acquireOwnerLock, releaseOwnerLock } from '../scripts/owner-lock.mjs';
 const hash = value => createHash('sha256').update(value).digest('hex');
 const quote = 'Synthetic source excerpt for automated publication testing.';
 const permission = 'La reproduction partielle de ce document est autorisée à condition d’en mentionner la source.';
-async function fixture(t, name = 'source', existing) {
+async function fixture(t, name = 'source', existing, variant = '') {
   const inbox = existing || await fs.mkdtemp('/tmp/opencode/publish-eligible-');
   if (!existing) t.after(() => fs.rm(inbox, { recursive: true, force: true }));
   const dir = path.join(inbox, name); await fs.mkdir(dir);
-  const url = 'https://www.opq.org/synthetic.pdf';
-  const source = { '@graph': [{ '@type': 'pharm:SourceDraft', sourceDocument: { '@id': url }, sourceQuote: `${permission}\n${quote}\n${'Synthetic context only. '.repeat(100)}`, sourceHash: hash('original PDF'), pageNumber: 2, needsHumanReview: true, reviewStatus: 'draft' }] };
+  const url = `https://www.opq.org/synthetic${variant}.pdf`;
+  const pageText = `${permission}\n${quote}\n${'Synthetic context only. '.repeat(100)}${variant}`;
+  const original = sourcePdf(pageText.replace(/’/g, "'"));
+  await fs.writeFile(path.join(dir, 'publication-original.pdf'), original);
+  const source = { '@graph': [{ '@type': 'pharm:SourceDraft', sourceDocument: { '@id': url }, sourceQuote: pageText, sourceHash: hash(original), pageNumber: 1, needsHumanReview: true, reviewStatus: 'draft' }] };
   const sourceText = JSON.stringify(source);
-  await fs.writeFile(path.join(dir, 'source.jsonld'), sourceText);
-  await fs.writeFile(path.join(dir, 'intake.receipt.json'), JSON.stringify({ contextGraphId: 'aipharmagent', slug: 'source', payloadHash: hash(sourceText), status: 'written', layer: 'working-memory', shared: false }));
-  const proposal = { sourceHash: hash(sourceText), promptVersion: hash('prompt'), status: 'review-needed', needsHumanReview: true, result: { candidates: [{ claim: 'A paraphrase that is deliberately not published.', topic: 'Synthetic', jurisdiction: 'unknown', uncertainty: 'Test only.', effectiveDate: null, evidence: [{ segment: 0, pageNumber: 2, quote }] }], warnings: ['Preserved warning.'] } };
+  await fs.writeFile(path.join(dir, `${name}.jsonld`), sourceText);
+  await fs.writeFile(path.join(dir, 'intake.receipt.json'), JSON.stringify({ contextGraphId: 'aipharmagent', slug: name, payloadHash: hash(sourceText), status: 'written', layer: 'working-memory', shared: false }));
+  const proposal = { sourceHash: hash(sourceText), promptVersion: hash('prompt'), status: 'review-needed', needsHumanReview: true, result: { candidates: [{ claim: 'A paraphrase that is deliberately not published.', topic: 'Synthetic', jurisdiction: 'unknown', uncertainty: 'Test only.', effectiveDate: null, evidence: [{ segment: 0, pageNumber: 1, quote }] }], warnings: ['Preserved warning.'] } };
   const proposalPath = path.join(dir, `curator-${hash(proposal.sourceHash + proposal.promptVersion)}.proposal.json`);
   await fs.writeFile(proposalPath, JSON.stringify(proposal));
-  const eligibility = { version: 1, sourceHash: hash(sourceText), sourceUrls: [url], authoritativeOriginal: true, reuseScope: 'public-evidence-excerpts-and-derived-claims', permission: 'permitted', policy: 'OPQ-partial-reproduction', attribution: `Ordre des pharmaciens du Québec, ${url}, page 2.`, rightsEvidence: { url, quote: permission, locator: 'PDF page 2', segment: 0 } };
+  const originalChars = await originalTextChars({ dir });
+  const eligibility = { version: 1, sourceHash: hash(sourceText), sourceUrls: [url], authoritativeOriginal: true, reuseScope: 'public-evidence-excerpts-and-derived-claims', permission: 'permitted', policy: 'OPQ-partial-reproduction', attribution: `Ordre des pharmaciens du Québec, ${url}, page 1.`, originalChars, rightsEvidence: { url, quote: permission, locator: 'PDF page 1', pageNumber: 1, originalSha256: hash(original) } };
   await fs.writeFile(path.join(dir, 'publication-eligibility.json'), JSON.stringify(eligibility));
+  await fs.writeFile(path.join(dir, 'publication-accounting.json'), JSON.stringify({ version: 1, sourceHash: hash(sourceText), url, originalSha256: hash(original), originalChars }));
   const wm = new Map(), swm = new Map(), calls = [];
   let failShare = false, failAfterShare = false;
   const request = async (method, route, body) => {
@@ -139,11 +145,17 @@ test('rights allow whitespace-only variation, but unknown dates/jurisdiction nev
   const source = JSON.parse(await fs.readFile(sourcePath));
   const rawPermission = permission.replace('condition d’en', 'condition\nd’en');
   source['@graph'][0].sourceQuote = source['@graph'][0].sourceQuote.replace(permission, rawPermission);
+  const original = sourcePdf(source['@graph'][0].sourceQuote.replace(/’/g, "'"));
+  await fs.writeFile(path.join(f.dir, 'publication-original.pdf'), original);
+  source['@graph'][0].sourceHash = hash(original);
   const sourceText = JSON.stringify(source); await fs.writeFile(sourcePath, sourceText);
   const receiptPath = path.join(f.dir, 'intake.receipt.json');
   const receipt = JSON.parse(await fs.readFile(receiptPath)); receipt.payloadHash = hash(sourceText); await fs.writeFile(receiptPath, JSON.stringify(receipt));
   f.eligibility.sourceHash = hash(sourceText); f.eligibility.rightsEvidence.quote = rawPermission;
+  Object.assign(f.eligibility, { originalChars: await originalTextChars({ dir: f.dir }) });
+  Object.assign(f.eligibility.rightsEvidence, { originalSha256: hash(original), pageNumber: 1 });
   await fs.writeFile(path.join(f.dir, 'publication-eligibility.json'), JSON.stringify(f.eligibility));
+  await fs.writeFile(path.join(f.dir, 'publication-accounting.json'), JSON.stringify({ version: 1, sourceHash: hash(sourceText), url: f.eligibility.rightsEvidence.url, originalSha256: hash(original), originalChars: f.eligibility.originalChars }));
   await fs.unlink(f.proposalPath); f.proposal.sourceHash = hash(sourceText);
   Object.assign(f.proposal.result.candidates[0], { jurisdiction: 'Québec', effectiveDate: '2026-01-01', endDate: '2026-12-01' });
   await fs.writeFile(path.join(f.dir, `curator-${hash(f.proposal.sourceHash + f.proposal.promptVersion)}.proposal.json`), JSON.stringify(f.proposal));
@@ -154,9 +166,10 @@ test('rights allow whitespace-only variation, but unknown dates/jurisdiction nev
 
 test('remote mutation or disappeared SWM never trusts receipt; concurrent lock and batch bounded', async t => {
   const f = await fixture(t);
-  await fs.writeFile(path.join(f.dir, '.publication.lock'), '');
-  await assert.rejects(publishEligible({ ...f, slug: 'source' }), /EEXIST/);
-  await fs.unlink(path.join(f.dir, '.publication.lock'));
+  const lock = path.join(f.dir, '.publication.lock');
+  const held = await acquireOwnerLock(lock);
+  await assert.rejects(publishEligible({ ...f, slug: 'source' }), /Publication already running/);
+  await releaseOwnerLock(lock, held);
   const batch = await publishEligibleBatch({ ...f, max: 1 }); assert.equal(batch.eligible, 1);
   await publishEligible({ ...f, slug: 'source', dryRun: false });
   const first = f.swm.keys().next().value; f.swm.delete(first);
@@ -190,7 +203,7 @@ test('batch limit one rotates failures and blocked/reused sources, prioritizes f
   assert.equal((await run()).blocked, 1);
   const published = await run();
   assert.equal(published.published, 1); assert.equal(published.reused, 0);
-  await cloneSource(f, 'z-fresh');
+  await fixture(t, 'z-fresh', f.inbox, '-fresh');
   const fresh = await run();
   assert.equal(fresh.published + fresh.reused, 1); assert.equal(fresh.failed, 0);
   const cursor = JSON.parse(await fs.readFile(path.join(f.inbox, 'publication-cursor.json')));
@@ -211,9 +224,10 @@ test('batch dry-run leaves cursor absent or byte-identical; cursor damage and sy
   const before = await fs.readFile(cursorPath, 'utf8');
   await publishEligibleBatch({ ...f, max: 1 });
   assert.equal(await fs.readFile(cursorPath, 'utf8'), before);
-  await fs.writeFile(path.join(f.inbox, '.publication-batch.lock'), '');
-  await assert.rejects(publishEligibleBatch({ ...f }), /EEXIST/);
-  await fs.unlink(path.join(f.inbox, '.publication-batch.lock'));
+  const batchLock = path.join(f.inbox, '.publication-batch.lock');
+  const heldBatch = await acquireOwnerLock(batchLock);
+  await assert.rejects(publishEligibleBatch({ ...f }), /Publication batch already running/);
+  await releaseOwnerLock(batchLock, heldBatch);
   await fs.writeFile(cursorPath, JSON.stringify({ version: 1, sequence: 1, attempts: Object.fromEntries(Array.from({ length: 1001 }, (_, i) => [`source-${i}`, 1])) }));
   await assert.rejects(publishEligibleBatch({ ...f }), /Invalid publication cursor/);
   await fs.writeFile(cursorPath, '{}');
@@ -247,6 +261,9 @@ test('INESSS noncommercial publication retains attribution and downstream restri
   const source = JSON.parse(await fs.readFile(sourceFile));
   source['@graph'][0].sourceDocument['@id'] = url;
   source['@graph'][0].sourceQuote = source['@graph'][0].sourceQuote.replace(permission, notice);
+  const original = sourcePdf(source['@graph'][0].sourceQuote.replace(/’/g, "'"));
+  await fs.writeFile(path.join(f.dir, 'publication-original.pdf'), original);
+  source['@graph'][0].sourceHash = hash(original);
   const raw = JSON.stringify(source);
   await fs.writeFile(sourceFile, raw);
   const receiptFile = path.join(f.dir, 'intake.receipt.json');
@@ -255,9 +272,10 @@ test('INESSS noncommercial publication retains attribution and downstream restri
   f.proposal.sourceHash = hash(raw);
   await fs.unlink(f.proposalPath);
   await fs.writeFile(path.join(f.dir, `curator-${hash(f.proposal.sourceHash + f.proposal.promptVersion)}.proposal.json`), JSON.stringify(f.proposal));
-  Object.assign(f.eligibility, { sourceHash: hash(raw), sourceUrls: [url], policy: 'INESSS-noncommercial-attribution', attribution: `INESSS. ${url}` });
-  Object.assign(f.eligibility.rightsEvidence, { url, quote: notice });
+  Object.assign(f.eligibility, { sourceHash: hash(raw), sourceUrls: [url], policy: 'INESSS-noncommercial-attribution', attribution: `INESSS. ${url}`, originalChars: await originalTextChars({ dir: f.dir }) });
+  Object.assign(f.eligibility.rightsEvidence, { url, quote: notice, originalSha256: hash(original), pageNumber: 1 });
   await fs.writeFile(path.join(f.dir, 'publication-eligibility.json'), JSON.stringify(f.eligibility));
+  await fs.writeFile(path.join(f.dir, 'publication-accounting.json'), JSON.stringify({ version: 1, sourceHash: hash(raw), url, originalSha256: hash(original), originalChars: f.eligibility.originalChars }));
   const result = await publishEligible({ ...f, slug: 'source', dryRun: false });
   assert.equal(result.status, 'published');
   const entity = JSON.parse(await fs.readFile(path.join(f.dir, `${result.assetName}.jsonld`)))['@graph'][0];
@@ -276,17 +294,425 @@ function sourcePdf(text) {
   for (let i = 0; i < objects.length; i++) { offsets.push(Buffer.byteLength(value, 'latin1')); value += `${i + 1} 0 obj\n${objects[i]}\nendobj\n`; }
   const start = Buffer.byteLength(value, 'latin1');
   value += `xref\n0 6\n0000000000 65535 f \n${offsets.slice(1).map(n => String(n).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${start}\n%%EOF`;
-  return Buffer.from(value, 'latin1');
+  const bytes = Buffer.from(value, 'latin1');
+  const at = bytes.indexOf(Buffer.from("d'en"));
+  if (at >= 0) bytes[at + 1] = 0x92;
+  return bytes;
 }
+
+test('the current source directory counts its other committed payloads except exact replay', async t => {
+  const f = await fixture(t);
+  const second = 'Second synthetic source excerpt for the same original budget.';
+  f.source['@graph'][0].sourceQuote = `${permission}\n${quote}\n${second}\n${'Synthetic filler for original length. '.repeat(2)}`;
+  const original = sourcePdf(f.source['@graph'][0].sourceQuote.replace(/’/g, "'"));
+  await fs.writeFile(path.join(f.dir, 'publication-original.pdf'), original);
+  f.source['@graph'][0].sourceHash = hash(original);
+  const raw = JSON.stringify(f.source);
+  await fs.writeFile(path.join(f.dir, 'source.jsonld'), raw);
+  await fs.writeFile(path.join(f.dir, 'intake.receipt.json'), JSON.stringify({ contextGraphId: 'aipharmagent', slug: 'source', payloadHash: hash(raw), status: 'written', layer: 'working-memory', shared: false }));
+  f.proposal.sourceHash = hash(raw);
+  f.proposal.result.candidates.push({ ...f.proposal.result.candidates[0], evidence: [{ segment: 0, pageNumber: 1, quote: second }] });
+  await fs.unlink(f.proposalPath);
+  const proposalPath = path.join(f.dir, `curator-${hash(f.proposal.sourceHash + f.proposal.promptVersion)}.proposal.json`);
+  await fs.writeFile(proposalPath, JSON.stringify(f.proposal));
+  f.eligibility.sourceHash = hash(raw);
+  Object.assign(f.eligibility, { originalChars: await originalTextChars({ dir: f.dir }) });
+  Object.assign(f.eligibility.rightsEvidence, { originalSha256: hash(original), pageNumber: 1 });
+  delete f.eligibility.rightsEvidence.segment;
+  await fs.writeFile(path.join(f.dir, 'publication-eligibility.json'), JSON.stringify(f.eligibility));
+  await fs.writeFile(path.join(f.dir, 'publication-accounting.json'), JSON.stringify({ version: 1, sourceHash: hash(raw), url: 'https://www.opq.org/synthetic.pdf', originalSha256: hash(original), originalChars: f.eligibility.originalChars }));
+  await prepareReview({ inbox: f.inbox, slug: 'source' });
+  assert.equal((await publishEligible({ ...f, slug: 'source', dryRun: false })).status, 'published');
+  const eligibilityPath = path.join(f.dir, 'publication-eligibility.json');
+  const eligibilityText = await fs.readFile(eligibilityPath, 'utf8');
+  delete f.eligibility.originalChars;
+  await fs.writeFile(eligibilityPath, JSON.stringify(f.eligibility));
+  assert.equal((await publishEligible({ ...f, slug: 'source', dryRun: false, candidateIndexes: [1] })).status, 'blocked');
+  await fs.writeFile(eligibilityPath, eligibilityText);
+  assert.equal((await publishEligible({ ...f, slug: 'source', dryRun: false })).status, 'reused');
+});
+
+test('a legacy grant cannot bypass binding when the source embeds an original hash', async t => {
+  const f = await fixture(t);
+  const original = sourcePdf(`${permission.replace('’', "'")}\n${quote}\n${'Synthetic filler for original length. '.repeat(7)}`);
+  await fs.writeFile(path.join(f.dir, 'publication-original.pdf'), original);
+  const rewrite = async (candidateQuote) => {
+    f.source['@graph'][0].sourceQuote = `${permission}\n${candidateQuote}\n\nOriginal PDF SHA256: ${hash(original)}`;
+    f.source['@graph'][0].sourceHash = hash(original);
+    f.source['@graph'][0].pageNumber = 1;
+    const raw = JSON.stringify(f.source);
+    await fs.writeFile(path.join(f.dir, 'source.jsonld'), raw);
+    await fs.writeFile(path.join(f.dir, 'intake.receipt.json'), JSON.stringify({ contextGraphId: 'aipharmagent', slug: 'source', payloadHash: hash(raw), status: 'written', layer: 'working-memory', shared: false }));
+    f.proposal.sourceHash = hash(raw);
+    f.proposal.result.candidates[0].evidence[0] = { segment: 0, pageNumber: 1, quote: candidateQuote };
+    await fs.unlink(f.proposalPath).catch((error) => { if (error.code !== 'ENOENT') throw error; });
+    f.proposalPath = path.join(f.dir, `curator-${hash(f.proposal.sourceHash + f.proposal.promptVersion)}.proposal.json`);
+    await fs.writeFile(f.proposalPath, JSON.stringify(f.proposal));
+    Object.assign(f.eligibility, { sourceHash: hash(raw) });
+    delete f.eligibility.originalChars;
+    delete f.eligibility.rightsEvidence.originalSha256;
+    f.eligibility.rightsEvidence.pageNumber = 1;
+    f.eligibility.originalChars = await originalTextChars({ dir: f.dir });
+    await fs.writeFile(path.join(f.dir, 'publication-eligibility.json'), JSON.stringify(f.eligibility));
+    await fs.writeFile(path.join(f.dir, 'publication-accounting.json'), JSON.stringify({ version: 1, sourceHash: hash(raw), url: f.eligibility.rightsEvidence.url, originalSha256: hash(original), originalChars: f.eligibility.originalChars }));
+    await prepareReview({ inbox: f.inbox, slug: 'source' });
+  };
+  await rewrite(quote);
+  assert.equal((await publishEligible({ ...f, slug: 'source' })).status, 'eligible');
+  await rewrite('Wrapper-only fabricated sentence not present in the original PDF.');
+  await assert.rejects(publishEligible({ ...f, slug: 'source' }), /not supported by the independently extracted original page/);
+});
+
+test('segment-only legacy rights carry the normalized verified page through retry', async t => {
+  const f = await fixture(t);
+  delete f.eligibility.rightsEvidence.originalSha256;
+  delete f.eligibility.rightsEvidence.pageNumber;
+  f.eligibility.rightsEvidence.segment = 0;
+  f.eligibility.originalChars = await originalTextChars({ dir: f.dir });
+  await fs.writeFile(path.join(f.dir, 'publication-eligibility.json'), JSON.stringify(f.eligibility));
+  await fs.writeFile(path.join(f.dir, 'publication-accounting.json'), JSON.stringify({ version: 1, sourceHash: f.eligibility.sourceHash, url: f.eligibility.rightsEvidence.url, originalSha256: f.source['@graph'][0].sourceHash, originalChars: f.eligibility.originalChars }));
+  assert.equal((await publishEligible({ ...f, slug: 'source', dryRun: false })).status, 'published');
+  assert.equal((await publishEligible({ ...f, slug: 'source', dryRun: false })).status, 'reused');
+});
+
+test('legacy grants without a matching original artifact or page stay private', async t => {
+  const missing = await fixture(t);
+  await fs.unlink(path.join(missing.dir, 'publication-original.pdf'));
+  delete missing.eligibility.rightsEvidence.originalSha256;
+  delete missing.eligibility.originalChars;
+  await fs.writeFile(path.join(missing.dir, 'publication-eligibility.json'), JSON.stringify(missing.eligibility));
+  assert.equal((await publishEligible({ ...missing, slug: 'source' })).status, 'blocked');
+
+  const wrongPage = await fixture(t);
+  delete wrongPage.eligibility.rightsEvidence.originalSha256;
+  delete wrongPage.eligibility.originalChars;
+  wrongPage.source['@graph'][0].pageNumber = 999;
+  wrongPage.proposal.result.candidates[0].evidence[0].pageNumber = 999;
+  wrongPage.eligibility.rightsEvidence.pageNumber = 999;
+  const raw = JSON.stringify(wrongPage.source);
+  await fs.writeFile(path.join(wrongPage.dir, 'source.jsonld'), raw);
+  await fs.writeFile(path.join(wrongPage.dir, 'intake.receipt.json'), JSON.stringify({ contextGraphId: 'aipharmagent', slug: 'source', payloadHash: hash(raw), status: 'written', layer: 'working-memory', shared: false }));
+  wrongPage.proposal.sourceHash = hash(raw);
+  await fs.unlink(wrongPage.proposalPath);
+  await fs.writeFile(path.join(wrongPage.dir, `curator-${hash(wrongPage.proposal.sourceHash + wrongPage.proposal.promptVersion)}.proposal.json`), JSON.stringify(wrongPage.proposal));
+  wrongPage.eligibility.sourceHash = hash(raw);
+  await fs.writeFile(path.join(wrongPage.dir, 'publication-eligibility.json'), JSON.stringify(wrongPage.eligibility));
+  await prepareReview({ inbox: wrongPage.inbox, slug: 'source' });
+  assert.equal((await publishEligible({ ...wrongPage, slug: 'source' })).status, 'blocked');
+});
+
+test('original-backed publication binds every quote/page to independently extracted text', async t => {
+  const f = await fixture(t);
+  const original = sourcePdf(`${permission.replace('’', "'")}\n${quote}\n${'Synthetic filler for original length. '.repeat(7)}`);
+  await fs.writeFile(path.join(f.dir, 'publication-original.pdf'), original);
+  const originalChars = await originalTextChars({ dir: f.dir });
+  const rewrite = async (candidateQuote, extra = '') => {
+    f.source['@graph'][0].sourceQuote = `${permission}\n${candidateQuote}\n${extra}\nOriginal PDF SHA256: ${hash(original)}`;
+    f.source['@graph'][0].pageNumber = 1;
+    const raw = JSON.stringify(f.source);
+    await fs.writeFile(path.join(f.dir, 'source.jsonld'), raw);
+    await fs.writeFile(path.join(f.dir, 'intake.receipt.json'), JSON.stringify({ contextGraphId: 'aipharmagent', slug: 'source', payloadHash: hash(raw), status: 'written', layer: 'working-memory', shared: false }));
+    f.proposal.sourceHash = hash(raw);
+    f.proposal.result.candidates[0].evidence[0] = { segment: 0, pageNumber: 1, quote: candidateQuote };
+    await fs.unlink(f.proposalPath).catch((error) => { if (error.code !== 'ENOENT') throw error; });
+    f.proposalPath = path.join(f.dir, `curator-${hash(f.proposal.sourceHash + f.proposal.promptVersion)}.proposal.json`);
+    await fs.writeFile(f.proposalPath, JSON.stringify(f.proposal));
+    Object.assign(f.eligibility, { sourceHash: hash(raw), originalChars });
+    Object.assign(f.eligibility.rightsEvidence, { originalSha256: hash(original), pageNumber: 1, locator: 'Original PDF page 1; reproduction notice' });
+    delete f.eligibility.rightsEvidence.segment;
+    await fs.writeFile(path.join(f.dir, 'publication-eligibility.json'), JSON.stringify(f.eligibility));
+    await fs.writeFile(path.join(f.dir, 'publication-accounting.json'), JSON.stringify({ version: 1, sourceHash: hash(raw), url: f.eligibility.rightsEvidence.url, originalSha256: hash(original), originalChars }));
+    await prepareReview({ inbox: f.inbox, slug: 'source' });
+  };
+  await rewrite(quote);
+  assert.equal((await publishEligible({ ...f, slug: 'source' })).status, 'eligible');
+  const fabricated = 'Wrapper-only fabricated sentence not present in the original PDF.';
+  await rewrite(fabricated, `${'Synthetic filler for original length. '.repeat(7)}`);
+  await assert.rejects(publishEligible({ ...f, slug: 'source' }), /not supported by the independently extracted original page/);
+});
+
+async function sameUrlBudgetFixtures(t) {
+  const f = await fixture(t, 'one');
+  const g = await fixture(t, 'two', f.inbox);
+  const setup = async (item, variant, pad = 7) => {
+    const original = sourcePdf(`${permission.replace('’', "'")}\n${quote}\n${'Synthetic filler for original length. '.repeat(pad)}${variant}`);
+      await fs.writeFile(path.join(item.dir, 'publication-original.pdf'), original);
+    item.source['@graph'][0].pageNumber = 1;
+    item.proposal.result.candidates[0].evidence[0].pageNumber = 1;
+    item.source['@graph'][0].sourceQuote = `${permission}\n${quote}\n${'Synthetic filler for original length. '.repeat(pad)}${variant}\nOriginal PDF SHA256: ${hash(original)}`;
+    const raw = JSON.stringify(item.source);
+    await fs.writeFile(path.join(item.dir, `${path.basename(item.dir)}.jsonld`), raw);
+    await fs.writeFile(path.join(item.dir, 'intake.receipt.json'), JSON.stringify({ contextGraphId: 'aipharmagent', slug: path.basename(item.dir), payloadHash: hash(raw), status: 'written', layer: 'working-memory', shared: false }));
+    item.proposal.sourceHash = hash(raw);
+    await fs.unlink(item.proposalPath);
+    await fs.writeFile(path.join(item.dir, `curator-${hash(item.proposal.sourceHash + item.proposal.promptVersion)}.proposal.json`), JSON.stringify(item.proposal));
+    const originalChars = await originalTextChars({ dir: item.dir });
+    Object.assign(item.eligibility, { sourceHash: hash(raw), originalChars });
+    Object.assign(item.eligibility.rightsEvidence, { originalSha256: hash(original), pageNumber: 1, locator: 'Original PDF page 1; reproduction notice' });
+    delete item.eligibility.rightsEvidence.segment;
+    await fs.writeFile(path.join(item.dir, 'publication-eligibility.json'), JSON.stringify(item.eligibility));
+    await fs.writeFile(path.join(item.dir, 'publication-accounting.json'), JSON.stringify({ version: 1, sourceHash: hash(raw), url: item.eligibility.rightsEvidence.url, originalSha256: hash(original), originalChars }));
+    await prepareReview({ inbox: f.inbox, slug: path.basename(item.dir) });
+  };
+  await setup(f, '', 3);
+  await setup(g, 'Variant bytes for a second original hash.', 20);
+  return { f, g };
+}
+
+async function transitiveBudgetFixtures(t) {
+  const a = await fixture(t, 'one');
+  const bridge = await fixture(t, 'two', a.inbox);
+  const c = await fixture(t, 'three', a.inbox);
+  const q1 = 'First endpoint excerpt for the transitive alias budget.';
+  const q2 = 'Second endpoint excerpt for the transitive alias budget.';
+  const configure = async (item, url, quoteText, originalText) => {
+    const original = sourcePdf(originalText.replace(/’/g, "'"));
+    await fs.writeFile(path.join(item.dir, 'publication-original.pdf'), original);
+    item.source['@graph'][0].sourceDocument['@id'] = url;
+    item.source['@graph'][0].sourceQuote = `${originalText}\nOriginal PDF SHA256: ${hash(original)}`;
+    item.source['@graph'][0].sourceHash = hash(original);
+    item.source['@graph'][0].pageNumber = 1;
+    item.proposal.result.candidates[0].evidence[0] = { segment: 0, pageNumber: 1, quote: quoteText };
+    const raw = JSON.stringify(item.source);
+    await fs.writeFile(path.join(item.dir, `${path.basename(item.dir)}.jsonld`), raw);
+    await fs.writeFile(path.join(item.dir, 'intake.receipt.json'), JSON.stringify({ contextGraphId: 'aipharmagent', slug: path.basename(item.dir), payloadHash: hash(raw), status: 'written', layer: 'working-memory', shared: false }));
+    item.proposal.sourceHash = hash(raw);
+    await fs.unlink(item.proposalPath);
+    await fs.writeFile(path.join(item.dir, `curator-${hash(item.proposal.sourceHash + item.proposal.promptVersion)}.proposal.json`), JSON.stringify(item.proposal));
+    const originalChars = await originalTextChars({ dir: item.dir });
+    Object.assign(item.eligibility, { sourceHash: hash(raw), sourceUrls: [url], originalChars, attribution: `Ordre des pharmaciens du Québec, ${url}` });
+    Object.assign(item.eligibility.rightsEvidence, { url, quote: permission, originalSha256: hash(original), pageNumber: 1, locator: 'Original PDF page 1; reproduction notice' });
+    delete item.eligibility.rightsEvidence.segment;
+    await fs.writeFile(path.join(item.dir, 'publication-eligibility.json'), JSON.stringify(item.eligibility));
+    await fs.writeFile(path.join(item.dir, 'publication-accounting.json'), JSON.stringify({ version: 1, sourceHash: hash(raw), url, originalSha256: hash(original), originalChars }));
+    await prepareReview({ inbox: a.inbox, slug: path.basename(item.dir) });
+  };
+  const u1 = 'https://www.opq.org/endpoint-one.pdf';
+  const u2 = 'https://www.opq.org/endpoint-two.pdf';
+  const p1 = `${permission}\n${q1}\n${'Synthetic filler for original length. '.repeat(4)}`;
+  const p2 = `${permission}\n${q2}\n${'Synthetic filler for original length. '.repeat(4)}`;
+  await configure(a, u1, q1, p1);
+  await configure(bridge, u2, q1, p1);
+  await configure(c, u2, q2, p2);
+  return { a, bridge, c };
+}
+
+test('transitive hash/URL aliases share one bounded budget component sequentially', async t => {
+  const { a, bridge, c } = await transitiveBudgetFixtures(t);
+  assert.equal((await publishEligible({ ...a, slug: 'one', dryRun: false })).status, 'published');
+  assert.equal((await publishEligible({ ...a, slug: 'one', dryRun: false })).status, 'reused');
+  const altered = { ...a.eligibility, sourceHash: '0'.repeat(64), sourceUrls: ['https://www.opq.org/erased.pdf'] };
+  altered.rightsEvidence = { ...a.eligibility.rightsEvidence, url: 'https://www.opq.org/erased.pdf' };
+  await fs.writeFile(path.join(a.dir, 'publication-eligibility.json'), JSON.stringify(altered));
+  await fs.unlink(path.join(bridge.dir, 'publication-eligibility.json'));
+  assert.equal((await publishEligible({ ...c, slug: 'three', dryRun: false })).status, 'blocked');
+});
+
+test('historical accounting rejects tampered assets and missing immutable records', async t => {
+  const damaged = await transitiveBudgetFixtures(t);
+  assert.equal((await publishEligible({ ...damaged.a, slug: 'one', dryRun: false })).status, 'published');
+  const assetName = (await fs.readdir(damaged.a.dir)).find((name) => /^automated-.*\.jsonld$/.test(name));
+  const asset = JSON.parse(await fs.readFile(path.join(damaged.a.dir, assetName)));
+  asset['@graph'][0].reuseOriginalChars += 1;
+  await fs.writeFile(path.join(damaged.a.dir, assetName), JSON.stringify(asset));
+  await assert.rejects(publishEligible({ ...damaged.c, slug: 'three', dryRun: false }), /Committed publication receipt does not match its payload|Historical publication (payload hash|accounting binding) mismatch/);
+
+  const missing = await transitiveBudgetFixtures(t);
+  assert.equal((await publishEligible({ ...missing.a, slug: 'one', dryRun: false })).status, 'published');
+  await fs.unlink(path.join(missing.a.dir, 'publication-accounting.json'));
+  await assert.rejects(publishEligible({ ...missing.c, slug: 'three', dryRun: false }), /Immutable publication accounting missing/);
+});
+
+test('transitive hash/URL aliases share one bounded budget component in parallel', async t => {
+  const { a, c } = await transitiveBudgetFixtures(t);
+  const outcomes = await Promise.allSettled([
+    publishEligible({ ...a, slug: 'one', dryRun: false }),
+    publishEligible({ ...c, slug: 'three', dryRun: false }),
+  ]);
+  const statuses = outcomes.map((outcome) => outcome.status === 'fulfilled' ? outcome.value.status : 'rejected');
+  assert.equal(statuses.filter((status) => status === 'published').length, 1);
+  assert.equal(statuses.filter((status) => status === 'blocked').length, 1);
+});
+
+test('same URL with different original hashes serializes the shared URL budget', async t => {
+  const { f, g } = await sameUrlBudgetFixtures(t);
+  for (const item of [f, g]) {
+    delete item.eligibility.originalChars;
+    await fs.writeFile(path.join(item.dir, 'publication-eligibility.json'), JSON.stringify(item.eligibility));
+  }
+  const outcomes = await Promise.allSettled([
+    publishEligible({ ...f, slug: 'one', dryRun: false }),
+    publishEligible({ ...g, slug: 'two', dryRun: false }),
+  ]);
+  const statuses = outcomes.map((outcome) => outcome.status === 'fulfilled' ? outcome.value.status : 'rejected');
+  assert.equal(statuses.filter((status) => status === 'published').length, 1);
+  assert.equal(statuses.filter((status) => status === 'blocked').length, 1);
+  const published = outcomes.find((outcome) => outcome.status === 'fulfilled' && outcome.value.status === 'published').value;
+  const tiny = path.join(f.inbox, 'tiny-alias');
+  await fs.mkdir(tiny);
+  const tinyOriginal = sourcePdf('Synthetic tiny alias original.');
+  await fs.writeFile(path.join(tiny, 'publication-original.pdf'), tinyOriginal);
+  const tinySource = JSON.stringify({ '@graph': [{ sourceDocument: { '@id': 'https://www.opq.org/synthetic.pdf' }, sourceHash: hash(tinyOriginal) }] });
+  await fs.writeFile(path.join(tiny, 'tiny-alias.jsonld'), tinySource);
+  await fs.writeFile(path.join(tiny, 'publication-accounting.json'), JSON.stringify({ version: 1, sourceHash: hash(tinySource), url: 'https://www.opq.org/synthetic.pdf', originalSha256: hash(tinyOriginal), originalChars: await originalTextChars({ dir: tiny }) }));
+  assert.equal((await publishEligible({ ...(published.sourceSlug === 'one' ? f : g), slug: published.sourceSlug, dryRun: false })).status, 'reused');
+});
+
+test('a prospective filename alone cannot authorize replay or budget exemption', async t => {
+  const { f } = await sameUrlBudgetFixtures(t);
+  const first = await publishEligible({ ...f, slug: 'one', dryRun: false });
+  assert.equal(first.status, 'published');
+  const poison = path.join(f.inbox, 'poison-alias');
+  await fs.mkdir(poison);
+  const original = sourcePdf('Poison alias original.');
+  await fs.writeFile(path.join(poison, 'publication-original.pdf'), original);
+  const source = JSON.stringify({ '@graph': [{ sourceDocument: { '@id': 'https://www.opq.org/synthetic.pdf' }, sourceHash: hash(original) }] });
+  await fs.writeFile(path.join(poison, 'poison-alias.jsonld'), source);
+  await fs.writeFile(path.join(poison, 'publication-accounting.json'), JSON.stringify({ version: 1, sourceHash: hash(source), url: 'https://www.opq.org/synthetic.pdf', originalSha256: hash(original), originalChars: await originalTextChars({ dir: poison }) }));
+  await fs.writeFile(path.join(poison, `${first.assetName}.jsonld`), '{}');
+  await assert.rejects(publishEligible({ ...f, slug: 'one', dryRun: false }), /Historical publication payload (hash|is empty)/);
+});
+
+test('deleting accounting plus eligibility cannot erase a published or unpublished component budget', async t => {
+  const published = await transitiveBudgetFixtures(t);
+  assert.equal((await publishEligible({ ...published.a, slug: 'one', dryRun: false })).status, 'published');
+  for (const name of ['publication-accounting.json', 'publication-eligibility.json']) await fs.unlink(path.join(published.a.dir, name));
+  await assert.rejects(() => publishEligible({ ...published.c, slug: 'three', dryRun: false }), /Immutable publication accounting missing/);
+
+  const unpublished = await transitiveBudgetFixtures(t);
+  for (const name of ['publication-accounting.json', 'publication-eligibility.json']) await fs.unlink(path.join(unpublished.bridge.dir, name));
+  await assert.rejects(() => publishEligible({ ...unpublished.c, slug: 'three', dryRun: false }), /Immutable publication accounting missing/);
+});
+
+test('an edited historical size cannot buy excerpt space; the original artifact is re-measured', async t => {
+  const { a, c } = await transitiveBudgetFixtures(t);
+  assert.equal((await publishEligible({ ...a, slug: 'one', dryRun: false })).status, 'published');
+  const tiny = await fixture(t, 'tiny', a.inbox, '-tiny');
+  const original = sourcePdf(`${permission.replace('’', "'")}\n${quote}\nSynthetic tiny filler.`);
+  await fs.writeFile(path.join(tiny.dir, 'publication-original.pdf'), original);
+  tiny.source['@graph'][0].sourceDocument['@id'] = 'https://www.opq.org/endpoint-two.pdf';
+  tiny.source['@graph'][0].sourceQuote = `${permission}\n${quote}\nSynthetic tiny filler.\nOriginal PDF SHA256: ${hash(original)}`;
+  tiny.source['@graph'][0].sourceHash = hash(original);
+  const raw = JSON.stringify(tiny.source);
+  await fs.writeFile(path.join(tiny.dir, 'tiny.jsonld'), raw);
+  await fs.writeFile(path.join(tiny.dir, 'intake.receipt.json'), JSON.stringify({ contextGraphId: 'aipharmagent', slug: 'tiny', payloadHash: hash(raw), status: 'written', layer: 'working-memory', shared: false }));
+  await fs.writeFile(path.join(tiny.dir, 'publication-accounting.json'), JSON.stringify({ version: 1, sourceHash: hash(raw), url: 'https://www.opq.org/endpoint-two.pdf', originalSha256: hash(original), originalChars: 1000 }));
+  await assert.rejects(publishEligible({ ...c, slug: 'three', dryRun: false }), /Original artifact size mismatch/);
+});
+
+test('ordinary never-resolved intake is skipped by the budget scan', async t => {
+  const f = await fixture(t);
+  const plain = path.join(f.inbox, 'plain-intake');
+  await fs.mkdir(plain);
+  const raw = JSON.stringify({ '@graph': [{ sourceDocument: { '@id': 'https://www.opq.org/plain.pdf' }, sourceQuote: 'Plain intake that was never resolved.', sourceHash: hash('plain') }] });
+  await fs.writeFile(path.join(plain, 'plain-intake.jsonld'), raw);
+  await fs.writeFile(path.join(plain, 'intake.receipt.json'), JSON.stringify({ contextGraphId: 'aipharmagent', slug: 'plain-intake', payloadHash: hash(raw), status: 'written', layer: 'working-memory', shared: false }));
+  assert.equal((await publishEligible({ ...f, slug: 'source', dryRun: false })).status, 'published');
+});
+
+test('a committed receipt without its exact payload cannot refund budget; pending payloads stay spent', async t => {
+  const missing = await transitiveBudgetFixtures(t);
+  assert.equal((await publishEligible({ ...missing.a, slug: 'one', dryRun: false })).status, 'published');
+  const assetName = (await fs.readdir(missing.a.dir)).find((name) => /^automated-.*\.jsonld$/.test(name));
+  await fs.unlink(path.join(missing.a.dir, assetName));
+  await assert.rejects(publishEligible({ ...missing.c, slug: 'three', dryRun: false }), /Committed publication receipt without its exact payload/);
+
+  const mismatched = await transitiveBudgetFixtures(t);
+  assert.equal((await publishEligible({ ...mismatched.a, slug: 'one', dryRun: false })).status, 'published');
+  const tampered = (await fs.readdir(mismatched.a.dir)).find((name) => /^automated-.*\.jsonld$/.test(name));
+  await fs.writeFile(path.join(mismatched.a.dir, tampered), '{}');
+  await assert.rejects(publishEligible({ ...mismatched.c, slug: 'three', dryRun: false }), /Committed publication receipt does not match its payload/);
+
+  const pending = await transitiveBudgetFixtures(t);
+  assert.equal((await publishEligible({ ...pending.a, slug: 'one', dryRun: false })).status, 'published');
+  const receiptName = (await fs.readdir(pending.a.dir)).find((name) => /^automated-.*\.receipt\.json$/.test(name));
+  await fs.unlink(path.join(pending.a.dir, receiptName));
+  assert.equal((await publishEligible({ ...pending.c, slug: 'three', dryRun: false })).status, 'blocked');
+});
+
+test('a crash before the local receipt remains safely retryable and replays without new spend', async t => {
+  const { a } = await transitiveBudgetFixtures(t);
+  assert.equal((await publishEligible({ ...a, slug: 'one', dryRun: false })).status, 'published');
+  const receiptName = (await fs.readdir(a.dir)).find((name) => /^automated-.*\.receipt\.json$/.test(name));
+  await fs.unlink(path.join(a.dir, receiptName));
+  assert.equal((await publishEligible({ ...a, slug: 'one', dryRun: false })).status, 'reused');
+  assert.ok((await fs.readdir(a.dir)).includes(receiptName));
+});
+
+test('an over-budget remote-only exemption cannot downgrade into new remote writes', async t => {
+  const prepare = async () => {
+    const { a } = await transitiveBudgetFixtures(t);
+    assert.equal((await publishEligible({ ...a, slug: 'one', dryRun: false })).status, 'published');
+    const receiptName = (await fs.readdir(a.dir)).find((name) => /^automated-.*\.receipt\.json$/.test(name));
+    await fs.unlink(path.join(a.dir, receiptName));
+    const tiny = path.join(a.inbox, 'tiny');
+    await fs.mkdir(tiny);
+    const tinyOriginal = sourcePdf('Tiny verified alias original.');
+    await fs.writeFile(path.join(tiny, 'publication-original.pdf'), tinyOriginal);
+    const tinySource = JSON.stringify({ '@graph': [{ sourceDocument: { '@id': 'https://www.opq.org/endpoint-one.pdf' }, sourceHash: hash(tinyOriginal) }] });
+    await fs.writeFile(path.join(tiny, 'tiny.jsonld'), tinySource);
+    await fs.writeFile(path.join(tiny, 'publication-accounting.json'), JSON.stringify({ version: 1, sourceHash: hash(tinySource), url: 'https://www.opq.org/endpoint-one.pdf', originalSha256: hash(tinyOriginal), originalChars: await originalTextChars({ dir: tiny }) }));
+    return a;
+  };
+  const mutations = calls => calls.filter(({ route }) => route === '/api/knowledge-assets' || route.endsWith('/wm/write') || route.endsWith('/swm/share')).length;
+
+  const stable = await prepare();
+  assert.equal((await publishEligible({ ...stable, slug: 'one', dryRun: false })).status, 'reused');
+
+  for (const mode of ['absent', 'mismatch']) {
+    const a = await prepare();
+    let armed = false, reads = 0;
+    const request = async (method, route, body) => {
+      const response = await a.request(method, route, body);
+      if (armed && route === '/api/query' && body.view === 'shared-working-memory' && ++reads === 1) {
+        if (mode === 'absent') { a.swm.clear(); a.wm.clear(); } else {
+          const [key, quad] = a.swm.entries().next().value;
+          const changed = { ...quad, object: 'urn:pharmagent:changed' };
+          a.swm.delete(key); a.swm.set(JSON.stringify(changed), changed);
+        }
+      }
+      return response;
+    };
+    const before = a.calls.length;
+    armed = true;
+    await assert.rejects(publishEligible({ ...a, slug: 'one', dryRun: false, request }),
+      mode === 'absent' ? /Over-budget replay requires exact existing SWM/ : /Remote publication payload mismatch/);
+    assert.equal(mutations(a.calls.slice(before)), 0);
+  }
+});
+
+test('separate processes serialize the same-URL original budget', async t => {
+  const { f, g } = await sameUrlBudgetFixtures(t);
+  const worker = path.resolve(import.meta.dirname, 'helpers/publish-worker.mjs');
+  const run = (slug) => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [worker], { env: { ...process.env, AIPHARM_TEST_INBOX: f.inbox, AIPHARM_TEST_SLUG: slug } });
+    let out = '', err = '';
+    child.stdout.on('data', (chunk) => { out += chunk; });
+    child.stderr.on('data', (chunk) => { err += chunk; });
+    child.on('error', reject);
+    child.on('close', () => {
+      try { resolve(JSON.parse(out.trim())); } catch { reject(new Error(err || 'worker produced no result')); }
+    });
+  });
+  const results = await Promise.all([run('one'), run('two')]);
+  const statuses = results.map((result) => result.status);
+  assert.equal(statuses.filter((status) => status === 'published').length, 1, JSON.stringify(results));
+  assert.equal(statuses.filter((status) => status === 'blocked').length, 1, JSON.stringify(results));
+});
 
 test('quarter-of-original budget accumulates across versions of the same original', async t => {
   const f = await fixture(t, 'one');
   const g = await fixture(t, 'two', f.inbox);
-  const bytes = sourcePdf(`${permission.replace('’', "'")}\n${'Synthetic filler for original length. '.repeat(7)}`);
-  const original = Buffer.from(bytes); const at = original.indexOf(Buffer.from("d'en")); original[at + 1] = 0x92;
-  await fs.writeFile(path.join(f.dir, 'publication-original.pdf'), original);
+  const bytes = sourcePdf(`${permission.replace('’', "'")}\n${quote}\n${'Synthetic filler for original length. '.repeat(7)}`);
+  const original = Buffer.from(bytes);
+  for (const item of [f, g]) await fs.writeFile(path.join(item.dir, 'publication-original.pdf'), original);
   const originalChars = await originalTextChars({ dir: f.dir });
-  for (const item of [f, g]) {
+  for (const [item, url] of [[f, 'https://www.opq.org/synthetic.pdf'], [g, 'https://www.opq.org/synthetic-alt.pdf']]) {
+    item.source['@graph'][0].sourceDocument['@id'] = url;
+    item.source['@graph'][0].pageNumber = 1;
+    item.proposal.result.candidates[0].evidence[0].pageNumber = 1;
+    item.eligibility.sourceUrls = [url];
+    item.eligibility.rightsEvidence.url = url;
     item.source['@graph'][0].sourceQuote = `${item.source['@graph'][0].sourceQuote}\nOriginal PDF SHA256: ${hash(original)}`;
     const raw = JSON.stringify(item.source);
     await fs.writeFile(path.join(item.dir, `${path.basename(item.dir)}.jsonld`), raw);
@@ -298,10 +724,20 @@ test('quarter-of-original budget accumulates across versions of the same origina
     item.eligibility.originalChars = originalChars;
     Object.assign(item.eligibility.rightsEvidence, { originalSha256: hash(original), pageNumber: 1, locator: 'Original PDF page 1; reproduction notice' });
     await fs.writeFile(path.join(item.dir, 'publication-eligibility.json'), JSON.stringify(item.eligibility));
+    await fs.writeFile(path.join(item.dir, 'publication-accounting.json'), JSON.stringify({ version: 1, sourceHash: hash(raw), url, originalSha256: hash(original), originalChars }));
   }
   for (const item of [f, g]) await prepareReview({ inbox: f.inbox, slug: path.basename(item.dir) });
-  assert.equal((await publishEligible({ ...f, slug: 'one', dryRun: false })).status, 'published');
-  assert.equal((await publishEligible({ ...g, slug: 'two', dryRun: false })).status, 'blocked');
+  const outcomes = await Promise.allSettled([
+    publishEligible({ ...f, slug: 'one', dryRun: false }),
+    publishEligible({ ...g, slug: 'two', dryRun: false }),
+  ]);
+  const statuses = outcomes.map((outcome) => outcome.status === 'fulfilled' ? outcome.value.status : 'rejected');
+  assert.equal(statuses.filter((status) => status === 'published').length, 1);
+  assert.equal(statuses.filter((status) => status === 'blocked').length, 1);
+  const published = outcomes.find((outcome) => outcome.status === 'fulfilled' && outcome.value.status === 'published').value;
+  const publishedFile = path.join(published.sourceSlug === 'one' ? f.dir : g.dir, `${published.assetName}.jsonld`);
+  const passages = JSON.parse(await fs.readFile(publishedFile))['@graph'].flatMap((entity) => JSON.parse(entity.sourceEvidence));
+  assert.ok(passages.reduce((sum, passage) => sum + passage.sourceQuote.length, 0) <= Math.floor(originalChars / 4));
   f.eligibility.originalChars = originalChars + 1;
   await fs.writeFile(path.join(f.dir, 'publication-eligibility.json'), JSON.stringify(f.eligibility));
   assert.equal((await publishEligible({ ...f, slug: 'one' })).status, 'blocked');

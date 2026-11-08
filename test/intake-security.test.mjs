@@ -262,6 +262,32 @@ test("binary PDF syntax is not prose, but labelled metadata and extracted PHI st
   }
 });
 
+test("decoded PDF metadata is screened before intake, including hex titles", async () => {
+  function pdfWithHexTitle(title) {
+    const utf16 = Buffer.from(title, "utf16le"); utf16.swap16();
+    const hex = Buffer.concat([Buffer.from([0xfe, 0xff]), utf16]).toString("hex").toUpperCase();
+    const stream = "BT /F1 10 Tf 20 700 Td (Public clinical guidance on medication monitoring without identifying information.) Tj ET";
+    const objects = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1200 800] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>", `<< /Length ${Buffer.byteLength(stream, "latin1")} >>\nstream\n${stream}\nendstream`, `<< /Title <${hex}> >>`];
+    let value = "%PDF-1.4\n"; const offsets = [0];
+    for (let i = 0; i < objects.length; i++) { offsets.push(Buffer.byteLength(value, "latin1")); value += `${i + 1} 0 obj\n${objects[i]}\nendobj\n`; }
+    const start = Buffer.byteLength(value, "latin1");
+    value += `xref\n0 7\n0000000000 65535 f \n${offsets.slice(1).map((n) => `${String(n).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${start}\n%%EOF`;
+    return Buffer.from(value, "latin1");
+  }
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "aipharm-hex-metadata-"));
+  try {
+    const safe = path.join(dir, "safe.pdf");
+    await fs.writeFile(safe, pdfWithHexTitle("Public pharmacy guidance metadata"));
+    assert.equal((await ingest({ file: safe }, { dryRun: true })).shared, false);
+    for (const title of ["Patient: SyntheticExample", "NAM: ABCD12345678", "Date de naissance: 1980-03-12"]) {
+      const file = path.join(dir, "private.pdf");
+      await fs.writeFile(file, pdfWithHexTitle(title));
+      await assert.rejects(ingest({ file }, { dryRun: true }), /PHI/);
+      await assert.rejects(fs.stat(path.join(dir, "private.pdf.receipt.json")), { code: "ENOENT" });
+    }
+  } finally { await fs.rm(dir, { recursive: true, force: true }); }
+});
+
 test("scanned PDF OCR preserves page citations and rejects over-cap documents", async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "aipharm-ocr-"));
   const oldPath = process.env.PATH;

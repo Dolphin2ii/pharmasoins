@@ -5,7 +5,16 @@ import { scryptSync } from 'node:crypto';
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import { MAX_BYTES, MAX_FILE_BYTES } from '../scripts/intake.mjs';
-import { mountWriter, verifyPassword } from '../writer.mjs';
+import { mountWriter, rateLimitKey, verifyPassword } from '../writer.mjs';
+
+test('rate limiting trusts X-Real-IP only from the local reverse proxy', () => {
+  const request = (remoteAddress, forwarded) => ({ socket: { remoteAddress }, headers: forwarded === undefined ? {} : { 'x-real-ip': forwarded } });
+  assert.equal(rateLimitKey(request('127.0.0.1', '198.51.100.7')), '198.51.100.7');
+  assert.equal(rateLimitKey(request('::ffff:172.18.0.1', '2001:db8::1')), '2001:db8::1');
+  assert.equal(rateLimitKey(request('192.0.2.44', '198.51.100.7')), '192.0.2.44');
+  assert.equal(rateLimitKey(request('192.0.2.44', 'not-an-ip')), '192.0.2.44');
+  assert.equal(rateLimitKey(request('192.0.2.44')), '192.0.2.44');
+});
 
 test('writer limits file uploads to 50 MiB, text and URLs to 8 MiB, contributions to 128 KiB', async () => {
   const old = process.env.AIPHARM_WRITER_PASSWORD_HASH;
@@ -62,6 +71,8 @@ test('writer requires independent password, confirmation and stages only authent
   process.env.AIPHARM_WRITER_PASSWORD_HASH = `salt:${scryptSync('test-owner', 'salt', 64).toString('hex')}`;
   assert.equal(verifyPassword('wrong'), false);
   assert.equal(verifyPassword('test-owner'), true);
+  assert.equal(verifyPassword('x'.repeat(257)), false);
+  assert.equal(verifyPassword('test-owner', 'not-a-valid-hash'), false);
   const calls = [];
   const app = express();
   mountWriter(app, async input => { calls.push(input); return { slug: 'draft', shared: false }; });
@@ -71,6 +82,8 @@ test('writer requires independent password, confirmation and stages only authent
   const headers = { 'content-type': 'application/octet-stream', authorization: `Basic ${Buffer.from('owner:test-owner').toString('base64')}` };
   try {
     assert.equal((await fetch(url, { method: 'POST', body: 'source' })).status, 401);
+    assert.equal((await fetch(url, { method: 'POST', headers: { ...headers, authorization: 'Basic !!!' }, body: 'source' })).status, 401);
+    assert.equal((await fetch(url, { method: 'POST', headers: { ...headers, authorization: `Bearer ${headers.authorization.slice(6)}` }, body: 'source' })).status, 401);
     assert.equal((await fetch(url, { method: 'POST', headers, body: 'source' })).status, 400);
     assert.equal((await fetch(`${url}&noPatientData=true`, { method: 'POST', headers: { ...headers, origin: 'https://evil.test' }, body: 'source' })).status, 403);
     const res = await fetch(`${url}&noPatientData=true`, { method: 'POST', headers, body: 'source' });

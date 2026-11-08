@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
-import { acquireLoopLock } from './loop-lock.mjs';
+import { acquireLoopLock, releaseLoopLock } from './loop-lock.mjs';
 
 const exec = promisify(execFile);
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -29,7 +29,7 @@ export async function curatorLoop({ root = ROOT, run = command } = {}) {
   await fs.mkdir(dir, { recursive: true, mode: 0o700 });
   // Share the foundation CLI lock as well as the services' flock.
   const lock = path.join(dir, 'loop.lock');
-  await acquireLoopLock(lock);
+  const lockToken = await acquireLoopLock(lock);
   const report = {
     startedAt: new Date().toISOString(), automaticApproval: false, automaticPublication: true, shared: false,
     published: 0, reusedPublications: 0, blockedPublications: 0,
@@ -100,7 +100,7 @@ export async function curatorLoop({ root = ROOT, run = command } = {}) {
     report.ok = report.errors.length === 0;
     await save();
     return report;
-  } finally { await fs.rm(lock, { force: true }); }
+  } finally { await releaseLoopLock(lock, lockToken); }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

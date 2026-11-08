@@ -1,0 +1,16 @@
+[Unit]
+Description=AI PharmAgent read-only context graph MCP
+After=network.target dkg.service
+Wants=dkg.service
+
+[Service]
+Type=simple
+WorkingDirectory=/root/aipharmagent-cg
+EnvironmentFile=/root/aipharmagent-cg/.env
+ExecStart=/usr/bin/node /root/aipharmagent-cg/server.mjs
+Restart=on-failure
+RestartSec=3
+User=root
+
+[Install]
+WantedBy=multi-user.target

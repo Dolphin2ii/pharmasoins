@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { acquire, pageInput } from './opq-excerpts.mjs';
 import { ingest } from './intake.mjs';
+import { originalTextChars } from './resolve-source-reuse.mjs';
 const exec = promisify(execFile);
 
 // Retrieve only named authoritative originals; never follow model-supplied URLs or bypass refusals.
@@ -30,10 +31,20 @@ export async function resolveOpqSource({ id, pages, stage = false, fetchOriginal
     const permission = 'La reproduction partielle de ce document est autorisée à condition d’en mentionner la source.';
     const segment = source['@graph'].findIndex(entity => entity.sourceQuote?.match(/La reproduction partielle[\s\S]{0,200}?source\./)?.[0]?.replace(/\s+/g, ' ').trim() === permission);
     if (segment >= 0) {
+      const dir = path.dirname(result.jsonldPath);
+      const bytes = original.bytes ? Buffer.from(original.bytes) : await fs.readFile(original.originalFile);
+      if (bytes.subarray(0, 5).toString() !== '%PDF-' || createHash('sha256').update(bytes).digest('hex') !== original.originalSha256) throw new Error('Original artifact mismatch');
+      await fs.writeFile(path.join(dir, 'publication-original.pdf'), bytes, { mode: 0o600, flag: 'wx' }).catch(async error => {
+        if (error.code !== 'EEXIST' || !(await fs.readFile(path.join(dir, 'publication-original.pdf'))).equals(bytes)) throw error;
+      });
       const quote = source['@graph'][segment].sourceQuote.match(/La reproduction partielle[\s\S]{0,200}?source\./)[0];
-      const record = { version: 1, sourceHash: createHash('sha256').update(raw).digest('hex'), authoritativeOriginal: true, reuseScope: 'public-evidence-excerpts-and-derived-claims', permission: 'permitted', sourceUrls: [original.url], policy: 'OPQ-partial-reproduction', rightsEvidence: { segment, quote, url: original.url, locator: `Original OPQ PDF page ${source['@graph'][segment].pageNumber}; reproduction notice` }, attribution: `Ordre des pharmaciens du Québec. ${original.url}` };
-      const file = path.join(path.dirname(result.jsonldPath), 'publication-eligibility.json');
+      const originalChars = await originalTextChars({ dir });
+      const sourceHash = createHash('sha256').update(raw).digest('hex');
+      const record = { version: 1, sourceHash, authoritativeOriginal: true, reuseScope: 'public-evidence-excerpts-and-derived-claims', permission: 'permitted', sourceUrls: [original.url], policy: 'OPQ-partial-reproduction', originalChars, rightsEvidence: { segment, quote, url: original.url, pageNumber: source['@graph'][segment].pageNumber, originalSha256: original.originalSha256, locator: `Original OPQ PDF page ${source['@graph'][segment].pageNumber}; reproduction notice` }, attribution: `Ordre des pharmaciens du Québec. ${original.url}` };
+      const file = path.join(dir, 'publication-eligibility.json');
       await fs.writeFile(file, JSON.stringify(record, null, 2) + '\n', { mode: 0o600, flag: 'wx' }).catch(error => { if (error.code !== 'EEXIST') throw error; });
+      const accounting = { version: 1, sourceHash, url: original.url, originalSha256: original.originalSha256, originalChars };
+      await fs.writeFile(path.join(dir, 'publication-accounting.json'), JSON.stringify(accounting, null, 2) + '\n', { mode: 0o600, flag: 'wx' }).catch(error => { if (error.code !== 'EEXIST') throw error; });
     }
   }
   return result;

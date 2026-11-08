@@ -220,7 +220,11 @@ else
 fi
 `, { mode: 0o700 });
     process.env.PATH = `${bin}:${oldPath}`;
-    await assert.rejects(runCurator("{}", { timeoutMs: 30 }), /timed out/);
+    const configHome = path.join(bin, 'config');
+    const installed = path.join(configHome, 'opencode/agents/aipharmagent-curator.md');
+    await fs.mkdir(path.dirname(installed), { recursive: true });
+    await fs.copyFile(path.resolve(import.meta.dirname, '../prompts/aipharmagent-curator.md'), installed);
+    await assert.rejects(runCurator("{}", { timeoutMs: 30, configHome }), /timed out/);
   } finally { process.env.PATH = oldPath; await fs.rm(bin, { recursive: true, force: true }); }
 });
 
