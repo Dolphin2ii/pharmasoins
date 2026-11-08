@@ -42,6 +42,49 @@ test('dry-run is side-effect free and overlapping loops are rejected', async t =
   assert.equal((await fs.stat(lock)).isFile(), true);
 });
 
+test('expected source refusals degrade stages without turning them into pipeline failures', async t => {
+  const root = await fs.mkdtemp('/tmp/opencode/foundation-');
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const report = await foundationLoop({ root, run: async (script, args) => {
+    if (script === 'collect.mjs') return { ok: true, data: { status: 'degraded', errors: [{ category: 'source-http-403' }] } };
+    if (script === 'review-queue.mjs') return { ok: true, data: [{ status: 'review-needed', slug: 'synthetic', candidates: 1 }] };
+    if (script === 'prepare-review.mjs') return { ok: true, data: {} };
+    if (script === 'resolve-source-reuse.mjs') return { ok: false, data: { status: 'failed', category: 'source-changed' } };
+    if (script === 'publish-eligible.mjs') return { ok: false, data: { status: 'failed', category: 'publication-accounting-missing' } };
+    if (script === 'promote-approved.mjs') return { ok: false };
+    return { ok: true, data: {} };
+  } });
+  const collect = report.stages.find(stage => stage.name === 'collect');
+  assert.equal(collect.degraded, true);
+  const reuse = report.stages.find(stage => stage.name === 'resolve-source-reuse');
+  assert.equal(reuse.ok, false); assert.equal(reuse.degraded, true);
+  const publish = report.stages.find(stage => stage.name === 'publish-eligible');
+  assert.equal(publish.ok, false); assert.equal(publish.degraded, undefined, 'publication integrity gaps remain critical, not degraded');
+  assert.equal(report.stages.some(stage => !stage.ok && stage.degraded !== true), true, 'unclassified prepare failure remains a hard stage failure');
+});
+
+test('integrity and unknown resolver failures stay critical; acquisition refusals degrade', async t => {
+  const cases = [
+    ['receipt-integrity', undefined], ['state-unsafe', undefined], ['original-verification-failed', undefined], ['original-inspection-failed', undefined],
+    ['publication-accounting-mismatch', undefined], ['unexpected-reuse-error', undefined], ['intake-failed', undefined],
+    ['source-unavailable', true], ['permission-unverified', true], ['source-changed', true],
+  ];
+  for (const [category, degraded] of cases) {
+    const root = await fs.mkdtemp('/tmp/opencode/foundation-');
+    t.after(() => fs.rm(root, { recursive: true, force: true }));
+    const report = await foundationLoop({ root, run: async script => {
+      if (script === 'collect.mjs') return { ok: true, data: { status: 'completed' } };
+      if (script === 'review-queue.mjs') return { ok: true, data: [{ status: 'review-needed', slug: 'synthetic', candidates: 1 }] };
+      if (script === 'prepare-review.mjs') return { ok: true, data: {} };
+      if (script === 'resolve-source-reuse.mjs') return { ok: false, data: { status: 'failed', category } };
+      return { ok: true, data: {} };
+    } });
+    const stage = report.stages.find(item => item.name === 'resolve-source-reuse');
+    assert.equal(stage.degraded, degraded, category);
+    assert.equal(stage.ok, false);
+  }
+});
+
 test('stage timeout allows both documents their bounded curator correction attempts', () => {
   assert.ok(stageTimeoutMs('review-queue.mjs') > 2 * 2 * 120000);
   assert.equal(stageTimeoutMs('collect.mjs'), 900000);

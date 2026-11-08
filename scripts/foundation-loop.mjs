@@ -32,11 +32,17 @@ export async function foundationLoop({ root = ROOT, run = command, dryRun = fals
   await fs.mkdir(dir, { recursive: true, mode: 0o700 });
   const lock = path.join(dir, 'loop.lock');
   const lockToken = await acquireLoopLock(lock);
+  // Only known source/acquisition refusals stay visible as degraded stages; integrity and unknown
+  // failures remain critical. Legacy publication attention is handled by the curator batch, not waived here.
+  const DEGRADABLE_SOURCE_ERRORS = new Set(['source-changed', 'source-unavailable', 'original-invalid', 'permission-unverified', 'privacy-screening-failed']);
   const stage = async (name, args = []) => {
     let result;
     try { result = await run(`${name}.mjs`, args, root); }
     catch { result = { ok: false, error: 'Stage execution failed' }; }
-    report.stages.push({ name, ...result });
+    const entry = { name, ...result };
+    const category = result.data?.category;
+    if (result.data?.status === 'degraded' || (!result.ok && typeof category === 'string' && DEGRADABLE_SOURCE_ERRORS.has(category))) entry.degraded = true;
+    report.stages.push(entry);
     return result;
   };
   try {
@@ -70,6 +76,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   if (args.some(arg => arg !== '--dry-run')) throw new Error('Usage: foundation-loop.mjs [--dry-run]');
   foundationLoop({ dryRun: args.includes('--dry-run') }).then(report => {
     console.log(JSON.stringify(report, null, 2));
-    if (report.stages.some(stage => !stage.ok)) process.exitCode = 1;
+    if (report.stages.some(stage => !stage.ok && stage.degraded !== true)) process.exitCode = 1;
   }).catch(error => { console.error(error.message); process.exitCode = 1; });
 }

@@ -17,6 +17,47 @@ const encode = value => `${JSON.stringify(value, null, 2)}\n`;
 const MAX = 256 * 1024;
 const NS = 'https://aipharmagent.com/ontology#';
 const STATUS = 'automatically curated; not human verified';
+const DAY_MS = 24 * 60 * 60 * 1000;
+// Stable, sanitized operator categories. Integrity gaps are reported separately from ordinary rights blocks.
+const INTEGRITY_ACTIONS = {
+  'publication-accounting-missing': 'Published artifacts have no write-once accounting record. Keep the source private; verify its original, hash and receipt manually. Do not reconstruct or migrate accounting without exact evidence and owner approval.',
+  'publication-accounting-mismatch': 'Accounting no longer matches the staged source or original. Keep private and inspect the exact artifacts; do not regenerate or overwrite them.',
+  'publication-receipt-mismatch': 'A committed receipt does not match its payload. Manual integrity review is required before any retry.',
+  'original-artifact-missing': 'The independently verified original PDF is missing or invalid. Keep private; restore only an exact independently verified original.',
+  'original-artifact-mismatch': 'The original PDF does not match the recorded hash, pages or copy permission. Keep private and re-resolve from the authoritative source.',
+  'eligibility-record-integrity': 'The rights record does not satisfy its own provenance shape. Keep private and review the exact record.',
+  'historical-payload-mismatch': 'A historical published payload no longer matches its accounting. Manual integrity review is required.',
+  'publication-state-changed': 'Publication inputs changed during the attempt. Re-intake or re-resolve the source before retrying.',
+  'privacy-screening-failed': 'The publication payload triggered privacy screening. Keep private and review before retrying.',
+  'publication-limit-exceeded': 'A hard publication bound was exceeded. Inspect the source; no automatic retry.',
+  'unexpected-publication-error': 'Unexpected publication error. Inspect the private journal; do not bypass the gates.',
+};
+const SOFT_INTEGRITY = new Set(['publication-accounting-missing', 'publication-accounting-mismatch', 'eligibility-record-integrity', 'original-artifact-missing']);
+const BLOCK_ACTIONS = {
+  'no-candidates': 'The current proposal has no candidates. No action; a future extraction may add evidence.',
+  'no-public-eligibility': 'No exact source-bound public reuse eligibility is recorded. Keep private until verified rights exist.',
+  'rights-limit': 'An excerpt or reuse limit blocks publication. Keep private; no automatic bypass.',
+  'unknown-policy': 'No supported exact reuse policy is recorded. Keep private.',
+  'eligibility-blocked': 'Publication eligibility is not established. Keep private.',
+};
+// Older deferrals without an explicit severity: known ordinary blocks and known legacy integrity
+// blocks are non-hard; unknown categories stay hard.
+const NONHARD_COMPAT = new Set([...Object.keys(BLOCK_ACTIONS), ...SOFT_INTEGRITY]);
+function integrityCategory(message) {
+  const text = String(message || '');
+  if (/Immutable publication accounting missing|accounting is missing or does not match|No verified publication accounting component/i.test(text)) return 'publication-accounting-missing';
+  if (/Immutable publication accounting (?:source|original) mismatch/i.test(text)) return 'publication-accounting-mismatch';
+  if (/Committed publication receipt/i.test(text)) return 'publication-receipt-mismatch';
+  if (/Historical publication (?:payload hash|accounting binding)/i.test(text)) return 'historical-payload-mismatch';
+  if (/Publication inputs changed|Source changed/i.test(text)) return 'publication-state-changed';
+  if (/Possible PHI|privacy refusal/i.test(text)) return 'privacy-screening-failed';
+  if (/limit exceeded|triple limit/i.test(text)) return 'publication-limit-exceeded';
+  if (/Original (?:artifact|rights hash)|PDF page count, permissions/i.test(text)) return 'original-artifact-mismatch';
+  return 'unexpected-publication-error';
+}
+class PublicationIntegrityError extends Error {
+  constructor(category, message) { super(message); this.name = 'PublicationIntegrityError'; this.category = category; this.action = INTEGRITY_ACTIONS[category]; }
+}
 // These hosts establish original-publisher scope only, never permission to reuse.
 const ORIGINAL_HOSTS = new Set(['www.inesss.qc.ca', 'inesss.qc.ca', 'www.ramq.gouv.qc.ca', 'ramq.gouv.qc.ca', 'www.opq.org', 'opq.org', 'www.publicationsduquebec.gouv.qc.ca', 'www.legisquebec.gouv.qc.ca', 'legisquebec.gouv.qc.ca', 'msss.gouv.qc.ca', 'publications.msss.gouv.qc.ca']);
 
@@ -106,12 +147,18 @@ function publicOriginal(value) {
   if (url.protocol !== 'https:' || !ORIGINAL_HOSTS.has(url.hostname)) throw new EligibilityBlocked('Authoritative original required');
   return url;
 }
-class EligibilityBlocked extends Error {}
+class EligibilityBlocked extends Error {
+  constructor(message, category = 'eligibility-blocked') { super(message); this.category = category; }
+}
+// A safe fail-closed block caused by missing/mismatched local provenance; keep distinct from ordinary rights blocks.
+class PublicationIntegrityBlocked extends EligibilityBlocked {
+  constructor(category, message) { super(message, category); this.integrity = true; }
+}
 async function reuseEligible(record, evidence, sourceHash, sources, source, dir) {
   if (record.version !== 1 || record.sourceHash !== sourceHash || record.authoritativeOriginal !== true
     || record.reuseScope !== 'public-evidence-excerpts-and-derived-claims' || record.permission !== 'permitted'
     || !Array.isArray(record.sourceUrls) || JSON.stringify([...record.sourceUrls].sort()) !== JSON.stringify([...sources].sort())) {
-    throw new EligibilityBlocked('Missing exact source-bound public reuse eligibility');
+    throw new EligibilityBlocked('Missing exact source-bound public reuse eligibility', 'no-public-eligibility');
   }
   const rights = record.rightsEvidence;
   const grants = {
@@ -129,30 +176,30 @@ async function reuseEligible(record, evidence, sourceHash, sources, source, dir)
       || publicOriginal(rights.url).hostname.replace(/^www\./, '') !== (record.policy.startsWith('INESSS') ? 'inesss.qc.ca' : 'opq.org')
       || typeof rights.locator !== 'string' || !rights.locator.trim() || rights.locator.length > 500
       || typeof record.attribution !== 'string' || !record.attribution.includes(rights.url) || record.attribution.length > 2000
-      || !/^[a-f0-9]{64}$/.test(originalSha256)) throw new EligibilityBlocked('Exact original rights provenance required');
+      || !/^[a-f0-9]{64}$/.test(originalSha256)) throw new PublicationIntegrityBlocked('eligibility-record-integrity', 'Exact original rights provenance required');
     if (rights.segment !== undefined) {
       if (!Number.isInteger(rights.segment) || rights.segment < 0 || !segment || !segment.sourceQuote?.includes(rights.quote)
         || segment.sourceDocument?.['@id'] !== rights.url || rights.quote.replace(/\s+/g, ' ').trim() !== permission
         || !/^[a-f0-9]{64}$/.test(segment.sourceHash || '') || !Number.isInteger(segment.pageNumber)
-        || source['@graph'].some(item => item.sourceDocument?.['@id'] !== rights.url || item.sourceHash !== segment.sourceHash)) throw new EligibilityBlocked('Source permission must be exact and source-bound with original hash/page');
+        || source['@graph'].some(item => item.sourceDocument?.['@id'] !== rights.url || item.sourceHash !== segment.sourceHash)) throw new PublicationIntegrityBlocked('eligibility-record-integrity', 'Source permission must be exact and source-bound with original hash/page');
     }
     const pageNumber = rights.pageNumber ?? segment?.pageNumber;
     let verified;
     try {
       verified = await verifyResolvedRights({ dir, source, rights: { ...rights, policy: record.policy, originalSha256, pageNumber } });
     } catch {
-      throw new EligibilityBlocked('Independent original artifact and permission required for publication');
+      throw new PublicationIntegrityBlocked('original-artifact-missing', 'Independent original artifact and permission required for publication');
     }
     const measured = await originalTextChars({ dir });
     // Always use a measured finite budget; a forged or omitted value cannot buy extra excerpt space.
-    if (record.originalChars !== undefined && measured !== record.originalChars) throw new EligibilityBlocked('Original size mismatch');
+    if (record.originalChars !== undefined && measured !== record.originalChars) throw new PublicationIntegrityBlocked('publication-accounting-mismatch', 'Original size mismatch');
     const accounting = await accountingFor(dir);
     if (!accounting || accounting.sourceHash !== sourceHash || accounting.originalSha256 !== originalSha256
-      || accounting.url !== rights.url || accounting.originalChars !== measured) throw new EligibilityBlocked('Immutable publication accounting is missing or does not match the verified original');
+      || accounting.url !== rights.url || accounting.originalChars !== measured) throw new PublicationIntegrityBlocked('publication-accounting-missing', 'Immutable publication accounting is missing or does not match the verified original');
     record.originalChars = measured;
     return { hash: verified, rights: { ...rights, policy: record.policy, originalSha256, pageNumber } };
   }
-  throw new EligibilityBlocked('Unknown public reuse policy; only exact source-contained OPQ or INESSS grants are currently supported');
+  throw new EligibilityBlocked('Unknown public reuse policy; only exact source-contained OPQ or INESSS grants are currently supported', 'unknown-policy');
 }
 
 async function publishedCharsForOriginal(inbox, { url, originalSha256 }, { currentDir, currentAsset, currentHash }) {
@@ -271,7 +318,13 @@ async function regenerate(inbox, slug, dir, { candidateIndexes, maxCandidates, r
     await fs.mkdir(path.join(temp, slug), { mode: 0o700 });
     for (const [name, text] of snapshot) await fs.writeFile(path.join(temp, slug, name), text, { mode: 0o600, flag: 'wx' });
     // Regenerate from the source/proposal/receipt, never from an editable prepared payload.
-    const prepared = await prepareReview({ inbox: temp, slug });
+    let prepared;
+    try { prepared = await prepareReview({ inbox: temp, slug }); }
+    catch (error) {
+      // An empty proposal is an expected no-work state, not an integrity or system failure.
+      if (error?.message === 'Proposal has no candidates to review') throw new EligibilityBlocked('No current reviewable candidates', 'no-candidates');
+      throw error;
+    }
     const payload = JSON.parse(await read(prepared.payloadPath));
     const sourceHash = digest(snapshot.get(`${slug}.jsonld`));
     const sources = new Set(payload['@graph'].flatMap(entity => parseSourceEvidence(entity).map(passage => passage.sourceDocument)));
@@ -291,17 +344,17 @@ async function regenerate(inbox, slug, dir, { candidateIndexes, maxCandidates, r
     }
     // Quote-only claims avoid pretending that substring checks prove paraphrase entailment.
     for (const entity of payload['@graph']) {
-      if (entity.sourceQuote.length > 4000) throw new EligibilityBlocked('Exact primary quotation exceeds claim limit');
+      if (entity.sourceQuote.length > 4000) throw new EligibilityBlocked('Exact primary quotation exceeds claim limit', 'rights-limit');
       entity.claim = entity.sourceQuote;
       entity.recommendation = entity.sourceQuote;
       entity.jurisdiction = 'unknown';
       entity.uncertainty = 'Exact source excerpt only; clinical completeness, current applicability, authority and reimbursement are not established. Pharmacist verification required at use time.';
       delete entity.effectiveDate;
       delete entity.endDate;
-      if (entity.curatorWarnings.length >= 20) throw new EligibilityBlocked('No warning capacity for mandatory automated limitations');
+      if (entity.curatorWarnings.length >= 20) throw new EligibilityBlocked('No warning capacity for mandatory automated limitations', 'rights-limit');
       entity.curatorWarnings = [...entity.curatorWarnings, 'Exact source excerpt only; automated checks do not establish clinical completeness, jurisdiction, dates or applicability.'];
       if (record.policy === 'INESSS-noncommercial-attribution') {
-        if (entity.curatorWarnings.length >= 20) throw new EligibilityBlocked('No warning capacity for source-use restriction');
+        if (entity.curatorWarnings.length >= 20) throw new EligibilityBlocked('No warning capacity for source-use restriction', 'rights-limit');
         entity.curatorWarnings.push('Third-party excerpt: noncommercial reproduction with source attribution only; the project’s open-source license does not relicense this content.');
       }
     }
@@ -324,7 +377,14 @@ async function regenerate(inbox, slug, dir, { candidateIndexes, maxCandidates, r
       const originalSize = source['@graph'].reduce((sum, entity) => sum + (entity.sourceQuote?.length || 0), 0);
       // The quarter-of-original limit accumulates per original so extra source versions cannot multiply it.
       const currentAsset = `automated-${payloadHash(payload)}.jsonld`;
-      const budget = await publishedCharsForOriginal(inbox, { ...record.rightsEvidence, originalSha256: originalHash }, { currentDir: dir, currentAsset, currentHash: payloadHash(payload) });
+      let budget;
+      try {
+        budget = await publishedCharsForOriginal(inbox, { ...record.rightsEvidence, originalSha256: originalHash }, { currentDir: dir, currentAsset, currentHash: payloadHash(payload) });
+      } catch (error) {
+        if (error instanceof EligibilityBlocked) throw error;
+        const category = integrityCategory(error?.message);
+        throw new PublicationIntegrityError(category, error?.message);
+      }
       const overBudget = budget.used + quoted > budget.limit;
       // Over-budget replay is allowed only for this exact payload once committed: a validated
       // local receipt, or exact remote SWM content. The remote-only case is carried forward as
@@ -333,10 +393,10 @@ async function regenerate(inbox, slug, dir, { candidateIndexes, maxCandidates, r
         reuseOnly = await remoteState(request, payload['@graph'].flatMap(triplesForEntity), 'shared-working-memory') === 'exact';
       }
       const exempt = overBudget && budget.currentLocal && (budget.currentReceipt || reuseOnly);
-      if (payload['@graph'].length > 1 || quoted > 2000 || quoted > originalSize / 4 || (overBudget && !exempt)) throw new EligibilityBlocked('Partial reproduction limited to one excerpt, 2000 characters and one quarter of the original');
+      if (payload['@graph'].length > 1 || quoted > 2000 || quoted > originalSize / 4 || (overBudget && !exempt)) throw new EligibilityBlocked('Partial reproduction limited to one excerpt, 2000 characters and one quarter of the original', 'rights-limit');
     }
     assertPublicIds(payload, 'publication');
-    if (INTAKE_PHI.test(JSON.stringify(payload))) throw new Error('Possible PHI in publication');
+    if (INTAKE_PHI.test(JSON.stringify(payload))) throw new PublicationIntegrityError('privacy-screening-failed', 'Possible PHI in publication');
     const recheck = async () => {
       await directory(dir);
       for (const [name, text] of snapshot) if (await read(path.join(dir, name)) !== text) throw new Error('Publication inputs changed');
@@ -388,7 +448,12 @@ export async function publishEligible({ inbox = process.env.AIPHARM_INBOX || pat
     let regenerated;
     try { regenerated = await regenerate(inbox, slug, dir, { candidateIndexes, maxCandidates, request }); }
     catch (error) {
-      if (error instanceof EligibilityBlocked) return { sourceSlug: slug, contextGraphId: GRAPH_ID, status: 'blocked', shared: false, reused: false, reason: error.message };
+      if (error instanceof EligibilityBlocked) {
+        const integrity = error.integrity === true;
+        const actions = integrity ? INTEGRITY_ACTIONS : BLOCK_ACTIONS;
+        const category = actions[error.category] ? error.category : (integrity ? 'unexpected-publication-error' : 'eligibility-blocked');
+        return { sourceSlug: slug, contextGraphId: GRAPH_ID, status: 'blocked', shared: false, reused: false, integrity, reason: error.message, category, action: actions[category] };
+      }
       throw error;
     }
     const { payload, recheck, reuseOnly } = regenerated;
@@ -447,21 +512,37 @@ export async function publishEligible({ inbox = process.env.AIPHARM_INBOX || pat
 const PUBLIC_FAILURE = 'Publication failed; input integrity, local state or remote readback could not be verified';
 const SLUG = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,159}$/;
 
-export async function publishEligibleBatch({ inbox = process.env.AIPHARM_INBOX || path.resolve('inbox'), max = 4, dryRun = true, request = dkgRequest } = {}) {
+export async function publishEligibleBatch({ inbox = process.env.AIPHARM_INBOX || path.resolve('inbox'), max = 4, dryRun = true, request = dkgRequest, now = Date.now } = {}) {
   if (!Number.isInteger(max) || max < 1 || max > 10) throw new Error('Batch max must be 1..10');
   inbox = await directory(inbox);
   const lock = path.join(inbox, '.publication-batch.lock');
   const batchLock = await acquireOwnerLock(lock, { busyError: 'Publication batch already running; retry later' });
   try {
+    const currentMs = now();
     const cursorPath = path.join(inbox, 'publication-cursor.json');
     let cursor = { version: 1, sequence: 0, attempts: {} };
     try { cursor = JSON.parse(await read(cursorPath)); }
     catch (error) { if (error.code !== 'ENOENT') throw error; }
+    const deferrals = cursor?.deferrals ?? {};
+    if (deferrals && typeof deferrals === 'object' && !Array.isArray(deferrals)) {
+      // Compatibility: older entries without a severity are treated conservatively as hard unless the
+      // category is one of the known fail-closed legacy integrity blocks.
+      for (const value of Object.values(deferrals)) {
+        if (value && typeof value === 'object' && value.hard === undefined && typeof value.category === 'string') value.hard = !NONHARD_COMPAT.has(value.category);
+      }
+    }
     if (cursor?.version !== 1 || !Number.isSafeInteger(cursor.sequence) || cursor.sequence < 0
       || !cursor.attempts || typeof cursor.attempts !== 'object' || Array.isArray(cursor.attempts)
       || Object.keys(cursor.attempts).length > 1000
-      || Object.entries(cursor.attempts).some(([slug, sequence]) => !SLUG.test(slug) || !Number.isSafeInteger(sequence) || sequence < 1 || sequence > cursor.sequence)) throw new Error('Invalid publication cursor');
-    const report = { dryRun, attempted: 0, published: 0, reused: 0, eligible: 0, blocked: 0, failed: 0, truncated: false, results: [] };
+      || Object.entries(cursor.attempts).some(([slug, sequence]) => !SLUG.test(slug) || !Number.isSafeInteger(sequence) || sequence < 1 || sequence > cursor.sequence)
+      || typeof deferrals !== 'object' || Array.isArray(deferrals) || Object.keys(deferrals).length > 1000
+      || Object.entries(deferrals).some(([slug, value]) => !SLUG.test(slug) || !value || !Number.isSafeInteger(value.count)
+        || value.count < 1 || value.count > 100 || !Number.isSafeInteger(value.until) || value.until < 0
+        || value.until > currentMs + 8 * DAY_MS || typeof value.category !== 'string' || !/^[a-z][a-z0-9-]{0,63}$/.test(value.category)
+        || typeof value.hard !== 'boolean')) {
+      throw new Error('Invalid publication cursor');
+    }
+    const report = { dryRun, attempted: 0, published: 0, reused: 0, eligible: 0, blocked: 0, integrityBlocks: 0, failed: 0, deferred: 0, attention: 0, unresolvedFailed: 0, unresolvedFailureCategories: [], truncated: false, failures: [], results: [] };
     const slugs = [];
     let scanned = 0;
     for await (const entry of await fs.opendir(inbox)) {
@@ -473,18 +554,34 @@ export async function publishEligibleBatch({ inbox = process.env.AIPHARM_INBOX |
     }
     const previous = cursor.attempts;
     cursor.attempts = Object.fromEntries(slugs.filter(slug => Object.hasOwn(previous, slug)).map(slug => [slug, previous[slug]]));
+    // Defer deterministic no-work/failure outcomes so they cannot monopolize every batch.
+    cursor.deferrals = Object.fromEntries(slugs.filter(slug => Object.hasOwn(deferrals, slug)).map(slug => [slug, deferrals[slug]]));
+    const defer = (slug, category, kind, hard) => {
+      const priorEntry = cursor.deferrals[slug];
+      const prior = priorEntry?.count || 0;
+      const hardFailure = priorEntry?.hard === true || hard === true;
+      const retainedCategory = priorEntry?.hard === true && hard !== true ? priorEntry.category : category;
+      const base = kind === 'failed' ? DAY_MS : 6 * 60 * 60 * 1000;
+      const delay = Math.min(base * 2 ** Math.min(prior, 8), 7 * DAY_MS);
+      Object.defineProperty(cursor.deferrals, slug, { value: { count: Math.min(prior + 1, 100), until: now() + delay, category: retainedCategory, hard: hardFailure }, enumerable: true, configurable: true, writable: true });
+    };
+    const due = slugs.filter(slug => { const value = cursor.deferrals[slug]; return !value || value.until <= now(); });
     // Unattempted sources first, then least recently attempted, including failures and reused assets.
-    slugs.sort((a, b) => (Object.hasOwn(cursor.attempts, a) ? cursor.attempts[a] : 0) - (Object.hasOwn(cursor.attempts, b) ? cursor.attempts[b] : 0) || a.localeCompare(b));
-    report.truncated ||= slugs.length > max;
-    for (const slug of slugs.slice(0, max)) {
+    due.sort((a, b) => (Object.hasOwn(cursor.attempts, a) ? cursor.attempts[a] : 0) - (Object.hasOwn(cursor.attempts, b) ? cursor.attempts[b] : 0) || a.localeCompare(b));
+    report.truncated ||= due.length > max;
+    const saveCursor = async () => {
+      if (dryRun) return;
+      if (!Number.isSafeInteger(cursor.sequence + 1)) throw new Error('Publication cursor exhausted');
+      const temporary = path.join(inbox, `.${randomUUID()}.publication-cursor.tmp`);
+      try {
+        await fs.writeFile(temporary, encode(cursor), { flag: 'wx', mode: 0o600 });
+        await fs.rename(temporary, cursorPath);
+      } finally { await fs.rm(temporary, { force: true }); }
+    };
+    for (const slug of due.slice(0, max)) {
       if (!dryRun) {
-        if (!Number.isSafeInteger(cursor.sequence + 1)) throw new Error('Publication cursor exhausted');
         Object.defineProperty(cursor.attempts, slug, { value: ++cursor.sequence, enumerable: true, configurable: true, writable: true });
-        const temporary = path.join(inbox, `.${randomUUID()}.publication-cursor.tmp`);
-        try {
-          await fs.writeFile(temporary, encode(cursor), { flag: 'wx', mode: 0o600 });
-          await fs.rename(temporary, cursorPath);
-        } finally { await fs.rm(temporary, { force: true }); }
+        await saveCursor();
       }
       report.attempted++;
       try {
@@ -492,12 +589,27 @@ export async function publishEligibleBatch({ inbox = process.env.AIPHARM_INBOX |
         if (result.status === 'blocked') report.blocked++; else report.eligible++;
         if (result.status === 'published') report.published++;
         if (result.status === 'reused') report.reused++;
+        if (result.status === 'blocked') {
+          if (result.integrity === true) report.integrityBlocks++;
+          defer(slug, result.category, result.integrity === true ? 'failed' : 'blocked', false);
+        } else delete cursor.deferrals[slug];
         report.results.push(result);
-      } catch {
+      } catch (error) {
         report.failed++;
-        report.results.push({ status: 'failed', shared: false, error: PUBLIC_FAILURE });
+        const category = error instanceof PublicationIntegrityError ? error.category : 'unexpected-publication-error';
+        const action = (error instanceof PublicationIntegrityError && error.action) || INTEGRITY_ACTIONS[category] || INTEGRITY_ACTIONS['unexpected-publication-error'];
+        report.failures.push({ category, action, slugHash: digest(slug).slice(0, 12) });
+        report.results.push({ status: 'failed', shared: false, category, action, error: PUBLIC_FAILURE });
+        defer(slug, category, 'failed', true);
       }
     }
+    await saveCursor();
+    report.deferred = slugs.filter(slug => { const value = cursor.deferrals[slug]; return value && value.until > now(); }).length;
+    const activeDeferrals = slugs.map(slug => cursor.deferrals[slug]).filter(Boolean);
+    report.attention = activeDeferrals.filter(value => value.hard !== true && Object.hasOwn(INTEGRITY_ACTIONS, value.category)).length;
+    report.unresolvedFailed = activeDeferrals.filter(value => value.hard === true).length;
+    report.unresolvedFailureCategories = [...new Set(activeDeferrals.filter(value => value.hard === true).map(value => value.category))].sort();
+    report.status = report.failed || report.unresolvedFailed ? 'failed' : report.attention || report.integrityBlocks ? 'attention-required' : 'ok';
     return report;
   } finally { await releaseOwnerLock(lock, batchLock); }
 }
@@ -521,7 +633,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
       : await publishEligible({ slug, maxCandidates, dryRun: args.includes('--dry-run') });
     const { sourceSlug, ...safe } = result;
     console.log(encode(safe));
-    if (result.failed) process.exitCode = 1;
+    if (safe.failed || safe.unresolvedFailed) process.exitCode = 1;
   };
-  main().catch(() => { console.error(PUBLIC_FAILURE); process.exitCode = 1; });
+  main().catch(error => {
+    // Per-source integrity gaps are sanitized and degrade the stage; unexpected errors stay opaque.
+    if (error instanceof PublicationIntegrityError && !process.argv.includes('--batch')) {
+      console.log(JSON.stringify({ status: 'failed', shared: false, category: error.category, action: error.action }));
+    } else console.error(PUBLIC_FAILURE);
+    process.exitCode = 1;
+  });
 }

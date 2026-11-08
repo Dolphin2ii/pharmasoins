@@ -49,6 +49,7 @@ export async function curationBacklog({ inbox = process.env.AIPHARM_INBOX || pat
     unsupportedSourceShapes: 0, unprocessed: 0, currentProposals: 0,
     emptyProposals: 0, staleProposals: 0, invalidProposals: 0,
     rightsRecorded: 0, rightsUnresolved: 0, publicationRecorded: 0,
+    publishedWithoutAccounting: 0,
     invalidPublicationRecords: 0, symlinksBlocked: 0,
   };
   for await (const entry of await fs.opendir(inbox)) {
@@ -70,9 +71,10 @@ export async function curationBacklog({ inbox = process.env.AIPHARM_INBOX || pat
     let segments;
     try { segments = evidenceFor(payload); }
     catch { counts.unsupportedSourceShapes++; }
-    let current = false, published = false;
+    let current = false, published = false, accounting = false;
     try {
       for await (const artifact of await fs.opendir(dir)) {
+        if (artifact.name === 'publication-accounting.json') accounting = true;
         if (proposalName.test(artifact.name)) {
           try {
             const proposal = JSON.parse(await read(path.join(dir, artifact.name)));
@@ -106,6 +108,7 @@ export async function curationBacklog({ inbox = process.env.AIPHARM_INBOX || pat
     } catch { counts.integrityBlocked++; }
     if (!current) counts.unprocessed++;
     if (published) counts.publicationRecorded++;
+    if (published && !accounting) counts.publishedWithoutAccounting++;
     // A recorded rights shape is not a validated permission or a publication eligibility result.
     try {
       const rights = JSON.parse(await read(path.join(dir, 'publication-eligibility.json')));

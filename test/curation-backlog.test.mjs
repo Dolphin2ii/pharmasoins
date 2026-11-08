@@ -70,7 +70,7 @@ test('local inventory counts overlapping categories without exposing private art
     sourceFolders: 6, validPrivateSources: 4, integrityBlocked: 2,
     unsupportedSourceShapes: 1, unprocessed: 3, currentProposals: 1, emptyProposals: 1,
     staleProposals: 1, invalidProposals: 0, rightsRecorded: 1, rightsUnresolved: 3,
-    publicationRecorded: 1, invalidPublicationRecords: 0, symlinksBlocked: 1,
+    publicationRecorded: 1, publishedWithoutAccounting: 1, invalidPublicationRecords: 0, symlinksBlocked: 1,
   });
   assert.doesNotMatch(JSON.stringify(result), /secret|Synthetic|https:/);
   assert.deepEqual(await fs.readdir(current.dir), before);

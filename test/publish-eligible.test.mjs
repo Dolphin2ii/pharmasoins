@@ -195,7 +195,8 @@ test('batch limit one rotates failures and blocked/reused sources, prioritizes f
   const blocked = await cloneSource(f, 'b-blocked');
   await fs.writeFile(path.join(bad, 'intake.receipt.json'), 'private synthetic patient source must never appear');
   await fs.writeFile(path.join(blocked, 'publication-eligibility.json'), JSON.stringify({ ...f.eligibility, policy: 'unknown' }));
-  const run = () => publishEligibleBatch({ ...f, max: 1, dryRun: false });
+  const run = () => publishEligibleBatch({ ...f, max: 1, dryRun: false, now: () => clock });
+  let clock = Date.now();
   const failed = await run();
   assert.equal(failed.failed, 1); assert.equal(failed.blocked, 0);
   assert.equal(JSON.stringify(failed).includes('private synthetic patient'), false);
@@ -208,6 +209,7 @@ test('batch limit one rotates failures and blocked/reused sources, prioritizes f
   assert.equal(fresh.published + fresh.reused, 1); assert.equal(fresh.failed, 0);
   const cursor = JSON.parse(await fs.readFile(path.join(f.inbox, 'publication-cursor.json')));
   assert.equal(cursor.attempts['z-fresh'], cursor.sequence);
+  clock += 25 * 60 * 60 * 1000;
   assert.equal((await run()).failed, 1, 'failed source is retried after later sources');
   assert.equal((await run()).blocked, 1);
   assert.equal((await run()).reused, 1, 'published source is not counted as newly published');
@@ -237,6 +239,151 @@ test('batch dry-run leaves cursor absent or byte-identical; cursor damage and sy
   await assert.rejects(publishEligibleBatch({ ...f }), /ELOOP/);
 });
 
+test('an empty current proposal is blocked as no-work, not counted as a publish failure', async t => {
+  const f = await fixture(t);
+  await fs.unlink(f.proposalPath);
+  f.proposal.result = { candidates: [], warnings: [] };
+  await fs.writeFile(f.proposalPath, JSON.stringify(f.proposal));
+  const single = await publishEligible({ ...f, slug: 'source' });
+  assert.equal(single.status, 'blocked'); assert.equal(single.category, 'no-candidates'); assert.equal(single.integrity, false);
+  const batch = await publishEligibleBatch({ ...f, max: 1, dryRun: false });
+  assert.equal(batch.failed, 0); assert.equal(batch.blocked, 1); assert.equal(batch.status, 'ok');
+  assert.equal(batch.results[0].category, 'no-candidates');
+  assert.equal(batch.deferred, 1, 'no-work source is deferred instead of polled every cycle');
+});
+
+test('missing legacy accounting stays private, is reported as integrity attention, and backs off', async t => {
+  const f = await fixture(t);
+  await fs.unlink(path.join(f.dir, 'publication-accounting.json'));
+  const single = await publishEligible({ ...f, slug: 'source' });
+  assert.equal(single.status, 'blocked'); assert.equal(single.integrity, true);
+  assert.equal(single.category, 'publication-accounting-missing');
+  assert.match(single.action, /Do not reconstruct or migrate/);
+  const batch = await publishEligibleBatch({ ...f, max: 1, dryRun: false });
+  assert.equal(batch.failed, 0); assert.equal(batch.blocked, 1); assert.equal(batch.integrityBlocks, 1);
+  assert.equal(batch.status, 'attention-required'); assert.equal(batch.attention, 1);
+  assert.equal(batch.deferred, 1);
+});
+
+test('deterministic integrity blocks do not monopolize the next batch', async t => {
+  const f = await fixture(t);
+  const bad = await fixture(t, 'a-bad', f.inbox, '-bad');
+  bad.eligibility.policy = 'INESSS-attribution';
+  await fs.writeFile(path.join(bad.dir, 'publication-eligibility.json'), JSON.stringify(bad.eligibility));
+  let clock = Date.now();
+  const run = () => publishEligibleBatch({ ...f, max: 1, dryRun: false, now: () => clock });
+  const first = await run();
+  assert.equal(first.integrityBlocks, 1);
+  assert.equal(first.deferred, 1);
+  const second = await run();
+  assert.equal(second.results[0].status, 'published', 'the due source is processed while the integrity block backs off');
+  assert.equal(second.deferred, 1);
+  clock += 25 * 60 * 60 * 1000;
+  assert.equal((await run()).integrityBlocks, 1, 'the blocked source is retried only after its backoff');
+});
+
+test('deferral counters saturate and both expected and integrity delays reach the documented cap', async t => {
+  const cap = 7 * 24 * 60 * 60 * 1000;
+  const nowMs = Date.now();
+  const integrity = await fixture(t);
+  const integrityCursor = path.join(integrity.inbox, 'publication-cursor.json');
+  const accounting = await fs.readFile(path.join(integrity.dir, 'publication-accounting.json'));
+  await fs.unlink(path.join(integrity.dir, 'publication-accounting.json'));
+  await fs.writeFile(integrityCursor, JSON.stringify({ version: 1, sequence: 1, attempts: { source: 1 },
+    deferrals: { source: { count: 100, until: nowMs - 1, category: 'publication-accounting-missing' } } }));
+  const failed = await publishEligibleBatch({ ...integrity, max: 1, dryRun: false, now: () => nowMs });
+  assert.equal(failed.integrityBlocks, 1);
+  let cursor = JSON.parse(await fs.readFile(integrityCursor, 'utf8'));
+  assert.equal(cursor.deferrals.source.count, 100);
+  assert.ok(cursor.deferrals.source.until - nowMs >= cap - 5000);
+  assert.ok(cursor.deferrals.source.until - nowMs <= cap + 5000);
+  cursor.deferrals.source.until = nowMs - 1;
+  await fs.writeFile(integrityCursor, JSON.stringify(cursor));
+  assert.equal((await publishEligibleBatch({ ...integrity, max: 1, dryRun: false, now: () => nowMs })).integrityBlocks, 1);
+  assert.equal(JSON.parse(await fs.readFile(integrityCursor, 'utf8')).deferrals.source.count, 100);
+  await fs.writeFile(path.join(integrity.dir, 'publication-accounting.json'), accounting);
+  cursor = JSON.parse(await fs.readFile(integrityCursor, 'utf8'));
+  cursor.deferrals.source.until = nowMs - 1;
+  await fs.writeFile(integrityCursor, JSON.stringify(cursor));
+  assert.equal((await publishEligibleBatch({ ...integrity, max: 1, dryRun: false, now: () => nowMs })).published, 1);
+  assert.equal(JSON.parse(await fs.readFile(integrityCursor, 'utf8')).deferrals.source, undefined, 'verified recovery clears the deferral');
+
+  const expected = await fixture(t);
+  const expectedCursor = path.join(expected.inbox, 'publication-cursor.json');
+  await fs.unlink(expected.proposalPath);
+  expected.proposal.result = { candidates: [], warnings: [] };
+  await fs.writeFile(expected.proposalPath, JSON.stringify(expected.proposal));
+  await fs.writeFile(expectedCursor, JSON.stringify({ version: 1, sequence: 1, attempts: { source: 1 },
+    deferrals: { source: { count: 100, until: nowMs - 1, category: 'no-candidates' } } }));
+  const blocked = await publishEligibleBatch({ ...expected, max: 1, dryRun: false, now: () => nowMs });
+  assert.equal(blocked.blocked, 1);
+  cursor = JSON.parse(await fs.readFile(expectedCursor, 'utf8'));
+  assert.equal(cursor.deferrals.source.count, 100);
+  assert.ok(cursor.deferrals.source.until - nowMs >= cap - 5000);
+  assert.ok(cursor.deferrals.source.until - nowMs <= cap + 5000);
+});
+
+test('deferred hard failures stay failed; known legacy integrity blocks stay attention', async t => {
+  const f = await fixture(t);
+  const receiptPath = path.join(f.dir, 'intake.receipt.json');
+  const receipt = await fs.readFile(receiptPath, 'utf8');
+  await fs.writeFile(receiptPath, 'private synthetic marker');
+  let clock = Date.now();
+  const run = () => publishEligibleBatch({ ...f, max: 1, dryRun: false, now: () => clock });
+  const first = await run();
+  assert.equal(first.failed, 1); assert.equal(first.unresolvedFailed, 1); assert.equal(first.status, 'failed');
+  const deferred = await run();
+  assert.equal(deferred.failed, 0); assert.equal(deferred.unresolvedFailed, 1); assert.equal(deferred.attention, 0);
+  assert.equal(deferred.status, 'failed', 'a carried hard failure is not reported healthy');
+  const cli = spawnSync(process.execPath, ['scripts/publish-eligible.mjs', '--batch', '--dry-run'], {
+    cwd: path.resolve('.'), env: { ...process.env, AIPHARM_INBOX: f.inbox }, encoding: 'utf8',
+  });
+  assert.equal(cli.status, 1); assert.equal(JSON.parse(cli.stdout).unresolvedFailed, 1);
+  await fs.writeFile(receiptPath, receipt);
+  const accountingPath = path.join(f.dir, 'publication-accounting.json');
+  const accounting = await fs.readFile(accountingPath);
+  await fs.unlink(accountingPath);
+  let cursor = JSON.parse(await fs.readFile(path.join(f.inbox, 'publication-cursor.json'), 'utf8'));
+  cursor.deferrals.source.until = clock - 1;
+  await fs.writeFile(path.join(f.inbox, 'publication-cursor.json'), JSON.stringify(cursor));
+  const softAfterHard = await run();
+  assert.equal(softAfterHard.status, 'failed', 'a soft block cannot downgrade a known hard failure');
+  assert.equal(softAfterHard.unresolvedFailed, 1);
+  cursor = JSON.parse(await fs.readFile(path.join(f.inbox, 'publication-cursor.json'), 'utf8'));
+  assert.equal(cursor.deferrals.source.hard, true);
+  assert.equal(cursor.deferrals.source.category, 'unexpected-publication-error');
+  await fs.writeFile(accountingPath, accounting);
+  cursor.deferrals.source.until = clock - 1;
+  await fs.writeFile(path.join(f.inbox, 'publication-cursor.json'), JSON.stringify(cursor));
+  const recovered = await run();
+  assert.equal(recovered.published, 1);
+  assert.equal(recovered.unresolvedFailed, 0);
+  assert.equal(JSON.parse(await fs.readFile(path.join(f.inbox, 'publication-cursor.json'), 'utf8')).deferrals.source, undefined);
+});
+
+test('older deferrals without severity are classified conservatively', async t => {
+  const clock = Date.now();
+  const soft = await fixture(t);
+  await fs.unlink(path.join(soft.dir, 'publication-accounting.json'));
+  await fs.writeFile(path.join(soft.inbox, 'publication-cursor.json'), JSON.stringify({ version: 1, sequence: 1, attempts: { source: 1 },
+    deferrals: { source: { count: 1, until: clock + 60_000, category: 'publication-accounting-missing' } } }));
+  const block = await publishEligibleBatch({ ...soft, max: 1, dryRun: false, now: () => clock });
+  assert.equal(block.unresolvedFailed, 0); assert.equal(block.attention, 1); assert.equal(block.status, 'attention-required');
+  assert.equal(JSON.parse(await fs.readFile(path.join(soft.inbox, 'publication-cursor.json'), 'utf8')).deferrals.source.hard, false);
+  const softCli = spawnSync(process.execPath, ['scripts/publish-eligible.mjs', '--batch', '--dry-run'], {
+    cwd: path.resolve('.'), env: { ...process.env, AIPHARM_INBOX: soft.inbox }, encoding: 'utf8',
+  });
+  assert.equal(softCli.status, 0);
+  assert.equal(JSON.parse(softCli.stdout).unresolvedFailed, 0);
+  assert.equal(JSON.parse(softCli.stdout).attention, 1);
+  const hard = await fixture(t);
+  await fs.writeFile(path.join(hard.inbox, 'publication-cursor.json'), JSON.stringify({ version: 1, sequence: 1, attempts: { source: 1 },
+    deferrals: { source: { count: 1, until: clock + 60_000, category: 'unexpected-publication-error' } } }));
+  const failed = await publishEligibleBatch({ ...hard, max: 1, dryRun: false, now: () => clock });
+  assert.equal(failed.unresolvedFailed, 1); assert.equal(failed.status, 'failed');
+  assert.equal(JSON.parse(await fs.readFile(path.join(hard.inbox, 'publication-cursor.json'), 'utf8')).deferrals.source.hard, true);
+});
+
 test('batch CLI blocked is success, integrity failure exits one with sanitized output', async t => {
   const f = await fixture(t);
   const cli = () => spawnSync(process.execPath, ['scripts/publish-eligible.mjs', '--batch', '--max=4', '--dry-run'], {
@@ -251,6 +398,22 @@ test('batch CLI blocked is success, integrity failure exits one with sanitized o
   assert.equal(result.status, 1); assert.equal(JSON.parse(result.stdout).failed, 1);
   assert.equal((result.stdout + result.stderr).includes('private synthetic patient source marker'), false);
   assert.equal((result.stdout + result.stderr).includes(f.inbox), false);
+});
+
+test('single-source integrity block emits one sanitized category', async t => {
+  const f = await fixture(t);
+  await fs.unlink(path.join(f.dir, 'publication-accounting.json'));
+  const result = spawnSync(process.execPath, ['scripts/publish-eligible.mjs', '--slug', 'source'], {
+    cwd: path.resolve('.'), env: { ...process.env, AIPHARM_INBOX: f.inbox }, encoding: 'utf8',
+  });
+  assert.equal(result.status, 0);
+  const payload = JSON.parse(result.stdout);
+  assert.equal(payload.status, 'blocked');
+  assert.equal(payload.integrity, true);
+  assert.equal(payload.category, 'publication-accounting-missing');
+  assert.match(payload.action, /Do not reconstruct or migrate/);
+  assert.equal((result.stdout + result.stderr).includes(f.inbox), false);
+  assert.equal((result.stdout + result.stderr).includes('publication-original.pdf'), false);
 });
 
 test('INESSS noncommercial publication retains attribution and downstream restriction; wrong-host grant blocks', async t => {
@@ -741,4 +904,75 @@ test('quarter-of-original budget accumulates across versions of the same origina
   f.eligibility.originalChars = originalChars + 1;
   await fs.writeFile(path.join(f.dir, 'publication-eligibility.json'), JSON.stringify(f.eligibility));
   assert.equal((await publishEligible({ ...f, slug: 'one' })).status, 'blocked');
+});
+
+test('older ordinary-block deferrals are non-hard, retry when due, and clear on recovery', async t => {
+  const clock = Date.now();
+  const f = await fixture(t);
+  const originalProposal = JSON.parse(await fs.readFile(f.proposalPath, 'utf8'));
+  await fs.unlink(f.proposalPath);
+  f.proposal.result = { candidates: [], warnings: [] };
+  await fs.writeFile(f.proposalPath, JSON.stringify(f.proposal));
+  await fs.writeFile(path.join(f.inbox, 'publication-cursor.json'), JSON.stringify({ version: 1, sequence: 1, attempts: { source: 1 },
+    deferrals: { source: { count: 1, until: clock + 60_000, category: 'no-candidates' } } }));
+  const deferred = await publishEligibleBatch({ ...f, max: 1, dryRun: false, now: () => clock });
+  assert.equal(deferred.unresolvedFailed, 0); assert.equal(deferred.attention, 0); assert.equal(deferred.status, 'ok');
+  let cursor = JSON.parse(await fs.readFile(path.join(f.inbox, 'publication-cursor.json'), 'utf8'));
+  assert.equal(cursor.deferrals.source.hard, false);
+  const cli = spawnSync(process.execPath, ['scripts/publish-eligible.mjs', '--batch', '--dry-run'], {
+    cwd: path.resolve('.'), env: { ...process.env, AIPHARM_INBOX: f.inbox }, encoding: 'utf8',
+  });
+  assert.equal(cli.status, 0); assert.equal(JSON.parse(cli.stdout).unresolvedFailed, 0);
+  cursor.deferrals.source.until = clock - 1;
+  await fs.writeFile(path.join(f.inbox, 'publication-cursor.json'), JSON.stringify(cursor));
+  const retried = await publishEligibleBatch({ ...f, max: 1, dryRun: false, now: () => clock });
+  assert.equal(retried.blocked, 1); assert.equal(retried.unresolvedFailed, 0);
+  assert.equal(JSON.parse(await fs.readFile(path.join(f.inbox, 'publication-cursor.json'), 'utf8')).deferrals.source.hard, false);
+  await fs.writeFile(f.proposalPath, JSON.stringify(originalProposal));
+  cursor = JSON.parse(await fs.readFile(path.join(f.inbox, 'publication-cursor.json'), 'utf8'));
+  cursor.deferrals.source.until = clock - 1;
+  await fs.writeFile(path.join(f.inbox, 'publication-cursor.json'), JSON.stringify(cursor));
+  const recovered = await publishEligibleBatch({ ...f, max: 1, dryRun: false, now: () => clock });
+  assert.equal(recovered.published, 1);
+  assert.equal(JSON.parse(await fs.readFile(path.join(f.inbox, 'publication-cursor.json'), 'utf8')).deferrals.source, undefined);
+});
+
+test('older unknown-policy deferrals are non-hard and recover after the policy is fixed', async t => {
+  const clock = Date.now();
+  const f = await fixture(t);
+  f.eligibility.policy = 'unknown';
+  await fs.writeFile(path.join(f.dir, 'publication-eligibility.json'), JSON.stringify(f.eligibility));
+  await fs.writeFile(path.join(f.inbox, 'publication-cursor.json'), JSON.stringify({ version: 1, sequence: 1, attempts: { source: 1 },
+    deferrals: { source: { count: 1, until: clock + 60_000, category: 'unknown-policy' } } }));
+  const deferred = await publishEligibleBatch({ ...f, max: 1, dryRun: false, now: () => clock });
+  assert.equal(deferred.unresolvedFailed, 0); assert.equal(deferred.attention, 0); assert.equal(deferred.status, 'ok');
+  assert.equal(JSON.parse(await fs.readFile(path.join(f.inbox, 'publication-cursor.json'), 'utf8')).deferrals.source.hard, false);
+  const cursor = JSON.parse(await fs.readFile(path.join(f.inbox, 'publication-cursor.json'), 'utf8'));
+  cursor.deferrals.source.until = clock - 1;
+  await fs.writeFile(path.join(f.inbox, 'publication-cursor.json'), JSON.stringify(cursor));
+  const retried = await publishEligibleBatch({ ...f, max: 1, dryRun: false, now: () => clock });
+  assert.equal(retried.blocked, 1); assert.equal(retried.unresolvedFailed, 0);
+  f.eligibility.policy = 'OPQ-partial-reproduction';
+  await fs.writeFile(path.join(f.dir, 'publication-eligibility.json'), JSON.stringify(f.eligibility));
+  const next = JSON.parse(await fs.readFile(path.join(f.inbox, 'publication-cursor.json'), 'utf8'));
+  next.deferrals.source.until = clock - 1;
+  await fs.writeFile(path.join(f.inbox, 'publication-cursor.json'), JSON.stringify(next));
+  assert.equal((await publishEligibleBatch({ ...f, max: 1, dryRun: false, now: () => clock })).published, 1);
+});
+
+test('an explicit hard deferral stays hard even when the next attempt is an ordinary block', async t => {
+  const clock = Date.now();
+  const f = await fixture(t);
+  await fs.unlink(f.proposalPath);
+  f.proposal.result = { candidates: [], warnings: [] };
+  await fs.writeFile(f.proposalPath, JSON.stringify(f.proposal));
+  await fs.writeFile(path.join(f.inbox, 'publication-cursor.json'), JSON.stringify({ version: 1, sequence: 1, attempts: { source: 1 },
+    deferrals: { source: { count: 1, until: clock - 1, category: 'no-candidates', hard: true } } }));
+  const result = await publishEligibleBatch({ ...f, max: 1, dryRun: false, now: () => clock });
+  assert.equal(result.status, 'failed');
+  assert.equal(result.unresolvedFailed, 1);
+  assert.equal(result.attention, 0);
+  const cursor = JSON.parse(await fs.readFile(path.join(f.inbox, 'publication-cursor.json'), 'utf8'));
+  assert.equal(cursor.deferrals.source.hard, true);
+  assert.equal(cursor.deferrals.source.category, 'no-candidates');
 });

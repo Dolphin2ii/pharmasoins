@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { resolveSourceReuse, verifyResolvedRights } from '../scripts/resolve-source-reuse.mjs';
+import { resolveSourceReuse, verifyResolvedRights, ReuseAcquisitionError, reuseFailureCategory } from '../scripts/resolve-source-reuse.mjs';
 import { SOURCES } from '../scripts/opq-excerpts.mjs';
 const hash = value => createHash('sha256').update(value).digest('hex');
 async function fixture(t, url = SOURCES.delegation) {
@@ -58,6 +58,21 @@ test('resolver rejects symlinks and inconsistent embedded original hashes', asyn
   await assert.rejects(resolveSourceReuse(f), /Consistent original hash/);
   const file = path.join(f.dir, 'source.jsonld'); await fs.rename(file, `${file}.old`); await fs.symlink(`${file}.old`, file);
   await assert.rejects(resolveSourceReuse(f), /ELOOP/);
+});
+
+
+test('only original-acquisition network failures are classified as retryable source refusals', async t => {
+  const f = await fixture(t);
+  const network = new TypeError('fetch failed');
+  network.cause = { code: 'ECONNREFUSED' };
+  await assert.rejects(resolveSourceReuse({ ...f, fetchOriginal: async () => { throw network; } }),
+    error => error instanceof ReuseAcquisitionError && error.category === 'source-unavailable');
+  await assert.rejects(resolveSourceReuse({ ...f, fetchOriginal: async () => { throw new Error('verification bug'); } }), /verification bug/);
+  assert.equal(reuseFailureCategory(new ReuseAcquisitionError()), 'source-unavailable');
+  assert.equal(reuseFailureCategory(new TypeError('fetch failed')), 'unexpected-reuse-error');
+  assert.equal(reuseFailureCategory(new Error('Bounded rights conversion failed')), 'original-inspection-failed');
+  assert.equal(reuseFailureCategory(new Error('Directory symlink refused')), 'state-unsafe');
+  assert.equal(reuseFailureCategory(new Error('Invalid intake receipt')), 'receipt-integrity');
 });
 
 function pdf(text) {

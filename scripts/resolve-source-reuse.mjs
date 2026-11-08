@@ -15,6 +15,48 @@ const GRANTS = {
   'INESSS-noncommercial-attribution': { host: 'inesss.qc.ca', text: 'Toute reproduction totale ou partielle de ce document à des fins non commerciales est autorisée, à condition d’en mentionner la source.', translations: ['This document may be reproduced in whole or in part for noncommercial purposes, provided the source is mentioned.'] },
 };
 const MAX = 8 * 1024 * 1024;
+export class ReuseAcquisitionError extends Error {
+  constructor(message = 'Authoritative original could not be acquired') { super(message); this.name = 'ReuseAcquisitionError'; this.category = 'source-unavailable'; }
+}
+export function isNetworkAcquisitionError(error) {
+  const text = `${error?.name || ''} ${error?.message || ''} ${error?.cause?.code || ''} ${error?.code || ''}`;
+  return /AbortError|TimeoutError|fetch failed|ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT|socket hang up/i.test(text);
+}
+const REUSE_ACTIONS = {
+  'source-changed': 'The source changed during resolution. Re-intake or refresh the proposal before retrying.',
+  'original-unverified': 'The authoritative original could not be reacquired. Keep private; retry only after the source or network is available.',
+  'original-verification-failed': 'The authoritative original failed independent verification. Keep private; do not substitute or reconstruct it.',
+  'original-mismatch': 'The reacquired original does not match the recorded hash. Keep private; do not substitute another file.',
+  'source-unavailable': 'The authoritative original is unavailable or oversized. Keep private and resolve acquisition separately.',
+  'original-invalid': 'The authoritative original is not a usable PDF. Keep private; do not bypass conversion.',
+  'eligibility-state-mismatch': 'A stored rights record does not match its source. Keep private and review the exact record.',
+  'receipt-integrity': 'The private intake receipt does not verify its payload. Re-intake only through the guarded path.',
+  'original-inspection-failed': 'Bounded PDF inspection or conversion failed. Keep private and inspect the original manually.',
+  'permission-unverified': 'No exact source permission could be verified. Keep private.',
+  'privacy-screening-failed': 'Privacy screening refused the original or page. Keep private; never bypass.',
+  'eligibility-record-integrity': 'The source or rights record is internally inconsistent. Keep private and inspect manually.',
+  'state-unsafe': 'A directory/symlink boundary was refused. Keep private and inspect local state.',
+  'invalid-input': 'Invalid resolver input. No source action.',
+  'unexpected-reuse-error': 'Unexpected reuse-resolution error. Inspect the private journal; do not bypass gates.',
+};
+export function reuseFailureCategory(error) {
+  if (error instanceof ReuseAcquisitionError) return error.category;
+  const text = String(error?.message || '');
+  if (/Source changed/i.test(text)) return 'source-changed';
+  if (/Original reacquisition mismatch or privacy refusal/i.test(text)) return 'original-verification-failed';
+  if (/Reacquired original bytes mismatch/i.test(text)) return 'original-mismatch';
+  if (/Original unavailable or oversized|Original oversized/i.test(text)) return 'source-unavailable';
+  if (/Original is not PDF/i.test(text)) return 'original-invalid';
+  if (/Existing rights source mismatch/i.test(text)) return 'eligibility-state-mismatch';
+  if (/Invalid intake receipt|Source does not match completed private intake receipt/i.test(text)) return 'receipt-integrity';
+  if (/Bounded (?:PDF inspection|rights conversion|whole-document conversion) failed|PDF page count, permissions or privacy refusal/i.test(text)) return 'original-inspection-failed';
+  if (/Exact original permission required/i.test(text)) return 'permission-unverified';
+  if (/privacy refusal/i.test(text)) return 'privacy-screening-failed';
+  if (/Single original required|Consistent original hash/i.test(text)) return 'eligibility-record-integrity';
+  if (/symlink refused|Directory symlink refused/i.test(text)) return 'state-unsafe';
+  if (/slug required|slug/i.test(text)) return 'invalid-input';
+  return 'unexpected-reuse-error';
+}
 async function read(file, limit = MAX) {
   const handle = await fs.open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
@@ -153,11 +195,16 @@ export async function verifyResolvedRights({ dir, source, rights }) {
   return hash(bytes);
 }
 async function acquire(url) {
-  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(30000) });
-  if (!response.ok || Number(response.headers.get('content-length')) > MAX) { await response.body?.cancel(); throw new Error('Original unavailable or oversized'); }
+  let response;
+  try { response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(30000) }); }
+  catch (error) {
+    if (isNetworkAcquisitionError(error)) throw new ReuseAcquisitionError();
+    throw error;
+  }
+  if (!response.ok || Number(response.headers.get('content-length')) > MAX) { await response.body?.cancel(); throw new ReuseAcquisitionError('Original unavailable or oversized'); }
   const chunks = []; let size = 0;
   for await (const chunk of response.body) {
-    if ((size += chunk.length) > MAX) { await response.body.cancel().catch(() => {}); throw new Error('Original oversized'); }
+    if ((size += chunk.length) > MAX) { await response.body.cancel().catch(() => {}); throw new ReuseAcquisitionError('Original oversized'); }
     chunks.push(chunk);
   }
   const bytes = Buffer.concat(chunks);
@@ -184,7 +231,13 @@ export async function resolveSourceReuse({ inbox = process.env.AIPHARM_INBOX || 
     return { status: 'blocked', shared: false, reason: 'Existing rights record preserved; publisher must independently revalidate' };
   } catch (error) { if (error.code !== 'ENOENT') throw error; }
   const expected = originalHash(source, url);
-  const original = await fetchOriginal(url);
+  let original;
+  try { original = await fetchOriginal(url); }
+  catch (error) {
+    if (error instanceof ReuseAcquisitionError) throw error;
+    if (isNetworkAcquisitionError(error)) throw new ReuseAcquisitionError();
+    throw error;
+  }
   if (original.metadataBlocked || original.url !== url || original.originalSha256 !== expected) throw new Error('Original reacquisition mismatch or privacy refusal');
   const bytes = original.bytes || await read(original.originalFile);
   if (bytes.length > MAX || bytes.subarray(0, 5).toString() !== '%PDF-' || hash(bytes) !== expected) throw new Error('Reacquired original bytes mismatch');
@@ -216,5 +269,10 @@ export async function resolveSourceReuse({ inbox = process.env.AIPHARM_INBOX || 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const args = process.argv.slice(2);
   if (args.length < 1 || args.length > 2 || (args[1] && args[1] !== '--stage')) throw new Error('Usage: resolve-source-reuse.mjs SLUG [--stage]');
-  resolveSourceReuse({ slug: args[0], stage: args[1] === '--stage' }).then(result => console.log(JSON.stringify(result))).catch(() => { console.error('Source reuse resolution failed; inspect provenance/privacy privately.'); process.exitCode = 1; });
+  resolveSourceReuse({ slug: args[0], stage: args[1] === '--stage' }).then(result => console.log(JSON.stringify(result))).catch(error => {
+    const category = reuseFailureCategory(error);
+    // Stable sanitized category only; never echo source paths, quotes, permissions or exception text.
+    console.log(JSON.stringify({ status: 'failed', shared: false, category, action: REUSE_ACTIONS[category] }));
+    process.exitCode = 1;
+  });
 }

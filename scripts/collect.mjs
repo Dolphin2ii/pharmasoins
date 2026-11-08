@@ -9,6 +9,37 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const HOSTS = new Set(["www.inesss.qc.ca", "inesss.qc.ca", "www.ramq.gouv.qc.ca", "ramq.gouv.qc.ca", "www.opq.org", "opq.org", "www.publicationsduquebec.gouv.qc.ca", "reclamacie.com", "www.reclamacie.com", "www.legisquebec.gouv.qc.ca", "legisquebec.gouv.qc.ca", "msss.gouv.qc.ca", "publications.msss.gouv.qc.ca"]);
 export const MAX_BYTES = 8 * 1024 * 1024;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+// Expected external/source refusals are degraded, never a pipeline integrity failure.
+const EXPECTED_SOURCE_CATEGORIES = /^source-(?:http-(?:4\d\d|5\d\d)|network|content-type|size-limit|empty)$/;
+const BACKOFF_CATEGORIES = /^source-(?:http-(?:400|401|403|404|405|410|451)|content-type|size-limit)$/;
+export function sourceErrorCategory(message) {
+  const text = String(message || '');
+  const status = /^Fetch (\d{3}):/.exec(text)?.[1];
+  if (status) return `source-http-${status}`;
+  if (/Unsupported content type/i.test(text)) return 'source-content-type';
+  if (/over 8 MB|oversized/i.test(text)) return 'source-size-limit';
+  if (/Empty response body/i.test(text)) return 'source-empty';
+  if (/fetch failed|ECONN|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|aborted|timeout|socket hang up/i.test(text)) return 'source-network';
+  return 'acquisition-failed';
+}
+function acquisitionCategory(error) {
+  const category = sourceErrorCategory(error?.message);
+  return EXPECTED_SOURCE_CATEGORIES.test(category) ? category : null;
+}
+function intakeCategory(message) {
+  const text = String(message || '');
+  if (/Possible PHI|privacy/i.test(text)) return 'intake-privacy-block';
+  if (/PDF needs OCR but exceeds/i.test(text)) return 'intake-ocr-cap';
+  if (/limit|over .* pages/i.test(text)) return 'intake-limit';
+  return 'intake-failed';
+}
+const INTAKE_BACKOFF = /^intake-(?:privacy-block|ocr-cap|limit)$/;
+function failureDelay(category, prior) {
+  const base = /privacy|ocr/.test(category) ? DAY_MS : (category === 'receipt-integrity' ? 6 * HOUR_MS : HOUR_MS);
+  return Math.min(base * 2 ** Math.min(prior, 8), 7 * DAY_MS);
+}
 
 export function officialUrl(raw, base) {
   const url = new URL(raw, base);
@@ -93,7 +124,12 @@ export async function collect({
       new RegExp(source.relevancePattern);
     }
   }
-  const report = { checkedAt: new Date().toISOString(), completed: false, dryRun, layer: "working-memory", shared: false, pagesFetched: 0, discovered: [], ingested: [], unchanged: [], errors: [] };
+  const report = { checkedAt: new Date().toISOString(), completed: false, dryRun, layer: "working-memory", shared: false, pagesFetched: 0, discovered: [], ingested: [], unchanged: [], deferred: 0, unresolved: 0, status: "completed", errors: [] };
+  let unexpected = 0;
+  const record = (url, error, category) => {
+    report.errors.push({ url, error: error.message, category });
+    if (!EXPECTED_SOURCE_CATEGORIES.test(category)) unexpected++;
+  };
   const checkpoint = async () => {
     if (!dryRun) await saveState(path.join(path.dirname(stateFile), "last-run.json"), report);
   };
@@ -101,6 +137,10 @@ export async function collect({
   try { state = JSON.parse(await fs.readFile(stateFile, "utf8")); }
   catch (error) { if (error.code !== "ENOENT") throw error; }
   if (state.version !== 1 || !state.documents || typeof state.documents !== "object" || Array.isArray(state.documents)) throw new Error("Invalid collector state; refusing to overwrite");
+  state.failures ??= {};
+  if (typeof state.failures !== "object" || Array.isArray(state.failures) || Object.keys(state.failures).length > 5000
+    || Object.values(state.failures).some(value => !value || !Number.isSafeInteger(value.count) || value.count < 1 || value.count > 100
+      || !Number.isSafeInteger(value.until) || value.until < 0 || typeof value.category !== "string" || typeof value.failed !== "boolean")) throw new Error("Invalid collector failure state; refusing to overwrite");
   // A private lock prevents overlapping cron/manual runs from losing successful state.
   const lock = `${stateFile}.lock`;
   let locked = false;
@@ -111,6 +151,7 @@ export async function collect({
     // Reload inside the lock, not from a potentially stale pre-lock snapshot.
     try { state = JSON.parse(await fs.readFile(stateFile, "utf8")); }
     catch (error) { if (error.code !== "ENOENT") { await fs.rm(lock); throw error; } }
+    state.failures ??= {};
   }
   try {
     await checkpoint();
@@ -130,7 +171,7 @@ export async function collect({
         for (const url of discover(page.bytes.toString("utf8"), source)) {
           if (!candidates.has(url)) candidates.set(url, source.id);
         }
-      } catch (error) { report.errors.push({ url: source.seed, error: error.message }); }
+      } catch (error) { record(source.seed, error, acquisitionCategory(error) || "acquisition-failed"); }
       report.discovered = [...candidates.keys()];
       await checkpoint();
     }
@@ -138,12 +179,30 @@ export async function collect({
     await checkpoint();
     // Oldest checked first: unchanged documents must not starve updates later in the index.
     const ordered = [...candidates].sort(([a], [b]) => (state.attempts?.[a] || state.documents[a]?.checkedAt || "").localeCompare(state.attempts?.[b] || state.documents[b]?.checkedAt || ""));
+    const nowMs = Date.now();
+    // Permanent source refusals back off instead of consuming every run's attempt budget.
+    const due = ordered.filter(([url]) => { const failure = state.failures[url]; return !failure || failure.until <= nowMs; });
+    report.deferred = ordered.length - due.length;
+    const activeFailures = [...candidates.keys()].map(url => state.failures[url]).filter(Boolean);
+    report.unresolved = activeFailures.length;
+    const unresolvedFailed = activeFailures.some(failure => failure.failed === true);
     if (dryRun) {
+      report.status = (unexpected || unresolvedFailed) ? "failed" : (report.errors.length || report.unresolved) ? "degraded" : "completed";
       report.completed = true;
       return report;
     }
+    const deferFailure = async (url, category, failed) => {
+      const prior = state.failures[url];
+      // A later acquisition refusal must not clear or downgrade a known hard failure. Only a
+      // verified checkpoint/intake success removes the entry.
+      const hard = prior?.failed === true || failed === true;
+      const retainedCategory = prior?.failed === true && failed !== true ? prior.category : category;
+      const priorCount = prior?.count || 0;
+      state.failures[url] = { count: Math.min(priorCount + 1, 100), until: nowMs + failureDelay(retainedCategory, priorCount), category: retainedCategory, failed: hard };
+      await saveState(stateFile, state);
+    };
     let attempts = 0;
-    for (const [url, sourceId] of ordered) {
+    for (const [url, sourceId] of due) {
       if (attempts >= limit || report.pagesFetched >= maxPages) break;
       attempts++;
       report.pagesFetched++;
@@ -151,12 +210,25 @@ export async function collect({
       state.attempts[url] = new Date().toISOString();
       await saveState(stateFile, state);
       try {
-        const document = await fetchBounded(url, fetcher);
+        let document;
+        try { document = await fetchBounded(url, fetcher); }
+        catch (error) {
+          const category = acquisitionCategory(error);
+          record(url, error, category || "acquisition-failed");
+          if (category && BACKOFF_CATEGORIES.test(category)) await deferFailure(url, category, false);
+          continue;
+        }
         const hash = createHash("sha256").update(document.bytes).digest("hex");
         const checkedAt = new Date().toISOString();
         if (state.documents[url]?.hash === hash && state.documents[url].slug !== undefined) {
-          await verifyIntakeCheckpoint({ inbox, slug: state.documents[url].slug });
+          try { await verifyIntakeCheckpoint({ inbox, slug: state.documents[url].slug }); }
+          catch (error) {
+            record(url, error, "receipt-integrity");
+            await deferFailure(url, "receipt-integrity", true);
+            continue;
+          }
           state.documents[url].checkedAt = checkedAt;
+          delete state.failures[url];
           await saveState(stateFile, state);
           report.unchanged.push(url);
           continue;
@@ -165,25 +237,41 @@ export async function collect({
         if (typeof ingest !== "function") throw new Error("intake.mjs must export ingest()");
         const name = `official-${createHash("sha256").update(url).digest("hex").slice(0, 24)}`;
         let receipt;
-        if (document.type === "application/pdf") {
-          const dir = await fs.mkdtemp(path.join(path.dirname(stateFile), ".source-"));
-          try {
-            const file = path.join(dir, "source.pdf");
-            await fs.writeFile(file, document.bytes, { mode: 0o600 });
-            receipt = await ingest({ file, name, source: url }, { dryRun: false });
-          } finally { await fs.rm(dir, { recursive: true, force: true }); }
-        } else {
-          const text = htmlText(document.bytes.toString("utf8"));
-          receipt = await ingest({ text: decode(text), name, source: url }, { dryRun: false });
+        try {
+          if (document.type === "application/pdf") {
+            const dir = await fs.mkdtemp(path.join(path.dirname(stateFile), ".source-"));
+            try {
+              const file = path.join(dir, "source.pdf");
+              await fs.writeFile(file, document.bytes, { mode: 0o600 });
+              receipt = await ingest({ file, name, source: url }, { dryRun: false });
+            } finally { await fs.rm(dir, { recursive: true, force: true }); }
+          } else {
+            const text = htmlText(document.bytes.toString("utf8"));
+            receipt = await ingest({ text: decode(text), name, source: url }, { dryRun: false });
+          }
+        } catch (error) {
+          const category = intakeCategory(error);
+          record(url, error, category);
+          if (INTAKE_BACKOFF.test(category)) await deferFailure(url, category, true);
+          continue;
         }
-        await verifyIntakeCheckpoint({ inbox, slug: receipt?.slug });
+        try { await verifyIntakeCheckpoint({ inbox, slug: receipt?.slug }); }
+        catch (error) {
+          record(url, error, "receipt-integrity");
+          await deferFailure(url, "receipt-integrity", true);
+          continue;
+        }
         state.documents[url] = { hash, sourceId, checkedAt, slug: receipt.slug };
+        delete state.failures[url];
         await saveState(stateFile, state);
         report.ingested.push(url);
-      } catch (error) { report.errors.push({ url, error: error.message }); }
-      finally { await checkpoint(); }
+      } finally { await checkpoint(); }
     }
     report.completed = true;
+    const remaining = [...candidates.keys()].map(url => state.failures[url]).filter(Boolean);
+    report.unresolved = remaining.length;
+    report.status = (unexpected || remaining.some(failure => failure.failed === true)) ? "failed"
+      : (report.errors.length || report.unresolved) ? "degraded" : "completed";
     await checkpoint();
     return report;
   } finally { if (locked) await fs.rm(lock, { force: true }); }
@@ -204,7 +292,8 @@ async function main() {
   }
   const report = await collect(options);
   console.log(JSON.stringify(report, null, 2));
-  if (report.errors.length) process.exitCode = 1;
+  // Expected external/source refusals are degraded, not a pipeline failure.
+  if (report.status === "failed") process.exitCode = 1;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

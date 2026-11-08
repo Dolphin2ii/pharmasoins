@@ -177,13 +177,13 @@ test("index failures and discoveries are checkpointed before the next fetch", as
         assert.deepEqual(interim.errors, []);
         return new Response("forbidden", { status: 403 });
       }
-      assert.deepEqual(interim.errors, [{ url: blocked, error: `Fetch 403: ${blocked}` }]);
+      assert.deepEqual(interim.errors, [{ url: blocked, error: `Fetch 403: ${blocked}`, category: 'source-http-403' }]);
       if (url === seed) return response(html);
       assert.deepEqual(interim.discovered, [first, second]);
       return response("synthetic official source");
     }, ingest: async () => {} });
   assert.equal(report.completed, true);
-  assert.deepEqual(report.errors, [{ url: blocked, error: `Fetch 403: ${blocked}` }]);
+  assert.deepEqual(report.errors, [{ url: blocked, error: `Fetch 403: ${blocked}`, category: 'source-http-403' }]);
   assert.deepEqual(report.ingested, [first, second]);
   assert.deepEqual(JSON.parse(await fs.readFile(reportFile, "utf8")), report);
   assert.equal((await fs.stat(reportFile)).mode & 0o777, 0o600);
@@ -203,7 +203,7 @@ test("document failure is checkpointed before the second fetch without losing su
     assert.equal(interim.completed, false);
     assert.equal(Object.hasOwn(interim, "finishedAt"), false);
     assert.deepEqual(interim.discovered, [first, second]);
-    assert.deepEqual(interim.errors, [{ url: first, error: `Fetch 503: ${first}` }]);
+    assert.deepEqual(interim.errors, [{ url: first, error: `Fetch 503: ${first}`, category: 'source-http-503' }]);
     assert.deepEqual(JSON.parse(await fs.readFile(stateFile, "utf8")).documents[first], previous);
     return response("synthetic official source");
   }, ingest: async () => {} });
@@ -240,6 +240,161 @@ test('failed sources rotate so a small run cap cannot starve later documents', a
   assert.deepEqual(b.ingested, [second]);
   const lastRun = JSON.parse(await fs.readFile(path.join(path.dirname(stateFile), 'last-run.json'), 'utf8'));
   assert.equal(lastRun.ingested[0], second);
+});
+
+test('expected source refusals degrade, stay degraded while deferred, and recover after success', async t => {
+  const stateFile = await temporary(t);
+  const blocked = 'https://www.ramq.gouv.qc.ca/blocked.pdf';
+  const ok = 'https://www.inesss.qc.ca/guide.html';
+  const config = { version: 1, sources: [{ id: 'blocked', seed: blocked, mode: 'direct' }, { id: 'ok', seed: ok, mode: 'direct' }] };
+  const calls = [];
+  let blockedStatus = 403;
+  const options = { config, stateFile, limit: 1,
+    fetcher: async url => { calls.push(url); return url === blocked ? new Response('forbidden', { status: blockedStatus }) : response('synthetic public source text'); },
+    ingest: async () => {} };
+  let report = await collect(options);
+  assert.equal(report.status, 'degraded');
+  assert.equal(report.errors[0].category, 'source-http-403');
+  assert.equal(report.unresolved, 1);
+  const state = JSON.parse(await fs.readFile(stateFile, 'utf8'));
+  assert.equal(state.failures[blocked].category, 'source-http-403');
+  assert.equal(state.failures[blocked].failed, false);
+  calls.length = 0;
+  report = await collect(options);
+  assert.deepEqual(calls, [ok], 'the deferred source is skipped so the next document is attempted');
+  assert.deepEqual(report.ingested, [ok]);
+  assert.ok(report.deferred >= 1);
+  assert.deepEqual(report.errors, [], 'a deferred cycle does not invent a new error');
+  assert.equal(report.status, 'degraded', 'unresolved backoff keeps the cycle degraded');
+  assert.equal(report.unresolved, 1);
+  blockedStatus = 200;
+  const expired = JSON.parse(await fs.readFile(stateFile, 'utf8'));
+  expired.failures[blocked].until = Date.now() - 1;
+  await fs.writeFile(stateFile, JSON.stringify(expired));
+  calls.length = 0;
+  report = await collect(options);
+  assert.deepEqual(calls, [blocked], 'the source is retried after its backoff expires');
+  assert.deepEqual(report.ingested, [blocked]);
+  assert.equal(report.status, 'completed');
+  assert.equal(report.unresolved, 0);
+});
+
+test('unexpected intake failure still fails the run instead of being reported as degraded', async t => {
+  const stateFile = await temporary(t);
+  const url = 'https://www.inesss.qc.ca/guide.html';
+  const config = { version: 1, sources: [{ id: 'ok', seed: url, mode: 'direct' }] };
+  const report = await collect({ config, stateFile, limit: 1, fetcher: async () => response('synthetic public source text'), ingest: async () => { throw new Error('WM unavailable'); } });
+  assert.equal(report.status, 'failed');
+  assert.equal(report.errors[0].category, 'intake-failed');
+});
+
+test('a successful fetch followed by an intake network failure is a hard failure, not degraded', async t => {
+  const stateFile = await temporary(t);
+  const url = 'https://www.inesss.qc.ca/guide.html';
+  const config = { version: 1, sources: [{ id: 'ok', seed: url, mode: 'direct' }] };
+  const report = await collect({ config, stateFile, limit: 1, fetcher: async () => response('synthetic public source text'),
+    ingest: async () => { throw new TypeError('fetch failed'); } });
+  assert.equal(report.status, 'failed');
+  assert.equal(report.errors[0].category, 'intake-failed');
+  assert.equal(report.unresolved, 0, 'transport failures are not deferred as source refusals');
+});
+
+test('receipt and unsafe collector state failures stay hard failures', async t => {
+  const stateFile = await temporary(t);
+  const url = 'https://www.inesss.qc.ca/guide.html';
+  const config = { version: 1, sources: [{ id: 'ok', seed: url, mode: 'direct' }] };
+  const text = 'synthetic public source text';
+  await fs.mkdir(path.dirname(stateFile), { recursive: true });
+  await fs.writeFile(stateFile, JSON.stringify({ version: 1, attempts: {}, failures: {},
+    documents: { [url]: { hash: createHash('sha256').update(Buffer.from(text)).digest('hex'), sourceId: 'ok', checkedAt: '2026-01-01T00:00:00Z', slug: 'missing-receipt' } } }));
+  const report = await collect({ config, stateFile, limit: 1, fetcher: async () => response(text), ingest: async () => assert.fail('receipt failure must stop before ingestion') });
+  assert.equal(report.status, 'failed');
+  assert.equal(report.errors[0].category, 'receipt-integrity');
+  assert.equal(report.unresolved, 1);
+  await fs.writeFile(stateFile, JSON.stringify({ version: 1, attempts: {}, failures: { [url]: { count: 101, until: Date.now(), category: 'source-http-403', failed: false } }, documents: {} }));
+  await assert.rejects(collect({ config, stateFile, limit: 1, fetcher: async () => response(text) }), /Invalid collector failure state/);
+});
+
+test('a later acquisition refusal cannot downgrade a persisted receipt failure', async t => {
+  const stateFile = await temporary(t);
+  const inbox = path.join(path.dirname(stateFile), 'inbox');
+  const url = 'https://www.inesss.qc.ca/guide.html';
+  const text = 'synthetic public source text';
+  const digest = createHash('sha256').update(Buffer.from(text)).digest('hex');
+  const slug = 'official-checkpoint';
+  await fs.mkdir(path.dirname(stateFile), { recursive: true });
+  await fs.writeFile(stateFile, JSON.stringify({ version: 1, attempts: {}, failures: {},
+    documents: { [url]: { hash: digest, sourceId: 'ok', checkedAt: '2026-01-01T00:00:00Z', slug } } }));
+  const config = { version: 1, sources: [{ id: 'ok', seed: url, mode: 'direct' }] };
+  let sourceStatus = 200;
+  const options = { config, stateFile, limit: 1,
+    fetcher: async () => sourceStatus === 403 ? new Response('forbidden', { status: 403 }) : response(text),
+    ingest: async () => assert.fail('an unchanged checkpoint must not ingest') };
+  let report = await collect(options);
+  assert.equal(report.status, 'failed');
+  assert.equal(report.errors[0].category, 'receipt-integrity');
+  let state = JSON.parse(await fs.readFile(stateFile, 'utf8'));
+  assert.equal(state.failures[url].failed, true);
+  assert.equal(state.failures[url].category, 'receipt-integrity');
+  state.failures[url].until = Date.now() - 1;
+  await fs.writeFile(stateFile, JSON.stringify(state));
+  sourceStatus = 403;
+  report = await collect(options);
+  assert.equal(report.status, 'failed');
+  state = JSON.parse(await fs.readFile(stateFile, 'utf8'));
+  assert.equal(state.failures[url].failed, true, 'acquisition refusal cannot downgrade the hard failure');
+  assert.equal(state.failures[url].category, 'receipt-integrity');
+  report = await collect(options);
+  assert.equal(report.status, 'failed');
+  assert.equal(report.unresolved, 1);
+  assert.deepEqual(report.errors, []);
+  const payload = { '@id': 'urn:synthetic:checkpoint', text: 'Synthetic checkpoint payload' };
+  await fs.mkdir(path.join(inbox, slug), { recursive: true });
+  await fs.writeFile(path.join(inbox, slug, `${slug}.jsonld`), JSON.stringify(payload));
+  await fs.writeFile(path.join(inbox, slug, 'intake.receipt.json'), JSON.stringify({ status: 'written', contextGraphId: 'aipharmagent', slug,
+    layer: 'working-memory', shared: false, payloadHash: createHash('sha256').update(JSON.stringify(payload)).digest('hex') }));
+  state = JSON.parse(await fs.readFile(stateFile, 'utf8'));
+  state.failures[url].until = Date.now() - 1;
+  await fs.writeFile(stateFile, JSON.stringify(state));
+  sourceStatus = 200;
+  report = await collect(options);
+  assert.equal(report.status, 'completed');
+  assert.deepEqual(report.unchanged, [url]);
+  assert.equal(JSON.parse(await fs.readFile(stateFile, 'utf8')).failures[url], undefined, 'verified checkpoint success clears the hard failure');
+});
+
+test('stale failure entries outside the catalog do not keep status degraded', async t => {
+  const stateFile = await temporary(t);
+  const url = 'https://www.inesss.qc.ca/guide.html';
+  const config = { version: 1, sources: [{ id: 'ok', seed: url, mode: 'direct' }] };
+  await fs.mkdir(path.dirname(stateFile), { recursive: true });
+  await fs.writeFile(stateFile, JSON.stringify({ version: 1, attempts: {}, documents: {},
+    failures: { 'https://www.ramq.gouv.qc.ca/removed.pdf': { count: 1, until: Date.now() + 60_000, category: 'source-http-403', failed: false } } }));
+  const report = await collect({ config, stateFile, limit: 1, fetcher: async () => response('synthetic public source text'), ingest: async () => {} });
+  assert.equal(report.status, 'completed');
+  assert.equal(report.unresolved, 0);
+});
+
+test('collector retry counters saturate and delays stay capped', async t => {
+  const stateFile = await temporary(t);
+  const url = 'https://www.ramq.gouv.qc.ca/blocked.pdf';
+  const config = { version: 1, sources: [{ id: 'blocked', seed: url, mode: 'direct' }] };
+  await fs.mkdir(path.dirname(stateFile), { recursive: true });
+  await fs.writeFile(stateFile, JSON.stringify({ version: 1, attempts: {}, documents: {},
+    failures: { [url]: { count: 100, until: Date.now() - 1, category: 'source-http-403', failed: false } } }));
+  const before = Date.now();
+  const report = await collect({ config, stateFile, limit: 1, fetcher: async () => new Response('forbidden', { status: 403 }) });
+  assert.equal(report.status, 'degraded');
+  const state = JSON.parse(await fs.readFile(stateFile, 'utf8'));
+  assert.equal(state.failures[url].count, 100);
+  const delay = state.failures[url].until - before;
+  assert.ok(delay >= 7 * 24 * 60 * 60 * 1000 - 5000, 'delay reaches the documented cap');
+  assert.ok(delay <= 7 * 24 * 60 * 60 * 1000 + 5000, 'delay never exceeds the documented cap');
+  state.failures[url].until = Date.now() - 1;
+  await fs.writeFile(stateFile, JSON.stringify(state));
+  const second = await collect({ config, stateFile, limit: 1, fetcher: async () => new Response('forbidden', { status: 403 }) });
+  assert.equal(second.status, 'degraded');
+  assert.equal(JSON.parse(await fs.readFile(stateFile, 'utf8')).failures[url].count, 100, 'counter remains valid after repeated retries');
 });
 
 test('adaptive OPQ targets stay on official HTTPS hosts and same-host discovery', () => {

@@ -68,7 +68,7 @@ export async function publicStatus({ root = ROOT, inbox = process.env.AIPHARM_IN
   const loop = await optionalJSON(path.join(root, 'data/discovery/last-loop.json'));
   if (loop?.dryRun === false && timestamp(loop.finishedAt) && Array.isArray(loop.stages) && loop.stages.length > 0 && loop.stages.length <= 100
     && loop.stages.every(stage => stage && typeof stage.ok === 'boolean')) {
-    const degraded = loop.stages.filter(stage => !stage.ok).length;
+    const degraded = loop.stages.filter(stage => !stage.ok || stage.degraded === true).length;
     result.pipeline = { status: degraded ? 'degraded' : 'completed', lastCompletedAt: timestamp(loop.finishedAt), degradedStages: degraded, totalStages: loop.stages.length };
   }
   const report = await optionalJSON(path.join(root, 'data/discovery/report.json'));

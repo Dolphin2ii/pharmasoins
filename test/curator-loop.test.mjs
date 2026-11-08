@@ -151,6 +151,84 @@ test('hourly units share the ingestion lock and budget both curator correction a
   assert.doesNotMatch(timer, /Persistent=|OnCalendar=/);
 });
 
+test('publication failures carry precise sanitized categories; integrity attention is explicit', async t => {
+  const root = await temporary(t);
+  const report = await curatorLoop({ root, run: async script => {
+    if (script === 'review-queue.mjs') return { ok: true, data: [] };
+    if (script === 'publish-eligible.mjs') return { ok: false, data: { published: 0, reused: 0, blocked: 0, failed: 1, integrityBlocks: 0, attention: 1,
+      failures: [{ category: 'publication-receipt-mismatch', action: 'Manual integrity review required.', slugHash: 'synthetic' }] } };
+    if (script === 'curation-backlog.mjs') return { ok: true, data: { scope: 'local-receipt-backed-intake' } };
+    return { ok: true, data: {} };
+  } });
+  assert.equal(report.ok, false);
+  assert.equal(report.status, 'failed');
+  assert.deepEqual(report.errors, ['publication-failed:publication-receipt-mismatch']);
+  assert.equal(report.publicationFailures[0].category, 'publication-receipt-mismatch');
+  assert.equal(report.publicationAttention, 1);
+  assert.ok(!JSON.stringify(report).includes('synthetic source text'));
+});
+
+test('expected reuse acquisition refusals degrade; integrity and unknown reuse failures stay critical', async t => {
+  const root = await temporary(t);
+  const run = category => curatorLoop({ root, run: async script => {
+    if (script === 'review-queue.mjs') return { ok: true, data: [{ status: 'review-needed', slug: 'synthetic', candidates: 1 }] };
+    if (script === 'prepare-review.mjs') return { ok: true, data: {} };
+    if (script === 'resolve-source-reuse.mjs') return { ok: false, data: { status: 'failed', category } };
+    if (script === 'publish-eligible.mjs') return { ok: true, data: { published: 0, reused: 0, blocked: 0, failed: 0, integrityBlocks: 0, attention: 0, unresolvedFailed: 0 } };
+    if (script === 'curation-backlog.mjs') return { ok: true, data: { scope: 'local-receipt-backed-intake' } };
+    return { ok: true, data: {} };
+  } });
+  const acquired = await run('source-unavailable');
+  assert.equal(acquired.ok, true); assert.equal(acquired.status, 'degraded');
+  assert.deepEqual(acquired.errors, []); assert.equal(acquired.reuseRefusals, 1);
+  assert.deepEqual(acquired.reuseRefusalCategories, ['source-unavailable']);
+  const verification = await run('original-verification-failed');
+  assert.equal(verification.ok, false); assert.equal(verification.status, 'failed');
+  assert.deepEqual(verification.errors, ['reuse-resolution-failed:original-verification-failed']);
+  const unknown = await run('unexpected-reuse-error');
+  assert.equal(unknown.ok, false); assert.equal(unknown.status, 'failed');
+  assert.deepEqual(unknown.errors, ['reuse-resolution-failed:unexpected-reuse-error']);
+});
+
+test('carried hard publication failures stay failed; soft integrity deferrals keep deferred attention', async t => {
+  const root = await temporary(t);
+  const run = publication => curatorLoop({ root, run: async script => {
+    if (script === 'review-queue.mjs') return { ok: true, data: [] };
+    if (script === 'publish-eligible.mjs') return { ok: publication.ok, data: publication.data };
+    if (script === 'curation-backlog.mjs') return { ok: true, data: { scope: 'local-receipt-backed-intake' } };
+    return { ok: true, data: {} };
+  } });
+  const hard = await run({ ok: false, data: { published: 0, reused: 0, blocked: 0, failed: 0, unresolvedFailed: 1,
+    unresolvedFailureCategories: ['unexpected-publication-error'], integrityBlocks: 0, attention: 0 } });
+  assert.equal(hard.ok, false); assert.equal(hard.status, 'failed');
+  assert.deepEqual(hard.errors, ['publication-unresolved-failed:unexpected-publication-error']);
+  assert.equal(hard.unresolvedPublications, 1);
+  assert.equal(hard.errors.includes('publication-backlog-failed'), false);
+  const soft = await run({ ok: true, data: { published: 0, reused: 0, blocked: 0, failed: 0, unresolvedFailed: 0,
+    unresolvedFailureCategories: [], integrityBlocks: 0, attention: 1, deferred: 1 } });
+  assert.equal(soft.ok, true); assert.equal(soft.status, 'deferred-attention');
+  assert.equal(soft.publicationAttention, 1);
+});
+
+test('a cycle that hits legacy integrity attention is not healthy; deferred-only attention stays visible', async t => {
+  const root = await temporary(t);
+  const run = data => curatorLoop({ root, run: async script => {
+    if (script === 'review-queue.mjs') return { ok: true, data: [] };
+    if (script === 'publish-eligible.mjs') return { ok: true, data };
+    if (script === 'curation-backlog.mjs') return { ok: true, data: { scope: 'local-receipt-backed-intake', publishedWithoutAccounting: 1 } };
+    return { ok: true, data: {} };
+  } });
+  const hit = await run({ published: 0, reused: 0, blocked: 1, integrityBlocks: 1, failed: 0, attention: 1, deferred: 0 });
+  assert.equal(hit.ok, false);
+  assert.equal(hit.status, 'attention-required');
+  assert.equal(hit.blockedIntegrity, 1);
+  assert.equal(hit.publicationAttention, 1);
+  const deferred = await run({ published: 0, reused: 0, blocked: 0, integrityBlocks: 0, failed: 0, attention: 1, deferred: 1 });
+  assert.equal(deferred.ok, true);
+  assert.equal(deferred.status, 'deferred-attention');
+  assert.equal(deferred.publicationAttention, 1);
+});
+
 test('backlog inventory failure stays visible without discarding successful publication accounting', async t => {
   const root = await temporary(t);
   const report = await curatorLoop({ root, run: async script => {

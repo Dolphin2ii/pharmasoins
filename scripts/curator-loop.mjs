@@ -12,6 +12,8 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url));
 export const QUEUE_TIMEOUT_MS = 1020000;
 export const PREPARE_TIMEOUT_MS = 30000;
 export const PUBLISH_TIMEOUT_MS = 120000;
+// Expected acquisition/rights refusals are degraded; integrity/conversion/unknown failures stay critical.
+const DEGRADABLE_REUSE = new Set(['source-changed', 'source-unavailable', 'original-invalid', 'permission-unverified', 'privacy-screening-failed']);
 
 async function command(script, args, root, timeout) {
   try {
@@ -77,7 +79,15 @@ export async function curatorLoop({ root = ROOT, run = command } = {}) {
           report.prepared++;
           if (prepared.data?.idempotent === true) report.existingPackages++;
           const reuse = await stage('resolve-source-reuse.mjs', [item.slug, '--stage'], PUBLISH_TIMEOUT_MS);
-          if (!reuse.ok) report.errors.push('reuse-resolution-failed');
+          if (!reuse.ok) {
+            const category = typeof reuse.data?.category === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(reuse.data.category) ? reuse.data.category : '';
+            if (category && DEGRADABLE_REUSE.has(category)) {
+              report.reuseRefusals = (report.reuseRefusals || 0) + 1;
+              report.reuseRefusalCategories = [...new Set([...(report.reuseRefusalCategories || []), category])].sort();
+            } else {
+              report.errors.push(`reuse-resolution-failed${category ? `:${category}` : ''}`);
+            }
+          }
           else if (reuse.data?.status === 'resolved') report.resolvedReuse = (report.resolvedReuse || 0) + 1;
           else if (reuse.data?.status !== 'blocked') report.errors.push('reuse-resolution-result-invalid');
         }
@@ -86,18 +96,43 @@ export async function curatorLoop({ root = ROOT, run = command } = {}) {
     }
     // Publication backlog progresses even when extraction fails or returns no new proposals.
     const backlog = await stage('publish-eligible.mjs', ['--batch', '--max=4'], 4 * PUBLISH_TIMEOUT_MS);
-    if (!backlog.ok) report.errors.push('publication-backlog-failed');
+    if (!backlog.ok) {
+      // Prefer precise sanitized categories over one opaque failure when the batch reported them.
+      const categories = Array.isArray(backlog.data?.failures)
+        ? [...new Set(backlog.data.failures.map(item => item?.category).filter(category => typeof category === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(category)))].sort()
+        : [];
+      const unresolved = Array.isArray(backlog.data?.unresolvedFailureCategories)
+        ? [...new Set(backlog.data.unresolvedFailureCategories.filter(category => typeof category === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(category)))].sort()
+        : [];
+      if (categories.length) report.errors.push(...categories.map(category => `publication-failed:${category}`));
+      if (unresolved.length) {
+        report.errors.push(...unresolved.map(category => `publication-unresolved-failed:${category}`));
+        report.publicationUnresolvedFailures = unresolved;
+      }
+      if (!categories.length && !unresolved.length) report.errors.push('publication-backlog-failed');
+      if (Array.isArray(backlog.data?.failures)) report.publicationFailures = backlog.data.failures;
+    }
     if (backlog.data && ['published', 'reused', 'blocked', 'failed'].every(key => Number.isSafeInteger(backlog.data[key]) && backlog.data[key] >= 0)) {
       report.published += backlog.data.published;
       report.reusedPublications += backlog.data.reused;
       report.blockedPublications += backlog.data.blocked;
+      if (Number.isSafeInteger(backlog.data.integrityBlocks) && backlog.data.integrityBlocks >= 0) report.blockedIntegrity = (report.blockedIntegrity || 0) + backlog.data.integrityBlocks;
+      if (Number.isSafeInteger(backlog.data.deferred) && backlog.data.deferred >= 0) report.deferredPublications = backlog.data.deferred;
+      if (Number.isSafeInteger(backlog.data.attention) && backlog.data.attention >= 0) report.publicationAttention = backlog.data.attention;
+      if (Number.isSafeInteger(backlog.data.unresolvedFailed) && backlog.data.unresolvedFailed >= 0) report.unresolvedPublications = backlog.data.unresolvedFailed;
       report.shared ||= backlog.data.published + backlog.data.reused > 0;
     } else report.errors.push('publication-backlog-result-invalid');
     const inventory = await stage('curation-backlog.mjs', [], PREPARE_TIMEOUT_MS);
     if (inventory.ok && inventory.data?.scope === 'local-receipt-backed-intake') report.backlog = inventory.data;
     else report.errors.push('backlog-inventory-failed');
     report.finishedAt = new Date().toISOString();
-    report.ok = report.errors.length === 0;
+    // Known legacy integrity gaps stay fail-closed and visible. A cycle that actually hits one is
+    // not healthy; a cycle that only defers known gaps reports deferred-attention without polling them.
+    report.ok = report.errors.length === 0 && (report.blockedIntegrity || 0) === 0;
+    report.status = report.errors.length ? 'failed'
+      : (report.blockedIntegrity || 0) > 0 ? 'attention-required'
+        : (report.publicationAttention || 0) > 0 ? 'deferred-attention'
+          : (report.reuseRefusals || 0) > 0 ? 'degraded' : 'ok';
     await save();
     return report;
   } finally { await releaseLoopLock(lock, lockToken); }

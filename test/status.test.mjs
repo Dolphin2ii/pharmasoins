@@ -45,6 +45,8 @@ test('pipeline reports bounded aggregates and rejects corrupt, mismatched and pr
     await write('data/discovery/last-loop.json', { dryRun: false, finishedAt: '2026-10-29T12:00:00Z', stages: [{ ok: true }, { ok: false, error: 'PRIVATE /secret/patient.pdf' }], reviewed: 1000 });
     const result = await publicStatus({ root });
     assert.deepEqual(result.pipeline, { status: 'degraded', lastCompletedAt: '2026-10-29T12:00:00.000Z', degradedStages: 1, totalStages: 2 });
+    await write('data/discovery/last-loop.json', { dryRun: false, finishedAt: '2026-10-29T12:00:00Z', stages: [{ ok: true, degraded: true }, { ok: true }] });
+    assert.deepEqual((await publicStatus({ root })).pipeline, { status: 'degraded', lastCompletedAt: '2026-10-29T12:00:00.000Z', degradedStages: 1, totalStages: 2 });
     assert.deepEqual(result.reviewedCoverage, { status: 'reported', total: 1, unknown: 1, reviewed: 0 });
     assert.equal(result.independentSourceNeeds, 1);
     assert.equal(result.sharedClinicalReady, false);
