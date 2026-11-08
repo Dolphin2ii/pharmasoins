@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { foundationLoop, stageTimeoutMs } from '../scripts/foundation-loop.mjs';
+import { foundationLoop, foundationExitFailure, stageTimeoutMs } from '../scripts/foundation-loop.mjs';
 import { acquireLoopLock, releaseLoopLock } from '../scripts/loop-lock.mjs';
 test('foundation loop feeds validated discovery into scraping and checks automated eligibility separately from human promotion', async t => {
   const root = await fs.mkdtemp('/tmp/opencode/foundation-');
@@ -60,14 +60,14 @@ test('expected source refusals degrade stages without turning them into pipeline
   assert.equal(reuse.ok, false); assert.equal(reuse.degraded, true);
   const publish = report.stages.find(stage => stage.name === 'publish-eligible');
   assert.equal(publish.ok, false); assert.equal(publish.degraded, undefined, 'publication integrity gaps remain critical, not degraded');
-  assert.equal(report.stages.some(stage => !stage.ok && stage.degraded !== true), true, 'unclassified prepare failure remains a hard stage failure');
+  assert.equal(foundationExitFailure(report), true, 'unclassified prepare failure remains a hard stage failure');
 });
 
 test('integrity and unknown resolver failures stay critical; acquisition refusals degrade', async t => {
   const cases = [
     ['receipt-integrity', undefined], ['state-unsafe', undefined], ['original-verification-failed', undefined], ['original-inspection-failed', undefined],
     ['publication-accounting-mismatch', undefined], ['unexpected-reuse-error', undefined], ['intake-failed', undefined],
-    ['source-unavailable', true], ['permission-unverified', true], ['source-changed', true],
+    ['source-unavailable', true], ['permission-unverified', true], ['original-copy-prohibited', true], ['source-changed', true],
   ];
   for (const [category, degraded] of cases) {
     const root = await fs.mkdtemp('/tmp/opencode/foundation-');
@@ -83,6 +83,34 @@ test('integrity and unknown resolver failures stay critical; acquisition refusal
     assert.equal(stage.degraded, degraded, category);
     assert.equal(stage.ok, false);
   }
+});
+
+test('reuse-refusal degradation applies only to the resolver; identical publisher failures stay critical', async t => {
+  const run = failure => async script => {
+    if (script === 'collect.mjs') return { ok: true, data: { status: 'completed' } };
+    if (script === 'review-queue.mjs') return { ok: true, data: [{ status: 'review-needed', slug: 'synthetic', candidates: 1 }] };
+    if (script === 'prepare-review.mjs') return { ok: true, data: {} };
+    if (script === failure.script) return { ok: false, data: { status: 'failed', category: failure.category } };
+    return { ok: true, data: {} };
+  };
+  for (const category of ['original-copy-prohibited', 'permission-unverified', 'privacy-screening-failed']) {
+    const reuseRoot = await fs.mkdtemp('/tmp/opencode/foundation-');
+    t.after(() => fs.rm(reuseRoot, { recursive: true, force: true }));
+    const reuseReport = await foundationLoop({ root: reuseRoot, run: run({ script: 'resolve-source-reuse.mjs', category }) });
+    assert.equal(reuseReport.stages.find(item => item.name === 'resolve-source-reuse').degraded, true, category);
+    assert.equal(foundationExitFailure(reuseReport), false, `${category}: resolver refusal must not fail the loop`);
+
+    const publishRoot = await fs.mkdtemp('/tmp/opencode/foundation-');
+    t.after(() => fs.rm(publishRoot, { recursive: true, force: true }));
+    const publishReport = await foundationLoop({ root: publishRoot, run: run({ script: 'publish-eligible.mjs', category }) });
+    assert.equal(publishReport.stages.find(item => item.name === 'publish-eligible').degraded, undefined, `${category}: publisher failure is critical`);
+    assert.equal(foundationExitFailure(publishReport), true, `${category}: publisher failure must fail the loop`);
+  }
+  const collectRoot = await fs.mkdtemp('/tmp/opencode/foundation-');
+  t.after(() => fs.rm(collectRoot, { recursive: true, force: true }));
+  const collectReport = await foundationLoop({ root: collectRoot, run: async script => script === 'collect.mjs' ? { ok: true, data: { status: 'degraded' } } : { ok: true, data: {} } });
+  assert.equal(collectReport.stages.find(item => item.name === 'collect').degraded, true);
+  assert.equal(foundationExitFailure(collectReport), false, 'explicit collect degradation is preserved');
 });
 
 test('stage timeout allows both documents their bounded curator correction attempts', () => {

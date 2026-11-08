@@ -182,6 +182,10 @@ test('expected reuse acquisition refusals degrade; integrity and unknown reuse f
   assert.equal(acquired.ok, true); assert.equal(acquired.status, 'degraded');
   assert.deepEqual(acquired.errors, []); assert.equal(acquired.reuseRefusals, 1);
   assert.deepEqual(acquired.reuseRefusalCategories, ['source-unavailable']);
+  const copyProhibited = await run('original-copy-prohibited');
+  assert.equal(copyProhibited.ok, true); assert.equal(copyProhibited.status, 'degraded');
+  assert.deepEqual(copyProhibited.errors, []);
+  assert.deepEqual(copyProhibited.reuseRefusalCategories, ['original-copy-prohibited']);
   const verification = await run('original-verification-failed');
   assert.equal(verification.ok, false); assert.equal(verification.status, 'failed');
   assert.deepEqual(verification.errors, ['reuse-resolution-failed:original-verification-failed']);

@@ -11,7 +11,7 @@ import { acquireOwnerLock, releaseOwnerLock } from '../scripts/owner-lock.mjs';
 const hash = value => createHash('sha256').update(value).digest('hex');
 const quote = 'Synthetic source excerpt for automated publication testing.';
 const permission = 'La reproduction partielle de ce document est autorisée à condition d’en mentionner la source.';
-async function fixture(t, name = 'source', existing, variant = '') {
+async function fixture(t, name = 'source', existing, variant = '', graph = null) {
   const inbox = existing || await fs.mkdtemp('/tmp/opencode/publish-eligible-');
   if (!existing) t.after(() => fs.rm(inbox, { recursive: true, force: true }));
   const dir = path.join(inbox, name); await fs.mkdir(dir);
@@ -30,12 +30,18 @@ async function fixture(t, name = 'source', existing, variant = '') {
   const eligibility = { version: 1, sourceHash: hash(sourceText), sourceUrls: [url], authoritativeOriginal: true, reuseScope: 'public-evidence-excerpts-and-derived-claims', permission: 'permitted', policy: 'OPQ-partial-reproduction', attribution: `Ordre des pharmaciens du Québec, ${url}, page 1.`, originalChars, rightsEvidence: { url, quote: permission, locator: 'PDF page 1', pageNumber: 1, originalSha256: hash(original) } };
   await fs.writeFile(path.join(dir, 'publication-eligibility.json'), JSON.stringify(eligibility));
   await fs.writeFile(path.join(dir, 'publication-accounting.json'), JSON.stringify({ version: 1, sourceHash: hash(sourceText), url, originalSha256: hash(original), originalChars }));
-  const wm = new Map(), swm = new Map(), calls = [];
+  const wm = graph?.wm ?? new Map(), swm = graph?.swm ?? new Map(), calls = [];
   let failShare = false, failAfterShare = false;
   const request = async (method, route, body) => {
     calls.push({ method, route, body }); assert.equal(body.contextGraphId, 'aipharmagent');
     if (route === '/api/query') {
       assert.ok(['shared-working-memory', 'working-memory'].includes(body.view));
+      if (body.sparql.includes('publicationStatus')) {
+        // Answer the whole-ledger reconciliation from actual shared state, not a subject filter.
+        const shared = [...swm.values()];
+        const committed = new Set(shared.filter(q => q.predicate.endsWith('publicationStatus')).map(q => q.subject));
+        return { results: { bindings: shared.filter(q => committed.has(q.subject)).map(q => ({ s: q.subject, p: q.predicate, o: q.object })) } };
+      }
       const selected = [...(body.view === 'shared-working-memory' ? swm : wm).values()].filter(q => body.sparql.includes(`<${q.subject}>`));
       return { results: { bindings: selected.map(q => ({ s: q.subject, p: q.predicate, o: q.object })) } };
     }
@@ -48,7 +54,15 @@ async function fixture(t, name = 'source', existing, variant = '') {
     }
     return {};
   };
-  return { inbox, dir, source, proposal, proposalPath, eligibility, calls, wm, swm, request, fail: mode => { failShare = mode === 'before'; failAfterShare = mode === 'after'; } };
+  return { inbox, dir, source, proposal, proposalPath, eligibility, calls, wm, swm, graph: { wm, swm }, request, fail: mode => { failShare = mode === 'before'; failAfterShare = mode === 'after'; } };
+}
+
+async function fakePdfInfo(t, text, exitCode) {
+  const bin = await fs.mkdtemp('/tmp/opencode/fake-pdfinfo-');
+  const originalPath = process.env.PATH;
+  await fs.writeFile(path.join(bin, 'pdfinfo'), `#!/bin/sh\ncat <<'PDFINFO'\n${text}PDFINFO\nexit ${exitCode}\n`, { mode: 0o755 });
+  process.env.PATH = `${bin}:${originalPath}`;
+  t.after(async () => { process.env.PATH = originalPath; await fs.rm(bin, { recursive: true, force: true }); });
 }
 
 test('quote-only immutable publication retains evidence/warnings/status; receipt follows exact SWM readback', async t => {
@@ -90,8 +104,9 @@ test('a local rights grant cannot replace an independently verified same-hash or
   Object.assign(f.eligibility.rightsEvidence, { originalSha256: hash('original PDF'), pageNumber: 2 });
   await fs.writeFile(path.join(f.dir, 'publication-eligibility.json'), JSON.stringify(f.eligibility));
   await fs.writeFile(path.join(f.dir, 'publication-rights.txt'), permission);
-  const result = await publishEligible({ ...f, slug: 'source', dryRun: false });
-  assert.equal(result.status, 'blocked'); assert.equal(f.calls.length, 0);
+  await assert.rejects(publishEligible({ ...f, slug: 'source', dryRun: false }),
+    error => error.name === 'PublicationIntegrityError' && error.category === 'original-artifact-mismatch');
+  assert.equal(f.calls.length, 0);
 });
 
 test('tampered receipt, invented quotation, invalid selection and symlinks fail closed', async t => {
@@ -173,9 +188,9 @@ test('remote mutation or disappeared SWM never trusts receipt; concurrent lock a
   const batch = await publishEligibleBatch({ ...f, max: 1 }); assert.equal(batch.eligible, 1);
   await publishEligible({ ...f, slug: 'source', dryRun: false });
   const first = f.swm.keys().next().value; f.swm.delete(first);
-  await assert.rejects(publishEligible({ ...f, slug: 'source', dryRun: false }), /mismatch/);
+  await assert.rejects(publishEligible({ ...f, slug: 'source', dryRun: false }), /not exact in SWM|Committed publication receipt requires exact SWM|mismatch|missing from the local ledger/);
   f.swm.clear();
-  await assert.rejects(publishEligible({ ...f, slug: 'source', dryRun: false }), /SWM readback is missing/);
+  await assert.rejects(publishEligible({ ...f, slug: 'source', dryRun: false }), /not exact in SWM|Committed publication receipt requires exact SWM|SWM readback is missing/);
 });
 
 async function cloneSource(f, slug) {
@@ -204,7 +219,7 @@ test('batch limit one rotates failures and blocked/reused sources, prioritizes f
   assert.equal((await run()).blocked, 1);
   const published = await run();
   assert.equal(published.published, 1); assert.equal(published.reused, 0);
-  await fixture(t, 'z-fresh', f.inbox, '-fresh');
+  await fixture(t, 'z-fresh', f.inbox, '-fresh', f.graph);
   const fresh = await run();
   assert.equal(fresh.published + fresh.reused, 1); assert.equal(fresh.failed, 0);
   const cursor = JSON.parse(await fs.readFile(path.join(f.inbox, 'publication-cursor.json')));
@@ -265,9 +280,45 @@ test('missing legacy accounting stays private, is reported as integrity attentio
   assert.equal(batch.deferred, 1);
 });
 
+test('present original inspection failures are differentiated hard failures with no remote mutation', async t => {
+  const cases = [
+    ['copy prohibition', 'Pages: 1\nEncrypted: yes (print:yes copy:no change:none addNotes:none)\n', 0, 'original-copy-prohibited'],
+    ['invalid page metadata', 'Pages: 0\nEncrypted: no\n', 0, 'original-inspection-failed'],
+    ['inspection tool failure', '', 1, 'original-inspection-failed'],
+  ];
+  for (const [name, info, exitCode, category] of cases) {
+    const f = await fixture(t);
+    await fakePdfInfo(t, info, exitCode);
+    await assert.rejects(publishEligible({ ...f, slug: 'source', dryRun: false }),
+      error => error.name === 'PublicationIntegrityError' && error.category === category, name);
+    assert.equal(f.calls.length, 0, `${name}: no remote mutation`);
+    const batch = await publishEligibleBatch({ ...f, max: 1, dryRun: false });
+    assert.equal(batch.status, 'failed', name);
+    assert.deepEqual(batch.failures.map(item => item.category), [category], name);
+    const cursor = JSON.parse(await fs.readFile(path.join(f.inbox, 'publication-cursor.json'), 'utf8'));
+    assert.equal(cursor.deferrals.source.hard, true, `${name}: persisted hard deferral`);
+    assert.equal(cursor.deferrals.source.category, category, name);
+    assert.equal(f.calls.length, 0, `${name}: batch must not mutate remote state`);
+  }
+});
+
+test('a present tampered original is a hard artifact mismatch, not a missing-artifact attention', async t => {
+  const f = await fixture(t);
+  await fs.appendFile(path.join(f.dir, 'publication-original.pdf'), '\n%tampered');
+  await assert.rejects(publishEligible({ ...f, slug: 'source', dryRun: false }),
+    error => error.name === 'PublicationIntegrityError' && error.category === 'original-artifact-mismatch');
+  assert.equal(f.calls.length, 0);
+  const batch = await publishEligibleBatch({ ...f, max: 1, dryRun: false });
+  assert.equal(batch.status, 'failed');
+  assert.deepEqual(batch.failures.map(item => item.category), ['original-artifact-mismatch']);
+  const cursor = JSON.parse(await fs.readFile(path.join(f.inbox, 'publication-cursor.json'), 'utf8'));
+  assert.equal(cursor.deferrals.source.hard, true);
+  assert.equal(f.calls.length, 0);
+});
+
 test('deterministic integrity blocks do not monopolize the next batch', async t => {
   const f = await fixture(t);
-  const bad = await fixture(t, 'a-bad', f.inbox, '-bad');
+  const bad = await fixture(t, 'a-bad', f.inbox, '-bad', f.graph);
   bad.eligibility.policy = 'INESSS-attribution';
   await fs.writeFile(path.join(bad.dir, 'publication-eligibility.json'), JSON.stringify(bad.eligibility));
   let clock = Date.now();
@@ -544,7 +595,16 @@ test('legacy grants without a matching original artifact or page stay private', 
   delete missing.eligibility.rightsEvidence.originalSha256;
   delete missing.eligibility.originalChars;
   await fs.writeFile(path.join(missing.dir, 'publication-eligibility.json'), JSON.stringify(missing.eligibility));
-  assert.equal((await publishEligible({ ...missing, slug: 'source' })).status, 'blocked');
+  const missingSingle = await publishEligible({ ...missing, slug: 'source' });
+  assert.equal(missingSingle.status, 'blocked');
+  assert.equal(missingSingle.integrity, true);
+  assert.equal(missingSingle.category, 'original-artifact-missing');
+  const missingBatch = await publishEligibleBatch({ ...missing, max: 1, dryRun: false });
+  assert.equal(missingBatch.status, 'attention-required');
+  assert.equal(missingBatch.attention, 1);
+  const missingCursor = JSON.parse(await fs.readFile(path.join(missing.inbox, 'publication-cursor.json'), 'utf8'));
+  assert.equal(missingCursor.deferrals.source.hard, false, 'a genuinely missing legacy artifact keeps the prescribed soft attention');
+  assert.equal(missingCursor.deferrals.source.category, 'original-artifact-missing');
 
   const wrongPage = await fixture(t);
   delete wrongPage.eligibility.rightsEvidence.originalSha256;
@@ -561,7 +621,8 @@ test('legacy grants without a matching original artifact or page stay private', 
   wrongPage.eligibility.sourceHash = hash(raw);
   await fs.writeFile(path.join(wrongPage.dir, 'publication-eligibility.json'), JSON.stringify(wrongPage.eligibility));
   await prepareReview({ inbox: wrongPage.inbox, slug: 'source' });
-  assert.equal((await publishEligible({ ...wrongPage, slug: 'source' })).status, 'blocked');
+  await assert.rejects(publishEligible({ ...wrongPage, slug: 'source' }),
+    error => error.name === 'PublicationIntegrityError' && error.category === 'original-artifact-mismatch');
 });
 
 test('original-backed publication binds every quote/page to independently extracted text', async t => {
@@ -596,7 +657,7 @@ test('original-backed publication binds every quote/page to independently extrac
 
 async function sameUrlBudgetFixtures(t) {
   const f = await fixture(t, 'one');
-  const g = await fixture(t, 'two', f.inbox);
+  const g = await fixture(t, 'two', f.inbox, '', f.graph);
   const setup = async (item, variant, pad = 7) => {
     const original = sourcePdf(`${permission.replace('’', "'")}\n${quote}\n${'Synthetic filler for original length. '.repeat(pad)}${variant}`);
       await fs.writeFile(path.join(item.dir, 'publication-original.pdf'), original);
@@ -624,8 +685,8 @@ async function sameUrlBudgetFixtures(t) {
 
 async function transitiveBudgetFixtures(t) {
   const a = await fixture(t, 'one');
-  const bridge = await fixture(t, 'two', a.inbox);
-  const c = await fixture(t, 'three', a.inbox);
+  const bridge = await fixture(t, 'two', a.inbox, '', a.graph);
+  const c = await fixture(t, 'three', a.inbox, '', a.graph);
   const q1 = 'First endpoint excerpt for the transitive alias budget.';
   const q2 = 'Second endpoint excerpt for the transitive alias budget.';
   const configure = async (item, url, quoteText, originalText) => {
@@ -750,7 +811,7 @@ test('deleting accounting plus eligibility cannot erase a published or unpublish
 test('an edited historical size cannot buy excerpt space; the original artifact is re-measured', async t => {
   const { a, c } = await transitiveBudgetFixtures(t);
   assert.equal((await publishEligible({ ...a, slug: 'one', dryRun: false })).status, 'published');
-  const tiny = await fixture(t, 'tiny', a.inbox, '-tiny');
+  const tiny = await fixture(t, 'tiny', a.inbox, '-tiny', a.graph);
   const original = sourcePdf(`${permission.replace('’', "'")}\n${quote}\nSynthetic tiny filler.`);
   await fs.writeFile(path.join(tiny.dir, 'publication-original.pdf'), original);
   tiny.source['@graph'][0].sourceDocument['@id'] = 'https://www.opq.org/endpoint-two.pdf';
@@ -827,7 +888,10 @@ test('an over-budget remote-only exemption cannot downgrade into new remote writ
     let armed = false, reads = 0;
     const request = async (method, route, body) => {
       const response = await a.request(method, route, body);
-      if (armed && route === '/api/query' && body.view === 'shared-working-memory' && ++reads === 1) {
+      // Identity-reconciliation queries precede the payload readbacks; arm the loss after the
+      // remote-only exemption read (payload readback 2) so the final readback must see it.
+      if (armed && route === '/api/query' && body.view === 'shared-working-memory'
+        && body.sparql.startsWith('SELECT DISTINCT ?s ?p ?o') && !body.sparql.includes('publicationStatus') && ++reads === 2) {
         if (mode === 'absent') { a.swm.clear(); a.wm.clear(); } else {
           const [key, quad] = a.swm.entries().next().value;
           const changed = { ...quad, object: 'urn:pharmagent:changed' };
@@ -865,7 +929,7 @@ test('separate processes serialize the same-URL original budget', async t => {
 
 test('quarter-of-original budget accumulates across versions of the same original', async t => {
   const f = await fixture(t, 'one');
-  const g = await fixture(t, 'two', f.inbox);
+  const g = await fixture(t, 'two', f.inbox, '', f.graph);
   const bytes = sourcePdf(`${permission.replace('’', "'")}\n${quote}\n${'Synthetic filler for original length. '.repeat(7)}`);
   const original = Buffer.from(bytes);
   for (const item of [f, g]) await fs.writeFile(path.join(item.dir, 'publication-original.pdf'), original);

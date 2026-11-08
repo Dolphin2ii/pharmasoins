@@ -309,7 +309,7 @@ test('receipt and unsafe collector state failures stay hard failures', async t =
     documents: { [url]: { hash: createHash('sha256').update(Buffer.from(text)).digest('hex'), sourceId: 'ok', checkedAt: '2026-01-01T00:00:00Z', slug: 'missing-receipt' } } }));
   const report = await collect({ config, stateFile, limit: 1, fetcher: async () => response(text), ingest: async () => assert.fail('receipt failure must stop before ingestion') });
   assert.equal(report.status, 'failed');
-  assert.equal(report.errors[0].category, 'receipt-integrity');
+  assert.equal(report.errors[0].category, 'checkpoint-missing', 'a missing checkpoint is state drift, not a receipt mismatch');
   assert.equal(report.unresolved, 1);
   await fs.writeFile(stateFile, JSON.stringify({ version: 1, attempts: {}, failures: { [url]: { count: 101, until: Date.now(), category: 'source-http-403', failed: false } }, documents: {} }));
   await assert.rejects(collect({ config, stateFile, limit: 1, fetcher: async () => response(text) }), /Invalid collector failure state/);
@@ -332,10 +332,10 @@ test('a later acquisition refusal cannot downgrade a persisted receipt failure',
     ingest: async () => assert.fail('an unchanged checkpoint must not ingest') };
   let report = await collect(options);
   assert.equal(report.status, 'failed');
-  assert.equal(report.errors[0].category, 'receipt-integrity');
+  assert.equal(report.errors[0].category, 'checkpoint-missing');
   let state = JSON.parse(await fs.readFile(stateFile, 'utf8'));
   assert.equal(state.failures[url].failed, true);
-  assert.equal(state.failures[url].category, 'receipt-integrity');
+  assert.equal(state.failures[url].category, 'checkpoint-missing');
   state.failures[url].until = Date.now() - 1;
   await fs.writeFile(stateFile, JSON.stringify(state));
   sourceStatus = 403;
@@ -343,7 +343,7 @@ test('a later acquisition refusal cannot downgrade a persisted receipt failure',
   assert.equal(report.status, 'failed');
   state = JSON.parse(await fs.readFile(stateFile, 'utf8'));
   assert.equal(state.failures[url].failed, true, 'acquisition refusal cannot downgrade the hard failure');
-  assert.equal(state.failures[url].category, 'receipt-integrity');
+  assert.equal(state.failures[url].category, 'checkpoint-missing');
   report = await collect(options);
   assert.equal(report.status, 'failed');
   assert.equal(report.unresolved, 1);
@@ -454,6 +454,8 @@ test('unchanged collection verifies completed local receipt and never repairs co
     }
     const report = await collect(options);
     assert.equal(report.errors.length, 1, damage);
+    // Missing artifacts are state drift; present-but-unverifiable payloads/receipts stay receipt integrity.
+    assert.equal(report.errors[0].category, ['draft', 'receipt'].includes(damage) ? 'checkpoint-missing' : 'receipt-integrity', damage);
     assert.deepEqual(report.unchanged, []);
     assert.deepEqual(report.ingested, []);
     assert.equal(calls, 1);

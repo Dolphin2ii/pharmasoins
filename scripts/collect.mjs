@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 import { htmlText } from './html-text.mjs';
 import { verifyIntakeCheckpoint } from './checkpoint-integrity.mjs';
+import { IntakePrivacyRefusal } from './intake.mjs';
+import { acquireOwnerLock, releaseOwnerLock } from './owner-lock.mjs';
 import fs from "node:fs/promises";
+import { constants } from "node:fs";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -28,16 +31,19 @@ function acquisitionCategory(error) {
   const category = sourceErrorCategory(error?.message);
   return EXPECTED_SOURCE_CATEGORIES.test(category) ? category : null;
 }
-function intakeCategory(message) {
-  const text = String(message || '');
-  if (/Possible PHI|privacy/i.test(text)) return 'intake-privacy-block';
-  if (/PDF needs OCR but exceeds/i.test(text)) return 'intake-ocr-cap';
-  if (/limit|over .* pages/i.test(text)) return 'intake-limit';
-  return 'intake-failed';
+function intakeCategory(error) {
+  if (error instanceof IntakePrivacyRefusal && error.preWrite === true) return "intake-privacy-block";
+  const text = String(error?.message ?? error ?? "");
+  if (/PDF needs OCR but exceeds/i.test(text)) return "intake-ocr-cap";
+  if (/limit|over .* pages/i.test(text)) return "intake-limit";
+  return "intake-failed";
 }
 const INTAKE_BACKOFF = /^intake-(?:privacy-block|ocr-cap|limit)$/;
+// A missing intake checkpoint is local state drift (for example a quarantined source); a receipt that
+// exists but does not verify is a different, potentially corrupt condition. Both remain hard failures.
+const checkpointCategory = (error) => error?.code === 'ENOENT' ? 'checkpoint-missing' : 'receipt-integrity';
 function failureDelay(category, prior) {
-  const base = /privacy|ocr/.test(category) ? DAY_MS : (category === 'receipt-integrity' ? 6 * HOUR_MS : HOUR_MS);
+  const base = /privacy|ocr/.test(category) ? DAY_MS : (/^(?:receipt-integrity|checkpoint-missing)$/.test(category) ? 6 * HOUR_MS : HOUR_MS);
   return Math.min(base * 2 ** Math.min(prior, 8), 7 * DAY_MS);
 }
 
@@ -48,6 +54,67 @@ export function officialUrl(raw, base) {
   }
   url.hash = "";
   return url.href;
+}
+
+const QUARANTINE_MAX = 256 * 1024;
+const quarantineText = (value, max) => typeof value === "string" && value.trim().length > 0 && value.length <= max && !/[\u0000-\u001f\u007f]/.test(value);
+// URL identity is exactly the acquisition canonicalization: https, allowlisted host, no credentials,
+// no non-default port and no fragment. No extra lowercase/percent/trailing-slash normalisation.
+export function quarantineKey(raw) {
+  return createHash("sha256").update(officialUrl(raw)).digest("hex");
+}
+const invalidQuarantine = () => new Error("Invalid quarantine state; refusing collection");
+function validQuarantineEntry(entry, { released = false } = {}) {
+  if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw invalidQuarantine();
+  let canonical;
+  try { canonical = officialUrl(entry.url); } catch { throw invalidQuarantine(); }
+  if (canonical !== entry.url) throw invalidQuarantine();
+  if (!/^[a-z0-9][a-z0-9-]{0,199}$/.test(entry.slug || "")) throw invalidQuarantine();
+  if (!quarantineText(entry.quarantineDir, 500) || !quarantineText(entry.reason, 500) || !quarantineText(entry.owner, 200)) throw invalidQuarantine();
+  const added = Date.parse(entry.addedAt);
+  if (typeof entry.addedAt !== "string" || !Number.isFinite(added)) throw invalidQuarantine();
+  if (released && (typeof entry.releasedAt !== "string" || !Number.isFinite(Date.parse(entry.releasedAt))
+    || !quarantineText(entry.releaseOwner, 200) || !quarantineText(entry.releaseReason, 500))) throw invalidQuarantine();
+}
+// A missing file means no exclusions. Any other unreadable/symlinked/oversized/malformed state fails closed.
+export async function loadQuarantine(file) {
+  if (!file) return { version: 1, entries: {}, released: [] };
+  let text;
+  try {
+    const handle = await fs.open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    try {
+      const stat = await handle.stat();
+      if (!stat.isFile() || stat.size > QUARANTINE_MAX) throw invalidQuarantine();
+      const bytes = Buffer.alloc(QUARANTINE_MAX + 1);
+      let size = 0;
+      while (size < bytes.length) {
+        const { bytesRead } = await handle.read(bytes, size, bytes.length - size, null);
+        if (!bytesRead) break;
+        size += bytesRead;
+      }
+      if (size > QUARANTINE_MAX) throw invalidQuarantine();
+      text = bytes.subarray(0, size).toString("utf8");
+    } finally { await handle.close(); }
+  } catch (error) {
+    if (error.code === "ENOENT") return { version: 1, entries: {}, released: [] };
+    throw invalidQuarantine();
+  }
+  let state;
+  try { state = JSON.parse(text); } catch { throw invalidQuarantine(); }
+  if (!state || typeof state !== "object" || Array.isArray(state) || state.version !== 1
+    || !state.entries || typeof state.entries !== "object" || Array.isArray(state.entries)
+    || Object.keys(state.entries).length > 1000
+    || !Array.isArray(state.released) || state.released.length > 1000
+    || Object.keys(state).some(key => !["version", "entries", "released"].includes(key))) throw invalidQuarantine();
+  for (const [key, entry] of Object.entries(state.entries)) {
+    if (!/^[a-f0-9]{64}$/.test(key)) throw invalidQuarantine();
+    validQuarantineEntry(entry);
+    if (quarantineKey(entry.url) !== key) throw invalidQuarantine();
+  }
+  for (const entry of state.released) {
+    validQuarantineEntry(entry, { released: true });
+  }
+  return state;
 }
 
 function decode(text) {
@@ -109,7 +176,7 @@ async function saveState(filename, state) {
 export async function collect({
   config, stateFile = path.join(root, "data", "collector", "state.json"),
   inbox = process.env.AIPHARM_INBOX || path.join(root, "inbox"),
-  dryRun = false, limit = 10, maxPages = 30, fetcher = fetch, ingest: ingestOverride,
+  quarantineFile, dryRun = false, limit = 10, maxPages = 30, fetcher = fetch, ingest: ingestOverride,
 } = {}) {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new Error("limit must be 1–100");
   if (!Number.isSafeInteger(maxPages) || maxPages < 1 || maxPages > 200) throw new Error("maxPages must be 1–200");
@@ -124,11 +191,13 @@ export async function collect({
       new RegExp(source.relevancePattern);
     }
   }
-  const report = { checkedAt: new Date().toISOString(), completed: false, dryRun, layer: "working-memory", shared: false, pagesFetched: 0, discovered: [], ingested: [], unchanged: [], deferred: 0, unresolved: 0, status: "completed", errors: [] };
+  // Quarantine is checked before discovery or acquisition; a malformed disposition fails closed.
+  const quarantinePath = quarantineFile ?? path.join(path.dirname(stateFile), "quarantine.json");
+  const report = { checkedAt: new Date().toISOString(), completed: false, dryRun, layer: "working-memory", shared: false, pagesFetched: 0, discovered: [], ingested: [], unchanged: [], deferred: 0, quarantined: 0, unresolved: 0, status: "completed", errors: [] };
   let unexpected = 0;
-  const record = (url, error, category) => {
+  const record = (url, error, category, expected = false) => {
     report.errors.push({ url, error: error.message, category });
-    if (!EXPECTED_SOURCE_CATEGORIES.test(category)) unexpected++;
+    if (!expected && !EXPECTED_SOURCE_CATEGORIES.test(category)) unexpected++;
   };
   const checkpoint = async () => {
     if (!dryRun) await saveState(path.join(path.dirname(stateFile), "last-run.json"), report);
@@ -153,10 +222,20 @@ export async function collect({
     catch (error) { if (error.code !== "ENOENT") { await fs.rm(lock); throw error; } }
     state.failures ??= {};
   }
+  let quarantineLock;
   try {
+    // Serialize disposition changes with the whole acquisition/intake section. A collector that
+    // started before an add may finish; an add cannot commit until this run releases the lock, so
+    // no newly excluded URL can be fetched after the disposition becomes effective.
+    if (!dryRun) await fs.mkdir(path.dirname(quarantinePath), { recursive: true, mode: 0o700 });
+    const canLock = !dryRun || await fs.stat(path.dirname(quarantinePath)).then(stat => stat.isDirectory(), () => false);
+    if (canLock) quarantineLock = await acquireOwnerLock(`${quarantinePath}.lock`, { timeoutMs: 10000, busyError: "Quarantine disposition is being updated; retry later" });
+    const quarantine = await loadQuarantine(quarantinePath);
+    const quarantined = new Set(Object.keys(quarantine.entries));
     await checkpoint();
     const candidates = new Map();
     for (const source of config.sources) {
+      if (quarantined.has(quarantineKey(source.seed))) { report.quarantined++; continue; }
       if (source.mode === "direct") {
         if (!candidates.has(source.seed)) candidates.set(source.seed, source.id);
         report.discovered = [...candidates.keys()];
@@ -181,11 +260,32 @@ export async function collect({
     const ordered = [...candidates].sort(([a], [b]) => (state.attempts?.[a] || state.documents[a]?.checkedAt || "").localeCompare(state.attempts?.[b] || state.documents[b]?.checkedAt || ""));
     const nowMs = Date.now();
     // Permanent source refusals back off instead of consuming every run's attempt budget.
-    const due = ordered.filter(([url]) => { const failure = state.failures[url]; return !failure || failure.until <= nowMs; });
-    report.deferred = ordered.length - due.length;
-    const activeFailures = [...candidates.keys()].map(url => state.failures[url]).filter(Boolean);
-    report.unresolved = activeFailures.length;
-    const unresolvedFailed = activeFailures.some(failure => failure.failed === true);
+    const isQuarantined = ([url]) => quarantined.has(quarantineKey(url));
+    report.quarantined += ordered.filter(isQuarantined).length;
+    const due = ordered.filter(([url]) => {
+      if (isQuarantined([url])) return false;
+      const failure = state.failures[url];
+      return !failure || failure.until <= nowMs;
+    });
+    const dueSet = new Set(due.map(([url]) => url));
+    report.deferred = ordered.filter(([url]) => !isQuarantined([url]) && !dueSet.has(url)).length;
+    // A quarantined direct seed is not a candidate, so include its persisted failure explicitly.
+    // Suppress only the exact authorized missing-checkpoint disposition; all other hard failures
+    // (including a stale receipt-integrity) remain visible.
+    const quarantineUrls = new Set(Object.values(quarantine.entries).map(entry => entry.url));
+    const suppressQuarantineFailure = (url, failure) => {
+      if (!failure || failure.category !== "checkpoint-missing") return false;
+      const entry = quarantine.entries[quarantineKey(url)];
+      return Boolean(entry) && entry.slug === state.documents?.[url]?.slug;
+    };
+    const activeFailures = () => {
+      const urls = new Set([...candidates.keys(), ...quarantineUrls]);
+      return [...urls].map(url => ({ url, failure: state.failures[url] }))
+        .filter(item => item.failure && !suppressQuarantineFailure(item.url, item.failure));
+    };
+    const initialFailures = activeFailures();
+    report.unresolved = initialFailures.length;
+    const unresolvedFailed = initialFailures.some(item => item.failure.failed === true);
     if (dryRun) {
       report.status = (unexpected || unresolvedFailed) ? "failed" : (report.errors.length || report.unresolved) ? "degraded" : "completed";
       report.completed = true;
@@ -194,9 +294,13 @@ export async function collect({
     const deferFailure = async (url, category, failed) => {
       const prior = state.failures[url];
       // A later acquisition refusal must not clear or downgrade a known hard failure. Only a
-      // verified checkpoint/intake success removes the entry.
-      const hard = prior?.failed === true || failed === true;
-      const retainedCategory = prior?.failed === true && failed !== true ? prior.category : category;
+      // verified checkpoint/intake success removes the entry. The one exception is the owner-approved
+      // contract change: a prior hard pre-write privacy refusal may become the same typed soft
+      // refusal; it can never erase a different hard integrity failure.
+      const revisedPrivacy = prior?.failed === true && prior.category === 'intake-privacy-block'
+        && category === 'intake-privacy-block' && failed !== true;
+      const hard = (prior?.failed === true && !revisedPrivacy) || failed === true;
+      const retainedCategory = prior?.failed === true && failed !== true && !revisedPrivacy ? prior.category : category;
       const priorCount = prior?.count || 0;
       state.failures[url] = { count: Math.min(priorCount + 1, 100), until: nowMs + failureDelay(retainedCategory, priorCount), category: retainedCategory, failed: hard };
       await saveState(stateFile, state);
@@ -223,8 +327,9 @@ export async function collect({
         if (state.documents[url]?.hash === hash && state.documents[url].slug !== undefined) {
           try { await verifyIntakeCheckpoint({ inbox, slug: state.documents[url].slug }); }
           catch (error) {
-            record(url, error, "receipt-integrity");
-            await deferFailure(url, "receipt-integrity", true);
+            const category = checkpointCategory(error);
+            record(url, error, category);
+            await deferFailure(url, category, true);
             continue;
           }
           state.documents[url].checkedAt = checkedAt;
@@ -251,14 +356,18 @@ export async function collect({
           }
         } catch (error) {
           const category = intakeCategory(error);
-          record(url, error, category);
-          if (INTAKE_BACKOFF.test(category)) await deferFailure(url, category, true);
+          const degradedPrivacy = error instanceof IntakePrivacyRefusal && error.preWrite === true;
+          record(url, error, category, degradedPrivacy);
+          // Only the typed pre-write privacy refusal is a soft, honestly persisted unresolved state.
+          // OCR/limit and every untyped or post-write failure remain hard.
+          if (INTAKE_BACKOFF.test(category)) await deferFailure(url, category, !degradedPrivacy);
           continue;
         }
         try { await verifyIntakeCheckpoint({ inbox, slug: receipt?.slug }); }
         catch (error) {
-          record(url, error, "receipt-integrity");
-          await deferFailure(url, "receipt-integrity", true);
+          const category = checkpointCategory(error);
+          record(url, error, category);
+          await deferFailure(url, category, true);
           continue;
         }
         state.documents[url] = { hash, sourceId, checkedAt, slug: receipt.slug };
@@ -268,13 +377,16 @@ export async function collect({
       } finally { await checkpoint(); }
     }
     report.completed = true;
-    const remaining = [...candidates.keys()].map(url => state.failures[url]).filter(Boolean);
+    const remaining = activeFailures();
     report.unresolved = remaining.length;
-    report.status = (unexpected || remaining.some(failure => failure.failed === true)) ? "failed"
+    report.status = (unexpected || remaining.some(item => item.failure.failed === true)) ? "failed"
       : (report.errors.length || report.unresolved) ? "degraded" : "completed";
     await checkpoint();
     return report;
-  } finally { if (locked) await fs.rm(lock, { force: true }); }
+  } finally {
+    if (quarantineLock) await releaseOwnerLock(`${quarantinePath}.lock`, quarantineLock);
+    if (locked) await fs.rm(lock, { force: true });
+  }
 }
 
 async function main() {

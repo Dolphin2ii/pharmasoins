@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { resolveSourceReuse, verifyResolvedRights, ReuseAcquisitionError, reuseFailureCategory } from '../scripts/resolve-source-reuse.mjs';
+import { resolveSourceReuse, verifyResolvedRights, ReuseAcquisitionError, reuseFailureCategory, pdfMetadataIssue } from '../scripts/resolve-source-reuse.mjs';
 import { SOURCES } from '../scripts/opq-excerpts.mjs';
 const hash = value => createHash('sha256').update(value).digest('hex');
 async function fixture(t, url = SOURCES.delegation) {
@@ -73,6 +73,26 @@ test('only original-acquisition network failures are classified as retryable sou
   assert.equal(reuseFailureCategory(new Error('Bounded rights conversion failed')), 'original-inspection-failed');
   assert.equal(reuseFailureCategory(new Error('Directory symlink refused')), 'state-unsafe');
   assert.equal(reuseFailureCategory(new Error('Invalid intake receipt')), 'receipt-integrity');
+  assert.equal(reuseFailureCategory(new Error('Original PDF forbids copying')), 'original-copy-prohibited');
+  assert.equal(reuseFailureCategory(new Error('Original PDF metadata privacy refusal')), 'privacy-screening-failed');
+  assert.equal(reuseFailureCategory(new Error('Original PDF page metadata invalid')), 'original-inspection-failed');
+  assert.equal(reuseFailureCategory(new Error('Original PDF copy permission unverified')), 'permission-unverified');
+});
+
+test('pdfinfo metadata separates a rights refusal, privacy signal and invalid page data from a tool failure', () => {
+  const base = info => `Pages:          6\nEncrypted:      ${info}\nPage size:      595 x 842 pts\n`;
+  assert.equal(pdfMetadataIssue(base('no')), null);
+  assert.equal(pdfMetadataIssue(base('yes (print:yes copy:yes change:none addNotes:none)')), null);
+  assert.equal(pdfMetadataIssue(base('yes (print:yes copy:no change:none addNotes:none)')), 'copy-prohibited');
+  // Missing copy allowance stays unverified; an explicit copy:no is a rights refusal, never an implicit grant.
+  assert.equal(pdfMetadataIssue(base('yes (print:yes change:none)')), 'copy-unverified');
+  assert.equal(pdfMetadataIssue(`Pages:          0\nEncrypted:      no\n`), 'invalid');
+  assert.equal(pdfMetadataIssue(`Pages:          6\n`), 'invalid');
+  assert.equal(pdfMetadataIssue(`Pages:          6\nEncrypted:      no\nTitle:          Patient Tremblay\n`), 'privacy');
+  // A plaintext PDF whose metadata merely contains the text "copy:no" is not an encryption refusal.
+  assert.equal(pdfMetadataIssue(`Pages:          6\nEncrypted:      no\nSubject:        copy:no\n`), null);
+  // Untrusted metadata cannot spoof a copy prohibition when the encrypted permission field allows copying.
+  assert.equal(pdfMetadataIssue(`Pages:          6\nEncrypted:      yes (print:yes copy:yes change:none addNotes:none)\nSubject:        copy:no\n`), null);
 });
 
 function pdf(text) {

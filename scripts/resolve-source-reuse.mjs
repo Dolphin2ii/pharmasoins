@@ -32,6 +32,7 @@ const REUSE_ACTIONS = {
   'eligibility-state-mismatch': 'A stored rights record does not match its source. Keep private and review the exact record.',
   'receipt-integrity': 'The private intake receipt does not verify its payload. Re-intake only through the guarded path.',
   'original-inspection-failed': 'Bounded PDF inspection or conversion failed. Keep private and inspect the original manually.',
+  'original-copy-prohibited': 'The original explicitly forbids copying. Keep private; this is a rights restriction, not a tool failure.',
   'permission-unverified': 'No exact source permission could be verified. Keep private.',
   'privacy-screening-failed': 'Privacy screening refused the original or page. Keep private; never bypass.',
   'eligibility-record-integrity': 'The source or rights record is internally inconsistent. Keep private and inspect manually.',
@@ -49,9 +50,12 @@ export function reuseFailureCategory(error) {
   if (/Original is not PDF/i.test(text)) return 'original-invalid';
   if (/Existing rights source mismatch/i.test(text)) return 'eligibility-state-mismatch';
   if (/Invalid intake receipt|Source does not match completed private intake receipt/i.test(text)) return 'receipt-integrity';
-  if (/Bounded (?:PDF inspection|rights conversion|whole-document conversion) failed|PDF page count, permissions or privacy refusal/i.test(text)) return 'original-inspection-failed';
+  if (/Original PDF forbids copying/i.test(text)) return 'original-copy-prohibited';
+  if (/Original PDF metadata privacy refusal|Rights page privacy refusal/i.test(text)) return 'privacy-screening-failed';
+  if (/Original PDF page metadata invalid/i.test(text)) return 'original-inspection-failed';
+  if (/Original PDF copy permission unverified/i.test(text)) return 'permission-unverified';
+  if (/Bounded (?:PDF inspection|rights conversion|whole-document conversion) failed/i.test(text)) return 'original-inspection-failed';
   if (/Exact original permission required/i.test(text)) return 'permission-unverified';
-  if (/privacy refusal/i.test(text)) return 'privacy-screening-failed';
   if (/Single original required|Consistent original hash/i.test(text)) return 'eligibility-record-integrity';
   if (/symlink refused|Directory symlink refused/i.test(text)) return 'state-unsafe';
   if (/slug required|slug/i.test(text)) return 'invalid-input';
@@ -102,6 +106,20 @@ function permission(text, host, policy) {
     }
   }
 }
+// pdfinfo fields distinguish a rights refusal (copy:no) or privacy signal from a broken PDF/tool.
+export function pdfMetadataIssue(info) {
+  const pages = Number(info.match(/^Pages:\s+(\d+)\s*$/m)?.[1]);
+  if (!Number.isInteger(pages) || pages < 1 || pages > 1000) return 'invalid';
+  const encrypted = info.match(/^Encrypted:\s+([^\n]*)$/m)?.[1];
+  if (encrypted === undefined) return 'invalid';
+  if (!/^no\s*$/.test(encrypted)) {
+    // Only the encrypted permission field decides copy rights; title/subject text is untrusted.
+    if (/^yes\s+\([^\n]*\bcopy:no\b[^\n]*\)\s*$/i.test(encrypted)) return 'copy-prohibited';
+    if (!/^yes\s+\([^\n]*\bcopy:yes\b[^\n]*\)\s*$/i.test(encrypted)) return 'copy-unverified';
+  }
+  if (INTAKE_PHI.test(info)) return 'privacy';
+  return null;
+}
 async function pdfInfo(bytes) {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'aipharm-rights-'));
   try {
@@ -114,9 +132,12 @@ async function pdfInfo(bytes) {
       child.on('error', reject);
       child.on('close', code => code === 0 && size <= 256 * 1024 ? resolve(text) : reject(new Error('Bounded PDF inspection failed')));
     });
-    const pages = Number(info.match(/^Pages:\s+(\d+)\s*$/m)?.[1]);
-    if (!Number.isInteger(pages) || pages < 1 || pages > 1000 || !/^Encrypted:\s+(?:no\s*$|yes\s+\([^\n]*\bcopy:yes\b[^\n]*\)\s*$)/m.test(info) || /copy:\s*no/i.test(info) || INTAKE_PHI.test(info)) throw new Error('PDF page count, permissions or privacy refusal');
-    return pages;
+    const issue = pdfMetadataIssue(info);
+    if (issue === 'invalid') throw new Error('Original PDF page metadata invalid');
+    if (issue === 'copy-prohibited') throw new Error('Original PDF forbids copying');
+    if (issue === 'copy-unverified') throw new Error('Original PDF copy permission unverified');
+    if (issue === 'privacy') throw new Error('Original PDF metadata privacy refusal');
+    return Number(info.match(/^Pages:\s+(\d+)\s*$/m)?.[1]);
   } finally { await fs.rm(temp, { recursive: true, force: true }); }
 }
 async function extract(bytes, page) {

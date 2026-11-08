@@ -13,6 +13,16 @@ import { verifySourceReceipt } from "./source-integrity.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const MAX_BYTES = 8 * 1024 * 1024;
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
+// A typed refusal that can only be raised before any persistent inbox/WM write. Collectors may
+// report it as degraded attention; the same message text from any other error stays a hard failure.
+export class IntakePrivacyRefusal extends Error {
+  constructor(message = "Possible PHI in source; de-identify before intake") {
+    super(message);
+    this.name = "IntakePrivacyRefusal";
+    this.category = "intake-privacy-block";
+    this.preWrite = true;
+  }
+}
 const MAX_OUTPUT = 16 * 1024 * 1024;
 const ALLOWED_HOSTS = new Set(["www.inesss.qc.ca", "inesss.qc.ca", "www.ramq.gouv.qc.ca", "ramq.gouv.qc.ca", "www.opq.org", "opq.org", "www.publicationsduquebec.gouv.qc.ca", "reclamacie.com", "www.reclamacie.com", "www.legisquebec.gouv.qc.ca", "legisquebec.gouv.qc.ca", "msss.gouv.qc.ca", "publications.msss.gouv.qc.ca"]);
 const hash = (value) => createHash("sha256").update(value).digest("hex");
@@ -44,7 +54,7 @@ async function pdfText(file, temp) {
   const extracted = await run("pdftotext", ["-q", "-enc", "UTF-8", file, "-"]);
   const info = await run("pdfinfo", [file]);
   // pdfinfo decodes PDF string metadata (including hex), unlike the raw-byte screen below.
-  if (INTAKE_PHI.test(info)) throw new Error("Possible PHI in PDF metadata; de-identify before intake");
+  if (INTAKE_PHI.test(info)) throw new IntakePrivacyRefusal("Possible PHI in PDF metadata; de-identify before intake");
   const pages = Number(info.match(/^Pages:\s+(\d+)\s*$/m)?.[1]);
   if (!Number.isInteger(pages) || pages < 1) throw new Error("Cannot determine PDF page count");
   const values = extracted.split("\f");
@@ -82,7 +92,7 @@ async function bounded(stream, limit = MAX_BYTES) {
 function draft({ name, source, text, mediaType, sourceHash, acquiredAt }) {
   if (text.includes("\u0000")) throw new Error("Embedded NUL in source text");
   if (text.trim().length < 40) throw new Error("Extracted text is too short to stage");
-  if (INTAKE_PHI.test(text) || INTAKE_PHI.test(source)) throw new Error("Possible PHI in source; de-identify before intake");
+  if (INTAKE_PHI.test(text) || INTAKE_PHI.test(source)) throw new IntakePrivacyRefusal("Possible PHI in source; de-identify before intake");
   const entities = [];
   const pages = text.split("\f");
   for (const [page, value] of pages.entries()) {
@@ -164,7 +174,7 @@ export async function ingest(input, { dryRun = false } = {}) {
       const value = raw.bytes.toString(encoding);
       // Binary syntax (including PDF font widths) is not prose; still screen labelled raw metadata.
       const fields = textual ? [value] : value.match(/\b(?:NAM|NAS|RAMQ|SIN|patient(?:e)?|nom\s+(?:du|de\s+la)\s+patient|patient\s+name|date\s+de\s+naissance|naissance|DOB|born|né(?:e)?\s+le)\b[^\r\n]{0,256}/gi) || [];
-      if (fields.some((field) => INTAKE_PHI.test(field) || /\b(?:NAM|RAMQ)\s*[:#=-]?\s*[A-Z]{4}\d{8}\b/i.test(field))) throw new Error("Possible PHI in raw source; de-identify before intake");
+      if (fields.some((field) => INTAKE_PHI.test(field) || /\b(?:NAM|RAMQ)\s*[:#=-]?\s*[A-Z]{4}\d{8}\b/i.test(field))) throw new IntakePrivacyRefusal("Possible PHI in raw source; de-identify before intake");
     }
     const sourceHash = hash(raw.bytes);
     const version = hash(JSON.stringify({ sourceHash, source: raw.source, text, mediaType }));

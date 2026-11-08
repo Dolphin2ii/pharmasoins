@@ -13,7 +13,7 @@ export const QUEUE_TIMEOUT_MS = 1020000;
 export const PREPARE_TIMEOUT_MS = 30000;
 export const PUBLISH_TIMEOUT_MS = 120000;
 // Expected acquisition/rights refusals are degraded; integrity/conversion/unknown failures stay critical.
-const DEGRADABLE_REUSE = new Set(['source-changed', 'source-unavailable', 'original-invalid', 'permission-unverified', 'privacy-screening-failed']);
+const DEGRADABLE_REUSE = new Set(['source-changed', 'source-unavailable', 'original-invalid', 'original-copy-prohibited', 'permission-unverified', 'privacy-screening-failed']);
 
 async function command(script, args, root, timeout) {
   try {

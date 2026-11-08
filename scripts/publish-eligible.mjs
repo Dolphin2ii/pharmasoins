@@ -6,7 +6,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { prepareReview } from './prepare-review.mjs';
 import { verifySourceReceipt } from './source-integrity.mjs';
-import { originalTextChars, verifyOriginalArtifact, verifyOriginalPassages, verifyResolvedRights } from './resolve-source-reuse.mjs';
+import { originalTextChars, reuseFailureCategory, verifyOriginalArtifact, verifyOriginalPassages, verifyResolvedRights } from './resolve-source-reuse.mjs';
 import { acquireOwnerLock, assertOwnerLock, releaseOwnerLock } from './owner-lock.mjs';
 import { assertPublicIds, INTAKE_PHI, payloadHash } from './curate.mjs';
 import { parseSourceEvidence } from './source-evidence.mjs';
@@ -25,6 +25,9 @@ const INTEGRITY_ACTIONS = {
   'publication-receipt-mismatch': 'A committed receipt does not match its payload. Manual integrity review is required before any retry.',
   'original-artifact-missing': 'The independently verified original PDF is missing or invalid. Keep private; restore only an exact independently verified original.',
   'original-artifact-mismatch': 'The original PDF does not match the recorded hash, pages or copy permission. Keep private and re-resolve from the authoritative source.',
+  'original-copy-prohibited': 'The original explicitly forbids copying. Keep private; this is a rights restriction, not a missing artifact.',
+  'original-inspection-failed': 'The original PDF could not be independently inspected or converted. Keep private and inspect the artifact manually.',
+  'permission-unverified': 'No exact source permission could be verified in the present original. Keep private.',
   'eligibility-record-integrity': 'The rights record does not satisfy its own provenance shape. Keep private and review the exact record.',
   'historical-payload-mismatch': 'A historical published payload no longer matches its accounting. Manual integrity review is required.',
   'publication-state-changed': 'Publication inputs changed during the attempt. Re-intake or re-resolve the source before retrying.',
@@ -52,7 +55,7 @@ function integrityCategory(message) {
   if (/Publication inputs changed|Source changed/i.test(text)) return 'publication-state-changed';
   if (/Possible PHI|privacy refusal/i.test(text)) return 'privacy-screening-failed';
   if (/limit exceeded|triple limit/i.test(text)) return 'publication-limit-exceeded';
-  if (/Original (?:artifact|rights hash)|PDF page count, permissions/i.test(text)) return 'original-artifact-mismatch';
+  if (/Original (?:artifact|rights hash)|Original PDF (?:page metadata invalid|forbids copying)/i.test(text)) return 'original-artifact-mismatch';
   return 'unexpected-publication-error';
 }
 class PublicationIntegrityError extends Error {
@@ -115,6 +118,10 @@ async function accountingFor(dir) {
     if (record?.version !== 1 || !/^[a-f0-9]{64}$/.test(record.sourceHash || '')
       || !/^[a-f0-9]{64}$/.test(record.originalSha256 || '') || typeof record.url !== 'string' || !record.url
       || !Number.isSafeInteger(record.originalChars) || record.originalChars < 1) throw new Error('Invalid immutable publication accounting');
+    if (record.historicalPayloadHashes !== undefined && (!Array.isArray(record.historicalPayloadHashes)
+      || record.historicalPayloadHashes.length < 1 || record.historicalPayloadHashes.length > 1000
+      || record.historicalPayloadHashes.some(hash => !/^[a-f0-9]{64}$/.test(hash))
+      || new Set(record.historicalPayloadHashes).size !== record.historicalPayloadHashes.length)) throw new Error('Invalid historical payload binding');
     return record;
   } catch (error) { if (error.code === 'ENOENT') return null; throw error; }
 }
@@ -187,8 +194,15 @@ async function reuseEligible(record, evidence, sourceHash, sources, source, dir)
     let verified;
     try {
       verified = await verifyResolvedRights({ dir, source, rights: { ...rights, policy: record.policy, originalSha256, pageNumber } });
-    } catch {
-      throw new PublicationIntegrityBlocked('original-artifact-missing', 'Independent original artifact and permission required for publication');
+    } catch (error) {
+      // Only a genuinely absent legacy artifact keeps the prescribed soft integrity fallback.
+      // A present artifact that fails independent verification is a differentiated hard failure.
+      const missing = error?.code === 'ENOENT' && await fs.lstat(path.join(dir, 'publication-original.pdf')).then(() => false, () => true);
+      if (missing) throw new PublicationIntegrityBlocked('original-artifact-missing', 'Independent original artifact and permission required for publication');
+      const category = reuseFailureCategory(error);
+      const hard = ['original-copy-prohibited', 'original-inspection-failed', 'privacy-screening-failed', 'permission-unverified'].includes(category)
+        ? category : 'original-artifact-mismatch';
+      throw new PublicationIntegrityError(hard, 'Independent original artifact and permission required for publication');
     }
     const measured = await originalTextChars({ dir });
     // Always use a measured finite budget; a forged or omitted value cannot buy extra excerpt space.
@@ -202,8 +216,29 @@ async function reuseEligible(record, evidence, sourceHash, sources, source, dir)
   throw new EligibilityBlocked('Unknown public reuse policy; only exact source-contained OPQ or INESSS grants are currently supported', 'unknown-policy');
 }
 
-async function publishedCharsForOriginal(inbox, { url, originalSha256 }, { currentDir, currentAsset, currentHash }) {
-  let scanned = 0, counted = 0;
+const ONT = 'https://aipharmagent.com/ontology#';
+const SWM_IDENTITY_PREDICATES = { publicationStatus: `${ONT}publicationStatus` };
+// Read-only bounded reconciliation of the complete committed SWM ledger. No local selector (payload
+// subject, accounting binding, URL/hash alias or receipt) is consulted, so editing or deleting them
+// cannot hide remote history from the budget cap. Over the row cap this fails closed.
+async function committedLedger(request) {
+  if (typeof request !== 'function') throw new Error('Committed publication history requires exact SWM reconciliation');
+  // shortcut: one whole-ledger scan is capped at 20k triples (~500 publications); move to keyset
+  // pagination (as scripts/reconcile-wm.mjs does) before the graph grows near that bound.
+  const sparql = `SELECT DISTINCT ?s ?p ?o WHERE { ?s <${SWM_IDENTITY_PREDICATES.publicationStatus}> ${JSON.stringify(STATUS)} . ?s ?p ?o } LIMIT 20001`;
+  const response = await request('POST', '/api/query', { contextGraphId: GRAPH_ID, view: 'shared-working-memory', sparql });
+  const rows = response?.results?.bindings ?? response?.result?.bindings ?? response?.result?.results?.bindings;
+  if (!Array.isArray(rows) || rows.length > 20000) throw new Error('Committed publication ledger limit exceeded');
+  const remote = new Map();
+  for (const row of rows) {
+    const subject = binding(row.s);
+    if (!remote.has(subject)) remote.set(subject, new Set());
+    remote.get(subject).add(JSON.stringify([binding(row.s), binding(row.p), binding(row.o)]));
+  }
+  return new Map([...remote].map(([subject, triples]) => [subject, [...triples].sort()]));
+}
+export async function publishedCharsForOriginal(inbox, { url, originalSha256 }, { currentDir, currentAsset, currentHash }, request = null, { verifyRemote = true } = {}) {
+  let scanned = 0, counted = 0, swmChecked = 0;
   const records = [];
   const parent = new Map();
   const find = (key) => {
@@ -251,50 +286,150 @@ async function publishedCharsForOriginal(inbox, { url, originalSha256 }, { curre
         || receipt.payloadHash !== payloadHash(asset) || receipt.shared !== true
         || !Number.isFinite(Date.parse(receipt.sharedAt))) throw new Error('Committed publication receipt does not match its payload');
     }
+    if (accounting.historicalPayloadHashes) {
+      // The binding is an exact historical subset that must still exist locally; additional
+      // independently verified new-style/pending payloads in the same folder are allowed and
+      // counted, but a bound payload can never be removed or replaced.
+      for (const hash of accounting.historicalPayloadHashes) {
+        if (!assets.includes(`automated-${hash}.jsonld`)) throw new Error('Historical payload binding does not match local payloads');
+      }
+    }
     records.push({
       other, hash: accounting.originalSha256, url: accounting.url, chars: accounting.originalChars, keys,
+      source: { '@graph': sourceGraph }, sourceHash: accounting.sourceHash,
+      historicalPayloadHashes: accounting.historicalPayloadHashes,
       assets, receipts: new Set(receipts.map((name) => name.replace(/\.receipt\.json$/, ''))),
     });
+  }
+  // Validate every persisted identity selector and payload before component selection and before the
+  // remote ledger is accepted: a legacy record re-keyed out of the candidate component must still pass
+  // the exact publication-bound evidence checks, and the validated payloads are reused below.
+  const local = new Map();
+  for (const record of records) {
+    record.payloads = [];
+    for (const name of record.assets) {
+      counted++;
+      if (counted > 1000) throw new Error('Cumulative budget payload limit exceeded');
+      const asset = JSON.parse(await read(path.join(record.other, name)));
+      const hash = payloadHash(asset);
+      if (`automated-${hash}.jsonld` !== name) throw new Error('Historical publication payload hash mismatch');
+      if (!Array.isArray(asset['@graph']) || !asset['@graph'].length) throw new Error('Historical publication payload is empty');
+      const entities = asset['@graph'];
+      // Ownership is decided by independently verified accounting/source/original bindings, never by
+      // the containing directory: relocating a committed payload cannot strip its spend.
+      const boundUrl = (value) => typeof value === 'string' ? value : value?.['@id'];
+      for (const entity of entities) {
+        if (boundUrl(entity.sourceDocument) !== record.url || boundUrl(entity.reuseRightsUrl) !== record.url
+          || (entity.sourceHash !== undefined && entity.sourceHash !== record.sourceHash)
+          || (entity.reuseOriginalSha256 !== undefined && entity.reuseOriginalSha256 !== record.hash)) {
+          throw new Error('Committed publication payload is bound to a different verified original');
+        }
+        const quads = triplesForEntity(entity);
+        const subject = quads[0]?.subject;
+        if (!subject) continue;
+        const triples = quads.map(quad => JSON.stringify([quad.subject, quad.predicate, quad.object])).sort();
+        const prior = local.get(subject);
+        if (prior && JSON.stringify(prior) !== JSON.stringify(triples)) throw new Error('Conflicting local historical publication identity');
+        local.set(subject, triples);
+      }
+      const receipt = record.receipts.has(name.replace(/\.jsonld$/, ''));
+      const quads = entities.flatMap(triplesForEntity);
+      if (verifyRemote) {
+        if (++swmChecked > 1000) throw new Error('Cumulative SWM verification limit exceeded');
+        if (typeof request !== 'function') throw new Error('Publication budget requires exact SWM verification');
+        let swm;
+        try { swm = await remoteState(request, quads, 'shared-working-memory'); }
+        catch { throw new Error('Historical publication payload is not exact in SWM'); }
+        if (receipt && swm !== 'exact') throw new Error('Committed publication receipt requires exact SWM payload');
+      }
+      const historical = record.historicalPayloadHashes?.includes(hash) === true;
+      const newStyle = !historical && entities.every((entity) => entity.reuseOriginalSha256 !== undefined && entity.reuseOriginalChars !== undefined);
+      const mixed = entities.some((entity) => (entity.reuseOriginalSha256 !== undefined) !== (entity.reuseOriginalChars !== undefined));
+      if (mixed) throw new Error('Historical publication accounting binding mismatch');
+      // A folder with a historical binding may hold additional new-style/pending payloads, but a
+      // payload outside the binding must still bind itself independently; otherwise it is refused.
+      if (!historical && !newStyle) throw new Error('Historical publication accounting binding mismatch');
+      let eligibilityText;
+      let eligibility;
+      if (historical) {
+        // Legacy payloads predate reuseOriginal* fields. Bind them to the exact payload receipt and
+        // re-verify the authoritative original/rights/eligibility; no asserted legacy flag is trusted.
+        try { eligibilityText = await read(path.join(record.other, 'publication-eligibility.json')); }
+        catch { throw new Error('Legacy publication eligibility missing'); }
+        try { eligibility = JSON.parse(eligibilityText); } catch { throw new Error('Legacy publication eligibility invalid'); }
+        if (eligibility?.version !== 1 || eligibility.sourceHash !== record.sourceHash
+          || !Array.isArray(eligibility.sourceUrls) || !eligibility.sourceUrls.includes(record.url)
+          || eligibility.rightsEvidence?.url !== record.url
+          || eligibility.rightsEvidence?.originalSha256 !== record.hash
+          || !['OPQ-partial-reproduction', 'INESSS-attribution', 'INESSS-noncommercial-attribution'].includes(eligibility.policy)) throw new Error('Legacy publication eligibility binding mismatch');
+        try { await verifyResolvedRights({ dir: record.other, source: record.source, rights: { ...eligibility.rightsEvidence, policy: eligibility.policy } }); }
+        catch { throw new Error('Legacy publication rights no longer verify'); }
+        if (!receipt) throw new Error('Legacy publication receipt missing');
+        if (!record.historicalPayloadHashes?.includes(hash)) throw new Error('Legacy publication payload binding missing');
+      }
+      for (const entity of entities) {
+        if (newStyle) {
+          if (entity.reuseOriginalSha256 !== record.hash || entity.reuseOriginalChars !== record.chars
+            || !Number.isSafeInteger(entity.reuseOriginalChars) || entity.reuseRightsUrl?.['@id'] !== record.url) throw new Error('Historical publication accounting binding mismatch');
+        } else if (entity.reuseOriginalSha256 !== undefined || entity.reuseOriginalChars !== undefined
+          || entity.reuseEligibilityHash !== digest(eligibilityText)
+          || entity.reusePolicy !== eligibility.policy
+          || entity.reuseRightsUrl?.['@id'] !== record.url
+          || entity.reuseRightsQuote !== eligibility.rightsEvidence.quote
+          || entity.reuseRightsLocator !== eligibility.rightsEvidence.locator
+          || entity.reuseAttribution !== eligibility.attribution
+          || entity.publicationStatus !== 'automatically curated; not human verified'
+          || entity.humanVerification !== 'not-human-verified'
+          || typeof entity.sourceDocument?.['@id'] !== 'string'
+          || !eligibility.sourceUrls.includes(entity.sourceDocument['@id'])) throw new Error('Legacy publication provenance mismatch');
+      }
+      if (historical) {
+        const passages = entities.flatMap((entity) => [
+          { sourceDocument: entity.sourceDocument?.['@id'], sourceQuote: entity.sourceQuote, pageNumber: entity.pageNumber },
+          ...(parseSourceEvidence(entity) || []),
+        ]);
+        try { await verifyOriginalPassages({ dir: record.other, rights: { url: record.url, originalSha256: record.hash }, passages }); }
+        catch { throw new Error('Legacy publication passage no longer verifies'); }
+      }
+      record.payloads.push({ name, hash, receipt, spend: entities.reduce((sum, entity) => sum + parseSourceEvidence(entity).reduce((n, passage) => n + passage.sourceQuote.length, 0), 0) });
+    }
   }
   const currentKeys = [];
   if (typeof originalSha256 === 'string' && /^[a-f0-9]{64}$/.test(originalSha256)) currentKeys.push(`sha256:${originalSha256}`);
   if (typeof url === 'string') currentKeys.push(`url:${url}`);
   const roots = new Set(currentKeys.map(find));
+  if (verifyRemote) {
+    const remote = await committedLedger(request);
+    for (const [subject, triples] of remote) {
+      const localTriples = local.get(subject);
+      if (!localTriples || JSON.stringify(localTriples) !== JSON.stringify(triples)) throw new Error('Historical committed publication identity is missing from the local ledger');
+    }
+  }
+  const component = records.filter((record) => record.keys.some((key) => roots.has(find(key))));
   let total = 0, minChars = null, currentLocal = false, currentReceipt = false;
   const seen = new Set();
-  for (const record of records) {
-    if (!record.keys.some((key) => roots.has(find(key)))) continue;
+  for (const record of component) {
     minChars = minChars === null ? record.chars : Math.min(minChars, record.chars);
     // The stored size is only a claim: re-measure every component member's staged original.
     await verifyOriginalArtifact({ dir: record.other, originalSha256: record.hash, originalChars: record.chars });
-    for (const name of record.assets) {
-      counted++;
-      if (counted > 1000) throw new Error('Cumulative budget payload limit exceeded');
-      const text = await read(path.join(record.other, name));
-      const asset = JSON.parse(text);
-      if (`automated-${payloadHash(asset)}.jsonld` !== name) throw new Error('Historical publication payload hash mismatch');
-      if (!Array.isArray(asset['@graph']) || !asset['@graph'].length) throw new Error('Historical publication payload is empty');
-      for (const entity of asset['@graph']) {
-        if (entity.reuseOriginalSha256 !== record.hash || entity.reuseOriginalChars !== record.chars
-          || !Number.isSafeInteger(entity.reuseOriginalChars) || entity.reuseRightsUrl?.['@id'] !== record.url) throw new Error('Historical publication accounting binding mismatch');
-      }
-      if (record.other === currentDir && name === currentAsset && payloadHash(asset) === currentHash) {
+    for (const payload of record.payloads) {
+      if (record.other === currentDir && payload.name === currentAsset && payload.hash === currentHash) {
         // The prospective payload itself is not new spend; whether it may proceed over budget
         // is decided by its validated receipt or exact remote state, not its filename.
         currentLocal = true;
-        currentReceipt = record.receipts.has(name.replace(/\.jsonld$/, ''));
+        currentReceipt = payload.receipt;
         continue;
       }
-      if (seen.has(name)) continue;
-      seen.add(name);
-      for (const entity of asset['@graph']) total += parseSourceEvidence(entity).reduce((sum, passage) => sum + passage.sourceQuote.length, 0);
+      if (seen.has(payload.name)) continue;
+      seen.add(payload.name);
+      total += payload.spend;
     }
   }
   if (!Number.isSafeInteger(minChars)) throw new Error('No verified publication accounting component');
   return { used: total, limit: Math.floor(minChars / 4), currentLocal, currentReceipt };
 }
 
-async function regenerate(inbox, slug, dir, { candidateIndexes, maxCandidates, request }) {
+async function regenerate(inbox, slug, dir, { candidateIndexes, maxCandidates, request, verifyRemote = true }) {
   const names = [`${slug}.jsonld`, 'intake.receipt.json', 'publication-eligibility.json', 'publication-rights.txt'];
   let scanned = 0;
   for await (const entry of await fs.opendir(dir)) {
@@ -379,7 +514,7 @@ async function regenerate(inbox, slug, dir, { candidateIndexes, maxCandidates, r
       const currentAsset = `automated-${payloadHash(payload)}.jsonld`;
       let budget;
       try {
-        budget = await publishedCharsForOriginal(inbox, { ...record.rightsEvidence, originalSha256: originalHash }, { currentDir: dir, currentAsset, currentHash: payloadHash(payload) });
+        budget = await publishedCharsForOriginal(inbox, { ...record.rightsEvidence, originalSha256: originalHash }, { currentDir: dir, currentAsset, currentHash: payloadHash(payload) }, request, { verifyRemote });
       } catch (error) {
         if (error instanceof EligibilityBlocked) throw error;
         const category = integrityCategory(error?.message);
@@ -446,7 +581,7 @@ export async function publishEligible({ inbox = process.env.AIPHARM_INBOX || pat
       for (const entry of originalLocks) assertOwnerLock(entry.token);
     };
     let regenerated;
-    try { regenerated = await regenerate(inbox, slug, dir, { candidateIndexes, maxCandidates, request }); }
+    try { regenerated = await regenerate(inbox, slug, dir, { candidateIndexes, maxCandidates, request, verifyRemote: !dryRun }); }
     catch (error) {
       if (error instanceof EligibilityBlocked) {
         const integrity = error.integrity === true;

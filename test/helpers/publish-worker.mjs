@@ -1,16 +1,37 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { publishEligible } from '../../scripts/publish-eligible.mjs';
 
 const inbox = process.env.AIPHARM_TEST_INBOX;
 const slug = process.env.AIPHARM_TEST_SLUG;
-const wm = new Map();
-const swm = new Map();
+const statePath = path.join(inbox, '.test-graph.json');
+const readState = async () => {
+  try { return JSON.parse(await fs.readFile(statePath, 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return { wm: [], swm: [] }; throw error; }
+};
+const writeState = async (state) => {
+  const pending = `${statePath}.${process.pid}.tmp`;
+  await fs.writeFile(pending, JSON.stringify(state));
+  await fs.rename(pending, statePath);
+};
 const request = async (method, route, body) => {
+  const state = await readState();
   if (route === '/api/query') {
-    const selected = [...(body.view === 'shared-working-memory' ? swm : wm).values()].filter((quad) => body.sparql.includes(`<${quad.subject}>`));
+    if (body.sparql.includes('publicationStatus')) {
+      const committed = new Set(state.swm.filter((quad) => quad.predicate.endsWith('publicationStatus')).map((quad) => quad.subject));
+      return { results: { bindings: state.swm.filter((quad) => committed.has(quad.subject)).map((quad) => ({ s: quad.subject, p: quad.predicate, o: quad.object })) } };
+    }
+    const selected = (body.view === 'shared-working-memory' ? state.swm : state.wm).filter((quad) => body.sparql.includes(`<${quad.subject}>`));
     return { results: { bindings: selected.map((quad) => ({ s: quad.subject, p: quad.predicate, o: quad.object })) } };
   }
-  if (route.endsWith('/wm/write')) for (const quad of body.quads) wm.set(JSON.stringify(quad), quad);
-  if (route.endsWith('/swm/share')) for (const [key, quad] of wm) swm.set(key, quad);
+  if (route.endsWith('/wm/write')) {
+    state.wm.push(...body.quads);
+    await writeState(state);
+  }
+  if (route.endsWith('/swm/share')) {
+    state.swm = [...state.wm];
+    await writeState(state);
+  }
   return {};
 };
 

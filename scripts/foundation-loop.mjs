@@ -34,14 +34,17 @@ export async function foundationLoop({ root = ROOT, run = command, dryRun = fals
   const lockToken = await acquireLoopLock(lock);
   // Only known source/acquisition refusals stay visible as degraded stages; integrity and unknown
   // failures remain critical. Legacy publication attention is handled by the curator batch, not waived here.
-  const DEGRADABLE_SOURCE_ERRORS = new Set(['source-changed', 'source-unavailable', 'original-invalid', 'permission-unverified', 'privacy-screening-failed']);
+  const DEGRADABLE_SOURCE_ERRORS = new Set(['source-changed', 'source-unavailable', 'original-invalid', 'original-copy-prohibited', 'permission-unverified', 'privacy-screening-failed']);
   const stage = async (name, args = []) => {
     let result;
     try { result = await run(`${name}.mjs`, args, root); }
     catch { result = { ok: false, error: 'Stage execution failed' }; }
     const entry = { name, ...result };
     const category = result.data?.category;
-    if (result.data?.status === 'degraded' || (!result.ok && typeof category === 'string' && DEGRADABLE_SOURCE_ERRORS.has(category))) entry.degraded = true;
+    // Resolver refusals are expected; the same category from another stage (for example a publisher
+    // hard failure) is not, so category-based degradation is restricted to resolve-source-reuse.
+    if (result.data?.status === 'degraded'
+      || (name === 'resolve-source-reuse' && !result.ok && typeof category === 'string' && DEGRADABLE_SOURCE_ERRORS.has(category))) entry.degraded = true;
     report.stages.push(entry);
     return result;
   };
@@ -71,11 +74,14 @@ export async function foundationLoop({ root = ROOT, run = command, dryRun = fals
     return report;
   } finally { await releaseLoopLock(lock, lockToken); }
 }
+export function foundationExitFailure(report) {
+  return report.stages.some(stage => !stage.ok && stage.degraded !== true);
+}
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const args = process.argv.slice(2);
   if (args.some(arg => arg !== '--dry-run')) throw new Error('Usage: foundation-loop.mjs [--dry-run]');
   foundationLoop({ dryRun: args.includes('--dry-run') }).then(report => {
     console.log(JSON.stringify(report, null, 2));
-    if (report.stages.some(stage => !stage.ok && stage.degraded !== true)) process.exitCode = 1;
+    if (foundationExitFailure(report)) process.exitCode = 1;
   }).catch(error => { console.error(error.message); process.exitCode = 1; });
 }
