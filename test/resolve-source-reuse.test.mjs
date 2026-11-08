@@ -257,3 +257,104 @@ test('PDF measurement is deterministic across chunk boundaries and processes; st
   }
   assert.deepEqual([...new Set(lengths)], [expected], 'cross-process measurement is identical');
 });
+
+async function modePdfTools(t, { layout, plain }) {
+  const bin = await fs.mkdtemp('/tmp/opencode/mode-pdftools-');
+  t.after(() => fs.rm(bin, { recursive: true, force: true }));
+  const encoded = value => Buffer.from(value, 'utf8').toString('base64');
+  // -layout is the OPQ/verification extraction; default order is what intake stores and quotes.
+  await fs.writeFile(path.join(bin, 'pdftotext'), `#!/bin/sh
+for arg in "$@"; do
+  if [ "$arg" = "-layout" ]; then echo ${encoded(layout)} | base64 -d; printf '\\f'; exit 0; fi
+done
+echo ${encoded(plain)} | base64 -d
+printf '\\f'
+`, { mode: 0o755 });
+  await fs.writeFile(path.join(bin, 'pdfinfo'), `#!/bin/sh
+printf 'Pages: 1\\nEncrypted: no\\n'
+`, { mode: 0o755 });
+  return bin;
+}
+
+test('passages verify against either deterministic page extraction, still without normalization', async t => {
+  const quote = 'La reproduction intégrale est autorisée avec mention de la source.';
+  const plain = `Entête\n${quote}\nAnnexe B\n`;
+  const layout = 'Entête\nLa reproduction intégrale est autorisée\nAnnexe B — données\n avec mention de la source.\n';
+  const bin = await modePdfTools(t, { layout, plain });
+  const dir = await fs.mkdtemp('/tmp/opencode/mode-original-');
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const bytes = Buffer.from('%PDF-1.4 synthetic two-column fixture');
+  await fs.writeFile(path.join(dir, 'publication-original.pdf'), bytes);
+  const before = process.env.PATH;
+  process.env.PATH = `${bin}:${before}`;
+  t.after(() => { process.env.PATH = before; });
+
+  const rights = { url: 'https://www.opq.org/synthetic.pdf', originalSha256: hash(bytes) };
+  const passage = (sourceQuote, pageNumber = 1) => [{ sourceDocument: rights.url, sourceQuote, pageNumber }];
+  assert.equal(await verifyOriginalPassages({ dir, rights, passages: passage(quote) }), 1);
+  assert.equal(await originalTextChars({ dir }), layout.length + 1, 'measurement stays on the -layout extraction plus its page separator');
+  // Same quote with one inserted space and one changed word must still be refused.
+  await assert.rejects(verifyOriginalPassages({ dir, rights, passages: passage(quote.replace('avec mention', 'avec  mention')) }), /not supported/);
+  await assert.rejects(verifyOriginalPassages({ dir, rights, passages: passage(quote.replace('autorisée', 'permise')) }), /not supported/);
+  await assert.rejects(verifyOriginalPassages({ dir, rights, passages: passage(quote, 2) }), /not bound/);
+});
+
+test('a grant found only in the intake extraction is accepted; page privacy refusal is classified', async t => {
+  const grant = 'Toute reproduction totale ou partielle de ce document à des fins non commerciales est autorisée, à condition d’en mentionner la source.';
+  const url = 'https://www.inesss.qc.ca/fileadmin/doc/INESSS/Outils/Guides_ITSS/ITSS_Syphilis_WEB_FR.pdf';
+  const layout = 'Page de droits\nToute reproduction totale ou partielle de ce document\nAnnexe C — glossaire\n à des fins non commerciales est autorisée, à condition d’en mentionner la source.\n';
+  const plain = `Page de droits\n${grant}\n`;
+  const bin = await modePdfTools(t, { layout, plain });
+  const dir = await fs.mkdtemp('/tmp/opencode/mode-grant-');
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const bytes = Buffer.from('%PDF-1.4 synthetic grant fixture');
+  await fs.writeFile(path.join(dir, 'publication-original.pdf'), bytes);
+  const before = process.env.PATH;
+  process.env.PATH = `${bin}:${before}`;
+  t.after(() => { process.env.PATH = before; });
+
+  const source = { '@graph': [{ sourceDocument: { '@id': url }, sourceHash: hash(bytes), sourceQuote: 'Synthetic source', pageNumber: 1 }] };
+  const rights = { url, policy: 'INESSS-noncommercial-attribution', originalSha256: hash(bytes), pageNumber: 1, quote: grant };
+  assert.equal(await verifyResolvedRights({ dir, source, rights }), hash(bytes));
+  // A longer excerpt containing the grant is not the exact grant sentence: refused, never trimmed.
+  await assert.rejects(verifyResolvedRights({ dir, source, rights: { ...rights, quote: `Contexte. ${grant} Contexte.` } }), /Exact original permission required/);
+
+  // A rights page that trips the privacy matcher is reported as a privacy refusal, not a permission gap.
+  const privateBin = await modePdfTools(t, { layout: `${layout}Patient Exemple\n`, plain: `${plain}Patient Exemple\n` });
+  process.env.PATH = `${privateBin}:${before}`;
+  const error = await verifyResolvedRights({ dir, source, rights }).then(() => null, caught => caught);
+  assert.equal(error?.message, 'Rights page privacy refusal');
+  assert.equal(reuseFailureCategory(error), 'privacy-screening-failed');
+});
+
+test('both page extractions are privacy-screened before either can support a grant or passage', async t => {
+  const grant = 'Toute reproduction totale ou partielle de ce document à des fins non commerciales est autorisée, à condition d’en mentionner la source.';
+  const url = 'https://www.inesss.qc.ca/fileadmin/doc/INESSS/Outils/Guides_ITSS/ITSS_Syphilis_WEB_FR.pdf';
+  const clean = `Page de droits\n${grant}\n`;
+  const dirty = `Page de droits\n${grant}\nPatient Exemple\n`;
+  const originalPath = process.env.PATH;
+  t.after(() => { process.env.PATH = originalPath; });
+  // A privacy hit in either deterministic rendering must refuse, whether or not the other
+  // rendering carries the exact grant: no extraction order is a safe laundering path.
+  for (const [layout, plain] of [[clean, dirty], [dirty, clean]]) {
+    const bin = await modePdfTools(t, { layout, plain });
+    const dir = await fs.mkdtemp('/tmp/opencode/mode-asymmetric-privacy-');
+    t.after(() => fs.rm(dir, { recursive: true, force: true }));
+    const bytes = Buffer.from('%PDF-1.4 synthetic asymmetric privacy fixture');
+    await fs.writeFile(path.join(dir, 'publication-original.pdf'), bytes);
+    process.env.PATH = `${bin}:${originalPath}`;
+    const source = { '@graph': [{ sourceDocument: { '@id': url }, sourceHash: hash(bytes), sourceQuote: 'Synthetic source', pageNumber: 1 }] };
+    const rights = { url, policy: 'INESSS-noncommercial-attribution', originalSha256: hash(bytes), pageNumber: 1, quote: grant };
+    const error = await verifyResolvedRights({ dir, source, rights }).then(() => null, caught => caught);
+    assert.equal(error?.message, 'Rights page privacy refusal');
+    assert.equal(reuseFailureCategory(error), 'privacy-screening-failed');
+    // The passage path consults the same renderings, so it refuses before accepting the quote.
+    await assert.rejects(verifyOriginalPassages({ dir, rights: { url, originalSha256: hash(bytes) }, passages: [{ sourceDocument: url, sourceQuote: grant, pageNumber: 1 }] }), /privacy/);
+    // Grant discovery screens both renderings before it may stage an eligibility record.
+    const f = await fixture(t, url);
+    f.source['@graph'][0].sourceHash = hash(bytes); await f.save();
+    const before = await fs.readdir(f.dir);
+    await assert.rejects(resolveSourceReuse({ ...f, stage: true, fetchOriginal: async () => ({ url, bytes, originalSha256: hash(bytes) }) }), /privacy/);
+    assert.deepEqual(await fs.readdir(f.dir), before);
+  }
+});

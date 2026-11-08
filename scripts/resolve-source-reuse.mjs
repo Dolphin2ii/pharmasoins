@@ -146,14 +146,16 @@ async function pdfInfo(bytes) {
     return Number(info.match(/^Pages:\s+(\d+)\s*$/m)?.[1]);
   } finally { await fs.rm(temp, { recursive: true, force: true }); }
 }
-async function extract(bytes, page) {
+// Intake reads PDF text in pdftotext default order; the OPQ excerpt tooling uses -layout. Quotation
+// checks must accept an exact match in either deterministic extraction of the verified page.
+async function extract(bytes, page, layout = true) {
   if (!Number.isInteger(page) || page < 1 || page > 1000) throw new Error('Rights page must be 1..1000');
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'aipharm-rights-'));
   const file = path.join(temp, 'original.pdf');
   try {
     await fs.writeFile(file, bytes, { mode: 0o600 });
     return await new Promise((resolve, reject) => {
-      const child = spawn('pdftotext', ['-f', String(page), '-l', String(page), '-layout', '-enc', 'UTF-8', file, '-'], { timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'] });
+      const child = spawn('pdftotext', ['-f', String(page), '-l', String(page), ...(layout ? ['-layout'] : []), '-enc', 'UTF-8', file, '-'], { timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'] });
       const chunks = []; let size = 0;
       child.stdout.on('data', chunk => { size += chunk.length; if (size > 256 * 1024) child.kill(); else chunks.push(chunk); });
       child.on('error', reject);
@@ -192,6 +194,13 @@ export async function verifyOriginalArtifact({ dir, originalSha256, originalChar
   if (measured > originalChars) throw new Error('Original artifact size mismatch');
   return measured;
 }
+// Both deterministic renderings of the verified page are evidence. Screen every one for privacy
+// first, so a clean -layout page cannot launder an intake-order page (or vice versa) into a grant.
+async function pageExtractions(bytes, page) {
+  const texts = [(await extract(bytes, page)).replace(/\f$/, ''), (await extract(bytes, page, false)).replace(/\f$/, '')];
+  if (texts.some(text => INTAKE_PHI.test(text))) throw new Error('Rights page privacy refusal');
+  return texts;
+}
 export async function verifyOriginalPassages({ dir, rights, passages }) {
   if (!rights || typeof rights.url !== 'string' || !/^[a-f0-9]{64}$/.test(rights.originalSha256 || '')) throw new Error('Verified original identity required');
   if (!Array.isArray(passages) || !passages.length || passages.length > 20) throw new Error('Original passage list out of bounds');
@@ -204,9 +213,10 @@ export async function verifyOriginalPassages({ dir, rights, passages }) {
       || typeof passage.sourceQuote !== 'string' || !passage.sourceQuote.trim() || passage.sourceQuote.length > 4000) {
       throw new Error('Passage page or source is not bound to the verified original');
     }
-    // Strip only the single pdftotext page separator; all quotation whitespace stays exact.
-    if (!extracted.has(passage.pageNumber)) extracted.set(passage.pageNumber, (await extract(bytes, passage.pageNumber)).replace(/\f$/, ''));
-    if (!extracted.get(passage.pageNumber).includes(passage.sourceQuote)) throw new Error('Passage is not supported by the independently extracted original page');
+    // Keep every quotation character exact: no whitespace or glyph normalization, only the
+    // deterministic page extractions named above. The separator strip does not alter the quote.
+    if (!extracted.has(passage.pageNumber)) extracted.set(passage.pageNumber, await pageExtractions(bytes, passage.pageNumber));
+    if (!extracted.get(passage.pageNumber).some(text => text.includes(passage.sourceQuote))) throw new Error('Passage is not supported by the independently extracted original page');
   }
   return pages;
 }
@@ -219,9 +229,9 @@ export async function verifyResolvedRights({ dir, source, rights }) {
   if (bytes.subarray(0, 5).toString() !== '%PDF-' || hash(bytes) !== originalHash(source, rights.url) || rights.originalSha256 !== hash(bytes)) throw new Error('Original rights hash mismatch');
   const pages = await pdfInfo(bytes);
   if (!Number.isInteger(rights.pageNumber) || rights.pageNumber < 1 || rights.pageNumber > Math.min(pages, 10)) throw new Error('Rights page outside bounded original');
-  const text = await extract(bytes, rights.pageNumber);
-  const found = permission(text, host, policy);
-  if (INTAKE_PHI.test(text) || !found || rights.quote !== found.quote || rights.host && rights.host !== grant.host) throw new Error('Exact original permission required');
+  const texts = await pageExtractions(bytes, rights.pageNumber);
+  const found = texts.map(text => permission(text, host, policy)).find(match => match?.quote === rights.quote);
+  if (!found || rights.host && rights.host !== grant.host) throw new Error('Exact original permission required');
   return hash(bytes);
 }
 async function acquire(url) {
@@ -275,9 +285,7 @@ export async function resolveSourceReuse({ inbox = process.env.AIPHARM_INBOX || 
   const originalChars = (await documentText(bytes)).length;
   const last = Math.min(10, await pdfInfo(bytes));
   for (let pageNumber = 1; pageNumber <= last; pageNumber++) {
-    const text = await extract(bytes, pageNumber);
-    if (INTAKE_PHI.test(text)) throw new Error('Rights page privacy refusal');
-    const found = permission(text, host);
+    const found = (await pageExtractions(bytes, pageNumber)).map(text => permission(text, host)).find(Boolean);
     if (!found) continue;
     const { policy, quote } = found;
     const publisher = host === 'opq.org' ? 'Ordre des pharmaciens du Québec' : 'Institut national d’excellence en santé et en services sociaux';
