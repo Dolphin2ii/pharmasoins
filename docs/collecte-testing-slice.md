@@ -1,8 +1,8 @@
 # AI PharmAgent collecte — synthetic testing slice
 
-Updated: 2026-11-15 (review fixes R1 + R2 + R3 + R4 + R5 + R6 + R7). **Synthetic test module only.** Not clinical validation,
-not Loi 25 certification, not a production patient service. Implementation is in the private
-repository and is **not committed or deployed** until independent review completes.
+Updated: 2026-11-15 (review fixes R1–R7, deployment record). **Synthetic test module only.** Not clinical
+validation, not Loi 25 certification, not a production patient service. Implementation is committed
+locally (`599c5bc`, not pushed) and deployed for synthetic testing only — see the deployment record.
 
 ## Review findings fixed in R7
 
@@ -477,9 +477,41 @@ a symlinked parent, path traversal/escaping manifest entries, overlapping target
 basenames, ambiguous backups, and refusal to overwrite intervening nginx edits. One fixture stages a copy of the real `node_modules` and the real clinical
 runtime: it passes only after `node_modules/.bin` (the only symlink, `node-which`) is removed.
 
+## Deployment record — 2026-11-15 (synthetic testing)
+
+Deployed after independent approval of fingerprint
+`56aa107f1381f8ca1e61326521df9c2b0b1a6d57b6ad6b4a036b057e2c5175e7` (29-file reviewed scope),
+committed locally as `599c5bc`. Not pushed.
+
+| Item | Value |
+| --- | --- |
+| Deployment id | `ecf043e8-5400-4481-986f-399eb3298e77` |
+| Backup dir | `/root/.config/aipharmagent/collecte-20261115T220939Z` |
+| Runtime | `/opt/aipharmagent-collecte` (`root`, read-only, symlink-free, 3671 manifest files) |
+| State | `/var/lib/aipharmagent-collecte/collecte-test.sqlite` (`0600 aipharmagent-collecte`) |
+| Env | `/etc/aipharmagent-collecte/env` (`0640 root:aipharmagent-collecte`, staff hash + independent secret) |
+| Unit | `aipharmagent-collecte.service`, UID/GID 995/982, `ProtectSystem=strict`, no capabilities |
+| nginx | `proxy_host/6.conf` additive `location /collecte/` block; original and deployed copies + hashes in the backup dir |
+
+Verified after deploy: service active and unprivileged; `api/status` 200 with `clinicalReady:false`,
+`realPatientData:false`, `graph.patientWrites:false`; unauthenticated `api/session` 401; pad GET 405;
+`/collecte` → `/collecte/` → 200; native fallback POST 200 without query leakage; bad login 401 and
+cross-origin login 403; static asset 200; `../` traversal 404/400. The service user cannot read the
+project `.env` or write the runtime. `aipharmagent-mcp` MainPID unchanged (996444), timers running,
+`/`, `/writer`, `/status`, `/health`, `/mcp` (401 without token) unchanged, and reclamacie.com
+(vaccination) 200.
+
+Rollback guard accepted the real deployment in dry run (exit 0, exact file plan, state preserved).
+Nothing was rolled back.
+
+Observed nits, not fixed here: the `$hsts_header` map keys on `$scheme`, which is `http` behind the
+Cloudflare tunnel, so HSTS is omitted site-wide (pre-existing, not introduced here); the collecte
+location emits a duplicate `Cache-Control`/`Referrer-Policy` because the app also sets them; the bare
+`/collecte` 308 resolves through the origin scheme to `http://`, which the edge upgrades.
+
 ## Not established
 
-- No live deployment, Cloudflare edge behavior, real phone camera scan, or real tablet hardware test.
+- No Cloudflare edge behavior beyond the smoke above, real phone camera scan, or real tablet hardware test.
 - No scheduled backup/restore drill for the test DB; only the `VACUUM INTO` mechanism is proven.
 - No translation review; non-FR/EN text is explicitly an unreviewed draft.
 - No SMS/email provider, no real patient data, no clinical validation, no Loi 25/P-39.1 compliance.
