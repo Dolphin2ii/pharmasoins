@@ -1,11 +1,13 @@
 // Synthetic-only, undeployed invitation domain for the AI PharmAgent collecte module.
 // It is not a patient service, not clinical authorization and stores nothing on disk.
 import { createHash, randomBytes as nodeRandomBytes, randomUUID } from 'node:crypto';
+import {
+  fail, isObject, normalizeName, ramqIdentity, birthDateKey,
+  normalizeRamq as normalizeRamqShared,
+} from './identity.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
-const RAMQ = /^[A-Z]{4}\d{8}$/;
-const NAME_MAX = 120;
 const NOTE_MAX = 500;
 const INVITATION_TTL = 15 * 60 * 1000;
 const INVITATION_TTL_MAX = 60 * 60 * 1000;
@@ -13,54 +15,11 @@ const SESSION_TTL = 2 * 60 * 60 * 1000;
 const SESSION_TTL_MAX = 12 * 60 * 60 * 1000;
 const MISMATCH_MAX = 10;
 
-const fail = (code) => ({ ok: false, code });
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
-const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
-  && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 
-// Existing documented convention: 4 letters + YYMMDD + 2 sequence digits (month > 50 = female).
-export function normalizeRamq(value) {
-  return typeof value === 'string' ? value.toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
-}
-
-function ramqBirthKey(normalized) {
-  if (!RAMQ.test(normalized)) return null;
-  let month = Number(normalized.slice(6, 8));
-  const yy = Number(normalized.slice(4, 6));
-  const day = Number(normalized.slice(8, 10));
-  if (month > 50) month -= 50;
-  if (month < 1 || month > 12) return null;
-  // RAMQ carries YY only. Accept a day valid in either plausible century and never infer one.
-  const daysIn = (year) => new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const maxDay = Math.max(daysIn(1900 + yy), daysIn(2000 + yy));
-  if (day < 1 || day > maxDay) return null;
-  return `${String(yy).padStart(2, '0')}${String(month).padStart(2, '0')}${String(day).padStart(2, '0')}`;
-}
-
-export function ramqIdentity(value) {
-  const normalized = normalizeRamq(value);
-  const birthKey = ramqBirthKey(normalized);
-  return birthKey ? { normalized, birthKey } : null;
-}
-
-// NFC, whitespace-collapsed, case-folded, accents preserved: distinct names must not collapse.
-export function normalizeName(value) {
-  if (typeof value !== 'string') return null;
-  const display = value.normalize('NFC').trim().replace(/\s+/g, ' ');
-  if (!display || display.length > NAME_MAX || /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(display)) return null;
-  return { display, key: display.toLowerCase() };
-}
-
-function birthKey(value, now) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const [year, month, day] = value.split('-').map(Number);
-  if (month < 1 || month > 12 || day < 1) return null;
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
-  const age = now.getTime() - date.getTime();
-  if (age < 0 || age > 120 * 365.25 * 24 * 60 * 60 * 1000) return null;
-  return { dateOfBirth: value, key: `${String(year).slice(-2)}${String(month).padStart(2, '0')}${String(day).padStart(2, '0')}` };
-}
+export const normalizeRamq = normalizeRamqShared;
+export { normalizeName, ramqIdentity };
+export { birthDateKey as birthKey } from './identity.mjs';
 
 export function createInvitationService({
   pharmacyId, name, padBaseUrl, now = () => new Date(), randomBytes = nodeRandomBytes,
@@ -120,7 +79,7 @@ export function createInvitationService({
       if (!identity) return fail('invalid-ramq');
       let dob = null;
       if (input.dateOfBirth !== undefined && input.dateOfBirth !== null && input.dateOfBirth !== '') {
-        dob = birthKey(input.dateOfBirth, now());
+        dob = birthDateKey(input.dateOfBirth, now());
         if (!dob) return fail('invalid-date-of-birth');
         if (dob.key !== identity.birthKey) return fail('identity-conflict');
       }
@@ -142,7 +101,7 @@ export function createInvitationService({
 
     if (!name) return fail('invalid-name');
     if (!input.dateOfBirth) return fail('invalid-date-of-birth');
-    const dob = birthKey(input.dateOfBirth, now());
+    const dob = birthDateKey(input.dateOfBirth, now());
     if (!dob) return fail('invalid-date-of-birth');
     // Exact full dates only; a RAMQ-only record can only offer an explicitly ambiguous candidate.
     const candidates = [];

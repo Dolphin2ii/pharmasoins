@@ -1,0 +1,499 @@
+# AI PharmAgent collecte — synthetic testing slice
+
+Updated: 2026-11-15 (review fixes R1 + R2 + R3 + R4 + R5 + R6 + R7). **Synthetic test module only.** Not clinical validation,
+not Loi 25 certification, not a production patient service. Implementation is in the private
+repository and is **not committed or deployed** until independent review completes.
+
+## Review findings fixed in R7
+
+1. **Legacy submitted rows replay correctly after migration** (`clinical/collecte.mjs`)
+   - Rows submitted before `submission_hash` existed migrate with a null hash. The replay path now
+     derives the binding from the authoritative stored answers + narrative, never from the incoming
+     request: exact replay (including reordered answer keys) stays idempotent, while an altered
+     narrative or answer against a legacy row is still `submission-conflict`. A null hash does not
+     become "any payload is idempotent".
+   - Regression builds an R5-shaped database (submitted row, binding column dropped), reopens it so
+     the additive migration re-adds the column, and asserts exact/reordered replay, altered-narrative
+     and altered-answer refusal, unchanged stored payload, and the same behaviour after a second
+     reopen. Fresh-schema behaviour is unchanged.
+2. **Recovery installs the definition before unlocking or rendering** (`clinical/public/patient.js`)
+   - Every `/pad/form` read that can be the first successful read (check state, retry, confirm,
+     `already-submitted`, save reconcile) installs the returned definition and rebuilds the question
+     controls from the preserved answers, re-applying the frozen state while read-only.
+   - Regressions: after a failed boot with no controls, recovery through **Check state** rebuilds the
+     questionnaire, keeps the checked answers and typed narrative, and unlocks the draft; recovery
+     through **Retry** renders both the narrative and the question answers in the completion summary
+     (without the definition the summary would list only the narrative).
+
+## Review findings fixed in R6
+
+1. **Failed boot keeps a recoverable snapshot** (`clinical/public/patient.js`)
+   - `failSession()` (which clears the bound snapshot) is now reached only for a confirmed
+     `session-unavailable`/expired session or a boot with no usable session at all. A network or
+     unhandled `/pad/form` failure at boot restores the bound snapshot read-only, keeps retry/check
+     available, and does not claim expiry.
+   - Regression: unresolved submission → reload while `/form` fails → the typed text, snapshot id and
+     retry/check affordances survive read-only → online reload restores it for editing → retry stores
+     exactly that text and the summary equals the stored form. A confirmed `session-unavailable`
+     (session ended server-side) still clears the snapshot and hides the affordances.
+2. **Delayed reconciliation cannot undo a retry** (`clinical/public/patient.js`)
+   - Submit, retry and check each take a monotonic operation token (`beginSubmitOp`). Every
+     continuation checks it after its await before mutating: `reconcileSubmit`,
+     `handleAlreadySubmitted` and the confirmed-success render. A stale check therefore cannot
+     reopen the pending panel, rewrite the snapshot, or replace the completion panel.
+   - Regressions: a check held open, then a successful retry, then the check fails → exactly one
+     panel, snapshot still cleared, stored submission unchanged; double-click retry issues one
+     request and keeps the captured submission id; the retry-while-submitting path is serialized by
+     the existing `submitting` guard.
+3. **Submission idempotency is payload-bound** (`clinical/collecte.mjs`, `clinical/collecte-store.mjs`,
+   `clinical/collecte-http.mjs`, `clinical/public/patient.js`)
+   - The stored submission keeps a SHA-256 binding of the normalized answers + narrative
+     (`submission_hash`, additive migration). A repeated submission id replays only the exact
+     payload; different text or answers is refused with `submission-conflict` (HTTP 409), and a
+     different id remains `already-submitted`.
+   - After any confirmed success the client renders the stored form (`/pad/form`), not the request
+     payload; if the stored snapshot cannot be read back it stays explicitly read-only with
+     retry/check rather than showing unverified text.
+   - Regressions: exact replay (including reordered answer keys) is idempotent; same id + altered
+     narrative and same id + altered answer are `submission-conflict`; persisted hash still binds
+     after a database reopen; a later session submits normally; the browser summary equals the
+     stored snapshot while the tampered pending record is cleared.
+
+## Review findings fixed in R5
+
+1. **Pending submission bound to its originating session** (`clinical/public/patient.js`, `staff.js`)
+   - The snapshot stores the opaque session token it was captured under. Retry/reconcile only use a
+     snapshot whose token equals the current session; anything else is discarded, so one patient's
+     captured answers can never be replayed into another session (new link, same-tab navigation,
+     emulated copied tab).
+   - `usablePending()` is the only reader. The snapshot is cleared on session replacement,
+     `session-unavailable`/expiry, `endSession`, a confirmed submission, a successful draft save, and
+     acknowledged staff logout (the key list previously missed `collecte:pending-submit`).
+   - A `sessionEpoch` is checked after every await in save/reconcile/submit/retry/end/mismatch so a
+     stale response cannot repaint or mutate a replaced session.
+   - Regressions: exact exploit (unresolved Alpha → same-tab Beta navigation with failed
+     reconciliation → Beta shows only its own draft, no pending panel, nothing committed);
+     copied-tab payload injection; logout removes the pending key.
+2. **Reload keeps the bound local text** (`clinical/public/patient.js`)
+   - Boot restores the bound snapshot into the form *before* reconciling, so a submit issued before
+     the autosave persisted cannot be replaced by the older server draft. A known-uncommitted
+     reconciliation keeps the snapshot until the text is persisted by a save or a confirmed submit;
+     an unknown/unavailable outcome keeps it read-only; the authoritative submitted snapshot is
+     always displayed separately from the local text.
+   - Regression: type → submit before autosave → abort request + failed reconcile → reload → text
+     retained and bound → retry persists exactly that text; the committed path already shows the
+     server snapshot.
+3. **Exact env directory** (`deploy/collecte-rollback.mjs`)
+   - The env directory — removed as a whole — is enumerated during initial validation and again
+     before execution: only `env` and the deployment marker may exist. Any extra entry, subdirectory
+     or symlink refuses with `env-extra-content` / `env-symlink` / `env-special-file` before any
+     mutation. Fixture asserts zero command callbacks and untouched files when an extra env file
+     appears between validation and execution.
+4. **Store initialization ordering** (`clinical/collecte-store.mjs`)
+   - `busy_timeout` is set before the WAL transition, which is retried a bounded number of times
+     only for locked/busy errors; every other error is rethrown. Error masking and unbounded retry
+     are avoided.
+   - New repeated test: 6 worker threads open the same file simultaneously and write in one
+     transaction, 4 rounds per run (24 opens). An independent probe reproduced the old order failing
+     8/36 opens with `database is locked` and the new order failing 0/36.
+
+## Review findings fixed in R4
+
+1. **Ambiguous submit outcome, never a false unlock or false success** (`clinical/public/patient.js`)
+   - The submit captures one immutable snapshot (answers, narrative, base revision) and persists it
+     with a stable submission id. The form is frozen for the whole request.
+   - A lost response is reconciled before any edit: a submitted server form shows exactly what the
+     server stored; a still-draft form at the captured revision is a *known uncommitted* failure and
+     only then unlocks the draft (and reschedules the save); a newer draft revision goes to the
+     explicit conflict choice.
+   - A failed reconciliation stays in an explicit read-only pending state with only **Retry
+     submission** and **Check state**, both using the same submission id, so a retry is idempotent.
+   - Every `already-submitted` path (save, submit, conflict reload) now fetches and displays the
+     immutable server snapshot. If the local draft differs, the local text is shown separately with
+     the server-snapshot note instead of being silently discarded.
+   - Regressions: committed submit with a lost ack keeps every control locked and shows the stored
+     snapshot; failed reconcile stays read-only with retry/reconcile; a reload after a lost ack
+     resolves to the committed snapshot; an unknown outcome after a never-delivered submit retries
+     to exactly the captured snapshot; a save refused as already-submitted shows the server snapshot
+     and keeps the newer local text visible; the previous frozen-form and aborted-submit regressions
+     still pass.
+2. **Runtime copy has no symlinks** (`docs`, `deploy/collecte-rollback.mjs`)
+   - Staging now removes `node_modules/.bin` (the only symlink, `node-which`; the service never uses
+     an executable shortcut), so the read-only runtime tree contains only regular files and
+     directories. The manifest generator refuses any symlink or special file.
+   - A fixture stages a copy of the real `node_modules` plus the real clinical runtime and shows the
+     unmodified guard refuses the `.bin` symlink and accepts the tree once it is removed.
+3. **Rollback removes only verified owned entries** (`deploy/collecte-rollback.mjs`)
+   - The guard walks the runtime tree and refuses any symlink, special file, extra file or unlisted
+     directory before mutation. It checks expected basenames, disjoint targets, and that every
+     ancestor component is a real directory, and rejects manifest entries that are absolute,
+     contain `..`, or name the marker.
+   - The plan lists exact files and exact directories (deepest first): the unit file, the env file,
+     both markers, every verified runtime file, then only now-empty directories. No recursive delete
+     over an unverified tree.
+   - Execution re-validates the whole plan immediately before acting and runs `systemctl`/`docker`
+     with a fixed environment so inherited variables cannot override the commands.
+   - Fixture tests cover an extra file added after the manifest (refused, files untouched), a runtime
+     symlink, a symlinked parent, traversal/absolute manifest entries, overlapping targets, invalid
+     basenames, the executable dry-run/refusal path and ambiguous backups. No real rollback ran.
+
+## Review findings fixed in R3
+
+1. **Auth transition serialization:** login, boot-session and logout run through a single
+   `authBusy` transaction with an epoch guard; duplicate/overlapping auth attempts are refused,
+   controls are locked, and login confirms the cookie kept by the browser before showing the
+   workspace. Delayed boot-session and overlapping login/logout regressions cover the reproduced
+   late-Set-Cookie scenario without claiming fetch cancellation.
+2. **Annotation draft binding:** changing the selected session clears the annotation draft; an
+   annotation ack only clears the exact submitted draft, and a delayed ack from another session
+   cannot clear or replace the current session's newer draft.
+3. **Save lifecycle state machine:** `saving` remains true through reconciliation; revision is
+   monotonic; edits during an in-flight save queue one follow-up save. Submit is blocked while a
+   save/retry/conflict is unresolved. Delayed old-snapshot, newer-edit and conflict regressions.
+4. **Immutable submit snapshot:** all patient form fields, language selector, mismatch controls and
+   conflict actions are disabled and `aria-busy` is set before the submit request. The submitted
+   snapshot ignores scripted/late edits. Controls are restored only when reconciliation proves the
+   snapshot did not commit (see R4.1).
+5. **Executable rollback guard:** `deploy/collecte-rollback.mjs` requires explicit valid UUID and
+   backup dir, verifies markers, runtime file hashes, unit/env/state ownership and hashes, original
+   and deployed nginx hashes, refuses ambiguity/missing/mismatched identities, and refuses to
+   overwrite intervening nginx edits. Fixture tests run the guard logic; no real rollback executed.
+
+## Review findings fixed in R2
+
+1. **Selected-session/action binding:** opening a session clears the previous detail and actions
+   immediately. Annotation/end actions require a loaded detail whose id equals `selectedSession`;
+   delayed/reordered/failed reads and late action responses cannot target another session.
+2. **Save-operation binding:** the operation ledger persists a canonical hash of normalized
+   answers + narrative + original revision. Exact replay succeeds only for the current operation;
+   differing payload/revision is `operation-conflict`; replaying an older operation after a later
+   one is `operation-already-used`, never a false persistence acknowledgement.
+3. **Pre-commit retry:** a save aborted before delivery reconciles to the unchanged server revision
+   and retries the exact operation with bounded exponential backoff (max 5), preserving newer local
+   edits. Submit cancels a pending retry and is serialized with in-flight saves.
+4. **Acknowledged logout:** server logout requires a valid staff session and CSRF, persists the
+   `sid` as revoked, and only then clears the cookie. The browser keeps the workspace visible on
+   failure, shows an explicit retry message, and clears patient/invitation sessionStorage only after
+   a confirmed logout. Regressions cover aborted logout, reload, delayed success and a late session
+   read after logout.
+
+## Review findings fixed in R1
+
+1. **Native form leakage:** every form now has `method="post"` and
+   `action="/collecte/native-refusal"`. The fallback route accepts POST only, discards the body
+   unparsed, never echoes it, never redirects and returns a static "JavaScript required" page. A
+   browser with JavaScript disabled or a failed `staff.js` module cannot put the username/password
+   into the URL or history. Regressions cover both cases.
+2. **Service isolation:** the unit runs as a new unprivileged `aipharmagent-collecte` user from a
+   read-only `/opt/aipharmagent-collecte` runtime, with `ProtectHome=true`,
+   `ProtectSystem=strict`, an empty capability set, and only `/var/lib/aipharmagent-collecte`
+   writable. It reads a collecte-only env file (staff hash + independent session secret), never
+   the project `.env`, MCP owner/reader tokens, DKG/model credentials or repository. The session
+   key is derived only from `AIPHARM_COLLECTE_SESSION_SECRET`; the owner-token derivation is gone.
+3. **Profile-switch mixing:** the staff browser invalidates a context epoch on every lookup,
+   success, failure, logout and profile change. A late lookup/session/annotation/end response is
+   ignored; dependent session detail, annotation form, invitation list, QR display link and old
+   token display are cleared before the new request. Regressions delay lookups, session reads,
+   annotations and end-session writes while switching profiles.
+4. **Lost-save overwrite:** save now carries an operation id. A retried operation is idempotent;
+   a lost response is reconciled without replacing newer local edits. A real revision conflict
+   shows an explicit panel ("reload server answers" or "keep my answers") and blocks submit; it
+   never auto-reloads destructively. Regressions cover a committed save with an aborted response,
+   a newer edit, a stale revision, explicit keep/reload and submit during an in-flight save.
+5. **No-RAMQ create race:** lookup and creation are one `BEGIN IMMEDIATE` transaction per service
+   call. Two worker threads with separate SQLite connections resolve the same name+DOB and the
+   same RAMQ simultaneously; exactly one creates and the other sees an explicit candidate/match.
+   `SQLITE_BUSY` is returned as a typed busy refusal rather than an unhandled error.
+
+## What exists
+
+| Path | Purpose |
+|---|---|
+| `clinical/identity.mjs` | Shared RAMQ/name/DOB rules extracted from the reviewed invitation slice; no new identifier scheme. |
+| `clinical/invitation.mjs` | Existing reviewed in-memory invitation domain; now imports the shared identity helpers. Behaviour and tests unchanged. |
+| `clinical/collecte.mjs` | Persistent synthetic domain: serialized patient resolution, invitations, one-time redemption, resumable session, operation-id save, submit, annotations, mismatch reports, QR binding. |
+| `clinical/collecte-store.mjs` | Isolated SQLite store, `BEGIN IMMEDIATE`, conditional state/revision updates, additive `last_save_id` migration, `VACUUM INTO` backup. |
+| `clinical/collecte-schema.mjs` | Versioned `collecte-test-v1` questions/codes and validation; branch `treatments=change`. |
+| `clinical/i18n.mjs` | FR/EN authored staff text; FR/EN/VI/ES/EL/IT/zh-Hans/zh-Hant patient text, including conflict controls. Non-FR/EN is `draft-machine-unreviewed`. |
+| `clinical/qr.mjs` | Offline QR encoder, byte mode, version 10-M; no external QR service. |
+| `clinical/collecte-http.mjs` | `/collecte` Express app: verified staff login, signed cookie, CSRF/origin, rate bounds, 64 KiB body cap, CSP, native POST refusal, static pages, pad POST API. |
+| `clinical/collecte-server.mjs` | Separate test service entrypoint (default `172.18.0.1:27134`, isolated test DB, independent session secret). |
+| `clinical/public/*` | Staff workspace, restricted QR display, patient form, native refusal page; fictional-data banner on all surfaces. |
+| `test/collecte.test.mjs` | Domain, persistence, backup, two-tenant, operation binding/idempotency, concurrency, QR KAT (19 tests). |
+| `test/collecte-http.test.mjs` | Auth/CSRF/origin/tenant/body/method/header/pad/native-fallback/logout-revocation boundary (11 tests). |
+| `test/collecte-concurrency.test.mjs` + `test/helpers/collecte-resolve-worker.mjs` | Two real worker threads/sqlite connections racing name+DOB and RAMQ resolution (2 tests). |
+| `test/collecte-browser.mjs` | Playwright end-to-end, local QR decode, auth/submit-state-machine/session-binding/payload-idempotency/recovery/no-JS/profile/conflict regressions (199 checks, not part of `npm test`). |
+| `deploy/collecte-rollback.mjs` + `test/collecte-rollback.test.mjs` | Explicit-ID rollback guard, runtime+env tree/symlink/extra-content/ownership/hash/nginx-intervention refusals, re-validation before execution; fixture tests (11 tests) including a real dependency-tree staging copy. |
+| `test/helpers/collecte-open-worker.mjs` | Simultaneous store-open plus transaction worker used by the repeated contention test. |
+| `deploy/aipharmagent-collecte.service` | New dedicated-user unit; does not replace or restart the evidence MCP. |
+| `deploy/nginx-collecte.conf` | Targeted aipharmagent.com nginx locations; no global proxy/security change. |
+
+## Behaviour and safeguards
+
+- **Tenant:** each staff account is mapped to one pharmacy in server configuration. A body/query
+  tenant hint is ignored. Tests use two accounts/two pharmacies and prove cross-tenant reads,
+  revocations and annotations are refused.
+- **Staff auth:** server-side scrypt verification of `AIPHARM_COLLECTE_STAFF_HASH` (deployment may
+  copy the existing owner hash into the collecte-only env; no new shared password is invented).
+  Signed HttpOnly/Secure/SameSite=Strict cookie scoped to `/collecte`, 8 h expiry; CSRF header on
+  cookie writes; exact HTTPS origin check; per-client rate bounds; 401/403/404/409/413 codes only.
+  No staff credential, token, body or patient value is logged.
+- **Invitation:** one patient/one pharmacy, 256-bit opaque token, SHA-256 at rest, 15 min default
+  (60 min max), revoke/regenerate, one atomic redemption, 2 h resumable session (12 h max).
+  GET/scanner paths are 405; only the explicit POST redeems. Expiry is effective on every read and
+  save. A second redemption gets the same generic refusal.
+- **Pad/display:** `/collecte/display?invitation=<opaque uuid>` requires the staff cookie. The raw
+  token stays only in the authenticated staff tab's `sessionStorage` and is returned once at issue.
+  The display shows pharmacy test name, instructions, QR and manual link — **no name, DOB, RAMQ,
+  patient id or clinical content**. No remote pairing is offered or claimed. Revoked/expired/
+  redeemed invitations clear the QR and link.
+- **Patient page:** `/collecte/p#<token>` reads the opaque fragment, redeems once by POST, clears
+  the fragment, and keeps the session secret in `sessionStorage` so refresh resumes. The session
+  view contains only id, expiry and pharmacy name. Language switching maps stable codes; answers do
+  not change with the language. Draft translations are labelled unreviewed.
+- **Form:** revision-bound draft save with operation-id idempotency; explicit conflict
+  reconciliation; payload-bound idempotent submit by submission id (altered reuse is
+  `submission-conflict`, including legacy rows with no stored binding); submitted answers
+  immutable; annotations
+  separate. Unknown/refused/unanswered are distinct; a branch answer is dropped when its condition
+  no longer applies. Narrative is retained as original text; no translation provider is called.
+- **Truthful status:** `/collecte/api/status` reports `clinicalReady:false`, no real patient data,
+  isolated test DB, backup mechanism tested but not scheduled, messaging unavailable, translation
+  provider none/draft, no graph patient writes, Loi 25 not certified.
+- **Graph:** this module imports no graph, writer, curator, inbox or Réclamacie code and refuses any
+  patient-content export by construction (no such path exists here).
+
+## Verification performed
+
+- `npm test`: **574/574**. The new collecte files contain 47 cases (22 domain/persistence/QR,
+  11 HTTP, 3 real worker-thread concurrency, 11 rollback fixtures); the rest is the existing suite.
+- `npm run check`: exit 0. New files also pass `node --check` individually (package.json was not
+  edited because it already carries unrelated uncommitted work).
+- Browser harness: **199 checks, 0 failed** at 1440/390/320 px, command below. It includes the
+  existing end-to-end flow plus no-JS login, failed-module login, profile-switch/late-response
+  isolation, same-profile two-session action binding, annotation/end-session targeting, QR-link
+  replacement, conflict keep/reload, lost-save response, pre-delivery retry, submit-during-save,
+  aborted/delayed/confirmed logout, delayed boot auth, overlapping login/logout, annotation draft
+  binding, delayed old save snapshot, immutable submit, submit-failure restore, lost-ack committed
+  submit, failed reconciliation with retry/reconcile, reload resolution, already-submitted
+  server-snapshot, cross-session pending binding, copied-tab, reload text-retention, failed-boot
+  retention, confirmed-expiry clearing, delayed-check/retry interleaving, double-click retry,
+  tampered-payload replay, legacy-row replay and check/retry questionnaire-recovery regressions.
+- Real concurrency: two worker threads with separate SQLite connections race no-RAMQ creation and
+  same-RAMQ creation; exactly one patient row and the expected candidate/match result.
+- QR KAT: matrices match `qrcode@1.5.4` in byte mode for three fixed inputs; jsQR decodes the
+  rendered matrix to the exact invitation URL. No token was sent to an external QR service.
+- Manual smoke earlier on `127.0.0.1:27999` (login → resolve → issue → QR → redeem → save → submit →
+  staff detail/state); rerun after the review fixes on the loopback test fixture.
+
+```bash
+PLAYWRIGHT_CORE=/root/.openclaw/workspace/node_modules/playwright-core/index.mjs \
+JSQR_MODULE=/tmp/qr-oracle/node_modules/jsqr \
+CHROME_PATH=/root/.cache/ms-playwright/chromium-1228/chrome-linux64/chrome \
+node test/collecte-browser.mjs
+```
+
+## Review manifest (new/changed files)
+
+New: `clinical/identity.mjs`, `clinical/qr.mjs`, `clinical/collecte-schema.mjs`,
+`clinical/i18n.mjs`, `clinical/collecte-store.mjs`, `clinical/collecte.mjs`,
+`clinical/collecte-http.mjs`, `clinical/collecte-server.mjs`,
+`clinical/public/collecte.css`, `clinical/public/collecte-client.js`,
+`clinical/public/staff.html`, `clinical/public/staff.js`, `clinical/public/display.html`,
+`clinical/public/display.js`, `clinical/public/patient.html`, `clinical/public/patient.js`,
+`clinical/public/native-refusal.html`,
+`test/collecte.test.mjs`, `test/collecte-http.test.mjs`, `test/collecte-concurrency.test.mjs`,
+`test/helpers/collecte-resolve-worker.mjs`, `test/helpers/collecte-open-worker.mjs`,
+`test/collecte-browser.mjs`, `test/collecte-rollback.test.mjs`,
+`deploy/aipharmagent-collecte.service`, `deploy/collecte-rollback.mjs`, `deploy/nginx-collecte.conf`, this file.
+
+Changed: `clinical/invitation.mjs` (identity helpers extracted to `identity.mjs`; exports kept for
+compatibility; all 23 existing invitation tests pass unchanged).
+
+Uncommitted docs: `docs/dev-memory.md` and `docs/features.md` carry pre-existing unrelated
+Hermes/privacy changes. This slice's handoff lives in this new file so the reviewed commit does not
+fold that work in. A one-line pointer may be added to dev-memory without staging the rest.
+
+## Deployment (only after independent review and parent follow-up)
+
+The service no longer runs from `/root/aipharmagent-cg`, no longer loads the project `.env`, and no
+longer derives its key from the MCP owner token. The runtime is a copied, read-only artifact tree;
+the env file contains only the staff hash and an independent session secret.
+
+1. Preflight the exact reviewed tree: `npm test`, `npm run check`, `node --check` new files,
+   browser harness, `systemd-analyze verify deploy/aipharmagent-collecte.service`.
+2. **First-install-only preflight** — refuse on any unexpected existing target or identity:
+   ```bash
+   set -e
+   for p in /opt/aipharmagent-collecte /etc/aipharmagent-collecte \
+            /var/lib/aipharmagent-collecte /etc/systemd/system/aipharmagent-collecte.service; do
+     test ! -e "$p" || { echo "refuse: $p already exists"; exit 1; }
+   done
+   ! getent passwd aipharmagent-collecte >/dev/null || { echo "refuse: service user exists"; exit 1; }
+   ! systemctl is-active --quiet aipharmagent-collecte.service || { echo "refuse: service active"; exit 1; }
+   DEPLOY_ID=$(cat /proc/sys/kernel/random/uuid)
+   BK=/root/.config/aipharmagent/collecte-$(date -u +%Y%m%dT%H%M%SZ)
+   install -d -m700 "$BK"
+   cp -a /root/npm/data/nginx/proxy_host/6.conf "$BK/6.conf.original"
+   cp -a deploy clinical/public "$BK/"
+   printf '%s\n' "$DEPLOY_ID" > "$BK/deployment-id"
+   ```
+   If any preflight item exists, stop and hand it to the owner; do not adopt, overwrite or delete
+   it. This is not a migration path.
+3. Create the dedicated identity, read-only runtime and deployment markers:
+   ```bash
+   useradd --system --no-create-home --home-dir /nonexistent \
+     --shell /usr/sbin/nologin aipharmagent-collecte
+   install -d -m755 -o root -g root /opt/aipharmagent-collecte
+   install -d -m755 -o root -g root /opt/aipharmagent-collecte/clinical
+   cp -a clinical/identity.mjs clinical/qr.mjs clinical/collecte-schema.mjs \
+     clinical/i18n.mjs clinical/collecte-store.mjs clinical/collecte.mjs \
+     clinical/collecte-http.mjs clinical/collecte-server.mjs \
+     /opt/aipharmagent-collecte/clinical/
+   cp -a clinical/public /opt/aipharmagent-collecte/clinical/
+   cp -a node_modules /opt/aipharmagent-collecte/node_modules
+   # .bin holds executable symlinks the service never uses. Removing them keeps the runtime
+   # tree symlink-free, which the rollback guard requires (it refuses any symlink).
+   rm -rf /opt/aipharmagent-collecte/node_modules/.bin
+   chmod -R a+rX,go-w /opt/aipharmagent-collecte
+   printf '%s\n' "$DEPLOY_ID" > /opt/aipharmagent-collecte/.collecte-deployment-id
+   ```
+4. Build the collecte-only env without printing either value. This copies the existing owner
+   password hash into the dedicated env and generates a fresh independent session secret:
+   ```bash
+   install -d -m750 -o root -g aipharmagent-collecte /etc/aipharmagent-collecte
+   node - <<'EOF'
+   const fs = require('node:fs');
+   const crypto = require('node:crypto');
+   const source = fs.readFileSync('/root/aipharmagent-cg/.env', 'utf8');
+   const hash = (source.match(/^AIPHARM_WRITER_PASSWORD_HASH=(.*)$/m) || [])[1];
+   if (!hash) throw new Error('owner hash missing');
+   fs.writeFileSync('/etc/aipharmagent-collecte/env',
+     `AIPHARM_COLLECTE_STAFF_HASH=${hash}\nAIPHARM_COLLECTE_SESSION_SECRET=${crypto.randomBytes(32).toString('base64url')}\n`,
+     { mode: 0o600 });
+   EOF
+   chown root:aipharmagent-collecte /etc/aipharmagent-collecte/env
+   chmod 640 /etc/aipharmagent-collecte/env
+   printf '%s\n' "$DEPLOY_ID" > /etc/aipharmagent-collecte/.collecte-deployment-id
+   ```
+   No DKG, reader, owner, graph, model or operator token is copied. If a separate staff hash is
+   preferred later, generate it with the same scrypt convention and replace only that line.
+5. Install and start:
+   ```bash
+   install -m644 deploy/aipharmagent-collecte.service /etc/systemd/system/
+   systemd-analyze verify /etc/systemd/system/aipharmagent-collecte.service
+   systemctl daemon-reload
+   systemctl enable --now aipharmagent-collecte.service
+   printf '%s\n' "$DEPLOY_ID" > /var/lib/aipharmagent-collecte/.collecte-deployment-id
+   ```
+6. Verify isolation and loopback only:
+   ```bash
+   systemctl show -p User -p Group -p MainPID aipharmagent-collecte.service
+   curl -sS http://172.18.0.1:27134/collecte/api/status
+   stat -c '%a %U:%G %n' /var/lib/aipharmagent-collecte /var/lib/aipharmagent-collecte/*
+   systemctl show -p MainPID aipharmagent-mcp.service
+   ```
+   The DB/WAL should be `0600 aipharmagent-collecte:aipharmagent-collecte`; the MCP PID must not
+   change. A direct read of `/root/aipharmagent-cg/.env` by the service user should fail.
+7. Insert `deploy/nginx-collecte.conf` into the existing aipharmagent.com server block (targeted
+   locations only), `docker exec npm-app-1 nginx -t`, then `docker exec npm-app-1 nginx -s reload`.
+   Save the exact deployed config and write the rollback manifest:
+   ```bash
+   cp -a /root/npm/data/nginx/proxy_host/6.conf "$BK/6.conf.deployed"
+   BK="$BK" DEPLOY_ID="$DEPLOY_ID" node - <<'EOF'
+   const fs = require('node:fs');
+   const path = require('node:path');
+   const crypto = require('node:crypto');
+   const { execSync } = require('node:child_process');
+   const hash = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+   const runtime = '/opt/aipharmagent-collecte';
+   const runtimeFiles = {};
+   const walk = (base = '') => {
+     for (const entry of fs.readdirSync(path.join(runtime, base), { withFileTypes: true })) {
+       const relative = base ? path.join(base, entry.name) : entry.name;
+       if (relative === '.collecte-deployment-id') continue;
+       // The guard only accepts regular files and real directories: refuse anything else here.
+       if (entry.isSymbolicLink() || (!entry.isFile() && !entry.isDirectory())) {
+         throw new Error(`unexpected runtime entry: ${relative}`);
+       }
+       if (entry.isDirectory()) { walk(relative); continue; }
+       runtimeFiles[relative] = hash(path.join(runtime, relative));
+     }
+   };
+   walk();
+   const manifest = {
+     deploymentId: process.env.DEPLOY_ID,
+     serviceUser: 'aipharmagent-collecte',
+     serviceUid: Number(execSync('id -u aipharmagent-collecte').toString().trim()),
+     serviceGid: Number(execSync('id -g aipharmagent-collecte').toString().trim()),
+     unitSha256: hash('/etc/systemd/system/aipharmagent-collecte.service'),
+     envSha256: hash('/etc/aipharmagent-collecte/env'),
+     nginxOriginalSha256: hash(`${process.env.BK}/6.conf.original`),
+     nginxDeployedSha256: hash(`${process.env.BK}/6.conf.deployed`),
+     runtimeFiles,
+   };
+   fs.writeFileSync(`${process.env.BK}/manifest.json`, JSON.stringify(manifest, null, 2), { mode: 0o600 });
+   EOF
+   ```
+8. HTTPS smoke: `/collecte/`, `/collecte/p`, `/collecte/api/status` (clinicalReady false),
+   unauthenticated `/collecte/api/session` 401, pad GET 405, native fallback POST without query,
+   and unchanged `/`, `/writer`, `/status`, `/health`. Confirm no Réclamacie host/config was touched.
+
+No production mutation happens before parent approval. The deployment ID marker is the only
+authorization rollback uses to remove a path.
+
+## Rollback
+
+Use the executable guard, not a wildcard or blanket nginx restore:
+```bash
+# Explicit deployment id and explicit backup directory. No glob, no empty id.
+node deploy/collecte-rollback.mjs \
+  --backup-dir /root/.config/aipharmagent/collecte-<UTC> \
+  --deployment-id "$(cat /root/.config/aipharmagent/collecte-<UTC>/deployment-id)" \
+  --execute
+```
+Before mutating anything, the helper validates: a non-empty RFC 4122 deployment id; exactly one
+matching backup identity (or refuses an ambiguous `--backup-root`); expected basenames and disjoint
+targets; every ancestor component is a real directory (no symlinked parent can escape the root);
+deployment markers in runtime/env/state; unit file hash/ownership/mode; env file
+hash/ownership/mode; state ownership/mode; the runtime tree contains exactly the manifest's regular
+files plus the marker (any symlink, special file, extra file or unlisted directory refuses with
+`runtime-symlink`, `runtime-special-file` or `runtime-extra-content`); every listed hash; and that
+the current nginx config byte-matches the deployed copy. If the current nginx config has intervening
+edits it refuses with `nginx-intervening-edits-preserved` and touches nothing. The original nginx
+backup hash is verified before it is used.
+
+After validation it stops/disables the service, restores the original nginx config, runs
+`nginx -t` and reload (putting the verified deployed config back if `nginx -t` fails), then removes
+only the exact validated files and now-empty directories, and preserves
+`/var/lib/aipharmagent-collecte`. It never runs a recursive delete over an unverified tree, uses a
+fixed environment for `systemctl`/`docker`, re-validates the whole plan immediately before
+executing, and does not delete the service user. A dry run is the default; `--execute` is required.
+
+Fixture tests (`test/collecte-rollback.test.mjs`) cover valid plans, empty/missing/invalid/mismatched
+ids, missing markers, changed runtime/env/unit content, ownership/mode drift, an extra file added
+after the manifest, an extra/symlinked env entry with zero execution callbacks, a runtime symlink and
+a symlinked parent, path traversal/escaping manifest entries, overlapping targets, invalid target
+basenames, ambiguous backups, and refusal to overwrite intervening nginx edits. One fixture stages a copy of the real `node_modules` and the real clinical
+runtime: it passes only after `node_modules/.bin` (the only symlink, `node-which`) is removed.
+
+## Not established
+
+- No live deployment, Cloudflare edge behavior, real phone camera scan, or real tablet hardware test.
+- No scheduled backup/restore drill for the test DB; only the `VACUUM INTO` mechanism is proven.
+- No translation review; non-FR/EN text is explicitly an unreviewed draft.
+- No SMS/email provider, no real patient data, no clinical validation, no Loi 25/P-39.1 compliance.
+- `node:sqlite` is a Node experimental feature and logs an ExperimentalWarning; no fallback store
+  is implemented. The schema now has `PRAGMA user_version = 2` and an additive `last_save_id`
+  migration for the local test DB, but no general migration runner.
+- Individual clinician identity, audit retention and key custody remain owner/privacy decisions.
+  The dedicated service identity and env reduce secret exposure but do not constitute a privacy
+  or security certification.
+- The persistent service mirrors the reviewed in-memory patient-resolution rules instead of sharing
+  one resolver. Both paths are tested, but a future refactor should extract a single resolver to
+  prevent drift.
+- The save-operation ledger and revoked-staff-session table are not pruned. That is bounded by test
+  usage here, but a production retention/cleanup policy is not designed.
+- The runtime copy includes the project `node_modules`; it contains code only, not the project
+  `.env`, data, graph credentials or model credentials. A future minimal production dependency
+  install is preferable.

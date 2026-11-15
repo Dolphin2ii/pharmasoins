@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>AI PharmAgent — formulaire fictif</title>
+<link rel="stylesheet" href="/collecte/collecte.css">
+<script type="module" src="/collecte/patient.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+<p class="banner" id="banner" role="note">DONNÉES FICTIVES UNIQUEMENT — MODE TEST</p>
+<main id="main">
+  <h1 id="patient-title">Formulaire fictif</h1>
+  <p class="small muted" id="readiness">Mode test — données fictives / Test mode — fictional data. Prêt clinique : non / Clinical ready: no.</p>
+  <p class="notice" id="notice"></p>
+  <div class="field">
+    <label for="language" id="language-label">Langue</label>
+    <select id="language"></select>
+  </div>
+  <p id="patient-state" role="status" aria-live="polite" class="small"></p>
+  <p id="error" class="error hidden" role="alert"></p>
+
+  <section id="conflict" class="panel hidden" aria-labelledby="conflict-title">
+    <h2 id="conflict-title">Conflit de version</h2>
+    <p id="conflict-message" class="small"></p>
+    <div class="row">
+      <button type="button" class="secondary" id="conflict-reload">Recharger les réponses du serveur</button>
+      <button type="button" id="conflict-keep">Garder mes réponses</button>
+    </div>
+  </section>
+
+  <form id="patient-form" class="hidden" method="post" action="/collecte/native-refusal" novalidate>
+    <h2 id="form-title">Formulaire fictif</h2>
+    <div id="questions"></div>
+    <fieldset>
+      <legend id="narrative-label">Récit fictif (facultatif)</legend>
+      <textarea id="narrative" maxlength="1500" aria-label="Récit fictif (facultatif)" aria-describedby="narrative-help narrative-note"></textarea>
+      <p class="small muted" id="narrative-help"></p>
+      <p class="small muted" id="narrative-note"></p>
+      <p class="small" id="narrative-count" aria-live="polite"></p>
+    </fieldset>
+    <p class="small" id="save-state" role="status" aria-live="polite"></p>
+    <div class="row">
+      <button type="submit" id="submit">Envoyer le formulaire fictif</button>
+      <button type="button" class="danger" id="end-session">Terminer la session</button>
+    </div>
+  </form>
+
+  <section class="panel hidden" id="submit-pending" aria-labelledby="submit-pending-title">
+    <h2 id="submit-pending-title">Résultat d’envoi à confirmer</h2>
+    <p id="submit-pending-message" class="small" role="status" aria-live="polite"></p>
+    <p class="small muted" id="submit-pending-note">Les réponses sont figées jusqu’à la confirmation du serveur.</p>
+    <div class="row">
+      <button type="button" class="secondary" id="submit-retry">Réessayer l’envoi</button>
+      <button type="button" class="secondary" id="submit-reconcile">Vérifier l’état</button>
+    </div>
+  </section>
+
+  <section class="panel hidden" id="done" aria-labelledby="done-title">
+    <h2 id="done-title">Formulaire envoyé. Merci.</h2>
+    <p id="thanks"></p>
+    <div id="submitted-summary"></div>
+    <div id="submitted-local"></div>
+    <button type="button" class="secondary" id="end-after">Terminer la session</button>
+    <p id="end-state" class="small" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="panel hidden" id="mismatch-section" aria-labelledby="mismatch-title">
+    <h2 id="mismatch-title">Signaler une erreur d’identité</h2>
+    <p class="small muted" id="mismatch-help">Aucun nom ni renseignement clinique n’est affiché ici. Le signalement est transmis au personnel pour ce test.</p>
+    <div class="field"><label for="mismatch-note" id="mismatch-label">Note (facultative, 500 caractères)</label><textarea id="mismatch-note" maxlength="500"></textarea></div>
+    <button type="button" class="secondary" id="mismatch-send">Envoyer le signalement</button>
+    <p id="mismatch-message" class="small" role="status" aria-live="polite"></p>
+  </section>
+
+  <p class="small muted" id="translation-note"></p>
+</main>
+</body>
+</html>
