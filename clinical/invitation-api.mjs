@@ -1,5 +1,8 @@
 // Synthetic-only request/response boundary for the invitation domain. No framework, no network,
-// no cookies, no logging. Pharmacy identity comes only from the authenticated staff context.
+// no cookies, no logging. Pharmacy identity comes only from the injected authenticated staff
+// adapter. Production must use the existing verified gateway/session resolver and derive the
+// pharmacy from that verified session; caller-supplied headers are not a production trust source.
+// The parsed-object body cap below is not a substitute for a server-side byte-stream limit.
 const BODY_LIMIT = 8 * 1024;
 const HEADERS = Object.freeze({
   'content-type': 'application/json; charset=utf-8',
@@ -79,7 +82,10 @@ export function createInvitationApi({ authenticateStaff, services } = {}) {
   }
 
   return {
-    // `request.query` is deliberately never read: a scanner or preview URL cannot consume a token.
+    // `request.query` is deliberately never read: a GET or preview path at this boundary cannot
+    // consume a token. The URL fragment keeps the token out of normal navigation request targets
+    // and referrers, but page script can read it and a POST body/proxy log can record it; these
+    // tests do not prove log hygiene or that an active scanner will never POST a redemption.
     handle(request = {}) {
       const method = String(request.method ?? '').toUpperCase();
       const path = request.path;

@@ -26,13 +26,15 @@ export function normalizeRamq(value) {
 function ramqBirthKey(normalized) {
   if (!RAMQ.test(normalized)) return null;
   let month = Number(normalized.slice(6, 8));
-  const yy = normalized.slice(4, 6);
-  const day = normalized.slice(8, 10);
+  const yy = Number(normalized.slice(4, 6));
+  const day = Number(normalized.slice(8, 10));
   if (month > 50) month -= 50;
   if (month < 1 || month > 12) return null;
-  const maxDay = new Date(Date.UTC(2000, month, 0)).getUTCDate();
-  if (Number(day) < 1 || Number(day) > maxDay) return null;
-  return `${yy}${String(month).padStart(2, '0')}${day}`;
+  // RAMQ carries YY only. Accept a day valid in either plausible century and never infer one.
+  const daysIn = (year) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const maxDay = Math.max(daysIn(1900 + yy), daysIn(2000 + yy));
+  if (day < 1 || day > maxDay) return null;
+  return `${String(yy).padStart(2, '0')}${String(month).padStart(2, '0')}${String(day).padStart(2, '0')}`;
 }
 
 export function ramqIdentity(value) {
@@ -90,9 +92,8 @@ export function createInvitationService({
   });
 
   function addToNameIndex(patient) {
-    const key = `${patient.name.key}|${patient.birthKey}`;
-    if (!nameIndex.has(key)) nameIndex.set(key, new Set());
-    nameIndex.get(key).add(patient.id);
+    if (!nameIndex.has(patient.name.key)) nameIndex.set(patient.name.key, new Set());
+    nameIndex.get(patient.name.key).add(patient.id);
   }
 
   function createPatient({ name: rawName, dateOfBirth = null, ramq = null, attribution }) {
@@ -126,7 +127,10 @@ export function createInvitationService({
       const existingId = ramqIndex.get(identity.normalized);
       if (existingId) {
         const patient = patients.get(existingId);
+        // A full known DOB must agree exactly; YYMMDD equality alone is not enough.
+        if (dob && patient.dateOfBirth && patient.dateOfBirth !== dob.dateOfBirth) return fail('identity-conflict');
         const matched = { ok: true, status: 'matched', patient: view(patient, 'ramq-exact') };
+        if (dob && !patient.dateOfBirth) matched.centuryAmbiguous = true;
         if (name) matched.nameMismatch = patient.name.key !== name.key;
         return matched;
       }
@@ -140,15 +144,29 @@ export function createInvitationService({
     if (!input.dateOfBirth) return fail('invalid-date-of-birth');
     const dob = birthKey(input.dateOfBirth, now());
     if (!dob) return fail('invalid-date-of-birth');
-    const candidates = [...(nameIndex.get(`${name.key}|${dob.key}`) ?? [])].map((id) => patients.get(id));
+    // Exact full dates only; a RAMQ-only record can only offer an explicitly ambiguous candidate.
+    const candidates = [];
+    for (const id of nameIndex.get(name.key) ?? []) {
+      const patient = patients.get(id);
+      if (patient.dateOfBirth) {
+        if (patient.dateOfBirth === dob.dateOfBirth) candidates.push(patient);
+      } else if (patient.birthKey === dob.key) candidates.push(patient);
+    }
     if (candidates.length > 1) return fail('ambiguous-identity');
     if (candidates.length === 1) {
       const patient = candidates[0];
+      const centuryAmbiguous = !patient.dateOfBirth;
       if (input.confirmPatientId === patient.id) {
-        return { ok: true, status: 'matched', patient: view(patient, 'name-dob-confirmed') };
+        const matched = { ok: true, status: 'matched', patient: view(patient, 'name-dob-confirmed') };
+        if (centuryAmbiguous) matched.centuryAmbiguous = true;
+        return matched;
       }
-      return { ok: false, code: 'confirmation-required', candidate: { patientId: patient.id, displayName: patient.name.display } };
+      return {
+        ok: false, code: 'confirmation-required',
+        candidate: { patientId: patient.id, dateMatch: centuryAmbiguous ? 'yyyymmdd-only' : 'exact' },
+      };
     }
+    if (input.confirmPatientId !== undefined) return fail('patient-not-found');
     if (input.createConfirmed !== true) return fail('confirmation-required');
     const patient = createPatient({ name, dateOfBirth: dob, attribution: 'technician-no-ramq' });
     return { ok: true, status: 'created', patient: view(patient, 'technician-no-ramq') };
@@ -157,6 +175,11 @@ export function createInvitationService({
   function activeInvitation(invitation) {
     if (invitation.state === 'pending' && now().getTime() >= Date.parse(invitation.expiresAt)) invitation.state = 'expired';
     return invitation;
+  }
+
+  function activeSession(session) {
+    if (session.state === 'open' && now().getTime() >= Date.parse(session.expiresAt)) session.state = 'expired';
+    return session;
   }
 
   function issueInvitation({ patientId } = {}) {
@@ -199,8 +222,7 @@ export function createInvitationService({
   }
 
   function openSession(session, requested) {
-    if (session.state !== 'open') return fail('session-unavailable');
-    if (now().getTime() >= Date.parse(session.expiresAt)) { session.state = 'expired'; return fail('session-unavailable'); }
+    if (activeSession(session).state !== 'open') return fail('session-unavailable');
     return { ok: true, sessionToken: requested, session: sessionView(session) };
   }
 
@@ -233,14 +255,14 @@ export function createInvitationService({
     if (typeof sessionToken !== 'string' || !TOKEN.test(sessionToken)) return fail('session-unavailable');
     const session = sessions.get(sessionByHash.get(sha256(sessionToken)));
     if (!session) return fail('session-unavailable');
-    if (session.state === 'open') { session.state = 'ended'; session.endedAt = stamp(); session.endedBy = 'patient'; }
+    if (activeSession(session).state === 'open') { session.state = 'ended'; session.endedAt = stamp(); session.endedBy = 'patient'; }
     return { ok: true };
   }
 
   function endSessionById({ sessionId } = {}) {
     const session = sessions.get(sessionId);
     if (!session) return fail('session-not-found');
-    if (session.state === 'open') { session.state = 'ended'; session.endedAt = stamp(); session.endedBy = 'staff'; }
+    if (activeSession(session).state === 'open') { session.state = 'ended'; session.endedAt = stamp(); session.endedBy = 'staff'; }
     return { ok: true };
   }
 
@@ -248,7 +270,7 @@ export function createInvitationService({
     if (typeof sessionToken !== 'string' || !TOKEN.test(sessionToken)) return fail('session-unavailable');
     const session = sessions.get(sessionByHash.get(sha256(sessionToken)));
     if (!session) return fail('session-unavailable');
-    if (session.state !== 'open' || now().getTime() >= Date.parse(session.expiresAt)) return fail('session-unavailable');
+    if (activeSession(session).state !== 'open') return fail('session-unavailable');
     if (typeof note !== 'string') return fail('invalid-note');
     const bounded = note.trim();
     if (!bounded || bounded.length > NOTE_MAX || /[\u0000-\u001f\u007f]/u.test(bounded)) return fail('invalid-note');
@@ -276,7 +298,7 @@ export function createInvitationService({
       ok: true,
       sessions: [...sessions.values()].filter((session) => session.patientId === patientId)
         .map((session) => ({
-          id: session.id, state: session.state, createdAt: session.createdAt, expiresAt: session.expiresAt,
+          id: session.id, state: activeSession(session).state, createdAt: session.createdAt, expiresAt: session.expiresAt,
           endedAt: session.endedAt, endedBy: session.endedBy, mismatches: session.mismatches.map((item) => ({ ...item })),
         })),
     };
@@ -292,7 +314,7 @@ export function createInvitationService({
         tokenHash: invitation.tokenHash, expiresAt: invitation.expiresAt,
       })),
       sessions: [...sessions.values()].map((session) => ({
-        id: session.id, patientId: session.patientId, state: session.state, secretHash: session.secretHash, expiresAt: session.expiresAt,
+        id: session.id, patientId: session.patientId, state: activeSession(session).state, secretHash: session.secretHash, expiresAt: session.expiresAt,
       })),
     };
   }

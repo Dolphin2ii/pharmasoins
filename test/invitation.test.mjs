@@ -33,7 +33,10 @@ test('RAMQ normalization keeps the documented 12-character convention and reject
   assert.equal(ramqIdentity('ABC 8504 12 34'), null);
   assert.equal(ramqIdentity('ABCD8504123'), null);
   assert.equal(ramqIdentity('ABCD850412349'), null);
-  assert.deepEqual(ramqIdentity('WXYZ 8552 29 01').birthKey, '850229');
+  assert.deepEqual(ramqIdentity('WXYZ 0402 29 01').birthKey, '040229');
+  assert.deepEqual(ramqIdentity('WXYZ 0002 29 01').birthKey, '000229');
+  assert.equal(ramqIdentity('WXYZ 8502 29 01'), null);
+  assert.equal(ramqIdentity('WXYZ 0102 29 01'), null);
 });
 
 test('names are accent-preserving, whitespace-collapsed and case-folded', () => {
@@ -83,7 +86,8 @@ test('no-RAMQ resolution requires technician confirmation, refuses silent merge 
   const pending = api.resolvePatient({ name: '  SYNTHETIC  PATIENT ', dateOfBirth: '1985-04-12' });
   assert.equal(pending.code, 'confirmation-required');
   assert.equal(pending.candidate.patientId, created.patient.id);
-  assert.equal(pending.candidate.displayName, name);
+  assert.equal(pending.candidate.dateMatch, 'exact');
+  assert.equal('displayName' in pending.candidate, false);
 
   const matched = api.resolvePatient({ name, dateOfBirth: '1985-04-12', confirmPatientId: created.patient.id });
   assert.equal(matched.status, 'matched');
@@ -103,6 +107,50 @@ test('two same-name same-DOB records with different RAMQ produce an ambiguous fa
   assert.notEqual(first.patient.id, second.patient.id);
   assert.deepEqual(api.resolvePatient({ name, dateOfBirth: '1985-04-12' }), { ok: false, code: 'ambiguous-identity' });
   assert.deepEqual(api.resolvePatient({ name, dateOfBirth: '1985-04-12', confirmPatientId: first.patient.id }), { ok: false, code: 'ambiguous-identity' });
+});
+
+test('a YYMMDD match never merges distinct full birth dates', () => {
+  const { api } = service();
+  const older = api.resolvePatient({ name: 'Date Twin', dateOfBirth: '1920-04-12', createConfirmed: true }).patient;
+  const wrongOnly = api.resolvePatient({ name: 'Date Twin', dateOfBirth: '2020-04-12', confirmPatientId: older.id });
+  assert.equal(wrongOnly.code, 'patient-not-found');
+
+  const newer = api.resolvePatient({ name: 'Date Twin', dateOfBirth: '2020-04-12', createConfirmed: true }).patient;
+  assert.notEqual(older.id, newer.id);
+
+  const candidate = api.resolvePatient({ name: 'Date Twin', dateOfBirth: '2020-04-12' });
+  assert.equal(candidate.code, 'confirmation-required');
+  assert.equal(candidate.candidate.patientId, newer.id);
+  assert.equal(candidate.candidate.dateMatch, 'exact');
+
+  const wrong = api.resolvePatient({ name: 'Date Twin', dateOfBirth: '2020-04-12', confirmPatientId: older.id });
+  assert.equal(wrong.code, 'confirmation-required');
+  assert.equal(wrong.candidate.patientId, newer.id);
+
+  const confirmed = api.resolvePatient({ name: 'Date Twin', dateOfBirth: '2020-04-12', confirmPatientId: newer.id });
+  assert.equal(confirmed.patient.id, newer.id);
+
+  const missing = api.resolvePatient({ name: 'Date Twin', dateOfBirth: '1930-04-12', confirmPatientId: older.id });
+  assert.equal(missing.code, 'patient-not-found');
+});
+
+test('RAMQ exact lookup rejects a contradictory known DOB and flags unknown-century matches', () => {
+  const { api } = service();
+  const known = api.resolvePatient({ ramq: 'ABCD 2004 12 34', name: 'Known Century', dateOfBirth: '1920-04-12', createConfirmed: true }).patient;
+  assert.equal(api.resolvePatient({ ramq: 'ABCD 2004 12 34', name: 'Known Century', dateOfBirth: '2020-04-12' }).code, 'identity-conflict');
+  const knownMatch = api.resolvePatient({ ramq: 'ABCD 2004 12 34', name: 'Known Century', dateOfBirth: '1920-04-12' });
+  assert.equal(knownMatch.patient.id, known.id);
+  assert.equal(knownMatch.centuryAmbiguous, undefined);
+
+  const only = api.resolvePatient({ ramq: 'WXYZ 2004 12 34', name: 'Unknown Century', createConfirmed: true }).patient;
+  const ambiguous = api.resolvePatient({ name: 'Unknown Century', dateOfBirth: '2020-04-12' });
+  assert.equal(ambiguous.code, 'confirmation-required');
+  assert.equal(ambiguous.candidate.patientId, only.id);
+  assert.equal(ambiguous.candidate.dateMatch, 'yyyymmdd-only');
+  const confirmed = api.resolvePatient({ name: 'Unknown Century', dateOfBirth: '2020-04-12', confirmPatientId: only.id });
+  assert.equal(confirmed.status, 'matched');
+  assert.equal(confirmed.centuryAmbiguous, true);
+  assert.equal(api.resolvePatient({ ramq: 'WXYZ 2004 12 34', name: 'Unknown Century', dateOfBirth: '2020-04-12' }).centuryAmbiguous, true);
 });
 
 test('patient records and invitations never cross pharmacy boundaries', () => {
@@ -211,6 +259,9 @@ test('sessions expire, end explicitly and never rebind on a reported identity mi
   const other = api.issueInvitation({ patientId: patient.id });
   const session = api.redeem({ token: other.token });
   time.advance(2 * 60 * 60 * 1000 + 1);
+  assert.equal(api.listSessions({ patientId: patient.id }).sessions.at(-1).state, 'expired');
+  assert.equal(api.inspect().sessions.at(-1).state, 'expired');
+  assert.equal(api.reportMismatch({ sessionToken: session.sessionToken, note: 'late report' }).code, 'session-unavailable');
   assert.equal(api.resume({ sessionToken: session.sessionToken }).code, 'session-unavailable');
 });
 

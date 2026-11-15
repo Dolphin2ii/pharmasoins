@@ -16,6 +16,8 @@ function fixture() {
   };
   const api = createInvitationApi({
     services,
+    // NONPRODUCTION fixture: stands in for the existing verified gateway/session resolver.
+    // A caller-supplied header is not a production trust source.
     authenticateStaff: (headers) => services[headers?.['x-staff-pharmacy']] ? { pharmacyId: headers['x-staff-pharmacy'] } : null,
   });
   const staff = (pharmacyId, path, body, extraHeaders = {}) => api.handle({
@@ -66,6 +68,13 @@ test('validation and expected refusals are status-coded and never echo identity 
   const candidate = staff('alpha-pharmacy', '/api/staff/patients', { name, dateOfBirth: '1985-04-12' });
   assert.equal(candidate.status, 409);
   assert.equal(candidate.body.candidate.patientId, created.body.patient.id);
+  assert.equal('displayName' in candidate.body.candidate, false);
+  for (const value of [name, ramq, '1985-04-12', '850412', 'ABCD']) {
+    assert.equal(JSON.stringify(candidate.body).includes(value), false);
+  }
+  const conflict = staff('alpha-pharmacy', '/api/staff/patients', { ramq, name, dateOfBirth: '1985-04-13' });
+  assert.equal(conflict.status, 409);
+  assert.equal(JSON.stringify(conflict.body).includes('1985'), false);
 });
 
 test('GET previews and query parameters never redeem an invitation', () => {
