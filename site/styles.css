@@ -66,3 +66,11 @@
 .comment .audience-body>p:last-child,.comment .audience-body ul:last-child,.comment .audience-body ol:last-child{margin-bottom:0}
 .comment .sources li{margin-bottom:18px}
 @media(max-width:760px){.comment .comment-intro{padding:40px 0 8px}}
+
+/* Audience pages (/patient.html, /professionnel.html, /agent.html) keep one readable column below
+   the shared page intro; the language switch marks the current locale without a second style. */
+.home{min-height:100vh}
+.home .home-hero:has(+.page-body){padding-bottom:24px}
+.home .page-body{max-width:780px;padding:0 0 48px}
+.home .cta-row{margin:26px 0 20px}
+.lang-switch [aria-current]{color:var(--ink);font-weight:700;text-decoration:none}

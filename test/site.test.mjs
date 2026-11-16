@@ -35,7 +35,8 @@ test('base facts render aggregates without echoing operational content or claimi
   assert.equal(get('independent-needs').textContent, '1');
   assert.doesNotMatch(get('status-message').textContent, /prête|validés/);
   assert.doesNotMatch(get('pipeline-date').textContent, /PRIVATE|patient/);
-  const html = await fs.readFile(new URL('../site/index.html', import.meta.url), 'utf8');
+  // The inventory block moved from the one-page landing to the professional page; its ids are unchanged.
+  const html = await fs.readFile(new URL('../site/professionnel.html', import.meta.url), 'utf8');
   assert.match(html, /État documentaire de la base/);
   assert.match(html, /Étapes en échec ou dégradées/);
   assert.match(html, /pas une validation clinique/);
@@ -265,7 +266,7 @@ test('writer explains auth failure without discarding source', async () => {
 });
 
 test('public pages retain review boundaries without exposing private paths or unrelated graphs', async () => {
-  for (const name of ['index', 'writer']) {
+  for (const name of ['index', 'patient', 'professionnel', 'agent', 'writer']) {
     const html = await fs.readFile(new URL(`../site/${name}.html`, import.meta.url), 'utf8');
     assert.match(html, /lang="fr-CA"/);
     assert.doesNotMatch(html, /\/home\/miniclaw|trac-marketing|OriginTrail/);
@@ -273,22 +274,37 @@ test('public pages retain review boundaries without exposing private paths or un
     const ids = [...html.matchAll(/\bid="([^\"]+)"/g)].map((match) => match[1]);
     assert.equal(new Set(ids).size, ids.length);
   }
-  const html = await fs.readFile(new URL('../site/index.html', import.meta.url), 'utf8');
+  const html = await fs.readFile(new URL('../site/agent.html', import.meta.url), 'utf8');
+  const professional = await fs.readFile(new URL('../site/professionnel.html', import.meta.url), 'utf8');
   assert.match(html, /contextGraphId vaut exactement aipharmagent/);
   assert.match(html, /Accès gratuit en lecture seule[\s\S]*jeton lecteur fourni en privé/);
-  assert.match(html, /mémoire partagée permet de consulter des extraits de sources admissibles/);
+  assert.match(professional, /mémoire partagée permet de consulter des extraits de sources admissibles/);
   assert.match(html, /automatically curated; not human verified/);
   assert.match(html, /search_evidence puis get_evidence/);
   assert.match(html, /graphe est vide ou inaccessible/);
-  assert.match(html, /Réclamacie[\s\S]*source complémentaire, non une référence officielle/);
+  assert.match(professional, /Réclamacie[\s\S]*source complémentaire, non une référence officielle/);
   assert.match(html, /Authorization: Bearer/);
-  assert.match(html, /acte permis[\s\S]*remboursement[\s\S]*transmise ou payée sont distincts/);
-  assert.match(html, /publication dans la mémoire partagée est automatique et conditionnelle/);
+  assert.match(professional, /acte permis[\s\S]*remboursement[\s\S]*transmise ou payée sont distincts/);
+  assert.match(professional, /publication dans la mémoire partagée est automatique et conditionnelle/);
   assert.match(html, /Une vérification humaine, lorsqu’elle existe, est distincte et liée au contenu exact/);
 });
 
+test('public copy attributes the limit to the site and keeps contribution human review', async () => {
+  const read = (name) => fs.readFile(new URL(`../site/${name}.html`, import.meta.url), 'utf8');
+  const [patient, comment, writerHtml, professionnel] = await Promise.all([read('patient'), read('comment'), read('writer'), read('professionnel')]);
+  assert.match(comment, /adressez-vous à votre pharmacien\. Ce site ne fournit pas de conseil clinique personnalisé et ne reçoit (?:pas de|aucune) demande de soins ou de rappel/);
+  assert.doesNotMatch(comment, /Il ne fournit pas de conseil clinique personnalisé/);
+  // Patient-facing copy never uses « conseil »: the same limit is stated as no clinical advice and no replacement of the pharmacist.
+  assert.doesNotMatch(patient, /conseil/i);
+  assert.match(patient, /adressez-vous à votre pharmacien : AI PharmAgent prépare votre demande, ne remplace pas son jugement et ne fournit aucun avis clinique personnalisé/);
+  assert.match(comment, /href="\/#professionnel">Comprendre l’accès aux références</);
+  assert.doesNotMatch(comment, /Accéder aux références/);
+  assert.match(professionnel, /aucune donnée patient et une corroboration indépendante; une révision humaine demeure requise avant tout partage qui en découle/);
+  assert.match(writerHtml, /révision humaine demeure requise avant tout partage qui en découle/);
+});
+
 test('agent workflow keeps patient documents outside the knowledge service and bounds clinical actions', async () => {
-  const html = await fs.readFile(new URL('../site/index.html', import.meta.url), 'utf8');
+  const html = await fs.readFile(new URL('../site/agent.html', import.meta.url), 'utf8');
   const prompt = html.match(/<textarea id="prompt"[^>]*>([\s\S]*?)<\/textarea>/)[1];
   const instructions = await fs.readFile(new URL('../site/llms.txt', import.meta.url), 'utf8');
   assert.match(prompt, /llms\.txt/);
@@ -319,8 +335,8 @@ test('agent workflow keeps patient documents outside the knowledge service and b
   assert.match(writerHtml, /minlength="2" maxlength="30000"/);
   assert.match(writerHtml, /128 Ko avec les métadonnées/);
   assert.match(writerHtml, /writer\.js\?v=20261104-site-2/);
-  assert.match(html, /site\.js\?v=20261104-site-2/);
-  assert.match(html, /styles\.css\?v=20261104-comment-1/);
+  assert.match(html, /site\.js\?v=20261115-split-1/);
+  assert.match(html, /styles\.css\?v=20261115-split-1/);
 });
 
 test('writer explains private draft, conditional automatic publication and distinct verification', async () => {
@@ -339,41 +355,77 @@ test('writer explains private draft, conditional automatic publication and disti
   assert.doesNotMatch(html, /Aucune publication automatique|approbation humaine nominative liée au contenu exact/);
 });
 
-test('three audience entrances resolve to native panels without collecting patient data', async () => {
-  const html = await fs.readFile(new URL('../site/index.html', import.meta.url), 'utf8');
-  for (const id of ['patient', 'professionnel', 'agent']) {
-    assert.match(html, new RegExp(`href="#${id}"`));
-    assert.match(html, new RegExp(`<section id="${id}"[^>]*aria-labelledby=`));
+test('home offers exactly three audience choices and keeps the status inventory on the professional page', async () => {
+  const read = (name) => fs.readFile(new URL(`../site/${name}.html`, import.meta.url), 'utf8');
+  const [index, patient, professionnel, agent] = await Promise.all([read('index'), read('patient'), read('professionnel'), read('agent')]);
+  assert.match(index, /<h1[^>]*>La pharmacie,<br><span>adaptée à vos besoins\.<\/span><\/h1>/);
+  assert.doesNotMatch(index, /en construction|Instructions complètes · llms\.txt/i);
+  const entrances = index.match(/<nav class="entrances"[\s\S]*?<\/nav>/)[0];
+  const choices = [...entrances.matchAll(/<a id="([a-z]+)" href="\/([a-z]+)\.html">/g)].map(([, id, page]) => `${id}:${page}`);
+  assert.deepEqual(choices, ['patient:patient', 'professionnel:professionnel', 'agent:agent']);
+  // The landing page carries no inventory, form or prose block; every counter id now lives once, on professionnel.html.
+  assert.doesNotMatch(index, /<details|<table|<textarea|<form|Notre objectif :/);
+  for (const id of ['status-date', 'status-message', 'count-documents', 'count-segments', 'count-candidates',
+    'count-proposals', 'base-version', 'pipeline-date', 'pipeline-stages', 'coverage-unknown', 'independent-needs']) {
+    assert.doesNotMatch(index, new RegExp(`id="${id}"`), id);
+    assert.match(professionnel, new RegExp(`id="${id}"`), id);
   }
-  assert.match(html, /<h1[^>]*>La pharmacie,<br><span>adaptée à vos besoins\.<\/span><\/h1>/);
-  assert.doesNotMatch(html, /en construction|en français|Instructions complètes · llms\.txt/i);
-  assert.match(html, /Notre objectif :/);
-  assert.match(html, /<dt>Serveur<\/dt>/);
-  assert.match(html, /href="\/llms\.txt">Consignes pour votre agent/);
-  assert.match(html, /Aucun accès aux informations confidentielles des patients\./);
-  assert.match(html, /<textarea id="prompt"[^>]*>[^<]*\(Streamable HTTP\)/);
-  assert.match(html, /<details><summary>Consulter les références<\/summary><p>La mémoire partagée permet de consulter des extraits de sources admissibles/);
-  assert.match(html, /<svg[^>]*class="home-illustration"[^>]*aria-hidden="true"/);
-  assert.doesNotMatch(html, /<(?:form|input)\b|href="\/patient(?!-demo\.html")|role="tab/);
-  assert.match(html, /href="\/patient-demo\.html">Essayer le parcours fictif/);
-  assert.match(html, /href="\/patient-demo\.html">Essayer le parcours fictif<\/a><\/p><p class="quiet">Démonstration fictive : aucun envoi ni rendez-vous réel\. N’y saisissez aucune information personnelle ou de santé réelle\.<\/p>/);
-  const demoHtml = await fs.readFile(new URL('../site/patient-demo.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(professionnel, /<details[^>]*\bopen\b/);
+  // Every audience page reaches the other two, /comment.html and home, and keeps the skip link.
+  for (const [name, html] of Object.entries({ patient, professionnel, agent })) {
+    assert.match(html, /<a class="skip" href="#main">Aller au contenu<\/a>/, name);
+    assert.match(html, /href="\/"/, name);
+    for (const target of ['patient.html', 'professionnel.html', 'agent.html', 'comment.html']) {
+      assert.match(html, new RegExp(`href="/${target.replace('.', '\\.')}"`), `${name} → ${target}`);
+    }
+  }
+  // The patient page is a consultation entry point: eight project locales and one primary request link.
+  assert.equal([...patient.matchAll(/href="\/consultation\/\?lang=([A-Za-z-]+)"/g)].map(([, locale]) => locale).join(),
+    'fr,en,vi,zh-Hans,zh-Hant,es,el,it');
+  assert.match(patient, /<a class="button" href="\/consultation\/">Demander une consultation<\/a>/);
+  assert.match(patient, /href="\/patient-demo\.html">Essayer le parcours fictif/);
+  assert.match(patient, /<svg[^>]*class="home-illustration"[^>]*aria-hidden="true"/);
+  assert.match(patient, /href="tel:911"/);
+  assert.match(patient, /href="tel:811"/);
+  assert.doesNotMatch(patient, /<(?:form|input)\b/);
+  const demoHtml = await read('patient-demo');
   const demoJs = await fs.readFile(new URL('../site/patient-demo.js', import.meta.url), 'utf8');
   assert.match(demoHtml, /Démonstration fictive — aucune demande envoyée, aucun rendez-vous réel\./);
   assert.match(demoHtml, /connect-src 'none'/);
   assert.match(demoHtml, /form-action 'none'/);
   assert.doesNotMatch(demoHtml, /<(?:form|input)\b|contenteditable/i);
   assert.doesNotMatch(demoJs, /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|sendBeacon)\b/);
-  assert.match(html, /Préparer votre consultation/);
-  assert.match(html, /Découvrez comment décrire votre besoin/);
-  assert.match(html, /href="tel:911"/);
-  assert.match(html, /href="tel:811"/);
-  assert.match(html, /<details class="inventory"><summary>/);
-  assert.match(html, /Sources en mémoire privée · non révisées/);
-  assert.doesNotMatch(html, /<details[^>]*\bopen\b/);
-  for (const match of html.matchAll(/href="#([^"]+)"/g)) {
-    assert.ok(html.includes(`id="${match[1]}"`), `Missing anchor ${match[1]}`);
+  assert.match(professionnel, /href="https:\/\/reclamacie\.com\/auth\/login"/);
+  assert.match(professionnel, /href="\/collecte\/"/);
+  assert.match(professionnel, /<details class="inventory"><summary>/);
+  assert.match(agent, /href="\/llms\.txt">Consignes pour votre agent/);
+  assert.match(agent, /<dt>Serveur<\/dt>/);
+  assert.match(agent, /<textarea id="prompt"[^>]*>[^<]*\(Streamable HTTP\)/);
+  for (const match of index.matchAll(/href="#([^"]+)"/g)) {
+    assert.ok(index.includes(`id="${match[1]}"`), `Missing anchor ${match[1]}`);
   }
+});
+
+test('audience pages share one asset version and no page repeats an element id', async () => {
+  const read = (name) => fs.readFile(new URL(`../site/${name}.html`, import.meta.url), 'utf8');
+  const pages = await Promise.all(['index', 'patient', 'professionnel', 'agent'].map(async (name) => [name, await read(name)]));
+  const styles = new Set();
+  const scripts = new Set();
+  for (const [name, html] of pages) {
+    styles.add(html.match(/href="\/styles\.css\?v=([^"]+)"/)[1]);
+    const script = html.match(/src="\/site\.js\?v=([^"]+)"/);
+    if (script) scripts.add(script[1]);
+  }
+  assert.deepEqual([...styles], ['20261115-split-1']);
+  assert.deepEqual([...scripts], ['20261115-split-1']);
+});
+
+test('site script degrades silently on pages without the copy button or the status block', () => {
+  let requested = false;
+  const bare = { getElementById: () => null, querySelectorAll: () => [] };
+  assert.doesNotThrow(() => vm.runInNewContext(site, { document: bare, navigator: {},
+    Intl, Date, AbortSignal, fetch: async () => { requested = true; throw new Error('unexpected'); } }));
+  assert.equal(requested, false);
 });
 
 test('copy controls work with collapsed instructions and expose a manual fallback', async () => {
@@ -433,14 +485,15 @@ test('writer URL validation matches every backend exact source host', async () =
   }
 });
 
-test('home accessible instructions and writer return links resolve visible destinations', async () => {
-  const html = await fs.readFile(new URL('../site/index.html', import.meta.url), 'utf8');
+test('accessible instructions live on the agent page and writer return links resolve on home', async () => {
+  const index = await fs.readFile(new URL('../site/index.html', import.meta.url), 'utf8');
+  const html = await fs.readFile(new URL('../site/agent.html', import.meta.url), 'utf8');
   const writerHtml = await fs.readFile(new URL('../site/writer.html', import.meta.url), 'utf8');
   assert.match(html, /<main id="main"[^>]*tabindex="-1"/);
   assert.match(html, /<summary id="prompt-label">/);
   assert.match(html, /<textarea id="prompt"[^>]*aria-labelledby="prompt-label"/);
-  assert.match(html, /Dépôt de sources · accès propriétaire/);
+  assert.match(index, /Dépôt de sources · accès propriétaire/);
   for (const [, id] of writerHtml.matchAll(/href="\/#([^"]+)"/g)) {
-    assert.match(html, new RegExp(`<section id="${id}"`));
+    assert.match(index, new RegExp(`id="${id}"`));
   }
 });

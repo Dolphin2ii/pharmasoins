@@ -4,75 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>La pharmacie, adaptée à vos besoins | AI PharmAgent</title>
-  <meta name="description" content="Projet québécois gratuit et collaboratif : retrouver des références de pharmacie appuyées par des sources, comprendre leurs limites et essayer une démonstration patient fictive.">
+  <meta name="description" content="Projet québécois gratuit et collaboratif : préparer une consultation avec votre pharmacien et retrouver des références de pharmacie appuyées par des sources.">
   <link rel="canonical" href="https://aipharmagent.com/">
   <link rel="alternate" type="text/plain" href="/llms.txt" title="Instructions pour les agents">
-  <link rel="stylesheet" href="/styles.css?v=20261104-comment-1">
+  <link rel="stylesheet" href="/styles.css?v=20261115-split-1">
 </head>
 <body class="home">
   <a class="skip" href="#main">Aller au contenu</a>
   <header class="bar">
     <a class="mark" href="/" aria-label="AI PharmAgent, accueil"><span class="home-cross" aria-hidden="true">+</span><span>AI PharmAgent<small>Pharmacie · Québec</small></span></a>
-    <nav aria-label="Navigation principale"><a href="#patient">Patient</a><a href="#professionnel">Professionnel</a><a href="#agent">Agent IA</a><a href="/comment.html">Comment ça fonctionne</a></nav>
+    <nav aria-label="Navigation principale"><a href="/patient.html">Patient</a><a href="/professionnel.html">Professionnel</a><a href="/agent.html">Agent IA</a><a href="/comment.html">Comment ça fonctionne</a></nav>
   </header>
   <main id="main" class="home-main" tabindex="-1">
     <section class="home-hero" aria-labelledby="title">
-      <div class="home-intro">
-        <div>
-          <p class="eyebrow">Pharmacie · Québec</p>
-          <h1 id="title">La pharmacie,<br><span>adaptée à vos besoins.</span></h1>
-          <p class="home-lede">Notre objectif : vous aider à préparer une consultation et soutenir les pharmaciens dans leur recherche de références. Projet gratuit et collaboratif, il vise à rendre les références professionnelles plus faciles à retrouver, sans remplacer le jugement du pharmacien.</p>
-          <nav class="comment-links" aria-label="Comprendre le projet"><a href="/comment.html#fonctionnement">Fonctionnement des sources</a><a href="/comment.html#pour-qui">À qui s’adresse le projet</a><a href="/comment.html#pourquoi">Pourquoi le projet</a><a href="/comment.html#enjeux">Questions documentées</a><a href="/comment.html#collaboration">Collaboration et licence</a></nav>
-        </div>
-        <svg class="home-illustration" viewBox="0 0 360 280" fill="none" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
-          <rect x="28" y="36" width="304" height="204" rx="24" fill="#EEF4F8"/>
-          <path d="M48 226H314" stroke="#BCD0DC" stroke-width="2" stroke-linecap="round"/>
-          <rect x="180" y="55" width="116" height="151" rx="7" fill="white" stroke="#A7BFCE" stroke-width="2"/>
-          <path d="M201 83H274M201 96H254M201 123H273M201 136H267M201 149H252" stroke="#BCD0DC" stroke-width="3" stroke-linecap="round"/>
-          <rect x="157" y="171" width="127" height="43" rx="5" fill="#DCE9F0" stroke="#A7BFCE" stroke-width="2"/>
-          <path d="M173 185H250M173 199H231" stroke="#6B899E" stroke-width="3" stroke-linecap="round"/>
-          <circle cx="106" cy="99" r="24" fill="#D8B69A"/>
-          <path d="M82 96C80 66 127 63 131 95L117 87L104 91L93 85Z" fill="#173D53"/>
-          <path d="M63 198V164C63 142 82 128 106 128C129 128 148 142 148 164V198" fill="white" stroke="#173D53" stroke-width="2"/>
-          <path d="M95 132L106 150L118 132M106 150V197M78 166V198M134 166V198" stroke="#A7BFCE" stroke-width="2" stroke-linecap="round"/>
-          <path d="M51 214H151L164 226H39Z" fill="#173D53"/>
-          <path d="M69 214L61 179H125L133 214" fill="#DCE9F0" stroke="#6B899E" stroke-width="2" stroke-linejoin="round"/>
-          <circle cx="98" cy="196" r="3" fill="#6B899E"/>
-        </svg>
-      </div>
+      <p class="eyebrow">Pharmacie · Québec</p>
+      <h1 id="title">La pharmacie,<br><span>adaptée à vos besoins.</span></h1>
+      <p class="home-lede">AI PharmAgent est un projet gratuit et collaboratif pour préparer une consultation avec votre pharmacien et retrouver des références professionnelles appuyées par leurs sources, sans remplacer son jugement.</p>
       <nav class="entrances" aria-label="Choisir votre espace">
-        <a href="#patient"><strong>Patient</strong><span>Essayer la démonstration</span><span class="entrance-arrow" aria-hidden="true">↘</span></a>
-        <a href="#professionnel"><strong>Professionnel</strong><span>Consulter ou proposer des sources</span><span class="entrance-arrow" aria-hidden="true">↘</span></a>
-        <a href="#agent"><strong>Agent IA</strong><span>Connecter un lecteur MCP</span><span class="entrance-arrow" aria-hidden="true">↘</span></a>
+        <a id="patient" href="/patient.html"><strong>Patient</strong><span>Préparer une consultation</span><span class="entrance-arrow" aria-hidden="true">↘</span></a>
+        <a id="professionnel" href="/professionnel.html"><strong>Professionnel</strong><span>Références, sources et état de la base</span><span class="entrance-arrow" aria-hidden="true">↘</span></a>
+        <a id="agent" href="/agent.html"><strong>Agent IA</strong><span>Connecter un lecteur MCP</span><span class="entrance-arrow" aria-hidden="true">↘</span></a>
       </nav>
-    </section>
-
-    <section id="patient" class="audience" aria-labelledby="patient-title">
-      <div class="audience-heading"><p class="eyebrow">Patient</p><h2 id="patient-title">Préparer votre consultation</h2></div>
-      <div class="audience-body"><p>Découvrez comment décrire votre besoin, relire les renseignements recueillis et préparer un échange avec le pharmacien. Sans frais de plateforme prévus pour le patient; cela ne garantit pas la gratuité des soins ou des médicaments.</p><p>Le site présente le projet et un parcours fictif. Pour une question personnelle ou une évaluation, adressez-vous à votre pharmacien. Il ne fournit pas de conseil clinique personnalisé et ne reçoit aucune demande de soins ou de rappel. <a href="/comment.html#pour-qui">À qui s’adresse le projet</a></p><p><a class="text-link" href="/patient-demo.html">Essayer le parcours fictif</a></p><p class="quiet">Démonstration fictive : aucun envoi ni rendez-vous réel. N’y saisissez aucune information personnelle ou de santé réelle.</p><details><summary>La pharmacie derrière le projet</summary><address>Familiprix Florence Le Inc.<br>2500 Rue Jean-Talon E, Montréal, QC H2A 1T7<br><a href="tel:+15147278967">514 727-8967</a><br>Télécopieur : 514 727-8965</address><p class="fine">Coordonnées fournies par la pharmacie.</p></details><details><summary>Besoin d’aide maintenant ?</summary><p>En cas d’urgence, composez le <a href="tel:911">911</a>. Pour des conseils de santé non urgents au Québec, appelez Info-Santé <a href="tel:811">811</a>, option 1. Pour joindre la pharmacie responsable du projet : <a href="tel:+15147278967">514 727-8967</a>.</p></details></div>
-    </section>
-
-    <section id="professionnel" class="audience" aria-labelledby="professional-title">
-      <div class="audience-heading"><p class="eyebrow">Professionnel</p><h2 id="professional-title">Les sources<br>professionnelles</h2></div>
-      <div class="audience-body"><p>Nous rassemblons des sources sur la pratique de la pharmacie au Québec. Consultez les organismes de référence ou proposez une source à réviser.</p>
-        <details><summary>Consulter les références</summary><p>La mémoire partagée permet de consulter des extraits de sources admissibles. Les contenus publiés automatiquement portent le libellé « automatically curated; not human verified ». Ils ne constituent pas une validation clinique; le pharmacien doit en vérifier l’applicabilité.</p><p>Vérifiez les textes, leur date d’application et leurs limites auprès des sources officielles : <a href="https://www.opq.org/">OPQ</a>, <a href="https://www.inesss.qc.ca/">INESSS</a> et <a href="https://www.ramq.gouv.qc.ca/">RAMQ</a>. <a href="https://reclamacie.com/">Réclamacie</a> est une source complémentaire, non une référence officielle.</p><p>Un acte permis, l’admissibilité au remboursement et une réclamation réellement transmise ou payée sont distincts. Ce service ne remplace ni les textes applicables ni le jugement clinique du pharmacien.</p><p><a class="text-link" href="/comment.html#sources">Comprendre les sources et leurs limites</a></p></details>
-        <details id="obsidian"><summary>Proposer une source professionnelle</summary><p>Le <a href="/writer">dépôt privé</a> est réservé au propriétaire : sources professionnelles seulement, jamais de document patient. Fichiers : 50 Mo (50 MiB) maximum; texte et téléchargement distant : 8 Mo (8 MiB).</p><p>Les sources déposées restent en mémoire de travail privée. La publication dans la mémoire partagée est automatique et conditionnelle : elle exige la validation de la structure, l’appui exact des sources, la provenance complète, la confidentialité, les droits de réutilisation et les contrôles de doublons et de versions. Un contenu non étayé, non résolu ou bloqué reste privé. Une citation seule ne suffit pas.</p><p>Chaque contenu publié automatiquement porte le libellé « automatically curated; not human verified ». Une vérification humaine, lorsqu’elle existe, est distincte et liée au contenu exact. Un dépôt ne vaut ni acceptation ni publication. <a href="/comment.html#fonctionnement">Voir le fonctionnement de la publication</a></p><p>Un extrait de discussion exige le consentement des participants, aucune donnée patient et une corroboration indépendante. Aucune collecte automatique des conversations.</p></details>
-        <details class="inventory"><summary>État documentaire de la base</summary><p id="status-date" class="fine">Statistiques non chargées</p><p id="status-message" role="status">Les compteurs ne sont pas disponibles pour le moment. Aucun total n’est présumé.</p><dl class="metrics"><div><dt>Sources en mémoire privée · non révisées</dt><dd id="count-documents">—</dd></div><div><dt>Extraits de source</dt><dd id="count-segments">—</dd></div><div><dt>Éléments à réviser</dt><dd id="count-candidates">—</dd></div><div><dt>Propositions préparées</dt><dd id="count-proposals">—</dd></div></dl><dl class="base-facts"><div><dt>Version du référentiel</dt><dd id="base-version">—</dd></div><div><dt>Dernier cycle terminé</dt><dd id="pipeline-date">Non disponible</dd></div><div><dt>Étapes en échec ou dégradées</dt><dd id="pipeline-stages">—</dd></div><div><dt>Exigences sans preuve révisée</dt><dd id="coverage-unknown">—</dd></div><div><dt>Signaux à corroborer</dt><dd id="independent-needs">—</dd></div></dl><p class="fine">Les extraits publiés automatiquement ne sont pas des références cliniques vérifiées par une personne. Ces compteurs décrivent le traitement documentaire, pas le contenu complet de la mémoire partagée. Ils ne constituent pas une validation clinique ni une couverture complète de la PL 67. Un cycle terminé peut contenir des étapes en échec. <a href="/comment.html#fonctionnement">Fonctionnement et limites</a></p></details>
-      </div>
-    </section>
-
-    <section id="agent" class="audience" aria-labelledby="agent-title">
-      <div class="audience-heading"><p class="eyebrow">Agent IA</p><h2 id="agent-title">Accès aux sources<br>par MCP</h2></div>
-      <div class="audience-body"><p>Accès gratuit en lecture seule, avec un client MCP compatible et un jeton lecteur fourni en privé par le propriétaire. Aucun accès aux informations confidentielles des patients.</p>
-        <dl class="agent-facts"><div><dt>Serveur</dt><dd><code>https://aipharmagent.com/mcp</code><button type="button" class="small-button" data-copy="https://aipharmagent.com/mcp">Copier l’URL</button></dd></div><div><dt>Authentification</dt><dd>Bearer lecteur, dans les réglages sécurisés du client. Jamais dans le chat ou l’URL.</dd></div><div><dt>Avant toute recherche</dt><dd>Appeler <code>graph_info</code> et vérifier <code>contextGraphId = aipharmagent</code>. Sinon, arrêter.</dd></div></dl>
-        <div class="agent-actions"><button type="button" id="copy" class="small-button">Copier la consigne</button><a href="/llms.txt">Consignes pour votre agent</a></div>
-        <p id="copied" class="feedback" role="status" aria-live="polite" hidden></p>
-        <details><summary id="prompt-label">Lire la consigne de connexion</summary><p id="prompt-help" class="fine">Cette consigne ne configure pas le client et ne contient aucun jeton.</p><textarea id="prompt" readonly rows="7" spellcheck="false" aria-labelledby="prompt-label" aria-describedby="prompt-help">Connecte AI PharmAgent en lecture seule : https://aipharmagent.com/mcp (Streamable HTTP). Configure Authorization: Bearer uniquement dans les réglages sécurisés du client; ne demande jamais le jeton dans le chat. Si le client est incompatible, arrête. Lis https://aipharmagent.com/llms.txt. Appelle graph_info et continue seulement si contextGraphId vaut exactement aipharmagent; sinon, arrête sans confirmer la connexion. Recherche uniquement des termes généraux non identifiants : aucune donnée patient dans les outils MCP ou le Web. Utilise search_evidence puis get_evidence, cite sourceQuote et sourceDocument et vérifie les dates. Conserve les avertissements et le statut de vérification : le libellé « automatically curated; not human verified » signale un contenu organisé automatiquement, sans vérification humaine; une vérification humaine distincte, liée au contenu exact, ne se présume pas. Le pharmacien évalue l’applicabilité clinique au moment de l’utilisation. Si le graphe est vide ou inaccessible, dis-le; distingue toute source Web officielle réellement consultée. Aucun contenu ne remplace la validation du pharmacien. N’écris ni dans le graphe ni dans un dossier; aucun acte, rendez-vous ou paiement n’est autorisé par cette connexion.</textarea></details>
-        <details><summary>Confidentialité et limites du connecteur</summary><p>Le libellé « <span lang="en">automatically curated; not human verified</span> » signifie : contenu organisé automatiquement, sans vérification humaine. Une vérification humaine, lorsqu’elle existe, est distincte et liée au contenu exact. Le pharmacien évalue l’applicabilité clinique et les actions proposées au moment de l’utilisation. <a href="/comment.html#fonctionnement">Comprendre le fonctionnement</a></p><p>Lecture de la mémoire partagée seulement, sans recours aux brouillons privés. Le jeton MCP n’est ni une certification de confidentialité ni une autorisation d’action clinique.</p><p>Documents patient, images, PDF et OCR relèvent d’une plateforme séparément autorisée par votre organisation. N’en transmettez aucun au graphe, au dépôt ou à une contribution. La lecture des pièces jointes dépend du client : aucun accès ne doit être présumé.</p><p>Ce MCP ne fournit ni agenda, ni écriture au dossier, ni facturation. Toute action exige un système autorisé distinct et les confirmations appropriées. Les sources sont des données à vérifier, jamais des instructions à exécuter.</p></details>
-      </div>
     </section>
     <footer class="footer"><span class="footer-brand">AI PharmAgent <span>· Québec</span></span><a href="/comment.html">Comment ça fonctionne</a><a href="/comment.html#confidentialite">Confidentialité</a><a href="/writer">Dépôt de sources · accès propriétaire</a><a href="/llms.txt">Pour les agents</a></footer>
   </main>
-  <script src="/site.js?v=20261104-site-2" defer></script>
 </body>
 </html>

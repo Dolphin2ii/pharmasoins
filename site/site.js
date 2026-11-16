@@ -14,7 +14,8 @@ async function copy(text, source) {
   note.hidden = false;
 }
 
-document.getElementById('copy').addEventListener('click', () => {
+const copyButton = document.getElementById('copy');
+if (copyButton) copyButton.addEventListener('click', () => {
   const prompt = document.getElementById('prompt');
   copy(prompt.value, prompt);
 });
@@ -71,4 +72,5 @@ async function loadStatus() {
   }
 }
 
-loadStatus();
+// The status block lives on professionnel.html only; other pages load this script for copy only.
+if (document.getElementById('status-message')) loadStatus();

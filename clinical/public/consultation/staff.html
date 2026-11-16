@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pharmacien — consultations fictives</title>
+  <link rel="stylesheet" href="/consultation/assets/consultation.css">
+</head>
+<body>
+  <a class="skip" href="#main">Aller au contenu</a>
+  <header class="page-head">
+    <h1 id="page-title">Pharmacien — consultations fictives</h1>
+    <div class="row">
+      <label for="language" id="language-label">Langue</label>
+      <select id="language"></select>
+      <span class="badge hidden" id="badge" aria-live="polite">0</span>
+      <span class="visually-hidden" id="badge-label"></span>
+    </div>
+  </header>
+  <p class="banner" id="banner" role="note"></p>
+  <p class="muted small" id="translation-note"></p>
+  <main id="main">
+    <section class="panel" id="login-panel" aria-labelledby="login-title">
+      <h2 id="login-title"></h2>
+      <p class="muted" id="login-note"></p>
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="username" id="username-label"></label>
+          <input id="username" name="username" type="text" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label for="password" id="password-label"></label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="row"><button type="submit" id="login-submit"></button></div>
+        <p class="status" id="login-message" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section id="workspace" class="hidden" aria-labelledby="page-title">
+      <nav class="app-nav" aria-label="Navigation">
+        <button type="button" id="refresh"></button>
+        <button type="button" class="secondary" id="logout"></button>
+      </nav>
+      <p class="status" id="queue-message" role="status" aria-live="polite"></p>
+      <section class="panel" id="queue-panel" aria-labelledby="queue-title">
+        <h2 id="queue-title"></h2>
+        <div class="tabs" id="queue-tabs"></div>
+        <ul class="list" id="queue-list"></ul>
+        <p class="muted" id="queue-empty"></p>
+      </section>
+
+      <section class="panel hidden" id="case-panel" aria-labelledby="case-title">
+        <h2 id="case-title"></h2>
+        <p class="status" id="case-message" role="status" aria-live="polite"></p>
+
+        <fieldset>
+          <legend id="private-legend"></legend>
+          <p class="muted small" id="private-warn"></p>
+          <dl class="summary-list" id="private-layer"></dl>
+        </fieldset>
+
+        <fieldset>
+          <legend id="consult-legend"></legend>
+          <dl class="summary-list" id="consult-layer"></dl>
+        </fieldset>
+
+        <section id="summary-panel" aria-labelledby="summary-title">
+          <h3 id="summary-title"></h3>
+          <p class="muted small" id="summary-warn"></p>
+          <div id="summary-body"></div>
+        </section>
+
+        <section id="transcript-panel" aria-labelledby="transcript-title">
+          <h3 id="transcript-title"></h3>
+          <ol class="transcript" id="transcript"></ol>
+          <p class="muted" id="transcript-empty"></p>
+        </section>
+
+        <section id="notes-panel" aria-labelledby="notes-title">
+          <h3 id="notes-title"></h3>
+          <ul class="list" id="notes"></ul>
+          <form id="note-form">
+            <div class="field">
+              <label for="note-body" id="note-label"></label>
+              <textarea id="note-body" maxlength="4000"></textarea>
+            </div>
+            <div class="row"><button type="button" class="secondary" id="add-note"></button></div>
+            <p class="status" id="note-message" role="status" aria-live="polite"></p>
+          </form>
+        </section>
+
+        <section id="complete-panel" aria-labelledby="complete-title">
+          <h3 id="complete-title"></h3>
+          <div class="field">
+            <label for="complete-note" id="complete-note-label"></label>
+            <textarea id="complete-note" maxlength="4000"></textarea>
+          </div>
+          <div class="row">
+            <label><input type="checkbox" id="follow-up"> <span id="follow-up-label"></span></label>
+          </div>
+          <div class="row"><button type="button" id="complete-button"></button></div>
+          <p class="status" id="complete-message" role="status" aria-live="polite"></p>
+        </section>
+      </section>
+    </section>
+  </main>
+  <script type="module" src="/consultation/assets/staff.js"></script>
+</body>
+</html>

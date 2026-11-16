@@ -8,6 +8,11 @@ process.umask(0o077);
 import { CollecteStore } from './collecte-store.mjs';
 import { createCollecteService } from './collecte.mjs';
 import { createCollecteApp } from './collecte-http.mjs';
+// Additive: the consultation module mounts on the same app/unit and opens its own connection to
+// the same SQLite file. It never changes the /collecte/ routes.
+import { ConsultationStore } from './consultation/store.mjs';
+import { createConsultationService } from './consultation/service.mjs';
+import { mountConsultation } from './consultation/http.mjs';
 
 const PORT = Number(process.env.AIPHARM_COLLECTE_PORT || 27134);
 const HOST = process.env.AIPHARM_COLLECTE_HOST || '172.18.0.1';
@@ -35,6 +40,8 @@ const store = new CollecteStore(DB);
 const service = createCollecteService({
   pharmacyId: PHARMACY_ID, name: PHARMACY_NAME, displayBaseUrl: BASE_URL, store,
 });
+const consultationStore = new ConsultationStore(DB);
+const consultationService = createConsultationService({ store: consultationStore });
 const app = createCollecteApp({
   services: { [PHARMACY_ID]: service },
   staffAccounts: { [STAFF_USER]: { pharmacyId: PHARMACY_ID, hash: STAFF_HASH } },
@@ -46,6 +53,12 @@ const app = createCollecteApp({
   // AIPHARM_COLLECTE_INSECURE_COOKIE is a loopback-test escape only; never set it in deployment.
 });
 
+mountConsultation(app, {
+  store: consultationStore, service: consultationService,
+  staffAccounts: { [STAFF_USER]: { pharmacyId: PHARMACY_ID, hash: STAFF_HASH } },
+  sessionKey, origin: ORIGIN, secureCookies: process.env.AIPHARM_COLLECTE_INSECURE_COOKIE !== '1',
+});
+
 const server = app.listen(PORT, HOST, () => {
   console.log(`aipharmagent collecte test service ${HOST}:${PORT} pharmacy ${PHARMACY_ID}`);
 });
@@ -53,6 +66,7 @@ const server = app.listen(PORT, HOST, () => {
 function shutdown() {
   server.close(() => {
     try { store.close(); } catch { /* already closed */ }
+    try { consultationStore.close(); } catch { /* already closed */ }
     process.exit(0);
   });
 }

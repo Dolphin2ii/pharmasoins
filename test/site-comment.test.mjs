@@ -5,6 +5,9 @@ import assert from 'node:assert/strict';
 const site = new URL('../site/', import.meta.url);
 const page = await readFile(new URL('comment.html', site), 'utf8');
 const home = await readFile(new URL('index.html', site), 'utf8');
+const patient = await readFile(new URL('patient.html', site), 'utf8');
+const professional = await readFile(new URL('professionnel.html', site), 'utf8');
+const agent = await readFile(new URL('agent.html', site), 'utf8');
 const styles = await readFile(new URL('styles.css', site), 'utf8');
 const llms = await readFile(new URL('llms.txt', site), 'utf8');
 const license = await readFile(new URL('../LICENSE', import.meta.url), 'utf8');
@@ -28,46 +31,60 @@ test('page d’explication : langue, titre, canonique et structure', () => {
   for (const [, target] of page.matchAll(/href="#([^"]+)"/g)) assert.ok(pageIds.includes(target), `unresolved #${target}`);
 });
 
-test('accueil : liens d’explication et cibles internes valides', () => {
+test('accueil : entrées d’audience et liens d’explication résolus', () => {
   const pageIds = ids(page);
   const homeIds = ids(home);
-  for (const [, target] of home.matchAll(/href="\/comment\.html#([^"]+)"/g)) assert.ok(pageIds.includes(target), `unresolved /comment.html#${target}`);
+  const professionalIds = ids(professional);
+  const audience = { 'patient.html': patient, 'professionnel.html': professional, 'agent.html': agent };
+  // Every /comment.html#fragment on any public page resolves to an explanation section.
+  for (const html of [home, patient, professional, agent]) {
+    for (const [, target] of html.matchAll(/href="\/comment\.html#([^"]+)"/g)) assert.ok(pageIds.includes(target), `unresolved /comment.html#${target}`);
+  }
+  // The landing page keeps only the three choice anchors, so /#patient, /#professionnel and /#agent still resolve.
   for (const [, target] of page.matchAll(/href="\/#([^"]+)"/g)) assert.ok(homeIds.includes(target), `unresolved /#${target}`);
+  // A fragment into an audience page resolves on that page.
+  for (const [, name, target] of page.matchAll(/href="\/([a-z]+\.html)#([^"]+)"/g)) {
+    assert.ok(audience[name] && ids(audience[name]).includes(target), `unresolved /${name}#${target}`);
+  }
   assert.match(home, /<a href="\/comment\.html">Comment ça fonctionne<\/a>/);
-  assert.match(home, /href="\/comment\.html#fonctionnement"/);
-  assert.match(home, /href="\/comment\.html#pour-qui"/);
-  assert.match(home, /href="\/comment\.html#pourquoi"/);
-  assert.match(home, /href="\/comment\.html#enjeux"/);
-  assert.match(home, /href="\/comment\.html#collaboration"/);
-  for (const id of ['patient', 'professionnel', 'agent', 'obsidian']) assert.ok(homeIds.includes(id), `missing home #${id}`);
-  assert.match(home, /https:\/\/aipharmagent\.com\/mcp/);
-  assert.match(home, /contextGraphId vaut exactement aipharmagent/);
+  // The five explanation links left the landing page; their sections all remain, and the audience pages carry the live ones.
+  for (const id of ['fonctionnement', 'pour-qui', 'pourquoi', 'enjeux', 'collaboration']) assert.ok(pageIds.includes(id), `missing /comment.html#${id}`);
+  assert.match(professional, /href="\/comment\.html#fonctionnement"/);
+  assert.match(patient, /href="\/comment\.html#pour-qui"/);
+  for (const id of ['patient', 'professionnel', 'agent']) assert.ok(homeIds.includes(id), `missing home #${id}`);
+  assert.ok(professionalIds.includes('obsidian'), 'missing professionnel #obsidian');
+  assert.match(agent, /https:\/\/aipharmagent\.com\/mcp/);
+  assert.match(agent, /contextGraphId vaut exactement aipharmagent/);
   assert.match(home, /href="\/writer"/);
-  assert.match(home, /Démonstration fictive/);
+  assert.match(patient, /Démonstration fictive/);
 });
 
 test('statut automatique, vérification humaine et évaluation du pharmacien', () => {
-  for (const [name, html] of [['accueil', home], ['explication', page]]) {
+  // The labelling and limit wording moved from the one-page landing to the agent and professional pages.
+  for (const [name, html] of [['explanation', page], ['agent', agent]]) {
     assert.match(html, /automatically curated; not human verified/, name);
     assert.match(html, /organisé automatiquement, sans vérification humaine/, name);
     assert.match(html, /vérification humaine[^<]{0,80}distincte/, name);
     assert.match(html, /pharmacien[^<]{0,120}applicabilité/, name);
   }
-  assert.doesNotMatch(home, /mémoire clinique partagée est encore vide/);
-  assert.doesNotMatch(home, /Aucune référence clinique révisée n’y est accessible/);
-  assert.doesNotMatch(home, /Seule une approbation humaine nominative/);
-  assert.match(home, /publication dans la mémoire partagée est automatique et conditionnelle/);
+  assert.match(professional, /automatically curated; not human verified/);
+  assert.match(professional, /vérification humaine[^<]{0,80}distincte/);
+  assert.match(professional, /pharmacien[^<]{0,120}applicabilité/);
+  for (const html of [home, patient, professional, agent]) {
+    assert.doesNotMatch(html, /mémoire clinique partagée est encore vide/);
+    assert.doesNotMatch(html, /Aucune référence clinique révisée n’y est accessible/);
+    assert.doesNotMatch(html, /Seule une approbation humaine nominative/);
+  }
+  assert.match(professional, /publication dans la mémoire partagée est automatique et conditionnelle/);
 });
 
 test('mémoire privée, mémoire partagée et absence de brouillons', () => {
-  for (const html of [home, page]) {
-    assert.match(html, /mémoire de travail privée/);
-    assert.match(html, /mémoire partagée/);
-    assert.match(html, /brouillons privés/);
-  }
-  assert.match(home, /aucune donnée patient dans les outils MCP ou le Web/);
-  assert.match(home, /<textarea id="prompt" readonly/);
-  assert.match(home, /ni agenda, ni écriture au dossier, ni facturation/);
+  assert.match(professional, /mémoire de travail privée/);
+  for (const html of [agent, page, professional]) assert.match(html, /mémoire partagée/);
+  for (const html of [agent, page]) assert.match(html, /brouillons privés/);
+  assert.match(agent, /aucune donnée patient dans les outils MCP ou le Web/);
+  assert.match(agent, /<textarea id="prompt" readonly/);
+  assert.match(agent, /ni agenda, ni écriture au dossier, ni facturation/);
   assert.match(page, /sans données patient/);
   assert.match(page, /ne reçoit pas de demande de soins ou de rappel/);
   assert.match(page, /ne transmet aucune réclamation/);
@@ -146,6 +163,6 @@ test('page sans script, formulaire ni ressource tierce', () => {
   assert.doesNotMatch(page, /<form|<input|<textarea|<select/i);
   assert.doesNotMatch(page, /patient-demo\.html|\.zip|releases/i);
   assert.doesNotMatch(page, /@import|fonts\.googleapis|cdn\./i);
-  assert.match(page, /<link rel="stylesheet" href="\/styles\.css\?v=20261104-comment-1">/);
+  assert.match(page, /<link rel="stylesheet" href="\/styles\.css\?v=20261115-split-1">/);
   assert.match(styles, /\.comment \.comment-intro/);
 });

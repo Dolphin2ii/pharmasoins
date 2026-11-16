@@ -189,7 +189,8 @@ export class CollecteStore {
         if (!/duplicate column/i.test(String(error?.message || ''))) throw error;
       }
     }
-    this.db.exec('PRAGMA user_version = 3');
+    // Monotonic: the consultation module raises this to 4 in the same file; never downgrade it.
+    if (Number(this.db.prepare('PRAGMA user_version').get().user_version) < 3) this.db.exec('PRAGMA user_version = 3');
     if (filename !== ':memory:') {
       fs.chmodSync(filename, 0o600);
     }
