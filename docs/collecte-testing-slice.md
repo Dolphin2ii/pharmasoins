@@ -509,6 +509,173 @@ Cloudflare tunnel, so HSTS is omitted site-wide (pre-existing, not introduced he
 location emits a duplicate `Cache-Control`/`Referrer-Policy` because the app also sets them; the bare
 `/collecte` 308 resolves through the origin scheme to `http://`, which the edge upgrades.
 
+## Deployment record — 2026-11-15 (consultation slice, in-place extension)
+
+Extended the existing deployment **in place** (same unit, same service user, same env, same SQLite
+file, same deployment id). Local commit `4bb38b961962035486c9bdc4c8a4d35c30e19d49`, approved and
+reviewed; not pushed. **The module remains synthetic-only and the assistant remains unconfigured**
+(`assistant:"unconfigured"`, no `DEEPSEEK_API_KEY`, no outbound request). No new unit, user, secret or
+env key was added, and no MCP, curator, ingest, check, timer or Réclamacie component was touched.
+
+| Item | Value |
+| --- | --- |
+| Deployment id (reused, same three markers) | `ecf043e8-5400-4481-986f-399eb3298e77` |
+| Backup dir (mode 700) | `/root/.config/aipharmagent/collecte-20261116T004537Z` |
+| Backup contents | `deployment-id`, `6.conf.original` (byte-identical `cp -a` from the previous backup), `6.conf.before` (live pre-change), `6.conf.deployed`, `runtime-before/` (`cp -a` of `/opt/aipharmagent-collecte`), `collecte-test.sqlite` + `-wal` + `-shm`, `manifest.json` (0600), `rollback-dry-run.json`, `SHA256SUMS` (0600, 3681 files) |
+| Runtime | `/opt/aipharmagent-collecte`, `root:root`, files 644, dirs 755, still symlink-free, `node_modules` untouched |
+| Manifest | regenerated with the documented generator, same deployment id; **3685 runtime files** (was 3671; +14 = the new module) |
+| Unit / env hashes | `unitSha256 0c8bc81e49773eba866bd1f0d5103bfaa9cf17c8049d9be68e4a691f33b3d9b5`, `envSha256 c7f4b496f7096c9cd046155c4d6ff236abb0cad597a542c2b68fc8149692b65b` (unchanged) |
+| nginx | `proxy_host/6.conf`: `6.conf.before` `6b1ccf2b866f9d8a9cbc50e7b9becfebb54e7c5849d047af7f12ef8f7b3ce38e` → `6.conf.deployed` `0934515972b4ae3b368e84f8be7b38bbc69c07d291745254fabc581c25a7cfe4` (`6.conf.original` still `06818b397502464042180ce45e1e15bfba2cf1acfe8307e07329db3d912d9074`) |
+
+Installed runtime files (verified `sha256sum` equal to the repo files; nothing else copied):
+
+```
+5133def049d0bfd7965863d9016eb4863e06bf692828deaab904cdd5b16167fb  clinical/collecte-server.mjs
+47c5e4662eb235f1f46fab1081dc23e73a9c9f837587561c8417b86bbb1671f9  clinical/collecte-store.mjs
+e5896526f6e3769be50ca7931969b234f7b82434dad72b7a09942b7919c42ad2  clinical/consultation/assistant-instructions.md
+b2f86537bd199c99a0b284d43ce9f5b48e5c8916518c93096e3a949263172d6d  clinical/consultation/assistant.mjs
+1457eeb39532bb9aa9156426007642b84cec2d4f45e8a709fef5b3c6fcfbd757  clinical/consultation/http.mjs
+3d8541a747b109c2ed89d4c4fb9474c6f4f59623e9e3f2178263627d7b708f4d  clinical/consultation/i18n.mjs
+1f48113e3c82bdb3255bfe0fec98c5fb4d36a94dac13ad282ed962051c6d0709  clinical/consultation/privacy.mjs
+31b3b64ec7e02fc87e9d0907c007425a522c23f341cd8cf0fd661fbe255b8937  clinical/consultation/schema.mjs
+9548753c3ab27fe7f37f9497e4197e67e49bc8ae4cff3eeb6751a5ac41d52be4  clinical/consultation/service.mjs
+892834d03ed3e643dc90fe6e85a83fc19e833b5adb142da83d9921a05b2437f7  clinical/consultation/store.mjs
+5c3d5f959c7b3be594760781848bdbd23a474fc291aab1de5ceb5ffa4d67752b  clinical/public/consultation/consultation.css
+49d505f55fc17674ad0f9a5494f0ac52f5a53fbeb5ad8055cebdd11de580f1d0  clinical/public/consultation/native-refusal.html
+3e3515fcdb3aa583e7996f11887cb323d74ee167964b6f585336c485a62086ef  clinical/public/consultation/patient.html
+586c8cb5a14b2983b9b9f92c4e65335c870dda511462b83171d926feedc02192  clinical/public/consultation/patient.js
+11bd8753f020106bd60b7b5b864e30bbd2d49070d6ea4d8da3636bf599960639  clinical/public/consultation/staff.html
+dc898553fdfc1651e9b5a24030051ca08e2c25eb24e667b60da30074bfc1b892  clinical/public/consultation/staff.js
+```
+
+`clinical/collecte-store.mjs` differs from the previously deployed copy in one hunk only: the
+`user_version` write is now conditional, so the collecte store can no longer downgrade 4 to 3.
+
+Webroot `/root/npm/data/aipharmagent.com` (644 `root:root`, only these eight written; `patient-demo.*`
+and `llms.txt` untouched): `index.html b95e7ca571c80e03b0a5bc1b3678eda2a276ef6c9a0919c21e490bd7f1a267e4`,
+`patient.html 1377d3a5ba6943d5c04c6c4bcb10da817141e8373c697cea8870a743a3fb69d2`,
+`professionnel.html 31571e69cfb3a9370701590d07133e2aab60292b2b5931b2cd634aff2f1ca55e`,
+`agent.html 8aad671a04b3662ed99e77f22f3416c69d5e63218a3a553f4af02e444e99fac1`,
+`styles.css b1b5ee55fcd6189c2f9e287fb8a1d6d727c44f13642486337ec326b75bf00599`,
+`site.js a42d189b91f11697d47400f5a9a2733f2aa1f67f0dcb8009d8d0753d36209ffd`,
+`comment.html 301e1284b4e08a09f5cfa8d9d01154df1374937d9c1db44f766b5fb84cd7632a`,
+`writer.html 91c1e9bcd0b50c41d66e58de2c14258edeb83a177a36b59498201887015484c2`.
+
+### nginx change (surgical, `proxy_host/6.conf`)
+
+Added after the existing `location /collecte/ { … }` block, same header/blank-line style:
+
+```nginx
+  # AI PharmAgent consultation synthetic module (targeted locations only)
+  location = /consultation {
+    return 308 /consultation/;
+  }
+  location /consultation/ {
+    client_max_body_size 64k;
+    proxy_pass http://172.18.0.1:27134;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 60s;
+    proxy_buffering off;
+    add_header Strict-Transport-Security $hsts_header always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Cache-Control "no-store" always;
+  }
+```
+
+One line changed in `location / { … }`: `try_files $uri $uri/ =404;` →
+`try_files $uri $uri.html $uri/ =404;`. Nothing else in the file changed. `docker exec npm-app-1
+nginx -t` passed before and after the reload.
+
+### Migration and restart
+
+`user_version` **3 → 4** (the service migrated on boot; no hand-written DB write). All eight collecte
+tables still exist and every row count is unchanged (all `0` before and after);
+10 consultation/reference tables added: `consultations`, `consultation_messages`,
+`consultation_notes`, `consultation_save_operations`, `consultation_staff_revocations`,
+`notifications`, `patient_accounts`, `patient_reset_tokens`, `patient_sessions`, `pharmacies`
+(3 seeded fictional pharmacies).
+
+Restart: `MainPID` `534758` → `885154`, `active`/`running`, `NRestarts=0`, journal shows the normal
+start line plus only the known `node:sqlite` ExperimentalWarning — no error. Nothing else restarted:
+`aipharmagent-mcp` `MainPID` `996444` unchanged (before and after), the three `aipharmagent-*` timers
+unchanged, `/mcp` still `401` without a token.
+
+### Smoke
+
+Loopback `http://172.18.0.1:27134` (before nginx): `/consultation/` 200, `/consultation/api/status`
+200 with `"assistant":"unconfigured"`, `/collecte/` 200, `/collecte/api/status` 200 with no
+`assistant` key.
+
+HTTPS (`https://aipharmagent.com`), status and body sha256:
+
+| URL | Status | Body sha256 |
+| --- | --- | --- |
+| `/` | 200 | `b95e7ca571c80e03b0a5bc1b3678eda2a276ef6c9a0919c21e490bd7f1a267e4` |
+| `/patient`, `/patient.html` | 200 | `1377d3a5ba6943d5c04c6c4bcb10da817141e8373c697cea8870a743a3fb69d2` |
+| `/professionnel` | 200 | `31571e69cfb3a9370701590d07133e2aab60292b2b5931b2cd634aff2f1ca55e` |
+| `/agent` | 200 | `8aad671a04b3662ed99e77f22f3416c69d5e63218a3a553f4af02e444e99fac1` |
+| `/comment`, `/comment.html` | 200 | `301e1284b4e08a09f5cfa8d9d01154df1374937d9c1db44f766b5fb84cd7632a` |
+| `/writer` | 200 | `91c1e9bcd0b50c41d66e58de2c14258edeb83a177a36b59498201887015484c2` |
+| `/status` | 200 | `d91ca8cbbfd4013bf13b34b653169057728c891718e622130ecb2ed199a5dcf8` |
+| `/health` | 200 | `2b013236d27ca680dde6725d7fc98975520ad66e40bdffd768349b5dbf407aaa` |
+| `/llms.txt` | 200 | `11ceb98ffbdf7e6a6351a1dc0090e08e05bb7a9b21d0167f47930bb2720e3925` |
+| `/consultation` | 308 → `/consultation/` | — |
+| `/consultation/` | 200 | `3e3515fcdb3aa583e7996f11887cb323d74ee167964b6f585336c485a62086ef` |
+| `/consultation/api/status` | 200 | `0e2f963a311cc4b4931ac933e4dc2e80eb45afb470c82ac2a9ca4275c1b1c93f` |
+| `/consultation/api/session` (unauth) | 401 | `{"ok":false,"code":"unauthenticated"}` |
+| `/consultation/api/consultations` (unauth) | 401 | `{"ok":false,"code":"unauthenticated"}` |
+| `/collecte/` | 200 | `29cbbd53d8c643de44ca04f30c0c8207fd4571d6be74d932bd6990f9969c01d2` |
+| `/collecte/api/status` | 200 | `dfa98bf60bc08b7cba6e0ba86237ee87bb9d1e76b63d9c31be7a3777c63c1d11` |
+| `/collecte/api/session` (unauth) | 401 | `{"ok":false,"code":"unauthenticated"}` |
+| POST `/collecte/native-refusal` (no query) | 200 | static "JavaScript requis" page, no echo/redirect |
+| GET `/collecte/native-refusal` | 405 | — |
+
+The authored home now carries the three audience links `/patient.html`, `/professionnel.html`,
+`/agent.html` and no longer contains `status-message`, `count-documents` or `pipeline-stages`. The
+same body hashes are returned by the `.html` and extensionless forms, so `/patient`, `/professionnel`,
+`/agent`, `/comment` and their `.html` variants serve identical bytes.
+
+### Rollback dry run
+
+`node deploy/collecte-rollback.mjs --deployment-id ecf043e8-… --backup-dir <new dir>` exits **0** and
+prints a full plan (verbatim copy in `<backup>/rollback-dry-run.json`):
+
+```json
+{
+  "deploymentId": "ecf043e8-5400-4481-986f-399eb3298e77",
+  "service": "aipharmagent-collecte.service",
+  "restoreNginx": {
+    "from": "/root/.config/aipharmagent/collecte-20261116T004537Z/6.conf.original",
+    "to": "/root/npm/data/nginx/proxy_host/6.conf",
+    "deployedCopy": "/root/.config/aipharmagent/collecte-20261116T004537Z/6.conf.deployed"
+  },
+  "removeFiles": [ … 3689 entries: unit, env, 2 markers, 3685 runtime files … ],
+  "removeDirs": [ … 568 entries, deepest first … ],
+  "preserve": [ "/var/lib/aipharmagent-collecte" ]
+}
+```
+
+Nothing was rolled back. The previous backup dir was left untouched.
+
+Observed nits, not fixed here (unchanged in kind): `$hsts_header` still keys on `$scheme`, which is
+`http` behind the Cloudflare tunnel, so HSTS is omitted site-wide (pre-existing); the `/consultation/`
+location repeats the server-level headers because it defines its own, and the app also sets
+`Cache-Control`/`Referrer-Policy`, so those arrive twice; bare `/consultation` 308s to `http://`
+through the origin scheme and the edge upgrades it; one `/comment` request failed with a transient
+connection reset and three immediate retries returned 200.
+
+Recorded honestly: the read-only `node:sqlite` probe of the *backup copy* rewrote that copy's
+`collecte-test.sqlite-shm` WAL index (scratch file only). `collecte-test.sqlite`
+(`f1c1d714b195aa1795c50ed2db1795613d868a07340cbf0b1a563384fdfebdcf`) and
+`collecte-test.sqlite-wal` (`edfaf216b7937180fd49650f94abc819acb891c86295ee16a9f875fe4a7cfff4`) still
+match the pre-probe ledger; `SHA256SUMS` was regenerated for the current backup contents.
+
 ## Not established
 
 - No Cloudflare edge behavior beyond the smoke above, real phone camera scan, or real tablet hardware test.
