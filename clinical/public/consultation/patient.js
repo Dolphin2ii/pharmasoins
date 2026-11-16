@@ -26,6 +26,15 @@ let messages = [];
 let assistantComplete = false;
 let assistantFlags = [];
 let assistantHuman = false;
+let slots = [];
+let booking = null;
+let heldBlockId = null;
+let holdDeadline = 0;
+let holdClock = null;
+let unread = 0;
+let lastNotificationId = 0;
+let notificationsReady = false;
+let poller = null;
 
 const c = () => CATALOG[lang];
 const randomId = () => `${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
@@ -84,13 +93,21 @@ function applyLanguage() {
   text('submitted-note', c().draft.submittedNote);
   text('print-link', c().draft.print);
   text('new-again', c().draft.another);
+  text('calendar-title', c().calendar.title);
+  text('calendar-note', c().calendar.note);
+  text('calendar-refresh', c().calendar.refresh);
+  text('booking-cancel', c().calendar.cancelBooking);
+  text('notify-enable', c().calendar.notifyEnable);
+  text('patient-badge-label', c().calendar.unread);
+  setState('notify-state', notifyMessage());
   const select = byId('language');
   if (select) select.value = lang;
   if (consultation) {
     renderList();
     renderFields();
     renderTranscript();
-    if (consultation.status === 'submitted' || consultation.status === 'completed') renderSubmitted();
+    renderCalendar();
+    if (['submitted', 'booked', 'completed', 'cancelled'].includes(consultation.status)) renderSubmitted();
   }
 }
 
@@ -135,15 +152,33 @@ async function enterApp(session) {
   applyLanguage();
   show('auth-panel', false);
   show('app', true);
+  startPolling();
   await loadList();
+  await loadNotifications();
 }
 
 function leaveApp() {
   csrf = '';
   account = null;
   consultation = null;
+  booking = null;
+  slots = [];
+  if (poller) clearInterval(poller);
+  poller = null;
+  if (holdClock) clearInterval(holdClock);
+  holdClock = null;
   show('app', false);
   show('auth-panel', true);
+}
+
+// Polls the badge and the booking while the page is open. This is the only delivery mechanism:
+// there is no service worker or push server, and the copy says so.
+function startPolling() {
+  if (poller) clearInterval(poller);
+  poller = setInterval(() => {
+    void loadNotifications();
+    if (consultation && (consultation.status === 'submitted' || consultation.status === 'booked')) void loadCalendar();
+  }, 20000);
 }
 
 async function loadList() {
@@ -299,7 +334,7 @@ function gather() {
 }
 
 function scheduleSave() {
-  if (!consultation || consultation.status === 'submitted' || consultation.status === 'completed') return;
+  if (!consultation || ['submitted', 'booked', 'completed', 'cancelled'].includes(consultation.status)) return;
   clearTimeout(saveTimer);
   saveOperation = randomId();
   saveTimer = setTimeout(() => { void save(); }, 800);
@@ -366,8 +401,10 @@ async function openConsultation(id) {
   saveOperation = null;
   setState('save-state', '');
   setState('submit-message', '');
-  if (consultation.status === 'submitted' || consultation.status === 'completed') {
+  setState('calendar-message', '');
+  if (['submitted', 'booked', 'completed', 'cancelled'].includes(consultation.status)) {
     renderSubmitted();
+    if (consultation.status === 'submitted' || consultation.status === 'booked') void loadCalendar();
     return;
   }
   renderFields();
@@ -382,6 +419,7 @@ function renderSubmitted() {
   const link = byId('print-link');
   link.href = `/consultation/print/${consultation.id}`;
   text('submitted-title', `${c().draft.submittedTitle} — ${c().list[consultation.status] ?? consultation.status}`);
+  show('calendar-panel', consultation.status === 'submitted' || consultation.status === 'booked');
 }
 
 async function loadPharmacies() {
@@ -466,6 +504,206 @@ async function submit() {
   consultation.status = result.status;
   setState('submit-message', '');
   renderSubmitted();
+  void loadCalendar();
+}
+
+// ---- callback calendar ----
+// The page formats its own labels from the epoch values; the server only decides what is bookable.
+function windowLabel(block) {
+  const zone = 'America/Toronto';
+  const date = new Intl.DateTimeFormat(lang, { timeZone: zone, dateStyle: 'medium' }).format(new Date(block.startsAt));
+  const time = (ms) => new Intl.DateTimeFormat(lang, { timeZone: zone, timeStyle: 'short' }).format(new Date(ms));
+  return `${date} ${time(block.startsAt)}–${time(block.endsAt)}`;
+}
+
+function calendarError(code) {
+  const map = {
+    'slot-taken': c().calendar.slotTaken,
+    'slot-exists': c().calendar.slotExists,
+    'slot-invalid': c().calendar.slotInvalid,
+    'slot-not-found': c().calendar.slotNotFound,
+    'not-bookable': c().calendar.notBookable,
+    'hold-expired': c().calendar.holdExpired,
+    'busy': c().calendar.busy,
+  };
+  return map[code] ?? c().calendar.loadError;
+}
+
+function notifySupported() {
+  return typeof window !== 'undefined' && 'Notification' in window;
+}
+
+function notifyMessage() {
+  if (!notifySupported()) return c().calendar.notifyUnsupported;
+  if (Notification.permission === 'granted') return `${c().calendar.notifyGranted} ${c().calendar.notifyOpenOnly}`;
+  if (Notification.permission === 'denied') return `${c().calendar.notifyDenied} ${c().calendar.notifyOpenOnly}`;
+  return c().calendar.notifyOpenOnly;
+}
+
+function maybeNotify(entry) {
+  if (!notifySupported() || Notification.permission !== 'granted') return;
+  try {
+    const window_ = entry.payload?.to ?? entry.payload;
+    const body = entry.kind === 'booking-moved' && entry.payload?.to
+      ? `${c().calendar.moved} ${windowLabel(entry.payload.to)}`
+      : (window_ && Number.isFinite(window_.startsAt)
+        ? `${c().calendar.bookingWindow}: ${windowLabel(window_)}`
+        : c().calendar.notifyNew);
+    // Page-open only: no service worker, no push server, so this cannot reach a closed tab.
+    new Notification(c().calendar.title, { body, tag: `consultation-${entry.id}` });
+  } catch {
+    // A blocked notification must never break the in-app badge.
+  }
+}
+
+async function loadNotifications() {
+  const result = await api('/api/calendar/patient/notifications');
+  if (!result.ok) return;
+  unread = result.count;
+  const badge = byId('patient-badge');
+  badge.textContent = String(unread);
+  show('patient-badge', unread > 0);
+  const list = result.notifications ?? [];
+  const fresh = list.filter((entry) => entry.id > lastNotificationId).reverse();
+  if (list.length) lastNotificationId = Math.max(lastNotificationId, list[0].id);
+  // Only rows that appear while this tab is open raise a browser notification.
+  if (notificationsReady) for (const entry of fresh) maybeNotify(entry);
+  notificationsReady = true;
+}
+
+function renderCalendar() {
+  const list = byId('slot-list');
+  if (!list) return;
+  const visible = Boolean(consultation) && (consultation.status === 'submitted' || consultation.status === 'booked');
+  show('calendar-panel', visible);
+  if (!consultation) return;
+  text('booking-window', booking
+    ? `${c().calendar.bookingWindow}: ${windowLabel(booking)}`
+    : c().calendar.bookingNone);
+  const openable = consultation.status === 'submitted' && !booking;
+  list.replaceChildren();
+  // Open windows are only offered while booking is possible; taken or booked ones stay visible with
+  // their state label, which is the explanation for the disabled button.
+  const offered = slots.filter((slot) => slot.state !== 'open' || openable);
+  for (const slot of offered) {
+    const row = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'secondary';
+    button.textContent = `${windowLabel(slot)} — ${c().calendar[slot.state] ?? slot.state}`;
+    button.setAttribute('aria-pressed', String(slot.mine === true && slot.state === 'held'));
+    // A taken window stays visible and disabled, so the label itself says why it cannot be picked.
+    button.disabled = !openable || slot.state !== 'open';
+    button.addEventListener('click', () => { void holdSlot(slot); });
+    row.append(button);
+    if (slot.mine === true && slot.state === 'held') {
+      const countdown = document.createElement('span');
+      countdown.className = 'muted small';
+      countdown.id = 'hold-countdown';
+      row.append(countdown);
+      const confirm = document.createElement('button');
+      confirm.type = 'button';
+      confirm.id = 'hold-confirm';
+      confirm.textContent = c().calendar.confirmAction;
+      confirm.addEventListener('click', () => { void confirmSlot(slot); });
+      row.append(confirm);
+    }
+    list.append(row);
+  }
+  show('slot-empty', offered.length === 0);
+  show('booking-cancel', Boolean(booking));
+  startHoldClock();
+  updateCountdown();
+}
+
+async function loadCalendar() {
+  if (!consultation) return;
+  const result = await api(`/api/calendar/patient/blocks?consultationId=${consultation.id}`);
+  if (!result.ok) return setState('calendar-message', calendarError(result.code), 'error');
+  slots = result.blocks ?? [];
+  booking = result.booking ?? null;
+  const held = slots.find((slot) => slot.mine === true && slot.state === 'held');
+  heldBlockId = held ? held.id : null;
+  holdDeadline = held?.holdExpiresAt ?? 0;
+  renderCalendar();
+  await loadNotifications();
+}
+
+function startHoldClock() {
+  if (heldBlockId && !holdClock) {
+    holdClock = setInterval(updateCountdown, 1000);
+  } else if (!heldBlockId && holdClock) {
+    clearInterval(holdClock);
+    holdClock = null;
+  }
+}
+
+function updateCountdown() {
+  const element = byId('hold-countdown');
+  if (!element || !heldBlockId) return;
+  const left = Math.max(0, holdDeadline - Date.now());
+  const minutes = Math.floor(left / 60000);
+  const seconds = Math.floor((left % 60000) / 1000);
+  element.textContent = `${c().calendar.countdown}: ${minutes}:${String(seconds).padStart(2, '0')}`;
+  if (left === 0) {
+    heldBlockId = null;
+    void loadCalendar();
+  }
+}
+
+async function holdSlot(slot) {
+  if (!consultation || slot.state !== 'open') return;
+  setState('calendar-message', '');
+  const result = await api(`/api/calendar/patient/blocks/${slot.id}/hold`, {
+    method: 'POST', body: { consultationId: consultation.id },
+  });
+  if (!result.ok) {
+    setState('calendar-message', calendarError(result.code), 'error');
+    return loadCalendar();
+  }
+  await loadCalendar();
+  setState('calendar-message', c().calendar.holdNote, 'ok');
+  byId('hold-confirm')?.focus();
+}
+
+async function confirmSlot(slot) {
+  if (!consultation) return;
+  const result = await api(`/api/calendar/patient/blocks/${slot.id}/confirm`, {
+    method: 'POST', body: { consultationId: consultation.id },
+  });
+  if (!result.ok) {
+    setState('calendar-message', calendarError(result.code), 'error');
+    return loadCalendar();
+  }
+  consultation.status = result.status ?? 'booked';
+  booking = result.booking ?? null;
+  setState('calendar-message', c().calendar.confirmed, 'ok');
+  renderSubmitted();
+  await loadCalendar();
+}
+
+async function cancelBooking() {
+  if (!consultation) return;
+  const result = await api(`/api/calendar/patient/consultations/${consultation.id}/cancel`, {
+    method: 'POST', body: {},
+  });
+  if (!result.ok) return setState('calendar-message', calendarError(result.code), 'error');
+  consultation.status = result.status ?? 'submitted';
+  booking = null;
+  slots = [];
+  setState('calendar-message', c().calendar.cancelledBooking, 'ok');
+  renderSubmitted();
+  await loadCalendar();
+}
+
+async function enableNotifications() {
+  if (!notifySupported()) return setState('notify-state', c().calendar.notifyUnsupported);
+  try {
+    await Notification.requestPermission();
+  } catch {
+    // A refused prompt is the same as a denial: the badge keeps working.
+  }
+  setState('notify-state', notifyMessage(), Notification.permission === 'granted' ? 'ok' : '');
 }
 
 function applyAuthResult(result) {
@@ -515,6 +753,13 @@ async function boot() {
   byId('reload-server').addEventListener('click', reloadServer);
   byId('submit').addEventListener('click', submit);
   byId('assistant-form').addEventListener('submit', sendTurn);
+  byId('notify-enable').addEventListener('click', () => { void enableNotifications(); });
+  byId('calendar-refresh').addEventListener('click', () => { void loadCalendar(); });
+  byId('booking-cancel').addEventListener('click', () => { void cancelBooking(); });
+  byId('patient-badge').addEventListener('click', async () => {
+    const result = await api('/api/calendar/patient/notifications/read', { method: 'POST', body: {} });
+    if (result.ok) await loadNotifications();
+  });
   byId('new-again').addEventListener('click', async () => {
     const result = await api('/api/consultations', { method: 'POST', body: { locale: lang } });
     if (!result.ok) return;

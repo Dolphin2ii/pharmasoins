@@ -361,6 +361,171 @@ try {
   await noOverflow(mobileStaff.page, 'staff case 390');
   await mobileStaff.context.close();
 
+  // ---- P4 calendar: staff opens windows, the patient books with the keyboard only ----
+  const blockStart = Math.ceil((Date.now() + 3_600_000) / 1_800_000) * 1_800_000 + 86_400_000;
+  const localInput = (ms) => {
+    const date = new Date(ms);
+    const pad = (value) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  };
+
+  const calendarStaff = await newPage({ width: 1440, height: 900 });
+  await calendarStaff.page.goto(`${local}/staff`);
+  await calendarStaff.page.waitForSelector('#login-panel:not(.hidden)');
+  await calendarStaff.page.fill('#username', 'owner');
+  await calendarStaff.page.fill('#password', STAFF_PASSWORD);
+  await calendarStaff.page.click('#login-submit');
+  await calendarStaff.page.waitForSelector('#workspace:not(.hidden)');
+  await calendarStaff.page.waitForSelector('#calendar-panel:not(.hidden)');
+  check('the staff workspace shows the availability grid', await calendarStaff.page.locator('#calendar-panel').isVisible());
+  check('the grid explains the 30-minute window and the no-guarantee rule', /30 minutes/.test(await calendarStaff.page.textContent('#calendar-note'))
+    && /heure exacte n’est pas garantie/.test(await calendarStaff.page.textContent('#calendar-note')));
+  await calendarStaff.page.fill('#block-start', localInput(blockStart));
+  await calendarStaff.page.fill('#block-count', '3');
+  await calendarStaff.page.click('#block-create');
+  await calendarStaff.page.waitForFunction(() => document.querySelectorAll('#block-list li').length === 3);
+  check('a three-window range is created', (await calendarStaff.page.locator('#block-list li').count()) === 3);
+  check('every grid row states its window and state', /Libre/.test(await calendarStaff.page.textContent('#block-list')));
+  await noOverflow(calendarStaff.page, 'staff calendar desktop');
+  // A misaligned start is refused with the explanation, not a silent failure.
+  const misaligned = blockStart + 15 * 60_000;
+  await calendarStaff.page.evaluate((value) => { document.querySelector('#block-start').value = value; }, localInput(misaligned));
+  await calendarStaff.page.click('#block-create');
+  await calendarStaff.page.waitForFunction(() => document.querySelector('#calendar-message')?.classList.contains('error'));
+  check('a :15 start is refused with the alignment reason', /:00 ou :30/.test(await calendarStaff.page.textContent('#calendar-message')));
+  await calendarStaff.page.fill('#block-start', localInput(blockStart));
+  await calendarStaff.page.fill('#block-count', '1');
+
+  const calendarPatient = await newPage({ width: 1440, height: 900 });
+  await calendarPatient.page.goto(`${local}/patient`);
+  await calendarPatient.page.waitForSelector('#auth-panel:not(.hidden)');
+  await calendarPatient.page.fill('#email', 'calendar-browser@example.test');
+  await calendarPatient.page.fill('#password', PASSWORD);
+  await calendarPatient.page.click('#register-submit');
+  await calendarPatient.page.waitForSelector('#app:not(.hidden)');
+  await calendarPatient.page.click('#nav-new');
+  await calendarPatient.page.waitForSelector('#draft-panel:not(.hidden)');
+  await calendarPatient.page.fill('#private-fullName', 'Patient Fictif Calendrier');
+  await calendarPatient.page.fill('#q-reason', PUBLIC.reason);
+  await calendarPatient.page.selectOption('#pharmacy', PHARMACY);
+  await calendarPatient.page.click('#submit');
+  await calendarPatient.page.waitForSelector('#submitted-panel:not(.hidden)');
+  await calendarPatient.page.waitForSelector('#slot-list li button');
+  check('the patient sees the pharmacy callback windows', (await calendarPatient.page.locator('#slot-list li').count()) === 3);
+  check('the patient copy states the window and the missing exact time', /30 minutes/.test(await calendarPatient.page.textContent('#calendar-note'))
+    && /heure exacte n’est pas garantie/.test(await calendarPatient.page.textContent('#calendar-note')));
+  check('no window is booked yet', /Aucune fenêtre réservée/.test(await calendarPatient.page.textContent('#booking-window')));
+  await noOverflow(calendarPatient.page, 'patient calendar 1440');
+
+  // Keyboard only: Tab from the print link into the slot list, then Enter to hold.
+  await calendarPatient.page.focus('#print-link');
+  let tabbed = 0;
+  while (tabbed < 6 && !(await calendarPatient.page.evaluate(() => document.activeElement?.closest('#slot-list') !== null))) {
+    await calendarPatient.page.keyboard.press('Tab');
+    tabbed += 1;
+  }
+  check('Tab reaches the slot buttons without a mouse', await calendarPatient.page.evaluate(() => document.activeElement?.closest('#slot-list') !== null), `tabs=${tabbed}`);
+  await calendarPatient.page.keyboard.press('Enter');
+  await calendarPatient.page.waitForSelector('#hold-confirm');
+  check('Enter on a slot holds it', /Retenue 10 minutes/.test(await calendarPatient.page.textContent('#slot-list')));
+  check('the held slot reports aria-pressed', await calendarPatient.page.locator('#slot-list button[aria-pressed="true"]').count() === 1);
+  check('the hold shows a countdown', /Temps restant/.test(await calendarPatient.page.textContent('#hold-countdown')));
+
+  await calendarStaff.page.click('#refresh');
+  await calendarStaff.page.waitForFunction(() => /Retenue/.test(document.querySelector('#block-list')?.textContent ?? ''));
+  check('the staff grid shows the held window', /Retenue/.test(await calendarStaff.page.textContent('#block-list')));
+
+  // Keyboard only again: Tab to the confirm button and press Enter.
+  await calendarPatient.page.focus('#hold-confirm');
+  await calendarPatient.page.keyboard.press('Enter');
+  await calendarPatient.page.waitForSelector('#booking-cancel:not(.hidden)');
+  check('confirming books the window', /Fenêtre réservée/.test(await calendarPatient.page.textContent('#booking-window')));
+  check('the confirmation message states the callback promise', /Le pharmacien vous appelle pendant la fenêtre/.test(await calendarPatient.page.textContent('#calendar-message')));
+  await calendarPatient.page.waitForSelector('#patient-badge:not(.hidden)');
+  check('the unread badge appears after a confirmation', await calendarPatient.page.locator('#patient-badge').isVisible());
+  check('the slot list is no longer bookable once booked', await calendarPatient.page.locator('#slot-list li button:not([disabled])').count() === 0);
+  const disabledSlots = await calendarPatient.page.$$eval('#slot-list li button', (nodes) => nodes.map((node) => ({ text: node.textContent, disabled: node.disabled })));
+  check('every disabled slot states why it cannot be picked', disabledSlots.length > 0 && disabledSlots.every((slot) => slot.disabled && /Réservée|Retenue/.test(slot.text)), JSON.stringify(disabledSlots));
+  await noOverflow(calendarPatient.page, 'patient calendar booked 1440');
+
+  await calendarStaff.page.click('#refresh');
+  await calendarStaff.page.waitForFunction(() => /Réservée/.test(document.querySelector('#block-list')?.textContent ?? ''));
+  check('the staff grid shows the booked window', /Réservée/.test(await calendarStaff.page.textContent('#block-list')));
+  await calendarStaff.page.click('#queue-tabs button:nth-child(2)');
+  await calendarStaff.page.waitForSelector('#queue-list li button');
+  await calendarStaff.page.click('#queue-list li button');
+  await calendarStaff.page.waitForSelector('#case-panel:not(.hidden)');
+  check('the case view shows the booked window', /Fenêtre réservée/.test(await calendarStaff.page.textContent('#case-booking')));
+  const moveButton = calendarStaff.page.locator('#block-list button', { hasText: 'Déplacer le dossier ici' });
+  check('an open window offers a move action for the booked case', await moveButton.count() > 0);
+  await moveButton.first().click();
+  await calendarStaff.page.waitForFunction(() => /déplacée/.test(document.querySelector('#calendar-message')?.textContent ?? ''));
+  check('a move reports success and notifies the patient', /déplacée/.test(await calendarStaff.page.textContent('#calendar-message')));
+  await noOverflow(calendarStaff.page, 'staff calendar case');
+
+  await calendarPatient.page.click('#calendar-refresh');
+  await calendarPatient.page.waitForFunction(() => document.querySelector('#patient-badge')?.textContent === '1');
+  check('the patient sees the moved window and one unread notification', /Fenêtre réservée/.test(await calendarPatient.page.textContent('#booking-window'))
+    && (await calendarPatient.page.textContent('#patient-badge')) === '1');
+  await calendarPatient.page.click('#patient-badge');
+  await calendarPatient.page.waitForFunction(() => document.querySelector('#patient-badge')?.classList.contains('hidden'));
+  check('the badge clears once read', await calendarPatient.page.locator('#patient-badge').isHidden());
+
+  // The native notification path works while the tab is open, and a refusal never throws.
+  const notifyContext = await browser.newContext({ viewport: { width: 390, height: 820 }, locale: 'fr-CA' });
+  await notifyContext.addInitScript(() => {
+    window.__notifications = [];
+    const Stub = function (title, options) { window.__notifications.push({ title, body: options?.body }); };
+    Stub.permission = 'granted';
+    Stub.requestPermission = async () => 'granted';
+    window.Notification = Stub;
+  });
+  const notifyPage = await notifyContext.newPage();
+  const notifyErrors = [];
+  notifyPage.on('pageerror', (error) => notifyErrors.push(error.message));
+  await notifyPage.goto(`${local}/patient`);
+  await notifyPage.waitForSelector('#auth-panel:not(.hidden)');
+  await notifyPage.fill('#email', 'calendar-browser@example.test');
+  await notifyPage.fill('#password', PASSWORD);
+  await notifyPage.click('#login-submit');
+  await notifyPage.waitForSelector('#app:not(.hidden)');
+  await notifyPage.click('#consultation-list li button');
+  await notifyPage.waitForSelector('#submitted-panel:not(.hidden)');
+  await notifyPage.click('#notify-enable');
+  await notifyPage.waitForFunction(() => /activées/.test(document.querySelector('#notify-state')?.textContent ?? ''));
+  check('the notification button reports the granted state', /activées/.test(await notifyPage.textContent('#notify-state')));
+  check('the copy says the alert only fires while the page is open', /page reste ouverte/.test(await notifyPage.textContent('#notify-state')));
+  // A new row while the page is open raises exactly one browser notification.
+  await calendarStaff.page.locator('#block-list button', { hasText: 'Déplacer le dossier ici' }).first().click();
+  await calendarStaff.page.waitForFunction(() => /déplacée/.test(document.querySelector('#calendar-message')?.textContent ?? ''));
+  await notifyPage.click('#calendar-refresh');
+  await notifyPage.waitForFunction(() => window.__notifications.length > 0);
+  const fired = await notifyPage.evaluate(() => window.__notifications);
+  check('a new row raises one native notification while the tab is open', fired.length === 1, JSON.stringify(fired));
+  check('the native notification carries the new window', /Fenêtre réservée|déplacée/.test(fired[0]?.body ?? ''), fired[0]?.body ?? '');
+  check('the notification path raised no page error', notifyErrors.length === 0, notifyErrors.join(' | '));
+  await noOverflow(notifyPage, 'patient calendar 390');
+  await notifyContext.close();
+
+  // A denied permission falls back to the badge silently.
+  const denied = await newPage({ width: 320, height: 780 });
+  await denied.page.goto(`${local}/patient`);
+  await denied.page.waitForSelector('#auth-panel:not(.hidden)');
+  await denied.page.fill('#email', 'calendar-browser@example.test');
+  await denied.page.fill('#password', PASSWORD);
+  await denied.page.click('#login-submit');
+  await denied.page.waitForSelector('#app:not(.hidden)');
+  await denied.page.click('#consultation-list li button');
+  await denied.page.waitForSelector('#submitted-panel:not(.hidden)');
+  await denied.page.click('#notify-enable');
+  await denied.page.waitForFunction(() => (document.querySelector('#notify-state')?.textContent ?? '').length > 0);
+  check('a refused notification permission shows the fallback text', /compteur reste affiché|page reste ouverte/.test(await denied.page.textContent('#notify-state')));
+  check('a refused notification permission raises no page error', denied.errors.length === 0, denied.errors.join(' | '));
+  await noOverflow(denied.page, 'patient calendar denied 320');
+  await denied.context.close();
+  await calendarPatient.context.close();
+  await calendarStaff.context.close();
+
   check('the patient page made no external request', desktop.external.length === 0, desktop.external.join(','));
   check('the staff page made no external request', staff.external.length === 0, staff.external.join(','));
   check('no patient page errors', desktop.errors.length === 0, desktop.errors.join(' | '));

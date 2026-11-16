@@ -1,13 +1,15 @@
-# AI PharmAgent — consultation patient module (P2 + P3 core)
+# AI PharmAgent — consultation patient module (P2 + P3 + P4 core)
 
-Status: **uncommitted, undeployed, synthetic data only**. This is the first slice of
-`.opencode/plans/ai-pharmagent-consultation.md` (P2 patient core + P3 pharmacist core). No calendar,
-no DKG/UAl export, no live AI provider, no mailer, no real pharmacy. `/collecte/` is unchanged and
-still served by the same process.
+Status: **P2/P3 committed and deployed; P4 (callback calendar) uncommitted, undeployed, synthetic
+data only**. This is the second slice of `.opencode/plans/ai-pharmagent-consultation.md` (P4 shared
+30-minute callback calendar on top of the P2 patient core and P3 pharmacist core). No DKG/UAl export,
+no live AI provider, no mailer, no push server, no real pharmacy. `/collecte/` is unchanged and still
+served by the same process.
 
 ## What is in this slice
 
-- Patient accounts in the same SQLite file as collecte, additive migration (`PRAGMA user_version` 4):
+- Patient accounts in the same SQLite file as collecte, additive migration (`PRAGMA user_version` 4,
+  raised to 5 by the calendar below):
   `patient_accounts`, `patient_sessions`, `patient_reset_tokens`, `pharmacies`, `consultations`,
   `consultation_save_operations`, `consultation_messages`, `consultation_notes`,
   `consultation_staff_revocations`, `notifications`.
@@ -34,8 +36,8 @@ still served by the same process.
 - Pharmacist dashboard: same staff accounts and scrypt hashes as collecte, badge count, queue by
   status, case view with private layer, consultation answers, server-assembled summary with
   `missing[]` and red-flag codes (rendered as localized labels in the consultation locale),
-  transcript and notes. Completion requires a documented note; the follow-up flag is stored (no
-  calendar yet).
+  transcript and notes. Completion requires a documented note; the follow-up flag is stored, and the
+  booked callback window is shown in the case view.
 - Interview termination is persisted on the consultation, never inferred from the transcript:
   `transcript_flags` carries `{ redFlags, requestedHuman, complete }` (no migration, same JSON
   column). `complete: true` is written when the closing question is issued (provider or turn cap),
@@ -68,7 +70,17 @@ still served by the same process.
   the « recueilli par l'assistant; non vérifié par une personne » notice. It has no assistant prose, no
   summary narrative, no raw code and never the private layer. Access is limited to the owning patient
   session or staff of the target pharmacy. A patient may take the PDF to a non-connected pharmacy:
-  the answers are theirs and stay.
+  the answers are theirs and stay. When a callback window is booked, the document also shows the
+  window (a fixed label plus the booked time) and the sentence saying the pharmacist calls within it
+  and that an exact time is not guaranteed.
+- Callback calendar (P4): additive migration to `PRAGMA user_version` 5 adding `calendar_blocks`
+  (`id`, `pharmacy_id`, `starts_at`, `state`, `consultation_id`, `hold_expires_at`, `created_by`,
+  `created_at`, `updated_at`, `revision`) with two partial unique indexes. Staff open single windows
+  or a range of 30-minute steps, see the grid, move a booked case and withdraw a window; the patient
+  holds a window for 10 minutes and confirms, sees the booked window, cancels the booking, and gets an
+  in-app badge plus an optional browser notification while the page stays open. A staff account only
+  ever sees its own pharmacy's grid, and a block or consultation id from another pharmacy is a
+  not-found.
 
 ## Routes (all under `/consultation/`)
 
@@ -81,6 +93,11 @@ Patient API: `POST /api/accounts/register|login|logout|forgot|reset`, `GET /api/
 Staff API: `POST /api/staff/login|logout`, `GET /api/staff/session|queue`,
 `GET /api/staff/consultations/:id`, `POST /api/staff/consultations/:id/notes|complete`,
 `GET /api/staff/notifications/count|notifications`, `POST /api/staff/notifications/read`.
+Calendar API (`/consultation/api/calendar/…`): staff `GET|POST /staff/blocks`,
+`POST /staff/blocks/:id/cancel`, `POST /staff/consultations/:id/move`; patient
+`GET /patient/blocks?consultationId=`, `POST /patient/blocks/:id/hold|confirm`,
+`POST /patient/consultations/:id/cancel`, `GET /patient/notifications`,
+`POST /patient/notifications/read`.
 
 Cookies: `consultation_patient` (opaque 43-char token + HMAC, `Path=/consultation`, HttpOnly,
 SameSite=Strict, Secure) and `consultation_staff` (signed payload, same path). Both signatures are
@@ -137,6 +154,70 @@ later turn on a consultation with stored flags returns the same fixed state with
 provider or storing the patient's message. The page renders that same catalog string from a local
 lookup (never from the response body) inside a `role="alert"` region and disables input and send.
 
+## Callback calendar (P4)
+
+A window is a **callback slot, not an appointment**: the pharmacist calls during the 30 minutes and
+the UI says an exact time is not promised. All eight catalogs carry that sentence
+(`calendar.note`), and the patient copy never uses « conseil ».
+
+- **Blocks.** `starts_at` is epoch milliseconds; `ends_at` is derived as `starts_at + 1800000` and is
+  never stored. A start is accepted only when it is aligned to `:00`/`:30` in `America/Toronto`,
+  checked against the real local clock (not an assumed UTC offset), so a 29-, 31- or 45-minute window
+  is simply not expressible and returns `slot-invalid`. A window whose 30 minutes have already
+  elapsed is refused with the same `slot-invalid`; a window still in progress stays legal, so the
+  bound is the window's end, not its start. Staff create one window or a range of up to 16
+  consecutive 30-minute steps in a single transaction; an existing window in the range refuses the
+  whole range with `slot-exists`.
+- **Double-booking guard.** `UNIQUE (pharmacy_id, starts_at)` restricted to rows whose state is not
+  `cancelled`, plus `UNIQUE (consultation_id)` where `state = 'booked'`. Inside `BEGIN IMMEDIATE` the
+  loser of a race gets the UNIQUE error or re-reads a taken window and receives `slot-taken`; it can
+  never write a second booking. A withdrawn (`cancelled`) row is excluded from both indexes, so the
+  same time can be offered again.
+- **Hold-then-confirm.** A patient holds an open window for 10 minutes (`state = 'held'`,
+  `hold_expires_at`), and only their own consultation can confirm it. Confirming re-checks the window
+  and the consultation status inside the write transaction, then sets the block to `booked` and the
+  consultation to `booked` in the same transaction. A second hold by the same patient releases the
+  previous window, so one patient never blocks two windows. Expiry is judged on the row read *before*
+  the lazy release, so a patient whose own hold lapsed is told `hold-expired`; a window someone else
+  took is still `slot-taken`.
+- **Lazy expiry.** Holds expire on read (every calendar read and every booking transaction releases
+  `held` rows whose `hold_expires_at` has passed). There is no sweep timer:
+  `shortcut: lazy hold expiry, upgrade to a scheduled sweep if hold churn ever matters`.
+- **Status rules.** Only `submitted` becomes `booked`; a patient cancel returns the consultation to
+  `submitted` (still waiting for a callback) and reopens the window; a `completed` or `cancelled`
+  consultation cannot be held, confirmed, moved or cancelled. Every transition is checked inside the
+  write transaction (the round-5 rule).
+- **Move (staff).** One transaction releases the old window, assigns an open one and writes exactly
+  one patient notification `booking-moved` carrying `{ from, to }`. No other consultation is touched.
+  Moving onto the same window is a no-op with no notification.
+- **Staff cancel.** Withdrawing an open or held window sets it `cancelled`. Cancelling a *booked*
+  window also returns the consultation to `submitted` and writes one patient `booking-cancelled`
+  notification, so a staff cancel never silently drops a patient's callback.
+- **Notifications.** The existing `notifications` table, `audience = 'patient'`, kinds
+  `booking-confirmed`, `booking-moved`, `booking-cancelled`; unread patient rows are counted by
+  joining the consultation's account, and read state is cleared by the badge button. The staff badge
+  counts and clears `audience = 'staff'` rows only, so a confirm adds one to each audience and a staff
+  mark-read never clears the patient's own badge. A confirm writes
+  one staff and one patient `booking-confirmed`; a move writes one patient row; a patient cancel
+  writes a staff row; a staff cancel of a booking writes a patient row.
+- **Delivery limit (owner-confirmed).** In-app badge plus `new Notification(...)` only while the page
+  is open: no service worker, no VAPID keys, no push server. `Notification.requestPermission()` sits
+  behind the « Activer les notifications » button, a denial or an unsupported browser silently falls
+  back to the badge, and the copy states that the alert only appears while the page stays open. The
+  pages poll every 20 seconds; the first poll after load only records the current state so an old row
+  never raises a notification.
+- **Cross-pharmacy / cross-patient.** Staff read, create, cancel and move are scoped by the pharmacy
+  in the signed staff cookie; a block or consultation id from another pharmacy is `slot-not-found`
+  (404) or `consultation-not-found` (404) and changes nothing. A patient list, hold and confirm are
+  scoped by their own account and consultation; another account's consultation id is a not-found. A
+  patient sees every live window of their pharmacy (taken ones disabled with their state as the
+  explanation), never the pharmacy's other data.
+- **Refusal codes.** `slot-invalid` (400, misaligned, out-of-range or already finished), `slot-exists`
+  (409), `slot-taken` (409), `hold-expired` (409), `not-bookable` (409), `slot-not-found` (404),
+  `consultation-not-found` (404), `pharmacy-unavailable` (404), `busy` (409, a SQLite write lock held by
+  another connection: nothing was written and the request can be retried), plus the existing
+  CSRF/origin/auth refusals. Bodies stay codes-only.
+
 ## Wiring
 
 `clinical/collecte-server.mjs` now also opens a second SQLite connection to the same file and mounts
@@ -147,31 +228,50 @@ nginx file were not modified.
 
 ## Verification
 
-- `npm test`: **634/634** (58 new consultation cases: 21 domain, 16 assistant, 14 HTTP, 7 privacy;
-  the rest is the existing suite).
+- `npm test`: **659/659** (73 consultation cases: 21 domain, 16 assistant, 17 HTTP, 12 calendar,
+  7 privacy; the rest is the existing suite). The P4 slice adds 15 cases, 12 of them in the first
+  round and 3 in fix round 1.
 - `npm run check`: exit 0. `package.json` is a parent-owned dirty file with unrelated pending
-  changes, so the new files were also checked with `node --check` explicitly (all clean).
-- Browser harness: **62 checks, 0 failed** at 1440/390/320 px: registration, keyboard tab order,
-  autosave, assistant opening/next question, submit, print/PDF leak checks, mobile read-only view,
-  login error, mail-unavailable message, locale switch, pharmacist badge/queue/case/note/completion
-  gate, the red-flag banner (`role="alert"`, fixed catalog text, disabled input and send), a
-  completed interview reloading with the finished notice and disabled controls, and no external
-  requests or page errors.
+  changes, so every changed JS file was also checked with `node --check` explicitly (all clean), and
+  `git diff --check` reports no whitespace errors.
+- Browser harness: **99 checks, 0 failed** at 1440/390/320 px, including a staff grid built from the
+  UI (`:15` refusal included), a keyboard-only hold (Tab from the print link into the slot list, then
+  Enter) and a keyboard-only confirm, `aria-pressed` on the held slot, the hold countdown, the booked
+  window in the case view, a staff move, the patient badge appearing and clearing, one native
+  notification fired for a row that arrived while the page was open (stubbed `Notification`), the
+  denied-permission fallback, and no overflow at any width.
+- Concurrency probe (`/tmp/opencode/calendar-race-probe.mjs`, ported into
+  `test/consultation-calendar.test.mjs`): two separate Node processes confirm the same held window on
+  one SQLite file, starting at the same millisecond. Repeated runs print one `{"ok":true}` and one
+  `{"ok":false,"code":"slot-taken"}`, `booked rows: 1`, `consultation status: booked` and exactly one
+  staff and one patient `booking-confirmed` row; the winner varies between runs.
+- Fix-round probe (`/tmp/opencode/p4-fix-probe.mjs`, ported into the two consultation test files):
+  confirm after the 10-minute hold prints `{"ok":false,"code":"hold-expired"}` with the window back to
+  `open` and the consultation still `submitted`; a start 10 days or 1 hour in the past prints
+  `{"ok":false,"code":"slot-invalid"}` while the same start at 29 minutes past its opening still
+  succeeds; one confirm leaves 3 unread rows of which the staff badge counts 2 (and 1 once the
+  submission row is read), and a staff mark-read leaves the patient's row unread; with a second
+  connection holding `BEGIN IMMEDIATE`, the confirm and the staff completion routes answer
+  `409 {"ok":false,"code":"busy"}` and the block state, consultation status, notification count and
+  note count are unchanged.
 - Local smoke of `clinical/collecte-server.mjs` on a loopback port with a temporary DB: both
-  `/collecte/api/status` and `/consultation/api/status` answer, `user_version` is 4, and the
-  consultation tables exist. No service was restarted or deployed.
+  `/collecte/api/status` and `/consultation/api/status` answer, `user_version` is 5, and the calendar
+  tables and both partial indexes exist. No service was restarted or deployed.
 - `PRAGMA user_version` is monotonic in both stores: each writes its version only when the current
-  value is lower. Re-opening collecte after consultation keeps 4, and a genuine v2/v3 database is
-  still migrated forward (3 then 4).
-- French patient copy uses no « conseil »; the assistant note now says « L’assistant ne fournit aucun
-  avis clinique. » and the other seven locales carry the equivalent "no clinical opinion" wording.
+  value is lower. A fresh database ends at 5, a v4 database written by the previous consultation
+  slice is raised to 5 without rebuilding anything, re-opening collecte keeps 5, and a genuine v2
+  database still migrates forward (3 then 5).
+- French patient copy uses no « conseil »; `JSON.stringify(CATALOG.fr)` is asserted to be free of the
+  word, and the calendar notes state the 30-minute window, the missing exact time and the open-tab
+  limit in French and English.
 
 ## Deliberately deferred
 
-- P4 calendar: blocks, hold/confirm/move/cancel, patient notifications on a move.
 - P5 live provider: key storage, spend cap, voice (`SpeechRecognition`), provider-backed
   conversations. The adapter (`createDeepSeekTransport`) and guardrails exist but are unused.
 - P6 DKG/UAl export, opt-in interventions, curator/privacy gates.
+- Push notifications: no service worker, no VAPID keys, no notification server (owner-confirmed scope
+  for P4). Opening hours, recurrence rules and a month view for the grid are out of scope.
 - P1 landing/routing pages (`/patient`, `/professionnel`, `/agent` on the site) are parent-owned.
 - Real mailer, email verification, account deletion, MFA.
 - Real pharmacists/pharmacies, real patient data, Loi 25 certification, clinical readiness.
@@ -190,7 +290,7 @@ nginx file were not modified.
    leak). Token issue remains a service method for tests and a future mailer.
 4. **Consent and the PDF.** There is no separate consent checkbox: submitting to a chosen pharmacy is
    the consent to share, and the print document always omits the private layer. A separate consent
-   record is deferred to the calendar/real-use phase.
+   record is deferred to the real-use phase.
 5. **Red flags are codes.** The provider may only return the documented code list; the server stores
    the code and renders the label, so red-flag prose is impossible by construction rather than
    filtered. No model runs in the static fallback, so no automated red-flag screening is invented,
@@ -203,7 +303,22 @@ nginx file were not modified.
    and always labelled unverified. The print/PDF is narrower still: patient-authored answers, fixed
    labels and red-flag labels only, with no assistant prose, because a PDF leaves the system and can
    be handed to a non-connected pharmacy. The authenticated pharmacist dashboard keeps the full case
-   (consultation answers, transcript, notes and the summary codes).
+   (consultation answers, transcript, notes and the summary codes). The booked callback window is
+   included when one exists: it is a fixed label plus the patient's own booking time, not model text.
+8. **Two cancels, one route each.** "Cancel" means different things to the two roles, so the routes
+   differ: the patient cancels *their booking* (`POST /patient/consultations/:id/cancel` → window
+   open again, consultation `submitted`), while staff cancel a *window*
+   (`POST /staff/blocks/:id/cancel`). A staff cancel of a booked window cancels that booking too and
+   notifies the patient, so no staff action can leave a patient with a booking that no longer exists.
+   Withdrawing an open window keeps the row as `cancelled` (excluded from both partial indexes) rather
+   than deleting it, so the audit trail survives and the slot can be offered again.
+9. **Notification symmetry.** Confirm reaches both audiences (the pharmacist must know the window is
+   taken, the patient gets a receipt). A move notifies only the affected patient. A patient cancel
+   notifies staff; a staff cancel notifies the patient. The patient never gets a notification for an
+   action they just took themselves.
+10. **The grid shows taken windows.** Patients see every live window of their pharmacy, with booked or
+    held ones disabled and labelled by state, so a disabled button always carries its reason. No other
+    patient's consultation id, name or answer is exposed: the flag is a boolean `mine`.
 
 ## Known limitations
 
@@ -211,7 +326,9 @@ nginx file were not modified.
 - No mailer, no email verification, no password-strength policy beyond length.
 - Rate limiting is in-process (per instance) and resets on restart.
 - Two SQLite connections per process to the same file (collecte + consultation); WAL and
-  `busy_timeout` are set on both, and the concurrency tests still pass.
+  `busy_timeout` are set on both, and the concurrency tests still pass. A write lock that outlasts the
+  5-second `busy_timeout` is answered `409 busy` with nothing written, so the caller retries; the
+  assistant turn route keeps its generic 500 for that case.
 - The staff cookie is stateless except for a revocation table; it has no idle timeout beyond 8 hours.
 - Date matching recognises English, French, Spanish, Italian and Greek month names in the form
   `12 avril 1985`/`April 12, 1985`; other locale month spellings are covered only by numeric dates.
@@ -221,5 +338,18 @@ nginx file were not modified.
 - The reviewer's independent formatting matrix (22 leak rows, 12 benign rows) is ported as a test.
 - Red-flag labels for six locales are machine drafts like the rest of those catalogs; the codes
   themselves are language-independent.
-- Translations for six locales are machine drafts and must be reviewed before real use.
-- No real pharmacy directory, no calendar, no DKG export, no audit trail export.
+- Translations for six locales are machine drafts and must be reviewed before real use (the new
+  calendar strings included).
+- No real pharmacy directory, no DKG export, no audit trail export.
+- Calendar limits: holds expire only when a calendar read or a booking transaction touches them, so a
+  crashed tab leaves a window blocked for up to 10 minutes by design. Notification delivery is
+  page-open only, as decided; nothing reaches a closed tab. Pages poll every 20 seconds rather than
+  opening a stream, so a badge can lag up to 20 seconds.
+- The staff grid takes a `datetime-local` value interpreted in the staff browser's timezone and then
+  validated against `America/Toronto`; a browser outside a whole-hour North American timezone sees
+  `slot-invalid` instead of a silently wrong window. The correct fix is an explicit timezone selector
+  in the grid, deferred with the real pharmacy directory.
+- A completed consultation keeps its booked window in the grid (`booked` is the historical record of
+  the window that was used); completion does not reopen the window.
+- Blocks are never pruned, and the grid has no paging or date filter in the UI; the service accepts
+  `from`/`to` bounds but the dashboard asks for everything from the current window onward.

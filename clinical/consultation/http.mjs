@@ -31,6 +31,15 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => 
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[char]));
 
+// Server-rendered window label for the print document and the print-only surfaces. The browsers
+// format their own labels from the epoch values.
+function windowLabel(locale, block) {
+  const tag = isLocale(locale) ? locale : 'fr';
+  const date = new Intl.DateTimeFormat(tag, { timeZone: 'America/Toronto', dateStyle: 'medium' }).format(new Date(block.startsAt));
+  const time = (ms) => new Intl.DateTimeFormat(tag, { timeZone: 'America/Toronto', timeStyle: 'short' }).format(new Date(ms));
+  return `${date} ${time(block.startsAt)}–${time(block.endsAt)}`;
+}
+
 function clientKey(req) {
   const peer = String(req.socket?.remoteAddress || '');
   const forwarded = req.headers?.['x-real-ip'];
@@ -121,10 +130,10 @@ export function createConsultationApp({
     if (!result || result.ok) return 200;
     if (['unauthenticated', 'invalid-credentials'].includes(result.code)) return 401;
     if (['csrf-refused', 'origin-refused'].includes(result.code)) return 403;
-    if (['consultation-not-found', 'account-not-found', 'pharmacy-unavailable'].includes(result.code)) return 404;
+    if (['consultation-not-found', 'account-not-found', 'pharmacy-unavailable', 'slot-not-found'].includes(result.code)) return 404;
     if (['account-exists', 'reset-invalid', 'note-required', 'not-submittable', 'already-submitted',
       'turn-in-progress', 'submission-conflict', 'operation-conflict', 'operation-already-used',
-      'revision-conflict'].includes(result.code)) return 409;
+      'revision-conflict', 'slot-taken', 'slot-exists', 'hold-expired', 'not-bookable'].includes(result.code)) return 409;
     if (result.code === 'mail-unavailable') return 409;
     return 400;
   }
@@ -384,13 +393,68 @@ export function createConsultationApp({
   router.get('/api/staff/notifications', staffRead((session) => ({ ok: true, notifications: store.listNotifications(session.pid) })));
   router.post('/api/staff/notifications/read', staffWrite((session) => service.markNotificationsRead({ pharmacyId: session.pid })));
 
+  // ---- callback calendar ----
+  // A block id is never enough on its own: every handler re-derives the pharmacy or the account from
+  // the session, and the service re-checks that the block, the consultation and the caller agree.
+  router.get('/api/calendar/patient/blocks', (req, res) => {
+    if (rateLimited(req, res, 'patient', patientLimit)) return;
+    const session = authenticatedPatient(req);
+    if (!session) return json(res, 401, { ok: false, code: 'unauthenticated' });
+    const result = service.patientCalendar({
+      accountId: session.account.id, consultationId: String(req.query.consultationId || ''),
+    });
+    json(res, statusFor(result), result);
+  });
+
+  router.post('/api/calendar/patient/blocks/:id/hold', patientWrite(({ account, body, req }) => service.patientHoldBlock({
+    accountId: account.id, consultationId: body.consultationId, blockId: req.params.id,
+  })));
+
+  router.post('/api/calendar/patient/blocks/:id/confirm', patientWrite(({ account, body, req }) => service.patientConfirmBlock({
+    accountId: account.id, consultationId: body.consultationId, blockId: req.params.id,
+  })));
+
+  router.post('/api/calendar/patient/consultations/:id/cancel', patientWrite(({ account, req }) => service.patientCancelBooking({
+    accountId: account.id, consultationId: req.params.id,
+  })));
+
+  router.get('/api/calendar/patient/notifications', (req, res) => {
+    if (rateLimited(req, res, 'patient', patientLimit)) return;
+    const session = authenticatedPatient(req);
+    if (!session) return json(res, 401, { ok: false, code: 'unauthenticated' });
+    const result = service.patientNotifications({ accountId: session.account.id });
+    json(res, statusFor(result), result);
+  });
+
+  router.post('/api/calendar/patient/notifications/read', patientWrite(({ account }) => (
+    service.markPatientNotificationsRead({ accountId: account.id })
+  )));
+
+  router.get('/api/calendar/staff/blocks', staffRead((session, req) => service.staffBlocks({
+    pharmacyId: session.pid, from: Number(req.query.from) || undefined, to: Number(req.query.to) || undefined,
+  })));
+
+  router.post('/api/calendar/staff/blocks', staffWrite((session, req, body) => service.staffCreateBlocks({
+    pharmacyId: session.pid, staffUser: session.uid, startsAt: body.startsAt, count: body.count,
+  })));
+
+  router.post('/api/calendar/staff/blocks/:id/cancel', staffWrite((session, req) => service.staffCancelBlock({
+    pharmacyId: session.pid, blockId: req.params.id,
+  })));
+
+  router.post('/api/calendar/staff/consultations/:id/move', staffWrite((session, req, body) => service.staffMoveBooking({
+    pharmacyId: session.pid, consultationId: req.params.id, blockId: body.blockId,
+  })));
+
   // ---- print / PDF ----
   // Patient-authored content only: consultation answers, fixed question labels, red-flag labels
   // rendered from the stored codes, dates, pharmacy and the unverified notice. No assistant prose,
-  // no summary narrative and never the private layer.
+  // no summary narrative and never the private layer. The booked window is a fixed label plus the
+  // patient's own booking time, so it is allowed.
   function printDocument({ consultation, pharmacyName, locale }) {
     const c = CATALOG[isLocale(locale) ? locale : 'fr'];
     const summary = consultation.summary ?? { redFlags: [], missing: [], unverified: true };
+    const booking = store.bookedBlockForConsultation(consultation.id);
     const questions = CONSULTATION_QUESTIONS.filter((question) => consultation.publicAnswers?.[question.id] !== undefined);
     const answerLabel = (question, value) => {
       const label = c.questions[question.id];
@@ -412,6 +476,8 @@ export function createConsultationApp({
 <main>
 <p><strong>${escapeHtml(c.print.pharmacy)}:</strong> ${escapeHtml(pharmacyName)}</p>
 <p><strong>${escapeHtml(c.print.date)}:</strong> ${escapeHtml(consultation.submittedAt ?? '')}</p>
+${booking ? `<p><strong>${escapeHtml(c.calendar.bookingWindow)}:</strong> ${escapeHtml(windowLabel(locale, booking))}</p>
+<p class="notice">${escapeHtml(c.calendar.note)}</p>` : ''}
 <p class="notice">${escapeHtml(c.print.unverified)}</p>
 ${redFlags ? `<section class="red-flags"><h2>${escapeHtml(c.print.redFlags)}</h2><ul>${redFlags}</ul></section>` : ''}
 <h2>${escapeHtml(c.draft.consultTitle)}</h2><dl class="summary-list">${rows}</dl>
@@ -488,6 +554,8 @@ ${missing ? `<section><h2>${escapeHtml(c.print.missing)}</h2><ul>${missing}</ul>
 
   router.use((_req, res) => json(res, 404, { ok: false, code: 'not-found' }));
   router.use((error, _req, res, _next) => {
+    // A tagged write lock is a retryable conflict, not a malformed request: nothing was written.
+    if (error?.busy === true) return json(res, 409, { ok: false, code: 'busy' });
     const status = error?.type === 'entity.too.large' ? 413 : 400;
     json(res, status, { ok: false, code: status === 413 ? 'body-too-large' : 'invalid-request' });
   });

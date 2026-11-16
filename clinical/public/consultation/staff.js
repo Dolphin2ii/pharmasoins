@@ -17,6 +17,10 @@ let csrf = '';
 let session = null;
 let queueStatus = 'submitted';
 let current = null;
+let blocks = [];
+let lastBadge = 0;
+let badgeReady = false;
+let poller = null;
 
 const c = () => CATALOG[lang];
 const FILTERS = [['submitted', 'submitted'], ['booked', 'booked'], ['completed', 'completed']];
@@ -68,8 +72,16 @@ function applyLanguage() {
   text('complete-button', c().staff.complete);
   text('follow-up-label', c().staff.followUp);
   text('transcript-empty', c().staff.none);
+  text('calendar-title', c().calendar.title);
+  text('calendar-note', c().calendar.note);
+  text('block-start-label', c().calendar.startLabel);
+  text('block-count-label', c().calendar.countLabel);
+  text('block-create', c().calendar.create);
+  text('notify-enable', c().calendar.notifyEnable);
+  setState('notify-state', notifyMessage());
   byId('language').value = lang;
   renderTabs();
+  renderBlocks();
   if (current) renderCase(current);
 }
 
@@ -135,6 +147,146 @@ async function loadBadge() {
   const badge = byId('badge');
   badge.textContent = String(result.count);
   show('badge', result.count > 0);
+  if (badgeReady && result.count > lastBadge) maybeNotify(result.count);
+  badgeReady = true;
+  lastBadge = result.count;
+}
+
+async function refreshCase() {
+  if (!current) return;
+  const result = await api(`/api/staff/consultations/${current.consultation.id}`);
+  if (!result.ok) return;
+  current = result;
+  renderCase(result);
+}
+
+// ---- callback calendar (availability grid) ----
+function windowLabel(block) {
+  const zone = 'America/Toronto';
+  const date = new Intl.DateTimeFormat(lang, { timeZone: zone, dateStyle: 'medium' }).format(new Date(block.startsAt));
+  const time = (ms) => new Intl.DateTimeFormat(lang, { timeZone: zone, timeStyle: 'short' }).format(new Date(ms));
+  return `${date} ${time(block.startsAt)}–${time(block.endsAt)}`;
+}
+
+function calendarError(code) {
+  const map = {
+    'slot-taken': c().calendar.slotTaken,
+    'slot-exists': c().calendar.slotExists,
+    'slot-invalid': c().calendar.slotInvalid,
+    'slot-not-found': c().calendar.slotNotFound,
+    'not-bookable': c().calendar.notBookable,
+    'hold-expired': c().calendar.holdExpired,
+    'busy': c().calendar.busy,
+  };
+  return map[code] ?? c().calendar.loadError;
+}
+
+function notifySupported() {
+  return typeof window !== 'undefined' && 'Notification' in window;
+}
+
+function notifyMessage() {
+  if (!notifySupported()) return c().calendar.notifyUnsupported;
+  if (Notification.permission === 'granted') return `${c().calendar.notifyGranted} ${c().calendar.notifyOpenOnly}`;
+  if (Notification.permission === 'denied') return `${c().calendar.notifyDenied} ${c().calendar.notifyOpenOnly}`;
+  return c().calendar.notifyOpenOnly;
+}
+
+function maybeNotify(count) {
+  if (!notifySupported() || Notification.permission !== 'granted') return;
+  try {
+    new Notification(c().calendar.title, { body: `${c().calendar.notifyNew} (${count})`, tag: 'consultation-staff' });
+  } catch {
+    // The in-app badge stays the source of truth.
+  }
+}
+
+async function enableNotifications() {
+  if (!notifySupported()) return setState('notify-state', c().calendar.notifyUnsupported);
+  try {
+    await Notification.requestPermission();
+  } catch {
+    // A refused prompt is the same as a denial: the badge keeps working.
+  }
+  setState('notify-state', notifyMessage(), Notification.permission === 'granted' ? 'ok' : '');
+}
+
+function defaultBlockStart() {
+  const next = new Date(Math.ceil((Date.now() + 3_600_000) / 1_800_000) * 1_800_000);
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}T${pad(next.getHours())}:${pad(next.getMinutes())}`;
+}
+
+function renderBlocks() {
+  const list = byId('block-list');
+  if (!list) return;
+  list.replaceChildren();
+  const movable = Boolean(current) && current.consultation.status === 'booked';
+  for (const block of blocks) {
+    const row = document.createElement('li');
+    const label = document.createElement('span');
+    label.className = 'slot-window';
+    label.textContent = `${windowLabel(block)} — ${c().calendar[block.state] ?? block.state}`;
+    const actions = document.createElement('span');
+    actions.className = 'row';
+    if (movable && block.state === 'open') {
+      const move = document.createElement('button');
+      move.type = 'button';
+      move.className = 'secondary';
+      move.textContent = c().calendar.moveHere;
+      move.addEventListener('click', () => { void moveBooking(block); });
+      actions.append(move);
+    }
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'secondary';
+    cancel.textContent = c().calendar.cancelBlock;
+    cancel.addEventListener('click', () => { void cancelBlock(block); });
+    actions.append(cancel);
+    row.append(label, actions);
+    list.append(row);
+  }
+  show('block-empty', blocks.length === 0);
+}
+
+async function loadBlocks() {
+  const result = await api('/api/calendar/staff/blocks');
+  if (!result.ok) {
+    if (result.code === 'unauthenticated') return leaveWorkspace();
+    return setState('calendar-message', calendarError(result.code), 'error');
+  }
+  blocks = result.blocks ?? [];
+  renderBlocks();
+}
+
+async function createBlocks() {
+  const value = byId('block-start').value;
+  const count = Number(byId('block-count').value || 1);
+  if (!value) return setState('calendar-message', c().calendar.slotInvalid, 'error');
+  const result = await api('/api/calendar/staff/blocks', {
+    method: 'POST', body: { startsAt: new Date(value).getTime(), count },
+  });
+  if (!result.ok) return setState('calendar-message', calendarError(result.code), 'error');
+  setState('calendar-message', c().calendar.created, 'ok');
+  await loadBlocks();
+}
+
+async function cancelBlock(block) {
+  const result = await api(`/api/calendar/staff/blocks/${block.id}/cancel`, { method: 'POST', body: {} });
+  if (!result.ok) return setState('calendar-message', calendarError(result.code), 'error');
+  setState('calendar-message', c().calendar.cancelledBlock, 'ok');
+  await Promise.all([loadBlocks(), loadQueue(), loadBadge()]);
+  await refreshCase();
+}
+
+async function moveBooking(block) {
+  if (!current) return;
+  const result = await api(`/api/calendar/staff/consultations/${current.consultation.id}/move`, {
+    method: 'POST', body: { blockId: block.id },
+  });
+  if (!result.ok) return setState('calendar-message', calendarError(result.code), 'error');
+  setState('calendar-message', c().calendar.moved, 'ok');
+  await Promise.all([loadBlocks(), refreshCase()]);
 }
 
 async function openCase(id) {
@@ -162,6 +314,10 @@ function renderCase(payload) {
   const consultation = payload.consultation;
   text('case-title', `${c().staff.case} ${consultation.id.slice(0, 8)} — ${c().list[consultation.status] ?? consultation.status}`);
   setState('case-message', '');
+  text('case-booking', payload.booking
+    ? `${c().calendar.bookingWindow}: ${windowLabel(payload.booking)}`
+    : c().calendar.bookingNone);
+  renderBlocks();
   const privateLayer = byId('private-layer');
   privateLayer.replaceChildren();
   for (const id of Object.keys(DEFINITION.privateFields)) {
@@ -268,6 +424,11 @@ function leaveWorkspace() {
   csrf = '';
   session = null;
   current = null;
+  blocks = [];
+  lastBadge = 0;
+  badgeReady = false;
+  if (poller) clearInterval(poller);
+  poller = null;
   show('workspace', false);
   show('login-panel', true);
   show('badge', false);
@@ -278,7 +439,11 @@ async function enterWorkspace(result) {
   session = { pharmacyId: result.pharmacyId, username: result.username ?? byId('username').value };
   show('login-panel', false);
   show('workspace', true);
-  await Promise.all([loadQueue(), loadBadge()]);
+  if (!byId('block-start').value) byId('block-start').value = defaultBlockStart();
+  if (poller) clearInterval(poller);
+  // Badge and booking poll while the page is open; that is the whole delivery mechanism.
+  poller = setInterval(() => { void loadBadge(); if (current) void refreshCase(); }, 20000);
+  await Promise.all([loadQueue(), loadBadge(), loadBlocks()]);
 }
 
 async function markRead() {
@@ -334,9 +499,11 @@ async function boot() {
     const result = await api('/api/staff/logout', { method: 'POST', body: {} });
     if (result.ok || result.code === 'unauthenticated') leaveWorkspace();
   });
-  byId('refresh').addEventListener('click', () => { void loadQueue(); void loadBadge(); });
+  byId('refresh').addEventListener('click', () => { void loadQueue(); void loadBadge(); void loadBlocks(); });
   byId('add-note').addEventListener('click', addNote);
   byId('complete-button').addEventListener('click', completeCase);
+  byId('block-create').addEventListener('click', () => { void createBlocks(); });
+  byId('notify-enable').addEventListener('click', () => { void enableNotifications(); });
   byId('queue-tabs').addEventListener('click', () => { /* buttons handle their own events */ });
 
   const sessionInfo = await api('/api/staff/session');

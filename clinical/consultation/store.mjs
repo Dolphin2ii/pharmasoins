@@ -1,11 +1,13 @@
 // Additive store for the synthetic consultation module. It opens its own SQLite connection to the
 // same file as the collecte store, so both modules share one persistent test database without
-// sharing an open handle. Tables are created idempotently and `PRAGMA user_version` is raised to 4.
+// sharing an open handle. Tables are created idempotently and `PRAGMA user_version` is raised to 5.
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
+// A callback window is 30 minutes. Derived, never stored: `ends_at = starts_at + SLOT_MS`.
+export const SLOT_MS = 30 * 60 * 1000;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS patient_accounts (
@@ -114,6 +116,28 @@ CREATE TABLE IF NOT EXISTS notifications (
   read_at TEXT
 );
 CREATE INDEX IF NOT EXISTS notifications_pharmacy ON notifications(pharmacy_id, read_at);
+
+CREATE TABLE IF NOT EXISTS calendar_blocks (
+  id TEXT PRIMARY KEY,
+  pharmacy_id TEXT NOT NULL,
+  starts_at INTEGER NOT NULL,
+  state TEXT NOT NULL,
+  consultation_id TEXT,
+  hold_expires_at INTEGER,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  revision INTEGER NOT NULL
+);
+-- One live block per pharmacy and start time. This index is the double-booking guard: inside
+-- BEGIN IMMEDIATE the loser of a race gets a UNIQUE error, never a second booking. Cancelled rows
+-- are excluded so a withdrawn window can be offered again.
+CREATE UNIQUE INDEX IF NOT EXISTS calendar_blocks_slot
+  ON calendar_blocks(pharmacy_id, starts_at) WHERE state <> 'cancelled';
+-- One active booking per consultation.
+CREATE UNIQUE INDEX IF NOT EXISTS calendar_blocks_booking
+  ON calendar_blocks(consultation_id) WHERE state = 'booked';
+CREATE INDEX IF NOT EXISTS calendar_blocks_grid ON calendar_blocks(pharmacy_id, starts_at);
 `;
 
 export const SYNTHETIC_PHARMACIES = [
@@ -162,6 +186,28 @@ const consultationRow = (row) => row && {
   followUp: row.follow_up === 1,
 };
 
+const blockRow = (row) => row && {
+  id: row.id,
+  pharmacyId: row.pharmacy_id,
+  startsAt: Number(row.starts_at),
+  endsAt: Number(row.starts_at) + SLOT_MS,
+  state: row.state,
+  consultationId: row.consultation_id,
+  holdExpiresAt: row.hold_expires_at === null ? null : Number(row.hold_expires_at),
+  createdBy: row.created_by,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  revision: Number(row.revision),
+};
+
+// A write lock held by another connection is not a request error: nothing was written and the caller
+// can retry. Tagged here, where SQLite is known, and answered as 409 at the HTTP boundary.
+const isBusy = (error) => error?.code === 'SQLITE_BUSY' || /locked|busy/i.test(String(error?.message || ''));
+const markBusy = (error) => {
+  if (isBusy(error)) error.busy = true;
+  return error;
+};
+
 export class ConsultationStore {
   constructor(filename) {
     if (typeof filename !== 'string' || !filename) throw new Error('Store path required');
@@ -194,7 +240,11 @@ export class ConsultationStore {
 
   tx(fn) {
     if (this.inTransaction) return fn();
-    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db.exec('BEGIN IMMEDIATE');
+    } catch (error) {
+      throw markBusy(error);
+    }
     this.inTransaction = true;
     try {
       const result = fn();
@@ -202,7 +252,7 @@ export class ConsultationStore {
       return result;
     } catch (error) {
       try { this.db.exec('ROLLBACK'); } catch { /* already rolled back */ }
-      throw error;
+      throw markBusy(error);
     } finally {
       this.inTransaction = false;
     }
@@ -413,20 +463,144 @@ export class ConsultationStore {
   }
 
   countUnreadNotifications(pharmacyId) {
-    return Number(this.db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE pharmacy_id = ? AND read_at IS NULL')
-      .get(pharmacyId).n);
+    return Number(this.db.prepare(`SELECT COUNT(*) AS n FROM notifications
+      WHERE pharmacy_id = ? AND audience = 'staff' AND read_at IS NULL`).get(pharmacyId).n);
   }
 
   listNotifications(pharmacyId, limit = 50) {
     return this.db.prepare(`SELECT id, consultation_id, kind, payload_json, created_at, read_at
-      FROM notifications WHERE pharmacy_id = ? ORDER BY id DESC LIMIT ?`).all(pharmacyId, limit).map((row) => ({
+      FROM notifications WHERE pharmacy_id = ? AND audience = 'staff' ORDER BY id DESC LIMIT ?`).all(pharmacyId, limit).map((row) => ({
       id: row.id, consultationId: row.consultation_id, kind: row.kind,
       payload: JSON.parse(row.payload_json), createdAt: row.created_at, readAt: row.read_at,
     }));
   }
 
+  // Staff only: the patient's row for the same booking belongs to the patient's badge and must
+  // survive a staff "mark read".
   markNotificationsRead(pharmacyId, at) {
-    return this.db.prepare('UPDATE notifications SET read_at = ? WHERE pharmacy_id = ? AND read_at IS NULL')
-      .run(at, pharmacyId).changes;
+    return this.db.prepare(`UPDATE notifications SET read_at = ? WHERE pharmacy_id = ?
+      AND audience = 'staff' AND read_at IS NULL`).run(at, pharmacyId).changes;
+  }
+
+  // Patient notifications are keyed by the consultation's account; the table keeps one shape and
+  // never needs the patient id in a dedicated column.
+  countUnreadPatientNotifications(accountId) {
+    return Number(this.db.prepare(`SELECT COUNT(*) AS n FROM notifications n
+      JOIN consultations c ON c.id = n.consultation_id
+      WHERE n.audience = 'patient' AND n.read_at IS NULL AND c.account_id = ?`).get(accountId).n);
+  }
+
+  listPatientNotifications(accountId, limit = 20) {
+    return this.db.prepare(`SELECT n.id, n.consultation_id, n.kind, n.payload_json, n.created_at, n.read_at
+      FROM notifications n JOIN consultations c ON c.id = n.consultation_id
+      WHERE n.audience = 'patient' AND c.account_id = ?
+      ORDER BY n.id DESC LIMIT ?`).all(accountId, limit).map((row) => ({
+      id: row.id, consultationId: row.consultation_id, kind: row.kind,
+      payload: JSON.parse(row.payload_json), createdAt: row.created_at, readAt: row.read_at,
+    }));
+  }
+
+  markPatientNotificationsRead(accountId, at) {
+    return this.db.prepare(`UPDATE notifications SET read_at = ? WHERE audience = 'patient'
+      AND read_at IS NULL AND consultation_id IN (SELECT id FROM consultations WHERE account_id = ?)`)
+      .run(at, accountId).changes;
+  }
+
+  // ---- calendar blocks ----
+  insertBlock(block) {
+    this.db.prepare(`INSERT INTO calendar_blocks
+      (id, pharmacy_id, starts_at, state, consultation_id, hold_expires_at, created_by, created_at, updated_at, revision)
+      VALUES (?, ?, ?, 'open', NULL, NULL, ?, ?, ?, 0)`).run(
+      block.id, block.pharmacyId, block.startsAt, block.createdBy, block.createdAt, block.updatedAt,
+    );
+  }
+
+  getBlock(id) {
+    return blockRow(this.db.prepare('SELECT * FROM calendar_blocks WHERE id = ?').get(String(id ?? '')));
+  }
+
+  getBlockForPharmacy(pharmacyId, id) {
+    return blockRow(this.db.prepare('SELECT * FROM calendar_blocks WHERE pharmacy_id = ? AND id = ?')
+      .get(String(pharmacyId ?? ''), String(id ?? '')));
+  }
+
+  listBlocks(pharmacyId, { from, to } = {}) {
+    return this.db.prepare(`SELECT * FROM calendar_blocks WHERE pharmacy_id = ? AND state <> 'cancelled'
+      AND starts_at >= ? AND starts_at <= ? ORDER BY starts_at`).all(pharmacyId, from, to).map(blockRow);
+  }
+
+  // Lazy hold expiry: the only mechanism, there is no sweep timer. Called on every calendar read
+  // and inside every booking transaction, so an expired hold is never observed as a live one.
+  // shortcut: lazy hold expiry, upgrade to a scheduled sweep if hold churn ever matters.
+  releaseExpiredHolds(nowMs) {
+    return this.db.prepare(`UPDATE calendar_blocks SET state = 'open', consultation_id = NULL,
+      hold_expires_at = NULL, revision = revision + 1, updated_at = ?
+      WHERE state = 'held' AND hold_expires_at IS NOT NULL AND hold_expires_at <= ?`)
+      .run(new Date(nowMs).toISOString(), nowMs).changes;
+  }
+
+  holdBlock({ id, pharmacyId, consultationId, holdExpiresAt, at }) {
+    return this.db.prepare(`UPDATE calendar_blocks SET state = 'held', consultation_id = ?,
+      hold_expires_at = ?, revision = revision + 1, updated_at = ?
+      WHERE id = ? AND pharmacy_id = ? AND state = 'open'`)
+      .run(consultationId, holdExpiresAt, at, id, pharmacyId).changes === 1;
+  }
+
+  bookBlock({ id, pharmacyId, consultationId, at }) {
+    return this.db.prepare(`UPDATE calendar_blocks SET state = 'booked', hold_expires_at = NULL,
+      revision = revision + 1, updated_at = ? WHERE id = ? AND pharmacy_id = ?
+      AND state = 'held' AND consultation_id = ?`)
+      .run(at, id, pharmacyId, consultationId).changes === 1;
+  }
+
+  // A move books a different open window in one step; the old row is released first in the same
+  // transaction, so the partial unique index never sees two bookings.
+  assignBlock({ id, pharmacyId, consultationId, at }) {
+    return this.db.prepare(`UPDATE calendar_blocks SET state = 'booked', consultation_id = ?,
+      hold_expires_at = NULL, revision = revision + 1, updated_at = ?
+      WHERE id = ? AND pharmacy_id = ? AND state = 'open'`)
+      .run(consultationId, at, id, pharmacyId).changes === 1;
+  }
+
+  releaseBlock({ id, pharmacyId, at }) {
+    return this.db.prepare(`UPDATE calendar_blocks SET state = 'open', consultation_id = NULL,
+      hold_expires_at = NULL, revision = revision + 1, updated_at = ?
+      WHERE id = ? AND pharmacy_id = ? AND state IN ('held','booked')`)
+      .run(at, id, pharmacyId).changes === 1;
+  }
+
+  // One live hold per consultation: picking another window releases the previous one instead of
+  // leaving two windows blocked for the same patient for ten minutes.
+  releaseHeldBlocks({ consultationId, keepId, at }) {
+    return this.db.prepare(`UPDATE calendar_blocks SET state = 'open', consultation_id = NULL,
+      hold_expires_at = NULL, revision = revision + 1, updated_at = ?
+      WHERE state = 'held' AND consultation_id = ? AND id <> ?`)
+      .run(at, consultationId, keepId).changes;
+  }
+
+  cancelBlock({ id, pharmacyId, at }) {
+    return this.db.prepare(`UPDATE calendar_blocks SET state = 'cancelled', consultation_id = NULL,
+      hold_expires_at = NULL, revision = revision + 1, updated_at = ?
+      WHERE id = ? AND pharmacy_id = ? AND state IN ('open','held')`)
+      .run(at, id, pharmacyId).changes === 1;
+  }
+
+  bookedBlockForConsultation(consultationId) {
+    return blockRow(this.db.prepare(`SELECT * FROM calendar_blocks WHERE consultation_id = ? AND state = 'booked'`)
+      .get(String(consultationId ?? '')));
+  }
+
+  // Consultation side of a booking. Guarded transitions, so a completed or cancelled consultation
+  // can never be booked or moved and the block update in the same transaction is rolled back.
+  bookConsultation({ id, accountId, pharmacyId, at }) {
+    return this.db.prepare(`UPDATE consultations SET status = 'booked', updated_at = ?
+      WHERE id = ? AND account_id = ? AND pharmacy_id = ? AND status = 'submitted'`)
+      .run(at, id, accountId, pharmacyId).changes === 1;
+  }
+
+  reopenConsultation({ id, pharmacyId, at }) {
+    return this.db.prepare(`UPDATE consultations SET status = 'submitted', updated_at = ?
+      WHERE id = ? AND pharmacy_id = ? AND status = 'booked'`)
+      .run(at, id, pharmacyId).changes === 1;
   }
 }

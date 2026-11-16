@@ -128,6 +128,33 @@ ul.list li {
 }
 ul.list li:last-child { border-bottom: 0; }
 
+ul.slot-list { list-style: none; margin: 0 0 0.75rem; padding: 0; }
+ul.slot-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+ul.slot-list li:last-child { border-bottom: 0; }
+ul.slot-list li > span { flex: 1 1 12rem; min-width: 0; }
+
+.booking { font-weight: 600; margin: 0 0 0.75rem; overflow-wrap: anywhere; }
+
+button.badge {
+  min-width: 1.8rem;
+  min-height: 2rem;
+  padding: 0.1rem 0.5rem;
+  background: var(--warn);
+  border-color: var(--warn);
+  color: #fff;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
 .status { font-size: 0.9rem; }
 .status.error, .error { color: var(--warn); font-weight: 600; }
 .status.ok, .ok { color: var(--ok); font-weight: 600; }

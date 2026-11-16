@@ -45,7 +45,11 @@
         <button type="button" id="nav-list"></button>
         <button type="button" id="nav-new"></button>
         <button type="button" class="secondary" id="logout"></button>
+        <button type="button" class="secondary" id="notify-enable"></button>
+        <button type="button" class="badge hidden" id="patient-badge" aria-describedby="patient-badge-label">0</button>
+        <span class="visually-hidden" id="patient-badge-label"></span>
       </nav>
+      <p class="muted small" id="notify-state" role="status" aria-live="polite"></p>
       <p class="status" id="app-message" role="status" aria-live="polite"></p>
 
       <section class="panel" id="list-panel" aria-labelledby="list-title">
@@ -104,6 +108,20 @@
         <h2 id="submitted-title"></h2>
         <p class="muted" id="submitted-note"></p>
         <p><a id="print-link" href="#" target="_blank" rel="noopener"></a></p>
+
+        <section id="calendar-panel" aria-labelledby="calendar-title">
+          <h3 id="calendar-title"></h3>
+          <p class="muted small" id="calendar-note"></p>
+          <p class="booking" id="booking-window"></p>
+          <ul class="slot-list" id="slot-list"></ul>
+          <p class="muted" id="slot-empty"></p>
+          <p class="status" id="calendar-message" role="status" aria-live="polite"></p>
+          <div class="row">
+            <button type="button" class="secondary" id="calendar-refresh"></button>
+            <button type="button" class="secondary hidden" id="booking-cancel"></button>
+          </div>
+        </section>
+
         <div class="row"><button type="button" class="secondary" id="new-again"></button></div>
       </section>
     </section>

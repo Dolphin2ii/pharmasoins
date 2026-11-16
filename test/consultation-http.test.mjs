@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { CollecteStore } from '../clinical/collecte-store.mjs';
 import { createCollecteService } from '../clinical/collecte.mjs';
@@ -55,7 +58,7 @@ async function start(options = {}) {
     },
     secureCookies: false, loginLimit: options.loginLimit ?? 10,
   });
-  const store = new ConsultationStore(':memory:');
+  const store = new ConsultationStore(options.dbPath ?? ':memory:');
   const service = createConsultationService({
     store,
     ...(options.assistantTransport
@@ -314,6 +317,226 @@ test('the patient flow creates, saves, submits and lists only its own consultati
 
   const patientOnStaff = await call(fixture.base, '/consultation/api/staff/queue', { cookie: patient.cookie });
   assert.equal(patientOnStaff.response.status, 401);
+});
+
+test('the calendar routes scope blocks to the pharmacy, hold-then-confirm, and refuse cross-pharmacy', async (t) => {
+  const fixture = await start();
+  t.after(() => fixture.close());
+  const BLOCK_BASE = Date.parse('2030-01-02T14:00:00.000Z');
+  const patient = await patientSession(fixture.base, 'cal-http@example.test');
+  const created = await call(fixture.base, '/consultation/api/consultations', {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf, body: { locale: 'fr' },
+  });
+  const id = created.data.consultation.id;
+  await call(fixture.base, `/consultation/api/consultations/${id}/save`, {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf,
+    body: { revision: 0, publicAnswers: PUBLIC, privateAnswers: PRIVATE, operationId: 'op-cal-http' },
+  });
+  const submitted = await call(fixture.base, `/consultation/api/consultations/${id}/submit`, {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf,
+    body: { revision: 1, pharmacyId: PHARMACY, publicAnswers: PUBLIC, privateAnswers: PRIVATE, submissionId: SUBMISSION },
+  });
+  assert.equal(submitted.response.status, 200, JSON.stringify(submitted.data));
+
+  const staff = await staffSession(fixture.base);
+  const opened = await call(fixture.base, '/consultation/api/calendar/staff/blocks', {
+    method: 'POST', cookie: staff.cookie, csrf: staff.csrf, body: { startsAt: BLOCK_BASE, count: 3 },
+  });
+  assert.equal(opened.response.status, 200, JSON.stringify(opened.data));
+  assert.equal(opened.data.blocks.length, 3);
+  const [first, second] = opened.data.blocks;
+
+  const noCsrf = await call(fixture.base, '/consultation/api/calendar/staff/blocks', {
+    method: 'POST', cookie: staff.cookie, body: { startsAt: BLOCK_BASE, count: 1 },
+  });
+  assert.equal(noCsrf.response.status, 403);
+  assert.equal(noCsrf.data.code, 'csrf-refused');
+  const misaligned = await call(fixture.base, '/consultation/api/calendar/staff/blocks', {
+    method: 'POST', cookie: staff.cookie, csrf: staff.csrf, body: { startsAt: BLOCK_BASE + 15 * 60_000, count: 1 },
+  });
+  assert.equal(misaligned.response.status, 400);
+  assert.equal(misaligned.data.code, 'slot-invalid');
+  const duplicate = await call(fixture.base, '/consultation/api/calendar/staff/blocks', {
+    method: 'POST', cookie: staff.cookie, csrf: staff.csrf, body: { startsAt: BLOCK_BASE, count: 1 },
+  });
+  assert.equal(duplicate.response.status, 409);
+  assert.equal(duplicate.data.code, 'slot-exists');
+
+  const grid = await call(fixture.base, '/consultation/api/calendar/staff/blocks', { cookie: staff.cookie });
+  assert.equal(grid.response.status, 200);
+  assert.equal(grid.data.blocks.length, 3);
+  assert.equal(JSON.stringify(grid.data).includes(PRIVATE.fullName), false);
+
+  const calendar = await call(fixture.base, `/consultation/api/calendar/patient/blocks?consultationId=${id}`, { cookie: patient.cookie });
+  assert.equal(calendar.response.status, 200, JSON.stringify(calendar.data));
+  assert.deepEqual(calendar.data.blocks.map((block) => block.id), [first.id, second.id, opened.data.blocks[2].id]);
+  assert.equal(calendar.data.booking, null);
+
+  const hold = await call(fixture.base, `/consultation/api/calendar/patient/blocks/${first.id}/hold`, {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf, body: { consultationId: id },
+  });
+  assert.equal(hold.response.status, 200, JSON.stringify(hold.data));
+  assert.equal(hold.data.block.state, 'held');
+  assert.equal(hold.data.holdExpiresAt - hold.data.now, 10 * 60 * 1000);
+
+  const other = await patientSession(fixture.base, 'cal-http-other@example.test');
+  const otherCreated = await call(fixture.base, '/consultation/api/consultations', {
+    method: 'POST', cookie: other.cookie, csrf: other.csrf, body: { locale: 'fr' },
+  });
+  const otherId = otherCreated.data.consultation.id;
+  assert.equal((await call(fixture.base, `/consultation/api/calendar/patient/blocks?consultationId=${id}`, { cookie: other.cookie })).response.status, 404);
+  const stolenHold = await call(fixture.base, `/consultation/api/calendar/patient/blocks/${second.id}/hold`, {
+    method: 'POST', cookie: other.cookie, csrf: other.csrf, body: { consultationId: id },
+  });
+  assert.equal(stolenHold.response.status, 404);
+  assert.equal(stolenHold.data.code, 'consultation-not-found');
+
+  const confirm = await call(fixture.base, `/consultation/api/calendar/patient/blocks/${first.id}/confirm`, {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf, body: { consultationId: id },
+  });
+  assert.equal(confirm.response.status, 200, JSON.stringify(confirm.data));
+  assert.equal(confirm.data.status, 'booked');
+  const replay = await call(fixture.base, `/consultation/api/calendar/patient/blocks/${first.id}/confirm`, {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf, body: { consultationId: id },
+  });
+  assert.equal(replay.response.status, 409);
+  assert.equal(replay.data.code, 'slot-taken');
+
+  const view = await call(fixture.base, `/consultation/api/consultations/${id}`, { cookie: patient.cookie });
+  assert.equal(view.data.consultation.status, 'booked');
+  assert.equal(view.data.consultation.booking.id, first.id);
+  assert.equal(view.data.consultation.unread, 1);
+  const notifications = await call(fixture.base, '/consultation/api/calendar/patient/notifications', { cookie: patient.cookie });
+  assert.equal(notifications.data.count, 1);
+  assert.equal(notifications.data.notifications[0].kind, 'booking-confirmed');
+  assert.equal(JSON.stringify(notifications.data).includes(PRIVATE.fullName), false);
+
+  // The staff badge counts staff rows only: the patient's own confirmation is not staff work.
+  const staffBadge = await call(fixture.base, '/consultation/api/staff/notifications/count', { cookie: staff.cookie });
+  assert.equal(staffBadge.data.count, 2, 'consultation-submitted plus the staff booking-confirmed');
+  const staffList = await call(fixture.base, '/consultation/api/staff/notifications', { cookie: staff.cookie });
+  assert.deepEqual(staffList.data.notifications.map((entry) => entry.kind), ['booking-confirmed', 'consultation-submitted']);
+  const staffRead = await call(fixture.base, '/consultation/api/staff/notifications/read', {
+    method: 'POST', cookie: staff.cookie, csrf: staff.csrf, body: {},
+  });
+  assert.equal(staffRead.response.status, 200);
+  assert.equal((await call(fixture.base, '/consultation/api/staff/notifications/count', { cookie: staff.cookie })).data.count, 0);
+  // Marking the staff rows read never clears the patient's badge.
+  assert.equal(
+    (await call(fixture.base, '/consultation/api/calendar/patient/notifications', { cookie: patient.cookie })).data.count, 1,
+  );
+
+  const read = await call(fixture.base, '/consultation/api/calendar/patient/notifications/read', {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf, body: {},
+  });
+  assert.equal(read.response.status, 200);
+  assert.equal((await call(fixture.base, '/consultation/api/calendar/patient/notifications', { cookie: patient.cookie })).data.count, 0);
+  const otherNotifications = await call(fixture.base, '/consultation/api/calendar/patient/notifications', { cookie: other.cookie });
+  assert.deepEqual(otherNotifications.data.notifications, []);
+
+  const staffCase = await call(fixture.base, `/consultation/api/staff/consultations/${id}`, { cookie: staff.cookie });
+  assert.equal(staffCase.data.booking.id, first.id);
+
+  const move = await call(fixture.base, `/consultation/api/calendar/staff/consultations/${id}/move`, {
+    method: 'POST', cookie: staff.cookie, csrf: staff.csrf, body: { blockId: second.id },
+  });
+  assert.equal(move.response.status, 200, JSON.stringify(move.data));
+  const afterMove = await call(fixture.base, '/consultation/api/calendar/staff/blocks', { cookie: staff.cookie });
+  assert.equal(afterMove.data.blocks.find((block) => block.id === first.id).state, 'open');
+  assert.equal(afterMove.data.blocks.find((block) => block.id === second.id).state, 'booked');
+  const movedNotifications = await call(fixture.base, '/consultation/api/calendar/patient/notifications', { cookie: patient.cookie });
+  assert.equal(movedNotifications.data.count, 1);
+  assert.equal(movedNotifications.data.notifications[0].kind, 'booking-moved');
+  assert.equal(movedNotifications.data.notifications[0].payload.from.startsAt, first.startsAt);
+  assert.equal(movedNotifications.data.notifications[0].payload.to.startsAt, second.startsAt);
+
+  const print = await call(fixture.base, `/consultation/print/${id}`, { cookie: patient.cookie, origin: null });
+  assert.equal(print.response.status, 200);
+  assert.match(print.data, /Fenêtre réservée/);
+  assert.match(print.data, /heure exacte n’est pas garantie/);
+  assert.equal(String(print.data).includes(PRIVATE.fullName), false);
+
+  // Pharmacy B: its own grid, and refusals for A's block and A's consultation.
+  const beta = await staffSession(fixture.base, 'betaOwner');
+  const betaOpened = await call(fixture.base, '/consultation/api/calendar/staff/blocks', {
+    method: 'POST', cookie: beta.cookie, csrf: beta.csrf, body: { startsAt: BLOCK_BASE, count: 1 },
+  });
+  assert.equal(betaOpened.response.status, 200, JSON.stringify(betaOpened.data));
+  const alphaGrid = await call(fixture.base, '/consultation/api/calendar/staff/blocks', { cookie: staff.cookie });
+  assert.equal(alphaGrid.data.blocks.some((block) => block.id === betaOpened.data.blocks[0].id), false);
+  const betaCancel = await call(fixture.base, `/consultation/api/calendar/staff/blocks/${second.id}/cancel`, {
+    method: 'POST', cookie: beta.cookie, csrf: beta.csrf, body: {},
+  });
+  assert.equal(betaCancel.response.status, 404);
+  assert.equal(betaCancel.data.code, 'slot-not-found');
+  const betaMove = await call(fixture.base, `/consultation/api/calendar/staff/consultations/${id}/move`, {
+    method: 'POST', cookie: beta.cookie, csrf: beta.csrf, body: { blockId: betaOpened.data.blocks[0].id },
+  });
+  assert.equal(betaMove.response.status, 404);
+  assert.equal(betaMove.data.code, 'consultation-not-found');
+  const betaPrint = await call(fixture.base, `/consultation/print/${id}`, { cookie: beta.cookie, origin: null });
+  assert.equal(betaPrint.response.status, 404);
+
+  const cancel = await call(fixture.base, `/consultation/api/calendar/patient/consultations/${id}/cancel`, {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf, body: {},
+  });
+  assert.equal(cancel.response.status, 200, JSON.stringify(cancel.data));
+  assert.equal(cancel.data.status, 'submitted');
+  const reopened = await call(fixture.base, `/consultation/api/consultations/${id}`, { cookie: patient.cookie });
+  assert.equal(reopened.data.consultation.status, 'submitted');
+  assert.equal(reopened.data.consultation.booking, null);
+  const staffQueue = await call(fixture.base, '/consultation/api/staff/queue?status=submitted', { cookie: staff.cookie });
+  assert.equal(staffQueue.data.consultations.some((item) => item.id === id), true);
+
+  // Unauthenticated and staff/patient cookie separation still hold for the new routes.
+  assert.equal((await call(fixture.base, '/consultation/api/calendar/staff/blocks')).response.status, 401);
+  assert.equal((await call(fixture.base, '/consultation/api/calendar/patient/notifications')).response.status, 401);
+  assert.equal((await call(fixture.base, '/consultation/api/calendar/staff/blocks', { cookie: patient.cookie })).response.status, 401);
+  assert.equal((await call(fixture.base, '/consultation/api/calendar/patient/notifications', { cookie: staff.cookie })).response.status, 401);
+});
+
+test('the print document carries the booked window and never the private layer', async (t) => {
+  const fixture = await start();
+  t.after(() => fixture.close());
+  const BLOCK_BASE = Date.parse('2030-03-05T15:00:00.000Z');
+  const patient = await patientSession(fixture.base, 'cal-print@example.test');
+  const created = await call(fixture.base, '/consultation/api/consultations', {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf, body: { locale: 'fr' },
+  });
+  const id = created.data.consultation.id;
+  await call(fixture.base, `/consultation/api/consultations/${id}/save`, {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf,
+    body: { revision: 0, publicAnswers: PUBLIC, privateAnswers: PRIVATE, operationId: 'op-cal-print' },
+  });
+  await call(fixture.base, `/consultation/api/consultations/${id}/submit`, {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf,
+    body: { revision: 1, pharmacyId: PHARMACY, publicAnswers: PUBLIC, privateAnswers: PRIVATE, submissionId: SUBMISSION },
+  });
+  const beforePrint = await call(fixture.base, `/consultation/print/${id}`, { cookie: patient.cookie, origin: null });
+  assert.equal(beforePrint.data.includes('Fenêtre réservée'), false, 'no window line before a booking');
+
+  const staff = await staffSession(fixture.base);
+  const opened = await call(fixture.base, '/consultation/api/calendar/staff/blocks', {
+    method: 'POST', cookie: staff.cookie, csrf: staff.csrf, body: { startsAt: BLOCK_BASE, count: 1 },
+  });
+  const blockId = opened.data.blocks[0].id;
+  await call(fixture.base, `/consultation/api/calendar/patient/blocks/${blockId}/hold`, {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf, body: { consultationId: id },
+  });
+  await call(fixture.base, `/consultation/api/calendar/patient/blocks/${blockId}/confirm`, {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf, body: { consultationId: id },
+  });
+
+  const print = await call(fixture.base, `/consultation/print/${id}`, { cookie: patient.cookie, origin: null });
+  assert.equal(print.response.status, 200);
+  const html = String(print.data);
+  assert.match(html, /Fenêtre réservée/);
+  assert.match(html, /heure exacte n’est pas garantie/);
+  assert.match(html, /Démangeaisons fictives depuis deux jours/);
+  assert.equal(html.includes(PRIVATE.fullName), false);
+  assert.equal(html.includes(PRIVATE.phone), false);
+  // The window is rendered from the stored epoch in the consultation timezone, not from model prose.
+  assert.match(html, /mars?/i);
 });
 
 test('a provider turn echoing any private value is rejected before storage, summary and print', async (t) => {
@@ -711,6 +934,72 @@ test('overlapping assistant turns return 409 and call the provider once', async 
     fixture.store.listMessages(id).filter((entry) => entry.role === 'assistant').length, 2,
     'opening + one reply',
   );
+});
+
+test('a write lock held by another connection answers 409 busy and writes nothing', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'consultation-busy-'));
+  const dbPath = path.join(dir, 'db.sqlite');
+  const fixture = await start({ dbPath });
+  t.after(() => {
+    fixture.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  // Production waits 5 s; a 100 ms bound keeps the case fast and takes the same code path.
+  fixture.store.db.exec('PRAGMA busy_timeout = 100');
+  const BLOCK_BASE = Date.parse('2030-01-02T14:00:00.000Z');
+  const patient = await patientSession(fixture.base, 'busy@example.test');
+  const created = await call(fixture.base, '/consultation/api/consultations', {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf, body: { locale: 'fr' },
+  });
+  const id = created.data.consultation.id;
+  await call(fixture.base, `/consultation/api/consultations/${id}/save`, {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf,
+    body: { revision: 0, publicAnswers: PUBLIC, privateAnswers: PRIVATE, operationId: 'op-busy-1' },
+  });
+  await call(fixture.base, `/consultation/api/consultations/${id}/submit`, {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf,
+    body: { revision: 1, pharmacyId: PHARMACY, publicAnswers: PUBLIC, privateAnswers: PRIVATE, submissionId: SUBMISSION },
+  });
+  const staff = await staffSession(fixture.base);
+  const opened = await call(fixture.base, '/consultation/api/calendar/staff/blocks', {
+    method: 'POST', cookie: staff.cookie, csrf: staff.csrf, body: { startsAt: BLOCK_BASE, count: 1 },
+  });
+  const blockId = opened.data.blocks[0].id;
+  await call(fixture.base, `/consultation/api/calendar/patient/blocks/${blockId}/hold`, {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf, body: { consultationId: id },
+  });
+  const notificationsBefore = fixture.store.db.prepare('SELECT COUNT(*) AS n FROM notifications').get().n;
+
+  const locker = new ConsultationStore(dbPath);
+  locker.db.exec('BEGIN IMMEDIATE');
+  try {
+    const busyConfirm = await call(fixture.base, `/consultation/api/calendar/patient/blocks/${blockId}/confirm`, {
+      method: 'POST', cookie: patient.cookie, csrf: patient.csrf, body: { consultationId: id },
+    });
+    assert.equal(busyConfirm.response.status, 409);
+    assert.equal(busyConfirm.data.code, 'busy');
+    const busyComplete = await call(fixture.base, `/consultation/api/staff/consultations/${id}/complete`, {
+      method: 'POST', cookie: staff.cookie, csrf: staff.csrf, body: { note: 'Intervention fictive.' },
+    });
+    assert.equal(busyComplete.response.status, 409);
+    assert.equal(busyComplete.data.code, 'busy');
+  } finally {
+    locker.db.exec('ROLLBACK');
+    locker.close();
+  }
+
+  // Nothing was written while the lock was held: the hold is still live and the case untouched.
+  assert.equal(fixture.store.getBlock(blockId).state, 'held');
+  assert.equal(fixture.store.getConsultation(id).status, 'submitted');
+  assert.equal(fixture.store.db.prepare('SELECT COUNT(*) AS n FROM notifications').get().n, notificationsBefore);
+  assert.equal(fixture.store.db.prepare('SELECT COUNT(*) AS n FROM consultation_notes').get().n, 0);
+
+  // Once the lock is gone the same confirm succeeds, so the refusal really was the lock.
+  const confirm = await call(fixture.base, `/consultation/api/calendar/patient/blocks/${blockId}/confirm`, {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf, body: { consultationId: id },
+  });
+  assert.equal(confirm.response.status, 200, JSON.stringify(confirm.data));
+  assert.equal(confirm.data.status, 'booked');
 });
 
 test('body limits, wrong content types, method guards and the native fallback behave like collecte', async (t) => {

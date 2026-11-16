@@ -325,17 +325,17 @@ test('user_version only moves forward across the collecte and consultation store
   try {
     let collecte = new CollecteStore(db);
     let consultation = new ConsultationStore(db);
-    assert.equal(read(collecte), 4, 'a fresh database ends at 4');
-    assert.equal(read(consultation), 4);
+    assert.equal(read(collecte), 5, 'a fresh database ends at 5');
+    assert.equal(read(consultation), 5);
     consultation.close();
     collecte.close();
 
     // Re-opening collecte after the consultation module must not downgrade the file.
     collecte = new CollecteStore(db);
-    assert.equal(read(collecte), 4);
+    assert.equal(read(collecte), 5);
     collecte.close();
     consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 4);
+    assert.equal(read(consultation), 5);
     consultation.close();
 
     // A genuine v2 database still migrates forward through both modules.
@@ -346,13 +346,21 @@ test('user_version only moves forward across the collecte and consultation store
     assert.equal(read(collecte), 3);
     collecte.close();
     consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 4);
+    assert.equal(read(consultation), 5);
+    consultation.close();
+
+    // A v4 database written by the previous consultation slice is raised, not rebuilt.
+    const previous = new CollecteStore(db);
+    previous.db.exec('PRAGMA user_version = 4');
+    previous.close();
+    consultation = new ConsultationStore(db);
+    assert.equal(read(consultation), 5);
     consultation.close();
 
     const inspection = new CollecteStore(db);
     const names = inspection.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name);
     inspection.close();
-    for (const table of ['forms', 'consultations', 'patient_accounts', 'pharmacies', 'notifications']) {
+    for (const table of ['forms', 'consultations', 'patient_accounts', 'pharmacies', 'notifications', 'calendar_blocks']) {
       assert.ok(names.includes(table), table);
     }
   } finally {

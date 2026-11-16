@@ -8,6 +8,7 @@ import {
   buildSummary, presenceFlags,
 } from './schema.mjs';
 import { buildPrivateMatchers, redactPrivate as redactPrivateValue } from './privacy.mjs';
+import { SLOT_MS } from './store.mjs';
 import { assistantStatus, runAssistantTurn, staticTurn, openingQuestion, closingQuestion } from './assistant.mjs';
 import { catalogFor } from './i18n.mjs';
 
@@ -24,7 +25,35 @@ const MESSAGE_MAX = 2000;
 const NOTE_MAX = 4000;
 const SESSION_TTL = 8 * 60 * 60 * 1000;
 const RESET_TTL = 30 * 60 * 1000;
+const HOLD_MS = 10 * 60 * 1000;
+const MAX_RANGE = 16;
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
+
+// A callback window is a 30-minute step aligned to :00/:30 in America/Toronto. Toronto is UTC-4/-5,
+// but the check reads the real local clock so a future offset change cannot silently pass.
+const TORONTO_CLOCK = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Toronto', hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit',
+});
+
+export function isAlignedSlot(startsAt) {
+  if (!Number.isSafeInteger(startsAt) || startsAt % 1000 !== 0) return false;
+  if (startsAt % 60_000 !== 0) return false;
+  const parts = Object.fromEntries(TORONTO_CLOCK.formatToParts(new Date(startsAt)).map((part) => [part.type, part.value]));
+  return parts.second === '00' && (parts.minute === '00' || parts.minute === '30');
+}
+
+// A refused transition must roll back anything already written in the same transaction, so refusals
+// inside store.tx are thrown and converted back to codes-only responses at the boundary.
+class Refusal extends Error {}
+
+function attempt(fn) {
+  try {
+    return fn();
+  } catch (error) {
+    if (error instanceof Refusal) return fail(error.message);
+    throw error;
+  }
+}
 
 function canonicalJson(value) {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
@@ -180,7 +209,7 @@ export function createConsultationService({
     return { ok: true, pharmacies: store.listPharmacies() };
   }
 
-  function patientConsultationView(consultation) {
+  function patientConsultationView(consultation, { booking = null, unread = 0 } = {}) {
     return {
       id: consultation.id, status: consultation.status, locale: consultation.locale,
       revision: consultation.revision, pharmacyId: consultation.pharmacyId,
@@ -191,6 +220,8 @@ export function createConsultationService({
       redFlags: consultation.transcriptFlags?.redFlags ?? [],
       complete: consultation.transcriptFlags?.complete === true,
       requestedHuman: Boolean(consultation.transcriptFlags?.requestedHuman),
+      booking: booking ? blockView(booking) : null,
+      unread,
       submissionId: consultation.status === 'submitted' || consultation.status === 'completed'
         ? consultation.submissionId : null,
     };
@@ -222,7 +253,14 @@ export function createConsultationService({
     if (!UUID.test(String(accountId ?? ''))) return fail('unauthenticated');
     const consultation = store.getConsultationForAccount(accountId, String(consultationId ?? ''));
     if (!consultation) return fail('consultation-not-found');
-    return { ok: true, consultation: patientConsultationView(consultation), assistant: status() };
+    return {
+      ok: true,
+      consultation: patientConsultationView(consultation, {
+        booking: store.bookedBlockForConsultation(consultation.id),
+        unread: store.countUnreadPatientNotifications(accountId),
+      }),
+      assistant: status(),
+    };
   }
 
   function editable(consultation) {
@@ -512,6 +550,7 @@ export function createConsultationService({
       },
       messages: store.listMessages(consultation.id),
       notes: store.listNotes(consultation.id),
+      booking: blockView(store.bookedBlockForConsultation(consultation.id)),
       assistant: status(),
     };
   }
@@ -560,6 +599,254 @@ export function createConsultationService({
     }
   }
 
+  // ---- callback calendar (P4) ----
+  // 30-minute blocks, hold-then-confirm. Every mutation re-reads its rows inside the write
+  // transaction, so exactly one of two concurrent confirms wins and the loser gets `slot-taken`.
+  // Holds expire lazily on read; no timer.
+  function blockView(block) {
+    if (!block) return null;
+    return {
+      id: block.id, startsAt: block.startsAt, endsAt: block.endsAt,
+      state: block.state, holdExpiresAt: block.holdExpiresAt,
+    };
+  }
+
+  const staffBlockView = (block) => ({ ...blockView(block), consultationId: block.consultationId });
+
+  function windowPayload(block) {
+    return { startsAt: block.startsAt, endsAt: block.endsAt };
+  }
+
+  function notify({ audience, pharmacyId, consultationId, kind, payload, at }) {
+    store.addNotification({ audience, pharmacyId, consultationId, kind, payload, createdAt: at });
+  }
+
+  // Bounds are optional: a grid shows every window from the current one onwards unless the caller
+  // narrows it. `from` starts one window back so a window in progress is still visible.
+  function rangeBounds(from, to) {
+    const start = Number.isSafeInteger(from) ? from : now().getTime() - SLOT_MS;
+    const end = Number.isSafeInteger(to) ? to : Number.MAX_SAFE_INTEGER;
+    return { from: start, to: Math.max(start, end) };
+  }
+
+  function staffCreateBlocks({ pharmacyId, staffUser, startsAt, count = 1 } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const start = Number(startsAt);
+    const total = Number(count ?? 1);
+    if (!isAlignedSlot(start)) return fail('slot-invalid');
+    if (!Number.isInteger(total) || total < 1 || total > MAX_RANGE) return fail('slot-invalid');
+    // A window whose 30 minutes have elapsed can no longer be a callback; one still in progress is
+    // legal, so the bound is the window's end, not its start.
+    if (start + SLOT_MS <= now().getTime()) return fail('slot-invalid');
+    const at = stamp();
+    return attempt(() => store.tx(() => {
+      const blocks = [];
+      for (let index = 0; index < total; index += 1) {
+        const id = randomUUID();
+        try {
+          store.insertBlock({
+            id, pharmacyId: pharmacy.id, startsAt: start + index * SLOT_MS,
+            createdBy: String(staffUser ?? '').slice(0, 60), createdAt: at, updatedAt: at,
+          });
+        } catch (error) {
+          // The partial unique index, not a read-then-write, is what refuses a duplicate slot.
+          if (/UNIQUE/i.test(String(error?.message || ''))) throw new Refusal('slot-exists');
+          throw error;
+        }
+        blocks.push(store.getBlock(id));
+      }
+      return { ok: true, blocks: blocks.map(staffBlockView), now: now().getTime() };
+    }));
+  }
+
+  function staffBlocks({ pharmacyId, from, to } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const bounds = rangeBounds(Number(from), Number(to));
+    store.releaseExpiredHolds(now().getTime());
+    return {
+      ok: true,
+      blocks: store.listBlocks(pharmacy.id, bounds).map(staffBlockView),
+      now: now().getTime(),
+      ...bounds,
+    };
+  }
+
+  // An open or held window is withdrawn; a booked one also cancels the booking, because a staff
+  // "cancel" on a booked slot must leave the patient informed rather than silently dropped.
+  function staffCancelBlock({ pharmacyId, blockId } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    return attempt(() => store.tx(() => {
+      store.releaseExpiredHolds(now().getTime());
+      const block = store.getBlockForPharmacy(pharmacy.id, String(blockId ?? ''));
+      if (!block || block.state === 'cancelled') return fail('slot-not-found');
+      const at = stamp();
+      if (block.state === 'booked') {
+        const consultation = store.getConsultationForPharmacy(pharmacy.id, block.consultationId);
+        if (!consultation || !store.reopenConsultation({ id: consultation.id, pharmacyId: pharmacy.id, at })) {
+          throw new Refusal('not-bookable');
+        }
+        if (!store.releaseBlock({ id: block.id, pharmacyId: pharmacy.id, at })) throw new Refusal('slot-taken');
+        notify({
+          audience: 'patient', pharmacyId: pharmacy.id, consultationId: consultation.id,
+          kind: 'booking-cancelled', payload: { consultationId: consultation.id, ...windowPayload(block) }, at,
+        });
+        return { ok: true, block: staffBlockView(store.getBlock(block.id)), cancelledBooking: true, now: now().getTime() };
+      }
+      if (!store.cancelBlock({ id: block.id, pharmacyId: pharmacy.id, at })) throw new Refusal('slot-taken');
+      return { ok: true, block: staffBlockView(store.getBlock(block.id)), cancelledBooking: false, now: now().getTime() };
+    }));
+  }
+
+  // One transaction: release the old window, take the new one, notify the affected patient once.
+  function staffMoveBooking({ pharmacyId, consultationId, blockId } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    return attempt(() => store.tx(() => {
+      const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
+      if (!consultation) return fail('consultation-not-found');
+      if (consultation.status !== 'booked') return fail('not-bookable');
+      store.releaseExpiredHolds(now().getTime());
+      const current = store.bookedBlockForConsultation(consultation.id);
+      if (!current) return fail('not-bookable');
+      const target = store.getBlockForPharmacy(pharmacy.id, String(blockId ?? ''));
+      if (!target) return fail('slot-not-found');
+      if (target.id === current.id) {
+        return { ok: true, booking: blockView(current), unchanged: true, now: now().getTime() };
+      }
+      if (target.state !== 'open') return fail('slot-taken');
+      const at = stamp();
+      if (!store.releaseBlock({ id: current.id, pharmacyId: pharmacy.id, at })) throw new Refusal('slot-taken');
+      if (!store.assignBlock({
+        id: target.id, pharmacyId: pharmacy.id, consultationId: consultation.id, at,
+      })) throw new Refusal('slot-taken');
+      notify({
+        audience: 'patient', pharmacyId: pharmacy.id, consultationId: consultation.id,
+        kind: 'booking-moved', payload: { consultationId: consultation.id, from: windowPayload(current), to: windowPayload(target) }, at,
+      });
+      return { ok: true, booking: blockView(store.getBlock(target.id)), now: now().getTime() };
+    }));
+  }
+
+  function patientCalendar({ accountId, consultationId } = {}) {
+    if (!UUID.test(String(accountId ?? ''))) return fail('unauthenticated');
+    const consultation = store.getConsultationForAccount(accountId, String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    if (!consultation.pharmacyId) return fail('not-bookable');
+    store.releaseExpiredHolds(now().getTime());
+    const bounds = rangeBounds(null, null);
+    const blocks = store.listBlocks(consultation.pharmacyId, bounds);
+    return {
+      ok: true,
+      consultationId: consultation.id,
+      status: consultation.status,
+      booking: blockView(store.bookedBlockForConsultation(consultation.id)),
+      // Every live window of that pharmacy: taken ones stay visible as disabled options with their
+      // state label. `mine` marks the caller's own hold, never another patient's consultation.
+      blocks: blocks.map((block) => ({ ...blockView(block), mine: block.consultationId === consultation.id })),
+      now: now().getTime(),
+      ...bounds,
+    };
+  }
+
+  function patientHoldBlock({ accountId, consultationId, blockId } = {}) {
+    if (!UUID.test(String(accountId ?? ''))) return fail('unauthenticated');
+    return attempt(() => store.tx(() => {
+      const consultation = store.getConsultationForAccount(accountId, String(consultationId ?? ''));
+      if (!consultation) return fail('consultation-not-found');
+      if (consultation.status !== 'submitted') return fail('not-bookable');
+      const at = stamp();
+      const nowMs = now().getTime();
+      store.releaseExpiredHolds(nowMs);
+      const block = store.getBlockForPharmacy(consultation.pharmacyId, String(blockId ?? ''));
+      if (!block) return fail('slot-not-found');
+      if (block.state === 'held' && block.consultationId === consultation.id) {
+        return { ok: true, block: blockView(block), holdExpiresAt: block.holdExpiresAt, now: nowMs };
+      }
+      if (block.state !== 'open') return fail('slot-taken');
+      const holdExpiresAt = nowMs + HOLD_MS;
+      store.releaseHeldBlocks({ consultationId: consultation.id, keepId: block.id, at });
+      if (!store.holdBlock({
+        id: block.id, pharmacyId: consultation.pharmacyId, consultationId: consultation.id, holdExpiresAt, at,
+      })) throw new Refusal('slot-taken');
+      return {
+        ok: true, block: blockView(store.getBlock(block.id)), holdExpiresAt, holdMs: HOLD_MS, now: nowMs,
+      };
+    }));
+  }
+
+  function patientConfirmBlock({ accountId, consultationId, blockId } = {}) {
+    if (!UUID.test(String(accountId ?? ''))) return fail('unauthenticated');
+    return attempt(() => store.tx(() => {
+      const consultation = store.getConsultationForAccount(accountId, String(consultationId ?? ''));
+      if (!consultation) return fail('consultation-not-found');
+      const nowMs = now().getTime();
+      const block = store.getBlockForPharmacy(consultation.pharmacyId, String(blockId ?? ''));
+      if (!block) return fail('slot-not-found');
+      // Expiry is judged on the pre-release row: the lazy release below clears `consultation_id`, so
+      // reading after it would report a patient's own lapsed hold as a window someone else took.
+      const own = block.state === 'held' && block.consultationId === consultation.id;
+      const expired = own && block.holdExpiresAt !== null && block.holdExpiresAt <= nowMs;
+      store.releaseExpiredHolds(nowMs);
+      if (expired) return fail('hold-expired');
+      // The window is checked before the consultation status, so the loser of a concurrent confirm
+      // reports `slot-taken` about the window it lost rather than a generic refusal.
+      if (!own) return fail('slot-taken');
+      if (consultation.status !== 'submitted') return fail('not-bookable');
+      const at = stamp();
+      if (!store.bookConsultation({
+        id: consultation.id, accountId, pharmacyId: consultation.pharmacyId, at,
+      })) throw new Refusal('not-bookable');
+      if (!store.bookBlock({
+        id: block.id, pharmacyId: consultation.pharmacyId, consultationId: consultation.id, at,
+      })) throw new Refusal('slot-taken');
+      const payload = { consultationId: consultation.id, ...windowPayload(block) };
+      notify({ audience: 'staff', pharmacyId: consultation.pharmacyId, consultationId: consultation.id, kind: 'booking-confirmed', payload, at });
+      notify({ audience: 'patient', pharmacyId: consultation.pharmacyId, consultationId: consultation.id, kind: 'booking-confirmed', payload, at });
+      return {
+        ok: true, status: 'booked', booking: blockView(store.getBlock(block.id)),
+        unread: store.countUnreadPatientNotifications(accountId), now: nowMs,
+      };
+    }));
+  }
+
+  function patientCancelBooking({ accountId, consultationId } = {}) {
+    if (!UUID.test(String(accountId ?? ''))) return fail('unauthenticated');
+    return attempt(() => store.tx(() => {
+      const consultation = store.getConsultationForAccount(accountId, String(consultationId ?? ''));
+      if (!consultation) return fail('consultation-not-found');
+      if (consultation.status !== 'booked') return fail('not-bookable');
+      const block = store.bookedBlockForConsultation(consultation.id);
+      if (!block) return fail('not-bookable');
+      const at = stamp();
+      if (!store.reopenConsultation({
+        id: consultation.id, pharmacyId: consultation.pharmacyId, at,
+      })) throw new Refusal('not-bookable');
+      if (!store.releaseBlock({ id: block.id, pharmacyId: consultation.pharmacyId, at })) throw new Refusal('not-bookable');
+      notify({
+        audience: 'staff', pharmacyId: consultation.pharmacyId, consultationId: consultation.id,
+        kind: 'booking-cancelled', payload: { consultationId: consultation.id, ...windowPayload(block) }, at,
+      });
+      return { ok: true, status: 'submitted', booking: null, now: now().getTime() };
+    }));
+  }
+
+  function patientNotifications({ accountId } = {}) {
+    if (!UUID.test(String(accountId ?? ''))) return fail('unauthenticated');
+    return {
+      ok: true,
+      count: store.countUnreadPatientNotifications(accountId),
+      notifications: store.listPatientNotifications(accountId),
+    };
+  }
+
+  function markPatientNotificationsRead({ accountId } = {}) {
+    if (!UUID.test(String(accountId ?? ''))) return fail('unauthenticated');
+    return { ok: true, marked: store.markPatientNotificationsRead(accountId, stamp()) };
+  }
+
   function notificationCount({ pharmacyId } = {}) {
     return { ok: true, count: store.countUnreadNotifications(String(pharmacyId ?? '')) };
   }
@@ -577,6 +864,9 @@ export function createConsultationService({
     listPharmacies, createConsultation, listConsultations, getConsultation, saveConsultation,
     submitConsultation, startInterview, assistantTurn, assistantStatus: assistantStatusView,
     staffQueue, staffCase, staffAddNote, staffComplete, notificationCount, markNotificationsRead,
+    staffCreateBlocks, staffBlocks, staffCancelBlock, staffMoveBooking,
+    patientCalendar, patientHoldBlock, patientConfirmBlock, patientCancelBooking,
+    patientNotifications, markPatientNotificationsRead,
     hashPassword, verifyPassword,
   };
 }
