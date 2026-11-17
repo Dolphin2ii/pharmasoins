@@ -4,16 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>AI PharmAgent — affichage patient test</title>
+<title>AI PharmAgent — affichage patient</title>
 <link rel="stylesheet" href="/collecte/collecte.css">
 <script type="module" src="/collecte/display.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Aller au contenu</a>
-<p class="banner" id="banner" role="note">DONNÉES FICTIVES UNIQUEMENT — MODE TEST</p>
+<a class="home-link" href="/">Accueil</a>
+<p class="banner" id="banner" role="note" hidden></p>
 <main id="main">
-  <h1 id="page-title">Affichage patient — test</h1>
-  <p class="small muted" id="readiness">Mode test — données fictives / Test mode — fictional data. Prêt clinique : non / Clinical ready: no.</p>
+  <h1 id="page-title">Affichage patient</h1>
+
   <p class="small muted" id="restricted">Affichage réservé au personnel authentifié. Aucun nom, RAMQ, date de naissance ni renseignement clinique n’est affiché.</p>
   <div class="lang" role="group" aria-label="Langue" id="lang-switch">
     <button type="button" data-lang="fr" aria-pressed="true">FR</button>
@@ -35,7 +36,7 @@
     </div>
     <p class="small muted" id="refresh-note">Cet écran se met à jour automatiquement.</p>
     <p class="error hidden" id="display-error" role="alert"></p>
-    <p><a href="/collecte/" id="back-link">Retour à l’espace de test</a></p>
+    <p><a href="/collecte/" id="back-link">Retour à l’espace du personnel</a></p>
   </section>
 </main>
 </body>

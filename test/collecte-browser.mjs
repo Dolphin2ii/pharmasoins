@@ -156,8 +156,8 @@ async function nodeStaffApi() {
 try {
   const staff = await newPage({ width: 1440, height: 900 });
   await staffLogin(staff.page);
-  check('staff page shows the fictional-data banner', /DONNÉES FICTIVES UNIQUEMENT/.test(await staff.page.textContent('#banner')));
-  check('staff page states clinical readiness is false', /Prêt pour des données cliniques réelles : non/.test(await staff.page.textContent('#test-mode')));
+  check('staff page no longer repeats a fictional-data banner', (await staff.page.textContent('#banner')).trim() === '');
+  check('staff page states the presentation environment and clinical readiness is false', /Environnement de présentation AI PharmAgent/.test(await staff.page.textContent('#test-mode')) && /Prêt pour des données cliniques réelles : non/.test(await staff.page.textContent('#test-mode')));
   check('staff page has one h1', await staff.page.locator('h1').count() === 1);
   await noHorizontalOverflow(staff.page, 'staff 1440');
 
@@ -183,9 +183,9 @@ try {
   await staff.page.click('#open-display');
   await staff.page.waitForSelector('#qr svg rect');
   const displayText = await staff.page.textContent('body');
-  check('display shows the fictional-data banner', /DONNÉES FICTIVES UNIQUEMENT/.test(await staff.page.textContent('#banner')));
-  check('display shows the pharmacy test name', displayText.includes('Pharmacie de test'));
-  check('display states clinical readiness is false', /Clinical ready: no/.test(displayText));
+  check('display no longer repeats a fictional-data banner', (await staff.page.textContent('#banner')).trim() === '');
+  check('display shows the presentation pharmacy name', /Environnement de présentation|Pharmacie de test/.test(displayText));
+  check('display keeps one personal-data notice', /renseignements personnels/i.test(displayText));
   for (const value of FORBIDDEN) check(`display does not show ${JSON.stringify(value)}`, !displayText.includes(value));
   check('display has no session or invitation token in its URL', !staff.page.url().includes('#'));
   const manualLink = (await staff.page.textContent('#manual-link')).trim();
@@ -220,10 +220,10 @@ try {
   const phone = await newPage({ width: 390, height: 844 });
   await phone.page.goto(`${local}/p#${token}`);
   await phone.page.waitForSelector('#patient-form:not(.hidden)');
-  check('patient page shows the fictional-data banner', /DONNÉES FICTIVES UNIQUEMENT/.test(await phone.page.textContent('#banner')));
+  check('patient page no longer repeats a fictional-data banner', (await phone.page.textContent('#banner')).trim() === '');
   const patientText = await phone.page.textContent('body');
+  check('patient page keeps one concise personal-data notice', /renseignements personnels/i.test(await phone.page.textContent('#notice')));
   for (const value of FORBIDDEN) check(`patient page does not show ${JSON.stringify(value)}`, !patientText.includes(value));
-  check('patient page states clinical readiness is false', /Clinical ready: no/.test(patientText));
   check('patient form also uses the safe native POST fallback', await phone.page.evaluate(() => {
     const form = document.querySelector('#patient-form');
     return form && form.method === 'post' && form.getAttribute('action') === '/collecte/native-refusal';
@@ -372,7 +372,7 @@ try {
   check('no-JS login uses a POST fallback URL without query data', nojs.page.url().endsWith('/collecte/native-refusal') && !nojs.page.url().includes('?'));
   check('no-JS login does not leak the password into URL or page', !nojs.page.url().includes(PASSWORD) && !(await nojs.page.content()).includes(PASSWORD));
   check('no-JS fallback states that nothing was stored', /JavaScript requis/.test(await nojs.page.textContent('body')));
-  check('no-JS page still shows the fictional-data banner', /DONNÉES FICTIVES/.test(await nojs.page.textContent('body')));
+  check('no-JS page keeps one concise personal-data notice', /renseignements personnels/i.test(await nojs.page.textContent('body')));
 
   const broken = await newPage({ width: 390, height: 844 });
   await broken.context.route('**/collecte/staff.js', (route) => route.abort());

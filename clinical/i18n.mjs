@@ -4,16 +4,16 @@
 // never labels, are stored; switching language cannot change a stored answer.
 const fr = {
   name: 'Français', dir: 'ltr', review: 'authored',
-  banner: 'DONNÉES FICTIVES UNIQUEMENT — MODE TEST',
+  banner: '',
   patient: {
-    notice: 'Ceci est un test avec des données inventées. N’inscrivez aucun renseignement réel : nom, RAMQ, téléphone, courriel ou information de santé.',
+    notice: 'N’utilisez pas de renseignements personnels pour le moment.',
     instructions: ['Scannez le code QR avec l’appareil photo de ce téléphone.', 'Remplissez le formulaire fictif.', 'Le personnel voit vos réponses pour ce test.'],
     waiting: 'En attente de la lecture du code…',
-    formTitle: 'Formulaire fictif', languageLabel: 'Langue',
-    narrativeLabel: 'Récit fictif (facultatif)',
+    formTitle: 'Formulaire de consultation', languageLabel: 'Langue',
+    narrativeLabel: 'Récit (facultatif)',
     narrativeHelp: 'Inventez une situation. Aucun texte réel. 1500 caractères maximum.',
     narrativeUnavailable: 'Traduction non disponible en mode test : le texte original est conservé et une interprétation manuelle serait requise. Aucune traduction automatique.',
-    submit: 'Envoyer le formulaire fictif', submitting: 'Envoi…', submitted: 'Formulaire envoyé. Merci.',
+    submit: 'Envoyer la demande', submitting: 'Envoi…', submitted: 'Formulaire envoyé. Merci.',
     thanks: 'Ceci termine le test. Aucune consultation, aucun diagnostic et aucune ordonnance.',
     end: 'Terminer la session', ended: 'Session terminée.',
     saving: 'Enregistrement…', saved: 'Enregistré',
@@ -43,7 +43,7 @@ const fr = {
     expectations: { question: 'Qu’aimeriez-vous obtenir de cet échange?', options: { effects: 'Mieux comprendre les effets ressentis', concern: 'Discuter d’une inquiétude', options: 'Comprendre les possibilités et les prochaines étapes', other: 'Autre attente décrite dans le récit' } },
   },
   staff: {
-    loginTitle: 'Espace du personnel — test synthétique',
+    loginTitle: 'Espace du personnel',
     username: 'Utilisateur', password: 'Mot de passe', signIn: 'Se connecter', signOut: 'Se déconnecter',
     wrongCredentials: 'Identifiants refusés.', authNote: 'Connexion avec les identifiants propriétaire existants du site. Aucun nouveau mot de passe partagé.',
     workspace: 'Espace de test — collecte clinique', workspaceTitle: 'Espace de test — collecte clinique synthétique',
@@ -67,7 +67,7 @@ const fr = {
     annotationSaved: 'Annotation ajoutée.', noAnnotations: 'Aucune annotation.', loadingSession: 'Chargement des réponses…', draft: 'Brouillon', submittedState: 'Envoyé', endedState: 'Terminée',
     unanswered: 'Non répondu', narrative: 'Récit original', noNarrative: 'Aucun récit.',
     pollError: 'Actualisation impossible; nouvelle tentative.', language: 'Langue de l’interface', refresh: 'Actualiser',
-    testMode: 'Mode test synthétique. Données fictives seulement. Prêt pour des données cliniques réelles : non.',
+    testMode: 'Environnement de présentation AI PharmAgent. Prêt pour des données cliniques réelles : non.',
     storage: 'Stockage SQLite de test isolé. Sauvegarde et restauration vérifiées par test; aucune sauvegarde planifiée en production.',
     messaging: 'SMS et courriel : non disponibles (aucun fournisseur autorisé).',
     translation: 'Traductions : brouillons non révisés. Aucun fournisseur de traduction.',
@@ -90,16 +90,16 @@ const fr = {
 
 const en = {
   name: 'English', dir: 'ltr', review: 'authored',
-  banner: 'FICTIONAL DATA ONLY — TEST MODE',
+  banner: '',
   patient: {
-    notice: 'This is a test with invented data. Do not enter any real information: name, RAMQ, phone, email or health information.',
+    notice: 'Do not use personal information for now.',
     instructions: ['Scan the QR code with this phone’s camera.', 'Complete the fictional form.', 'Staff can see your answers for this test.'],
     waiting: 'Waiting for the code to be read…',
-    formTitle: 'Fictional form', languageLabel: 'Language',
-    narrativeLabel: 'Fictional narrative (optional)',
+    formTitle: 'Consultation form', languageLabel: 'Language',
+    narrativeLabel: 'Narrative (optional)',
     narrativeHelp: 'Invent a situation. No real text. Maximum 1,500 characters.',
     narrativeUnavailable: 'Translation is unavailable in test mode: the original text is kept and manual interpretation would be required. No automatic translation.',
-    submit: 'Send the fictional form', submitting: 'Sending…', submitted: 'Form sent. Thank you.',
+    submit: 'Send the request', submitting: 'Sending…', submitted: 'Form sent. Thank you.',
     thanks: 'The test ends here. No consultation, diagnosis or prescription.',
     end: 'End the session', ended: 'Session ended.',
     saving: 'Saving…', saved: 'Saved',
@@ -129,7 +129,7 @@ const en = {
     expectations: { question: 'What would you like from this exchange?', options: { effects: 'Better understand the effects felt', concern: 'Discuss a concern', options: 'Understand possibilities and next steps', other: 'Other expectation described in the narrative' } },
   },
   staff: {
-    loginTitle: 'Staff area — synthetic test',
+    loginTitle: 'Staff area',
     username: 'Username', password: 'Password', signIn: 'Sign in', signOut: 'Sign out',
     wrongCredentials: 'Credentials refused.', authNote: 'Signs in with the site’s existing owner credential. No new shared password.',
     workspace: 'Test workspace — clinical collection', workspaceTitle: 'Synthetic test workspace — clinical collection',
@@ -153,7 +153,7 @@ const en = {
     annotationSaved: 'Annotation added.', noAnnotations: 'No annotation.', loadingSession: 'Loading answers…', draft: 'Draft', submittedState: 'Submitted', endedState: 'Ended',
     unanswered: 'Not answered', narrative: 'Original narrative', noNarrative: 'No narrative.',
     pollError: 'Refresh failed; retrying.', language: 'Interface language', refresh: 'Refresh',
-    testMode: 'Synthetic test mode. Fictional data only. Ready for real clinical data: no.',
+    testMode: 'AI PharmAgent presentation environment. Ready for real clinical data: no.',
     storage: 'Isolated test SQLite storage. Backup and restore verified by test; no scheduled production backup.',
     messaging: 'SMS and email: unavailable (no approved provider).',
     translation: 'Translations: unreviewed drafts. No translation provider.',
@@ -179,11 +179,11 @@ const draft = (name, dir, patient, questions) => ({
 });
 
 const vi = draft('Tiếng Việt', 'ltr', {
-  banner: 'CHỈ DỮ LIỆU HƯ CẤU — CHẾ ĐỘ THỬ NGHIỆM',
-  notice: 'Đây là bài thử với dữ liệu bịa đặt. Không nhập thông tin thật: tên, RAMQ, số điện thoại, email hoặc thông tin sức khỏe.',
+  banner: '',
+  notice: 'Không sử dụng thông tin cá nhân vào lúc này.',
   instructions: ['Quét mã QR bằng camera điện thoại này.', 'Điền biểu mẫu hư cấu.', 'Nhân viên xem câu trả lời cho bài thử này.'],
-  waiting: 'Đang chờ đọc mã…', formTitle: 'Biểu mẫu hư cấu', languageLabel: 'Ngôn ngữ',
-  narrativeLabel: 'Câu chuyện hư cấu (không bắt buộc)',
+  waiting: 'Đang chờ đọc mã…', formTitle: 'Biểu mẫu tư vấn', languageLabel: 'Ngôn ngữ',
+  narrativeLabel: 'Câu chuyện (không bắt buộc)',
   narrativeHelp: 'Hãy bịa một tình huống. Không văn bản thật. Tối đa 1500 ký tự.',
   narrativeUnavailable: 'Bản dịch không có trong chế độ thử: văn bản gốc được giữ và cần phiên dịch thủ công. Không dịch tự động.',
   submit: 'Gửi biểu mẫu hư cấu', submitting: 'Đang gửi…', submitted: 'Đã gửi biểu mẫu. Cảm ơn.',
@@ -214,11 +214,11 @@ const vi = draft('Tiếng Việt', 'ltr', {
 });
 
 const es = draft('Español', 'ltr', {
-  banner: 'DATOS FICTICIOS SOLO — MODO PRUEBA',
-  notice: 'Esta es una prueba con datos inventados. No introduzca información real: nombre, RAMQ, teléfono, correo electrónico ni datos de salud.',
+  banner: '',
+  notice: 'No utilice información personal por el momento.',
   instructions: ['Escanee el código QR con la cámara de este teléfono.', 'Complete el formulario ficticio.', 'El personal ve sus respuestas para esta prueba.'],
-  waiting: 'Esperando la lectura del código…', formTitle: 'Formulario ficticio', languageLabel: 'Idioma',
-  narrativeLabel: 'Relato ficticio (opcional)',
+  waiting: 'Esperando la lectura del código…', formTitle: 'Formulario de consulta', languageLabel: 'Idioma',
+  narrativeLabel: 'Relato (opcional)',
   narrativeHelp: 'Invente una situación. Ningún texto real. Máximo 1500 caracteres.',
   narrativeUnavailable: 'Traducción no disponible en modo prueba: se conserva el texto original y se requeriría interpretación manual. Sin traducción automática.',
   submit: 'Enviar el formulario ficticio', submitting: 'Enviando…', submitted: 'Formulario enviado. Gracias.',
@@ -249,11 +249,11 @@ const es = draft('Español', 'ltr', {
 });
 
 const el = draft('Ελληνικά', 'ltr', {
-  banner: 'ΜΟΝΟ ΦΑΝΤΑΣΤΙΚΑ ΔΕΔΟΜΕΝΑ — ΛΕΙΤΟΥΡΓΙΑ ΔΟΚΙΜΗΣ',
+  banner: '',
   notice: 'Αυτή είναι δοκιμή με επινοημένα δεδομένα. Μην εισάγετε πραγματικά στοιχεία: όνομα, RAMQ, τηλέφωνο, email ή πληροφορίες υγείας.',
   instructions: ['Σαρώστε τον κωδικό QR με την κάμερα αυτού του τηλεφώνου.', 'Συμπληρώστε τη φανταστική φόρμα.', 'Το προσωπικό βλέπει τις απαντήσεις για αυτή τη δοκιμή.'],
-  waiting: 'Αναμονή ανάγνωσης κωδικού…', formTitle: 'Φανταστική φόρμα', languageLabel: 'Γλώσσα',
-  narrativeLabel: 'Φανταστική αφήγηση (προαιρετική)',
+  waiting: 'Αναμονή ανάγνωσης κωδικού…', formTitle: 'Φόρμα συμβουλευτικής', languageLabel: 'Γλώσσα',
+  narrativeLabel: 'Αφήγηση (προαιρετική)',
   narrativeHelp: 'Επινοήστε μια κατάσταση. Κανένα πραγματικό κείμενο. Έως 1500 χαρακτήρες.',
   narrativeUnavailable: 'Η μετάφραση δεν είναι διαθέσιμη στη δοκιμή: το πρωτότυπο κείμενο διατηρείται και θα απαιτούνταν χειροκίνητη διερμηνεία. Καμία αυτόματη μετάφραση.',
   submit: 'Αποστολή φανταστικής φόρμας', submitting: 'Αποστολή…', submitted: 'Η φόρμα στάλθηκε. Ευχαριστούμε.',
@@ -285,11 +285,11 @@ const el = draft('Ελληνικά', 'ltr', {
 });
 
 const it = draft('Italiano', 'ltr', {
-  banner: 'SOLO DATI FITTIZI — MODALITÀ TEST',
-  notice: 'Questo è un test con dati inventati. Non inserire informazioni reali: nome, RAMQ, telefono, email o dati sanitari.',
+  banner: '',
+  notice: 'Non utilizzare informazioni personali per il momento.',
   instructions: ['Scansiona il codice QR con la fotocamera di questo telefono.', 'Compila il modulo fittizio.', 'Il personale vede le risposte per questo test.'],
-  waiting: 'In attesa della lettura del codice…', formTitle: 'Modulo fittizio', languageLabel: 'Lingua',
-  narrativeLabel: 'Racconto fittizio (facoltativo)',
+  waiting: 'In attesa della lettura del codice…', formTitle: 'Modulo di consultazione', languageLabel: 'Lingua',
+  narrativeLabel: 'Racconto (facoltativo)',
   narrativeHelp: 'Inventa una situazione. Nessun testo reale. Massimo 1500 caratteri.',
   narrativeUnavailable: 'Traduzione non disponibile in modalità test: il testo originale è conservato e servirebbe un’interpretazione manuale. Nessuna traduzione automatica.',
   submit: 'Invia il modulo fittizio', submitting: 'Invio…', submitted: 'Modulo inviato. Grazie.',
@@ -321,11 +321,11 @@ const it = draft('Italiano', 'ltr', {
 });
 
 const zhHans = draft('简体中文', 'ltr', {
-  banner: '仅虚构数据 — 测试模式',
-  notice: '这是使用虚构数据的测试。请勿输入真实信息：姓名、RAMQ、电话、电子邮件或健康信息。',
+  banner: '',
+  notice: '目前请勿使用个人信息。',
   instructions: ['用此手机相机扫描二维码。', '填写虚构表格。', '工作人员可查看本次测试的答案。'],
-  waiting: '正在等待读取代码…', formTitle: '虚构表格', languageLabel: '语言',
-  narrativeLabel: '虚构叙述（可选）',
+  waiting: '正在等待读取代码…', formTitle: '咨询表格', languageLabel: '语言',
+  narrativeLabel: '叙述（可选）',
   narrativeHelp: '请编造一个情境。不要输入真实文本。最多 1500 个字符。',
   narrativeUnavailable: '测试模式不提供翻译：保留原文，需要人工口译。不进行自动翻译。',
   submit: '提交虚构表格', submitting: '提交中…', submitted: '表格已提交。谢谢。',
@@ -356,11 +356,11 @@ const zhHans = draft('简体中文', 'ltr', {
 });
 
 const zhHant = draft('繁體中文', 'ltr', {
-  banner: '僅虛構資料 — 測試模式',
-  notice: '這是使用虛構資料的測試。請勿輸入真實資訊：姓名、RAMQ、電話、電子郵件或健康資訊。',
+  banner: '',
+  notice: '目前請勿使用個人資訊。',
   instructions: ['用此手機相機掃描 QR 碼。', '填寫虛構表格。', '工作人員可查看本次測試的答案。'],
-  waiting: '正在等待讀取代碼…', formTitle: '虛構表格', languageLabel: '語言',
-  narrativeLabel: '虛構敘述（選填）',
+  waiting: '正在等待讀取代碼…', formTitle: '諮詢表格', languageLabel: '語言',
+  narrativeLabel: '敘述（選填）',
   narrativeHelp: '請編造一個情境。不要輸入真實文字。最多 1500 個字元。',
   narrativeUnavailable: '測試模式不提供翻譯：保留原文，需要人工口譯。不進行自動翻譯。',
   submit: '提交虛構表格', submitting: '提交中…', submitted: '表格已提交。謝謝。',

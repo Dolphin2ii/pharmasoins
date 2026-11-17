@@ -551,7 +551,7 @@ test('all eight language catalogs cover the same stable codes and label draft tr
   for (const lang of LANGUAGES) {
     const catalog = CATALOG[lang];
     assert.ok(catalog, lang);
-    assert.ok(catalog.banner.length > 0, lang);
+    assert.equal(catalog.banner, '', `${lang}: no repeated test banner`);
     assert.ok(catalog.patient.notice.length > 0, lang);
     assert.ok(catalog.patient.states.unknown && catalog.patient.states.refused && catalog.patient.states.unanswered, lang);
     for (const question of QUESTIONS) {

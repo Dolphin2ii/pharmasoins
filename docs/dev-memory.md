@@ -14,6 +14,7 @@ Last updated: 2026-11-17 (website/UX refresh, directory intake, staff language a
   has static “Groupes de travail” or Réclamacie branding; references now describe the current evidence/MCP
   reality. Public patient copy lists the honest hosted identity (“Environnement de présentation AI
   PharmAgent”), not a real pharmacy adoption. One concise notice remains at intake entry only.
+- **Collecte cleanup.** The `/collecte/` staff, patient, display and no-JS pages no longer repeat the “DONNÉES FICTIVES UNIQUEMENT — MODE TEST” banner or “test synthétique” headings. They carry a home link and one concise personal-data notice; the machine readiness line remains truthful (“Prêt pour des données cliniques réelles : non”).
 - **Patient flow.** `/relay/v1/directory` returns only active + verified + key-published pharmacies and
   accepts a name/city/phone search; the page no longer requires a memorised phone. A prior-file gate
   (`yes`/`no`/`unsure`) runs before the questionnaire, recommends the usual pharmacy on `no`, requires an
@@ -41,7 +42,7 @@ Last updated: 2026-11-17 (website/UX refresh, directory intake, staff language a
   (webroot, Nginx host, relay/connector configs, pre-change `/opt` tarball).
 - **Tests actually run.** `npm test` **796/796**, `npm run check` exit 0, `git diff --check` clean;
   `node test/browser-check.mjs` **131 checks, 0 failed**; `node test/relay-intake-browser.mjs` **92 checks,
-  0 failed**; `node test/consultation-browser.mjs` **378 checks, 0 failed**. New `test/public-ux.test.mjs`
+  0 failed**; `node test/consultation-browser.mjs` **378 checks, 0 failed**; `node test/collecte-browser.mjs` **199 checks, 0 failed**. New `test/public-ux.test.mjs`
   covers home/retired writer, staff fr/en + settings placement, directory-list eligibility, prior-file and
   staged intake, tracking timeline and UTF-8 `llms.txt`. `test/intake-service.test.mjs` covers the bounded
   `priorFile` private evidence value.

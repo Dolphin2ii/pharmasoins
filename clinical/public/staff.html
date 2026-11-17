@@ -4,16 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>AI PharmAgent — espace de test synthétique</title>
+<title>AI PharmAgent — espace du personnel</title>
 <link rel="stylesheet" href="/collecte/collecte.css">
 <script type="module" src="/collecte/staff.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Aller au contenu</a>
-<p class="banner" id="banner" role="note">DONNÉES FICTIVES UNIQUEMENT — MODE TEST</p>
+<a class="home-link" href="/">Accueil</a>
+<p class="banner" id="banner" role="note" hidden></p>
 <main id="main">
-  <h1 id="page-title">Espace du personnel — test synthétique</h1>
-  <p class="small muted" id="test-mode">Mode test synthétique. Données fictives seulement. Prêt pour des données cliniques réelles : non.</p>
+  <h1 id="page-title">Espace du personnel</h1>
+  <p class="small muted" id="test-mode">Environnement de présentation AI PharmAgent. Prêt pour des données cliniques réelles : non.</p>
   <div class="lang" role="group" aria-label="Langue de l’interface" id="lang-switch">
     <button type="button" data-lang="fr" aria-pressed="true">FR</button>
     <button type="button" data-lang="en" aria-pressed="false">EN</button>
@@ -32,7 +33,7 @@
 
   <div id="workspace" class="hidden">
     <section class="panel" aria-labelledby="patient-heading">
-      <h2 id="patient-heading">Profil synthétique</h2>
+      <h2 id="patient-heading">Profil patient</h2>
       <p id="pharmacy-name" class="small muted"></p>
       <form id="patient-form" class="stack" method="post" action="/collecte/native-refusal">
         <div class="row">
@@ -42,7 +43,7 @@
         </div>
         <div class="row">
           <button type="submit" id="search-patient">Chercher</button>
-          <button type="button" class="secondary" id="create-patient">Créer un profil synthétique</button>
+          <button type="button" class="secondary" id="create-patient">Créer un profil patient</button>
           <button type="button" class="secondary hidden" id="confirm-patient">Confirmer ce profil</button>
         </div>
       </form>
@@ -85,7 +86,7 @@
     </section>
 
     <section class="panel" aria-labelledby="limits-heading">
-      <h2 id="limits-heading">Limites du mode test</h2>
+      <h2 id="limits-heading">Limites de l’environnement</h2>
       <ul class="small">
         <li id="limit-storage">Stockage SQLite de test isolé. Sauvegarde et restauration vérifiées par test; aucune sauvegarde planifiée en production.</li>
         <li id="limit-messaging">SMS et courriel : non disponibles (aucun fournisseur autorisé).</li>
