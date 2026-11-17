@@ -4,9 +4,11 @@ Last updated: 2026-11-17 (pharmacy-local staff application over an encrypted out
 
 ## Release attempt for the staff-app replacement — 2026-11-17 (source record only; live cutover blocked)
 
-- **Source record.** This run commits and pushes the complete current candidate to the verified private
-  repository `brxtrac/aipharmagent-cg` on `main`. GitHub source is the canonical implementation record.
-  Passing tests are not an independent security/crypto/privacy/clinical acceptance.
+- **Source record.** Commit `b9525ec` ("Move staff authentication to the pharmacy-local app over an
+  encrypted tunnel") was committed and normally pushed to the verified private repository
+  `brxtrac/aipharmagent-cg` on `main` (`7b517cd..b9525ec`). GitHub source is the canonical
+  implementation record. Passing tests are not an independent security/crypto/privacy/clinical
+  acceptance. The pre-existing ignored plan-file edit was not committed (owner instruction).
 - **Live cutover blocked, not hidden.** The replacement requires the staff application on a genuinely
   separate HTTPS origin whose TLS/key boundary is not shared with the central discovery/relay page.
   The only currently authorized pharmacy HTTPS infrastructure is `aipharmagent.com` / `www` behind
@@ -23,13 +25,16 @@ Last updated: 2026-11-17 (pharmacy-local staff application over an encrypted out
   route, accepting the documented platform-DNS/CA/termination trust limitation for a synthetic demo.
   Until then the live site is unchanged: no `/staff.html` discovery cutover, no `staffOrigin`
   publication, `clinicalReady:false`, `realPatientData:false`.
-- **Preserved.** No live service, database, account, key or public file was modified in this release
-  attempt. The cumulative source backup remains
+- **Live state.** No live service, database, account, key or public file was modified in this release
+  attempt; the previously deployed synthetic site and its staff/patient routes remain as they were.
+  Method: I inspected the actual NPM host 6 (server_name `aipharmagent.com www.aipharmagent.com`,
+  listen 80 only), the DNS answers and the service/config paths, and rejected cutover before any copy.
+- **Preserved.** The cumulative pre-change source backup remains
   `/root/.config/aipharmagent/worktree-pre-local-app-20261117T145932Z.tar.gz` plus its tracked patch.
   The historical deployment backup `/root/.config/aipharmagent/ux-20261117T033538Z` is not a release
   backup for this change.
 
-## Pharmacy-local staff application over an encrypted tunnel — 2026-11-17 (local only; NOT committed, deployed or reviewed)
+## Pharmacy-local staff application over an encrypted tunnel — 2026-11-17 (source committed/pushed; NOT deployed or independently reviewed)
 
 - **Authority.** The owner explicitly approved executing the replacement architecture: stop using the
   custom relay authentication protocol for staff, serve staff sign-in and all staff operations from the
