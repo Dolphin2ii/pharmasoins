@@ -191,6 +191,19 @@ runtime cannot measure it.
 
 None of these are proven by the Linux test suite.
 
+## Hosted synthetic staff-origin demo (2026-11-17)
+
+`https://demo.aipharmagent.com` currently demonstrates the pharmacy-local staff application with the
+fictional demo pharmacy. Browser TLS terminates at the Cloudflare edge (valid `*.aipharmagent.com`
+certificate); the edge→origin leg is the existing encrypted Cloudflare Tunnel; NPM proxies only `/`
+(honest notice) and `/consultation/` to the app, and the app binds a private bridge address for that
+colocated terminator. The relay publishes this single `staffOrigin` for discovery only.
+
+This is a **hosted functional test**, not pharmacy-local custody, not frp route isolation and not a
+blind relay. A real pharmacy deployment needs pharmacy-side TLS termination, a pharmacy-controlled
+hostname, and the Windows/volume/ACL/restore gates. Do not copy this hosting pattern as a production
+claim. Rollback/backup facts are recorded in `docs/dev-memory.md`.
+
 ## Hosted demonstration connector (not custody evidence)
 
 A project-run connector may be hosted to demonstrate the central path for synthetic browser testing

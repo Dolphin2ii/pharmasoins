@@ -27,6 +27,11 @@ self-start trusts the platform directory for the pharmacy-key association by exp
 (2026-11-17); that is stated in the UI and is not independent key verification. Case-bound invitations,
 preserved independent pins and key-bound tracking links keep their stronger anchors.
 
+A hosted synthetic demo of the staff application is served at `https://demo.aipharmagent.com`; browser
+TLS ends at the Cloudflare edge and the edge→origin leg is the encrypted Cloudflare Tunnel. The app and
+its SQLite records remain on the demonstration host, but this is disclosed as a hosted test, not
+pharmacy-local custody. No real patient data is used.
+
 Staff sign-in is **not** routed through this trust decision any more. The central page publishes the
 pharmacy's exact HTTPS origin, and the browser connects directly to the pharmacy server, where the
 credential is verified. That origin terminates TLS on the pharmacy side and keeps the usual web

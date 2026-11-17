@@ -1,9 +1,12 @@
 # Pharmacy-local staff application over an encrypted outbound tunnel
 
-Status: **implemented in source and tested synthetically; not committed, deployed, independently
-reviewed or clinically ready.** No real pharmacy, domain, certificate, tunnel credential, patient or
-production data was created. This document describes the replacement for the former central
-relay-mediated staff sign-in and explains the operational gates that remain unverified.
+Status: **implemented and deployed as a hosted synthetic demo at `https://demo.aipharmagent.com`;
+not independently reviewed or clinically ready.** No real pharmacy, patient or production data is
+used. The central discovery page links only the fictional demo pharmacy. The live demo's browser TLS
+ends at the Cloudflare edge and the edge→origin leg is the existing encrypted Cloudflare Tunnel; the
+application and database remain on the demonstration host. That is an explicitly labelled hosted
+functional test, not pharmacy-local custody, frp route isolation or a blind relay. A real deployment
+still targets pharmacy-side TLS termination and the gates below.
 
 ## What changed and why
 
@@ -161,9 +164,31 @@ Required properties:
   additive tables are inert if unused. Do not delete accepted clinical records. Do not re-enable a
   relay staff path as a temporary fallback.
 
+## Hosted synthetic demo deployment (2026-11-17)
+
+- Origin: `https://demo.aipharmagent.com/` → `/consultation/staff`. DNS is a proxied CNAME to the
+  existing Cloudflare Tunnel; the edge certificate covers `*.aipharmagent.com` (verified, no bypass).
+  The tunnel has one added ingress rule for this hostname; all pre-existing rules were retained and
+  compared. NPM has one host-scoped `proxy_host/12.conf` serving `/` (honest notice) and
+  `/consultation/` (plus the backup upload bound) to the app; `/connector/status`, config and unknown
+  paths are 404. The app binds a private Docker-bridge address for the colocated terminator; it is not
+  public. No zone-wide SSL mode change, new provider/cost, origin private key or real pharmacy was added.
+- Runtime source `6e792c8` deployed to `/opt/aipharmagent-relay` and
+  `/opt/aipharmagent-demo-connector`; source dirs and the public webroot allowlist were byte-compared.
+  Only relay and demo connector were restarted; collecte was untouched.
+- Private backup before change:
+  `/root/.config/aipharmagent/release-demo-20261117T171002Z/` (quiesced runtime/config/DB tar with
+  SQLite integrity checks, prior NPM/tunnel/DNS state). Rollback removes the demo DNS/ingress/NPM host
+  and restores the previous trees; additive tables and accepted synthetic records are preserved.
+- Live checks: trusted certificate and redirect; wrong/right login, cookie flags, CSRF, cross-origin,
+  logout/session invalidation, private-path denials; central discovery → demo origin; full synthetic
+  patient intake to receipt/tracking; QR form-only phone page; desktop and 390 px. Admin reset/owner
+  recovery and callback/calendar remain local-fixture or unexercised live. `frp`, Windows, volume/ACL,
+  restore drill, independent review and real-patient use remain open.
+
 ## Verification actually run (synthetic)
 
-- `npm test` **918/918**, `npm run check` exit 0, `git diff --check` clean on this tree.
+- `npm test` **919/919**, `npm run check` exit 0, `git diff --check` clean on this tree.
 - `test/staff-local-auth.test.mjs` (9 tests): right/wrong login and cookie flags; cross-origin refusal;
   single-use expiring admin-issued reset; self/foreign/pharmacist-only refusals; reset invalidation of
   live sessions; disable/enable; concurrent single consumption; expiry after the lock; owner recovery

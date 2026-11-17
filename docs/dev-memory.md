@@ -1,40 +1,68 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-17 (pharmacy-local staff application over an encrypted outbound tunnel replacing relay-mediated staff authentication; local reset/recovery lifecycle; after-lock response clock; encrypted auth backup). This is a curated development handoff, not clinical evidence, a conversation archive or a certification. Canonical feature inventory: [features.md](features.md).
+Last updated: 2026-11-17 (hosted synthetic demo deployment of the pharmacy-local staff app on demo.aipharmagent.com; local reset/recovery, after-lock response clock and encrypted auth backup). This is a curated development handoff, not clinical evidence, a conversation archive or a certification. Canonical feature inventory: [features.md](features.md).
 
-## Release attempt for the staff-app replacement — 2026-11-17 (source record only; live cutover blocked)
+## Hosted synthetic demo release — 2026-11-17 (deployed; not independently reviewed)
 
-- **Source record.** Commit `b9525ec` ("Move staff authentication to the pharmacy-local app over an
-  encrypted tunnel") was committed and normally pushed to the verified private repository
-  `brxtrac/aipharmagent-cg` on `main` (`7b517cd..b9525ec`). GitHub source is the canonical
-  implementation record. Passing tests are not an independent security/crypto/privacy/clinical
-  acceptance. The pre-existing ignored plan-file edit was not committed (owner instruction).
-- **Live cutover blocked, not hidden.** The replacement requires the staff application on a genuinely
-  separate HTTPS origin whose TLS/key boundary is not shared with the central discovery/relay page.
-  The only currently authorized pharmacy HTTPS infrastructure is `aipharmagent.com` / `www` behind
-  Cloudflare, and the NPM origin listens only on port 80 (Cloudflare "Flexible"-style termination);
-  there is no separate pharmacy/subdomain DNS record, no origin certificate for a direct HTTPS
-  listener, and no authorization in this run to register DNS, obtain a certificate/provider resource
-  or change the zone's SSL mode. A same-host different-path setup is not a separate origin, and a
-  Cloudflare-terminated origin with a plaintext Cloudflare-to-origin leg is not an acceptable place to
-  submit staff passwords. Publishing a `staffOrigin` that is unreachable or unverified was therefore
-  refused.
-- **Decision needed (one).** Provide one of: (a) a pharmacy-controlled hostname whose DNS and
-  certificate terminate on the pharmacy/hosted application endpoint (preferred), or (b) explicit
-  authorization to create/use a dedicated existing-zone subdomain plus origin certificate and proxy
-  route, accepting the documented platform-DNS/CA/termination trust limitation for a synthetic demo.
-  Until then the live site is unchanged: no `/staff.html` discovery cutover, no `staffOrigin`
-  publication, `clinicalReady:false`, `realPatientData:false`.
-- **Live state.** No live service, database, account, key or public file was modified in this release
-  attempt; the previously deployed synthetic site and its staff/patient routes remain as they were.
-  Method: I inspected the actual NPM host 6 (server_name `aipharmagent.com www.aipharmagent.com`,
-  listen 80 only), the DNS answers and the service/config paths, and rejected cutover before any copy.
-- **Preserved.** The cumulative pre-change source backup remains
-  `/root/.config/aipharmagent/worktree-pre-local-app-20261117T145932Z.tar.gz` plus its tracked patch.
-  The historical deployment backup `/root/.config/aipharmagent/ux-20261117T033538Z` is not a release
-  backup for this change.
+- **Runtime/source record.** Runtime source is commit `6e792c8` (on top of `b9525ec` implementation and
+  `5f8d69f`/`6fcbde7`/`37b9c12` release fixes). It was normally pushed to the verified private
+  repository `brxtrac/aipharmagent-cg` `main`. Deployment metadata/docs are a follow-up commit. Live
+  `/opt/aipharmagent-relay` and `/opt/aipharmagent-demo-connector` source dirs were compared byte-for-byte
+  against the repository after copying (`diff -rq` clean); the webroot allowlist (`professionnel.html`,
+  `llms.txt`, `demo-origin.html`) was byte-compared. `collecte` was not changed or restarted.
+- **Live hosted synthetic origin.** `https://demo.aipharmagent.com` serves the pharmacy-local staff app
+  at `/consultation/staff`, with a valid publicly trusted certificate (`*.aipharmagent.com`, Let's
+  Encrypt at the Cloudflare edge; hostname verification passed, no `-k`). `http://` returns 301 to
+  HTTPS. The central discovery page `https://aipharmagent.com/staff.html` links to it after the
+  directory publishes `staffOrigin` for the fictional demo pharmacy only.
+- **Honest topology, not custody.** Browser TLS terminates on the Cloudflare edge; the edge→origin leg is
+  the existing encrypted Cloudflare Tunnel to the host; the NPM host-scoped listener proxies only
+  `/consultation/` to the app and the app/DB remain on the demonstration host. The app listener is bound
+  to the private Docker bridge for the colocated terminator, not the public interface. This is a
+  **hosted synthetic functional test**, not pharmacy-local custody, not frp route isolation, not a blind
+  relay, and not evidence that the platform cannot see application data at the terminating edge. The
+  demo landing page states this in French.
+- **Infrastructure change (narrow).** Added DNS-only-to-tunnel CNAME `demo.aipharmagent.com` →
+  `ce012ede-…cfargotunnel.com` (proxied, Cloudflare edge certificate) and one ingress rule
+  `demo.aipharmagent.com → http://127.0.0.1:80`; all 21 existing ingress rules were retained unchanged
+  and verified by hostname comparison. Added NPM `proxy_host/12.conf` (demo host only: `/`, `/consultation/`,
+  backup upload bound, private paths 404) and added `staff-discovery.js` to the existing relay page
+  route in `6.conf`. No zone-wide SSL mode change, no other host/project change, no new provider account
+  or cost. No origin private key was created or printed.
+- **Backup/rollback.** Private backup
+  `/root/.config/aipharmagent/release-demo-20261117T171002Z/` contains the quiesced pre-change
+  `/opt`/data/config/systemd trees (`runtime.tar.gz`, SQLite `PRAGMA integrity_check=ok` on extracted
+  copies), the previous NPM `6.conf`/`12.conf` state, the prior tunnel-config JSON and DNS record
+  snapshot. Rollback: delete the demo DNS record, restore the tunnel config from that JSON, remove
+  `12.conf`, restore `6.conf`, restore runtime trees/config if needed, restart only relay and demo
+  connector. The new tables are additive; do not delete accepted synthetic records on a code rollback.
+- **Verification on this tree.** `npm test` **919/919**, `npm run check` exit 0, `git diff --check`
+  clean after the deployment fixes (roleless settings section, tracking-link wrapping, demo notice).
+  Live checks below. API/TLS/auth: valid certificate + hostname (no verification bypass),
+  HTTPS 200, HTTP 301, wrong/right synthetic login, host-only `Secure`/`HttpOnly`/`SameSite=Strict`
+  cookie, CSRF refusal without the header, cross-origin login 403, session/logout invalidation,
+  unauthenticated backup export 401, private/config/connector paths 404, no HTTP recovery endpoint
+  (404), disabled test account refused (401). Browser: **23/23** on the live site (central discovery
+  link to the demo origin and no central password field; local login; settings fr/en; roleless account
+  has no account-administration section; new-Rx QR link on the demo origin, form-only phone page bound
+  to the demo pharmacy, capability stripped, no dossier; logout; mobile discovery no overflow; full
+  synthetic patient flow with prior-file question, full staged form, recipient name/address/phone at
+  final review, submit, durable receipt, key-bound tracking fragment stripped, no patient name/answers
+  in tracking, phone action, mobile receipt no overflow). Screenshots are local-only and contain no
+  credentials. A temporary `demo.release-check` synthetic account was created with a random password,
+  exercised and is now disabled; the password was never printed or committed.
+- **Not tested live.** Pharmacist-issued reset and owner recovery were exercised only in isolated local
+  fixtures (no live owner lockout). Callback/calendar creation was not run live because the test account
+  has no clinical role. QR post-revocation refusal and expiry are covered by the local suites, not
+  asserted live in this run. `frp` route isolation/replacement, Windows service/ACL/volume encryption,
+  physical restore drill, independent security/crypto/privacy/clinical review, qualified locale review
+  and production retention remain open. `clinicalReady:false`, `realPatientData:false`; no real pharmacy
+  is connected and no real patient data was used.
+- **Preserved blockers.** The pre-existing ignored plan-file edit was not committed. No secrets, private
+  configs, keys, backups or credentials are in Git. Passing tests and live checks are not independent
+  acceptance.
 
-## Pharmacy-local staff application over an encrypted tunnel — 2026-11-17 (source committed/pushed; NOT deployed or independently reviewed)
+## Pharmacy-local staff application over an encrypted tunnel — 2026-11-17 (deployed in hosted synthetic demo; not independently reviewed)
 
 - **Authority.** The owner explicitly approved executing the replacement architecture: stop using the
   custom relay authentication protocol for staff, serve staff sign-in and all staff operations from the
@@ -90,7 +118,7 @@ Last updated: 2026-11-17 (pharmacy-local staff application over an encrypted out
   unverified with `clinicalReady:false`, `realPatientData:false`. Windows service/ACL/volume encryption
   and a physical restore drill are not measured here; the Linux suite is not Windows proof. No disk
   encryption or real OS account was changed.
-- **Tests actually run on this tree.** `npm test` **918/918**, `npm run check` exit 0,
+- **Tests actually run on this tree.** `npm test` **919/919**, `npm run check` exit 0,
   `git diff --check` clean. New `test/staff-local-auth.test.mjs` **10/10** (login/cookie/cross-origin,
   single-use expiring reset, self/foreign/role refusals, session invalidation, disable/enable,
   concurrent single consumption, after-lock expiry, owner recovery single-use/no HTTP/audit redaction,
