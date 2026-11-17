@@ -202,3 +202,10 @@ legend { font-size: 1.15rem; font-weight: 700; padding: 0; margin-bottom: 0.5rem
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }
 }
+
+/* A tracking capability is a long unbroken string; it must wrap instead of widening the page. */
+#tracking-box p,
+#tracking-link {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}

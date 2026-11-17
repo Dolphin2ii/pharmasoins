@@ -1359,7 +1359,13 @@ function renderAccounts() {
 
 async function loadAccounts() {
   const result = await api('/api/staff/accounts');
-  if (!result.ok) return;
+  if (!result.ok) {
+    // A roleless account cannot administer other accounts; keep the section out of its settings
+    // even when the request is refused rather than returning an empty list.
+    accountRows = [];
+    renderAccounts();
+    return;
+  }
   accountRows = Array.isArray(result.accounts) ? result.accounts : [];
   renderAccounts();
 }
