@@ -176,8 +176,9 @@ needs a person, a different operating system, or an approval this session cannot
 - **Deployment backups:** `/root/.config/aipharmagent/ux-20261117T033538Z` (webroot, Nginx host,
   relay/connector configs, pre-change `/opt` tarball). Nginx `nginx -t` passed before reload. Only the
   relay, demo connector and collecte units were restarted.
-- **Commit/push:** recorded in the delivery message after this file is committed; the plan is not a
-  self-referential claim about its own hash.
+- **Commit/push:** code and UX commit `91810e2` (public/staff/intake/directory/long-poll/writer retirement),
+  collecte banner cleanup commit `5c2a0a8`, both pushed to `origin/main` on the private repository. The
+  deployed `/opt` files were byte-matched by `cmp` after the final restart.
 - **Not done:** independent cryptographic/security/privacy review, Windows service/ACL/installer/reparse
   and physical restore drill, production retention/public self-start decision, qualified review of
   machine-draft locales, push/email/SMS delivery, real pharmacy activation or real patient data. No

@@ -54,6 +54,7 @@ Last updated: 2026-11-17 (website/UX refresh, directory intake, staff language a
   writer/connector routes. Measured synthetic latency before/after the long-poll change: directory list
   ~0.1 s; verify 8.9 s → 0.8–1.3 s; submit 4.8 s → 2.8–3.3 s; first tracking status 3.5 s → 0.75–1.1 s.
   These are single synthetic runs, not a production SLA.
+- **Commit/push.** `91810e2` (website/intake/staff/directory/long-poll/writer retirement) and `5c2a0a8` (collecte banner cleanup) pushed to private `origin/main`; deployed `/opt` files byte-matched by `cmp` after the final restart.
 - **Still not done / gates.** The public no-code first-contact tradeoff is unresolved: a directory list,
   rate limit or spam control does not authenticate a malicious relay, so the independent full-fingerprint
   check remains for anonymous self-start; staff-issued key-bound invitations are the no-manual-code path.
