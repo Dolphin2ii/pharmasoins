@@ -61,6 +61,13 @@ test('connector configuration refuses missing secrets, defaults and network/sync
     assert.throws(() => validateConnectorConfig(baseConfig(w, { tunnel: { provider: 'frp', assignedHostname: 'other.example' } })), /public-origin-hostname-mismatch/);
     assert.throws(() => validateConnectorConfig(baseConfig(w, { tunnel: { provider: 'custom', assignedHostname: 'pharmacie.example' } })), /tunnel-provider-unsupported/);
     assert.throws(() => validateConnectorConfig(baseConfig(w, { tunnel: { provider: 'frp' } })), /tunnel-hostname-invalid/);
+    const hosted = validateConnectorConfig(baseConfig(w, {
+      host: '172.18.0.1', tunnel: { provider: 'cloudflare-tunnel', assignedHostname: 'pharmacie.example' },
+    }));
+    assert.equal(hosted.host, '172.18.0.1');
+    assert.equal(hosted.tunnel.provider, 'cloudflare-tunnel');
+    assert.throws(() => validateConnectorConfig(baseConfig(w, { host: '0.0.0.0' })), /host-must-be-loopback-or-private/);
+    assert.throws(() => validateConnectorConfig(baseConfig(w, { host: '8.8.8.8' })), /host-must-be-loopback-or-private/);
   } finally {
     fs.rmSync(w.root, { recursive: true, force: true });
   }

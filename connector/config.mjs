@@ -218,13 +218,13 @@ function relayBlock(raw, { pharmacyId, databaseFile, dataDir, allowLocalOrigin }
 function tunnelBlock(raw, publicOrigin) {
   if (raw === undefined) return null;
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('tunnel-invalid');
-  if (raw.provider !== 'frp') throw new Error('tunnel-provider-unsupported');
+  if (!['frp', 'cloudflare-tunnel'].includes(raw.provider)) throw new Error('tunnel-provider-unsupported');
   const assignedHostname = String(raw.assignedHostname ?? '').trim().toLowerCase();
   if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(assignedHostname)) throw new Error('tunnel-hostname-invalid');
   let host;
   try { host = new URL(publicOrigin).hostname.toLowerCase(); } catch { throw new Error('public-origin-https-required'); }
   if (host !== assignedHostname) throw new Error('public-origin-hostname-mismatch');
-  return { provider: 'frp', assignedHostname, identityIsolationVerified: false };
+  return { provider: raw.provider, assignedHostname, identityIsolationVerified: false };
 }
 
 /**
@@ -282,6 +282,12 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false } = {}) 
   const tunnel = tunnelBlock(raw.tunnel, publicOrigin);
   const port = raw.port === undefined ? 27135 : Number(raw.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('port-invalid');
+  // The default is loopback. A colocated reverse proxy on a private bridge may be given an explicit
+  // private address; a wildcard or public bind is refused.
+  const host = raw.host === undefined ? '127.0.0.1' : String(raw.host);
+  const privateHost = /^(127\.0\.0\.1|::1)$/.test(host)
+    || /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(host);
+  if (!privateHost) throw new Error('host-must-be-loopback-or-private');
 
   // Optional, explicit authorization for the owner-facing aggregate export. No authorization means
   // the export is refused; removing it revokes the capability. No patient data is involved either way.
@@ -309,7 +315,7 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false } = {}) 
     stagingDir: resolvedStaging,
     publicOrigin,
     port,
-    host: '127.0.0.1',
+    host,
     sessionKey,
     backupKey,
     staffAccountsFile,
