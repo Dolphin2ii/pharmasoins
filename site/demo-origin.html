@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>AI PharmAgent — démonstration hébergée synthétique</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f5f7fb; color: #172033; }
+    main { max-width: 44rem; margin: 0 auto; padding: 3rem 1.25rem; }
+    h1 { font-size: 1.6rem; line-height: 1.25; }
+    p { line-height: 1.6; }
+    a { color: #0b57d0; }
+    .panel { background: #fff; border: 1px solid #d8deea; border-radius: .75rem; padding: 1.25rem; }
+    .small { font-size: .9rem; color: #4a5568; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="panel">
+    <p class="small">AI PharmAgent</p>
+    <h1>Démonstration hébergée synthétique — accès du personnel</h1>
+    <p>Cette adresse sert l’application du personnel de la <strong>pharmacie fictive de démonstration</strong>. Elle ne représente pas une pharmacie réelle et aucune donnée patient réelle ne doit y être saisie.</p>
+    <p class="small">Le TLS du navigateur se termine sur l’infrastructure hébergée (Cloudflare Tunnel), pas sur un serveur de pharmacie. Le trafic edge→origine passe par le tunnel chiffré, mais cette démonstration ne prouve ni la garde locale des données, ni l’isolation d’un tunnel frp, ni un « blind relay ». Les sessions et les dossiers restent dans la base SQLite locale du connecteur de démonstration.</p>
+    <p><a href="/consultation/staff">Espace du personnel (connexion locale)</a></p>
+    <p><a href="https://aipharmagent.com/">Retour au site AI PharmAgent</a></p>
+  </div>
+</main>
+</body>
+</html>

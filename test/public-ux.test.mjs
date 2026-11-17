@@ -131,3 +131,15 @@ test('the public directory lists only active, verified, key-published pharmacies
 function listForbidden(payload, id) {
   return !payload.pharmacies.some((pharmacy) => pharmacy.id === id);
 }
+
+test('the hosted demo staff origin states its synthetic and hosted-TLS limits', async () => {
+  const html = await site('demo-origin.html');
+  assert.match(html, /démonstration hébergée synthétique/i);
+  assert.match(html, /Cloudflare Tunnel/);
+  assert.match(html, /pas sur un serveur de pharmacie/i);
+  assert.match(html, /garde locale/i);
+  assert.match(html, /frp/);
+  assert.match(html, /blind relay/i);
+  assert.match(html, /href="\/consultation\/staff"/);
+  assert.doesNotMatch(html, /type="password"|recovery|reset code|demo\.staff/i);
+});
