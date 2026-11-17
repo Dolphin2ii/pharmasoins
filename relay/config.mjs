@@ -57,15 +57,6 @@ export function validateRelayConfig(raw, { allowLocalOrigin = false } = {}) {
       bodyBytes: positiveInt(raw.limits?.bodyBytes, 'body-limit', {
         min: 4 * 1024, max: 512 * 1024, fallback: 128 * 1024,
       }),
-      // Only a staff backup envelope may exceed the normal bound; the relay checks the operation
-      // before accepting it, and a pharmacy can have at most the normal in-flight count.
-      largeBodyBytes: positiveInt(raw.limits?.largeBodyBytes, 'large-body-limit', {
-        min: 512 * 1024, max: 8 * 1024 * 1024, fallback: 7 * 1024 * 1024,
-      }),
-      // Backup envelopes are multi-megabyte; only a couple may be in flight per pharmacy.
-      largeInflightPerPharmacy: positiveInt(raw.limits?.largeInflightPerPharmacy, 'large-inflight-limit', {
-        min: 1, max: 8, fallback: 2,
-      }),
       inflightPerPharmacy: positiveInt(raw.limits?.inflightPerPharmacy, 'inflight-limit', {
         min: 1, max: 256, fallback: 32,
       }),

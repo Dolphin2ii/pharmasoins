@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 // A callback window is 30 minutes. Derived, never stored: `ends_at = starts_at + SLOT_MS`.
 export const SLOT_MS = 30 * 60 * 1000;
 
@@ -67,10 +67,15 @@ CREATE TABLE IF NOT EXISTS consultations (
   updated_at TEXT NOT NULL,
   submitted_at TEXT,
   completed_at TEXT,
-  follow_up INTEGER NOT NULL DEFAULT 0
+  follow_up INTEGER NOT NULL DEFAULT 0,
+  intake_case_id TEXT
 );
 CREATE INDEX IF NOT EXISTS consultations_account ON consultations(account_id);
 CREATE INDEX IF NOT EXISTS consultations_pharmacy ON consultations(pharmacy_id, status);
+-- The stable public-intake submission id and the transient case that produced it. Rows written before
+-- this column existed have NULL origin: they can be reconciled by pharmacy+payload hash but their exact
+-- case is unknown, and that ambiguity is never invented or backfilled.
+CREATE INDEX IF NOT EXISTS consultations_submission ON consultations(submission_id);
 
 CREATE TABLE IF NOT EXISTS consultation_save_operations (
   consultation_id TEXT NOT NULL REFERENCES consultations(id),
@@ -105,6 +110,48 @@ CREATE INDEX IF NOT EXISTS consultation_notes_case ON consultation_notes(consult
 CREATE TABLE IF NOT EXISTS consultation_staff_revocations (
   sid TEXT PRIMARY KEY,
   revoked_at TEXT NOT NULL
+);
+
+-- Local staff authentication authority. The imported read-only snapshot is only a bootstrap: a local
+-- password override, a disabled state and a session epoch live here, on the pharmacy server. A reset
+-- stores only a token hash; the recovery credential is hashed and used by a local operator procedure,
+-- never by an HTTP route.
+CREATE TABLE IF NOT EXISTS staff_credentials (
+  pharmacy_id TEXT NOT NULL,
+  username TEXT NOT NULL,
+  password_hash TEXT,
+  role TEXT,
+  disabled_at TEXT,
+  session_epoch INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (pharmacy_id, username)
+);
+
+CREATE TABLE IF NOT EXISTS staff_password_resets (
+  id TEXT PRIMARY KEY,
+  pharmacy_id TEXT NOT NULL,
+  username TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  issued_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS staff_recovery (
+  pharmacy_id TEXT PRIMARY KEY,
+  credential_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  used_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS staff_auth_audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL,
+  action TEXT NOT NULL,
+  pharmacy_id TEXT NOT NULL,
+  username TEXT,
+  actor TEXT
 );
 
 CREATE TABLE IF NOT EXISTS notifications (
@@ -388,6 +435,7 @@ export class ConsultationStore {
     addColumn('consultations', 'submitted_public_answers', 'TEXT');
     addColumn('consultations', 'submitted_private_answers', 'TEXT');
     addColumn('consultations', 'original_source', 'TEXT');
+    addColumn('consultations', 'intake_case_id', 'TEXT');
     addColumn('calendar_blocks', 'follow_up_id', 'TEXT');
     addColumn('consultation_amendments', 'comment', 'TEXT');
     addColumn('patient_accounts', 'notify_email', 'TEXT');
@@ -961,6 +1009,98 @@ export class ConsultationStore {
     return Boolean(this.db.prepare('SELECT 1 FROM consultation_staff_revocations WHERE sid = ?').get(sid));
   }
 
+  // ---- local staff authentication ----
+  // The imported snapshot is a bootstrap only. A local row owns any password override, the disabled
+  // state, the role and a monotonically raised session epoch; a stale signed cookie is refused when
+  // its epoch no longer matches, so a reset or disable also ends live sessions.
+  staffCredentialByUsername(username) {
+    const row = this.db.prepare('SELECT * FROM staff_credentials WHERE username = ?').get(String(username ?? ''));
+    return row && {
+      pharmacyId: row.pharmacy_id, username: row.username, passwordHash: row.password_hash,
+      role: row.role, disabledAt: row.disabled_at,
+      sessionEpoch: Number(row.session_epoch), updatedAt: row.updated_at,
+    };
+  }
+
+  setStaffPassword({ pharmacyId, username, passwordHash, role = null, at = new Date().toISOString() }) {
+    this.db.prepare(`INSERT INTO staff_credentials (pharmacy_id, username, password_hash, role, updated_at)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(pharmacy_id, username) DO UPDATE SET password_hash = excluded.password_hash,
+        role = COALESCE(staff_credentials.role, excluded.role), updated_at = excluded.updated_at,
+        session_epoch = staff_credentials.session_epoch + 1`).run(pharmacyId, username, passwordHash, role, at);
+    return this.staffCredentialByUsername(username);
+  }
+
+  setStaffDisabled({ pharmacyId, username, disabled, at = new Date().toISOString() }) {
+    const current = this.staffCredentialByUsername(username);
+    if (current && current.pharmacyId !== pharmacyId) return null;
+    this.db.prepare(`INSERT INTO staff_credentials (pharmacy_id, username, disabled_at, session_epoch, updated_at)
+      VALUES (?, ?, ?, 1, ?)
+      ON CONFLICT(pharmacy_id, username) DO UPDATE SET disabled_at = excluded.disabled_at,
+        session_epoch = staff_credentials.session_epoch + 1, updated_at = excluded.updated_at`)
+      .run(pharmacyId, username, disabled ? at : null, at);
+    return this.staffCredentialByUsername(username);
+  }
+
+  insertStaffReset({ id, pharmacyId, username, tokenHash, issuedBy, createdAt, expiresAt }) {
+    this.db.prepare(`INSERT INTO staff_password_resets
+      (id, pharmacy_id, username, token_hash, issued_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+      .run(id, pharmacyId, username, tokenHash, issuedBy, createdAt, expiresAt);
+  }
+
+  // Expiry and single use are decided after the write lock is acquired, against the clock sampled
+  // inside this transaction, so a request that waited behind another writer cannot consume an
+  // expired token or backdate the change.
+  redeemStaffReset({ tokenHash, passwordHash, clock }) {
+    return this.tx(() => {
+      const at = clock().toISOString();
+      const row = this.db.prepare('SELECT * FROM staff_password_resets WHERE token_hash = ?').get(String(tokenHash));
+      if (!row || row.used_at || Date.parse(row.expires_at) <= Date.parse(at)) return { ok: false };
+      const changed = this.db.prepare('UPDATE staff_password_resets SET used_at = ? WHERE id = ? AND used_at IS NULL')
+        .run(at, row.id);
+      if (Number(changed.changes) !== 1) return { ok: false };
+      this.db.prepare(`INSERT INTO staff_credentials (pharmacy_id, username, password_hash, session_epoch, updated_at)
+        VALUES (?, ?, ?, 1, ?)
+        ON CONFLICT(pharmacy_id, username) DO UPDATE SET password_hash = excluded.password_hash,
+          session_epoch = staff_credentials.session_epoch + 1, updated_at = excluded.updated_at`)
+        .run(row.pharmacy_id, row.username, passwordHash, at);
+      return { ok: true, pharmacyId: row.pharmacy_id, username: row.username };
+    });
+  }
+
+  getStaffRecovery(pharmacyId) {
+    const row = this.db.prepare('SELECT * FROM staff_recovery WHERE pharmacy_id = ?').get(String(pharmacyId));
+    return row && {
+      pharmacyId: row.pharmacy_id, credentialHash: row.credential_hash,
+      createdAt: row.created_at, usedAt: row.used_at,
+    };
+  }
+
+  setStaffRecovery({ pharmacyId, credentialHash, at = new Date().toISOString() }) {
+    this.db.prepare(`INSERT INTO staff_recovery (pharmacy_id, credential_hash, created_at)
+      VALUES (?, ?, ?) ON CONFLICT(pharmacy_id) DO UPDATE SET
+        credential_hash = excluded.credential_hash, created_at = excluded.created_at, used_at = NULL`)
+      .run(pharmacyId, credentialHash, at);
+    return this.getStaffRecovery(pharmacyId);
+  }
+
+  // One local owner recovery use: the credential is single-use, so a copied value cannot be replayed.
+  // The caller verifies the credential hash inside this transaction before this write.
+  markStaffRecoveryUsed(pharmacyId, at) {
+    return Number(this.db.prepare('UPDATE staff_recovery SET used_at = ? WHERE pharmacy_id = ? AND used_at IS NULL')
+      .run(at, pharmacyId).changes) === 1;
+  }
+
+  auditStaffAuth({ at, action, pharmacyId, username = null, actor = null }) {
+    this.db.prepare('INSERT INTO staff_auth_audit (at, action, pharmacy_id, username, actor) VALUES (?, ?, ?, ?, ?)')
+      .run(at, String(action).slice(0, 40), pharmacyId, username, actor);
+  }
+
+  listStaffAuthAudit(pharmacyId, limit = 50) {
+    return this.db.prepare(`SELECT at, action, username, actor FROM staff_auth_audit
+      WHERE pharmacy_id = ? ORDER BY id DESC LIMIT ?`).all(pharmacyId, limit);
+  }
+
   // ---- notifications ----
   addNotification(notification) {
     const result = this.db.prepare(`INSERT INTO notifications
@@ -1142,7 +1282,7 @@ export class ConsultationStore {
       created_at, updated_at, submitted_at, completed_at, follow_up, kind, form_version,
       final_comment, hidden_at, original_public_answers, original_private_answers, original_source,
       baseline_public_answers, baseline_private_answers, baseline_captured_at,
-      submitted_public_answers, submitted_private_answers
+      submitted_public_answers, submitted_private_answers, intake_case_id
       FROM consultations WHERE pharmacy_id = ? ORDER BY created_at`).all(pharmacyId).map(plain);
     const messages = this.db.prepare(`SELECT m.consultation_id, m.role, m.locale, m.content, m.created_at
       FROM consultation_messages m JOIN consultations c ON c.id = m.consultation_id
@@ -1166,7 +1306,21 @@ export class ConsultationStore {
     const amendments = this.db.prepare(`SELECT id, consultation_id, pharmacy_id, actor, base_revision,
       resulting_revision, operation_id, binding_hash, public_answers, private_answers, comment, created_at
       FROM consultation_amendments WHERE pharmacy_id = ? ORDER BY created_at, rowid`).all(pharmacyId).map(plain);
-    return { consultations, messages, notes, notifications, blocks, labs, reviews, followUps, amendments };
+    // Staff authentication is pharmacy-local state, not a central account. It is backed up encrypted
+    // so a restore returns the same login authority (hashes only) without any platform escrow.
+    const staff = {
+      credentials: this.db.prepare(`SELECT username, password_hash, role, disabled_at, session_epoch, updated_at
+        FROM staff_credentials WHERE pharmacy_id = ? ORDER BY username`).all(pharmacyId).map((row) => ({
+        username: row.username, password_hash: row.password_hash, role: row.role,
+        disabled_at: row.disabled_at, session_epoch: Number(row.session_epoch), updated_at: row.updated_at,
+      })),
+      recovery: (() => {
+        const row = this.db.prepare('SELECT credential_hash, created_at, used_at FROM staff_recovery WHERE pharmacy_id = ?')
+          .get(pharmacyId);
+        return row ? { credential_hash: row.credential_hash, created_at: row.created_at, used_at: row.used_at } : null;
+      })(),
+    };
+    return { consultations, messages, notes, notifications, blocks, labs, reviews, followUps, amendments, staff };
   }
 
   // Restore replaces one pharmacy's operational rows inside one transaction. Foreign keys are
@@ -1196,14 +1350,38 @@ export class ConsultationStore {
         this.db.prepare('DELETE FROM invitation_sessions WHERE pharmacy_id = ?').run(pharmacyId);
         this.db.prepare('DELETE FROM consultation_invitations WHERE pharmacy_id = ?').run(pharmacyId);
         this.db.prepare('DELETE FROM consultations WHERE pharmacy_id = ?').run(pharmacyId);
+        // Auth is restored only when the backup carries it; an older backup without this block leaves
+        // the pharmacy's current local accounts untouched instead of silently deleting login access.
+        if (data.staff && Array.isArray(data.staff.credentials)) {
+          this.db.prepare('DELETE FROM staff_credentials WHERE pharmacy_id = ?').run(pharmacyId);
+          // A pending reset code from before the restore must not outlive it, and every restored
+          // session epoch is raised so a cookie signed before the backup cannot be revived.
+          this.db.prepare('DELETE FROM staff_password_resets WHERE pharmacy_id = ?').run(pharmacyId);
+          const insertStaff = this.db.prepare(`INSERT INTO staff_credentials
+            (pharmacy_id, username, password_hash, role, disabled_at, session_epoch, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)`);
+          for (const row of data.staff.credentials) {
+            insertStaff.run(pharmacyId, row.username, row.password_hash ?? null, row.role ?? null,
+              row.disabled_at ?? null, row.session_epoch + 1, row.updated_at);
+          }
+          if (data.staff.recovery) {
+            // A restore forces recovery rotation: the restored hash is kept for audit but marked used, so
+            // a credential that was consumed after the backup was taken cannot be replayed by restoring it.
+            this.db.prepare(`INSERT INTO staff_recovery (pharmacy_id, credential_hash, created_at, used_at)
+              VALUES (?, ?, ?, ?) ON CONFLICT(pharmacy_id) DO UPDATE SET
+                credential_hash = excluded.credential_hash, created_at = excluded.created_at, used_at = excluded.used_at`)
+              .run(pharmacyId, data.staff.recovery.credential_hash, data.staff.recovery.created_at,
+                new Date().toISOString());
+          }
+        }
         const insertConsultation = this.db.prepare(`INSERT INTO consultations
           (id, account_id, pharmacy_id, status, locale, revision, public_answers, private_answers, summary,
            submission_id, submission_hash, transcript_flags, created_at, updated_at, submitted_at,
            completed_at, follow_up, kind, form_version, final_comment, hidden_at,
            original_public_answers, original_private_answers, original_source,
            baseline_public_answers, baseline_private_answers, baseline_captured_at,
-           submitted_public_answers, submitted_private_answers)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+           submitted_public_answers, submitted_private_answers, intake_case_id)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
         for (const row of data.consultations) {
           insertConsultation.run(row.id, row.account_id, row.pharmacy_id, row.status, row.locale, row.revision,
             row.public_answers, row.private_answers, row.summary, row.submission_id, row.submission_hash,
@@ -1213,7 +1391,8 @@ export class ConsultationStore {
             row.original_public_answers ?? null, row.original_private_answers ?? null,
             row.original_source ?? null, row.baseline_public_answers ?? null,
             row.baseline_private_answers ?? null, row.baseline_captured_at ?? null,
-            row.submitted_public_answers ?? null, row.submitted_private_answers ?? null);
+            row.submitted_public_answers ?? null, row.submitted_private_answers ?? null,
+            row.intake_case_id ?? null);
         }
         const insertMessage = this.db.prepare(`INSERT INTO consultation_messages
           (consultation_id, role, locale, content, created_at) VALUES (?, ?, ?, ?, ?)`);

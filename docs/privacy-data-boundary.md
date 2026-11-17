@@ -13,13 +13,24 @@ not legal advice. No real patient data was used.
 | Request/response bodies | Ciphertext, short-lived | AES-GCM envelopes; deleted on expiry or after one delivery |
 | Patient name, date of birth, RAMQ, telephone, answers, notes, transcript, laboratories | **No** | Exist only in the pharmacy's local databases |
 | Operation name, request id, timestamps, sizes | Yes | Unavoidable routing metadata |
-| Central staff session token, staff username, role | **No** | Connector-local hash-only session row; token travels inside encrypted payloads |
-| Staff credentials (password) | **No** | Sent only inside an envelope to the verified pharmacy key |
+| Staff session token, staff username, role | **No** | Exists only on the pharmacy server; the browser talks to the pharmacy origin directly over TLS and the relay never receives the cookie or a staff operation |
+| Staff credentials (password, salted hash) | **No** | Verified and stored only on the pharmacy server. The relay has no account table, reset endpoint or session authority |
+| Staff reset code / owner recovery credential | **No** | Pharmacy-local; reset codes and the recovery credential are stored as one-way hashes, shown once, and never accepted by the relay or an HTTP recovery route |
+| Pharmacy registration claim: name, address, city, postal code, submitted phone, owner and representative names/role, optional contact/note | Yes, bounded | Public establishment/contact facts and a claim, not identity documents or patient data; no OTP is sent and phone control stays unverified until manual review |
+| Operator review evidence: source URL, retrieval date, facility id, official name/address/phone, owner-status result, reviewer identity, callback date/reference | Yes, bounded | Point-in-time verification evidence for accountability; no raw copied registry documents, private identity papers or secrets |
 | Aggregate counters | Not automatically | Only through an explicitly authorized local export; no public display |
 
 The relay cannot read an envelope, open a pharmacy database, execute SQL or fetch a file. A compromised
 relay can deny service, observe metadata and, if it also controls the delivered page code or substitutes
-a key on first contact, attack confidentiality. Those limits are not solved by the envelope.
+a key on first contact, attack confidentiality. Those limits are not solved by the envelope. Public
+self-start trusts the platform directory for the pharmacy-key association by explicit owner decision
+(2026-11-17); that is stated in the UI and is not independent key verification. Case-bound invitations,
+preserved independent pins and key-bound tracking links keep their stronger anchors.
+
+Staff sign-in is **not** routed through this trust decision any more. The central page publishes the
+pharmacy's exact HTTPS origin, and the browser connects directly to the pharmacy server, where the
+credential is verified. That origin terminates TLS on the pharmacy side and keeps the usual web
+security because it is internet-reachable through its tunnel.
 
 ## Pharmacy connector and local databases
 
@@ -29,6 +40,12 @@ a key on first contact, attack confidentiality. Those limits are not solved by t
 - `intake.sqlite`: transient public form drafts, hashed capabilities, durable submission receipts,
   tracking capabilities. No second editable clinical truth; a submitted case is copied into the
   authoritative database.
+- `staff_*` tables: local password overrides (salted one-way hashes), role, disabled state, session
+  epoch, hashed single-use reset codes and the hashed owner recovery credential. They are included in
+  the pharmacy's encrypted backup (payload version 3) so a restore returns login authority without any
+  central escrow.
+- Staff sessions and CSRF values exist only in a signed, host-only cookie and the pharmacy's own
+  account state; they are never written to the relay.
 - Identity, enrollment credentials, session/backup keys: local protected files, never in a backup sent
   to the relay.
 - Public tracking exposes status, pharmacy contact and a confirmed callback window only. It never
@@ -42,6 +59,12 @@ a key on first contact, attack confidentiality. Those limits are not solved by t
   name-based public recovery.
 - The capability tokens are random 256-bit values stored as hashes, single scope, expiring and
   revocable; the form capability cannot read tracking and vice versa.
+- A submission whose receipt was lost is held **in the patient's own tab session storage** (capability,
+  exact reviewed payload, submission id and the pharmacy's public key) until it is reconciled or the tab
+  closes. The final send is refused when that record cannot be written and read back; there is no
+  localStorage or server-side fallback, and nothing else is stored. Autosave and case replacement are
+  blocked while it exists so an ambiguous outage cannot create a second case; the record is cleared only
+  after a confirmed receipt or an authoritative "not received" answer.
 
 ## Staff-visible fields
 
@@ -53,10 +76,39 @@ receive those worklist fields.
 ## Retention and deletion
 
 - Form capability: 15 minutes by default, explicit staff extension only, maximum configured bound.
-- Expired/revoked unsubmitted forms: removed after a grace period.
-- Submission receipts: retained until confirmed committed, then for the configured receipt period;
-  unconfirmed receipts are never deleted.
-- Tracking link: only while `trackingTtlMs` is explicitly configured; no hidden default.
+- Abandoned forms: an editable case expires on its own `expires_at` even if nobody opens it again, and
+  housekeeping removes it (with its capabilities) after the existing grace period measured from that
+  deadline. Extensions move the deadline; a case with any receipt is reconciled under the receipt rules
+  below instead of being treated as an abandoned draft.
+- Submission receipts: the transient receipt holds the synthetic case id, the submission id, its
+  canonical payload hash, state, consultation id and timestamps — **not the answers, name or
+  telephone**; those live in the authoritative clinical record (and encrypted backups). A receipt
+  written by an earlier build may still contain a private answer copy until the first cleanup past the
+  configured retention replaces it with `{}`.
+- During retention: while a case is still editable (and after submission until the configured
+  deadline), the transient **case row** keeps a working copy of the answers (`public_answers`/
+  `private_answers`) so the form can be reloaded; that is the only transient plaintext copy.
+- Committed receipt retention: `receiptRetentionDays` (1–365, default 30, deployment configuration)
+  applies to a normally submitted case too. Past it **every** transient answer copy is cleared — both
+  case columns and any residual receipt payload — even if the case metadata is still kept for a valid
+  tracking link. The transient case/capability/receipt are then deleted once no still-valid tracking
+  link needs the case row; only that minimal status/locale/timestamp metadata remains until then.
+  Receipts in `prepared`/`committing`/`failed` are never deleted, keep their answers and capability,
+  and remain reconcilable (the clinical ledger is authoritative for the exact id/hash/case). This is
+  a configured bound, not a production retention decision.
+- Post-cleanup replay: the clinical row keeps its exact submission id, hash and origin. An exact replay
+  is answered read-only from that ledger; a NULL-origin legacy row whose receipt proof was removed
+  fails closed to manual pharmacy reconciliation. It is never called unsent and never duplicated.
+- Tracking link: only while `trackingTtlMs` is explicitly configured; no hidden default. Its lifetime
+  is independent of receipt retention, and the transient case row is kept while a valid link needs it.
+- Submission identity: the same id and hash are stored with the clinical record and preserved exactly
+  through the encrypted pharmacy-scope backup/restore (16–128 characters of `[A-Za-z0-9_-]`, 64-hex
+  hash). A backup carrying a present value outside that contract is refused rather than silently
+  nulled, because a dropped id would allow a duplicate clinical record.
+- Abort/tombstone metadata: **none is written.** An unknown id allocates no durable row, so an
+  unauthenticated caller cannot create unbounded retention. Any `intake_aborted` table left in a local
+  database created by the rejected build is inert (no code reads or writes it) and its disposal is a
+  manual operator decision, not an implemented retention policy.
 - Authoritative clinical records: governed by the pharmacy's recordkeeping and privacy policy, not by
   this code. The repository does not invent a retention period for health records.
 - Backups: encrypted snapshots are retained by the pharmacy's backup policy. The backup key is held by

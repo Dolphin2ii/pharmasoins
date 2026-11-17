@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { validateRelayConfig } from '../relay/config.mjs';
 import { RelayStore } from '../relay/store.mjs';
 import { validateConnectorConfig } from '../connector/config.mjs';
+import { approveKeyWithRegistration } from './helpers/relay-registration-fixture.mjs';
 
 function workspace() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'relay-config-'));
@@ -79,8 +80,8 @@ test('a relay enrollment token is single use and a revoked connector publishes n
   const store = new RelayStore(path.join(root, 'relay.sqlite'));
   try {
     store.upsertPharmacy({
-      id: 'pharmacie-a', name: 'Pharmacie A', phone: '5145550100',
-      active: true, verifiedAt: new Date().toISOString(),
+      id: 'pharmacie-a', name: 'Pharmacie A', address: '1 rue Fictive', city: 'Montréal', postalCode: '',
+      phone: '5145550100', active: true, verifiedAt: new Date().toISOString(),
     });
     const tokenHash = 'a'.repeat(64);
     store.createEnrollment({
@@ -94,16 +95,31 @@ test('a relay enrollment token is single use and a revoked connector publishes n
       connectorId: 'connector-a', keyId: 'c'.repeat(32),
       publicJwk: { kty: 'EC', crv: 'P-256', x: 'x'.repeat(43), y: 'y'.repeat(43) },
     });
-    assert.equal(store.getPharmacy('pharmacie-a').key.keyId, 'c'.repeat(32));
-    // A connector profile update cannot activate or verify a pharmacy.
-    store.updatePublicProfile({
-      pharmacyId: 'pharmacie-a', name: 'Nom modifié', address: '', city: '', postalCode: '',
-      phone: '5145550109', timezone: 'America/Toronto',
+    approveKeyWithRegistration(store, {
+      pharmacyId: 'pharmacie-a', connectorId: 'connector-a', keyId: 'c'.repeat(32),
     });
+    assert.equal(store.getPharmacy('pharmacie-a').key.keyId, 'c'.repeat(32));
+    // A connector profile update cannot activate or verify a pharmacy, and it cannot change the
+    // independently reviewed public identity (name, address, city, postal code or phone).
+    assert.deepEqual(store.updatePublicProfile({
+      pharmacyId: 'pharmacie-a', name: 'Nom modifié', address: '1 rue Fictive', city: 'Montréal', postalCode: '',
+      phone: '5145550100', timezone: 'America/Toronto',
+    }), { ok: false, code: 'profile-identity-review-required' });
     const after = store.getPharmacy('pharmacie-a');
-    assert.equal(after.name, 'Nom modifié');
+    assert.equal(after.name, 'Pharmacie A', 'the reviewed name is not silently replaced');
     assert.equal(after.active, true, 'verification is preserved as the operator decision it was');
     assert.equal(after.verifiedAt !== null, true);
+    assert.deepEqual(store.updatePublicProfile({
+      pharmacyId: 'pharmacie-a', name: 'Nom modifié', address: '1 rue Fictive', city: 'Montréal', postalCode: '',
+      phone: '5145550109', timezone: 'America/Toronto',
+    }), { ok: false, code: 'profile-identity-review-required' }, 'a verified phone change requires re-approval');
+    assert.equal(store.getPharmacy('pharmacie-a').phone, '5145550100');
+    // An ordinary unprotected setting still saves.
+    assert.deepEqual(store.updatePublicProfile({
+      pharmacyId: 'pharmacie-a', name: 'Pharmacie A', address: '1 rue Fictive', city: 'Montréal', postalCode: '',
+      phone: '5145550100', timezone: 'America/New_York',
+    }), { ok: true });
+    assert.equal(store.getPharmacy('pharmacie-a').timezone, 'America/New_York');
     store.revokeConnector('connector-a');
     assert.equal(store.getPharmacy('pharmacie-a').key, null);
   } finally {

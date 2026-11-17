@@ -7,6 +7,8 @@ import { randomBytes } from 'node:crypto';
 import { ConsultationStore, SLOT_MS } from '../clinical/consultation/store.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
 import { encryptBackup } from '../clinical/consultation/backup.mjs';
+import { IntakeStore } from '../connector/intake-store.mjs';
+import { createIntakeService } from '../connector/intake-service.mjs';
 
 const ALPHA = 'pharmacie-test-synthetique';
 const BETA = 'pharmacie-synthetique-beta';
@@ -367,7 +369,7 @@ test('restore refuses untrusted review/amendment provenance and keeps authentic 
     const missingLabs = clone(exported); missingLabs.labs = [];
     reject(missingLabs, 'missing canonical laboratory data');
     const futureVersion = encryptBackup(key, ALPHA, {
-      kind: 'pharmacy-data', version: 3, pharmacyId: ALPHA, createdAt: new Date().toISOString(), data: clone(exported),
+      kind: 'pharmacy-data', version: 4, pharmacyId: ALPHA, createdAt: new Date().toISOString(), data: clone(exported),
     });
     const future = target();
     assert.equal(future.service.restoreBackup({ pharmacyId: ALPHA, envelope: futureVersion, confirm: true }).code, 'backup-invalid');
@@ -689,4 +691,241 @@ test('restore rejects forged or incomplete provenance on a current review', () =
   } finally {
     source.close();
   }
+});
+
+const INTAKE_PHARMACY = {
+  id: ALPHA, name: 'Pharmacie test synthétique', address: '1 rue Test', city: 'Montréal',
+  phone: '5145550100', timezone: 'America/Toronto', weeklyHours: [], closedDays: [],
+};
+const INTAKE_KEY_ID = '0123456789abcdef0123456789abcdef';
+const INTAKE_PUBLIC = { reason: 'Motif de sauvegarde synthétique.', forSelf: 'self' };
+const INTAKE_PRIVATE = { fullName: 'Nom Privé Restauration', phone: '5145550198' };
+
+function intakeFixture(store, intakeStore, now = () => new Date('2030-01-01T12:00:00.000Z')) {
+  const service = createIntakeService({
+    intakeStore, store, pharmacy: INTAKE_PHARMACY, now,
+    settings: { trackingTtlMs: 7 * 24 * 60 * 60 * 1000, keyId: INTAKE_KEY_ID },
+  });
+  const verified = service.verifyKey({ code: INTAKE_KEY_ID });
+  assert.equal(verified.ok, true, JSON.stringify(verified));
+  return {
+    service,
+    create: () => {
+      const created = service.createIntake({ locale: 'fr', keyVerification: verified.keyVerification });
+      assert.equal(created.ok, true, JSON.stringify(created));
+      const saved = service.save({
+        capability: created.capability, revision: 0,
+        publicAnswers: INTAKE_PUBLIC, privateAnswers: INTAKE_PRIVATE, operationId: 'op_backup_origin_01',
+      });
+      assert.equal(saved.ok, true, JSON.stringify(saved));
+      return { capability: created.capability, revision: saved.revision };
+    },
+    submit: (capability, revision, submissionId) => service.submit({
+      capability, revision, publicAnswers: INTAKE_PUBLIC, privateAnswers: INTAKE_PRIVATE, submissionId, consent: true,
+    }),
+  };
+}
+
+test('an encrypted backup preserves the intake origin and exact submission identity, and refuses a wrong-case replay', () => {
+  const key = randomBytes(32);
+  const alpha = setup({ key });
+  alpha.store.ensurePharmacy(ALPHA, 'Pharmacie test synthétique');
+  const intakeStore = new IntakeStore(':memory:');
+  const intake = intakeFixture(alpha.store, intakeStore);
+  const created = intake.create();
+  const submissionId = 'sub_backup_origin_01';
+  const submitted = intake.submit(created.capability, created.revision, submissionId);
+  assert.equal(submitted.ok, true, JSON.stringify(submitted));
+  const caseId = intakeStore.db.prepare('SELECT id FROM intake_cases').get().id;
+  const original = alpha.store.db.prepare(
+    'SELECT intake_case_id, submission_id, submission_hash FROM consultations',
+  ).get();
+  assert.equal(original.intake_case_id, caseId);
+
+  const exported = alpha.service.createBackup({ pharmacyId: ALPHA });
+  assert.equal(exported.ok, true, JSON.stringify(exported));
+  const target = setup({ key, dir: tempDir() });
+  target.store.ensurePharmacy(ALPHA, 'Pharmacie test synthétique');
+  const restored = target.service.restoreBackup({ pharmacyId: ALPHA, envelope: exported.envelope, confirm: true });
+  assert.equal(restored.ok, true, JSON.stringify(restored));
+  const after = target.store.db.prepare(
+    'SELECT intake_case_id, submission_id, submission_hash FROM consultations',
+  ).get();
+  assert.equal(after.intake_case_id, caseId, 'the exact originating case survives the encrypted roundtrip');
+  assert.equal(after.submission_id, submissionId);
+  assert.equal(after.submission_hash, original.submission_hash);
+
+  // The restored binding still reconciles the exact original operation and refuses a different case.
+  const restoredIntake = intakeFixture(target.store, intakeStore);
+  const replay = restoredIntake.submit(created.capability, created.revision, submissionId);
+  assert.equal(replay.ok, true, JSON.stringify(replay));
+  assert.equal(replay.recovered, true);
+  assert.equal(target.store.db.prepare('SELECT COUNT(*) AS n FROM consultations').get().n, 1);
+  const other = restoredIntake.create();
+  const hijack = restoredIntake.submit(other.capability, other.revision, submissionId);
+  assert.equal(hijack.code, 'submission-conflict');
+  assert.equal(target.store.db.prepare('SELECT COUNT(*) AS n FROM consultations').get().n, 1);
+
+  // A malformed origin in a decrypted-but-untrusted backup is refused before any replacement.
+  const payload = {
+    kind: 'pharmacy-data', version: 2, pharmacyId: ALPHA, createdAt: '2030-01-01T12:00:00.000Z',
+    data: alpha.store.exportPharmacyScope(ALPHA),
+  };
+  payload.data.consultations[0].intake_case_id = 'not a valid origin!';
+  const forged = encryptBackup(key, ALPHA, payload);
+  const guard = setup({ key, dir: tempDir() });
+  guard.store.ensurePharmacy(ALPHA, 'Pharmacie test synthétique');
+  guard.store.db.prepare("INSERT INTO patient_accounts (id, email_normalized, password_hash, locale, created_at) VALUES ('a1','x@example.test','!', 'fr','2030-01-01T00:00:00.000Z')")
+    .run();
+  guard.store.db.prepare(`INSERT INTO consultations (id, account_id, pharmacy_id, status, locale, revision,
+    public_answers, private_answers, created_at, updated_at, intake_case_id)
+    VALUES ('keep-me','a1','${ALPHA}','submitted','fr',1,'{}','{}','2030-01-01T00:00:00.000Z','2030-01-01T00:00:00.000Z','keep-origin')`).run();
+  const refused = guard.service.restoreBackup({ pharmacyId: ALPHA, envelope: forged, confirm: true });
+  assert.equal(refused.code, 'backup-invalid');
+  assert.equal(guard.store.db.prepare('SELECT intake_case_id FROM consultations WHERE id = ?').get('keep-me').intake_case_id, 'keep-origin');
+  assert.equal(guard.store.db.prepare('SELECT COUNT(*) AS n FROM consultations').get().n, 1);
+
+  alpha.store.close();
+  target.store.close();
+  guard.store.close();
+  intakeStore.close?.();
+});
+
+test('a legacy backup without the origin field restores as ambiguous NULL, never fabricated', () => {
+  const key = randomBytes(32);
+  const alpha = setup({ key });
+  alpha.store.ensurePharmacy(ALPHA, 'Pharmacie test synthétique');
+  const intakeStore = new IntakeStore(':memory:');
+  const intake = intakeFixture(alpha.store, intakeStore);
+  const created = intake.create();
+  assert.equal(intake.submit(created.capability, created.revision, 'sub_backup_legacy_1').ok, true);
+
+  // Simulate a snapshot written before the column existed: the field is absent from the export.
+  const legacyPayload = {
+    kind: 'pharmacy-data', version: 2, pharmacyId: ALPHA, createdAt: '2030-01-01T12:00:00.000Z',
+    data: alpha.store.exportPharmacyScope(ALPHA),
+  };
+  for (const row of legacyPayload.data.consultations) delete row.intake_case_id;
+  const legacyEnvelope = encryptBackup(key, ALPHA, legacyPayload);
+  const target = setup({ key, dir: tempDir() });
+  target.store.ensurePharmacy(ALPHA, 'Pharmacie test synthétique');
+  const restored = target.service.restoreBackup({ pharmacyId: ALPHA, envelope: legacyEnvelope, confirm: true });
+  assert.equal(restored.ok, true, JSON.stringify(restored));
+  assert.equal(target.store.db.prepare('SELECT intake_case_id FROM consultations').get().intake_case_id, null);
+
+  // The restored legacy row fails closed for a replay, and the target's original receipt (if any) is the
+  // only way to prove the same origin. Here there is none in the fresh target intake store.
+  const restoredIntake = intakeFixture(target.store, new IntakeStore(':memory:'));
+  const unknown = restoredIntake.service.submit({
+    capability: 'q'.repeat(43), revision: 0,
+    publicAnswers: INTAKE_PUBLIC, privateAnswers: INTAKE_PRIVATE, submissionId: 'sub_backup_legacy_1', consent: true,
+  });
+  assert.notEqual(unknown.ok, true);
+  alpha.store.close();
+  target.store.close();
+  intakeStore.close?.();
+});
+
+test('accepted 16/65/128-character submission ids survive the encrypted round trip and replay exactly', () => {
+  const key = randomBytes(32);
+  const now = () => new Date('2030-01-01T12:00:00.000Z');
+  for (const length of [16, 65, 128]) {
+    const dir = tempDir();
+    const clinicalFile = path.join(dir, 'consultation.sqlite');
+    const intakeFile = path.join(dir, 'intake.sqlite');
+    const snapshot = path.join(dir, 'intake-pre-submit.sqlite');
+    const store = new ConsultationStore(clinicalFile);
+    store.ensurePharmacy(ALPHA, 'Pharmacie test synthétique');
+    const intakeStore = new IntakeStore(intakeFile);
+    const backupService = createConsultationService({ store, now, backupKey: key, backupDir: tempDir() });
+    const intake = intakeFixture(store, intakeStore, now);
+    const created = intake.create();
+    const submissionId = 'a'.repeat(length);
+    // A real snapshot of the intake database before the final send: the capability exists, no receipt.
+    intakeStore.db.exec(`VACUUM INTO '${snapshot.replace(/'/g, "''")}'`);
+    const submitted = intake.submit(created.capability, created.revision, submissionId);
+    assert.equal(submitted.ok, true, JSON.stringify(submitted));
+    const caseId = intakeStore.db.prepare('SELECT id FROM intake_cases').get().id;
+    const original = store.db.prepare('SELECT intake_case_id, submission_id, submission_hash FROM consultations').get();
+    assert.equal(original.submission_id, submissionId);
+
+    const exported = backupService.createBackup({ pharmacyId: ALPHA });
+    assert.equal(exported.ok, true, JSON.stringify(exported));
+    const target = setup({ key, dir: tempDir(), now });
+    target.store.ensurePharmacy(ALPHA, 'Pharmacie test synthétique');
+    const restored = target.service.restoreBackup({ pharmacyId: ALPHA, envelope: exported.envelope, confirm: true });
+    assert.equal(restored.ok, true, JSON.stringify(restored));
+    const after = target.store.db.prepare('SELECT intake_case_id, submission_id, submission_hash FROM consultations').get();
+    assert.equal(after.submission_id, submissionId, 'the full accepted id is preserved exactly');
+    assert.equal(after.submission_hash, original.submission_hash);
+    assert.equal(after.intake_case_id, caseId);
+
+    // Replaying from the pre-submit intake snapshot must reconcile to the SAME consultation, not add one.
+    const preSubmit = new IntakeStore(snapshot);
+    const replayService = createIntakeService({
+      intakeStore: preSubmit, store: target.store, pharmacy: INTAKE_PHARMACY, now,
+      settings: { trackingTtlMs: 7 * 24 * 60 * 60 * 1000, keyId: INTAKE_KEY_ID },
+    });
+    const replay = replayService.submit({
+      capability: created.capability, revision: created.revision,
+      publicAnswers: INTAKE_PUBLIC, privateAnswers: INTAKE_PRIVATE, submissionId, consent: true,
+    });
+    assert.equal(replay.ok, true, JSON.stringify(replay));
+    assert.equal(replay.recovered, true);
+    assert.equal(target.store.db.prepare('SELECT COUNT(*) AS n FROM consultations').get().n, 1);
+    assert.equal(preSubmit.getSubmissionByCase(caseId).state, 'committed');
+
+    preSubmit.close?.();
+    target.store.close();
+    intakeStore.close?.();
+    store.close();
+  }
+});
+
+test('a malformed or origin-only present binding refuses the restore before any write', () => {
+  const key = randomBytes(32);
+  const source = setup({ key });
+  source.store.ensurePharmacy(ALPHA, 'Pharmacie test synthétique');
+  const intakeStore = new IntakeStore(':memory:');
+  const intake = intakeFixture(source.store, intakeStore);
+  const created = intake.create();
+  assert.equal(intake.submit(created.capability, created.revision, 'a'.repeat(65)).ok, true);
+  const consultId = source.store.db.prepare('SELECT id FROM consultations').get().id;
+  const original = source.store.db.prepare('SELECT submission_id, submission_hash, intake_case_id FROM consultations').get();
+
+  const payloadFor = (mutate) => {
+    const payload = {
+      kind: 'pharmacy-data', version: 2, pharmacyId: ALPHA, createdAt: '2030-01-01T12:00:00.000Z',
+      data: source.store.exportPharmacyScope(ALPHA),
+    };
+    mutate(payload.data.consultations[0]);
+    return encryptBackup(key, ALPHA, payload);
+  };
+  const cases = [
+    { name: 'too short', mutate: (row) => { row.submission_id = 'a'.repeat(15); } },
+    { name: 'too long', mutate: (row) => { row.submission_id = 'a'.repeat(129); } },
+    { name: 'forbidden character', mutate: (row) => { row.submission_id = `${'a'.repeat(64)}!`; } },
+    { name: 'hash without id', mutate: (row) => { row.submission_id = null; } },
+    { name: 'origin without the operation', mutate: (row) => { row.submission_id = null; row.submission_hash = null; } },
+  ];
+  for (const item of cases) {
+    const guard = setup({ key, dir: tempDir() });
+    guard.store.ensurePharmacy(ALPHA, 'Pharmacie test synthétique');
+    guard.store.db.prepare("INSERT INTO patient_accounts (id, email_normalized, password_hash, locale, created_at) VALUES ('a1','x@example.test','!', 'fr','2030-01-01T00:00:00.000Z')").run();
+    guard.store.db.prepare(`INSERT INTO consultations (id, account_id, pharmacy_id, status, locale, revision,
+      public_answers, private_answers, created_at, updated_at, submission_id, submission_hash, intake_case_id)
+      VALUES ('keep-me','a1','${ALPHA}','submitted','fr',1,'{}','{}','2030-01-01T00:00:00.000Z','2030-01-01T00:00:00.000Z','keep-id-000000001','${'b'.repeat(64)}','keep-origin-01')`).run();
+    const refused = guard.service.restoreBackup({ pharmacyId: ALPHA, envelope: payloadFor(item.mutate), confirm: true });
+    assert.equal(refused.code, 'backup-invalid', item.name);
+    const kept = guard.store.db.prepare('SELECT submission_id, intake_case_id, id FROM consultations').get();
+    assert.equal(kept.id, 'keep-me', item.name);
+    assert.equal(kept.submission_id, 'keep-id-000000001', item.name);
+    assert.equal(kept.intake_case_id, 'keep-origin-01', item.name);
+    assert.equal(guard.store.db.prepare('SELECT COUNT(*) AS n FROM consultations').get().n, 1, item.name);
+    guard.store.close();
+  }
+  void consultId;
+  void original;
+  intakeStore.close?.();
+  source.store.close();
 });

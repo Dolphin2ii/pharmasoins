@@ -45,6 +45,26 @@
         <div class="row"><button type="submit" id="login-submit"></button></div>
         <p class="status" id="login-message" role="status" aria-live="polite"></p>
       </form>
+      <p class="hint"><button type="button" class="link" id="reset-toggle"></button></p>
+      <div id="reset-panel" class="hidden">
+        <p class="muted small" id="reset-note"></p>
+        <form id="reset-form" novalidate>
+          <div class="field">
+            <label for="reset-token" id="reset-token-label"></label>
+            <input id="reset-token" name="reset-token" type="text" autocomplete="one-time-code" autocapitalize="none" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="reset-password" id="reset-password-label"></label>
+            <input id="reset-password" name="reset-password" type="password" autocomplete="new-password">
+          </div>
+          <div class="row">
+            <button type="submit" class="secondary" id="reset-submit"></button>
+            <button type="button" class="link" id="reset-cancel"></button>
+          </div>
+          <p class="status" id="reset-message" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+      <p class="hint"><a id="register-link" href="/register.html">Inscrire une pharmacie</a></p>
     </section>
 
     <section id="workspace" class="hidden" aria-labelledby="calendar-title">
@@ -374,6 +394,14 @@
         <p class="muted small" id="settings-notify-note"></p>
         <div class="row"><button type="button" class="secondary" id="notify-enable"></button></div>
         <p class="status" id="settings-notify-state" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="form-section" id="staff-accounts-section">
+        <h3 id="settings-accounts"></h3>
+        <p class="muted small" id="settings-accounts-note"></p>
+        <ul class="list" id="accounts-list"></ul>
+        <p class="fine hidden" id="accounts-code"></p>
+        <p class="status" id="accounts-message" role="status" aria-live="polite"></p>
       </section>
 
       <section class="form-section">

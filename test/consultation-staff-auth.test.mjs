@@ -83,7 +83,11 @@ test('the account file loads a verified username-to-pharmacy mapping and refuses
       { username: 'one', pharmacyId: 'pharmacie-alpha', pharmacyName: 'A', ...sourceHash(PASSWORD) },
       { username: 'two', pharmacyId: 'pharmacie-alpha', pharmacyName: 'A', ...sourceHash(PASSWORD) },
     ]);
-    assert.throws(() => loadStaffAccounts(sharedTenant), /Duplicate/);
+    // Several accounts may share one pharmacy; the tenant mapping still comes from the file only.
+    const shared = loadStaffAccounts(sharedTenant);
+    assert.deepEqual(Object.keys(shared.accounts).sort(), ['one', 'two']);
+    assert.equal(shared.accounts.one.pharmacyId, 'pharmacie-alpha');
+    assert.equal(shared.accounts.two.pharmacyId, 'pharmacie-alpha');
 
     const badHex = path.join(dir, 'bad.json');
     const broken = JSON.parse(fs.readFileSync(file, 'utf8'));

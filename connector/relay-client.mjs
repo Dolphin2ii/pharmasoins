@@ -2,15 +2,16 @@
 // authenticates with its own revocable credential, long-polls for opaque envelopes, decrypts them
 // with its local private key and answers inside the same request session. Every failure is bounded
 // and typed; nothing clinical is written to a log.
-import { LARGE_PAYLOAD_BYTES, MAX_PAYLOAD_BYTES, openRequest } from '../clinical/shared/envelope.mjs';
+import { MAX_PAYLOAD_BYTES, openRequest } from '../clinical/shared/envelope.mjs';
 import { bearerFor, publishConnectorKey } from './enrollment.mjs';
 
 export const PUBLIC_OPERATIONS = Object.freeze([
   'intake.verifyKey', 'intake.create', 'intake.load', 'intake.save', 'intake.submit', 'tracking.status',
   'invite.redeem', 'invite.case', 'invite.save', 'invite.submit',
 ]);
-const RELAY_OPERATION = /^(intake|tracking|invite|staff)\./;
-const LARGE_OPERATIONS = new Set(['staff.backup.export', 'staff.backup.restore']);
+// Staff authentication and staff operations are served by the pharmacy-local application, never
+// through this transport: a relay operation can only be accountless intake/tracking or a QR invite.
+const RELAY_OPERATION = /^(intake|tracking|invite)\./;
 const RESPONSE_TIMEOUT_MS = 15_000;
 
 const sleep = (ms, signal) => new Promise((resolve) => {
@@ -127,7 +128,7 @@ export function createRelayTransport({
     try {
       opened = await openRequest({
         pharmacyId: credentials.pharmacyId, privateJwk: identity.current.privateJwk, header, envelope,
-        maxPayloadBytes: LARGE_OPERATIONS.has(header.operation) ? LARGE_PAYLOAD_BYTES : MAX_PAYLOAD_BYTES,
+        maxPayloadBytes: MAX_PAYLOAD_BYTES,
       });
     } catch (error) {
       // A substituted key, tampered header/ciphertext or expired request is dropped: there is no
@@ -207,12 +208,22 @@ export function createRelayTransport({
     if (state.running) return;
     state.running = true;
     state.startedAt = new Date().toISOString();
+    const noteRevoked = (error) => {
+      if (String(error?.message || '') === 'connector-revoked') state.revoked = true;
+    };
     try {
       await publishKey();
-      await publishProfile();
     } catch (error) {
       note('relay-key-publish-failed', error);
-      if (String(error?.message || '') === 'connector-revoked') state.revoked = true;
+      noteRevoked(error);
+    }
+    try {
+      // A refused profile is not fatal: the directory keeps the independently reviewed identity and the
+      // operator must run a fresh registration review before those fields can change.
+      await publishProfile();
+    } catch (error) {
+      note('relay-profile-publish-refused', error);
+      noteRevoked(error);
     }
     let backoff = 1_000;
     while (!abort.signal.aborted) {

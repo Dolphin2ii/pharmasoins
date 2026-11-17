@@ -103,10 +103,7 @@ function dayBounds(dateString) {
 }
 
 async function api(path, { method = 'GET', body } = {}) {
-  // Central mode: every request is an encrypted operation to the selected pharmacy. The local mode
-  // keeps the same function and the same cookie/CSRF behaviour.
-  const central = globalThis.__centralStaff?.api;
-  if (typeof central === 'function') return central(path, { method, body });
+  // One same-origin local application: cookie session, CSRF header on mutations, no central transport.
   const headers = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (csrf && method === 'POST') headers['x-consultation-csrf'] = csrf;
@@ -154,6 +151,12 @@ function applyLanguage() {
   text('username-label', c().staff.usernameLabel);
   text('password-label', c().auth.password);
   text('login-submit', c().auth.login);
+  text('reset-toggle', c().staff.reset.toggle);
+  text('reset-note', c().staff.reset.note);
+  text('reset-token-label', c().staff.reset.token);
+  text('reset-password-label', c().staff.reset.password);
+  text('reset-submit', c().staff.reset.submit);
+  text('reset-cancel', c().staff.reset.cancel);
   text('settings-open', c().settings.title);
   text('refresh', c().calendar.refresh);
   text('logout', c().staff.logout);
@@ -267,6 +270,8 @@ function applyLanguage() {
   text('settings-backup-confirm', c().settings.backupConfirm);
   text('settings-account', c().settings.account);
   text('settings-password', c().settings.password);
+  text('settings-accounts', c().staff.accounts.title);
+  text('settings-accounts-note', c().staff.accounts.note);
   text('backup-create', c().settings.backupCreate);
   text('backup-restore', c().settings.backupRestore);
   text('backup-apply', c().settings.backupApply);
@@ -1309,6 +1314,104 @@ function renderNotes(notes) {
   show('notes-panel', true);
 }
 
+// ---- local staff accounts: reset issuance, disable/enable ----
+let accountRows = [];
+
+function renderAccounts() {
+  const list = byId('accounts-list');
+  if (!list) return;
+  list.replaceChildren();
+  if (sessionRole !== 'pharmacist') {
+    show('staff-accounts-section', false);
+    return;
+  }
+  show('staff-accounts-section', true);
+  if (!accountRows.length) {
+    const item = document.createElement('li');
+    item.textContent = c().staff.accounts.none;
+    list.append(item);
+    return;
+  }
+  for (const account of accountRows) {
+    const item = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = `${account.username}${account.role ? ` · ${account.role}` : ''}${account.disabled ? ` · ${c().staff.accounts.disabled}` : ''}`;
+    item.append(label);
+    if (!account.disabled) {
+      const reset = document.createElement('button');
+      reset.type = 'button';
+      reset.className = 'secondary';
+      reset.textContent = c().staff.accounts.reset;
+      reset.addEventListener('click', () => { void issueReset(account.username); });
+      item.append(' ', reset);
+    }
+    if (account.username !== session?.username) {
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'link';
+      toggle.textContent = account.disabled ? c().staff.accounts.enable : c().staff.accounts.disable;
+      toggle.addEventListener('click', () => { void toggleAccount(account.username, !account.disabled); });
+      item.append(' ', toggle);
+    }
+    list.append(item);
+  }
+}
+
+async function loadAccounts() {
+  const result = await api('/api/staff/accounts');
+  if (!result.ok) return;
+  accountRows = Array.isArray(result.accounts) ? result.accounts : [];
+  renderAccounts();
+}
+
+async function issueReset(username) {
+  setState('accounts-message', '');
+  show('accounts-code', false);
+  const result = await api('/api/staff/password-resets', { method: 'POST', body: { username } });
+  if (!result.ok) return setState('accounts-message', c().staff.accounts.refused, 'error');
+  // The code is displayed once, for the administrator to hand over locally. It is not emailed, not
+  // stored in the browser and not present in any URL.
+  byId('accounts-code').textContent = `${c().staff.accounts.resetIssued} ${username}: ${result.token} · ${result.expiresAt}`;
+  show('accounts-code', true);
+  setState('accounts-message', c().staff.accounts.resetIssued, 'ok');
+}
+
+async function toggleAccount(username, disabled) {
+  const result = await api(`/api/staff/accounts/${encodeURIComponent(username)}`, {
+    method: 'POST', body: { disabled },
+  });
+  if (!result.ok) return setState('accounts-message', c().staff.accounts.refused, 'error');
+  setState('accounts-message', '');
+  await loadAccounts();
+}
+
+function setupReset() {
+  byId('reset-toggle').addEventListener('click', () => {
+    show('reset-panel', true);
+    setState('reset-message', '');
+    byId('reset-token').focus();
+  });
+  byId('reset-cancel').addEventListener('click', () => {
+    show('reset-panel', false);
+    setState('reset-message', '');
+    byId('reset-form').reset();
+  });
+  byId('reset-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const result = await api('/api/staff/password-resets/redeem', {
+      method: 'POST',
+      body: { token: byId('reset-token').value.trim(), password: byId('reset-password').value },
+    });
+    if (!result.ok) {
+      const message = result.code === 'weak-password' ? c().staff.reset.weak : c().staff.reset.invalid;
+      return setState('reset-message', message, 'error');
+    }
+    byId('reset-form').reset();
+    show('reset-panel', false);
+    setState('login-message', c().staff.reset.done, 'ok');
+  });
+}
+
 function renderSettings() {
   // Kept separate from applyLanguage so the account line never invents a pharmacy name.
   text('settings-account-line', session
@@ -1322,6 +1425,7 @@ function renderSettings() {
 // ---- pharmacy profile (role-gated) and local reports ----
 let profileData = null;
 let profileEditable = false;
+let profileDraft = false;
 let reportData = null;
 
 function fieldRow(label, input, key) {
@@ -1347,6 +1451,11 @@ function renderProfile() {
   const host = byId('profile-fields');
   if (!host) return;
   host.replaceChildren();
+  profileDraft = false;
+  if (!host.dataset.draftBound) {
+    host.dataset.draftBound = '1';
+    host.addEventListener('input', () => { profileDraft = true; });
+  }
   const p = profileData;
   if (!p) {
     setState('profile-message', c().staff.profile.loadError, 'error');
@@ -1426,7 +1535,8 @@ async function loadProfile() {
   }
   profileData = result.profile;
   profileEditable = result.editable === true;
-  renderProfile();
+  // Do not overwrite a draft the pharmacist is typing if a slow load resolves after the form appeared.
+  if (!profileDraft) renderProfile();
   if (!profileEditable) setState('profile-message', c().staff.profile.readonly, 'error');
   else setState('profile-message', '');
 }
@@ -1453,11 +1563,15 @@ async function saveProfile() {
   };
   const result = await api('/api/staff/profile', { method: 'POST', body: { profile: payload } });
   if (!result.ok) {
-    setState('profile-message', result.code === 'role-unverified' ? c().staff.profile.readonly
-      : c().staff.profile.invalid, 'error');
+    const message = result.code === 'role-unverified' ? c().staff.profile.readonly
+      : result.code === 'profile-identity-review-required'
+        ? (c().staff.profile.identityReview ?? c().staff.profile.invalid)
+        : c().staff.profile.invalid;
+    setState('profile-message', message, 'error');
     return;
   }
   profileData = result.profile;
+  profileDraft = false;
   renderProfile();
   setState('profile-message', c().staff.profile.saved, 'ok');
 }
@@ -1581,6 +1695,7 @@ async function enterWorkspace(result) {
   await Promise.all([loadQueue(), loadBadge(), loadBlocks(), loadWaiting(), loadBackupStatus()]);
   setSync('online');
   renderSettings();
+  void loadAccounts();
 }
 
 async function loadPublicIntake() {
@@ -1629,10 +1744,15 @@ async function loadPublicIntake() {
       tracking.addEventListener('click', async () => {
         const answer = await api(`/api/staff/intake/cases/${entry.ref}/tracking`, { method: 'POST', body: {} });
         text('public-intake-message', answer.ok ? copy.reissued : (answer.code ?? ''));
-        if (answer.ok && answer.tracking?.token) {
-          // Staff copy a fresh read-only link only after an explicit click; it is never in the queue payload.
-          const url = `${location.origin}/intake.html#t=${session.pharmacyId}:${answer.tracking.token}`;
+        if (answer.ok && answer.tracking?.token && answer.keyId) {
+          // Staff copy a fresh read-only link only after an explicit click; it is never in the queue
+          // payload. The link carries the key this authenticated connector session proved, so a relay
+          // that substitutes its own directory key cannot satisfy it.
+          const url = `${location.origin}/intake.html#t=${session.pharmacyId}:${answer.keyId}:${answer.tracking.token}`;
           try { await navigator.clipboard.writeText(url); } catch { /* manual copy below */ }
+        } else if (answer.ok) {
+          // Older connector: never fall back to a link without the key binding.
+          text('public-intake-message', 'tracking-link-unavailable');
         }
         loadPublicIntake();
       });
@@ -1815,6 +1935,7 @@ async function boot() {
   setupTheme();
   setupNotifications();
   applyLanguage();
+  setupReset();
   byId('login-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const result = await api('/api/staff/login', {
@@ -1822,9 +1943,7 @@ async function boot() {
       body: { username: byId('username').value, password: byId('password').value },
     });
     if (!result.ok) {
-      const message = result.code === 'rate-limited' ? (c().staff.rateLimited ?? c().staff.wrong)
-        : result.code === 'key-verification-required' ? (c().staff.keyVerificationExpired ?? c().staff.wrong)
-          : c().staff.wrong;
+      const message = result.code === 'rate-limited' ? (c().staff.rateLimited ?? c().staff.wrong) : c().staff.wrong;
       return setState('login-message', message, 'error');
     }
     setState('login-message', '');

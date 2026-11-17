@@ -361,17 +361,17 @@ test('user_version only moves forward across the collecte and consultation store
   try {
     let collecte = new CollecteStore(db);
     let consultation = new ConsultationStore(db);
-    assert.equal(read(collecte), 6, 'a fresh database ends at 6');
-    assert.equal(read(consultation), 6);
+    assert.equal(read(consultation), 7);
+    assert.equal(read(collecte), 7, 'the consultation module raised the shared file and collecte reads it back');
     consultation.close();
     collecte.close();
 
     // Re-opening collecte after the consultation module must not downgrade the file.
     collecte = new CollecteStore(db);
-    assert.equal(read(collecte), 6);
+    assert.equal(read(collecte), 7);
     collecte.close();
     consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 6);
+    assert.equal(read(consultation), 7);
     consultation.close();
 
     // A genuine v2 database still migrates forward through both modules.
@@ -382,7 +382,7 @@ test('user_version only moves forward across the collecte and consultation store
     assert.equal(read(collecte), 3);
     collecte.close();
     consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 6);
+    assert.equal(read(consultation), 7);
     consultation.close();
 
     // A v4 database written by the previous consultation slice is raised, not rebuilt.
@@ -390,7 +390,7 @@ test('user_version only moves forward across the collecte and consultation store
     previous.db.exec('PRAGMA user_version = 4');
     previous.close();
     consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 6);
+    assert.equal(read(consultation), 7);
     consultation.close();
 
     const inspection = new CollecteStore(db);
@@ -438,7 +438,10 @@ test('every locale resolves for the consultation catalogue and question labels',
     assert.ok(catalog, locale);
     assert.equal(keys(catalog.auth), keys(reference.auth), locale);
     assert.equal(keys(catalog.draft), keys(reference.draft), locale);
-    assert.equal(keys(catalog.staff), keys(reference.staff), locale);
+    // Staff authentication is French/English only; patient locales never render the staff namespace.
+    if (locale === 'fr' || locale === 'en') {
+      assert.equal(keys(catalog.staff), keys(reference.staff), locale);
+    }
     assert.equal(keys(catalog.print), keys(reference.print), locale);
     for (const question of CONSULTATION_QUESTIONS) {
       assert.ok(catalog.questions[question.id]?.q, `${locale}:${question.id}`);

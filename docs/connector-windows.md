@@ -59,12 +59,15 @@ without it sees a truthful unavailable action. A role is not a licence verificat
 ## What is deliberately not implemented
 
 - Windows service registration, ACL hardening, installer, upgrade path.
-- TLS termination/provisioning for phones outside the LAN (a reverse proxy or OS listener is required).
+- TLS termination/provisioning for staff outside the LAN (a pharmacy-side reverse proxy or OS listener
+  is required; the central relay must not terminate that origin).
 - SFTP/SSH/Drive/OneDrive API transports (an OS sync client is possible, but only for the encrypted
   snapshot; tokens/OAuth apps are not configured).
-- Central staff access is implemented in `site/staff.html` + `connector/central-staff.mjs`; the local
-  cookie workspace remains an option. See [relay-architecture.md](relay-architecture.md).
-- Database encryption at rest (OS volume encryption is a deployment decision, not implemented here).
+- Staff access is the pharmacy-local application reached through an encrypted outbound tunnel; the
+  central page is discovery only. The former relay staff gateway is removed. See
+  [local-staff-app.md](local-staff-app.md).
+- Database encryption at rest (OS volume encryption is a required deployment gate, not implemented by
+  this runtime).
 - Background push, email delivery, production migration and any real patient data. Clinical readiness
   stays false.
 

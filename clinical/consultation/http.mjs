@@ -42,7 +42,7 @@ function clientKey(req) {
 export function createConsultationApp({
   store, service, staffAccounts, staffVerifyMiss = null, sessionKey, origin = 'https://aipharmagent.com',
   now = () => new Date(), secureCookies = true, loginLimit = 10, patientLimit = 120, staffLimit = 300,
-  backupLimit = 12, intake = null, profile = null, analytics = null,
+  backupLimit = 12, intake = null, profile = null, analytics = null, staffAuth = null,
 } = {}) {
   if (!store || typeof store.tx !== 'function') throw new Error('Consultation store required');
   if (!service || typeof service.sessionFromToken !== 'function') throw new Error('Consultation service required');
@@ -108,6 +108,12 @@ export function createConsultationApp({
     return sameSecret(req.headers['x-consultation-csrf'], inviteCsrf(token));
   }
 
+  // The local account directory is authoritative at request time: a disabled account or a bumped
+  // session epoch (password reset, disable) refuses a cookie that was valid when it was issued.
+  const resolveStaff = (name) => (staffAuth
+    ? staffAuth.get(name)
+    : (Object.hasOwn(staffAccounts, name) ? { ...staffAccounts[name], disabled: false, epoch: 0 } : null));
+
   function readStaff(req) {
     const raw = readCookie(req, STAFF_COOKIE);
     if (!raw) return null;
@@ -120,8 +126,10 @@ export function createConsultationApp({
     try { session = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')); } catch { return null; }
     if (!session || typeof session.sid !== 'string' || typeof session.uid !== 'string'
       || typeof session.pid !== 'string' || typeof session.csrf !== 'string'
-      || !Number.isFinite(session.exp) || session.exp <= now().getTime()) return null;
-    if (!Object.hasOwn(staffAccounts, session.uid) || staffAccounts[session.uid].pharmacyId !== session.pid) return null;
+      || !Number.isInteger(session.ep) || !Number.isFinite(session.exp) || session.exp <= now().getTime()) return null;
+    const account = resolveStaff(session.uid);
+    if (!account || account.disabled || account.pharmacyId !== session.pid) return null;
+    if (Number(session.ep) !== Number(account.epoch)) return null;
     if (store.isStaffSessionRevoked(session.sid)) return null;
     return session;
   }
@@ -404,16 +412,20 @@ export function createConsultationApp({
     // Usernames are case-insensitive like the source service; the tenant is never taken from input.
     const entered = typeof body.username === 'string' ? body.username.trim() : '';
     const username = Object.hasOwn(staffAccounts, entered) ? entered : entered.toLowerCase();
-    const account = username && Object.hasOwn(staffAccounts, username) ? staffAccounts[username] : undefined;
+    const account = username ? resolveStaff(username) : null;
     const valid = account
-      ? (typeof account.verify === 'function' ? account.verify(body.password) : verifyStaffPassword(body.password, account.hash))
+      ? (staffAuth
+        ? staffAuth.verifyAccount(account, body.password)
+        : (account.disabled ? false
+          : (typeof account.verify === 'function' ? account.verify(body.password) : verifyStaffPassword(body.password, account.hash))))
       : (typeof staffVerifyMiss === 'function' ? staffVerifyMiss(body.password) : false);
-    if (!account || !valid) {
+    if (!account || account.disabled || !valid) {
       return json(res, 401, { ok: false, code: 'invalid-credentials' });
     }
     const session = {
       sid: randomBytes(18).toString('base64url'), pid: account.pharmacyId, uid: username,
-      csrf: randomBytes(18).toString('base64url'), exp: now().getTime() + SESSION_TTL_MS,
+      csrf: randomBytes(18).toString('base64url'), ep: Number(account.epoch ?? 0),
+      exp: now().getTime() + SESSION_TTL_MS,
     };
     const payload = Buffer.from(JSON.stringify(session)).toString('base64url');
     res.append('Set-Cookie', cookie(STAFF_COOKIE, `${payload}.${sign(payload, staffKey)}`, Math.floor(SESSION_TTL_MS / 1000)));
@@ -441,9 +453,57 @@ export function createConsultationApp({
     if (!session) return json(res, 401, { ok: false, code: 'unauthenticated' });
     json(res, 200, {
       ok: true, csrf: session.csrf, pharmacyId: session.pid, username: session.uid,
-      pharmacyName: staffAccounts[session.uid]?.pharmacyName ?? null,
-      role: staffAccounts[session.uid]?.role ?? null,
+      pharmacyName: resolveStaff(session.uid)?.pharmacyName ?? null,
+      role: resolveStaff(session.uid)?.role ?? null,
     });
+  });
+
+  // Forgotten password: a pharmacist authorizes one single-use expiring code for another staff
+  // member of the same pharmacy; the recipient chooses the new password. There is no mailer and no
+  // central reset endpoint, and the UI says to contact the pharmacy administrator.
+  router.post('/api/staff/password-resets', (req, res) => {
+    if (rateLimited(req, res, 'staff-reset-issue', backupLimit)) return;
+    if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
+    const session = readStaff(req);
+    if (!session) return json(res, 401, { ok: false, code: 'unauthenticated' });
+    if (!sameSecret(req.headers['x-consultation-csrf'], session.csrf)) return json(res, 403, { ok: false, code: 'csrf-refused' });
+    if (!staffAuth) return json(res, 409, { ok: false, code: 'reset-unavailable' });
+    const body = isObject(req.body) ? req.body : {};
+    const result = staffAuth.issueReset({ actor: session.uid, target: body.username });
+    json(res, result.ok ? 200 : (result.code === 'reset-refused' ? 403 : 400), result);
+  });
+
+  router.post('/api/staff/password-resets/redeem', (req, res) => {
+    if (rateLimited(req, res, 'staff-reset-redeem', loginLimit)) return;
+    if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
+    if (!staffAuth) return json(res, 409, { ok: false, code: 'reset-unavailable' });
+    const body = isObject(req.body) ? req.body : {};
+    const result = staffAuth.redeemReset({ token: body.token, password: body.password });
+    // One bounded answer for a bad, used or expired code: no account or state disclosure.
+    json(res, statusFor(result), result);
+  });
+
+  router.get('/api/staff/accounts', (req, res) => {
+    if (rateLimited(req, res, 'staff', staffLimit)) return;
+    const session = readStaff(req);
+    if (!session) return json(res, 401, { ok: false, code: 'unauthenticated' });
+    const account = resolveStaff(session.uid);
+    if (!staffAuth || account?.role !== 'pharmacist') return json(res, 403, { ok: false, code: 'role-unverified' });
+    json(res, 200, { ok: true, accounts: staffAuth.listAccounts(session.pid) });
+  });
+
+  router.post('/api/staff/accounts/:username', (req, res) => {
+    if (rateLimited(req, res, 'staff', staffLimit)) return;
+    if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
+    const session = readStaff(req);
+    if (!session) return json(res, 401, { ok: false, code: 'unauthenticated' });
+    if (!sameSecret(req.headers['x-consultation-csrf'], session.csrf)) return json(res, 403, { ok: false, code: 'csrf-refused' });
+    if (!staffAuth) return json(res, 409, { ok: false, code: 'reset-unavailable' });
+    const body = isObject(req.body) ? req.body : {};
+    const result = staffAuth.setDisabled({
+      actor: session.uid, target: req.params.username, disabled: body.disabled === true,
+    });
+    json(res, result.ok ? 200 : 403, result);
   });
 
   function staffRead(handler) {

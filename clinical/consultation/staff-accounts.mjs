@@ -54,7 +54,13 @@ export function loadStaffAccounts(file) {
     if (!USERNAME.test(username) || !PHARMACY.test(pharmacyId)) throw new Error('Staff account entry refused');
     if (!HEX_SALT.test(salt) || !HEX_HASH.test(hash)) throw new Error('Staff credential format refused');
     if (Object.hasOwn(accounts, username)) throw new Error('Duplicate staff username refused');
-    if (pharmacies.has(pharmacyId)) throw new Error('Duplicate staff pharmacy refused');
+    // Several staff members legitimately belong to one pharmacy (a pharmacist can reset another
+    // member's password). The username stays globally unique; the pharmacy label is one tenant name.
+    const name = String(entry.pharmacyName ?? '').slice(0, 200);
+    if (pharmacies.has(pharmacyId) && name && pharmacies.get(pharmacyId) !== name) {
+      throw new Error('Staff pharmacy name conflict');
+    }
+    if (!pharmacies.has(pharmacyId)) pharmacies.set(pharmacyId, name || pharmacyId);
     // A clinical role is operator-managed and deliberately absent on import. Only the exact
     // allowlisted value is accepted; a typo must fail closed instead of silently qualifying a login.
     const role = entry.role === undefined || entry.role === null ? null
@@ -66,7 +72,6 @@ export function loadStaffAccounts(file) {
       role,
       verify: (password) => verifyImportedPassword(password, salt, hash),
     };
-    pharmacies.set(pharmacyId, String(entry.pharmacyName ?? '').slice(0, 200) || pharmacyId);
   }
   return {
     accounts,

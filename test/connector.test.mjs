@@ -54,6 +54,13 @@ test('connector configuration refuses missing secrets, defaults and network/sync
     assert.throws(() => validateConnectorConfig(null), /config-missing/);
     // A missing staff file is a refusal, never an empty open workspace.
     assert.throws(() => validateConnectorConfig(baseConfig(w, { staffAccountsFile: path.join(w.root, 'nope.json') })), /staff-accounts-unreadable/);
+    // An outbound tunnel assignment may only publish its own exact hostname; no other provider is invented.
+    const tunneled = validateConnectorConfig(baseConfig(w, { tunnel: { provider: 'frp', assignedHostname: 'pharmacie.example' } }));
+    assert.equal(tunneled.tunnel.assignedHostname, 'pharmacie.example');
+    assert.equal(tunneled.tunnel.identityIsolationVerified, false, 'route isolation is a deployment gate, not a config claim');
+    assert.throws(() => validateConnectorConfig(baseConfig(w, { tunnel: { provider: 'frp', assignedHostname: 'other.example' } })), /public-origin-hostname-mismatch/);
+    assert.throws(() => validateConnectorConfig(baseConfig(w, { tunnel: { provider: 'custom', assignedHostname: 'pharmacie.example' } })), /tunnel-provider-unsupported/);
+    assert.throws(() => validateConnectorConfig(baseConfig(w, { tunnel: { provider: 'frp' } })), /tunnel-hostname-invalid/);
   } finally {
     fs.rmSync(w.root, { recursive: true, force: true });
   }
@@ -123,6 +130,11 @@ test('the connector status reports local-only storage and honest gaps', async ()
     assert.equal(body.clinicalReady, false);
     assert.equal(body.realPatientData, false);
     assert.equal(body.limitations.cloudApi, 'not-configured');
+    assert.equal(body.staffApp.authAuthority, 'local');
+    assert.equal(body.staffApp.centralCredentialAuthority, false);
+    assert.equal(body.readiness.clinicalReady, false);
+    assert.equal(body.readiness.realPatientData, false);
+    assert.match(body.readiness.volumeEncryption, /not verified/);
   } finally {
     await new Promise((resolve) => server.close(resolve));
     store.close();

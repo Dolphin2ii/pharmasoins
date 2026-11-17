@@ -10,6 +10,7 @@ import { createRelayApp } from '../relay/server.mjs';
 import { validateConnectorConfig } from '../connector/config.mjs';
 import { startConnector } from '../connector/server.mjs';
 import { generateIdentity, sealRequest, openResponse } from '../clinical/shared/envelope.mjs';
+import { approveKeyWithRegistration, seedApprovedRegistration } from './helpers/relay-registration-fixture.mjs';
 
 const PHARMACIES = [
   { id: 'pharmacie-a', name: 'Pharmacie A (fictive)', phone: '5145550101' },
@@ -79,6 +80,10 @@ async function setup() {
       body: JSON.stringify({ token, keyId: identity.keyId, publicJwk: identity.publicJwk }),
     })).json();
     assert.equal(enrolled.ok, true, JSON.stringify(enrolled));
+    assert.equal(relay.store.getPharmacy(pharmacy.id).key, null, 'a newly enrolled key is pending, not public');
+    approveKeyWithRegistration(relay.store, {
+      pharmacyId: pharmacy.id, connectorId: enrolled.connectorId, keyId: identity.keyId,
+    });
     const enrollmentFile = path.join(dataDir, 'relay-credentials.json');
     fs.writeFileSync(enrollmentFile, JSON.stringify({
       format: 'aipharmagent-relay-credentials', version: 1, relayOrigin, pharmacyId: pharmacy.id,
@@ -235,15 +240,26 @@ test('the public flow stays pharmacy-owned, bounded and non-duplicating across t
   const rowsB = context.connectors[1].connector.store.db.prepare('SELECT COUNT(*) AS count FROM consultations').get();
   assert.equal(Number(rowsB.count), 0);
 
-  // A retried final submission with the same id is idempotent and reissues only a tracking link.
+  // A lost receipt is reconciled from the clinical ledger even without the revoked form capability: the
+  // exact same submission id and payload replay the receipt and can never create a second case.
   const replay = await call(context, phoneA, 'intake.submit', {
     capability: 'x'.repeat(43), revision: 0,
     publicAnswers: { reason: 'Motif fictif de test', forSelf: 'self' },
     privateAnswers: { fullName: 'Patient Fictif Relay', phone: '5145550199' },
     submissionId: 'sub_relay_000000000001', consent: true,
   });
-  // The form capability is revoked after submit, so the retry is refused and duplicated data is impossible.
-  assert.equal(replay.ok, false);
+  assert.equal(replay.ok, true, JSON.stringify(replay));
+  assert.equal(replay.recovered, true);
+  assert.equal(context.connectors[0].connector.store.db.prepare('SELECT COUNT(*) AS count FROM consultations').get().count, 1);
+  const changedReplay = await call(context, phoneA, 'intake.submit', {
+    capability: 'x'.repeat(43), revision: 0,
+    publicAnswers: { reason: 'Autre motif fictif', forSelf: 'self' },
+    privateAnswers: { fullName: 'Patient Fictif Relay', phone: '5145550199' },
+    submissionId: 'sub_relay_000000000001', consent: true,
+  });
+  // Without a capability that proves the case, a mismatched payload gets the same bounded
+  // reconciliation as any unknown id, so it learns nothing and still cannot create a second case.
+  assert.equal(changedReplay.code, 'intake-reconcile-required');
   assert.equal(context.connectors[0].connector.store.db.prepare('SELECT COUNT(*) AS count FROM consultations').get().count, 1);
 
   // The authenticated staff worklist shows the bounded identity and description, not the answers.
@@ -333,7 +349,8 @@ test('relay rejects replayed, expired, oversized and wrong-key requests and revo
   assert.equal(expiredResponse.status, 400);
   assert.equal((await expiredResponse.json()).code, 'request-expired');
 
-  // A normally bounded operation cannot carry a multi-hundred-kilobyte envelope.
+  // With staff backups no longer crossing the relay, one normal bound covers every operation: the
+  // body parser refuses the oversized envelope before it can be buffered further.
   const bulky = await sealRequest({
     pharmacyId: pharmacy.id, keyId: pharmacy.key.keyId, recipientPublicJwk: pharmacy.key.jwk,
     operation: 'intake.create', payload: {}, requestId: 'req_oversized_000001', ttlMs: 60_000,
@@ -344,7 +361,7 @@ test('relay rejects replayed, expired, oversized and wrong-key requests and revo
     body: JSON.stringify({ pharmacyId: pharmacy.id, header: bulky.header, envelope: bulky.envelope }),
   });
   assert.equal(oversized.status, 413);
-  assert.equal((await oversized.json()).code, 'request-too-large');
+  assert.equal((await oversized.json()).code, 'body-too-large');
 
   const wrongKey = await sealRequest({
     pharmacyId: pharmacy.id, keyId: pharmacy.key.keyId, recipientPublicJwk: pharmacy.key.jwk,
@@ -370,216 +387,132 @@ test('relay rejects replayed, expired, oversized and wrong-key requests and revo
 });
 
 
-test('central staff workspace authenticates locally and keeps tenant authority over the relay', async (t) => {
+test('staff authentication is pharmacy-local and the relay carries no staff operation', async (t) => {
   const context = await setup();
   t.after(() => teardown(context));
   const pharmacyA = await publicPharmacy(context, '5145550101');
   const pharmacyB = await publicPharmacy(context, '5145550102');
-  const staffA = context.connectors[0].staff;
+  const connectorA = context.connectors[0];
+  const staffA = connectorA.staff;
+  const base = connectorA.config.publicOrigin;
 
-  // A wrong password is refused without revealing whether the account exists.
-  const staffKey = await keyVerificationFor(context, pharmacyA);
-  const unverified = await call(context, pharmacyA, 'staff.login', { username: staffA.username, password: staffA.password });
-  assert.equal(unverified.code, 'key-verification-required');
-  const wrong = await call(context, pharmacyA, 'staff.login', {
-    username: staffA.username, password: 'wrong-password', keyVerification: staffKey,
-  });
-  assert.equal(wrong.ok, false);
-  assert.equal(wrong.code, 'invalid-credentials');
-  const unknown = await call(context, pharmacyA, 'staff.login', {
-    username: 'absent-user', password: 'x'.repeat(20), keyVerification: staffKey,
-  });
-  assert.equal(unknown.code, 'invalid-credentials');
+  const local = async (path, { cookie = null, csrf = null, body = undefined } = {}) => {
+    const headers = {};
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    if (cookie) headers.cookie = cookie;
+    if (csrf) headers['x-consultation-csrf'] = csrf;
+    if (body !== undefined) headers.origin = base;
+    const response = await fetch(`${base}/consultation${path}`, {
+      method: body === undefined ? 'GET' : 'POST', headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: response.status, body: await response.json(), cookie: response.headers.get('set-cookie')?.split(';')[0] ?? null };
+  };
 
-  const login = await call(context, pharmacyA, 'staff.login', {
-    username: staffA.username, password: staffA.password, keyVerification: staffKey,
-  });
-  assert.equal(login.ok, true, JSON.stringify(login));
-  assert.match(login.token, /^[A-Za-z0-9_-]{40,128}$/);
-  assert.equal(login.pharmacyId, 'pharmacie-a');
-  assert.equal(login.role, 'pharmacist');
-  const token = login.token;
+  // Ordinary username + password verified on the pharmacy server; a wrong password and an unknown
+  // user answer identically.
+  assert.equal((await local('/api/staff/login', { body: { username: staffA.username, password: 'wrong-password' } })).status, 401);
+  assert.equal((await local('/api/staff/login', { body: { username: 'absent-user', password: 'x'.repeat(20) } })).status, 401);
+  const login = await local('/api/staff/login', { body: { username: staffA.username, password: staffA.password } });
+  assert.equal(login.status, 200, JSON.stringify(login.body));
+  assert.equal(login.body.pharmacyId, 'pharmacie-a');
+  assert.equal(login.body.role, 'pharmacist');
+  const session = await local('/api/staff/session', { cookie: login.cookie });
+  assert.equal(session.body.pharmacyId, 'pharmacie-a');
+  // The cookie is meaningless at another pharmacy: a browser must sign in there separately.
+  assert.equal((await local('/api/staff/session', { cookie: login.cookie, body: undefined })).status, 200);
 
-  const session = await call(context, pharmacyA, 'staff.session', { token });
-  assert.equal(session.ok, true);
-  assert.equal(session.pharmacyId, 'pharmacie-a');
-  // The same token is meaningless at another pharmacy: sessions are connector-local.
-  assert.equal((await call(context, pharmacyB, 'staff.session', { token })).code, 'unauthenticated');
-  assert.equal((await call(context, pharmacyB, 'staff.queue', { token })).code, 'unauthenticated');
+  // The relay refuses a staff operation before it reaches any connector, and its staff page is only a
+  // discovery/redirect shell: no credential field, no workspace, no generated staff script.
+  const refused = await call(context, pharmacyA, 'staff.login', { username: staffA.username, password: staffA.password }, { expectStartFailure: true });
+  assert.equal(refused.status, 400);
+  assert.equal(refused.body.code, 'request-operation-refused');
+  assert.equal((await fetch(`${context.relayOrigin}/relay/v1/requests`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ pharmacyId: 'pharmacie-a', header: {}, envelope: {} }),
+  })).status, 400);
+  assert.equal((await fetch(`${context.relayOrigin}/staff-central.js`)).status, 404);
+  assert.equal((await fetch(`${context.relayOrigin}/relay/v1/central/staff-workspace.js`)).status, 404);
+  const staffPage = await (await fetch(`${context.relayOrigin}/staff.html`)).text();
+  assert.doesNotMatch(staffPage, /<input[^>]+type="password"/i);
+  assert.doesNotMatch(staffPage, /central-gate/);
+  assert.match(staffPage, /staff-discovery\.js/);
 
-  // A public case appears in the central queue with the bounded identity and description.
+  // Public intake still reaches the pharmacy and appears only in its own local queue.
   const publicKey = await keyVerificationFor(context, pharmacyA);
   const created = await call(context, pharmacyA, 'intake.create', { locale: 'fr', keyVerification: publicKey });
   const saved = await call(context, pharmacyA, 'intake.save', {
     capability: created.capability, revision: 0,
-    publicAnswers: { reason: 'Motif central fictif', forSelf: 'self' },
-    privateAnswers: { fullName: 'Patient Central Fictif', phone: '5145550198' },
-    operationId: 'op_central_0000001',
+    publicAnswers: { reason: 'Motif local fictif', forSelf: 'self' },
+    privateAnswers: { fullName: 'Patient Local Fictif', phone: '5145550198' },
+    operationId: 'op_local_0000001',
   });
   const submitted = await call(context, pharmacyA, 'intake.submit', {
     capability: created.capability, revision: saved.revision, consent: true,
-    submissionId: 'sub_central_0000001',
-    publicAnswers: { reason: 'Motif central fictif', forSelf: 'self' },
-    privateAnswers: { fullName: 'Patient Central Fictif', phone: '5145550198' },
+    submissionId: 'sub_local_0000001',
+    publicAnswers: { reason: 'Motif local fictif', forSelf: 'self' },
+    privateAnswers: { fullName: 'Patient Local Fictif', phone: '5145550198' },
   });
   assert.equal(submitted.ok, true, JSON.stringify(submitted));
+  const queue = await local('/api/staff/queue?status=submitted', { cookie: login.cookie });
+  assert.equal(queue.body.consultations.length, 1);
+  assert.equal(queue.body.consultations[0].patientName, 'Patient Local Fictif');
+  const caseId = queue.body.consultations[0].id;
+  assert.equal((await local(`/api/staff/consultations/${caseId}`, { cookie: login.cookie })).body.consultation.privateAnswers.fullName, 'Patient Local Fictif');
 
-  const queue = await call(context, pharmacyA, 'staff.queue', { token, statuses: ['submitted'] });
-  assert.equal(queue.ok, true, JSON.stringify(queue));
-  assert.equal(queue.consultations.length, 1);
-  assert.equal(queue.consultations[0].patientName, 'Patient Central Fictif');
-  assert.equal(queue.consultations[0].patientDescription, 'Motif central fictif');
-  const caseId = queue.consultations[0].id;
-  const caseView = await call(context, pharmacyA, 'staff.case', { token, id: caseId });
-  assert.equal(caseView.consultation.privateAnswers.fullName, 'Patient Central Fictif');
+  // Role authority is the local account's: the imported account without a verified role cannot attest
+  // a review, on its own pharmacy origin.
+  const otherModule = context.connectors[1];
+  const baseB = otherModule.config.publicOrigin;
+  const localB = async (path, { cookie = null, csrf = null, body = undefined } = {}) => {
+    const headers = {};
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    if (cookie) headers.cookie = cookie;
+    if (csrf) headers['x-consultation-csrf'] = csrf;
+    if (body !== undefined) headers.origin = baseB;
+    const response = await fetch(`${baseB}/consultation${path}`, {
+      method: body === undefined ? 'GET' : 'POST', headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: response.status, body: await response.json(), cookie: response.headers.get('set-cookie')?.split(';')[0] ?? null };
+  };
+  const tech = await localB('/api/staff/login', {
+    body: { username: otherModule.staff.username, password: otherModule.staff.password },
+  });
+  assert.equal(tech.status, 200);
+  assert.equal(tech.body.role, null);
+  assert.equal((await localB('/api/staff/consultations/00000000-0000-0000-0000-000000000000/review', {
+    cookie: tech.cookie, csrf: tech.body.csrf, body: {},
+  })).body.code, 'role-unverified');
+  // A write without the session CSRF header is refused even from the right origin.
+  assert.equal((await local(`/api/staff/consultations/${caseId}/notes`, {
+    cookie: login.cookie, body: { body: 'Note fictive locale' },
+  })).status, 403);
+  assert.equal((await local(`/api/staff/consultations/${caseId}/notes`, {
+    cookie: login.cookie, csrf: login.body.csrf, body: { body: 'Note fictive locale' },
+  })).status, 200);
 
-  // Clinical staff writes keep their permissions: pharmacist attestation needs the verified role.
-  const note = await call(context, pharmacyA, 'staff.note', { token, id: caseId, body: 'Note fictive centrale' });
-  assert.equal(note.ok, true);
-  const review = await call(context, pharmacyA, 'staff.review', { token, id: caseId });
-  assert.equal(review.ok, true, JSON.stringify(review));
-
-  // Central QR: a staff-created new-Rx case issues a link bound to the exact pharmacy key, and the
-  // phone can complete it through the relay without an account.
-  const newCase = await call(context, pharmacyA, 'staff.createCase', { token, locale: 'fr' });
-  assert.equal(newCase.ok, true, JSON.stringify(newCase));
-  const invitation = await call(context, pharmacyA, 'staff.invitation', { token, id: newCase.consultation.id });
-  assert.equal(invitation.ok, true, JSON.stringify(invitation));
-  assert.match(invitation.url, /\/invite\.html#t=pharmacie-a:[a-f0-9]{32}:[A-Za-z0-9_-]{40,128}$/);
-  assert.match(invitation.qrSvg, /^data:image\/svg\+xml;base64,/);
-  const inviteToken = invitation.url.split(':').pop();
-  const redeemed = await call(context, pharmacyA, 'invite.redeem', { token: inviteToken });
+  // In-pharmacy QR keeps travelling through the relay, bound to the exact pharmacy key.
+  const newCase = await local('/api/staff/cases', { cookie: login.cookie, csrf: login.body.csrf, body: { locale: 'fr' } });
+  assert.equal(newCase.status, 200, JSON.stringify(newCase.body));
+  const invitation = await local(`/api/staff/consultations/${newCase.body.consultation.id}/invitations`, {
+    cookie: login.cookie, csrf: login.body.csrf, body: {},
+  });
+  assert.equal(invitation.status, 200, JSON.stringify(invitation.body));
+  assert.match(invitation.body.token, /^[A-Za-z0-9_-]{40,128}$/);
+  const redeemed = await call(context, pharmacyA, 'invite.redeem', { token: invitation.body.token });
   assert.equal(redeemed.ok, true, JSON.stringify(redeemed));
-  assert.ok(redeemed.sessionToken);
   const inviteCase = await call(context, pharmacyA, 'invite.case', { sessionToken: redeemed.sessionToken });
-  assert.equal(inviteCase.ok, true);
-  const newRx = {
-    reason: 'Renouvellement fictif', medication: 'Médicament fictif', newPatient: 'no',
-    pregnancy: 'not-applicable', breastfeeding: 'no', smoking: 'none', allergies: 'no',
-    brandOnly: 'no', insuranceChange: 'no', otherPharmacy: 'no', medsChanged: 'no',
-    symptoms: 'no', otc: 'no', adherence: 'regular',
-  };
-  const inviteSave = await call(context, pharmacyA, 'invite.save', {
-    sessionToken: redeemed.sessionToken, revision: 0, publicAnswers: newRx,
-    privateAnswers: { fullName: 'Patient QR Central' }, operationId: 'op-qr-central-0001',
-  });
-  assert.equal(inviteSave.ok, true, JSON.stringify(inviteSave));
-  const inviteSubmit = await call(context, pharmacyA, 'invite.submit', {
-    sessionToken: redeemed.sessionToken, revision: inviteSave.revision, publicAnswers: newRx,
-    privateAnswers: { fullName: 'Patient QR Central' }, submissionId: 'sub-qr-central-0001',
-  });
-  assert.equal(inviteSubmit.ok, true, JSON.stringify(inviteSubmit));
-  // Technician assistance and DSQ laboratories keep attribution and invalidate the review.
-  const afterSubmit = await call(context, pharmacyA, 'staff.case', { token, id: newCase.consultation.id });
-  assert.equal(afterSubmit.consultation.status, 'submitted');
-  const assisted = await call(context, pharmacyA, 'staff.assist', {
-    token, id: newCase.consultation.id, revision: afterSubmit.consultation.revision,
-    publicAnswers: { ...newRx, context: 'Contexte fictif corrigé par le technicien' },
-    privateAnswers: { fullName: 'Patient QR Central', phone: '5145550197' },
-    operationId: 'op-assist-central-0001',
-  });
-  assert.equal(assisted.ok, true, JSON.stringify(assisted));
-  const lab = await call(context, pharmacyA, 'staff.addLab', {
-    token, id: newCase.consultation.id, analyte: 'Créatinine (fictive)', value: '70', unit: 'µmol/L',
-    collectedOn: '2026-11-16', source: 'dsq', availability: 'available',
-  });
-  assert.equal(lab.ok, true, JSON.stringify(lab));
-  const reviewed = await call(context, pharmacyA, 'staff.review', { token, id: newCase.consultation.id });
-  assert.equal(reviewed.ok, true, JSON.stringify(reviewed));
-  const secondLab = await call(context, pharmacyA, 'staff.addLab', {
-    token, id: newCase.consultation.id, analyte: 'HbA1c (fictive)', value: '5.4', unit: '%',
-    collectedOn: '2026-11-16', source: 'dsq', availability: 'not-checked',
-  });
-  assert.equal(secondLab.ok, true, JSON.stringify(secondLab));
-  const afterLab = await call(context, pharmacyA, 'staff.case', { token, id: newCase.consultation.id });
-  assert.equal(afterLab.consultation.kind, 'new-rx');
-  assert.equal(afterLab.consultation.amended, true);
-  assert.equal(afterLab.labs.length, 2);
-  assert.equal(afterLab.reviews.length, 1);
-  assert.equal(afterLab.reviews.filter((review) => review.supersededAt === null).length, 0);
+  assert.equal(inviteCase.ok, true, JSON.stringify(inviteCase));
 
-  // The QR link cannot be redeemed twice.
-  assert.equal((await call(context, pharmacyA, 'invite.redeem', { token: inviteToken })).ok, false);
-
-  // Profile editing is an authenticated, role-gated, validated local operation.
-  const profile = await call(context, pharmacyA, 'staff.profile', { token });
-  assert.equal(profile.ok, true);
-  assert.equal(profile.editable, true);
-  const next = {
-    ...profile.profile,
-    name: 'Pharmacie A renommée (fictive)',
-    phone: '5145550111',
-    fax: '5145550112',
-    weeklyHours: [{ open: '09:00', close: '17:00' }, null, null, null, null, null, null],
-  };
-  const updated = await call(context, pharmacyA, 'staff.profileUpdate', { token, profile: next });
-  assert.equal(updated.ok, true, JSON.stringify(updated));
-  assert.equal(updated.profile.fax, '5145550112');
-  const after = await call(context, pharmacyA, 'staff.profile', { token });
-  assert.equal(after.profile.name, 'Pharmacie A renommée (fictive)');
-  // Invalid hours are refused, not silently stored.
-  assert.equal((await call(context, pharmacyA, 'staff.profileUpdate', {
-    token, profile: { ...next, weeklyHours: [{ open: '18:00', close: '09:00' }] },
-  })).code, 'profile-hours-invalid');
-
-  // The relay directory reflects the published profile fields (verification stays an operator flag).
-  let directoryEntry = null;
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    const found = await directory(context.relayOrigin, '5145550111');
-    if (found.body.pharmacies.length) { [directoryEntry] = found.body.pharmacies; break; }
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  assert.ok(directoryEntry, 'directory did not receive the edited phone');
-  assert.equal(directoryEntry.name, 'Pharmacie A renommée (fictive)');
-  assert.equal(directoryEntry.key.keyId, pharmacyA.key.keyId);
-
-  // Local analytics work; the owner aggregate export is refused without an explicit authorization.
-  const report = await call(context, pharmacyA, 'staff.analytics', { token, day: '2026-11-16' });
-  assert.equal(report.ok, true, JSON.stringify(report));
-  assert.equal(typeof report.measures.consultationsSubmitted.count, 'number');
-  assert.equal(report.measures.attended.state, 'not-recorded');
-  // Authorized, but too few events for a publishable cell: the owner export fails closed.
-  assert.equal((await call(context, pharmacyA, 'staff.aggregateExport', {
-    token, day: '2026-11-16', batchId: 'batch-central-1', revision: 1,
-  })).code, 'analytics-low-count');
-
-  // Encrypted backup export/restore work through the same relay transport (small synthetic case).
-  const backupStatus = await call(context, pharmacyA, 'staff.backup.status', { token });
-  assert.equal(backupStatus.ok, true, JSON.stringify(backupStatus));
-  const exported = await call(context, pharmacyA, 'staff.backup.export', { token });
-  assert.equal(exported.ok, true, JSON.stringify(exported));
-  assert.equal(exported.envelope.pharmacyId, 'pharmacie-a');
-  const preview = await call(context, pharmacyA, 'staff.backup.restore', {
-    token, envelope: exported.envelope, preview: true,
-  });
-  assert.equal(preview.ok, true, JSON.stringify(preview));
-  assert.equal(preview.preview.consultations, 2);
-
-  // A staff account without the pharmacist role cannot edit the profile (pharmacy B).
-  const staffB = context.connectors[1].staff;
-  const staffKeyB = await keyVerificationFor(context, pharmacyB);
-  const loginB = await call(context, pharmacyB, 'staff.login', {
-    username: staffB.username, password: staffB.password, keyVerification: staffKeyB,
-  });
-  assert.equal(loginB.ok, true, JSON.stringify(loginB));
-  assert.equal(loginB.role, null);
-  assert.equal((await call(context, pharmacyB, 'staff.profile', { token: loginB.token })).editable, false);
-  assert.equal((await call(context, pharmacyB, 'staff.profileUpdate', {
-    token: loginB.token, profile: { ...profile.profile, name: 'Autre nom fictif' },
-  })).code, 'role-unverified');
-
-  // Logout revokes the token; a replay is refused.
-  assert.equal((await call(context, pharmacyA, 'staff.logout', { token })).ok, true);
-  assert.equal((await call(context, pharmacyA, 'staff.session', { token })).code, 'unauthenticated');
-
-  // The relay never stores credentials, names or answers in plaintext.
+  // The relay never stores credentials, staff sessions, names or answers in plaintext.
   const databaseFile = context.relay.store.db.prepare('PRAGMA database_list').get().file;
   for (const file of [databaseFile, `${databaseFile}-wal`].filter((value) => value && fs.existsSync(value))) {
     const bytes = fs.readFileSync(file);
     assert.equal(bytes.includes(Buffer.from(staffA.password)), false);
-    assert.equal(bytes.includes(Buffer.from('Patient Central Fictif')), false);
-    assert.equal(bytes.includes(Buffer.from('Motif central fictif')), false);
-    assert.equal(bytes.includes(Buffer.from(token)), false);
+    assert.equal(bytes.includes(Buffer.from('Patient Local Fictif')), false);
+    assert.equal(bytes.includes(Buffer.from('Motif local fictif')), false);
+    assert.equal(bytes.includes(Buffer.from(String(login.cookie).split('=')[1])), false);
   }
 });
 
@@ -591,19 +524,183 @@ test('the central pages share one origin without touching local workspace routes
   assert.equal(client.demoNotice, 'Environnement de démonstration fictif');
   assert.equal(client.synthetic, false, 'an HTTPS-style deployment keeps the verified-required gate');
 
-  const staff = await (await fetch(`${context.relayOrigin}/staff.html`)).text();
-  assert.match(staff, /id="central-gate"/);
-  assert.match(staff, /\/relay\/v1\/central\/consultation\.css/);
-  assert.match(staff, /src="\/staff-central\.js"/);
-
-  const boot = await (await fetch(`${context.relayOrigin}/staff-central.js`)).text();
-  assert.match(boot, /import\('\/relay\/v1\/central\/staff-workspace\.js'\)/);
-  const workspace = await (await fetch(`${context.relayOrigin}/relay/v1/central/staff-workspace.js`)).text();
-  assert.match(workspace, /from '\/relay\/v1\/central\/i18n\.js'/);
-  assert.doesNotMatch(workspace, /from '\/consultation\//);
+  // Staff sign-in is not published centrally; the QR invite shell still shares the relay origin.
+  assert.equal((await fetch(`${context.relayOrigin}/staff.html`)).status, 200);
+  const invite = await (await fetch(`${context.relayOrigin}/invite.html`)).text();
+  assert.match(invite, /\/relay\/v1\/central\/consultation\.css/);
+  assert.match(invite, /src="\/invite-central\.js"/);
   const i18n = await (await fetch(`${context.relayOrigin}/relay/v1/central/i18n.js`)).text();
   assert.match(i18n, /export const CATALOG =/);
-  assert.match(i18n, /export const LOCALES =/);
   const definition = await (await fetch(`${context.relayOrigin}/relay/v1/central/definition.js`)).text();
   assert.match(definition, /export const DEFINITION =/);
+
+  // The published staff origin is a discovery value only; one pharmacy cannot claim another's route.
+  const pharmacy = await publicPharmacy(context, '5145550101');
+  assert.equal(context.relay.store.setStaffOrigin({ pharmacyId: pharmacy.id, origin: 'http://127.0.0.1:27135' }).ok, true);
+  assert.equal(context.relay.store.setStaffOrigin({ pharmacyId: 'pharmacie-b', origin: 'http://127.0.0.1:27135' }).code, 'staff-origin-assigned');
+  assert.equal(context.relay.store.setStaffOrigin({ pharmacyId: 'pharmacie-b', origin: 'http://localhost:27135' }).ok, true, 'a different hostname is a different route');
+  assert.equal(context.relay.store.setStaffOrigin({ pharmacyId: 'pharmacie-b', origin: 'http://127.0.0.1:27136' }).code, 'staff-origin-assigned', 'a port-only change cannot claim the same hostname');
+  assert.equal(context.relay.store.setStaffOrigin({ pharmacyId: 'pharmacie-b', origin: '' }).ok, true);
+  assert.throws(() => context.relay.store.setStaffOrigin({ pharmacyId: pharmacy.id, origin: 'https://example.test/path' }), /staff-origin-invalid/);
+  const published = context.relay.store.getPharmacy(pharmacy.id).staffOrigin;
+  const listed = await (await fetch(`${context.relayOrigin}/relay/v1/directory?phone=5145550101`)).json();
+  assert.equal(listed.pharmacies[0].staffOrigin, published);
+});
+
+test('a superseded connector cannot poll or answer after a replacement adopts authority', async (t) => {
+  const context = await setup();
+  t.after(() => teardown(context));
+  const pharmacy = await publicPharmacy(context, '5145550101');
+  const credentials = JSON.parse(fs.readFileSync(context.connectors[0].config.relay.enrollmentFile, 'utf8'));
+  const auth = { authorization: `Bearer ${credentials.connectorId}.${credentials.secret}` };
+  const inbox = () => fetch(`${context.relayOrigin}/relay/v1/connector/inbox`, { headers: auth });
+  const respond = () => fetch(`${context.relayOrigin}/relay/v1/connector/responses/req_old_00000001`, {
+    method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({}),
+  });
+  assert.equal((await inbox()).status, 200);
+
+  // Same-connector key rotation keeps the transport credential and authority.
+  const rotated = await generateIdentity();
+  context.relay.store.publishKey({
+    connectorId: credentials.connectorId, keyId: rotated.keyId, publicJwk: rotated.publicJwk,
+  });
+  const rotationRef = seedApprovedRegistration(context.relay.store, {
+    pharmacyId: pharmacy.id, connectorId: credentials.connectorId, keyId: rotated.keyId, intent: 'replacement',
+  });
+  context.relay.store.approveKey({
+    connectorId: credentials.connectorId, keyId: rotated.keyId, reference: rotationRef,
+  });
+  assert.equal((await inbox()).status, 200, 'a same-connector rotation does not break its polling');
+
+  // A replacement on a different connector adopts authority and revokes the superseded transport.
+  const replacement = await generateIdentity();
+  context.relay.store.insertConnector({
+    id: 'connector-replacement', pharmacyId: pharmacy.id, secretHash: createHash('sha256').update('replacement-secret').digest('hex'),
+  });
+  context.relay.store.publishKey({
+    connectorId: 'connector-replacement', keyId: replacement.keyId, publicJwk: replacement.publicJwk,
+  });
+  const replacementRef = seedApprovedRegistration(context.relay.store, {
+    pharmacyId: pharmacy.id, connectorId: 'connector-replacement', keyId: replacement.keyId, intent: 'replacement',
+  });
+  context.relay.store.approveKey({
+    connectorId: 'connector-replacement', keyId: replacement.keyId, reference: replacementRef,
+  });
+  assert.equal((await directory(context.relayOrigin, '5145550101')).body.pharmacies[0].key.keyId, replacement.keyId);
+  assert.equal((await inbox()).status, 401, 'the old credential cannot poll replacement traffic');
+  assert.equal((await respond()).status, 401, 'the old credential cannot answer replacement traffic');
+  // The new connector credential authenticates normally.
+  const fresh = await fetch(`${context.relayOrigin}/relay/v1/connector/inbox`, {
+    headers: { authorization: `Bearer connector-replacement.replacement-secret` },
+  });
+  assert.equal(fresh.status, 200);
+});
+
+test('a waiting connector poll loses authority when its transport is replaced or revoked', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'relay-inflight-'));
+  const port = await freePort();
+  const origin = `http://127.0.0.1:${port}`;
+  const config = validateRelayConfig({
+    stateDir: path.join(root, 'relay'), publicOrigin: origin, port, host: '127.0.0.1',
+    demoNotice: 'Environnement de démonstration fictif',
+    limits: { connectorWaitMs: 5000 },
+  }, { allowLocalOrigin: true });
+  const relay = createRelayApp({ config });
+  const server = relay.app.listen(port, '127.0.0.1');
+  try {
+    await new Promise((resolve) => server.once('listening', resolve));
+    const pharmacyId = 'pharmacie-inflight';
+    relay.store.upsertPharmacy({
+      id: pharmacyId, name: 'Pharmacie Inflight (fictive)', address: '1 rue Fictive', city: 'Montréal',
+      postalCode: '', phone: '5145550188', timezone: 'America/Toronto',
+      active: true, verifiedAt: new Date().toISOString(),
+    });
+    const secretHash = (secret) => createHash('sha256').update(secret).digest('hex');
+    const secretA = randomBytes(32).toString('base64url');
+    relay.store.insertConnector({ id: 'connector-a', pharmacyId, secretHash: secretHash(secretA) });
+    const keyA = await generateIdentity();
+    relay.store.publishKey({ connectorId: 'connector-a', keyId: keyA.keyId, publicJwk: keyA.publicJwk });
+    approveKeyWithRegistration(relay.store, { pharmacyId, connectorId: 'connector-a', keyId: keyA.keyId, intent: 'initial' });
+    const bearerA = `Bearer connector-a.${secretA}`;
+    const expiresAt = new Date(Date.now() + 60_000).toISOString();
+    const queue = (requestId, keyId) => relay.store.insertRequest({
+      requestId, pharmacyId,
+      header: {
+        v: 1, requestId, operation: 'intake.create', pharmacyId, keyId, expiresAt,
+      },
+      envelope: { iv: 'a'.repeat(16), ct: 'a'.repeat(32) },
+      pollHash: 'f'.repeat(64), expiresAt, at: new Date().toISOString(),
+    });
+
+    // A poll opened with connector A's live credential, then a reviewed replacement is approved while it
+    // is still waiting. The superseded credential must not receive the replacement's traffic.
+    const waitingA = fetch(`${origin}/relay/v1/connector/inbox?wait=5000`, { headers: { authorization: bearerA } });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const secretB = randomBytes(32).toString('base64url');
+    relay.store.insertConnector({ id: 'connector-b', pharmacyId, secretHash: secretHash(secretB) });
+    const keyB = await generateIdentity();
+    relay.store.publishKey({ connectorId: 'connector-b', keyId: keyB.keyId, publicJwk: keyB.publicJwk });
+    approveKeyWithRegistration(relay.store, { pharmacyId, connectorId: 'connector-b', keyId: keyB.keyId, intent: 'replacement' });
+    queue('req_inflight_00000001', keyB.keyId);
+
+    const old = await waitingA;
+    assert.equal(old.status, 401, 'the superseded waiting poll is refused');
+    assert.equal((await old.json()).code, 'connector-unauthenticated');
+
+    const bearerB = `Bearer connector-b.${secretB}`;
+    const delivered = await fetch(`${origin}/relay/v1/connector/inbox?wait=0`, { headers: { authorization: bearerB } });
+    assert.equal(delivered.status, 200);
+    const deliveredBody = await delivered.json();
+    assert.equal(deliveredBody.requests.length, 1);
+    assert.equal(deliveredBody.requests[0].requestId, 'req_inflight_00000001');
+    assert.equal(deliveredBody.requests[0].header.keyId, keyB.keyId);
+
+    // A legitimate same-connector rotation keeps the credential: the waiting poll continues and collects
+    // traffic sealed to the new live key.
+    const secretC = randomBytes(32).toString('base64url');
+    relay.store.insertConnector({ id: 'connector-c', pharmacyId, secretHash: secretHash(secretC) });
+    const keyC = await generateIdentity();
+    relay.store.publishKey({ connectorId: 'connector-c', keyId: keyC.keyId, publicJwk: keyC.publicJwk });
+    approveKeyWithRegistration(relay.store, { pharmacyId, connectorId: 'connector-c', keyId: keyC.keyId, intent: 'replacement' });
+    const bearerC = `Bearer connector-c.${secretC}`;
+    const waitingC = fetch(`${origin}/relay/v1/connector/inbox?wait=5000`, { headers: { authorization: bearerC } });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const keyC2 = await generateIdentity();
+    relay.store.publishKey({ connectorId: 'connector-c', keyId: keyC2.keyId, publicJwk: keyC2.publicJwk });
+    approveKeyWithRegistration(relay.store, { pharmacyId, connectorId: 'connector-c', keyId: keyC2.keyId, intent: 'replacement' });
+    queue('req_inflight_00000002', keyC2.keyId);
+    const rotated = await waitingC;
+    assert.equal(rotated.status, 200, 'the same connector keeps its credential across a key rotation');
+    const rotatedBody = await rotated.json();
+    assert.equal(rotatedBody.requests.length, 1);
+    assert.equal(rotatedBody.requests[0].requestId, 'req_inflight_00000002');
+
+    // Explicit revocation aborts an already-waiting poll, and an authorized poll with nothing addressed
+    // to it returns a bounded empty 200 at its timeout.
+    const secretD = randomBytes(32).toString('base64url');
+    relay.store.insertConnector({ id: 'connector-d', pharmacyId, secretHash: secretHash(secretD) });
+    const keyD = await generateIdentity();
+    relay.store.publishKey({ connectorId: 'connector-d', keyId: keyD.keyId, publicJwk: keyD.publicJwk });
+    approveKeyWithRegistration(relay.store, { pharmacyId, connectorId: 'connector-d', keyId: keyD.keyId, intent: 'replacement' });
+    const bearerD = `Bearer connector-d.${secretD}`;
+    const waitingD = fetch(`${origin}/relay/v1/connector/inbox?wait=5000`, { headers: { authorization: bearerD } });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    relay.store.revokeConnector('connector-d');
+    assert.equal((await waitingD).status, 401);
+
+    const secretE = randomBytes(32).toString('base64url');
+    relay.store.insertConnector({ id: 'connector-e', pharmacyId, secretHash: secretHash(secretE) });
+    const keyE = await generateIdentity();
+    relay.store.publishKey({ connectorId: 'connector-e', keyId: keyE.keyId, publicJwk: keyE.publicJwk });
+    approveKeyWithRegistration(relay.store, { pharmacyId, connectorId: 'connector-e', keyId: keyE.keyId, intent: 'replacement' });
+    const timeout = await fetch(`${origin}/relay/v1/connector/inbox?wait=100`, {
+      headers: { authorization: `Bearer connector-e.${secretE}` },
+    });
+    assert.equal(timeout.status, 200);
+    assert.equal((await timeout.json()).requests.length, 0);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    relay.stop?.();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

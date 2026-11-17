@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import { pathToFileURL } from 'node:url';
-import { loadConnectorConfig } from './config.mjs';
+import { loadConnectorConfig, validatePublicProfile } from './config.mjs';
 import { ConsultationStore } from '../clinical/consultation/store.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
 import { mountConsultation } from '../clinical/consultation/http.mjs';
@@ -18,7 +18,8 @@ import { createOperationHandler } from './operations.mjs';
 import { createRelayTransport } from './relay-client.mjs';
 import { loadOrCreateIdentity } from './identity.mjs';
 import { loadRelayCredentials } from './enrollment.mjs';
-import { createCentralGateway } from './central-staff.mjs';
+import { createInviteGateway } from './relay-invite.mjs';
+import { createStaffAuth } from '../clinical/consultation/staff-auth.mjs';
 import { buildAggregate, localDayBounds, localMeasures } from './analytics.mjs';
 
 export function createConnectorServer(config, {
@@ -36,13 +37,16 @@ export function createConnectorServer(config, {
       throw new Error(`staff-account-tenant-mismatch:${username}`);
     }
   }
+  // One local authentication authority for every staff caller: the login, the role resolver used by
+  // clinical writes, and every authenticated route resolve the same current local account state.
+  const staffAuth = createStaffAuth({ store, accounts: staff.accounts, verifyMiss: staff.verifyMiss });
   const service = createConsultationService({
     store, backupKey: config.backupKey, backupDir: config.backupDir,
     // No provider key is configured by the connector; the static interview sequence is used.
     apiKey: undefined,
     staffRoleResolver: (username, pharmacyId) => {
-      const account = staff.accounts[username];
-      return account && account.pharmacyId === pharmacyId ? account.role ?? null : null;
+      const account = staffAuth.get(username);
+      return account && !account.disabled && account.pharmacyId === pharmacyId ? account.role ?? null : null;
     },
   });
   const app = express();
@@ -51,7 +55,7 @@ export function createConnectorServer(config, {
     store, service, staffAccounts: staff.accounts, staffVerifyMiss: staff.verifyMiss,
     sessionKey: config.sessionKey, origin: config.publicOrigin,
     secureCookies: config.publicOrigin.startsWith('https://'),
-    intake, profile, analytics,
+    intake, profile, analytics, staffAuth,
   });
   app.get('/connector/status', (_req, res) => {
     res.set({ 'cache-control': 'no-store' }).json({
@@ -68,6 +72,23 @@ export function createConnectorServer(config, {
       clinicalReady: false,
       realPatientData: false,
       publicOrigin: config.publicOrigin,
+      staffApp: {
+        authAuthority: 'local',
+        centralCredentialAuthority: false,
+        sessions: 'host-only cookie; HttpOnly; SameSite=Strict; Secure on https',
+        passwordReset: 'local single-use code issued by a pharmacist; owner recovery is local-only',
+      },
+      // Deployment gates this process cannot measure. They stay explicitly unverified instead of
+      // being promoted by a passing test suite.
+      readiness: {
+        tlsTermination: 'left to the pharmacy-side reverse proxy or OS; not verified here',
+        tunnel: config.tunnel
+          ? { provider: config.tunnel.provider, assignedHostname: config.tunnel.assignedHostname, routeIsolationVerified: false }
+          : 'not-configured (physical/local access only)',
+        volumeEncryption: 'not verified here; Windows data-volume encryption is a required deployment gate',
+        clinicalReady: false,
+        realPatientData: false,
+      },
       // The reference connector does not implement TLS, a Windows service, ACL hardening, cloud sync
       // APIs or an installer. These are explicit gaps, not hidden capabilities.
       limitations: {
@@ -78,7 +99,7 @@ export function createConnectorServer(config, {
       },
     });
   });
-  return { app, store, service, staff };
+  return { app, store, service, staff, staffAuth };
 }
 
 // Everything that needs the pharmacy private key or the relay credential is loaded asynchronously,
@@ -139,31 +160,62 @@ export async function startConnector(config) {
     }
     : null;
   let gateway = null;
+  let staffAuthView = null;
+  // The local staff application owns profile and report surfaces; no central gateway supplies them.
   const localProfile = {
-    get: (session) => (gateway
-      ? gateway.profileView(staff.accounts?.[session.uid]?.role ?? null)
-      : { ok: true, profile: config.profile ?? null, editable: false, keyCode: identityInfo?.().keyCode ?? null }),
-    update: (session, next) => (gateway
-      ? gateway.updateProfile(staff.accounts?.[session.uid]?.role ?? null, next)
-      : { ok: false, code: 'profile-unavailable' }),
+    get: (session) => ({
+      ok: true,
+      profile: runtime.intakeStore?.getProfile?.() ?? config.profile ?? null,
+      editable: Boolean(runtime.intakeStore) && staffAuthView?.get(session.uid)?.role === 'pharmacist',
+      keyCode: identityInfo?.().keyCode ?? null,
+    }),
+    update: (session, next) => {
+      if (staffAuthView?.get(session.uid)?.role !== 'pharmacist') return { ok: false, code: 'role-unverified' };
+      if (!runtime.intakeStore) return { ok: false, code: 'profile-unavailable' };
+      try {
+        const validated = validatePublicProfile(next, {
+          pharmacyId: config.pharmacyId, pharmacyName: config.pharmacyName,
+        });
+        // The reviewed public identity (name/address/city/postal/phone) is not editable through this
+        // local route; a change needs a fresh registration review and activation at the relay.
+        const current = runtime.intakeStore?.getProfile?.() ?? config.profile;
+        if (!current) {
+          // Initial onboarding may create the profile; a later protected change still goes through a
+          // fresh registration review rather than this route.
+          runtime.intakeStore?.setProfile?.(validated, new Date().toISOString());
+          return { ok: true, profile: validated };
+        }
+        const norm = (value) => String(value ?? '').toLowerCase().normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+        const phone = (value) => String(value ?? '').replace(/\D/g, '');
+        if (norm(current.name) !== norm(validated.name)
+          || norm(current.address) !== norm(validated.address)
+          || norm(current.city) !== norm(validated.city)
+          || norm(current.postalCode) !== norm(validated.postalCode)
+          || phone(current.phone) !== phone(validated.phone)) {
+          return { ok: false, code: 'profile-identity-review-required' };
+        }
+        runtime.intakeStore?.setProfile?.(validated, new Date().toISOString());
+        // Directory contact fields only; verification and activation remain relay operator decisions.
+        transport?.publishProfile(validated).catch(() => { /* reported by status */ });
+        return { ok: true, profile: validated };
+      } catch { return { ok: false, code: 'profile-invalid' }; }
+    },
   };
   const localAnalytics = {
     report: (session, query) => {
-      if (gateway) return gateway.analyticsFor(query);
       const timezone = config.profile?.timezone ?? 'America/Toronto';
       const bounds = typeof query?.day === 'string' && query.day
         ? localDayBounds(query.day, timezone)
         : { from: query?.from, to: query?.to };
       return localMeasures({ store, intake: null, pharmacyId: config.pharmacyId, from: bounds.from, to: bounds.to });
     },
-    export: (session, payload) => (gateway
-      ? gateway.aggregateFor(payload)
-      : buildAggregate({
-        store, intake: null, pharmacyId: config.pharmacyId,
-        from: payload.from, to: payload.to, timeZone: config.profile?.timezone ?? 'America/Toronto',
-        authorization: config.analyticsAuthorization,
-        batchId: payload.batchId, revision: Number(payload.revision ?? 1), supersedes: payload.supersedes ?? null,
-      })),
+    export: (session, payload) => buildAggregate({
+      store, intake: null, pharmacyId: config.pharmacyId,
+      from: payload.from, to: payload.to, timeZone: config.profile?.timezone ?? 'America/Toronto',
+      authorization: config.analyticsAuthorization,
+      batchId: payload.batchId, revision: Number(payload.revision ?? 1), supersedes: payload.supersedes ?? null,
+    }),
   };
   const built = createConnectorServer(config, {
     intake: runtime.intake, relayStatus, identityInfo, store,
@@ -171,22 +223,19 @@ export async function startConnector(config) {
   });
   const { app, service } = built;
   const staff = built.staff;
+  staffAuthView = built.staffAuth;
   if (runtime.intake && runtime.identity) {
-    gateway = createCentralGateway({
-      service, store, intake: runtime.intake, sessions: runtime.intakeStore,
-      staffAccounts: staff.accounts, staffVerifyMiss: staff.verifyMiss,
-      pharmacy: runtime.pharmacy,
-      relayOrigin: config.relay.origin,
-      keyId: runtime.identity.current.keyId,
-      analyticsAuthorization: config.analyticsAuthorization,
-      publishProfile: (next) => { transport?.publishProfile(next).catch(() => { /* reported by status */ }); },
-    });
+    // Only the QR invite capabilities still cross the relay. Staff login, sessions, profile, reports
+    // and backups are local-only.
+    gateway = createInviteGateway({ service });
     transport = createRelayTransport({
       relayOrigin: config.relay.origin,
       credentials: runtime.credentials,
       identity: runtime.identity,
       profile: runtime.pharmacy,
-      handler: createOperationHandler({ intake: runtime.intake, staff: gateway }),
+      // Only unauthenticated intake/tracking and the in-pharmacy QR capabilities cross the relay.
+      // Staff authentication and all staff operations are served by the local application.
+      handler: createOperationHandler({ intake: runtime.intake, invite: gateway }),
       claims: runtime.intakeStore,
     });
   }
@@ -199,7 +248,6 @@ export async function startConnector(config) {
   const purge = runtime.intake
     ? setInterval(() => {
       try { runtime.intake.purge(); } catch { /* reported by the next run */ }
-      try { runtime.intakeStore.purgeStaffSessions(new Date().toISOString()); } catch { /* best effort */ }
     }, 10 * 60_000)
     : null;
   purge?.unref?.();

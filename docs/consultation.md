@@ -141,6 +141,19 @@ served by the same process.
   refused. The previous scope is written as an encrypted pre-restore snapshot in
   `/var/lib/aipharmagent-collecte/backups` (0600) before the single transaction replaces the scope;
   a refusal rolls back. No automatic pruning policy was added.
+- **Submission identity in the backup (local candidate, not deployed; additive, format stays version 2).**
+  A consultation that arrived through the accountless public intake carries its originating intake case
+  (`intake_case_id`) plus the exact `submission_id`/`submission_hash`. The scoped export, restore
+  projection and row validation carry that identity end to end, so an encrypted round trip preserves
+  the binding. The identifier contract is shared with the connector: 16–128 characters of
+  `[A-Za-z0-9_-]` and a 64-hex payload hash, accepted at every create/submit/replay path and preserved
+  byte-for-byte. A **present** value that fails the contract, a hash without its id (or the reverse),
+  or an origin without the recorded operation refuses the whole restore (`backup-invalid`) before any
+  write, and the pre-restore snapshot is unaffected; a genuinely old backup with the fields absent
+  restores them as NULL (legacy ambiguity, reconciled by the pharmacy — never invented, guessed or
+  backfilled). No column is reassigned, added to a different tenant or mass-migrated. A snapshot
+  produced by the rejected build that nulled a long id while keeping the origin is refused rather than
+  restored; the operator keeps the pre-restore copy and reconciles manually.
 - **Deployment.** Same collecte unit and state directory. The unit now sets
   `AIPHARM_CONSULTATION_STAFF_FILE=/var/lib/aipharmagent-collecte/staff-accounts.json` and
   `AIPHARM_CONSULTATION_BACKUP_DIR=/var/lib/aipharmagent-collecte/backups`; the key is appended to
@@ -608,19 +621,29 @@ larger backup uploads and two environment values on the same unit; see the deplo
   intake events) on exact local-day bounds; attendance/billing/payment are `not-recorded`, and time
   saved is not estimated. A versioned aggregate export exists behind an explicit authorization and
   small-cell suppression; nothing is published or displayed centrally.
-- **Central staff workspace** is implemented: `/staff.html` runs the same workspace through encrypted
-  operations. On first use staff enter the full 32-hex key code from the local connector status page;
-  the page derives the fingerprint from the actual JWK and compares locally before sending, then the
-  connector re-checks and issues a token that login requires. A staff-issued QR link carries the
-  exact key id so the phone binds first contact to it. Public self-start fails closed until the patient
-  obtains the same code from the pharmacy; a loopback-only synthetic flag exists for tests. Sessions are connector-issued opaque tokens (hash-only
-  in `intake.sqlite`, 8 hours, revocable, account/role re-checked per call). Queue/case/notes,
-  assistance with provenance, laboratories, pharmacist review, follow-ups, calendar, invitations,
-  public-intake management and encrypted backup/restore all work over the relay. Local access remains
-  supported.
-- **Pharmacy profile** is editable by a verified pharmacist (name, address, city, postal code, phone,
-  fax, timezone, weekly hours, closed days, directory publication) with validation; the fax is local
-  and never sends automatically. A deployment without a relay has a read-only profile.
+- **Staff application is pharmacy-local** (replacement, 2026-11-17): the workspace is served at the
+  pharmacy's own HTTPS origin through an encrypted outbound tunnel; TLS terminates on the pharmacy
+  server, never on the relay/CDN. `/staff.html` centrally is a discovery/redirect page that publishes
+  the pharmacy's `staffOrigin` and holds no password field, workspace script or session. Login is
+  ordinary username + password verified on the pharmacy server (salted scrypt), with host-only
+  `HttpOnly`/`SameSite=Strict` cookies (`Secure` on HTTPS), CSRF/origin checks, rate limits,
+  tenant/role binding and 8-hour revocable sessions. A pharmacist can issue a single-use one-hour reset
+  code for another account (or disable it); reset/disable invalidate existing sessions through a session
+  epoch. Owner recovery is a local operator CLI procedure with a single-use hashed credential; there is
+  no central reset endpoint and no email. Queue/case/notes, assistance with provenance, laboratories,
+  pharmacist review, follow-ups, calendar, invitations, public-intake management, profile, reports and
+  encrypted backup/restore run against the local database. The relay refuses every `staff.*` operation
+  and the connector has no staff dispatcher. Public self-start keeps the approved directory-trust model
+  (no manual code); the in-pharmacy QR page stays case-bound and form-only. See
+  [local-staff-app.md](local-staff-app.md).
+- Encrypted backup payload **version 3** adds the local staff authentication block (credential hashes,
+  role, disabled state, session epoch, recovery hash). A malformed auth block refuses the whole restore
+  before any write; an older backup without it leaves current local accounts untouched.
+- **Pharmacy profile** is editable by a verified pharmacist (fax, timezone, weekly hours, closed days,
+  directory publication) with validation; the fax is local and never sends automatically. The reviewed
+  public identity (name, address, city, postal code, phone) is refused before the local commit and by the
+  relay store, so it changes only through a fresh registration review and activation; the typed draft is
+  kept and the error explains why. A deployment without a relay has a read-only profile.
 - **Owner reporting**: staff settings show a local workflow report (submitted, booked, completed,
   follow-ups, cancellations, public forms; attendance/billing/payment are `not-recorded`) and can export
   an authorized versioned aggregate. `scripts/aggregate-report.mjs` merges exported batches, dedupes

@@ -210,6 +210,23 @@ function relayBlock(raw, { pharmacyId, databaseFile, dataDir, allowLocalOrigin }
   };
 }
 
+// The outbound tunnel is an external component (for example frp), not something this process
+// implements. The configuration records the provider and the exact hostname assigned to this
+// pharmacy, and refuses a public origin that is not that hostname, so one installation cannot claim
+// another pharmacy's route. Whether the chosen component actually isolates routes per pharmacy is a
+// deployment gate this reference runtime cannot verify.
+function tunnelBlock(raw, publicOrigin) {
+  if (raw === undefined) return null;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('tunnel-invalid');
+  if (raw.provider !== 'frp') throw new Error('tunnel-provider-unsupported');
+  const assignedHostname = String(raw.assignedHostname ?? '').trim().toLowerCase();
+  if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(assignedHostname)) throw new Error('tunnel-hostname-invalid');
+  let host;
+  try { host = new URL(publicOrigin).hostname.toLowerCase(); } catch { throw new Error('public-origin-https-required'); }
+  if (host !== assignedHostname) throw new Error('public-origin-hostname-mismatch');
+  return { provider: 'frp', assignedHostname, identityIsolationVerified: false };
+}
+
 /**
  * Validate and normalize an explicit connector configuration object.
  * Required: pharmacyId, pharmacyName, dataDir, backupDir, publicOrigin, sessionKeyFile,
@@ -262,6 +279,7 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false } = {}) 
   const profile = raw.profile === undefined ? null : validatePublicProfile(raw.profile, { pharmacyId, pharmacyName });
   const relay = relayBlock(raw.relay, { pharmacyId, databaseFile, dataDir: resolvedData, allowLocalOrigin });
 
+  const tunnel = tunnelBlock(raw.tunnel, publicOrigin);
   const port = raw.port === undefined ? 27135 : Number(raw.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('port-invalid');
 
@@ -297,6 +315,7 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false } = {}) 
     staffAccountsFile,
     profile,
     relay,
+    tunnel,
     analyticsAuthorization,
     // Honest capability states: the reference connector does not implement these transports.
     transports: {

@@ -31,7 +31,8 @@
 - Clinical accuracy needs a qualified pharmacist, not a passing test suite. Use synthetic cases, never patient records, for development checks.
 - Restart/deploy only pharmacy components. Copy only public site assets; never publish private folders or environment files.
 - End meaningful work by updating `docs/dev-memory.md` and affected rows in `docs/features.md`: changed behavior, verification, blockers and next action. Do not copy chat histories.
-- This directory had no Git repository at the last checkpoint. Do not claim a commit, CI or backup exists without checking.
+- **Owner standing rule (2026-11-17):** every meaningful implementation run ends with a scoped commit and a normal push to the verified private project repository (`origin/main`). GitHub source is the canonical implementation record; local Markdown is the factual handoff, not a substitute for the commit. Exclude secrets, patient data, private backups, local runtime configuration and unrelated files. Record the exact commit and the real deployment state, including a blocked deployment.
+- This directory is a Git repository. Never claim a commit, CI, backup or deployment exists without checking the actual remote, command result and live URL in that run.
 
 ## Optional external memory
 

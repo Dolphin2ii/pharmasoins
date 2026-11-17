@@ -68,8 +68,17 @@ Every value is explicit; there are no defaults for paths, keys or origins.
 
 `trackingTtlMs` has no default on purpose: the deployment must decide how long a public read-only
 status link remains valid. Without it, tracking answers `tracking-unavailable` instead of keeping a
-health-related status indefinitely. `receiptRetentionDays` bounds committed receipts; unconfirmed ones
-are never deleted.
+health-related status indefinitely. `receiptRetentionDays` (1–365, default 30) bounds a normally
+submitted case: while the form is editable (and after submission until that deadline) the transient case
+row holds a working copy of the answers; past the deadline **all** transient answer copies are cleared
+(both case answer columns and any residual receipt payload), and the case is deleted once no still-valid
+tracking link needs its minimal status/locale metadata. The answers themselves live in the
+authoritative clinical record and in encrypted pharmacy backups. Receipts in
+`prepared`/`committing`/`failed` are never deleted, keep their answers, and an expired capability of
+such a pending operation is kept so the accepted operation can still be finalized. Housekeeping also
+expires an abandoned editable draft at its own `expires_at` plus the existing grace period without
+waiting for a visit. These values are configuration, not a production retention policy; the pharmacy
+still decides its clinical record and backup retention.
 
 ## Enrollment
 
@@ -81,8 +90,17 @@ are never deleted.
    its directory contact fields. It then long-polls the relay. If the credential is revoked it stops
    making authenticated calls and reports `revoked`.
 
-The connector identity can be rotated with `connector/cli.mjs rotate-key`. Browsers that pinned the
-previous key will refuse until the patient verifies the new code with the pharmacy; that is intended.
+The connector identity can be rotated with `connector/cli.mjs rotate-key`. A new key is published as
+**pending** and stays out of the public directory until the operator approves that exact connector+key
+(`relay/cli.mjs registration-approve --connector … --key …` then `approve-key --request …`) under an
+approved registration for the pharmacy with `--connector-intent replacement` (or `recovery` after a
+restore). The approval records the key id derived from the published JWK and is consumed by that one key:
+an initial approval cannot be replayed for a later key, a different pending key is refused without
+consuming it, and `initial` is never available again once a key has ever been approved. A
+credential-holder cannot make a replacement key public by itself; the previous approved key keeps serving
+until approval. Approving on a *different* connector revokes the superseded transport credential so it
+cannot poll or answer replacement traffic; a same-connector rotation keeps it. Preserved independent pins
+and key-bound links then refuse the changed key with guidance to contact the pharmacy, which is intended.
 
 ## Backup
 
@@ -94,8 +112,11 @@ previous key will refuse until the patient verifies the new code with the pharma
 - The backup key is not in the database or the snapshot. Losing it makes the snapshot unrecoverable;
   that is the point of a pharmacy-held recovery key, and it is also the operational risk.
 - Snapshot both databases: the CLI snapshots `consultation.sqlite` and, when present, `intake.sqlite`.
-  A submitted case is authoritative in the clinical database; the intake receipt is what proves the
-  handoff and is retained according to policy.
+  A submitted case is authoritative in the clinical database; the intake receipt holds only
+  identity/state (never the answers) and proves the handoff while retained under
+  `receiptRetentionDays`. Snapshot the intake database when the handoff proof still matters, and keep
+  in mind that the encrypted snapshot itself retains the original records per the pharmacy's backup
+  retention.
 - A copy of a running SQLite main file is not automatically safe. Do not treat a generic file copy as
   a consistent backup without evidence.
 
@@ -118,31 +139,39 @@ restored from the clinical database; their intake receipts come from the intake 
 
 ## Encryption at rest
 
-The connector does **not** encrypt the SQLite database file. Disk/volume encryption is an OS decision.
-The encrypted snapshot is not the same thing, and neither is the relay envelope. Do not describe the
-database as encrypted unless the deployment actually uses a supported encrypted volume.
+The connector does **not** encrypt the SQLite database file itself. Disk/volume encryption is an OS
+decision and a **required deployment gate** for the staff-app replacement: the volume must cover the
+database, WAL, journals and temporary files, and backups must be consistent and encrypted with
+pharmacy-held independent keys. The encrypted snapshot is not the same thing, and neither is the relay
+envelope. Do not describe the database as encrypted unless the deployment actually uses a supported
+encrypted volume. `/connector/status` reports `readiness.volumeEncryption` as unverified; the reference
+runtime cannot measure it.
 
-## Staff access
+## Staff access (pharmacy-local application)
 
-- Central: `https://<relay>/staff.html`. On first use, choose the pharmacy and enter the full 32-hex
-  **security code** shown by the local connector status page (`/connector/status` →
-  `identity.keyCode`, also printed by `connector/cli.mjs status`). The page derives the fingerprint from
-  the published JWK, refuses a label/JWK disagreement, and compares the entered code locally before
-  sending it; the connector re-checks and issues a short-lived token that `staff.login` requires
-  (defense in depth). The value is a truncated public-key fingerprint, not a signed certificate, and
-  delivered JavaScript remains an acknowledged residual threat.
-  After a key rotation the new code must be verified again.
-- Public self-start: a form is created only after the patient obtains the same full code from the
-  pharmacy and the connector verifies it. Clicking an acknowledgement is not accepted. A loopback-only
-  synthetic flag exists for tests and is refused for an HTTPS origin.
-- Local (supported operational option): `http://127.0.0.1:27135/consultation/staff` on the pharmacy
-  network, with cookie sessions. The same workspace, profile and reports are available; a deployment
-  without a relay has a read-only profile.
-- Staff sessions centrally are connector-issued opaque tokens stored only as hashes in
-  `intake.sqlite`; the relay never sees a credential or session.
-- The imported staff file is a snapshot of the source accounts; a changed source password requires a
-  fresh import and a restart. Role (`pharmacist`) is operator-managed: imported logins have no role and
-  cannot attest a review until the protected file says so.
+- Canonical: the pharmacy's own HTTPS origin, for example `https://<pharmacy-hostname>/consultation/staff`,
+  reached through an outbound tunnel. TLS terminates on the pharmacy server — not at the relay, CDN or a
+  central Nginx. The central `https://<relay>/staff.html` is a discovery page that links to the
+  pharmacy's published `staffOrigin`; it has no password field and no staff session.
+- The connector configuration records the tunnel assignment
+  (`tunnel: { provider: "frp", assignedHostname: ... }`) and refuses a `publicOrigin` whose hostname is
+  not the assigned one. The relay refuses to publish the same origin for two pharmacies
+  (`relay/cli.mjs set-staff-origin --pharmacy <id> --origin https://<host>`).
+- Ordinary username + password, verified on the pharmacy server (salted scrypt), with rate limits,
+  tenant/role binding, host-only `HttpOnly`/`SameSite=Strict` cookies (`Secure` on HTTPS), CSRF/origin
+  checks and 8-hour revocable sessions. The staff UI is the existing workspace; it keeps fr/en Settings.
+- A pharmacist can issue a single-use one-hour reset code for another account, and disable/enable it;
+  the recipient chooses a new password and every existing session for that account is refused. There is
+  no email or central reset. Total administrator lockout uses the local operator CLI documented in
+  [local-staff-app.md](local-staff-app.md); the recovery credential and backup key are pharmacy-held,
+  single-use and never escrowed.
+- Local/physical access remains supported for workstations on the pharmacy network. When the tunnel is
+  down, the remote browser gets an explicit offline/retry error; there is no silent central fallback.
+- A relay-less deployment keeps the same local staff application; the public directory profile stays
+  read-only until a relay publishes the origin.
+- The imported staff file is a bootstrap snapshot. A password change in the source is not single sign-on:
+  set a local password explicitly with `staff-cli.mjs bootstrap` (or a pharmacist reset), keep the
+  pharmacy/role mapping, and do not copy another project's runtime credential.
 
 ## Testing on Windows (required before production)
 
@@ -150,7 +179,13 @@ database as encrypted unless the deployment actually uses a supported encrypted 
   keys, and confirm no share exposes it.
 - Verify a physical restore from the backup destination, including a failed/wrong-key attempt.
 - Verify outbound connectivity through the pharmacy firewall and behaviour when it is cut: the public
-  flow must be unavailable, never silently accepted.
+  flow must be unavailable, never silently accepted. Repeat for the staff tunnel: loss of the tunnel must
+  leave local access working and the remote page must show an offline/retry error.
+- Verify the per-pharmacy tunnel route cannot be claimed by another client or a shared token, and that a
+  replacement/revocation takes effect. This is external to this repository and must be tested for the
+  chosen component/version.
+- Verify the OS volume encryption covers the database, WAL, journals and temporary files, and that the
+  pharmacy-held recovery key is stored offline (never with the platform).
 - Confirm a Windows restart, a full disk and a killed process do not lose an acknowledged submission
   (use synthetic data).
 
@@ -160,7 +195,7 @@ None of these are proven by the Linux test suite.
 
 A project-run connector may be hosted to demonstrate the central path for synthetic browser testing
 (for example the `aipharmagent.com` fictional pharmacy). That process is a reference server on the
-operator's own Linux host: it proves the encrypted relay flow and the staff/QR UI, and it does **not**
+operator's own Linux host: it proves the encrypted relay flow and the accountless/QR UI, and it does **not**
 show that patient data stays on a pharmacy-controlled Windows server. Its `/connector/status` reports
 `mode: synthetic-local`, `clinicalReady: false` and `realPatientData: false`. Do not accept real
 patient data through a hosted demonstration connector, and do not describe it as pharmacy custody.

@@ -1,6 +1,621 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-17 (website/UX refresh, directory intake, staff language and live performance). This is a curated development handoff, not clinical evidence, a conversation archive or a certification. Canonical feature inventory: [features.md](features.md).
+Last updated: 2026-11-17 (pharmacy-local staff application over an encrypted outbound tunnel replacing relay-mediated staff authentication; local reset/recovery lifecycle; after-lock response clock; encrypted auth backup). This is a curated development handoff, not clinical evidence, a conversation archive or a certification. Canonical feature inventory: [features.md](features.md).
+
+## Release attempt for the staff-app replacement — 2026-11-17 (source record only; live cutover blocked)
+
+- **Source record.** This run commits and pushes the complete current candidate to the verified private
+  repository `brxtrac/aipharmagent-cg` on `main`. GitHub source is the canonical implementation record.
+  Passing tests are not an independent security/crypto/privacy/clinical acceptance.
+- **Live cutover blocked, not hidden.** The replacement requires the staff application on a genuinely
+  separate HTTPS origin whose TLS/key boundary is not shared with the central discovery/relay page.
+  The only currently authorized pharmacy HTTPS infrastructure is `aipharmagent.com` / `www` behind
+  Cloudflare, and the NPM origin listens only on port 80 (Cloudflare "Flexible"-style termination);
+  there is no separate pharmacy/subdomain DNS record, no origin certificate for a direct HTTPS
+  listener, and no authorization in this run to register DNS, obtain a certificate/provider resource
+  or change the zone's SSL mode. A same-host different-path setup is not a separate origin, and a
+  Cloudflare-terminated origin with a plaintext Cloudflare-to-origin leg is not an acceptable place to
+  submit staff passwords. Publishing a `staffOrigin` that is unreachable or unverified was therefore
+  refused.
+- **Decision needed (one).** Provide one of: (a) a pharmacy-controlled hostname whose DNS and
+  certificate terminate on the pharmacy/hosted application endpoint (preferred), or (b) explicit
+  authorization to create/use a dedicated existing-zone subdomain plus origin certificate and proxy
+  route, accepting the documented platform-DNS/CA/termination trust limitation for a synthetic demo.
+  Until then the live site is unchanged: no `/staff.html` discovery cutover, no `staffOrigin`
+  publication, `clinicalReady:false`, `realPatientData:false`.
+- **Preserved.** No live service, database, account, key or public file was modified in this release
+  attempt. The cumulative source backup remains
+  `/root/.config/aipharmagent/worktree-pre-local-app-20261117T145932Z.tar.gz` plus its tracked patch.
+  The historical deployment backup `/root/.config/aipharmagent/ux-20261117T033538Z` is not a release
+  backup for this change.
+
+## Pharmacy-local staff application over an encrypted tunnel — 2026-11-17 (local only; NOT committed, deployed or reviewed)
+
+- **Authority.** The owner explicitly approved executing the replacement architecture: stop using the
+  custom relay authentication protocol for staff, serve staff sign-in and all staff operations from the
+  pharmacy's own application reached through a standard encrypted outbound tunnel, and keep the public
+  site as discovery/home only. The already-approved private commit/push/deploy was **paused** by this
+  architecture change and is not automatically re-authorized. One sequential builder; no DKG or queue
+  use. Synthetic data only; no real domain, DNS, CA, provider, tunnel credential or patient data.
+- **Preserved working tree.** Before editing, a private non-destructive backup of the cumulative
+  uncommitted tree was written outside the repository (`/root/.config/aipharmagent/worktree-pre-local-app-<UTC>.tar.gz`
+  plus a patch of tracked changes, mode private). Nothing was reset, stashed destructively or discarded.
+- **Architecture now in source.** Staff sign-in, sessions, reset, account disable, the whole clinical
+  workspace, profile, reports and encrypted backup/restore are served by the existing consultation HTTP
+  app at the pharmacy's own HTTPS origin; browser TLS terminates on the pharmacy side and the relay/CDN
+  never proxies that origin. `relay/server.mjs` refuses every `staff.*` operation and no longer serves a
+  central staff workspace script or large-body staff backup bound. `site/staff.html` is a discovery page
+  listing verified pharmacies' published `staffOrigin`; the relay operator sets it with
+  `relay/cli.mjs set-staff-origin` (one origin per pharmacy; a duplicate is refused). A connector
+  `tunnel: { provider: "frp", assignedHostname }` block refuses a `publicOrigin` that is not the assigned
+  hostname and reports route isolation as unverified. The former `connector/central-staff.mjs` staff
+  gateway/login/session code is deleted; only `connector/relay-invite.mjs` (case-bound QR capabilities)
+  crosses the relay. Old relay staff cookies have no session epoch and are refused.
+- **Local staff authentication.** One authority (`clinical/consultation/staff-auth.mjs`) for login, role
+  resolution on every clinical write and every authenticated route. Passwords: salted one-way scrypt
+  (imported bootstrap hashes verified locally; locally-set passwords use the service hash). Sessions:
+  signed host-only cookie (`HttpOnly`, `SameSite=Strict`, `Secure` on HTTPS), CSRF/origin checks,
+  8-hour expiry, per-request account/role/epoch re-check and revocation. Imported snapshot accounts are
+  a bootstrap, not SSO; several accounts may share one pharmacy (the earlier one-account-per-pharmacy
+  restriction blocked the approved admin reset flow and was removed; username uniqueness and the
+  trusted pharmacy/role mapping remain).
+- **Reset/recovery (approved default).** A pharmacist issues a single-use one-hour reset code for
+  another account of the same pharmacy; the recipient chooses the new password. Codes are hashed at
+  rest, expiry/single-use are decided inside the store transaction after the write lock against the
+  clock sampled there, self/foreign/non-pharmacist targets get one bounded refusal, and reset or
+  disable raises the session epoch so existing cookies stop working. No email/SMTP/provider was added;
+  the login UI states that the pharmacy administrator must be contacted. Total administrator lockout
+  uses `clinical/consultation/staff-cli.mjs`: `issue-recovery` prints a high-entropy credential once
+  (hashed at rest, independent of passwords and the backup key) and `recover` consumes it locally,
+  single-use, with replay refused and audit rows that contain no secret. Bootstrap of an imported
+  account uses `staff-cli.mjs bootstrap`; the runtime credential of another project is never copied.
+- **Backup.** Encrypted payload version 3 adds the pharmacy-local auth block (credential hashes, role,
+  disabled state, session epoch, recovery hash, and whether it was used). A malformed auth block refuses
+  the whole restore before any write (`backup-invalid`); an older backup without the block leaves the
+  current accounts untouched. Backups remain pharmacy-held; no central escrow. Restore does not delete
+  accepted clinical records.
+- **Concrete review finding fixed (after-lock expiry).** `relay/server.mjs` previously passed an `at`
+  sampled before `store.storeResponse` acquired `BEGIN IMMEDIATE`; a response that waited behind another
+  connection could be accepted after the request expiry and could backdate `responded_at`. The relay now
+  passes an injectable `clock` that `RelayStore.storeResponse` samples **inside** the transaction, after
+  the lock, and uses that same instant for the expiry check and the update. The retained patient path is
+  therefore not left with the known-vulnerable behaviour.
+- **Readiness gates (unchanged false).** `/connector/status` reports `staffApp.authAuthority: 'local'`,
+  `centralCredentialAuthority: false`, and `readiness.tlsTermination/tunnel/volumeEncryption` explicitly
+  unverified with `clinicalReady:false`, `realPatientData:false`. Windows service/ACL/volume encryption
+  and a physical restore drill are not measured here; the Linux suite is not Windows proof. No disk
+  encryption or real OS account was changed.
+- **Tests actually run on this tree.** `npm test` **918/918**, `npm run check` exit 0,
+  `git diff --check` clean. New `test/staff-local-auth.test.mjs` **10/10** (login/cookie/cross-origin,
+  single-use expiring reset, self/foreign/role refusals, session invalidation, disable/enable,
+  concurrent single consumption, after-lock expiry, owner recovery single-use/no HTTP/audit redaction,
+  bootstrap binding, encrypted auth restore + malformed refusal, rate limit and private-route/static
+  denial). New `test/local-app-tls.test.mjs` **1/1** (real HTTPS through a byte-forwarding tunnel model;
+  the forwarder sees TLS records only and wrong hostname/trust fail closed). `test/relay-response-authority.test.mjs`
+  **4/4** adds the independent-write-lock response that outlives request expiry → 409, request pending,
+  no payload/header/`responded_at`. `test/relay-e2e.test.mjs` **6/6** (staff auth local, relay refuses
+  `staff.*`, no credential/name/answer/session at relay, staff-origin uniqueness, QR preserved).
+  `test/consultation-backup.test.mjs` **13/13**. Browser: `relay-intake-browser.mjs` **130/0** (local
+  login, wrong password, admin reset flow, QR, two-pharmacy isolation, patient flows),
+  `consultation-browser.mjs` **378/0**, `browser-check.mjs` **131/0**.
+- **Not done / blocked honestly.** No real frp binary was installed or run, and per-pharmacy route
+  isolation/replacement/revocation was not proven for a chosen version; the internal TLS test models a
+  passthrough hop but is not that proof. No real DNS/CA/certificate, no Windows service/ACL/volume
+  encryption or physical restore drill, no independent security/cryptographic/privacy/clinical review,
+  no qualified locale review. Nothing committed, pushed, deployed, restarted or migrated; the live
+  `7b517cd` services and data were untouched.
+- **Migration/rollback.** Additive tables only (`staff_credentials`, `staff_password_resets`,
+  `staff_recovery`, `staff_auth_audit`); no live data mutation, no dual write, no clinical fork. Old
+  relay staff sessions are invalid by construction (no epoch field) and old central staff bookmarks land
+  on discovery, never another pharmacy. Production migration requires a separate scoped authorization;
+  restore/rollback must not delete accepted records. Keep physical/local access when the tunnel is down;
+  there is no central clinical fallback.
+
+Historical checkpoint (2026-11-17, superseded only where it describes relay-mediated staff sign-in and
+central staff operations; the patient, verification and confirmation work remains in the tree):
+
+## Candidate: no-code patient start, username/password staff sign-in, pharmacy verification, confirmation — 2026-11-17 (historical; staff path superseded)
+
+- **Authority.** The owner explicitly approved (a) trusting the central directory for the pharmacy-key
+  association on public self-start, (b) ordinary pharmacist sign-in by username + password with no
+  telephone/fingerprint/login OTP step (activation OTP is a separate onboarding idea, not login), and
+  (c) a real pharmacy-impersonation control. This supersedes the earlier instruction to keep the staff
+  key-code gate. No policy is claimed for real activation. Nothing committed, pushed or deployed.
+- **Patient entry.** `/intake.html` now derives the fingerprint from the directory JWK, requires the
+  label to match it, obtains the connector's existing short-lived token with that published fingerprint,
+  and reaches the prior-file gate. No call, code or acknowledgement. The page states the directory-trust
+  limitation and offers the pharmacy number; it does not call the directory key verified. Failure or an
+  unavailable connector shows a retry and creates no form. Pins are v2 with `directory` provenance and
+  never downgrade an existing `independent` record: a conflicting independent pin blocks selection with
+  zero envelopes and guidance to contact the pharmacy (same-key provenance is preserved). A coherent
+  directory key is used by design (tested as the documented limitation); a borrowed label is refused
+  before any request. Selection, verification, save and case responses are generation-checked so a
+  delayed reply cannot attach to another pharmacy; case creation is single-flight; the prior-file gate is
+  mandatory on every path; an expired form reacquires a token, preserves answers, clears stale
+  capability/submission and returns to final review.
+- **Staff sign-in.** `/staff.html` routes by name/city/phone or a remembered/`?pharmacy=` selection,
+  auto-obtains the connector token, and shows the ordinary username + password form (`autocomplete`
+  attributes retained). No code input is rendered or required. The connector still verifies the salted
+  password locally, binds tenant/role, rate-limits (the lock expires with its five-minute window) and
+  issues a revocable 8-hour session. An expired token is re-acquired and the operation retried once.
+  Directory trust for this routing is stated, not described as independent key verification; a
+  conflicting independent pin blocks before any request and is never downgraded. Protected public
+  identity fields (name/address/city/postal code/phone) are refused before local commit with a clear
+  error and the typed draft preserved; unprotected settings still save.
+- **Patient confirmation.** The final review names the recipient (name, address, phone), keeps the full
+  summary and back/edit, and the send button is labelled with that pharmacy. A case is bound to its
+  creating pharmacy; a changed selection starts a new case and the page refuses a stale recipient before
+  sealing anything. The connector remains the authority for tenant/case/revision.
+- **Pharmacy registration / impersonation.** New `relay/registration.mjs`, a `relay_registrations` table
+  and methods, `POST /relay/v1/registration-requests`, `/register.html` + `register.js`, and operator
+  commands `registration-list|review|approve|deny`; `verify` now requires `--request`; a published key
+  stays pending until `approve-key` binds that exact key to an approved registration. A request is a
+  claim only (no pharmacy, directory row, account or challenge). Approval needs separate independent
+  evidence (owner identity/licence reference + OPQ member source/date/status; establishment facility
+  id/name/address/official phone + independent listing source/date) plus an independent callback with
+  reviewer/time/reference, exact target pharmacy and connector intent; claim/evidence mismatches and
+  invalid dates (`2026-02-30`, future, offsets) block approval. Duplicate open phone claims, duplicate
+  facility ids and duplicate live connector fingerprints are refused; audits keep public facts and
+  reviewer identity only. **No OTP/SMS/voice provider is configured or procured**, so `phoneControl`
+  stays `unverified` and real activation is blocked. Grounding retrieved 2026-11-17: NAPRA states Québec
+  licenses pharmacist owners, not premises; the OPQ member directory is a member lookup, not a complete
+  real-time facility/phone catalogue, with no documented machine API.
+- **Preserved.** Tracking key binding and legacy fail-closed recovery; case-bound invitation QR and its
+  own confirmation; prior-file gate and five-stage questionnaire with eight patient locales; staff
+  fr/en Settings, role/tenant/session/replay/expiry/size/rate guards; encrypted envelopes; no central
+  clinical fallback; synthetic-only flags unchanged. The former staff key-code gate is superseded by
+  the owner-approved username/password sign-in (directory-trust routing, stated as such); the public
+  code entry is removed instead of hidden.
+- **Review corrections (independent rejection `ses_e17d72ea5ffe166EzyFBozn7K5`, 2026-11-17).**
+  (1) A conflicting v2 `independent` pin now blocks directory-trusted selection with zero envelopes in
+  `site/intake.js` and `site/staff-central.js`; same-key provenance is preserved and staff pins are no
+  longer overwritten. (2) Selection/key/save/submit/case responses use generation checks, case creation
+  is single-flight, and selection/back/lookup invalidate in-flight work (`site/intake.js`,
+  `site/staff-central.js`). (3) `startCase` refuses without a valid prior-file answer and the explicit
+  second continue. (4) Connector keys are pending until `approve-key` bound to an approved registration;
+  same-key heartbeats keep approval, replacements do not displace the working key, duplicate fingerprints
+  are refused (`relay/store.mjs`, `relay/server.mjs`, `relay/cli.mjs`). (5) Owner and establishment
+  evidence are separate with separate sources/dates; strict UTC instants reject rollover/future; callback
+  binds exact target and connector intent; claim/evidence mismatches block (`relay/registration.mjs`,
+  `relay/cli.mjs`). (6) Protected public identity changes are refused before local commit with a clear
+  error, the draft is preserved, and the relay refuses a verified phone change
+  (`connector/central-staff.mjs`, `clinical/public/consultation/staff.js`, `relay/server.mjs`).
+  (7) The login lock expires with its five-minute window (`connector/central-staff.mjs`).
+  (8) Expired-form recovery reacquires a token, preserves answers, clears stale
+  capability/submission and returns to final review (`site/intake.js`). (9) `/register.html` is linked
+  from the professional and staff pages with existing layout classes, a home path and mobile checks;
+  deployment proxy allowlist documented. (10) Current architecture/threat-model/deployment/plan wording
+  reconciled with directory-trusted entry, password sign-in, pending keys, manual authority checks and
+  the absent provider; historical checkpoints remain labelled historical. Tests are listed below.
+- **Second review corrections (independent rejection `ses_e179cd402ffeUN5UUSWEIx7Svw`, 2026-11-17).**
+  (1) The relay **store** now refuses any change to a verified pharmacy's name/address/city/postal/phone
+  (and `upsertPharmacy` does too), so the authenticated `/relay/v1/connector/profile` route cannot rewrite
+  the reviewed identity; same values, unprotected settings and normalization variants still save
+  (`relay/store.mjs`, `relay/server.mjs`). (2) Approval and activation compare the live pharmacy record to
+  the reviewed establishment identity (name/address/city/postal/phone, with city/postal now part of the
+  evidence), so a same-phone target with different details is refused (`relay/registration.mjs`,
+  `relay/cli.mjs`). (3) `approve-key` requires an approved **unconsumed** registration whose recorded
+  connector intent matches (`initial` only before any approved key; `replacement`/`recovery` after), and
+  the store consumes it for exactly that key; a consumed initial approval cannot authorize a later
+  replacement, and pending-claim uniqueness no longer blocks a legitimate replacement review
+  (`relay/store.mjs`, `relay/cli.mjs`). (4) A conflicting v2 independent pin leaves no installed
+  selection, so a cached directory token plus the real Continue path cannot create a case; the anchor is
+  re-checked at case creation, restart, save, submit and tracking (`site/intake.js`,
+  `site/staff-central.js`). (5) Send freezes the exact reviewed payload/recipient/capability/revision,
+  locks editing and revalidates immediately before sealing, so an edit or navigation during the drain is
+  never transmitted (`site/intake.js`). (6) A lost receipt keeps the exact pending submission id and
+  payload in tab session storage, blocks autosave and replacement, and replays only that submission;
+  `already-submitted`/`submission-conflict` is terminal, and only the connector's authoritative
+  `intake-unsent` (neither its durable submission row nor the clinical `submission_id` ledger has the
+  operation) offers a new form with the reviewed answers; an unknown outcome is never converted into an
+  automatic duplicate (superseded by the third correction below, which also covers post-commit receipt
+  failures)
+  (`site/intake.js`, `docs/privacy-data-boundary.md`). (7) Restart is single-flight and every save/
+  restart catch re-checks the current capability/generation, so a late rejection of the old case cannot
+  mark the replacement expired and failed restarts keep the typed answers (`site/intake.js`).
+- **Third review corrections (independent rejection `ses_e1767fdbcffebfO82DVyrK0nHa`, 2026-11-17).**
+  (1) The reviewed approval now records the **exact pending connector id and the key id derived from
+  its published JWK** before any authorization (`relay/registration.mjs`, `relay/cli.mjs`), so the
+  operator sequence is enroll → pending key → review/review approval → publish; `approve-key` refuses
+  any other connector/key **without consuming** the approval, and the store loads the registration
+  itself (`relay/store.mjs`). (2) Only a still-**pending** claim blocks a new public
+  `/relay/v1/registration-requests` request (`relay/server.mjs`, `relay/store.mjs`); an approved
+  establishment's history no longer blocks a replacement claim, which cannot revoke the existing
+  approval by itself, and the unique pending index still closes the concurrent race. (3) Initial
+  eligibility is historical (`#hasEverApprovedKey`: any approved key ever, regardless of
+  revocation/retirement), so a revocation requires an explicit recovery review. (4) Approving a
+  replacement on a different connector revokes the superseded transport credential and keys in the same
+  transaction; a same-connector rotation keeps it. (5) The connector's submit answers from the clinical
+  `submission_id` ledger when the transient case is gone (`intake-unsent` only when neither store has
+  it) and reports a post-commit receipt-write failure as `intake-reconcile-required` instead of an
+  internal error; the page keeps the exact pending operation for every non-authoritative outcome and
+  clears it only on a confirmed receipt or `intake-unsent`. (6) The final send is refused unless the
+  pending record can be written **and read back** from tab session storage; there is no localStorage or
+  server fallback. (7) The strongest independent pin is enforced at the single pre-send funnel of each
+  page (`site/intake.js` `relayCall`, `site/staff-central.js` `staffCall`), so pending replay, token
+  renewal, saves, submissions and `staff.login` all refuse a conflicting pin before sealing.
+- **Fourth review correction (independent rejection `ses_e171c1e3affe0w1HgUDafmmAua`, 2026-11-17).**
+  The public submission id is now one exact operation across **every** path
+  (`connector/intake-service.mjs`): `clinicalBinding`/`operationOutcome` require the same pharmacy, the
+  same canonical payload hash and, when both sides know it, the same originating intake case.
+  `commitToClinical` no longer returns an existing row as success unchecked, the live/restored/expired
+  path checks the clinical ledger **before** inserting a receipt or committing, a different
+  case/payload/pharmacy returns a bounded `submission-conflict` before any receipt, tracking, case
+  status or clinical row changes, and the intake `UNIQUE(submission_id)` race is caught and mapped to
+  the same bounded conflict instead of leaking SQLite. The consultations schema gained an additive
+  `intake_case_id` column (migration-safe; never backfilled). The frozen Send, pending session-storage
+  record and pre-send pin controls are unchanged. **Superseded by the fifth correction:** legacy
+  NULL-origin rows are no longer matched by pharmacy+payload hash; they fail closed.
+- **Fifth review corrections (independent rejection `ses_e1702ce70ffeDw2Sib7IBlxW4c`, 2026-11-17).**
+  (1) **Origin is fail-closed.** `operationOutcome` now requires the recorded `intake_case_id` to equal
+  the requesting case. A legacy row with NULL origin returns `legacy-ambiguous` and the public entry
+  answers `intake-reconcile-required` (manual pharmacy reconciliation) unless a durable **committed**
+  intake receipt for that exact case + submission id + payload hash + consultation id proves the same
+  origin; a NULL origin is never a wildcard, never guessed and never backfilled. `capabilityProof`
+  keeps the known case of a revoked/expired capability, so a revoked capability of a *different* case
+  cannot recover or claim a submission id (`submission-conflict`, no receipt/tracking/status change).
+  An exact legitimate retry stays idempotent and is finalized exactly once (`finalizeKnownCase`; a
+  revoked originating case receives a read-only receipt with no tracking and is not resurrected).
+  (2) **Encrypted backup preserves origin.** `exportPharmacyScope`/`restorePharmacyScope` in
+  `clinical/consultation/store.mjs` and `validateBackupRows` in `clinical/consultation/service.mjs`
+  carry `intake_case_id` end to end; a malformed origin refuses the whole restore (`backup-invalid`) with
+  no writes, an absent field in a genuinely old backup restores as NULL legacy ambiguity (per 1), and
+  the populated binding plus `submission_id`/`submission_hash` survives an actual
+  `createBackup`/`restoreBackup` roundtrip. Backup format stays version 2 (additive field).
+  (3) **`intake-unsent` respects durable intent.** The clinical row is no longer consulted alone:
+  `intake_submissions` for the submission id is reconciled first (pharmacy + payload hash + case), and
+  any accepted intent that may still commit (`prepared`/`committing`/`failed`) answers
+  `intake-reconcile-required`, never `intake-unsent` and never a replacement. The unsent answer is
+  decided inside one `intakeStore.tx` that re-checks both ledgers (superseded by the seventh correction:
+  it no longer writes a tombstone, and only a terminal case may answer unsent). The UI keeps the exact
+  pending operation for every non-authoritative answer.
+- **Sixth verification (this candidate).** `npm test` **881/881**, `npm run check` exit 0,
+  `git diff --check` clean. Focused: `test/intake-service.test.mjs` **30/30** (legacy ambiguity
+  fail-closed + receipt-proof recovery, revoked foreign capability, preclinical failure + service
+  reconstruction, second connection + committing intent, abort tombstone, pre-acceptance fault leaves no state, real cross-process clinical write lock),
+  `test/consultation-backup.test.mjs` **11/11** (encrypted origin/identity roundtrip, wrong-case replay
+  refusal, malformed-origin refusal with no replacement, legacy field-absent restore as NULL). Browser:
+  `relay-intake-browser.mjs` **125 checks, 0 failed**, `consultation-browser.mjs` **378/0**,
+  `browser-check.mjs` **131/0** (run after these corrections). A case that can no longer accept a submission
+  (expired/revoked) keeps its own bounded code rather than the `intake-unsent` tombstone answer; the
+  exact pending operation stays on screen for retry/manual pharmacy resolution (the page shows the
+  pharmacy contact), and is neither reported unsent nor replaced automatically. Staff extension only
+  applies to an active case, so an expired one is a manual boundary.
+- **Verification at the fourth round (superseded by the sixth verification above).** `npm test`
+  **872/872**, `npm run check` exit 0, `git diff --check` clean; `test/intake-tracking-link.test.mjs` **40/40** (tracking, pins,
+  prior gate, cached-token pin bypass, selection/create/save races, frozen Send payload, pending
+  reconciliation/reload/terminal answers, restart single-flight, stale rejection);
+  `test/relay-registration.test.mjs` **18/18** (evidence identity, approval/activation binding, key
+  approval intent + consumption, protected identity refusal, audit) and
+  `test/relay-cli-key-approval.test.mjs` **3/3** (real CLI: consumed/fresh-initial refusals, reviewed
+  replacement, changed-identity activation refusal); `test/central-staff-throttle.test.mjs`
+  **3/3**; `test/intake-service.test.mjs` **23/23** at that round (32 after the seventh corrections; lost-receipt replay, post-commit receipt failure, and the exact-operation binding matrix: restored/expired capability, different answers, fresh case, cross-case, pharmacy mismatch, unknown-capability oracle); browser
+  `relay-intake-browser.mjs` **125 checks, 0 failed**, `consultation-browser.mjs` **378/0**,
+  `browser-check.mjs` **131/0**. No real OTP, call, SMS, key, account, provider or cost was created; no
+  patient data.
+- **Seventh review corrections (independent rejection `ses_e16ec4451ffeE4fyEcU5Os2RPr`, 2026-11-17).**
+  (1) **One submission-identifier contract, no silent loss.** `clinical/shared/submission-id.mjs` is now
+  the single rule used by the connector and the consultation service: 16–128 characters of
+  `[A-Za-z0-9_-]` and a 64-hex payload hash. `validateBackupRows` no longer truncates/nulls a long or
+  malformed id; a present value outside the contract, an id without its hash (or the reverse), or an
+  `intake_case_id` without the recorded operation refuses the whole restore (`backup-invalid`) before
+  any write. Genuinely missing fields still restore as NULL legacy ambiguity. A real encrypted
+  roundtrip now preserves 16/65/128-character ids exactly, and a replay from a pre-submit intake
+  snapshot reconciles to the same consultation instead of creating a second one. `docs/consultation.md`
+  documents the contract and the refusal of snapshots produced by the rejected build.
+  (2) **No unauthenticated abort authority.** The `intake_aborted` tombstone was removed. `intake-unsent`
+  is now a read-only decision for a request whose revoked/expired capability proves its own terminal
+  case, with both ledgers empty; an unknown capability proves no case and always receives the same
+  bounded `intake-reconcile-required` whether or not the id exists, allocating no row and learning
+  nothing. The durable `intake_submissions` intent remains authoritative: `prepared`/`committing`/
+  `failed` answers reconciliation, never unsent or replacement. `docs/privacy-data-boundary.md`
+  documents that no abort metadata is written and that any inert local table from the rejected build is
+  a manual operator decision.
+  (3) **Revocation wins the finalization race.** The receipt transaction re-reads the case: if it was
+  revoked while the clinical write was blocked on its lock, the accepted clinical row and receipt are
+  kept, the case stays `revoked` with `submitted_at` NULL, no tracking link is issued, any existing one
+  is revoked, and the same exact retry returns the read-only receipt. `issueTracking` refuses any case
+  not in `submitted`; `staffRevoke` now makes the guarded transition the gate and revokes capability and
+  tracking together; `staffReissueTracking` refuses a revoked case. A child process holding the real
+  clinical `BEGIN IMMEDIATE` and revoking through a separate intake connection reproduces the exact
+  reviewer sequence.
+- **Eighth verification (this candidate).** `npm test` **885/885**, `npm run check` exit 0,
+  `git diff --check` clean. Focused: `test/intake-service.test.mjs` **32/32** (legacy ambiguity
+  fail-closed + receipt-proof recovery, revoked foreign capability, preclinical failure + reconstructed
+  service, independent second connection + committing intent, unauthenticated-id no-allocation and
+  no-preemption, revoked-case read-only unsent, pre-acceptance fault, real cross-process clinical write
+  lock, child-process revocation during the blocked commit);
+  `test/consultation-backup.test.mjs` **13/13** (96-bit/65/128-character encrypted roundtrip and
+  pre-submit replay, malformed/origin-only binding refusal with the original preserved, legacy
+  field-absent restore, wrong-case replay refusal). Browser: `relay-intake-browser.mjs` **125 checks,
+  0 failed**, `consultation-browser.mjs` **378/0**, `browser-check.mjs` **131/0**, all run on this tree.
+- **Ninth review corrections (independent rejection `ses_e16cd4786ffeRvpBiXe5ShgIIW`, 2026-11-17).**
+  (1) **Activation needs the consumed key, not today's public key.** `RelayStore.activationBinding`
+  requires the reviewed decision to have consumed exactly one connector+key, that pair to still be the
+  live approved directory binding for the same pharmacy, the reviewed identity to match, the connector
+  to be unrevoked and the JWK fingerprint to recompute. An approved-but-unconsumed request, a historical
+  consumed key or a superseded connector is refused before any `active`/`verified_at` write; re-running
+  the same exact binding is idempotent. `verify` uses the store helper (not a CLI display conditional).
+  Real-CLI test: deactivate → replacement reviewed/approved but not `approve-key` → `verify` refused and
+  still inactive; exact `approve-key` consumed → active; a new live key with the old reference refused.
+  (2) **A waiting poll re-reads authority.** `/connector/inbox` re-reads the connector credential and
+  the live approved binding after every await and immediately before claiming or returning, and only
+  collects envelopes addressed to the connector's current live key (`pendingForPharmacy` key filter).
+  A replacement revokes the old connector atomically, so a poll already waiting is answered 401 with no
+  messages; explicit revocation aborts it at the next tick; a same-connector rotation keeps the
+  credential and is picked up on the next authority read; an authorized timeout is a bounded empty 200.
+  The response route had no await between authentication and storage (body parsing runs before auth),
+  which is **not** sufficient on its own: a synchronous store write still waits for the write lock behind
+  another connection's revocation transaction, so the credential snapshot can be stale by the time the
+  response lands. That claim was corrected in the seventeenth review correction below; the authoritative
+  gate is now the store's response transaction, and the real HTTP/child-lock test covers it.
+  (3) **Receipt retention matches the docs.** The transient receipt never stores the answers (payload
+  `{}` at insert), but the editable transient **case** still holds the working answers during retention.
+  `purgeTransient` applies `receiptRetentionDays` (1–365, default 30) to normally submitted cases: past
+  it every redundant transient answer copy is cleared (superseded by the tenth correction below, which
+  clears both `intake_cases` answer columns, not only the receipt payload), and the transient
+  case/capability/receipt are deleted once no still-valid tracking link needs the case row. Tracking
+  keeps its own configured lifetime. Receipts in `prepared`/`committing`/`failed` are never deleted,
+  keep their answers, and their expired capability is kept so the accepted operation can still be
+  finalized. After cleanup the clinical row keeps its exact id/hash/origin: an exact replay is answered
+  read-only from the ledger, while a NULL-origin legacy row fails closed to manual reconciliation;
+  neither is called unsent nor duplicated. Encrypted backups retain the original records per the
+  pharmacy's backup policy — no erasure is promised.
+  Docs corrected: `docs/privacy-data-boundary.md`, `docs/consultation.md` (payload/retention),
+  `docs/connector-deployment.md`, `docs/relay-architecture.md`, `docs/relay-self-hosting.md`,
+  `docs/relay-threat-model.md`.
+- **Tenth review corrections (independent rejection `ses_e16a28847ffeb9THxXwFzyBijQ`, 2026-11-17).**
+  (1) **All transient answer copies are minimized at receipt retention.** `purgeTransient` previously
+  cleared only `intake_submissions.payload_json`; a normally submitted case kept its working answers in
+  `intake_cases.public_answers`/`private_answers` for as long as a tracking link was valid (reviewer:
+  day 3 with 2-day receipt retention and 7-day tracking still held both). The purge now clears both case
+  answer columns for any committed receipt past `receiptRetentionMs`, while keeping the minimal case
+  metadata (id, pharmacy, status, locale, revision, timestamps) needed by tracking. Unresolved
+  `prepared`/`committing`/`failed` receipts keep their answers and capability. The exact replay compares
+  the supplied payload hash with the clinical ledger, never the cleared mutable case answers.
+  (2) **Housekeeping expires abandoned drafts without a patient visit.** The purge previously selected
+  only `expired`/`revoked` cases; an `active` case whose `expires_at` had passed stayed active with its
+  private answers until someone opened it. The purge now removes `active` cases whose own `expires_at`
+  plus the existing grace period has passed (not "now + grace" each run), deleting their
+  capabilities/operations with them, and never touching a case with any receipt (an accepted operation is
+  reconciled, not discarded). Extensions move `expires_at`, so a legitimately extended draft survives.
+  Tests use the fake clock at just-before/at/after the deadline, repeat purges, an extension before the
+  deadline, and the existing unresolved-receipt retry.
+- **Verification after the tenth corrections.** `npm test` **890/890**, `npm run check` exit 0,
+  `git diff --check` clean. Focused: `test/intake-service.test.mjs` **35/35** (day-3 minimization of
+  both case answer columns and receipt payload with a still-valid tracking link, no plaintext private
+  answers in any transient table, supported-API `load`/`save` refusal, exact replay from the supplied
+  hash, wrong-case conflict, tracking-expiry cleanup and clinical preservation; abandoned draft
+  boundaries without a visit; unresolved-receipt survival), `test/consultation-backup.test.mjs`
+  **13/13**. Browser on this tree: `relay-intake-browser.mjs` **125 checks, 0 failed**,
+  `consultation-browser.mjs` **378/0**, `browser-check.mjs` **131/0**.
+- **Tenth verification (this candidate).** `npm test` **889/889**, `npm run check` exit 0,
+  `git diff --check` clean. Focused: `test/intake-service.test.mjs` **34/34** (normal-submitted
+  retention/minimization with independent tracking lifetime and post-cleanup ledger replay/legacy
+  manual boundary; unresolved receipt survival and minimized payload; plus the earlier origin/intent/
+  revocation/lock regressions); `test/consultation-backup.test.mjs` **13/13**;
+  `test/relay-cli-key-approval.test.mjs` **4/4** (unconsumed/historical activation refusal);
+  `test/relay-e2e.test.mjs` **6/6** (in-flight poll across replacement, explicit revocation, rotation,
+  timeout). Browser on this tree: `relay-intake-browser.mjs` **125 checks, 0 failed**,
+  `consultation-browser.mjs` **378/0**, `browser-check.mjs` **131/0**.
+- **Eleventh review correction (independent rejection `ses_e1691b0abffe4cGB9I8aTaT6wx`, 2026-11-17).**
+  **Expired-form recovery.** A complete review followed by the 15-minute form expiry used to answer
+  `intake-expired` on the first Send and on every exact retry: the expired-but-unrevoked capability still
+  resolved, so the request never reached the transactional `closedCaseOutcome`, and the browser kept the
+  exact pending operation with retry only — no restart, no new form — even with zero durable intents and
+  zero clinical records. `prepared` now routes a terminal expired/revoked case with no receipt and no
+  intent through `closedCaseOutcome`: only the originating capability proof, the terminal case and both
+  empty ledgers answer `intake-unsent` (read-only, no writes). The first expiry transition (openCase just
+  recorded it) and an already-expired retry (including after a prior `load`) now agree. An accepted
+  `prepared`/`committing`/`failed` intent still reconciles and finalizes exactly once after expiry, and a
+  post-commit lost receipt is reconciled from the clinical ledger, never called unsent.
+  The browser flow already preserved answers and required a fresh review on `intake-unsent`; the pending
+  restart action now stays available after a failed replacement (offline/refused) instead of disappearing,
+  so the reviewed answers and a retryable action survive. No new UI redesign, no new identity authority,
+  no tombstones.
+- **Twelfth verification (this candidate).** `npm test` **894/894**, `npm run check` exit 0,
+  `git diff --check` clean. Focused: `test/intake-service.test.mjs` **39/39** (first-expiry Send and
+  exact retry answer unsent with zero intent/clinical, prior-access expiry agrees, accepted failed intent
+  after expiry finalizes once, lost-receipt post-commit replay recovers, plus the earlier retention/
+  origin/intent/revocation tests), `test/consultation-backup.test.mjs` **13/13**,
+  `test/relay-cli-key-approval.test.mjs` **4/4**, `test/relay-e2e.test.mjs` **6/6**. Browser
+  `relay-intake-browser.mjs` **137 checks, 0 failed** (adds the reviewed-then-expired Send → unsent →
+  visible recovery → preserved answers → replacement-outage retry → fresh review → one explicit send),
+  `consultation-browser.mjs` **378/0**, `browser-check.mjs` **131/0**.
+- **Twelfth review correction (independent rejection `ses_e1666fefeffeaeL7kcpEP8IKsM`, 2026-11-17).**
+  **Activation check-to-write race.** The CLI preflight (`activationBinding`) read the consumed approval
+  and live connector/key and then awaited the JWK fingerprint; the old code wrote `active`/`verified_at`
+  afterwards through `upsertPharmacy`, so a replacement approved (or connector revoked, or identity
+  changed) while the fingerprint was deriving could let a historical reference activate. The preflight
+  is now explicitly **not** write authority. The CLI calls the new synchronous
+  `RelayStore.activateVerified({ pharmacyId, reference, expected })`: inside one `BEGIN IMMEDIATE`
+  transaction it re-reads the approved registration/identity, consumed connector+key, current
+  unrevoked live approved binding and the actual JWK object, requires the re-read JWK to be byte-equal
+  to the one whose fingerprint was derived, and performs the `active`/`verified_at` update in the same
+  transaction. No authority read happens before the transaction and no `await` occurs inside it, so a
+  replacement/revocation/approval/identity change is either visible (refused) or waits for the commit.
+  Idempotent for the same exact binding; unconsumed/historical/retired/revoked/mismatched references
+  refuse before any verification metadata changes. Deactivation keeps its explicit operator path.
+- **Thirteenth verification (this candidate).** `npm test` **899/899**, `npm run check` exit 0,
+  `git diff --check` clean. New `test/relay-activation-atomic.test.mjs` **5/5** with genuinely
+  independent RelayStore/SQLite connections: replacement approved while the preflight is paused →
+  historical activation refused with no metadata change and the replacement not implicitly activated;
+  revocation during the preflight refused; reviewed identity change during the preflight refused;
+  exact consumed binding activates once and repeats idempotently (synchronous gate asserted); a child
+  process holding the real write transaction and committing the replacement under the lock yields a
+  re-read refusal after the wait, never a slipped-past stale activation. Existing
+  `test/relay-cli-key-approval.test.mjs` 4/4 and `test/relay-registration.test.mjs` 18/18 still pass.
+  Earlier focused suites and browser results unchanged: `test/intake-service.test.mjs` 39/39,
+  `test/consultation-backup.test.mjs` 13/13, `test/relay-e2e.test.mjs` 6/6; browsers
+  `relay-intake-browser.mjs` 137/0, `consultation-browser.mjs` 378/0, `browser-check.mjs` 131/0.
+- **Thirteenth review correction (independent rejection `ses_e164f305effevZv1w3y67GyHQN`, 2026-11-17).**
+  **Neighboring profile writer race.** `updatePublicProfile` read `verifiedAt` and compared the protected
+  identity before its UPDATE without a transaction; a connector profile write that started while an
+  activation was committing could pass its stale unverified check and then overwrite the reviewed name
+  after activation. `updatePublicProfile` now performs the authoritative re-read, protected-field
+  comparison and UPDATE inside one synchronous `BEGIN IMMEDIATE` transaction, and `upsertPharmacy`
+  (record maintenance, the same read-then-write shape) does the same. A concurrent activation is either
+  fully committed before the profile transaction begins (protected change refused, no setting/identity/
+  flag written) or waits behind it; no pre-transaction snapshot is used for authorization. The HTTP
+  `/connector/profile` 409 mapping is unchanged. `activateVerified` remains the synchronous exact-key
+  gate from the twelfth correction.
+- **Fourteenth verification (this candidate).** `npm test` **903/903**, `npm run check` exit 0,
+  `git diff --check` clean. `test/relay-activation-atomic.test.mjs` **10/10**: replacement/revocation/
+  identity races during the paused preflight, exact idempotent activation, child-process write-lock
+  serialization, and the new profile/store-writer races with an actual child `BEGIN IMMEDIATE` holding
+  a real activation: the profile transaction waits and then refuses the unreviewed name/address/phone
+  with activated flags and reviewed identity byte-identical; reverse order (profile first) makes
+  activation refuse the reviewed identity mismatch and stay unverified; same normalized identity plus a
+  timezone update is allowed while a refused protected change writes no setting; `upsertPharmacy` also
+  waits and refuses without overwriting the activated identity. `test/relay-cli-key-approval.test.mjs`
+  4/4, `test/relay-registration.test.mjs` 18/18, `test/intake-service.test.mjs` 39/39,
+  `test/consultation-backup.test.mjs` 13/13, `test/relay-e2e.test.mjs` 6/6; browsers
+  `relay-intake-browser.mjs` 137/0, `consultation-browser.mjs` 378/0, `browser-check.mjs` 131/0.
+- **Fourteenth review correction (independent rejection `ses_e1641c2a3ffeKMxF28PwUaa1xu`, 2026-11-17).**
+  **Registration approval check-to-write race.** `registration-approve` read the pending registration and
+  evidence, ran `approvalBlockers` before writing, then `decideRegistration` re-read only
+  `status='pending'`/evidence-exists outside a transaction. A concurrent `reviewRegistration`
+  (verified-current owner status changed to not-found) held a real write lock, the CLI preflight read
+  the previous committed evidence, and the later UPDATE applied the stale approval; `approve-key` and
+  `verify` then both accepted the now-inconsistent approved record. Approval now goes through the new
+  synchronous `RelayStore.approveRegistration` gate: one `BEGIN IMMEDIATE` reloads the current
+  registration, evidence, mismatches, target pharmacy identity, connector and exact pending key material
+  (the CLI's derived fingerprint/JWK evidence is bound to that re-read), re-runs **all**
+  `approvalBlockers` plus the connector/key binding, and writes the decision/status/timestamps in the
+  same transaction. The CLI preflight is advisory only. `reviewRegistration` and `decideRegistration`
+  are transactional too, so a concurrent allowed review cannot overwrite a decided request.
+  `keyApprovalBlockers`/`activationBlockers` re-check owner status and claim-evidence mismatches, so a
+  malformed/inconsistent approved record cannot bypass the substantive owner status downstream.
+  Refusals write no status/decision/timestamp/consumption; deny and the valid manual path are unchanged.
+- **Fifteenth verification (this candidate).** `npm test` **904/904**, `npm run check` exit 0,
+  `git diff --check` clean. `test/relay-cli-key-approval.test.mjs` **5/5** adds the actual-CLI race: an
+  independent child holds the write transaction and re-reviews the owner as not-found; the parent CLI
+  approval waits (asserted), then refuses `owner-not-verified`; the pending evidence is preserved, no
+  decision/status/pharmacy binding changes, `approve-key` and `verify` fail and the pharmacy stays
+  inactive/unverified. The reversed order refuses at preflight, a fresh verified-current review then
+  approves/publishes/activates correctly, and a target-address change is refused by the gate
+  (`pharmacy-address-mismatch`) without writing a decision. `test/relay-registration.test.mjs` 18/18,
+  `test/relay-activation-atomic.test.mjs` 9/9, `test/intake-service.test.mjs` 39/39,
+  `test/consultation-backup.test.mjs` 13/13, `test/relay-e2e.test.mjs` 6/6; browsers
+  `relay-intake-browser.mjs` 137/0, `consultation-browser.mjs` 378/0, `browser-check.mjs` 131/0.
+- **Fifteenth review correction (independent rejection `ses_e1634a8a3ffexlnTbMcuxdXS2H`, 2026-11-17).**
+  **Key publication/approval revocation race.** `/connector/key` authenticated before awaiting the JWK
+  fingerprint; a connector revoked during that await could resume and `publishKey`'s upsert cleared
+  `retired_at`, resurrecting the pending key. `approveKey` also never checked `connector.revoked_at`, so
+  a previously reviewed replacement could consume the approval and revoke the working connector even
+  after its credential was revoked. `publishKey` and `approveKey` now run inside their existing
+  synchronous write transactions and re-read the connector (and pharmacy) first: a revoked connector is
+  refused before any upsert/resurrection/consumption/retirement. `revokeConnector` is now one
+  transaction with key retirement. The HTTP route treats a refused publication as `401
+  connector-unauthenticated`. Initial pending publication before its own key approval, same-key
+  heartbeats and same-connector rotations stay allowed; approval/refusal writes no decision/timestamp/
+  key retirement and the working key/directory stay unchanged. Downstream `keyApprovalBlockers` also
+  rejects a revoked connector.
+- **Sixteenth verification (this candidate).** `npm test` **906/906**, `npm run check` exit 0,
+  `git diff --check` clean. New `test/relay-key-authority.test.mjs` **2/2**: an actual HTTP publication
+  is paused at the store gate after authentication/fingerprint while an independent child holds a real
+  `BEGIN IMMEDIATE` and revokes the pending replacement; the gate waits, returns `401`, the pending key
+  stays retired, direct publication and `approveKey` are refused, the reviewed decision stays
+  unconsumed, and the original working connector/key and public directory are unchanged; a second test
+  shows a key approval waiting behind a held revocation returns null without consuming the decision.
+  Valid bootstrap (no approval yet), heartbeat and same-connector rotation are asserted. Prior suites
+  stay green: `test/relay-registration.test.mjs` 18/18, `test/relay-cli-key-approval.test.mjs` 5/5,
+  `test/relay-activation-atomic.test.mjs` 9/9, `test/intake-service.test.mjs` 39/39,
+  `test/consultation-backup.test.mjs` 13/13, `test/relay-e2e.test.mjs` 6/6; browsers
+  `relay-intake-browser.mjs` 137/0, `consultation-browser.mjs` 378/0, `browser-check.mjs` 131/0.
+- **Seventeenth review correction (fresh independent rejection `ses_e16226869ffe6yc22XRHVEoneI`, 2026-11-17).**
+  **Response-write revocation race.** `/relay/v1/connector/responses/:requestId` authenticated with a read
+  snapshot, and its `touchConnector` write could wait behind another process's revocation transaction.
+  When that release committed, the handler resumed with a stale connector and `storeResponse` checked only
+  the request's pharmacy/state, so a revoked or replaced credential could write a ready response into a
+  request. "No JavaScript await between auth and storage" was never the guarantee. `RelayStore.storeResponse`
+  is now one synchronous `BEGIN IMMEDIATE` transaction that re-reads, after taking the lock: the connector
+  row and its credential hash (unrevoked), the request (same pharmacy, `pending`/`delivered`, not consumed,
+  unexpired) and the connector's ownership of an **approved** key matching the request header's `keyId`; it
+  then performs one guarded `UPDATE`. Refusals write nothing (no `ready` state, payload, delivery metadata
+  or timestamp) and answer `401 connector-unauthenticated` versus `409 request-unavailable`. A same-connector
+  key rotation keeps the credential and a late answer to an already-delivered request valid; a superseded or
+  unrelated connector can never answer another connector's request. `touchConnector` now only records activity
+  for an unrevoked connector (`AND revoked_at IS NULL`). Audit of neighbours: `markRequest` has no caller,
+  `pendingForPharmacy` claims are already followed by a final authority re-read before anything is returned,
+  and `consumeResponse` is a browser poll capability, not a connector write.
+- **Eighteenth verification (this candidate).** `npm test` **909/909**, `npm run check` exit 0,
+  `git diff --check` clean. New `test/relay-response-authority.test.mjs` **3/3** on the real local HTTP relay
+  with an independent child process holding a genuine `BEGIN IMMEDIATE` (no production hook; the test wraps
+  `touchConnector` to signal the child after authentication): (1) a response posted while that lock revokes
+  the connector waits ≥300 ms, then answers 401 and leaves the request `pending` with no response header,
+  envelope or `responded_at`, and the revocation stands; (2) a replacement (`approveKey` in the held child
+  transaction) refuses the superseded connector's waiting response the same way and the new connector still
+  answers its own request end-to-end through the one-time poll; (3) a valid live answer is stored once with
+  the exact ciphertext (a replay is 409, the stored ciphertext unchanged) while a different live connector,
+  a foreign pharmacy header, a mismatched request id and an unknown request id are all refused with the
+  request untouched and still answerable afterwards. Temporarily restoring the previous bare `UPDATE`
+  fails all three tests, so they regress the actual defect. Prior suites stay green:
+  `test/relay-key-authority.test.mjs` 2/2, `test/relay-activation-atomic.test.mjs` 9/9,
+  `test/relay-registration.test.mjs` 18/18, `test/relay-cli-key-approval.test.mjs` 5/5,
+  `test/relay-e2e.test.mjs` 6/6; browsers `relay-intake-browser.mjs` 137/0,
+  `consultation-browser.mjs` 378/0, `browser-check.mjs` 131/0.
+- **Not done / gates.** Independent thorough re-review of the combined diff is required before the
+  already-approved private commit/push and backed-up pharmacy-only synthetic deployment. A
+  phone-challenge delivery channel/provider (and its cost/privacy review) is an explicit owner decision;
+  production retention, Windows/ACL/restore, independent crypto/privacy/clinical review and qualified
+  locale review remain open. No compliance, regulatory-certification or "no risk" claim.
+
+
+
+## Public tracking link key binding and pin provenance (security correction) — 2026-11-17 (local only, NOT deployed)
+
+- **Authority and scope.** Follow-up to independent review `ses_e18482669ffe3o5R9Bdi9he7lE` of the
+  unresolved public no-code first-contact question. The work is limited to the concrete connected defect
+  that review reproduced and to factual documentation corrections. No owner policy was changed, no
+  origin-authoritative public self-start and no general entry-link feature was added: the A/B owner
+  decision is still pending. Nothing committed, pushed or deployed; synthetic data only; no credential,
+  patient record or transcript is recorded here.
+- **Defect (reproduced, then fixed).** Public tracking links carried only `pharmacyId:token`. On a fresh
+  profile `openTracking` derived the fingerprint from whatever JWK the directory returned, required only
+  that the label agreed with it, wrote a pin in the old `verified` mode and then sealed the bearer
+  `tracking.status` payload to that key. A relay returning a coherent attacker JWK+label therefore
+  received the tracking token (limited to that request's read-only status, contact and callback window;
+  no questionnaire, answers, edit or case identity) and left a misleading verified pin. A small
+  regression test (`test/intake-tracking-link.test.mjs`) evaluates the real `site/intake.js` in a vm and
+  sealed one envelope against the vulnerable source; it now asserts zero envelopes and no pin.
+- **Fix.** Tracking links now carry the exact key id of the session that issued them
+  (`#t=<pharmacyId>:<keyId>:<token>`) from the intake receipt, the calendar export and the staff reissue
+  response (`staffReissueTracking` returns its own public `keyId`; both staff pages refuse to build an
+  unbound link). `openTracking` strips the fragment, requires directory label = derived fingerprint =
+  link value before any envelope, deletes the active record on every refusal, and never writes a pin.
+  Legacy links or session records without a key id are refused with recovery guidance ("open the receipt
+  link or ask the pharmacy for a new link") and send nothing. Pins are now version 2 with explicit
+  provenance: only an out-of-band code (or the loopback synthetic flag) writes one, and pre-v2 records
+  remain warning-only, never promoted or reused. The fragment is still stripped and the session record
+  still supports reload.
+- **Documentation corrected (facts only).** Threat model: the public directory now lists/searches
+  active, verified, key-published pharmacies (not exact-phone-only), with a dedicated tracking-link row;
+  `intake.verifyKey` is described as a protocol gate whose public fingerprint any client — including the
+  relay — can submit, not proof of user authentication, a pharmacy call or anti-spam. Architecture:
+  directory list/search flow, the relay-provided directory number caveat, the tracking binding and
+  legacy refusal, and one precise delivered-JavaScript limitation (an independent anchor protects
+  directory/API substitution only while the executed first-party script is honest; a compromised origin
+  bypasses page checks). The connector token and `intake.verifyKey` were not removed and remain valid
+  for either owner option.
+- **Verification actually run.** `node --test test/intake-tracking-link.test.mjs` **13/13 at that
+  checkpoint** (the same file now has 20 cases after the later recipient/self-start additions) (coherent
+  attacker key, borrowed label, stale/rotated key, legacy link and legacy session record, authentic
+  fresh-device link, invalid response, cross-pharmacy, blocked storage, fragment parsing, key-bound
+  reload, v2 pin provenance, legacy pin untouched); `node --test test/intake-service.test.mjs`
+  **14/14** (staff reissue returns the connector key id, replaces the capability and is tenant-bound);
+  `npm test` **810/810**; `npm run check` exit 0; `git diff --check` clean;
+  `node test/relay-intake-browser.mjs` **99 checks, 0 failed** (key-bound receipt link, fresh device,
+  substituted tracking key with zero envelope operations and no pin, legacy refusal);
+  `node test/consultation-browser.mjs` **378 checks, 0 failed** and `node test/browser-check.mjs`
+  **131 checks, 0 failed** (both run with the local `PLAYWRIGHT_CORE`/`CHROME_PATH`).
+- **Not done / gates.** Not deployed, so the synthetic live site still serves the previous `intake.js`
+  until a deploy is separately authorized; this candidate needs independent re-review before commit,
+  push or deployment. The public no-code first-contact decision (keep the independent anchor vs accept
+  origin key authority) is unchanged. Independent crypto/security review, Windows recovery drill,
+  production retention policy and qualified locale review remain open. `clinicalReady:false`,
+  `realPatientData:false`.
+
 
 ## Website/UX refresh, directory intake, staff language and live performance — 2026-11-17 (DEPLOYED, synthetic only)
 
@@ -1093,7 +1708,7 @@ Fixed collector/vault upstream unchanged-state integrity: checkpoint now retains
 - Read-only SWM aggregate with that credential: **672 triples**, matching the last recorded 19 published entities. Count-only query; `aipharmagent` exists and the fixed scope is intact. No private payload was requested.
 - `deploy/` templates and installed `mcp`, `ingest`, `curator`, `check` services plus the three timers are byte-identical; no unit change or daemon-reload was needed. `/usr/bin/flock`, `pdfinfo` and `pdftotext` are present. Existing zero-byte `/run/lock/aipharmagent-*.lock` files and `data/discovery/loop.lock` are compatible with the OS-flock holder (`flock … /bin/cat`), which never unlinks or rewrites the lock file; none was deleted or replaced. No vault/curator/foundation worker was running; ingest and curator timers remain `enabled/inactive`.
 - Public deployment: the five live copies were backed up under gitignored `data/deploy-backups/site-20261108T034312Z/` with a SHA-256 manifest, then only `writer.html`, `writer.js`, `styles.css`, `site.js` and `llms.txt` were copied from `site/`. Webroot and live HTTPS SHA-256 byte-match passed for all five, resolving the previously recorded drift. No private/source folders and no CSP change; the Cloudflare beacon remains blocked by the existing policy.
-- Verification: **349/349 `npm test`**, `npm run check` exit 0. Synthetic local browser harness **90/90** at 1440/390/320 px. Live Chromium **12/12** page-width checks (`/`, `/comment.html`, `/writer`, `/patient-demo.html`): HTTP 200, no horizontal overflow, one `h1`, skip link; the only failed request is Cloudflare's injected `static.cloudflareinsights.com/beacon.min.js`, blocked by CSP as before.
+- Verification: **349/349 `npm test`**, `npm run check` exit 0. Synthetic local browser harness **90/90** at 1440/390/320 px. Live Chromium **13/13** page-width checks (`/`, `/comment.html`, `/writer`, `/patient-demo.html`): HTTP 200, no horizontal overflow, one `h1`, skip link; the only failed request is Cloudflare's injected `static.cloudflareinsights.com/beacon.min.js`, blocked by CSP as before.
 - Live service read-only checks still on the pre-repair MCP process (not restarted): health/status 200 with `sharedClinicalReady:false`; `/mcp` 401 without and with an invalid reader token; `graph_info` fixed `aipharmagent`/SWM/reader; reader `stage_source` denied; SWM search returned three automatic excerpts, all with the exact not-human-verified label, complete provenance and 8/6/5 warnings; `get_evidence` matched the same id/label/warnings/source/page; wrong writer password returned 401 without intake. Readiness: operational and evidence true, clinical/ready false. Retrieval runs through the old process's legacy global-token fallback (removed in `a4d862d`), so it does **not** demonstrate a pharmacy-scoped credential.
 - Blocked/next (superseded 2026-11-08 by explicit owner authorization of the shared node credential; retained as the historical decision at that time): create a distinct DKG agent-scoped token for a pharmacy agent, or an equivalent server-side scope the daemon can verify; set only that explicit value, restart only `aipharmagent-mcp.service`, re-run readiness, and only then resume the existing ingest/curator timers at their prior cadence. Until then the dependent timers stay paused. The stale `aipharmagent-check.service` failed state dates from 2026-11-07T05:09Z, before the current verified commit; current tests pass and the next timer run should clear it. No CI, protected backup, legal/clinical certification, pipeline validation or human review is claimed.
 

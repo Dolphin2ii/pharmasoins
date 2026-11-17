@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Demande d’inscription d’une pharmacie — AI PharmAgent</title>
+  <link rel="stylesheet" href="/intake.css">
+</head>
+<body>
+  <a class="skip" href="#main">Aller au contenu</a>
+  <header class="top">
+    <a class="brand" href="/">AI PharmAgent</a>
+    <nav class="lang" aria-label="Navigation">
+      <a href="/staff.html">Connexion du personnel</a>
+      <a href="/">Accueil</a>
+    </nav>
+  </header>
+  <main id="main" class="wrap">
+    <h1 id="register-title" tabindex="-1">Demande d’inscription d’une pharmacie</h1>
+    <p class="lead">
+      Cette demande est examinée manuellement. Elle ne crée aucun compte, n’active aucune fiche publique
+      et aucun code n’est envoyé automatiquement. La plateforme vérifie le pharmacien propriétaire et le
+      numéro officiel de l’établissement auprès de sources indépendantes, puis effectue un appel de
+      confirmation avant toute activation. N’envoyez pas de renseignements personnels de patients.
+    </p>
+    <form id="register-form" novalidate>
+      <div class="field">
+        <label for="r-name">Nom de la pharmacie</label>
+        <input id="r-name" name="name" autocomplete="organization" required maxlength="160">
+      </div>
+      <div class="field">
+        <label for="r-address">Adresse de l’établissement</label>
+        <input id="r-address" name="address" autocomplete="street-address" required maxlength="240">
+      </div>
+      <div class="field">
+        <label for="r-city">Ville</label>
+        <input id="r-city" name="city" autocomplete="address-level2" required maxlength="120">
+      </div>
+      <div class="field">
+        <label for="r-postal">Code postal (facultatif)</label>
+        <input id="r-postal" name="postalCode" autocomplete="postal-code" maxlength="16">
+      </div>
+      <div class="field">
+        <label for="r-phone">Téléphone officiel de l’établissement</label>
+        <input id="r-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required>
+      </div>
+      <div class="field">
+        <label for="r-owner">Pharmacien propriétaire (nom)</label>
+        <input id="r-owner" name="ownerName" autocomplete="name" required maxlength="160">
+      </div>
+      <div class="field">
+        <label for="r-owner-ref">Référence OPQ du pharmacien (facultatif)</label>
+        <input id="r-owner-ref" name="ownerReference" maxlength="80">
+      </div>
+      <div class="field">
+        <label for="r-representative">Personne responsable de la demande</label>
+        <input id="r-representative" name="representative" required maxlength="160">
+      </div>
+      <div class="field">
+        <label for="r-role">Rôle dans la pharmacie</label>
+        <input id="r-role" name="representativeRole" required maxlength="120" placeholder="Propriétaire, pharmacien, gérant…">
+      </div>
+      <div class="field">
+        <label for="r-contact">Courriel ou téléphone de suivi (facultatif)</label>
+        <input id="r-contact" name="contact" maxlength="200">
+      </div>
+      <div class="field">
+        <label for="r-note">Précisions (facultatif)</label>
+        <textarea id="r-note" name="note" rows="3" maxlength="1000"></textarea>
+      </div>
+      <label class="consent"><input type="checkbox" id="r-consent" name="consent" required>
+        <span>Je confirme être autorisé à faire cette demande pour cette pharmacie et j’accepte l’examen manuel.</span>
+      </label>
+      <p class="error" id="register-error" role="alert" hidden></p>
+      <div class="actions"><button id="register-submit" type="submit" class="primary">Envoyer la demande</button></div>
+    </form>
+    <section id="register-result" hidden aria-live="polite" tabindex="-1">
+      <h2>Demande reçue</h2>
+      <p>Référence : <code id="register-reference"></code></p>
+      <p class="hint">Statut : en attente d’examen manuel. Aucun code n’a été envoyé et la pharmacie n’est
+        pas encore publiée. La plateforme vous contactera au numéro officiel de l’établissement après
+        vérification indépendante.</p>
+    </section>
+  </main>
+  <script type="module" src="/register.js"></script>
+</body>
+</html>

@@ -16,6 +16,7 @@ import { SLOT_MS } from './store.mjs';
 import { assistantStatus, runAssistantTurn, staticTurn, openingQuestion, closingQuestion } from './assistant.mjs';
 import { catalogFor } from './i18n.mjs';
 import { encryptBackup, decryptBackup, MAX_BACKUP_BYTES } from './backup.mjs';
+import { isSubmissionId, isSubmissionHash } from '../shared/submission-id.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 // Fixed throwaway hash used to pay the scrypt cost on an unknown account. This is timing parity for
@@ -23,7 +24,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const TIMING_PARITY_HASH = `${'00'.repeat(16)}:${'00'.repeat(64)}`;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const OPERATION = /^[A-Za-z0-9-]{8,64}$/;
-const SUBMISSION = /^[A-Za-z0-9-]{8,64}$/;
 const PASSWORD_MIN = 10;
 const PASSWORD_MAX = 256;
 const MESSAGE_MAX = 2000;
@@ -112,7 +112,6 @@ const LAB_SOURCES = new Set(['dsq', 'manual']);
 const LAB_AVAILABILITY = new Set(['available', 'not-available', 'not-checked']);
 const FOLLOW_UP_STATE = new Set(['pending', 'completed', 'cancelled']);
 const asString = (value, max) => (typeof value === 'string' && value.length > 0 && value.length <= max ? value : null);
-const asNullableString = (value, max) => (value === null ? null : asString(value, max));
 const asTimestamp = (value) => (typeof value === 'string' && value.length <= 40 && !Number.isNaN(Date.parse(value)) ? value : null);
 const asDateOnly = (value) => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
@@ -186,11 +185,30 @@ function validateBackupRows(data, pharmacyId) {
     if ((submittedPublic === null) !== (submittedPrivate === null)) refuse();
     const originalSource = row.original_source ?? null;
     if (originalSource !== null && !['patient-submission', 'pre-assist-baseline', 'public-intake'].includes(originalSource)) refuse();
+    // The submission ledger identity is one exact operation. A present value must match the canonical
+    // contract exactly: silently coercing or nulling an accepted id would let a restore and a replay
+    // commit the same operation twice. Missing/null stays a genuine legacy ambiguity.
+    const submissionId = row.submission_id === null || row.submission_id === undefined
+      ? null : (isSubmissionId(row.submission_id) ? row.submission_id : null);
+    if (submissionId === null && row.submission_id !== null && row.submission_id !== undefined) refuse();
+    const submissionHash = row.submission_hash === null || row.submission_hash === undefined
+      ? null : (isSubmissionHash(row.submission_hash) ? row.submission_hash : null);
+    if (submissionHash === null && row.submission_hash !== null && row.submission_hash !== undefined) refuse();
+    // The ledger always records the id and its canonical payload hash together.
+    if ((submissionId === null) !== (submissionHash === null)) refuse();
+    // The originating public-intake case binds that exact operation to one case. It is only meaningful
+    // on a recorded public-intake submission; an origin without one is a corrupt binding, not a legacy
+    // row, and is refused rather than restored as a guessing surface.
+    const intakeCaseId = row.intake_case_id === null || row.intake_case_id === undefined
+      ? null : (typeof row.intake_case_id === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(row.intake_case_id)
+        ? row.intake_case_id : null);
+    if (intakeCaseId === null && row.intake_case_id !== null && row.intake_case_id !== undefined) refuse();
+    if (intakeCaseId !== null && (originalSource !== 'public-intake' || submissionId === null)) refuse();
     return {
       id, account_id: row.account_id, pharmacy_id: pharmacyId, status: row.status, locale: row.locale,
       revision: row.revision, public_answers: publicAnswers, private_answers: privateAnswers,
-      summary, submission_id: asNullableString(row.submission_id, 64),
-      submission_hash: asNullableString(row.submission_hash, 128), transcript_flags: transcriptFlags,
+      summary, submission_id: submissionId,
+      submission_hash: submissionHash, transcript_flags: transcriptFlags,
       created_at: row.created_at, updated_at: row.updated_at,
       submitted_at: row.submitted_at === null ? null : asTimestamp(row.submitted_at),
       completed_at: row.completed_at === null ? null : asTimestamp(row.completed_at),
@@ -202,6 +220,7 @@ function validateBackupRows(data, pharmacyId) {
       baseline_captured_at: row.baseline_captured_at === null || row.baseline_captured_at === undefined
         ? null : asTimestamp(row.baseline_captured_at),
       submitted_public_answers: submittedPublic, submitted_private_answers: submittedPrivate,
+      intake_case_id: intakeCaseId,
     };
   });
   const messageRows = messages.map((row) => {
@@ -329,10 +348,51 @@ function validateBackupRows(data, pharmacyId) {
       public_answers: row.public_answers, private_answers: row.private_answers, created_at: row.created_at,
     };
   });
+  // Local staff authentication travels with the pharmacy's encrypted backup so a restore returns a
+  // usable, correctly scoped auth state without a central service. An absent block is a backup made
+  // before this field existed: existing local auth is left untouched, never invented or cleared.
+  let staffRows = null;
+  if (data.staff !== undefined && data.staff !== null) {
+    const staff = data.staff;
+    if (!staff || typeof staff !== 'object' || Array.isArray(staff)) refuse();
+    if (!Array.isArray(staff.credentials) || staff.credentials.length > 500) refuse();
+    const names = new Set();
+    const credentials = staff.credentials.map((row) => {
+      if (!row || typeof row !== 'object') refuse();
+      const username = asString(row.username, 60);
+      if (!username || names.has(username)) refuse();
+      names.add(username);
+      if (row.password_hash !== null && row.password_hash !== undefined
+        && !/^[a-f0-9]{32}:[a-f0-9]{128}$/.test(String(row.password_hash))) refuse();
+      if (row.role !== null && row.role !== undefined && row.role !== 'pharmacist') refuse();
+      if (row.disabled_at !== null && row.disabled_at !== undefined && !asTimestamp(row.disabled_at)) refuse();
+      if (!Number.isInteger(row.session_epoch) || row.session_epoch < 0) refuse();
+      if (!asTimestamp(row.updated_at)) refuse();
+      return {
+        username, password_hash: row.password_hash ?? null, role: row.role ?? null,
+        disabled_at: row.disabled_at ?? null, session_epoch: row.session_epoch, updated_at: row.updated_at,
+      };
+    });
+    let recovery = null;
+    if (staff.recovery !== null && staff.recovery !== undefined) {
+      if (!staff.recovery || typeof staff.recovery !== 'object' || Array.isArray(staff.recovery)) refuse();
+      if (!/^[a-f0-9]{32}:[a-f0-9]{128}$/.test(String(staff.recovery.credential_hash ?? ''))) refuse();
+      if (!asTimestamp(staff.recovery.created_at)) refuse();
+      if (staff.recovery.used_at !== null && staff.recovery.used_at !== undefined
+        && !asTimestamp(staff.recovery.used_at)) refuse();
+      recovery = {
+        credential_hash: staff.recovery.credential_hash,
+        created_at: staff.recovery.created_at,
+        used_at: staff.recovery.used_at ?? null,
+      };
+    }
+    staffRows = { credentials, recovery };
+  }
   return {
     consultations: rows, messages: messageRows, notes: noteRows,
     notifications: notificationRows, blocks: blockRows,
     labs: labRows, reviews: reviewRows, followUps: followUpRows, amendments: amendmentRows,
+    staff: staffRows,
   };
 }
 
@@ -678,7 +738,7 @@ export function createConsultationService({
     finalComment,
   } = {}) {
     if (!Number.isInteger(revision) || revision < 0) return fail('invalid-revision');
-    if (typeof submissionId !== 'string' || !SUBMISSION.test(submissionId)) return fail('invalid-submission');
+    if (!isSubmissionId(submissionId)) return fail('invalid-submission');
     if (!UUID.test(String(accountId ?? ''))) return fail('unauthenticated');
     // The form version is read before normalization because the rules differ; the transaction below
     // re-checks ownership, revision and status, so this read is never the authorization.
@@ -2086,7 +2146,7 @@ export function createConsultationService({
     const createdAt = stamp();
     ensureLegacyFollowUps(pharmacy.id);
     const payload = {
-      kind: 'pharmacy-data', version: 2, pharmacyId: pharmacy.id, createdAt,
+      kind: 'pharmacy-data', version: 3, pharmacyId: pharmacy.id, createdAt,
       data: store.exportPharmacyScope(pharmacy.id),
     };
     const envelope = encryptBackup(backupKey, pharmacy.id, payload);
@@ -2105,9 +2165,9 @@ export function createConsultationService({
     try {
       payload = decryptBackup(backupKey, pharmacy.id, envelope);
     } catch { return fail('backup-invalid'); }
-    // Version 1 envelopes predate laboratories, reviews and follow-up children; they restore with
-    // empty new collections. A future version is refused rather than guessed.
-    if (payload.kind !== 'pharmacy-data' || ![1, 2].includes(payload.version) || payload.pharmacyId !== pharmacy.id) {
+    // Version 1 envelopes predate laboratories, reviews and follow-up children; version 3 adds the
+    // pharmacy-local staff authentication block. A future version is refused rather than guessed.
+    if (payload.kind !== 'pharmacy-data' || ![1, 2, 3].includes(payload.version) || payload.pharmacyId !== pharmacy.id) {
       return fail('backup-invalid');
     }
     let data;

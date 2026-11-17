@@ -92,17 +92,9 @@ CREATE TABLE IF NOT EXISTS intake_replays (
   expires_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS central_staff_sessions (
-  token_hash TEXT PRIMARY KEY,
-  username TEXT NOT NULL,
-  pharmacy_id TEXT NOT NULL,
-  role TEXT,
-  created_at TEXT NOT NULL,
-  expires_at TEXT NOT NULL,
-  revoked_at TEXT,
-  last_seen_at TEXT
-);
-CREATE INDEX IF NOT EXISTS central_staff_sessions_pharmacy ON central_staff_sessions(pharmacy_id);
+-- The former central staff session table is not created any more. A row left by an older build is
+-- inert: nothing reads or writes it, and staff sessions now live only in the local application's
+-- signed host-only cookie plus the staff_credentials epoch.
 
 CREATE TABLE IF NOT EXISTS connector_profile (
   id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -232,6 +224,7 @@ export class IntakeStore {
   }
 
   // ---- submissions / durable receipt ----
+
   getSubmissionByCase(caseId) {
     return this.db.prepare('SELECT * FROM intake_submissions WHERE case_id = ?').get(String(caseId)) ?? null;
   }
@@ -240,12 +233,15 @@ export class IntakeStore {
     return this.db.prepare('SELECT * FROM intake_submissions WHERE submission_id = ?').get(String(submissionId)) ?? null;
   }
 
-  insertSubmission({ caseId, pharmacyId, submissionId, payloadHash, payload, at }) {
+  // The receipt records the exact operation identity and state only. The answers live in the
+  // authoritative clinical record; keeping a second plaintext copy here served no read path and would
+  // have outlived every configured retention period.
+  insertSubmission({ caseId, pharmacyId, submissionId, payloadHash, at }) {
     this.db.prepare(`
       INSERT INTO intake_submissions (case_id, pharmacy_id, submission_id, payload_hash, payload_json, state,
         attempts, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, 'prepared', 0, ?, ?)
-    `).run(caseId, pharmacyId, submissionId, payloadHash, JSON.stringify(payload), at, at);
+      VALUES (?, ?, ?, ?, '{}', 'prepared', 0, ?, ?)
+    `).run(caseId, pharmacyId, submissionId, payloadHash, at, at);
   }
 
   setSubmissionState({ caseId, state, consultationId = null, error = null, at }) {
@@ -300,37 +296,6 @@ export class IntakeStore {
     return Number(changed.changes) === 1;
   }
 
-  // ---- central staff sessions (auth metadata only) ----
-  insertStaffSession({ tokenHash, username, pharmacyId, role = null, createdAt, expiresAt }) {
-    this.db.prepare(`
-      INSERT INTO central_staff_sessions (token_hash, username, pharmacy_id, role, created_at, expires_at, last_seen_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(tokenHash, username, pharmacyId, role, createdAt, expiresAt, createdAt);
-  }
-
-  findStaffSessionByHash(tokenHash) {
-    return this.db.prepare('SELECT * FROM central_staff_sessions WHERE token_hash = ?').get(String(tokenHash)) ?? null;
-  }
-
-  touchStaffSession(tokenHash, at) {
-    this.db.prepare('UPDATE central_staff_sessions SET last_seen_at = ? WHERE token_hash = ?').run(at, tokenHash);
-  }
-
-  revokeStaffSession(tokenHash, at) {
-    const changed = this.db.prepare('UPDATE central_staff_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL')
-      .run(at, tokenHash);
-    return Number(changed.changes) === 1;
-  }
-
-  revokeStaffSessionsForUser({ pharmacyId, username, at }) {
-    this.db.prepare('UPDATE central_staff_sessions SET revoked_at = ? WHERE pharmacy_id = ? AND username = ? AND revoked_at IS NULL')
-      .run(at, pharmacyId, username);
-  }
-
-  purgeStaffSessions(at) {
-    return Number(this.db.prepare('DELETE FROM central_staff_sessions WHERE expires_at <= ?').run(at).changes);
-  }
-
   // ---- connector profile (editable by the pharmacy administrator) ----
   getProfile() {
     const row = this.db.prepare('SELECT profile_json FROM connector_profile WHERE id = 1').get();
@@ -358,33 +323,86 @@ export class IntakeStore {
 
   /**
    * Bounded cleanup with explicit retention:
-   *  - an expired, unsubmitted form and its capabilities/operations are deleted after a grace period;
-   *  - a submitted receipt is kept until it is confirmed committed, then for `receiptRetentionMs`;
-   *  - a receipt in `prepared`/`committing`/`failed` is never deleted, so no acknowledged or
-   *    unacknowledged handoff can silently disappear before reconciliation.
+   *  - an abandoned form expires on its own `expires_at` (no patient visit needed) and is deleted after
+   *    the grace period measured from that deadline;
+   *  - a committed operation keeps its answers only until `receiptRetentionMs`, then every redundant
+   *    transient answer copy is cleared while the case metadata stays for a still-valid tracking link;
+   *  - a receipt in `prepared`/`committing`/`failed` is never deleted and keeps its answers/capability
+   *    so no acknowledged or unacknowledged handoff can silently disappear before reconciliation.
    */
   purgeTransient({ at, graceMs = 24 * 60 * 60 * 1000, receiptRetentionMs = 30 * 24 * 60 * 60 * 1000 } = {}) {
     const cutoff = new Date(Date.parse(at) - graceMs).toISOString();
     const receiptCutoff = new Date(Date.parse(at) - receiptRetentionMs).toISOString();
     return this.tx(() => {
-      // A case is only removed once its receipt, if any, is itself past retention, so the child row
-      // never outlives or blocks its parent.
+      // Older builds stored the full answers in the transient receipt. Remove any residual copy once the
+      // configured committed-receipt retention has passed; the receipt identity/state is what remains
+      // authoritative for idempotence and legacy-origin proof.
+      const minimized = this.db.prepare(`
+        UPDATE intake_submissions SET payload_json = '{}'
+        WHERE payload_json != '{}' AND updated_at <= ?
+      `).run(receiptCutoff);
+      // A committed operation's answers are authoritative in the clinical record only. Once the
+      // configured receipt retention has passed, clear every redundant transient answer copy even when
+      // the case row itself is kept for a still-valid tracking link. Unresolved receipts keep theirs.
+      const minimizedAnswers = this.db.prepare(`
+        UPDATE intake_cases SET public_answers = '{}', private_answers = '{}'
+        WHERE (public_answers != '{}' OR private_answers != '{}')
+          AND id IN (
+            SELECT case_id FROM intake_submissions WHERE state = 'committed' AND updated_at <= ?
+          )
+      `).run(receiptCutoff);
+      // Tracking has its own configured lifetime, independent of the receipt/case retention.
+      const tracking = this.db.prepare('DELETE FROM intake_tracking WHERE expires_at <= ?').run(at);
+      // A terminal unsubmitted case is removed after the grace period, but a receipt in
+      // prepared/committing/failed is never deleted, so no acknowledged or unacknowledged handoff can
+      // silently disappear before reconciliation.
       const stale = this.db.prepare(`
         SELECT c.id FROM intake_cases c
         LEFT JOIN intake_submissions s ON s.case_id = c.id
         WHERE c.status IN ('expired','revoked') AND c.updated_at <= ?
           AND (s.case_id IS NULL OR (s.state = 'committed' AND s.updated_at <= ?))
       `).all(cutoff, receiptCutoff);
-      for (const row of stale) {
+      // A normally submitted case is removed once its committed receipt has reached the configured
+      // retention AND no still-valid tracking link needs the case row. The authoritative clinical record
+      // and its exact id/hash/origin are never touched.
+      const submitted = this.db.prepare(`
+        SELECT c.id FROM intake_cases c
+        JOIN intake_submissions s ON s.case_id = c.id
+        WHERE c.status = 'submitted' AND s.state = 'committed' AND s.updated_at <= ?
+          AND NOT EXISTS (
+            SELECT 1 FROM intake_tracking t
+            WHERE t.case_id = c.id AND t.revoked_at IS NULL AND t.expires_at > ?
+          )
+      `).all(receiptCutoff, at);
+      // Housekeeping itself expires an abandoned active form, without waiting for the patient to open it:
+      // the deadline is the case's own expires_at plus the existing grace period (not the purge time), so
+      // repeated purges neither reset nor extend it. A case with any receipt is left alone; an accepted
+      // operation is reconciled by the receipt rules above, never discarded as a draft.
+      const abandoned = this.db.prepare(`
+        SELECT c.id FROM intake_cases c
+        WHERE c.status = 'active' AND c.expires_at <= ?
+          AND NOT EXISTS (SELECT 1 FROM intake_submissions s WHERE s.case_id = c.id)
+      `).all(cutoff);
+      for (const row of [...stale, ...submitted, ...abandoned]) {
         this.db.prepare('DELETE FROM intake_submissions WHERE case_id = ?').run(row.id);
         this.db.prepare('DELETE FROM intake_operations WHERE case_id = ?').run(row.id);
         this.db.prepare('DELETE FROM intake_capabilities WHERE case_id = ?').run(row.id);
         this.db.prepare('DELETE FROM intake_tracking WHERE case_id = ?').run(row.id);
         this.db.prepare('DELETE FROM intake_cases WHERE id = ?').run(row.id);
       }
-      const capabilities = this.db.prepare('DELETE FROM intake_capabilities WHERE expires_at <= ?')
-        .run(new Date(Date.parse(at) - graceMs).toISOString());
-      return { cases: stale.length, capabilities: Number(capabilities.changes) };
+      // Expired capabilities of an unresolved handoff are kept: they are the only proof that lets the
+      // patient finish an accepted operation, and the case/status still refuses any new submission.
+      const capabilities = this.db.prepare(`
+        DELETE FROM intake_capabilities
+        WHERE expires_at <= ?
+          AND case_id NOT IN (SELECT case_id FROM intake_submissions WHERE state != 'committed')
+      `).run(new Date(Date.parse(at) - graceMs).toISOString());
+      return {
+        cases: stale.length + submitted.length + abandoned.length,
+        capabilities: Number(capabilities.changes),
+        tracking: Number(tracking.changes),
+        minimized: Number(minimized.changes) + Number(minimizedAnswers.changes),
+      };
     });
   }
 }

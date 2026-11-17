@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>AI PharmAgent — Demander une consultation</title>
-  <link rel="stylesheet" href="/intake.css?v=20261116-ux-1">
+  <link rel="stylesheet" href="/intake.css?v=20261117-ux-2">
 </head>
 <body>
   <a class="skip" href="#main">Aller au contenu</a>
@@ -86,6 +86,7 @@
         </section>
         <section class="stage" id="stage-review" aria-labelledby="stage-review-title" hidden>
           <h2 id="stage-review-title" tabindex="-1" data-i18n="review">Vérifier et envoyer</h2>
+          <p id="review-recipient" class="pharmacy"></p>
           <dl class="review" id="review-summary"></dl>
           <label class="consent"><input type="checkbox" id="consent"> <span data-i18n="consent"></span></label>
         </section>
@@ -100,6 +101,19 @@
         <p class="safety"><strong data-i18n="safetyTitle"></strong> <span data-i18n="safety"></span></p>
         <p class="note" data-i18n="privacy"></p>
       </form>
+    </section>
+
+    <section id="view-pending" aria-labelledby="pending-title" hidden>
+      <h1 id="pending-title" tabindex="-1">Vérification de votre envoi</h1>
+      <p id="pending-message" class="lead" role="status" aria-live="polite"></p>
+      <p id="pending-pharmacy" class="pharmacy"></p>
+      <p class="error" id="pending-error" role="alert" hidden></p>
+      <div class="actions">
+        <button id="pending-retry" type="button" class="primary">Vérifier de nouveau</button>
+        <button id="pending-restart" type="button" class="secondary" hidden>Nouveau formulaire avec mes réponses</button>
+      </div>
+      <p class="note">Ne fermez pas cette page avant d’avoir vérifié. Aucun nouveau formulaire ne sera créé
+        automatiquement.</p>
     </section>
 
     <section id="view-receipt" aria-labelledby="receipt-title" hidden>
@@ -137,6 +151,6 @@
       <p class="safety" id="tracking-safety"></p>
     </section>
   </main>
-  <script type="module" src="/intake.js?v=20261116-ux-1"></script>
+  <script type="module" src="/intake.js?v=20261117-ux-2"></script>
 </body>
 </html>

@@ -1,0 +1,97 @@
+#!/usr/bin/env node
+// Local-only staff procedures. Run by the pharmacy's OS administrator on the pharmacy server; there is
+// no HTTP or relay route that performs them. Secrets are read from stdin (never argv, never a log) and
+// the generated recovery credential is printed once to stdout for offline storage by the owner.
+//
+//   node clinical/consultation/staff-cli.mjs bootstrap --db <db> --accounts <file> --pharmacy <id> --username <name>
+//   node clinical/consultation/staff-cli.mjs issue-recovery --db <db> --accounts <file> --pharmacy <id>
+//   node clinical/consultation/staff-cli.mjs recover --db <db> --accounts <file> --pharmacy <id> --username <name>
+import fs from 'node:fs';
+import readline from 'node:readline';
+import { ConsultationStore } from './store.mjs';
+import { loadStaffAccounts, STAFF_FILE_VERSION } from './staff-accounts.mjs';
+import { createStaffAuth } from './staff-auth.mjs';
+
+const argv = process.argv.slice(2);
+const command = argv[0];
+const value = (flag) => {
+  const index = argv.indexOf(flag);
+  return index > 0 ? argv[index + 1] : null;
+};
+const required = (flag) => {
+  const found = value(flag);
+  if (!found) {
+    console.error(`staff-cli: ${flag} is required`);
+    process.exit(2);
+  }
+  return found;
+};
+
+// One stdin reader for the whole procedure: two independent readline interfaces would consume the
+// buffered input of the first and leave the second waiting forever.
+const rl = readline.createInterface({ input: process.stdin, terminal: false });
+const queued = [];
+const waiters = [];
+rl.on('line', (line) => {
+  const waiter = waiters.shift();
+  if (waiter) waiter(line.trim());
+  else queued.push(line.trim());
+});
+function ask(label) {
+  process.stderr.write(`${label}: `);
+  if (queued.length) return Promise.resolve(queued.shift());
+  return new Promise((resolve) => waiters.push(resolve));
+}
+
+if (!command || !['bootstrap', 'issue-recovery', 'recover'].includes(command)) {
+  console.error('staff-cli: command must be bootstrap, issue-recovery or recover');
+  process.exit(2);
+}
+const databaseFile = required('--db');
+const accountsFile = required('--accounts');
+const pharmacyId = required('--pharmacy');
+if (accountsFile && !fs.existsSync(accountsFile)) {
+  console.error('staff-cli: accounts file unreadable');
+  process.exit(2);
+}
+const staff = loadStaffAccounts(accountsFile);
+if (staffFileVersion(accountsFile) !== STAFF_FILE_VERSION) {
+  console.error('staff-cli: unsupported account snapshot version');
+  process.exit(2);
+}
+const store = new ConsultationStore(databaseFile);
+const auth = createStaffAuth({ store, accounts: staff.accounts, verifyMiss: staff.verifyMiss });
+
+function staffFileVersion(file) {
+  try { return Number(JSON.parse(fs.readFileSync(file, 'utf8')).version); } catch { return NaN; }
+}
+
+try {
+  if (command === 'bootstrap') {
+    const username = required('--username');
+    const password = await ask('New local password');
+    const result = auth.bootstrapPassword({ pharmacyId, username, password });
+    console.log(result.ok ? 'staff-cli: local password set' : 'staff-cli: refused');
+    process.exitCode = result.ok ? 0 : 1;
+  } else if (command === 'issue-recovery') {
+    const result = auth.issueRecovery({ pharmacyId });
+    if (!result.ok) {
+      console.error('staff-cli: refused');
+      process.exitCode = 1;
+    } else {
+      // Printed once. Store it offline, outside the backup folder and outside any synced directory.
+      console.log(`recovery-credential ${result.credential}`);
+      console.error('staff-cli: recovery credential issued and printed once; previous credential is now invalid');
+    }
+  } else {
+    const username = required('--username');
+    const credential = await ask('Recovery credential');
+    const password = await ask('New local password');
+    const result = auth.recoverPassword({ pharmacyId, credential, username, password });
+    console.log(result.ok ? 'staff-cli: password reset with owner recovery' : 'staff-cli: refused');
+    process.exitCode = result.ok ? 0 : 1;
+  }
+} finally {
+  store.close();
+  rl.close();
+}

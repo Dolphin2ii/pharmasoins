@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { RelayStore } from '../relay/store.mjs';
 import { createRelayApp } from '../relay/server.mjs';
+import { approveKeyWithRegistration } from './helpers/relay-registration-fixture.mjs';
 
 const site = (name) => fs.readFile(new URL(`../site/${name}`, import.meta.url), 'utf8');
 
@@ -24,17 +25,20 @@ test('public navigation keeps a way home and no retired writer or Reclamacie sur
 
 test('staff language is fr/en only, defaults to French and lives in settings', async () => {
   const local = await site('../clinical/public/consultation/staff.html');
-  const central = await site('staff.html');
-  for (const html of [local, central]) {
-    assert.doesNotMatch(html, /<select id="language" class="language-select"><\/select>\s*<div class="sync-status"/);
-    assert.match(html, /<dialog id="settings-dialog"[\s\S]*id="language"[\s\S]*<\/dialog>/);
-    assert.doesNotMatch(html, /id="nav-resources"|id="resources-panel"/);
-    assert.match(html, /id="booking-panel"[\s\S]*id="booking-blocks"/);
-    assert.match(html, /id="settings-language"/);
-  }
-  const workspace = await site('central-staff.js');
+  assert.doesNotMatch(local, /<select id="language" class="language-select"><\/select>\s*<div class="sync-status"/);
+  assert.match(local, /<dialog id="settings-dialog"[\s\S]*id="language"[\s\S]*<\/dialog>/);
+  assert.doesNotMatch(local, /id="nav-resources"|id="resources-panel"/);
+  assert.match(local, /id="booking-panel"[\s\S]*id="booking-blocks"/);
+  assert.match(local, /id="settings-language"/);
+  const workspace = await site('../clinical/public/consultation/staff.js');
   assert.match(workspace, /LOCALES\.filter\(\(code\) => code === 'fr' \|\| code === 'en'\)/);
   assert.match(workspace, /consultations\/\$\{current\.consultation\.id\}\/book/);
+  // The central page is discovery/redirect only: it has no credential field, no workspace and no
+  // local workspace script.
+  const central = await site('staff.html');
+  assert.doesNotMatch(central, /type="password"|id="login-panel"|id="workspace"/);
+  assert.match(central, /src="\/staff-discovery\.js"/);
+  assert.match(central, /staff-origins/);
 });
 
 test('patient intake has a directory list, a prior-file gate, staged form and a stepped timeline', async () => {
@@ -50,8 +54,27 @@ test('patient intake has a directory list, a prior-file gate, staged form and a 
   assert.match(script, /query = \$\('search'\)\.value\.trim\(\)/);
   assert.match(script, /\/relay\/v1\/directory\?q=/);
   assert.match(script, /priorFile/);
+  assert.doesNotMatch(script, /key-code|keyInputLabel|keyVerifyButton/, 'the public manual key code is removed, not hidden');
+  assert.match(script, /requestDirectoryKey/, 'the approved directory-trust self-start requests the connector token');
   assert.doesNotMatch(script, /console\.(?:log|error|warn)\(/);
   assert.match(script, /setInterval\(\(\) => refreshTracking\(token\), 15_000\)/);
+});
+
+test('pharmacy registration is discoverable from the professional and staff pages', async () => {
+  const professional = await site('professionnel.html');
+  assert.match(professional, /id="register-link" href="\/register\.html"/);
+  assert.match(professional, /href="\/"/, 'professional page keeps a home path');
+  const staffHtml = await site('staff.html');
+  assert.match(staffHtml, /id="register-link" href="\/register\.html"/);
+  const localStaff = await site('../clinical/public/consultation/staff.html');
+  assert.match(localStaff, /id="register-link" href="\/register\.html"/);
+  const register = await site('register.html');
+  assert.match(register, /id="register-form"/);
+  assert.match(register, /examen manuel/i);
+  assert.match(register, /aucun code n’est envoyé automatiquement/i);
+  assert.match(register, /class="skip" href="#main"/);
+  assert.match(register, /href="\/"/, 'registration page has a home path');
+  assert.match(register, /href="\/staff\.html"/, 'registration page links to staff sign-in');
 });
 
 test('llms.txt is valid UTF-8 and describes the current accountless plus central staff reality', async () => {
@@ -69,12 +92,15 @@ test('the public directory lists only active, verified, key-published pharmacies
   const databaseFile = path.join(dir, 'relay.sqlite');
   const store = new RelayStore(databaseFile);
   try {
-    const base = { address: '', city: 'Montréal', postalCode: '', phone: '5145550100', timezone: 'America/Toronto' };
+    const base = { address: '1 rue Fictive', city: 'Montréal', postalCode: '', phone: '5145550100', timezone: 'America/Toronto' };
     store.upsertPharmacy({ ...base, id: 'visible', name: 'Environnement de présentation', active: true, verifiedAt: '2026-11-16T00:00:00.000Z' });
     store.upsertPharmacy({ ...base, id: 'unverified', name: 'Unverified pharmacy', active: true, verifiedAt: null });
     store.upsertPharmacy({ ...base, id: 'inactive', name: 'Inactive pharmacy', active: false, verifiedAt: '2026-11-16T00:00:00.000Z' });
     store.insertConnector({ id: 'connector-visible', pharmacyId: 'visible', secretHash: 'a'.repeat(64) });
     store.publishKey({ connectorId: 'connector-visible', keyId: 'a'.repeat(32), publicJwk: { kty: 'EC', crv: 'P-256', x: 'x', y: 'y' } });
+    approveKeyWithRegistration(store, {
+      pharmacyId: 'visible', connectorId: 'connector-visible', keyId: 'a'.repeat(32),
+    });
     const { app, stop } = createRelayApp({
       config: { databaseFile, publicOrigin: 'https://relay.example', limits: {} },
       store,

@@ -1,7 +1,11 @@
 // Accountless public intake and read-only tracking, served by the central relay origin. The page
 // encrypts every request to one pharmacy's published key; the relay only forwards opaque envelopes.
-// The fingerprint is derived locally from the actual JWK and an independently obtained code must match
-// it before anything is sent; a changed key requires verification again. No unverified default.
+// Public self-start uses the owner-approved trust model: the platform directory supplies the pharmacy
+// key, the page only requires the directory label to equal the fingerprint of the JWK it encrypts to,
+// and the connector's token is obtained through intake.verifyKey. That is not independent key
+// verification; a malicious origin could substitute a coherent key. Tracking links carry the key id of
+// the session that issued them, so the bearer token is never sent to a directory-discovered key. Staff
+// and invitation flows keep their independent anchors. No unverified default.
 import { sealRequest, openResponse } from '/relay/v1/envelope.js';
 import { actualKeyId, normalizeKeyId } from '/relay/v1/relay-browser.js';
 import { buildCallbackIcs, googleCalendarUrl } from '/relay/v1/ics.js';
@@ -10,6 +14,7 @@ const $ = (id) => document.getElementById(id);
 const PUBLIC_OPERATIONS = new Set(['intake.verifyKey', 'intake.create', 'intake.load', 'intake.save', 'intake.submit', 'tracking.status']);
 const LOCALES = ['fr', 'en', 'vi', 'zh-Hans', 'zh-Hant', 'es', 'el', 'it'];
 const TRACKING_KEY = 'aipharmagent.tracking';
+const PENDING_KEY = 'aipharmagent.pending-submit';
 const PIN_PREFIX = 'aipharmagent.key.';
 const VERIFY_PREFIX = 'aipharmagent.intake.verify.';
 
@@ -17,7 +22,7 @@ const VERIFY_PREFIX = 'aipharmagent.intake.verify.';
 // wording arrives inside the encrypted definition.
 const STATIC = {
   fr: {
-    keyMismatch: 'La clé publiée ne correspond pas à son empreinte réelle. N’envoyez rien et appelez la pharmacie à son numéro habituel.', keyCodeLabel: 'Empreinte affichée par cette page', keyCompareSummary: 'Afficher l’empreinte pour la comparer', keyVerifyNote: 'Appelez la pharmacie à son numéro habituel. Elle vous lira le code de sécurité de son connecteur local. Saisissez ce code : aucun formulaire ne peut être créé avant cette vérification. Un code affiché par cette page ne prouve rien à lui seul.', keyInputLabel: 'Code de sécurité fourni par la pharmacie', keyVerifyButton: 'Vérifier avec la pharmacie', keyVerifiedOk: 'Clé vérifiée avec la pharmacie.', keyInvalid: 'Ce code ne correspond pas. Rappelez la pharmacie ; sans code confirmé, ne poursuivez pas.', keyRequired: 'Vérifiez la clé avec la pharmacie avant de continuer.', keySyntheticLabel: 'Mode synthétique non sécurisé — tests locaux seulement', keySyntheticNote: 'Option réservée aux tests sur boucle locale. Elle n’existe pas en production et n’offre aucune protection contre la plateforme centrale.', keyChangedVerified: 'La clé de la pharmacie a changé. Vérifiez le nouveau code auprès de la pharmacie avant de continuer.',    formExpiry: 'Formulaire valide jusqu’à', languageLocked: 'La langue ne peut pas être changée pendant que ce formulaire est ouvert.',
+    keyMismatch: 'La clé publiée ne correspond pas à son empreinte réelle. N’envoyez rien et appelez la pharmacie à son numéro habituel.', keyCodeLabel: 'Empreinte affichée par cette page', keyCompareSummary: 'Afficher l’empreinte pour la comparer', keyVerifyNote: 'Votre demande sera chiffrée avec la clé que cette plateforme publie pour la pharmacie. La plateforme centrale pourrait techniquement la remplacer : ne poursuivez pas si vous préférez appeler la pharmacie.', keyLoading: 'Chargement de la clé…', keyRequired: 'La clé de la pharmacie n’est pas chargée. Réessayez.', keySyntheticLabel: 'Mode synthétique non sécurisé — tests locaux seulement', keySyntheticNote: 'Option réservée aux tests sur boucle locale. Elle n’existe pas en production et n’offre aucune protection contre la plateforme centrale.', keyChangedVerified: 'La clé de cette pharmacie a changé depuis votre dernier passage. Si vous n’êtes pas à l’origine de ce changement, appelez la pharmacie avant d’envoyer des renseignements.',    formExpiry: 'Formulaire valide jusqu’à', languageLocked: 'La langue ne peut pas être changée pendant que ce formulaire est ouvert.',
     language: 'Langue', title: 'Demander une consultation',
     intro: 'Choisissez votre pharmacie dans la liste, puis remplissez le formulaire. Aucun compte n’est requis.',
     phoneLabel: 'Rechercher une pharmacie', lookup: 'Afficher les pharmacies', lookingUp: 'Chargement…',
@@ -27,11 +32,13 @@ const STATIC = {
     saveError: 'Enregistrement impossible. Réessayez.', offline: 'Connexion interrompue. Réessayez.',
     keyChanged: 'Le code de sécurité de la pharmacie a changé. N’envoyez rien avant de l’avoir vérifié par téléphone.',
     expiredRestart: 'Nouveau formulaire avec mes réponses',
-    trackingNotFound: 'Lien de suivi invalide. Appelez la pharmacie.', retry: 'Réessayer',
+    trackingNotFound: 'Lien de suivi invalide. Appelez la pharmacie.',
+    trackingKeyMismatch: 'Ce lien de suivi ne correspond pas à la clé publiée par la pharmacie. N’envoyez rien et appelez la pharmacie.',
+    trackingLinkOld: 'Ce lien de suivi provient d’une version antérieure et ne peut pas être vérifié. Ouvrez le lien de suivi de votre reçu ou demandez un nouveau lien à la pharmacie.', retry: 'Réessayer',
     errorGeneric: 'Une erreur est survenue. Réessayez.', busy: 'La pharmacie est momentanément occupée. Réessayez plus tard.',
   },
   en: {
-    keyMismatch: 'The published key does not match its own fingerprint. Send nothing and call the pharmacy at its usual number.', keyCodeLabel: 'Fingerprint shown by this page', keyCompareSummary: 'Show the fingerprint to compare', keyVerifyNote: 'Call the pharmacy at its usual number. They will read you the security code from their local connector. Enter that code: no form can be created before this verification. A code shown by this page proves nothing on its own.', keyInputLabel: 'Security code supplied by the pharmacy', keyVerifyButton: 'Verify with the pharmacy', keyVerifiedOk: 'Key verified with the pharmacy.', keyInvalid: 'That code does not match. Call the pharmacy again; do not continue without a confirmed code.', keyRequired: 'Verify the key with the pharmacy before continuing.', keySyntheticLabel: 'Unsafe synthetic mode — local tests only', keySyntheticNote: 'Reserved for loopback tests. It does not exist in production and gives no protection against the central platform.', keyChangedVerified: 'The pharmacy key changed. Verify the new code with the pharmacy before continuing.',    formExpiry: 'Form valid until', languageLocked: 'The language cannot be changed while this form is open.',
+    keyMismatch: 'The published key does not match its own fingerprint. Send nothing and call the pharmacy at its usual number.', keyCodeLabel: 'Fingerprint shown by this page', keyCompareSummary: 'Show the fingerprint to compare', keyVerifyNote: 'Your request is encrypted with the key this platform publishes for the pharmacy. The central platform could technically replace it; do not continue if you would rather call the pharmacy.', keyLoading: 'Loading the key…', keyRequired: 'The pharmacy key is not loaded. Try again.', keySyntheticLabel: 'Unsafe synthetic mode — local tests only', keySyntheticNote: 'Reserved for loopback tests. It does not exist in production and gives no protection against the central platform.', keyChangedVerified: 'This pharmacy’s key changed since your last visit. If you did not expect that, call the pharmacy before sending information.',    formExpiry: 'Form valid until', languageLocked: 'The language cannot be changed while this form is open.',
     language: 'Language', title: 'Ask for a consultation',
     intro: 'Choose your pharmacy from the list, then fill in the form. No account is required.',
     phoneLabel: 'Search for a pharmacy', lookup: 'Show pharmacies', lookingUp: 'Loading…',
@@ -41,11 +48,13 @@ const STATIC = {
     saveError: 'Could not save. Try again.', offline: 'Connection interrupted. Try again.',
     keyChanged: 'The pharmacy security code changed. Do not send anything before checking it by telephone.',
     expiredRestart: 'New form with my answers',
-    trackingNotFound: 'Tracking link invalid. Call the pharmacy.', retry: 'Try again',
+    trackingNotFound: 'Tracking link invalid. Call the pharmacy.',
+    trackingKeyMismatch: 'This tracking link does not match the key the pharmacy publishes. Send nothing and call the pharmacy.',
+    trackingLinkOld: 'This tracking link comes from an earlier version and cannot be verified. Open the tracking link in your receipt or ask the pharmacy for a new link.', retry: 'Try again',
     errorGeneric: 'Something went wrong. Try again.', busy: 'The pharmacy is momentarily busy. Try again later.',
   },
   vi: {
-    keyMismatch: 'Khóa đã công bố không khớp với dấu vân tay thực của nó. Không gửi gì và hãy gọi nhà thuốc theo số thường dùng.', keyCodeLabel: 'Dấu vân tay hiển thị trên trang này', keyCompareSummary: 'Hiện dấu vân tay để so sánh', keyVerifyNote: 'Gọi nhà thuốc theo số thông thường. Nhà thuốc sẽ đọc mã bảo mật từ connector cục bộ. Nhập mã đó: không biểu mẫu nào được tạo trước khi xác minh. Mã do trang này hiển thị không tự chứng minh điều gì.', keyInputLabel: 'Mã bảo mật do nhà thuốc cung cấp', keyVerifyButton: 'Xác minh với nhà thuốc', keyVerifiedOk: 'Đã xác minh khóa với nhà thuốc.', keyInvalid: 'Mã không khớp. Hãy gọi lại nhà thuốc; không tiếp tục nếu chưa có mã xác nhận.', keyRequired: 'Xác minh khóa với nhà thuốc trước khi tiếp tục.', keySyntheticLabel: 'Chế độ tổng hợp không an toàn — chỉ kiểm thử cục bộ', keySyntheticNote: 'Chỉ dành cho kiểm thử loopback. Không tồn tại trong sản xuất và không bảo vệ trước nền tảng trung tâm.', keyChangedVerified: 'Khóa nhà thuốc đã thay đổi. Xác minh mã mới với nhà thuốc trước khi tiếp tục.',    formExpiry: 'Biểu mẫu có hiệu lực đến', languageLocked: 'Không thể đổi ngôn ngữ khi biểu mẫu đang mở.',
+    keyMismatch: 'Khóa đã công bố không khớp với dấu vân tay thực của nó. Không gửi gì và hãy gọi nhà thuốc theo số thường dùng.', keyCodeLabel: 'Dấu vân tay hiển thị trên trang này', keyCompareSummary: 'Hiện dấu vân tay để so sánh', keyVerifyNote: 'Yêu cầu của bạn được mã hóa bằng khóa mà nền tảng này công bố cho nhà thuốc. Nền tảng trung tâm có thể thay thế khóa đó về mặt kỹ thuật; đừng tiếp tục nếu bạn muốn gọi nhà thuốc.', keyLoading: 'Đang tải khóa…', keyRequired: 'Chưa tải được khóa của nhà thuốc. Hãy thử lại.', keySyntheticLabel: 'Chế độ tổng hợp không an toàn — chỉ kiểm thử cục bộ', keySyntheticNote: 'Chỉ dành cho kiểm thử loopback. Không tồn tại trong sản xuất và không bảo vệ trước nền tảng trung tâm.', keyChangedVerified: 'Khóa của nhà thuốc này đã thay đổi kể từ lần trước. Nếu bạn không biết về thay đổi này, hãy gọi nhà thuốc trước khi gửi thông tin.',    formExpiry: 'Biểu mẫu có hiệu lực đến', languageLocked: 'Không thể đổi ngôn ngữ khi biểu mẫu đang mở.',
     language: 'Ngôn ngữ', title: 'Yêu cầu tư vấn', intro: 'Tìm nhà thuốc theo số điện thoại, sau đó điền biểu mẫu. Không cần tài khoản.',
     phoneLabel: 'Số điện thoại nhà thuốc', lookup: 'Tìm nhà thuốc', lookingUp: 'Đang tìm…',
     noMatch: 'Không có nhà thuốc tham gia nào khớp số này. Kiểm tra số hoặc gọi nhà thuốc.',
@@ -53,11 +62,13 @@ const STATIC = {
     required: 'Trường này là bắt buộc.', saveError: 'Không lưu được. Thử lại.', offline: 'Mất kết nối. Thử lại.',
     keyChanged: 'Mã bảo mật của nhà thuốc đã thay đổi. Không gửi gì trước khi kiểm tra qua điện thoại.',
     expiredRestart: 'Biểu mẫu mới với câu trả lời của tôi',
-    trackingNotFound: 'Liên kết theo dõi không hợp lệ. Gọi nhà thuốc.', retry: 'Thử lại',
+    trackingNotFound: 'Liên kết theo dõi không hợp lệ. Gọi nhà thuốc.',
+    trackingKeyMismatch: 'Liên kết theo dõi này không khớp với khóa mà nhà thuốc công bố. Không gửi gì và hãy gọi nhà thuốc.',
+    trackingLinkOld: 'Liên kết theo dõi này từ phiên bản trước và không thể xác minh. Hãy mở liên kết trong biên nhận của bạn hoặc yêu cầu nhà thuốc cấp liên kết mới.', retry: 'Thử lại',
     errorGeneric: 'Đã xảy ra lỗi. Thử lại.', busy: 'Nhà thuốc đang bận. Thử lại sau.',
   },
   es: {
-    keyMismatch: 'La clave publicada no coincide con su propia huella. No envíe nada y llame a la farmacia a su número habitual.', keyCodeLabel: 'Huella mostrada por esta página', keyCompareSummary: 'Mostrar la huella para compararla', keyVerifyNote: 'Llame a la farmacia a su número habitual. Le leerá el código de seguridad de su conector local. Introduzca ese código: no se puede crear ningún formulario antes de esta verificación. Un código mostrado por esta página no prueba nada por sí solo.', keyInputLabel: 'Código de seguridad facilitado por la farmacia', keyVerifyButton: 'Verificar con la farmacia', keyVerifiedOk: 'Clave verificada con la farmacia.', keyInvalid: 'El código no coincide. Vuelva a llamar a la farmacia; no continúe sin un código confirmado.', keyRequired: 'Verifique la clave con la farmacia antes de continuar.', keySyntheticLabel: 'Modo sintético no seguro — solo pruebas locales', keySyntheticNote: 'Reservado para pruebas en bucle local. No existe en producción y no protege frente a la plataforma central.', keyChangedVerified: 'La clave de la farmacia cambió. Verifique el nuevo código con la farmacia antes de continuar.',    formExpiry: 'Formulario válido hasta', languageLocked: 'No se puede cambiar el idioma con el formulario abierto.',
+    keyMismatch: 'La clave publicada no coincide con su propia huella. No envíe nada y llame a la farmacia a su número habitual.', keyCodeLabel: 'Huella mostrada por esta página', keyCompareSummary: 'Mostrar la huella para compararla', keyVerifyNote: 'Su solicitud se cifra con la clave que esta plataforma publica para la farmacia. La plataforma central podría sustituirla técnicamente; no continúe si prefiere llamar a la farmacia.', keyLoading: 'Cargando la clave…', keyRequired: 'La clave de la farmacia no está cargada. Inténtelo de nuevo.', keySyntheticLabel: 'Modo sintético no seguro — solo pruebas locales', keySyntheticNote: 'Reservado para pruebas en bucle local. No existe en producción y no protege frente a la plataforma central.', keyChangedVerified: 'La clave de esta farmacia cambió desde su última visita. Si no esperaba ese cambio, llame a la farmacia antes de enviar información.',    formExpiry: 'Formulario válido hasta', languageLocked: 'No se puede cambiar el idioma con el formulario abierto.',
     language: 'Idioma', title: 'Solicitar una consulta', intro: 'Encuentre su farmacia por teléfono y complete el formulario. No se requiere cuenta.',
     phoneLabel: 'Teléfono de la farmacia', lookup: 'Buscar la farmacia', lookingUp: 'Buscando…',
     noMatch: 'Ninguna farmacia participante coincide. Verifique el número o llame a su farmacia.',
@@ -65,11 +76,13 @@ const STATIC = {
     required: 'Campo obligatorio.', saveError: 'No se pudo guardar. Inténtelo de nuevo.', offline: 'Conexión interrumpida. Inténtelo de nuevo.',
     keyChanged: 'El código de seguridad de la farmacia cambió. No envíe nada antes de verificarlo por teléfono.',
     expiredRestart: 'Nuevo formulario con mis respuestas',
-    trackingNotFound: 'Enlace de seguimiento no válido. Llame a la farmacia.', retry: 'Reintentar',
+    trackingNotFound: 'Enlace de seguimiento no válido. Llame a la farmacia.',
+    trackingKeyMismatch: 'Este enlace de seguimiento no coincide con la clave que publica la farmacia. No envíe nada y llame a la farmacia.',
+    trackingLinkOld: 'Este enlace de seguimiento proviene de una versión anterior y no se puede verificar. Abra el enlace de su recibo o pida a la farmacia un enlace nuevo.', retry: 'Reintentar',
     errorGeneric: 'Se produjo un error. Inténtelo de nuevo.', busy: 'La farmacia está ocupada. Inténtelo más tarde.',
   },
   el: {
-    keyMismatch: 'Το δημοσιευμένο κλειδί δεν ταιριάζει με το πραγματικό του αποτύπωμα. Μην στείλετε τίποτα και καλέστε το φαρμακείο στον συνήθη αριθμό.', keyCodeLabel: 'Αποτύπωμα που εμφανίζει αυτή η σελίδα', keyCompareSummary: 'Εμφάνιση αποτυπώματος για σύγκριση', keyVerifyNote: 'Καλέστε το φαρμακείο στον συνήθη αριθμό. Θα σας διαβάσει τον κωδικό ασφαλείας του τοπικού connector. Εισαγάγετε αυτόν τον κωδικό: καμία φόρμα δεν δημιουργείται πριν από την επαλήθευση. Κωδικός που εμφανίζει η σελίδα δεν αποδεικνύει τίποτα από μόνος του.', keyInputLabel: 'Κωδικός ασφαλείας από το φαρμακείο', keyVerifyButton: 'Επαλήθευση με το φαρμακείο', keyVerifiedOk: 'Το κλειδί επαληθεύτηκε με το φαρμακείο.', keyInvalid: 'Ο κωδικός δεν ταιριάζει. Καλέστε ξανά το φαρμακείο· μην συνεχίσετε χωρίς επιβεβαιωμένο κωδικό.', keyRequired: 'Επαληθεύστε το κλειδί με το φαρμακείο πριν συνεχίσετε.', keySyntheticLabel: 'Μη ασφαλής συνθετική λειτουργία — μόνο τοπικές δοκιμές', keySyntheticNote: 'Μόνο για δοκιμές loopback. Δεν υπάρχει σε παραγωγή και δεν προστατεύει από την κεντρική πλατφόρμα.', keyChangedVerified: 'Το κλειδί του φαρμακείου άλλαξε. Επαληθεύστε τον νέο κωδικό με το φαρμακείο πριν συνεχίσετε.',    formExpiry: 'Η φόρμα ισχύει έως', languageLocked: 'Η γλώσσα δεν αλλάζει όσο η φόρμα είναι ανοιχτή.',
+    keyMismatch: 'Το δημοσιευμένο κλειδί δεν ταιριάζει με το πραγματικό του αποτύπωμα. Μην στείλετε τίποτα και καλέστε το φαρμακείο στον συνήθη αριθμό.', keyCodeLabel: 'Αποτύπωμα που εμφανίζει αυτή η σελίδα', keyCompareSummary: 'Εμφάνιση αποτυπώματος για σύγκριση', keyVerifyNote: 'Το αίτημά σας κρυπτογραφείται με το κλειδί που δημοσιεύει αυτή η πλατφόρμα για το φαρμακείο. Η κεντρική πλατφόρμα θα μπορούσε τεχνικά να το αντικαταστήσει· μην συνεχίσετε αν προτιμάτε να καλέσετε το φαρμακείο.', keyLoading: 'Φόρτωση κλειδιού…', keyRequired: 'Το κλειδί του φαρμακείου δεν φορτώθηκε. Δοκιμάστε ξανά.', keySyntheticLabel: 'Μη ασφαλής συνθετική λειτουργία — μόνο τοπικές δοκιμές', keySyntheticNote: 'Μόνο για δοκιμές loopback. Δεν υπάρχει σε παραγωγή και δεν προστατεύει από την κεντρική πλατφόρμα.', keyChangedVerified: 'Το κλειδί αυτού του φαρμακείου άλλαξε από την τελευταία σας επίσκεψη. Αν δεν περιμένατε αυτή την αλλαγή, καλέστε το φαρμακείο πριν στείλετε πληροφορίες.',    formExpiry: 'Η φόρμα ισχύει έως', languageLocked: 'Η γλώσσα δεν αλλάζει όσο η φόρμα είναι ανοιχτή.',
     language: 'Γλώσσα', title: 'Αίτημα συμβουλευτικής', intro: 'Βρείτε το φαρμακείο με το τηλέφωνο και συμπληρώστε τη φόρμα. Δεν απαιτείται λογαριασμός.',
     phoneLabel: 'Τηλέφωνο φαρμακείου', lookup: 'Εύρεση φαρμακείου', lookingUp: 'Αναζήτηση…',
     noMatch: 'Κανένα φαρμακείο δεν αντιστοιχεί. Ελέγξτε τον αριθμό ή καλέστε το φαρμακείο.',
@@ -77,11 +90,13 @@ const STATIC = {
     required: 'Το πεδίο είναι υποχρεωτικό.', saveError: 'Η αποθήκευση απέτυχε. Δοκιμάστε ξανά.', offline: 'Η σύνδεση διακόπηκε. Δοκιμάστε ξανά.',
     keyChanged: 'Ο κωδικός ασφαλείας του φαρμακείου άλλαξε. Μην στείλετε τίποτα πριν τον ελέγξετε τηλεφωνικά.',
     expiredRestart: 'Νέα φόρμα με τις απαντήσεις μου',
-    trackingNotFound: 'Μη έγκυρος σύνδεσμος. Καλέστε το φαρμακείο.', retry: 'Δοκιμάστε ξανά',
+    trackingNotFound: 'Μη έγκυρος σύνδεσμος. Καλέστε το φαρμακείο.',
+    trackingKeyMismatch: 'Αυτός ο σύνδεσμος παρακολούθησης δεν ταιριάζει με το κλειδί που δημοσιεύει το φαρμακείο. Μην στείλετε τίποτα και καλέστε το φαρμακείο.',
+    trackingLinkOld: 'Αυτός ο σύνδεσμος προέρχεται από παλαιότερη έκδοση και δεν μπορεί να επαληθευτεί. Ανοίξτε τον σύνδεσμο της απόδειξής σας ή ζητήστε νέο σύνδεσμο από το φαρμακείο.', retry: 'Δοκιμάστε ξανά',
     errorGeneric: 'Παρουσιάστηκε σφάλμα. Δοκιμάστε ξανά.', busy: 'Το φαρμακείο είναι προσωρινά απασχολημένο. Δοκιμάστε αργότερα.',
   },
   it: {
-    keyMismatch: 'La chiave pubblicata non corrisponde alla sua impronta reale. Non inviare nulla e chiama la farmacia al suo numero abituale.', keyCodeLabel: 'Impronta mostrata da questa pagina', keyCompareSummary: 'Mostra l’impronta per confrontarla', keyVerifyNote: 'Chiama la farmacia al suo numero abituale. Ti leggerà il codice di sicurezza del suo connettore locale. Inserisci quel codice: nessun modulo può essere creato prima di questa verifica. Un codice mostrato da questa pagina non prova nulla da solo.', keyInputLabel: 'Codice di sicurezza fornito dalla farmacia', keyVerifyButton: 'Verifica con la farmacia', keyVerifiedOk: 'Chiave verificata con la farmacia.', keyInvalid: 'Il codice non corrisponde. Richiama la farmacia; non continuare senza un codice confermato.', keyRequired: 'Verifica la chiave con la farmacia prima di continuare.', keySyntheticLabel: 'Modalità sintetica non sicura — solo test locali', keySyntheticNote: 'Riservata ai test in loopback. Non esiste in produzione e non protegge dalla piattaforma centrale.', keyChangedVerified: 'La chiave della farmacia è cambiata. Verifica il nuovo codice con la farmacia prima di continuare.',    formExpiry: 'Modulo valido fino al', languageLocked: 'La lingua non può essere cambiata con il modulo aperto.',
+    keyMismatch: 'La chiave pubblicata non corrisponde alla sua impronta reale. Non inviare nulla e chiama la farmacia al suo numero abituale.', keyCodeLabel: 'Impronta mostrata da questa pagina', keyCompareSummary: 'Mostra l’impronta per confrontarla', keyVerifyNote: 'La tua richiesta è cifrata con la chiave che questa piattaforma pubblica per la farmacia. La piattaforma centrale potrebbe tecnicamente sostituirla; non continuare se preferisci chiamare la farmacia.', keyLoading: 'Caricamento della chiave…', keyRequired: 'La chiave della farmacia non è caricata. Riprova.', keySyntheticLabel: 'Modalità sintetica non sicura — solo test locali', keySyntheticNote: 'Riservata ai test in loopback. Non esiste in produzione e non protegge dalla piattaforma centrale.', keyChangedVerified: 'La chiave di questa farmacia è cambiata dalla tua ultima visita. Se non te lo aspettavi, chiama la farmacia prima di inviare informazioni.',    formExpiry: 'Modulo valido fino al', languageLocked: 'La lingua non può essere cambiata con il modulo aperto.',
     language: 'Lingua', title: 'Richiedi una consulenza', intro: 'Trova la farmacia con il numero di telefono, poi compila il modulo. Nessun account richiesto.',
     phoneLabel: 'Telefono della farmacia', lookup: 'Trova la farmacia', lookingUp: 'Ricerca…',
     noMatch: 'Nessuna farmacia partecipante corrisponde. Controlla il numero o chiama la farmacia.',
@@ -89,11 +104,13 @@ const STATIC = {
     required: 'Campo obbligatorio.', saveError: 'Salvataggio non riuscito. Riprova.', offline: 'Connessione interrotta. Riprova.',
     keyChanged: 'Il codice di sicurezza della farmacia è cambiato. Non inviare nulla prima di averlo verificato al telefono.',
     expiredRestart: 'Nuovo modulo con le mie risposte',
-    trackingNotFound: 'Link non valido. Chiama la farmacia.', retry: 'Riprova',
+    trackingNotFound: 'Link non valido. Chiama la farmacia.',
+    trackingKeyMismatch: 'Questo link di monitoraggio non corrisponde alla chiave pubblicata dalla farmacia. Non inviare nulla e chiama la farmacia.',
+    trackingLinkOld: 'Questo link proviene da una versione precedente e non può essere verificato. Apri il link della ricevuta o chiedi alla farmacia un nuovo link.', retry: 'Riprova',
     errorGeneric: 'Si è verificato un errore. Riprova.', busy: 'La farmacia è momentaneamente occupata. Riprova più tardi.',
   },
   'zh-Hans': {
-    keyMismatch: '已发布的密钥与其真实指纹不符。请勿发送任何内容，并拨打药房常用电话。', keyCodeLabel: '本页显示的指纹', keyCompareSummary: '显示指纹以便核对', keyVerifyNote: '请拨打药房的常用电话。药房会读出其本地连接器的安全码。请输入该安全码：在完成核验前无法创建任何表单。本页显示的编码本身不能证明任何事。', keyInputLabel: '药房提供的安全码', keyVerifyButton: '向药房核验', keyVerifiedOk: '已与药房核验密钥。', keyInvalid: '安全码不匹配。请重新致电药房；未获确认的码不要继续。', keyRequired: '继续前请与药房核验密钥。', keySyntheticLabel: '不安全的合成模式 — 仅供本地测试', keySyntheticNote: '仅用于回环测试。生产环境不存在，且不能防护中央平台。', keyChangedVerified: '药房密钥已更改。继续前请与药房核验新安全码。',    formExpiry: '表格有效期至', languageLocked: '表格打开时无法更改语言。',
+    keyMismatch: '已发布的密钥与其真实指纹不符。请勿发送任何内容，并拨打药房常用电话。', keyCodeLabel: '本页显示的指纹', keyCompareSummary: '显示指纹以便核对', keyVerifyNote: '您的请求将使用本平台为该药房公布的密钥加密。中央平台在技术上可能替换该密钥；如果您更愿意致电药房，请不要继续。', keyLoading: '正在加载密钥…', keyRequired: '药房密钥未加载。请重试。', keySyntheticLabel: '不安全的合成模式 — 仅供本地测试', keySyntheticNote: '仅用于回环测试。生产环境不存在，且不能防护中央平台。', keyChangedVerified: '自您上次访问以来，该药房的密钥已更改。如果您没有预期此更改，请在发送信息前致电药房。',    formExpiry: '表格有效期至', languageLocked: '表格打开时无法更改语言。',
     language: '语言', title: '申请咨询', intro: '通过电话号码找到药房，然后填写表格。无需账户。',
     phoneLabel: '药房电话号码', lookup: '查找药房', lookingUp: '搜索中…',
     noMatch: '没有参与药房符合此号码。请核对或直接致电药房。',
@@ -101,11 +118,13 @@ const STATIC = {
     required: '此项必填。', saveError: '无法保存。请重试。', offline: '连接中断。请重试。',
     keyChanged: '药房安全码已更改。在电话核实前请不要发送任何内容。',
     expiredRestart: '用我的答案新建表格',
-    trackingNotFound: '跟踪链接无效。请致电药房。', retry: '重试',
+    trackingNotFound: '跟踪链接无效。请致电药房。',
+    trackingKeyMismatch: '此跟踪链接与药房公布的密钥不匹配。请勿发送任何内容，并致电药房。',
+    trackingLinkOld: '此跟踪链接来自较早版本，无法验证。请打开收据中的跟踪链接，或向药房索取新链接。', retry: '重试',
     errorGeneric: '发生错误。请重试。', busy: '药房暂时繁忙。请稍后再试。',
   },
   'zh-Hant': {
-    keyMismatch: '已發佈的金鑰與其真實指紋不符。請勿傳送任何內容，並撥打藥局常用電話。', keyCodeLabel: '本頁顯示的指紋', keyCompareSummary: '顯示指紋以便核對', keyVerifyNote: '請撥打藥局的常用電話。藥局會讀出其本地連接器的安全碼。請輸入該安全碼：在完成核驗前無法建立任何表單。本頁顯示的編碼本身不能證明任何事。', keyInputLabel: '藥局提供的安全碼', keyVerifyButton: '向藥局核驗', keyVerifiedOk: '已與藥局核驗金鑰。', keyInvalid: '安全碼不符。請重新致電藥局；未獲確認的碼不要繼續。', keyRequired: '繼續前請與藥局核驗金鑰。', keySyntheticLabel: '不安全的合成模式 — 僅供本地測試', keySyntheticNote: '僅用於回環測試。生產環境不存在，且不能防護中央平台。', keyChangedVerified: '藥局金鑰已變更。繼續前請與藥局核驗新安全碼。',    formExpiry: '表格有效期至', languageLocked: '表格開啟時無法變更語言。',
+    keyMismatch: '已發佈的金鑰與其真實指紋不符。請勿傳送任何內容，並撥打藥局常用電話。', keyCodeLabel: '本頁顯示的指紋', keyCompareSummary: '顯示指紋以便核對', keyVerifyNote: '您的請求將使用本平台為該藥局公開的金鑰加密。中央平台在技術上可能替換該金鑰；如果您更願意致電藥局，請不要繼續。', keyLoading: '正在載入金鑰…', keyRequired: '藥局金鑰未載入。請重試。', keySyntheticLabel: '不安全的合成模式 — 僅供本地測試', keySyntheticNote: '僅用於回環測試。生產環境不存在，且不能防護中央平台。', keyChangedVerified: '自您上次造訪以來，該藥局的金鑰已變更。如果您沒有預期此變更，請在傳送資訊前致電藥局。',    formExpiry: '表格有效期至', languageLocked: '表格開啟時無法變更語言。',
     language: '語言', title: '申請諮詢', intro: '透過電話號碼找到藥局，然後填寫表格。無需帳戶。',
     phoneLabel: '藥局電話號碼', lookup: '尋找藥局', lookingUp: '搜尋中…',
     noMatch: '沒有參與藥局符合此號碼。請核對或直接致電藥局。',
@@ -113,7 +132,9 @@ const STATIC = {
     required: '此欄必填。', saveError: '無法儲存。請重試。', offline: '連線中斷。請重試。',
     keyChanged: '藥局安全碼已變更。在電話核實前請勿傳送任何內容。',
     expiredRestart: '用我的答案建立新表格',
-    trackingNotFound: '追蹤連結無效。請致電藥局。', retry: '重試',
+    trackingNotFound: '追蹤連結無效。請致電藥局。',
+    trackingKeyMismatch: '此追蹤連結與藥局公開的金鑰不符。請勿傳送任何內容，並致電藥局。',
+    trackingLinkOld: '此追蹤連結來自較早版本，無法驗證。請開啟收據中的追蹤連結，或向藥局索取新連結。', retry: '重試',
     errorGeneric: '發生錯誤。請重試。', busy: '藥局暫時忙碌。請稍後再試。',
   },
 };
@@ -198,6 +219,109 @@ const EXTRA = {
 };
 for (const [locale, extraCopy] of Object.entries(EXTRA)) Object.assign(STATIC[locale], extraCopy);
 
+// Final confirmation step: the recipient is named explicitly and the send action is bound to the
+// pharmacy the case was created with. These strings are UI guidance, not a security control; the
+// connector enforces the tenant and case.
+const CONFIRM = {
+  fr: { sendTo: 'Envoyer à {pharmacy}', recipientChanged: 'La pharmacie a changé. Vérifiez la destination avant d’envoyer.', recipientLabel: 'Destination de votre demande', reviewAgain: 'Vérifiez de nouveau vos réponses avant d’envoyer.' },
+  en: { sendTo: 'Send to {pharmacy}', recipientChanged: 'The pharmacy changed. Check the recipient before sending.', recipientLabel: 'Where your request goes', reviewAgain: 'Review your answers again before sending.' },
+  vi: { sendTo: 'Gửi đến {pharmacy}', recipientChanged: 'Nhà thuốc đã thay đổi. Hãy kiểm tra nơi nhận trước khi gửi.', recipientLabel: 'Nơi gửi yêu cầu của bạn', reviewAgain: 'Hãy xem lại câu trả lời trước khi gửi.' },
+  es: { sendTo: 'Enviar a {pharmacy}', recipientChanged: 'La farmacia cambió. Verifique el destinatario antes de enviar.', recipientLabel: 'Destino de su solicitud', reviewAgain: 'Revise de nuevo sus respuestas antes de enviar.' },
+  el: { sendTo: 'Αποστολή στο {pharmacy}', recipientChanged: 'Το φαρμακείο άλλαξε. Ελέγξτε τον παραλήπτη πριν από την αποστολή.', recipientLabel: 'Προορισμός του αιτήματός σας', reviewAgain: 'Ελέγξτε ξανά τις απαντήσεις σας πριν από την αποστολή.' },
+  it: { sendTo: 'Invia a {pharmacy}', recipientChanged: 'La farmacia è cambiata. Controlla il destinatario prima di inviare.', recipientLabel: 'Destinazione della tua richiesta', reviewAgain: 'Controlla di nuovo le risposte prima di inviare.' },
+  'zh-Hans': { sendTo: '发送至 {pharmacy}', recipientChanged: '药房已更改。发送前请核对接收方。', recipientLabel: '您的请求发送至', reviewAgain: '发送前请再次检查您的回答。' },
+  'zh-Hant': { sendTo: '傳送至 {pharmacy}', recipientChanged: '藥局已變更。傳送前請核對接收方。', recipientLabel: '您的請求傳送至', reviewAgain: '傳送前請再次檢查您的回答。' },
+};
+for (const [locale, copy] of Object.entries(CONFIRM)) Object.assign(STATIC[locale], copy);
+
+// Confirming receipt of an exact submission whose answer was lost. This state is not an expired draft:
+// nothing is resent automatically and no replacement case is created until the outcome is authoritative.
+const PENDING = {
+  fr: {
+    pendingTitle: 'Vérification de votre envoi',
+    pendingNote: 'La réception n’est pas encore confirmée. Ne renvoyez pas et ne modifiez pas vos réponses : vérifiez d’abord.',
+    pendingChecking: 'Vérification de la réception auprès de la pharmacie…',
+    pendingRetry: 'Vérifier de nouveau',
+    pendingErrored: 'Connexion interrompue. Vos réponses sont conservées; vérifiez de nouveau avant de recommencer.',
+    pendingUnknown: 'La réception n’a pas pu être confirmée. Communiquez avec la pharmacie avant toute nouvelle demande.',
+    pendingSubmitted: 'Une demande a déjà été enregistrée pour ce formulaire. Ne renvoyez rien : communiquez avec la pharmacie.',
+    pendingExpired: 'La pharmacie n’a pas reçu cet envoi (vérifié). Vos réponses sont conservées; vous pouvez continuer avec un nouveau formulaire.',
+    storageRequired: 'Impossible d’enregistrer la preuve de cet envoi dans ce navigateur : rien n’a été envoyé. Gardez cette page ouverte, autorisez le stockage de session, ou appelez la pharmacie.',
+  },
+  en: {
+    pendingTitle: 'Checking your send',
+    pendingNote: 'Receipt is not confirmed yet. Do not resend or edit your answers: check first.',
+    pendingChecking: 'Checking receipt with the pharmacy…',
+    pendingRetry: 'Check again',
+    pendingErrored: 'Connection interrupted. Your answers are kept; check again before starting over.',
+    pendingUnknown: 'Receipt could not be confirmed. Contact the pharmacy before making a new request.',
+    pendingSubmitted: 'A request was already recorded for this form. Send nothing: contact the pharmacy.',
+    pendingExpired: 'The pharmacy did not receive this send (checked). Your answers are kept; you can continue in a new form.',
+    storageRequired: 'This browser could not store the send record, so nothing was sent. Keep this page open, allow session storage, or call the pharmacy.',
+  },
+  vi: {
+    pendingTitle: 'Đang kiểm tra việc gửi của bạn',
+    pendingNote: 'Chưa xác nhận được việc nhận. Không gửi lại và không sửa câu trả lời: hãy kiểm tra trước.',
+    pendingChecking: 'Đang kiểm tra với nhà thuốc…', pendingRetry: 'Kiểm tra lại',
+    pendingErrored: 'Mất kết nối. Câu trả lời được giữ lại; hãy kiểm tra lại trước khi bắt đầu lại.',
+    pendingUnknown: 'Không thể xác nhận việc nhận. Hãy liên hệ nhà thuốc trước khi gửi yêu cầu mới.',
+    pendingSubmitted: 'Đã có yêu cầu được ghi cho biểu mẫu này. Không gửi lại: hãy liên hệ nhà thuốc.',
+    pendingExpired: 'Nhà thuốc chưa nhận được lần gửi này (đã kiểm tra). Câu trả lời được giữ lại; bạn có thể tiếp tục với biểu mẫu mới.',
+    storageRequired: 'Trình duyệt không thể lưu bản ghi gửi, nên chưa có gì được gửi. Giữ trang này mở, cho phép lưu phiên, hoặc gọi nhà thuốc.',
+  },
+  es: {
+    pendingTitle: 'Verificando su envío',
+    pendingNote: 'La recepción aún no está confirmada. No reenvíe ni modifique sus respuestas: verifique primero.',
+    pendingChecking: 'Verificando la recepción con la farmacia…', pendingRetry: 'Verificar de nuevo',
+    pendingErrored: 'Conexión interrumpida. Sus respuestas se conservan; verifique de nuevo antes de empezar otra vez.',
+    pendingUnknown: 'No se pudo confirmar la recepción. Comuníquese con la farmacia antes de una nueva solicitud.',
+    pendingSubmitted: 'Ya se registró una solicitud para este formulario. No envíe nada: comuníquese con la farmacia.',
+    pendingExpired: 'La farmacia no recibió este envío (verificado). Sus respuestas se conservan; puede continuar en un formulario nuevo.',
+    storageRequired: 'El navegador no pudo guardar el registro del envío, así que no se envió nada. Mantenga esta página abierta, permita el almacenamiento de sesión o llame a la farmacia.',
+  },
+  el: {
+    pendingTitle: 'Έλεγχος της αποστολής σας',
+    pendingNote: 'Η παραλαβή δεν έχει επιβεβαιωθεί. Μην ξαναστείλετε και μην αλλάξετε τις απαντήσεις: ελέγξτε πρώτα.',
+    pendingChecking: 'Έλεγχος παραλαβής με το φαρμακείο…', pendingRetry: 'Έλεγχος ξανά',
+    pendingErrored: 'Η σύνδεση διακόπηκε. Οι απαντήσεις διατηρούνται· ελέγξτε ξανά πριν ξεκινήσετε από την αρχή.',
+    pendingUnknown: 'Η παραλαβή δεν επιβεβαιώθηκε. Επικοινωνήστε με το φαρμακείο πριν από νέο αίτημα.',
+    pendingSubmitted: 'Έχει ήδη καταχωριστεί αίτημα για αυτή τη φόρμα. Μην στείλετε τίποτα: επικοινωνήστε με το φαρμακείο.',
+    pendingExpired: 'Το φαρμακείο δεν παρέλαβε αυτή την αποστολή (ελέγχθηκε). Οι απαντήσεις διατηρούνται· μπορείτε να συνεχίσετε σε νέα φόρμα.',
+    storageRequired: 'Το πρόγραμμα περιήγησης δεν μπόρεσε να αποθηκεύσει το αρχείο αποστολής, οπότε δεν στάλθηκε τίποτα. Κρατήστε τη σελίδα ανοιχτή, επιτρέψτε την αποθήκευση συνεδρίας ή καλέστε το φαρμακείο.',
+  },
+  it: {
+    pendingTitle: 'Verifica del tuo invio',
+    pendingNote: 'La ricezione non è ancora confermata. Non reinviare e non modificare le risposte: verifica prima.',
+    pendingChecking: 'Verifica della ricezione con la farmacia…', pendingRetry: 'Verifica di nuovo',
+    pendingErrored: 'Connessione interrotta. Le risposte sono conservate; verifica di nuovo prima di ricominciare.',
+    pendingUnknown: 'Non è stato possibile confermare la ricezione. Contatta la farmacia prima di una nuova richiesta.',
+    pendingSubmitted: 'Una richiesta è già stata registrata per questo modulo. Non inviare nulla: contatta la farmacia.',
+    pendingExpired: 'La farmacia non ha ricevuto questo invio (verificato). Le risposte sono conservate; puoi continuare in un nuovo modulo.',
+    storageRequired: 'Il browser non ha potuto salvare la registrazione dell’invio, quindi non è stato inviato nulla. Tieni aperta questa pagina, consenti l’archiviazione di sessione o chiama la farmacia.',
+  },
+  'zh-Hans': {
+    pendingTitle: '正在核对您的发送',
+    pendingNote: '尚未确认已收到。请勿重发或修改回答：请先核对。',
+    pendingChecking: '正在向药房核对接收情况…', pendingRetry: '再次核对',
+    pendingErrored: '连接中断。您的回答已保留；请先再次核对再重新开始。',
+    pendingUnknown: '无法确认是否已收到。提出新请求前请先联系药房。',
+    pendingSubmitted: '此表格已记录过一项请求。请勿再次发送：请联系药房。',
+    pendingExpired: '药房未收到此次发送（已核实）。您的回答已保留；可在新表格中继续。',
+    storageRequired: '浏览器无法保存发送记录，因此没有发送任何内容。请保持此页面打开、允许会话存储，或致电药房。',
+  },
+  'zh-Hant': {
+    pendingTitle: '正在核對您的傳送',
+    pendingNote: '尚未確認已收到。請勿重傳或修改回答：請先核對。',
+    pendingChecking: '正在向藥局核對接收情況…', pendingRetry: '再次核對',
+    pendingErrored: '連線中斷。您的回答已保留；請先再次核對再重新開始。',
+    pendingUnknown: '無法確認是否已收到。提出新請求前請先聯絡藥局。',
+    pendingSubmitted: '此表格已記錄過一項請求。請勿再次傳送：請聯絡藥局。',
+    pendingExpired: '藥局未收到此次傳送（已核實）。您的回答已保留；可在新表格中繼續。',
+    storageRequired: '瀏覽器無法儲存傳送記錄，因此沒有傳送任何內容。請保持此頁面開啟、允許工作階段儲存，或致電藥局。',
+  },
+};
+for (const [locale, copy] of Object.entries(PENDING)) Object.assign(STATIC[locale], copy);
+
 const state = {
   locale: 'fr',
   copy: STATIC.fr,
@@ -221,6 +345,13 @@ const state = {
   memoryVerifications: new Map(),
   verification: null,
   synthetic: false,
+  casePharmacyId: null,
+  selectionGeneration: 0,
+  creating: false,
+  selectionBlocked: false,
+  pendingSubmit: null,
+  reconciling: false,
+  restarting: false,
   controls: {},
   priorFile: null,
   stage: 0,
@@ -271,6 +402,7 @@ function setLocale(locale, { persist = true } = {}) {
     node.textContent = t(node.dataset.i18n);
   }
   if (state.definition) renderFormLabels();
+  if (state.definition) renderRecipient();
 }
 
 function showLive(message) {
@@ -288,7 +420,7 @@ function showError(node, message) {
 }
 
 function view(name) {
-  for (const id of ['lookup', 'confirm', 'prior', 'form', 'receipt', 'tracking']) {
+  for (const id of ['lookup', 'confirm', 'prior', 'form', 'receipt', 'tracking', 'pending']) {
     $(`view-${id}`).hidden = id !== name;
   }
   // One notice at the public entry only; it is not repeated while filling or tracking.
@@ -310,6 +442,11 @@ function errorCode(error) {
 
 async function relayCall(pharmacy, operation, payload) {
   if (!PUBLIC_OPERATIONS.has(operation)) throw { code: 'operation-refused' };
+  // Single pre-send anchor gate for every public operation: a stronger local independent pin is checked
+  // against the exact key this envelope would use, before sealing or any request. Selection-time checks
+  // are not enough: the pin can be established or changed while a form, a retry or a pending replay is
+  // waiting.
+  if (independentPinConflict(pharmacy)) throw { code: 'key-anchor-conflict' };
   const requestId = randomId('req_');
   const sealed = await sealRequest({
     pharmacyId: pharmacy.id,
@@ -363,13 +500,21 @@ function fingerprint(keyId) {
   return keyId.toUpperCase().match(/.{1,4}/g)?.join(' ') ?? keyId;
 }
 
-function pinKey(pharmacy, mode = 'verified') {
+// A pin records how a key was established. Public self-start now trusts the platform directory for the
+// pharmacy-key association, so its record says so; it is not independent verification. A stronger
+// record (an out-of-band code) is never overwritten by a weaker one. Records written before version 2
+// carry no provenance: they are warning-only and are never treated as verification.
+const PIN_VERSION = 2;
+function pinKey(pharmacy, provenance = 'directory') {
+  const existing = readPin(pharmacy.id);
+  if (existing?.provenance === 'independent' && provenance !== 'independent') return existing;
   const record = {
-    keyId: pharmacy.key.keyId, pharmacyId: pharmacy.id, mode,
+    v: PIN_VERSION, keyId: pharmacy.key.keyId, pharmacyId: pharmacy.id, provenance,
     pinnedAt: new Date().toISOString(),
   };
   state.memoryPins.set(pharmacy.id, record);
   storageSet(`${PIN_PREFIX}${pharmacy.id}`, JSON.stringify(record));
+  return record;
 }
 
 function readPin(pharmacyId) {
@@ -378,6 +523,15 @@ function readPin(pharmacyId) {
     try { return JSON.parse(raw); } catch { return null; }
   }
   return state.memoryPins.get(pharmacyId) ?? null;
+}
+
+// The strongest local anchor for this pharmacy. An independent v2 pin was established outside the
+// platform, so a directory key that differs is never used: not at selection, not for a cached token and
+// not at case creation, restart, save or submit. Legacy pins without provenance stay warning-only.
+function independentPinConflict(pharmacy) {
+  if (!pharmacy?.key?.keyId) return false;
+  const pin = readPin(pharmacy.id);
+  return Boolean(pin?.v === PIN_VERSION && pin.provenance === 'independent' && pin.keyId !== pharmacy.key.keyId);
 }
 
 function renderPharmacy(pharmacies) {
@@ -419,36 +573,72 @@ function saveVerification(pharmacy, token, expiresAt) {
   sessionSet(`${VERIFY_PREFIX}${pharmacy.id}`, JSON.stringify(record));
 }
 
-// Fail closed: a form is created only after the pharmacy connector checked the full fingerprint the
-// patient obtained out of band (the pharmacy reads it from its local connector), or after the explicit
-// synthetic test flag agreed by relay and connector. A checkbox or a code copied from this page is not
-// verification and is not treated as one.
+// Every selection change invalidates work that is still in flight: a delayed key response, prior gate
+// or case creation must never attach to the selection the user is looking at now.
+function invalidateSelection() {
+  state.selectionGeneration += 1;
+  return state.selectionGeneration;
+}
+
+// The page enforces only that the directory label equals the fingerprint of the JWK it encrypts to,
+// then obtains the connector's short-lived token with that public value. This relies on the platform
+// directory for the pharmacy-key association; it is not independent verification, and a malicious or
+// compromised origin could substitute a coherent key. Staff sign-in, case-bound invitations, verified
+// prior pins and key-bound tracking links keep their stronger anchors.
 async function selectPharmacy(pharmacy) {
+  const generation = invalidateSelection();
   const box = $('fingerprint');
   box.replaceChildren();
   box.hidden = false;
-  $('key-error').hidden = true;
+  showError($('key-error'), '');
   state.pharmacy = null;
   state.verification = null;
   state.priorFile = null;
   state.priorAcknowledged = false;
-  // The key label from the directory is untrusted; the identity is the fingerprint derived from the
-  // JWK this page would encrypt to.
+  state.casePharmacyId = null;
+  // A selection change discards the previous case UI state; a delayed save response is ignored by its
+  // generation check and can never mutate this selection.
+  clearTimeout(state.saveTimer);
+  state.capability = null;
+  state.definition = null;
+  state.answers = {};
+  state.privateAnswers = {};
+  state.revision = 0;
+  state.dirty = false;
+  state.submissionId = null;
+  state.stage = 0;
+  // The directory label is checked against the JWK this page would encrypt to. This catches an
+  // incoherent directory, not a coherent substitution.
   let actual;
   try {
     actual = await actualKeyId(pharmacy.key);
   } catch {
     actual = null;
   }
+  if (generation !== state.selectionGeneration) return;
   if (!actual || normalizeKeyId(pharmacy.key.keyId) !== actual) {
     showError($('key-error'), t('keyMismatch'));
     return;
   }
+  const pin = readPin(pharmacy.id);
+  // A v2 independent pin is a key this device verified through an independent channel. If the directory
+  // now advertises a different key, the approved directory-trust path must not silently override it: the
+  // selection is left uninstalled (no continue button target, no cached token, no later case) and the
+  // patient is told to contact the pharmacy.
+  if (pin?.v === PIN_VERSION && pin.provenance === 'independent' && pin.keyId !== actual) {
+    state.selectionBlocked = true;
+    state.pharmacy = null;
+    state.verification = null;
+    state.priorFile = null;
+    state.priorAcknowledged = false;
+    showError($('key-error'), `${pharmacy.name} · ${t('keyChangedVerified')}`);
+    return;
+  }
+  state.selectionBlocked = false;
   state.pharmacy = { ...pharmacy, key: { ...pharmacy.key, keyId: actual } };
   for (const item of document.querySelectorAll('#pharmacy-list li')) item.classList.remove('selected');
   const index = state.choices.indexOf(pharmacy);
   document.querySelectorAll('#pharmacy-list li')[index]?.classList.add('selected');
-  const pin = readPin(pharmacy.id);
   const changed = Boolean(pin && pin.keyId !== actual);
   const verification = readVerification(state.pharmacy);
   box.classList.toggle('conflict', changed);
@@ -462,41 +652,25 @@ async function selectPharmacy(pharmacy) {
 
   const note = document.createElement('p');
   note.className = 'note';
-  note.textContent = changed ? t('keyChangedVerified') : t('keyVerifyNote');
+  note.textContent = t('keyVerifyNote');
   box.append(note);
 
-  if (verification) {
-    state.verification = verification;
-    pinKey(state.pharmacy);
-    const ok = document.createElement('p');
-    ok.className = 'ok';
-    ok.textContent = t('keyVerifiedOk');
-    box.append(ok);
-    showPrior();
-    return;
+  const call = document.createElement('a');
+  call.href = `tel:${String(pharmacy.phone).replace(/[^0-9+]/g, '')}`;
+  call.textContent = t('callPharmacy');
+  box.append(call);
+
+  if (changed) {
+    // A rotation or mismatch is stated, never swallowed. A stronger prior pin is not overwritten.
+    const rotated = document.createElement('p');
+    rotated.className = 'note';
+    rotated.id = 'key-changed';
+    rotated.textContent = t('keyChangedVerified');
+    box.append(rotated);
   }
 
-  const label = document.createElement('label');
-  label.htmlFor = 'key-code';
-  label.textContent = t('keyInputLabel');
-  const input = document.createElement('input');
-  input.id = 'key-code';
-  input.type = 'text';
-  input.autocomplete = 'off';
-  input.spellcheck = false;
-  input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') { event.preventDefault(); void verifyKey(); }
-  });
-  const verify = document.createElement('button');
-  verify.type = 'button';
-  verify.id = 'key-verify';
-  verify.className = 'secondary';
-  verify.textContent = t('keyVerifyButton');
-  verify.addEventListener('click', () => { void verifyKey(); });
-  box.append(label, input, verify);
-
-  // The fingerprint this page would use is available for comparison with what the pharmacy reads,
-  // but it is not presented as proof and no acknowledgement is accepted in its place.
+  // The fingerprint is public; it is shown for an optional comparison with the pharmacy, not as proof
+  // and not as an acknowledgement gate.
   const details = document.createElement('details');
   const summary = document.createElement('summary');
   summary.textContent = t('keyCompareSummary');
@@ -524,36 +698,44 @@ async function selectPharmacy(pharmacy) {
     box.classList.add('synthetic');
     box.append(syntheticLabel, syntheticNote);
   }
-}
 
-async function verifyKey() {
-  const pharmacy = state.pharmacy;
-  if (!pharmacy) return;
-  const button = $('key-verify');
-  const code = $('key-code')?.value ?? '';
-  showError($('key-error'), '');
-  // Compare locally with the fingerprint derived from the actual JWK before sending the code anywhere;
-  // a substituted-key relay must not receive it at all. The connector check is defense in depth.
-  if (normalizeKeyId(code) !== pharmacy.key.keyId) {
-    showError($('key-error'), t('keyInvalid'));
-    $('key-code')?.focus();
+  if (verification) {
+    state.verification = verification;
+    pinKey(state.pharmacy, 'directory');
+    showPrior();
     return;
   }
-  setBusy(button, true, STATIC[state.locale]?.lookingUp ?? '…', t('keyVerifyButton'));
+  await requestDirectoryKey(state.pharmacy, generation);
+}
+
+// The connector still requires its short-lived token; the page submits the directory fingerprint
+// through the existing intake.verifyKey operation. That token is a protocol gate, not proof that the
+// pharmacy key was independently authenticated or that anyone called the pharmacy.
+async function requestDirectoryKey(pharmacy = state.pharmacy, generation = state.selectionGeneration) {
+  if (!pharmacy) return false;
+  document.getElementById('key-retry')?.remove?.();
+  showError($('key-error'), t('keyLoading'));
   try {
-    const result = await relayCall(pharmacy, 'intake.verifyKey', { code });
-    if (!result?.ok) {
-      showError($('key-error'), result?.code === 'rate-limited' ? t('busy') : t('keyInvalid'));
-      return;
-    }
+    const result = await relayCall(pharmacy, 'intake.verifyKey', { code: pharmacy.key.keyId });
+    if (generation !== state.selectionGeneration || state.pharmacy?.id !== pharmacy.id) return false;
+    if (!result?.ok) throw { code: result?.code || 'key-verification-failed' };
     saveVerification(pharmacy, result.keyVerification, result.expiresAt);
     state.verification = readVerification(pharmacy);
-    pinKey(pharmacy);
+    pinKey(pharmacy, 'directory');
+    showError($('key-error'), '');
     showPrior();
+    return true;
   } catch (error) {
+    if (generation !== state.selectionGeneration) return false;
     showError($('key-error'), errorCode(error) === 'rate-limited' ? t('busy') : t('offline'));
-  } finally {
-    setBusy(button, false, null, t('keyVerifyButton'));
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.id = 'key-retry';
+    retry.className = 'secondary';
+    retry.textContent = t('retry');
+    retry.addEventListener('click', () => { void requestDirectoryKey(pharmacy, generation); });
+    $('fingerprint').append(retry);
+    return false;
   }
 }
 
@@ -580,6 +762,7 @@ async function loadClientConfig() {
 
 async function lookup(event) {
   event?.preventDefault?.();
+  invalidateSelection();
   const button = $('lookup-submit');
   const query = $('search').value.trim();
   showError($('lookup-error'), '');
@@ -638,24 +821,47 @@ function priorContinue() {
 
 async function startCase() {
   if (!state.pharmacy) {
-    showError($('key-error'), t('noMatch'));
+    showError($('key-error'), state.selectionBlocked ? t('keyChangedVerified') : t('noMatch'));
     return;
   }
-  const verification = readVerification(state.pharmacy);
+  // The strongest local anchor is re-checked at every sensitive boundary, so a cached directory token
+  // cannot be used to create a case after a conflicting independent pin is known.
+  if (state.selectionBlocked || independentPinConflict(state.pharmacy)) {
+    state.selectionBlocked = true;
+    state.capability = null;
+    state.casePharmacyId = null;
+    showError($('key-error'), t('keyChangedVerified'));
+    return;
+  }
+  // Every entry path (including Back from the prior view then Continue) goes through the gate.
+  if (!['yes', 'no', 'unsure'].includes(state.priorFile ?? '')) {
+    showPrior();
+    return;
+  }
+  if ((state.priorFile === 'no' || state.priorFile === 'unsure') && !state.priorAcknowledged) {
+    showPrior();
+    return;
+  }
+  if (state.creating) return;
+  const pharmacy = state.pharmacy;
+  const generation = state.selectionGeneration;
+  const verification = readVerification(pharmacy);
   state.verification = verification;
   const synthetic = $('key-synthetic')?.checked === true;
   if (!verification && !synthetic) {
     showError($('key-error'), t('keyRequired'));
-    ($('key-code') ?? $('key-synthetic'))?.focus();
+    $('confirm-submit')?.focus();
     return;
   }
   const button = $('confirm-submit');
+  state.creating = true;
   setBusy(button, true, STATIC[state.locale]?.lookingUp ?? '…');
   try {
-    const result = await relayCall(state.pharmacy, 'intake.create', {
+    const result = await relayCall(pharmacy, 'intake.create', {
       locale: state.locale,
       ...(verification ? { keyVerification: verification.token } : {}),
     });
+    if (generation !== state.selectionGeneration || state.pharmacy?.id !== pharmacy.id) return;
     if (!result?.ok) {
       if (result?.code === 'key-verification-required') {
         showError($('key-error'), t('keyRequired'));
@@ -663,10 +869,11 @@ async function startCase() {
       }
       throw { code: result?.code || 'error' };
     }
-    pinKey(state.pharmacy, synthetic && !verification ? 'synthetic' : 'verified');
+    pinKey(pharmacy, synthetic && !verification ? 'synthetic' : 'directory');
     state.definition = result.definition;
     state.copyOverride = null;
     state.capability = result.capability;
+    state.casePharmacyId = pharmacy.id;
     state.revision = 0;
     state.answers = {};
     state.privateAnswers = state.priorFile ? { priorFile: state.priorFile } : {};
@@ -684,9 +891,11 @@ async function startCase() {
     showLive(result.syntheticUnverified === true ? t('keySyntheticLabel') : '');
     $('intake-form').querySelector('input, select, textarea')?.focus();
   } catch (error) {
+    if (generation !== state.selectionGeneration) return;
     const code = errorCode(error);
     showError($('key-error'), code === 'pharmacy-busy' ? t('busy') : t('offline'));
   } finally {
+    state.creating = false;
     setBusy(button, false, null, t('confirmPharmacy'));
   }
 }
@@ -815,6 +1024,30 @@ function stageSummary() {
   }
 }
 
+function submitLabel() {
+  const name = state.pharmacy?.name ?? '';
+  return name ? t('sendTo').replace('{pharmacy}', name) : t('submit');
+}
+
+// The final review names the exact recipient (name, address, phone) and labels the send action with it.
+// Re-selecting a pharmacy creates a new case and re-renders this block, so a stale recipient cannot be
+// carried into a send.
+function renderRecipient() {
+  const node = $('review-recipient');
+  if (!node) return;
+  node.replaceChildren();
+  if (!state.pharmacy) return;
+  const pharmacy = state.pharmacy;
+  const strong = document.createElement('strong');
+  strong.textContent = pharmacy.name;
+  const address = [pharmacy.address, [pharmacy.city, pharmacy.postalCode].filter(Boolean).join(' ')]
+    .filter(Boolean).join(', ');
+  const phone = pharmacy.phone ? formatPhone(pharmacy.phone) : '';
+  const line = [address, phone].filter(Boolean).join(' · ');
+  node.append(strong, document.createTextNode(line ? ` — ${line}` : ''));
+  $('submit').textContent = submitLabel();
+}
+
 function renderStage() {
   const last = ALL_STAGES - 1;
   state.stage = Math.max(0, Math.min(Number(state.stage) || 0, last));
@@ -837,7 +1070,7 @@ function renderStage() {
   $('stage-next').hidden = state.stage === last;
   $('save').hidden = state.stage === last;
   $('submit').hidden = state.stage !== last;
-  if (state.stage === last) stageSummary();
+  if (state.stage === last) { stageSummary(); renderRecipient(); }
   ($(state.stage === last ? 'stage-review-title' : `stage-${state.stage}-title`))?.focus?.();
 }
 
@@ -914,7 +1147,14 @@ function scheduleSave() {
 }
 
 async function save({ silent = false } = {}) {
+  // While an exact submission is pending reconciliation this case is no longer an editable draft: an
+  // autosave must never overwrite it or turn an ambiguous commit into a misleading "expired" draft.
+  if (state.pendingSubmit) return null;
   if (!state.capability || !state.pharmacy) return null;
+  if (independentPinConflict(state.pharmacy)) {
+    showError($('key-error'), t('keyChangedVerified'));
+    return null;
+  }
   if (state.saving) {
     state.queued = true;
     return state.savingPromise;
@@ -922,8 +1162,11 @@ async function save({ silent = false } = {}) {
   state.saving = true;
   state.queued = false;
   if (!silent) showLive(t('saving'));
+  const capability = state.capability;
+  const pharmacy = state.pharmacy;
+  const generation = state.selectionGeneration;
   const payload = {
-    capability: state.capability,
+    capability,
     revision: state.revision,
     publicAnswers: state.answers,
     privateAnswers: state.privateAnswers,
@@ -931,7 +1174,9 @@ async function save({ silent = false } = {}) {
   };
   state.savingPromise = (async () => {
     try {
-      const result = await relayCall(state.pharmacy, 'intake.save', payload);
+      const result = await relayCall(pharmacy, 'intake.save', payload);
+      // A response for a case that is no longer open must not mutate the current form.
+      if (generation !== state.selectionGeneration || state.capability !== capability) return null;
       if (!result?.ok) throw { code: result?.code || 'save-failed' };
       state.revision = result.revision;
       state.dirty = false;
@@ -939,6 +1184,9 @@ async function save({ silent = false } = {}) {
       $('conflict').hidden = true;
       return result;
     } catch (error) {
+      // A late response for a case that is no longer the current one must not mark the replacement
+      // expired, show a conflict or change any status.
+      if (generation !== state.selectionGeneration || state.capability !== capability || state.pendingSubmit) return null;
       if (errorCode(error) === 'revision-conflict') {
         $('conflict').hidden = false;
         $('conflict-title').textContent = t('conflict');
@@ -956,7 +1204,7 @@ async function save({ silent = false } = {}) {
       return null;
     } finally {
       state.saving = false;
-      if (state.queued) {
+      if (state.queued && !state.pendingSubmit) {
         state.queued = false;
         save({ silent: true });
       }
@@ -965,7 +1213,134 @@ async function save({ silent = false } = {}) {
   return state.savingPromise;
 }
 
+// ---- exact submission reconciliation ----
+// A submission is durably identified before it is transmitted. If the response is lost, the same
+// submission id and payload are replayed: the connector reconciles it to at most one clinical case.
+// Until that outcome is authoritative the page must not autosave, rewrite the case or create another.
+function readPendingSubmit() {
+  const raw = sessionGet(PENDING_KEY);
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw);
+    return value?.submissionId && value?.capability && value?.pharmacy?.key ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearPendingSubmit() {
+  state.pendingSubmit = null;
+  sessionDelete(PENDING_KEY);
+}
+
+// The exact pending submission must survive a reload/reopen before a final, sensitive submission is
+// transmitted. A blocked/quota/disabled session storage would make a lost response look like an unsent
+// draft, so the write is verified by reading it back and the send is refused without it. No clinical
+// payload is written to localStorage and nothing is stored server-side as a fallback.
+function persistPendingSubmit(pending) {
+  const value = JSON.stringify(pending);
+  try {
+    sessionStorage.setItem(PENDING_KEY, value);
+    if (sessionStorage.getItem(PENDING_KEY) !== value) return false;
+  } catch {
+    return false;
+  }
+  state.pendingSubmit = pending;
+  return true;
+}
+
+// Keep the reviewed answers in the page before a proven-unsent pending record is cleared, so the offered
+// "new form with my answers" actually preserves them (after a reload they live only in the record).
+function adoptPendingAnswers(pending) {
+  if (!pending) return;
+  state.answers = { ...(pending.publicAnswers ?? {}) };
+  state.privateAnswers = { ...(pending.privateAnswers ?? {}) };
+  state.priorFile = state.privateAnswers.priorFile ?? null;
+}
+
+function showPending(message = '', { retryable = true, restartable = false } = {}) {
+  view('pending');
+  const pending = state.pendingSubmit;
+  const pharmacy = state.pharmacy ?? pending?.pharmacy ?? null;
+  $('pending-title').textContent = t('pendingTitle');
+  $('pending-message').textContent = message || t('pendingNote');
+  $('pending-retry').hidden = !retryable;
+  $('pending-retry').textContent = t('pendingRetry');
+  $('pending-restart').hidden = !restartable;
+  $('pending-restart').textContent = t('expiredRestart');
+  showError($('pending-error'), '');
+  const contact = $('pending-pharmacy');
+  contact.replaceChildren();
+  if (pharmacy) {
+    const label = document.createElement('span');
+    label.textContent = `${pharmacy.name} · `;
+    const call = document.createElement('a');
+    call.href = `tel:${String(pharmacy.phone).replace(/[^0-9+]/g, '')}`;
+    call.textContent = formatPhone(pharmacy.phone);
+    contact.append(label, call);
+  }
+}
+
+// Replay exactly the pending capability/payload/submission id. Success is the only authoritative
+// receipt; `already-submitted` or `submission-conflict` is a terminal ambiguity that only the pharmacy
+// can resolve, and a network failure stays retryable.
+async function reconcilePending() {
+  const pending = state.pendingSubmit ?? readPendingSubmit();
+  if (!pending || state.reconciling) return;
+  state.pendingSubmit = pending;
+  state.reconciling = true;
+  const pharmacy = pending.pharmacy;
+  showPending(t('pendingChecking'), { retryable: false });
+  try {
+    const result = await relayCall(pharmacy, 'intake.submit', {
+      capability: pending.capability,
+      revision: pending.revision,
+      publicAnswers: pending.publicAnswers,
+      privateAnswers: pending.privateAnswers,
+      submissionId: pending.submissionId,
+      consent: true,
+    });
+    if (result?.ok) {
+      clearPendingSubmit();
+      state.pharmacy = pharmacy;
+      state.capability = null;
+      state.submissionId = null;
+      state.dirty = false;
+      state.expired = false;
+      showReceipt(result);
+      return;
+    }
+    const code = result?.code;
+    if (code === 'already-submitted' || code === 'submission-conflict') {
+      showPending(t('pendingSubmitted'), { retryable: false });
+      return;
+    }
+    if (code === 'intake-unsent') {
+      // Authoritative "not received": the connector proved the originating case is closed (revoked or
+      // expired) and neither ledger has this operation, so it can never commit and a new form is safe.
+      adoptPendingAnswers(pending);
+      clearPendingSubmit();
+      showPending(t('pendingExpired'), { retryable: false, restartable: true });
+      return;
+    }
+    // Everything else (expired, invalid, revoked, reconcile-required, unavailable, unknown) may follow a
+    // successful commit: keep the exact operation and retry; never replace it automatically.
+    showPending(t('pendingUnknown'), { retryable: true });
+  } catch {
+    // Retrying is idempotent (same submission id), so an unclassified transport or relay failure stays
+    // retryable; it can never create a second case.
+    showPending(t('pendingErrored'), { retryable: true });
+  } finally {
+    state.reconciling = false;
+  }
+}
+
 function markExpired(code) {
+  if (state.pendingSubmit) {
+    // An unconfirmed submission is not an ordinary expired draft.
+    showPending(t('pendingUnknown'), { retryable: true });
+    return;
+  }
   state.expired = true;
   const message = code === 'intake-revoked' ? t('revoked') : t('expired');
   showLive(message);
@@ -984,27 +1359,79 @@ function markExpired(code) {
 }
 
 async function restartWithAnswers() {
-  if (!state.pharmacy) return;
-  const retained = { answers: { ...state.answers }, private: { ...state.privateAnswers } };
+  // Single-flight: a second click while the replacement is being created must not create a second case.
+  if (state.restarting) return;
+  if (state.pendingSubmit) {
+    showPending(t('pendingUnknown'), { retryable: true });
+    return;
+  }
+  const pharmacy = state.pharmacy;
+  if (!pharmacy) return;
+  if (independentPinConflict(pharmacy)) {
+    showError($('key-error'), t('keyChangedVerified'));
+    return;
+  }
+  const generation = state.selectionGeneration;
+  const retained = {
+    answers: { ...state.answers },
+    private: { ...state.privateAnswers },
+    priorFile: state.priorFile,
+    priorAcknowledged: state.priorAcknowledged,
+  };
+  // The old capability/submission/confirmation are stale: never reuse them for a new case. The answers
+  // stay in the page so a failure loses nothing the patient typed.
+  state.capability = null;
+  state.submissionId = null;
+  state.submitting = false;
+  state.restarting = true;
   try {
-    const result = await relayCall(state.pharmacy, 'intake.create', { locale: state.locale });
-    if (!result?.ok) throw { code: result?.code };
+    // Reacquire the connector token through the established directory-trust path; the expired create
+    // must not be retried unverified, and an obsolete token cannot be sent to a different key.
+    let verification = readVerification(pharmacy);
+    if (!verification) {
+      const key = await relayCall(pharmacy, 'intake.verifyKey', { code: pharmacy.key.keyId });
+      if (generation !== state.selectionGeneration || state.pharmacy?.id !== pharmacy.id) return;
+      if (!key?.ok) throw { code: key?.code || 'key-verification-required' };
+      saveVerification(pharmacy, key.keyVerification, key.expiresAt);
+      pinKey(pharmacy, 'directory');
+      verification = readVerification(pharmacy);
+    }
+    if (!verification) throw { code: 'key-verification-required' };
+    const result = await relayCall(pharmacy, 'intake.create', {
+      locale: state.locale, keyVerification: verification.token,
+    });
+    if (generation !== state.selectionGeneration || state.pharmacy?.id !== pharmacy.id) return;
+    if (!result?.ok) throw { code: result?.code || 'error' };
     state.definition = result.definition;
     state.copyOverride = null;
     state.capability = result.capability;
+    state.casePharmacyId = pharmacy.id;
     state.revision = 0;
     state.answers = retained.answers;
     state.privateAnswers = retained.private;
+    state.priorFile = retained.priorFile;
+    state.priorAcknowledged = retained.priorAcknowledged;
     state.expired = false;
     state.copy = result.definition.copy;
+    setLocale(state.locale, { persist: false });
     buildForm();
     state.dirty = true;
     await save({ silent: true });
-    showLive('');
-    $('form-error').hidden = true;
+    if (generation !== state.selectionGeneration || state.capability !== result.capability) return;
+    // The patient must review the recipient and answers again before the new case can be sent.
+    state.stage = ALL_STAGES - 1;
+    renderStage();
     view('form');
-  } catch {
-    showLive(t('offline'));
+    showLive(t('reviewAgain'));
+    $('form-error').hidden = true;
+  } catch (error) {
+    if (generation !== state.selectionGeneration || state.pharmacy?.id !== pharmacy.id) return;
+    // Keep the draft and the honest recovery path: the answers are still in the page.
+    state.answers = retained.answers;
+    state.privateAnswers = retained.private;
+    showLive(errorCode(error) === 'rate-limited' || errorCode(error) === 'pharmacy-busy' ? t('busy') : t('offline'));
+  } finally {
+    state.restarting = false;
   }
 }
 
@@ -1042,37 +1469,107 @@ function validateForm() {
   return !firstInvalid;
 }
 
+// Editing and navigation are disabled while an exact reviewed payload is being transmitted. The frozen
+// snapshot is the authority; disabling the DOM is only a courtesy, never the security boundary.
+function setFormLocked(locked) {
+  const form = $('intake-form');
+  form?.setAttribute?.('aria-busy', locked ? 'true' : 'false');
+  for (const node of form?.querySelectorAll?.('input, select, textarea, button') ?? []) {
+    node.disabled = locked;
+  }
+}
+
 async function submit() {
   if (state.submitting) return;
+  if (state.pendingSubmit) {
+    showPending(t('pendingNote'));
+    return;
+  }
   if (state.expired) return;
+  if (state.pharmacy && (state.selectionBlocked || independentPinConflict(state.pharmacy))) {
+    state.selectionBlocked = true;
+    state.capability = null;
+    state.casePharmacyId = null;
+    showError($('key-error'), t('keyChangedVerified'));
+    return;
+  }
+  if (!state.casePharmacyId || state.pharmacy?.id !== state.casePharmacyId) {
+    // The case belongs to the pharmacy it was created with. A changed selection cannot reuse it.
+    showError($('form-error'), t('recipientChanged'));
+    state.stage = ALL_STAGES - 1;
+    renderStage();
+    return;
+  }
+  const pharmacy = state.pharmacy;
+  const capability = state.capability;
+  const generation = state.selectionGeneration;
   if (!validateForm()) return;
+  // Freeze the exact reviewed payload and its recipient/case binding. Later edits, navigation or a
+  // changed selection can never alter what is transmitted.
+  const snapshot = {
+    pharmacyId: pharmacy.id,
+    pharmacy: { ...pharmacy, key: { ...pharmacy.key } },
+    capability,
+    submissionId: state.submissionId ??= randomId('sub_'),
+    revision: state.revision,
+    publicAnswers: { ...state.answers },
+    privateAnswers: { ...state.privateAnswers },
+    frozenAt: new Date().toISOString(),
+  };
   state.submitting = true;
-  const submissionId = state.submissionId ??= randomId('sub_');
   const button = $('submit');
   setBusy(button, true, t('submitting'));
   clearTimeout(state.saveTimer);
-  // A queued autosave can still be in flight; wait for the queue to drain so the submission binds the
-  // revision the connector actually holds instead of a stale one.
-  while (state.saving) await state.savingPromise;
-  await save({ silent: true });
-  while (state.saving) await state.savingPromise;
+  setFormLocked(true);
+  let pendingStored = false;
   try {
-    const result = await relayCall(state.pharmacy, 'intake.submit', {
-      capability: state.capability,
-      revision: state.revision,
-      publicAnswers: state.answers,
-      privateAnswers: state.privateAnswers,
-      submissionId,
+    // A queued autosave can still be in flight; drain it so the submission binds a revision the
+    // connector actually holds. Its content is the same reviewed content the snapshot froze.
+    while (state.saving) await state.savingPromise;
+    if (generation !== state.selectionGeneration || state.capability !== capability) return;
+    if (state.dirty) await save({ silent: true });
+    while (state.saving) await state.savingPromise;
+    // Revalidate immediately before seal/transmission: nothing stale may be sent.
+    if (generation !== state.selectionGeneration || state.capability !== capability
+      || state.pharmacy?.id !== pharmacy.id || independentPinConflict(pharmacy)) return;
+    snapshot.revision = state.revision;
+    if (!persistPendingSubmit(snapshot)) {
+      // Without a durable pending record a lost response would look like an unsent draft, so no final
+      // submission is transmitted. The reviewed answers stay on screen.
+      showError($('form-error'), t('storageRequired'));
+      return;
+    }
+    pendingStored = true;
+    const result = await relayCall(pharmacy, 'intake.submit', {
+      capability: snapshot.capability,
+      revision: snapshot.revision,
+      publicAnswers: snapshot.publicAnswers,
+      privateAnswers: snapshot.privateAnswers,
+      submissionId: snapshot.submissionId,
       consent: true,
     });
-    if (!result?.ok) throw { code: result?.code || 'submit-failed' };
-    state.capability = null;
-    state.submissionId = null;
-    showReceipt(result);
+    if (generation !== state.selectionGeneration || state.capability !== capability) return;
+    await settleSubmission(result);
   } catch (error) {
+    if (generation !== state.selectionGeneration || state.capability !== capability) return;
     const code = errorCode(error);
+    if (code === 'key-anchor-conflict') {
+      // Refused before sealing: nothing was transmitted, so the pending record is not needed.
+      if (pendingStored) clearPendingSubmit();
+      state.selectionBlocked = true;
+      state.capability = null;
+      state.casePharmacyId = null;
+      showError($('key-error'), t('keyChangedVerified'));
+      return;
+    }
+    if (pendingStored) {
+      // Any other outcome is non-authoritative: an internal error, a decode/open failure, a transport
+      // problem or an unknown code may follow a successful clinical commit. Keep the exact operation.
+      showPending(t('pendingErrored'), { retryable: true });
+      return;
+    }
     if (['intake-expired', 'intake-invalid', 'intake-revoked'].includes(code)) markExpired(code);
-    else if (code === 'revision-conflict') $('conflict').hidden = false;
+    else if (code === 'revision-conflict') view('form');
     else {
       // No silent central fallback: an unavailable pharmacy is stated, with its own contact number.
       const contact = state.definition?.pharmacy?.phone ? ` · ${formatPhone(state.definition.pharmacy.phone)}` : '';
@@ -1080,18 +1577,63 @@ async function submit() {
     }
   } finally {
     state.submitting = false;
-    setBusy(button, false, null, t('submit'));
+    setFormLocked(false);
+    setBusy(button, false, null, submitLabel());
   }
 }
 
-function trackingUrl(tracking) {
-  return `${location.origin}/intake.html#t=${state.pharmacy.id}:${tracking.token}`;
+// A final answer about the exact pending submission. Only a confirmed receipt or an authoritative "not
+// received" clears it; every other outcome keeps the pending record so a retry replays the same
+// id/payload instead of creating a second case.
+async function settleSubmission(result) {
+  const code = result?.code;
+  if (result?.ok) {
+    clearPendingSubmit();
+    state.capability = null;
+    state.submissionId = null;
+    state.dirty = false;
+    state.expired = false;
+    showReceipt(result);
+    return;
+  }
+  if (code === 'already-submitted' || code === 'submission-conflict') {
+    showPending(t('pendingSubmitted'), { retryable: false });
+    return;
+  }
+  if (code === 'intake-unsent') {
+    // Definitive: the originating case is closed and neither ledger has this operation, so nothing can
+    // commit later for it. The restart below creates a new case and a new submission id.
+    adoptPendingAnswers(state.pendingSubmit);
+    clearPendingSubmit();
+    showPending(t('pendingExpired'), { retryable: false, restartable: true });
+    return;
+  }
+  if (code === 'revision-conflict') {
+    clearPendingSubmit();
+    view('form');
+    $('conflict').hidden = false;
+    return;
+  }
+  // intake-expired/invalid/revoked, intake-reconcile-required, intake-unavailable, internal errors and
+  // anything unknown: the commit may exist, so the exact pending operation is preserved and retryable.
+  showPending(t('pendingUnknown'), { retryable: true });
 }
 
-function rememberTracking(pharmacyId, token) {
+// The tracking link carries the expected key id that the issuing intake/staff session authenticated.
+// Without it the page would have to trust whatever key the directory returns, which is exactly the
+// substitution the envelope is meant to survive.
+function trackingFragment(pharmacyId, keyId, token) {
+  return `#t=${pharmacyId}:${keyId}:${token}`;
+}
+
+function trackingUrl(tracking) {
+  return `${location.origin}/intake.html${trackingFragment(state.pharmacy.id, state.pharmacy.key.keyId, tracking.token)}`;
+}
+
+function rememberTracking(pharmacyId, keyId, token) {
   let list = [];
   try { list = JSON.parse(sessionGet(TRACKING_KEY) || '[]'); } catch { list = []; }
-  list = [{ pharmacyId, token, at: new Date().toISOString() }, ...list.filter((entry) => entry.token !== token)].slice(0, 5);
+  list = [{ pharmacyId, keyId, token, at: new Date().toISOString() }, ...list.filter((entry) => entry.token !== token)].slice(0, 5);
   sessionSet(TRACKING_KEY, JSON.stringify(list));
 }
 
@@ -1102,7 +1644,7 @@ function showReceipt(result) {
   $('receipt-title').textContent = t('submitted');
   const box = $('tracking-box');
   if (result.tracking?.token) {
-    rememberTracking(state.pharmacy.id, result.tracking.token);
+    rememberTracking(state.pharmacy.id, state.pharmacy.key.keyId, result.tracking.token);
     const url = trackingUrl(result.tracking);
     const link = $('tracking-link');
     link.href = url;
@@ -1141,9 +1683,18 @@ function takeTrackingFromHash() {
   if (!location.hash.startsWith('#t=')) return null;
   const value = decodeURIComponent(location.hash.slice(3));
   history.replaceState(null, '', `${location.pathname}${location.search}`);
-  const index = value.indexOf(':');
-  if (index <= 0) return null;
-  return { pharmacyId: value.slice(0, index), token: value.slice(index + 1) };
+  const parts = value.split(':');
+  if (parts.length === 2 && parts[0] && parts[1]) {
+    // Link from before the key binding existed. It cannot be authenticated, so it is handled
+    // explicitly instead of sending the bearer token to whatever key the directory returns.
+    return { pharmacyId: parts[0], token: parts[1], legacy: true };
+  }
+  if (parts.length !== 3) return null;
+  const [pharmacyId, keyId, token] = parts;
+  if (!pharmacyId || !token) return null;
+  const normalized = normalizeKeyId(keyId);
+  if (!/^[a-f0-9]{16,64}$/.test(normalized)) return { pharmacyId, token, legacy: true };
+  return { pharmacyId, keyId: normalized, token, legacy: false };
 }
 
 async function loadPharmacyById(id) {
@@ -1153,27 +1704,45 @@ async function loadPharmacyById(id) {
   return body.pharmacy;
 }
 
-async function openTracking({ pharmacyId, token }) {
+// The bearer tracking token is released only when the link's own key id (issued by the authenticated
+// intake or staff session) matches the fingerprint derived from the directory JWK. A coherent
+// directory-substituted key therefore receives nothing. Legacy links carry no key id and are refused
+// with recovery guidance; no key pin is written here because a tracking link is not key verification.
+async function openTracking({ pharmacyId, keyId, token } = {}) {
   view('tracking');
   $('tracking-title').textContent = t('trackingTitle');
   $('tracking-status').textContent = t('lookingUp');
   $('view-tracking').setAttribute('aria-busy', 'true');
-  sessionSet(state.trackingActiveKey, JSON.stringify({ pharmacyId, token }));
+  const expected = normalizeKeyId(keyId);
+  if (!expected || !/^[a-f0-9]{16,64}$/.test(expected)) {
+    sessionDelete(state.trackingActiveKey);
+    showError($('tracking-error'), t('trackingLinkOld'));
+    $('view-tracking').removeAttribute('aria-busy');
+    return;
+  }
+  sessionSet(state.trackingActiveKey, JSON.stringify({ pharmacyId, keyId: expected, token }));
   try {
     const pharmacy = await loadPharmacyById(pharmacyId);
     const actual = await actualKeyId(pharmacy.key);
     if (normalizeKeyId(pharmacy.key.keyId) !== actual) {
+      sessionDelete(state.trackingActiveKey);
       showError($('tracking-error'), t('keyMismatch'));
       return;
     }
-    state.pharmacy = { ...pharmacy, key: { ...pharmacy.key, keyId: actual } };
-    // A tracking link never trusts a substituted key silently.
-    const pin = readPin(pharmacyId);
-    if (pin && pin.keyId !== actual) {
-      showError($('tracking-error'), STATIC[state.locale]?.keyChanged ?? STATIC.fr.keyChanged);
+    // The link value came from the session that created or reissued this capability; the directory
+    // label is untrusted and the derived value is the identity. All three must agree before sending.
+    if (actual !== expected) {
+      sessionDelete(state.trackingActiveKey);
+      showError($('tracking-error'), t('trackingKeyMismatch'));
       return;
     }
-    pinKey(state.pharmacy);
+    // The bearer token is never released to a key that conflicts with a stronger local anchor.
+    if (independentPinConflict({ id: pharmacyId, key: { keyId: actual } })) {
+      sessionDelete(state.trackingActiveKey);
+      showError($('tracking-error'), t('keyChangedVerified'));
+      return;
+    }
+    state.pharmacy = { ...pharmacy, key: { ...pharmacy.key, keyId: actual } };
     const result = await relayCall(state.pharmacy, 'tracking.status', { token });
     if (!result?.ok) throw { code: result?.code || 'tracking-invalid' };
     renderTracking(result, token);
@@ -1270,7 +1839,9 @@ function renderTracking(result, token) {
     callback.hidden = false;
     actions.hidden = false;
     const includeTracking = $('include-tracking').checked;
-    const url = includeTracking ? `${location.origin}/intake.html#t=${state.pharmacy.id}:${token}` : null;
+    const url = includeTracking
+      ? `${location.origin}/intake.html${trackingFragment(state.pharmacy.id, state.pharmacy.key.keyId, token)}`
+      : null;
     $('ics').onclick = () => downloadIcs(result, url);
     $('gcal').href = googleCalendarUrl({
       startsAt: result.callback.startsAt, endsAt: result.callback.endsAt,
@@ -1355,7 +1926,7 @@ function init() {
   void loadClientConfig();
   $('lookup-form').addEventListener('submit', lookup);
   $('prior-continue').addEventListener('click', priorContinue);
-  $('prior-back').addEventListener('click', () => { state.priorFile = null; state.priorAcknowledged = false; view('confirm'); });
+  $('prior-back').addEventListener('click', () => { invalidateSelection(); state.priorFile = null; state.priorAcknowledged = false; view('confirm'); });
   for (const input of document.querySelectorAll('input[name="prior-file"]')) {
     input.addEventListener('change', () => {
       state.priorFile = input.value;
@@ -1368,13 +1939,24 @@ function init() {
   $('stage-next').addEventListener('click', () => { if (validateStage()) goStage(1); });
   $('stage-back').addEventListener('click', () => goStage(-1));
   $('confirm-submit').addEventListener('click', startCase);
-  $('confirm-back').addEventListener('click', () => { state.pharmacy = null; state.priorFile = null; view('lookup'); $('search').focus(); });
+  $('confirm-back').addEventListener('click', () => {
+    invalidateSelection();
+    state.pharmacy = null;
+    state.verification = null;
+    state.priorFile = null;
+    state.priorAcknowledged = false;
+    state.casePharmacyId = null;
+    view('lookup');
+    $('search').focus();
+  });
   $('save').addEventListener('click', () => save({ silent: false }));
   $('submit').addEventListener('click', submit);
   $('copy-link').addEventListener('click', copyTracking);
   $('new-request').addEventListener('click', () => {
+    invalidateSelection();
     state.definition = null;
     state.capability = null;
+    state.casePharmacyId = null;
     state.pharmacy = null;
     state.priorFile = null;
     view('lookup');
@@ -1410,6 +1992,14 @@ function init() {
     }
   });
   $('notify').addEventListener('click', requestNotifications);
+  $('pending-retry').addEventListener('click', () => { void reconcilePending(); });
+  $('pending-restart').addEventListener('click', () => {
+    // Only offered for an authoritative "not received" outcome. The button stays visible so a failed
+    // replacement (offline, refused key, busy) is retryable without losing the reviewed answers; the
+    // restart itself is single-flight.
+    clearPendingSubmit();
+    void restartWithAnswers();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && state.dirty && state.capability) save({ silent: true });
   });
@@ -1418,7 +2008,15 @@ function init() {
   });
   const fromHash = takeTrackingFromHash();
   const activeTracking = fromHash ?? takeActiveTracking();
-  if (activeTracking?.pharmacyId && activeTracking?.token) {
+  const pending = readPendingSubmit();
+  if (pending) {
+    // A send whose receipt was never confirmed outranks every other view: reconcile the exact submission
+    // before anything else can autosave, edit or create a replacement case.
+    state.pendingSubmit = pending;
+    state.pharmacy = pending.pharmacy;
+    showPending(t('pendingChecking'), { retryable: false });
+    void reconcilePending();
+  } else if (activeTracking?.pharmacyId && activeTracking?.token) {
     setLocale(state.locale, { persist: false });
     openTracking(activeTracking);
   } else {
