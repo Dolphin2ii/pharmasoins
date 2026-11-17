@@ -291,12 +291,12 @@ test('public pages retain review boundaries without exposing private paths or un
 
 test('public copy attributes the limit to the site and keeps contribution human review', async () => {
   const read = (name) => fs.readFile(new URL(`../site/${name}.html`, import.meta.url), 'utf8');
-  const [patient, comment, writerHtml, professionnel] = await Promise.all([read('patient'), read('comment'), read('writer'), read('professionnel')]);
-  assert.match(comment, /adressez-vous à votre pharmacien\. Ce site ne fournit pas de conseil clinique personnalisé et ne reçoit (?:pas de|aucune) demande de soins ou de rappel/);
+  const [patient, comment, writerHtml, professionnel] = await Promise.all([read('patient'), read('documents'), read('writer'), read('professionnel')]);
+  assert.match(comment, /Ce site ne fournit pas de conseil clinique personnalisé et ne reçoit pas de demande de soins ou de rappel/);
   assert.doesNotMatch(comment, /Il ne fournit pas de conseil clinique personnalisé/);
   // Patient-facing copy never uses « conseil »: the same limit is stated as no clinical advice and no replacement of the pharmacist.
   assert.doesNotMatch(patient, /conseil/i);
-  assert.match(patient, /adressez-vous à votre pharmacien : AI PharmAgent prépare votre demande, ne remplace pas son jugement et ne fournit aucun avis clinique personnalisé/);
+  assert.match(patient, /AI PharmAgent prépare votre demande; il ne remplace pas le jugement du pharmacien et ne fournit aucun avis clinique personnalisé/);
   assert.match(comment, /href="\/#professionnel">Comprendre l’accès aux références</);
   assert.doesNotMatch(comment, /Accéder aux références/);
   assert.match(professionnel, /aucune donnée patient et une corroboration indépendante; une révision humaine demeure requise avant tout partage qui en découle/);
@@ -342,7 +342,7 @@ test('agent workflow keeps patient documents outside the knowledge service and b
 test('writer explains private draft, conditional automatic publication and distinct verification', async () => {
   const html = await fs.readFile(new URL('../site/writer.html', import.meta.url), 'utf8');
   assert.match(html, /<main id="main"[^>]*tabindex="-1"/);
-  assert.match(html, /href="\/comment\.html#fonctionnement"/);
+  assert.match(html, /href="\/documents\.html#fonctionnement"/);
   assert.match(html, /reste d’abord privé en mémoire de travail/);
   assert.match(html, /ni accepté ni publié immédiatement/);
   assert.match(html, /publié automatiquement, sous des contrôles distincts/);
@@ -375,15 +375,21 @@ test('home offers exactly three audience choices and keeps the status inventory 
   for (const [name, html] of Object.entries({ patient, professionnel, agent })) {
     assert.match(html, /<a class="skip" href="#main">Aller au contenu<\/a>/, name);
     assert.match(html, /href="\/"/, name);
-    for (const target of ['patient.html', 'professionnel.html', 'agent.html', 'comment.html']) {
+    for (const target of ['patient.html', 'professionnel.html', 'agent.html', 'documents.html']) {
       assert.match(html, new RegExp(`href="/${target.replace('.', '\\.')}"`), `${name} → ${target}`);
     }
   }
-  // The patient page is a consultation entry point: eight project locales and one primary request link.
-  assert.equal([...patient.matchAll(/href="\/consultation\/\?lang=([A-Za-z-]+)"/g)].map(([, locale]) => locale).join(),
-    'fr,en,vi,zh-Hans,zh-Hant,es,el,it');
-  assert.match(patient, /<a class="button" href="\/consultation\/">Demander une consultation<\/a>/);
-  assert.match(patient, /href="\/patient-demo\.html">Essayer le parcours fictif/);
+  // The patient page is a consultation entry point with one primary request link. The eight
+  // languages are chosen inside the form, so the page does not repeat them as dead links.
+  assert.doesNotMatch(patient, /consultation\/\?lang=/);
+  // The primary public entry is the accountless intake; the historical account link stays secondary.
+  assert.match(patient, /<a class="button" href="\/intake\.html">Demander une consultation<\/a>/);
+  assert.match(patient, /<a class="text-link" href="\/consultation\/\?view=signin">Se connecter à un ancien compte patient<\/a>/);
+  assert.match(patient, /Aucun compte n’est requis/);
+  assert.doesNotMatch(patient, /patient-demo\.html|Essayer le parcours fictif/);
+  assert.match(patient, /Pharmacies participantes/);
+  assert.match(patient, /Familiprix Florence Le Inc\./);
+  assert.doesNotMatch(patient, /727-8967/);
   assert.match(patient, /<svg[^>]*class="home-illustration"[^>]*aria-hidden="true"/);
   assert.match(patient, /href="tel:911"/);
   assert.match(patient, /href="tel:811"/);
@@ -395,7 +401,17 @@ test('home offers exactly three audience choices and keeps the status inventory 
   assert.match(demoHtml, /form-action 'none'/);
   assert.doesNotMatch(demoHtml, /<(?:form|input)\b|contenteditable/i);
   assert.doesNotMatch(demoJs, /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|sendBeacon)\b/);
-  assert.match(professionnel, /href="https:\/\/reclamacie\.com\/auth\/login"/);
+  // The professional entry point opens the local staff dashboard; Réclamacie stays an external,
+  // explicitly non-integrated link (no cross-site login, no credential prompt).
+  assert.match(professionnel, /class="button" href="\/consultation\/staff"/);
+  assert.match(professionnel, /href="\/consultation\/staff">Ouvrir l’espace pharmacien/);
+  assert.doesNotMatch(professionnel, /reclamacie\.com\/auth\/login/);
+  // The page's above-fold purpose is the pharmacist workspace, not the source inventory.
+  assert.match(professionnel, /<h1 id="title">Votre espace de travail pharmacien<\/h1>/);
+  assert.doesNotMatch(professionnel, /<h1[^>]*>Les sources professionnelles/);
+  assert.match(professionnel, /Groupes de travail/);
+  assert.match(professionnel, /Réclamacie reste un outil externe, non intégré/);
+  assert.match(professionnel, /id="references"/);
   assert.match(professionnel, /href="\/collecte\/"/);
   assert.match(professionnel, /<details class="inventory"><summary>/);
   assert.match(agent, /href="\/llms\.txt">Consignes pour votre agent/);

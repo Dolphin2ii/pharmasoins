@@ -6,12 +6,16 @@ import express from 'express';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isIP } from 'node:net';
-import { LOCALES, isLocale, PRIVATE_FIELDS, CONSULTATION_QUESTIONS, STATUSES } from './schema.mjs';
-import { CATALOG, redFlagLabel } from './i18n.mjs';
+import { LOCALES, isLocale, PRIVATE_FIELDS, CONSULTATION_QUESTIONS, NEW_RX_QUESTIONS, questionsFor, NEW_RX_FORM_VERSION, CASE_KINDS, STATUSES, STATIC_QUESTION_ORDER } from './schema.mjs';
+import { CATALOG } from './i18n.mjs';
+import { TURN_CAP, loadInstructions } from './assistant.mjs';
+import { escapeHtml, renderPrintBody } from './print-document.mjs';
+import { qrMatrix } from '../qr.mjs';
 import { verifyStaffPassword } from '../collecte-http.mjs';
 
 const PATIENT_COOKIE = 'consultation_patient';
 const STAFF_COOKIE = 'consultation_staff';
+const INVITE_COOKIE = 'consultation_invitation';
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 const BODY_LIMIT = 64 * 1024;
 const PUBLIC_DIR = fileURLToPath(new URL('../public/consultation/', import.meta.url));
@@ -27,18 +31,7 @@ const TRUSTED_PROXIES = new Set((process.env.AIPHARM_TRUSTED_PROXIES || '127.0.0
 const STATUS_SET = new Set(STATUSES);
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-}[char]));
-
-// Server-rendered window label for the print document and the print-only surfaces. The browsers
-// format their own labels from the epoch values.
-function windowLabel(locale, block) {
-  const tag = isLocale(locale) ? locale : 'fr';
-  const date = new Intl.DateTimeFormat(tag, { timeZone: 'America/Toronto', dateStyle: 'medium' }).format(new Date(block.startsAt));
-  const time = (ms) => new Intl.DateTimeFormat(tag, { timeZone: 'America/Toronto', timeStyle: 'short' }).format(new Date(ms));
-  return `${date} ${time(block.startsAt)}–${time(block.endsAt)}`;
-}
+const PRINT_MODULE = fileURLToPath(new URL('./print-document.mjs', import.meta.url));
 
 function clientKey(req) {
   const peer = String(req.socket?.remoteAddress || '');
@@ -47,15 +40,18 @@ function clientKey(req) {
 }
 
 export function createConsultationApp({
-  store, service, staffAccounts, sessionKey, origin = 'https://aipharmagent.com',
+  store, service, staffAccounts, staffVerifyMiss = null, sessionKey, origin = 'https://aipharmagent.com',
   now = () => new Date(), secureCookies = true, loginLimit = 10, patientLimit = 120, staffLimit = 300,
+  backupLimit = 12, intake = null, profile = null, analytics = null,
 } = {}) {
   if (!store || typeof store.tx !== 'function') throw new Error('Consultation store required');
   if (!service || typeof service.sessionFromToken !== 'function') throw new Error('Consultation service required');
   if (!isObject(staffAccounts) || Object.keys(staffAccounts).length === 0) throw new Error('Staff accounts required');
   for (const [username, account] of Object.entries(staffAccounts)) {
     if (!isObject(account) || typeof account.pharmacyId !== 'string') throw new Error('Staff account/pharmacy required');
-    if (typeof account.hash !== 'string' || !account.hash.includes(':')) throw new Error('Staff credential hash required');
+    if (typeof account.verify !== 'function' && (typeof account.hash !== 'string' || !account.hash.includes(':'))) {
+      throw new Error('Staff credential hash required');
+    }
     if (!username || username.length > 60) throw new Error('Invalid staff username');
   }
   if (!Buffer.isBuffer(sessionKey) || sessionKey.length < 32) throw new Error('Session signing key required');
@@ -89,6 +85,27 @@ export function createConsultationApp({
     const b = Buffer.from(expected);
     if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
     return service.sessionFromToken(token);
+  }
+
+  // A scanned QR phone gets its own bounded cookie: one case, form-only, no dossier and no account.
+  // The CSRF value is derived from the same opaque token, so no extra server row is needed.
+  const inviteKey = createHmac('sha256', sessionKey).update('aipharmagent-consultation-invitation-session-v1').digest();
+  const inviteCsrfKey = createHmac('sha256', sessionKey).update('aipharmagent-consultation-invitation-csrf-v1').digest();
+  const inviteCsrf = (token) => sign(token, inviteCsrfKey);
+
+  function readInvite(req) {
+    const raw = readCookie(req, INVITE_COOKIE);
+    if (!raw) return null;
+    const [token, signature] = raw.split('.');
+    if (!token || !signature) return null;
+    const a = Buffer.from(signature);
+    const b = Buffer.from(sign(token, inviteKey));
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+    return token;
+  }
+
+  function inviteCsrfValid(req, token) {
+    return sameSecret(req.headers['x-consultation-csrf'], inviteCsrf(token));
   }
 
   function readStaff(req) {
@@ -129,11 +146,17 @@ export function createConsultationApp({
   function statusFor(result) {
     if (!result || result.ok) return 200;
     if (['unauthenticated', 'invalid-credentials'].includes(result.code)) return 401;
-    if (['csrf-refused', 'origin-refused'].includes(result.code)) return 403;
-    if (['consultation-not-found', 'account-not-found', 'pharmacy-unavailable', 'slot-not-found'].includes(result.code)) return 404;
+    if (['csrf-refused', 'origin-refused', 'role-unverified'].includes(result.code)) return 403;
+    if (['consultation-not-found', 'account-not-found', 'pharmacy-unavailable', 'slot-not-found',
+      'follow-up-not-found', 'lab-not-found', 'invitation-invalid', 'invitation-expired',
+      'intake-not-found', 'intake-invalid'].includes(result.code)) return 404;
     if (['account-exists', 'reset-invalid', 'note-required', 'not-submittable', 'already-submitted',
       'turn-in-progress', 'submission-conflict', 'operation-conflict', 'operation-already-used',
-      'revision-conflict', 'slot-taken', 'slot-exists', 'hold-expired', 'not-bookable'].includes(result.code)) return 409;
+      'revision-conflict', 'slot-taken', 'slot-exists', 'hold-expired', 'not-bookable',
+      'interview-complete', 'review-stale', 'review-evidence-missing', 'delete-not-allowed',
+      'cancel-not-allowed', 'backup-unavailable', 'restore-unconfirmed',
+      'extension-limit', 'tracking-unavailable', 'analytics-low-count'].includes(result.code)) return 409;
+    if (result.code === 'backup-foreign' || result.code === 'role-unverified' || result.code === 'analytics-unauthorized') return 403;
     if (result.code === 'mail-unavailable') return 409;
     return 400;
   }
@@ -159,12 +182,29 @@ export function createConsultationApp({
 
   const originAllowed = (req) => req.headers.origin === undefined || req.headers.origin === origin;
 
+  // A scannable QR is rendered by the existing encoder; the SVG is data-URL only, so the image needs
+  // no third-party request and the capability travels in the fragment, never in a server URL.
+  function qrSvg(value) {
+    const { size, rows } = qrMatrix(String(value));
+    // Four quiet modules on every side: a scanner needs that margin, and an edge-to-edge matrix is
+    // the classic "valid SVG, undecodable QR" defect.
+    const quiet = 4;
+    const total = size + quiet * 2;
+    const path = rows.map((row, y) => [...row].map((cell, x) => (
+      cell === '1' ? `M${x + quiet},${y + quiet}h1v1h-1z` : ''
+    )).join('')).join('');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" role="img" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="#fff"/><path d="${path}" fill="#000"/></svg>`;
+    return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+  }
+
   function page(res, file) {
     res.set({ ...HEADERS, 'content-security-policy': CSP }).sendFile(`${PUBLIC_DIR}${file}`);
   }
 
   router.use((req, res, next) => {
-    if (req.headers['content-length'] && Number(req.headers['content-length']) > BODY_LIMIT) {
+    // A restore upload carries the encrypted envelope; its own parser enforces the larger bound.
+    const restoring = req.path === '/api/staff/backup/restore';
+    if (!restoring && req.headers['content-length'] && Number(req.headers['content-length']) > BODY_LIMIT) {
       return json(res, 413, { ok: false, code: 'body-too-large' });
     }
     if (req.path.startsWith('/api/') && req.method === 'POST'
@@ -173,7 +213,8 @@ export function createConsultationApp({
     }
     next();
   });
-  router.use(express.json({ limit: BODY_LIMIT, strict: true, type: 'application/json' }));
+  const jsonParser = express.json({ limit: BODY_LIMIT, strict: true, type: 'application/json' });
+  router.use((req, res, next) => (req.path === '/api/staff/backup/restore' ? next() : jsonParser(req, res, next)));
   router.use((req, res, next) => {
     if (req.path.startsWith('/api/') && req.method !== 'POST' && req.method !== 'GET') {
       return json(res, 405, { ok: false, code: 'method-not-allowed' });
@@ -247,15 +288,29 @@ export function createConsultationApp({
     if (rateLimited(req, res, 'patient', patientLimit)) return;
     const session = authenticatedPatient(req);
     if (!session) return json(res, 401, { ok: false, code: 'unauthenticated' });
-    json(res, 200, { ok: true, csrf: session.session.csrf, account: { locale: session.account.locale, email: session.account.emailNormalized } });
+    json(res, 200, {
+      ok: true, csrf: session.session.csrf,
+      account: {
+        locale: session.account.locale, email: session.account.emailNormalized,
+        notifyEmail: session.account.notifyEmail ?? null,
+        notifyEmailVerified: Boolean(session.account.notifyEmailVerifiedAt),
+        emailDelivery: 'unconfigured',
+      },
+    });
   });
+
+  // A notification address is private account data, stored unverified; nothing is ever sent from it.
+  router.post('/api/account/notify-email', patientWrite(({ account, body }) => service.setNotifyEmail({
+    accountId: account.id, email: body.email,
+  })));
 
   router.get('/api/status', (_req, res) => {
     const assistant = service.assistantStatus();
     json(res, 200, {
       ok: true, mode: 'synthetic-test', clinicalReady: false, realPatientData: false,
       assistant: assistant.assistant, provider: assistant.provider, instructions: assistant.instructions,
-      mail: 'unavailable', translation: { review: 'draft-unreviewed', locales: LOCALES },
+      mail: 'unavailable', email: { configured: false, delivery: 'unconfigured' },
+      translation: { review: 'draft-unreviewed', locales: LOCALES },
       graph: { patientWrites: false }, loi25: 'not-certified',
     });
   });
@@ -276,6 +331,14 @@ export function createConsultationApp({
 
   router.post('/api/consultations', patientWrite(({ account, body }) => service.createConsultation({ accountId: account.id, locale: body.locale })));
 
+  router.get('/api/consultations/hidden', (req, res) => {
+    if (rateLimited(req, res, 'patient', patientLimit)) return;
+    const session = authenticatedPatient(req);
+    if (!session) return json(res, 401, { ok: false, code: 'unauthenticated' });
+    const result = service.listHiddenConsultations({ accountId: session.account.id });
+    json(res, statusFor(result), result);
+  });
+
   router.get('/api/consultations/:id', (req, res) => {
     if (rateLimited(req, res, 'patient', patientLimit)) return;
     const session = authenticatedPatient(req);
@@ -284,9 +347,26 @@ export function createConsultationApp({
     json(res, statusFor(result), result);
   });
 
+  router.post('/api/consultations/:id/hide', patientWrite(({ account, req }) => service.patientHide({
+    accountId: account.id, consultationId: req.params.id,
+  })));
+
+  router.post('/api/consultations/:id/restore', patientWrite(({ account, req }) => service.patientRestore({
+    accountId: account.id, consultationId: req.params.id,
+  })));
+
+  router.post('/api/consultations/:id/delete', patientWrite(({ account, req }) => service.patientDeleteDraft({
+    accountId: account.id, consultationId: req.params.id,
+  })));
+
+  router.post('/api/consultations/:id/cancel-draft', patientWrite(({ account, req }) => service.patientCancelDraft({
+    accountId: account.id, consultationId: req.params.id,
+  })));
+
   router.post('/api/consultations/:id/save', patientWrite(({ account, body, req }) => service.saveConsultation({
     accountId: account.id, consultationId: req.params.id, revision: body.revision,
     publicAnswers: body.publicAnswers, privateAnswers: body.privateAnswers, operationId: body.operationId,
+    locale: body.locale,
   })));
 
   router.post('/api/consultations/:id/submit', patientWrite(({ account, body, req }) => service.submitConsultation({
@@ -308,7 +388,10 @@ export function createConsultationApp({
       return json(res, 403, { ok: false, code: 'csrf-refused' });
     }
     const body = isObject(req.body) ? req.body : {};
-    service.assistantTurn({ accountId: session.account.id, consultationId: req.params.id, message: body.message })
+    service.assistantTurn({
+      accountId: session.account.id, consultationId: req.params.id, message: body.message,
+      operationId: body.operationId,
+    })
       .then((result) => json(res, statusFor(result), result))
       .catch(() => json(res, 500, { ok: false, code: 'internal-error' }));
   });
@@ -318,17 +401,27 @@ export function createConsultationApp({
     if (rateLimited(req, res, 'staff-login', loginLimit)) return;
     if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
     const body = isObject(req.body) ? req.body : {};
-    const account = typeof body.username === 'string' && Object.hasOwn(staffAccounts, body.username) ? staffAccounts[body.username] : undefined;
-    if (!account || !verifyStaffPassword(body.password, account.hash)) {
+    // Usernames are case-insensitive like the source service; the tenant is never taken from input.
+    const entered = typeof body.username === 'string' ? body.username.trim() : '';
+    const username = Object.hasOwn(staffAccounts, entered) ? entered : entered.toLowerCase();
+    const account = username && Object.hasOwn(staffAccounts, username) ? staffAccounts[username] : undefined;
+    const valid = account
+      ? (typeof account.verify === 'function' ? account.verify(body.password) : verifyStaffPassword(body.password, account.hash))
+      : (typeof staffVerifyMiss === 'function' ? staffVerifyMiss(body.password) : false);
+    if (!account || !valid) {
       return json(res, 401, { ok: false, code: 'invalid-credentials' });
     }
     const session = {
-      sid: randomBytes(18).toString('base64url'), pid: account.pharmacyId, uid: body.username,
+      sid: randomBytes(18).toString('base64url'), pid: account.pharmacyId, uid: username,
       csrf: randomBytes(18).toString('base64url'), exp: now().getTime() + SESSION_TTL_MS,
     };
     const payload = Buffer.from(JSON.stringify(session)).toString('base64url');
     res.append('Set-Cookie', cookie(STAFF_COOKIE, `${payload}.${sign(payload, staffKey)}`, Math.floor(SESSION_TTL_MS / 1000)));
-    json(res, 200, { ok: true, csrf: session.csrf, pharmacyId: session.pid });
+    json(res, 200, {
+      ok: true, csrf: session.csrf, pharmacyId: session.pid, username,
+      pharmacyName: account.pharmacyName ?? null,
+      role: account.role ?? null,
+    });
   });
 
   router.post('/api/staff/logout', (req, res) => {
@@ -346,7 +439,11 @@ export function createConsultationApp({
     if (rateLimited(req, res, 'staff', staffLimit)) return;
     const session = readStaff(req);
     if (!session) return json(res, 401, { ok: false, code: 'unauthenticated' });
-    json(res, 200, { ok: true, csrf: session.csrf, pharmacyId: session.pid, username: session.uid });
+    json(res, 200, {
+      ok: true, csrf: session.csrf, pharmacyId: session.pid, username: session.uid,
+      pharmacyName: staffAccounts[session.uid]?.pharmacyName ?? null,
+      role: staffAccounts[session.uid]?.role ?? null,
+    });
   });
 
   function staffRead(handler) {
@@ -371,9 +468,33 @@ export function createConsultationApp({
     };
   }
 
+  // Backups are cheap for a pharmacy but not free; a separate small bucket caps accidental loops.
+  function staffBackup(handler) {
+    return (req, res) => {
+      if (rateLimited(req, res, 'backup', backupLimit)) return;
+      staffWrite(handler)(req, res);
+    };
+  }
+
+  router.get('/api/staff/backup/status', staffRead(() => service.backupStatus()));
+  router.post('/api/staff/backup/export', staffBackup((session) => service.createBackup({ pharmacyId: session.pid })));
+  // The envelope parser is mounted here with the larger upload bound; the global JSON parser skips
+  // this path so a restore is not rejected at 64 KiB.
+  router.post('/api/staff/backup/restore',
+    express.json({ limit: '6mb', strict: true, type: 'application/json' }),
+    staffBackup((session, _req, body) => service.restoreBackup({
+      pharmacyId: session.pid, envelope: body.envelope, confirm: body.confirm === true,
+      preview: body.preview === true,
+    })));
+
   router.get('/api/staff/queue', staffRead((session, req) => {
     const statuses = String(req.query.status || '').split(',').map((value) => value.trim()).filter((value) => STATUS_SET.has(value));
-    return service.staffQueue({ pharmacyId: session.pid, statuses });
+    return service.staffQueue({
+      pharmacyId: session.pid, statuses,
+      followUp: req.query.followUp === '1' || req.query.followUp === 'true',
+      kind: typeof req.query.kind === 'string' ? req.query.kind : null,
+      q: typeof req.query.q === 'string' ? req.query.q : '',
+    });
   }));
 
   router.get('/api/staff/consultations/:id', staffRead((session, req) => service.staffCase({
@@ -389,9 +510,113 @@ export function createConsultationApp({
     note: body.note, followUp: body.followUp === true,
   })));
 
+  // ---- new-Rx case, technician assistance, laboratories, pharmacist review ----
+  // A staff amendment is a different operation from the patient's save: it is authorised by the
+  // staff session, attributed to the staff username, and keeps the original submission intact.
+  router.post('/api/staff/consultations/:id/assist', staffWrite((session, req, body) => service.staffAssist({
+    pharmacyId: session.pid, consultationId: req.params.id, staffUser: session.uid,
+    revision: body.revision, publicAnswers: body.publicAnswers, privateAnswers: body.privateAnswers,
+    operationId: body.operationId, finalComment: body.finalComment,
+  })));
+  router.post('/api/staff/cases', staffWrite((session, _req, body) => service.staffCreateCase({
+    pharmacyId: session.pid, staffUser: session.uid, locale: body.locale,
+  })));
+
+  router.post('/api/staff/consultations/:id/labs', staffWrite((session, req, body) => service.staffAddLab({
+    pharmacyId: session.pid, consultationId: req.params.id, actor: session.uid,
+    analyte: body.analyte, value: body.value, unit: body.unit, collectedOn: body.collectedOn,
+    referenceRange: body.referenceRange, source: body.source, availability: body.availability,
+    note: body.note,
+  })));
+
+  router.post('/api/staff/consultations/:id/labs/:labId/remove', staffWrite((session, req) => service.staffRemoveLab({
+    pharmacyId: session.pid, consultationId: req.params.id, labId: req.params.labId,
+  })));
+
+  // The clinical role is never taken from the request: it comes from the protected staff mapping.
+  router.post('/api/staff/consultations/:id/review', staffWrite((session, req) => service.staffAttestReview({
+    pharmacyId: session.pid, consultationId: req.params.id, staffUser: session.uid,
+    role: staffAccounts[session.uid]?.role ?? null,
+  })));
+
+  // ---- follow-up children ----
+  router.post('/api/staff/consultations/:id/follow-ups', staffWrite((session, req, body) => service.staffCreateFollowUp({
+    pharmacyId: session.pid, consultationId: req.params.id, staffUser: session.uid,
+    dueOn: body.dueOn, priority: body.priority, note: body.note,
+  })));
+
+  router.post('/api/staff/follow-ups/:id/update', staffWrite((session, req, body) => service.staffUpdateFollowUp({
+    pharmacyId: session.pid, followUpId: req.params.id, revision: body.revision,
+    dueOn: body.dueOn, priority: body.priority, note: body.note,
+  })));
+
+  router.post('/api/staff/follow-ups/:id/complete', staffWrite((session, req, body) => service.staffCompleteFollowUp({
+    pharmacyId: session.pid, followUpId: req.params.id, revision: body.revision, note: body.note,
+  })));
+
+  router.post('/api/staff/follow-ups/:id/cancel', staffWrite((session, req, body) => service.staffCancelFollowUp({
+    pharmacyId: session.pid, followUpId: req.params.id, revision: body.revision,
+  })));
+
+  router.post('/api/staff/follow-ups/:id/book', staffWrite((session, req, body) => service.staffBookFollowUp({
+    pharmacyId: session.pid, followUpId: req.params.id, blockId: body.blockId,
+  })));
+
+  router.post('/api/staff/consultations/:id/book', staffWrite((session, req, body) => service.staffBookConsultation({
+    pharmacyId: session.pid, consultationId: req.params.id, blockId: body.blockId,
+  })));
+
+  // ---- QR invitation for a staff-created new-Rx case ----
+  // The link carries the token in the fragment, so neither the server route nor its logs see it.
+  router.post('/api/staff/consultations/:id/invitations', staffWrite((session, req) => {
+    const result = service.staffCreateInvitation({
+      pharmacyId: session.pid, consultationId: req.params.id, staffUser: session.uid,
+    });
+    if (!result.ok) return result;
+    const url = `${origin}/consultation/invite#${result.token}`;
+    return { ...result, path: `/consultation/invite#${result.token}`, url, qrSvg: qrSvg(url) };
+  }));
+
+  router.post('/api/staff/consultations/:id/invitations/revoke', staffWrite((session, req) => service.staffRevokeInvitation({
+    pharmacyId: session.pid, consultationId: req.params.id,
+  })));
+
+  // Local equivalents of the central profile and reporting operations. A deployment without the
+  // relay keeps a read-only profile and still gets local workflow reports.
+  if (profile) {
+    router.get('/api/staff/profile', staffRead((session) => profile.get(session)));
+    router.post('/api/staff/profile', staffWrite((session, _req, body) => profile.update(session, body.profile)));
+  }
+  if (analytics) {
+    router.get('/api/staff/analytics', staffRead((session, req) => analytics.report(session, {
+      day: typeof req.query.day === 'string' ? req.query.day : null,
+      from: req.query.from, to: req.query.to,
+    })));
+    router.post('/api/staff/analytics/export', staffWrite((session, _req, body) => analytics.export(session, body)));
+  }
+
+  // Accountless public intake: staff can see the bounded list of open/submitted temporary forms and
+  // perform the only allowed interventions (explicit extension with a fresh capability, revocation, or
+  // a new read-only tracking link). No answers are exposed here; assistance on the clinical case
+  // happens after submission through the normal staff case view.
+  if (intake) {
+    router.get('/api/staff/intake/cases', staffRead((session) => intake.staffList({ pharmacyId: session.pid })));
+    router.post('/api/staff/intake/cases/:caseId/extend', staffWrite((session, req, body) => intake.staffExtend({
+      pharmacyId: session.pid, caseId: req.params.caseId, ttlMs: body.ttlMs,
+    })));
+    router.post('/api/staff/intake/cases/:caseId/revoke', staffWrite((session, req) => intake.staffRevoke({
+      pharmacyId: session.pid, caseId: req.params.caseId,
+    })));
+    router.post('/api/staff/intake/cases/:caseId/tracking', staffWrite((session, req) => intake.staffReissueTracking({
+      pharmacyId: session.pid, caseId: req.params.caseId,
+    })));
+  }
+
   router.get('/api/staff/notifications/count', staffRead((session) => service.notificationCount({ pharmacyId: session.pid })));
   router.get('/api/staff/notifications', staffRead((session) => ({ ok: true, notifications: store.listNotifications(session.pid) })));
-  router.post('/api/staff/notifications/read', staffWrite((session) => service.markNotificationsRead({ pharmacyId: session.pid })));
+  router.post('/api/staff/notifications/read', staffWrite((session, req, body) => service.markNotificationsRead({
+    pharmacyId: session.pid, consultationId: body.consultationId,
+  })));
 
   // ---- callback calendar ----
   // A block id is never enough on its own: every handler re-derives the pharmacy or the account from
@@ -446,75 +671,106 @@ export function createConsultationApp({
     pharmacyId: session.pid, consultationId: req.params.id, blockId: body.blockId,
   })));
 
+  // ---- QR invitation redemption (phone, no account) ----
+  router.post('/api/invitations/redeem', (req, res) => {
+    if (rateLimited(req, res, 'invite', 20)) return;
+    if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
+    const body = isObject(req.body) ? req.body : {};
+    const result = service.redeemInvitation({ token: body.token });
+    if (result.ok) {
+      res.append('Set-Cookie', cookie(INVITE_COOKIE, `${result.sessionToken}.${sign(result.sessionToken, inviteKey)}`, 2 * 60 * 60));
+      return json(res, 200, {
+        ok: true, csrf: inviteCsrf(result.sessionToken), expiresAt: result.expiresAt,
+        consultation: result.consultation, pharmacyName: result.pharmacyName,
+      });
+    }
+    json(res, statusFor(result), result);
+  });
+
+  // A scanned phone can only reach the form bound to its own invitation session.
+  function inviteRead(handler) {
+    return (req, res) => {
+      if (rateLimited(req, res, 'invite', patientLimit)) return;
+      const token = readInvite(req);
+      if (!token) return json(res, 401, { ok: false, code: 'invitation-invalid' });
+      const result = handler({ sessionToken: token, req });
+      json(res, statusFor(result), result);
+    };
+  }
+
+  function inviteWrite(handler) {
+    return (req, res) => {
+      if (rateLimited(req, res, 'invite', patientLimit)) return;
+      if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
+      const token = readInvite(req);
+      if (!token) return json(res, 401, { ok: false, code: 'invitation-invalid' });
+      if (!inviteCsrfValid(req, token)) return json(res, 403, { ok: false, code: 'csrf-refused' });
+      const result = handler({ sessionToken: token, body: isObject(req.body) ? req.body : {}, req });
+      json(res, statusFor(result), result);
+    };
+  }
+
+  router.get('/api/invite/case', inviteRead(({ sessionToken }) => service.invitationCase({ sessionToken })));
+
+  router.post('/api/invite/save', inviteWrite(({ sessionToken, body }) => service.invitationSave({
+    sessionToken, revision: body.revision, publicAnswers: body.publicAnswers,
+    privateAnswers: body.privateAnswers, operationId: body.operationId, finalComment: body.finalComment,
+  })));
+
+  router.post('/api/invite/submit', inviteWrite(({ sessionToken, body, req }) => {
+    const result = service.invitationSubmit({
+      sessionToken, revision: body.revision, publicAnswers: body.publicAnswers,
+      privateAnswers: body.privateAnswers, submissionId: body.submissionId, finalComment: body.finalComment,
+    });
+    if (result.ok) req.res?.append?.('Set-Cookie', cookie(INVITE_COOKIE, '', 0));
+    return result;
+  }));
+
   // ---- print / PDF ----
   // Patient-authored content only: consultation answers, fixed question labels, red-flag labels
   // rendered from the stored codes, dates, pharmacy and the unverified notice. No assistant prose,
   // no summary narrative and never the private layer. The booked window is a fixed label plus the
-  // patient's own booking time, so it is allowed.
+  // patient's own booking time, so it is allowed. The body itself comes from the shared renderer the
+  // guest browser view also uses; `?lang=` localizes fixed labels only and never mutates anything.
   function printDocument({ consultation, pharmacyName, locale }) {
     const c = CATALOG[isLocale(locale) ? locale : 'fr'];
     const summary = consultation.summary ?? { redFlags: [], missing: [], unverified: true };
-    const booking = store.bookedBlockForConsultation(consultation.id);
-    const questions = CONSULTATION_QUESTIONS.filter((question) => consultation.publicAnswers?.[question.id] !== undefined);
-    const answerLabel = (question, value) => {
-      const label = c.questions[question.id];
-      const options = c.enum?.[question.id];
-      if (options && typeof value === 'string' && options[value]) return options[value];
-      return String(value);
-    };
-    const rows = questions.map((question) => (
-      `<dt>${escapeHtml(c.questions[question.id].q)}</dt><dd>${escapeHtml(answerLabel(question, consultation.publicAnswers[question.id]))}</dd>`
-    )).join('');
-    const redFlags = (summary.redFlags ?? []).map((code) => `<li>${escapeHtml(redFlagLabel(locale, code))}</li>`).join('');
-    const missing = (summary.missing ?? []).map((id) => (
-      `<li>${escapeHtml(c.questions[id]?.q ?? id)}</li>`
-    )).join('');
+    const body = renderPrintBody({
+      c, questions: questionsFor(consultation.formVersion), publicAnswers: consultation.publicAnswers ?? {},
+      // A draft has no submission date; the document date falls back to the saved update so a manual
+      // PDF is never dated blank. Nothing is mutated.
+      summary, submittedAt: consultation.submittedAt ?? consultation.updatedAt ?? '', pharmacyName, locale,
+      booking: store.bookedBlockForConsultation(consultation.id),
+      finalComment: consultation.finalComment ?? '',
+      assisted: Boolean(consultation.amended),
+    });
     return `<!doctype html><html lang="${escapeHtml(locale)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(c.print.title)}</title><link rel="stylesheet" href="/consultation/assets/consultation.css">
 </head><body class="print-page">
-<header><h1>${escapeHtml(c.print.title)}</h1><p class="banner">${escapeHtml(c.banner)}</p></header>
-<main>
-<p><strong>${escapeHtml(c.print.pharmacy)}:</strong> ${escapeHtml(pharmacyName)}</p>
-<p><strong>${escapeHtml(c.print.date)}:</strong> ${escapeHtml(consultation.submittedAt ?? '')}</p>
-${booking ? `<p><strong>${escapeHtml(c.calendar.bookingWindow)}:</strong> ${escapeHtml(windowLabel(locale, booking))}</p>
-<p class="notice">${escapeHtml(c.calendar.note)}</p>` : ''}
-<p class="notice">${escapeHtml(c.print.unverified)}</p>
-${redFlags ? `<section class="red-flags"><h2>${escapeHtml(c.print.redFlags)}</h2><ul>${redFlags}</ul></section>` : ''}
-<h2>${escapeHtml(c.draft.consultTitle)}</h2><dl class="summary-list">${rows}</dl>
-${missing ? `<section><h2>${escapeHtml(c.print.missing)}</h2><ul>${missing}</ul></section>` : ''}
-<p class="muted">${escapeHtml(c.print.privateOmitted)}</p>
-</main>
-<footer><p class="muted">${escapeHtml(c.print.footer)}</p></footer>
+${body}
 <p class="no-print"><button type="button" onclick="window.print()">${escapeHtml(c.print.printAction)}</button></p>
 </body></html>`;
   }
 
   router.get('/print/:id', (req, res) => {
     if (rateLimited(req, res, 'patient', patientLimit)) return;
+    const requested = isLocale(req.query.lang) ? req.query.lang : null;
     const pharmacyName = (id) => store.getPharmacy(id)?.name ?? '';
+    const send = (consultation, pharmacyId) => res.set({ ...HEADERS, 'content-security-policy': CSP })
+      .type('text/html; charset=utf-8')
+      .send(printDocument({
+        consultation, pharmacyName: pharmacyName(pharmacyId),
+        locale: requested ?? consultation.locale,
+      }));
     const patient = authenticatedPatient(req);
     if (patient) {
       const result = service.getConsultation({ accountId: patient.account.id, consultationId: req.params.id });
-      if (result.ok) {
-        res.set({ ...HEADERS, 'content-security-policy': CSP }).type('text/html; charset=utf-8')
-          .send(printDocument({
-            consultation: result.consultation, pharmacyName: pharmacyName(result.consultation.pharmacyId),
-            locale: result.consultation.locale,
-          }));
-        return;
-      }
+      if (result.ok) return send(result.consultation, result.consultation.pharmacyId);
     }
     const staff = readStaff(req);
     if (staff) {
       const result = service.staffCase({ pharmacyId: staff.pid, consultationId: req.params.id });
-      if (result.ok) {
-        res.set({ ...HEADERS, 'content-security-policy': CSP }).type('text/html; charset=utf-8')
-          .send(printDocument({
-            consultation: result.consultation, pharmacyName: pharmacyName(staff.pid),
-            locale: result.consultation.locale,
-          }));
-        return;
-      }
+      if (result.ok) return send(result.consultation, staff.pid);
     }
     res.set({ ...HEADERS, 'content-security-policy': CSP }).status(404).type('text/plain; charset=utf-8')
       .send('Not found');
@@ -536,9 +792,23 @@ ${missing ? `<section><h2>${escapeHtml(c.print.missing)}</h2><ul>${missing}</ul>
       statuses: STATUSES,
       privateFields: Object.fromEntries(Object.entries(PRIVATE_FIELDS).map(([id, definitionValue]) => [id, definitionValue])),
       questions: CONSULTATION_QUESTIONS,
+      caseKinds: CASE_KINDS,
+      newRx: { formVersion: NEW_RX_FORM_VERSION, questions: NEW_RX_QUESTIONS },
+      // The browser shows the pending static question in the selected language from the same
+      // deterministic position the server would use, without asking the assistant for a turn.
+      staticOrder: STATIC_QUESTION_ORDER,
+      turnCap: TURN_CAP,
+      closing: loadInstructions().closing,
+      opening: loadInstructions().opening,
     };
     res.type('application/javascript').set({ ...HEADERS, 'content-security-policy': CSP })
       .send(`export const DEFINITION = ${JSON.stringify(definition)};\n`);
+  });
+  // The shared print body renderer, served verbatim to the browser guest view. One escaping
+  // implementation for the server document and the local print view.
+  router.get('/print-document.js', (_req, res) => {
+    res.type('application/javascript').set({ ...HEADERS, 'content-security-policy': CSP })
+      .sendFile(PRINT_MODULE);
   });
   router.get('/i18n.js', (_req, res) => {
     res.type('application/javascript').set({ ...HEADERS, 'content-security-policy': CSP })
@@ -551,6 +821,7 @@ ${missing ? `<section><h2>${escapeHtml(c.print.missing)}</h2><ul>${missing}</ul>
   router.get('/', (_req, res) => page(res, 'patient.html'));
   router.get('/patient', (_req, res) => page(res, 'patient.html'));
   router.get('/staff', (_req, res) => page(res, 'staff.html'));
+  router.get('/invite', (_req, res) => page(res, 'invite.html'));
 
   router.use((_req, res) => json(res, 404, { ok: false, code: 'not-found' }));
   router.use((error, _req, res, _next) => {

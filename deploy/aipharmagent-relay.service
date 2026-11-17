@@ -1,0 +1,38 @@
+[Unit]
+Description=AI PharmAgent central relay (synthetic demonstration; fictional data only)
+After=network.target
+Documentation=https://github.com/brxtrac/aipharmagent-cg/blob/main/docs/relay-self-hosting.md
+
+[Service]
+Type=simple
+# Dedicated unprivileged identity. The relay holds no clinical database and no pharmacy private key.
+User=aipharmagent-relay
+Group=aipharmagent-relay
+WorkingDirectory=/opt/aipharmagent-relay
+ExecStart=/usr/bin/node /opt/aipharmagent-relay/relay/server.mjs --config /etc/aipharmagent-relay/config.json
+Restart=on-failure
+RestartSec=3
+UMask=0077
+# The reverse proxy overwrites X-Real-IP; only these peers may supply it.
+Environment=AIPHARM_TRUSTED_PROXIES=127.0.0.1,::1,::ffff:127.0.0.1,172.18.0.1,::ffff:172.18.0.1
+# Only the isolated state directory is writable; the runtime and the whole system stay read-only.
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/opt/aipharmagent-relay /etc/aipharmagent-relay
+ReadWritePaths=/var/lib/aipharmagent-relay
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RemoveIPC=true
+
+[Install]
+WantedBy=multi-user.target

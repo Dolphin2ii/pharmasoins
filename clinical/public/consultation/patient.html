@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Consultation — test synthétique</title>
+  <title>Consultation | AI PharmAgent</title>
   <link rel="stylesheet" href="/consultation/assets/consultation.css">
 </head>
 <body>
-  <a class="skip" href="#main">Aller au contenu</a>
+  <a class="skip" href="#main" id="skip-link">Aller au contenu</a>
   <header class="page-head">
-    <h1 id="page-title">Consultation — test synthétique</h1>
+    <h1 id="page-title">Consultation</h1>
     <div class="row">
       <label for="language" id="language-label">Langue</label>
       <select id="language"></select>
@@ -18,8 +18,17 @@
   <p class="banner" id="banner" role="note"></p>
   <p class="muted small" id="translation-note"></p>
   <main id="main">
-    <section class="panel" id="auth-panel" aria-labelledby="auth-title">
-      <h2 id="auth-title"></h2>
+    <section class="panel" id="start-panel" aria-labelledby="start-title">
+      <h2 id="start-title" tabindex="-1"></h2>
+      <p class="muted" id="start-note"></p>
+      <div class="row">
+        <button type="button" id="guest-start"></button>
+        <button type="button" class="secondary" id="signin-open"></button>
+      </div>
+    </section>
+
+    <section class="panel hidden" id="auth-panel" aria-labelledby="auth-title">
+      <h2 id="auth-title" tabindex="-1"></h2>
       <p class="muted" id="auth-note"></p>
       <form id="auth-form" novalidate>
         <div class="field">
@@ -37,7 +46,36 @@
         </div>
         <p class="status" id="auth-message" role="status" aria-live="polite"></p>
       </form>
-      <noscript><p class="muted">JavaScript est requis pour ce module de test. Le formulaire de secours est disponible à <code>/consultation/native-refusal</code>.</p></noscript>
+      <p class="muted small"><button type="button" class="secondary" id="auth-cancel"></button></p>
+      <noscript><p class="muted">JavaScript est requis pour ce module. Le formulaire de secours est disponible à <code>/consultation/native-refusal</code>.</p></noscript>
+    </section>
+
+    <section class="panel hidden" id="guest-panel" aria-labelledby="guest-title">
+      <h2 id="guest-title" tabindex="-1"></h2>
+      <p class="muted small" id="guest-note"></p>
+      <ol class="progress" id="guest-progress"></ol>
+      <h3 id="guest-stage-title" tabindex="-1"></h3>
+      <div id="guest-stage-fields"></div>
+      <div id="guest-stage-review" class="hidden">
+        <p class="muted small" id="guest-review-note"></p>
+        <dl class="summary-list" id="guest-review-list"></dl>
+        <h4 id="guest-manual-title"></h4>
+        <p class="muted small" id="guest-manual-note"></p>
+        <div class="row">
+          <button type="button" id="guest-print-action"></button>
+          <button type="button" class="secondary" id="guest-restart"></button>
+        </div>
+        <p class="muted small" id="guest-print-note"></p>
+        <div id="guest-print" class="print-area hidden" aria-live="polite"></div>
+        <h4 id="guest-connected-title"></h4>
+        <p class="muted small" id="guest-connected-note"></p>
+        <div class="row"><button type="button" class="secondary" id="guest-signin"></button></div>
+      </div>
+      <div class="row stage-actions">
+        <button type="button" class="secondary hidden" id="guest-back"></button>
+        <button type="button" id="guest-next"></button>
+      </div>
+      <p class="status" id="guest-message" role="alert"></p>
     </section>
 
     <section id="app" class="hidden" aria-labelledby="page-title">
@@ -53,33 +91,74 @@
       <p class="status" id="app-message" role="status" aria-live="polite"></p>
 
       <section class="panel" id="list-panel" aria-labelledby="list-title">
-        <h2 id="list-title"></h2>
+        <h2 id="list-title" tabindex="-1"></h2>
         <ul class="list" id="consultation-list"></ul>
         <p class="muted" id="list-empty"></p>
+        <details id="contact-panel">
+          <summary id="contact-title"></summary>
+          <p class="muted small" id="contact-note"></p>
+          <p class="muted small" id="contact-current"></p>
+          <div class="field">
+            <label for="contact-email" id="contact-email-label"></label>
+            <input id="contact-email" type="email" autocomplete="email" maxlength="254">
+          </div>
+          <div class="row"><button type="button" class="secondary" id="contact-save"></button></div>
+          <p class="status" id="contact-status" role="status" aria-live="polite"></p>
+        </details>
+        <details id="hidden-cases">
+          <summary id="hidden-cases-title"></summary>
+          <ul class="list" id="hidden-list"></ul>
+          <p class="muted small" id="hidden-empty"></p>
+        </details>
       </section>
 
       <section class="panel hidden" id="draft-panel" aria-labelledby="draft-title">
-        <h2 id="draft-title"></h2>
+        <h2 id="draft-title" tabindex="-1"></h2>
+        <ol class="progress" id="progress"></ol>
+        <p class="status" id="save-state" role="status" aria-live="polite"></p>
         <form id="draft-form" novalidate>
-          <fieldset>
-            <legend id="private-legend"></legend>
-            <p class="muted small" id="private-note"></p>
-            <div id="private-fields"></div>
-          </fieldset>
-          <fieldset>
-            <legend id="consult-legend"></legend>
-            <div id="consultation-fields"></div>
-          </fieldset>
-          <div class="row">
-            <button type="button" id="save"></button>
-            <span class="status" id="save-state" role="status" aria-live="polite"></span>
+          <h3 id="stage-title" tabindex="-1"></h3>
+          <div id="stage-fields"></div>
+          <div id="stage-review" class="hidden">
+            <p class="muted small" id="review-note"></p>
+            <dl class="summary-list" id="review-list"></dl>
+            <fieldset id="private-fieldset" class="hidden">
+              <legend id="private-legend"></legend>
+              <p class="muted small" id="private-note"></p>
+              <div id="private-fields"></div>
+            </fieldset>
+            <h4 id="manual-title"></h4>
+            <p class="muted small" id="manual-note"></p>
+            <p><a id="draft-print-link" href="#" target="_blank" rel="noopener"></a></p>
+            <h4 id="connected-title"></h4>
+            <p class="muted small" id="connected-note"></p>
+            <div class="field">
+              <label for="pharmacy" id="pharmacy-label"></label>
+              <select id="pharmacy"></select>
+            </div>
+            <p class="muted small" id="pharmacy-note"></p>
+            <p class="muted small" id="submit-note"></p>
+            <div class="field">
+              <label for="final-comment" id="final-comment-label"></label>
+              <textarea id="final-comment" maxlength="1000" aria-describedby="final-comment-note"></textarea>
+              <p class="muted small" id="final-comment-note"></p>
+            </div>
+            <div class="row"><button type="button" id="submit"></button></div>
+            <p class="status" id="submit-message" role="status" aria-live="polite"></p>
+          </div>
+          <div class="row stage-actions">
+            <button type="button" class="secondary hidden" id="stage-back"></button>
+            <button type="button" id="stage-next"></button>
+            <button type="button" class="secondary" id="save"></button>
             <button type="button" class="secondary hidden" id="reload-server"></button>
           </div>
+          <p class="status" id="stage-message" role="alert"></p>
         </form>
 
-        <section id="assistant-panel" aria-labelledby="assistant-title">
-          <h3 id="assistant-title"></h3>
+        <details id="assistant-panel">
+          <summary id="assistant-title"></summary>
           <p class="muted small" id="assistant-note"></p>
+          <p class="status error hidden" id="assistant-alert" role="alert" aria-live="assertive"></p>
           <ol class="transcript" id="transcript"></ol>
           <form id="assistant-form">
             <div class="field">
@@ -88,24 +167,12 @@
             </div>
             <div class="row"><button type="submit" id="assistant-send"></button></div>
           </form>
-          <p class="status" id="assistant-state" role="alert" aria-live="assertive"></p>
-        </section>
-
-        <section id="submit-panel" aria-labelledby="submit-legend">
-          <h3 id="submit-legend"></h3>
-          <p class="muted small" id="pharmacy-note"></p>
-          <div class="field">
-            <label for="pharmacy" id="pharmacy-label"></label>
-            <select id="pharmacy"></select>
-          </div>
-          <p class="muted small" id="submit-note"></p>
-          <div class="row"><button type="button" id="submit"></button></div>
-          <p class="status" id="submit-message" role="status" aria-live="polite"></p>
-        </section>
+          <p class="status" id="assistant-state" role="status" aria-live="polite"></p>
+        </details>
       </section>
 
       <section class="panel hidden" id="submitted-panel" aria-labelledby="submitted-title">
-        <h2 id="submitted-title"></h2>
+        <h2 id="submitted-title" tabindex="-1"></h2>
         <p class="muted" id="submitted-note"></p>
         <p><a id="print-link" href="#" target="_blank" rel="noopener"></a></p>
 

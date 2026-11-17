@@ -1,11 +1,13 @@
 // Additive store for the synthetic consultation module. It opens its own SQLite connection to the
 // same file as the collecte store, so both modules share one persistent test database without
-// sharing an open handle. Tables are created idempotently and `PRAGMA user_version` is raised to 5.
+// sharing an open handle. Tables are created idempotently and `PRAGMA user_version` is raised
+// monotonically. Version 6 adds case kinds, versioned new-Rx questions, invitations (QR), staff
+// laboratories, review attestations, follow-up children and patient visibility.
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 // A callback window is 30 minutes. Derived, never stored: `ends_at = starts_at + SLOT_MS`.
 export const SLOT_MS = 30 * 60 * 1000;
 
@@ -138,12 +140,114 @@ CREATE UNIQUE INDEX IF NOT EXISTS calendar_blocks_slot
 CREATE UNIQUE INDEX IF NOT EXISTS calendar_blocks_booking
   ON calendar_blocks(consultation_id) WHERE state = 'booked';
 CREATE INDEX IF NOT EXISTS calendar_blocks_grid ON calendar_blocks(pharmacy_id, starts_at);
+
+-- QR invitation: only a hash of the token is stored. It is bound to one staff-selected synthetic
+-- new-Rx case and a form version, and is single-use. Invitation sessions are separate from patient
+-- accounts so a scanned phone can only reach its own form, never a dossier or history.
+CREATE TABLE IF NOT EXISTS consultation_invitations (
+  id TEXT PRIMARY KEY,
+  pharmacy_id TEXT NOT NULL,
+  consultation_id TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  redeemed_at TEXT,
+  revoked_at TEXT
+);
+CREATE INDEX IF NOT EXISTS consultation_invitations_case ON consultation_invitations(consultation_id);
+
+CREATE TABLE IF NOT EXISTS invitation_sessions (
+  id TEXT PRIMARY KEY,
+  invitation_id TEXT NOT NULL,
+  consultation_id TEXT NOT NULL,
+  pharmacy_id TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  ended_at TEXT
+);
+
+-- Technician-entered laboratories. Staff-only: never in a patient payload, queue row, notification,
+-- print document or graph. availability distinguishes "no result" from "normal".
+CREATE TABLE IF NOT EXISTS consultation_labs (
+  id TEXT PRIMARY KEY,
+  consultation_id TEXT NOT NULL,
+  pharmacy_id TEXT NOT NULL,
+  analyte TEXT NOT NULL,
+  value TEXT,
+  unit TEXT,
+  collected_on TEXT,
+  reference_range TEXT,
+  source TEXT NOT NULL,
+  availability TEXT NOT NULL,
+  note TEXT,
+  actor TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS consultation_labs_case ON consultation_labs(consultation_id);
+
+-- A pharmacist attestation is bound to the exact canonical case digest. Any relevant change
+-- supersedes it; history is retained and nothing is retroactively approved.
+CREATE TABLE IF NOT EXISTS consultation_reviews (
+  id TEXT PRIMARY KEY,
+  consultation_id TEXT NOT NULL,
+  pharmacy_id TEXT NOT NULL,
+  reviewer TEXT NOT NULL,
+  role TEXT NOT NULL,
+  digest TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  superseded_at TEXT,
+  superseded_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS consultation_reviews_case ON consultation_reviews(consultation_id);
+
+-- Attributable staff assistance: the exact payload and actor for each technician save, with the
+-- operation id that makes a lost acknowledgement replay-safe. The patient's original submission is
+-- never overwritten by this table.
+CREATE TABLE IF NOT EXISTS consultation_amendments (
+  id TEXT PRIMARY KEY,
+  consultation_id TEXT NOT NULL,
+  pharmacy_id TEXT NOT NULL,
+  actor TEXT NOT NULL,
+  base_revision INTEGER NOT NULL,
+  resulting_revision INTEGER NOT NULL,
+  operation_id TEXT NOT NULL,
+  binding_hash TEXT NOT NULL,
+  public_answers TEXT NOT NULL,
+  private_answers TEXT NOT NULL,
+  comment TEXT,
+  created_at TEXT NOT NULL,
+  UNIQUE (consultation_id, operation_id)
+);
+CREATE INDEX IF NOT EXISTS consultation_amendments_case ON consultation_amendments(consultation_id);
+
+-- Follow-up is an independent child work item of a parent encounter; completing the parent never
+-- reopens it. due_on is an America/Toronto calendar date, priority is manual and independent.
+CREATE TABLE IF NOT EXISTS consultation_follow_ups (
+  id TEXT PRIMARY KEY,
+  consultation_id TEXT NOT NULL,
+  pharmacy_id TEXT NOT NULL,
+  status TEXT NOT NULL,
+  due_on TEXT,
+  priority INTEGER NOT NULL DEFAULT 2,
+  note TEXT,
+  revision INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  completed_at TEXT,
+  cancelled_at TEXT,
+  legacy INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS consultation_follow_ups_pharmacy ON consultation_follow_ups(pharmacy_id, status, due_on);
 `;
 
 export const SYNTHETIC_PHARMACIES = [
-  { id: 'pharmacie-test-synthetique', name: 'Pharmacie de test — données fictives' },
-  { id: 'pharmacie-synthetique-alpha', name: 'Pharmacie synthétique Alpha' },
-  { id: 'pharmacie-synthetique-beta', name: 'Pharmacie synthétique Bêta' },
+  { id: 'pharmacie-test-synthetique', name: 'Environnement de validation — 1' },
+  { id: 'pharmacie-synthetique-alpha', name: 'Environnement de validation — 2' },
+  { id: 'pharmacie-synthetique-beta', name: 'Environnement de validation — 3' },
 ];
 
 const accountRow = (row) => row && {
@@ -154,6 +258,8 @@ const accountRow = (row) => row && {
   createdAt: row.created_at,
   verifiedAt: row.verified_at,
   disabledAt: row.disabled_at,
+  notifyEmail: row.notify_email ?? null,
+  notifyEmailVerifiedAt: row.notify_email_verified_at ?? null,
 };
 
 const patientSessionRow = (row) => row && {
@@ -184,6 +290,42 @@ const consultationRow = (row) => row && {
   submittedAt: row.submitted_at,
   completedAt: row.completed_at,
   followUp: row.follow_up === 1,
+  kind: row.kind ?? 'consultation',
+  formVersion: row.form_version ?? 'consultation-v1',
+  finalComment: row.final_comment ?? '',
+  hiddenAt: row.hidden_at ?? null,
+  originalPublicAnswers: row.original_public_answers ? JSON.parse(row.original_public_answers) : null,
+  originalPrivateAnswers: row.original_private_answers ? JSON.parse(row.original_private_answers) : null,
+  originalSource: row.original_source ?? null,
+  // The private halves use the same null-versus-empty rule as the public halves: a stored '{}' is an
+  // empty snapshot, a NULL column is "no snapshot".
+  baselinePublicAnswers: row.baseline_public_answers ? JSON.parse(row.baseline_public_answers) : null,
+  baselinePrivateAnswers: row.baseline_private_answers ? JSON.parse(row.baseline_private_answers) : null,
+  submittedPublicAnswers: row.submitted_public_answers ? JSON.parse(row.submitted_public_answers) : null,
+  submittedPrivateAnswers: row.submitted_private_answers ? JSON.parse(row.submitted_private_answers) : null,
+  // "Amended" means the current effective answers differ from the patient's own submission. Holding an
+  // original copy is not by itself an amendment.
+  amended: Boolean(row.original_public_answers)
+    && (row.public_answers !== row.original_public_answers
+      || row.private_answers !== row.original_private_answers),
+};
+
+const FOLLOW_UP_STATUSES = ['pending', 'completed', 'cancelled'];
+export const followUpRow = (row) => row && {
+  id: row.id,
+  consultationId: row.consultation_id,
+  pharmacyId: row.pharmacy_id,
+  status: FOLLOW_UP_STATUSES.includes(row.status) ? row.status : 'pending',
+  dueOn: row.due_on ?? null,
+  priority: Number(row.priority ?? 2),
+  note: row.note ?? '',
+  revision: Number(row.revision ?? 0),
+  createdBy: row.created_by,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  completedAt: row.completed_at ?? null,
+  cancelledAt: row.cancelled_at ?? null,
+  legacy: row.legacy === 1,
 };
 
 const blockRow = (row) => row && {
@@ -193,6 +335,7 @@ const blockRow = (row) => row && {
   endsAt: Number(row.starts_at) + SLOT_MS,
   state: row.state,
   consultationId: row.consultation_id,
+  followUpId: row.follow_up_id ?? null,
   holdExpiresAt: row.hold_expires_at === null ? null : Number(row.hold_expires_at),
   createdBy: row.created_by,
   createdAt: row.created_at,
@@ -223,6 +366,33 @@ export class ConsultationStore {
     }
     this.db.exec('PRAGMA foreign_keys = ON');
     this.db.exec(SCHEMA);
+    // Additive columns for databases created by an older version. `PRAGMA user_version` is only
+    // raised, never lowered, and an old file keeps working with the same interpretation.
+    const columns = (table) => new Set(this.db.prepare(`PRAGMA table_info(${table})`).all().map((row) => row.name));
+    const addColumn = (table, column, definition) => {
+      if (!columns(table).has(column)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    };
+    addColumn('consultations', 'kind', "TEXT NOT NULL DEFAULT 'consultation'");
+    addColumn('consultations', 'form_version', "TEXT NOT NULL DEFAULT 'consultation-v1'");
+    addColumn('consultations', 'final_comment', 'TEXT');
+    addColumn('consultations', 'hidden_at', 'TEXT');
+    // The patient's original submission is preserved separately from the current effective answers a
+    // technician may assist or correct. Both columns are additive; old rows read as "no original".
+    addColumn('consultations', 'original_public_answers', 'TEXT');
+    addColumn('consultations', 'original_private_answers', 'TEXT');
+    // Provenance: the pre-first-assist baseline (which may be empty and is NOT a patient submission),
+    // the exact payload the patient submitted, and which one is the patient-evidence source.
+    addColumn('consultations', 'baseline_public_answers', 'TEXT');
+    addColumn('consultations', 'baseline_private_answers', 'TEXT');
+    addColumn('consultations', 'baseline_captured_at', 'TEXT');
+    addColumn('consultations', 'submitted_public_answers', 'TEXT');
+    addColumn('consultations', 'submitted_private_answers', 'TEXT');
+    addColumn('consultations', 'original_source', 'TEXT');
+    addColumn('calendar_blocks', 'follow_up_id', 'TEXT');
+    addColumn('consultation_amendments', 'comment', 'TEXT');
+    addColumn('patient_accounts', 'notify_email', 'TEXT');
+    addColumn('patient_accounts', 'notify_email_verified_at', 'TEXT');
+    this.db.exec('CREATE UNIQUE INDEX IF NOT EXISTS calendar_blocks_follow_up_booking ON calendar_blocks(follow_up_id) WHERE state = \'booked\' AND follow_up_id IS NOT NULL');
     const at = new Date().toISOString();
     for (const pharmacy of SYNTHETIC_PHARMACIES) {
       this.db.prepare('INSERT OR IGNORE INTO pharmacies (id, name, connected, synthetic, created_at) VALUES (?, ?, 1, 1, ?)')
@@ -269,6 +439,17 @@ export class ConsultationStore {
       VALUES (?, ?, ?, ?, ?)`).run(account.id, account.emailNormalized, account.passwordHash, account.locale, account.createdAt);
   }
 
+  // A QR case needs an owning row for its foreign key, but it is not a usable patient account: the
+  // password hash is random and the account is disabled, so it can never log in or hold a session.
+  insertSystemAccount(account) {
+    this.db.prepare(`INSERT INTO patient_accounts
+      (id, email_normalized, password_hash, locale, created_at, disabled_at)
+      VALUES (?, ?, ?, ?, ?, ?)`).run(
+      account.id, account.emailNormalized, account.passwordHash, account.locale,
+      account.createdAt, account.disabledAt,
+    );
+  }
+
   findAccountByEmail(emailNormalized) {
     return accountRow(this.db.prepare('SELECT * FROM patient_accounts WHERE email_normalized = ?').get(emailNormalized));
   }
@@ -279,6 +460,12 @@ export class ConsultationStore {
 
   setAccountPassword(id, passwordHash) {
     return this.db.prepare('UPDATE patient_accounts SET password_hash = ? WHERE id = ?').run(passwordHash, id).changes === 1;
+  }
+
+  // A notification address is stored unverified and never marks delivery as configured.
+  setNotifyEmail(id, email) {
+    return this.db.prepare(`UPDATE patient_accounts SET notify_email = ?, notify_email_verified_at = NULL
+      WHERE id = ?`).run(email, id).changes === 1;
   }
 
   // ---- patient sessions ----
@@ -328,14 +515,23 @@ export class ConsultationStore {
     return row && { id: row.id, name: row.name, connected: row.connected === 1 };
   }
 
+  // Verified Réclamacie pharmacy rows are additive and never patient-routable until real-patient use
+  // is separately authorized: connected = 0 keeps them out of the patient pharmacy picker.
+  ensurePharmacy(id, name) {
+    this.db.prepare('INSERT OR IGNORE INTO pharmacies (id, name, connected, synthetic, created_at) VALUES (?, ?, 0, 0, ?)')
+      .run(id, name, new Date().toISOString());
+  }
+
   // ---- consultations ----
   insertConsultation(consultation) {
     this.db.prepare(`INSERT INTO consultations
-      (id, account_id, pharmacy_id, status, locale, revision, public_answers, private_answers, created_at, updated_at)
-      VALUES (?, ?, NULL, 'draft', ?, 0, ?, ?, ?, ?)`).run(
+      (id, account_id, pharmacy_id, status, locale, revision, public_answers, private_answers,
+       created_at, updated_at, kind, form_version)
+      VALUES (?, ?, NULL, 'draft', ?, 0, ?, ?, ?, ?, ?, ?)`).run(
       consultation.id, consultation.accountId, consultation.locale,
       JSON.stringify(consultation.publicAnswers ?? {}), JSON.stringify(consultation.privateAnswers ?? {}),
       consultation.createdAt, consultation.createdAt,
+      consultation.kind ?? 'consultation', consultation.formVersion ?? 'consultation-v1',
     );
   }
 
@@ -347,30 +543,145 @@ export class ConsultationStore {
     return consultationRow(this.db.prepare('SELECT * FROM consultations WHERE account_id = ? AND id = ?').get(accountId, id));
   }
 
+  // The patient list hides a hidden case; the staff queue never does, so hiding is a patient-side
+  // visibility preference and not a deletion of the pharmacy record.
   listConsultationsByAccount(accountId) {
-    return this.db.prepare('SELECT * FROM consultations WHERE account_id = ? ORDER BY created_at DESC')
+    return this.db.prepare('SELECT * FROM consultations WHERE account_id = ? AND hidden_at IS NULL ORDER BY created_at DESC')
       .all(accountId).map(consultationRow);
   }
 
-  updateDraftConsultation(id, accountId, revision, publicAnswers, privateAnswers, operationId, bindingHash, at) {
+  listHiddenConsultationsByAccount(accountId) {
+    return this.db.prepare('SELECT * FROM consultations WHERE account_id = ? AND hidden_at IS NOT NULL ORDER BY created_at DESC')
+      .all(accountId).map(consultationRow);
+  }
+
+  hideConsultation(id, accountId, at) {
+    return this.db.prepare(`UPDATE consultations SET hidden_at = ?, updated_at = ?
+      WHERE id = ? AND account_id = ? AND status IN ('draft','interviewing','submitted','booked','completed','cancelled')`)
+      .run(at, at, id, accountId).changes === 1;
+  }
+
+  restoreConsultation(id, accountId, at) {
+    return this.db.prepare('UPDATE consultations SET hidden_at = NULL, updated_at = ? WHERE id = ? AND account_id = ? AND hidden_at IS NOT NULL')
+      .run(at, id, accountId).changes === 1;
+  }
+
+  // Only an editable case can be deleted; its dependent rows go first. Submitted, booked, completed
+  // and cancelled history is never hard-deleted.
+  deleteDraftConsultation(id, accountId) {
+    const row = this.db.prepare('SELECT * FROM consultations WHERE id = ? AND account_id = ?').get(id, accountId);
+    if (!row || (row.status !== 'draft' && row.status !== 'interviewing')) return false;
+    this.db.prepare('DELETE FROM consultation_messages WHERE consultation_id = ?').run(id);
+    this.db.prepare('DELETE FROM consultation_save_operations WHERE consultation_id = ?').run(id);
+    this.db.prepare('DELETE FROM consultation_labs WHERE consultation_id = ?').run(id);
+    this.db.prepare('DELETE FROM consultation_amendments WHERE consultation_id = ?').run(id);
+    this.db.prepare('DELETE FROM consultation_reviews WHERE consultation_id = ?').run(id);
+    this.db.prepare('DELETE FROM consultation_follow_ups WHERE consultation_id = ?').run(id);
+    this.db.prepare('DELETE FROM consultation_invitations WHERE consultation_id = ?').run(id);
+    this.db.prepare('DELETE FROM invitation_sessions WHERE consultation_id = ?').run(id);
+    this.db.prepare('DELETE FROM notifications WHERE consultation_id = ?').run(id);
+    return this.db.prepare('DELETE FROM consultations WHERE id = ? AND account_id = ?').run(id, accountId).changes === 1;
+  }
+
+  // `locale` is one optional column write in the same revision-bound update, so answers and the
+  // interview locale can never disagree or cost two revisions.
+  updateDraftConsultation(
+    id, accountId, revision, publicAnswers, privateAnswers, operationId, bindingHash, at, locale = null,
+    finalComment = null,
+  ) {
     return this.db.prepare(`UPDATE consultations SET revision = revision + 1, public_answers = ?,
-      private_answers = ?, updated_at = ? WHERE id = ? AND account_id = ? AND revision = ?
+      private_answers = ?, locale = COALESCE(?, locale), final_comment = COALESCE(?, final_comment), updated_at = ?
+      WHERE id = ? AND account_id = ? AND revision = ?
       AND status IN ('draft','interviewing')`).run(
-      JSON.stringify(publicAnswers), JSON.stringify(privateAnswers), at, id, accountId, revision,
+      JSON.stringify(publicAnswers), JSON.stringify(privateAnswers), locale, finalComment, at, id, accountId, revision,
     ).changes === 1;
   }
 
   submitConsultation({
     id, accountId, revision, pharmacyId, publicAnswers, privateAnswers, summary, submissionId,
-    submissionHash, transcriptFlags, at,
+    submissionHash, transcriptFlags, at, finalComment = null,
   }) {
+    // The exact patient payload is snapshotted once, at the moment of submission. A later staff
+    // amendment changes the effective answers but never this evidence.
     return this.db.prepare(`UPDATE consultations SET revision = revision + 1, status = 'submitted',
       pharmacy_id = ?, public_answers = ?, private_answers = ?, summary = ?, submission_id = ?,
-      submission_hash = ?, transcript_flags = ?, updated_at = ?, submitted_at = ?
+      submission_hash = ?, transcript_flags = ?, updated_at = ?, submitted_at = ?,
+      final_comment = COALESCE(?, final_comment),
+      submitted_public_answers = ?,
+      submitted_private_answers = ?,
+      original_public_answers = CASE WHEN baseline_public_answers IS NOT NULL
+        THEN baseline_public_answers ELSE ? END,
+      original_private_answers = CASE WHEN baseline_private_answers IS NOT NULL
+        THEN baseline_private_answers ELSE ? END,
+      original_source = CASE WHEN baseline_public_answers IS NOT NULL
+        THEN 'pre-assist-baseline' ELSE 'patient-submission' END
       WHERE id = ? AND account_id = ? AND revision = ? AND status IN ('draft','interviewing')`).run(
       pharmacyId, JSON.stringify(publicAnswers), JSON.stringify(privateAnswers), JSON.stringify(summary),
-      submissionId, submissionHash, JSON.stringify(transcriptFlags), at, at, id, accountId, revision,
+      submissionId, submissionHash, JSON.stringify(transcriptFlags), at, at, finalComment,
+      JSON.stringify(publicAnswers), JSON.stringify(privateAnswers),
+      JSON.stringify(publicAnswers), JSON.stringify(privateAnswers),
+      id, accountId, revision,
     ).changes === 1;
+  }
+
+  // Capture the exact pre-first-assist state once, atomically, before any staff mutation. An empty
+  // draft is stored as an empty baseline and must never be labelled a patient submission.
+  captureBaselineIfAbsent({ id, at }) {
+    return this.db.prepare(`UPDATE consultations SET baseline_public_answers = public_answers,
+      baseline_private_answers = private_answers, baseline_captured_at = ?
+      WHERE id = ? AND baseline_public_answers IS NULL AND status IN ('draft','interviewing')`)
+      .run(at, id).changes === 1;
+  }
+
+  // Staff assistance is a revision-bound update to the effective answers. Only the new-Rx workflow
+  // and an owned case of the staff tenant may call it (the service enforces both).
+  updateAssistedConsultation({
+    id, pharmacyId, revision, publicAnswers, privateAnswers, summary, at,
+  }) {
+    return this.db.prepare(`UPDATE consultations SET revision = revision + 1, public_answers = ?,
+      private_answers = ?, summary = ?, updated_at = ?
+      WHERE id = ? AND pharmacy_id = ? AND revision = ? AND status IN ('draft','interviewing','submitted','booked')`)
+      .run(JSON.stringify(publicAnswers), JSON.stringify(privateAnswers), JSON.stringify(summary), at,
+        id, pharmacyId, revision).changes === 1;
+  }
+
+  getAmendment(consultationId, operationId) {
+    const row = this.db.prepare('SELECT * FROM consultation_amendments WHERE consultation_id = ? AND operation_id = ?')
+      .get(String(consultationId ?? ''), String(operationId ?? ''));
+    return row && {
+      id: row.id, actor: row.actor, baseRevision: row.base_revision,
+      resultingRevision: row.resulting_revision, bindingHash: row.binding_hash,
+      comment: row.comment ?? null, createdAt: row.created_at,
+    };
+  }
+
+  insertAmendment(amendment) {
+    this.db.prepare(`INSERT INTO consultation_amendments
+      (id, consultation_id, pharmacy_id, actor, base_revision, resulting_revision, operation_id,
+       binding_hash, public_answers, private_answers, comment, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      amendment.id, amendment.consultationId, amendment.pharmacyId, amendment.actor,
+      amendment.baseRevision, amendment.resultingRevision, amendment.operationId, amendment.bindingHash,
+      JSON.stringify(amendment.publicAnswers), JSON.stringify(amendment.privateAnswers),
+      amendment.comment ?? null, amendment.createdAt,
+    );
+  }
+
+  listAmendments(consultationId) {
+    return this.db.prepare('SELECT * FROM consultation_amendments WHERE consultation_id = ? ORDER BY created_at, rowid')
+      .all(consultationId).map((row) => ({
+        id: row.id, actor: row.actor, baseRevision: Number(row.base_revision),
+        resultingRevision: Number(row.resulting_revision), comment: row.comment ?? null,
+        createdAt: row.created_at,
+      }));
+  }
+
+  // A draft can be withdrawn by its owner. The row is kept as cancelled history; an in-flight save,
+  // a held window and a pending invitation can no longer act on it.
+  cancelDraftConsultation(id, accountId, at) {
+    return this.db.prepare(`UPDATE consultations SET status = 'cancelled', updated_at = ?
+      WHERE id = ? AND account_id = ? AND status IN ('draft','interviewing')`)
+      .run(at, id, accountId).changes === 1;
   }
 
   setConsultationStatus(id, status, at) {
@@ -397,6 +708,204 @@ export class ConsultationStore {
   getConsultationForPharmacy(pharmacyId, id) {
     return consultationRow(this.db.prepare('SELECT * FROM consultations WHERE pharmacy_id = ? AND id = ?')
       .get(pharmacyId, id));
+  }
+
+  // ---- follow-up children ----
+  // A follow-up is its own work item; the parent encounter is never reopened. `legacy` marks the one
+  // undated row derived from the old boolean so a migration cannot invent a date or duplicate.
+  listFollowUps(pharmacyId, statuses = null) {
+    const list = Array.isArray(statuses) && statuses.length ? statuses : null;
+    const rows = list
+      ? this.db.prepare(`SELECT * FROM consultation_follow_ups WHERE pharmacy_id = ?
+          AND status IN (${list.map(() => '?').join(',')})
+          ORDER BY CASE WHEN due_on IS NULL THEN 1 ELSE 0 END, due_on, priority, created_at`)
+        .all(pharmacyId, ...list)
+      : this.db.prepare(`SELECT * FROM consultation_follow_ups WHERE pharmacy_id = ?
+          ORDER BY CASE WHEN due_on IS NULL THEN 1 ELSE 0 END, due_on, priority, created_at`).all(pharmacyId);
+    return rows.map(followUpRow);
+  }
+
+  getFollowUp(pharmacyId, id) {
+    return followUpRow(this.db.prepare('SELECT * FROM consultation_follow_ups WHERE pharmacy_id = ? AND id = ?')
+      .get(String(pharmacyId ?? ''), String(id ?? '')));
+  }
+
+  listFollowUpsForConsultation(pharmacyId, consultationId) {
+    return this.db.prepare('SELECT * FROM consultation_follow_ups WHERE pharmacy_id = ? AND consultation_id = ? ORDER BY created_at')
+      .all(pharmacyId, consultationId).map(followUpRow);
+  }
+
+  insertFollowUp(followUp) {
+    this.db.prepare(`INSERT INTO consultation_follow_ups
+      (id, consultation_id, pharmacy_id, status, due_on, priority, note, revision, created_by,
+       created_at, updated_at, completed_at, cancelled_at, legacy)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, NULL, NULL, ?)`).run(
+      followUp.id, followUp.consultationId, followUp.pharmacyId, followUp.status ?? 'pending',
+      followUp.dueOn ?? null, followUp.priority ?? 2, followUp.note ?? null,
+      followUp.createdBy, followUp.createdAt, followUp.createdAt, followUp.legacy ? 1 : 0,
+    );
+  }
+
+  updateFollowUp({ id, pharmacyId, revision, dueOn, priority, note, at }) {
+    return this.db.prepare(`UPDATE consultation_follow_ups SET due_on = ?, priority = ?, note = ?,
+      revision = revision + 1, updated_at = ? WHERE id = ? AND pharmacy_id = ? AND revision = ? AND status = 'pending'`)
+      .run(dueOn ?? null, priority, note ?? null, at, id, pharmacyId, revision).changes === 1;
+  }
+
+  completeFollowUp({ id, pharmacyId, revision, note, at }) {
+    return this.db.prepare(`UPDATE consultation_follow_ups SET status = 'completed', note = ?, completed_at = ?,
+      revision = revision + 1, updated_at = ? WHERE id = ? AND pharmacy_id = ? AND revision = ? AND status = 'pending'`)
+      .run(note ?? null, at, at, id, pharmacyId, revision).changes === 1;
+  }
+
+  cancelFollowUp({ id, pharmacyId, revision, at }) {
+    return this.db.prepare(`UPDATE consultation_follow_ups SET status = 'cancelled', cancelled_at = ?,
+      revision = revision + 1, updated_at = ? WHERE id = ? AND pharmacy_id = ? AND revision = ? AND status = 'pending'`)
+      .run(at, at, id, pharmacyId, revision).changes === 1;
+  }
+
+  // ---- interviews: closing phase and the final bounded answer ----
+  setTranscriptFlags(id, flags) {
+    return this.db.prepare('UPDATE consultations SET transcript_flags = ? WHERE id = ?')
+      .run(JSON.stringify(flags), id).changes === 1;
+  }
+
+  // ---- technician laboratories (staff-only) ----
+  addLab(lab) {
+    this.db.prepare(`INSERT INTO consultation_labs
+      (id, consultation_id, pharmacy_id, analyte, value, unit, collected_on, reference_range, source,
+       availability, note, actor, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      lab.id, lab.consultationId, lab.pharmacyId, lab.analyte, lab.value ?? null, lab.unit ?? null,
+      lab.collectedOn ?? null, lab.referenceRange ?? null, lab.source, lab.availability,
+      lab.note ?? null, lab.actor, lab.createdAt,
+    );
+  }
+
+  listLabs(consultationId) {
+    return this.db.prepare('SELECT * FROM consultation_labs WHERE consultation_id = ? ORDER BY created_at, id')
+      .all(consultationId).map((row) => ({
+        id: row.id, consultationId: row.consultation_id, analyte: row.analyte, value: row.value,
+        unit: row.unit, collectedOn: row.collected_on, referenceRange: row.reference_range,
+        source: row.source, availability: row.availability, note: row.note, actor: row.actor,
+        createdAt: row.created_at,
+      }));
+  }
+
+  removeLab(consultationId, pharmacyId, labId) {
+    return this.db.prepare('DELETE FROM consultation_labs WHERE id = ? AND consultation_id = ? AND pharmacy_id = ?')
+      .run(String(labId ?? ''), consultationId, pharmacyId).changes === 1;
+  }
+
+  purgeLabs(pharmacyId) {
+    this.db.prepare('DELETE FROM consultation_labs WHERE pharmacy_id = ?').run(pharmacyId);
+  }
+
+  // ---- review attestations ----
+  addReview(review) {
+    this.db.prepare(`INSERT INTO consultation_reviews
+      (id, consultation_id, pharmacy_id, reviewer, role, digest, revision, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      review.id, review.consultationId, review.pharmacyId, review.reviewer, review.role,
+      review.digest, review.revision, review.createdAt,
+    );
+  }
+
+  listReviews(consultationId) {
+    return this.db.prepare('SELECT * FROM consultation_reviews WHERE consultation_id = ? ORDER BY created_at, id')
+      .all(consultationId).map((row) => ({
+        id: row.id, reviewer: row.reviewer, role: row.role, digest: row.digest,
+        revision: Number(row.revision), createdAt: row.created_at,
+        supersededAt: row.superseded_at, supersededReason: row.superseded_reason,
+      }));
+  }
+
+  currentReview(consultationId) {
+    const row = this.db.prepare(`SELECT * FROM consultation_reviews WHERE consultation_id = ? AND superseded_at IS NULL
+      ORDER BY created_at DESC, id DESC LIMIT 1`).get(consultationId);
+    if (!row) return null;
+    return {
+      id: row.id, reviewer: row.reviewer, role: row.role, digest: row.digest,
+      revision: Number(row.revision), createdAt: row.created_at,
+    };
+  }
+
+  // Every relevant change returns the case to "not reviewed"; the earlier attestations are kept as
+  // history with their reason instead of being deleted or silently rewritten.
+  supersedeReviews(consultationId, at, reason) {
+    return this.db.prepare(`UPDATE consultation_reviews SET superseded_at = ?, superseded_reason = ?
+      WHERE consultation_id = ? AND superseded_at IS NULL`).run(at, reason, consultationId).changes;
+  }
+
+  // ---- QR invitations ----
+  insertInvitation(invitation) {
+    this.db.prepare(`INSERT INTO consultation_invitations
+      (id, pharmacy_id, consultation_id, token_hash, created_by, created_at, expires_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`).run(
+      invitation.id, invitation.pharmacyId, invitation.consultationId, invitation.tokenHash,
+      invitation.createdBy, invitation.createdAt, invitation.expiresAt,
+    );
+  }
+
+  findInvitationByHash(tokenHash) {
+    const row = this.db.prepare('SELECT * FROM consultation_invitations WHERE token_hash = ?').get(tokenHash);
+    return row && {
+      id: row.id, pharmacyId: row.pharmacy_id, consultationId: row.consultation_id,
+      tokenHash: row.token_hash, createdBy: row.created_by, createdAt: row.created_at,
+      expiresAt: row.expires_at, redeemedAt: row.redeemed_at, revokedAt: row.revoked_at,
+    };
+  }
+
+  listInvitations(pharmacyId, consultationId) {
+    return this.db.prepare(`SELECT id, consultation_id, created_by, created_at, expires_at, redeemed_at, revoked_at
+      FROM consultation_invitations WHERE pharmacy_id = ? AND consultation_id = ? ORDER BY created_at DESC`)
+      .all(pharmacyId, consultationId).map((row) => ({
+        id: row.id, consultationId: row.consultation_id, createdBy: row.created_by,
+        createdAt: row.created_at, expiresAt: row.expires_at,
+        redeemedAt: row.redeemed_at, revokedAt: row.revoked_at,
+      }));
+  }
+
+  revokePendingInvitations(pharmacyId, consultationId, at) {
+    this.db.prepare(`UPDATE consultation_invitations SET revoked_at = ?
+      WHERE pharmacy_id = ? AND consultation_id = ? AND redeemed_at IS NULL AND revoked_at IS NULL`)
+      .run(at, pharmacyId, consultationId);
+    this.db.prepare(`UPDATE invitation_sessions SET ended_at = ?
+      WHERE pharmacy_id = ? AND consultation_id = ? AND ended_at IS NULL`).run(at, pharmacyId, consultationId);
+  }
+
+  // Single atomic redemption: the conditional update is the only way an invitation becomes usable.
+  redeemInvitation({ id, at }) {
+    return this.db.prepare(`UPDATE consultation_invitations SET redeemed_at = ?
+      WHERE id = ? AND redeemed_at IS NULL AND revoked_at IS NULL`).run(at, id).changes === 1;
+  }
+
+  insertInvitationSession(session) {
+    this.db.prepare(`INSERT INTO invitation_sessions
+      (id, invitation_id, consultation_id, pharmacy_id, token_hash, created_at, expires_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`).run(
+      session.id, session.invitationId, session.consultationId, session.pharmacyId,
+      session.tokenHash, session.createdAt, session.expiresAt,
+    );
+  }
+
+  findInvitationSessionByHash(tokenHash) {
+    const row = this.db.prepare('SELECT * FROM invitation_sessions WHERE token_hash = ?').get(tokenHash);
+    return row && {
+      id: row.id, invitationId: row.invitation_id, consultationId: row.consultation_id,
+      pharmacyId: row.pharmacy_id, createdAt: row.created_at, expiresAt: row.expires_at, endedAt: row.ended_at,
+    };
+  }
+
+  endInvitationSessions(consultationId, at) {
+    this.db.prepare('UPDATE invitation_sessions SET ended_at = ? WHERE consultation_id = ? AND ended_at IS NULL')
+      .run(at, consultationId);
+  }
+
+  // A completed or cancelled invitation flow leaves no capability behind after the form is submitted.
+  expireInvitationSessionsForPharmacy(pharmacyId, at) {
+    this.db.prepare('UPDATE invitation_sessions SET ended_at = ? WHERE pharmacy_id = ? AND ended_at IS NULL')
+      .run(at, pharmacyId);
   }
 
   // ---- save ledger ----
@@ -476,8 +985,14 @@ export class ConsultationStore {
   }
 
   // Staff only: the patient's row for the same booking belongs to the patient's badge and must
-  // survive a staff "mark read".
-  markNotificationsRead(pharmacyId, at) {
+  // survive a staff "mark read". A consultation id acknowledges only that case, so opening one
+  // folder cannot clear a colleague's new request.
+  markNotificationsRead(pharmacyId, at, consultationId = null) {
+    if (consultationId) {
+      return this.db.prepare(`UPDATE notifications SET read_at = ? WHERE pharmacy_id = ?
+        AND audience = 'staff' AND consultation_id = ? AND read_at IS NULL`)
+        .run(at, pharmacyId, String(consultationId)).changes;
+    }
     return this.db.prepare(`UPDATE notifications SET read_at = ? WHERE pharmacy_id = ?
       AND audience = 'staff' AND read_at IS NULL`).run(at, pharmacyId).changes;
   }
@@ -563,7 +1078,7 @@ export class ConsultationStore {
   }
 
   releaseBlock({ id, pharmacyId, at }) {
-    return this.db.prepare(`UPDATE calendar_blocks SET state = 'open', consultation_id = NULL,
+    return this.db.prepare(`UPDATE calendar_blocks SET state = 'open', consultation_id = NULL, follow_up_id = NULL,
       hold_expires_at = NULL, revision = revision + 1, updated_at = ?
       WHERE id = ? AND pharmacy_id = ? AND state IN ('held','booked')`)
       .run(at, id, pharmacyId).changes === 1;
@@ -590,6 +1105,20 @@ export class ConsultationStore {
       .get(String(consultationId ?? '')));
   }
 
+  // A follow-up appointment is a staff booking of an open window, with the same one-booking
+  // guarantees as a consultation booking (partial unique indexes on both targets).
+  assignBlockToFollowUp({ id, pharmacyId, followUpId, at }) {
+    return this.db.prepare(`UPDATE calendar_blocks SET state = 'booked', follow_up_id = ?, consultation_id = NULL,
+      hold_expires_at = NULL, revision = revision + 1, updated_at = ?
+      WHERE id = ? AND pharmacy_id = ? AND state = 'open'`)
+      .run(followUpId, at, id, pharmacyId).changes === 1;
+  }
+
+  bookedBlockForFollowUp(followUpId) {
+    return blockRow(this.db.prepare(`SELECT * FROM calendar_blocks WHERE follow_up_id = ? AND state = 'booked'`)
+      .get(String(followUpId ?? '')));
+  }
+
   // Consultation side of a booking. Guarded transitions, so a completed or cancelled consultation
   // can never be booked or moved and the block update in the same transaction is rolled back.
   bookConsultation({ id, accountId, pharmacyId, at }) {
@@ -602,5 +1131,158 @@ export class ConsultationStore {
     return this.db.prepare(`UPDATE consultations SET status = 'submitted', updated_at = ?
       WHERE id = ? AND pharmacy_id = ? AND status = 'booked'`)
       .run(at, id, pharmacyId).changes === 1;
+  }
+
+  // ---- pharmacy-scoped backup ----
+  // Auth tables, patient sessions, other tenants and service secrets are never part of this scope.
+  exportPharmacyScope(pharmacyId) {
+    const plain = (row) => (row ? { ...row } : row);
+    const consultations = this.db.prepare(`SELECT id, account_id, pharmacy_id, status, locale, revision,
+      public_answers, private_answers, summary, submission_id, submission_hash, transcript_flags,
+      created_at, updated_at, submitted_at, completed_at, follow_up, kind, form_version,
+      final_comment, hidden_at, original_public_answers, original_private_answers, original_source,
+      baseline_public_answers, baseline_private_answers, baseline_captured_at,
+      submitted_public_answers, submitted_private_answers
+      FROM consultations WHERE pharmacy_id = ? ORDER BY created_at`).all(pharmacyId).map(plain);
+    const messages = this.db.prepare(`SELECT m.consultation_id, m.role, m.locale, m.content, m.created_at
+      FROM consultation_messages m JOIN consultations c ON c.id = m.consultation_id
+      WHERE c.pharmacy_id = ? ORDER BY m.id`).all(pharmacyId).map(plain);
+    const notes = this.db.prepare(`SELECT consultation_id, staff_user, pharmacy_id, body, created_at
+      FROM consultation_notes WHERE pharmacy_id = ? ORDER BY id`).all(pharmacyId).map(plain);
+    const notifications = this.db.prepare(`SELECT audience, pharmacy_id, consultation_id, kind, payload_json,
+      created_at, read_at FROM notifications WHERE pharmacy_id = ? ORDER BY id`).all(pharmacyId).map(plain);
+    const blocks = this.db.prepare(`SELECT id, pharmacy_id, starts_at, state, consultation_id, follow_up_id,
+      hold_expires_at, created_by, created_at, updated_at, revision
+      FROM calendar_blocks WHERE pharmacy_id = ? ORDER BY starts_at`).all(pharmacyId).map(plain);
+    const labs = this.db.prepare(`SELECT id, consultation_id, pharmacy_id, analyte, value, unit, collected_on,
+      reference_range, source, availability, note, actor, created_at
+      FROM consultation_labs WHERE pharmacy_id = ? ORDER BY created_at, id`).all(pharmacyId).map(plain);
+    const reviews = this.db.prepare(`SELECT id, consultation_id, pharmacy_id, reviewer, role, digest, revision,
+      created_at, superseded_at, superseded_reason
+      FROM consultation_reviews WHERE pharmacy_id = ? ORDER BY created_at, id`).all(pharmacyId).map(plain);
+    const followUps = this.db.prepare(`SELECT id, consultation_id, pharmacy_id, status, due_on, priority, note,
+      revision, created_by, created_at, updated_at, completed_at, cancelled_at, legacy
+      FROM consultation_follow_ups WHERE pharmacy_id = ? ORDER BY created_at, id`).all(pharmacyId).map(plain);
+    const amendments = this.db.prepare(`SELECT id, consultation_id, pharmacy_id, actor, base_revision,
+      resulting_revision, operation_id, binding_hash, public_answers, private_answers, comment, created_at
+      FROM consultation_amendments WHERE pharmacy_id = ? ORDER BY created_at, rowid`).all(pharmacyId).map(plain);
+    return { consultations, messages, notes, notifications, blocks, labs, reviews, followUps, amendments };
+  }
+
+  // Restore replaces one pharmacy's operational rows inside one transaction. Foreign keys are
+  // suspended for that transaction because the backup deliberately omits patient auth rows; the
+  // previous value is restored in `finally` even when the transaction is refused.
+  restorePharmacyScope(pharmacyId, data) {
+    const lists = {
+      labs: Array.isArray(data.labs) ? data.labs : [],
+      reviews: Array.isArray(data.reviews) ? data.reviews : [],
+      followUps: Array.isArray(data.followUps) ? data.followUps : [],
+      amendments: Array.isArray(data.amendments) ? data.amendments : [],
+    };
+    this.db.exec('PRAGMA foreign_keys = OFF');
+    try {
+      return this.tx(() => {
+        this.db.prepare(`DELETE FROM consultation_messages WHERE consultation_id IN
+          (SELECT id FROM consultations WHERE pharmacy_id = ?)`).run(pharmacyId);
+        this.db.prepare(`DELETE FROM consultation_save_operations WHERE consultation_id IN
+          (SELECT id FROM consultations WHERE pharmacy_id = ?)`).run(pharmacyId);
+        this.db.prepare('DELETE FROM consultation_notes WHERE pharmacy_id = ?').run(pharmacyId);
+        this.db.prepare('DELETE FROM notifications WHERE pharmacy_id = ?').run(pharmacyId);
+        this.db.prepare('DELETE FROM calendar_blocks WHERE pharmacy_id = ?').run(pharmacyId);
+        this.db.prepare('DELETE FROM consultation_labs WHERE pharmacy_id = ?').run(pharmacyId);
+        this.db.prepare('DELETE FROM consultation_reviews WHERE pharmacy_id = ?').run(pharmacyId);
+        this.db.prepare('DELETE FROM consultation_amendments WHERE pharmacy_id = ?').run(pharmacyId);
+        this.db.prepare('DELETE FROM consultation_follow_ups WHERE pharmacy_id = ?').run(pharmacyId);
+        this.db.prepare('DELETE FROM invitation_sessions WHERE pharmacy_id = ?').run(pharmacyId);
+        this.db.prepare('DELETE FROM consultation_invitations WHERE pharmacy_id = ?').run(pharmacyId);
+        this.db.prepare('DELETE FROM consultations WHERE pharmacy_id = ?').run(pharmacyId);
+        const insertConsultation = this.db.prepare(`INSERT INTO consultations
+          (id, account_id, pharmacy_id, status, locale, revision, public_answers, private_answers, summary,
+           submission_id, submission_hash, transcript_flags, created_at, updated_at, submitted_at,
+           completed_at, follow_up, kind, form_version, final_comment, hidden_at,
+           original_public_answers, original_private_answers, original_source,
+           baseline_public_answers, baseline_private_answers, baseline_captured_at,
+           submitted_public_answers, submitted_private_answers)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+        for (const row of data.consultations) {
+          insertConsultation.run(row.id, row.account_id, row.pharmacy_id, row.status, row.locale, row.revision,
+            row.public_answers, row.private_answers, row.summary, row.submission_id, row.submission_hash,
+            row.transcript_flags, row.created_at, row.updated_at, row.submitted_at, row.completed_at,
+            row.follow_up, row.kind ?? 'consultation', row.form_version ?? 'consultation-v1',
+            row.final_comment ?? null, row.hidden_at ?? null,
+            row.original_public_answers ?? null, row.original_private_answers ?? null,
+            row.original_source ?? null, row.baseline_public_answers ?? null,
+            row.baseline_private_answers ?? null, row.baseline_captured_at ?? null,
+            row.submitted_public_answers ?? null, row.submitted_private_answers ?? null);
+        }
+        const insertMessage = this.db.prepare(`INSERT INTO consultation_messages
+          (consultation_id, role, locale, content, created_at) VALUES (?, ?, ?, ?, ?)`);
+        for (const row of data.messages) {
+          insertMessage.run(row.consultation_id, row.role, row.locale, row.content, row.created_at);
+        }
+        const insertNote = this.db.prepare(`INSERT INTO consultation_notes
+          (consultation_id, staff_user, pharmacy_id, body, created_at) VALUES (?, ?, ?, ?, ?)`);
+        for (const row of data.notes) {
+          insertNote.run(row.consultation_id, row.staff_user, row.pharmacy_id, row.body, row.created_at);
+        }
+        const insertNotification = this.db.prepare(`INSERT INTO notifications
+          (audience, pharmacy_id, consultation_id, kind, payload_json, created_at, read_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)`);
+        for (const row of data.notifications) {
+          insertNotification.run(row.audience, row.pharmacy_id, row.consultation_id, row.kind,
+            row.payload_json, row.created_at, row.read_at);
+        }
+        const insertBlock = this.db.prepare(`INSERT INTO calendar_blocks
+          (id, pharmacy_id, starts_at, state, consultation_id, follow_up_id, hold_expires_at, created_by,
+           created_at, updated_at, revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+        for (const row of data.blocks) {
+          insertBlock.run(row.id, row.pharmacy_id, row.starts_at, row.state, row.consultation_id,
+            row.follow_up_id ?? null, row.hold_expires_at, row.created_by, row.created_at, row.updated_at,
+            row.revision);
+        }
+        const insertLab = this.db.prepare(`INSERT INTO consultation_labs
+          (id, consultation_id, pharmacy_id, analyte, value, unit, collected_on, reference_range, source,
+           availability, note, actor, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+        for (const row of lists.labs) {
+          insertLab.run(row.id, row.consultation_id, row.pharmacy_id, row.analyte, row.value ?? null,
+            row.unit ?? null, row.collected_on ?? null, row.reference_range ?? null, row.source,
+            row.availability, row.note ?? null, row.actor, row.created_at);
+        }
+        const insertReview = this.db.prepare(`INSERT INTO consultation_reviews
+          (id, consultation_id, pharmacy_id, reviewer, role, digest, revision, created_at, superseded_at,
+           superseded_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+        for (const row of lists.reviews) {
+          insertReview.run(row.id, row.consultation_id, row.pharmacy_id, row.reviewer, row.role,
+            row.digest, row.revision, row.created_at, row.superseded_at ?? null, row.superseded_reason ?? null);
+        }
+        const insertFollowUp = this.db.prepare(`INSERT INTO consultation_follow_ups
+          (id, consultation_id, pharmacy_id, status, due_on, priority, note, revision, created_by,
+           created_at, updated_at, completed_at, cancelled_at, legacy)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+        for (const row of lists.followUps) {
+          insertFollowUp.run(row.id, row.consultation_id, row.pharmacy_id, row.status, row.due_on ?? null,
+            row.priority ?? 2, row.note ?? null, row.revision ?? 0, row.created_by, row.created_at,
+            row.updated_at, row.completed_at ?? null, row.cancelled_at ?? null, row.legacy ? 1 : 0);
+        }
+        const insertAmendment = this.db.prepare(`INSERT INTO consultation_amendments
+          (id, consultation_id, pharmacy_id, actor, base_revision, resulting_revision, operation_id,
+           binding_hash, public_answers, private_answers, comment, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+        for (const row of lists.amendments) {
+          insertAmendment.run(row.id, row.consultation_id, row.pharmacy_id, row.actor,
+            row.base_revision, row.resulting_revision, row.operation_id, row.binding_hash,
+            row.public_answers, row.private_answers, row.comment ?? null, row.created_at);
+        }
+        return {
+          consultations: data.consultations.length, messages: data.messages.length,
+          notes: data.notes.length, notifications: data.notifications.length, blocks: data.blocks.length,
+          labs: lists.labs.length, reviews: lists.reviews.length, followUps: lists.followUps.length,
+          amendments: lists.amendments.length,
+        };
+      });
+    } finally {
+      this.db.exec('PRAGMA foreign_keys = ON');
+    }
   }
 }

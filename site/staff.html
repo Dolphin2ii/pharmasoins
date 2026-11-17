@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Espace pharmacien — consultations</title>
+  <link rel="stylesheet" href="/relay/v1/central/consultation.css">
+</head>
+<body class="staff">
+  <a class="skip" href="#main">Aller au contenu</a>
+  <header class="topbar" id="topbar">
+    <a class="brand" href="/staff.html" aria-labelledby="page-title">
+      <span class="brand-mark" aria-hidden="true">+</span>
+      <span><strong id="pharmacy-name">AI PharmAgent</strong><small id="brand-subtitle">Consultations</small></span>
+    </a>
+    <div class="topbar-actions">
+      <label class="visually-hidden" for="language" id="language-label">Langue</label>
+      <select id="language" class="language-select"></select>
+      <div class="sync-status checking" id="sync-status" role="status" aria-live="polite">—</div>
+      <button type="button" class="secondary" id="settings-open" aria-haspopup="dialog">Paramètres</button>
+      <button type="button" class="secondary badge hidden" id="badge" aria-describedby="badge-label">0</button>
+      <span class="visually-hidden" id="badge-label"></span>
+      <button type="button" class="secondary" id="logout">Déconnexion</button>
+    </div>
+  </header>
+
+  <h1 class="visually-hidden" id="page-title">Espace pharmacien — consultations</h1>
+  <p class="banner" id="banner" role="note"></p>
+  <p class="muted small site-note" id="translation-note"></p>
+
+  <main id="main">
+    <section class="panel" id="central-gate" aria-labelledby="gate-title">
+      <p class="eyebrow">AI PharmAgent</p>
+      <h2 id="gate-title" tabindex="-1"></h2>
+      <p class="muted small" id="gate-note"></p>
+      <div id="gate-lookup-row" class="hidden">
+        <div class="field">
+          <label for="gate-phone" id="gate-phone-label"></label>
+          <input id="gate-phone" type="tel" inputmode="tel" autocomplete="off">
+        </div>
+        <div class="row"><button type="button" class="secondary" id="gate-lookup"></button></div>
+      </div>
+      <ul class="list" id="gate-pharmacies"></ul>
+      <div id="gate-select" class="hidden">
+        <h3 id="gate-pharmacy-name"></h3>
+        <div id="gate-verify" class="hidden">
+          <p class="muted small" id="gate-code-note"></p>
+          <div class="field">
+            <label for="gate-code" id="gate-code-label"></label>
+            <input id="gate-code" type="text" autocomplete="off" spellcheck="false" inputmode="text">
+          </div>
+          <div class="row"><button type="button" class="primary" id="gate-verify-button"></button></div>
+        </div>
+        <div class="row"><button type="button" class="link" id="gate-back"></button></div>
+      </div>
+      <p class="status" id="gate-message" role="status" aria-live="polite"></p>
+    </section>
+    <section class="panel login-panel hidden" id="login-panel" aria-labelledby="login-title">
+      <p class="eyebrow">AI PharmAgent</p>
+      <h2 id="login-title" tabindex="-1"></h2>
+      <p class="muted small" id="login-note"></p>
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="username" id="username-label"></label>
+          <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </div>
+        <div class="field">
+          <label for="password" id="password-label"></label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="row"><button type="submit" id="login-submit"></button></div>
+        <p class="status" id="login-message" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section id="workspace" class="hidden" aria-labelledby="calendar-title">
+      <nav class="schedule-shortcuts" id="schedule-shortcuts" aria-label="Navigation">
+        <button type="button" class="secondary" id="nav-newrx"><span id="nav-newrx-label"></span><span class="count" id="nav-newrx-count">0</span></button>
+        <button type="button" class="secondary" id="nav-consultations"><span id="nav-consultations-label"></span><span class="count" id="nav-consultations-count">0</span></button>
+        <button type="button" class="secondary" id="nav-followup"><span id="nav-followup-label"></span><span class="count" id="nav-followup-count">0</span></button>
+        <button type="button" class="secondary" id="nav-calendar"></button>
+        <button type="button" class="secondary hidden" id="nav-case"></button>
+        <button type="button" class="secondary" id="nav-resources"></button>
+        <button type="button" class="secondary" id="refresh"></button>
+      </nav>
+      <div class="summary-row counts" id="workflow-counts" aria-live="polite"></div>
+
+      <div class="shell">
+        <section class="panel" id="consultations-panel" aria-labelledby="queue-title">
+            <div class="editor-head">
+              <div>
+                <p class="eyebrow" id="queue-eyebrow">Consultations</p>
+                <h2 id="queue-title" tabindex="-1"></h2>
+              </div>
+            </div>
+            <div class="field">
+              <label class="visually-hidden" for="queue-search" id="queue-search-label"></label>
+              <input id="queue-search" type="search" autocomplete="off">
+            </div>
+            <div class="row">
+              <button type="button" id="case-new" class="hidden"></button>
+            </div>
+            <div class="tabs" id="queue-tabs"></div>
+            <p class="status" id="queue-message" role="status" aria-live="polite"></p>
+            <ul class="list" id="queue-list"></ul>
+            <p class="muted" id="queue-empty"></p>
+
+            <section class="panel" id="public-intake" aria-labelledby="public-intake-title">
+              <h3 id="public-intake-title"></h3>
+              <p class="muted small" id="public-intake-note"></p>
+              <ul class="list" id="public-intake-list"></ul>
+              <p class="muted" id="public-intake-empty"></p>
+              <p class="status" id="public-intake-message" role="status" aria-live="polite"></p>
+            </section>
+            <ul class="list" id="followup-list"></ul>
+            <p class="muted" id="followup-empty"></p>
+            <p class="muted small" id="queue-note"></p>
+          </section>
+        <section class="schedule-panel" id="calendar-panel" aria-labelledby="calendar-title">
+          <div class="schedule-heading">
+            <div>
+              <p class="eyebrow" id="calendar-eyebrow">Rappels</p>
+              <h2 id="calendar-title" tabindex="-1"></h2>
+            </div>
+            <div class="schedule-actions">
+              <button type="button" class="secondary" id="waiting-open">
+                <span id="waiting-label">Liste d’attente</span>
+                <span class="count" id="waiting-count">0</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="date-nav" aria-label="Navigation par date">
+            <button type="button" class="icon-button" id="date-prev" aria-label="Jour précédent">‹</button>
+            <input type="date" id="staff-date" aria-label="Date du calendrier">
+            <button type="button" class="icon-button" id="date-next" aria-label="Jour suivant">›</button>
+            <button type="button" class="secondary" id="date-today"></button>
+          </div>
+
+          <p class="muted small" id="calendar-note"></p>
+          <div class="summary-row">
+            <strong id="day-summary"></strong>
+          </div>
+          <p class="status" id="calendar-message" role="status" aria-live="polite"></p>
+          <ul class="slot-list" id="block-list"></ul>
+          <p class="muted" id="block-empty"></p>
+
+          <details class="open-form" open>
+            <summary id="open-form-title"></summary>
+            <form id="block-form" novalidate>
+              <div class="two-columns">
+                <div class="field">
+                  <label for="block-start" id="block-start-label"></label>
+                  <input type="datetime-local" id="block-start" step="1800" required>
+                </div>
+                <div class="field">
+                  <label for="block-count" id="block-count-label"></label>
+                  <input type="number" id="block-count" min="1" max="16" step="1" value="4" required>
+                </div>
+              </div>
+              <div class="row"><button type="button" id="block-create"></button></div>
+            </form>
+          </details>
+        </section>
+
+        <div class="right-sidebar">
+          <section class="panel editor-panel hidden" id="case-panel" aria-labelledby="case-title">
+            <div class="editor-head">
+              <div>
+                <p class="eyebrow" id="case-eyebrow">Dossier</p>
+                <h2 id="case-title" tabindex="-1"></h2>
+              </div>
+              <button type="button" class="close-button" id="back-to-queue" aria-label="Fermer le dossier">×</button>
+            </div>
+            <p class="status" id="case-message" role="status" aria-live="polite"></p>
+            <p class="booking" id="case-booking"></p>
+
+            <fieldset>
+              <legend id="private-legend"></legend>
+              <p class="muted small" id="private-warn"></p>
+              <dl class="summary-list" id="private-layer"></dl>
+            </fieldset>
+
+            <fieldset>
+              <legend id="consult-legend"></legend>
+              <dl class="summary-list" id="consult-layer"></dl>
+            </fieldset>
+
+            <section id="assist-panel" class="hidden" aria-labelledby="assist-title">
+              <h3 id="assist-title"></h3>
+              <p class="muted small" id="assist-note"></p>
+              <p class="muted small" id="assist-warn"></p>
+              <div id="assist-fields"></div>
+              <div class="row"><button type="button" id="assist-save"></button></div>
+              <p class="status" id="assist-message" role="status" aria-live="polite"></p>
+              <details id="assist-original">
+                <summary id="assist-original-title"></summary>
+                <dl class="summary-list" id="assist-original-list"></dl>
+              </details>
+              <details id="assist-submitted">
+                <summary id="assist-submitted-title"></summary>
+                <dl class="summary-list" id="assist-submitted-list"></dl>
+              </details>
+            </section>
+
+            <section id="summary-panel" aria-labelledby="summary-title">
+              <h3 id="summary-title"></h3>
+              <p class="muted small" id="summary-warn"></p>
+              <div id="summary-body"></div>
+            </section>
+
+            <section id="transcript-panel" aria-labelledby="transcript-title">
+              <h3 id="transcript-title"></h3>
+              <ol class="transcript" id="transcript"></ol>
+              <p class="muted" id="transcript-empty"></p>
+            </section>
+
+            <section id="notes-panel" aria-labelledby="notes-title">
+              <h3 id="notes-title"></h3>
+              <ul class="list" id="notes"></ul>
+              <form id="note-form">
+                <div class="field">
+                  <label for="note-body" id="note-label"></label>
+                  <textarea id="note-body" maxlength="4000"></textarea>
+                </div>
+                <div class="row"><button type="button" class="secondary" id="add-note"></button></div>
+                <p class="status" id="note-message" role="status" aria-live="polite"></p>
+              </form>
+            </section>
+
+            <section id="labs-panel" aria-labelledby="labs-title">
+              <h3 id="labs-title"></h3>
+              <p class="muted small" id="labs-note"></p>
+              <ul class="list" id="labs-list"></ul>
+              <p class="muted" id="labs-empty"></p>
+              <form id="lab-form" novalidate>
+                <div class="two-columns">
+                  <div class="field">
+                    <label for="lab-analyte" id="lab-analyte-label"></label>
+                    <input id="lab-analyte" maxlength="80" required>
+                  </div>
+                  <div class="field">
+                    <label for="lab-value" id="lab-value-label"></label>
+                    <input id="lab-value" maxlength="80">
+                  </div>
+                </div>
+                <div class="two-columns">
+                  <div class="field">
+                    <label for="lab-unit" id="lab-unit-label"></label>
+                    <input id="lab-unit" maxlength="20">
+                  </div>
+                  <div class="field">
+                    <label for="lab-date" id="lab-date-label"></label>
+                    <input id="lab-date" type="date">
+                  </div>
+                </div>
+                <div class="two-columns">
+                  <div class="field">
+                    <label for="lab-range" id="lab-range-label"></label>
+                    <input id="lab-range" maxlength="80">
+                  </div>
+                  <div class="field">
+                    <label for="lab-availability" id="lab-availability-label"></label>
+                    <select id="lab-availability">
+                      <option value="available"></option>
+                      <option value="not-available"></option>
+                      <option value="not-checked"></option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="lab-source" id="lab-source-label"></label>
+                  <select id="lab-source">
+                    <option value="dsq"></option>
+                    <option value="manual"></option>
+                  </select>
+                </div>
+                <div class="row"><button type="button" id="lab-add"></button></div>
+                <p class="status" id="lab-message" role="status" aria-live="polite"></p>
+              </form>
+              <p class="muted small" id="labs-staff-only"></p>
+            </section>
+
+            <section id="review-panel" aria-labelledby="review-title">
+              <h3 id="review-title"></h3>
+              <p class="muted small" id="review-note"></p>
+              <p class="muted small" id="review-current"></p>
+              <p class="muted small" id="review-role-note"></p>
+              <div class="row"><button type="button" id="review-attest"></button></div>
+              <p class="status" id="review-message" role="status" aria-live="polite"></p>
+              <details id="review-history">
+                <summary id="review-history-title"></summary>
+                <ul class="list" id="review-list"></ul>
+              </details>
+            </section>
+
+            <section id="followup-panel" aria-labelledby="followup-title">
+              <h3 id="followup-title"></h3>
+              <ul class="list" id="case-followups"></ul>
+              <p class="muted" id="case-followups-empty"></p>
+              <form id="followup-form" novalidate>
+                <div class="two-columns">
+                  <div class="field">
+                    <label for="followup-due" id="followup-due-label"></label>
+                    <input id="followup-due" type="date">
+                  </div>
+                  <div class="field">
+                    <label for="followup-priority" id="followup-priority-label"></label>
+                    <select id="followup-priority">
+                      <option value="1"></option>
+                      <option value="2" selected></option>
+                      <option value="3"></option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="followup-note" id="followup-note-label"></label>
+                  <textarea id="followup-note" maxlength="4000"></textarea>
+                </div>
+                <div class="row"><button type="button" id="followup-add"></button></div>
+                <p class="status" id="followup-message" role="status" aria-live="polite"></p>
+              </form>
+            </section>
+
+            <section id="invitation-panel" aria-labelledby="invitation-title">
+              <h3 id="invitation-title"></h3>
+              <p class="muted small" id="invitation-note"></p>
+              <p class="muted small" id="invitation-state"></p>
+              <div class="row">
+                <button type="button" id="invitation-create"></button>
+                <button type="button" class="secondary" id="invitation-revoke"></button>
+              </div>
+              <p class="status" id="invitation-message" role="status" aria-live="polite"></p>
+              <div id="invitation-output" class="hidden">
+                <img id="invitation-qr" alt="" width="220" height="220">
+                <p class="muted small" id="invitation-link"></p>
+                <div class="row">
+                  <button type="button" class="secondary" id="invitation-copy"></button>
+                  <button type="button" class="secondary" id="invitation-print"></button>
+                </div>
+              </div>
+            </section>
+
+            <section id="complete-panel" aria-labelledby="complete-title">
+              <h3 id="complete-title"></h3>
+              <div class="field">
+                <label for="complete-note" id="complete-note-label"></label>
+                <textarea id="complete-note" maxlength="4000"></textarea>
+              </div>
+              <div class="row">
+                <label class="inline-check"><input type="checkbox" id="follow-up"> <span id="follow-up-label"></span></label>
+              </div>
+              <div class="row"><button type="button" id="complete-button"></button></div>
+              <p class="status" id="complete-message" role="status" aria-live="polite"></p>
+            </section>
+          </section>
+
+
+          <p class="muted small" id="notify-state" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <section class="panel" id="resources-panel" aria-labelledby="resources-title">
+        <h2 id="resources-title" tabindex="-1"></h2>
+        <p class="muted small" id="resources-note"></p>
+        <h3 id="resources-local-title"></h3>
+        <ul class="list">
+          <li><a href="/consultation/" id="resource-consultation"></a></li>
+          <li><a href="/collecte/">collecte</a></li>
+          <li><a href="/professionnel.html" id="resource-references"></a></li>
+        </ul>
+        <h3 id="resources-external-title"></h3>
+        <ul class="list">
+          <li><a href="https://reclamacie.com/" rel="noopener">Réclamacie</a> <span class="muted small" id="resource-reclamacie"></span></li>
+          <li><a href="https://www.opq.org/" rel="noopener">OPQ</a></li>
+          <li><a href="https://www.inesss.qc.ca/" rel="noopener">INESSS</a></li>
+        </ul>
+      </section>
+    </section>
+  </main>
+
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+    <section>
+      <div class="editor-head">
+        <div><p class="eyebrow" id="settings-eyebrow">Paramètres</p><h2 id="settings-title"></h2></div>
+        <button type="button" class="close-button" id="settings-close" aria-label="Fermer les paramètres">×</button>
+      </div>
+
+      <section class="form-section">
+        <h3 id="settings-display"></h3>
+        <div class="field">
+          <label for="theme-select" id="settings-theme-label"></label>
+          <select id="theme-select">
+            <option value="system" id="theme-system"></option>
+            <option value="light" id="theme-light"></option>
+            <option value="dark" id="theme-dark"></option>
+          </select>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <h3 id="settings-notify"></h3>
+        <p class="muted small" id="settings-notify-note"></p>
+        <div class="row"><button type="button" class="secondary" id="notify-enable"></button></div>
+        <p class="status" id="settings-notify-state" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="form-section">
+        <h3 id="settings-backup"></h3>
+        <p class="muted small" id="settings-backup-note"></p>
+        <p class="fine" id="settings-backup-key"></p>
+        <div class="row">
+          <button type="button" class="secondary" id="backup-create"></button>
+          <button type="button" class="secondary" id="backup-restore"></button>
+        </div>
+        <input type="file" id="backup-file" accept=".json,application/json" class="hidden">
+        <button type="button" class="secondary hidden" id="backup-apply"></button>
+        <label class="inline-check"><input type="checkbox" id="backup-confirm"> <span id="settings-backup-confirm"></span></label>
+        <p class="status" id="backup-message" role="status" aria-live="polite"></p>
+        <p class="muted small" id="backup-snapshot"></p>
+      </section>
+
+      <section class="form-section" aria-labelledby="settings-profile">
+        <h3 id="settings-profile"></h3>
+        <p class="muted small" id="settings-profile-note"></p>
+        <div id="profile-fields"></div>
+        <div class="row"><button type="button" class="secondary" id="profile-save"></button></div>
+        <p class="status" id="profile-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="form-section" aria-labelledby="settings-reports">
+        <h3 id="settings-reports"></h3>
+        <p class="muted small" id="settings-reports-note"></p>
+        <div class="field">
+          <label for="report-day" id="report-day-label"></label>
+          <input type="date" id="report-day">
+        </div>
+        <div class="row">
+          <button type="button" class="secondary" id="report-refresh"></button>
+          <button type="button" class="secondary" id="report-export"></button>
+        </div>
+        <dl class="summary-list" id="report-body"></dl>
+        <p class="status" id="report-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="form-section">
+        <h3 id="settings-account"></h3>
+        <p id="settings-account-line"></p>
+        <p class="muted small" id="settings-password"></p>
+      </section>
+    </section>
+  </dialog>
+
+  <script type="module" src="/staff-central.js"></script>
+</body>
+</html>

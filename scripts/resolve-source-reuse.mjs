@@ -7,8 +7,24 @@ import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { verifySourceReceipt } from './source-integrity.mjs';
-import { INTAKE_PHI } from './curate.mjs';
+import { INTAKE_PHI, phiScan } from './curate.mjs';
+import { htmlText } from './html-text.mjs';
+import { PRIVACY_EXCEPTION_LABEL, PRIVACY_EXCEPTION_REASON, PRIVACY_MATCHER } from './privacy-exceptions.mjs';
 const hash = value => createHash('sha256').update(value).digest('hex');
+// HTML originals use the same deterministic rendering as intake and the collector, named by this
+// version so a renderer change fails closed instead of silently re-quoting a stored original.
+export const HTML_EXTRACTION = 'html-text/1';
+const ARTIFACTS = { pdf: 'publication-original.pdf', html: 'publication-original.html' };
+const MEDIA_TYPES = { pdf: 'application/pdf', html: 'text/html' };
+export function formatForUrl(value) {
+  return new URL(value).pathname.toLowerCase().endsWith('.pdf') ? 'pdf' : 'html';
+}
+const formatOfMediaType = (mediaType) => {
+  const format = Object.keys(MEDIA_TYPES).find(key => MEDIA_TYPES[key] === mediaType);
+  if (!format) throw new Error('Unsupported original media type');
+  return format;
+};
+
 const GRANTS = {
   'OPQ-partial-reproduction': { host: 'opq.org', text: 'La reproduction partielle de ce document est autorisée à condition d’en mentionner la source.' },
   'INESSS-attribution': { host: 'inesss.qc.ca', text: 'Toute reproduction totale ou partielle de ce document est autorisée, à condition que la source soit mentionnée.' },
@@ -28,7 +44,7 @@ const REUSE_ACTIONS = {
   'original-verification-failed': 'The authoritative original failed independent verification. Keep private; do not substitute or reconstruct it.',
   'original-mismatch': 'The reacquired original does not match the recorded hash. Keep private; do not substitute another file.',
   'source-unavailable': 'The authoritative original is unavailable or oversized. Keep private and resolve acquisition separately.',
-  'original-invalid': 'The authoritative original is not a usable PDF. Keep private; do not bypass conversion.',
+  'original-invalid': 'The authoritative original is not a usable PDF or HTML document. Keep private; do not bypass conversion.',
   'eligibility-state-mismatch': 'A stored rights record does not match its source. Keep private and review the exact record.',
   'receipt-integrity': 'The private intake receipt does not verify its payload. Re-intake only through the guarded path.',
   'original-inspection-failed': 'Bounded PDF inspection or conversion failed. Keep private and inspect the original manually.',
@@ -47,11 +63,11 @@ export function reuseFailureCategory(error) {
   if (/Original reacquisition mismatch or privacy refusal/i.test(text)) return 'original-verification-failed';
   if (/Reacquired original bytes mismatch/i.test(text)) return 'original-mismatch';
   if (/Original unavailable or oversized|Original oversized/i.test(text)) return 'source-unavailable';
-  if (/Original is not PDF/i.test(text)) return 'original-invalid';
+  if (/Original is not (?:PDF|HTML)/i.test(text)) return 'original-invalid';
   if (/Existing rights source mismatch/i.test(text)) return 'eligibility-state-mismatch';
   if (/Invalid intake receipt|Source does not match completed private intake receipt/i.test(text)) return 'receipt-integrity';
   if (/Original PDF forbids copying/i.test(text)) return 'original-copy-prohibited';
-  if (/Original PDF metadata privacy refusal|Rights page privacy refusal/i.test(text)) return 'privacy-screening-failed';
+  if (/Original PDF metadata privacy refusal|Original HTML privacy refusal|Rights page privacy refusal/i.test(text)) return 'privacy-screening-failed';
   if (/Original PDF page metadata invalid/i.test(text)) return 'original-inspection-failed';
   if (/Original PDF copy permission unverified/i.test(text)) return 'permission-unverified';
   if (/Bounded (?:PDF inspection|rights conversion|whole-document conversion) failed/i.test(text)) return 'original-inspection-failed';
@@ -113,7 +129,9 @@ function sourceHost(value) {
   try {
     const url = new URL(value);
     const authority = value.match(/^https:\/\/([^/]+)/)?.[1];
-    if (url.protocol !== 'https:' || url.username || url.password || url.port || authority !== url.hostname || url.search || url.hash || !url.pathname.toLowerCase().endsWith('.pdf')) return '';
+    // Both PDFs and HTML pages are accepted here; reuse is still decided only by the exact grant
+    // below, never by the document format or the host's official status.
+    if (url.protocol !== 'https:' || url.username || url.password || url.port || authority !== url.hostname || url.search || url.hash) return '';
     return ['opq.org', 'www.opq.org', 'inesss.qc.ca', 'www.inesss.qc.ca'].includes(url.hostname) ? url.hostname.replace(/^www\./, '') : '';
   } catch { return ''; }
 }
@@ -178,7 +196,11 @@ async function extract(bytes, page, layout = true) {
     });
   } finally { await fs.rm(temp, { recursive: true, force: true }); }
 }
-async function documentText(bytes) {
+async function documentText(format, bytes) {
+  if (format === 'html') {
+    if (bytes.subarray(0, 5).toString() === '%PDF-') throw new Error('Original is not HTML');
+    return htmlText(bytes.toString('utf8'));
+  }
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'aipharm-rights-'));
   const file = path.join(temp, 'original.pdf');
   try {
@@ -193,35 +215,56 @@ async function documentText(bytes) {
     });
   } finally { await fs.rm(temp, { recursive: true, force: true }); }
 }
-export async function originalTextChars({ dir }) {
-  const bytes = await read(path.join(dir, 'publication-original.pdf'));
-  if (bytes.subarray(0, 5).toString() !== '%PDF-') throw new Error('Original is not PDF');
-  return (await documentText(bytes)).length;
+export async function originalTextChars({ dir, mediaType = 'application/pdf' }) {
+  const format = formatOfMediaType(mediaType);
+  const bytes = await read(path.join(dir, ARTIFACTS[format]));
+  if (format === 'pdf' ? bytes.subarray(0, 5).toString() !== '%PDF-' : bytes.subarray(0, 5).toString() === '%PDF-') throw new Error(`Original is not ${format.toUpperCase()}`);
+  return (await documentText(format, bytes)).length;
 }
-export async function verifyOriginalArtifact({ dir, originalSha256, originalChars }) {
-  const bytes = await read(path.join(dir, 'publication-original.pdf'));
-  if (bytes.subarray(0, 5).toString() !== '%PDF-' || hash(bytes) !== originalSha256
+export async function verifyOriginalArtifact({ dir, originalSha256, originalChars, mediaType = 'application/pdf' }) {
+  const format = formatOfMediaType(mediaType);
+  const bytes = await read(path.join(dir, ARTIFACTS[format]));
+  const magic = bytes.subarray(0, 5).toString() === '%PDF-';
+  if (magic !== (format === 'pdf') || hash(bytes) !== originalSha256
     || !Number.isSafeInteger(originalChars) || originalChars < 1) throw new Error('Original artifact identity or size mismatch');
-  const measured = (await documentText(bytes)).length;
+  const measured = (await documentText(format, bytes)).length;
   // The artifact hash above is the exact identity. A stored size may exceed the deterministic
   // measurement only because the historical decoder inflated multi-byte characters; a stored size
   // below the measurement is never accepted. Callers use the returned measurement for caps.
   if (measured > originalChars) throw new Error('Original artifact size mismatch');
   return measured;
 }
+// Both deterministic renderings of the verified page are evidence; callers screen every one before
+// it can support a grant or passage, so neither extraction order can launder the other.
+async function pageTexts(bytes, page) {
+  return [(await extract(bytes, page)).replace(/\f$/, ''), (await extract(bytes, page, false)).replace(/\f$/, '')];
+}
+async function pageRenderings(format, bytes, page) {
+  if (format === 'html') {
+    // An HTML original has one deterministic rendering, so it has exactly one bounded "page".
+    if (page !== 1) throw new Error('HTML rights page must be 1');
+    return [await documentText('html', bytes)];
+  }
+  return pageTexts(bytes, page);
+}
 // Both deterministic renderings of the verified page are evidence. Screen every one for privacy
-// first, so a clean -layout page cannot launder an intake-order page (or vice versa) into a grant.
-async function pageExtractions(bytes, page) {
-  const texts = [(await extract(bytes, page)).replace(/\f$/, ''), (await extract(bytes, page, false)).replace(/\f$/, '')];
-  if (texts.some(text => INTAKE_PHI.test(text))) throw new Error('Rights page privacy refusal');
-  return texts;
+// before it can support a grant or passage, so a clean -layout page cannot launder an intake-order
+// page (or vice versa). HTML additionally screens the raw original, including hidden content.
+function screenRenderings(format, bytes, texts) {
+  if (format === 'html' && INTAKE_PHI.test(bytes.toString('utf8'))) throw new Error('Original HTML privacy refusal');
+  for (const text of texts) {
+    if (INTAKE_PHI.test(text)) throw new Error(format === 'html' ? 'Original HTML privacy refusal' : 'Rights page privacy refusal');
+  }
 }
 export async function verifyOriginalPassages({ dir, rights, passages }) {
   if (!rights || typeof rights.url !== 'string' || !/^[a-f0-9]{64}$/.test(rights.originalSha256 || '')) throw new Error('Verified original identity required');
   if (!Array.isArray(passages) || !passages.length || passages.length > 20) throw new Error('Original passage list out of bounds');
-  const bytes = await read(path.join(dir, 'publication-original.pdf'));
-  if (bytes.subarray(0, 5).toString() !== '%PDF-' || hash(bytes) !== rights.originalSha256) throw new Error('Original rights hash mismatch');
-  const pages = await pdfInfo(bytes);
+  const format = formatForUrl(rights.url);
+  const bytes = await read(path.join(dir, ARTIFACTS[format]));
+  const originalSha256 = hash(bytes);
+  const magic = bytes.subarray(0, 5).toString() === '%PDF-';
+  if (magic !== (format === 'pdf') || originalSha256 !== rights.originalSha256) throw new Error('Original rights hash mismatch');
+  const pages = format === 'pdf' ? await pdfInfo(bytes) : 1;
   const extracted = new Map();
   for (const passage of passages) {
     if (!passage || passage.sourceDocument !== rights.url || !Number.isInteger(passage.pageNumber) || passage.pageNumber < 1 || passage.pageNumber > Math.min(pages, 1000)
@@ -229,8 +272,12 @@ export async function verifyOriginalPassages({ dir, rights, passages }) {
       throw new Error('Passage page or source is not bound to the verified original');
     }
     // Keep every quotation character exact: no whitespace or glyph normalization, only the
-    // deterministic page extractions named above. The separator strip does not alter the quote.
-    if (!extracted.has(passage.pageNumber)) extracted.set(passage.pageNumber, await pageExtractions(bytes, passage.pageNumber));
+    // deterministic rendering named above. The separator strip does not alter the quote.
+    if (!extracted.has(passage.pageNumber)) {
+      const texts = await pageRenderings(format, bytes, passage.pageNumber);
+      screenRenderings(format, bytes, texts);
+      extracted.set(passage.pageNumber, texts);
+    }
     if (!extracted.get(passage.pageNumber).some(text => text.includes(passage.sourceQuote))) throw new Error('Passage is not supported by the independently extracted original page');
   }
   return pages;
@@ -260,19 +307,76 @@ export function legacyRightsEvidence(source, rights) {
   if (graphHashes.size !== 1) return { status: 'unavailable', reason: 'eligibility-source-mismatch' };
   return { status: 'derived', originalSha256: declared.hash, pageNumber: entity.pageNumber, segment };
 }
-export async function verifyResolvedRights({ dir, source, rights }) {
+// Read the verified rights page of the exact original and bind it to the receipt-backed source
+// graph. Grant checking is separate so privacy screening can keep its precedence.
+async function rightsPage({ dir, source, rights }) {
   const host = sourceHost(rights?.url);
   const policy = rights?.policy ?? (host === 'opq.org' ? 'OPQ-partial-reproduction' : undefined);
   const grant = GRANTS[policy];
   if (!grant || host !== grant.host || rights.url !== source['@graph']?.[0]?.sourceDocument?.['@id']) throw new Error('Source-bound original required');
-  const bytes = await read(path.join(dir, 'publication-original.pdf'));
-  if (bytes.subarray(0, 5).toString() !== '%PDF-' || hash(bytes) !== originalHash(source, rights.url) || rights.originalSha256 !== hash(bytes)) throw new Error('Original rights hash mismatch');
-  const pages = await pdfInfo(bytes);
+  const format = formatForUrl(rights.url);
+  const bytes = await read(path.join(dir, ARTIFACTS[format]));
+  const originalSha256 = hash(bytes);
+  const magic = bytes.subarray(0, 5).toString() === '%PDF-';
+  if (magic !== (format === 'pdf') || originalSha256 !== originalHash(source, rights.url) || rights.originalSha256 !== originalSha256) throw new Error('Original rights hash mismatch');
+  const pages = format === 'pdf' ? await pdfInfo(bytes) : 1;
   if (!Number.isInteger(rights.pageNumber) || rights.pageNumber < 1 || rights.pageNumber > Math.min(pages, 10)) throw new Error('Rights page outside bounded original');
-  const texts = await pageExtractions(bytes, rights.pageNumber);
+  return { originalSha256, page: rights.pageNumber, texts: await pageRenderings(format, bytes, rights.pageNumber), bytes, host, policy, rights, format };
+}
+function assertExactGrant({ texts, host, policy, rights }) {
   const found = texts.map(text => permission(text, host, policy)).find(match => match?.quote === rights.quote);
-  if (!found || rights.host && rights.host !== grant.host) throw new Error('Exact original permission required');
-  return hash(bytes);
+  if (!found || rights.host && rights.host !== GRANTS[policy].host) throw new Error('Exact original permission required');
+}
+export async function verifyResolvedRights({ dir, source, rights }) {
+  const evidence = await rightsPage({ dir, source, rights });
+  screenRenderings(evidence.format, evidence.bytes, evidence.texts);
+  assertExactGrant(evidence);
+  return evidence.originalSha256;
+}
+// Read-only derivation of one exact, hash-bound layout-column geometry record for the current
+// folder. It re-verifies the receipt-backed source, original hash, page, exact stored grant and
+// the single layout-only match, then returns hashes and offsets only. The record is EVIDENCE:
+// no adjudication mechanism exists, so it never authorizes or applies a screening exception.
+export async function derivePrivacyScreeningEvidence({ dir }) {
+  const slug = path.basename(path.resolve(dir));
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,159}$/.test(slug)) throw new Error('Source slug required');
+  const raw = (await read(path.join(dir, `${slug}.jsonld`), 256 * 1024)).toString('utf8');
+  const source = JSON.parse(raw);
+  await verifySourceReceipt({ dir, slug, payload: source });
+  const eligibility = JSON.parse((await read(path.join(dir, 'publication-eligibility.json'), 256 * 1024)).toString('utf8'));
+  const rights = eligibility?.rightsEvidence;
+  if (eligibility?.version !== 1 || eligibility.authoritativeOriginal !== true || eligibility.permission !== 'permitted'
+    || eligibility.sourceHash !== hash(raw) || !GRANTS[eligibility.policy]
+    || sourceHost(rights?.url) !== GRANTS[eligibility.policy].host
+    || !/^[a-f0-9]{64}$/.test(rights.originalSha256 || '') || !Number.isInteger(rights.pageNumber)) {
+    throw new Error('Verified eligibility record required');
+  }
+  // Bind the original to the receipt-backed graph and verify the exact stored grant before any
+  // evidence is returned. No exception is passed in, so this cannot trust its own output.
+  const evidence = await rightsPage({ dir, source, rights: { ...rights, policy: eligibility.policy } });
+  assertExactGrant(evidence);
+  if (evidence.format !== 'pdf' || evidence.texts.length !== 2) throw new Error('Layout evidence requires a two-rendering PDF original');
+  const layoutScan = phiScan(evidence.texts[0]);
+  const plainScan = phiScan(evidence.texts[1]);
+  if (layoutScan.identifiers || plainScan.identifiers) throw new Error('Identifier screening refusal');
+  if (plainScan.names.length) throw new Error('Reading-order name adjacency is not excusable');
+  if (layoutScan.names.length !== 1) throw new Error('Exactly one layout-only name match is required');
+  const [name] = layoutScan.names;
+  if (!name.separatorIsPad) throw new Error('No layout column pad in the matched span');
+  return {
+    status: 'evidence-only',
+    authorized: false,
+    originalSha256: evidence.originalSha256,
+    pageNumber: evidence.page,
+    rendering: 'layout',
+    pageTextSha256: layoutScan.textSha256,
+    matchStart: name.start,
+    matchLength: name.length,
+    matchFingerprint: name.fingerprint,
+    matcher: PRIVACY_MATCHER,
+    reason: PRIVACY_EXCEPTION_REASON,
+    label: PRIVACY_EXCEPTION_LABEL,
+  };
 }
 async function acquire(url) {
   let response;
@@ -288,7 +392,15 @@ async function acquire(url) {
     chunks.push(chunk);
   }
   const bytes = Buffer.concat(chunks);
-  if (bytes.subarray(0, 5).toString() !== '%PDF-') throw new Error('Original is not PDF');
+  const format = formatForUrl(url);
+  if (format === 'pdf') {
+    if (bytes.subarray(0, 5).toString() !== '%PDF-') throw new Error('Original is not PDF');
+  } else {
+    // An HTML document must be served as HTML and must not be a PDF masquerading as a page.
+    const type = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (type !== 'text/html' && type !== 'application/xhtml+xml') throw new Error('Original is not HTML');
+    if (bytes.subarray(0, 5).toString() === '%PDF-') throw new Error('Original is not HTML');
+  }
   return { url, bytes, originalSha256: hash(bytes) };
 }
 export async function resolveSourceReuse({ inbox = process.env.AIPHARM_INBOX || path.resolve('inbox'), slug, stage = false, fetchOriginal = acquire } = {}) {
@@ -311,6 +423,8 @@ export async function resolveSourceReuse({ inbox = process.env.AIPHARM_INBOX || 
     return { status: 'blocked', shared: false, reason: 'Existing rights record preserved; publisher must independently revalidate' };
   } catch (error) { if (error.code !== 'ENOENT') throw error; }
   const expected = originalHash(source, url);
+  const format = formatForUrl(url);
+  const mediaType = MEDIA_TYPES[format];
   let original;
   try { original = await fetchOriginal(url); }
   catch (error) {
@@ -320,20 +434,23 @@ export async function resolveSourceReuse({ inbox = process.env.AIPHARM_INBOX || 
   }
   if (original.metadataBlocked || original.url !== url || original.originalSha256 !== expected) throw new Error('Original reacquisition mismatch or privacy refusal');
   const bytes = original.bytes || await read(original.originalFile);
-  if (bytes.length > MAX || bytes.subarray(0, 5).toString() !== '%PDF-' || hash(bytes) !== expected) throw new Error('Reacquired original bytes mismatch');
+  if (bytes.length > MAX || hash(bytes) !== expected
+    || (format === 'pdf' ? bytes.subarray(0, 5).toString() !== '%PDF-' : bytes.subarray(0, 5).toString() === '%PDF-')) throw new Error('Reacquired original bytes mismatch');
   // Compressed PDF streams are binary noise for identifier patterns; privacy is checked on real metadata and extracted text.
-  const originalChars = (await documentText(bytes)).length;
-  const last = Math.min(10, await pdfInfo(bytes));
+  const originalChars = (await documentText(format, bytes)).length;
+  const last = format === 'pdf' ? Math.min(10, await pdfInfo(bytes)) : 1;
   for (let pageNumber = 1; pageNumber <= last; pageNumber++) {
-    const found = (await pageExtractions(bytes, pageNumber)).map(text => permission(text, host)).find(Boolean);
+    const texts = await pageRenderings(format, bytes, pageNumber);
+    screenRenderings(format, bytes, texts);
+    const found = texts.map(text => permission(text, host)).find(Boolean);
     if (!found) continue;
     const { policy, quote } = found;
     const publisher = host === 'opq.org' ? 'Ordre des pharmaciens du Québec' : 'Institut national d’excellence en santé et en services sociaux';
-    const record = { version: 1, sourceHash: hash(raw), authoritativeOriginal: true, reuseScope: 'public-evidence-excerpts-and-derived-claims', permission: 'permitted', sourceUrls: [url], policy, originalChars, rightsEvidence: { policy, url, quote, pageNumber, originalSha256: expected, locator: `Original PDF page ${pageNumber}; reproduction notice` }, attribution: `${publisher}. ${url}` };
+    const record = { version: 1, sourceHash: hash(raw), authoritativeOriginal: true, reuseScope: 'public-evidence-excerpts-and-derived-claims', permission: 'permitted', sourceUrls: [url], policy, originalChars, ...(format === 'html' ? { originalMediaType: mediaType, originalExtraction: HTML_EXTRACTION } : {}), rightsEvidence: { policy, url, quote, pageNumber, originalSha256: expected, locator: format === 'html' ? 'Original HTML document; reproduction notice' : `Original PDF page ${pageNumber}; reproduction notice` }, attribution: `${publisher}. ${url}` };
     if (stage) {
       if ((await read(path.join(dir, `${slug}.jsonld`), 256 * 1024)).toString('utf8') !== raw) throw new Error('Source changed');
-      const accounting = { version: 1, sourceHash: hash(raw), url, originalSha256: expected, originalChars };
-      for (const [name, content] of [['publication-original.pdf', bytes], ['publication-eligibility.json', Buffer.from(JSON.stringify(record, null, 2) + '\n')], ['publication-accounting.json', Buffer.from(JSON.stringify(accounting, null, 2) + '\n')]]) {
+      const accounting = { version: 1, sourceHash: hash(raw), url, originalSha256: expected, originalChars, ...(format === 'html' ? { originalMediaType: mediaType, originalExtraction: HTML_EXTRACTION } : {}) };
+      for (const [name, content] of [[ARTIFACTS[format], bytes], ['publication-eligibility.json', Buffer.from(JSON.stringify(record, null, 2) + '\n')], ['publication-accounting.json', Buffer.from(JSON.stringify(accounting, null, 2) + '\n')]]) {
         try { await fs.writeFile(path.join(dir, name), content, { mode: 0o600, flag: 'wx' }); }
         catch (error) { if (error.code !== 'EEXIST' || !(await read(path.join(dir, name))).equals(content)) throw error; }
       }

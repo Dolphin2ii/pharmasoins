@@ -6,7 +6,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { prepareReview } from './prepare-review.mjs';
 import { verifySourceReceipt } from './source-integrity.mjs';
-import { graphOriginalHash, legacyRightsEvidence, originalTextChars, reuseFailureCategory, verifyOriginalArtifact, verifyOriginalPassages, verifyResolvedRights } from './resolve-source-reuse.mjs';
+import { graphOriginalHash, HTML_EXTRACTION, formatForUrl, legacyRightsEvidence, originalTextChars, reuseFailureCategory, verifyOriginalArtifact, verifyOriginalPassages, verifyResolvedRights } from './resolve-source-reuse.mjs';
 import { acquireOwnerLock, assertOwnerLock, releaseOwnerLock } from './owner-lock.mjs';
 import { assertPublicIds, INTAKE_PHI, payloadHash } from './curate.mjs';
 import { parseSourceEvidence } from './source-evidence.mjs';
@@ -17,6 +17,7 @@ const encode = value => `${JSON.stringify(value, null, 2)}\n`;
 const MAX = 256 * 1024;
 const NS = 'https://aipharmagent.com/ontology#';
 const STATUS = 'automatically curated; not human verified';
+const artifactFor = (mediaType) => mediaType === 'text/html' ? 'publication-original.html' : 'publication-original.pdf';
 const DAY_MS = 24 * 60 * 60 * 1000;
 // Stable, sanitized operator categories. Integrity gaps are reported separately from ordinary rights blocks.
 const INTEGRITY_ACTIONS = {
@@ -118,6 +119,12 @@ async function accountingFor(dir) {
     if (record?.version !== 1 || !/^[a-f0-9]{64}$/.test(record.sourceHash || '')
       || !/^[a-f0-9]{64}$/.test(record.originalSha256 || '') || typeof record.url !== 'string' || !record.url
       || !Number.isSafeInteger(record.originalChars) || record.originalChars < 1) throw new Error('Invalid immutable publication accounting');
+    // The format fields are additive: absent means the historical PDF artifact. An HTML record must
+    // name the exact deterministic rendering so renderer drift fails closed.
+    if (record.originalMediaType !== undefined && !['application/pdf', 'text/html'].includes(record.originalMediaType)) throw new Error('Invalid immutable publication accounting');
+    if (record.originalExtraction !== undefined && record.originalExtraction !== HTML_EXTRACTION) throw new Error('Invalid immutable publication accounting');
+    if (record.originalMediaType === 'text/html' && record.originalExtraction !== HTML_EXTRACTION) throw new Error('Invalid immutable publication accounting');
+    if (record.originalMediaType === 'application/pdf' && record.originalExtraction !== undefined) throw new Error('Invalid immutable publication accounting');
     if (record.historicalPayloadHashes !== undefined && (!Array.isArray(record.historicalPayloadHashes)
       || record.historicalPayloadHashes.length < 1 || record.historicalPayloadHashes.length > 1000
       || record.historicalPayloadHashes.some(hash => !/^[a-f0-9]{64}$/.test(hash))
@@ -201,20 +208,28 @@ async function reuseEligible(record, evidence, sourceHash, sources, source, dir)
         || source['@graph'].some(item => item.sourceDocument?.['@id'] !== rights.url || item.sourceHash !== segment.sourceHash)) throw new PublicationIntegrityBlocked('eligibility-record-integrity', 'Source permission must be exact and source-bound with original hash/page');
     }
     const pageNumber = rights.pageNumber ?? segment?.pageNumber;
+    // HTML support is additive: the record must name the format it was resolved from, and the URL
+    // must agree. A PDF record and an HTML record can never be exchanged.
+    const originalMediaType = record.originalMediaType ?? 'application/pdf';
+    const expectedMediaType = formatForUrl(rights.url) === 'html' ? 'text/html' : 'application/pdf';
+    if (originalMediaType !== expectedMediaType
+      || (originalMediaType === 'text/html' && record.originalExtraction !== HTML_EXTRACTION)) {
+      throw new PublicationIntegrityBlocked('eligibility-record-integrity', 'Original media type does not match the source format');
+    }
     let verified;
     try {
       verified = await verifyResolvedRights({ dir, source, rights: { ...rights, policy: record.policy, originalSha256, pageNumber } });
     } catch (error) {
       // Only a genuinely absent legacy artifact keeps the prescribed soft integrity fallback.
       // A present artifact that fails independent verification is a differentiated hard failure.
-      const missing = error?.code === 'ENOENT' && await fs.lstat(path.join(dir, 'publication-original.pdf')).then(() => false, () => true);
+      const missing = error?.code === 'ENOENT' && await fs.lstat(path.join(dir, artifactFor(originalMediaType))).then(() => false, () => true);
       if (missing) throw new PublicationIntegrityBlocked('original-artifact-missing', 'Independent original artifact and permission required for publication');
       const category = reuseFailureCategory(error);
       const hard = ['original-copy-prohibited', 'original-inspection-failed', 'privacy-screening-failed', 'permission-unverified'].includes(category)
         ? category : 'original-artifact-mismatch';
       throw new PublicationIntegrityError(hard, 'Independent original artifact and permission required for publication');
     }
-    const measured = await originalTextChars({ dir });
+    const measured = await originalTextChars({ dir, mediaType: originalMediaType });
     // Always use the deterministic measurement; a forged/omitted stored value cannot buy extra
     // excerpt space. The stored size is an upper bound only (the historical decoder could inflate
     // multi-byte characters); a present stored size below the measurement is a hard mismatch.
@@ -229,7 +244,9 @@ async function reuseEligible(record, evidence, sourceHash, sources, source, dir)
       throw new PublicationIntegrityBlocked('publication-accounting-missing', 'Immutable publication accounting is missing; legacy source stays private');
     }
     if (accounting.sourceHash !== sourceHash || accounting.originalSha256 !== originalSha256
-      || accounting.url !== rights.url || measured > accounting.originalChars) {
+      || accounting.url !== rights.url || measured > accounting.originalChars
+      || (accounting.originalMediaType ?? 'application/pdf') !== originalMediaType
+      || (originalMediaType === 'text/html' && accounting.originalExtraction !== HTML_EXTRACTION)) {
       // A present sidecar with a different identity or an under-measured size is a hard mismatch.
       throw new PublicationIntegrityError('publication-accounting-mismatch', 'Immutable publication accounting does not match the verified original');
     }
@@ -283,7 +300,7 @@ export async function publishedCharsForOriginal(inbox, { url, originalSha256 }, 
       // Intake that was never resolved has no original/publication artifacts. Any persisted
       // original, rights, eligibility or published payload means a write-once record is required;
       // deleting the record cannot erase spent budget.
-      const residual = names.some((name) => name === 'publication-original.pdf' || name === 'publication-eligibility.json'
+      const residual = names.some((name) => name === 'publication-original.pdf' || name === 'publication-original.html' || name === 'publication-eligibility.json'
         || name === 'publication-rights.txt' || /^automated-.*\.(jsonld|receipt\.json)$/.test(name));
       if (!residual) continue;
       throw new Error('Immutable publication accounting missing; legacy source stays private');
@@ -323,6 +340,7 @@ export async function publishedCharsForOriginal(inbox, { url, originalSha256 }, 
     }
     records.push({
       other, hash: accounting.originalSha256, url: accounting.url, chars: accounting.originalChars, keys,
+      mediaType: accounting.originalMediaType ?? 'application/pdf',
       source: { '@graph': sourceGraph }, sourceHash: accounting.sourceHash,
       historicalPayloadHashes: accounting.historicalPayloadHashes,
       assets, receipts: new Set(receipts.map((name) => name.replace(/\.receipt\.json$/, ''))),
@@ -442,7 +460,7 @@ export async function publishedCharsForOriginal(inbox, { url, originalSha256 }, 
   const seen = new Set();
   for (const record of component) {
     // The stored size is only an upper-bound claim: the cap uses the deterministic measurement.
-    const measured = await verifyOriginalArtifact({ dir: record.other, originalSha256: record.hash, originalChars: record.chars });
+    const measured = await verifyOriginalArtifact({ dir: record.other, originalSha256: record.hash, originalChars: record.chars, mediaType: record.mediaType });
     minChars = minChars === null ? measured : Math.min(minChars, measured);
     for (const payload of record.payloads) {
       if (record.other === currentDir && payload.name === currentAsset && payload.hash === currentHash) {

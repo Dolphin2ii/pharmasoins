@@ -208,5 +208,5 @@ test('demo isolates optional fictional text, no persistence/network/clinical sug
   assert.match(html, /option 3 · GAP/);
   assert.match(html, /911/);
   assert.match(html, /Aucune conformité à la Loi 25 ou à la LRSSS n’est revendiquée/);
-  assert.match(html, /href="\/comment.html#confidentialite"/);
+  assert.match(html, /href="\/documents.html#confidentialite"/);
 });

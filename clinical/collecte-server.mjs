@@ -13,6 +13,8 @@ import { createCollecteApp } from './collecte-http.mjs';
 import { ConsultationStore } from './consultation/store.mjs';
 import { createConsultationService } from './consultation/service.mjs';
 import { mountConsultation } from './consultation/http.mjs';
+import { loadStaffAccounts } from './consultation/staff-accounts.mjs';
+import { parseBackupKey } from './consultation/backup.mjs';
 
 const PORT = Number(process.env.AIPHARM_COLLECTE_PORT || 27134);
 const HOST = process.env.AIPHARM_COLLECTE_HOST || '172.18.0.1';
@@ -25,6 +27,11 @@ const STAFF_USER = (process.env.AIPHARM_COLLECTE_STAFF_USER || 'owner').trim();
 const SECRET = (process.env.AIPHARM_COLLECTE_SESSION_SECRET || '').trim();
 const ORIGIN = (process.env.AIPHARM_COLLECTE_ORIGIN || 'https://aipharmagent.com').replace(/\/$/, '');
 const BASE_URL = (process.env.AIPHARM_COLLECTE_BASE_URL || `${ORIGIN}/collecte/p`).trim();
+// Optional protected snapshot of the Réclamacie staff accounts. Without it the consultation
+// workspace keeps its single local test account; with it every login is bound to its verified
+// pharmacy by the imported mapping, never by a request header.
+const STAFF_FILE = (process.env.AIPHARM_CONSULTATION_STAFF_FILE || '').trim();
+const BACKUP_DIR = (process.env.AIPHARM_CONSULTATION_BACKUP_DIR || '/var/lib/aipharmagent-collecte/backups').trim();
 
 if (!STAFF_HASH) {
   console.error('AIPHARM_COLLECTE_STAFF_HASH is required');
@@ -41,7 +48,30 @@ const service = createCollecteService({
   pharmacyId: PHARMACY_ID, name: PHARMACY_NAME, displayBaseUrl: BASE_URL, store,
 });
 const consultationStore = new ConsultationStore(DB);
-const consultationService = createConsultationService({ store: consultationStore });
+// Imported accounts are additive; the local test hash stays available for development only.
+let staffAccounts = { [STAFF_USER]: { pharmacyId: PHARMACY_ID, hash: STAFF_HASH } };
+let staffVerifyMiss = null;
+if (STAFF_FILE) {
+  const staff = loadStaffAccounts(STAFF_FILE);
+  staffAccounts = staff.accounts;
+  staffVerifyMiss = staff.verifyMiss;
+  for (const [id, name] of staff.pharmacies) consultationStore.ensurePharmacy(id, name);
+}
+let backupKey = null;
+try {
+  backupKey = parseBackupKey(process.env.AIPHARM_CONSULTATION_BACKUP_KEY);
+} catch (error) {
+  console.error(`AIPHARM_CONSULTATION_BACKUP_KEY refused: ${error.message}`);
+  process.exit(1);
+}
+const consultationService = createConsultationService({
+  store: consultationStore, backupKey, backupDir: backupKey ? BACKUP_DIR : null,
+  // Restore trust uses the same protected staff mapping as login; imported logins have no role.
+  staffRoleResolver: (username, pharmacyId) => {
+    const account = staffAccounts?.[username];
+    return account && account.pharmacyId === pharmacyId ? account.role ?? null : null;
+  },
+});
 const app = createCollecteApp({
   services: { [PHARMACY_ID]: service },
   staffAccounts: { [STAFF_USER]: { pharmacyId: PHARMACY_ID, hash: STAFF_HASH } },
@@ -55,7 +85,7 @@ const app = createCollecteApp({
 
 mountConsultation(app, {
   store: consultationStore, service: consultationService,
-  staffAccounts: { [STAFF_USER]: { pharmacyId: PHARMACY_ID, hash: STAFF_HASH } },
+  staffAccounts, staffVerifyMiss,
   sessionKey, origin: ORIGIN, secureCookies: process.env.AIPHARM_COLLECTE_INSECURE_COOKIE !== '1',
 });
 

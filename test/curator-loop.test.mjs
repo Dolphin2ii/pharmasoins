@@ -151,6 +151,25 @@ test('hourly units share the ingestion lock and budget both curator correction a
   assert.doesNotMatch(timer, /Persistent=|OnCalendar=/);
 });
 
+test('transient extraction deferrals are counted; a quarantine is reported precisely, not as an invalid result', async t => {
+  const root = await temporary(t);
+  const report = await curatorLoop({ root, run: async script => {
+    if (script === 'review-queue.mjs') return { ok: true, data: [
+      { status: 'retry-deferred' },
+      { status: 'quarantined' },
+      { status: 'bogus' },
+    ] };
+    if (script === 'publish-eligible.mjs') return { ok: true, data: { published: 0, reused: 0, blocked: 0, failed: 0, integrityBlocks: 0, attention: 0 } };
+    if (script === 'curation-backlog.mjs') return { ok: true, data: { scope: 'local-receipt-backed-intake' } };
+    return { ok: true, data: {} };
+  } });
+  assert.equal(report.extractionDeferred, 1);
+  assert.equal(report.extractionQuarantined, 1);
+  assert.deepEqual(report.errors, ['extraction-quarantined', 'proposal-result-invalid']);
+  assert.equal(report.status, 'failed');
+  assert.equal(report.reviewed, 0);
+});
+
 test('publication failures carry precise sanitized categories; integrity attention is explicit', async t => {
   const root = await temporary(t);
   const report = await curatorLoop({ root, run: async script => {

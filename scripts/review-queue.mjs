@@ -98,8 +98,30 @@ export function parseEvents(stdout) {
   return JSON.parse(chunks.join(""));
 }
 
-export async function assertCuratorDeployment({ configHome = process.env.XDG_CONFIG_HOME || path.join(homedir(), '.config'), projectRoot = root } = {}) {
+// Extraction backend selection. `hermes` is the default: a direct, tool-free
+// chat-completion call using the same versioned prompt (see curator-backend-hermes.mjs).
+// `opencode` keeps the original OpenChamber/OpenCode subprocess path available for rollback.
+export const CURATOR_BACKEND = process.env.AIPHARM_CURATOR_BACKEND || "hermes";
+
+// A router outage, a timeout or a truncated envelope says nothing about the document, so it must
+// back off and retry rather than count toward the permanent two-strike quarantine.
+const RETRYABLE_CURATOR_FAILURE = /^Curator (?:request failed|document timed out|endpoint returned (?:HTTP (?:5\d\d|408|429)|non-JSON envelope))|^Incomplete curator response/;
+export function curatorFailureIsRetryable(error) {
+  const message = typeof error === "string" ? error : error?.message;
+  return typeof message === "string" && RETRYABLE_CURATOR_FAILURE.test(message);
+}
+// The longest bounded attempt is two 600-second calls plus startup, so older evidence of an
+// in-flight run is abandoned rather than trusted forever.
+export const CURATOR_ATTEMPT_STALE_MS = 30 * 60 * 1000;
+
+export async function assertCuratorDeployment({ configHome = process.env.XDG_CONFIG_HOME || path.join(homedir(), '.config'), projectRoot = root, backend = 'opencode' } = {}) {
   const expected = await readBounded(path.join(projectRoot, 'prompts/aipharmagent-curator.md'));
+  // The Hermes backend reads the versioned prompt directly, so only that file has to exist
+  // and be non-empty. There is no installed agent copy to drift out of sync.
+  if (backend === 'hermes') {
+    if (!expected.trim()) throw new Error('Versioned pharmacy curator prompt is empty');
+    return;
+  }
   const installed = await readBounded(path.join(configHome, 'opencode/agents/aipharmagent-curator.md'));
   if (installed !== expected) throw new Error('Installed pharmacy curator prompt differs from versioned prompt');
   const local = path.join(projectRoot, '.opencode/agents/aipharmagent-curator.md');
@@ -108,8 +130,8 @@ export async function assertCuratorDeployment({ configHome = process.env.XDG_CON
   } catch (error) { if (error.code !== 'ENOENT') throw error; }
 }
 
-export async function runCurator(prompt, { timeoutMs = 120000, configHome = process.env.XDG_CONFIG_HOME || path.join(homedir(), '.config') } = {}) {
-  await assertCuratorDeployment({ configHome });
+async function runCuratorOpencode(prompt, { timeoutMs = 120000, configHome = process.env.XDG_CONFIG_HOME || path.join(homedir(), '.config') } = {}) {
+  await assertCuratorDeployment({ configHome, backend: 'opencode' });
   const { scheduledSession, finishScheduledSession } = await import('./scheduled-session.mjs');
   const session = scheduledSession({ directory: root, agent: 'aipharmagent-curator', model: '9router/cx/gpt-6.1-sol' });
   return new Promise((resolve, reject) => {
@@ -134,6 +156,14 @@ export async function runCurator(prompt, { timeoutMs = 120000, configHome = proc
     });
     child.stdin.end(prompt);
   });
+}
+
+export async function runCurator(prompt, { timeoutMs = 120000, backend = CURATOR_BACKEND, ...rest } = {}) {
+  if (backend === 'opencode') return runCuratorOpencode(prompt, { timeoutMs, ...rest });
+  if (backend !== 'hermes') throw new Error(`Unknown curator backend: ${backend}`);
+  const { runCuratorHermes } = await import('./curator-backend-hermes.mjs');
+  await assertCuratorDeployment({ projectRoot: root, backend: 'hermes' });
+  return runCuratorHermes(prompt, { timeoutMs, ...rest });
 }
 
 export async function reviewQueue({ inbox = process.env.AIPHARM_INBOX || path.join(root, "inbox"), slug, max = 2, timeoutMs = 120000, run = runCurator } = {}) {
@@ -164,14 +194,28 @@ export async function reviewQueue({ inbox = process.env.AIPHARM_INBOX || path.jo
     let identity;
     let failures = 0;
     const saveAttempt = async (error, status = error ? 'failed' : 'complete') => {
+      const retryable = Boolean(error && curatorFailureIsRetryable(error));
       const pending = path.join(dir, "curator.attempt.json.tmp");
-      await fs.writeFile(pending, `${JSON.stringify({ lastAttemptAt, error, status, identity, failures: error ? failures + 1 : 0, nextAttemptAt: error ? lastAttemptAt + Math.min(86400000, 300000 * 2 ** failures) : 0, quarantined: Boolean(error && failures >= 2) })}\n`, { mode: 0o600 });
+      await fs.writeFile(pending, `${JSON.stringify({ lastAttemptAt, error, status, identity, failures: error && !retryable ? failures + 1 : error ? failures : 0, nextAttemptAt: error ? lastAttemptAt + Math.min(86400000, 300000 * 2 ** failures) : 0, quarantined: Boolean(error && !retryable && failures >= 2) })}\n`, { mode: 0o600 });
       await fs.chmod(pending, 0o600);
       await fs.rename(pending, path.join(dir, "curator.attempt.json"));
     };
+    const lockPath = path.join(dir, ".curator.lock");
     try {
-      lock = await fs.open(path.join(dir, ".curator.lock"), "wx", 0o600);
       lastAttemptAt = Date.now();
+      try { lock = await fs.open(lockPath, "wx", 0o600); }
+      catch (error) {
+        if (error.code !== "EEXIST") throw error;
+        // A killed run leaves its lock behind: take it over only after the bounded attempt window,
+        // otherwise another live run owns this draft.
+        if (lastAttemptAt - (await fs.stat(lockPath)).mtimeMs < CURATOR_ATTEMPT_STALE_MS) {
+          results.push({ slug: entry.name, status: "retry-deferred" });
+          attempted--;
+          continue;
+        }
+        await fs.rm(lockPath, { force: true });
+        lock = await fs.open(lockPath, "wx", 0o600);
+      }
       const sourceText = await readBounded(path.join(dir, `${entry.name}.jsonld`));
       const sourceHash = hash(sourceText);
       const payload = JSON.parse(sourceText);
@@ -181,8 +225,13 @@ export async function reviewQueue({ inbox = process.env.AIPHARM_INBOX || path.jo
         const prior = JSON.parse(await readBounded(path.join(dir, 'curator.attempt.json')));
         if (prior.identity === identity) {
           failures = prior.failures || 0;
-          if (prior.quarantined || prior.status === 'running' || prior.nextAttemptAt > lastAttemptAt) {
-            results.push({ slug: entry.name, status: prior.quarantined || prior.status === 'running' ? 'quarantined' : 'retry-deferred' });
+          // A receipt quarantined by an outage (already observed: HTTP 503) must retry; only a
+          // rejected proposal stays terminal. A 'running' receipt older than the bounded attempt
+          // window belongs to a killed run, so it must not wedge the draft either.
+          const quarantined = prior.quarantined === true && !curatorFailureIsRetryable(prior.error);
+          const running = prior.status === 'running' && lastAttemptAt - (prior.lastAttemptAt || 0) < CURATOR_ATTEMPT_STALE_MS;
+          if (quarantined || running || prior.nextAttemptAt > lastAttemptAt) {
+            results.push({ slug: entry.name, status: quarantined ? 'quarantined' : 'retry-deferred' });
             attempted--;
             continue;
           }
@@ -235,7 +284,7 @@ export async function reviewQueue({ inbox = process.env.AIPHARM_INBOX || path.jo
       }
       results.push({ slug: entry.name, status: "error", error: error.message });
     } finally {
-      if (lock) { await lock.close(); await fs.rm(path.join(dir, ".curator.lock")); }
+      if (lock) { await lock.close(); await fs.rm(lockPath); }
     }
   }
   return results;

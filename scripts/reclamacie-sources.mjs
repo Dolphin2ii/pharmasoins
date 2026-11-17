@@ -4,7 +4,10 @@ import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ALLOWED_HOSTS, ingest } from './intake.mjs';
+import { ALLOWED_HOSTS } from './intake.mjs';
+import { ingestThroughGate } from './hermes-ingest.mjs';
+import { budgetPath, releaseDocument, reserveDocument } from './hermes-budget.mjs';
+import { convertPolicy } from './hermes-convert.mjs';
 
 const manifestPath = fileURLToPath(new URL('../reclamacie-sources.json', import.meta.url));
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -22,13 +25,32 @@ export function validateManifest(manifest) {
   return manifest;
 }
 
-export async function stageReclamacie({ manifest, dryRun = true, limit = 9, ingestDocument = ingest, fetchSource = fetch } = {}) {
+export async function stageReclamacie({ manifest, dryRun = true, limit = 9, ingestDocument = ingestThroughGate, fetchSource = fetch } = {}) {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 9) throw new Error('Limit must be between 1 and 9');
   manifest = validateManifest(manifest || JSON.parse(await fs.readFile(manifestPath, 'utf8')));
   // Do not turn a local snapshot into an escape hatch around the shared intake allowlist.
   if (!ALLOWED_HOSTS.has('reclamacie.com')) throw new Error('Shared intake must explicitly allow reclamacie.com before staging');
+  if (ingestDocument === ingestThroughGate && !convertPolicy().enabled) {
+    // Contained: no fetch, no per-document failure state; the manifest stays untouched.
+    return { dryRun, shared: false, needsHumanReview: true, rightsStatus: (manifest || {}).rightsStatus || null, results: [], deferred: true, containment: 'hermes-gate-off' };
+  }
+
   const results = [];
-  for (const doc of manifest.documents.slice(0, limit)) {
+  const gated = ingestDocument === ingestThroughGate;
+  const documents = manifest.documents.slice(0, limit);
+  let deferred = 0;
+  for (const [index, doc] of documents.entries()) {
+    // Reserve BEFORE the fetch: an exhausted cycle budget must not download or stage anything, and
+    // must not touch per-document state.
+    let reservation = null;
+    if (gated) {
+      try { reservation = await reserveDocument({ file: budgetPath(), stage: 'reclamacie-sources' }); }
+      catch (error) {
+        deferred = documents.length - index;
+        results.push({ id: doc.id, url: doc.url, status: 'deferred', error: error.reason || 'budget-unavailable' });
+        break;
+      }
+    }
     try {
       if (doc.bytes > MAX_BYTES) throw new Error('Manifest PDF exceeds shared intake 8 MB cap; manual bounded extraction required');
       const response = await fetchSource(doc.url, { redirect: 'error', signal: AbortSignal.timeout(20000) });
@@ -47,12 +69,18 @@ export async function stageReclamacie({ manifest, dryRun = true, limit = 9, inge
         const file = path.join(temp, `${doc.id}.pdf`);
         await fs.writeFile(file, bytes, { flag: 'wx', mode: 0o600 });
         // Only verified public bytes enter intake; its PHI, OCR and idempotency guards remain active.
-        const receipt = await ingestDocument({ file, source: doc.url, name: `reclamacie-${doc.id}` }, { dryRun });
+        const receipt = await ingestDocument(
+          { file, source: doc.url, name: `reclamacie-${doc.id}` },
+          { dryRun },
+          gated ? { reservation, budget: budgetPath(), stage: 'reclamacie-sources' } : {},
+        );
+        reservation = null; // settled exactly once by the boundary
         results.push({ id: doc.id, url: doc.url, sourceHash: doc.sha256, status: dryRun ? 'validated' : 'staged', receipt });
       } finally { await fs.rm(temp, { recursive: true, force: true }); }
     } catch (error) { results.push({ id: doc.id, url: doc.url, status: 'blocked', error: error.message }); }
+    finally { if (reservation) await releaseDocument({ file: budgetPath(), id: reservation.id }).catch(() => {}); }
   }
-  return { dryRun, shared: false, needsHumanReview: true, rightsStatus: manifest.rightsStatus, results };
+  return { dryRun, shared: false, needsHumanReview: true, rightsStatus: manifest.rightsStatus, results, ...(deferred ? { deferred } : {}) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

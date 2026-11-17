@@ -5,7 +5,10 @@ import os from "node:os";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { ingest, MAX_BYTES, MAX_FILE_BYTES } from "./intake.mjs";
+import { MAX_BYTES, MAX_FILE_BYTES } from "./intake.mjs";
+import { ingestThroughGate } from "./hermes-ingest.mjs";
+import { budgetPath, releaseDocument, reserveDocument } from "./hermes-budget.mjs";
+import { convertPolicy } from "./hermes-convert.mjs";
 import { verifyIntakeCheckpoint } from './checkpoint-integrity.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -52,13 +55,18 @@ function sourceURL(bytes, extension) {
 }
 
 // Only this dedicated folder's direct children are eligible; never recurse into the personal vault.
-export async function runVault({ folder = VAULT_FOLDER, inbox = process.env.AIPHARM_INBOX || path.join(root, "inbox"), limit = 20, dryRun = false, ingestFn = ingest } = {}) {
+export async function runVault({ folder = VAULT_FOLDER, inbox = process.env.AIPHARM_INBOX || path.join(root, "inbox"), limit = 20, dryRun = false, ingestFn = ingestThroughGate } = {}) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("Limit must be an integer from 1 to 100");
   folder = await noSymlinks(folder);
   if (inbox.split(path.sep).includes("..")) throw new Error("Path traversal is not allowed");
   inbox = path.resolve(inbox);
   const relative = path.relative(path.dirname(folder), inbox);
   if (!relative || (!relative.startsWith(`..${path.sep}`) && relative !== ".." && !path.isAbsolute(relative))) throw new Error("State must be outside the vault");
+  // Containment preflight: with the default gate and the gate off, touch nothing — no cursor move, no
+  // source read, no per-item failure. An injected ingest implementation (tests, operators) is exempt.
+  if (ingestFn === ingestThroughGate && !convertPolicy().enabled) {
+    return { dryRun, attempted: 0, ingested: 0, unchanged: 0, failed: [], truncated: false, deferred: true, containment: 'hermes-gate-off' };
+  }
   const statePath = path.join(inbox, "vault-state.json");
   let lock;
   let state = {};
@@ -99,7 +107,9 @@ export async function runVault({ folder = VAULT_FOLDER, inbox = process.env.AIPH
         lastAttempt = cursor.lastAttempt;
       } finally { await handle.close(); }
     } catch (error) { if (error.code !== "ENOENT") throw error; }
-    const result = { dryRun, attempted: 0, ingested: 0, unchanged: 0, failed: [], truncated: false };
+    const result = { dryRun, attempted: 0, ingested: 0, unchanged: 0, failed: [], truncated: false, deferred: 0 };
+  // Only the shared boundary is budgeted; an injected ingest implementation (tests, operators) is not.
+  const gated = ingestFn === ingestThroughGate;
     let scanned = 0;
     const entries = [];
     const directory = await fs.opendir(folder);
@@ -112,6 +122,17 @@ export async function runVault({ folder = VAULT_FOLDER, inbox = process.env.AIPH
     entries.sort((a, b) => (a.name > lastAttempt ? 0 : 1) - (b.name > lastAttempt ? 0 : 1) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (const entry of entries) {
       if (result.attempted >= limit) { result.truncated = true; break; }
+      // Reserve the cycle's document slot before the cursor moves or the source is read: an exhausted
+      // budget must leave the cursor, the file and the fairness state untouched.
+      let reservation = null;
+      if (gated) {
+        try { reservation = await reserveDocument({ file: budgetPath(), stage: "vault" }); }
+        catch (error) {
+          result.deferred += entries.length - result.attempted;
+          result.truncated = true;
+          break;
+        }
+      }
       if (!dryRun) await savePrivateJSON(cursorPath, { lastAttempt: entry.name });
       let temp;
       result.attempted++;
@@ -145,7 +166,8 @@ export async function runVault({ folder = VAULT_FOLDER, inbox = process.env.AIPH
         const snapshot = path.join(temp, `source${extension}`);
         await fs.writeFile(snapshot, bytes, { mode: 0o600 });
         const source = sourceURL(bytes, extension) || `urn:aipharmagent:vault:${key}`;
-        const receipt = await ingestFn({ file: snapshot, name: entry.name, source }, { dryRun });
+        const receipt = await ingestFn({ file: snapshot, name: entry.name, source }, { dryRun }, gated ? { reservation, budget: budgetPath(), stage: "vault" } : {});
+        reservation = null; // the boundary settled it exactly once
         if (!dryRun) {
           await verifyIntakeCheckpoint({ inbox, slug: receipt?.slug });
           state[key] = { hash, slug: receipt.slug };
@@ -155,7 +177,11 @@ export async function runVault({ folder = VAULT_FOLDER, inbox = process.env.AIPH
       } catch (error) {
         // Failed sources are never checkpointed, so the next invocation retries them.
         result.failed.push({ name: entry.name, error: error.message });
-      } finally { if (temp) await fs.rm(temp, { recursive: true, force: true }); }
+      } finally {
+        // Release only when the boundary never saw the reservation (unchanged/failed before handoff).
+        if (reservation) await releaseDocument({ file: budgetPath(), id: reservation.id }).catch(() => {});
+        if (temp) await fs.rm(temp, { recursive: true, force: true });
+      }
     }
     return result;
   } finally {

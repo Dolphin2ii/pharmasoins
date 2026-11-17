@@ -7,6 +7,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { PL67_SOURCES } from "./seed-pl67.mjs";
 import { INTAKE_PHI } from "./curate.mjs";
+import { budgetPath, releaseDocument, reserveDocument } from "./hermes-budget.mjs";
 
 const run = promisify(execFile);
 const root = path.resolve(new URL("..", import.meta.url).pathname);
@@ -94,22 +95,47 @@ async function acquire(source, dir) {
   return { text: stdout, originalSha256, originalFile: file, originalBytes: size };
 }
 
-export async function extractPl67({ dryRun = false, ingest: ingress } = {}) {
+export async function extractPl67({ dryRun = false, ingest: ingress, acquireSource = acquire, selectPages: selectPagesFn = selectPages, reserve: reserveFn = null, budget = budgetPath() } = {}) {
   const dir = path.join(root, "data/legal-sources");
   await fs.mkdir(dir, { recursive: true, mode: 0o700 });
   await fs.chmod(dir, 0o700);
-  const ingest = ingress || (await import("./intake.mjs")).ingest;
+  let ingest = ingress;
+  if (!ingest) {
+    const { ingestThroughGate } = await import("./hermes-ingest.mjs");
+    if (!(await import("./hermes-convert.mjs")).convertPolicy().enabled) {
+      // Contained: no acquisition, no extraction, no per-source failure state.
+      return { dryRun, layer: "working-memory", shared: false, clinicalApproval: false, needsHumanReview: true, extracts: [], errors: [], deferred: true, containment: 'hermes-gate-off' };
+    }
+    ingest = ingestThroughGate;
+  }
   const report = { dryRun, layer: "working-memory", shared: false, clinicalApproval: false, needsHumanReview: true, extracts: [], errors: [] };
+  // Only the shared boundary is budgeted; an injected ingest implementation (tests) is not.
+  const gated = !ingress || Boolean(reserveFn) || ingest === ingestThroughGate;
+  const reserve = async () => (reserveFn ? reserveFn({ file: budget, stage: "extract-pl67" }) : reserveDocument({ file: budget, stage: "extract-pl67" }));
+  let stop = false;
   for (const [id, kinds] of [["S1", ["law"]], ["S2", ["1340", "1341"]]]) {
+    if (stop) break;
     const source = PL67_SOURCES.find((s) => s.id === id);
+    // Reserve BEFORE acquiring the original: once the cycle's document cap is gone, no further source
+    // is fetched, no further kind is extracted and no model is invoked.
+    let reservation = null;
     try {
-      const original = await acquire(source, dir);
+      if (gated) {
+        try { reservation = await reserve(); }
+        catch (error) { report.deferred = true; report.budget = error.reason || 'budget-unavailable'; break; }
+      }
+      const original = await acquireSource(source, dir);
       for (const kind of kinds) {
-        const pages = selectPages(original.text, kind);
+        if (gated && !reservation) {
+          try { reservation = await reserve(); }
+          catch (error) { report.deferred = true; report.budget = error.reason || 'budget-unavailable'; stop = true; break; }
+        }
+        const pages = selectPagesFn(original.text, kind);
         const provenance = { url: source.url, originalSha256: original.originalSha256, originalFile: original.originalFile, originalBytes: original.originalBytes, kind, pages: pages.map(({ pdfPage, printedPage }) => ({ pdfPage, printedPage })) };
         const text = makeExtract(pages, provenance);
         try {
-          const receipt = await ingest({ text, name: `pl67-${kind}-extract`, source: source.url }, { dryRun });
+          const receipt = await ingest({ text, name: `pl67-${kind}-extract`, source: source.url }, { dryRun }, gated ? { reservation, budget, stage: "extract-pl67" } : {});
+          reservation = null; // settled exactly once by the boundary
           if (receipt.shared !== false || receipt.layer !== "working-memory") throw new Error("Intake did not confirm private working-memory staging");
           report.extracts.push({ ...provenance, receipt });
         } catch (error) {
@@ -117,6 +143,7 @@ export async function extractPl67({ dryRun = false, ingest: ingress } = {}) {
         }
       }
     } catch (error) { report.errors.push({ id, url: source?.url, error: error.message }); }
+    finally { if (reservation) await releaseDocument({ file: budget, id: reservation.id }).catch(() => {}); }
   }
   return report;
 }

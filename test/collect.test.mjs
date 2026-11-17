@@ -383,7 +383,10 @@ test('collector retry counters saturate and delays stay capped', async t => {
   await fs.writeFile(stateFile, JSON.stringify({ version: 1, attempts: {}, documents: {},
     failures: { [url]: { count: 100, until: Date.now() - 1, category: 'source-http-403', failed: false } } }));
   const before = Date.now();
-  const report = await collect({ config, stateFile, limit: 1, fetcher: async () => new Response('forbidden', { status: 403 }) });
+  // Acquisition-only case: an explicit ingest implementation marks the run as not using the Hermes
+  // gate, which is what this backoff/counter assertion is about (the source never reaches ingest).
+  const ingest = async () => { throw new Error('unexpected ingest'); };
+  const report = await collect({ config, stateFile, limit: 1, fetcher: async () => new Response('forbidden', { status: 403 }), ingest });
   assert.equal(report.status, 'degraded');
   const state = JSON.parse(await fs.readFile(stateFile, 'utf8'));
   assert.equal(state.failures[url].count, 100);
@@ -392,7 +395,7 @@ test('collector retry counters saturate and delays stay capped', async t => {
   assert.ok(delay <= 7 * 24 * 60 * 60 * 1000 + 5000, 'delay never exceeds the documented cap');
   state.failures[url].until = Date.now() - 1;
   await fs.writeFile(stateFile, JSON.stringify(state));
-  const second = await collect({ config, stateFile, limit: 1, fetcher: async () => new Response('forbidden', { status: 403 }) });
+  const second = await collect({ config, stateFile, limit: 1, fetcher: async () => new Response('forbidden', { status: 403 }), ingest });
   assert.equal(second.status, 'degraded');
   assert.equal(JSON.parse(await fs.readFile(stateFile, 'utf8')).failures[url].count, 100, 'counter remains valid after repeated retries');
 });

@@ -2,6 +2,9 @@
 import { htmlText } from './html-text.mjs';
 import { verifyIntakeCheckpoint } from './checkpoint-integrity.mjs';
 import { IntakePrivacyRefusal } from './intake.mjs';
+import { HermesGateRefusal, ingestThroughGate } from './hermes-ingest.mjs';
+import { convertPolicy } from './hermes-convert.mjs';
+import { budgetPath, releaseDocument, reserveDocument } from './hermes-budget.mjs';
 import { acquireOwnerLock, releaseOwnerLock } from './owner-lock.mjs';
 import fs from "node:fs/promises";
 import { constants } from "node:fs";
@@ -39,6 +42,9 @@ function intakeCategory(error) {
   return "intake-failed";
 }
 const INTAKE_BACKOFF = /^intake-(?:privacy-block|ocr-cap|limit)$/;
+// Deliberate pauses (gate off, no cycle budget) are not source failures: the source is untouched and
+// immediately eligible once the pause ends. Only an attempted conversion may back a source off.
+const GATE_DEFERRAL = new Set(['hermes-containment-deferred', 'hermes-conversion-budget']);
 // A missing intake checkpoint is local state drift (for example a quarantined source); a receipt that
 // exists but does not verify is a different, potentially corrupt condition. Both remain hard failures.
 const checkpointCategory = (error) => error?.code === 'ENOENT' ? 'checkpoint-missing' : 'receipt-integrity';
@@ -139,10 +145,28 @@ export function discover(html, source) {
   return [...links];
 }
 
+// Identify the collector honestly. Some Québec government hosts (notably LégisQuébec)
+// return 403 to Node's default `node` User-Agent while serving the same public document
+// to a request that identifies its client. This is not a browser spoof and not a
+// restriction bypass: if a host still refuses, the refusal is reported and retried.
+export const USER_AGENT = process.env.AIPHARM_USER_AGENT
+  || 'AI-PharmAgent/0.1 (+https://aipharmagent.com; open-source Québec pharmacy evidence collector)';
+
 export async function fetchBounded(raw, fetcher = fetch) {
   const url = officialUrl(raw);
-  const response = await fetcher(url, { redirect: "error", signal: AbortSignal.timeout(20000) });
-  if (!response.ok || response.redirected) throw new Error(`Fetch ${response.status}: ${url}`);
+  const response = await fetcher(url, {
+    redirect: "error",
+    signal: AbortSignal.timeout(20000),
+    headers: { "User-Agent": USER_AGENT, "Accept-Language": "fr-CA,fr;q=0.9,en;q=0.8" },
+  });
+  if (!response.ok || response.redirected) {
+    // A server-provided retry hint is evidence for the caller's backoff; it is not a retry by itself.
+    const error = new Error(`Fetch ${response.status}: ${url}`);
+    const retryAfter = Number(response.headers.get("retry-after"));
+    if (Number.isFinite(retryAfter) && retryAfter >= 0) error.retryAfter = retryAfter;
+    await response.body?.cancel();
+    throw error;
+  }
   const type = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   if (!["text/html", "application/xhtml+xml", "application/pdf", "text/plain"].includes(type)) {
     await response.body?.cancel();
@@ -177,6 +201,7 @@ export async function collect({
   config, stateFile = path.join(root, "data", "collector", "state.json"),
   inbox = process.env.AIPHARM_INBOX || path.join(root, "inbox"),
   quarantineFile, dryRun = false, limit = 10, maxPages = 30, fetcher = fetch, ingest: ingestOverride,
+  conversion = convertPolicy(),
 } = {}) {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new Error("limit must be 1–100");
   if (!Number.isSafeInteger(maxPages) || maxPages < 1 || maxPages > 200) throw new Error("maxPages must be 1–200");
@@ -193,7 +218,7 @@ export async function collect({
   }
   // Quarantine is checked before discovery or acquisition; a malformed disposition fails closed.
   const quarantinePath = quarantineFile ?? path.join(path.dirname(stateFile), "quarantine.json");
-  const report = { checkedAt: new Date().toISOString(), completed: false, dryRun, layer: "working-memory", shared: false, pagesFetched: 0, discovered: [], ingested: [], unchanged: [], deferred: 0, quarantined: 0, unresolved: 0, status: "completed", errors: [] };
+  const report = { checkedAt: new Date().toISOString(), completed: false, dryRun, layer: "working-memory", shared: false, pagesFetched: 0, discovered: [], ingested: [], unchanged: [], deferred: 0, quarantined: 0, unresolved: 0, status: "completed", errors: [], hermes: { converted: 0, reused: 0, deferred: 0 } };
   let unexpected = 0;
   const record = (url, error, category, expected = false) => {
     report.errors.push({ url, error: error.message, category });
@@ -305,9 +330,33 @@ export async function collect({
       state.failures[url] = { count: Math.min(priorCount + 1, 100), until: nowMs + failureDelay(retainedCategory, priorCount), category: retainedCategory, failed: hard };
       await saveState(stateFile, state);
     };
+    // The Hermes gate is only in the path when no explicit ingest implementation was injected.
+    const gated = typeof ingestOverride !== "function";
+    // While the gate is contained, no source is fetched, attempted or backed off. Reporting the
+    // deferral is truthful; touching per-source state here would silently starve sources for an
+    // hour after every contained cycle and make the pause look like a source failure.
+    if (gated && !conversion.enabled) {
+      if (due.length) {
+        report.hermes.deferred += due.length;
+        report.deferred += due.length;
+        record('urn:aipharmagent:hermes:containment', new Error('Hermes ingestion gate is off; new ingestion deferred'), 'hermes-containment-deferred', true);
+      }
+      due.length = 0;
+    }
     let attempts = 0;
-    for (const [url, sourceId] of due) {
+    for (const [index, [url, sourceId]] of due.entries()) {
       if (attempts >= limit || report.pagesFetched >= maxPages) break;
+      // Reserve the cycle's document slot atomically BEFORE the fetch and before any fairness/attempt
+      // write. A status precheck was racy: two stage processes could both pass it and both fetch.
+      let reservation = null;
+      if (gated) {
+        try { reservation = await reserveDocument({ file: budgetPath(), stage: sourceId || null }); }
+        catch (error) {
+          report.hermes.deferred += due.length - index;
+          record('urn:aipharmagent:hermes:budget', new Error(`Hermes cycle budget unavailable (${error.reason || 'budget-unavailable'}); ingestion deferred`), 'hermes-conversion-budget', true);
+          break;
+        }
+      }
       attempts++;
       report.pagesFetched++;
       state.attempts ??= {};
@@ -338,7 +387,10 @@ export async function collect({
           report.unchanged.push(url);
           continue;
         }
-        const ingest = ingestOverride || (await import("./intake.mjs")).ingest;
+        // The shared ingestion boundary owns the Hermes gate; with the gate contained it defers the
+        // source instead of staging it by the previous path, so a broken runtime can never be
+        // reported as a successful ingestion.
+        const ingest = ingestOverride || ingestThroughGate;
         if (typeof ingest !== "function") throw new Error("intake.mjs must export ingest()");
         const name = `official-${createHash("sha256").update(url).digest("hex").slice(0, 24)}`;
         let receipt;
@@ -348,13 +400,20 @@ export async function collect({
             try {
               const file = path.join(dir, "source.pdf");
               await fs.writeFile(file, document.bytes, { mode: 0o600 });
-              receipt = await ingest({ file, name, source: url }, { dryRun: false });
+              receipt = await ingest({ file, name, source: url }, { dryRun: false, inbox }, { policy: conversion, reservation, budget: budgetPath(), stage: sourceId || null });
             } finally { await fs.rm(dir, { recursive: true, force: true }); }
           } else {
             const text = htmlText(document.bytes.toString("utf8"));
-            receipt = await ingest({ text: decode(text), name, source: url }, { dryRun: false });
+            receipt = await ingest({ text: decode(text), name, source: url }, { dryRun: false, inbox }, { policy: conversion, reservation, budget: budgetPath(), stage: sourceId || null });
           }
         } catch (error) {
+          if (error instanceof HermesGateRefusal) {
+            report.hermes.deferred += 1;
+            record(url, error, error.category, true);
+            // A deliberate pause leaves the source untouched; a real attempt failure backs it off.
+            if (!GATE_DEFERRAL.has(error.category)) await deferFailure(url, error.category, false);
+            continue;
+          }
           const category = intakeCategory(error);
           const degradedPrivacy = error instanceof IntakePrivacyRefusal && error.preWrite === true;
           record(url, error, category, degradedPrivacy);
@@ -362,6 +421,13 @@ export async function collect({
           // OCR/limit and every untyped or post-write failure remain hard.
           if (INTAKE_BACKOFF.test(category)) await deferFailure(url, category, !degradedPrivacy);
           continue;
+        } finally {
+          // The boundary settles the reservation it was given (spent or released); do not release twice.
+          reservation = null;
+        }
+        if (receipt?.hermes) {
+          if (receipt.hermes.reused) report.hermes.reused += 1;
+          else report.hermes.converted += 1;
         }
         try { await verifyIntakeCheckpoint({ inbox, slug: receipt?.slug }); }
         catch (error) {
@@ -374,7 +440,12 @@ export async function collect({
         delete state.failures[url];
         await saveState(stateFile, state);
         report.ingested.push(url);
-      } finally { await checkpoint(); }
+      } finally {
+        // Safety net only: a reservation handed to the boundary is already settled there. This
+        // releases slots for paths that never reached it (fetch failure, unchanged document).
+        if (reservation) await releaseDocument({ file: budgetPath(), id: reservation.id }).catch(() => {});
+        await checkpoint();
+      }
     }
     report.completed = true;
     const remaining = activeFailures();

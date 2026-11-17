@@ -1,0 +1,36 @@
+[Unit]
+Description=AI PharmAgent synthetic demonstration connector (fictional data only; not a pharmacy server)
+After=network.target
+Documentation=https://github.com/brxtrac/aipharmagent-cg/blob/main/docs/connector-deployment.md
+
+[Service]
+Type=simple
+# Hosted reference connector used only as a demonstration of the central path. It is NOT evidence of
+# pharmacy custody: a real deployment runs this on the pharmacy's own server behind its own ACLs.
+User=aipharmagent-demo
+Group=aipharmagent-demo
+WorkingDirectory=/opt/aipharmagent-demo-connector
+ExecStart=/usr/bin/node /opt/aipharmagent-demo-connector/connector/server.mjs --config /etc/aipharmagent-demo-connector/config.json
+Restart=on-failure
+RestartSec=3
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/opt/aipharmagent-demo-connector /etc/aipharmagent-demo-connector
+ReadWritePaths=/var/lib/aipharmagent-demo-connector /var/lib/aipharmagent-demo-backups
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RemoveIPC=true
+
+[Install]
+WantedBy=multi-user.target

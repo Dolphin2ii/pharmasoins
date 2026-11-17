@@ -1,0 +1,253 @@
+// Reference pharmacy-owned connector server (synthetic profile).
+// Everything clinical stays in the local SQLite file under the configured data directory. There is no
+// central fallback: if this process or its local database is unavailable, the request fails; no
+// patient payload is forwarded anywhere else. The public control plane is not implemented here.
+import fs from 'node:fs';
+import path from 'node:path';
+import express from 'express';
+import { pathToFileURL } from 'node:url';
+import { loadConnectorConfig } from './config.mjs';
+import { ConsultationStore } from '../clinical/consultation/store.mjs';
+import { createConsultationService } from '../clinical/consultation/service.mjs';
+import { mountConsultation } from '../clinical/consultation/http.mjs';
+import { loadStaffAccounts } from '../clinical/consultation/staff-accounts.mjs';
+import { snapshotDatabase } from './snapshot.mjs';
+import { IntakeStore } from './intake-store.mjs';
+import { createIntakeService } from './intake-service.mjs';
+import { createOperationHandler } from './operations.mjs';
+import { createRelayTransport } from './relay-client.mjs';
+import { loadOrCreateIdentity } from './identity.mjs';
+import { loadRelayCredentials } from './enrollment.mjs';
+import { createCentralGateway } from './central-staff.mjs';
+import { buildAggregate, localDayBounds, localMeasures } from './analytics.mjs';
+
+export function createConnectorServer(config, {
+  intake = null, relayStatus = null, identityInfo = null, profile = null, analytics = null,
+  store: injected = null,
+} = {}) {
+  const store = injected ?? new ConsultationStore(config.databaseFile);
+  // A real pharmacy tenant row is additive and stays `connected = 0`: the public intake path binds the
+  // tenant itself, while ordinary account routing to a real pharmacy remains disabled.
+  store.ensurePharmacy(config.pharmacyId, config.pharmacyName);
+  const staff = loadStaffAccounts(config.staffAccountsFile);
+  for (const [username, account] of Object.entries(staff.accounts)) {
+    if (account.pharmacyId !== config.pharmacyId) {
+      store.close();
+      throw new Error(`staff-account-tenant-mismatch:${username}`);
+    }
+  }
+  const service = createConsultationService({
+    store, backupKey: config.backupKey, backupDir: config.backupDir,
+    // No provider key is configured by the connector; the static interview sequence is used.
+    apiKey: undefined,
+    staffRoleResolver: (username, pharmacyId) => {
+      const account = staff.accounts[username];
+      return account && account.pharmacyId === pharmacyId ? account.role ?? null : null;
+    },
+  });
+  const app = express();
+  app.disable('x-powered-by');
+  mountConsultation(app, {
+    store, service, staffAccounts: staff.accounts, staffVerifyMiss: staff.verifyMiss,
+    sessionKey: config.sessionKey, origin: config.publicOrigin,
+    secureCookies: config.publicOrigin.startsWith('https://'),
+    intake, profile, analytics,
+  });
+  app.get('/connector/status', (_req, res) => {
+    res.set({ 'cache-control': 'no-store' }).json({
+      ok: true,
+      mode: 'synthetic-local',
+      pharmacyId: config.pharmacyId,
+      storage: 'local-sqlite',
+      centralFallback: false,
+      transports: config.transports,
+      relay: relayStatus ? relayStatus() : null,
+      // Public key id and the human verification code. The private key is never exposed; the local
+      // page is the trusted channel a staff member reads the code from when pairing centrally.
+      identity: identityInfo ? identityInfo() : null,
+      clinicalReady: false,
+      realPatientData: false,
+      publicOrigin: config.publicOrigin,
+      // The reference connector does not implement TLS, a Windows service, ACL hardening, cloud sync
+      // APIs or an installer. These are explicit gaps, not hidden capabilities.
+      limitations: {
+        tls: 'reverse-proxy-or-os-terminated; not implemented here',
+        windowsService: 'not implemented (reference runtime only)',
+        cloudApi: 'not-configured',
+        sync: 'one-way encrypted snapshot only',
+      },
+    });
+  });
+  return { app, store, service, staff };
+}
+
+// Everything that needs the pharmacy private key or the relay credential is loaded asynchronously,
+// outside the synchronous app factory. Nothing is generated unless a relay block is configured.
+async function createRelayRuntime(config, store) {
+  if (!config.relay) return { intake: null, intakeStore: null, identity: null, credentials: null, pharmacy: null };
+  const identity = await loadOrCreateIdentity(config.relay.identityFile, { pharmacyId: config.pharmacyId });
+  const credentials = loadRelayCredentials(config.relay.enrollmentFile, {
+    pharmacyId: config.pharmacyId, relayOrigin: config.relay.origin,
+  });
+  const intakeStore = new IntakeStore(config.relay.intakeDatabaseFile);
+  const stored = intakeStore.getProfile();
+  const base = config.profile ?? {};
+  const pharmacy = {
+    id: config.pharmacyId,
+    name: stored?.name ?? base.name ?? config.pharmacyName,
+    address: stored?.address ?? base.address ?? '',
+    city: stored?.city ?? base.city ?? '',
+    postalCode: stored?.postalCode ?? base.postalCode ?? '',
+    phone: stored?.phone ?? base.phone ?? '',
+    fax: stored?.fax ?? base.fax ?? '',
+    timezone: stored?.timezone ?? base.timezone ?? 'America/Toronto',
+    weeklyHours: stored?.weeklyHours ?? base.weeklyHours ?? Array(7).fill(null),
+    closedDays: stored?.closedDays ?? base.closedDays ?? [],
+    publish: stored?.publish ?? base.publish === true,
+  };
+  const intake = createIntakeService({
+    intakeStore,
+    store,
+    pharmacy,
+    settings: {
+      formTtlMs: config.relay.intakeTtlMs,
+      trackingTtlMs: config.relay.trackingTtlMs,
+      receiptRetentionMs: config.relay.receiptRetentionDays * 24 * 60 * 60 * 1000,
+      maxExtensionMs: config.relay.maxExtensionMs,
+      // The intake service refuses an unkeyed form unless this explicit synthetic flag is set.
+      keyId: identity.current.keyId,
+      allowSyntheticUnverifiedIntake: config.relay.allowSyntheticUnverifiedIntake === true,
+    },
+  });
+  return { intake, intakeStore, identity, credentials, pharmacy };
+}
+
+export async function startConnector(config) {
+  const store = new ConsultationStore(config.databaseFile);
+  // The relay runtime must use the same open store the HTTP app will use, so identity/credentials are
+  // loaded before the app is built and the intake commit path shares one connection.
+  const runtime = await createRelayRuntime(config, store);
+  let transport = null;
+  const relayStatus = () => (transport ? transport.status() : null);
+  const identityInfo = runtime.identity
+    ? () => {
+      const keyId = runtime.identity.current.keyId;
+      // The full 32-hex key id is the out-of-band verification value: it is a truncated public-key
+      // fingerprint, not a signature or a protocol proof. Only the first 12 hex were shown before;
+      // comparison now covers the whole displayed value.
+      return { keyId, keyCode: keyId.toUpperCase().match(/.{1,4}/g)?.join('-') ?? '' };
+    }
+    : null;
+  let gateway = null;
+  const localProfile = {
+    get: (session) => (gateway
+      ? gateway.profileView(staff.accounts?.[session.uid]?.role ?? null)
+      : { ok: true, profile: config.profile ?? null, editable: false, keyCode: identityInfo?.().keyCode ?? null }),
+    update: (session, next) => (gateway
+      ? gateway.updateProfile(staff.accounts?.[session.uid]?.role ?? null, next)
+      : { ok: false, code: 'profile-unavailable' }),
+  };
+  const localAnalytics = {
+    report: (session, query) => {
+      if (gateway) return gateway.analyticsFor(query);
+      const timezone = config.profile?.timezone ?? 'America/Toronto';
+      const bounds = typeof query?.day === 'string' && query.day
+        ? localDayBounds(query.day, timezone)
+        : { from: query?.from, to: query?.to };
+      return localMeasures({ store, intake: null, pharmacyId: config.pharmacyId, from: bounds.from, to: bounds.to });
+    },
+    export: (session, payload) => (gateway
+      ? gateway.aggregateFor(payload)
+      : buildAggregate({
+        store, intake: null, pharmacyId: config.pharmacyId,
+        from: payload.from, to: payload.to, timeZone: config.profile?.timezone ?? 'America/Toronto',
+        authorization: config.analyticsAuthorization,
+        batchId: payload.batchId, revision: Number(payload.revision ?? 1), supersedes: payload.supersedes ?? null,
+      })),
+  };
+  const built = createConnectorServer(config, {
+    intake: runtime.intake, relayStatus, identityInfo, store,
+    profile: localProfile, analytics: localAnalytics,
+  });
+  const { app, service } = built;
+  const staff = built.staff;
+  if (runtime.intake && runtime.identity) {
+    gateway = createCentralGateway({
+      service, store, intake: runtime.intake, sessions: runtime.intakeStore,
+      staffAccounts: staff.accounts, staffVerifyMiss: staff.verifyMiss,
+      pharmacy: runtime.pharmacy,
+      relayOrigin: config.relay.origin,
+      keyId: runtime.identity.current.keyId,
+      analyticsAuthorization: config.analyticsAuthorization,
+      publishProfile: (next) => { transport?.publishProfile(next).catch(() => { /* reported by status */ }); },
+    });
+    transport = createRelayTransport({
+      relayOrigin: config.relay.origin,
+      credentials: runtime.credentials,
+      identity: runtime.identity,
+      profile: runtime.pharmacy,
+      handler: createOperationHandler({ intake: runtime.intake, staff: gateway }),
+      claims: runtime.intakeStore,
+    });
+  }
+  const server = await new Promise((resolve, reject) => {
+    const instance = app.listen(config.port, config.host, () => resolve(instance));
+    instance.on('error', reject);
+  });
+  // Transient-form housekeeping runs locally; a failure only delays cleanup, never deletes an
+  // unconfirmed submission.
+  const purge = runtime.intake
+    ? setInterval(() => {
+      try { runtime.intake.purge(); } catch { /* reported by the next run */ }
+      try { runtime.intakeStore.purgeStaffSessions(new Date().toISOString()); } catch { /* best effort */ }
+    }, 10 * 60_000)
+    : null;
+  purge?.unref?.();
+  transport?.start().catch(() => { /* bounded retry loop; revocation stops it and status reports it */ });
+  return {
+    server,
+    store,
+    intake: runtime.intake,
+    staff: gateway,
+    relay: transport,
+    close: () => new Promise((resolve) => {
+      if (purge) clearInterval(purge);
+      transport?.stop();
+      server.close(() => {
+        try { runtime.intakeStore?.close(); } catch { /* already closed */ }
+        store.close();
+        resolve();
+      });
+    }),
+  };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const index = process.argv.indexOf('--config');
+  const file = index > 0 ? process.argv[index + 1] : null;
+  if (!file) {
+    console.error('connector: --config <file> is required; no default configuration exists');
+    process.exit(2);
+  }
+  try {
+    const config = loadConnectorConfig(file, { allowLocalOrigin: process.env.AIPHARM_CONNECTOR_ALLOW_LOCAL === '1' });
+    const started = await startConnector(config);
+    console.log(`connector: local synthetic profile for ${config.pharmacyId} on http://${config.host}:${config.port}`);
+    console.log(`connector: data ${path.dirname(config.databaseFile)} · snapshots ${config.backupDir}`);
+    console.log('connector: clinicalReady=false realPatientData=false centralFallback=false');
+    const shutdown = async () => { await started.close(); process.exit(0); };
+    process.on('SIGINT', shutdown);
+    process.on('SIGTERM', shutdown);
+    if (process.env.AIPHARM_CONNECTOR_SNAPSHOT_ON_START === '1') {
+      const snapshot = snapshotDatabase({
+        databaseFile: config.databaseFile, targetDir: config.backupDir, stagingDir: config.stagingDir,
+        key: config.backupKey, pharmacyId: config.pharmacyId,
+      });
+      console.log(`connector: startup snapshot ${snapshot.filename}`);
+    }
+    if (!fs.existsSync(config.backupDir)) fs.mkdirSync(config.backupDir, { recursive: true, mode: 0o700 });
+  } catch (error) {
+    console.error(`connector: refused: ${error?.message || 'invalid-configuration'}`);
+    process.exit(2);
+  }
+}

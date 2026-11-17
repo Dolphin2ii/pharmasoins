@@ -291,8 +291,11 @@ test('the patient flow creates, saves, submits and lists only its own consultati
 
   const queue = await call(fixture.base, '/consultation/api/staff/queue?status=submitted', { cookie: staff.cookie });
   assert.equal(queue.data.consultations.length, 1);
-  assert.equal(JSON.stringify(queue.data).includes(PRIVATE.fullName), false);
-  assert.equal(JSON.stringify(queue.data).includes(PUBLIC.reason), false);
+  // Staff see the patient name and the short description; answers, notes and labs stay out.
+  assert.equal(queue.data.consultations[0].patientName, PRIVATE.fullName);
+  assert.equal(queue.data.consultations[0].patientDescription, PUBLIC.reason);
+  assert.equal(JSON.stringify(queue.data).includes(PRIVATE.dateOfBirth), false);
+  assert.equal('privateAnswers' in queue.data.consultations[0], false);
 
   const caseView = await call(fixture.base, `/consultation/api/staff/consultations/${id}`, { cookie: staff.cookie });
   assert.equal(caseView.response.status, 200);
@@ -416,10 +419,18 @@ test('the calendar routes scope blocks to the pharmacy, hold-then-confirm, and r
   assert.equal(staffBadge.data.count, 2, 'consultation-submitted plus the staff booking-confirmed');
   const staffList = await call(fixture.base, '/consultation/api/staff/notifications', { cookie: staff.cookie });
   assert.deepEqual(staffList.data.notifications.map((entry) => entry.kind), ['booking-confirmed', 'consultation-submitted']);
+  // Opening one case acknowledges that case only; other unread cases keep the badge.
+  const strayRead = await call(fixture.base, '/consultation/api/staff/notifications/read', {
+    method: 'POST', cookie: staff.cookie, csrf: staff.csrf,
+    body: { consultationId: '00000000-0000-4000-8000-000000000000' },
+  });
+  assert.equal(strayRead.data.marked, 0);
+  assert.equal((await call(fixture.base, '/consultation/api/staff/notifications/count', { cookie: staff.cookie })).data.count, 2);
   const staffRead = await call(fixture.base, '/consultation/api/staff/notifications/read', {
-    method: 'POST', cookie: staff.cookie, csrf: staff.csrf, body: {},
+    method: 'POST', cookie: staff.cookie, csrf: staff.csrf, body: { consultationId: id },
   });
   assert.equal(staffRead.response.status, 200);
+  assert.equal(staffRead.data.marked, 2);
   assert.equal((await call(fixture.base, '/consultation/api/staff/notifications/count', { cookie: staff.cookie })).data.count, 0);
   // Marking the staff rows read never clears the patient's badge.
   assert.equal(
@@ -871,7 +882,8 @@ test('the patient view exposes completion and turns outside the interview are re
     method: 'POST', cookie: patient.cookie, csrf: patient.csrf, body: { message: 'Message fictif.' },
   });
   const view = await call(fixture.base, `/consultation/api/consultations/${id}`, { cookie: patient.cookie });
-  assert.equal(view.data.consultation.complete, true);
+  assert.equal(view.data.consultation.complete, false);
+  assert.equal(view.data.consultation.phase, 'closing-awaiting-answer');
   assert.equal(view.data.consultation.requestedHuman, false);
   assert.deepEqual(view.data.consultation.redFlags, []);
 
@@ -1042,4 +1054,69 @@ test('body limits, wrong content types, method guards and the native fallback be
   });
   assert.equal(limited.response.status, 429);
   assert.equal(limited.data.code, 'rate-limited');
+});
+
+// ---- language contract over HTTP ----
+
+test('a locale-bound save is atomic over HTTP and the print document localizes fixed labels only', async (t) => {
+  const fixture = await start();
+  t.after(() => fixture.close());
+  const patient = await patientSession(fixture.base, 'locale-http@example.test');
+  const created = await call(fixture.base, '/consultation/api/consultations', {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf, body: { locale: 'fr' },
+  });
+  assert.equal(created.response.status, 200);
+  const id = created.data.consultation.id;
+  const saved = await call(fixture.base, `/consultation/api/consultations/${id}/save`, {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf,
+    body: {
+      revision: 0, publicAnswers: PUBLIC, privateAnswers: PRIVATE, operationId: 'op-http-locale-1', locale: 'en',
+    },
+  });
+  assert.equal(saved.response.status, 200, JSON.stringify(saved.data));
+  assert.equal(saved.data.locale, 'en');
+  assert.equal(saved.data.revision, 1);
+
+  const replay = await call(fixture.base, `/consultation/api/consultations/${id}/save`, {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf,
+    body: {
+      revision: 0, publicAnswers: PUBLIC, privateAnswers: PRIVATE, operationId: 'op-http-locale-1', locale: 'en',
+    },
+  });
+  assert.equal(replay.data.idempotent, true);
+  assert.equal(replay.data.revision, 1);
+
+  const invalid = await call(fixture.base, `/consultation/api/consultations/${id}/save`, {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf,
+    body: {
+      revision: 1, publicAnswers: PUBLIC, privateAnswers: PRIVATE, operationId: 'op-http-locale-2', locale: 'de',
+    },
+  });
+  assert.equal(invalid.response.status, 400);
+  assert.equal(invalid.data.code, 'invalid-locale');
+
+  const fetched = await call(fixture.base, `/consultation/api/consultations/${id}`, { cookie: patient.cookie });
+  assert.equal(fetched.data.consultation.locale, 'en');
+  assert.equal(fetched.data.consultation.revision, 1);
+
+  // Fixed labels follow ?lang=; an invalid value falls back to the saved locale; nothing is mutated.
+  const localized = await call(fixture.base, `/consultation/print/${id}?lang=vi`, { cookie: patient.cookie, origin: null });
+  assert.equal(localized.response.status, 200);
+  assert.match(String(localized.data), new RegExp(CATALOG.vi.print.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.match(String(localized.data), new RegExp(CATALOG.vi.print.unverified.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  const invalidLang = await call(fixture.base, `/consultation/print/${id}?lang=zz`, { cookie: patient.cookie, origin: null });
+  assert.match(String(invalidLang.data), new RegExp(CATALOG.en.print.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  const afterPrint = await call(fixture.base, `/consultation/api/consultations/${id}`, { cookie: patient.cookie });
+  assert.equal(afterPrint.data.consultation.locale, 'en');
+  assert.equal(afterPrint.data.consultation.revision, 1);
+
+  // The browser gets the same static position data and the same escaping renderer the server uses.
+  const definition = await call(fixture.base, '/consultation/definition.js', { origin: null });
+  assert.equal(definition.response.status, 200);
+  assert.match(String(definition.data), /staticOrder/);
+  assert.match(String(definition.data), /turnCap/);
+  const renderer = await call(fixture.base, '/consultation/print-document.js', { origin: null });
+  assert.equal(renderer.response.status, 200);
+  assert.match(renderer.response.headers.get('content-type'), /javascript/);
+  assert.match(String(renderer.data), /export function renderPrintBody/);
 });

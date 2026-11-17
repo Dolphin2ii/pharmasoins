@@ -26,8 +26,11 @@ export class IntakePrivacyRefusal extends Error {
 const MAX_OUTPUT = 16 * 1024 * 1024;
 const ALLOWED_HOSTS = new Set(["www.inesss.qc.ca", "inesss.qc.ca", "www.ramq.gouv.qc.ca", "ramq.gouv.qc.ca", "www.opq.org", "opq.org", "www.publicationsduquebec.gouv.qc.ca", "reclamacie.com", "www.reclamacie.com", "www.legisquebec.gouv.qc.ca", "legisquebec.gouv.qc.ca", "msss.gouv.qc.ca", "publications.msss.gouv.qc.ca"]);
 const hash = (value) => createHash("sha256").update(value).digest("hex");
+// One page becomes one or more draft segments of this exact width; quote producers must stay inside
+// one segment for `sourceQuote.includes(quote)` to hold.
+export const SEGMENT_CHARS = 12000;
 
-function run(cmd, args) {
+export function run(cmd, args) {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
     const output = [];
@@ -89,38 +92,83 @@ async function bounded(stream, limit = MAX_BYTES) {
   return Buffer.concat(parts);
 }
 
+const MEDIA_BY_EXT = { ".pdf": "application/pdf", ".png": "image", ".jpg": "image", ".jpeg": "image", ".tif": "image", ".tiff": "image", ".webp": "image", ".html": "text/html" };
+
+// Raw-byte screening ahead of any conversion, so a de-identification failure is refused before the
+// document reaches a model, a graph write or a stored original. Same rule for intake and for the
+// pre-handoff check in collect.mjs.
+export function screenRawSource(bytes, ext) {
+  const textual = [".txt", ".md", ".html", ".csv"].includes(ext);
+  for (const encoding of ["utf8", "latin1"]) {
+    const value = bytes.toString(encoding);
+    // Binary syntax (including PDF font widths) is not prose; still screen labelled raw metadata.
+    const fields = textual ? [value] : value.match(/\b(?:NAM|NAS|RAMQ|SIN|patient(?:e)?|nom\s+(?:du|de\s+la)\s+patient|patient\s+name|date\s+de\s+naissance|naissance|DOB|born|né(?:e)?\s+le)\b[^\r\n]{0,256}/gi) || [];
+    if (fields.some((field) => INTAKE_PHI.test(field) || /\b(?:NAM|RAMQ)\s*[:#=-]?\s*[A-Z]{4}\d{8}\b/i.test(field))) throw new IntakePrivacyRefusal("Possible PHI in raw source; de-identify before intake");
+  }
+}
+
+// The deterministic document text, in the same form intake stages it. `preparedText` lets a caller
+// that already converted once (the Hermes step in collect.mjs) reuse it instead of paying for a
+// second OCR pass.
+export async function extractDocumentText(bytes, ext, preparedText) {
+  if (typeof preparedText === "string") return { text: preparedText, mediaType: MEDIA_BY_EXT[ext] || "text/plain" };
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), "aipharm-intake-"));
+  try {
+    const snapshot = path.join(temp, `raw${ext}`);
+    await fs.writeFile(snapshot, bytes, { mode: 0o600 });
+    if (ext === ".pdf") return { text: await pdfText(snapshot, temp), mediaType: "application/pdf" };
+    if ([".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp"].includes(ext)) {
+      return { text: await run("tesseract", [snapshot, "stdout", "-l", "fra+eng", "--psm", "6"]), mediaType: "image" };
+    }
+    if ([".txt", ".md", ".html", ".csv"].includes(ext)) {
+      const value = bytes.toString("utf8");
+      return { text: ext === ".html" ? htmlText(value) : value, mediaType: ext === ".html" ? "text/html" : "text/plain" };
+    }
+    throw new Error("Use a PDF, image, or text file");
+  } finally { await fs.rm(temp, { recursive: true, force: true }); }
+}
+
+// One page becomes one or more draft segments of the fixed width below; quote producers must stay
+// inside one segment for `sourceQuote.includes(quote)` to hold.
+export function segmentText(text) {
+  const segments = [];
+  for (const [page, value] of text.split("\f").entries()) {
+    for (let start = 0; start < value.length; start += SEGMENT_CHARS) {
+      const slice = value.slice(start, start + SEGMENT_CHARS);
+      if (!slice.trim()) continue;
+      segments.push({ pageNumber: page + 1, text: slice });
+    }
+  }
+  return segments;
+}
+
 function draft({ name, source, text, mediaType, sourceHash, acquiredAt }) {
   if (text.includes("\u0000")) throw new Error("Embedded NUL in source text");
   if (text.trim().length < 40) throw new Error("Extracted text is too short to stage");
   if (INTAKE_PHI.test(text) || INTAKE_PHI.test(source)) throw new IntakePrivacyRefusal("Possible PHI in source; de-identify before intake");
   const entities = [];
-  const pages = text.split("\f");
-  for (const [page, value] of pages.entries()) {
-    for (let start = 0; start < value.length; start += 12000) {
-      // Whitespace-only chunks have no evidence and break review validation.
-      if (!value.slice(start, start + 12000).trim()) continue;
-      const index = entities.length;
-      entities.push({
-        "@id": `https://aipharmagent.com/ka/${slug(name)}/${index ? `segment-${index + 1}` : "doc"}`,
-        "@type": "pharm:SourceDraft",
-        name,
-        sourceDocument: { "@id": source },
-        sourceQuote: value.slice(start, start + 12000),
-        pageNumber: page + 1,
-        segmentNumber: index + 1,
-        citation: `${source}#page=${page + 1}`,
-        description: `Draft extracted from ${mediaType}. Not reviewed. Not shared.`,
-        mediaType,
-        ...(sourceHash ? { sourceHash, acquiredAt } : {}),
-        needsHumanReview: true,
-        reviewStatus: "draft",
-      });
-    }
+  const segments = segmentText(text);
+  for (const [index, segment] of segments.entries()) {
+    entities.push({
+      "@id": `https://aipharmagent.com/ka/${slug(name)}/${index ? `segment-${index + 1}` : "doc"}`,
+      "@type": "pharm:SourceDraft",
+      name,
+      sourceDocument: { "@id": source },
+      sourceQuote: segment.text,
+      pageNumber: segment.pageNumber,
+      segmentNumber: index + 1,
+      citation: `${source}#page=${segment.pageNumber}`,
+      description: `Draft extracted from ${mediaType}. Not reviewed. Not shared.`,
+      mediaType,
+      ...(sourceHash ? { sourceHash, acquiredAt } : {}),
+      needsHumanReview: true,
+      reviewStatus: "draft",
+    });
   }
   return { "@context": "https://aipharmagent.com/ontology#", "@graph": entities };
 }
 
-async function readSource({ file, url, text, source }) {
+export async function readSource({ file, url, text, source }) {
   if ([file, url, text].filter((value) => value !== undefined && value !== "").length !== 1) throw new Error("Pass one of --file, --url, or --text");
   if (source !== undefined && (typeof source !== "string" || !/^(https:\/\/|urn:)[^\s<>]+$/.test(source))) throw new Error("Source must be an HTTPS URL or URN");
   if (file) {
@@ -144,42 +192,19 @@ async function readSource({ file, url, text, source }) {
   return { bytes: Buffer.from(text), ext: ".txt", source: source || "urn:aipharmagent:operator-note", label: "note" };
 }
 
-export async function ingest(input, { dryRun = false } = {}) {
+export async function ingest(input, { dryRun = false, request = dkgRequest, inbox = process.env.AIPHARM_INBOX || path.join(root, "inbox"), extractedText } = {}) {
   const raw = await readSource(input);
   if ([".txt", ".md", ".html", ".csv"].includes(raw.ext)) {
     if (raw.bytes.length > MAX_BYTES) throw new Error("Text source exceeds 8 MB");
     if (raw.bytes.includes(0)) throw new Error("Embedded NUL in source text");
   }
-  const temp = await fs.mkdtemp(path.join(os.tmpdir(), "aipharm-intake-"));
-  try {
-    const snapshot = path.join(temp, `raw${raw.ext}`);
-    await fs.writeFile(snapshot, raw.bytes, { mode: 0o600 });
-    let text;
-    let mediaType = "text/plain";
-    if (raw.ext === ".pdf") {
-      text = await pdfText(snapshot, temp);
-      mediaType = "application/pdf";
-    } else if ([".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp"].includes(raw.ext)) {
-      text = await run("tesseract", [snapshot, "stdout", "-l", "fra+eng", "--psm", "6"]);
-      mediaType = "image";
-    } else if ([".txt", ".md", ".html", ".csv"].includes(raw.ext)) {
-      text = raw.bytes.toString("utf8");
-      if (raw.ext === ".html") {
-        text = htmlText(text);
-        mediaType = "text/html";
-      }
-    } else throw new Error("Use a PDF, image, or text file");
-    const textual = [".txt", ".md", ".html", ".csv"].includes(raw.ext);
-    for (const encoding of ["utf8", "latin1"]) {
-      const value = raw.bytes.toString(encoding);
-      // Binary syntax (including PDF font widths) is not prose; still screen labelled raw metadata.
-      const fields = textual ? [value] : value.match(/\b(?:NAM|NAS|RAMQ|SIN|patient(?:e)?|nom\s+(?:du|de\s+la)\s+patient|patient\s+name|date\s+de\s+naissance|naissance|DOB|born|né(?:e)?\s+le)\b[^\r\n]{0,256}/gi) || [];
-      if (fields.some((field) => INTAKE_PHI.test(field) || /\b(?:NAM|RAMQ)\s*[:#=-]?\s*[A-Z]{4}\d{8}\b/i.test(field))) throw new IntakePrivacyRefusal("Possible PHI in raw source; de-identify before intake");
-    }
+  screenRawSource(raw.bytes, raw.ext);
+  const { text, mediaType } = await extractDocumentText(raw.bytes, raw.ext, typeof extractedText === "string" ? extractedText : undefined);
+  {
     const sourceHash = hash(raw.bytes);
     const version = hash(JSON.stringify({ sourceHash, source: raw.source, text, mediaType }));
     const name = `${slug(input.name || raw.label).slice(0, 14)}-${version}`;
-    const dir = path.join(process.env.AIPHARM_INBOX || path.join(root, "inbox"), name);
+    const dir = path.join(inbox, name);
     const jsonldPath = path.join(dir, `${name}.jsonld`);
     const receiptPath = path.join(dir, "intake.receipt.json");
     const result = { contextGraphId: GRAPH_ID, slug: name, version, sourceHash, chars: text.length, layer: "working-memory", shared: false, jsonldPath };
@@ -214,16 +239,16 @@ export async function ingest(input, { dryRun = false } = {}) {
       const expected = { ...payload, "@graph": payload["@graph"].map((entity) => ({ ...entity, acquiredAt })) };
       if (!Number.isFinite(acquiredAt) || JSON.stringify(staged) !== JSON.stringify(expected)) throw new Error("Staged draft changed; refusing unsafe retry");
       const quads = staged["@graph"].flatMap(triplesForEntity);
-      await ensureGraph();
-      await dkgRequest("POST", "/api/knowledge-assets", { contextGraphId: GRAPH_ID, name });
-      for (const part of chunk(quads, 400)) await dkgRequest("POST", `/api/knowledge-assets/${name}/wm/write`, { contextGraphId: GRAPH_ID, quads: part });
+      await ensureGraph(request);
+      await request("POST", "/api/knowledge-assets", { contextGraphId: GRAPH_ID, name });
+      for (const part of chunk(quads, 400)) await request("POST", `/api/knowledge-assets/${name}/wm/write`, { contextGraphId: GRAPH_ID, quads: part });
       const receipt = { ...result, status: "written", payloadHash: hash(JSON.stringify(staged)), writtenAt: Date.now(), triples: quads.length };
       const pending = path.join(dir, ".intake.receipt.tmp");
       await fs.writeFile(pending, `${JSON.stringify(receipt, null, 2)}\n`, { mode: 0o600 });
       await fs.rename(pending, receiptPath);
       return receipt;
     } finally { await lock.close(); await fs.rm(path.join(dir, ".intake.lock")); }
-  } finally { await fs.rm(temp, { recursive: true, force: true }); }
+  }
 }
 
 async function main() {

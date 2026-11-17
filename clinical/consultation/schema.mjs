@@ -205,3 +205,136 @@ export function buildSummary(publicAnswers = {}, { redFlags = [], locale = 'fr' 
 export function isLocale(value) {
   return typeof value === 'string' && LOCALES.includes(value);
 }
+
+// ---- case kinds and versioned new-Rx questionnaire (new-rx-v1) ----
+// `consultation-v1` keeps its exact semantics: adding a new form version must never reinterpret an
+// answer stored by the older one. The new-Rx questions mirror the technician intake inventory, with
+// explicit states and conditional details; no default is treated as an answer, and no RAMQ, weight
+// or renal calculation is derived here.
+export const CASE_KINDS = ['consultation', 'new-rx'];
+export const CASE_KIND_LABELS = { consultation: 'consultation', 'new-rx': 'newRx' };
+export const FORM_VERSIONS = { consultation: 'consultation-v1', 'new-rx': 'new-rx-v1' };
+export const NEW_RX_FORM_VERSION = 'new-rx-v1';
+export const NO_YES_UNKNOWN_REFUSED = ['yes', 'no', 'unknown', 'refused'];
+
+export const NEW_RX_QUESTIONS = [
+  { id: 'reason', ...TEXT(1000), required: true },
+  { id: 'medication', ...TEXT(300), required: true },
+  { id: 'newPatient', ...ENUM(...NO_YES_UNKNOWN_REFUSED), required: true },
+  { id: 'pregnancy', ...ENUM('yes', 'no', 'not-applicable', 'unknown', 'refused'), required: true },
+  { id: 'pregnancyDue', ...TEXT(10) },
+  { id: 'breastfeeding', ...ENUM('yes', 'no', 'not-applicable', 'unknown', 'refused'), required: true },
+  { id: 'smoking', ...ENUM('none', 'current', 'former', 'unknown', 'refused'), required: true },
+  { id: 'smokingAmount', ...TEXT(100) },
+  { id: 'allergies', ...ENUM(...NO_YES_UNKNOWN_REFUSED), required: true },
+  { id: 'allergyDetails', ...TEXT(500) },
+  { id: 'brandOnly', ...ENUM(...NO_YES_UNKNOWN_REFUSED), required: true },
+  { id: 'insuranceChange', ...ENUM(...NO_YES_UNKNOWN_REFUSED), required: true },
+  { id: 'otherPharmacy', ...ENUM(...NO_YES_UNKNOWN_REFUSED), required: true },
+  { id: 'otherPharmacyDetails', ...TEXT(200) },
+  { id: 'medsChanged', ...ENUM(...NO_YES_UNKNOWN_REFUSED), required: true },
+  { id: 'medsChangedDetails', ...TEXT(500) },
+  { id: 'symptoms', ...ENUM(...NO_YES_UNKNOWN_REFUSED), required: true },
+  { id: 'symptomDetails', ...TEXT(500) },
+  { id: 'otc', ...ENUM(...NO_YES_UNKNOWN_REFUSED), required: true },
+  { id: 'otcDetails', ...TEXT(500) },
+  { id: 'adherence', ...ENUM('regular', 'sometimes-missed', 'often-missed', 'unknown', 'refused'), required: true },
+  { id: 'missedDetails', ...TEXT(200) },
+  { id: 'weightKg', ...NUMBER(0, 400) },
+  { id: 'heightCm', ...NUMBER(0, 300) },
+  { id: 'context', ...TEXT(1000) },
+  { id: 'other', ...TEXT(1000) },
+];
+const NEW_RX_BY_ID = new Map(NEW_RX_QUESTIONS.map((question) => [question.id, question]));
+// Detail free text is required only when its parent answer says the condition applies. An explicit
+// `no` never requires details, and an unanswered parent never silently becomes `no`.
+export const NEW_RX_CONDITIONAL = [
+  { detail: 'allergyDetails', parent: 'allergies', when: ['yes'] },
+  { detail: 'otherPharmacyDetails', parent: 'otherPharmacy', when: ['yes'] },
+  { detail: 'medsChangedDetails', parent: 'medsChanged', when: ['yes'] },
+  { detail: 'symptomDetails', parent: 'symptoms', when: ['yes'] },
+  { detail: 'otcDetails', parent: 'otc', when: ['yes'] },
+  { detail: 'smokingAmount', parent: 'smoking', when: ['current'] },
+  { detail: 'missedDetails', parent: 'adherence', when: ['sometimes-missed', 'often-missed'] },
+  { detail: 'pregnancyDue', parent: 'pregnancy', when: ['yes'] },
+];
+
+export function questionsFor(formVersion) {
+  return formVersion === NEW_RX_FORM_VERSION ? NEW_RX_QUESTIONS : CONSULTATION_QUESTIONS;
+}
+
+export function normalizeNewRxAnswers(input, { requireComplete = false } = {}) {
+  const result = normalizeLayer(input, Object.fromEntries(NEW_RX_BY_ID), { rejectUnknown: true });
+  if (!result.ok) return result;
+  // A detail whose parent does not apply is not stored, so a stale detail cannot be read as current.
+  for (const rule of NEW_RX_CONDITIONAL) {
+    if (!rule.when.includes(result.answers[rule.parent])) delete result.answers[rule.detail];
+  }
+  if (requireComplete) {
+    for (const question of NEW_RX_QUESTIONS) {
+      if (question.required && !result.answers[question.id]) return { ok: false, code: 'consultation-incomplete' };
+    }
+    for (const rule of NEW_RX_CONDITIONAL) {
+      if (rule.when.includes(result.answers[rule.parent]) && !result.answers[rule.detail]) {
+        return { ok: false, code: 'consultation-incomplete' };
+      }
+    }
+  }
+  return result;
+}
+
+export function normalizeAnswersFor(formVersion, input, options) {
+  return formVersion === NEW_RX_FORM_VERSION
+    ? normalizeNewRxAnswers(input, options)
+    : normalizeConsultationAnswers(input, options);
+}
+
+export function missingQuestionsFor(formVersion, publicAnswers = {}) {
+  const questions = questionsFor(formVersion);
+  const missing = questions
+    .filter((question) => publicAnswers[question.id] === undefined || publicAnswers[question.id] === '')
+    .map((question) => question.id);
+  for (const rule of NEW_RX_CONDITIONAL) {
+    const questionsById = new Map(questions.map((question) => [question.id, question]));
+    if (questionsById.has(rule.detail) && rule.when.includes(publicAnswers[rule.parent])
+      && !publicAnswers[rule.detail]) missing.push(rule.detail);
+  }
+  return missing;
+}
+
+export function buildNewRxSummary(publicAnswers = {}, { locale = 'fr' } = {}) {
+  return {
+    locale,
+    kind: 'new-rx',
+    reason: publicAnswers.reason ?? '',
+    medication: publicAnswers.medication ?? '',
+    relevantHistory: [publicAnswers.context, publicAnswers.otherPharmacyDetails,
+      publicAnswers.medsChangedDetails, publicAnswers.allergyDetails]
+      .filter((value) => typeof value === 'string' && value),
+    productsTried: [publicAnswers.otc, publicAnswers.otcDetails, publicAnswers.other]
+      .filter((value) => typeof value === 'string' && value),
+    adherence: publicAnswers.adherence ?? '',
+    preferences: publicAnswers.brandOnly ?? '',
+    socialContext: '',
+    redFlags: [],
+    missing: missingQuestionsFor(NEW_RX_FORM_VERSION, publicAnswers),
+    patientClosing: publicAnswers.other ?? '',
+    unverified: true,
+  };
+}
+
+// The patient's own closing words are a separate, unverified transcript comment. They never replace
+// the structured `other` answer and never carry a private value: the caller redacts before storage.
+export function normalizeFinalComment(value) {
+  if (value === undefined || value === null) return { ok: true, value: null };
+  if (typeof value !== 'string') return { ok: false, code: 'invalid-answer' };
+  const text = value.normalize('NFC').trim().replace(/\s+/g, ' ');
+  if (!text) return { ok: true, value: null };
+  if (text.length > 1000 || CONTROL.test(text)) return { ok: false, code: 'invalid-answer' };
+  return { ok: true, value: text };
+}
+
+export const FOLLOW_UP_STATUSES = ['pending', 'completed', 'cancelled'];
+// Manual priority, deliberately separate from due-date grouping: 1 urgent, 2 moderate, 3 low.
+export const FOLLOW_UP_PRIORITIES = [1, 2, 3];
+export const FOLLOW_UP_PRIORITY_LABELS = { 1: 'urgent', 2: 'moderate', 3: 'low' };

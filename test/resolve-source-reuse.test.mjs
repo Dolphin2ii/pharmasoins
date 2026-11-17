@@ -5,7 +5,9 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { resolveSourceReuse, verifyResolvedRights, ReuseAcquisitionError, reuseFailureCategory, pdfMetadataIssue, originalTextChars, verifyOriginalArtifact, verifyOriginalPassages, decodeUtf8Chunks } from '../scripts/resolve-source-reuse.mjs';
+import { resolveSourceReuse, verifyResolvedRights, ReuseAcquisitionError, reuseFailureCategory, pdfMetadataIssue, originalTextChars, verifyOriginalArtifact, verifyOriginalPassages, decodeUtf8Chunks, derivePrivacyScreeningEvidence } from '../scripts/resolve-source-reuse.mjs';
+import { INTAKE_PHI, phiScan } from '../scripts/curate.mjs';
+import { PRIVACY_MATCHER, PRIVACY_EXCEPTION_REASON, PRIVACY_EXCEPTION_LABEL } from '../scripts/privacy-exceptions.mjs';
 import { SOURCES } from '../scripts/opq-excerpts.mjs';
 const hash = value => createHash('sha256').update(value).digest('hex');
 async function fixture(t, url = SOURCES.delegation) {
@@ -158,11 +160,11 @@ test('missing and modified notices stop at real page count without staging', asy
   }
 });
 
-test('only exact HTTPS PDF source hosts are acquired or independently accepted', async t => {
+test('only exact HTTPS source hosts are acquired or independently accepted', async t => {
   for (const url of [
     'http://www.inesss.qc.ca/synthetic.pdf', 'https://www.inesss.qc.ca:443/synthetic.pdf',
     'https://user@www.inesss.qc.ca/synthetic.pdf', 'https://www.inesss.qc.ca.evil.test/synthetic.pdf',
-    'https://sub.inesss.qc.ca/synthetic.pdf', 'https://www.opq.org/synthetic.html',
+    'https://sub.inesss.qc.ca/synthetic.pdf', 'https://sub.opq.org/synthetic.html',
     'https://www.opq.org/synthetic.pdf?download=1', 'file:///www.opq.org/synthetic.pdf',
   ]) {
     const f = await fixture(t, url);
@@ -357,4 +359,199 @@ test('both page extractions are privacy-screened before either can support a gra
     await assert.rejects(resolveSourceReuse({ ...f, stage: true, fetchOriginal: async () => ({ url, bytes, originalSha256: hash(bytes) }) }), /privacy/);
     assert.deepEqual(await fs.readdir(f.dir), before);
   }
+});
+
+// --- hash-bound layout-column screening exception -------------------------------------------
+const COLUMN_URL = 'https://www.inesss.qc.ca/fileadmin/doc/INESSS/Outils/Guides_ITSS/ITSS_Syphilis_WEB_FR.pdf';
+const COLUMN_GRANT = 'Toute reproduction totale ou partielle de ce document à des fins non commerciales est autorisée, à condition d’en mentionner la source.';
+const pad = (length) => ' '.repeat(length);
+
+async function columnFolder(t, { layout, plain, pdfBytes = '%PDF-1.4 synthetic column fixture' }) {
+  const dir = await fs.mkdtemp('/tmp/opencode/column-');
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const slug = path.basename(dir);
+  const bytes = Buffer.from(pdfBytes);
+  const source = { '@graph': [{ sourceDocument: { '@id': COLUMN_URL }, sourceHash: hash(bytes), sourceQuote: 'Synthetic source', pageNumber: 1 }] };
+  const save = async () => {
+    const raw = JSON.stringify(source);
+    await fs.writeFile(path.join(dir, `${slug}.jsonld`), raw);
+    await fs.writeFile(path.join(dir, 'intake.receipt.json'), JSON.stringify({ status: 'written', contextGraphId: 'aipharmagent', slug, layer: 'working-memory', shared: false, payloadHash: hash(raw) }));
+    return raw;
+  };
+  const raw = await save();
+  await fs.writeFile(path.join(dir, 'publication-original.pdf'), bytes);
+  const rightsEvidence = { policy: 'INESSS-noncommercial-attribution', url: COLUMN_URL, quote: COLUMN_GRANT, pageNumber: 1, originalSha256: hash(bytes), locator: 'Original PDF page 1; reproduction notice' };
+  await fs.writeFile(path.join(dir, 'publication-eligibility.json'), JSON.stringify({ version: 1, sourceHash: hash(raw), authoritativeOriginal: true, permission: 'permitted', policy: 'INESSS-noncommercial-attribution', sourceUrls: [COLUMN_URL], rightsEvidence, attribution: `Institut national d’excellence en santé et en services sociaux. ${COLUMN_URL}` }));
+  const bin = await modePdfTools(t, { layout, plain });
+  const before = process.env.PATH;
+  process.env.PATH = `${bin}:${before}`;
+  t.after(() => { process.env.PATH = before; });
+  return { dir, slug, bytes, source, save, rights: { ...rightsEvidence } };
+}
+
+async function rewriteEligibility(dir, mutate) {
+  const file = path.join(dir, 'publication-eligibility.json');
+  const eligibility = JSON.parse(await fs.readFile(file, 'utf8'));
+  mutate(eligibility);
+  await fs.writeFile(file, JSON.stringify(eligibility));
+}
+
+test('layout-column geometry is evidence only and never authorizes screening', async t => {
+  const layout = `Page de droits\n${COLUMN_GRANT}\nDécision patient${pad(34)}RÉVISION\n`;
+  const plain = `Page de droits\n${COLUMN_GRANT}\nDécision patient du guide\nRévision de la notice\n`;
+  const f = await columnFolder(t, { layout, plain });
+  // The shared matcher is unchanged; only the screening decision is narrowly bound.
+  assert.equal(INTAKE_PHI.test(layout), true);
+  const scan = phiScan(layout);
+  assert.equal(scan.identifiers, 0);
+  assert.equal(scan.names.length, 1);
+  assert.equal(scan.names[0].separatorIsPad, true);
+  const record = await derivePrivacyScreeningEvidence({ dir: f.dir });
+  assert.deepEqual(Object.keys(record).sort(), ['authorized', 'label', 'matchFingerprint', 'matchLength', 'matchStart', 'matcher', 'originalSha256', 'pageNumber', 'pageTextSha256', 'reason', 'rendering', 'status']);
+  assert.equal(record.status, 'evidence-only');
+  assert.equal(record.authorized, false);
+  assert.equal(record.rendering, 'layout');
+  assert.equal(record.reason, PRIVACY_EXCEPTION_REASON);
+  assert.equal(record.label, 'automatically curated; not human verified');
+  assert.equal(record.originalSha256, hash(f.bytes));
+
+  // A bare geometry record is not clearance, whether passed as a file-like option or not.
+  await assert.rejects(verifyResolvedRights({ dir: f.dir, source: f.source, rights: f.rights }), /privacy/);
+  await assert.rejects(verifyResolvedRights({ dir: f.dir, source: f.source, rights: f.rights, exceptions: [record] }), /privacy/);
+  const passages = [{ sourceDocument: COLUMN_URL, sourceQuote: 'Décision patient du guide', pageNumber: 1 }];
+  await assert.rejects(verifyOriginalPassages({ dir: f.dir, rights: { url: COLUMN_URL, originalSha256: hash(f.bytes) }, passages }), /privacy/);
+  await assert.rejects(verifyOriginalPassages({ dir: f.dir, rights: { url: COLUMN_URL, originalSha256: hash(f.bytes) }, passages, exceptions: [record] }), /privacy/);
+
+  // A surname-shaped adjacent-column token gains no authorization from geometry either.
+  const surnameLayout = `Page de droits\n${COLUMN_GRANT}\nDécision patient${pad(34)}Tremblay\n`;
+  const surnamePlain = `Page de droits\n${COLUMN_GRANT}\nDécision patient du guide\nTremblay, Québec\n`;
+  const surname = await columnFolder(t, { layout: surnameLayout, plain: surnamePlain });
+  assert.equal(INTAKE_PHI.test(surnameLayout), true);
+  assert.equal(phiScan(surnameLayout).names[0].separatorIsPad, true);
+  const surnameRecord = await derivePrivacyScreeningEvidence({ dir: surname.dir });
+  assert.equal(surnameRecord.status, 'evidence-only');
+  assert.equal(surnameRecord.authorized, false);
+  await assert.rejects(verifyResolvedRights({ dir: surname.dir, source: surname.source, rights: surname.rights, exceptions: [surnameRecord] }), /privacy/);
+
+  // A fresh grant-discovery folder refuses and stages no eligibility record.
+  const fresh = await fixture(t, COLUMN_URL);
+  fresh.source['@graph'][0].sourceHash = hash(f.bytes); await fresh.save();
+  const before = await fs.readdir(fresh.dir);
+  await assert.rejects(resolveSourceReuse({ ...fresh, stage: true, fetchOriginal: async () => ({ url: COLUMN_URL, bytes: f.bytes, originalSha256: hash(f.bytes) }) }), /privacy/);
+  assert.deepEqual(await fs.readdir(fresh.dir), before);
+
+  // A changed original file never yields evidence.
+  await fs.writeFile(path.join(f.dir, 'publication-original.pdf'), Buffer.from('%PDF-1.4 tampered'));
+  await assert.rejects(derivePrivacyScreeningEvidence({ dir: f.dir }), /hash mismatch/);
+});
+
+test('newline, CRLF and tab separators are not layout column pads', async t => {
+  const plain = `Page de droits\n${COLUMN_GRANT}\nDécision patient du guide\nRévision de la notice\n`;
+  for (const separator of ['\n', '\r\n', ' \n', '  \r\n', '\t', ' \t ']) {
+    const layout = `Page de droits\n${COLUMN_GRANT}\nDécision patient${separator}RÉVISION\n`;
+    const scan = phiScan(layout);
+    assert.equal(scan.names.length, 1, JSON.stringify(separator));
+    assert.equal(scan.names[0].separatorIsPad, false, JSON.stringify(separator));
+    const f = await columnFolder(t, { layout, plain });
+    await assert.rejects(derivePrivacyScreeningEvidence({ dir: f.dir }), /column pad/, JSON.stringify(separator));
+  }
+  // Two or more literal same-line spaces remain geometry evidence, never authorization.
+  const sameLine = `Page de droits\n${COLUMN_GRANT}\nDécision patient${pad(2)}RÉVISION\n`;
+  assert.equal(phiScan(sameLine).names[0].separatorIsPad, true);
+});
+
+test('the reading-order rendering is never excused, so a real adjacency cannot launder', async t => {
+  const layout = `Page de droits\n${COLUMN_GRANT}\nDécision patient${pad(34)}Révision\n`;
+  const plain = `Page de droits\n${COLUMN_GRANT}\nDécision patient Révision\n`;
+  const f = await columnFolder(t, { layout, plain });
+  assert.equal(phiScan(layout).names[0].separatorIsPad, true);
+  await assert.rejects(derivePrivacyScreeningEvidence({ dir: f.dir }), /Reading-order/);
+  await assert.rejects(verifyResolvedRights({ dir: f.dir, source: f.source, rights: f.rights }), /privacy/);
+});
+
+test('a single-space layout match, a second name or any identifier is not excusable', async t => {
+  const single = `Page de droits\n${COLUMN_GRANT}\nDécision patient Révision\n`;
+  const plain = `Page de droits\n${COLUMN_GRANT}\nDécision patient du guide\nRévision de la notice\n`;
+  const f = await columnFolder(t, { layout: single, plain });
+  await assert.rejects(derivePrivacyScreeningEvidence({ dir: f.dir }), /column pad/);
+  assert.equal(phiScan(single).names[0].separatorIsPad, false);
+
+  const padded = `Page de droits\n${COLUMN_GRANT}\nDécision patient${pad(34)}RÉVISION\n`;
+  const second = `${padded}Patient Exemple\n`;
+  const g = await columnFolder(t, { layout: second, plain });
+  await assert.rejects(derivePrivacyScreeningEvidence({ dir: g.dir }), /Exactly one/);
+  assert.equal(phiScan(second).names.length, 2);
+
+  const identifier = `Page de droits\n${COLUMN_GRANT}\nDécision patient${pad(34)}Révision\nRAMQ 123456789\n`;
+  const h = await columnFolder(t, { layout: identifier, plain });
+  await assert.rejects(derivePrivacyScreeningEvidence({ dir: h.dir }), /Identifier/);
+  assert.equal(phiScan(identifier).identifiers, 1);
+});
+
+test('evidence derivation rejects a contradictory source hash or an unverified grant', async t => {
+  const layout = `Page de droits\n${COLUMN_GRANT}\nDécision patient${pad(34)}RÉVISION\n`;
+  const plain = `Page de droits\n${COLUMN_GRANT}\nDécision patient du guide\nRévision de la notice\n`;
+
+  // Contradictory source graph hash: artifact and eligibility agree, the receipt-bound source does not.
+  const a = await columnFolder(t, { layout, plain });
+  a.source['@graph'][0].sourceHash = hash('different');
+  const rawA = await a.save();
+  await rewriteEligibility(a.dir, (eligibility) => { eligibility.sourceHash = hash(rawA); });
+  await assert.rejects(derivePrivacyScreeningEvidence({ dir: a.dir }), /Original rights hash mismatch/);
+
+  // A contradictory embedded declaration is rejected the same way.
+  const b = await columnFolder(t, { layout, plain });
+  b.source['@graph'][0].sourceQuote = `Original PDF SHA256: ${'a'.repeat(64)}`;
+  const rawB = await b.save();
+  await rewriteEligibility(b.dir, (eligibility) => { eligibility.sourceHash = hash(rawB); });
+  await assert.rejects(derivePrivacyScreeningEvidence({ dir: b.dir }), /Original rights hash mismatch/);
+
+  // The stored grant must be exact; geometry cannot substitute for it.
+  const c = await columnFolder(t, { layout, plain });
+  await rewriteEligibility(c.dir, (eligibility) => { eligibility.rightsEvidence.quote = 'Forged permission.'; });
+  await assert.rejects(derivePrivacyScreeningEvidence({ dir: c.dir }), /Exact original permission required/);
+});
+
+test('a changed extraction with unchanged PDF bytes cannot change the privacy outcome', async t => {
+  const layout = `Page de droits\n${COLUMN_GRANT}\nDécision patient${pad(34)}Révision\n`;
+  const plain = `Page de droits\n${COLUMN_GRANT}\nDécision patient du guide\nRévision de la notice\n`;
+  const f = await columnFolder(t, { layout, plain });
+  const record = await derivePrivacyScreeningEvidence({ dir: f.dir });
+  const current = process.env.PATH;
+  const drifted = await modePdfTools(t, { layout: `${layout} `, plain });
+  process.env.PATH = `${drifted}:${current}`;
+  await assert.rejects(verifyResolvedRights({ dir: f.dir, source: f.source, rights: f.rights, exceptions: [record] }), /privacy/);
+});
+
+test('privacy-screening derive prints hash-only evidence; apply refuses and creates nothing', async t => {
+  const layout = `Page de droits\n${COLUMN_GRANT}\nDécision patient${pad(34)}RÉVISION\n`;
+  const plain = `Page de droits\n${COLUMN_GRANT}\nDécision patient du guide\nRévision de la notice\n`;
+  const f = await columnFolder(t, { layout, plain });
+  const derived = spawnSync(process.execPath, ['scripts/privacy-screening.mjs', 'derive', f.slug], {
+    cwd: process.cwd(), env: { ...process.env, AIPHARM_INBOX: path.dirname(f.dir) }, encoding: 'utf8',
+  });
+  assert.equal(derived.status, 0, derived.stderr.slice(0, 200));
+  const evidence = JSON.parse(derived.stdout);
+  assert.equal(evidence.status, 'evidence-only');
+  assert.equal(evidence.authorized, false);
+  assert.equal(evidence.originalSha256, hash(f.bytes));
+  assert.equal(derived.stdout.includes('RÉVISION'), false);
+  assert.equal(derived.stdout.includes(COLUMN_GRANT), false);
+
+  const inbox = await fs.mkdtemp('/tmp/opencode/privacy-apply-');
+  t.after(() => fs.rm(inbox, { recursive: true, force: true }));
+  await fs.mkdir(path.join(inbox, 'source'));
+  await fs.writeFile(path.join(inbox, 'source', 'sentinel'), 'unchanged');
+  const target = path.resolve('data/privacy-screening-exceptions.json');
+  const before = await fs.stat(target).catch(() => null);
+  const applied = spawnSync(process.execPath, ['scripts/privacy-screening.mjs', 'apply', 'source'], {
+    cwd: process.cwd(), env: { ...process.env, AIPHARM_INBOX: inbox }, encoding: 'utf8',
+  });
+  assert.equal(applied.status, 1);
+  assert.match(`${applied.stdout}${applied.stderr}`, /adjudication is unavailable/i);
+  assert.deepEqual(await fs.readdir(path.join(inbox, 'source')), ['sentinel']);
+  assert.equal(await fs.readFile(path.join(inbox, 'source', 'sentinel'), 'utf8'), 'unchanged');
+  const after = await fs.stat(target).catch(() => null);
+  assert.equal(after?.mtimeMs, before?.mtimeMs);
+  assert.equal(after?.size, before?.size);
 });

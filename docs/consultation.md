@@ -1,7 +1,8 @@
 # AI PharmAgent — consultation patient module (P2 + P3 + P4 core)
 
-Status: **P2/P3 committed and deployed; P4 (callback calendar) uncommitted, undeployed, synthetic
-data only**. This is the second slice of `.opencode/plans/ai-pharmagent-consultation.md` (P4 shared
+Status: **P2/P3, P4 and the 2026-11-15 language/staged-form corrective round are deployed for
+synthetic testing. The 2026-11-16 staff-authentication, dashboard-settings and encrypted-local-backup
+slice is deployed and live-verified at the routing/authorization level.** This is the second slice of `.opencode/plans/ai-pharmagent-consultation.md` (P4 shared
 30-minute callback calendar on top of the P2 patient core and P3 pharmacist core). No DKG/UAl export,
 no live AI provider, no mailer, no push server, no real pharmacy. `/collecte/` is unchanged and still
 served by the same process.
@@ -82,6 +83,162 @@ served by the same process.
   ever sees its own pharmacy's grid, and a block or consultation id from another pharmacy is a
   not-found.
 
+## Staff authentication, dashboard settings and encrypted backups (2026-11-16, deployed)
+
+- **Imported Réclamacie accounts (snapshot, not SSO).** `scripts/import-staff-accounts.mjs` copies the
+  source `clinical-auth` SQLite files to a private temporary directory, reads only `accounts` and
+  `pharmacies`, and writes a protected `aipharmagent-staff-accounts` file. The five source accounts
+  (`pharmflo`, `pharmhochelaga`, `pharmlacordaire`, `pharmle`, `pharmta`) map to their own verified
+  pharmacies; display names come from the source pharmacy rows plus
+  `deploy/consultation/pharmacy-names.json` for the placeholder `default` tenant. The source-auth row for
+  `default` is literally named `default`; the earlier displayed `Pharmacie Danny Ho` was derived from
+  that tenant's `pharmacist_name` practitioner setting, not a pharmacy name, and was owner-corrected
+  on 2026-11-16 to `Familiprix Florence Le Inc.` (the first owner-confirmed participating pharmacy).
+  The source database,
+  session table, patient tables, gateway secret and tokens are neither read nor copied. The script
+  hashes the source files before and after, refuses a change, and writes the destination atomically
+  (0600 then installed 0640 `root:aipharmagent-collecte`). A second run is idempotent.
+- **Password verification.** The imported hashes use the source scrypt parameters exactly:
+  N=32768, r=8, p=1, 16-byte salt, 32-byte key, `maxmem` 64 MiB. `verifyImportedPassword` is pinned to
+  those parameters; unknown usernames pay the same cost (`verifyStaffMiss`). No plaintext or
+  reversible value is stored. The password is verified only at login; sessions keep the existing
+  8-hour signed staff cookie, origin check, CSRF check, rate limit and revocation table.
+- **Tenant mapping is server-side.** A request supplies `username` and `password` only. The session
+  carries the pharmacy id from the verified account mapping; every queue, case, calendar, settings and
+  backup operation scopes to that id. Real tenants are inserted additively with `connected=0` and
+  `synthetic=0`, so the patient pharmacy picker cannot route a consultation to them while real-patient
+  use is unauthorized. The three synthetic tenants remain separate, `connected=1`, and were renamed
+  to neutral “Environnement de validation — 1/2/3” labels; no historical case was moved or deleted.
+- **Snapshot limit.** Login throttling is the existing per-client-IP bucket, not the source service's per-account+address lockout; Cloudflare client-IP attribution through the proxy is still unresolved. A password change in Réclamacie is not observed automatically. Re-run the
+  import and restart `aipharmagent-collecte.service`; the source database has no disabled-account
+  column, so all five accounts are active.
+- **Dashboard.** The pharmacist page follows the vaccination-page pattern: sticky top bar with
+  pharmacy name, language, sync status, notifications badge, settings and sign-out; a Montreal-day
+  date navigator; a 30-minute window grid with state chips and move/withdraw actions; a waiting-list
+  button and panel listing `submitted` cases (no confirmed callback time); booked cases in the
+  calendar; completed and follow-up-flagged cases in separate tabs; and a right-hand case editor with
+  the private layer, answers, unverified summary, transcript, notes, completion and follow-up flag.
+  A completed follow-up case has no new booking path in this version; it stays visible rather than
+  being silently dropped. Queue payloads still carry no private value, answer text or transcript.
+- **Settings.** Theme is a per-browser preference (`system`/`light`/`dark`, CSS variables and
+  `prefers-color-scheme`), remembered in `localStorage` with a blocked-storage fallback. The
+  notification preference is also per-browser, requests permission only from the explicit button,
+  respects a disabled preference even when permission is granted, and is honest that an alert only
+  appears while the tab is open. No push service, service worker or VAPID key was added. Account and
+  password guidance state that the password is changed in Réclamacie and re-imported here.
+- **Encrypted local backup.** `clinical/consultation/backup.mjs` wraps an AES-256-GCM envelope with
+  `format`, `version`, `pharmacyId`, `iv`, `tag` and base64 ciphertext; the tenant id is authenticated
+  as additional data. The key is a 32-byte base64 value in the service environment
+  (`AIPHARM_CONSULTATION_BACKUP_KEY`), never in the database, export, webroot or download. Without a
+  key the endpoints return `backup-unavailable` and the UI says so; there is no dummy or remote
+  destination.
+- **Scope and restore.** The export contains only that pharmacy's consultations, messages, notes,
+  notifications and calendar blocks. It contains no patient accounts, sessions, password hashes,
+  API secrets or other tenants. Restore first offers an authenticated preview (decrypt + validate + counts, no write), then requires a staff session, same origin, CSRF, `confirm: true`,
+  the authenticated tenant id, version/format checks, field-by-field row validation, bounded counts
+  (5000 consultations / 20000 messages / 20000 notes / 20000 notifications / 10000 blocks) and a
+  4 MiB decrypted payload cap; tampered, wrong-key, wrong-tenant, malformed and oversize payloads are
+  refused. The previous scope is written as an encrypted pre-restore snapshot in
+  `/var/lib/aipharmagent-collecte/backups` (0600) before the single transaction replaces the scope;
+  a refusal rolls back. No automatic pruning policy was added.
+- **Deployment.** Same collecte unit and state directory. The unit now sets
+  `AIPHARM_CONSULTATION_STAFF_FILE=/var/lib/aipharmagent-collecte/staff-accounts.json` and
+  `AIPHARM_CONSULTATION_BACKUP_DIR=/var/lib/aipharmagent-collecte/backups`; the key is appended to
+  `/etc/aipharmagent-collecte/env` (0640) and was not copied anywhere else. Nginx gained one longer
+  prefix, `location /consultation/api/staff/backup/` with `client_max_body_size 6m`; `nginx -t`
+  passed and the container reloaded. The deployed runtime inventory is scoped to the
+  consultation/collecte modules: modified `clinical/collecte-server.mjs`,
+  `clinical/consultation/{store,service,http,i18n}.mjs`,
+  `clinical/public/consultation/{staff.html,staff.js,patient.html,patient.js,consultation.css}`,
+  plus new `clinical/consultation/{staff-accounts,backup,print-document}.mjs`. Three unrelated
+  repo modules (`clinical/invitation.mjs`, `clinical/invitation-api.mjs`, `clinical/workflow.mjs`)
+  were briefly copied by the tree sync, are imported by nothing in this service, and were removed
+  from the runtime; the final manifest (3688 files, including unchanged `node_modules`) reflects the
+  scoped tree. Public site: `site/{index,patient,professionnel}.html`. One unit file, one env key and
+  one nginx location; no new unit, service or route prefix. A fresh
+  deployment backup holds the previous runtime, a consistent `VACUUM INTO` SQLite snapshot, the
+  previous unit/env/nginx/site files and a regenerated rollback manifest; the rollback dry run exited
+  0 and preserves the state directory (including the imported accounts and backup snapshots). A rollback
+  used to withdraw access must also remove the account file and the env key manually.
+
+## Language, staged patient form and grouped workspace (corrective round, 2026-11-15, deployed 2026-11-16)
+
+This round corrects the first UI/language pass in place. It adds no provider, no graph write, no
+accountless connected submission and no new service; the synthetic boundaries above still hold.
+
+- **Locale resolution.** Valid `?lang=` (the eight codes above) beats a stored preference, which beats
+  the account locale, then `fr`. A selector change is the visit's explicit preference: it updates
+  `localStorage` and `history.replaceState`, so a refresh cannot revert it. Blocked storage and
+  invalid values fall back safely; there is no browser-language negotiation and no locale in any
+  clinical value, URL payload or history state beyond the preference itself.
+- **Draft locale.** Opening an editable draft with no explicit visit preference adopts the saved
+  locale; an explicit preference is persisted (same revision-bound write) before the next localised
+  question is presented. Immutable submitted/booked/completed/cancelled records are never rewritten by
+  the display selector.
+- **`POST /api/consultations/:id/save` with an optional `locale`.** Answers and locale are written in
+  one revision increment inside the same transaction with the same ownership, revision and editable
+  checks. An omitted-locale caller keeps the legacy binding hash and byte-identical replay behaviour;
+  a locale-aware caller binds the locale into the operation, so the same operation+payload replays
+  idempotently while a changed locale or payload is `operation-conflict`. Invalid locale, stale
+  revision, foreign account and immutable records refuse with no partial effect, and the response
+  carries the authoritative `revision` and `locale`.
+- **Locale vs assistant turn.** A locale-bound save during an in-flight turn is refused
+  `turn-in-progress` (409, retryable) using the existing in-flight set, and the client retries. As
+  defence in depth, the turn's write transaction replaces its reply with the static question in the
+  saved locale if the locale changed, so an old-language provider result can never be appended.
+  Historical messages, `transcript_flags` and turn counts are never rewritten.
+- **Pending static question.** `/consultation/definition.js` also serves `staticOrder`, `turnCap`,
+  `opening` and `closing`. The page renders the unanswered static question in the selected language at
+  the same deterministic position without a turn or a provider call; answered entries keep their
+  stored text plus a `lang` attribute, so model prose is never shown as translated.
+- **Print.** `/consultation/print/:id?lang=` localises fixed labels only (missing/invalid → saved
+  locale), links carry the display language, and the body is built by one shared renderer,
+  `print-document.mjs`, served to the browser at `/consultation/print-document.js` and used by the
+  guest print view. Private values, model prose, staff notes and secrets stay out; printing mutates
+  nothing.
+- **Staged patient form.** Stage 1 reason + `forSelf`; stage 2 grouped symptom/history/product/support
+  fields with a collapsed advanced group; stage 3 review (editable answers, `notProvided` for missing)
+  and delivery. The `other` disclosure question is the last consultation question before review. The
+  live draft object is the only render source, so a language change, relabel or autosave cannot rebuild
+  a control from stale server answers. One primary action per stage, focus moves to the stage heading,
+  field errors sit next to their field and are linked with `aria-describedby`.
+- **Guest preparation.** Memory only: no clinical API write, no private identifying field, no fake
+  account. Review and local print/PDF work without an account; the UI states nothing is sent, that a
+  refresh loses the work and that the patient must hand the document to the pharmacy. Optional sign-in
+  at review transfers the prepared public answers **once** into a new owned draft on the same
+  revision-bound save, keeping the language and landing on review.
+- **Races.** Saves are serialised through a chain with an immutable snapshot (consultation id, base
+  revision, operation id, both layers, locale), bounded retry (three attempts), stale-case response
+  guarding, revision-conflict reporting with a confirmed reload, and a flush before navigation, submit
+  and every assistant turn. Double submit is guarded before the first await.
+- **Public entries.** `site/professionnel.html` now leads with the workspace: title and H1 are the
+  local pharmacist workspace, the above-fold CTA is `/consultation/staff`, and a compact grouped
+  overview (Consultations / Rappels / Dossiers) describes the real capabilities. Sources, contribution
+  and the inventory are secondary under stable anchors (`#references`, `#obsidian`) and no clinical
+  claim is added. `site/patient.html` keeps one primary start link and a distinct secondary
+  `/consultation/?view=signin`; `view=signin` is the only extra URL state, is non-sensitive, opens the
+  account panel once and is removed when consumed (a session always wins, and cancelling returns to
+  the start panel or the prepared guest review).
+- **Professional workspace.** The staff page is schedule-first: a Montreal-day date navigator, a
+  30-minute window grid, a waiting-list panel, a case editor and a settings dialog. The in-page nav
+  switches queue/calendar/resources, a case can return without a reload, and focus moves to the
+  case heading. Local tools come first; Réclamacie, OPQ and INESSS remain labelled as non-integrated
+  external links, and the settings dialog offers theme, notification and encrypted-backup controls. The username label no
+  longer reads as an email, the patient's language preference never touches the staff preference, and
+  unsent note and completion text survive a switch of the display language and the 20-second case
+  refresh. Because the queue payload deliberately carries no private value or answer text, a row is
+  identified by state, submission time and the language the patient used for the interview (the
+  non-private session identity available here); opening a case acknowledges only that case's staff
+  notifications, so the badge keeps counting other unread requests. Unsent staff text belongs to the
+  case it was typed in: switching folders never carries it to another patient and reopening the case
+  restores it, while a late note or case response for a folder the pharmacist already left is
+  discarded. Completing a case re-reads it so the heading, the stored note and the hidden completion
+  panel match the server. The staff page title follows the staff display language and a blocked
+  browser storage degrades to French instead of stopping the workspace from loading.
+- **Print details.** A draft's manual PDF is dated from its last saved update instead of a blank date;
+  the guest print preview is discarded on a language change so a stale-language document is never
+  handed over.
+
 ## Routes (all under `/consultation/`)
 
 Pages: `/`, `/patient`, `/staff`, `/print/:id`, `/assets/*`, `/definition.js`, `/i18n.js`,
@@ -90,9 +247,13 @@ Patient API: `POST /api/accounts/register|login|logout|forgot|reset`, `GET /api/
 `GET /api/status`, `GET /api/pharmacies`, `GET|POST /api/consultations`,
 `GET /api/consultations/:id`, `POST /api/consultations/:id/save|submit`,
 `POST /api/consultations/:id/assistant/start|turn`.
-Staff API: `POST /api/staff/login|logout`, `GET /api/staff/session|queue`,
-`GET /api/staff/consultations/:id`, `POST /api/staff/consultations/:id/notes|complete`,
-`GET /api/staff/notifications/count|notifications`, `POST /api/staff/notifications/read`.
+Staff API: `POST /api/staff/login|logout`, `GET /api/staff/session`,
+`GET /api/staff/queue?status=…` or `?followUp=1`, `GET /api/staff/consultations/:id`,
+`POST /api/staff/consultations/:id/notes|complete`,
+`GET /api/staff/notifications/count|notifications`, `POST /api/staff/notifications/read` (an optional
+`consultationId` acknowledges only that case), `GET /api/staff/backup/status`,
+`POST /api/staff/backup/export`, and `POST /api/staff/backup/restore` (`preview:true` or
+`confirm:true`).
 Calendar API (`/consultation/api/calendar/…`): staff `GET|POST /staff/blocks`,
 `POST /staff/blocks/:id/cancel`, `POST /staff/consultations/:id/move`; patient
 `GET /patient/blocks?consultationId=`, `POST /patient/blocks/:id/hold|confirm`,
@@ -223,18 +384,50 @@ the UI says an exact time is not promised. All eight catalogs carry that sentenc
 `clinical/collecte-server.mjs` now also opens a second SQLite connection to the same file and mounts
 the consultation module on the same app/unit (`mountConsultation`). `/collecte/` handlers, cookies,
 routes and headers are unchanged; the collecte test suite and a smoke test of the real entry point
-confirm it. No new systemd unit, secret or nginx block is required for this slice. `deploy/` and the
-nginx file were not modified.
+confirm it. No new systemd unit or process is required. The 2026-11-16 slice adds one nginx location for
+larger backup uploads and two environment values on the same unit; see the deployment section above.
 
 ## Verification
 
-- `npm test`: **659/659** (73 consultation cases: 21 domain, 16 assistant, 17 HTTP, 12 calendar,
+- **2026-11-16 deployed slice:** `npm test` **706/706** (new cases for the imported-account format and
+  source scrypt parameters, username-to-pharmacy mapping and duplicate refusal, account-only
+  idempotent import with an unchanged source and no patient-table content, HTTP login with imported
+  hashes, encrypted backup round-trip, tamper/wrong-key/wrong-tenant/missing-confirmation refusals,
+  backup HTTP auth/origin/CSRF/confirmation, the empty imported-tenant backup/preview/restore with patient-picker exclusion, and the follow-up queue); `npm run check` exit 0;
+  `git diff --check` clean; `test/consultation-browser.mjs` **294 checks, 0 failed** (adds a Tokyo
+  device creating a Montreal wall-time window); `test/browser-check.mjs` **failures: []**. Local
+  screenshots at 1440/768/390/320 px, light and dark, and live login screenshots were inspected.
+  Live HTTPS: `/`, `/patient.html`, `/professionnel.html`, `/consultation/staff`,
+  `/consultation/api/status`, `/collecte/`, `/writer`, `/status` and `/health` all 200; the patient
+  page has no `?lang=` links; wrong credentials 401, unauthenticated queue/backup 401, bad origin 403;
+  served staff HTML/JS/CSS byte-match the scoped source. **Not verified:** an accepted login for an
+  actual imported account (no authorized password was supplied; no guessing or brute force was
+  attempted), and an authenticated live backup/restore. Those remain explicit verification limits,
+  not readiness claims.
+- **2026-11-15 corrective round:** `npm test` **670/670** (six new cases in the
+  consultation files: all eight locale saves, idempotent replay, locale/payload conflicts,
+  invalid/stale/foreign/immutable refusals, the in-flight turn race, the static-position parity, and
+  the HTTP locale/print/definition routes, plus the per-case staff notification case; the rest of the
+  delta in the same tree belongs to unrelated concurrent work); `npm run check` exit 0;
+  `git diff --check` clean; `test/consultation-browser.mjs` **285
+  checks, 0 failed** in Chromium at 1440/768/390/320 px (all eight locales at 320 px: entry, stage 1/2,
+  review, print; guest print; save/offline/conflict/double-submit races; hostile-string escaping;
+  grouped staff workspace and pharmacy isolation); `test/browser-check.mjs` **166 checks, 0 failed**.
+  The consultation harness also proves the real public secondary link, the professional CTA target,
+  two-draft isolation, staff locale separation and localized staff title, queue labels following the
+  display language, both unsent staff fields, per-case draft restoration, a discarded late case/note
+  response, one-case-only notification acknowledgement, the badge remaining for the second unread
+  case, completion refreshing heading and note, blocked storage booting the staff page, and
+  back-to-queue.
+  Full-page 320 px screenshots (Greek and Traditional Chinese) and the 390 px queue were inspected in
+  `/tmp/opencode/consultation-*.png`. Chromium-only; no iOS/Safari or real-hardware claim.
+- Earlier baseline: `npm test`: **659/659** (73 consultation cases: 21 domain, 16 assistant, 17 HTTP, 12 calendar,
   7 privacy; the rest is the existing suite). The P4 slice adds 15 cases, 12 of them in the first
   round and 3 in fix round 1.
 - `npm run check`: exit 0. `package.json` is a parent-owned dirty file with unrelated pending
   changes, so every changed JS file was also checked with `node --check` explicitly (all clean), and
   `git diff --check` reports no whitespace errors.
-- Browser harness: **99 checks, 0 failed** at 1440/390/320 px, including a staff grid built from the
+- P4-era browser harness: **99 checks, 0 failed** at 1440/390/320 px, including a staff grid built from the
   UI (`:15` refusal included), a keyboard-only hold (Tab from the print link into the slot list, then
   Enter) and a keyboard-only confirm, `aria-pressed` on the held slot, the hold countdown, the booked
   window in the case view, a staff move, the patient badge appearing and clearing, one native
@@ -274,7 +467,7 @@ nginx file were not modified.
   for P4). Opening hours, recurrence rules and a month view for the grid are out of scope.
 - P1 landing/routing pages (`/patient`, `/professionnel`, `/agent` on the site) are parent-owned.
 - Real mailer, email verification, account deletion, MFA.
-- Real pharmacists/pharmacies, real patient data, Loi 25 certification, clinical readiness.
+- Real-patient routing to a real pharmacy, real patient data, Loi 25 certification, clinical readiness.
 
 ## Ambiguities and choices
 
@@ -322,6 +515,19 @@ nginx file were not modified.
 
 ## Known limitations
 
+- Réclamacie identities are an imported **snapshot**, not SSO. The source's host-only
+  `__Host-clinical_session` cookie and gateway-injected pharmacy id are not reused cross-site; there
+  is no credential prompt for Réclamacie and no live session bridge. Each imported username is bound
+  server-side to its verified pharmacy. A password change in Réclamacie requires re-running the
+  import and restarting `aipharmagent-collecte.service`; the source has no disabled-account flag.
+  An accountless guest can prepare and print but cannot deliver to a connected pharmacy: that needs
+  an owned local account and a separate identity contract, not a cross-site cookie or iframe.
+- The 2026-11-15 corrective round and the 2026-11-16 auth/settings/backup slice are **deployed**; the
+  live staff page, public entries and `print-document.mjs` were shipped and smoke-checked. Acceptance
+  of an actual imported password and an authenticated live backup/restore were not exercised because
+  no authorized credential was supplied; no guessing or brute force was attempted.
+- Six locales are machine drafts and still need qualified translation review; the patient free text is
+  never auto-translated.
 - Assistant unconfigured; transcripts use the static sequence and do not adapt to answers.
 - No mailer, no email verification, no password-strength policy beyond length.
 - Rate limiting is in-process (per instance) and resets on restart.
@@ -340,16 +546,86 @@ nginx file were not modified.
   themselves are language-independent.
 - Translations for six locales are machine drafts and must be reviewed before real use (the new
   calendar strings included).
-- No real pharmacy directory, no DKG export, no audit trail export.
+- No public real-pharmacy directory and no patient routing to a real tenant. Five imported staff tenants exist for dashboard access with `connected=0`; no DKG export and no audit-trail export. AI PharmAgent is a neutral multi-pharmacy platform: Familiprix Florence Le Inc. is the first owner-confirmed participating pharmacy, not a platform-wide identity. A neutral participating-pharmacy list with a map/distance view is **deferred**: it needs verified participation for each pharmacy plus a user-consent and location-privacy design, and is not implemented or authorized here.
 - Calendar limits: holds expire only when a calendar read or a booking transaction touches them, so a
   crashed tab leaves a window blocked for up to 10 minutes by design. Notification delivery is
   page-open only, as decided; nothing reaches a closed tab. Pages poll every 20 seconds rather than
   opening a stream, so a badge can lag up to 20 seconds.
-- The staff grid takes a `datetime-local` value interpreted in the staff browser's timezone and then
-  validated against `America/Toronto`; a browser outside a whole-hour North American timezone sees
-  `slot-invalid` instead of a silently wrong window. The correct fix is an explicit timezone selector
-  in the grid, deferred with the real pharmacy directory.
+- The staff grid interprets its `datetime-local` value as Montreal wall time regardless of the
+  device timezone (two-pass DST-safe conversion), and the server still validates `America/Toronto`.
+  A Tokyo-timezone browser test creates a 10:00 Montreal window. There is no separate timezone
+  selector; a device in a half-hour offset still enters Montreal wall time, so a selector would be an
+  optional convenience, not a correctness fix.
 - A completed consultation keeps its booked window in the grid (`booked` is the historical record of
   the window that was used); completion does not reopen the window.
-- Blocks are never pruned, and the grid has no paging or date filter in the UI; the service accepts
-  `from`/`to` bounds but the dashboard asks for everything from the current window onward.
+- Blocks are never pruned. The dashboard filters by one Montreal day with previous/next/today and a
+  date input; there is no month view or multi-day paging beyond that navigation. The service accepts
+  explicit `from`/`to` bounds.
+
+## Review corrections — 2026-11-16 (local, not deployed)
+
+- Staff queue: the §Nouvelle ordonnance§ workflow lists the verified tenant's new-Rx drafts plus later states; ordinary patient drafts and other tenants are excluded. A created case survives leaving/reloading and can be reopened.
+- Technician assistance and provenance: `POST /api/staff/consultations/:id/assist` is staff-session, tenant, revision and operation-idempotent, new-Rx only. Its operation contract binds case id, tenant, verified staff actor, base revision, the exact normalized public/private payload and the comment (`amendmentBinding`); a replay returns the stored result (resulting revision and creation time), never today's review or revision, and a reused operation id with different inputs is `operation-conflict`. The pre-first-assist state is captured atomically before the first staff mutation. `original_public_answers` is that baseline when assistance happened before submission (it may be empty and is labelled « Aucune réponse initiale du patient » / « Base avant assistance »), or the submitted patient answers when nobody assisted (`original_source='patient-submission'`). The exact payload the patient submitted is stored separately (`submitted_*`) and the case view returns `originalAnswers.{source,empty}` plus `submittedAnswers`; staff-authored text is never shown as patient testimony. Any amendment supersedes the current pharmacist review (history retained). Concurrent phone save/submit yields an explicit revision conflict; the technician editor mirrors the case revision unless it holds unsaved typed edits, so a patient's later answers are not silently re-saved as the technician draft.
+- QR phone form: three stages (context, conditional details, review), identity optional and collapsed; a new-Rx submit does not require name or RAMQ. Conditional details are required only for a positive parent answer and are omitted when inactive.
+- Suivi: calendar is the main pane with the follow-up list beside it; new-Rx/consultation never show the calendar; mobile active case replaces both with a Back control. The rendered placeholder and accessible name state exactly what the filter searches (reference, due date, priority), and the server matches the short case reference, child id, due date, priority code, the localized priority label in all eight catalogs, state and parent kind. Notes and patient answers are not searchable.
+- Phone conflict recovery: a stale phone save or submit opens a focused conflict panel. The unsent local answers stay on the device and on screen, and the patient explicitly chooses « Charger la version de la pharmacie » (authorised `/api/invite/case` snapshot, local values replaced only by that click) or « Réappliquer mes modifications » (retained local answers saved on the current revision). Nothing is auto-resubmitted; a submitted, revoked or expired capability is stated and shows no recovery.
+- Restore verification: before preview or any write, a decrypted v2 backup must recompute each amendment's exact binding and each current review's payload digest, with the reviewer mapped to `pharmacist` for the same tenant by the server's protected staff mapping. Forged roles/actors, altered answers, private layer or private provenance, laboratories, amendment actor/hash, unknown source enum or a recorded original without a declared source refuse `backup-invalid` with no mutation. Provenance is canonical: `patient-submission` requires the original to equal the submitted payload with no baseline, `pre-assist-baseline` requires the original to equal the baseline (both public and private layers); a current review additionally requires a declared source and submitted snapshot, and the review digest now covers the source and every original/baseline/submitted snapshot, so a coordinated original+snapshot rewrite that keeps the old digest is refused. The write side mirrors this: a legacy case without that evidence cannot be attested (`review-evidence-missing`), so no current review can turn the tenant's later backups into unrestorable files. Superseded reviews stay historical and are never promoted; a historical row whose actor is no longer a trusted pharmacist of the same tenant also refuses the restore, because the backup alone cannot establish that authority. v1 envelopes restore with no current verification; earlier v2 backups with missing, forged or inconsistent provenance fail closed.
+- Private provenance is part of the case view and the staff panels: `originalAnswers.privateAnswers` and `submittedAnswers.privateAnswers` are mapped with the same null-versus-empty rule as the public half (a stored `{}` is an empty snapshot, `NULL` is no snapshot), values render escaped and labelled in the display language, the empty pre-assistance baseline shows « Aucune réponse initiale du patient » with no value, and the effective private field stays visibly distinct from both patient-evidence panels. Queue, patient, print and invitation payloads never carry these snapshots.
+- The amendment comment is normalized and redacted once with the payload's private matchers *before* the operation hash, and the stored canonical comment is what the binding and the restore recompute, matching the patient-save path. A raw or modified stored comment/hash refuses the restore; a replay whose normalized input redacts to the same canonical comment returns only the stored revision and creation time, while a genuinely different comment under a reused operation id is `operation-conflict`. Earlier rows whose stored comment and pre-redaction hash disagree cannot be reconstructed safely and fail closed on restore.
+- Notifications: granted permission is honoured without a second enable step; default permission is requested only inside the booking-confirmation gesture before awaits; denied/unsupported are stated without nagging; no closed-browser push or email delivery is claimed. Contact email is stored unverified with `emailDelivery:unconfigured`.
+- Roles: only the protected staff file can assign `role: "pharmacist"` (exact value); any other value fails the file. Imported logins remain role-less until the owner sets it, and the UI shows attestation as unavailable rather than a failing button. The importer preserves a trusted role only for the same username and pharmacy. A role is not a licence check.
+- Snapshot staging and containment: `connector/snapshot.mjs` stages the plaintext `VACUUM INTO` file in a private local directory and publishes only the encrypted envelope. The layout check (`assertSnapshotLayout`) runs from configuration and again in the snapshot entry point after the directories exist, computes real paths including symlinked ancestors, and refuses equal or nested overlap in either direction between the backup destination, the staging directory and the live database/data directory (a sibling with a shared name prefix is still allowed). It runs before any plaintext temp file. `VACUUM INTO ?` is a bound parameter, so a target path containing quotes, spaces, non-ASCII or SQL-looking text is a literal filename. A synthetic crash after `VACUUM` leaves plaintext only in local staging; the destination never sees SQLite/WAL/SHM. Windows reparse points/junctions and ACLs are not certified by these Linux tests.
+- Verification of this corrective round: `npm test` **760/760**, `npm run check` exit 0, `git diff --check` clean, `node --check` on the touched modules; `test/consultation-browser.mjs` **387 checks, 0 failed** and `test/browser-check.mjs` **166 checks, 0 failed**. The browser journey asserts a pre-submit technician correction stays labelled as a non-patient baseline after the phone re-applies and submits, the conflict panel preserves the unsent phone values and both explicit choices, the exact review is invalidated, and the Suivi hint/label/filter agree in all eight languages. It also submits a synthetic patient phone, enters a different technician phone, and asserts the opened original/submitted panels show only the patient value with its localized label while the effective field keeps the technician value and the empty baseline panel exposes no private value. Screenshots `/tmp/opencode/consultation-conflict-390.png`, `consultation-origin-baseline-1440.png`, `consultation-provenance-1440.png` and `consultation-suivi-search-1440.png` were inspected along with the existing assist/follow-up/dark/mobile shots. The independent review probe `/tmp/opencode/review-probe.mjs` no longer reproduces the private-mapping or redacted-comment defects and gets `backup-invalid` for its forged-source restore (the expected rejection). Restore trust and snapshot containment are synthetic unit tests; no live backup/restore, Windows runtime or deployment was tested.
+
+## Central custody, public intake and tracking — 2026-11-16 (local, not deployed)
+
+- This section supersedes the earlier statements in this document that the staff queue carries no patient name or description, and that no accountless public submission exists.
+
+- The public first-iteration journey no longer requires an account. `/intake.html` (served by the relay
+  origin) looks up a verified pharmacy by telephone, asks the caller to confirm the exact pharmacy and
+  opens the general consultation form. The browser encrypts every request to that pharmacy's published
+  key; the central relay only forwards opaque envelopes. The protocol, trust model and honest limits
+  are in [relay-architecture.md](relay-architecture.md).
+- A new-Rx QR form still exists for in-person technician work; it is unchanged and still needs a
+  pharmacy-controlled endpoint (or the relay) that is not provisioned here.
+- Final submission commits the exact answers into the authoritative consultation database with
+  `original_source='public-intake'` and creates exactly one queue case. A durable intake receipt
+  (stable submission id + exact payload hash) reconciles a crash after the commit; it cannot create a
+  second case, and an unconfirmed receipt is never cleaned up. The form capability is revoked only
+  after that receipt is confirmed.
+- The authenticated staff worklist now shows the patient's name and a bounded single-line description
+  (`patientName`, `patientDescription`) in addition to state/time/kind/language. The patient-facing
+  lists do not get those fields. Answers, notes, transcript and laboratories remain only in the
+  authorized case view.
+- Tracking is a separate read-only capability with its own expiry (explicit deployment setting, no
+  default). It shows received/scheduled/completed/cancelled plus pharmacy contact and a confirmed
+  callback window; never name, answers or internal ids. A confirmed window can be exported as a
+  static `.ics` file or opened in Google Calendar (explicit external-service disclosure); the tracking
+  link is included only on explicit opt-in and the file does not update on reschedule.
+- Staff can list open/submitted public forms and explicitly extend (new capability, old one revoked),
+  cancel, or reissue a tracking link from the local workspace (`/api/staff/intake/…`).
+- Local analytics counts workflow events (submitted, booked, completed, follow-ups, cancellations,
+  intake events) on exact local-day bounds; attendance/billing/payment are `not-recorded`, and time
+  saved is not estimated. A versioned aggregate export exists behind an explicit authorization and
+  small-cell suppression; nothing is published or displayed centrally.
+- **Central staff workspace** is implemented: `/staff.html` runs the same workspace through encrypted
+  operations. On first use staff enter the full 32-hex key code from the local connector status page;
+  the page derives the fingerprint from the actual JWK and compares locally before sending, then the
+  connector re-checks and issues a token that login requires. A staff-issued QR link carries the
+  exact key id so the phone binds first contact to it. Public self-start fails closed until the patient
+  obtains the same code from the pharmacy; a loopback-only synthetic flag exists for tests. Sessions are connector-issued opaque tokens (hash-only
+  in `intake.sqlite`, 8 hours, revocable, account/role re-checked per call). Queue/case/notes,
+  assistance with provenance, laboratories, pharmacist review, follow-ups, calendar, invitations,
+  public-intake management and encrypted backup/restore all work over the relay. Local access remains
+  supported.
+- **Pharmacy profile** is editable by a verified pharmacist (name, address, city, postal code, phone,
+  fax, timezone, weekly hours, closed days, directory publication) with validation; the fax is local
+  and never sends automatically. A deployment without a relay has a read-only profile.
+- **Owner reporting**: staff settings show a local workflow report (submitted, booked, completed,
+  follow-ups, cancellations, public forms; attendance/billing/payment are `not-recorded`) and can export
+  an authorized versioned aggregate. `scripts/aggregate-report.mjs` merges exported batches, dedupes
+  batch id + revision, applies superseding corrections, refuses mixed contracts/small cells and prints
+  totals only. No public counter is displayed.
+- Verification: see `docs/dev-memory.md` for the exact counts of the run after these changes. Windows
+  service/ACL, TLS, push/email, database encryption at rest and independent (including cryptographic)
+  review remain external gates.

@@ -60,6 +60,19 @@ export async function curatorLoop({ root = ROOT, run = command } = {}) {
         await save();
         continue;
       }
+      if (item?.status === 'retry-deferred') {
+        // Backoff after a transient extraction outage is normal operation, not an invalid result.
+        report.extractionDeferred = (report.extractionDeferred || 0) + 1;
+        await save();
+        continue;
+      }
+      if (item?.status === 'quarantined') {
+        // Two rejected proposals for one document need a human/prompt change; say so precisely.
+        report.extractionQuarantined = (report.extractionQuarantined || 0) + 1;
+        report.errors.push('extraction-quarantined');
+        await save();
+        continue;
+      }
       if (item?.status !== 'review-needed' || typeof item.slug !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(item.slug)
         || !Number.isSafeInteger(item.candidates) || item.candidates < 0 || item.candidates > 20) {
         report.errors.push('proposal-result-invalid');

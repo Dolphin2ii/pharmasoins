@@ -9,9 +9,17 @@ import { acquireLoopLock, releaseLoopLock } from './loop-lock.mjs';
 const exec = promisify(execFile);
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 
-export function stageTimeoutMs(script) {
+// The cycle deadline (set by foundation-cycle, which is what the scheduler actually runs) wins over
+// these caps: a stage never starts with less than the minimum useful time and never runs past it.
+export const MIN_STAGE_MS = 15000;
+export function stageDeadlineMs() {
+  return Number(process.env.AIPHARM_CYCLE_DEADLINE_MS) || 0;
+}
+export function stageTimeoutMs(script, now = Date.now()) {
   // Two documents may each need two 120-second curator attempts, plus CLI startup.
-  return script === 'collect.mjs' ? 900000 : script === 'review-queue.mjs' ? 540000 : 360000;
+  const cap = script === 'collect.mjs' ? 900000 : script === 'review-queue.mjs' ? 540000 : 360000;
+  const deadline = stageDeadlineMs();
+  return deadline ? Math.min(cap, Math.max(5000, deadline - now - 5000)) : cap;
 }
 
 async function command(script, args, root) {
@@ -36,6 +44,13 @@ export async function foundationLoop({ root = ROOT, run = command, dryRun = fals
   // failures remain critical. Legacy publication attention is handled by the curator batch, not waived here.
   const DEGRADABLE_SOURCE_ERRORS = new Set(['source-changed', 'source-unavailable', 'original-invalid', 'original-copy-prohibited', 'permission-unverified', 'privacy-screening-failed']);
   const stage = async (name, args = []) => {
+    const deadline = stageDeadlineMs();
+    if (deadline && deadline - Date.now() < MIN_STAGE_MS) {
+      // Deferred, not failed: the cycle ran out of wall clock; nothing was fetched for this stage.
+      const entry = { name, ok: false, deferred: true, error: 'cycle-deadline' };
+      report.stages.push(entry);
+      return entry;
+    }
     let result;
     try { result = await run(`${name}.mjs`, args, root); }
     catch { result = { ok: false, error: 'Stage execution failed' }; }
@@ -75,7 +90,7 @@ export async function foundationLoop({ root = ROOT, run = command, dryRun = fals
   } finally { await releaseLoopLock(lock, lockToken); }
 }
 export function foundationExitFailure(report) {
-  return report.stages.some(stage => !stage.ok && stage.degraded !== true);
+  return report.stages.some(stage => !stage.ok && stage.degraded !== true && stage.deferred !== true);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const args = process.argv.slice(2);

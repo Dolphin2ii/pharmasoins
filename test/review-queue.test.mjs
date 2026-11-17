@@ -119,13 +119,17 @@ test("failed earlier drafts do not starve later drafts across bounded runs", asy
     assert.equal(second[0].status, "review-needed");
     assert.equal(calls, 2);
     await fs.writeFile(receiptPath, JSON.stringify({ ...receipt, status: 'running', nextAttemptAt: 0 }));
-    assert.equal((await reviewQueue({ inbox, slug: 'a', max: 1, run }))[0].status, 'quarantined');
+    assert.equal((await reviewQueue({ inbox, slug: 'a', max: 1, run }))[0].status, 'retry-deferred');
     assert.equal(calls, 2);
+    // A run killed mid-call leaves a stale 'running' receipt; it must not wedge the draft forever.
+    await fs.writeFile(receiptPath, JSON.stringify({ ...receipt, status: 'running', nextAttemptAt: 0, lastAttemptAt: 1 }));
+    assert.equal((await reviewQueue({ inbox, slug: 'a', max: 1, run }))[0].status, 'review-needed');
+    assert.equal(calls, 3);
     const saved = JSON.parse(await fs.readFile(second[0].proposalPath, "utf8"));
     assert.equal(saved.needsHumanReview, true);
     assert.equal(saved.status, "review-needed");
     assert.equal((await reviewQueue({ inbox, slug: "b", max: 1, run }))[0].idempotent, true);
-    assert.equal(calls, 2);
+    assert.equal(calls, 3);
   } finally { await fs.rm(inbox, { recursive: true, force: true }); }
 });
 
@@ -195,6 +199,67 @@ test("two invalid responses reject the whole batch without proposal or source le
       assert.equal(receipt.error, result[0].error);
     } finally { await fs.rm(inbox, { recursive: true, force: true }); }
   }
+});
+
+test("a transient curator outage backs off and never quarantines a draft", async () => {
+  const inbox = await fs.mkdtemp("/tmp/opencode/curator-outage-");
+  try {
+    const dir = path.join(inbox, "sample"); await fs.mkdir(dir);
+    await fs.writeFile(path.join(dir, "sample.jsonld"), JSON.stringify(payload())); await sourceReceipt(dir, "sample", payload());
+    const receiptPath = path.join(dir, "curator.attempt.json");
+    let calls = 0;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const [result] = await reviewQueue({ inbox, run: async () => { calls++; throw new Error("Curator endpoint returned HTTP 503"); } });
+      assert.equal(result.status, "error");
+      const receipt = JSON.parse(await fs.readFile(receiptPath, "utf8"));
+      assert.equal(receipt.error, "Curator endpoint returned HTTP 503", "the outage is recorded honestly");
+      assert.equal(receipt.quarantined, false, `retryable outage must not quarantine (attempt ${attempt})`);
+      assert.equal(receipt.failures, 0);
+      // Only the backoff clock is advanced; a later run sees an unchanged receipt identity.
+      await fs.writeFile(receiptPath, JSON.stringify({ ...receipt, nextAttemptAt: 0, lastAttemptAt: 1 }));
+    }
+    assert.equal(calls, 3, "each run retried the same document instead of quarantining it");
+    const [recovered] = await reviewQueue({ inbox, run: async () => answer() });
+    assert.equal(recovered.status, "review-needed");
+    assert.equal(JSON.parse(await fs.readFile(receiptPath, "utf8")).failures, 0);
+  } finally { await fs.rm(inbox, { recursive: true, force: true }); }
+});
+
+test("a quarantine recorded for a transient outage is retried; a rejected proposal stays terminal", async () => {
+  const inbox = await fs.mkdtemp("/tmp/opencode/curator-legacy-");
+  try {
+    const dir = path.join(inbox, "sample"); await fs.mkdir(dir);
+    await fs.writeFile(path.join(dir, "sample.jsonld"), JSON.stringify(payload())); await sourceReceipt(dir, "sample", payload());
+    const receiptPath = path.join(dir, "curator.attempt.json");
+    await reviewQueue({ inbox, run: async () => { throw new Error("Source extraction failed"); } });
+    const receipt = JSON.parse(await fs.readFile(receiptPath, "utf8"));
+    await fs.writeFile(receiptPath, JSON.stringify({ ...receipt, status: "failed", failures: 3, quarantined: true, nextAttemptAt: 0, lastAttemptAt: 1, error: "Curator endpoint returned HTTP 503" }));
+    let calls = 0;
+    const [retried] = await reviewQueue({ inbox, run: async () => { calls++; return answer(); } });
+    assert.equal(calls, 1);
+    assert.equal(retried.status, "review-needed");
+    await fs.writeFile(receiptPath, JSON.stringify({ ...JSON.parse(await fs.readFile(receiptPath, "utf8")), status: "failed", failures: 3, quarantined: true, nextAttemptAt: 0, lastAttemptAt: 1, error: "Curator validation failed after one correction retry: candidates[0].claim: rejected" }));
+    assert.equal((await reviewQueue({ inbox, run: async () => { calls++; return answer(); } }))[0].status, "quarantined");
+    assert.equal(calls, 1, "a deterministic rejection is not retried");
+  } finally { await fs.rm(inbox, { recursive: true, force: true }); }
+});
+
+test("a stale curator lock is taken over; a fresh one defers without touching the draft", async () => {
+  const inbox = await fs.mkdtemp("/tmp/opencode/curator-lock-");
+  try {
+    const dir = path.join(inbox, "sample"); await fs.mkdir(dir);
+    await fs.writeFile(path.join(dir, "sample.jsonld"), JSON.stringify(payload())); await sourceReceipt(dir, "sample", payload());
+    const lockPath = path.join(dir, ".curator.lock");
+    await fs.writeFile(lockPath, "1\n");
+    let calls = 0;
+    assert.deepEqual(await reviewQueue({ inbox, run: async () => { calls++; return answer(); } }), [{ slug: "sample", status: "retry-deferred" }]);
+    assert.equal(calls, 0);
+    const old = (Date.now() - 31 * 60 * 1000) / 1000;
+    await fs.utimes(lockPath, old, old);
+    assert.equal((await reviewQueue({ inbox, run: async () => { calls++; return answer(); } }))[0].status, "review-needed");
+    assert.equal(calls, 1);
+    await assert.rejects(fs.stat(lockPath), { code: "ENOENT" });
+  } finally { await fs.rm(inbox, { recursive: true, force: true }); }
 });
 
 test("exact quote guard rejects NBSP normalization and PDF column reflow", () => {

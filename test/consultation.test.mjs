@@ -7,8 +7,8 @@ import { CollecteStore } from '../clinical/collecte-store.mjs';
 import { ConsultationStore } from '../clinical/consultation/store.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
 import { CATALOG } from '../clinical/consultation/i18n.mjs';
-import { LOCALES, CONSULTATION_QUESTIONS, PRIVATE_FIELDS, buildSummary } from '../clinical/consultation/schema.mjs';
-import { closingQuestion, openingQuestion, loadInstructions, TURN_CAP } from '../clinical/consultation/assistant.mjs';
+import { LOCALES, CONSULTATION_QUESTIONS, PRIVATE_FIELDS, STATIC_QUESTION_ORDER, buildSummary } from '../clinical/consultation/schema.mjs';
+import { closingQuestion, openingQuestion, loadInstructions, staticTurn, TURN_CAP } from '../clinical/consultation/assistant.mjs';
 
 const PASSWORD = 'synthetic-pass-1';
 const PHARMACY = 'pharmacie-test-synthetique';
@@ -212,8 +212,13 @@ test('a submission notifies exactly the chosen pharmacy and never leaks the priv
   const alpha = service.staffQueue({ pharmacyId: PHARMACY });
   assert.equal(alpha.consultations.length, 1);
   const item = alpha.consultations[0];
-  assert.deepEqual(Object.keys(item).sort(), ['followUp', 'id', 'locale', 'status', 'submittedAt']);
-  assert.equal(JSON.stringify(item).includes(PRIVATE.fullName), false);
+  assert.deepEqual(Object.keys(item).sort(), ['createdAt', 'followUp', 'id', 'kind', 'locale', 'patientDescription', 'patientName', 'status', 'submittedAt', 'updatedAt']);
+  // The authenticated worklist shows the bounded name and request description only.
+  assert.equal(item.patientName, PRIVATE.fullName);
+  assert.equal(item.patientDescription, PUBLIC.reason);
+  assert.equal(JSON.stringify(item).includes(PRIVATE.dateOfBirth), false);
+  assert.equal(JSON.stringify(item).includes(PRIVATE.ramq), false);
+  assert.equal('privateAnswers' in item, false);
 
   const beta = service.staffQueue({ pharmacyId: 'pharmacie-synthetique-beta' });
   assert.deepEqual(beta.consultations, []);
@@ -229,6 +234,37 @@ test('a submission notifies exactly the chosen pharmacy and never leaks the priv
   assert.equal(notifications.length, 1);
   assert.equal(JSON.stringify(notifications).includes(PRIVATE.fullName), false);
   assert.equal(JSON.stringify(notifications).includes(PUBLIC.reason), false);
+  store.close();
+});
+
+test('acknowledging one case leaves another case unread for the pharmacy', () => {
+  const { store, service } = fixture();
+  const created = register(service);
+  const first = draft(service, created);
+  save(service, first.session, first.consultation.id, 0, 'op-unread-1');
+  assert.equal(submit(service, first.session, first.consultation.id, 1).ok, true);
+  const second = service.createConsultation({ accountId: first.session.account.id, locale: 'en' });
+  save(service, first.session, second.consultation.id, 0, 'op-unread-2');
+  assert.equal(submit(
+    service, first.session, second.consultation.id, 1, 'cccccccc-dddd-4eee-8fff-000000000002',
+  ).ok, true);
+
+  assert.equal(service.notificationCount({ pharmacyId: PHARMACY }).count, 2);
+  assert.equal(service.markNotificationsRead({
+    pharmacyId: PHARMACY, consultationId: first.consultation.id,
+  }).marked, 1);
+  assert.equal(service.notificationCount({ pharmacyId: PHARMACY }).count, 1);
+  const unread = store.listNotifications(PHARMACY).filter((entry) => entry.readAt === null);
+  assert.deepEqual(unread.map((entry) => entry.consultationId), [second.consultation.id]);
+  // An id the pharmacy does not own acknowledges nothing.
+  assert.equal(service.markNotificationsRead({
+    pharmacyId: PHARMACY, consultationId: '00000000-0000-4000-8000-000000000000',
+  }).marked, 0);
+  assert.equal(service.notificationCount({ pharmacyId: PHARMACY }).count, 1);
+  // The bulk call with no id stays available and clears the remaining row.
+  assert.equal(service.markNotificationsRead({ pharmacyId: PHARMACY }).marked, 1);
+  assert.equal(service.notificationCount({ pharmacyId: PHARMACY }).count, 0);
+  assert.equal(service.notificationCount({ pharmacyId: 'pharmacie-synthetique-beta' }).count, 0);
   store.close();
 });
 
@@ -325,17 +361,17 @@ test('user_version only moves forward across the collecte and consultation store
   try {
     let collecte = new CollecteStore(db);
     let consultation = new ConsultationStore(db);
-    assert.equal(read(collecte), 5, 'a fresh database ends at 5');
-    assert.equal(read(consultation), 5);
+    assert.equal(read(collecte), 6, 'a fresh database ends at 6');
+    assert.equal(read(consultation), 6);
     consultation.close();
     collecte.close();
 
     // Re-opening collecte after the consultation module must not downgrade the file.
     collecte = new CollecteStore(db);
-    assert.equal(read(collecte), 5);
+    assert.equal(read(collecte), 6);
     collecte.close();
     consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 5);
+    assert.equal(read(consultation), 6);
     consultation.close();
 
     // A genuine v2 database still migrates forward through both modules.
@@ -346,7 +382,7 @@ test('user_version only moves forward across the collecte and consultation store
     assert.equal(read(collecte), 3);
     collecte.close();
     consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 5);
+    assert.equal(read(consultation), 6);
     consultation.close();
 
     // A v4 database written by the previous consultation slice is raised, not rebuilt.
@@ -354,7 +390,7 @@ test('user_version only moves forward across the collecte and consultation store
     previous.db.exec('PRAGMA user_version = 4');
     previous.close();
     consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 5);
+    assert.equal(read(consultation), 6);
     consultation.close();
 
     const inspection = new CollecteStore(db);
@@ -439,32 +475,50 @@ function assistantFixture({ configured = true, transport } = {}) {
   return { store, service, calls: () => calls };
 }
 
-test('the turn cap is terminal: no provider call or assistant line after the closing question', async () => {
+test('the turn cap closes after exactly one final answer and never reopens', async () => {
   for (const configured of [true, false]) {
     const { store, service, calls } = assistantFixture({ configured });
     const created = register(service);
     const { session, consultation } = draft(service, created);
     service.startInterview({ accountId: session.account.id, consultationId: consultation.id });
-    const states = [];
-    for (let index = 1; index <= 16; index += 1) {
+    const phases = [];
+    for (let index = 1; index <= 11; index += 1) {
       const turn = await service.assistantTurn({
         accountId: session.account.id, consultationId: consultation.id, message: `Réponse fictive ${index}.`,
       });
-      assert.equal(turn.complete, index >= 11, `${configured ? 'provider' : 'static'} turn ${index}`);
-      const assistants = store.listMessages(consultation.id).filter((entry) => entry.role === 'assistant');
-      states.push({ turn: index, complete: turn.complete, nextQuestion: turn.nextQuestion, assistantCount: assistants.length });
+      phases.push({ turn: index, phase: turn.phase, complete: turn.complete, nextQuestion: turn.nextQuestion });
+      if (index < 11) assert.equal(turn.phase, 'questioning', `${configured ? 'provider' : 'static'} turn ${index}`);
     }
-    assert.equal(calls(), configured ? 11 : 0, configured ? 'provider calls stop at the closing question' : 'static never calls out');
-    assert.equal(states.at(-1).assistantCount, 12, '11 questions + the closing question');
-    assert.ok(states.every((state) => state.assistantCount <= 13), JSON.stringify(states));
-    const { turn: _ignored, ...terminal } = states[11];
-    assert.equal(terminal.complete, true);
-    for (const index of [12, 13, 15]) {
-      const { turn: _turnIndex, ...state } = states[index];
-      assert.deepEqual(state, terminal, `turn ${index + 1} must equal the terminal state`);
-    }
-    assert.equal(states[11].nextQuestion, '', 'the terminal state asks no question');
-    assert.equal(store.listMessages(consultation.id).filter((entry) => entry.role === 'assistant').at(-1).content, closingQuestion('fr'));
+    assert.equal(phases.at(-1).phase, 'closing-awaiting-answer');
+    assert.equal(phases.at(-1).complete, false);
+    assert.equal(calls(), configured ? 11 : 0, 'provider calls stop at the closing question');
+    const assistants = store.listMessages(consultation.id).filter((entry) => entry.role === 'assistant');
+    assert.equal(assistants.at(-1).content, closingQuestion('fr'));
+
+    // Exactly one bounded final answer is accepted, bound to an operation for replay safety.
+    const first = await service.assistantTurn({
+      accountId: session.account.id, consultationId: consultation.id,
+      message: 'Dernier commentaire fictif.', operationId: 'final-operation-0001',
+    });
+    assert.equal(first.ok, true, JSON.stringify(first));
+    assert.equal(first.phase, 'complete');
+    assert.equal(first.complete, true);
+    const replay = await service.assistantTurn({
+      accountId: session.account.id, consultationId: consultation.id,
+      message: 'Dernier commentaire fictif.', operationId: 'final-operation-0001',
+    });
+    assert.equal(replay.ok, true);
+    assert.equal(replay.replay, true, JSON.stringify(replay));
+    const patientLines = store.listMessages(consultation.id).filter((entry) => entry.role === 'patient');
+    assert.equal(patientLines.length, 12, '11 answers + the one final answer, no replay duplicate');
+    const extra = await service.assistantTurn({
+      accountId: session.account.id, consultationId: consultation.id,
+      message: 'Encore un message.', operationId: 'final-operation-0002',
+    });
+    assert.equal(extra.ok, false);
+    assert.equal(extra.code, 'interview-complete');
+    assert.equal(store.listMessages(consultation.id).filter((entry) => entry.role === 'patient').length, 12);
+    assert.equal(calls(), configured ? 11 : 0, 'a closed interview never calls the provider');
     store.close();
   }
 });
@@ -495,14 +549,14 @@ test('a human request is terminal and never stores the model question', async ()
   const followUp = await service.assistantTurn({
     accountId: session.account.id, consultationId: consultation.id, message: 'Autre message fictif.',
   });
-  assert.equal(followUp.complete, true);
-  assert.equal(followUp.requestedHuman, true);
+  assert.equal(followUp.ok, false);
+  assert.equal(followUp.code, 'interview-complete');
   assert.equal(calls(), 1, 'a completed interview never calls the provider again');
   assert.equal(
     store.listMessages(consultation.id).filter((entry) => entry.role === 'assistant').length,
     store.listMessages(consultation.id).filter((entry) => entry.role === 'assistant').length,
   );
-  assert.ok(store.listMessages(consultation.id).length === before + 1, 'only the patient line is appended');
+  assert.equal(store.listMessages(consultation.id).length, before, 'a closed interview appends nothing');
   store.close();
 });
 
@@ -592,5 +646,179 @@ test('completing a consultation twice is refused without a second note', () => {
   });
   assert.equal(again.code, 'not-submittable');
   assert.deepEqual(store.db.prepare('SELECT * FROM consultation_notes ORDER BY created_at, id').all(), snapshot);
+  store.close();
+});
+
+// ---- locale-bound saves (owner-authorised corrective round) ----
+
+test('a locale-bound save writes answers and locale in one revision and replays idempotently', () => {
+  const { store, service } = fixture();
+  const created = register(service);
+  const { session, consultation } = draft(service, created);
+  const bound = (extra = {}) => ({
+    accountId: session.account.id, consultationId: consultation.id, revision: 0,
+    operationId: 'op-locale-1', publicAnswers: PUBLIC, privateAnswers: PRIVATE, locale: 'en', ...extra,
+  });
+  const saved = service.saveConsultation(bound());
+  assert.equal(saved.ok, true, JSON.stringify(saved));
+  assert.equal(saved.revision, 1);
+  assert.equal(saved.locale, 'en');
+  const stored = service.getConsultation({ accountId: session.account.id, consultationId: consultation.id });
+  assert.equal(stored.consultation.locale, 'en');
+  assert.equal(stored.consultation.revision, 1);
+  assert.equal(stored.consultation.publicAnswers.reason, PUBLIC.reason);
+  assert.equal(stored.consultation.privateAnswers.fullName, PRIVATE.fullName);
+
+  // The exact same operation and payload replays without a second write.
+  const replay = service.saveConsultation(bound());
+  assert.equal(replay.ok, true);
+  assert.equal(replay.idempotent, true);
+  assert.equal(replay.revision, 1);
+  assert.equal(replay.locale, 'en');
+
+  // A different locale or payload on the same operation conflicts and changes nothing.
+  const localeConflict = service.saveConsultation(bound({ locale: 'vi' }));
+  assert.equal(localeConflict.code, 'operation-conflict');
+  const payloadConflict = service.saveConsultation(bound({
+    publicAnswers: { ...PUBLIC, reason: 'Autre motif fictif.' },
+  }));
+  assert.equal(payloadConflict.code, 'operation-conflict');
+  const afterConflicts = service.getConsultation({ accountId: session.account.id, consultationId: consultation.id });
+  assert.equal(afterConflicts.consultation.revision, 1);
+  assert.equal(afterConflicts.consultation.locale, 'en');
+  assert.equal(afterConflicts.consultation.publicAnswers.reason, PUBLIC.reason);
+
+  // Invalid locale, stale revision, foreign account and an immutable record all refuse without a write.
+  const invalid = service.saveConsultation(bound({ revision: 1, operationId: 'op-locale-2', locale: 'de' }));
+  assert.equal(invalid.code, 'invalid-locale');
+  const stale = service.saveConsultation(bound({ revision: 0, operationId: 'op-locale-3', locale: 'it' }));
+  assert.equal(stale.code, 'revision-conflict');
+  const other = accountFor(service, register(service, 'autre-locale@example.test'));
+  const foreign = service.saveConsultation(bound({
+    accountId: other.account.id, revision: 1, operationId: 'op-locale-4', locale: 'es',
+  }));
+  assert.equal(foreign.code, 'consultation-not-found');
+  const afterRefusals = service.getConsultation({ accountId: session.account.id, consultationId: consultation.id });
+  assert.equal(afterRefusals.consultation.revision, 1);
+  assert.equal(afterRefusals.consultation.locale, 'en');
+
+  // A legacy omitted-locale caller keeps its own binding and never rewrites the locale.
+  const legacy = service.saveConsultation({
+    accountId: session.account.id, consultationId: consultation.id, revision: 1,
+    operationId: 'op-legacy-locale', publicAnswers: { ...PUBLIC, onset: 'Depuis trois jours' }, privateAnswers: PRIVATE,
+  });
+  assert.equal(legacy.ok, true);
+  assert.equal(legacy.revision, 2);
+  assert.equal(legacy.locale, 'en');
+  assert.equal(service.saveConsultation({
+    accountId: session.account.id, consultationId: consultation.id, revision: 1,
+    operationId: 'op-legacy-locale', publicAnswers: { ...PUBLIC, onset: 'Depuis trois jours' }, privateAnswers: PRIVATE,
+  }).idempotent, true);
+  store.close();
+});
+
+test('every locale is accepted by a locale-bound save and survives fetch', () => {
+  const { store, service } = fixture();
+  const created = register(service);
+  const { session, consultation } = draft(service, created);
+  let revision = 0;
+  for (const locale of LOCALES) {
+    const saved = service.saveConsultation({
+      accountId: session.account.id, consultationId: consultation.id, revision,
+      operationId: `op-locale-${locale}`, publicAnswers: PUBLIC, privateAnswers: PRIVATE, locale,
+    });
+    assert.equal(saved.ok, true, `${locale}: ${JSON.stringify(saved)}`);
+    assert.equal(saved.locale, locale);
+    revision = saved.revision;
+    const stored = service.getConsultation({ accountId: session.account.id, consultationId: consultation.id });
+    assert.equal(stored.consultation.locale, locale);
+  }
+  store.close();
+});
+
+test('a locale save on a submitted consultation is refused and changes nothing', () => {
+  const { store, service } = fixture();
+  const created = register(service);
+  const { session, consultation } = draft(service, created);
+  save(service, session, consultation.id, 0, 'op-immutable-locale');
+  submit(service, session, consultation.id, 1);
+  const before = service.getConsultation({ accountId: session.account.id, consultationId: consultation.id });
+  const refused = service.saveConsultation({
+    accountId: session.account.id, consultationId: consultation.id, revision: before.consultation.revision,
+    operationId: 'op-immutable-locale-2', publicAnswers: PUBLIC, privateAnswers: PRIVATE, locale: 'en',
+  });
+  assert.equal(refused.code, 'already-submitted');
+  const after = service.getConsultation({ accountId: session.account.id, consultationId: consultation.id });
+  assert.equal(after.consultation.locale, 'fr');
+  assert.equal(after.consultation.revision, before.consultation.revision);
+  assert.equal(after.consultation.status, 'submitted');
+  store.close();
+});
+
+test('a locale change during an in-flight turn is refused and no stale reply is appended', async () => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const { store, service } = assistantFixture({ transport: async () => { await gate; return PROVIDER_ECHO; } });
+  const created = register(service);
+  const { session, consultation } = draft(service, created);
+  service.startInterview({ accountId: session.account.id, consultationId: consultation.id });
+  const turn = service.assistantTurn({
+    accountId: session.account.id, consultationId: consultation.id, message: 'Message fictif pendant le changement de langue.',
+  });
+  const during = service.saveConsultation({
+    accountId: session.account.id, consultationId: consultation.id, revision: 0,
+    operationId: 'op-locale-race', publicAnswers: PUBLIC, privateAnswers: PRIVATE, locale: 'en',
+  });
+  assert.equal(during.ok, false);
+  assert.equal(during.code, 'turn-in-progress');
+  const unchanged = service.getConsultation({ accountId: session.account.id, consultationId: consultation.id });
+  assert.equal(unchanged.consultation.locale, 'fr');
+  release();
+  const result = await turn;
+  assert.equal(result.ok, true);
+  const assistants = store.listMessages(consultation.id).filter((entry) => entry.role === 'assistant');
+  assert.ok(assistants.every((entry) => entry.locale === 'fr'), JSON.stringify(assistants));
+  assert.equal(store.getConsultation(consultation.id).locale, 'fr', 'the turn never changes the saved locale');
+  store.close();
+});
+
+test('the static question sequence is the same position the browser renders without a turn', () => {
+  // The browser rebuilds the pending question from the transcript counts and DEFINITION.staticOrder;
+  // this pins the position logic so a locale switch cannot shift the question.
+  for (const locale of LOCALES) {
+    for (const assistantTurns of [0, 1, 4]) {
+      for (const answeredCount of [0, 1, assistantTurns]) {
+        const turn = staticTurn({ locale, assistantTurns, answeredCount });
+        const index = Math.max(assistantTurns, answeredCount);
+        const expected = assistantTurns + 1 >= TURN_CAP || index >= STATIC_QUESTION_ORDER.length
+          ? closingQuestion(locale)
+          : CATALOG[locale].questions[STATIC_QUESTION_ORDER[index]].q;
+        assert.equal(turn.nextQuestion, expected, `${locale}:${assistantTurns}:${answeredCount}`);
+      }
+    }
+  }
+});
+
+test('a completed case flagged for follow-up stays visible in its own queue', () => {
+  const { store, service } = fixture();
+  const registered = register(service, 'followup@example.test');
+  const { session, consultation } = draft(service, registered);
+  const saved = save(service, session, consultation.id, 0, 'op-followup-1');
+  assert.equal(saved.ok, true);
+  const submitted = submit(service, session, consultation.id, saved.revision, 'aaaaaaaa-bbbb-4ccc-8ddd-00000000f001');
+  assert.equal(submitted.ok, true, JSON.stringify(submitted));
+  const completed = service.staffComplete({
+    pharmacyId: PHARMACY, consultationId: consultation.id, staffUser: 'owner',
+    note: 'Suivi demandé pour réévaluation.', followUp: true,
+  });
+  assert.equal(completed.ok, true, JSON.stringify(completed));
+  const followUps = service.staffQueue({ pharmacyId: PHARMACY, followUp: true });
+  assert.equal(followUps.ok, true);
+  assert.equal(followUps.followUps.length, 1);
+  assert.equal(followUps.followUps[0].consultationId, consultation.id);
+  assert.equal(followUps.followUps[0].status, 'pending');
+  assert.equal(followUps.followUps[0].dueOn, null);
+  const submittedQueue = service.staffQueue({ pharmacyId: PHARMACY, statuses: ['submitted'] });
+  assert.equal(submittedQueue.consultations.some((item) => item.id === consultation.id), false);
   store.close();
 });

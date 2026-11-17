@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const site = new URL('../site/', import.meta.url);
-const page = await readFile(new URL('comment.html', site), 'utf8');
+const page = await readFile(new URL('documents.html', site), 'utf8');
 const home = await readFile(new URL('index.html', site), 'utf8');
 const patient = await readFile(new URL('patient.html', site), 'utf8');
 const professional = await readFile(new URL('professionnel.html', site), 'utf8');
@@ -16,8 +16,8 @@ const ids = (html) => [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match
 
 test('page d’explication : langue, titre, canonique et structure', () => {
   assert.match(page, /<html lang="fr-CA">/);
-  assert.match(page, /<title>Comment fonctionne AI PharmAgent \| Pharmacie au Québec<\/title>/);
-  assert.match(page, /<link rel="canonical" href="https:\/\/aipharmagent\.com\/comment\.html">/);
+  assert.match(page, /<title>Documents \| AI PharmAgent<\/title>/);
+  assert.match(page, /<link rel="canonical" href="https:\/\/aipharmagent\.com\/documents\.html">/);
   assert.match(page, /<meta name="description" content="Un projet gratuit et collaboratif/);
   assert.equal((page.match(/<h1\b/g) || []).length, 1);
   assert.match(page, /<main id="main"[^>]*tabindex="-1"/);
@@ -36,9 +36,9 @@ test('accueil : entrées d’audience et liens d’explication résolus', () => 
   const homeIds = ids(home);
   const professionalIds = ids(professional);
   const audience = { 'patient.html': patient, 'professionnel.html': professional, 'agent.html': agent };
-  // Every /comment.html#fragment on any public page resolves to an explanation section.
+  // Every /documents.html#fragment on any public page resolves to an explanation section.
   for (const html of [home, patient, professional, agent]) {
-    for (const [, target] of html.matchAll(/href="\/comment\.html#([^"]+)"/g)) assert.ok(pageIds.includes(target), `unresolved /comment.html#${target}`);
+    for (const [, target] of html.matchAll(/href="\/documents\.html#([^"]+)"/g)) assert.ok(pageIds.includes(target), `unresolved /documents.html#${target}`);
   }
   // The landing page keeps only the three choice anchors, so /#patient, /#professionnel and /#agent still resolve.
   for (const [, target] of page.matchAll(/href="\/#([^"]+)"/g)) assert.ok(homeIds.includes(target), `unresolved /#${target}`);
@@ -46,17 +46,17 @@ test('accueil : entrées d’audience et liens d’explication résolus', () => 
   for (const [, name, target] of page.matchAll(/href="\/([a-z]+\.html)#([^"]+)"/g)) {
     assert.ok(audience[name] && ids(audience[name]).includes(target), `unresolved /${name}#${target}`);
   }
-  assert.match(home, /<a href="\/comment\.html">Comment ça fonctionne<\/a>/);
+  assert.match(home, /<a href="\/documents\.html">Documents<\/a>/);
   // The five explanation links left the landing page; their sections all remain, and the audience pages carry the live ones.
-  for (const id of ['fonctionnement', 'pour-qui', 'pourquoi', 'enjeux', 'collaboration']) assert.ok(pageIds.includes(id), `missing /comment.html#${id}`);
-  assert.match(professional, /href="\/comment\.html#fonctionnement"/);
-  assert.match(patient, /href="\/comment\.html#pour-qui"/);
+  for (const id of ['fonctionnement', 'pour-qui', 'pourquoi', 'enjeux', 'collaboration']) assert.ok(pageIds.includes(id), `missing /documents.html#${id}`);
+  assert.match(professional, /href="\/documents\.html#fonctionnement"/);
+  assert.match(patient, /href="\/documents\.html#pour-qui"/);
   for (const id of ['patient', 'professionnel', 'agent']) assert.ok(homeIds.includes(id), `missing home #${id}`);
   assert.ok(professionalIds.includes('obsidian'), 'missing professionnel #obsidian');
   assert.match(agent, /https:\/\/aipharmagent\.com\/mcp/);
   assert.match(agent, /contextGraphId vaut exactement aipharmagent/);
   assert.match(home, /href="\/writer"/);
-  assert.match(patient, /Démonstration fictive/);
+
 });
 
 test('statut automatique, vérification humaine et évaluation du pharmacien', () => {

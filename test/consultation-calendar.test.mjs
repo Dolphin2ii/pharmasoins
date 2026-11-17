@@ -539,7 +539,7 @@ test('the calendar catalog keys exist in all eight locales and stay unreviewed o
   assert.match(CATALOG.fr.calendar.note, /30 minutes/);
   assert.match(CATALOG.fr.calendar.note, /heure exacte n’est pas garantie/);
   assert.match(CATALOG.fr.calendar.notifyOpenOnly, /page reste ouverte/);
-  assert.match(CATALOG.en.calendar.notifyOpenOnly, /while this page stays open/);
+  assert.match(CATALOG.en.calendar.notifyOpenOnly, /only while the page stays open/);
   assert.match(CATALOG.en.calendar.note, /exact time is not guaranteed/);
 });
 
@@ -550,7 +550,7 @@ test('the collecte status endpoint still has no assistant key after the calendar
   const collecte = new CollecteStore(db);
   const consultation = new ConsultationStore(db);
   try {
-    assert.equal(Number(consultation.db.prepare('PRAGMA user_version').get().user_version), 5);
+    assert.equal(Number(consultation.db.prepare('PRAGMA user_version').get().user_version), 6);
     const indexes = consultation.db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'calendar_blocks'")
       .all();
     const slot = indexes.find((row) => row.name === 'calendar_blocks_slot');
@@ -560,10 +560,10 @@ test('the collecte status endpoint still has no assistant key after the calendar
     const columns = consultation.db.prepare('PRAGMA table_info(calendar_blocks)').all().map((row) => row.name);
     assert.deepEqual(columns, [
       'id', 'pharmacy_id', 'starts_at', 'state', 'consultation_id', 'hold_expires_at',
-      'created_by', 'created_at', 'updated_at', 'revision',
+      'created_by', 'created_at', 'updated_at', 'revision', 'follow_up_id',
     ]);
     // The collecte connection keeps seeing the raised version and its own tables.
-    assert.equal(Number(collecte.db.prepare('PRAGMA user_version').get().user_version), 5);
+    assert.equal(Number(collecte.db.prepare('PRAGMA user_version').get().user_version), 6);
     assert.ok(collecte.db.prepare("SELECT name FROM sqlite_master WHERE name = 'forms'").get());
   } finally {
     consultation.close();

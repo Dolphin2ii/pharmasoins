@@ -1,0 +1,498 @@
+// Central relay HTTP surface. Its whole job: publish the verified public directory, enroll and
+// authenticate connectors with independent revocable credentials, and move opaque envelopes between
+// one browser and exactly one pharmacy connector. It never sees a request or response body, never
+// holds a pharmacy private key, opens no database file and accepts no path, SQL or file command.
+import express from 'express';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isIP } from 'node:net';
+import { loadRelayConfig } from './config.mjs';
+import { RelayStore } from './store.mjs';
+import { normalizePhone } from '../clinical/shared/phone.mjs';
+import { canonicalJson, publicJwk, keyIdFor } from '../clinical/shared/envelope.mjs';
+import { CATALOG } from '../clinical/consultation/i18n.mjs';
+import {
+  CASE_KINDS, CONSULTATION_QUESTIONS, LOCALES, NEW_RX_FORM_VERSION, NEW_RX_QUESTIONS,
+  PRIVATE_FIELDS, STATIC_QUESTION_ORDER, STATUSES,
+} from '../clinical/consultation/schema.mjs';
+import { TURN_CAP, loadInstructions } from '../clinical/consultation/assistant.mjs';
+
+const PUBLIC_DIR = fileURLToPath(new URL('../site/', import.meta.url));
+const ENVELOPE_MODULE = fileURLToPath(new URL('../clinical/shared/envelope.mjs', import.meta.url));
+const ICS_MODULE = fileURLToPath(new URL('../clinical/shared/ics.mjs', import.meta.url));
+const RELAY_BROWSER_MODULE = fileURLToPath(new URL('../clinical/shared/relay-browser.mjs', import.meta.url));
+const CONSULTATION_PUBLIC = fileURLToPath(new URL('../clinical/public/consultation/', import.meta.url));
+const STAFF_PAGE = fileURLToPath(new URL('../site/staff.html', import.meta.url));
+const INVITE_PAGE = fileURLToPath(new URL('../site/invite.html', import.meta.url));
+const STAFF_BOOT = fileURLToPath(new URL('../site/staff-central.js', import.meta.url));
+const INVITE_BOOT = fileURLToPath(new URL('../site/invite-central.js', import.meta.url));
+// Shared workspace scripts served under a relay path. The central pages share an origin with a
+// deployment's local workspace, so their module imports must not collide with the local app's
+// /consultation/ routes.
+const CENTRAL_STAFF_WORKSPACE = fileURLToPath(new URL('../site/central-staff.js', import.meta.url));
+const CENTRAL_INVITE_WORKSPACE = fileURLToPath(new URL('../site/central-invite.js', import.meta.url));
+const TRUSTED_PROXIES = new Set((process.env.AIPHARM_TRUSTED_PROXIES || '127.0.0.1,::1,::ffff:127.0.0.1,172.18.0.1,::ffff:172.18.0.1')
+  .split(',').map((value) => value.trim()).filter(Boolean));
+const ID = /^[A-Za-z0-9_-]{8,128}$/;
+const PHARMACY = /^[a-z0-9][a-z0-9-]{0,62}$/;
+const OPERATION = /^(intake|tracking|invite)\.[a-z][a-zA-Z0-9-]{2,20}$|^staff\.[a-z][a-zA-Z0-9-]{2,20}(\.[a-z][a-zA-Z0-9-]{2,20})?$/;
+const LARGE_OPERATIONS = new Set(['staff.backup.export', 'staff.backup.restore']);
+const KEY_ID = /^[a-f0-9]{16,64}$/;
+const HEADERS = {
+  'cache-control': 'no-store',
+  'referrer-policy': 'no-referrer',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+};
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+const sha256 = (value) => createHash('sha256').update(String(value)).digest('hex');
+const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+function clientKey(req) {
+  const peer = String(req.socket?.remoteAddress || '');
+  const forwarded = req.headers?.['x-real-ip'];
+  return TRUSTED_PROXIES.has(peer) && typeof forwarded === 'string' && isIP(forwarded) ? forwarded : (peer || 'unknown');
+}
+
+function sameSecret(a, b) {
+  const left = Buffer.from(String(a ?? ''));
+  const right = Buffer.from(String(b ?? ''));
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+/**
+ * Validate the small public part of an envelope header. This is a transport guard, not the
+ * authorization: the connector re-authenticates the header cryptographically and enforces the exact
+ * operation, tenant, session, capability and expiry itself.
+ */
+function checkPublicRequest({ header, envelope, pharmacy, limits, now }) {
+  if (!isObject(header) || !isObject(envelope)) throw new Error('request-invalid');
+  if (header.v !== 1) throw new Error('request-invalid');
+  if (!PHARMACY.test(String(header.pharmacyId ?? '')) || header.pharmacyId !== pharmacy.id) throw new Error('request-invalid');
+  if (typeof header.keyId !== 'string' || !KEY_ID.test(header.keyId)) throw new Error('request-invalid');
+  if (!pharmacy.key || pharmacy.key.keyId !== header.keyId) throw new Error('request-key-unknown');
+  if (typeof header.operation !== 'string' || !OPERATION.test(header.operation)) throw new Error('request-operation-refused');
+  if (typeof header.requestId !== 'string' || !ID.test(header.requestId)) throw new Error('request-invalid');
+  if (typeof envelope.iv !== 'string' || typeof envelope.ct !== 'string') throw new Error('request-invalid');
+  const issuedAt = Date.parse(header.issuedAt);
+  const expiresAt = Date.parse(header.expiresAt);
+  if (!Number.isFinite(issuedAt) || !Number.isFinite(expiresAt) || expiresAt <= issuedAt) throw new Error('request-invalid');
+  if (issuedAt > now + 60_000) throw new Error('request-invalid');
+  if (expiresAt < now) throw new Error('request-expired');
+  if (expiresAt - now > limits.requestTtlMs + 60_000) throw new Error('request-invalid');
+  const bound = LARGE_OPERATIONS.has(header.operation) ? limits.largeBodyBytes : limits.bodyBytes;
+  if (Buffer.byteLength(canonicalJson({ header, envelope })) > bound) throw new Error('request-too-large');
+}
+
+function bearer(req) {
+  const header = String(req.headers.authorization || '');
+  const match = /^Bearer ([A-Za-z0-9_-]{8,64})\.([A-Za-z0-9_-]{16,128})$/.exec(header);
+  return match ? { id: match[1], secret: match[2] } : null;
+}
+
+export function createRelayApp({ config, store = new RelayStore(config?.databaseFile), now = () => Date.now(), logger = null } = {}) {
+  if (!config || !config.databaseFile) throw new Error('relay config required');
+  if (!store || typeof store.tx !== 'function') throw new Error('relay store required');
+  const app = express();
+  app.disable('x-powered-by');
+  const buckets = new Map();
+  const router = express.Router();
+
+  function json(res, status, body, extra = {}) {
+    res.set({ ...HEADERS, ...extra }).status(status).json(body);
+  }
+
+  function limited(req, res, bucket, limit) {
+    const at = now();
+    if (buckets.size > 2000) for (const [key, value] of buckets) if (value.until <= at) buckets.delete(key);
+    const key = `${bucket}:${clientKey(req)}`;
+    const current = buckets.get(key);
+    const slot = !current || current.until <= at ? { count: 0, until: at + 60_000 } : current;
+    if (slot.count >= limit || buckets.size >= 4000) {
+      json(res, 429, { ok: false, code: 'rate-limited' });
+      return true;
+    }
+    slot.count += 1;
+    buckets.set(key, slot);
+    return false;
+  }
+
+  const originAllowed = (req) => req.headers.origin === undefined || req.headers.origin === config.publicOrigin;
+
+  function authenticateConnector(req, res) {
+    const token = bearer(req);
+    if (!token) {
+      json(res, 401, { ok: false, code: 'connector-unauthenticated' });
+      return null;
+    }
+    const connector = store.getConnectorBySecretHash(sha256(token.secret));
+    if (!connector || connector.id !== token.id || connector.revoked_at) {
+      json(res, 401, { ok: false, code: 'connector-unauthenticated' });
+      return null;
+    }
+    store.touchConnector(connector.id, new Date(now()).toISOString());
+    return connector;
+  }
+
+  function checkKeyPair(keyId, jwk) {
+    if (typeof keyId !== 'string' || !KEY_ID.test(keyId)) throw new Error('key-invalid');
+    if (!isObject(jwk)) throw new Error('key-invalid');
+    const normalized = publicJwk(jwk);
+    return keyIdFor(normalized).then((derived) => {
+      if (derived !== keyId) throw new Error('key-invalid');
+      return { keyId, jwk: normalized };
+    });
+  }
+
+  router.use((req, res, next) => {
+    res.set(HEADERS);
+    next();
+  });
+
+  router.get('/health', (_req, res) => {
+    json(res, 200, {
+      ok: true, service: 'aipharmagent-relay', version: 1,
+      clinicalData: false, holdsPrivateKeys: false,
+    });
+  });
+
+  // The public pages need to know whether this deployment is the synthetic test mode before they
+  // offer any unverified path. A production relay always reports `verified-required`.
+  router.get('/client-config', (_req, res) => {
+    json(res, 200, {
+      ok: true,
+      intake: config.allowSyntheticUnverifiedIntake ? 'synthetic-unverified' : 'verified-required',
+      synthetic: config.allowSyntheticUnverifiedIntake === true,
+      // Operator-supplied fiction label. It is not a security control and not a capability.
+      demoNotice: config.demoNotice ?? null,
+    });
+  });
+
+  router.get('/directory', (req, res) => {
+    if (limited(req, res, 'directory', 120)) return;
+    const phone = normalizePhone(String(req.query.phone ?? ''));
+    if (!phone) return json(res, 400, { ok: false, code: 'phone-invalid' });
+    // Only an owned, verified and key-published pharmacy is routable. A self-entered profile or an
+    // enrollment that is still pending never appears here.
+    const pharmacies = store.findPharmaciesByPhone(phone)
+      .filter((pharmacy) => pharmacy.active && pharmacy.verifiedAt && pharmacy.key)
+      .map((pharmacy) => ({
+        id: pharmacy.id, name: pharmacy.name, address: pharmacy.address, city: pharmacy.city,
+        postalCode: pharmacy.postalCode, phone: pharmacy.phone, timezone: pharmacy.timezone,
+        key: pharmacy.key,
+      }));
+    json(res, 200, { ok: true, pharmacies });
+  });
+
+  router.get('/directory/:pharmacyId', (req, res) => {
+    if (limited(req, res, 'directory', 120)) return;
+    const pharmacy = store.getPharmacy(String(req.params.pharmacyId ?? ''));
+    // A tracking link resolves one pharmacy by its public id; inactive or unpublished pharmacies do
+    // not resolve, so a stale link fails closed.
+    if (!pharmacy || !pharmacy.active || !pharmacy.verifiedAt || !pharmacy.key) {
+      return json(res, 404, { ok: false, code: 'pharmacy-unavailable' });
+    }
+    json(res, 200, {
+      ok: true,
+      pharmacy: {
+        id: pharmacy.id, name: pharmacy.name, address: pharmacy.address, city: pharmacy.city,
+        postalCode: pharmacy.postalCode, phone: pharmacy.phone, timezone: pharmacy.timezone,
+        key: pharmacy.key,
+      },
+    });
+  });
+
+  router.post('/enroll', express.json({ limit: 8 * 1024, strict: true }), async (req, res) => {
+    if (limited(req, res, 'enroll', 20)) return;
+    if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
+    const body = isObject(req.body) ? req.body : {};
+    if (typeof body.token !== 'string' || !/^[A-Za-z0-9_-]{32,128}$/.test(body.token)) {
+      return json(res, 400, { ok: false, code: 'enrollment-invalid' });
+    }
+    let key;
+    try {
+      key = await checkKeyPair(body.keyId, body.publicJwk);
+    } catch {
+      return json(res, 400, { ok: false, code: 'key-invalid' });
+    }
+    const enrollment = store.consumeEnrollment(sha256(body.token), new Date(now()).toISOString());
+    if (!enrollment) return json(res, 404, { ok: false, code: 'enrollment-invalid' });
+    const pharmacy = store.getPharmacy(enrollment.pharmacy_id);
+    if (!pharmacy) return json(res, 404, { ok: false, code: 'enrollment-invalid' });
+    const connectorId = randomUUID();
+    const secret = randomBytes(32).toString('base64url');
+    store.tx(() => {
+      store.insertConnector({ id: connectorId, pharmacyId: pharmacy.id, secretHash: sha256(secret) });
+      store.publishKey({ connectorId, keyId: key.keyId, publicJwk: key.jwk });
+      store.addEvent({
+        id: randomUUID(), kind: 'connector-enrolled', pharmacyId: pharmacy.id,
+        meta: { connectorId, keyId: key.keyId },
+      });
+    });
+    // The secret is returned exactly once and stored only as a hash.
+    json(res, 201, { ok: true, connectorId, secret, pharmacyId: pharmacy.id });
+  });
+
+  // A connector may publish the contact fields the directory needs for matching. Verification and
+  // activation stay operator decisions in the directory; this endpoint cannot set them.
+  router.post('/connector/profile', express.json({ limit: 8 * 1024, strict: true }), (req, res) => {
+    if (limited(req, res, 'connector', 120)) return;
+    const connector = authenticateConnector(req, res);
+    if (!connector) return;
+    if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
+    const body = isObject(req.body) ? req.body : {};
+    const name = typeof body.name === 'string' ? body.name.trim().slice(0, 200) : '';
+    const phone = normalizePhone(String(body.phone ?? ''));
+    if (!name || !phone) return json(res, 400, { ok: false, code: 'profile-invalid' });
+    const timezone = typeof body.timezone === 'string' && body.timezone.trim() ? body.timezone.trim().slice(0, 60) : 'America/Toronto';
+    try {
+      new Intl.DateTimeFormat('en-CA', { timeZone: timezone });
+    } catch {
+      return json(res, 400, { ok: false, code: 'profile-invalid' });
+    }
+    const updated = store.updatePublicProfile({
+      pharmacyId: connector.pharmacy_id,
+      name,
+      address: typeof body.address === 'string' ? body.address.trim().slice(0, 200) : '',
+      city: typeof body.city === 'string' ? body.city.trim().slice(0, 120) : '',
+      postalCode: typeof body.postalCode === 'string' ? body.postalCode.trim().slice(0, 12) : '',
+      phone,
+      timezone,
+    });
+    if (!updated) return json(res, 404, { ok: false, code: 'pharmacy-unavailable' });
+    store.addEvent({
+      id: randomUUID(), kind: 'connector-profile-published', pharmacyId: connector.pharmacy_id,
+      meta: { connectorId: connector.id },
+    });
+    json(res, 200, { ok: true });
+  });
+
+  router.post('/connector/key', express.json({ limit: 8 * 1024, strict: true }), async (req, res) => {    if (limited(req, res, 'connector', 120)) return;
+    const connector = authenticateConnector(req, res);
+    if (!connector) return;
+    if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
+    const body = isObject(req.body) ? req.body : {};
+    let key;
+    try {
+      key = await checkKeyPair(body.keyId, body.publicJwk);
+    } catch {
+      return json(res, 400, { ok: false, code: 'key-invalid' });
+    }
+    store.publishKey({ connectorId: connector.id, keyId: key.keyId, publicJwk: key.jwk });
+    store.addEvent({
+      id: randomUUID(), kind: 'connector-key-published', pharmacyId: connector.pharmacy_id,
+      meta: { connectorId: connector.id, keyId: key.keyId },
+    });
+    json(res, 200, { ok: true, keyId: key.keyId });
+  });
+
+  router.get('/connector/inbox', async (req, res) => {
+    if (limited(req, res, 'connector', 600)) return;
+    const connector = authenticateConnector(req, res);
+    if (!connector) return;
+    const wait = Math.min(Math.max(Number(req.query.wait ?? 0) || 0, 0), config.limits.connectorWaitMs);
+    const deadline = now() + wait;
+    let rows = [];
+    do {
+      const at = new Date(now()).toISOString();
+      rows = store.pendingForPharmacy(connector.pharmacy_id, at, 16);
+      if (rows.length) break;
+      if (now() >= deadline) break;
+      await sleep(Math.min(1000, Math.max(50, deadline - now())));
+    } while (true);
+    json(res, 200, {
+      ok: true,
+      requests: rows.map((row) => ({
+        requestId: row.request_id, header: JSON.parse(row.header_json), envelope: JSON.parse(row.envelope_json),
+        expiresAt: row.expires_at,
+      })),
+    });
+  });
+
+  router.post('/connector/responses/:requestId', express.json({ limit: config.limits.largeBodyBytes, strict: true }), (req, res) => {
+    if (limited(req, res, 'connector', 600)) return;
+    const connector = authenticateConnector(req, res);
+    if (!connector) return;
+    if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
+    const requestId = String(req.params.requestId ?? '');
+    const body = isObject(req.body) ? req.body : {};
+    const header = body.header;
+    const envelope = body.envelope;
+    if (!ID.test(requestId) || !isObject(header) || !isObject(envelope)
+      || header.requestId !== requestId || header.operation !== 'response'
+      || header.pharmacyId !== connector.pharmacy_id
+      || typeof envelope.iv !== 'string' || typeof envelope.ct !== 'string') {
+      return json(res, 400, { ok: false, code: 'response-invalid' });
+    }
+    // Only the request's own operation may use the large bound; a small operation cannot smuggle a
+    // multi-megabyte response through the relay.
+    const pending = store.getRequest(requestId);
+    const pendingOperation = pending ? (JSON.parse(pending.header_json).operation ?? '') : '';
+    const bound = LARGE_OPERATIONS.has(pendingOperation) ? config.limits.largeBodyBytes : config.limits.bodyBytes;
+    if (Buffer.byteLength(canonicalJson({ header, envelope })) > bound) {
+      return json(res, 413, { ok: false, code: 'response-too-large' });
+    }
+    const stored = store.storeResponse({
+      requestId, pharmacyId: connector.pharmacy_id, header, envelope, at: new Date(now()).toISOString(),
+    });
+    if (!stored) return json(res, 409, { ok: false, code: 'request-unavailable' });
+    json(res, 200, { ok: true });
+  });
+
+  router.post('/requests', express.json({ limit: config.limits.largeBodyBytes, strict: true }), (req, res) => {
+    if (limited(req, res, 'requests', config.limits.requestsPerMinutePerIp)) return;
+    if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
+    const body = isObject(req.body) ? req.body : {};
+    const pharmacyId = String(body.pharmacyId ?? '');
+    if (!PHARMACY.test(pharmacyId)) return json(res, 400, { ok: false, code: 'request-invalid' });
+    const pharmacy = store.getPharmacy(pharmacyId);
+    if (!pharmacy || !pharmacy.active || !pharmacy.verifiedAt || !pharmacy.key) {
+      return json(res, 404, { ok: false, code: 'pharmacy-unavailable' });
+    }
+    try {
+      checkPublicRequest({ header: body.header, envelope: body.envelope, pharmacy, limits: config.limits, now: now() });
+    } catch (error) {
+      const code = error?.message === 'request-too-large' ? 413 : 400;
+      return json(res, code, { ok: false, code: error?.message || 'request-invalid' });
+    }
+    const requestId = body.header.requestId;
+    if (store.getRequest(requestId)) return json(res, 409, { ok: false, code: 'request-replayed' });
+    if (store.countInflight(pharmacyId, new Date(now()).toISOString()) >= config.limits.inflightPerPharmacy) {
+      return json(res, 429, { ok: false, code: 'pharmacy-busy' });
+    }
+    if (LARGE_OPERATIONS.has(body.header.operation)
+      && store.countInflightLarge(pharmacyId, new Date(now()).toISOString()) >= config.limits.largeInflightPerPharmacy) {
+      return json(res, 429, { ok: false, code: 'pharmacy-busy' });
+    }
+    const pollToken = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(
+      Math.min(Date.parse(body.header.expiresAt), now() + config.limits.requestTtlMs),
+    ).toISOString();
+    try {
+      store.insertRequest({
+        requestId, pharmacyId, header: body.header, envelope: body.envelope,
+        pollHash: sha256(pollToken), expiresAt, at: new Date(now()).toISOString(),
+      });
+    } catch {
+      // A concurrent duplicate insert lost the primary-key race; treat it as the replay it is.
+      return json(res, 409, { ok: false, code: 'request-replayed' });
+    }
+    json(res, 202, { ok: true, requestId, pollToken, expiresAt });
+  });
+
+  router.get('/responses/:requestId', (req, res) => {
+    if (limited(req, res, 'responses', 600)) return;
+    const requestId = String(req.params.requestId ?? '');
+    // The one-time poll capability travels in a header, never in the URL, so a proxy or access log
+    // cannot retain it.
+    const token = String(req.headers['x-relay-poll'] ?? '');
+    if (!ID.test(requestId) || token.length < 32 || token.length > 128) {
+      return json(res, 400, { ok: false, code: 'request-invalid' });
+    }
+    const result = store.consumeResponse({
+      requestId, pollHash: sha256(token), at: new Date(now()).toISOString(),
+    });
+    if (result.state === 'pending') return json(res, 202, { ok: true, state: 'pending' });
+    if (result.state === 'expired') return json(res, 410, { ok: false, code: 'request-expired' });
+    if (result.state !== 'ready') return json(res, 404, { ok: false, code: 'request-unavailable' });
+    json(res, 200, { ok: true, state: 'ready', header: result.header, envelope: result.envelope });
+  });
+
+  // The intake page and the shared modules are served by the relay itself at the site root, so a
+  // fork runs one origin and the browser makes no third-party clinical request.
+  const page = (res, file, type) => {
+    res.set({ ...HEADERS, 'content-security-policy': CSP, ...(type ? { 'content-type': type } : {}) }).sendFile(file);
+  };
+  app.get('/intake.html', (_req, res) => page(res, `${PUBLIC_DIR}intake.html`));
+  app.get('/intake.js', (_req, res) => page(res, `${PUBLIC_DIR}intake.js`, 'text/javascript'));
+  app.get('/intake.css', (_req, res) => page(res, `${PUBLIC_DIR}intake.css`, 'text/css'));
+  app.get('/staff.html', (_req, res) => page(res, STAFF_PAGE));
+  app.get('/staff-central.js', (_req, res) => page(res, STAFF_BOOT, 'text/javascript'));
+  app.get('/invite.html', (_req, res) => page(res, INVITE_PAGE));
+  app.get('/invite-central.js', (_req, res) => page(res, INVITE_BOOT, 'text/javascript'));
+  app.get('/relay/v1/envelope.js', (_req, res) => page(res, ENVELOPE_MODULE, 'text/javascript'));
+  app.get('/relay/v1/ics.js', (_req, res) => page(res, ICS_MODULE, 'text/javascript'));
+  app.get('/relay/v1/relay-browser.js', (_req, res) => page(res, RELAY_BROWSER_MODULE, 'text/javascript'));
+  app.get('/consultation/assets/consultation.css', (_req, res) => page(res, `${CONSULTATION_PUBLIC}consultation.css`, 'text/css'));
+  app.get('/consultation/assets/staff.js', (_req, res) => page(res, `${CONSULTATION_PUBLIC}staff.js`, 'text/javascript'));
+  app.get('/consultation/assets/invite.js', (_req, res) => page(res, `${CONSULTATION_PUBLIC}invite.js`, 'text/javascript'));
+  const i18nModule = () => `export const CATALOG = ${JSON.stringify(CATALOG)};\nexport const LOCALES = ${JSON.stringify(LOCALES)};\n`;
+  const definitionModule = () => {
+    const definition = {
+      locales: LOCALES,
+      statuses: STATUSES,
+      privateFields: Object.fromEntries(Object.entries(PRIVATE_FIELDS).map(([id, value]) => [id, value])),
+      questions: CONSULTATION_QUESTIONS,
+      caseKinds: CASE_KINDS,
+      newRx: { formVersion: NEW_RX_FORM_VERSION, questions: NEW_RX_QUESTIONS },
+      staticOrder: STATIC_QUESTION_ORDER,
+      turnCap: TURN_CAP,
+      closing: loadInstructions().closing,
+      opening: loadInstructions().opening,
+    };
+    return `export const DEFINITION = ${JSON.stringify(definition)};\n`;
+  };
+  const script = (res, body) => res.set({ ...HEADERS, 'content-security-policy': CSP, 'content-type': 'text/javascript' }).send(body);
+  app.get('/consultation/i18n.js', (_req, res) => script(res, i18nModule()));
+  app.get('/consultation/definition.js', (_req, res) => script(res, definitionModule()));
+  // Central workspace assets live under the relay path so they never collide with a co-hosted local
+  // workspace's /consultation/ routes.
+  app.get('/relay/v1/central/consultation.css', (_req, res) => page(res, `${CONSULTATION_PUBLIC}consultation.css`, 'text/css'));
+  app.get('/relay/v1/central/staff-workspace.js', (_req, res) => page(res, CENTRAL_STAFF_WORKSPACE, 'text/javascript'));
+  app.get('/relay/v1/central/invite-workspace.js', (_req, res) => page(res, CENTRAL_INVITE_WORKSPACE, 'text/javascript'));
+  app.get('/relay/v1/central/i18n.js', (_req, res) => script(res, i18nModule()));
+  app.get('/relay/v1/central/definition.js', (_req, res) => script(res, definitionModule()));
+
+  app.use('/relay/v1', router);
+  app.use((error, _req, res, _next) => {
+    if (res.headersSent) return;
+    const status = error?.type === 'entity.too.large' ? 413 : 400;
+    res.set(HEADERS).status(status).json({ ok: false, code: status === 413 ? 'body-too-large' : 'request-invalid' });
+  });
+  // Expired envelopes are deleted on a bounded interval; nothing is retained "just in case".
+  const sweep = setInterval(() => {
+    try { store.purgeExpired(new Date(now()).toISOString()); } catch (error) {
+      if (logger) logger('relay-sweep-failed', error?.message);
+    }
+  }, 60_000);
+  sweep.unref?.();
+  return { app, store, router, stop: () => clearInterval(sweep) };
+}
+
+export async function startRelay(config) {
+  const { app, store, stop } = createRelayApp({ config });
+  const server = await new Promise((resolve, reject) => {
+    const instance = app.listen(config.port, config.host, () => resolve(instance));
+    instance.on('error', reject);
+  });
+  return {
+    server,
+    store,
+    close: () => new Promise((resolve) => { stop(); server.close(() => { store.close(); resolve(); }); }),
+  };
+}
+
+// Operator entry point. Every value comes from the explicit configuration file; there is no default
+// host, port or state directory.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const index = process.argv.indexOf('--config');
+  const file = index > 0 ? process.argv[index + 1] : null;
+  if (!file) {
+    console.error('relay: --config <file> is required; no default configuration exists');
+    process.exit(2);
+  }
+  try {
+    const config = loadRelayConfig(file, { allowLocalOrigin: process.env.AIPHARM_RELAY_ALLOW_LOCAL === '1' });
+    const started = await startRelay(config);
+    console.log(`relay: listening on ${config.host}:${config.port} for ${config.publicOrigin}`);
+    console.log('relay: clinicalData=false holdsPrivateKeys=false');
+    const shutdown = () => { started.close().then(() => process.exit(0)); };
+    process.on('SIGINT', shutdown);
+    process.on('SIGTERM', shutdown);
+  } catch (error) {
+    console.error(`relay: refused: ${error?.message || 'invalid-configuration'}`);
+    process.exit(2);
+  }
+}

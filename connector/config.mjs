@@ -1,0 +1,313 @@
+// Pharmacy-owned Windows connector — configuration validation.
+// Reference implementation only: it validates an explicit local layout, refuses defaults and proves
+// nothing about Windows service installation, ACLs or TLS provisioning. No central fallback exists:
+// a missing or invalid config stops the process instead of storing patient data centrally.
+import fs from 'node:fs';
+import path from 'node:path';
+import { normalizePhone } from '../clinical/shared/phone.mjs';
+
+export const CONNECTOR_CONFIG_VERSION = 1;
+
+const PHARMACY = /^[a-z0-9][a-z0-9-]{0,62}$/;
+const ORIGIN = /^https:\/\/[a-z0-9.-]+(:\d{2,5})?$/i;
+const LOCAL_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost)(:\d{2,5})?$/;
+
+// The active SQLite database must live on a local, non-synced directory. This is a conservative
+// heuristic: a UNC path, a mounted network root or a well-known sync folder is refused, and an
+// undetected junction/provider remains a documented uncertainty, not a claim.
+const NETWORK_PATH = /^\\\\|^\/(mnt|media|Volumes|net)\//i;
+const SYNC_MARKERS = /(onedrive|dropbox|google\s*drive|googledrive|icloud|sharepoint)/i;
+
+// Path-aware containment: a naive string prefix would treat `/backup-other` as inside `/backup`.
+// Platform comparison follows Windows case-insensitivity while separators come from `path`.
+function comparable(value) {
+  const resolved = path.resolve(value);
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+export function isPathInside(parent, child) {
+  const from = comparable(parent);
+  const to = comparable(child);
+  const relative = path.relative(from, to);
+  return relative !== '' && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+// Resolve the nearest existing ancestor so a future (not yet created) path is compared by its real
+// location, including symlinked parents, instead of by its spelling.
+export function realpathNearest(target) {
+  let current = path.resolve(target);
+  const suffix = [];
+  while (!fs.existsSync(current)) {
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    suffix.unshift(path.basename(current));
+    current = parent;
+  }
+  const base = fs.realpathSync(current);
+  return suffix.length ? path.join(base, ...suffix) : base;
+}
+
+/**
+ * Reject any layout where plaintext could be created inside the backup destination. The staging
+ * directory, the live database directory and the backup destination must be disjoint (equal, nested
+ * either way, or symlink-resolved overlap). This runs from configuration and again at snapshot time,
+ * before any temporary database is created.
+ */
+export function assertSnapshotLayout({ databaseFile, targetDir, stagingDir, dataDir }) {
+  const target = realpathNearest(targetDir);
+  const staging = realpathNearest(stagingDir);
+  const dbDir = realpathNearest(path.dirname(databaseFile));
+  const data = dataDir ? realpathNearest(dataDir) : dbDir;
+  const overlap = (a, b) => comparable(a) === comparable(b) || isPathInside(a, b) || isPathInside(b, a);
+  if (overlap(target, staging)) throw new Error('snapshot-path-overlap');
+  if (overlap(target, dbDir) || overlap(target, data)) throw new Error('snapshot-path-overlap');
+  if (overlap(staging, dbDir) && comparable(staging) !== comparable(path.join(data, '.snapshot-staging'))) {
+    // A custom staging directory may not contain or sit inside the live database directory.
+    throw new Error('snapshot-path-overlap');
+  }
+  return { target, staging, dbDir, data };
+}
+
+export function looksNetworkOrSynced(directory) {
+  const value = String(directory ?? '');
+  return NETWORK_PATH.test(value) || SYNC_MARKERS.test(value);
+}
+
+function requireAbsolute(directory, field) {
+  if (typeof directory !== 'string' || !directory || !path.isAbsolute(directory)) {
+    throw new Error(`${field}-must-be-absolute`);
+  }
+  return path.normalize(directory);
+}
+
+function ensureWritable(directory, field) {
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const probe = path.join(directory, `.write-probe-${process.pid}-${Date.now()}`);
+  try {
+    fs.writeFileSync(probe, 'probe', { mode: 0o600 });
+  } catch {
+    throw new Error(`${field}-not-writable`);
+  } finally {
+    try { fs.unlinkSync(probe); } catch { /* best effort */ }
+  }
+  return fs.realpathSync(directory);
+}
+
+function keyBytes(value, field) {
+  if (typeof value !== 'string' || !value.trim()) throw new Error(`${field}-missing`);
+  const bytes = Buffer.from(value.trim(), 'base64');
+  if (bytes.length !== 32) throw new Error(`${field}-must-be-32-bytes`);
+  return bytes;
+}
+
+function readKeyFile(file, field) {
+  if (typeof file !== 'string' || !file) throw new Error(`${field}-missing`);
+  let raw;
+  try { raw = fs.readFileSync(file, 'utf8').trim(); } catch { throw new Error(`${field}-unreadable`); }
+  return keyBytes(raw, field);
+}
+
+const CLOCK = /^([01][0-9]|2[0-3]):([0-5][0-9])$/;
+
+// The pharmacy's own public profile. It stays local except the explicit directory fields needed to
+// match a caller by telephone number; a self-entered profile is never a verification of the pharmacy
+// or an approval to process real patients (that is the relay's `active`/`verified` decision).
+export function validatePublicProfile(raw, { pharmacyId, pharmacyName } = {}) {
+  if (raw === undefined) return null;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('profile-invalid');
+  const name = typeof pharmacyName === 'string' ? pharmacyName.normalize('NFC').trim().slice(0, 200) : '';
+  if (!name) throw new Error('profile-name-required');
+  const phone = normalizePhone(String(raw.phone ?? ''));
+  if (!phone) throw new Error('profile-phone-invalid');
+  const timezone = typeof raw.timezone === 'string' && raw.timezone.trim() ? raw.timezone.trim() : 'America/Toronto';
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: timezone });
+  } catch {
+    throw new Error('profile-timezone-invalid');
+  }
+  const hours = raw.weeklyHours === undefined ? Array(7).fill(null) : raw.weeklyHours;
+  if (!Array.isArray(hours) || hours.length !== 7) throw new Error('profile-hours-invalid');
+  const weeklyHours = hours.map((day) => {
+    if (day === null || day === undefined) return null;
+    if (typeof day !== 'object' || !CLOCK.test(String(day.open ?? '')) || !CLOCK.test(String(day.close ?? ''))) {
+      throw new Error('profile-hours-invalid');
+    }
+    if (String(day.open) >= String(day.close)) throw new Error('profile-hours-invalid');
+    return { open: String(day.open), close: String(day.close) };
+  });
+  const closedDays = raw.closedDays === undefined ? [] : raw.closedDays;
+  if (!Array.isArray(closedDays) || closedDays.length > 7
+    || closedDays.some((value) => !Number.isInteger(value) || value < 0 || value > 6)
+    || new Set(closedDays).size !== closedDays.length) {
+    throw new Error('profile-closed-days-invalid');
+  }
+  const fax = typeof raw.fax === 'string' ? raw.fax.trim().slice(0, 40) : '';
+  if (fax && /[\u0000-\u001f\u007f]/.test(fax)) throw new Error('profile-fax-invalid');
+  return {
+    pharmacyId,
+    name,
+    address: typeof raw.address === 'string' ? raw.address.trim().slice(0, 200) : '',
+    city: typeof raw.city === 'string' ? raw.city.trim().slice(0, 120) : '',
+    postalCode: typeof raw.postalCode === 'string' ? raw.postalCode.trim().slice(0, 12) : '',
+    phone,
+    fax,
+    timezone,
+    weeklyHours,
+    closedDays: [...closedDays].sort((a, b) => a - b),
+    publish: raw.publish === true,
+  };
+}
+
+// Outbound relay enrollment. No inbound endpoint is required: the connector authenticates out and
+// long-polls. Present only when this deployment takes public intake through a relay.
+function relayBlock(raw, { pharmacyId, databaseFile, dataDir, allowLocalOrigin }) {
+  if (raw === undefined) return null;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('relay-invalid');
+  const origin = String(raw.origin ?? '').replace(/\/+$/, '');
+  if (!ORIGIN.test(origin) && !(allowLocalOrigin && LOCAL_ORIGIN.test(origin))) {
+    throw new Error('relay-origin-https-required');
+  }
+  const identityFile = requireAbsolute(raw.identityFile, 'identity-file');
+  const enrollmentFile = requireAbsolute(raw.enrollmentFile, 'enrollment-file');
+  const intakeDatabaseFile = raw.intakeDatabaseFile === undefined
+    ? path.join(dataDir, 'intake.sqlite')
+    : requireAbsolute(raw.intakeDatabaseFile, 'intake-database-file');
+  if (looksNetworkOrSynced(intakeDatabaseFile)) throw new Error('intake-database-network-or-synced');
+  if (path.resolve(intakeDatabaseFile) === path.resolve(databaseFile)) throw new Error('intake-database-must-differ');
+  // Bounded form lifetime. The 15-minute proposal is the default; a deployment may choose another
+  // 1–60 minute value. Tracking retention has NO default: the deployment must state it, because a
+  // public read-only health-related status link needs an explicit decision, not a hidden default.
+  const intakeTtlMs = raw.intakeTtlMs === undefined ? 15 * 60 * 1000 : Number(raw.intakeTtlMs);
+  if (!Number.isInteger(intakeTtlMs) || intakeTtlMs < 60_000 || intakeTtlMs > 60 * 60 * 1000) {
+    throw new Error('intake-ttl-invalid');
+  }
+  const trackingTtlMs = Number(raw.trackingTtlMs);
+  if (!Number.isInteger(trackingTtlMs) || trackingTtlMs < 60 * 60 * 1000 || trackingTtlMs > 365 * 24 * 60 * 60 * 1000) {
+    throw new Error('tracking-ttl-required');
+  }
+  const receiptRetentionDays = raw.receiptRetentionDays === undefined ? 30 : Number(raw.receiptRetentionDays);
+  if (!Number.isInteger(receiptRetentionDays) || receiptRetentionDays < 1 || receiptRetentionDays > 365) {
+    throw new Error('receipt-retention-invalid');
+  }
+  // The unverified public intake path exists only for synthetic loopback tests. It is an explicit
+  // flag, refused unless the relay origin is loopback, so it cannot be enabled for a production HTTPS
+  // deployment by configuration drift.
+  const allowSyntheticUnverifiedIntake = raw.allowSyntheticUnverifiedIntake === true;
+  if (allowSyntheticUnverifiedIntake && !LOCAL_ORIGIN.test(origin)) {
+    throw new Error('synthetic-intake-requires-loopback');
+  }
+  return {
+    origin,
+    identityFile,
+    enrollmentFile,
+    intakeDatabaseFile,
+    pharmacyId,
+    intakeTtlMs,
+    trackingTtlMs,
+    receiptRetentionDays,
+    allowSyntheticUnverifiedIntake,
+    maxExtensionMs: Math.max(intakeTtlMs, 2 * 60 * 60 * 1000),
+  };
+}
+
+/**
+ * Validate and normalize an explicit connector configuration object.
+ * Required: pharmacyId, pharmacyName, dataDir, backupDir, publicOrigin, sessionKeyFile,
+ * staffAccountsFile, backupKeyFile. The active data directory must be local and non-synced; the backup
+ * directory may be a user-controlled synced folder, but only an encrypted snapshot is written there.
+ */
+export function validateConnectorConfig(raw, { allowLocalOrigin = false } = {}) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('config-missing');
+  const pharmacyId = String(raw.pharmacyId ?? '');
+  if (!PHARMACY.test(pharmacyId)) throw new Error('pharmacy-id-invalid');
+  const pharmacyName = typeof raw.pharmacyName === 'string' ? raw.pharmacyName.trim().slice(0, 200) : '';
+  if (!pharmacyName) throw new Error('pharmacy-name-missing');
+
+  const dataDir = requireAbsolute(raw.dataDir, 'data-dir');
+  const backupDir = requireAbsolute(raw.backupDir, 'backup-dir');
+  if (looksNetworkOrSynced(dataDir)) throw new Error('data-dir-network-or-synced');
+  if (dataDir === backupDir) throw new Error('backup-dir-must-differ');
+  const resolvedData = ensureWritable(dataDir, 'data-dir');
+  const resolvedBackup = ensureWritable(backupDir, 'backup-dir');
+  if (resolvedData === resolvedBackup) throw new Error('backup-dir-must-differ');
+  // Plaintext snapshot staging belongs beside the live database, never in the (possibly synced)
+  // backup destination. It is an explicit local path and is validated like the data directory.
+  const stagingDir = raw.stagingDir === undefined
+    ? path.join(resolvedData, '.snapshot-staging')
+    : requireAbsolute(raw.stagingDir, 'staging-dir');
+  if (looksNetworkOrSynced(stagingDir)) throw new Error('staging-dir-network-or-synced');
+  if (path.resolve(stagingDir) === resolvedBackup) throw new Error('staging-dir-must-differ-from-backup');
+  // Reject containment before creating the staging directory, then verify the real resolved path.
+  assertSnapshotLayout({
+    databaseFile: path.join(resolvedData, 'consultation.sqlite'),
+    targetDir: resolvedBackup, stagingDir, dataDir: resolvedData,
+  });
+  const resolvedStaging = ensureWritable(stagingDir, 'staging-dir');
+  assertSnapshotLayout({
+    databaseFile: path.join(resolvedData, 'consultation.sqlite'),
+    targetDir: resolvedBackup, stagingDir: resolvedStaging, dataDir: resolvedData,
+  });
+
+  const publicOrigin = String(raw.publicOrigin ?? '').replace(/\/+$/, '');
+  if (!ORIGIN.test(publicOrigin) && !(allowLocalOrigin && LOCAL_ORIGIN.test(publicOrigin))) {
+    throw new Error('public-origin-https-required');
+  }
+
+  const sessionKey = readKeyFile(raw.sessionKeyFile, 'session-key');
+  if (sessionKey.length < 32) throw new Error('session-key-too-short');
+  const backupKey = readKeyFile(raw.backupKeyFile, 'backup-key');
+  const staffAccountsFile = requireAbsolute(raw.staffAccountsFile, 'staff-accounts-file');
+  if (!fs.existsSync(staffAccountsFile)) throw new Error('staff-accounts-unreadable');
+  const databaseFile = path.join(resolvedData, 'consultation.sqlite');
+  const profile = raw.profile === undefined ? null : validatePublicProfile(raw.profile, { pharmacyId, pharmacyName });
+  const relay = relayBlock(raw.relay, { pharmacyId, databaseFile, dataDir: resolvedData, allowLocalOrigin });
+
+  const port = raw.port === undefined ? 27135 : Number(raw.port);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('port-invalid');
+
+  // Optional, explicit authorization for the owner-facing aggregate export. No authorization means
+  // the export is refused; removing it revokes the capability. No patient data is involved either way.
+  let analyticsAuthorization = null;
+  if (raw.analytics !== undefined) {
+    const auth = raw.analytics?.authorization;
+    if (!auth || auth.approved !== true || typeof auth.contractRef !== 'string' || !auth.contractRef.trim()) {
+      throw new Error('analytics-authorization-invalid');
+    }
+    analyticsAuthorization = {
+      approved: true,
+      contractRef: auth.contractRef.trim().slice(0, 200),
+      approvedAt: typeof auth.approvedAt === 'string' ? auth.approvedAt.slice(0, 40) : '',
+      retentionDays: Number.isInteger(auth.retentionDays) ? auth.retentionDays : null,
+    };
+  }
+
+  return {
+    version: CONNECTOR_CONFIG_VERSION,
+    pharmacyId,
+    pharmacyName,
+    dataDir: resolvedData,
+    databaseFile,
+    backupDir: resolvedBackup,
+    stagingDir: resolvedStaging,
+    publicOrigin,
+    port,
+    host: '127.0.0.1',
+    sessionKey,
+    backupKey,
+    staffAccountsFile,
+    profile,
+    relay,
+    analyticsAuthorization,
+    // Honest capability states: the reference connector does not implement these transports.
+    transports: {
+      local: true,
+      relay: relay ? 'outbound-long-poll' : 'not-configured',
+      sftp: 'not-configured', ssh: 'not-configured', cloudApi: 'not-configured',
+    },
+  };
+}
+
+export function loadConnectorConfig(file, options) {
+  const raw = JSON.parse(fs.readFileSync(requireAbsolute(file, 'config-file'), 'utf8'));
+  return validateConnectorConfig(raw, options);
+}

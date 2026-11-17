@@ -69,7 +69,7 @@ async function pageAt(width, height, route, { javaScriptEnabled = true } = {}) {
 }
 
 for (const width of [1440, 390, 320]) {
-  for (const route of ['/', '/patient.html', '/professionnel.html', '/agent.html', '/comment.html', '/writer', '/patient-demo.html']) {
+  for (const route of ['/', '/patient.html', '/professionnel.html', '/agent.html', '/documents.html', '/writer', '/patient-demo.html']) {
     const { context, page, errors, requests } = await pageAt(width, 900, route);
     const metrics = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - innerWidth, h1: document.querySelectorAll('h1').length, skip: Boolean(document.querySelector('a.skip')), storage: localStorage.length + sessionStorage.length }));
     check(`${route} ${width}px no horizontal overflow`, metrics.overflow <= 1, String(metrics.overflow));
@@ -97,19 +97,19 @@ for (const width of [1440, 390, 320]) {
     choices: [...document.querySelectorAll('nav.entrances a')].map((a) => a.getAttribute('href')),
     inventory: document.querySelectorAll('.inventory, #count-documents, #status-message').length,
   }));
-  check('landing header nav reaches the three pages and /comment.html',
-    ['/patient.html', '/professionnel.html', '/agent.html', '/comment.html'].every((href) => landing.nav.includes(href)), landing.nav.join(','));
+  check('landing header nav reaches the three pages and /documents.html',
+    ['/patient.html', '/professionnel.html', '/agent.html', '/documents.html'].every((href) => landing.nav.includes(href)), landing.nav.join(','));
   check('landing has exactly three audience choices', landing.choices.join(',') === '/patient.html,/professionnel.html,/agent.html', landing.choices.join(','));
   check('landing shows no status inventory', landing.inventory === 0, String(landing.inventory));
   await context.close();
   for (const route of ['/patient.html', '/professionnel.html', '/agent.html']) {
     const { context: pageContext, page: audiencePage } = await pageAt(1440, 900, route);
     const nav = await audiencePage.evaluate(() => [...document.querySelectorAll('header nav a')].map((a) => a.getAttribute('href')));
-    check(`${route} header nav reaches the three pages and /comment.html`,
-      ['/patient.html', '/professionnel.html', '/agent.html', '/comment.html'].every((href) => nav.includes(href)), nav.join(','));
+    check(`${route} header nav reaches the three pages and /documents.html`,
+      ['/patient.html', '/professionnel.html', '/agent.html', '/documents.html'].every((href) => nav.includes(href)), nav.join(','));
     if (route === '/patient.html') {
-      check('patient primary call to action opens the consultation module', await audiencePage.locator('main a.button').getAttribute('href') === '/consultation/');
-      check('patient page offers a language switch', await audiencePage.locator('.lang-switch a').count() === 8);
+      check('patient primary call to action opens the accountless intake', await audiencePage.locator('main a.button').getAttribute('href') === '/intake.html');
+      check('patient page does not repeat dead language links', await audiencePage.locator('.lang-switch a').count() === 0);
       const text = await audiencePage.locator('body').textContent();
       check('patient page never says conseil', !/conseil/i.test(text), (text.match(/.{0,40}conseil.{0,40}/i) || [''])[0]);
     }
@@ -253,7 +253,7 @@ statusMode = 'ok';
 
 // No-JS explanation remains readable.
 {
-  const { context, page } = await pageAt(390, 900, '/comment.html', { javaScriptEnabled: false });
+  const { context, page } = await pageAt(390, 900, '/documents.html', { javaScriptEnabled: false });
   check('comment page readable without JavaScript', (await page.locator('body').textContent()).includes('Confidentialité et droits'));
   await context.close();
 }

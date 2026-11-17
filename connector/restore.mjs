@@ -1,0 +1,131 @@
+// Restore one pharmacy's connector from an encrypted snapshot. The navigation is deliberately
+// file-based and operator-run: no browser path, no arbitrary file API, no unauthenticated route. The
+// candidate database is decrypted into a private temporary file and verified (SQLite integrity,
+// schema, tenant) before the live database is touched; the original is moved aside, never deleted.
+// Transport identity is intentionally not restored: the operator re-enrolls, so a revoked credential
+// is never reused.
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { randomBytes } from 'node:crypto';
+import { decryptSnapshot } from './snapshot.mjs';
+import { loadConnectorConfig } from './config.mjs';
+import { loadRelayCredentials } from './enrollment.mjs';
+
+const REQUIRED_TABLES = ['patient_accounts', 'consultations', 'calendar_blocks', 'pharmacies'];
+
+function stamp() {
+  return new Date().toISOString().replace(/[:.]/g, '-');
+}
+
+function verifyDatabase(file, pharmacyId) {
+  const db = new DatabaseSync(file);
+  try {
+    db.exec('PRAGMA busy_timeout = 5000');
+    const integrity = db.prepare('PRAGMA integrity_check').get();
+    if (String(Object.values(integrity)[0] ?? '') !== 'ok') throw new Error('restore-integrity-failed');
+    const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name));
+    for (const table of REQUIRED_TABLES) {
+      if (!tables.has(table)) throw new Error('restore-schema-incompatible');
+    }
+    const pharmacy = db.prepare('SELECT id FROM pharmacies WHERE id = ?').get(pharmacyId);
+    if (!pharmacy) throw new Error('restore-pharmacy-mismatch');
+    const foreign = db.prepare('SELECT COUNT(*) AS count FROM consultations WHERE pharmacy_id IS NOT NULL AND pharmacy_id != ?')
+      .get(pharmacyId);
+    if (Number(foreign.count) > 0) throw new Error('restore-tenant-mix');
+    return { integrity: 'ok', tables: tables.size };
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Restore the clinical database from one encrypted snapshot.
+ * `confirm` must be exactly true; `isRunning` may be supplied to refuse a live restore.
+ */
+export function restoreDatabase({
+  snapshot, key, pharmacyId, databaseFile, confirm = false, isRunning = () => false, now = () => new Date(),
+}) {
+  if (confirm !== true) throw new Error('restore-unconfirmed');
+  if (isRunning()) throw new Error('restore-connector-running');
+  if (typeof databaseFile !== 'string' || !path.isAbsolute(databaseFile)) throw new Error('restore-target-invalid');
+  const targetDir = path.dirname(databaseFile);
+  const bytes = decryptSnapshot(key, pharmacyId, snapshot);
+  const temporary = path.join(targetDir, `.restore-${process.pid}-${randomBytes(6).toString('hex')}.sqlite`);
+  fs.mkdirSync(targetDir, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(temporary, bytes, { mode: 0o600 });
+  try {
+    verifyDatabase(temporary, pharmacyId);
+  } catch (error) {
+    try { fs.unlinkSync(temporary); } catch { /* already gone */ }
+    throw error;
+  }
+
+  const at = stamp();
+  const aside = `${databaseFile}.pre-restore-${at}`;
+  let moved = false;
+  try {
+    for (const suffix of ['', '-wal', '-shm']) {
+      const source = `${databaseFile}${suffix}`;
+      if (fs.existsSync(source)) {
+        fs.renameSync(source, `${aside}${suffix}`);
+        if (suffix === '') moved = true;
+      }
+    }
+    fs.renameSync(temporary, databaseFile);
+    fs.chmodSync(databaseFile, 0o600);
+    return {
+      ok: true,
+      verified: { integrity: 'ok', bytes: bytes.length },
+      originalPreservedAs: moved ? aside : null,
+      restoredAt: now().toISOString(),
+    };
+  } catch (error) {
+    // Put the original back rather than leaving a half-restored connector.
+    try { if (moved && !fs.existsSync(databaseFile)) fs.renameSync(aside, databaseFile); } catch { /* reported below */ }
+    try { if (fs.existsSync(temporary)) fs.unlinkSync(temporary); } catch { /* best effort */ }
+    throw error;
+  }
+}
+
+/**
+ * Validate a backed-up connector configuration for the same pharmacy and return it. The caller writes
+ * it back; nothing here copies an arbitrary file supplied through a browser.
+ */
+export function validateRestoredConfig(configFile, { pharmacyId, allowLocalOrigin = false } = {}) {
+  const config = loadConnectorConfig(configFile, { allowLocalOrigin });
+  if (config.pharmacyId !== pharmacyId) throw new Error('restore-pharmacy-mismatch');
+  return config;
+}
+
+/**
+ * After a restore the transport credential is treated as burnt: the enrollment and identity files are
+ * moved aside so the connector cannot reconnect with an old (possibly revoked) credential until the
+ * operator enrolls again. The returned paths are for the operator's records, not secrets.
+ */
+export function retireTransportIdentity({ config }) {
+  if (!config?.relay) return { retired: [] };
+  const at = stamp();
+  const retired = [];
+  for (const file of [config.relay.enrollmentFile, config.relay.identityFile]) {
+    if (!fs.existsSync(file)) continue;
+    const target = `${file}.revoked-${at}`;
+    fs.renameSync(file, target);
+    try { fs.chmodSync(target, 0o600); } catch { /* best effort */ }
+    retired.push(path.basename(target));
+  }
+  return { retired };
+}
+
+/** Read the connector's stored credential without printing it, for a bounded status report. */
+export function inspectRestoredCredential(config) {
+  if (!config?.relay) return { relay: 'not-configured' };
+  try {
+    const credentials = loadRelayCredentials(config.relay.enrollmentFile, {
+      pharmacyId: config.pharmacyId, relayOrigin: config.relay.origin,
+    });
+    return { relay: 'enrolled', connectorId: credentials.connectorId.slice(0, 8), secret: 'redacted' };
+  } catch {
+    return { relay: 'not-enrolled' };
+  }
+}

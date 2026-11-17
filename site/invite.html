@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Formulaire — AI PharmAgent</title>
+  <link rel="stylesheet" href="/relay/v1/central/consultation.css">
+</head>
+<body class="invite">
+  <a class="skip" href="#main" id="skip-link">Aller au contenu</a>
+  <header class="page-head">
+    <div>
+      <p class="eyebrow" id="invite-eyebrow">AI PharmAgent</p>
+      <h1 id="page-title">Formulaire</h1>
+    </div>
+    <div class="row">
+      <label for="language" id="language-label">Langue</label>
+      <select id="language"></select>
+    </div>
+  </header>
+  <p class="banner" id="banner" role="note"></p>
+  <main id="main">
+    <section class="panel" id="status-panel" aria-labelledby="status-title">
+      <h2 id="status-title" tabindex="-1">Ouverture du formulaire</h2>
+      <p class="muted" id="status-note" role="status" aria-live="polite"></p>
+      <div class="row"><button type="button" class="secondary hidden" id="retry">Réessayer</button></div>
+    </section>
+
+    <section class="panel hidden" id="form-panel" aria-labelledby="form-title">
+      <p class="eyebrow" id="form-eyebrow"></p>
+      <h2 id="form-title" tabindex="-1"></h2>
+      <p class="muted small" id="form-note"></p>
+      <p class="muted small" id="form-pharmacy"></p>
+      <ol class="progress" id="progress"></ol>
+      <h3 id="stage-title" tabindex="-1"></h3>
+      <form id="invite-form" novalidate>
+        <section class="panel hidden" id="conflict-panel" aria-labelledby="conflict-title">
+          <h3 id="conflict-title" tabindex="-1"></h3>
+          <p class="muted small" id="conflict-note"></p>
+          <div class="row">
+            <button type="button" class="secondary" id="conflict-reload"></button>
+            <button type="button" id="conflict-reapply"></button>
+          </div>
+        </section>
+        <div id="stage-fields"></div>
+        <div id="stage-review" class="hidden">
+          <p class="muted small" id="review-note"></p>
+          <dl class="summary-list" id="review-list"></dl>
+          <div class="field">
+            <label for="final-comment" id="final-comment-label"></label>
+            <textarea id="final-comment" maxlength="1000" aria-describedby="final-comment-note"></textarea>
+            <p class="muted small" id="final-comment-note"></p>
+          </div>
+        </div>
+        <p class="status" id="message" role="alert" aria-live="assertive"></p>
+        <div class="row stage-actions">
+          <button type="button" class="secondary hidden" id="back"></button>
+          <button type="button" class="secondary" id="save"></button>
+          <button type="button" id="next"></button>
+          <button type="button" class="hidden" id="submit"></button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel hidden" id="done-panel" aria-labelledby="done-title">
+      <h2 id="done-title" tabindex="-1"></h2>
+      <p class="muted" id="done-note"></p>
+    </section>
+  </main>
+  <script type="module" src="/invite-central.js"></script>
+</body>
+</html>

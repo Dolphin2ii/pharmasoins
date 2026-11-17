@@ -18,6 +18,11 @@ Environment="AIPHARM_COLLECTE_PHARMACY_NAME=Pharmacie de test — données ficti
 Environment=AIPHARM_COLLECTE_STAFF_USER=owner
 Environment=AIPHARM_COLLECTE_ORIGIN=https://aipharmagent.com
 Environment=AIPHARM_COLLECTE_BASE_URL=https://aipharmagent.com/collecte/p
+# Imported Réclamacie staff accounts (identifier + one-way hash only): 0640 root:aipharmagent-collecte.
+Environment=AIPHARM_CONSULTATION_STAFF_FILE=/var/lib/aipharmagent-collecte/staff-accounts.json
+# Encrypted local backups of the pharmacy's own cases. The key stays in the env file above, never
+# in the backup directory, the database or the download.
+Environment=AIPHARM_CONSULTATION_BACKUP_DIR=/var/lib/aipharmagent-collecte/backups
 # The reverse proxy overwrites X-Real-IP; only these peers may supply it.
 Environment=AIPHARM_TRUSTED_PROXIES=127.0.0.1,::1,::ffff:127.0.0.1,172.18.0.1,172.18.0.2,::ffff:172.18.0.1,::ffff:172.18.0.2
 ExecStart=/usr/bin/node /opt/aipharmagent-collecte/clinical/collecte-server.mjs

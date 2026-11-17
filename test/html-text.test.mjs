@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { htmlText } from '../scripts/html-text.mjs';
+import { htmlText, linkTextChars } from '../scripts/html-text.mjs';
 import { draft } from '../scripts/intake.mjs';
 import { INTAKE_PHI } from '../scripts/curate.mjs';
 
@@ -42,4 +42,43 @@ test('HTML entities decode once after stripping, without reparsing quoted fake t
   assert.equal(htmlText('&amp;lt;script&amp;gt;'), '&lt;script&gt;');
   assert.equal(htmlText('&nbsp;&ensp;&emsp;&thinsp;&Tab;&NewLine;&colon;&num;&sol;&rsquo;&ndash;'), '\u00a0\u2002\u2003\u2009\t\n:#/\u2019\u2013');
   assert.equal(htmlText('&#65; &#x1F9EA; &#0; &#xD800; &#1114112; &unknown; &constructor;'), 'A 🧪 � � � &unknown; &constructor;');
+});
+
+test('headings, paragraphs, list items and table cells keep their boundaries', () => {
+  const text = htmlText('<h2>Section</h2><p>Premier paragraphe.</p><ul><li>Item un</li><li>Item deux</li></ul><table><tr><th>Critère</th><th>Valeur</th></tr><tr><td>Clairance</td><td>30 mL/min</td></tr></table>');
+  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean);
+  assert.deepEqual(lines, ['Section', 'Premier paragraphe.', 'Item un', 'Item deux', 'Critère\tValeur', 'Clairance\t30 mL/min']);
+  // Deterministic: identical bytes render identically, and comparison operators stay literal text.
+  assert.equal(htmlText('<p>dose < 5 mg</p>'), htmlText('<p>dose < 5 mg</p>'));
+  assert.match(htmlText('<p>dose < 5 mg et titre > 2</p>'), /dose < 5 mg et titre > 2/);
+});
+
+test('quoted attribute values never leak into evidence text', () => {
+  // `[^>]*` attribute skipping used to cut `<p title="dose > 5">` at the attribute `>` and leave
+  // `5">` as if it were source prose, so a passage could quote markup debris.
+  assert.equal(htmlText('<p title="dose > 5">Ne pas administrer.</p>').trim(), 'Ne pas administrer.');
+  assert.equal(htmlText('<div class="a > b" data-x=\'c > d\'>Texte</div>').trim(), 'Texte');
+  assert.equal(htmlText('<a title="x > y" href="/z">Lien</a>').trim(), 'Lien');
+  assert.doesNotMatch(htmlText('<p title="dose > 5">Ne pas administrer.</p>'), /5">/);
+  assert.equal(linkTextChars('<a title="a > b" href="/x">Lien</a>'), 4);
+});
+
+test('elements marked hidden are not evidence, including nested same-name elements', () => {
+  assert.equal(htmlText('<div hidden>Ancienne règle : administrer.</div><p>Règle actuelle : ne pas administrer.</p>').trim(), 'Règle actuelle : ne pas administrer.');
+  assert.equal(htmlText('<div hidden><div>obsolète</div>encore obsolète</div><p>Visible.</p>').trim(), 'Visible.');
+  assert.equal(htmlText('<p hidden="">Caché</p><p>Visible</p>').trim(), 'Visible');
+  assert.equal(htmlText('<div hidden>unclosed hidden text').trim(), '');
+  // Void and self-closing elements have no content, so nothing after them is removed.
+  assert.equal(htmlText('<img hidden src="/x">Visible texte.').trim(), 'Visible texte.');
+  assert.equal(htmlText('<input hidden/><br hidden>Visible texte.').trim(), 'Visible texte.');
+  // A `hidden` word in ordinary prose or a class name is not the attribute.
+  assert.equal(htmlText('<p>Le champ hidden est visible.</p>').trim(), 'Le champ hidden est visible.');
+  assert.equal(htmlText('<p class="hidden-note">Visible</p>').trim(), 'Visible');
+});
+
+test('link density measures catalogue text, not prose', () => {
+  const catalogue = '<nav><a href="/a">Accueil</a><a href="/b">Documentation</a><a href="/c">Formation</a></nav>';
+  assert.ok(linkTextChars(catalogue) > 20);
+  assert.equal(linkTextChars('<p>Aucun lien dans ce paragraphe.</p>'), 0);
+  assert.equal(linkTextChars('<a href="/x">Lien</a><p>Texte</p>'), 4);
 });

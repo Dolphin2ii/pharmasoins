@@ -509,7 +509,7 @@ Cloudflare tunnel, so HSTS is omitted site-wide (pre-existing, not introduced he
 location emits a duplicate `Cache-Control`/`Referrer-Policy` because the app also sets them; the bare
 `/collecte` 308 resolves through the origin scheme to `http://`, which the edge upgrades.
 
-## Deployment record — 2026-11-15 (consultation slice, in-place extension)
+## Deployment record — 2026-11-15 (consultation slice, in-place extension; **superseded by the deployed 2026-11-16 auth/settings/backup record in consultation.md**)
 
 Extended the existing deployment **in place** (same unit, same service user, same env, same SQLite
 file, same deployment id). Local commit `4bb38b961962035486c9bdc4c8a4d35c30e19d49`, approved and
@@ -675,6 +675,121 @@ Recorded honestly: the read-only `node:sqlite` probe of the *backup copy* rewrot
 (`f1c1d714b195aa1795c50ed2db1795613d868a07340cbf0b1a563384fdfebdcf`) and
 `collecte-test.sqlite-wal` (`edfaf216b7937180fd49650f94abc819acb891c86295ee16a9f875fe4a7cfff4`) still
 match the pre-probe ledger; `SHA256SUMS` was regenerated for the current backup contents.
+
+## Deployment record — 2026-11-15 (callback calendar P4, in-place extension)
+
+Extended the existing deployment **in place** (same unit, same service user/UID/GID 995/982, same env,
+same SQLite file, same deployment id). Source: local commit `44869cd` (P4 plus the F1–F5 review fixes),
+HEAD at deploy `8eb3101`; both approved and reviewed, **not pushed**. Only nine runtime files were
+replaced — no new file, no unit/env/secret change, no nginx or webroot change. **The module remains
+synthetic-only and the assistant remains unconfigured** (`assistant:"unconfigured"`, no provider key, no
+outbound request). No MCP, curator, ingest, check, timer or Réclamacie component was touched.
+
+| Item | Value |
+| --- | --- |
+| Deployment id (reused, same three markers) | `ecf043e8-5400-4481-986f-399eb3298e77` |
+| Backup dir (mode 700) | `/root/.config/aipharmagent/collecte-20261116T013052Z` |
+| Backup contents | `deployment-id`, `6.conf.original` (byte-identical `cp -a`; still `06818b39…`), `6.conf.before` (`0934515…`, live pre-change), `6.conf.deployed` (`0934515…`, live post-change), `runtime-before/` (`cp -a` of `/opt/aipharmagent-collecte`), `collecte-test.sqlite` + `-wal` + `-shm`, `manifest.json` (0600), `rollback-dry-run.json` (0600), `SHA256SUMS` (0600, 3695 entries) |
+| Runtime | `/opt/aipharmagent-collecte`, `root:root`, files 644, dirs 755, still symlink-free (`find -type l` empty), `node_modules` untouched |
+| Manifest | regenerated with the documented generator (step 7 verbatim), same deployment id; **3685 runtime files, unchanged** (nine replacements, no additions) |
+| Unit / env hashes | `unitSha256 0c8bc81e49773eba866bd1f0d5103bfaa9cf17c8049d9be68e4a691f33b3d9b5`, `envSha256 c7f4b496f7096c9cd046155c4d6ff236abb0cad597a542c2b68fc8149692b65b` (unchanged) |
+| nginx | not touched: live `proxy_host/6.conf` still `0934515972b4ae3b368e84f8be7b38bbc69c07d291745254fabc581c25a7cfe4`; no `nginx -t`, no reload |
+| Webroot | not touched this round |
+
+Installed runtime files (verified `sha256sum` equal to the repo files after `install -m644 -o root -g root`;
+nothing else copied):
+
+```
+30da1097a59888ed4a1f0fdc24fc68d48986ecfac9523aada5d9636d53888ff6  clinical/consultation/store.mjs
+93152a0c8899d9cf4fcc23fd4eb3995edd134bfe1db169aeb73e3350396dbde4  clinical/consultation/service.mjs
+ef25b14874dbc80d498c4d28e9ee61d0683b16302f178ed540cb7ec4cb4c8889  clinical/consultation/http.mjs
+aa316fe26006e87bb9b4dc4c67fc3ef1b0ea7c09010227932501a295094f99d3  clinical/consultation/i18n.mjs
+2b251bcb5f53dd9421f9455ba0bfd692bd5f9b0391b452466041e8b7d92219fa  clinical/public/consultation/consultation.css
+ee82c43df37c6df16ad05f329c8f0128863e358946b4a9ead780e1f394a51049  clinical/public/consultation/patient.html
+7f08b28c3bbb9a7a0fd07dc0082d5ba10922ba838866778873423078530c0a74  clinical/public/consultation/patient.js
+fa13e96fb0a891b4cd70ba133ea02fd19fd3df6fb78b8ddfa6a600ea7c09e1b2  clinical/public/consultation/staff.html
+fccfda867bea89e6a8c67a4bc4cfa0846b5876c3cda45a9c7cab342085fec24f  clinical/public/consultation/staff.js
+```
+
+### Migration and restart
+
+`user_version` **4 → 5** (the service migrated on boot; no hand-written DB write; every observation below
+was made on a scratch copy, never against the live file). All 18 pre-existing tables still exist and every
+row count is unchanged — all `0` except `pharmacies` `3 → 3` — and `calendar_blocks` was added at `0` rows.
+Indexes added: `calendar_blocks_slot`, `calendar_blocks_booking`, `calendar_blocks_grid`. No index dropped.
+
+Restart: `MainPID` `885154` → `1021006`, `active`/`running`, `NRestarts=0`, `ExecMainStatus=0`. Journal for
+the restart window holds only the stop/start lines, the known `node:sqlite` ExperimentalWarning and the
+normal start line (`aipharmagent collecte test service 172.18.0.1:27134 pharmacy
+pharmacie-test-synthetique`) — no error. Listener re-bound on `172.18.0.1:27134`. Nothing else restarted:
+`aipharmagent-mcp` `MainPID` `996444` unchanged, the three `aipharmagent-*` timers unchanged (32 timer
+lines before and after), `/mcp` still `401` with the identical body.
+
+### Smoke
+
+Loopback `http://172.18.0.1:27134`:
+
+| URL | Status | Body |
+| --- | --- | --- |
+| `/consultation/` | 200 | patient page, calendar panel present |
+| `/consultation/api/status` | 200 | `"assistant":"unconfigured"` |
+| `/collecte/` | 200 | — |
+| `/collecte/api/status` | 200 | no `assistant` key |
+| `/consultation/api/calendar/patient/blocks?consultationId=x` (unauth) | 401 | `{"ok":false,"code":"unauthenticated"}` |
+| `/consultation/api/calendar/staff/blocks` (unauth) | 401 | `{"ok":false,"code":"unauthenticated"}` |
+| `/consultation/api/calendar/patient/notifications` (unauth) | 401 | `{"ok":false,"code":"unauthenticated"}` |
+
+HTTPS (`https://aipharmagent.com`), status and body sha256:
+
+| URL | Status | Body sha256 |
+| --- | --- | --- |
+| `/consultation/`, `/consultation/patient` | 200 | `ee82c43df37c6df16ad05f329c8f0128863e358946b4a9ead780e1f394a51049` |
+| `/consultation/staff` | 200 | `fa13e96fb0a891b4cd70ba133ea02fd19fd3df6fb78b8ddfa6a600ea7c09e1b2` |
+| `/consultation/assets/consultation.css` | 200 | `2b251bcb5f53dd9421f9455ba0bfd692bd5f9b0391b452466041e8b7d92219fa` |
+| `/consultation/assets/patient.js` | 200 | `7f08b28c3bbb9a7a0fd07dc0082d5ba10922ba838866778873423078530c0a74` |
+| `/consultation/assets/staff.js` | 200 | `fccfda867bea89e6a8c67a4bc4cfa0846b5876c3cda45a9c7cab342085fec24f` |
+| `/consultation/api/status` | 200 | `0e2f963a311cc4b4931ac933e4dc2e80eb45afb470c82ac2a9ca4275c1b1c93f` (`"assistant":"unconfigured"`) |
+| `/consultation/api/calendar/patient/blocks?consultationId=x` (unauth) | 401 | `32b1e7505f3802c46e7c69ad273383e5e3632d79c4fb4d8030d7cb6495832f22` |
+| `/consultation/api/calendar/staff/blocks` (unauth) | 401 | same codes-only body |
+| `/consultation/api/calendar/patient/notifications` (unauth) | 401 | same codes-only body |
+| `/` | 200 | `b95e7ca571c80e03b0a5bc1b3678eda2a276ef6c9a0919c21e490bd7f1a267e4` |
+| `/patient` | 200 | `1377d3a5ba6943d5c04c6c4bcb10da817141e8373c697cea8870a743a3fb69d2` |
+| `/collecte/` | 200 | `29cbbd53d8c643de44ca04f30c0c8207fd4571d6be74d932bd6990f9969c01d2` |
+| `/collecte/api/status` | 200 | `dfa98bf60bc08b7cba6e0ba86237ee87bb9d1e76b63d9c31be7a3777c63c1d11` (no `assistant`) |
+| `/mcp` (no token) | 401 | `a413afde16a65f32c7fd9cfd91d62db9b1590ef5abc8a6c2c857870000f4bba4` (identical before/after) |
+
+The served `patient.js` contains the `/api/calendar/patient/blocks`, `/api/calendar/patient/notifications`
+calls, `Notification.requestPermission()` and `new Notification(...)`; `staff.js` contains the
+`/api/calendar/staff/blocks` grid calls. The `/consultation/` pages now serve the calendar.
+
+### Rollback dry run
+
+`node deploy/collecte-rollback.mjs --deployment-id ecf043e8-… --backup-dir <new dir>` exits **0** with
+empty stderr and prints a full plan (verbatim copy in `<backup>/rollback-dry-run.json`):
+
+```json
+{
+  "deploymentId": "ecf043e8-5400-4481-986f-399eb3298e77",
+  "service": "aipharmagent-collecte.service",
+  "restoreNginx": {
+    "from": "/root/.config/aipharmagent/collecte-20261116T013052Z/6.conf.original",
+    "to": "/root/npm/data/nginx/proxy_host/6.conf",
+    "deployedCopy": "/root/.config/aipharmagent/collecte-20261116T013052Z/6.conf.deployed"
+  },
+  "removeFiles": [ … 3689 entries: unit, env, 2 markers, 3685 runtime files … ],
+  "removeDirs": [ … 568 entries, deepest first … ],
+  "preserve": [ "/var/lib/aipharmagent-collecte" ]
+}
+```
+
+Nothing was rolled back. The previous backup dir `/root/.config/aipharmagent/collecte-20261116T004537Z`
+was left untouched.
+
+Recorded honestly: reading the pre/post DB state used scratch copies under `/tmp/opencode`, so neither the
+live file nor the backup copy was opened by the probe. The live `collecte-test.sqlite` hash therefore
+changed only through the service's own migration and WAL checkpoint during restart (main file
+`ec95127c…` → `c540e3b7…`, `-wal`/`-shm` rewritten) — expected, not an outside write. Container/common
+nits from the previous records are unchanged.
 
 ## Not established
 

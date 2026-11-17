@@ -40,6 +40,32 @@ function privacyText(value) {
 // A single heuristic matcher is shared by intake, proposal extraction and promotion.
 export const INTAKE_PHI = { test(value) { const text = privacyText(value); return identifiers.test(text) || patientName.test(text); } };
 const PHI = INTAKE_PHI;
+// Structured scan for the one screening decision that needs match identity: a hash-bound
+// layout-column geometry record. It returns offsets and SHA-256 fingerprints, never matched text.
+// Geometry is evidence only; it never authorizes a screening exception.
+export function phiScan(value) {
+  const text = privacyText(value);
+  const matches = [...text.matchAll(new RegExp(PATIENT_NAME, "g"))];
+  // privacyText normalizes newline, CR and tab to spaces for matching, so the separator must be
+  // classified from the original characters. Raw and normalized scans are aligned by count and
+  // matched text; any drift is treated as non-pad rather than guessed.
+  const raw = [...String(value).matchAll(new RegExp(PATIENT_NAME, "g"))];
+  const aligned = raw.length === matches.length;
+  const names = matches.map((match, index) => {
+    const rawSeparator = aligned && privacyText(raw[index][0]) === match[0]
+      ? raw[index][0].match(/\s+/)?.[0] || ""
+      : "";
+    return {
+      start: match.index,
+      length: match[0].length,
+      // A layout column pad is 2+ literal same-line spaces. A newline, CRLF or tab separates
+      // lines/fields and must never be treated as a column pad.
+      separatorIsPad: /^ {2,}$/.test(rawSeparator),
+      fingerprint: createHash("sha256").update(match[0]).digest("hex"),
+    };
+  });
+  return { textSha256: createHash("sha256").update(text).digest("hex"), identifiers: [...text.matchAll(new RegExp(PATIENT_IDENTIFIERS.join("|"), "gi"))].length, names };
+}
 
 export function validDate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return false;
