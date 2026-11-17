@@ -1,6 +1,65 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-16 (live synthetic relay + connector deployment and commit authorization). This is a curated development handoff, not clinical evidence, a conversation archive or a certification. Canonical feature inventory: [features.md](features.md).
+Last updated: 2026-11-17 (website/UX refresh, directory intake, staff language and live performance). This is a curated development handoff, not clinical evidence, a conversation archive or a certification. Canonical feature inventory: [features.md](features.md).
+
+## Website/UX refresh, directory intake, staff language and live performance — 2026-11-17 (DEPLOYED, synthetic only)
+
+- **Authority.** Owner authorized the website/clinical UX refresh, commit/push to the private project
+  repository, and pharmacy-only deployment for synthetic testing. No DKG integration, real pharmacy
+  activation, real patient data, other-project change or security-gate bypass. The consolidated plan and
+  delivery record is `.opencode/plans/ai-pharmagent-master-plan.md`.
+- **Implemented source changes.** Public pages now carry a home path, the professional CTA opens
+  `/staff.html` while `/consultation/staff` remains operational, and the obsolete public writer page/JS is
+  deleted (the private `writer.mjs`/curator/publisher backend is untouched). The professional page no longer
+  has static “Groupes de travail” or Réclamacie branding; references now describe the current evidence/MCP
+  reality. Public patient copy lists the honest hosted identity (“Environnement de présentation AI
+  PharmAgent”), not a real pharmacy adoption. One concise notice remains at intake entry only.
+- **Patient flow.** `/relay/v1/directory` returns only active + verified + key-published pharmacies and
+  accepts a name/city/phone search; the page no longer requires a memorised phone. A prior-file gate
+  (`yes`/`no`/`unsure`) runs before the questionnaire, recommends the usual pharmacy on `no`, requires an
+  explicit second continue, and stores the answer in the private intake layer as `priorFile` (a
+  patient-authored claim, not proof of a chart). The questionnaire is a five-stage form with progress,
+  back/next, review, unchanged question ids and eight patient locales.
+- **Tracking.** Verbose read-only/notification paragraphs are gone. The page shows a three-step timeline
+  from the actual status, a separate cancellation/unreachable alert, the callback window, a `tel:`
+  pharmacy action, minimal `.ics`/Google Calendar export, one foreground-only notification block, the
+  existing safety text, and retention as secondary text. The URL fragment is still stripped; the active
+  tracking capability is kept in session storage so reload works. The relay now long-polls
+  `/responses/:requestId` for up to 15 s and answers immediately when the connector ciphertext lands; the
+  browser no longer polls every few hundred milliseconds.
+- **Staff.** Central and local staff shells now carry a home link. The authenticated Resources group and
+  its Réclamacie/OPQ/INESS links are removed. Staff language is fr/en only, defaults to French, lives in
+  Settings, is stored under a staff-only key and persists across reload; patient locales stay separate.
+  The dashboard gained the missing UI to assign an initial 30-minute callback window to a submitted case
+  (the backend `/book` route already existed). Central login now distinguishes expired connector
+  verification and rate limiting from wrong credentials. The hosted demo account was reproduced live; no
+  imported real-user account was reset.
+- **Deployment.** Webroot allowlist copied and byte-matched; `/writer` and `/writer-api/` removed from the
+  Nginx host and now 404; `/llms.txt` is served as `text/plain; charset=utf-8` with no replacement or
+  mojibake bytes. Relay, connector and collecte code/assets copied to their read-only `/opt` trees, then
+  the three pharmacy-only services were restarted. Backups: `/root/.config/aipharmagent/ux-20261117T033538Z`
+  (webroot, Nginx host, relay/connector configs, pre-change `/opt` tarball).
+- **Tests actually run.** `npm test` **796/796**, `npm run check` exit 0, `git diff --check` clean;
+  `node test/browser-check.mjs` **131 checks, 0 failed**; `node test/relay-intake-browser.mjs` **92 checks,
+  0 failed**; `node test/consultation-browser.mjs` **378 checks, 0 failed**. New `test/public-ux.test.mjs`
+  covers home/retired writer, staff fr/en + settings placement, directory-list eligibility, prior-file and
+  staged intake, tracking timeline and UTF-8 `llms.txt`. `test/intake-service.test.mjs` covers the bounded
+  `priorFile` private evidence value.
+- **Live Playwright checks.** **62 checks, 0 failed** at `https://aipharmagent.com`: public navigation and
+  honest copy, UTF-8 `llms.txt`, directory selection without a phone, prior-file gate, five-stage form,
+  save and submit, tracking timeline/reload/phone action, `demo.staff` key gate + login, staff fr/en
+  preference, correct queue/case, 30-minute window creation and initial callback booking, tracking
+  scheduled step + calendar export, QR new-Rx form, logout, legacy local staff route, and 404 for retired
+  writer/connector routes. Measured synthetic latency before/after the long-poll change: directory list
+  ~0.1 s; verify 8.9 s → 0.8–1.3 s; submit 4.8 s → 2.8–3.3 s; first tracking status 3.5 s → 0.75–1.1 s.
+  These are single synthetic runs, not a production SLA.
+- **Still not done / gates.** The public no-code first-contact tradeoff is unresolved: a directory list,
+  rate limit or spam control does not authenticate a malicious relay, so the independent full-fingerprint
+  check remains for anonymous self-start; staff-issued key-bound invitations are the no-manual-code path.
+  Independent crypto/security review, Windows service/ACL/restore drill, production retention/self-start
+  policy, qualified review of machine-draft locales, push/email/SMS and real clinical/privacy readiness
+  remain unverified. `clinicalReady:false`, `realPatientData:false`. Git/GitHub is not a backup of private
+  material and there is no CI here.
 
 ## Live synthetic relay + hosted demo connector — 2026-11-16 (DEPLOYED, synthetic only)
 

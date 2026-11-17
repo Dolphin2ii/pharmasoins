@@ -45,6 +45,13 @@ const PUBLIC = {
   tried: 'Crème fictive pendant un jour, effet partiel.',
 };
 const LOCALES = Object.keys(CATALOG);
+const STAFF_LOCALES = ['fr', 'en'];
+async function setStaffLang(page, locale) {
+  if (!(await page.locator('#settings-dialog[open]').count())) await page.click('#settings-open');
+  await page.selectOption('#language', locale);
+  await page.waitForFunction((expected) => document.documentElement.lang === expected, locale);
+  await page.click('#settings-close');
+}
 const results = [];
 const check = (name, condition, detail = '') => {
   results.push({ name, ok: Boolean(condition), detail });
@@ -265,21 +272,9 @@ try {
   check('blocked storage raises no page error', blockedErrors.length === 0, blockedErrors.join(' | '));
   await blockedContext.close();
 
-  // The public patient page must have a secondary link with a distinct, non-sensitive sign-in intent.
+  // The public patient page no longer advertises the old account/sign-in route.
   const publicPatient = fs.readFileSync(new URL('../site/patient.html', import.meta.url), 'utf8');
-  const secondary = publicPatient.match(/<a class="text-link" href="(\/consultation\/\?[^"]*view=signin[^"]*)">/);
-  check('the public patient page carries a distinct sign-in link', Boolean(secondary), secondary?.[1] ?? '');
-  const secondaryEntry = await newPage({ width: 390, height: 820 });
-  await secondaryEntry.page.goto(`${LOCAL_ORIGIN}${secondary[1]}`);
-  await secondaryEntry.page.waitForSelector('#auth-panel:not(.hidden)');
-  check('the public sign-in link opens the account panel directly', await secondaryEntry.page.locator('#auth-panel').isVisible());
-  check('the sign-in entry focuses the email field', await secondaryEntry.page.evaluate(() => document.activeElement?.id) === 'email');
-  check('the sign-in entry stays in the default language', await secondaryEntry.page.evaluate(() => document.documentElement.lang) === 'fr');
-  await secondaryEntry.page.click('#auth-cancel');
-  await secondaryEntry.page.waitForSelector('#start-panel:not(.hidden)');
-  check('cancelling the sign-in entry returns to the normal entry', await secondaryEntry.page.locator('#start-panel').isVisible());
-  check('cancelling removes the sign-in intent from the URL', !new URL(secondaryEntry.page.url()).searchParams.has('view'));
-  await secondaryEntry.context.close();
+  check('the public patient page has no old sign-in CTA', !/view=signin|Se connecter à un ancien compte patient/.test(publicPatient));
 
   // ---- 2. guest path: reason first, review, local print, no server call ----
   const guest = await newPage({ width: 390, height: 820 });
@@ -742,12 +737,13 @@ try {
 
   // ---- 10. grouped pharmacist workspace ----
   const publicProfessional = fs.readFileSync(new URL('../site/professionnel.html', import.meta.url), 'utf8');
-  const professionalCta = publicProfessional.match(/<a class="button" href="(\/consultation\/staff)">Ouvrir l’espace pharmacien<\/a>/);
-  check('the public professional page carries the local workspace CTA', Boolean(professionalCta), professionalCta?.[1] ?? '');
+  const professionalCta = publicProfessional.match(/<a class="button" href="(\/staff\.html)">Ouvrir l’espace pharmacien<\/a>/);
+  check('the public professional page carries the centralized staff CTA', Boolean(professionalCta), professionalCta?.[1] ?? '');
+  check('the legacy local staff route stays available', /href="\/consultation\/staff"/.test(publicProfessional));
   const professionalEntry = await newPage({ width: 1440, height: 900 });
-  await professionalEntry.page.goto(`${LOCAL_ORIGIN}${professionalCta[1]}`);
+  await professionalEntry.page.goto(`${LOCAL_ORIGIN}/consultation/staff`);
   await professionalEntry.page.waitForSelector('#login-panel:not(.hidden)');
-  check('the public professional CTA opens the local staff login', await professionalEntry.page.locator('#username').isVisible());
+  check('the legacy local route still opens the local staff login', await professionalEntry.page.locator('#username').isVisible());
   check('the professional entry made no external request', professionalEntry.external.length === 0, professionalEntry.external.join(','));
   await professionalEntry.context.close();
 
@@ -765,6 +761,12 @@ try {
   await staff.page.click('#login-submit');
   await staff.page.waitForSelector('#workspace:not(.hidden)');
   check('the workspace opens on the consultation queue', await staff.page.locator('#consultations-panel').isVisible());
+  await staff.page.click('#settings-open');
+  await staff.page.waitForSelector('#settings-dialog[open]');
+  check('the pharmacist language selector is fr/en only',
+    JSON.stringify(await staff.page.locator('#language option').evaluateAll((options) => options.map((option) => option.value))) === JSON.stringify(STAFF_LOCALES));
+  check('the pharmacist language defaults to French', (await staff.page.inputValue('#language')) === 'fr');
+  await staff.page.click('#settings-close');
   // The schedule now belongs to the follow-up workflow, not to every consultation.
   check('the calendar is not stacked above the consultation queue', await staff.page.locator('#calendar-panel').isHidden());
   check('the three workflows are named in the rail',
@@ -775,10 +777,8 @@ try {
     (await staff.page.getAttribute('#nav-consultations', 'aria-pressed')) === 'true');
   await staff.page.click('#nav-followup');
   check('the follow-up workflow shows the schedule', await staff.page.locator('#calendar-panel').isVisible());
-  await staff.page.click('#nav-resources');
-  check('the resources group shows external tools', await staff.page.locator('#resources-panel').isVisible());
-  check('external tools are labelled not integrated',
-    (await staff.page.textContent('#resource-reclamacie')) === CATALOG.fr.staff.notIntegrated);
+  check('the obsolete resources group is absent from the authenticated dashboard',
+    (await staff.page.locator('#nav-resources').count()) === 0 && (await staff.page.locator('#resources-panel').count()) === 0);
   await staff.page.click('#nav-consultations');
   check('returning to consultations hides the schedule', await staff.page.locator('#calendar-panel').isHidden());
   await staff.page.waitForSelector('#queue-list li button');
@@ -851,8 +851,7 @@ try {
   // An unsent note and an unsent completion note both survive a language change and a case refresh.
   await staff.page.fill('#note-body', 'Note fictive non encore ajoutée.');
   await staff.page.fill('#complete-note', 'Note fictive non encore envoyée.');
-  await staff.page.selectOption('#language', 'en');
-  await staff.page.waitForFunction(() => document.documentElement.lang === 'en');
+  await setStaffLang(staff.page, 'en');
   check('the staff page title follows the display language',
     await staff.page.title() === CATALOG.en.staff.title, await staff.page.title());
   check('the queue labels follow the display language',
@@ -865,8 +864,7 @@ try {
     await staff.page.inputValue('#complete-note') === 'Note fictive non encore envoyée.');
   check('an unsent note body survives the language change and refresh',
     await staff.page.inputValue('#note-body') === 'Note fictive non encore ajoutée.');
-  await staff.page.selectOption('#language', 'fr');
-  await staff.page.waitForFunction(() => document.documentElement.lang === 'fr');
+  await setStaffLang(staff.page, 'fr');
   await staff.page.click('#complete-button');
   await staff.page.waitForFunction(() => /terminé/i.test(document.querySelector('#complete-message')?.textContent ?? ''));
   check('completion with the documented note succeeds', /terminé/i.test(await staff.page.textContent('#complete-message')));
@@ -930,7 +928,7 @@ try {
   await blockedStaffContext.close();
 
   // ---- 11. callback calendar, keyboard only ----
-  const blockStart = Math.ceil((Date.now() + 3_600_000) / 1_800_000) * 1_800_000 + 86_400_000;
+  const blockStart = (() => { const date = new Date(Date.now() + 86_400_000); date.setHours(10, 0, 0, 0); return date.getTime(); })();
   const localInput = (ms) => {
     const date = new Date(ms);
     const pad = (value) => String(value).padStart(2, '0');
@@ -1315,8 +1313,8 @@ try {
     await noOverflow(staff.page, 'staff suivi search 1440');
     await shot(staff.page, 'consultation-suivi-search-1440', { fullPage: false });
     // Every display language carries the same truthful contract.
-    for (const locale of LOCALES) {
-      await staff.page.selectOption('#language', locale);
+    for (const locale of STAFF_LOCALES) {
+      await setStaffLang(staff.page, locale);
       await staff.page.waitForFunction(
         (expected) => document.querySelector('#queue-search')?.getAttribute('placeholder') === expected,
         CATALOG[locale].followUp.searchHint, { timeout: 15000 });
@@ -1324,8 +1322,7 @@ try {
         (await staff.page.textContent('#queue-search-label'))
           === `${CATALOG[locale].queue.search} — ${CATALOG[locale].followUp.searchHint}`);
     }
-    await staff.page.selectOption('#language', 'fr');
-    await staff.page.waitForFunction(() => document.documentElement.lang === 'fr');
+    await setStaffLang(staff.page, 'fr');
     // Suivi hierarchy: the calendar is the main pane beside the follow-up list, not a row beneath it.
     const layout = await staff.page.evaluate(() => {
       const calendar = document.querySelector('#calendar-panel').getBoundingClientRect();

@@ -153,17 +153,46 @@ legend { font-size: 1.15rem; font-weight: 700; padding: 0; margin-bottom: 0.5rem
 }
 .consent { display: flex; gap: 0.6rem; align-items: flex-start; font-weight: 500; margin: 0.8rem 0; }
 .consent input { flex: 0 0 auto; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.home-link { color: var(--muted); text-decoration: none; font-weight: 600; }
+.home-link:hover { color: var(--accent); }
+.prior fieldset { display: grid; gap: 0.4rem; margin: 1rem 0; }
+.prior legend { font-size: 1.1rem; }
+.prior label { display: flex; gap: 0.6rem; align-items: center; font-weight: 500; padding: 0.65rem 0.8rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.progress { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; padding: 0; margin: 0 0 1rem; color: var(--muted); font-size: 0.85rem; }
+.progress li[aria-current="step"] { color: var(--accent); font-weight: 700; }
+.progress li[data-done="true"] { color: var(--ink); }
+.progress li[data-done="true"]::before { content: "✓ "; }
+.stage { border: 0; padding: 0; margin: 0; }
+.stage h2 { margin-top: 0; }
+.review { display: grid; grid-template-columns: minmax(8rem, 0.6fr) minmax(0, 1.4fr); gap: 0.45rem 1rem; margin: 0.5rem 0 1rem; }
+.review dt { color: var(--muted); font-size: 0.9rem; }
+.review dd { margin: 0; overflow-wrap: anywhere; }
+.timeline { list-style: none; counter-reset: step; padding: 0; margin: 1rem 0; display: grid; gap: 0.5rem; }
+.timeline li { position: relative; padding: 0.6rem 0.8rem 0.6rem 2.4rem; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); }
+.timeline li::before { counter-increment: step; content: counter(step); position: absolute; left: 0.7rem; top: 0.55rem; width: 1.35rem; height: 1.35rem; border-radius: 50%; display: grid; place-items: center; font-size: 0.75rem; border: 1px solid var(--line); }
+.timeline li[data-done="true"] { color: var(--ink); }
+.timeline li[data-done="true"]::before { content: "✓"; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.timeline li[aria-current="step"] { color: var(--ink); font-weight: 700; border-color: var(--accent); }
+.timeline li[aria-current="step"]::before { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.timeline li[data-upcoming="true"] { opacity: 0.75; }
+.timeline .timeline-alert { border-color: var(--danger); color: var(--danger); font-weight: 700; }
+.callback { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: 0.7rem 0.9rem; background: var(--surface); font-weight: 600; }
+.tracking-retention { font-size: 0.82rem; margin-top: 1.4rem; }
+.notify-block { margin-top: 1rem; }
+.notify-block .note { margin: 0.5rem 0 0; }
 .status { font-size: 1.25rem; font-weight: 700; }
 .pharmacy { font-weight: 600; }
 /* Fiction label for a demonstration deployment (relay config `demoNotice`). */
 .demo-notice {
-  border: 2px solid var(--danger);
-  border-radius: var(--radius);
-  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  padding: 0.7rem 0.9rem;
   margin: 0 0 1rem;
   background: var(--surface);
   color: var(--ink);
-  font-weight: 700;
+  font-size: 0.95rem;
 }
 @media (max-width: 420px) {
   .wrap { padding: 1rem 0.75rem 3rem; }

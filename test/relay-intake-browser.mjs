@@ -76,7 +76,7 @@ try {
   const pageOps = recordOperations(page);
   await page.goto(`${origin}/intake.html?lang=fr`, { waitUntil: 'networkidle' });
   eq(await page.locator('#lookup-title').textContent(), 'Demander une consultation', 'French title');
-  check(await page.locator('#phone').isVisible(), 'phone lookup is visible');
+  check(await page.locator('#search').isVisible(), 'pharmacy search is visible');
   check((await page.locator('#lang option').count()) === 8, 'eight language options');
   await noOverflow(page, 'lookup 1440');
   await page.screenshot({ path: path.join(SHOT_DIR, 'intake-lookup-1440.png'), fullPage: true });
@@ -92,15 +92,15 @@ try {
   }
   await page.selectOption('#lang', 'fr');
 
-  // Invalid phone number: no routing and no clinical claim.
-  await page.fill('#phone', 'abc');
+  // A nonmatching query returns no pharmacy and no clinical claim.
+  await page.fill('#search', 'zzz-no-such-pharmacy');
   await page.click('#lookup-submit');
   await page.waitForSelector('#lookup-error:not([hidden])');
-  check((await page.locator('#lookup-error').textContent()).length > 10, 'invalid phone is refused');
+  check((await page.locator('#lookup-error').textContent()).length > 10, 'no-match query is stated');
 
-  // Keyboard submission of the lookup form.
-  await page.fill('#phone', phone.replace(/(\d{3})(\d{3})(\d{4})/, '($1) $2-$3'));
-  await page.focus('#phone');
+  // Keyboard submission of the pharmacy search (phone is an optional filter, not a required code).
+  await page.fill('#search', phone.replace(/(\d{3})(\d{3})(\d{4})/, '($1) $2-$3'));
+  await page.focus('#search');
   await page.keyboard.press('Enter');
   await page.waitForSelector('#view-confirm:not([hidden])');
   check((await page.locator('#pharmacy-list').textContent()).includes('Pharmacie fictive du test'), 'pharmacy is confirmed');
@@ -120,19 +120,29 @@ try {
   check(!pageOps.includes('intake.verifyKey'), 'no verification payload is sent for a wrong public code');
   await page.fill('#key-code', primaryStatus.identity.keyCode);
   await page.click('#key-verify');
+  await page.waitForSelector('#view-prior:not([hidden])', { timeout: 20_000 });
+  await page.check('input[name="prior-file"][value="yes"]');
+  await page.click('#prior-continue');
   await page.waitForSelector('#view-form:not([hidden])', { timeout: 20_000 });
   check((await page.locator('#form-pharmacy').textContent()).includes('(514) 555-0100'), 'form is bound to the pharmacy');
   await noOverflow(page, 'form 1440');
 
-  // Required-field validation focuses the offending control; nothing is submitted.
-  await page.click('#submit');
-  check((await page.locator('#form-error').textContent()).length > 0, 'consent validation is stated');
+  // A staged form keeps all questions, validates the visible stage and reaches a review step.
+  await page.click('#stage-next');
+  check((await page.locator('#private-fullName-error').textContent()).length > 0, 'required identity is validated on the first stage');
   await page.fill('#private-fullName', 'Patient Fictif Navigateur');
   await page.fill('#private-phone', '5145550199');
-  await page.fill('#public-reason', 'Motif fictif de test navigateur');
-  await page.check('#consent');
   await page.click('#save');
   await page.waitForFunction(() => document.querySelector('#live').textContent.includes('Brouillon enregistré'), null, { timeout: 15_000 });
+  await page.click('#stage-next');
+  await page.fill('#public-reason', 'Motif fictif de test navigateur');
+  await page.click('#stage-next');
+  await page.click('#stage-next');
+  await page.click('#stage-next');
+  await page.waitForSelector('#stage-review:not([hidden])');
+  check((await page.locator('#review-summary').textContent()).includes('Motif fictif de test navigateur'), 'review shows the answers');
+  check((await page.locator('#form-progress li').count()) === 5, 'staged progress is shown');
+  await page.check('#consent');
 
   await page.click('#submit');
   await page.waitForSelector('#view-receipt:not([hidden])', { timeout: 20_000 });
@@ -147,11 +157,14 @@ try {
   tracking.on('pageerror', (error) => failures.push(`tracking pageerror: ${error.message}`));
   await tracking.goto(trackingHref, { waitUntil: 'domcontentloaded' });
   await tracking.waitForSelector('#view-tracking:not([hidden])');
-  await tracking.waitForFunction(() => document.querySelector('#tracking-status').textContent.trim() !== '' || !document.querySelector('#tracking-error').hidden, null, { timeout: 20_000 });
+  await tracking.waitForFunction(() => { const text = document.querySelector('#tracking-status').textContent.trim(); return (text && text !== 'Chargement…') || !document.querySelector('#tracking-error').hidden; }, null, { timeout: 20_000 });
   const statusText = (await tracking.locator('#tracking-status').textContent()).trim();
   if (!statusText) console.log('TRACK DEBUG', await tracking.locator('#tracking-error').textContent(), '|', await tracking.locator('#tracking-status').innerText());
   eq(statusText, 'Reçue par la pharmacie', 'tracking status');
   const trackingText = await tracking.locator('#view-tracking').textContent();
+  check((await tracking.locator('#tracking-timeline li').count()) >= 3, 'tracking shows a stepped timeline');
+  check(!trackingText.includes('lecture seule'), 'verbose read-only paragraph is removed');
+  check((await tracking.locator('#tracking-pharmacy a').getAttribute('href')) === 'tel:5145550100', 'tracking offers a pharmacy call action');
   check(!trackingText.includes('Patient Fictif Navigateur'), 'tracking shows no patient name');
   check(!trackingText.includes('Motif fictif'), 'tracking shows no answer');
   check(!tracking.url().includes('#t='), 'the tracking capability is stripped from the address bar');
@@ -194,6 +207,12 @@ try {
   await staffPage.click('#login-submit');
   await staffPage.waitForSelector('#workspace:not(.hidden)', { timeout: 30_000 });
   await staffPage.waitForSelector('#queue-list li', { timeout: 20_000 });
+  check((await staffPage.locator('#nav-resources').count()) === 0, 'resources group is removed from the authenticated dashboard');
+  await staffPage.click('#settings-open');
+  await staffPage.waitForSelector('#settings-dialog[open]');
+  check((await staffPage.locator('#language option').count()) === 2, 'staff language selector is fr/en only');
+  check(await staffPage.locator('#settings-language').isVisible(), 'language selector lives inside settings');
+  await staffPage.click('#settings-close');
   const queueText = await staffPage.locator('#queue-list').textContent();
   check(queueText.includes('Patient Fictif Navigateur'), 'central queue shows the patient name');
   check(queueText.includes('Motif fictif de test navigateur'), 'central queue shows the short description');
@@ -361,7 +380,7 @@ try {
   ]) {
     const { forged, forgedPage: visitor, ops } = await forgedPage(key);
     await visitor.goto(`${origin}/intake.html`, { waitUntil: 'domcontentloaded' });
-    await visitor.fill('#phone', genuine.phone);
+    await visitor.fill('#search', genuine.phone);
     await visitor.click('#lookup-submit');
     await visitor.waitForSelector('#view-confirm:not([hidden])');
     if (label === 'coherent-attacker') {

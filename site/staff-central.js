@@ -5,8 +5,9 @@
 import { actualKeyId, callRelay, normalizeKeyId } from '/relay/v1/relay-browser.js';
 import { LARGE_PAYLOAD_BYTES } from '/relay/v1/envelope.js';
 
-const LOCALES = ['fr', 'en', 'vi', 'zh-Hans', 'zh-Hant', 'es', 'el', 'it'];
+const LOCALES = ['fr', 'en'];
 const PIN_PREFIX = 'aipharmagent.staff-key.';
+const LANGUAGE_KEY = 'consultation:staff-lang';
 const PHARMACY_KEY = 'aipharmagent.staff.pharmacy';
 const TOKEN_PREFIX = 'aipharmagent.staff.token.';
 const VERIFY_PREFIX = 'aipharmagent.staff.verify.';
@@ -20,7 +21,8 @@ const COPY = {
     codeLabel: 'Code de sécurité du connecteur local', verify: 'Vérifier et continuer',
     codeNote: 'Ce code se lit dans la page d’état du connecteur de la pharmacie (identité, code de sécurité). Il n’est jamais fourni par la plateforme centrale.',
     wrongCode: 'Le code ne correspond pas à la clé publiée. Ne saisissez pas vos identifiants; vérifiez auprès du connecteur local.',
-    changed: 'La clé de la pharmacie a changé. Vérifiez le nouveau code sur le connecteur local.',
+    changed: 'La vérification a expiré ou la clé a changé. Vérifiez de nouveau le code du connecteur local.',
+    rateLimited: 'Trop de tentatives. Attendez quelques minutes avant de réessayer.',
     noMatch: 'Aucune pharmacie participante ne correspond. Vérifiez le numéro.',
     offline: 'Connexion impossible. Réessayez.', back: 'Changer de pharmacie',
   },
@@ -31,7 +33,8 @@ const COPY = {
     codeLabel: 'Local connector security code', verify: 'Verify and continue',
     codeNote: 'Read this code on the pharmacy connector status page (identity, security code). The central platform never supplies it.',
     wrongCode: 'The code does not match the published key. Do not enter your credentials; check the local connector.',
-    changed: 'The pharmacy key changed. Verify the new code on the local connector.',
+    changed: 'The verification expired or the key changed. Verify the connector code again.',
+    rateLimited: 'Too many attempts. Wait a few minutes and try again.',
     noMatch: 'No participating pharmacy matches. Check the number.',
     offline: 'Connection failed. Try again.', back: 'Change pharmacy',
   },
@@ -114,7 +117,7 @@ function sessionDelete(key) { try { sessionStorage.removeItem(key); } catch { /*
 function preferredLocale() {
   const fromUrl = new URLSearchParams(location.search).get('lang');
   if (LOCALES.includes(fromUrl)) return fromUrl;
-  const stored = storageGet('aipharmagent.intake.lang');
+  const stored = storageGet(LANGUAGE_KEY);
   return LOCALES.includes(stored) ? stored : 'fr';
 }
 

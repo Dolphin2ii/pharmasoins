@@ -53,6 +53,7 @@ const fr = {
     insurer: 'Assureur', weightKg: 'Poids (kg)', heightCm: 'Taille (cm)', allergies: 'Allergies (texte)',
     pregnant: 'Grossesse', breastfeeding: 'Allaitement', physician: 'Médecin traitant',
     emergencyContact: 'Personne à joindre en cas d’urgence', limitations: 'Limitations ou besoins particuliers',
+    priorFile: 'Dossier déjà à cette pharmacie (oui / non / incertain)',
   },
   questions: {
     reason: { q: 'Pour quelle raison voulez-vous consulter le pharmacien?', hint: 'Vos mots, sans nom ni coordonnées.' },
@@ -133,6 +134,8 @@ const fr = {
     loginNote: 'Utilisez les identifiants Réclamacie importés pour cette pharmacie. Un changement de mot de passe dans Réclamacie doit être réimporté ici.',
     synced: 'À jour', offline: 'Hors ligne', connecting: 'Connexion…',
     wrong: 'Identifiants refusés.', sessionExpired: 'Session expirée.',
+    rateLimited: 'Trop de tentatives. Attendez quelques minutes avant de réessayer.',
+    keyVerificationExpired: 'La vérification du connecteur a expiré. Vérifiez de nouveau le code, puis reconnectez-vous.',
     consultNotFound: 'Dossier introuvable.',
   },
   calendar: {
@@ -306,6 +309,7 @@ const en = {
     insurer: 'Insurer', weightKg: 'Weight (kg)', heightCm: 'Height (cm)', allergies: 'Allergies (text)',
     pregnant: 'Pregnancy', breastfeeding: 'Breastfeeding', physician: 'Treating physician',
     emergencyContact: 'Emergency contact', limitations: 'Limitations or specific needs',
+    priorFile: 'Existing file at this pharmacy (yes / no / unsure)',
   },
   questions: {
     reason: { q: 'What would you like to consult the pharmacist about?', hint: 'Your own words, without name or contact details.' },
@@ -386,6 +390,8 @@ const en = {
     loginNote: 'Use the Réclamacie credentials imported for this pharmacy. A password change in Réclamacie must be imported again here.',
     synced: 'Up to date', offline: 'Offline', connecting: 'Connecting…',
     wrong: 'Credentials refused.', sessionExpired: 'Session expired.',
+    rateLimited: 'Too many attempts. Wait a few minutes and try again.',
+    keyVerificationExpired: 'The connector verification expired. Verify the code again, then sign in.',
     consultNotFound: 'Case not found.',
   },
   calendar: {
@@ -560,6 +566,7 @@ const vi = {
     insurer: 'Bảo hiểm', weightKg: 'Cân nặng (kg)', heightCm: 'Chiều cao (cm)', allergies: 'Dị ứng (văn bản)',
     pregnant: 'Mang thai', breastfeeding: 'Cho con bú', physician: 'Bác sĩ điều trị',
     emergencyContact: 'Liên hệ khẩn cấp', limitations: 'Hạn chế hoặc nhu cầu đặc biệt',
+    priorFile: 'Đã có hồ sơ tại nhà thuốc này (có / không / không chắc)',
   },
   questions: {
     reason: { q: 'Bạn muốn hỏi dược sĩ về vấn đề gì?', hint: 'Bằng lời của bạn, không kèm tên hay liên hệ.' },
@@ -640,6 +647,8 @@ const vi = {
     waitingNote: 'Yêu cầu đã gửi chưa có khung giờ gọi lại được xác nhận. Khung giờ đã xác nhận sẽ vào lịch.',
     synced: 'Đã cập nhật', offline: 'Ngoại tuyến', connecting: 'Đang kết nối…',
     wrong: 'Thông tin đăng nhập bị từ chối.', sessionExpired: 'Phiên đã hết hạn.',
+    rateLimited: 'Quá nhiều lần thử. Đợi vài phút rồi thử lại.',
+    keyVerificationExpired: 'Xác minh connector đã hết hạn. Xác minh lại mã rồi đăng nhập.',
     consultNotFound: 'Không tìm thấy hồ sơ.',
   },
   calendar: {
@@ -817,6 +826,7 @@ const es = {
     insurer: 'Aseguradora', weightKg: 'Peso (kg)', heightCm: 'Altura (cm)', allergies: 'Alergias (texto)',
     pregnant: 'Embarazo', breastfeeding: 'Lactancia', physician: 'Médico tratante',
     emergencyContact: 'Contacto de emergencia', limitations: 'Limitaciones o necesidades específicas',
+    priorFile: 'Expediente existente en esta farmacia (sí / no / no lo sé)',
   },
   questions: {
     reason: { q: '¿Por qué motivo desea consultar al farmacéutico?', hint: 'Sus palabras, sin nombre ni datos de contacto.' },
@@ -897,6 +907,8 @@ const es = {
     waitingNote: 'Solicitudes enviadas sin ventana de llamada confirmada. Una ventana confirmada pasa al calendario.',
     synced: 'Al día', offline: 'Sin conexión', connecting: 'Conectando…',
     wrong: 'Credenciales rechazadas.', sessionExpired: 'Sesión caducada.',
+    rateLimited: 'Demasiados intentos. Espere unos minutos e inténtelo de nuevo.',
+    keyVerificationExpired: 'La verificación del conector caducó. Verifique el código de nuevo e inicie sesión.',
     consultNotFound: 'Caso no encontrado.',
   },
   calendar: {
@@ -1074,6 +1086,7 @@ const el = {
     insurer: 'Ασφαλιστής', weightKg: 'Βάρος (kg)', heightCm: 'Ύψος (cm)', allergies: 'Αλλεργίες (κείμενο)',
     pregnant: 'Εγκυμοσύνη', breastfeeding: 'Θηλασμός', physician: 'Θεράπων ιατρός',
     emergencyContact: 'Επαφή έκτακτης ανάγκης', limitations: 'Περιορισμοί ή ειδικές ανάγκες',
+    priorFile: 'Υπάρχων φάκελος σε αυτό το φαρμακείο (ναι / όχι / δεν ξέρω)',
   },
   questions: {
     reason: { q: 'Για ποιο λόγο θέλετε να συμβουλευτείτε τον φαρμακοποιό;', hint: 'Με δικά σας λόγια, χωρίς όνομα ή στοιχεία επικοινωνίας.' },
@@ -1154,6 +1167,8 @@ const el = {
     waitingNote: 'Αιτήματα που υποβλήθηκαν χωρίς επιβεβαιωμένο παράθυρο επιστροφής κλήσης. Ένα επιβεβαιωμένο παράθυρο περνά στο ημερολόγιο.',
     synced: 'Ενημερωμένο', offline: 'Εκτός σύνδεσης', connecting: 'Σύνδεση…',
     wrong: 'Τα διαπιστευτήρια απορρίφθηκαν.', sessionExpired: 'Η συνεδρία έληξε.',
+    rateLimited: 'Πολλές προσπάθειες. Περιμένετε λίγα λεπτά και δοκιμάστε ξανά.',
+    keyVerificationExpired: 'Η επαλήθευση του connector έληξε. Επαληθεύστε ξανά τον κωδικό και συνδεθείτε.',
     consultNotFound: 'Ο φάκελος δεν βρέθηκε.',
   },
   calendar: {
@@ -1331,6 +1346,7 @@ const it = {
     insurer: 'Assicuratore', weightKg: 'Peso (kg)', heightCm: 'Altezza (cm)', allergies: 'Allergie (testo)',
     pregnant: 'Gravidanza', breastfeeding: 'Allattamento', physician: 'Medico curante',
     emergencyContact: 'Contatto di emergenza', limitations: 'Limitazioni o esigenze specifiche',
+    priorFile: 'Scheda esistente presso questa farmacia (sì / no / non lo so)',
   },
   questions: {
     reason: { q: 'Per quale motivo desidera consultare il farmacista?', hint: 'Con parole sue, senza nome o contatti.' },
@@ -1411,6 +1427,8 @@ const it = {
     waitingNote: 'Richieste inviate senza una finestra di richiamata confermata. Una finestra confermata passa al calendario.',
     synced: 'Aggiornato', offline: 'Non in linea', connecting: 'Connessione…',
     wrong: 'Credenziali rifiutate.', sessionExpired: 'Sessione scaduta.',
+    rateLimited: 'Troppi tentativi. Attendi qualche minuto e riprova.',
+    keyVerificationExpired: 'La verifica del connettore è scaduta. Verifica di nuovo il codice e accedi.',
     consultNotFound: 'Caso non trovato.',
   },
   calendar: {
@@ -1588,6 +1606,7 @@ const zhHans = {
     insurer: '保险公司', weightKg: '体重（kg）', heightCm: '身高（cm）', allergies: '过敏（文本）',
     pregnant: '怀孕', breastfeeding: '哺乳', physician: '主治医生',
     emergencyContact: '紧急联系人', limitations: '限制或特殊需求',
+    priorFile: '该药房已有档案（是 / 否 / 不确定）',
   },
   questions: {
     reason: { q: '您想就什么问题咨询药师？', hint: '用您自己的话，不要写姓名或联系方式。' },
@@ -1668,6 +1687,8 @@ const zhHans = {
     waitingNote: '已提交但尚未确认回电时间的请求。已确认的时间会进入日历。',
     synced: '已更新', offline: '离线', connecting: '连接中…',
     wrong: '凭据被拒绝。', sessionExpired: '会话已过期。',
+    rateLimited: '尝试次数过多。请等待几分钟后重试。',
+    keyVerificationExpired: '连接器验证已过期。请重新验证代码后再登录。',
     consultNotFound: '未找到病例。',
   },
   calendar: {
@@ -1845,6 +1866,7 @@ const zhHant = {
     insurer: '保險公司', weightKg: '體重（kg）', heightCm: '身高（cm）', allergies: '過敏（文字）',
     pregnant: '懷孕', breastfeeding: '哺乳', physician: '主治醫師',
     emergencyContact: '緊急聯絡人', limitations: '限制或特殊需求',
+    priorFile: '該藥局已有檔案（是 / 否 / 不確定）',
   },
   questions: {
     reason: { q: '您想就什麼問題諮詢藥師？', hint: '用您自己的話，不要寫姓名或聯絡方式。' },
@@ -1925,6 +1947,8 @@ const zhHant = {
     waitingNote: '已提交但尚未確認回電時間的請求。已確認的時段會進入行事曆。',
     synced: '已更新', offline: '離線', connecting: '連線中…',
     wrong: '憑證被拒絕。', sessionExpired: '工作階段已過期。',
+    rateLimited: '嘗試次數過多。請等待幾分鐘後重試。',
+    keyVerificationExpired: '連接器驗證已過期。請重新驗證代碼後再登入。',
     consultNotFound: '找不到病例。',
   },
   calendar: {

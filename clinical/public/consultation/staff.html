@@ -10,13 +10,12 @@
 <body class="staff">
   <a class="skip" href="#main">Aller au contenu</a>
   <header class="topbar" id="topbar">
+    <a class="home-link" href="/" aria-label="Retour à l’accueil AI PharmAgent">Accueil</a>
     <a class="brand" href="/consultation/staff" aria-labelledby="page-title">
       <span class="brand-mark" aria-hidden="true">+</span>
       <span><strong id="pharmacy-name">AI PharmAgent</strong><small id="brand-subtitle">Consultations</small></span>
     </a>
     <div class="topbar-actions">
-      <label class="visually-hidden" for="language" id="language-label">Langue</label>
-      <select id="language" class="language-select"></select>
       <div class="sync-status checking" id="sync-status" role="status" aria-live="polite">—</div>
       <button type="button" class="secondary" id="settings-open" aria-haspopup="dialog">Paramètres</button>
       <button type="button" class="secondary badge hidden" id="badge" aria-describedby="badge-label">0</button>
@@ -55,7 +54,6 @@
         <button type="button" class="secondary" id="nav-followup"><span id="nav-followup-label"></span><span class="count" id="nav-followup-count">0</span></button>
         <button type="button" class="secondary" id="nav-calendar"></button>
         <button type="button" class="secondary hidden" id="nav-case"></button>
-        <button type="button" class="secondary" id="nav-resources"></button>
         <button type="button" class="secondary" id="refresh"></button>
       </nav>
       <div class="summary-row counts" id="workflow-counts" aria-live="polite"></div>
@@ -149,6 +147,12 @@
             </div>
             <p class="status" id="case-message" role="status" aria-live="polite"></p>
             <p class="booking" id="case-booking"></p>
+            <section id="booking-panel" class="hidden" aria-labelledby="booking-title">
+              <h3 id="booking-title"></h3>
+              <p class="muted small" id="booking-note"></p>
+              <ul class="list" id="booking-blocks"></ul>
+              <p class="status" id="booking-message" role="status" aria-live="polite"></p>
+            </section>
 
             <fieldset>
               <legend id="private-legend"></legend>
@@ -335,22 +339,6 @@
         </div>
       </div>
 
-      <section class="panel" id="resources-panel" aria-labelledby="resources-title">
-        <h2 id="resources-title" tabindex="-1"></h2>
-        <p class="muted small" id="resources-note"></p>
-        <h3 id="resources-local-title"></h3>
-        <ul class="list">
-          <li><a href="/consultation/" id="resource-consultation"></a></li>
-          <li><a href="/collecte/">collecte</a></li>
-          <li><a href="/professionnel.html" id="resource-references"></a></li>
-        </ul>
-        <h3 id="resources-external-title"></h3>
-        <ul class="list">
-          <li><a href="https://reclamacie.com/" rel="noopener">Réclamacie</a> <span class="muted small" id="resource-reclamacie"></span></li>
-          <li><a href="https://www.opq.org/" rel="noopener">OPQ</a></li>
-          <li><a href="https://www.inesss.qc.ca/" rel="noopener">INESSS</a></li>
-        </ul>
-      </section>
     </section>
   </main>
 
@@ -360,6 +348,14 @@
         <div><p class="eyebrow" id="settings-eyebrow">Paramètres</p><h2 id="settings-title"></h2></div>
         <button type="button" class="close-button" id="settings-close" aria-label="Fermer les paramètres">×</button>
       </div>
+
+      <section class="form-section">
+        <h3 id="settings-language"></h3>
+        <div class="field">
+          <label for="language" id="language-label"></label>
+          <select id="language" class="language-select"></select>
+        </div>
+      </section>
 
       <section class="form-section">
         <h3 id="settings-display"></h3>

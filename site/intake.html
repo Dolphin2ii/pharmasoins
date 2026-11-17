@@ -5,28 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>AI PharmAgent — Demander une consultation</title>
-  <link rel="stylesheet" href="/intake.css">
+  <link rel="stylesheet" href="/intake.css?v=20261116-ux-1">
 </head>
 <body>
   <a class="skip" href="#main">Aller au contenu</a>
   <header class="top">
-    <p class="brand">AI PharmAgent</p>
+    <a class="home-link" href="/" aria-label="Accueil AI PharmAgent">← AI PharmAgent</a>
     <label class="lang"><span data-i18n="language">Langue</span>
       <select id="lang" autocomplete="off"></select>
     </label>
   </header>
   <main id="main" class="wrap">
     <div id="banner" class="banner" hidden></div>
-    <p id="live" class="live" role="status" aria-live="polite"></p>
+    <p id="live" class="sr-only" role="status" aria-live="polite"></p>
 
     <section id="view-lookup" aria-labelledby="lookup-title">
       <h1 id="lookup-title" tabindex="-1" data-i18n="title">Demander une consultation</h1>
       <p class="lead" data-i18n="intro"></p>
       <form id="lookup-form" novalidate>
-        <label for="phone" data-i18n="phoneLabel">Numéro de téléphone de la pharmacie</label>
-        <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="off" required>
+        <label for="search" data-i18n="phoneLabel">Rechercher une pharmacie</label>
+        <input id="search" name="search" type="search" autocomplete="off" placeholder="Nom, ville ou téléphone">
         <p class="error" id="lookup-error" role="alert" hidden></p>
-        <button id="lookup-submit" type="submit" class="primary" data-i18n="lookup">Trouver la pharmacie</button>
+        <button id="lookup-submit" type="submit" class="primary" data-i18n="lookup">Afficher les pharmacies</button>
       </form>
     </section>
 
@@ -39,28 +39,60 @@
       <button id="confirm-back" type="button" class="link" data-i18n="changePharmacy">Changer de pharmacie</button>
     </section>
 
+    <section id="view-prior" aria-labelledby="prior-title" hidden>
+      <h1 id="prior-title" tabindex="-1">Votre dossier à cette pharmacie</h1>
+      <p id="prior-pharmacy" class="pharmacy"></p>
+      <fieldset class="prior">
+        <legend>Avez-vous déjà un dossier à cette pharmacie?</legend>
+        <label><input type="radio" name="prior-file" value="yes"> Oui, j’ai déjà un dossier</label>
+        <label><input type="radio" name="prior-file" value="no"> Non, pas encore</label>
+        <label><input type="radio" name="prior-file" value="unsure"> Je ne sais pas</label>
+      </fieldset>
+      <p class="note" id="prior-note" hidden></p>
+      <p class="error" id="prior-error" role="alert" hidden></p>
+      <div class="actions">
+        <button id="prior-back" type="button" class="link" data-i18n="changePharmacy">Changer de pharmacie</button>
+        <button id="prior-continue" type="button" class="primary">Continuer</button>
+      </div>
+    </section>
+
     <section id="view-form" aria-labelledby="form-title" hidden>
       <h1 id="form-title" tabindex="-1" data-i18n="formTitle">Formulaire de consultation</h1>
       <p id="form-pharmacy" class="pharmacy"></p>
       <div id="form-expiry" class="note"></div>
+      <ol class="progress" id="form-progress" aria-label="Étapes du formulaire"></ol>
       <div id="conflict" class="conflict" role="alertdialog" aria-labelledby="conflict-title" hidden>
         <h2 id="conflict-title" data-i18n="conflict"></h2>
         <button id="conflict-reload" type="button" data-i18n="reload"></button>
         <button id="conflict-reapply" type="button" data-i18n="keepMine"></button>
       </div>
       <form id="intake-form" novalidate>
-        <fieldset>
-          <legend data-i18n="identityTitle">Vos coordonnées</legend>
+        <section class="stage" id="stage-0" aria-labelledby="stage-0-title">
+          <h2 id="stage-0-title" tabindex="-1" data-i18n="identityTitle">Vos coordonnées</h2>
           <p class="note" data-i18n="identityNote"></p>
           <div id="identity-fields"></div>
-        </fieldset>
-        <fieldset>
-          <legend data-i18n="reasonTitle">Motif de la consultation</legend>
-          <div id="question-fields"></div>
-        </fieldset>
-        <label class="consent"><input type="checkbox" id="consent"> <span data-i18n="consent"></span></label>
+        </section>
+        <section class="stage" id="stage-1" aria-labelledby="stage-1-title" hidden>
+          <h2 id="stage-1-title" tabindex="-1" data-i18n="reasonTitle">Motif de la consultation</h2>
+          <div id="question-fields-1"></div>
+        </section>
+        <section class="stage" id="stage-2" aria-labelledby="stage-2-title" hidden>
+          <h2 id="stage-2-title" tabindex="-1" data-i18n="detailsTitle">Détails</h2>
+          <div id="question-fields-2"></div>
+        </section>
+        <section class="stage" id="stage-3" aria-labelledby="stage-3-title" hidden>
+          <h2 id="stage-3-title" tabindex="-1" data-i18n="detailsTitle">Détails</h2>
+          <div id="question-fields-3"></div>
+        </section>
+        <section class="stage" id="stage-review" aria-labelledby="stage-review-title" hidden>
+          <h2 id="stage-review-title" tabindex="-1" data-i18n="review">Vérifier et envoyer</h2>
+          <dl class="review" id="review-summary"></dl>
+          <label class="consent"><input type="checkbox" id="consent"> <span data-i18n="consent"></span></label>
+        </section>
         <p class="error" id="form-error" role="alert" hidden></p>
-        <div class="actions">
+        <div class="actions stage-actions">
+          <button id="stage-back" type="button" class="ghost">← Retour</button>
+          <button id="stage-next" type="button" class="primary">Continuer →</button>
           <button id="save" type="button" class="ghost" data-i18n="save">Enregistrer le brouillon</button>
           <button id="submit" type="button" class="primary" data-i18n="submit">Envoyer à la pharmacie</button>
         </div>
@@ -86,22 +118,25 @@
 
     <section id="view-tracking" aria-labelledby="tracking-title" hidden>
       <h1 id="tracking-title" tabindex="-1" data-i18n="trackingTitle">Suivi de votre demande</h1>
-      <p class="note" data-i18n="trackingIntro"></p>
       <p id="tracking-status" class="status"></p>
-      <p id="tracking-callback" class="note" hidden></p>
+      <ol class="timeline" id="tracking-timeline"></ol>
+      <p id="tracking-callback" class="callback" hidden></p>
+      <p id="tracking-pharmacy" class="pharmacy"></p>
       <div id="tracking-actions" class="actions" hidden>
         <button id="ics" type="button" data-i18n="addCalendar"></button>
         <a id="gcal" class="button" target="_blank" rel="noopener noreferrer" data-i18n="googleCalendar"></a>
         <label class="consent"><input type="checkbox" id="include-tracking"> <span data-i18n="calendarTrackNote"></span></label>
         <p class="note" data-i18n="calendarNote"></p>
       </div>
-      <p id="tracking-pharmacy" class="pharmacy"></p>
       <p class="error" id="tracking-error" role="alert" hidden></p>
-      <button id="notify" type="button" hidden data-i18n="notifications"></button>
-      <p class="note" data-i18n="notificationsLimit"></p>
-      <p class="note" id="tracking-retention"></p>
+      <p class="note tracking-retention" id="tracking-retention"></p>
+      <div class="notify-block">
+        <button id="notify" type="button" hidden data-i18n="notifications">M’avertir (page ouverte)</button>
+        <p class="note" data-i18n="notificationsLimit"></p>
+      </div>
+      <p class="safety" id="tracking-safety"></p>
     </section>
   </main>
-  <script type="module" src="/intake.js"></script>
+  <script type="module" src="/intake.js?v=20261116-ux-1"></script>
 </body>
 </html>

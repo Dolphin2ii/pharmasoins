@@ -19,8 +19,8 @@ const STATIC = {
   fr: {
     keyMismatch: 'La clé publiée ne correspond pas à son empreinte réelle. N’envoyez rien et appelez la pharmacie à son numéro habituel.', keyCodeLabel: 'Empreinte affichée par cette page', keyCompareSummary: 'Afficher l’empreinte pour la comparer', keyVerifyNote: 'Appelez la pharmacie à son numéro habituel. Elle vous lira le code de sécurité de son connecteur local. Saisissez ce code : aucun formulaire ne peut être créé avant cette vérification. Un code affiché par cette page ne prouve rien à lui seul.', keyInputLabel: 'Code de sécurité fourni par la pharmacie', keyVerifyButton: 'Vérifier avec la pharmacie', keyVerifiedOk: 'Clé vérifiée avec la pharmacie.', keyInvalid: 'Ce code ne correspond pas. Rappelez la pharmacie ; sans code confirmé, ne poursuivez pas.', keyRequired: 'Vérifiez la clé avec la pharmacie avant de continuer.', keySyntheticLabel: 'Mode synthétique non sécurisé — tests locaux seulement', keySyntheticNote: 'Option réservée aux tests sur boucle locale. Elle n’existe pas en production et n’offre aucune protection contre la plateforme centrale.', keyChangedVerified: 'La clé de la pharmacie a changé. Vérifiez le nouveau code auprès de la pharmacie avant de continuer.',    formExpiry: 'Formulaire valide jusqu’à', languageLocked: 'La langue ne peut pas être changée pendant que ce formulaire est ouvert.',
     language: 'Langue', title: 'Demander une consultation',
-    intro: 'Trouvez votre pharmacie par son numéro de téléphone, puis remplissez le formulaire. Aucun compte n’est requis.',
-    phoneLabel: 'Numéro de téléphone de la pharmacie', lookup: 'Trouver la pharmacie', lookingUp: 'Recherche…',
+    intro: 'Choisissez votre pharmacie dans la liste, puis remplissez le formulaire. Aucun compte n’est requis.',
+    phoneLabel: 'Rechercher une pharmacie', lookup: 'Afficher les pharmacies', lookingUp: 'Chargement…',
     noMatch: 'Aucune pharmacie participante ne correspond à ce numéro. Vérifiez le numéro ou appelez directement votre pharmacie.',
     choose: 'Confirmez votre pharmacie', confirmPharmacy: 'Continuer avec cette pharmacie',
     changePharmacy: 'Changer de pharmacie', required: 'Ce champ est requis.',
@@ -33,8 +33,8 @@ const STATIC = {
   en: {
     keyMismatch: 'The published key does not match its own fingerprint. Send nothing and call the pharmacy at its usual number.', keyCodeLabel: 'Fingerprint shown by this page', keyCompareSummary: 'Show the fingerprint to compare', keyVerifyNote: 'Call the pharmacy at its usual number. They will read you the security code from their local connector. Enter that code: no form can be created before this verification. A code shown by this page proves nothing on its own.', keyInputLabel: 'Security code supplied by the pharmacy', keyVerifyButton: 'Verify with the pharmacy', keyVerifiedOk: 'Key verified with the pharmacy.', keyInvalid: 'That code does not match. Call the pharmacy again; do not continue without a confirmed code.', keyRequired: 'Verify the key with the pharmacy before continuing.', keySyntheticLabel: 'Unsafe synthetic mode — local tests only', keySyntheticNote: 'Reserved for loopback tests. It does not exist in production and gives no protection against the central platform.', keyChangedVerified: 'The pharmacy key changed. Verify the new code with the pharmacy before continuing.',    formExpiry: 'Form valid until', languageLocked: 'The language cannot be changed while this form is open.',
     language: 'Language', title: 'Ask for a consultation',
-    intro: 'Find your pharmacy by its telephone number, then fill in the form. No account is required.',
-    phoneLabel: 'Pharmacy telephone number', lookup: 'Find the pharmacy', lookingUp: 'Searching…',
+    intro: 'Choose your pharmacy from the list, then fill in the form. No account is required.',
+    phoneLabel: 'Search for a pharmacy', lookup: 'Show pharmacies', lookingUp: 'Loading…',
     noMatch: 'No participating pharmacy matches this number. Check the number or call your pharmacy directly.',
     choose: 'Confirm your pharmacy', confirmPharmacy: 'Continue with this pharmacy',
     changePharmacy: 'Change pharmacy', required: 'This field is required.',
@@ -118,6 +118,86 @@ const STATIC = {
   },
 };
 
+// Additions for the directory list, the prior-file question and the staged form. The eight patient
+// locales stay available; fr/en are authored and the other six are machine drafts like the rest.
+const EXTRA = {
+  fr: {
+    searchPlaceholder: 'Nom, ville ou téléphone', priorTitle: 'Votre dossier à cette pharmacie',
+    priorLegend: 'Avez-vous déjà un dossier à cette pharmacie?', priorYes: 'Oui, j’ai déjà un dossier',
+    priorNo: 'Non, pas encore', priorUnsure: 'Je ne sais pas',
+    priorRecommendation: 'Si vous n’avez pas encore de dossier, votre pharmacie actuelle connaît déjà vos médicaments et peut traiter votre demande plus rapidement. Vous pouvez tout de même continuer pour demander l’ouverture d’un dossier à la pharmacie choisie; elle vérifiera avant de répondre.',
+    priorUnsureNote: 'La pharmacie vérifiera votre dossier avant de vous répondre.', priorRequired: 'Choisissez une réponse.',
+    priorContinue: 'Continuer', stageBack: '← Retour', stageNext: 'Continuer →',
+    reviewTitle: 'Vérifier et envoyer', reviewEmpty: 'Aucune réponse pour le moment.',
+    callPharmacy: 'Appeler la pharmacie', notifyOpen: 'M’avertir (page ouverte)',
+  },
+  en: {
+    searchPlaceholder: 'Name, city or telephone', priorTitle: 'Your file at this pharmacy',
+    priorLegend: 'Do you already have a file at this pharmacy?', priorYes: 'Yes, I already have a file',
+    priorNo: 'No, not yet', priorUnsure: 'I don’t know',
+    priorRecommendation: 'If you do not have a file yet, your current pharmacy already knows your medications and may handle your request faster. You can still continue to request that the chosen pharmacy open a file; it will verify before responding.',
+    priorUnsureNote: 'The pharmacy will check your file before responding.', priorRequired: 'Choose an answer.',
+    priorContinue: 'Continue', stageBack: '← Back', stageNext: 'Continue →',
+    reviewTitle: 'Review and send', reviewEmpty: 'No answer yet.',
+    callPharmacy: 'Call the pharmacy', notifyOpen: 'Notify me (page open)',
+  },
+  vi: {
+    searchPlaceholder: 'Tên, thành phố hoặc điện thoại', priorTitle: 'Hồ sơ của bạn tại nhà thuốc này',
+    priorLegend: 'Bạn đã có hồ sơ tại nhà thuốc này chưa?', priorYes: 'Có, tôi đã có hồ sơ',
+    priorNo: 'Chưa có', priorUnsure: 'Tôi không biết',
+    priorRecommendation: 'Nếu chưa có hồ sơ, nhà thuốc hiện tại đã biết thuốc của bạn và có thể xử lý nhanh hơn. Bạn vẫn có thể tiếp tục với nhà thuốc đã chọn.',
+    priorUnsureNote: 'Nhà thuốc sẽ kiểm tra hồ sơ trước khi trả lời.', priorRequired: 'Hãy chọn một câu trả lời.',
+    priorContinue: 'Tiếp tục', stageBack: '← Quay lại', stageNext: 'Tiếp tục →',
+    reviewTitle: 'Xem lại và gửi', reviewEmpty: 'Chưa có câu trả lời.', callPharmacy: 'Gọi nhà thuốc', notifyOpen: 'Thông báo cho tôi (trang đang mở)',
+  },
+  es: {
+    searchPlaceholder: 'Nombre, ciudad o teléfono', priorTitle: 'Su expediente en esta farmacia',
+    priorLegend: '¿Ya tiene un expediente en esta farmacia?', priorYes: 'Sí, ya tengo un expediente',
+    priorNo: 'No, todavía no', priorUnsure: 'No lo sé',
+    priorRecommendation: 'Si aún no tiene expediente, su farmacia actual ya conoce sus medicamentos y puede tramitar su solicitud más rápido. Aun así puede continuar con la farmacia elegida.',
+    priorUnsureNote: 'La farmacia verificará su expediente antes de responder.', priorRequired: 'Elija una respuesta.',
+    priorContinue: 'Continuar', stageBack: '← Atrás', stageNext: 'Continuar →',
+    reviewTitle: 'Revisar y enviar', reviewEmpty: 'Aún no hay respuestas.', callPharmacy: 'Llamar a la farmacia', notifyOpen: 'Avisarme (página abierta)',
+  },
+  el: {
+    searchPlaceholder: 'Όνομα, πόλη ή τηλέφωνο', priorTitle: 'Ο φάκελός σας σε αυτό το φαρμακείο',
+    priorLegend: 'Έχετε ήδη φάκελο σε αυτό το φαρμακείο;', priorYes: 'Ναι, έχω ήδη φάκελο',
+    priorNo: 'Όχι, όχι ακόμη', priorUnsure: 'Δεν ξέρω',
+    priorRecommendation: 'Αν δεν έχετε φάκελο, το σημερινό σας φαρμακείο γνωρίζει ήδη τα φάρμακά σας και μπορεί να χειριστεί το αίτημα πιο γρήγορα. Μπορείτε παρόλα αυτά να συνεχίσετε με το φαρμακείο που επιλέξατε.',
+    priorUnsureNote: 'Το φαρμακείο θα ελέγξει τον φάκελό σας πριν απαντήσει.', priorRequired: 'Επιλέξτε απάντηση.',
+    priorContinue: 'Συνέχεια', stageBack: '← Πίσω', stageNext: 'Συνέχεια →',
+    reviewTitle: 'Έλεγχος και αποστολή', reviewEmpty: 'Δεν υπάρχουν απαντήσεις ακόμη.', callPharmacy: 'Καλέστε το φαρμακείο', notifyOpen: 'Ειδοποίησέ με (σελίδα ανοιχτή)',
+  },
+  it: {
+    searchPlaceholder: 'Nome, città o telefono', priorTitle: 'La tua scheda presso questa farmacia',
+    priorLegend: 'Hai già una scheda presso questa farmacia?', priorYes: 'Sì, ho già una scheda',
+    priorNo: 'No, non ancora', priorUnsure: 'Non lo so',
+    priorRecommendation: 'Se non hai ancora una scheda, la tua farmacia attuale conosce già i tuoi farmaci e può gestire la richiesta più rapidamente. Puoi comunque continuare con la farmacia scelta.',
+    priorUnsureNote: 'La farmacia verificherà la tua scheda prima di rispondere.', priorRequired: 'Scegli una risposta.',
+    priorContinue: 'Continua', stageBack: '← Indietro', stageNext: 'Continua →',
+    reviewTitle: 'Verifica e invia', reviewEmpty: 'Nessuna risposta per ora.', callPharmacy: 'Chiama la farmacia', notifyOpen: 'Avvisami (pagina aperta)',
+  },
+  'zh-Hans': {
+    searchPlaceholder: '名称、城市或电话', priorTitle: '您在该药房的档案',
+    priorLegend: '您在该药房已有档案吗？', priorYes: '是，我已有档案',
+    priorNo: '不，还没有', priorUnsure: '我不知道',
+    priorRecommendation: '如果您还没有档案，您目前的药房已了解您的用药，可能更快处理您的请求。您仍可选择所选药房继续。',
+    priorUnsureNote: '药房会在回复前核实您的档案。', priorRequired: '请选择一项。',
+    priorContinue: '继续', stageBack: '← 返回', stageNext: '继续 →',
+    reviewTitle: '检查并发送', reviewEmpty: '尚无回答。', callPharmacy: '致电药房', notifyOpen: '通知我（页面打开时）',
+  },
+  'zh-Hant': {
+    searchPlaceholder: '名稱、城市或電話', priorTitle: '您在該藥局的檔案',
+    priorLegend: '您在該藥局已有檔案嗎？', priorYes: '是，我已有檔案',
+    priorNo: '不，還沒有', priorUnsure: '我不知道',
+    priorRecommendation: '如果您還沒有檔案，您目前的藥局已了解您的用藥，可能更快處理您的請求。您仍可選擇所選藥局繼續。',
+    priorUnsureNote: '藥局會在回覆前核實您的檔案。', priorRequired: '請選擇一項。',
+    priorContinue: '繼續', stageBack: '← 返回', stageNext: '繼續 →',
+    reviewTitle: '檢查並傳送', reviewEmpty: '尚無回答。', callPharmacy: '致電藥局', notifyOpen: '通知我（頁面開啟時）',
+  },
+};
+for (const [locale, extraCopy] of Object.entries(EXTRA)) Object.assign(STATIC[locale], extraCopy);
+
 const state = {
   locale: 'fr',
   copy: STATIC.fr,
@@ -142,6 +222,10 @@ const state = {
   verification: null,
   synthetic: false,
   controls: {},
+  priorFile: null,
+  stage: 0,
+  trackingBound: false,
+  trackingActiveKey: 'aipharmagent.tracking.active',
 };
 
 function randomId(prefix = '') {
@@ -160,6 +244,9 @@ function sessionGet(key) {
 }
 function sessionSet(key, value) {
   try { sessionStorage.setItem(key, value); } catch { /* unavailable */ }
+}
+function sessionDelete(key) {
+  try { sessionStorage.removeItem(key); } catch { /* unavailable */ }
 }
 
 function preferredLocale() {
@@ -201,9 +288,12 @@ function showError(node, message) {
 }
 
 function view(name) {
-  for (const id of ['lookup', 'confirm', 'form', 'receipt', 'tracking']) {
+  for (const id of ['lookup', 'confirm', 'prior', 'form', 'receipt', 'tracking']) {
     $(`view-${id}`).hidden = id !== name;
   }
+  // One notice at the public entry only; it is not repeated while filling or tracking.
+  const notice = $('main')?.querySelector('[data-demo-notice="true"]');
+  if (notice) notice.hidden = name !== 'lookup';
   const heading = $(`${name === 'lookup' ? 'lookup' : name}-title`);
   heading?.focus?.();
 }
@@ -243,16 +333,15 @@ async function relayCall(pharmacy, operation, payload) {
   const startBody = await start.json().catch(() => null);
   if (!start.ok || !startBody?.ok) throw { code: startBody?.code || `relay-${start.status}` };
   const deadline = Date.now() + 75_000;
-  let delay = 500;
+  // The relay holds this request for up to 15 s and answers as soon as the connector's ciphertext
+  // arrives. A 202 is a real timeout, not a reason to hammer the endpoint.
   while (Date.now() < deadline) {
-    await new Promise((resolve) => { setTimeout(resolve, delay); });
-    delay = Math.min(delay + 250, 1500);
     let poll;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10_000);
+    const timer = setTimeout(() => controller.abort(), 17_000);
     try {
       poll = await fetch(
-        `/relay/v1/responses/${encodeURIComponent(startBody.requestId)}`,
+        `/relay/v1/responses/${encodeURIComponent(startBody.requestId)}?wait=15000`,
         { cache: 'no-store', signal: controller.signal, headers: { 'x-relay-poll': startBody.pollToken } },
       );
     } catch {
@@ -341,6 +430,8 @@ async function selectPharmacy(pharmacy) {
   $('key-error').hidden = true;
   state.pharmacy = null;
   state.verification = null;
+  state.priorFile = null;
+  state.priorAcknowledged = false;
   // The key label from the directory is untrusted; the identity is the fingerprint derived from the
   // JWK this page would encrypt to.
   let actual;
@@ -381,7 +472,7 @@ async function selectPharmacy(pharmacy) {
     ok.className = 'ok';
     ok.textContent = t('keyVerifiedOk');
     box.append(ok);
-    void startCase();
+    showPrior();
     return;
   }
 
@@ -458,7 +549,7 @@ async function verifyKey() {
     saveVerification(pharmacy, result.keyVerification, result.expiresAt);
     state.verification = readVerification(pharmacy);
     pinKey(pharmacy);
-    await startCase();
+    showPrior();
   } catch (error) {
     showError($('key-error'), errorCode(error) === 'rate-limited' ? t('busy') : t('offline'));
   } finally {
@@ -476,8 +567,10 @@ async function loadClientConfig() {
     if (typeof body?.demoNotice === 'string' && body.demoNotice) {
       const notice = document.createElement('p');
       notice.className = 'demo-notice';
+      notice.dataset.demoNotice = 'true';
       notice.setAttribute('role', 'note');
       notice.textContent = body.demoNotice;
+      notice.hidden = Boolean($('view-lookup')?.hidden);
       $('main')?.prepend(notice);
     }
   } catch {
@@ -486,35 +579,61 @@ async function loadClientConfig() {
 }
 
 async function lookup(event) {
-  event.preventDefault();
+  event?.preventDefault?.();
   const button = $('lookup-submit');
-  const phone = $('phone').value.trim();
+  const query = $('search').value.trim();
   showError($('lookup-error'), '');
   setBusy(button, true, t('lookingUp'));
   try {
-    const response = await fetch(`/relay/v1/directory?phone=${encodeURIComponent(phone)}`, { cache: 'no-store' });
+    // The public list only contains verified, active pharmacies with a published key. A phone is an
+    // optional filter, not an identifier the patient has to remember.
+    const response = await fetch(`/relay/v1/directory?q=${encodeURIComponent(query)}`, { cache: 'no-store' });
     const body = await response.json().catch(() => null);
-    if (!response.ok || !body?.ok) {
-      if (response.status === 400) throw { code: 'phone-invalid' };
-      throw { code: body?.code || 'lookup-failed' };
-    }
+    if (!response.ok || !body?.ok) throw { code: body?.code || 'lookup-failed' };
     if (!body.pharmacies.length) {
       showError($('lookup-error'), t('noMatch'));
       return;
     }
-    if (body.pharmacies.length === 1) {
-      renderPharmacy(body.pharmacies);
-      await selectPharmacy(body.pharmacies[0]);
-    } else {
-      renderPharmacy(body.pharmacies);
-      state.pharmacy = null;
-    }
+    renderPharmacy(body.pharmacies);
+    state.pharmacy = null;
     view('confirm');
+    if (body.pharmacies.length === 1) await selectPharmacy(body.pharmacies[0]);
   } catch (error) {
-    showError($('lookup-error'), errorCode(error) === 'phone-invalid' ? t('noMatch') : t('offline'));
+    showError($('lookup-error'), t('offline'));
   } finally {
     setBusy(button, false, null, t('lookup'));
   }
+}
+
+function showPrior() {
+  if (!state.pharmacy) return;
+  const selected = state.priorFile;
+  $('prior-pharmacy').textContent = `${state.pharmacy.name} · ${formatPhone(state.pharmacy.phone)}`;
+  $('prior-note').hidden = true;
+  showError($('prior-error'), '');
+  for (const input of document.querySelectorAll('input[name="prior-file"]')) input.checked = input.value === selected;
+  view('prior');
+}
+
+function priorContinue() {
+  const picked = document.querySelector('input[name="prior-file"]:checked');
+  if (!picked) {
+    showError($('prior-error'), t('priorRequired'));
+    return;
+  }
+  state.priorFile = picked.value;
+  showError($('prior-error'), '');
+  $('prior-note').hidden = picked.value !== 'no' && picked.value !== 'unsure';
+  $('prior-note').textContent = picked.value === 'no' ? t('priorRecommendation') : picked.value === 'unsure' ? t('priorUnsureNote') : '';
+  // Keep the recommendation visible before an explicit continue when there is no existing file.
+  if ((picked.value === 'no' || picked.value === 'unsure') && !state.priorAcknowledged) {
+    state.priorAcknowledged = true;
+    state.priorFile = picked.value;
+    state.privateAnswers.priorFile = picked.value;
+    return;
+  }
+  state.privateAnswers.priorFile = picked.value;
+  void startCase();
 }
 
 async function startCase() {
@@ -550,7 +669,7 @@ async function startCase() {
     state.capability = result.capability;
     state.revision = 0;
     state.answers = {};
-    state.privateAnswers = {};
+    state.privateAnswers = state.priorFile ? { priorFile: state.priorFile } : {};
     state.submitting = false;
     state.expired = false;
     state.submissionId = null;
@@ -634,10 +753,123 @@ function fieldNode({ field, value, onInput, idPrefix, required }) {
   return wrap;
 }
 
+const QUESTION_STAGES = [
+  ['reason', 'forSelf', 'alreadyConsulted', 'familyDoctorAware', 'product', 'productRecommendedBy', 'onset', 'course'],
+  ['location', 'quality', 'intensity', 'onsetCircumstances', 'aggravating', 'relieving'],
+];
+const ALL_STAGES = 5;
+
+function stageForQuestion(id) {
+  const index = QUESTION_STAGES.findIndex((group) => group.includes(id));
+  return index === -1 ? 3 : index + 1;
+}
+
 function renderFormLabels() {
   if (!state.definition) return;
   renderInto('identity-fields', state.definition.identity, state.privateAnswers, 'private', true);
-  renderInto('question-fields', state.definition.questions, state.answers, 'public', false);
+  const buckets = [null, [], [], [], []];
+  for (const field of state.definition.questions) buckets[stageForQuestion(field.id)]?.push(field);
+  for (const [index, fields] of buckets.entries()) {
+    if (!index || !fields?.length) continue;
+    const container = $(`question-fields-${index}`);
+    container.replaceChildren();
+    for (const field of fields) {
+      container.append(fieldNode({
+        field, value: state.answers[field.id], idPrefix: 'public', required: Boolean(field.required),
+        onInput: (control) => {
+          const value = control.value === '' ? undefined : (field.kind === 'number' ? Number(control.value) : control.value);
+          if (value === undefined || (field.kind === 'number' && !Number.isFinite(value))) delete state.answers[field.id];
+          else state.answers[field.id] = value;
+          control.removeAttribute('aria-invalid');
+          state.controls[control.id]?.error.setAttribute('hidden', '');
+          state.dirty = true;
+          if (!state.submitting) state.submissionId = null;
+          scheduleSave();
+        },
+      }));
+    }
+  }
+}
+
+function stageSummary() {
+  const list = $('review-summary');
+  list.replaceChildren();
+  const fields = [...(state.definition?.identity ?? []), ...(state.definition?.questions ?? [])];
+  let any = false;
+  for (const field of fields) {
+    const layer = state.definition.identity.some((entry) => entry.id === field.id) ? state.privateAnswers : state.answers;
+    const value = layer[field.id];
+    if (value === undefined || value === '') continue;
+    any = true;
+    const dt = document.createElement('dt');
+    dt.textContent = field.label;
+    const dd = document.createElement('dd');
+    const option = field.values?.find((entry) => entry.value === value);
+    dd.textContent = option?.label ?? String(value);
+    list.append(dt, dd);
+  }
+  if (!any) {
+    const dt = document.createElement('dt');
+    dt.textContent = t('reviewEmpty');
+    list.append(dt);
+  }
+}
+
+function renderStage() {
+  const last = ALL_STAGES - 1;
+  state.stage = Math.max(0, Math.min(Number(state.stage) || 0, last));
+  for (let index = 0; index < ALL_STAGES; index += 1) {
+    const review = index === last;
+    const panel = $(review ? 'stage-review' : `stage-${index}`);
+    panel.hidden = index !== state.stage;
+  }
+  const progress = $('form-progress');
+  progress.replaceChildren();
+  const labels = [t('identityTitle'), t('reasonTitle'), t('detailsTitle'), t('detailsTitle'), t('reviewTitle')];
+  for (let index = 0; index < ALL_STAGES; index += 1) {
+    const item = document.createElement('li');
+    item.textContent = labels[index];
+    if (index === state.stage) item.setAttribute('aria-current', 'step');
+    if (index < state.stage) item.dataset.done = 'true';
+    progress.append(item);
+  }
+  $('stage-back').hidden = state.stage === 0;
+  $('stage-next').hidden = state.stage === last;
+  $('save').hidden = state.stage === last;
+  $('submit').hidden = state.stage !== last;
+  if (state.stage === last) stageSummary();
+  ($(state.stage === last ? 'stage-review-title' : `stage-${state.stage}-title`))?.focus?.();
+}
+
+function goStage(delta) {
+  const next = state.stage + delta;
+  if (next < 0) return;
+  if (next >= ALL_STAGES) return;
+  state.stage = next;
+  renderStage();
+}
+
+function validateStage() {
+  // Only the current stage is checked on "Continue"; hidden required fields are checked at submit.
+  let firstInvalid = null;
+  for (const entry of Object.values(state.controls)) {
+    if (!entry.required) continue;
+    const panel = entry.control.closest('.stage');
+    if (panel && panel.hidden) continue;
+    const value = entry.layer === 'private' ? state.privateAnswers[entry.field.id] : state.answers[entry.field.id];
+    const empty = value === undefined || value === null || value === '';
+    entry.error.textContent = empty ? t('required') : '';
+    entry.error.hidden = !empty;
+    if (empty) {
+      entry.control.setAttribute('aria-invalid', 'true');
+      firstInvalid ??= entry.control;
+    } else {
+      entry.control.removeAttribute('aria-invalid');
+    }
+  }
+  firstInvalid?.focus();
+  firstInvalid?.scrollIntoView({ block: 'center' });
+  return !firstInvalid;
 }
 
 function renderInto(containerId, fields, target, prefix, isPrivate) {
@@ -665,7 +897,9 @@ function renderInto(containerId, fields, target, prefix, isPrivate) {
 
 function buildForm() {
   state.controls = {};
+  state.stage = 0;
   renderFormLabels();
+  renderStage();
 }
 
 function updateExpiry() {
@@ -776,6 +1010,7 @@ async function restartWithAnswers() {
 
 function validateForm() {
   let firstInvalid = null;
+  let firstStage = null;
   for (const entry of Object.values(state.controls)) {
     if (!entry.required) continue;
     const value = entry.layer === 'private' ? state.privateAnswers[entry.field.id] : state.answers[entry.field.id];
@@ -784,19 +1019,26 @@ function validateForm() {
     entry.error.hidden = !empty;
     if (empty) {
       entry.control.setAttribute('aria-invalid', 'true');
-      firstInvalid ??= entry.control;
+      if (!firstInvalid) {
+        firstInvalid = entry.control;
+        firstStage = entry.layer === 'private' ? 0 : stageForQuestion(entry.field.id);
+      }
     } else {
       entry.control.removeAttribute('aria-invalid');
     }
   }
   if (!$('consent').checked) {
     showError($('form-error'), t('consentRequired'));
-    firstInvalid ??= $('consent');
+    if (!firstInvalid) { firstInvalid = $('consent'); firstStage = ALL_STAGES - 1; }
   } else {
     showError($('form-error'), '');
   }
-  firstInvalid?.focus();
-  firstInvalid?.scrollIntoView({ block: 'center' });
+  if (firstInvalid) {
+    state.stage = firstStage ?? state.stage;
+    renderStage();
+    firstInvalid.focus();
+    firstInvalid.scrollIntoView({ block: 'center' });
+  }
   return !firstInvalid;
 }
 
@@ -891,6 +1133,10 @@ async function copyTracking() {
 }
 
 // ---- tracking ----
+function takeActiveTracking() {
+  try { return JSON.parse(sessionGet(state.trackingActiveKey) || 'null'); } catch { return null; }
+}
+
 function takeTrackingFromHash() {
   if (!location.hash.startsWith('#t=')) return null;
   const value = decodeURIComponent(location.hash.slice(3));
@@ -910,6 +1156,9 @@ async function loadPharmacyById(id) {
 async function openTracking({ pharmacyId, token }) {
   view('tracking');
   $('tracking-title').textContent = t('trackingTitle');
+  $('tracking-status').textContent = t('lookingUp');
+  $('view-tracking').setAttribute('aria-busy', 'true');
+  sessionSet(state.trackingActiveKey, JSON.stringify({ pharmacyId, token }));
   try {
     const pharmacy = await loadPharmacyById(pharmacyId);
     const actual = await actualKeyId(pharmacy.key);
@@ -930,12 +1179,23 @@ async function openTracking({ pharmacyId, token }) {
     renderTracking(result, token);
     state.tracking = { token, pharmacyId, lastStatus: result.status };
     clearInterval(state.trackingTimer);
-    state.trackingTimer = setInterval(() => refreshTracking(token), 20_000);
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) clearInterval(state.trackingTimer);
-    });
+    state.trackingTimer = setInterval(() => refreshTracking(token), 15_000);
+    if (!state.trackingBound) {
+      state.trackingBound = true;
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) clearInterval(state.trackingTimer);
+        else if (state.tracking) {
+          clearInterval(state.trackingTimer);
+          state.trackingTimer = setInterval(() => refreshTracking(state.tracking.token), 15_000);
+          void refreshTracking(state.tracking.token);
+        }
+      });
+    }
   } catch (error) {
+    sessionDelete(state.trackingActiveKey);
     showError($('tracking-error'), t('trackingNotFound'));
+  } finally {
+    $('view-tracking').removeAttribute('aria-busy');
   }
 }
 
@@ -959,21 +1219,54 @@ function notifyStatus(status) {
   try { new Notification('AI PharmAgent', { body: label, tag: 'aipharmagent-intake-status' }); } catch { /* unsupported */ }
 }
 
+function renderTimeline(result) {
+  const list = $('tracking-timeline');
+  list.replaceChildren();
+  const order = ['received', 'scheduled', 'completed'];
+  const current = order.indexOf(result.status);
+  const cancelled = result.status === 'cancelled' || result.status === 'unreachable';
+  for (const [index, key] of order.entries()) {
+    const item = document.createElement('li');
+    const label = result.copy?.status?.[key] ?? STATIC[state.locale]?.status?.[key] ?? key;
+    item.textContent = label;
+    if (!cancelled && current === index) item.setAttribute('aria-current', 'step');
+    if ((!cancelled && current > index) || result.status === 'completed') item.dataset.done = 'true';
+    if (cancelled && index > 0) item.dataset.upcoming = 'true';
+    list.append(item);
+  }
+  if (cancelled) {
+    const item = document.createElement('li');
+    item.className = 'timeline-alert';
+    item.textContent = result.copy?.status?.[result.status] ?? result.status;
+    item.setAttribute('aria-current', 'step');
+    list.append(item);
+  }
+}
+
 function renderTracking(result, token) {
+  $('view-tracking').removeAttribute('aria-busy');
   state.copyOverride = result.copy ?? null;
   state.copy = result.copy ?? state.copy;
   setLocale(result.locale ?? state.locale, { persist: false });
   const status = result.copy?.status?.[result.status] ?? result.status;
   $('tracking-status').textContent = status;
   $('tracking-status').dataset.status = result.status;
-  $('tracking-pharmacy').textContent = `${result.pharmacy.name} · ${formatPhone(result.pharmacy.phone)}`;
+  renderTimeline(result);
+  $('tracking-pharmacy').replaceChildren();
+  const phone = formatPhone(result.pharmacy.phone);
+  const contactLabel = document.createElement('span');
+  contactLabel.textContent = `${result.pharmacy.name} · `;
+  const call = document.createElement('a');
+  call.href = `tel:${String(result.pharmacy.phone).replace(/[^0-9+]/g, '')}`;
+  call.textContent = phone;
+  $('tracking-pharmacy').append(contactLabel, call);
   const callback = $('tracking-callback');
   const actions = $('tracking-actions');
   if (result.callback) {
     const start = new Date(result.callback.startsAt);
     const end = new Date(result.callback.endsAt);
     const format = (date) => date.toLocaleString(state.locale, { dateStyle: 'medium', timeStyle: 'short' });
-    callback.textContent = `${t('callback')}: ${format(start)} – ${format(end)}`;
+    callback.textContent = `${t('callback')} : ${format(start)} – ${format(end)}`;
     callback.hidden = false;
     actions.hidden = false;
     const includeTracking = $('include-tracking').checked;
@@ -989,10 +1282,13 @@ function renderTracking(result, token) {
     actions.hidden = true;
   }
   $('tracking-retention').textContent = `${t('trackingRetention')} ${new Date(result.trackingExpiresAt).toLocaleString(state.locale, { dateStyle: 'medium', timeStyle: 'short' })}`;
+  $('tracking-safety').textContent = result.copy?.safety ?? '';
   for (const node of document.querySelectorAll('#view-tracking [data-i18n]')) node.textContent = t(node.dataset.i18n);
-  if (typeof Notification === 'function' && Notification.permission === 'default') {
+  if (typeof Notification === 'function' && Notification.permission !== 'granted') {
     $('notify').hidden = false;
-    $('notify').textContent = t('notifications');
+    $('notify').textContent = t('notifyOpen');
+  } else {
+    $('notify').hidden = true;
   }
 }
 
@@ -1058,8 +1354,21 @@ function init() {
   // an HTTPS relay keeps both the unverified path and any fiction label off by configuration.
   void loadClientConfig();
   $('lookup-form').addEventListener('submit', lookup);
+  $('prior-continue').addEventListener('click', priorContinue);
+  $('prior-back').addEventListener('click', () => { state.priorFile = null; state.priorAcknowledged = false; view('confirm'); });
+  for (const input of document.querySelectorAll('input[name="prior-file"]')) {
+    input.addEventListener('change', () => {
+      state.priorFile = input.value;
+      $('prior-note').hidden = input.value === 'yes';
+      $('prior-note').textContent = input.value === 'no' ? t('priorRecommendation') : input.value === 'unsure' ? t('priorUnsureNote') : '';
+      state.priorAcknowledged = false;
+      showError($('prior-error'), '');
+    });
+  }
+  $('stage-next').addEventListener('click', () => { if (validateStage()) goStage(1); });
+  $('stage-back').addEventListener('click', () => goStage(-1));
   $('confirm-submit').addEventListener('click', startCase);
-  $('confirm-back').addEventListener('click', () => { state.pharmacy = null; view('lookup'); $('phone').focus(); });
+  $('confirm-back').addEventListener('click', () => { state.pharmacy = null; state.priorFile = null; view('lookup'); $('search').focus(); });
   $('save').addEventListener('click', () => save({ silent: false }));
   $('submit').addEventListener('click', submit);
   $('copy-link').addEventListener('click', copyTracking);
@@ -1067,8 +1376,9 @@ function init() {
     state.definition = null;
     state.capability = null;
     state.pharmacy = null;
+    state.priorFile = null;
     view('lookup');
-    $('phone').focus();
+    $('search').focus();
   });
   $('conflict-reload').addEventListener('click', async () => {
     try {
@@ -1107,9 +1417,10 @@ function init() {
     if (state.dirty && state.capability) save({ silent: true });
   });
   const fromHash = takeTrackingFromHash();
-  if (fromHash) {
+  const activeTracking = fromHash ?? takeActiveTracking();
+  if (activeTracking?.pharmacyId && activeTracking?.token) {
     setLocale(state.locale, { persist: false });
-    openTracking(fromHash);
+    openTracking(activeTracking);
   } else {
     view('lookup');
   }

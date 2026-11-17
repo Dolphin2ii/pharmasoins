@@ -52,10 +52,10 @@ test('accueil : entrées d’audience et liens d’explication résolus', () => 
   assert.match(professional, /href="\/documents\.html#fonctionnement"/);
   assert.match(patient, /href="\/documents\.html#pour-qui"/);
   for (const id of ['patient', 'professionnel', 'agent']) assert.ok(homeIds.includes(id), `missing home #${id}`);
-  assert.ok(professionalIds.includes('obsidian'), 'missing professionnel #obsidian');
+  assert.ok(!professionalIds.includes('obsidian'), 'retired professionnel #obsidian must not return');
   assert.match(agent, /https:\/\/aipharmagent\.com\/mcp/);
   assert.match(agent, /contextGraphId vaut exactement aipharmagent/);
-  assert.match(home, /href="\/writer"/);
+  assert.doesNotMatch(home, /href="\/writer"/);
 
 });
 
@@ -75,18 +75,18 @@ test('statut automatique, vérification humaine et évaluation du pharmacien', (
     assert.doesNotMatch(html, /Aucune référence clinique révisée n’y est accessible/);
     assert.doesNotMatch(html, /Seule une approbation humaine nominative/);
   }
-  assert.match(professional, /publication dans la mémoire partagée est automatique et conditionnelle/);
+  assert.match(page, /Un contenu inconnu, non étayé ou bloqué reste privé/);
 });
 
 test('mémoire privée, mémoire partagée et absence de brouillons', () => {
-  assert.match(professional, /mémoire de travail privée/);
+  assert.match(page, /mémoire de travail privée/);
   for (const html of [agent, page, professional]) assert.match(html, /mémoire partagée/);
   for (const html of [agent, page]) assert.match(html, /brouillons privés/);
   assert.match(agent, /aucune donnée patient dans les outils MCP ou le Web/);
   assert.match(agent, /<textarea id="prompt" readonly/);
   assert.match(agent, /ni agenda, ni écriture au dossier, ni facturation/);
-  assert.match(page, /sans données patient/);
-  assert.match(page, /ne reçoit pas de demande de soins ou de rappel/);
+  assert.match(page, /les données patient y sont interdites/);
+  assert.match(page, /ne reçoit pas de renseignements personnels/);
   assert.match(page, /ne transmet aucune réclamation/);
 });
 
@@ -126,9 +126,9 @@ test('sources classées : extraits publiés, cibles de collecte et références 
 test('mission et parcours patient restent des visées, sans transmission', () => {
   assert.match(page, /soutienne durablement le bénéfice aux patients/);
   assert.match(page, /pas d’un résultat mesuré/);
-  assert.match(page, /synthèse structurée remise au pharmacien et une orientation vers celui-ci/);
-  assert.match(page, /démonstration actuelle est fictive, ne transmet rien/);
-  assert.match(page, /ne réserve aucun rendez-vous/);
+  assert.match(page, /préparer une demande structurée pour la pharmacie de leur choix/);
+  assert.match(page, /n’utilisez pas de renseignements personnels pour le moment/);
+  assert.match(page, /ne reçoit pas de renseignements personnels/);
 });
 
 test('références externes présentées comme des références', () => {
@@ -138,12 +138,11 @@ test('références externes présentées comme des références', () => {
     'https://msss.gouv.qc.ca/professionnels/vaccination/protocole-d-immunisation-du-quebec-piq',
     'https://www.legisquebec.gouv.qc.ca/fr/document/lc/P-10',
     'https://www.ramq.gouv.qc.ca/fr/professionnels/pharmacien-pharmacienne/manuel-pharmaciens',
-    'https://reclamacie.com/',
     'https://www.apesquebec.org/',
     'https://rushgq.org/',
     'https://pubmed.ncbi.nlm.nih.gov/',
   ]) assert.ok(page.includes(url), url);
-  assert.match(page, /ressource complémentaire, non officielle/);
+  assert.doesNotMatch(page, /reclamacie|Réclamacie/i);
   assert.match(page, /Un lien accessible ne prouve ni une affiliation, ni une approbation/);
   assert.match(page, /historique; elles ne prouvent pas l’applicabilité actuelle/);
   assert.match(page, /ne sont pas tous vérifiés dans la base/);
@@ -163,6 +162,6 @@ test('page sans script, formulaire ni ressource tierce', () => {
   assert.doesNotMatch(page, /<form|<input|<textarea|<select/i);
   assert.doesNotMatch(page, /patient-demo\.html|\.zip|releases/i);
   assert.doesNotMatch(page, /@import|fonts\.googleapis|cdn\./i);
-  assert.match(page, /<link rel="stylesheet" href="\/styles\.css\?v=20261115-split-1">/);
+  assert.match(page, /<link rel="stylesheet" href="\/styles\.css\?v=20261116-ux-1">/);
   assert.match(styles, /\.comment \.comment-intro/);
 });

@@ -285,3 +285,23 @@ test('constructing the intake service without a key id is refused', () => {
   const intakeStore = new IntakeStore(':memory:');
   assert.throws(() => createIntakeService({ intakeStore, store, pharmacy: PHARMACY }), /intake-key-id-required/);
 });
+
+test('the prior-file answer is patient-authored evidence and accepts only the bounded values', () => {
+  const fixture = makeFixture();
+  const result = created(fixture);
+  const saved = fixture.service.save({
+    capability: result.capability, revision: 0,
+    publicAnswers: PUBLIC, privateAnswers: { ...PRIVATE, priorFile: 'no' },
+    operationId: 'op_prior_file_evidence',
+  });
+  assert.equal(saved.ok, true, JSON.stringify(saved));
+  const loaded = fixture.service.load({ capability: result.capability });
+  assert.equal(loaded.privateAnswers.priorFile, 'no');
+  const refused = fixture.service.save({
+    capability: result.capability, revision: loaded.revision,
+    publicAnswers: PUBLIC, privateAnswers: { ...PRIVATE, priorFile: 'yes-because-chart' },
+    operationId: 'op_prior_file_invalid',
+  });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.code, 'invalid-answer');
+});

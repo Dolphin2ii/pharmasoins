@@ -7,7 +7,7 @@
   <meta name="description" content="Un projet gratuit et collaboratif pour retrouver des références en pharmacie au Québec, comprendre leurs limites et soutenir l’évaluation du pharmacien.">
   <link rel="canonical" href="https://aipharmagent.com/documents.html">
   <link rel="alternate" type="text/plain" href="/llms.txt" title="Instructions pour les agents">
-  <link rel="stylesheet" href="/styles.css?v=20261115-split-1">
+  <link rel="stylesheet" href="/styles.css?v=20261116-ux-1">
 </head>
 <body class="home comment">
   <a class="skip" href="#main">Aller au contenu</a>
@@ -28,9 +28,8 @@
       <div class="audience-heading"><p class="eyebrow">Publics</p><h2 id="pour-qui-title">À qui s’adresse le projet?</h2></div>
       <div class="audience-body"><ul>
         <li><strong>Pharmaciens et équipes en pharmacie communautaire</strong> : retrouver des références, leurs citations et leurs limites pour préparer une évaluation professionnelle. Chaque membre de l’équipe demeure responsable de sa propre portée d’exercice.</li>
-        <li><strong>Contributeurs professionnels</strong> : proposer des pistes et des sources sans données patient; le dépôt actuel est réservé au propriétaire. <a href="/professionnel.html#obsidian">Proposer une source professionnelle</a>.</li>
-        <li><strong>Agents IA autorisés par une organisation</strong> : interroger les références avec des termes généraux non identifiants, au moyen du lecteur MCP authentifié. <a href="/#agent">Comprendre l’accès Agent IA</a>.</li>
-        <li><strong>Patients</strong> : le site présente le projet et un parcours fictif. Le parcours envisagé veut préparer une synthèse structurée remise au pharmacien et une orientation vers celui-ci; la démonstration actuelle est fictive, ne transmet rien et ne réserve aucun rendez-vous. Pour une question personnelle ou une évaluation, adressez-vous à votre pharmacien. Ce site ne fournit pas de conseil clinique personnalisé et ne reçoit pas de demande de soins ou de rappel. <a href="/#patient">Voir le parcours patient</a>.</li>
+                <li><strong>Agents IA autorisés par une organisation</strong> : interroger les références avec des termes généraux non identifiants, au moyen du lecteur MCP authentifié. <a href="/#agent">Comprendre l’accès Agent IA</a>.</li>
+        <li><strong>Patients</strong> : préparer une demande structurée pour la pharmacie de leur choix, sans compte. L’environnement actuel sert à valider le parcours; n’utilisez pas de renseignements personnels pour le moment. Pour une question personnelle ou une évaluation, adressez-vous à votre pharmacien. Ce site ne fournit pas de conseil clinique personnalisé. <a href="/patient.html">Voir le parcours patient</a>.</li>
       </ul></div>
     </section>
 
@@ -89,7 +88,6 @@
           <li><a href="https://rushgq.org/">RUSHGQ</a> — ressource externe, non intégrée.</li>
           <li>Santé Canada — ressource externe fédérale, non intégrée; son lien n’a pas pu être vérifié lors de cette vérification.</li>
           <li><a href="https://pubmed.ncbi.nlm.nih.gov/">PubMed</a> — index de littérature scientifique, ressource externe non intégrée; il n’émet pas de lignes directrices québécoises.</li>
-          <li><a href="https://reclamacie.com/">Réclamacie</a> — ressource complémentaire, non officielle.</li>
         </ul>
       <p>Ces liens sont des références de navigation. Un lien accessible ne prouve ni une affiliation, ni une approbation, ni que la source a été intégrée, ni un droit de réutilisation clinique. Les références restent partielles et aucune couverture clinique complète n’est annoncée.</p></div>
     </section>
@@ -102,7 +100,7 @@
         <nav class="comment-actions" aria-label="Poursuivre la visite">
           <a class="text-link" href="/#professionnel">Consulter les sources</a>
           <a class="text-link" href="/#agent">Comprendre l’accès Agent IA</a>
-          <a class="text-link" href="/professionnel.html#obsidian">Proposer une source professionnelle</a>
+          <a class="text-link" href="/professionnel.html#references">Références professionnelles</a>
         </nav>
       </div>
     </section>
@@ -110,9 +108,9 @@
     <section id="confidentialite" class="audience" aria-labelledby="confidentialite-title">
       <div class="audience-heading"><p class="eyebrow">Confidentialité et droits</p><h2 id="confidentialite-title">Ce qui est collecté, et ce qui ne l’est pas</h2></div>
       <div class="audience-body">
-        <p>Le site de présentation ne demande ni compte ni renseignement de santé. Le code publié ne contient ni témoin, ni mesure d’audience, ni formulaire patient. Le parcours fictif garde les réponses dans la mémoire de l’onglet et les efface au rechargement; rien n’est transmis ni analysé par une IA. Les journaux techniques éventuels de l’hébergeur ou du réseau ne sont pas audités dans ce dépôt : ne transmettez aucune donnée de santé par le site.</p>
-        <p>Le dépôt privé ne reçoit que des sources professionnelles; les données patient y sont interdites. L’authentification du propriétaire, les empreintes, les versions et la provenance servent à la révision et à la traçabilité. Les données patient sont interdites dans le graphe, les outils MCP, le curateur, les sessions de développement et la télémétrie publique; les contrôles visent à les bloquer, sans constituer une certification.</p>
-        <p><strong>Aucun service patient réel n’est ouvert.</strong> Aucune demande, aucun dossier, aucun rappel et aucun rendez-vous réel n’est reçu. Le prototype chiffré de réservation reste hors ligne et n’est pas un dossier clinique. Avant toute ouverture : système distinct autorisé, pharmacien responsable nommé, évaluation des facteurs relatifs à la vie privée (EFVP), ententes écrites avec les fournisseurs, règles de conservation et de suppression, et revue indépendante.</p>
+        <p>Le site de présentation ne demande ni compte ni renseignement de santé. Le code publié ne contient ni témoin, ni mesure d’audience, ni formulaire patient. Le parcours de demande conserve vos réponses dans l’onglet jusqu’à l’envoi; rien n’est transmis avant votre confirmation. Une demande envoyée est chiffrée entre le navigateur et la pharmacie. Les journaux techniques éventuels de l’hébergeur ou du réseau ne sont pas audités dans ce dépôt : ne transmettez aucune donnée de santé par le site.</p>
+        <p>Les sources professionnelles sont reçues dans un espace privé; les données patient y sont interdites. Les empreintes, les versions et la provenance servent à la révision et à la traçabilité. Les données patient sont interdites dans le graphe, les outils MCP, le curateur, les sessions de développement et la télémétrie publique; les contrôles visent à les bloquer, sans constituer une certification.</p>
+        <p><strong>Aucun service patient réel n’est ouvert.</strong> Cet environnement de présentation ne reçoit pas de renseignements personnels et ne constitue pas un dossier clinique. Avant toute ouverture : système distinct autorisé, pharmacien responsable nommé, évaluation des facteurs relatifs à la vie privée (EFVP), ententes écrites avec les fournisseurs, règles de conservation et de suppression, et revue indépendante.</p>
         <p><strong>Vos droits.</strong> Vous pouvez demander l’information, l’accès, la rectification et, pour les renseignements informatisés recueillis auprès de vous, la communication dans un format technologique structuré et couramment utilisé (portabilité); vous pouvez aussi retirer votre consentement. Une demande écrite doit être adressée au responsable de la protection des renseignements personnels. Pour une entreprise, la loi prévoit une réponse dans les 30 jours; l’absence de réponse équivaut à un refus. Le titre et les coordonnées du responsable seront publiés avant toute collecte réelle. En attendant : Familiprix Florence Le Inc., 2500 Rue Jean-Talon E, Montréal, QC H2A 1T7, 514-727-8967.</p>
         <p><strong>Cadre applicable.</strong> Le projet est assujetti à la Loi 25, qui modifie la Loi sur la protection des renseignements personnels dans le secteur privé. L’application de la Loi sur les renseignements de santé et de services sociaux (LRSSS) au service clinique envisagé doit être tranchée par un avis juridique; la Loi 25 seule ne suffit pas. La LPRPDE/PIPEDA fédérale est d’application conditionnelle. HIPAA et le RGPD ne sont pas des obligations québécoises par défaut.</p>
         <p><strong>Aucune certification ni garantie générale.</strong> Le projet ne se déclare pas conforme à la Loi 25 ou à la LRSSS, ni hébergé au Québec, ni chiffré de bout en bout, ni exempté d’entraînement pour tout fournisseur futur. TLS et le chiffrement au repos ne sont pas du chiffrement de bout en bout. Les fournisseurs et les lieux de traitement ne sont pas certifiés. Tout traitement hors Québec exigerait une EFVP démontrant une protection adéquate et une entente écrite. Une atteinte grave à la vie privée serait évaluée et, si elle présente un risque de préjudice sérieux, signalée promptement à la Commission et aux personnes concernées.</p>

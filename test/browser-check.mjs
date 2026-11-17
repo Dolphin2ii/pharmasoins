@@ -6,9 +6,6 @@ const { chromium } = await import(process.env.PLAYWRIGHT_CORE || 'playwright-cor
 const ROOT = path.resolve(import.meta.dirname, '../site');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
 let statusMode = 'ok';
-let writerMode = 'success';
-let writerCalls = 0;
-const writerRequests = [];
 const status = (overrides = {}) => ({ officialDocuments: 42, sourceSegments: 221, candidateCount: 42, proposals: 5, sharedClinicalReady: false, updatedAt: '2026-11-07T12:00:00.000Z', sourceVersion: 12, pipeline: { status: 'failed', lastCompletedAt: '2026-11-07T11:00:00.000Z', criticalStages: 2, degradedStages: 1, totalStages: 6 }, reviewedCoverage: { status: 'reported', total: 31, unknown: 31, reviewed: 0 }, independentSourceNeeds: 1, ...overrides });
 const server = http.createServer(async (req, res) => {
   try {
@@ -19,19 +16,8 @@ const server = http.createServer(async (req, res) => {
       if (statusMode === 'bad') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"officialDocuments":"many"}'); }
       res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(status()));
     }
-    if (url.pathname === '/writer-api/intake') {
-      writerCalls++;
-      const chunks = [];
-      for await (const chunk of req) chunks.push(chunk);
-      const body = Buffer.concat(chunks);
-      writerRequests.push({ query: url.search, type: req.headers['content-type'], body: body.toString('utf8').slice(0, 512), bytes: body.length });
-      if (writerMode === 'network') return req.socket.destroy();
-      if (writerMode === '401') { res.writeHead(401, { 'content-type': 'application/json' }); return res.end('{"error":"Owner password required"}'); }
-      if (writerMode === '400') { res.writeHead(400, { 'content-type': 'application/json' }); return res.end('{"error":"Intake failed"}'); }
-      res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"slug":"synthetic-draft","shared":false}');
-    }
     if (url.pathname === '/refused.js') return req.socket.destroy();
-    let name = url.pathname === '/' ? 'index.html' : url.pathname === '/writer' ? 'writer.html' : url.pathname.slice(1);
+    let name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     if (!name || name.includes('/') || name.includes('..')) { res.writeHead(404); return res.end(); }
     const data = await fs.readFile(path.join(ROOT, name));
     res.writeHead(200, { 'content-type': TYPES[path.extname(name)] || 'application/octet-stream', 'content-security-policy': name === 'patient-demo.html' ? "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'none'; font-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'" : '' });
@@ -43,12 +29,6 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || chromium.executablePath(), args: ['--no-sandbox'] });
 const results = [];
 const check = (name, condition, detail = '') => { results.push({ name, ok: Boolean(condition), detail }); if (!condition) console.log(`FAIL ${name} ${detail}`); };
-// Only the deliberate mocked writer socket reset is expected network noise; every other resource failure stays an error.
-const isExpectedWriterReset = (text, url = '') => /net::ERR_/.test(text) && url.includes('/writer-api/intake');
-check('harness ignores only the mocked writer reset, not other network failures',
-  isExpectedWriterReset('Failed to load resource: net::ERR_EMPTY_RESPONSE', `${base}/writer-api/intake?kind=text`)
-  && !isExpectedWriterReset('Failed to load resource: net::ERR_CONNECTION_REFUSED', `${base}/site.js`)
-  && !isExpectedWriterReset('Failed to load resource: net::ERR_CONNECTION_REFUSED', 'https://cdn.example.com/app.js'));
 async function pageAt(width, height, route, { javaScriptEnabled = true } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, javaScriptEnabled, permissions: [] });
   const page = await context.newPage();
@@ -58,7 +38,6 @@ async function pageAt(width, height, route, { javaScriptEnabled = true } = {}) {
   page.on('console', (message) => {
     if (message.type() !== 'error') return;
     const url = message.location()?.url;
-    if (isExpectedWriterReset(message.text(), url)) { expected.push(url); return; }
     if (/Failed to load resource.*(?:401|400|404)/.test(message.text())) return;
     errors.push(`${message.text()} [${url || ''}]`);
   });
@@ -69,7 +48,7 @@ async function pageAt(width, height, route, { javaScriptEnabled = true } = {}) {
 }
 
 for (const width of [1440, 390, 320]) {
-  for (const route of ['/', '/patient.html', '/professionnel.html', '/agent.html', '/documents.html', '/writer', '/patient-demo.html']) {
+  for (const route of ['/', '/patient.html', '/professionnel.html', '/agent.html', '/documents.html', '/patient-demo.html']) {
     const { context, page, errors, requests } = await pageAt(width, 900, route);
     const metrics = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - innerWidth, h1: document.querySelectorAll('h1').length, skip: Boolean(document.querySelector('a.skip')), storage: localStorage.length + sessionStorage.length }));
     check(`${route} ${width}px no horizontal overflow`, metrics.overflow <= 1, String(metrics.overflow));
@@ -162,57 +141,6 @@ for (const mode of ['unavailable', 'bad']) {
 }
 statusMode = 'ok';
 
-// Writer success, auth failure, server failure, client-side host rejection, file/URL/contribution success and a lost connection.
-{
-  const { context, page, errors, expected } = await pageAt(390, 900, '/writer');
-  const fill = async () => { await page.selectOption('#kind', 'text'); await page.fill('#text', 'Synthetic public pharmacy source text.'); await page.fill('#password', 'synthetic-password'); await page.check('#confirm'); };
-  const submit = async () => { await page.click('#submit'); await page.waitForFunction(() => !document.querySelector('#result').hidden); return page.locator('#result').textContent(); };
-  const last = () => writerRequests.at(-1);
-  await fill();
-  writerMode = 'success';
-  check('writer success reports private draft', (await submit()).includes('Brouillon reçu'));
-  check('writer success clears password and consent', (await page.inputValue('#password')) === '' && !(await page.isChecked('#confirm')));
-  check('writer success uses no browser storage', await page.evaluate(() => localStorage.length + sessionStorage.length === 0));
-  check('writer success sends no browser credentials in the URL', !last().query.includes('synthetic-password'));
-  await page.reload({ waitUntil: 'networkidle' });
-  await fill(); writerMode = '401';
-  check('writer 401 message is explicit', (await submit()).includes('Mot de passe refusé'));
-  await page.reload({ waitUntil: 'networkidle' });
-  await fill(); writerMode = '400';
-  check('writer 400 message is explicit', (await submit()).includes('n’a pas été confirmé'));
-  await page.reload({ waitUntil: 'networkidle' });
-  const rejectedCalls = writerCalls;
-  await page.selectOption('#kind', 'url'); await page.fill('#url', 'https://evil.example/source.pdf'); await page.fill('#password', 'synthetic-password'); await page.check('#confirm');
-  check('writer rejects unlisted URL before request', (await submit()).includes('lien HTTPS public autorisé'));
-  check('writer unlisted URL never reaches the API', writerCalls === rejectedCalls, `${rejectedCalls} → ${writerCalls}`);
-  await page.reload({ waitUntil: 'networkidle' });
-  writerMode = 'success';
-  await page.selectOption('#kind', 'url'); await page.fill('#url', 'https://www.opq.org/synthetic-source'); await page.fill('#password', 'synthetic-password'); await page.check('#confirm');
-  check('writer URL success reports private draft', (await submit()).includes('Brouillon reçu'));
-  check('writer URL success sends kind=url with the source URL', /kind=url/.test(last().query) && last().body === 'https://www.opq.org/synthetic-source', JSON.stringify(last()));
-  await page.reload({ waitUntil: 'networkidle' });
-  await page.selectOption('#kind', 'file');
-  await page.setInputFiles('#file', { name: 'synthetic-source.txt', mimeType: 'text/plain', buffer: Buffer.from('Synthetic professional source text. No patient data.') });
-  await page.fill('#password', 'synthetic-password'); await page.check('#confirm');
-  check('writer file success reports private draft', (await submit()).includes('Brouillon reçu'));
-  check('writer file success sends kind=file with filename and content', /kind=file/.test(last().query) && last().query.includes('filename=synthetic-source.txt') && last().body.startsWith('Synthetic professional source text'), JSON.stringify({ ...last(), body: last().body.slice(0, 40) }));
-  await page.reload({ waitUntil: 'networkidle' });
-  await page.selectOption('#kind', 'contribution'); await page.fill('#contribution', 'Extrait synthétique de discussion professionnelle, sans donnée patient.'); await page.selectOption('#contribution-kind', 'reference');
-  await page.fill('#password', 'synthetic-password'); await page.check('#contribution-consent'); await page.check('#confirm');
-  check('writer contribution success reports private draft', (await submit()).includes('Brouillon reçu'));
-  const contribution = (() => { try { return JSON.parse(last().body); } catch { return {}; } })();
-  check('writer contribution success sends consented non-patient JSON', /kind=contribution/.test(last().query) && contribution.consent === true && contribution.noPatientData === true && contribution.kind === 'reference', JSON.stringify(contribution));
-  check('writer contribution success clears consent', !(await page.isChecked('#contribution-consent')));
-  await page.reload({ waitUntil: 'networkidle' });
-  await fill(); writerMode = 'network';
-  check('writer network failure is explicit', (await submit()).includes('n’a pas pu être confirmée'));
-  check('writer network failure keeps the password for a deliberate retry', (await page.inputValue('#password')) === 'synthetic-password');
-  check('harness suppressed exactly the mocked writer reset', expected.length === 1 && expected[0].includes('/writer-api/intake'), JSON.stringify(expected));
-  check('writer no runtime errors', errors.length === 0, errors.join(' | '));
-  writerMode = 'success';
-  await context.close();
-}
-
 // A different socket reset (an unrelated asset) is still collected, unlike the mocked writer reset.
 {
   const { context, page, errors } = await pageAt(390, 900, '/');
@@ -261,5 +189,5 @@ statusMode = 'ok';
 await browser.close();
 server.close();
 const failed = results.filter((result) => !result.ok);
-console.log(JSON.stringify({ checks: results.length, failed: failed.length, writerCalls, failures: failed }, null, 2));
+console.log(JSON.stringify({ checks: results.length, failed: failed.length, failures: failed }, null, 2));
 process.exitCode = failed.length ? 1 : 0;

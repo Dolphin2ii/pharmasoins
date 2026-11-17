@@ -483,3 +483,7 @@ details.open-form summary { font-weight: 700; cursor: pointer; min-height: 2.4re
   color: var(--ink);
   font-weight: 700;
 }
+
+/* Every workspace page keeps a direct way back to the public landing page. */
+.home-link{font-size:.8rem;font-weight:600;color:var(--muted);text-decoration:none;padding:.45rem .6rem;border-radius:8px;white-space:nowrap}
+.home-link:hover{color:var(--accent);background:var(--accent-soft)}

@@ -1,4 +1,6 @@
 import { CATALOG, LOCALES } from '/consultation/i18n.js';
+// The pharmacist workspace is authored in French and English only. Patient locales stay separate.
+const STAFF_LOCALES = LOCALES.filter((code) => code === 'fr' || code === 'en');
 import { DEFINITION } from '/consultation/definition.js';
 
 const byId = (id) => document.getElementById(id);
@@ -128,7 +130,10 @@ function applyLanguage() {
   text('brand-subtitle', c().staff.workspace);
   text('pharmacy-name', session?.pharmacyName || c().staff.title);
   text('sync-status', syncKind === 'online' ? c().staff.synced : syncKind === 'offline' ? c().staff.offline : c().staff.connecting);
-  text('banner', c().banner);
+  // The authenticated workspace is not a validation banner surface; the one pre-entry notice lives on
+  // the accountless intake page. Keep this element empty instead of repeating a test label.
+  const banner = byId('banner');
+  if (banner) { banner.textContent = ''; banner.hidden = true; }
   text('translation-note', c().translationNote || '');
   text('public-intake-title', c().staff.publicIntake.title);
   text('public-intake-note', c().staff.publicIntake.note);
@@ -142,6 +147,8 @@ function applyLanguage() {
   text('report-refresh', c().staff.reports.refresh);
   text('report-export', c().staff.reports.export);
   text('language-label', c().language);
+  const homeLink = document.querySelector('.home-link');
+  if (homeLink) { homeLink.textContent = lang === 'fr' ? 'Accueil' : 'Home'; homeLink.setAttribute('aria-label', lang === 'fr' ? 'Retour à l’accueil AI PharmAgent' : 'Back to the AI PharmAgent homepage'); }
   text('login-title', c().staff.login);
   text('login-note', c().staff.loginNote);
   text('username-label', c().staff.usernameLabel);
@@ -155,7 +162,6 @@ function applyLanguage() {
   text('nav-followup-label', c().workflows.followUp);
   text('nav-calendar', c().calendar.title);
   text('nav-case', c().staff.case);
-  text('nav-resources', c().staff.resources);
   text('queue-search-label', c().queue.search);
   byId('queue-search')?.setAttribute('placeholder', c().queue.placeholder);
   text('calendar-eyebrow', c().calendar.eyebrow);
@@ -231,13 +237,6 @@ function applyLanguage() {
   renderCaseFollowUps();
   if (current) renderCaseExtras(current);
   renderTabs();
-  text('resources-title', c().staff.resources);
-  text('resources-note', c().staff.resourcesNote);
-  text('resources-local-title', c().staff.resourcesLocal);
-  text('resources-external-title', c().staff.resourcesExternal);
-  text('resource-consultation', c().draft.title);
-  text('resource-references', c().staff.references);
-  text('resource-reclamacie', c().staff.notIntegrated);
   text('case-eyebrow', c().staff.case);
   text('private-legend', c().staff.privateLayer);
   text('private-warn', c().staff.privateWarn);
@@ -255,6 +254,7 @@ function applyLanguage() {
   text('transcript-empty', c().staff.none);
   text('settings-eyebrow', c().settings.title);
   text('settings-title', c().settings.title);
+  text('settings-language', c().settings.language ?? c().language);
   text('settings-display', c().settings.display);
   text('settings-theme-label', c().settings.theme);
   text('theme-system', c().settings.themeSystem);
@@ -271,7 +271,7 @@ function applyLanguage() {
   text('backup-restore', c().settings.backupRestore);
   text('backup-apply', c().settings.backupApply);
   byId('theme-select').value = theme;
-  byId('language').value = lang;
+  if (byId('language')) byId('language').value = lang;
   setState('notify-state', notifyMessage());
   setState('settings-notify-state', notifyMessage());
   text('notify-enable', notifyEnabled && notificationsActive() ? c().calendar.notifyDisable : c().calendar.notifyEnable);
@@ -285,17 +285,17 @@ function applyLanguage() {
 
 function setupLanguages() {
   const select = byId('language');
-  for (const code of LOCALES) {
+  for (const code of STAFF_LOCALES) {
     const option = document.createElement('option');
     option.value = code;
     option.textContent = CATALOG[code].name;
     select.append(option);
   }
   const stored = storage.get('consultation:staff-lang');
-  lang = LOCALES.includes(stored) ? stored : 'fr';
+  lang = STAFF_LOCALES.includes(stored) ? stored : 'fr';
   select.value = lang;
   select.addEventListener('change', () => {
-    lang = LOCALES.includes(select.value) ? select.value : 'fr';
+    lang = STAFF_LOCALES.includes(select.value) ? select.value : 'fr';
     storage.set('consultation:staff-lang', lang);
     applyLanguage();
   });
@@ -499,14 +499,13 @@ function renderSearchContract() {
 }
 
 function setMode(next) {
-  mode = ['newRx', 'consultations', 'followup', 'calendar', 'resources'].includes(next) ? next : 'consultations';
+  mode = ['newRx', 'consultations', 'followup', 'calendar'].includes(next) ? next : 'consultations';
   followUpMode = mode === 'followup';
   renderSearchContract();
   // The schedule is primary only in the follow-up workflow (and when explicitly opened); the queue
   // is primary for new prescriptions and consultations.
   show('calendar-panel', mode === 'followup' || mode === 'calendar');
-  show('resources-panel', mode === 'resources');
-  show('consultations-panel', mode !== 'resources');
+  show('consultations-panel', true);
   document.body.classList.toggle('mode-followup', mode === 'followup');
   document.body.classList.toggle('mode-newrx', mode === 'newRx');
   show('followup-list', mode === 'followup');
@@ -520,7 +519,7 @@ function setMode(next) {
   if (mode !== 'calendar' || !followUpMode) loadQueue();
   for (const [id, value] of [
     ['nav-newrx', 'newRx'], ['nav-consultations', 'consultations'],
-    ['nav-followup', 'followup'], ['nav-calendar', 'calendar'], ['nav-resources', 'resources'],
+    ['nav-followup', 'followup'], ['nav-calendar', 'calendar'],
   ]) {
     const button = byId(id);
     if (!button) continue;
@@ -1009,6 +1008,45 @@ function renderDaySummary() {
   text('day-summary', `${blocks.length} ${c().calendar.windows} · ${booked} ${c().calendar.booked}`);
 }
 
+function renderBookingOptions() {
+  const panel = byId('booking-panel');
+  const list = byId('booking-blocks');
+  if (!panel || !list) return;
+  const consultation = current?.consultation;
+  const open = blocks.filter((block) => block.state === 'open');
+  const showPanel = Boolean(consultation) && consultation.status === 'submitted' && open.length > 0;
+  show('booking-panel', showPanel);
+  list.replaceChildren();
+  if (!showPanel) return;
+  text('booking-note', `${c().calendar.bookingWindow} · ${c().calendar.note}`);
+  for (const block of open) {
+    const row = document.createElement('li');
+    const label = document.createElement('span');
+    label.className = 'slot-window';
+    label.textContent = timeLabel(block);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'secondary';
+    button.textContent = c().followUp.book;
+    button.addEventListener('click', () => { void bookConsultation(block); });
+    const actions = document.createElement('span');
+    actions.className = 'row';
+    actions.append(button);
+    row.append(label, actions);
+    list.append(row);
+  }
+}
+
+async function bookConsultation(block) {
+  if (!current) return;
+  const result = await api(`/api/staff/consultations/${current.consultation.id}/book`, {
+    method: 'POST', body: { blockId: block.id },
+  });
+  if (!result.ok) return setState('booking-message', result.code === 'slot-taken' ? c().calendar.taken : c().calendar.loadError, 'error');
+  setState('booking-message', c().calendar.created, 'ok');
+  await Promise.all([loadBlocks(), loadQueue(), refreshCase()]);
+}
+
 function renderBlocks() {
   const list = byId('block-list');
   if (!list) return;
@@ -1047,6 +1085,7 @@ function renderBlocks() {
   }
   show('block-empty', blocks.length === 0);
   renderDaySummary();
+  renderBookingOptions();
 }
 
 async function loadBlocks() {
@@ -1164,6 +1203,8 @@ function renderCase(payload) {
   const consultation = payload.consultation;
   text('case-title', `${c().staff.case} ${consultation.id.slice(0, 8)} — ${c().list[consultation.status] ?? consultation.status}`);
   setState('case-message', '');
+  text('booking-title', c().calendar.bookingTitle);
+  text('booking-note', c().calendar.bookingNone);
   text('case-booking', payload.booking
     ? `${c().calendar.bookingWindow}: ${windowLabel(payload.booking)}`
     : c().calendar.bookingNone);
@@ -1780,7 +1821,12 @@ async function boot() {
       method: 'POST',
       body: { username: byId('username').value, password: byId('password').value },
     });
-    if (!result.ok) return setState('login-message', c().staff.wrong, 'error');
+    if (!result.ok) {
+      const message = result.code === 'rate-limited' ? (c().staff.rateLimited ?? c().staff.wrong)
+        : result.code === 'key-verification-required' ? (c().staff.keyVerificationExpired ?? c().staff.wrong)
+          : c().staff.wrong;
+      return setState('login-message', message, 'error');
+    }
     setState('login-message', '');
     await enterWorkspace(result);
   });
@@ -1851,11 +1897,6 @@ async function boot() {
     show('case-panel', true);
     show('nav-case', true);
     byId('case-title').focus();
-  });
-  byId('nav-resources').addEventListener('click', () => {
-    setMode('resources');
-    byId('resources-panel').scrollIntoView({ block: 'start' });
-    byId('resources-title').focus();
   });
   byId('waiting-open').addEventListener('click', () => {
     queueStatus = 'submitted';

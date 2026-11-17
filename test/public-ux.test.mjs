@@ -1,0 +1,107 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { RelayStore } from '../relay/store.mjs';
+import { createRelayApp } from '../relay/server.mjs';
+
+const site = (name) => fs.readFile(new URL(`../site/${name}`, import.meta.url), 'utf8');
+
+test('public navigation keeps a way home and no retired writer or Reclamacie surface', async () => {
+  for (const name of ['index.html', 'patient.html', 'professionnel.html', 'agent.html', 'documents.html']) {
+    const html = await site(name);
+    assert.match(html, /href="\/"/, name);
+    assert.doesNotMatch(html, /href="\/writer|Dépôt de sources|Réclamacie|reclamacie/i, name);
+  }
+  await assert.rejects(fs.access(new URL('../site/writer.html', import.meta.url)));
+  await assert.rejects(fs.access(new URL('../site/writer.js', import.meta.url)));
+  const professional = await site('professionnel.html');
+  assert.match(professional, /href="\/staff\.html"/);
+  assert.match(professional, /href="\/consultation\/staff"/);
+  assert.doesNotMatch(professional, /Groupes de travail/);
+});
+
+test('staff language is fr/en only, defaults to French and lives in settings', async () => {
+  const local = await site('../clinical/public/consultation/staff.html');
+  const central = await site('staff.html');
+  for (const html of [local, central]) {
+    assert.doesNotMatch(html, /<select id="language" class="language-select"><\/select>\s*<div class="sync-status"/);
+    assert.match(html, /<dialog id="settings-dialog"[\s\S]*id="language"[\s\S]*<\/dialog>/);
+    assert.doesNotMatch(html, /id="nav-resources"|id="resources-panel"/);
+    assert.match(html, /id="booking-panel"[\s\S]*id="booking-blocks"/);
+    assert.match(html, /id="settings-language"/);
+  }
+  const workspace = await site('central-staff.js');
+  assert.match(workspace, /LOCALES\.filter\(\(code\) => code === 'fr' \|\| code === 'en'\)/);
+  assert.match(workspace, /consultations\/\$\{current\.consultation\.id\}\/book/);
+});
+
+test('patient intake has a directory list, a prior-file gate, staged form and a stepped timeline', async () => {
+  const html = await site('intake.html');
+  assert.match(html, /id="search"/);
+  assert.doesNotMatch(html, /id="phone"/);
+  assert.match(html, /id="view-prior"[\s\S]*name="prior-file"[\s\S]*value="yes"[\s\S]*value="no"[\s\S]*value="unsure"/);
+  assert.match(html, /id="stage-review"[\s\S]*id="review-summary"/);
+  assert.match(html, /id="tracking-timeline"/);
+  assert.match(html, /id="tracking-safety"/);
+  assert.doesNotMatch(html, /trackingIntro/);
+  const script = await site('intake.js');
+  assert.match(script, /query = \$\('search'\)\.value\.trim\(\)/);
+  assert.match(script, /\/relay\/v1\/directory\?q=/);
+  assert.match(script, /priorFile/);
+  assert.doesNotMatch(script, /console\.(?:log|error|warn)\(/);
+  assert.match(script, /setInterval\(\(\) => refreshTracking\(token\), 15_000\)/);
+});
+
+test('llms.txt is valid UTF-8 and describes the current accountless plus central staff reality', async () => {
+  const bytes = await fs.readFile(new URL('../site/llms.txt', import.meta.url));
+  const text = bytes.toString('utf8');
+  assert.equal(Buffer.byteLength(text, 'utf8'), bytes.length);
+  assert.doesNotMatch(text, /\uFFFD|\u00C3\u00A9/);
+  assert.match(text, /staff\.html/);
+  assert.match(text, /Environnement de présentation AI PharmAgent|présentation hébergée/);
+  assert.doesNotMatch(text, /\/writer|Dépôt propriétaire|Réclamacie/);
+});
+
+test('the public directory lists only active, verified, key-published pharmacies', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'public-directory-'));
+  const databaseFile = path.join(dir, 'relay.sqlite');
+  const store = new RelayStore(databaseFile);
+  try {
+    const base = { address: '', city: 'Montréal', postalCode: '', phone: '5145550100', timezone: 'America/Toronto' };
+    store.upsertPharmacy({ ...base, id: 'visible', name: 'Environnement de présentation', active: true, verifiedAt: '2026-11-16T00:00:00.000Z' });
+    store.upsertPharmacy({ ...base, id: 'unverified', name: 'Unverified pharmacy', active: true, verifiedAt: null });
+    store.upsertPharmacy({ ...base, id: 'inactive', name: 'Inactive pharmacy', active: false, verifiedAt: '2026-11-16T00:00:00.000Z' });
+    store.insertConnector({ id: 'connector-visible', pharmacyId: 'visible', secretHash: 'a'.repeat(64) });
+    store.publishKey({ connectorId: 'connector-visible', keyId: 'a'.repeat(32), publicJwk: { kty: 'EC', crv: 'P-256', x: 'x', y: 'y' } });
+    const { app, stop } = createRelayApp({
+      config: { databaseFile, publicOrigin: 'https://relay.example', limits: {} },
+      store,
+    });
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    try {
+      const all = await (await fetch(`${origin}/relay/v1/directory`)).json();
+      assert.deepEqual(all.pharmacies.map((pharmacy) => pharmacy.id), ['visible']);
+      const search = await (await fetch(`${origin}/relay/v1/directory?q=pr%C3%A9sentation`)).json();
+      assert.deepEqual(search.pharmacies.map((pharmacy) => pharmacy.id), ['visible']);
+      const phone = await (await fetch(`${origin}/relay/v1/directory?phone=5145550100`)).json();
+      assert.deepEqual(phone.pharmacies.map((pharmacy) => pharmacy.id), ['visible']);
+      assert.equal(listForbidden(all, 'unverified'), true);
+      assert.equal(listForbidden(all, 'inactive'), true);
+      assert.equal(all.pharmacies[0].hasOwnProperty('content'), false);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+      stop();
+    }
+  } finally {
+    store.close();
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+function listForbidden(payload, id) {
+  return !payload.pharmacies.some((pharmacy) => pharmacy.id === id);
+}

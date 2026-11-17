@@ -74,3 +74,7 @@
 .home .page-body{max-width:780px;padding:0 0 48px}
 .home .cta-row{margin:26px 0 20px}
 .lang-switch [aria-current]{color:var(--ink);font-weight:700;text-decoration:none}
+
+/* One concise pre-entry notice; the detailed limits stay in Documents. */
+.home .notice-inline{margin:0 0 20px;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:0 8px 8px 0;background:#f7f9fc;font-size:14px;line-height:1.55}
+.home .notice-inline strong{color:var(--ink)}

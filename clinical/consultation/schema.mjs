@@ -43,6 +43,9 @@ export const PRIVATE_FIELDS = {
   physician: TEXT(120),
   emergencyContact: TEXT(200),
   limitations: TEXT(1000),
+  // Patient-authored answer captured before the questionnaire: an existing file is a claim, not
+  // proof, and never authorizes the pharmacy to open or use a record automatically.
+  priorFile: ENUM('yes', 'no', 'unsure'),
 };
 export const PRIVATE_REQUIRED = ['fullName'];
 

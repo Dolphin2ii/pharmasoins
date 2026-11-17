@@ -172,12 +172,21 @@ export function createRelayApp({ config, store = new RelayStore(config?.database
 
   router.get('/directory', (req, res) => {
     if (limited(req, res, 'directory', 120)) return;
-    const phone = normalizePhone(String(req.query.phone ?? ''));
-    if (!phone) return json(res, 400, { ok: false, code: 'phone-invalid' });
-    // Only an owned, verified and key-published pharmacy is routable. A self-entered profile or an
-    // enrollment that is still pending never appears here.
-    const pharmacies = store.findPharmaciesByPhone(phone)
+    // Public browsing only returns an OWNED, VERIFIED, ACTIVE pharmacy with a published key. The list
+    // is not an eligibility or credential source, and a phone remains an optional filter.
+    const query = String(req.query.q ?? '').trim().toLowerCase();
+    const phoneParam = String(req.query.phone ?? '').trim();
+    const phoneQuery = normalizePhone(phoneParam || query);
+    if (phoneParam && !phoneQuery) return json(res, 400, { ok: false, code: 'phone-invalid' });
+    const pharmacies = (phoneParam ? store.findPharmaciesByPhone(phoneQuery ?? '') : store.listPharmacies())
       .filter((pharmacy) => pharmacy.active && pharmacy.verifiedAt && pharmacy.key)
+      .filter((pharmacy) => {
+        if (!query) return true;
+        if (phoneQuery && pharmacy.phone === phoneQuery) return true;
+        return [pharmacy.name, pharmacy.address, pharmacy.city, pharmacy.phone]
+          .join(' ').toLowerCase().includes(query);
+      })
+      .slice(0, 50)
       .map((pharmacy) => ({
         id: pharmacy.id, name: pharmacy.name, address: pharmacy.address, city: pharmacy.city,
         postalCode: pharmacy.postalCode, phone: pharmacy.phone, timezone: pharmacy.timezone,
@@ -382,7 +391,7 @@ export function createRelayApp({ config, store = new RelayStore(config?.database
     json(res, 202, { ok: true, requestId, pollToken, expiresAt });
   });
 
-  router.get('/responses/:requestId', (req, res) => {
+  router.get('/responses/:requestId', async (req, res) => {
     if (limited(req, res, 'responses', 600)) return;
     const requestId = String(req.params.requestId ?? '');
     // The one-time poll capability travels in a header, never in the URL, so a proxy or access log
@@ -391,9 +400,19 @@ export function createRelayApp({ config, store = new RelayStore(config?.database
     if (!ID.test(requestId) || token.length < 32 || token.length > 128) {
       return json(res, 400, { ok: false, code: 'request-invalid' });
     }
-    const result = store.consumeResponse({
-      requestId, pollHash: sha256(token), at: new Date(now()).toISOString(),
-    });
+    // Hold the response request briefly instead of making the browser poll every few hundred ms: the
+    // relay returns the moment the connector's ciphertext lands, still bounded and one-time.
+    const wait = Math.min(Math.max(Number(req.query.wait ?? 0) || 0, 0), 15_000);
+    const deadline = now() + wait;
+    let result;
+    do {
+      result = store.consumeResponse({
+        requestId, pollHash: sha256(token), at: new Date(now()).toISOString(),
+      });
+      if (result.state !== 'pending') break;
+      if (now() >= deadline) break;
+      await sleep(Math.min(250, Math.max(50, deadline - now())));
+    } while (true);
     if (result.state === 'pending') return json(res, 202, { ok: true, state: 'pending' });
     if (result.state === 'expired') return json(res, 410, { ok: false, code: 'request-expired' });
     if (result.state !== 'ready') return json(res, 404, { ok: false, code: 'request-unavailable' });
