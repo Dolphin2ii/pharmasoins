@@ -456,3 +456,42 @@ test('a pharmacist creates and appoints a local account; the last pharmacist can
   assert.ok(audit.audit.some((row) => row.action === 'account-created'));
   assert.equal(JSON.stringify(audit).includes('tech-b-local-pass'), false);
 });
+
+test('the local operator CLI opens an encrypted-at-rest database only with its key file', async (t) => {
+  const { execFileSync } = await import('node:child_process');
+  const { randomUUID } = await import('node:crypto');
+  const { writeFileSync } = await import('node:fs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aipharmagent-auth-cli-key-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'staff.json');
+  writeFileSync(file, JSON.stringify({
+    format: STAFF_FILE_FORMAT, version: STAFF_FILE_VERSION,
+    accounts: [account('tech-a', PHARMACY), account('pharmacist-a', PHARMACY, 'pharmacist')],
+  }), { mode: 0o600 });
+  const db = path.join(dir, 'consultation.sqlite');
+  const keyFile = path.join(dir, 'db.key');
+  const key = randomBytes(32);
+  writeFileSync(keyFile, key.toString('base64'), { mode: 0o600 });
+  const store = new ConsultationStore(db, { dbEncryptionKey: key });
+  store.ensurePharmacy(PHARMACY, PHARMACY);
+  const accountId = randomUUID();
+  store.insertSystemAccount({
+    id: accountId, emailNormalized: `cli+${accountId}@invalid.local`, passwordHash: `disabled:${accountId}`,
+    locale: 'fr', createdAt: '2026-11-18T12:00:00.000Z', disabledAt: '2026-11-18T12:00:00.000Z',
+  });
+  store.insertConsultation({
+    id: randomUUID(), accountId, locale: 'fr', publicAnswers: { reason: 'Motif fictif CLI.' },
+    privateAnswers: { fullName: 'Patient Fictif CLI', phone: '5145550100' },
+    createdAt: '2026-11-18T12:00:00.000Z',
+  });
+  store.reencryptAtRest();
+  store.close();
+  const cli = new URL('../clinical/consultation/staff-cli.mjs', import.meta.url).pathname;
+  const run = (args) => execFileSync(process.execPath, [cli, ...args], { input: '', encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+  assert.throws(
+    () => run(['issue-recovery', '--db', db, '--accounts', file, '--pharmacy', PHARMACY]),
+    /db-encryption-key-required|Command failed/,
+  );
+  const issued = run(['issue-recovery', '--db', db, '--accounts', file, '--pharmacy', PHARMACY, '--key-file', keyFile]);
+  assert.match(issued, /recovery-credential [A-Za-z0-9_-]{40,}/);
+});

@@ -149,7 +149,11 @@ async function createRelayRuntime(config, store) {
 }
 
 export async function startConnector(config) {
-  const store = new ConsultationStore(config.databaseFile);
+  // The clinical store may be encrypted at rest: the same configured key must open it here, or the
+  // service fails closed instead of reading ciphertext as plaintext.
+  const store = new ConsultationStore(config.databaseFile, {
+    dbEncryptionKey: config.dbEncryptionKey ?? null,
+  });
   // The relay runtime must use the same open store the HTTP app will use, so identity/credentials are
   // loaded before the app is built and the intake commit path shares one connection.
   const runtime = await createRelayRuntime(config, store);

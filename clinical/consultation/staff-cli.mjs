@@ -3,9 +3,9 @@
 // no HTTP or relay route that performs them. Secrets are read from stdin (never argv, never a log) and
 // the generated recovery credential is printed once to stdout for offline storage by the owner.
 //
-//   node clinical/consultation/staff-cli.mjs bootstrap --db <db> --accounts <file> --pharmacy <id> --username <name>
-//   node clinical/consultation/staff-cli.mjs issue-recovery --db <db> --accounts <file> --pharmacy <id>
-//   node clinical/consultation/staff-cli.mjs recover --db <db> --accounts <file> --pharmacy <id> --username <name>
+//   node clinical/consultation/staff-cli.mjs bootstrap --db <db> [--key-file <file>] --accounts <file> --pharmacy <id> --username <name>
+//   node clinical/consultation/staff-cli.mjs issue-recovery --db <db> [--key-file <file>] --accounts <file> --pharmacy <id>
+//   node clinical/consultation/staff-cli.mjs recover --db <db> [--key-file <file>] --accounts <file> --pharmacy <id> --username <name>
 import fs from 'node:fs';
 import readline from 'node:readline';
 import { ConsultationStore } from './store.mjs';
@@ -50,6 +50,16 @@ if (!command || !['bootstrap', 'issue-recovery', 'recover'].includes(command)) {
 const databaseFile = required('--db');
 const accountsFile = required('--accounts');
 const pharmacyId = required('--pharmacy');
+// An encrypted-at-rest database is opened only with its configured key file (never printed).
+const keyFile = value('--key-file');
+let dbEncryptionKey = null;
+if (keyFile) {
+  try { dbEncryptionKey = Buffer.from(fs.readFileSync(keyFile, 'utf8').trim(), 'base64'); } catch { dbEncryptionKey = null; }
+  if (!dbEncryptionKey || dbEncryptionKey.length !== 32) {
+    console.error('staff-cli: --key-file must hold a base64 32-byte key');
+    process.exit(2);
+  }
+}
 if (accountsFile && !fs.existsSync(accountsFile)) {
   console.error('staff-cli: accounts file unreadable');
   process.exit(2);
@@ -59,7 +69,7 @@ if (staffFileVersion(accountsFile) !== STAFF_FILE_VERSION) {
   console.error('staff-cli: unsupported account snapshot version');
   process.exit(2);
 }
-const store = new ConsultationStore(databaseFile);
+const store = new ConsultationStore(databaseFile, { dbEncryptionKey });
 const auth = createStaffAuth({ store, accounts: staff.accounts, verifyMiss: staff.verifyMiss });
 
 function staffFileVersion(file) {
