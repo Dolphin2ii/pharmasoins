@@ -135,7 +135,7 @@ function listForbidden(payload, id) {
 test('the hosted demo staff origin states its synthetic and hosted-TLS limits', async () => {
   const html = await site('demo-origin.html');
   assert.match(html, /Espace du personnel de la pharmacie/);
-  assert.match(html, /Pharmacie AI PharmAgent/);
+  assert.match(html, /Pharmacie PharmaSoins/);
   assert.match(html, /Cloudflare Tunnel/);
   assert.match(html, /pas sur un serveur de pharmacie/i);
   assert.match(html, /base SQLite locale/i);

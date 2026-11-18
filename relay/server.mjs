@@ -11,12 +11,7 @@ import { RelayStore } from './store.mjs';
 import { normalizePhone } from '../clinical/shared/phone.mjs';
 import { validateRegistration, createVoiceProvider, hashVoiceCode, normalizeVoiceCode, validateGeo, voiceCodeMatches, voiceCodeSalt, VOICE_CODE_TTL_MS, VOICE_MAX_ATTEMPTS } from './registration.mjs';
 import { canonicalJson, publicJwk, keyIdFor } from '../clinical/shared/envelope.mjs';
-import { CATALOG } from '../clinical/consultation/i18n.mjs';
-import {
-  CASE_KINDS, CONSULTATION_QUESTIONS, LOCALES, NEW_RX_FORM_VERSION, NEW_RX_QUESTIONS,
-  PRIVATE_FIELDS, STATIC_QUESTION_ORDER, STATUSES,
-} from '../clinical/consultation/schema.mjs';
-import { TURN_CAP, loadInstructions } from '../clinical/consultation/assistant.mjs';
+import { definitionSource, i18nSource } from './static-modules.mjs';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../site/', import.meta.url));
 const ENVELOPE_MODULE = fileURLToPath(new URL('../clinical/shared/envelope.mjs', import.meta.url));
@@ -56,7 +51,6 @@ const HEADERS = {
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 const sha256 = (value) => createHash('sha256').update(String(value)).digest('hex');
-const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 // A bounded integer query value: anything malformed falls back to the default instead of a 400 loop.
 const boundedInt = (value, fallback, min, max) => {
@@ -117,6 +111,39 @@ export function createRelayApp({ config, store = new RelayStore(config?.database
   app.disable('x-powered-by');
   const buckets = new Map();
   const router = express.Router();
+
+  // Long polls wait on an in-memory key instead of re-querying SQLite every fraction of a second. The
+  // wait is always bounded and every caller re-reads state and authority afterwards, so a wakeup from
+  // another process (the operator CLI) that cannot reach this registry only costs latency, never
+  // correctness. Keys: `inbox:<pharmacyId>` and `response:<requestId>`.
+  const waiters = new Map();
+  function awaitWake(key, ms) {
+    if (ms <= 0) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        const set = waiters.get(key);
+        if (set) {
+          set.delete(done);
+          if (!set.size) waiters.delete(key);
+        }
+        resolve();
+      };
+      const timer = setTimeout(done, ms);
+      if (!waiters.has(key)) waiters.set(key, new Set());
+      waiters.get(key).add(done);
+    });
+  }
+  function wake(key) {
+    const set = waiters.get(key);
+    if (set) for (const done of [...set]) done();
+  }
+  const unsubscribe = typeof store.subscribe === 'function'
+    ? store.subscribe((kind, id) => {
+      if (kind === 'inbox') wake(`inbox:${id}`);
+      else if (kind === 'response') wake(`response:${id}`);
+    })
+    : null;
 
   function json(res, status, body, extra = {}) {
     res.set({ ...HEADERS, ...extra }).status(status).json(body);
@@ -464,15 +491,18 @@ export function createRelayApp({ config, store = new RelayStore(config?.database
     const wait = Math.min(Math.max(Number(req.query.wait ?? 0) || 0, 0), config.limits.connectorWaitMs);
     const deadline = now() + wait;
     let rows = [];
-    do {
+    for (;;) {
       const current = authority();
       if (current.denied) return json(res, 401, { ok: false, code: 'connector-unauthenticated' });
       const at = new Date(now()).toISOString();
       rows = current.keyId ? store.pendingForPharmacy(connector.pharmacy_id, at, 16, current.keyId) : [];
       if (rows.length) break;
-      if (now() >= deadline) break;
-      await sleep(Math.min(1000, Math.max(50, deadline - now())));
-    } while (true);
+      const remaining = deadline - now();
+      if (remaining <= 0) break;
+      // No event-loop turn can land between the query above and this registration, so an in-process
+      // insert cannot be missed; a cross-process insert is caught by the bounded wait.
+      await awaitWake(`inbox:${connector.pharmacy_id}`, remaining);
+    }
     if (authority().denied) return json(res, 401, { ok: false, code: 'connector-unauthenticated' });
     json(res, 200, {
       ok: true,
@@ -569,14 +599,15 @@ export function createRelayApp({ config, store = new RelayStore(config?.database
     const wait = Math.min(Math.max(Number(req.query.wait ?? 0) || 0, 0), 15_000);
     const deadline = now() + wait;
     let result;
-    do {
+    for (;;) {
       result = store.consumeResponse({
         requestId, pollHash: sha256(token), at: new Date(now()).toISOString(),
       });
       if (result.state !== 'pending') break;
-      if (now() >= deadline) break;
-      await sleep(Math.min(250, Math.max(50, deadline - now())));
-    } while (true);
+      const remaining = deadline - now();
+      if (remaining <= 0) break;
+      await awaitWake(`response:${requestId}`, remaining);
+    }
     if (result.state === 'pending') return json(res, 202, { ok: true, state: 'pending' });
     if (result.state === 'expired') return json(res, 410, { ok: false, code: 'request-expired' });
     if (result.state !== 'ready') return json(res, 404, { ok: false, code: 'request-unavailable' });
@@ -604,22 +635,8 @@ export function createRelayApp({ config, store = new RelayStore(config?.database
   app.get('/consultation/assets/consultation.css', (_req, res) => page(res, `${CONSULTATION_PUBLIC}consultation.css`, 'text/css'));
   app.get('/consultation/assets/staff.js', (_req, res) => page(res, `${CONSULTATION_PUBLIC}staff.js`, 'text/javascript'));
   app.get('/consultation/assets/invite.js', (_req, res) => page(res, `${CONSULTATION_PUBLIC}invite.js`, 'text/javascript'));
-  const i18nModule = () => `export const CATALOG = ${JSON.stringify(CATALOG)};\nexport const LOCALES = ${JSON.stringify(LOCALES)};\n`;
-  const definitionModule = () => {
-    const definition = {
-      locales: LOCALES,
-      statuses: STATUSES,
-      privateFields: Object.fromEntries(Object.entries(PRIVATE_FIELDS).map(([id, value]) => [id, value])),
-      questions: CONSULTATION_QUESTIONS,
-      caseKinds: CASE_KINDS,
-      newRx: { formVersion: NEW_RX_FORM_VERSION, questions: NEW_RX_QUESTIONS },
-      staticOrder: STATIC_QUESTION_ORDER,
-      turnCap: TURN_CAP,
-      closing: loadInstructions().closing,
-      opening: loadInstructions().opening,
-    };
-    return `export const DEFINITION = ${JSON.stringify(definition)};\n`;
-  };
+  const i18nModule = () => i18nSource();
+  const definitionModule = () => definitionSource();
   const script = (res, body) => res.set({ ...HEADERS, 'content-security-policy': CSP, 'content-type': 'text/javascript' }).send(body);
   app.get('/consultation/i18n.js', (_req, res) => script(res, i18nModule()));
   app.get('/consultation/definition.js', (_req, res) => script(res, definitionModule()));
@@ -643,7 +660,17 @@ export function createRelayApp({ config, store = new RelayStore(config?.database
     }
   }, 60_000);
   sweep.unref?.();
-  return { app, store, router, stop: () => clearInterval(sweep) };
+  return {
+    app,
+    store,
+    router,
+    stop: () => {
+      clearInterval(sweep);
+      if (unsubscribe) unsubscribe();
+      // Releases every waiting long poll instead of leaving it to its own deadline.
+      for (const key of [...waiters.keys()]) wake(key);
+    },
+  };
 }
 
 export async function startRelay(config) {

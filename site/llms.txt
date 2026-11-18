@@ -1,14 +1,14 @@
-# AI PharmAgent
+# PharmaSoins
 
 Référentiel de pharmacie au Québec en construction. Le MCP est gratuit, authentifié et en lecture seule. La mémoire partagée sert à découvrir et à consulter des connaissances appuyées par des sources; elle ne certifie pas leur exactitude clinique. Sa disponibilité et son contenu doivent être vérifiés par les outils, sans supposer qu’ils sont complets. Aucun dossier patient n’est accepté.
 
 ## Connexion
 
-- Site : https://aipharmagent.com/
-- Parcours patient : https://aipharmagent.com/patient.html
-- Espace pharmacien : https://aipharmagent.com/staff.html
-- Documents et limites : https://aipharmagent.com/documents.html
-- Serveur MCP : https://aipharmagent.com/mcp
+- Site : https://pharmasoins.ca/
+- Parcours patient : https://pharmasoins.ca/patient.html
+- Espace pharmacien : https://pharmasoins.ca/staff.html
+- Documents et limites : https://pharmasoins.ca/documents.html
+- Serveur MCP : https://pharmasoins.ca/mcp
 - Transport : Streamable HTTP
 - Authentification : Authorization: Bearer <jeton lecteur privé>
 - Graphe attendu : aipharmagent
@@ -23,7 +23,7 @@ Exemple de configuration manuelle Cursor :
 {
   "mcpServers": {
     "aipharmagent": {
-      "url": "https://aipharmagent.com/mcp",
+      "url": "https://pharmasoins.ca/mcp",
       "headers": {
         "Authorization": "Bearer ${env:AIPHARMAGENT_READER_TOKEN}"
       }

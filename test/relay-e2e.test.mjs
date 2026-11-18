@@ -668,8 +668,11 @@ test('a waiting connector poll loses authority when its transport is replaced or
     const keyC2 = await generateIdentity();
     relay.store.publishKey({ connectorId: 'connector-c', keyId: keyC2.keyId, publicJwk: keyC2.publicJwk });
     approveKeyWithRegistration(relay.store, { pharmacyId, connectorId: 'connector-c', keyId: keyC2.keyId, intent: 'replacement' });
+    const queuedAt = Date.now();
     queue('req_inflight_00000002', keyC2.keyId);
     const rotated = await waitingC;
+    // The waiting poll is woken by the committed insert instead of sleeping out its 5 s budget.
+    assert.ok(Date.now() - queuedAt < 2500, 'a queued request wakes the waiting inbox poll immediately');
     assert.equal(rotated.status, 200, 'the same connector keeps its credential across a key rotation');
     const rotatedBody = await rotated.json();
     assert.equal(rotatedBody.requests.length, 1);

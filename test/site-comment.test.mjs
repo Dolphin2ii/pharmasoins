@@ -16,8 +16,8 @@ const ids = (html) => [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match
 
 test('page d’explication : langue, titre, canonique et structure', () => {
   assert.match(page, /<html lang="fr-CA">/);
-  assert.match(page, /<title>Documents \| AI PharmAgent<\/title>/);
-  assert.match(page, /<link rel="canonical" href="https:\/\/aipharmagent\.com\/documents\.html">/);
+  assert.match(page, /<title>Documents \| PharmaSoins<\/title>/);
+  assert.match(page, /<link rel="canonical" href="https:\/\/pharmasoins\.ca\/documents\.html">/);
   assert.match(page, /<meta name="description" content="Un projet gratuit et collaboratif/);
   assert.equal((page.match(/<h1\b/g) || []).length, 1);
   assert.match(page, /<main id="main"[^>]*tabindex="-1"/);
@@ -53,7 +53,7 @@ test('accueil : entrées d’audience et liens d’explication résolus', () => 
   assert.match(patient, /href="\/documents\.html#pour-qui"/);
   for (const id of ['patient', 'professionnel', 'agent']) assert.ok(homeIds.includes(id), `missing home #${id}`);
   assert.ok(!professionalIds.includes('obsidian'), 'retired professionnel #obsidian must not return');
-  assert.match(agent, /https:\/\/aipharmagent\.com\/mcp/);
+  assert.match(agent, /https:\/\/pharmasoins\.ca\/mcp/);
   assert.match(agent, /contextGraphId vaut exactement aipharmagent/);
   assert.doesNotMatch(home, /href="\/writer"/);
 

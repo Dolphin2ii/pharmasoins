@@ -15,10 +15,10 @@ import { searchEvidence, getEvidence } from "./evidence.mjs";
 
 const PORT = Number(process.env.AIPHARM_MCP_PORT || 27133);
 const HOST = process.env.AIPHARM_MCP_HOST || "172.18.0.1";
-const PUBLIC_URL = (process.env.AIPHARM_MCP_PUBLIC_URL || "https://aipharmagent.com").replace(/\/$/, "");
+const PUBLIC_URL = (process.env.AIPHARM_MCP_PUBLIC_URL || "https://pharmasoins.ca").replace(/\/$/, "");
 const READER_TOKEN = (process.env.AIPHARM_READER_TOKEN || "").trim();
 const OWNER_TOKEN = (process.env.AIPHARM_OWNER_TOKEN || "").trim();
-const ALLOWED_HOSTS = (process.env.AIPHARM_ALLOWED_HOSTS || "127.0.0.1,localhost,aipharmagent.com,www.aipharmagent.com")
+const ALLOWED_HOSTS = (process.env.AIPHARM_ALLOWED_HOSTS || "127.0.0.1,localhost,pharmasoins.ca,www.pharmasoins.ca,mcp.pharmasoins.ca,aipharmagent.com,www.aipharmagent.com")
   .split(",").map((host) => host.trim()).filter(Boolean);
 if (HOST && !ALLOWED_HOSTS.includes(HOST)) ALLOWED_HOSTS.push(HOST);
 

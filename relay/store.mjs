@@ -189,6 +189,21 @@ export class RelayStore {
     addRegistrationColumn('phone_control', "TEXT NOT NULL DEFAULT 'unverified'");
     addRegistrationColumn('phone_verified_at', 'TEXT');
     addRegistrationColumn('geo_json', 'TEXT');
+    // In-process wakeup for the relay's long polls. A write from another process (the operator CLI)
+    // cannot reach this registry, so every wait stays bounded and re-reads authority itself.
+    this.listeners = new Set();
+  }
+
+  // `kind` is 'inbox' (a pharmacy's queue changed) or 'response' (a request's state changed).
+  subscribe(listener) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  notify(kind, id) {
+    for (const listener of this.listeners) {
+      try { listener(kind, String(id)); } catch { /* a listener never breaks a committed write */ }
+    }
   }
 
   tx(fn) {
@@ -382,9 +397,11 @@ export class RelayStore {
   }
 
   revokeConnector(id, at = iso()) {
+    // Read only to know which waiting polls to wake; no authority is derived from it.
+    const target = this.getConnector(id);
     // Credential revocation and key retirement are one transaction so a concurrent publication or
     // approval cannot observe a half-revoked connector.
-    return this.tx(() => {
+    const changed = this.tx(() => {
       const changed = this.db.prepare('UPDATE relay_connectors SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL')
         .run(at, id);
       if (Number(changed.changes) === 1) {
@@ -393,6 +410,8 @@ export class RelayStore {
       }
       return Number(changed.changes) === 1;
     });
+    if (changed && target) this.notify('inbox', target.pharmacy_id);
+    return changed;
   }
 
   // A published key is retired, never rewritten: the directory exposes exactly one live key per
@@ -545,7 +564,9 @@ export class RelayStore {
   // replacement adopts authority, superseded connectors lose their transport credential atomically so an
   // old credential cannot poll or answer traffic addressed to the new key.
   approveKey({ connectorId, keyId, reference, approvedBy = '', at = iso() }) {
-    return this.tx(() => {
+    // Read only to know which waiting polls to wake; no authority is derived from it.
+    const target = this.getConnector(connectorId);
+    const result = this.tx(() => {
       // Connector authority is checked before the key/approval work: a revoked connector can never be
       // approved, resurrected or consume a reviewed decision, even if a pending key row still exists.
       const connector = this.getConnector(connectorId);
@@ -584,6 +605,8 @@ export class RelayStore {
       }), at, registration.reference);
       return { keyId, approvedAt: at, reference: registration.reference };
     });
+    if (target) this.notify('inbox', target.pharmacy_id);
+    return result;
   }
 
   // Historical authority, independent of current visibility: a revoked/retired/migrated key still proves
@@ -613,6 +636,7 @@ export class RelayStore {
       INSERT INTO relay_requests (request_id, pharmacy_id, header_json, envelope_json, poll_hash, created_at, expires_at)
       VALUES (?, ?, ?, ?, ?, ?, ?)
     `).run(requestId, pharmacyId, JSON.stringify(header), JSON.stringify(envelope), pollHash, at, expiresAt);
+    this.notify('inbox', pharmacyId);
   }
 
   getRequest(requestId) {
@@ -651,7 +675,7 @@ export class RelayStore {
   // lock is held, so a response that waited behind another connection's transaction is judged against
   // the real commit time instead of a stale pre-lock instant. `at` remains for explicit test fixtures.
   storeResponse({ requestId, connectorId, credentialHash, header, envelope, at = null, clock = null }) {
-    return this.tx(() => {
+    const result = this.tx(() => {
       const takenAt = clock ? iso(clock()) : (at ?? iso());
       const connector = this.getConnector(connectorId);
       if (!connector || connector.revoked_at || connector.secret_hash !== credentialHash) {
@@ -678,6 +702,9 @@ export class RelayStore {
       `).run(JSON.stringify(header), JSON.stringify(envelope), takenAt, requestId, request.pharmacy_id, takenAt);
       return Number(changed.changes) === 1 ? { ok: true } : { ok: false, code: 'request-unavailable' };
     });
+    // A waiting browser poll wakes on any committed outcome; it re-reads the store either way.
+    this.notify('response', requestId);
+    return result;
   }
 
   // One-time delivery: the poll capability is consumed by the same statement that returns the

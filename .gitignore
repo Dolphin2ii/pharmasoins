@@ -33,4 +33,5 @@ node_modules/
 .idea/
 .vscode/
 coverage/
+dist/
 AGENTS.md.backup-*

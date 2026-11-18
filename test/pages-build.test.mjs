@@ -1,0 +1,129 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { buildPages, CSP } from '../scripts/build-pages.mjs';
+
+const root = path.join(os.tmpdir(), 'opencode', `pages-build-${process.pid}`);
+const outDir = path.join(root, 'dist');
+const built = buildPages({ outDir });
+const read = (file) => fs.readFileSync(path.join(built, file), 'utf8');
+const exists = (file) => fs.existsSync(path.join(built, file));
+
+test.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+test('the static build produces every public page and generated module', () => {
+  for (const file of [
+    'index.html', 'intake.html', 'intake.js', 'intake.css', 'staff.html', 'staff-discovery.js',
+    'register.html', 'register.js', 'invite.html', 'invite-central.js', 'documents.html', 'llms.txt',
+    'demo-origin.html', 'demo-origin.css',
+  ]) assert.ok(exists(file), file);
+  // The nginx include is deployment configuration, not a public asset.
+  assert.equal(exists('nginx-mcp.conf'), false);
+  for (const file of [
+    'relay/v1/envelope.js', 'relay/v1/ics.js', 'relay/v1/relay-browser.js', 'relay/v1/ramq.js',
+    'relay/v1/central/i18n.js', 'relay/v1/central/definition.js',
+    'relay/v1/central/consultation.css', 'relay/v1/central/invite-workspace.js',
+    'consultation/i18n.js', 'consultation/definition.js',
+    'consultation/assets/consultation.css', 'consultation/assets/staff.js', 'consultation/assets/invite.js',
+  ]) assert.ok(exists(file), file);
+});
+
+test('the generated page modules are valid JavaScript with the relay contract', async () => {
+  const i18n = await import(pathToFileURL(path.join(built, 'consultation/i18n.js')).href);
+  assert.equal(typeof i18n.CATALOG, 'object');
+  assert.ok(Array.isArray(i18n.LOCALES) && i18n.LOCALES.includes('fr'));
+  const central = await import(pathToFileURL(path.join(built, 'relay/v1/central/i18n.js')).href);
+  assert.deepEqual(central.LOCALES, i18n.LOCALES);
+  const definition = await import(pathToFileURL(path.join(built, 'consultation/definition.js')).href);
+  assert.deepEqual(definition.DEFINITION.locales, i18n.LOCALES);
+  assert.ok(Array.isArray(definition.DEFINITION.questions));
+  assert.equal(typeof definition.DEFINITION.opening?.fr, 'string');
+  // The static modules keep their relative-free browser import graph: envelope.js has no imports and
+  // relay-browser.js imports only the CDN path the page loads.
+  assert.doesNotMatch(read('relay/v1/envelope.js'), /^import /m);
+  assert.match(read('relay/v1/relay-browser.js'), /from '\/relay\/v1\/envelope\.js'/);
+});
+
+test('_headers carries the strict policy and never caches a page', () => {
+  const headers = read('_headers');
+  assert.ok(headers.includes(`Content-Security-Policy: ${CSP}`), 'strict CSP');
+  for (const line of ['X-Frame-Options: DENY', 'X-Content-Type-Options: nosniff', 'Referrer-Policy: no-referrer']) {
+    assert.ok(headers.includes(line), line);
+  }
+  for (const page of ['/intake.html', '/staff.html', '/register.html', '/invite.html', '/']) {
+    const block = headers.slice(headers.indexOf(`\n${page}\n`));
+    assert.match(block.split('\n\n')[0], /Cache-Control: no-store/, page);
+  }
+  assert.doesNotMatch(CSP, /unsafe-inline|unsafe-eval/);
+});
+
+test('_routes.json keeps the CDN modules out of the API proxy function', () => {
+  const routes = JSON.parse(read('_routes.json'));
+  assert.deepEqual(routes.include, ['/relay/v1/*', '/mcp', '/status']);
+  for (const file of ['/relay/v1/envelope.js', '/relay/v1/ramq.js']) {
+    assert.ok(routes.exclude.includes(file), file);
+  }
+  // The central modules are one whole prefix; nothing under it is an API route.
+  assert.ok(routes.exclude.includes('/relay/v1/central/*'));
+  assert.equal(exists('relay/v1/central/definition.js'), true);
+});
+
+test('the relay proxy forwards only the documented headers and fails cleanly when offline', async () => {
+  const { onRequest } = await import(pathToFileURL(path.join(new URL('..', import.meta.url).pathname, 'functions/relay/v1/[[path]].js')).href);
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url, init });
+      return new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+    const request = new Request('https://pharmasoins.ca/relay/v1/requests?x=1', {
+      method: 'POST',
+      headers: { authorization: 'Bearer connector.secret', 'x-relay-poll': 'poll', 'content-type': 'application/json', cookie: 'must-not-forward' },
+      body: '{"a":1}',
+    });
+    const response = await onRequest({ request, env: {}, params: { path: ['requests'] } });
+    assert.equal(response.status, 200);
+    assert.equal(calls[0].url, 'https://relay.pharmasoins.ca/relay/v1/requests?x=1');
+    assert.equal(calls[0].init.headers.get('authorization'), 'Bearer connector.secret');
+    assert.equal(calls[0].init.headers.get('x-relay-poll'), 'poll');
+    assert.equal(calls[0].init.headers.get('origin'), 'https://pharmasoins.ca');
+    assert.equal(calls[0].init.headers.get('cookie'), null);
+    assert.equal(calls[0].init.body, '{"a":1}');
+
+    globalThis.fetch = async () => { throw new Error('offline'); };
+    const offline = await onRequest({ request, env: { RELAY_ORIGIN: 'https://relay.example/' }, params: {} });
+    assert.equal(offline.status, 502);
+    assert.deepEqual(await offline.json(), { ok: false, code: 'relay-unavailable' });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('the MCP and status proxies answer 503 without an origin and stream through when configured', async () => {
+  const base = new URL('..', import.meta.url).pathname;
+  const mcp = await import(pathToFileURL(path.join(base, 'functions/mcp.js')).href);
+  const status = await import(pathToFileURL(path.join(base, 'functions/status.js')).href);
+  const request = new Request('https://pharmasoins.ca/mcp', { method: 'POST', headers: { authorization: 'Bearer t', accept: 'application/json, text/event-stream' }, body: '{}' });
+  for (const response of [
+    await mcp.onRequest({ request, env: {} }),
+    await status.onRequest({ env: {} }),
+  ]) {
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { ok: false, code: 'mcp-unavailable' });
+  }
+  const realFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url) => new Response('{"ok":true,"clinical":false}', { status: 200, headers: { 'content-type': 'application/json' } });
+    const live = await status.onRequest({ env: { MCP_ORIGIN: 'https://mcp.pharmasoins.ca' } });
+    assert.equal(live.status, 200);
+    assert.deepEqual(await live.json(), { ok: true, clinical: false });
+    globalThis.fetch = async () => { throw new Error('offline'); };
+    assert.equal((await mcp.onRequest({ request, env: { MCP_ORIGIN: 'https://mcp.pharmasoins.ca' } })).status, 503);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

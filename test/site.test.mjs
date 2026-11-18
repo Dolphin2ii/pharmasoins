@@ -112,13 +112,46 @@ test('public copy keeps clinical limits honest without the retired writer or Rec
   const [patient, documents, professionnel] = await Promise.all([read('patient'), read('documents'), read('professionnel')]);
   assert.match(documents, /Ce site ne fournit pas de conseil clinique personnalisé/);
   assert.doesNotMatch(patient, /conseil/i);
-  assert.match(patient, /AI PharmAgent prépare votre demande; il ne remplace pas le jugement du pharmacien et ne fournit aucun avis clinique personnalisé/);
-  assert.match(patient, /Pharmacie AI PharmAgent/);
+  assert.match(patient, /PharmaSoins prépare votre demande; il ne remplace pas le jugement du pharmacien et ne fournit aucun avis clinique personnalisé/);
+  assert.match(patient, /Pharmacie PharmaSoins/);
   assert.doesNotMatch(patient, /Familiprix|727-8967|view=signin/);
   assert.match(professionnel, /acte permis[\s\S]*remboursement[\s\S]*transmise ou payée sont distincts/);
   for (const html of [patient, documents, professionnel]) {
     assert.doesNotMatch(html, /href="\/writer|Dépôt de sources|Réclamacie|reclamacie/i);
   }
+});
+
+test('public branding is PharmaSoins on pharmasoins.ca while the clinical graph id stays aipharmagent', async () => {
+  const read = (name) => fs.readFile(new URL(`../site/${name}`, import.meta.url), 'utf8');
+  const pages = ['index', 'patient', 'professionnel', 'agent', 'documents', 'comment', 'demo-origin', 'intake', 'staff', 'register', 'invite', 'patient-demo'];
+  for (const name of pages) {
+    const html = await read(`${name}.html`);
+    assert.doesNotMatch(html, /AI PharmAgent/, name);
+    assert.doesNotMatch(html, /https:\/\/aipharmagent\.com/, name);
+  }
+  const agent = await read('agent.html');
+  assert.match(agent, /https:\/\/pharmasoins\.ca\/mcp/);
+  assert.match(agent, /contextGraphId vaut exactement aipharmagent/);
+  const instructions = await read('llms.txt');
+  assert.match(instructions, /^# PharmaSoins/);
+  assert.match(instructions, /https:\/\/pharmasoins\.ca\/mcp/);
+  assert.match(instructions, /Graphe attendu : aipharmagent/);
+  assert.doesNotMatch(instructions, /AI PharmAgent/);
+  const intakeScript = await read('intake.js');
+  assert.match(intakeScript, /new Notification\('PharmaSoins'/);
+  assert.match(intakeScript, /@pharmasoins\.ca`/);
+  // Local storage keys stay unchanged so an in-progress form survives the rename.
+  assert.match(intakeScript, /const TRACKING_KEY = 'aipharmagent\.tracking'/);
+});
+
+test('the privacy notice names PharmaSoins without inviting health information by email', async () => {
+  const documents = await fs.readFile(new URL('../site/documents.html', import.meta.url), 'utf8');
+  assert.match(documents, /Familiprix Florence Le Inc\., 2500 Rue Jean-Talon E, Montréal, QC H2A 1T7, 514-727-8967/);
+  assert.match(documents, /info@pharmasoins\.ca/);
+  assert.match(documents, /N’envoyez jamais de renseignements de santé[^<]*par courriel/);
+  assert.match(documents, /ne se déclare pas conforme à la Loi 25 ou à la LRSSS/);
+  assert.match(documents, /ni hébergé au Québec/);
+  assert.doesNotMatch(documents, /certification (?:Loi 25|LRSSS)/);
 });
 
 test('agent workflow keeps patient documents outside the knowledge service and bounds clinical actions', async () => {
@@ -181,7 +214,7 @@ test('home offers exactly three audience choices and keeps the status inventory 
   assert.match(patient, /Aucun compte n’est requis/);
   assert.doesNotMatch(patient, /patient-demo\.html|Essayer le parcours fictif/);
   assert.match(patient, /Pharmacies disponibles/);
-  assert.match(patient, /Pharmacie AI PharmAgent/);
+  assert.match(patient, /Pharmacie PharmaSoins/);
   assert.match(patient, /514-555-0142/);
   assert.doesNotMatch(patient, /Familiprix|727-8967/);
   assert.match(patient, /<svg[^>]*class="home-illustration"[^>]*aria-hidden="true"/);

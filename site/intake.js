@@ -437,56 +437,56 @@ for (const [locale, copy] of Object.entries(PENDING)) Object.assign(STATIC[local
 // changed after the form is open, so every one of these views has to be fully localizable.
 const UX = {
   fr: {
-    homeLabel: 'Accueil AI PharmAgent',
+    homeLabel: 'Accueil PharmaSoins',
     pendingHoldNote: 'Ne fermez pas cette page avant d’avoir vérifié. Aucun nouveau formulaire ne sera créé automatiquement.',
     pharmacistLink: 'Vous êtes pharmacien ? Inscrire votre pharmacie',
     ramqAmbiguous: 'Année de naissance ambiguë : choisissez la date.',
     ramqDerived: 'Date et sexe dérivés de la RAMQ. Vérifiez.',
   },
   en: {
-    homeLabel: 'AI PharmAgent home',
+    homeLabel: 'PharmaSoins home',
     pendingHoldNote: 'Do not close this page before checking. No new form is created automatically.',
     pharmacistLink: 'Are you a pharmacist? Register your pharmacy',
     ramqAmbiguous: 'Ambiguous birth year: choose the date.',
     ramqDerived: 'Date and sex derived from the RAMQ. Please verify.',
   },
   vi: {
-    homeLabel: 'Trang chủ AI PharmAgent',
+    homeLabel: 'Trang chủ PharmaSoins',
     pendingHoldNote: 'Không đóng trang này trước khi kiểm tra. Không có biểu mẫu mới nào được tạo tự động.',
     pharmacistLink: 'Bạn là dược sĩ? Đăng ký nhà thuốc của bạn',
     ramqAmbiguous: 'Năm sinh không rõ: hãy chọn ngày.',
     ramqDerived: 'Ngày sinh và giới tính suy ra từ RAMQ. Vui lòng kiểm tra.',
   },
   es: {
-    homeLabel: 'Inicio de AI PharmAgent',
+    homeLabel: 'Inicio de PharmaSoins',
     pendingHoldNote: 'No cierre esta página antes de verificar. No se crea un formulario nuevo automáticamente.',
     pharmacistLink: '¿Es farmacéutico? Inscriba su farmacia',
     ramqAmbiguous: 'Año de nacimiento ambiguo: elija la fecha.',
     ramqDerived: 'Fecha y sexo derivados del RAMQ. Verifique.',
   },
   el: {
-    homeLabel: 'Αρχική AI PharmAgent',
+    homeLabel: 'Αρχική PharmaSoins',
     pendingHoldNote: 'Μην κλείσετε αυτή τη σελίδα πριν ελέγξετε. Δεν δημιουργείται νέα φόρμα αυτόματα.',
     pharmacistLink: 'Είστε φαρμακοποιός; Καταχωρίστε το φαρμακείο σας',
     ramqAmbiguous: 'Αμφίσημο έτος γέννησης: επιλέξτε την ημερομηνία.',
     ramqDerived: 'Ημερομηνία και φύλο από το RAMQ. Ελέγξτε τα.',
   },
   it: {
-    homeLabel: 'Home di AI PharmAgent',
+    homeLabel: 'Home di PharmaSoins',
     pendingHoldNote: 'Non chiudere questa pagina prima di aver verificato. Nessun nuovo modulo viene creato automaticamente.',
     pharmacistLink: 'Sei un farmacista? Registra la tua farmacia',
     ramqAmbiguous: 'Anno di nascita ambiguo: scegli la data.',
     ramqDerived: 'Data e sesso derivati dal RAMQ. Verifica.',
   },
   'zh-Hans': {
-    homeLabel: 'AI PharmAgent 首页',
+    homeLabel: 'PharmaSoins 首页',
     pendingHoldNote: '核对前请勿关闭此页面。不会自动创建新表格。',
     pharmacistLink: '您是药剂师？注册您的药房',
     ramqAmbiguous: '出生年份不明确：请选择日期。',
     ramqDerived: '日期和性别来自 RAMQ，请核对。',
   },
   'zh-Hant': {
-    homeLabel: 'AI PharmAgent 首頁',
+    homeLabel: 'PharmaSoins 首頁',
     pendingHoldNote: '核對前請勿關閉此頁面。不會自動建立新表格。',
     pharmacistLink: '您是藥師？註冊您的藥局',
     ramqAmbiguous: '出生年份不明確：請選擇日期。',
@@ -2234,7 +2234,7 @@ function notifyStatus(status) {
   const granted = typeof Notification === 'function' && Notification.permission === 'granted';
   if (!granted) return;
   const label = state.copy?.status?.[status] ?? status;
-  try { new Notification('AI PharmAgent', { body: label, tag: 'aipharmagent-intake-status' }); } catch { /* unsupported */ }
+  try { new Notification('PharmaSoins', { body: label, tag: 'aipharmagent-intake-status' }); } catch { /* unsupported */ }
 }
 
 function renderTimeline(result) {
@@ -2320,7 +2320,7 @@ function renderTracking(result, token) {
 
 function downloadIcs(result, trackingUrl) {
   const content = buildCallbackIcs({
-    uid: `callback-${result.callback.startsAt}-${state.pharmacy.id}@aipharmagent`,
+    uid: `callback-${result.callback.startsAt}-${state.pharmacy.id}@pharmasoins.ca`,
     startsAt: result.callback.startsAt, endsAt: result.callback.endsAt,
     summary: `Rappel — ${result.pharmacy.name}`,
     pharmacyName: result.pharmacy.name, pharmacyPhone: result.pharmacy.phone,
