@@ -996,6 +996,18 @@ try {
   check('the Aperçu updates automatically after a vital sign is added',
     !previewBeforeVital.includes('138/86')
       && /TA 138\/86/.test(await staff.page.textContent('#preview-text')));
+  // A real browser must list an uploaded attachment. This is the regression for a loop variable
+  // named `document` shadowing the DOM global: server-only tests stayed green while every rendered
+  // document list threw.
+  const docPath = path.join(dir, 'contexte-fictif.txt');
+  fs.writeFileSync(docPath, 'Contexte fictif de démonstration.\n');
+  await staff.page.setInputFiles('#document-file', docPath);
+  await staff.page.fill('#document-note', 'document fictif');
+  await staff.page.click('#document-add');
+  await staff.page.waitForFunction(() => /contexte-fictif\.txt/.test(document.querySelector('#documents-list')?.textContent ?? ''), null, { timeout: 20000 });
+  check('an uploaded document is listed with a download link',
+    (await staff.page.locator('#documents-list a').count()) === 1
+      && (await staff.page.locator('#documents-list a').first().getAttribute('href')).includes('/documents/'));
   await staff.page.selectOption('#meta-smoker', 'no');
   await staff.page.selectOption('#meta-hta', 'yes');
   await staff.page.click('#meta-save');

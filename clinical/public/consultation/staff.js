@@ -2821,22 +2821,24 @@ function renderDocuments(payload) {
   const list = byId('documents-list');
   if (!list) return;
   list.replaceChildren();
-  for (const document of payload.documents ?? []) {
+  // `entry`, never `document`: naming the loop variable `document` shadows the DOM global and made
+  // every document list crash in a real browser while the server-side tests stayed green.
+  for (const entry of payload.documents ?? []) {
     const item = document.createElement('li');
     const label = document.createElement('span');
-    label.textContent = `${document.filename} · ${Math.ceil(document.sizeBytes / 1024)} ${d().dossier.kb}`
-      + `${document.contextNote ? ` · ${document.contextNote}` : ''}`;
+    label.textContent = `${entry.filename} · ${Math.ceil(entry.sizeBytes / 1024)} ${d().dossier.kb}`
+      + `${entry.contextNote ? ` · ${entry.contextNote}` : ''}`;
     const actions = document.createElement('span');
     actions.className = 'row';
     const download = document.createElement('a');
     download.className = 'button secondary';
-    download.href = `/consultation/api/staff/consultations/${payload.consultation.id}/documents/${document.id}`;
+    download.href = `/consultation/api/staff/consultations/${payload.consultation.id}/documents/${entry.id}`;
     download.textContent = d().dossier.download;
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'secondary';
     remove.textContent = d().dossier.remove;
-    remove.addEventListener('click', () => { void removeDocument(document.id); });
+    remove.addEventListener('click', () => { void removeDocument(entry.id); });
     actions.append(download, remove);
     item.append(label, actions);
     list.append(item);
