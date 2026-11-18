@@ -44,26 +44,36 @@ live now / owner accepted / externally verified**. Do not turn these into one gr
 
 ## 2. Baseline, actual problems and evidence
 
-Repository HEAD inspected: `1847de7b3e65d58d142f3b65dfb6189b2c2b000a`. Deployment record names
-runtime `6e792c8`; running service files were not independently compared in this planning pass.
-The existing modified master plan is **tracked**, not ignored; earlier contrary handoff is inaccurate.
-Last release reported 919 tests, browser suites 130/378/131 and live API/browser checks 16/23.
+Repository HEAD inspected before this update: `72d50d0` (planning pass). Deployment record names
+runtime `6e792c8` (`1847de7` docs); running service files were not independently compared in this planning pass.
+The existing modified master plan is **tracked**, not ignored; its pre-replan working contents are archived.
+Last release *reported* 919 tests, browser suites 130/378/131 and live API/browser checks 16/23.
 Those suites were **not rerun here** and independent acceptance is not established.
 
-### Current routes
+### Current routes and confirmed UI/code bugs
 
 | URL/surface | Reality in this audit |
 |---|---|
-| `https://aipharmagent.com/staff.html` | 200, discovery only, no password field |
-| `https://demo.aipharmagent.com/consultation/staff` | 200, hosted synthetic local-app demonstration |
+| `https://aipharmagent.com/staff.html` | 200, **visually broken layout** (screenshot 2026-11-18: `.topbar` placed inside `.shell` 2-column grid in `consultation.css` crushes brand/links vertically and overlaps the panel heading), cluttered mixed French/English text, links to 404 `/register.html` |
+| `https://demo.aipharmagent.com/consultation/staff` | 200, hosted synthetic local-app demonstration; downloads 8 patient locales (193 KB) before boot, lacks password show/hide toggle, tracking reissue uses `location.origin` (`demo.` instead of relay origin → 404), broken `queueSearch._timer` string property debounce, counter QR generation buried inside a hidden workflow tab + closed case sidebar |
 | Main origin `/register.html` and `/register.js` | **404 OpenResty** |
-| Demo origin `/register.html` | **404 OpenResty**, relative link targets wrong origin |
+| Demo origin `/register.html` | **404 OpenResty**, relative link in `clinical/public/consultation/staff.html:67` targets wrong origin |
 | Main public intake/tracking | Existing encrypted-envelope patient path, not authenticated/retested here |
 | Main `/consultation/*`, `/collecte/*` | Legacy hosted mounts, different authority/support contract |
 
 **Credential handoff failed acceptance:** user states no username/password received. Developer login
 is not owner receipt. Do not repeat that credentials were handed over, retrieve private secrets during
 planning, or reset imported real accounts to make a demo work.
+
+**Language & UX standard (Québec `fr-CA`):** Public and entry pages (`staff.html`, `staff-discovery.js`,
+`register.html`, `intake.html`, `invite.html`, `demo-origin.html`, `consultation/staff.html`) must use
+clean **Québec French (`lang="fr-CA"`)** naming and headings instead of bilingual French/English blocks,
+while preserving the staff Settings fr/en switch and the eight patient questionnaire locales. Reuse proven
+production UX patterns already verified on this server in Réclamacie (`outils/clinical-auth`,
+`outils/collecte-clinique`, `outils/vaccination`)—specifically clean outside-grid `.topbar`, centered
+login card with password visibility toggle (`Afficher`/`Masquer`), prominent primary workspace CTA
+(`Nouveau code QR` / `Nouvelle session`), explicit confirmation/pre-restore safety, and narrow nginx
+gateway allowlists—without copying Réclamacie secrets, databases, session tokens or branding.
 
 ### Latency: measured facts versus unknown cause
 
@@ -92,8 +102,9 @@ result exists. Context7 lookup hit quota. Do not claim database creation causes 
 
 | ID | Priority | Evidence and required response |
 |---|---|---|
-| G01 | P0 usability | No accepted owner credential delivery; make private handoff and first login a release gate |
-| G02 | P0 usability | Local staff HTML line 67 links relative `/register.html`; relay serves registration at `relay/server.mjs:497–498`, public proxy does not deliver it; fix both origin/link and deployment manifest |
+| G01 | P0 usability | No accepted owner credential delivery; create/confirm a dedicated synthetic pharmacist demo login (`role: 'pharmacist'`) delivered privately outside Git/docs |
+| G02 | P0 usability | `site/staff.html:11-24` broken `.shell`/`.topbar` CSS overlap (`image-1.png`), bilingual clutter; `clinical/public/consultation/staff.html:67` relative `/register.html`; relay serves files at `relay/server.mjs:497-498`, proxy lacks allowlist; fix layout, Québec French naming, canonical origin link and nginx allowlist |
+| G02b | P0 usability | `clinical/public/consultation/staff.js:1757` generates tracking links with `location.origin` (404 on `demo.aipharmagent.com`), line `1984` stores timer on primitive string `queueSearch`, and counter QR creation is buried behind hidden `#case-new` + deep `#case-panel` scrolling; fix relay origin config, debounce timer, prominent one-click counter QR workflow + Réclamacie-style login UX |
 | G03 | P0 recovery | `clinical/consultation/store.mjs:1326–1352` deletes/replaces scope on restore, contrary to no-record-loss docs; old snapshot can remove newer accepted records from active DB |
 | G04 | P0 recovery | `connector/cli.mjs:86–102` uses clinical-only `restoreDatabase` verifier for intake too, restores clinical before intake validation and omits optional running guard; actual two-store CLI rehearsal missing |
 | G05 | P1 permissions | Pharmacist flag combines clinical/admin; session-only routes allow broad roleless actions including restore; approve minimal capability matrix |
@@ -104,6 +115,7 @@ result exists. Context7 lookup hit quota. Do not claim database creation causes 
 | G10 | P1 care workflow | Completion note is not attestation; notification read is not accepted responsibility; missing contact/unreachable/overdue contract |
 | G11 | P1 lifecycle | Staff provisioning/own change/role succession, complete clean-machine recovery and comprehensive audit not connected |
 | G12 | P1 truth | Master/runbooks mix removed auth, optional encryption and contradictory deployed/recovery statements; reconcile current evidence |
+| G13 | P2 DKG v10 compat | Local clinical DB schema lacks a non-network, strictly de-identified JSON-LD / Context Graph projection compatible with OriginTrail DKG v10 (`kg/schema/pharmagent.schema.json`, `scripts/dkg.mjs`); add deterministic local compatibility export (`optIn: false` default, zero PII export) for future release |
 
 Inspection findings are not exhaustive vulnerability review. G03/G04 require isolated synthetic actual-CLI
 reproduction, never experiments against live clinical data.
@@ -143,14 +155,37 @@ Sensitive staff assets/API come from local app origin. Public patient self-start
 centrally served scripts and encrypted envelopes through outbound long-poll; this is a second transport.
 Local QR uses pharmacy-origin `/consultation/invite#token`; old relay links retain exact key binding.
 
-### Required real-custody target
+### Required real-custody target ("hosted locally, viewable through `aipharmagent.com`")
+
+**Owner-aligned architecture refinement:** `aipharmagent.com` acts as the Québec-French public portal,
+verified pharmacy directory, manual registration desk, and **SNI-passthrough encrypted tunnel relay**
+(`<pharmacie>.aipharmagent.com` → outbound `frp` TLS-passthrough tunnel → pharmacy Windows server).
+This gives the exact user-requested experience—everything hosted locally in each pharmacy's database,
+yet seamlessly reachable, viewable and editable through the `aipharmagent.com` ecosystem—**without**
+making `aipharmagent.com` terminate staff TLS, hold passwords/sessions, or reconstruct fragile custom JS
+E2EE RPC for every database edit.
 
 Pharmacy owns clinical/transient databases, local auth, protected files, private TLS/clinical/backup keys
 and offline recovery. Browser TLS terminates at pharmacy via standard outbound tunnel; central relay
 cannot decrypt that connection, serve sensitive pharmacy JS, set staff cookies or reset passwords.
 Local HTTPS/LAN access survives tunnel outage without central fallback. Configuring a hostname alone
 proves nothing about transport. Platform-controlled DNS/CA/redirects retain trust/phishing risk; prefer
-pharmacy-controlled hostname/certificate authority. Endpoint/browser/app-update compromise remains.
+pharmacy-controlled hostname/certificate authority where a pharmacy provides one. Endpoint/browser/
+app-update compromise remains.
+
+### OriginTrail DKG v10 future compatibility (strict privacy boundary)
+
+Each pharmacy's local clinical SQLite database remains strictly local and private, while its structured
+case/encounter entities remain **OriginTrail DKG v10 JSON-LD compatible** for a future opt-in release:
+- Reuse the repository's existing JSON-LD/Context Graph contract (`kg/schema/pharmagent.schema.json`,
+  `kg/schema/pharmagent.context.jsonld`, `scripts/dkg.mjs` URI scheme `urn:pharmagent:...` /
+  `https://aipharmagent.com/ka/...` and `publishStatus: "local_only"`).
+- Provide a pure, non-network, deterministic local projection module (`clinical/consultation/dkg-compat.mjs`)
+  that emits de-identified structural encounter/intervention JSON-LD graphs (`@context`, `@graph`, stable
+  `@id`, `@type`, `publicationStatus`, `humanVerification`, provenance fields) while **stripping and
+  refusing all private-layer/identifying fields** (name, RAMQ, DOB, phone, address, free-text PII).
+- Default `optIn: false`; **zero automatic DKG network calls or patient data exports** occur now or without
+  separate legal/privacy/owner authorization. Keep `aipharmagent` evidence graph separate.
 
 Choose and pin an established component; prove exact per-pharmacy route ownership, peer verification,
 rogue/duplicate binding refusal, replacement/revocation. Shared token plus app config is not server-side
@@ -488,7 +523,7 @@ missing tests later go to Build; replan only for wrong specification or new poli
 | Slice | Scope | Acceptance |
 |---|---|---|
 | S0 this pass | Current evidence/contracts/decisions; archived prior plan | Plan-only record, no source/live changes |
-| S1 usable synthetic entrance | G01/G02, canonical links/assets/proxy, loading/retry, staff fr/en/caching/measurement, secure demo handoff | Actual CTA chain works on both origins; measured before/after; owner logs in with intended role |
+| S1 usable synthetic entrance | G01/G02/G02b/G06/G13, Québec-French `staff.html` layout/copy fix, canonical `/register.html` + proxy allowlist, Réclamacie-style login UX + show/hide password, prominent one-click counter QR workflow, `staff.js` tracking-origin/debounce fixes, slim `fr`/`en` staff i18n + asset caching, current-authority review role check, local DKG v10 JSON-LD compatibility projection (`optIn: false` default), secure pharmacist demo handoff | Actual CTA chain works on both origins without 404 or header overlap; counter QR generates & redeems cleanly on fresh phone; tracking link points to relay origin; measured boot payload drop; DKG v10 JSON-LD export strips all PII; owner receives synthetic pharmacist credentials and signs in |
 | S2 authority lifecycle | D4, provision/own change/reset/recovery/disable/roles, supported mounts | Two roles/two pharmacies; no unauthorized admin/restore/clinical action |
 | S3 full synthetic care journey | D3/D5/D7/D8/D9, withdrawal/consent/form/QR/provenance/ownership/callback/follow-up | One exact case received, pharmacist verifies/completes, true statuses/contact outcomes |
 | S4 recovery before expansion | G03/G04, D10/D11, safe actual CLI/UI, bundle/clean-machine/interruption | Both stores and post-backup accepted case accounted for; no silent destructive restore |
