@@ -82,6 +82,9 @@ input, select, textarea {
 }
 textarea { min-height: 6.5rem; resize: vertical; }
 input[type="checkbox"] { width: 1.15rem; min-height: 1.15rem; height: 1.15rem; }
+/* Radios are choices, not text fields: the generic 100% field rule above stretched every slot,
+   waiting-list and prior-file radio into a 44 px box that pushed its label off-screen. */
+input[type="radio"] { width: 1.15rem; min-height: 1.15rem; height: 1.15rem; padding: 0; }
 button, .button {
   display: inline-flex;
   align-items: center;

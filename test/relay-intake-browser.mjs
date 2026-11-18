@@ -341,6 +341,12 @@ try {
   check(await slotPage.locator('#slot-picker').isVisible(), 'the review stage offers the open windows');
   check((await slotPage.locator('#slot-waitlist').isChecked()) === true, 'the waiting list stays the default choice');
   check(/\d/.test(await slotPage.locator('#slot-options label').first().textContent()), 'an open window is labelled with its date and time');
+  // A radio is a control, not a text field: the generic 100% field rule must never stretch it, which
+  // previously pushed the waiting-list text off-screen at 390 px.
+  const radioBox = await slotPage.locator('#slot-waitlist').boundingBox();
+  check(radioBox.width <= 24 && radioBox.height <= 24, 'a slot radio keeps its native size', JSON.stringify(radioBox));
+  await slotPage.setViewportSize({ width: 390, height: 844 });
+  await noOverflow(slotPage, 'slot picker 390');
   await slotPage.locator('#slot-options input').first().check();
   await slotPage.check('#consent');
   await slotPage.click('#submit');
