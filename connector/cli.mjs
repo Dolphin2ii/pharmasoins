@@ -154,16 +154,21 @@ try {
     const intakeStore = new IntakeStore(config.relay.intakeDatabaseFile);
     try {
       const stored = intakeStore.getProfile() ?? {};
+      const base = config.profile ?? {};
       const next = {
+        ...base,
         ...stored,
         name,
-        address: option('address', stored.address ?? ''),
-        city: option('city', stored.city ?? ''),
-        postalCode: option('postal', stored.postalCode ?? ''),
-        phone: option('phone', stored.phone ?? ''),
-        timezone: stored.timezone ?? 'America/Toronto',
-        weeklyHours: stored.weeklyHours ?? Array(7).fill(null),
-        closedDays: stored.closedDays ?? [],
+        address: option('address', stored.address || base.address || ''),
+        city: option('city', stored.city || base.city || ''),
+        postalCode: option('postal', stored.postalCode || base.postalCode || ''),
+        phone: option('phone', stored.phone || base.phone || ''),
+        timezone: stored.timezone ?? base.timezone ?? 'America/Toronto',
+        // An empty stored schedule falls back to the configured one instead of erasing it.
+        weeklyHours: Array.isArray(stored.weeklyHours) && stored.weeklyHours.some(Boolean)
+          ? stored.weeklyHours : (base.weeklyHours ?? Array(7).fill(null)),
+        closedDays: Array.isArray(stored.closedDays) && stored.closedDays.length
+          ? stored.closedDays : (base.closedDays ?? []),
         publish: stored.publish !== false,
       };
       intakeStore.setProfile(next, new Date().toISOString());
