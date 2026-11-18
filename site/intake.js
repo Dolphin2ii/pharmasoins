@@ -240,6 +240,7 @@ const EXTRA = {
     callPharmacy: 'Appeler la pharmacie', notifyOpen: 'M’avertir (page ouverte)',
     priorDraftNotice: 'Vos réponses sont chiffrées et enregistrées temporairement à la pharmacie choisie pendant que vous remplissez le formulaire; rien n’est envoyé avant « Envoyer à la pharmacie ».',
     showMore: 'Afficher plus',
+    notAccepting: 'Cette pharmacie ne prend pas de nouvelles demandes en ce moment. Appelez-la directement.',
   },
   en: {
     searchPlaceholder: 'Name, city or telephone', priorTitle: 'Your file at this pharmacy',
@@ -252,6 +253,7 @@ const EXTRA = {
     callPharmacy: 'Call the pharmacy', notifyOpen: 'Notify me (page open)',
     priorDraftNotice: 'Your answers are encrypted and saved temporarily at the selected pharmacy while you fill the form; nothing is submitted until you press “Send to the pharmacy”.',
     showMore: 'Show more',
+    notAccepting: 'This pharmacy is not accepting new requests right now. Please call it directly.',
   },
   vi: {
     searchPlaceholder: 'Tên, thành phố hoặc điện thoại', priorTitle: 'Hồ sơ của bạn tại nhà thuốc này',
@@ -263,6 +265,7 @@ const EXTRA = {
     reviewTitle: 'Xem lại và gửi', reviewEmpty: 'Chưa có câu trả lời.', callPharmacy: 'Gọi nhà thuốc', notifyOpen: 'Thông báo cho tôi (trang đang mở)',
     priorDraftNotice: 'Câu trả lời của bạn được mã hóa và lưu tạm tại nhà thuốc đã chọn trong khi bạn điền biểu mẫu; chỉ gửi khi bạn nhấn “Gửi đến nhà thuốc”.',
     showMore: 'Hiển thị thêm',
+    notAccepting: 'Nhà thuốc này hiện không nhận yêu cầu mới. Vui lòng gọi trực tiếp.',
   },
   es: {
     searchPlaceholder: 'Nombre, ciudad o teléfono', priorTitle: 'Su expediente en esta farmacia',
@@ -274,6 +277,7 @@ const EXTRA = {
     reviewTitle: 'Revisar y enviar', reviewEmpty: 'Aún no hay respuestas.', callPharmacy: 'Llamar a la farmacia', notifyOpen: 'Avisarme (página abierta)',
     priorDraftNotice: 'Sus respuestas se cifran y se guardan temporalmente en la farmacia elegida mientras completa el formulario; nada se envía hasta que pulse «Enviar a la farmacia».',
     showMore: 'Mostrar más',
+    notAccepting: 'Esta farmacia no acepta nuevas solicitudes en este momento. Llámela directamente.',
   },
   el: {
     searchPlaceholder: 'Όνομα, πόλη ή τηλέφωνο', priorTitle: 'Ο φάκελός σας σε αυτό το φαρμακείο',
@@ -285,6 +289,7 @@ const EXTRA = {
     reviewTitle: 'Έλεγχος και αποστολή', reviewEmpty: 'Δεν υπάρχουν απαντήσεις ακόμη.', callPharmacy: 'Καλέστε το φαρμακείο', notifyOpen: 'Ειδοποίησέ με (σελίδα ανοιχτή)',
     priorDraftNotice: 'Οι απαντήσεις σας κρυπτογραφούνται και αποθηκεύονται προσωρινά στο επιλεγμένο φαρμακείο όσο συμπληρώνετε τη φόρμα· τίποτα δεν αποστέλλεται πριν πατήσετε «Αποστολή στο φαρμακείο».',
     showMore: 'Εμφάνιση περισσότερων',
+    notAccepting: 'Το φαρμακείο δεν δέχεται νέα αιτήματα αυτή τη στιγμή. Καλέστε το απευθείας.',
   },
   it: {
     searchPlaceholder: 'Nome, città o telefono', priorTitle: 'La tua scheda presso questa farmacia',
@@ -296,6 +301,7 @@ const EXTRA = {
     reviewTitle: 'Verifica e invia', reviewEmpty: 'Nessuna risposta per ora.', callPharmacy: 'Chiama la farmacia', notifyOpen: 'Avvisami (pagina aperta)',
     priorDraftNotice: 'Le tue risposte sono cifrate e salvate temporaneamente presso la farmacia scelta mentre compili il modulo; nulla viene inviato prima di «Invia alla farmacia».',
     showMore: 'Mostra altro',
+    notAccepting: 'Questa farmacia non accetta nuove richieste in questo momento. Chiamala direttamente.',
   },
   'zh-Hans': {
     searchPlaceholder: '名称、城市或电话', priorTitle: '您在该药房的档案',
@@ -307,6 +313,7 @@ const EXTRA = {
     reviewTitle: '检查并发送', reviewEmpty: '尚无回答。', callPharmacy: '致电药房', notifyOpen: '通知我（页面打开时）',
     priorDraftNotice: '填写表格时，您的回答会加密并临时保存在所选药房；在您点击“发送至药房”之前不会提交任何内容。',
     showMore: '显示更多',
+    notAccepting: '该药房目前不接受新的请求，请直接致电。',
   },
   'zh-Hant': {
     searchPlaceholder: '名稱、城市或電話', priorTitle: '您在該藥局的檔案',
@@ -318,6 +325,7 @@ const EXTRA = {
     reviewTitle: '檢查並傳送', reviewEmpty: '尚無回答。', callPharmacy: '致電藥局', notifyOpen: '通知我（頁面開啟時）',
     priorDraftNotice: '填寫表格時，您的回答會加密並暫時保存在所選藥局；在您按下「傳送至藥局」之前不會傳送任何內容。',
     showMore: '顯示更多',
+    notAccepting: '該藥局目前不接受新的請求，請直接致電。',
   },
 };
 for (const [locale, extraCopy] of Object.entries(EXTRA)) Object.assign(STATIC[locale], extraCopy);
@@ -1146,7 +1154,7 @@ async function startCase() {
   } catch (error) {
     if (generation !== state.selectionGeneration) return;
     const code = errorCode(error);
-    showError($('key-error'), code === 'pharmacy-busy' ? t('busy') : t('offline'));
+    showError($('key-error'), code === 'pharmacy-busy' ? t('busy') : code === 'pharmacy-not-accepting' ? t('notAccepting') : t('offline'));
   } finally {
     state.creating = false;
     setBusy(button, false, null, t('confirmPharmacy'));
@@ -1815,7 +1823,8 @@ async function restartWithAnswers() {
     // Keep the draft and the honest recovery path: the answers are still in the page.
     state.answers = retained.answers;
     state.privateAnswers = retained.private;
-    showLive(errorCode(error) === 'rate-limited' || errorCode(error) === 'pharmacy-busy' ? t('busy') : t('offline'));
+    const code = errorCode(error);
+    showLive(code === 'rate-limited' || code === 'pharmacy-busy' ? t('busy') : code === 'pharmacy-not-accepting' ? t('notAccepting') : t('offline'));
   } finally {
     state.restarting = false;
   }
