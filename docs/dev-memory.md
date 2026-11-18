@@ -1,6 +1,132 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-18 (care-workflow/capability wave: pharmacist-only clinical and administrative actions with technician preparation, effective directory withdrawal and an intake toggle, truthful draft-save notice, server-required prior-file answer, schema v11 assignment/contact/closure facts, local account lifecycle UI, directory pagination; deployed to the Access-gated hosted origins; see the first section). Previous: UX/security/onboarding wave (live 8-locale intake switching, RAMQ assist and same-pharmacy linking, schema v10, at-rest field encryption, voice OTP scaffolding, G03/G04 restore preflight, backup sync, compact workspace).
+Last updated: 2026-11-18 (PharmaSoins rebrand, Cloudflare Pages static build, event-driven relay long polls, and the first IONOS relay deployment; see the first section). Previous: care-workflow/capability wave (pharmacist-only clinical and administrative actions with technician preparation, effective directory withdrawal and an intake toggle, truthful draft-save notice, server-required prior-file answer, schema v11 assignment/contact/closure facts, local account lifecycle UI, directory pagination; deployed to the Access-gated hosted origins).
+
+## PharmaSoins rebrand, Pages build, relay wakeups and IONOS relay — 2026-11-18 (relay deployed to IONOS; Pages build not deployed; not independently reviewed)
+
+- **Build and remote.** Implementation commit **`c851fb1`** on `main`, pushed normally to
+  `brxtrac/aipharmagent-cg` (this documentation commit follows). Deployed bytes on IONOS are exactly
+  that commit's tree (`git archive` → `diff -rq` clean for `site/`, `clinical/`, `relay/`, excluding
+  `site/nginx-mcp.conf` and `node_modules/`).
+- **Verification on this tree.** `npm test` **1012/1012**, `npm run check` exit 0 (the check now also
+  runs `build:pages`), `git diff --check` clean. Chromium harnesses on the same bytes:
+  `test/browser-check.mjs` **131/0**, `test/relay-intake-browser.mjs` **142/0**,
+  `test/consultation-browser.mjs` **408/0** (local `playwright-core` from the installed OpenClaw tree,
+  local Chromium 1228; screenshots none). New coverage: `test/pages-build.test.mjs` (6 cases: every
+  built file, importable generated modules, `_headers` policy, `_routes.json`, relay proxy header
+  allowlist and 502 `relay-unavailable`, MCP/status 503 without `MCP_ORIGIN`), the two site tests for
+  the brand/graph-id split and the privacy-email warning, plus one fast-wakeup assertion in
+  `test/relay-e2e.test.mjs`.
+- **What changed.**
+  (1) **Public rebrand.** `site/*.html`, `site/llms.txt`, `site/demo-origin.html` and the user-visible
+  strings in `site/intake.js` now say **PharmaSoins** on **pharmasoins.ca** (titles, canonical URLs,
+  home labels in all eight patient locales, notification title, ICS UID `@pharmasoins.ca`). The
+  clinical graph id `aipharmagent`, the storage/crypto constants
+  (`aipharmagent-field-v1`, `aipharmagent-relay-*`, `aipharmagent-consultation-*`,
+  `aipharmagent-staff-accounts`, `kg/schema/pharmagent.*`, `dkg-compat.mjs` KA base/ontology) and the
+  intake `localStorage` keys are unchanged, so an in-progress form and every encrypted database stay
+  readable. `server.mjs` defaults `PUBLIC_URL` to `https://pharmasoins.ca` and allowlists
+  `pharmasoins.ca`, `www.pharmasoins.ca`, `mcp.pharmasoins.ca` **alongside** the existing
+  `aipharmagent.com` hosts, so the current Cloudflare-served origin keeps working. The privacy notice
+  keeps `Familiprix Florence Le Inc., 2500 Rue Jean-Talon E, Montréal, QC H2A 1T7, 514-727-8967` and
+  adds `info@pharmasoins.ca` for general and privacy questions with an explicit warning not to send
+  health information or patient personal information by email; the synthetic-only, not-Loi-25-
+  certified and outside-Québec disclosures are untouched.
+  (2) **Cloudflare Pages build.** `npm run build:pages` (`scripts/build-pages.mjs`) writes `dist/`
+  (git-ignored): the public `site/` files (no `nginx-mcp.conf`), the modules the relay generated at
+  request time (`relay/v1/{envelope,ics,relay-browser,ramq}.js`, `consultation/i18n.js`,
+  `consultation/definition.js`, their `relay/v1/central/` twins, both `consultation.css` paths,
+  `relay/v1/central/invite-workspace.js`, `consultation/assets/{staff,invite}.js`), a strict `_headers`
+  (relay CSP, `X-Frame-Options: DENY`, `nosniff`, `no-referrer`, `no-store` on every HTML entry point)
+  and `_routes.json`. `relay/static-modules.mjs` is now the single source of the two generated
+  modules, imported by both the relay and the build. `site/demo-origin.html` moved its inline style to
+  `site/demo-origin.css` so the CSP needs no `unsafe-inline` exception.
+  (3) **Pages Functions.** `functions/relay/v1/[[path]].js` proxies `/relay/v1/*` to
+  `env.RELAY_ORIGIN || https://relay.pharmasoins.ca`, forwarding only method, query,
+  `authorization`, `x-relay-poll` and `content-type` and setting `Origin: https://pharmasoins.ca`;
+  an unreachable upstream returns **502** `{ok:false,code:'relay-unavailable'}`.
+  `functions/mcp.js` and `functions/status.js` proxy to `env.MCP_ORIGIN` and answer **503**
+  `{ok:false,code:'mcp-unavailable'}` when it is unset or offline (`/mcp` streams the upstream body so
+  server-sent events keep working).
+  (4) **Relay long polls are event-driven.** The 250 ms SQLite poll in `GET /responses/:requestId`
+  and the 1000 ms poll in `GET /connector/inbox` are replaced by an in-memory waiter registry
+  (`inbox:<pharmacyId>`, `response:<requestId>`), woken by `RelayStore` after committed
+  `insertRequest`, `storeResponse`, `revokeConnector` and `approveKey` (new `subscribe`/`notify`, no
+  authority derived from it). Every wait stays bounded, every caller re-reads state and connector
+  authority before returning, and `stop()` releases waiters. A write from another process (the
+  operator CLI) cannot reach this registry, so it only costs latency.
+  (5) **IONOS relay.** See the deployment section below.
+- **Deployment actually performed (IONOS VPS `74.208.190.84`, `ssh ionos`, Ubuntu 20.04).**
+  - Cleanup before installing anything: removed `/root/.vscode-server` (1.7 GB), vacuumed the systemd
+    journal to 50 MB, truncated `/var/log/btmp`, stopped and disabled the Pi-hole/Docker leftovers
+    `lighttpd` (port 81), `php7.4-fpm` and `containerd` (no containers, `docker` already inactive).
+    **`snapd` was deliberately kept** because `certbot` is a snap and owns the TLS certificates.
+    Disk went from **217 MB free (97%)** to **2.5 GB free (66%)**; RAM 430 MB total, ~194 MB
+    available.
+  - Node.js **20.18.0 → 22.23.5** LTS from NodeSource; `node -e "require('node:sqlite')"` opens an
+    in-memory database (the only output is Node's `ExperimentalWarning`).
+  - `ufw` enabled with `22/tcp`, `80/tcp`, `443/tcp` added; the pre-existing wireguard/55107/8900/9000
+    rules were left as they were; a fresh SSH connection after `ufw --force enable` succeeded (key
+    login intact).
+  - `/opt/pharmasoins-relay` (root:`pharmasoins-relay`, `g+rX,o-rwx`, `npm install --omit=dev`),
+    `/var/lib/pharmasoins-relay` (**0700** `pharmasoins-relay`), `/etc/pharmasoins-relay/config.json`
+    (`publicOrigin: https://pharmasoins.ca`, `host: 127.0.0.1`, `port: 27136`, that state dir,
+    `demoNotice: null`, `allowSyntheticUnverifiedIntake: false`, mode 0640 root:`pharmasoins-relay`).
+  - `/etc/systemd/system/pharmasoins-relay.service`: dedicated unprivileged `pharmasoins-relay` user,
+    `MemoryMax=250M`, `ProtectSystem=strict`, `ProtectHome=true`, `PrivateTmp=true`,
+    `NoNewPrivileges=true`, `ReadWritePaths=/var/lib/pharmasoins-relay`, `Restart=on-failure`;
+    enabled and active (`MemoryCurrent` ≈ 21 MB).
+  - `/etc/nginx/sites-available/relay.pharmasoins.ca` (symlinked into `sites-enabled`) proxies
+    `relay.pharmasoins.ca` HTTP to `http://127.0.0.1:27136` with `proxy_buffering off`,
+    `proxy_read_timeout 65s`, `client_max_body_size 192k` and `X-Real-IP`; `nginx -t` passed and nginx
+    reloaded. DNS for `relay.pharmasoins.ca` is **not pointed yet**, so the site is HTTP-only and was
+    verified with a Host header; TLS waits for the owner's DNS step.
+  - **`reclamacie.com` was not modified.** Before and after every step its `/var/www/html/reclamacie`
+    content and `/etc/nginx/sites-enabled/reclamacie.com` hash (`c83b1811…b10e`) were unchanged and
+    `http://reclamacie.com/` returned the same **37 139-byte** page with the same SHA-256
+    (`8bdf7120…4a2`).
+- **Live checks actually run on IONOS.** `curl -H 'Host: relay.pharmasoins.ca'
+  http://127.0.0.1/relay/v1/health` → `{ok:true,service:"aipharmagent-relay",clinicalData:false,
+  holdsPrivateKeys:false}`; `/relay/v1/client-config` → `verified-required`, `synthetic:false`,
+  `demoNotice:null`; `/relay/v1/directory` → `{pharmacies:[],total:0,hasMore:false}` (fresh relay, no
+  pharmacy enrolled); `/intake.html` 200 with the PharmaSoins copy, `/relay/v1/ramq.js` 200,
+  `/relay/v1/central/definition.js` 200 (8 locales), `POST /relay/v1/requests` with an empty body
+  → **400** `request-invalid` (nginx routes POST), `/relay/v1/connector/inbox` without a credential
+  → **401**, and the served HTML carries `Content-Security-Policy`, `X-Frame-Options: DENY`,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `Cache-Control: no-store`.
+  Local pharmacy host services were **not** touched and are still active (`aipharmagent-collecte`,
+  `aipharmagent-mcp`, `tracabot`, plus `aipharmagent-relay` and `aipharmagent-demo-connector`).
+- **Rollback.** Relay: `systemctl disable --now pharmasoins-relay`, remove the
+  `sites-enabled/relay.pharmasoins.ca` symlink, `nginx -t && systemctl reload nginx`, then delete
+  `/opt/pharmasoins-relay`, `/etc/pharmasoins-relay`, `/var/lib/pharmasoins-relay` and the unit;
+  `userdel pharmasoins-relay`. VPS: `systemctl enable --now lighttpd php7.4-fpm containerd` restores
+  the stopped leftovers, `ufw disable` restores the previous firewall state, and Node can be
+  reinstalled from the NodeSource `20.x` repository. The relay database is new, so no accepted record
+  can be lost by a code rollback.
+- **Not verified / blocked honestly.** (a) **`reclamacie.com` HTTPS is already broken**:
+  `/etc/letsencrypt/live/reclamacie.com` expired **2026-06-18** and every renewal attempt fails the
+  HTTP-01 challenge (the port-80 server returns 301/404 for `/.well-known/acme-challenge/...` through
+  Cloudflare). This predates this run, was not caused by the cleanup, and was deliberately not
+  repaired (certificate/DNS work is outside the approved scope). The `dkgswarm.com` certificate on the
+  same box is also expired. (b) Cloudflare Pages is **built only**, not deployed: no `dist/` upload, no
+  Cloudflare project, no environment variables set. (c) No DNS record exists for `relay.pharmasoins.ca`
+  and no TLS certificate was issued for it. (d) No pharmacy is enrolled on the new relay, so no
+  encrypted intake request was driven through the deployed instance; the browser/relay suites above
+  ran locally. (e) `functions/mcp.js` was never exercised against the real local PC MCP host, and
+  that host (`aipharmagent-mcp`) was not restarted, so the `server.mjs` public-URL/host change is
+  committed but not live. (f) No qualified clinical/privacy/legal review; `clinicalReady:false`,
+  `realPatientData:false`, no patient data used.
+- **Owner next steps.** (1) Point `relay.pharmasoins.ca` at this host (or a Cloudflare Tunnel) and
+  issue TLS; then set `RELAY_ORIGIN` accordingly. (2) Create the Cloudflare Pages project on `dist/`
+  with `functions/`, set `RELAY_ORIGIN` and `MCP_ORIGIN`, and connect `pharmasoins.ca`. (3) Add
+  Cloudflare Email Routing for `info@pharmasoins.ca` (or a mailbox) and keep the no-health-information
+  warning. (4) Repair the `reclamacie.com` certificate (challenge must be answered on the proxied
+  hostname) before assuming that site's HTTPS works. (5) Enroll a pharmacy with
+  `relay/cli.mjs enroll`/review/`approve-key`/`verify` before any real intake. (6) Bill 25/LRSSS legal
+  steps unchanged: privacy officer and title, EFVP, processor agreements and outside-Québec transfer
+  assessment, retention/deletion and incident procedures, qualified French/clinical review, and an
+  independent security review.
+
 
 ## Capability split, withdrawal and care workflow — 2026-11-18 (deployed to the Access-gated hosted origins; not independently reviewed)
 
