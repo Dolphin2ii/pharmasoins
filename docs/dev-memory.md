@@ -1,6 +1,103 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-18 (UX/security/onboarding wave: live 8-locale intake switching, RAMQ assist and same-pharmacy linking, schema v10, at-rest field encryption, voice OTP scaffolding, G03/G04 restore preflight, backup sync, compact workspace; deployed to the hosted Access-gated origins; see the first section). Previous: Wave 1 of the consultation UX overhaul (schema v8 channel/vitals/documents/consent, calculators and Aperçu, consultation QR, patient dossiers, capability-gated public slots, backup v4, DKG v10 markers).
+Last updated: 2026-11-18 (care-workflow/capability wave: pharmacist-only clinical and administrative actions with technician preparation, effective directory withdrawal and an intake toggle, truthful draft-save notice, server-required prior-file answer, schema v11 assignment/contact/closure facts, local account lifecycle UI, directory pagination; deployed to the Access-gated hosted origins; see the first section). Previous: UX/security/onboarding wave (live 8-locale intake switching, RAMQ assist and same-pharmacy linking, schema v10, at-rest field encryption, voice OTP scaffolding, G03/G04 restore preflight, backup sync, compact workspace).
+
+## Capability split, withdrawal and care workflow — 2026-11-18 (deployed to the Access-gated hosted origins; not independently reviewed)
+
+- **Build and remote.** Feature commit `b70129a` (capability split, withdrawal, intake
+  toggle, prior-file server rule, schema v11 care facts, account lifecycle, pagination,
+  `lastError` hygiene) and follow-up `e942832` (the connector service and the local staff CLI
+  now open the encrypted clinical store with the configured `dbEncryptionKey`). Both pushed
+  normally to `brxtrac/aipharmagent-cg` `main` (`167bb51..b70129a..e942832`). GitHub is the
+  implementation record; this file is the handoff.
+- **Verification on this tree.** `npm test` **1004/1004**, `npm run check` exit 0,
+  `git diff --check` clean. Chromium harnesses on the same bytes:
+  `test/consultation-browser.mjs` **408/0**, `test/relay-intake-browser.mjs` **142/0**,
+  `test/browser-check.mjs` **131/0**. New/updated coverage: `staff-care-workflow` (2),
+  technician 403 matrix + own-password change + account creation/role/last-pharmacist +
+  redacted audit + encrypted-DB CLI key (4 in `staff-local-auth`), relay withdrawal/
+  republish/pagination, connector withdrawal body + `lastError` clearing + `acceptingIntake`
+  default, `prior-file-required`, `pharmacy-not-accepting`, tracking contact projection.
+- **What changed.**
+  (1) **D4 capability split.** When a local staff authority is present, the server refuses
+  (`403 role-unverified`) pharmacist-only actions: encrypted backup export/restore, account
+  list/create/disable/role, local audit, password-reset issue, profile save, aggregate export,
+  review attestation, closure, cancellation and follow-up completion/cancellation. Technicians
+  keep read queue/cases/patients/calendar/preview, case creation, notes/vitals/labs/documents,
+  `assist`, `assisted-submit`, QR invitation issue/revoke, callback booking and contact
+  attempts. The workspace disables those controls for a non-pharmacist and states the reason;
+  `/api/staff/session` already returned the live role and now drives that state.
+  (2) **D3 withdrawal and intake state.** `relay_pharmacies` gains an additive `published`
+  column (default 1). `POST /relay/v1/connector/profile` with `{publish:false}` sets it to 0 so
+  the pharmacy leaves `GET /relay/v1/directory` while its connector, accepted cases and
+  tracking links keep working; a saved profile republishes. The connector now sends that
+  withdrawal instead of reporting `{skipped:true}`. `acceptingIntake` (default true) is part of
+  the validated public profile: `intake.create` answers `pharmacy-not-accepting` while
+  `load`/`save`/`submit`/`tracking.status` keep working. Staff Settings has both toggles.
+  (3) **D5/D7 consent truth.** `#view-prior` says in all eight patient locales that draft
+  answers are encrypted and stored temporarily at the chosen pharmacy while the form is filled
+  and nothing is submitted before “Envoyer”. A public self-start `intake.submit` now requires
+  the prior-file answer (`prior-file-required`); staff new-Rx and QR invitation paths are
+  unchanged.
+  (4) **D8/D9 care workflow.** Schema **v11** adds `assigned_to`, `assigned_at`,
+  `closure_kind` and `contact_attempts_json` (AES-GCM encoded like the other private columns).
+  `POST …/assign` records the responsible pharmacist acknowledgement separately from read
+  flags; `POST …/contact-attempt` appends a bounded (`≤50`) `{outcome,note,actor,at}` log and
+  the patient tracking page projects only `contactAttemptCount` and `lastContactOutcome`;
+  closure records `clinical` (default) or `administrative`. The queue marks a submitted case
+  waiting more than 48 h and the dossier shows assignment, contact buttons and closure kind.
+  Both new columns round-trip through the encrypted backup, and an older backup restores them
+  as absent.
+  (5) **Account lifecycle.** `POST /api/staff/password-change` verifies the current password,
+  requires ≥10 characters, bumps the session epoch and returns a refreshed cookie/CSRF so the
+  open tab stays signed in while older cookies fail. Pharmacists can create a same-pharmacy
+  `pharmacist`/`technician` account, change roles, and read a redacted audit list. The last
+  enabled pharmacist of a pharmacy cannot be demoted or disabled (`last-pharmacist-required`).
+  (6) **Discovery.** `GET /relay/v1/directory` accepts `limit` (default 50, max 100) and
+  `offset` and answers `{pharmacies,total,hasMore}`; the public intake and the central staff
+  discovery page offer “Afficher plus”. A clean connector poll clears a stale relay
+  `lastError`.
+  (7) The staff boot catalog now omits four patient-only sections the workspace never reads
+  and measures **62,823 B** decoded (< 64 KiB); the asset/version query strings were bumped.
+- **Backup (private, outside Git).** `/root/.config/aipharmagent/release-masterplan-20261118T191308Z/`
+  (mode 700): WAL-safe `VACUUM INTO` snapshots of relay, consultation and intake SQLite files
+  (each `PRAGMA integrity_check = ok`), the previous relay/connector configs and unit files,
+  `opt/runtime.tar.gz`, `webroot/webroot.tar.gz` and a SHA-256 manifest. It also holds the
+  newly provisioned at-rest key (`config/db.key`, 0600) because the backup predates it.
+  Rollback: stop both services, restore the two `/opt` trees and configs, start
+  `aipharmagent-relay` then `aipharmagent-demo-connector`. Schema v11 is additive and no
+  accepted record was deleted.
+- **Deployment actually performed.** Only `aipharmagent-relay` and
+  `aipharmagent-demo-connector` were stopped and restarted; `aipharmagent-collecte`,
+  `aipharmagent-mcp`, `tracabot` and Réclamacie were not touched. The exact commits
+  (`b70129a` + `e942832`) were copied with `rsync -a --delete` into
+  `/opt/aipharmagent-relay/{site,clinical,relay}`, `/opt/aipharmagent-demo-connector/{clinical,connector}`
+  and `/root/npm/data/aipharmagent.com` (site, no `nginx-mcp.conf`); `diff -rq` is clean for
+  every pair. `/etc/aipharmagent-demo-connector/db.key` was provisioned (32 random bytes,
+  base64, mode 0600, owner `aipharmagent-demo`) and the config now sets
+  `dbEncryptionKeyFile` plus `backupSync` `{mode:"local", destination:"/var/lib/aipharmagent-demo-backups/sync-local"}`
+  (created 0700). `connector/cli.mjs encrypt-at-rest` migrated **56 consultations, 8 notes and
+  5 documents** (zero plaintext rows remain in those columns) and raised the demo DB to v11.
+  The demo's imported accounts already carry `role: "pharmacist"`, so the stricter gates do
+  not lock the demonstration out.
+- **Live checks actually run.** `https://aipharmagent.com/`, `/intake.html` and
+  `https://demo.aipharmagent.com/consultation/staff` return **302** to the same
+  `valcyclovir` Access login (kid `cf1fdf68…9468d`); `/relay/v1/connector/inbox` returns
+  **401**. Local upstream: `/connector/status` keeps `clinicalReady:false`,
+  `realPatientData:false`, `centralFallback:false`, `lastError:null` with `lastPollAt`
+  advancing; the directory publishes the pharmacy with `total:1, hasMore:false`; `/intake.html`,
+  `/staff.html`, `/relay/v1/ramq.js`, `/consultation/i18n.js`, `/consultation/definition.js`,
+  `/consultation/assets/staff.js` and `/consultation/staff-i18n.js` (62,823 B) are 200 on their
+  document origins. Live read-only Playwright **18/0** at 1440/390/320 px on the deployed
+  intake (truthful draft notice, no forbidden wording, no overflow, no script errors) and the
+  deployed staff login (French labels, password toggle). Screenshots stay in `/tmp/opencode`.
+- **Not verified live / blocked honestly.** The authenticated workspace was not driven through
+  the public edge: no Access service token is available and the local HTTP upstream refuses
+  cross-origin writes, so the workspace UI is covered by `consultation-browser` **408/0** on
+  the same committed bytes. No OS full-disk encryption or physical restore drill was
+  performed, the `backupSync` target is a local directory (not offsite), no qualified
+  clinical/privacy/legal review or independent security review exists, and no real patient
+  data was used. `clinicalReady:false`, `realPatientData:false`.
 
 ## UX, clinical QOL, security and onboarding wave — 2026-11-18 (deployed to the Access-gated hosted origins; not independently reviewed)
 
