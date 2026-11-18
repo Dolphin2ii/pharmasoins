@@ -1,6 +1,94 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-18 (Wave 1 of the consultation UX overhaul: schema v8 channel/vitals/documents/consent, clinical calculators and Aperçu, consultation QR, patient dossiers, capability-gated public slots, backup v4, DKG v10 markers; not committed or deployed. Previous: slice 1 of the master plan — usable synthetic staff entrance: clean discovery layout, canonical registration link, Réclamacie-grade login, one-click counter QR, fr/en-only staff boot, DKG v10 JSON-LD projection, synthetic pharmacist handoff). This is a curated development handoff, not clinical evidence, a conversation archive or a certification. Canonical feature inventory: [features.md](features.md).
+Last updated: 2026-11-18 (UX/security/onboarding wave: live 8-locale intake switching, RAMQ assist and same-pharmacy linking, schema v10, at-rest field encryption, voice OTP scaffolding, G03/G04 restore preflight, backup sync, compact workspace; deployed to the hosted Access-gated origins; see the first section). Previous: Wave 1 of the consultation UX overhaul (schema v8 channel/vitals/documents/consent, calculators and Aperçu, consultation QR, patient dossiers, capability-gated public slots, backup v4, DKG v10 markers).
+
+## UX, clinical QOL, security and onboarding wave — 2026-11-18 (deployed to the Access-gated hosted origins; not independently reviewed)
+
+- **Build and remote.** Feature commit `6296c2a`, follow-up `769a57f` (operator profile command keeps the configured
+  hours and postal code), both pushed normally to `brxtrac/aipharmagent-cg` `main`
+  (`3efd577..6296c2a..769a57f`). Source of truth is GitHub; this file is the handoff.
+- **Verification on this tree.** `npm test` **993/993**, `npm run check` exit 0, `git diff --check` clean.
+  Chromium harnesses: `test/consultation-browser.mjs` **408/0**, `test/relay-intake-browser.mjs` **142/0**,
+  `test/browser-check.mjs` **131/0**. New suites: `ramq` (6), `consultation-ramq-link` (4),
+  `consultation-at-rest` (3), `connector-restore-safety` (2), `relay-voice-geo` (4), `backup-sync` (3),
+  `intake-locale-ux` (2), `staff-ui-compact` (4), plus the receipt `hashchange`/click regression and the
+  updated schema-version, dossier, registration and copy expectations.
+- **What changed.**
+  (1) The public intake has `data-i18n`, `data-i18n-placeholder` and `data-i18n-aria-label` across the
+  prior/pending views, stage buttons, search and home link in all eight locales; `intake.load` accepts a
+  locale and `intake.submit` carries the last chosen locale, so the language can be switched after
+  `intake.create` while answers, private answers and the current stage are preserved.
+  (2) `clinical/shared/ramq.mjs` (served as `/relay/v1/ramq.js` and `/consultation/ramq.js`) formats
+  `AAAA 1234 5678`, derives sex from the month marker (01–12 male, 51–62 female) and fills a birth date
+  only when exactly one century is plausible for `0 <= age < 120`; an ambiguous 19xx/20xx number shows
+  two explicit date buttons. Wired into the public intake (sex field added), the QR form and the staff
+  quick/assist forms. Staff dossier shows a patient-language badge and a copy action; no cloud translation.
+  (3) Schema **v10**: additive `consultations.ramq_normalized` and `(pharmacy_id, ramq_normalized)` index,
+  a one-time idempotent backfill, automatic same-tenant linking on creation/submission, and an explicit
+  `POST …/patient/split` (“Dissocier”) that is not undone by a restart.
+  (4) Optional AES-256-GCM application-level encryption at rest (`dbEncryptionKey`, 32 bytes) for
+  `public_answers`, `private_answers`, the original/baseline/submitted answer copies, `notes.body`,
+  `documents.data_base64` and `clinical_meta_json`, with self-describing ciphertext, transparent legacy
+  plaintext reads, a fail-closed “key required” open and an explicit `encrypt-at-rest` migration. Backups
+  export plaintext inside their own encrypted envelope so a key rotation does not strand a backup. OS
+  full-disk encryption (BitLocker/LUKS) remains the required companion layer.
+  (5) G03/G04: the connector restore pre-validates the clinical **and** intake snapshots before touching
+  either, counts accepted rows newer than the snapshot and requires `--accept-newer` to discard them, and
+  requires `--service-stopped` plus no connector lock. A new `connector/backup-sync.mjs` copies only a
+  validated encrypted snapshot to a local path, `scp`, `sftp` or `rclone` (argv only, no shell), fails
+  closed when the tool is missing, and reports its configured mode/target in staff Settings.
+  (6) Relay onboarding has an optional 6-digit voice OTP (salted SHA-256, 15-minute TTL, 3 attempts,
+  Twilio or Telnyx HTTP adapter from env, injectable test adapter) that fails closed with
+  `voice-provider-unconfigured` when no provider is configured; geolocation is stored only as validated
+  advisory fields and never blocks a claim.
+  (7) Compact workspace: fixed-height flex sidebar, resizable `#quick-panel` and `#month-calendar` from one
+  splitter (pointer and keyboard incl. Home/End), compact month cells, touch-safe splitter, mobile rules;
+  dossier hides skipped/empty answer fields (0 and false kept) and collapses “still missing” items.
+  (8) User-facing demo/fiction/presentation wording was removed from the patient, intake, registration,
+  staff and example pages and from the consultation catalogs; `/api/status` and `/connector/status` still
+  state `clinicalReady:false` and `realPatientData:false`. The loopback-only unverified mode is now
+  labelled “local test mode”, not a production option.
+- **Backup (private, outside Git).** `/root/.config/aipharmagent/release-ux-20261118T174032Z/` (mode 700):
+  WAL-safe `VACUUM INTO` snapshots of the relay, consultation and intake SQLite files (each
+  `PRAGMA integrity_check = ok` before deployment), the previous relay/connector configs and unit files,
+  `opt/runtime.tar.gz` (both `/opt` trees) and `webroot/webroot.tar.gz`. Rollback: restore the trees and
+  configs, then `systemctl restart aipharmagent-relay aipharmagent-demo-connector`; the added tables/columns
+  are additive and no accepted record was deleted.
+- **Deployment actually performed.** Only `aipharmagent-relay` and `aipharmagent-demo-connector` were
+  stopped and restarted. The exact committed build was copied with `rsync -a --delete` to
+  `/opt/aipharmagent-relay` (`site/`, `clinical/`, `relay/`), `/opt/aipharmagent-demo-connector`
+  (`clinical/`, `connector/`) and `/root/npm/data/aipharmagent.com` (`site/`, excluding
+  `nginx-mcp.conf`); `diff -rq` is clean against the repository. `/etc/aipharmagent-relay/config.json` now
+  has `demoNotice: null`; `/etc/aipharmagent-demo-connector/config.json` and the stored intake profile say
+  `Pharmacie AI PharmAgent`, `Montréal, QC` (Friday/Tuesday–Friday 09:00–17:00 schedule and `H0H 0H0`
+  preserved). The relay directory row was corrected with the new audited
+  `relay/cli.mjs rename-pharmacy --confirm` (active/verified flags kept). `aipharmagent-collecte`,
+  `aipharmagent-mcp`, `tracabot` and Réclamacie were not touched.
+- **Cloudflare Access (owner-verified before deployment).** `https://aipharmagent.com`,
+  `https://www.aipharmagent.com` and `https://demo.aipharmagent.com` are gated by team `valcyclovir`,
+  application audience tag `cf1fdf682994e2448f3218fdaef93dc436e46f58b9cd51b5c00639a24889468d`, reusable
+  policy `self` allowing only `danny.chi.wai.ho@gmail.com`. `/relay/v1/connector/*` is bypassed at the
+  edge and still Ed25519/bearer authenticated by `relay/server.mjs`.
+- **Live checks actually run.** Apex `/` and `demo…/consultation/staff` both return **302** to
+  `https://valcyclovir.cloudflareaccess.com/cdn-cgi/access/login/...` with that `kid`;
+  `https://aipharmagent.com/relay/v1/connector/inbox` returns **401**. Local upstream checks:
+  `/relay/v1/client-config` returns `demoNotice:null, synthetic:false`; the directory publishes
+  `Pharmacie AI PharmAgent · Montréal, QC · 514-555-0142` and its key; `/intake.html`, `/staff.html`,
+  `/consultation/staff`, `/relay/v1/ramq.js` and `/consultation/ramq.js` return 200;
+  `/connector/status` keeps `clinicalReady:false`, `realPatientData:false`, `centralFallback:false`, with
+  `relay.lastPollAt` advancing (`2026-11-18T17:42:40.119Z`) and `revoked:false`. Live read-only Playwright
+  **31/0** at 1440/768/390/320 px on the deployed intake and staff login (no forbidden labels, no overflow,
+  no runtime errors, pre-create language switch, localized placeholder and home aria-label); screenshots
+  are local-only in `/tmp/opencode` and contain no credentials.
+- **Not verified live / blocked honestly.** The authenticated staff workspace and dossier were **not**
+  driven through the public edge: no Access service token was available, and the local HTTP upstreams
+  refuse cross-origin writes, so their UI is covered by the local Chromium suite on the same committed
+  bytes (`consultation-browser` 408/0) rather than a live session. No real voice provider is configured,
+  so no call was placed (fail-closed tested). No `dbEncryptionKeyFile` is configured on the demo
+  connector, so production rows remain plaintext at the application layer until that key is provisioned and
+  `encrypt-at-rest` is run; OS full-disk encryption is unverified. No offsite backup target is configured.
+  No qualified locale review, no independent security/cryptographic/privacy/clinical review, and no
+  physical restore drill. `clinicalReady:false`, `realPatientData:false`; no real patient data was used.
 
 ## Consultation UX overhaul — Wave 1 backend/schema/calculator/relay slice — 2026-11-17 (wave 1 only: not committed, not deployed)
 
