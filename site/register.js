@@ -26,10 +26,12 @@ form?.addEventListener('submit', async (event) => {
     consent: data.get('consent') === 'on',
   };
   try {
+    // A bounded wait: a hung request must not leave the sender believing the claim was sent.
     const response = await fetch('/relay/v1/registration-requests', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20_000),
     });
     const answer = await response.json().catch(() => null);
     if (response.status === 429) return fail('Trop de demandes. Réessayez plus tard.');
@@ -43,8 +45,10 @@ form?.addEventListener('submit', async (event) => {
     form.hidden = true;
     result.hidden = false;
     result.focus?.();
-  } catch {
-    fail('Connexion impossible. Réessayez.');
+  } catch (error) {
+    fail(error?.name === 'TimeoutError'
+      ? 'Délai dépassé : la demande n’est pas confirmée. Vérifiez puis réessayez.'
+      : 'Connexion impossible. Rien n’est confirmé. Réessayez.');
   } finally {
     button.disabled = false;
   }

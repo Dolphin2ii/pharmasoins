@@ -37,7 +37,7 @@ test('staff language is fr/en only, defaults to French and lives in settings', a
   // local workspace script.
   const central = await site('staff.html');
   assert.doesNotMatch(central, /type="password"|id="login-panel"|id="workspace"/);
-  assert.match(central, /src="\/staff-discovery\.js(?:\?v=20261117)?"/);
+  assert.match(central, /src="\/staff-discovery\.js\?v=[\w-]+"/);
   assert.match(central, /staff-origins/);
 });
 

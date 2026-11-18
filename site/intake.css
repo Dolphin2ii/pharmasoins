@@ -116,6 +116,20 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .field .hint { color: var(--muted); font-size: 0.9rem; margin: 0.25rem 0 0; }
 .error { color: var(--danger); font-weight: 600; margin: 0.4rem 0; }
 .note { color: var(--muted); font-size: 0.92rem; }
+.muted { color: var(--muted); }
+.hint { color: var(--muted); font-size: 0.92rem; }
+/* Standalone discovery page (staff.html): a plain stacked card, never a dashboard grid. */
+.panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 1rem;
+  margin: 0 0 1rem;
+}
+.panel h2 { margin-top: 0; }
+.list { list-style: none; padding: 0; margin: 0 0 0.75rem; display: grid; gap: 0.5rem; }
+.list li { border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.75rem; overflow-wrap: anywhere; }
+.list a { font-weight: 600; }
 .safety {
   border: 1px solid var(--line);
   border-radius: var(--radius);

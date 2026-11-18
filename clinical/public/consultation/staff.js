@@ -1,4 +1,4 @@
-import { CATALOG, LOCALES } from '/consultation/i18n.js';
+import { CATALOG, LOCALES } from '/consultation/staff-i18n.js?v=20261117s1';
 // The pharmacist workspace is authored in French and English only. Patient locales stay separate.
 const STAFF_LOCALES = LOCALES.filter((code) => code === 'fr' || code === 'en');
 import { DEFINITION } from '/consultation/definition.js';
@@ -13,6 +13,12 @@ const setState = (id, value, kind = '') => {
   element.classList.toggle('error', kind === 'error');
   element.classList.toggle('ok', kind === 'ok');
 };
+// Registration, tracking and intake links belong to the central directory: on a pharmacy-local
+// origin a relative `/register.html` is a 404. The server states the central origin.
+const CENTRAL = DEFINITION.relay?.origin || location.origin;
+// Counter labels stay outside the shared catalogs so the eight patient locales are untouched.
+const QUICK_QR = { fr: 'Nouveau code QR (comptoir)', en: 'New counter QR code' };
+const SHOW_PATIENT = { fr: 'Imprimer / Afficher pour le patient', en: 'Print / show to the patient' };
 
 let lang = 'fr';
 let csrf = '';
@@ -37,6 +43,7 @@ let syncKind = 'checking';
 let mode = 'consultations';
 let followUpMode = false;
 let queueSearch = '';
+let queueSearchTimer = null;
 let counts = {};
 let caseFollowUps = [];
 let invitations = [];
@@ -107,17 +114,30 @@ async function api(path, { method = 'GET', body } = {}) {
   const headers = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (csrf && method === 'POST') headers['x-consultation-csrf'] = csrf;
+  // A bounded wait: a hung request must not leave a write's outcome unknown forever. An aborted or
+  // failed request is never reported as done — the caller shows a retry message instead.
+  const signal = typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(20_000) : undefined;
   try {
     const response = await fetch(`/consultation${path}`, {
-      method, headers, credentials: 'same-origin', cache: 'no-store',
+      method, headers, credentials: 'same-origin', cache: 'no-store', signal,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     let data;
     try { data = await response.json(); } catch { data = { ok: false, code: 'invalid-response' }; }
     return { status: response.status, ...data };
-  } catch {
-    return { status: 0, ok: false, code: 'network' };
+  } catch (error) {
+    return { status: 0, ok: false, code: error?.name === 'TimeoutError' ? 'timeout' : 'network', retryable: true };
   }
+}
+
+// A failed or timed-out write is "unknown", not "expired": say so instead of blaming the session.
+function writeFailed(result, fallback) {
+  if (result.status === 0) {
+    return lang === 'fr'
+      ? 'Connexion interrompue : rien n’est confirmé. Vérifiez puis réessayez.'
+      : 'Connection interrupted: nothing is confirmed. Check, then try again.';
+  }
+  return fallback;
 }
 
 function applyLanguage() {
@@ -151,6 +171,9 @@ function applyLanguage() {
   text('username-label', c().staff.usernameLabel);
   text('password-label', c().auth.password);
   text('login-submit', c().auth.login);
+  { const toggle = byId('password-toggle');
+    if (toggle) toggle.textContent = byId('password')?.type === 'text'
+      ? (lang === 'fr' ? 'Masquer' : 'Hide') : (lang === 'fr' ? 'Afficher' : 'Show'); }
   text('reset-toggle', c().staff.reset.toggle);
   text('reset-note', c().staff.reset.note);
   text('reset-token-label', c().staff.reset.token);
@@ -230,8 +253,12 @@ function applyLanguage() {
   text('invitation-create', c().invitation.generate);
   text('invitation-revoke', c().invitation.revoke);
   text('invitation-copy', c().invitation.copy);
-  text('invitation-print', c().invitation.print);
+  text('invitation-print', SHOW_PATIENT[lang] ?? SHOW_PATIENT.fr);
   byId('invitation-qr')?.setAttribute('alt', c().invitation.alt);
+  // One click from any tab: the counter QR is the primary in-pharmacy action, not a hidden panel.
+  text('nav-qr-new', QUICK_QR[lang] ?? QUICK_QR.fr);
+  const register = byId('register-link');
+  if (register) register.href = `${CENTRAL}/register.html`;
   text('queue-empty', c().queue.empty);
   renderSearchContract();
   text('case-new', c().workflows.newRx);
@@ -605,7 +632,7 @@ async function bookFollowUp(item) {
   const confirmation = window.confirm(`${c().followUp.book}: ${windowLabel(block)}`);
   if (!confirmation) return;
   const booked = await api(`/api/staff/follow-ups/${item.id}/book`, { method: 'POST', body: { blockId: block.id } });
-  if (!booked.ok) return setState('followup-message', booked.code === 'slot-taken' ? c().calendar.taken : c().staff.sessionExpired, 'error');
+  if (!booked.ok) return setState('followup-message', booked.code === 'slot-taken' ? c().calendar.taken : writeFailed(booked, c().staff.sessionExpired), 'error');
   setState('followup-message', c().followUp.booked, 'ok');
   await loadQueue();
   if (current) await refreshCase();
@@ -613,7 +640,7 @@ async function bookFollowUp(item) {
 
 async function followUpAction(id, action, body) {
   const result = await api(`/api/staff/follow-ups/${id}/${action}`, { method: 'POST', body: body ?? {} });
-  if (!result.ok) return setState('followup-message', result.code === 'revision-conflict' ? c().draft.conflict : c().staff.sessionExpired, 'error');
+  if (!result.ok) return setState('followup-message', result.code === 'revision-conflict' ? c().draft.conflict : writeFailed(result, c().staff.sessionExpired), 'error');
   setState('followup-message', '');
   await loadQueue();
   if (current) await refreshCase();
@@ -770,7 +797,7 @@ async function saveAssist() {
   });
   if (!result.ok) {
     setState('assist-message', result.code === 'revision-conflict' ? c().draft.conflict
-      : result.code === 'already-submitted' ? c().draft.submittedTitle : c().staff.sessionExpired, 'error');
+      : result.code === 'already-submitted' ? c().draft.submittedTitle : writeFailed(result, c().staff.sessionExpired), 'error');
     return;
   }
   assistDrafts.delete(current.consultation.id);
@@ -879,7 +906,7 @@ async function addLab() {
     source: byId('lab-source').value,
   };
   const result = await api(`/api/staff/consultations/${current.consultation.id}/labs`, { method: 'POST', body });
-  if (!result.ok) return setState('lab-message', c().labs.empty, 'error');
+  if (!result.ok) return setState('lab-message', writeFailed(result, c().labs.empty), 'error');
   setState('lab-message', '');
   byId('lab-analyte').value = '';
   byId('lab-value').value = '';
@@ -892,7 +919,7 @@ async function addLab() {
 async function removeLab(id) {
   if (!current) return;
   const result = await api(`/api/staff/consultations/${current.consultation.id}/labs/${id}/remove`, { method: 'POST', body: {} });
-  if (!result.ok) return setState('lab-message', c().staff.sessionExpired, 'error');
+  if (!result.ok) return setState('lab-message', writeFailed(result, c().staff.sessionExpired), 'error');
   await refreshCase();
 }
 
@@ -902,7 +929,7 @@ async function attestReview() {
   if (!result.ok) {
     const message = result.code === 'role-unverified' ? c().pharmacistReview.role
       : result.code === 'review-evidence-missing' ? c().pharmacistReview.evidence
-        : c().staff.sessionExpired;
+        : writeFailed(result, c().staff.sessionExpired);
     return setState('review-message', message, 'error');
   }
   setState('review-message', '');
@@ -911,16 +938,12 @@ async function attestReview() {
 
 async function createNewRxCase() {
   const result = await api('/api/staff/cases', { method: 'POST', body: { locale: lang } });
-  if (!result.ok) return setState('queue-message', c().staff.sessionExpired, 'error');
+  if (!result.ok) return setState('queue-message', writeFailed(result, c().staff.sessionExpired), 'error');
   await loadQueue();
   await openCase(result.consultation.id);
 }
 
-async function createInvitation() {
-  if (!current) return;
-  const result = await api(`/api/staff/consultations/${current.consultation.id}/invitations`, { method: 'POST', body: {} });
-  if (!result.ok) return setState('invitation-message', c().staff.sessionExpired, 'error');
-  setState('invitation-message', '');
+function showInvitation(result) {
   lastQr = result;
   show('invitation-output', true);
   byId('invitation-qr').src = result.qrSvg;
@@ -928,13 +951,56 @@ async function createInvitation() {
   text('invitation-state', `${c().invitation.expires}: ${result.expiresAt}`);
 }
 
+// One click from any tab: create the counter case, issue its expiring case-bound QR and show it.
+// Nobody should have to hunt through a dossier while a patient waits at the counter.
+async function quickCounterQr() {
+  setState('queue-message', '');
+  const created = await api('/api/staff/cases', { method: 'POST', body: { locale: lang } });
+  if (!created.ok) return setState('queue-message', writeFailed(created, c().staff.sessionExpired), 'error');
+  const result = await api(`/api/staff/consultations/${created.consultation.id}/invitations`, { method: 'POST', body: {} });
+  await loadQueue();
+  await openCase(created.consultation.id);
+  if (!result.ok) return setState('invitation-message', writeFailed(result, c().staff.sessionExpired), 'error');
+  showInvitation(result);
+  const output = byId('invitation-output');
+  output?.scrollIntoView?.({ block: 'center' });
+  output?.focus?.();
+}
+
+async function createInvitation() {
+  if (!current) return;
+  const result = await api(`/api/staff/consultations/${current.consultation.id}/invitations`, { method: 'POST', body: {} });
+  if (!result.ok) return setState('invitation-message', writeFailed(result, c().staff.sessionExpired), 'error');
+  setState('invitation-message', '');
+  showInvitation(result);
+}
+
 async function revokeInvitation() {
   if (!current) return;
   const result = await api(`/api/staff/consultations/${current.consultation.id}/invitations/revoke`, { method: 'POST', body: {} });
-  if (!result.ok) return setState('invitation-message', c().staff.sessionExpired, 'error');
+  if (!result.ok) return setState('invitation-message', writeFailed(result, c().staff.sessionExpired), 'error');
   lastQr = null;
   show('invitation-output', false);
   await refreshCase();
+}
+
+// A clean patient-facing sheet: the QR, its readable link and the expiry. No dossier, no history,
+// no other patient and no staff navigation.
+function showPatientSheet() {
+  if (!lastQr) return;
+  const win = window.open('', '_blank');
+  if (!win) return;
+  const esc = (value) => String(value ?? '').replace(/[&<>"']/g,
+    (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  win.document.write(`<!doctype html><html lang="${esc(lang)}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(c().invitation.title)}</title>
+<link rel="stylesheet" href="/consultation/assets/consultation.css?v=20261117s1"></head>
+<body class="print-page"><h1>${esc(session?.pharmacyName || c().staff.title)}</h1>
+<p>${esc(c().invitation.scan)}</p><img src="${esc(lastQr.qrSvg)}" alt="${esc(c().invitation.alt)}" width="320" height="320">
+<p class="fine">${esc(lastQr.url)}</p><p class="fine">${esc(c().invitation.expires)}: ${esc(lastQr.expiresAt)}</p></body></html>`);
+  win.document.close();
+  win.focus();
+  win.print?.();
 }
 
 function addFollowUp() {
@@ -946,7 +1012,7 @@ function addFollowUp() {
   };
   api(`/api/staff/consultations/${current.consultation.id}/follow-ups`, { method: 'POST', body })
     .then(async (result) => {
-      if (!result.ok) return setState('followup-message', c().staff.sessionExpired, 'error');
+      if (!result.ok) return setState('followup-message', writeFailed(result, c().staff.sessionExpired), 'error');
       setState('followup-message', '');
       byId('followup-note').value = '';
       await refreshCase();
@@ -1698,7 +1764,7 @@ async function enterWorkspace(result) {
   // Badge and booking poll while the page is open; that is the whole delivery mechanism.
   poller = setInterval(() => { void loadBadge(); if (current) void refreshCase(); }, 20000);
   setSync('checking');
-  await Promise.all([loadQueue(), loadBadge(), loadBlocks(), loadWaiting(), loadBackupStatus()]);
+  await Promise.all([loadQueue(), loadBadge(), loadBlocks(), loadWaiting(), loadBackupStatus(), loadPublicIntake()]);
   setSync('online');
   renderSettings();
   void loadAccounts();
@@ -1754,7 +1820,7 @@ async function loadPublicIntake() {
           // Staff copy a fresh read-only link only after an explicit click; it is never in the queue
           // payload. The link carries the key this authenticated connector session proved, so a relay
           // that substitutes its own directory key cannot satisfy it.
-          const url = `${location.origin}/intake.html#t=${session.pharmacyId}:${answer.keyId}:${answer.tracking.token}`;
+          const url = `${CENTRAL}/intake.html#t=${session.pharmacyId}:${answer.keyId}:${answer.tracking.token}`;
           try { await navigator.clipboard.writeText(url); } catch { /* manual copy below */ }
         } else if (answer.ok) {
           // Older connector: never fall back to a link without the key binding.
@@ -1795,7 +1861,7 @@ async function addNote() {
   const result = await api(`/api/staff/consultations/${id}/notes`, { method: 'POST', body: { body } });
   // A response for a case the pharmacist has left must not paint another case's notes.
   if (!current || current.consultation.id !== id) return;
-  if (!result.ok) return setState('note-message', c().staff.completeRequired, 'error');
+  if (!result.ok) return setState('note-message', writeFailed(result, c().staff.completeRequired), 'error');
   byId('note-body').value = '';
   setState('note-message', c().staff.noteSaved, 'ok');
   renderNotes(result.notes ?? []);
@@ -1816,7 +1882,7 @@ async function completeCase() {
     return;
   }
   if (!result.ok) {
-    return setState('complete-message', result.code === 'note-required' ? c().staff.completeRequired : c().staff.none, 'error');
+    return setState('complete-message', result.code === 'note-required' ? c().staff.completeRequired : writeFailed(result, c().staff.none), 'error');
   }
   current.consultation.status = result.status;
   setState('complete-message', c().staff.completedMsg, 'ok');
@@ -1981,9 +2047,11 @@ async function boot() {
   });
   byId('queue-search').addEventListener('input', () => {
     queueSearch = byId('queue-search').value;
-    clearTimeout(queueSearch._timer);
-    setTimeout(() => { void loadQueue(); }, 250);
+    // A real debounce timer: the previous attempt stored the id on a string and cleared nothing.
+    if (queueSearchTimer) clearTimeout(queueSearchTimer);
+    queueSearchTimer = setTimeout(() => { void loadQueue(); }, 250);
   });
+  byId('nav-qr-new').addEventListener('click', () => { void quickCounterQr(); });
   byId('case-new').addEventListener('click', () => { void createNewRxCase(); });
   byId('lab-add').addEventListener('click', () => { void addLab(); });
   byId('assist-save').addEventListener('click', () => { void saveAssist(); });
@@ -2000,15 +2068,18 @@ async function boot() {
       setState('invitation-message', lastQr.url);
     }
   });
-  byId('invitation-print').addEventListener('click', () => {
-    if (!lastQr) return;
-    const area = byId('invitation-output');
-    const win = window.open('', '_blank', 'noopener');
-    if (!win) return;
-    win.document.write(`<title>${c().invitation.title}</title><img src="${lastQr.qrSvg}" alt="" width="320" height="320"><p>${lastQr.url}</p>`);
-    win.document.close();
-    win.print();
-    void area;
+  byId('invitation-print').addEventListener('click', showPatientSheet);
+  // A plain show/hide toggle: it must not change what is submitted or log the value anywhere.
+  byId('password-toggle').addEventListener('click', () => {
+    const input = byId('password');
+    const shown = input.type === 'password';
+    input.type = shown ? 'text' : 'password';
+    const button = byId('password-toggle');
+    button.setAttribute('aria-pressed', String(shown));
+    button.textContent = shown
+      ? (lang === 'fr' ? 'Masquer' : 'Hide')
+      : (lang === 'fr' ? 'Afficher' : 'Show');
+    input.focus();
   });
   byId('nav-calendar').addEventListener('click', () => {
     setMode('calendar');

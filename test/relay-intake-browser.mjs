@@ -248,7 +248,9 @@ try {
   await staffPage.goto(`${connectorOrigin}/consultation/staff`, { waitUntil: 'domcontentloaded' });
   await staffPage.waitForSelector('#login-panel:not(.hidden)', { timeout: 20_000 });
   const registerHref = await staffPage.getAttribute('#register-link', 'href');
-  eq(registerHref, '/register.html', 'local staff sign-in exposes the pharmacy registration CTA');
+  // The CTA must name the central directory origin (configured relay), never a relative path that
+  // 404s on a pharmacy-local host; without a relay it falls back to the page's own origin.
+  eq(registerHref, `${origin}/register.html`, 'local staff sign-in exposes the registration CTA on the central directory');
   check((await staffPage.locator('#central-gate').count()) === 0, 'the local staff page has no central gate');
   check((await staffPage.locator('#reset-toggle').count()) === 1, 'the local page offers the forgotten-password path');
   check((await staffPage.locator('#reset-note').count()) === 1, 'the reset path states the local procedure');
@@ -461,7 +463,7 @@ try {
   {
     const register = await context.newPage();
     register.on('pageerror', (error) => failures.push(`register pageerror: ${error.message}`));
-    await register.goto(`${origin}${registerHref}`, { waitUntil: 'domcontentloaded' });
+    await register.goto(new URL(registerHref, origin).href, { waitUntil: 'domcontentloaded' });
     await register.setViewportSize({ width: 390, height: 844 });
     await noOverflow(register, 'registration 390');
     check((await register.locator('.skip').count()) === 1, 'registration page exposes a skip link');

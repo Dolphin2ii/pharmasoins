@@ -1,8 +1,11 @@
-// Discovery only: list verified pharmacies that have published their own staff origin, then navigate
-// the browser there. No credential, answer or session passes through this page or the relay.
+// Découverte seulement : liste les pharmacies vérifiées qui publient leur propre adresse d'accès, puis
+// y envoie le navigateur. Aucun mot de passe, aucune réponse de patient et aucune session ne passent
+// par cette page ni par le relais.
 const list = document.getElementById('staff-origins');
 const message = document.getElementById('staff-message');
+const retry = document.getElementById('staff-retry');
 const STAFF_PATH = '/consultation/staff';
+const TIMEOUT_MS = 12_000;
 
 function acceptedOrigin(value) {
   try {
@@ -18,8 +21,11 @@ function render(pharmacies) {
   const usable = pharmacies
     .map((pharmacy) => ({ ...pharmacy, origin: acceptedOrigin(pharmacy.staffOrigin) }))
     .filter((pharmacy) => pharmacy.origin);
+  list.replaceChildren();
+  message.textContent = '';
+  retry.hidden = true;
   if (!usable.length) {
-    message.textContent = 'Aucune pharmacie ne publie encore son accès local. / No pharmacy has published a local staff origin yet.';
+    message.textContent = 'Aucune pharmacie n’a encore publié son accès local.';
     return;
   }
   for (const pharmacy of usable) {
@@ -33,22 +39,45 @@ function render(pharmacies) {
   }
 }
 
-const requested = new URLSearchParams(location.search).get('pharmacy');
-try {
-  const response = await fetch('/relay/v1/directory', { headers: { accept: 'application/json' } });
-  const body = await response.json();
-  const pharmacies = Array.isArray(body?.pharmacies) ? body.pharmacies : [];
+// Un délai borné : une requête qui ne répond pas affiche une reprise, jamais une page vide.
+async function load() {
+  message.textContent = 'Chargement…';
+  retry.hidden = true;
+  let response;
+  try {
+    response = await fetch('/relay/v1/directory', {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch {
+    message.textContent = 'Annuaire injoignable. Vérifiez la connexion puis réessayez.';
+    retry.hidden = false;
+    return;
+  }
+  if (!response.ok) {
+    message.textContent = 'Annuaire indisponible pour le moment. Réessayez dans un instant.';
+    retry.hidden = false;
+    return;
+  }
+  const body = await response.json().catch(() => null);
+  if (!body || !Array.isArray(body.pharmacies)) {
+    message.textContent = 'Réponse de l’annuaire illisible. Réessayez.';
+    retry.hidden = false;
+    return;
+  }
+  const requested = new URLSearchParams(location.search).get('pharmacy');
   if (requested) {
-    const match = pharmacies.find((pharmacy) => pharmacy.id === requested);
+    const match = body.pharmacies.find((pharmacy) => pharmacy.id === requested);
     const origin = match && acceptedOrigin(match.staffOrigin);
     if (!origin) {
-      message.textContent = 'Cette pharmacie n’a pas d’accès local publié. / This pharmacy has no published local origin.';
-    } else {
-      location.replace(`${origin}${STAFF_PATH}`);
+      message.textContent = 'Cette pharmacie n’a pas d’accès local publié.';
+      return;
     }
-  } else {
-    render(pharmacies);
+    location.replace(`${origin}${STAFF_PATH}`);
+    return;
   }
-} catch {
-  message.textContent = 'Annuaire indisponible. Réessayez. / Directory unavailable. Try again.';
+  render(body.pharmacies);
 }
+
+retry?.addEventListener('click', () => { void load(); });
+await load();

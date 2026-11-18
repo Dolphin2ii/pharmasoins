@@ -41,6 +41,7 @@ function clientKey(req) {
 
 export function createConsultationApp({
   store, service, staffAccounts, staffVerifyMiss = null, sessionKey, origin = 'https://aipharmagent.com',
+  relayOrigin = null,
   now = () => new Date(), secureCookies = true, loginLimit = 10, patientLimit = 120, staffLimit = 300,
   backupLimit = 12, intake = null, profile = null, analytics = null, staffAuth = null,
 } = {}) {
@@ -58,8 +59,7 @@ export function createConsultationApp({
   const httpLoopback = !secureCookies && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin);
   if (typeof origin !== 'string' || (!origin.startsWith('https://') && !httpLoopback)) throw new Error('HTTPS origin required');
 
-  const patientKey = createHmac('sha256', sessionKey).update('aipharmagent-consultation-patient-session-v1').digest();
-  const staffKey = createHmac('sha256', sessionKey).update('aipharmagent-consultation-staff-session-v1').digest();
+  const patientKey = createHmac('sha256', sessionKey).update('aipharmagent-consultation-patient-session-v1').digest();  const staffKey = createHmac('sha256', sessionKey).update('aipharmagent-consultation-staff-session-v1').digest();
   const buckets = new Map();
   const router = express.Router();
 
@@ -593,10 +593,11 @@ export function createConsultationApp({
     pharmacyId: session.pid, consultationId: req.params.id, labId: req.params.labId,
   })));
 
-  // The clinical role is never taken from the request: it comes from the protected staff mapping.
+  // The clinical role is never taken from the request: it comes from the protected staff mapping,
+  // resolved through the same local authority every other route uses.
   router.post('/api/staff/consultations/:id/review', staffWrite((session, req) => service.staffAttestReview({
     pharmacyId: session.pid, consultationId: req.params.id, staffUser: session.uid,
-    role: staffAccounts[session.uid]?.role ?? null,
+    role: resolveStaff(session.uid)?.role ?? null,
   })));
 
   // ---- follow-up children ----
@@ -846,6 +847,11 @@ ${body}
   });
 
   // ---- pages and static assets ----
+  // The pharmacist workspace only ever uses fr/en. Serving the two authored catalogs instead of all
+  // eight keeps the login boot roughly a quarter of the size; patient pages keep `/i18n.js`.
+  const staffCatalog = { fr: CATALOG.fr, en: CATALOG.en };
+  const staffI18nModule = `export const CATALOG = ${JSON.stringify(staffCatalog)};\nexport const LOCALES = ["fr","en"];\n`;
+  const centralOrigin = typeof relayOrigin === 'string' && relayOrigin ? relayOrigin : origin;
   router.get('/definition.js', (_req, res) => {
     const definition = {
       locales: LOCALES,
@@ -860,6 +866,9 @@ ${body}
       turnCap: TURN_CAP,
       closing: loadInstructions().closing,
       opening: loadInstructions().opening,
+      // Registration and public tracking pages live on the central directory, not on this
+      // pharmacy-local origin: a relative link would 404 on a staff-only deployment.
+      relay: { origin: centralOrigin },
     };
     res.type('application/javascript').set({ ...HEADERS, 'content-security-policy': CSP })
       .send(`export const DEFINITION = ${JSON.stringify(definition)};\n`);
@@ -874,9 +883,24 @@ ${body}
     res.type('application/javascript').set({ ...HEADERS, 'content-security-policy': CSP })
       .send(`export const CATALOG = ${JSON.stringify(CATALOG)};\nexport const LOCALES = ${JSON.stringify(LOCALES)};\n`);
   });
+  // A versioned, cacheable module: the URL carries the build id, so a bounded private cache can
+  // never serve a stale label set across a release.
+  router.get('/staff-i18n.js', (_req, res) => {
+    res.type('application/javascript')
+      .set({ ...HEADERS, 'cache-control': 'private, max-age=3600', 'content-security-policy': CSP })
+      .send(staffI18nModule);
+  });
   router.use('/assets', express.static(PUBLIC_DIR, {
     index: false, dotfiles: 'deny', etag: false, maxAge: 0,
-    setHeaders(res) { res.set({ ...HEADERS, 'content-security-policy': CSP }); },
+    setHeaders(res) {
+      res.set({
+        ...HEADERS,
+        // CSS/JS only: pages, API, print, definition and backups stay no-store. The HTML references
+        // each asset with a `?v=` build id, so an hour is a safe upper bound.
+        'cache-control': 'public, max-age=3600',
+        'content-security-policy': CSP,
+      });
+    },
   }));
   router.get('/', (_req, res) => page(res, 'patient.html'));
   router.get('/patient', (_req, res) => page(res, 'patient.html'));

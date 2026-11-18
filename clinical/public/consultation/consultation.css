@@ -304,6 +304,10 @@ body.staff main { max-width: none; margin: 0; }
 }
 .login-panel h2 { font-size: 1.4rem; margin: 0 0 0.35rem; }
 .login-panel .field input { max-width: 100%; }
+/* Password stays a normal password input; the toggle only changes its type, so no value is copied. */
+.secret-row { display: flex; gap: 0.5rem; align-items: stretch; }
+.secret-row input { flex: 1 1 auto; min-width: 0; }
+.secret-row button { flex: 0 0 auto; min-height: 2.6rem; }
 
 #workspace { padding: 0 0 2rem; }
 /* Compact workflow rail: three workflows first, then schedule/resources. */
@@ -331,6 +335,11 @@ body.staff main { max-width: none; margin: 0; }
   /* The selected surface is a pale tint, so the chip must carry its own strong fill and readable
      text; white-on-pale was the reported defect. */
   background: var(--accent); color: var(--accent-ink);
+}
+/* The counter QR is the primary action and keeps its accent even inside the compact rail. */
+.schedule-shortcuts button.primary,
+#nav-qr-new {
+  background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700;
 }
 
 #workflow-counts {

@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr-CA">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>Espace pharmacien — consultations</title>
-  <link rel="stylesheet" href="/consultation/assets/consultation.css">
+  <link rel="stylesheet" href="/consultation/assets/consultation.css?v=20261117s1">
 </head>
 <body class="staff">
   <a class="skip" href="#main">Aller au contenu</a>
@@ -31,21 +31,24 @@
   <main id="main">
     <section class="panel login-panel" id="login-panel" aria-labelledby="login-title">
       <p class="eyebrow">AI PharmAgent</p>
-      <h2 id="login-title" tabindex="-1"></h2>
-      <p class="muted small" id="login-note"></p>
+      <h2 id="login-title" tabindex="-1">Connexion du personnel</h2>
+      <p class="muted small" id="login-note">Connexion locale de la pharmacie. Aucun courriel n’est envoyé par cette page.</p>
       <form id="login-form" novalidate>
         <div class="field">
-          <label for="username" id="username-label"></label>
+          <label for="username" id="username-label">Nom d’utilisateur</label>
           <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
         </div>
         <div class="field">
-          <label for="password" id="password-label"></label>
-          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <label for="password" id="password-label">Mot de passe</label>
+          <div class="secret-row">
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+            <button type="button" class="secondary" id="password-toggle" aria-controls="password" aria-pressed="false">Afficher</button>
+          </div>
         </div>
-        <div class="row"><button type="submit" id="login-submit"></button></div>
+        <div class="row"><button type="submit" id="login-submit">Se connecter</button></div>
         <p class="status" id="login-message" role="status" aria-live="polite"></p>
       </form>
-      <p class="hint"><button type="button" class="link" id="reset-toggle"></button></p>
+      <p class="hint"><button type="button" class="link" id="reset-toggle">Mot de passe oublié?</button></p>
       <div id="reset-panel" class="hidden">
         <p class="muted small" id="reset-note"></p>
         <form id="reset-form" novalidate>
@@ -69,6 +72,7 @@
 
     <section id="workspace" class="hidden" aria-labelledby="calendar-title">
       <nav class="schedule-shortcuts" id="schedule-shortcuts" aria-label="Navigation">
+        <button type="button" class="primary" id="nav-qr-new">Nouveau code QR (comptoir)</button>
         <button type="button" class="secondary" id="nav-newrx"><span id="nav-newrx-label"></span><span class="count" id="nav-newrx-count">0</span></button>
         <button type="button" class="secondary" id="nav-consultations"><span id="nav-consultations-label"></span><span class="count" id="nav-consultations-count">0</span></button>
         <button type="button" class="secondary" id="nav-followup"><span id="nav-followup-label"></span><span class="count" id="nav-followup-count">0</span></button>
@@ -330,7 +334,7 @@
                 <button type="button" class="secondary" id="invitation-revoke"></button>
               </div>
               <p class="status" id="invitation-message" role="status" aria-live="polite"></p>
-              <div id="invitation-output" class="hidden">
+              <div id="invitation-output" class="hidden" tabindex="-1">
                 <img id="invitation-qr" alt="" width="220" height="220">
                 <p class="muted small" id="invitation-link"></p>
                 <div class="row">
@@ -450,6 +454,6 @@
     </section>
   </dialog>
 
-  <script type="module" src="/consultation/assets/staff.js"></script>
+  <script type="module" src="/consultation/assets/staff.js?v=20261117s1"></script>
 </body>
 </html>

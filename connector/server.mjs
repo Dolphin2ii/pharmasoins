@@ -54,6 +54,9 @@ export function createConnectorServer(config, {
   mountConsultation(app, {
     store, service, staffAccounts: staff.accounts, staffVerifyMiss: staff.verifyMiss,
     sessionKey: config.sessionKey, origin: config.publicOrigin,
+    // Public registration and tracking links belong to the central directory, never to this
+    // pharmacy-local origin. Without a relay the local origin is the only known origin.
+    relayOrigin: config.relay?.origin ?? null,
     secureCookies: config.publicOrigin.startsWith('https://'),
     intake, profile, analytics, staffAuth,
   });

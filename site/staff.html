@@ -1,29 +1,39 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr-CA">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Espace pharmacien — connexion locale / Staff sign-in</title>
-  <link rel="stylesheet" href="/relay/v1/central/consultation.css">
+  <title>Espace pharmacien — AI PharmAgent</title>
+  <link rel="stylesheet" href="/intake.css?v=20261117s1">
 </head>
 <body>
-<main class="shell">
-  <header class="topbar">
+  <a class="skip" href="#main">Aller au contenu</a>
+  <header class="top">
     <a class="brand" href="/">AI PharmAgent</a>
-    <a class="link" href="/">Accueil / Home</a>
+    <nav class="lang" aria-label="Navigation">
+      <a href="/professionnel.html">Professionnel</a>
+      <a href="/">Accueil</a>
+    </nav>
   </header>
-  <section class="panel" aria-labelledby="staff-title">
-    <p class="eyebrow">AI PharmAgent</p>
-    <h1 id="staff-title">Espace pharmacien — serveur de la pharmacie</h1>
-    <p class="muted small">La connexion du personnel, les dossiers cliniques et les sauvegardes sont servis par le serveur de chaque pharmacie, par une connexion chiffrée directe. Cette page de découverte n’envoie aucun mot de passe, ne reçoit aucune réponse de patient et ne crée aucune session.</p>
-    <p class="muted small">Staff sign-in and clinical records are served by each pharmacy’s own server over a direct encrypted connection. This discovery page sends no password, receives no patient answer and creates no session.</p>
-    <ul class="list" id="staff-origins"></ul>
-    <p class="status" id="staff-message" role="status" aria-live="polite"></p>
-    <p class="muted small">Mot de passe oublié : contactez l’administrateur de votre pharmacie. Aucun courriel n’est envoyé par cette page. / Forgotten password: contact your pharmacy administrator. No email is sent by this page.</p>
-    <p class="hint"><a id="register-link" href="/register.html">Inscrire une pharmacie</a></p>
-  </section>
-</main>
-<script type="module" src="/staff-discovery.js?v=20261117"></script>
+  <main id="main" class="wrap">
+    <h1 id="staff-title" tabindex="-1">Espace pharmacien</h1>
+    <p class="lead">
+      Chaque pharmacie sert sa propre connexion et ses propres dossiers, sur son serveur, par une
+      connexion chiffrée directe. Choisissez votre pharmacie ci-dessous.
+    </p>
+    <section class="panel" aria-labelledby="staff-origins-title">
+      <h2 id="staff-origins-title">Pharmacies inscrites</h2>
+      <ul class="list" id="staff-origins"></ul>
+      <p class="status" id="staff-message" role="status" aria-live="polite"></p>
+      <p class="actions"><button type="button" class="secondary" id="staff-retry">Réessayer</button></p>
+    </section>
+    <section class="panel" aria-labelledby="staff-help-title">
+      <h2 id="staff-help-title">Aide</h2>
+      <p class="muted">Mot de passe oublié : contactez l’administrateur de votre pharmacie. Cette page ne reçoit aucun mot de passe, aucune réponse de patient et ne crée aucune session.</p>
+      <p class="hint"><a id="register-link" href="/register.html">Inscrire une pharmacie</a></p>
+    </section>
+  </main>
+  <script type="module" src="/staff-discovery.js?v=20261117s1"></script>
 </body>
 </html>
