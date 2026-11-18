@@ -232,3 +232,14 @@ clinical review. Do not describe any of those as done.
   dossiers are opaque tenant-local ids and matching identity fields are never merged automatically.
 - Attachments are bounded per tenant so the encrypted export can always restore them; the public proxy
   must allow the bounded document upload (3 MiB) for the pharmacy origin.
+
+## Deployed state (2026-11-18, synthetic demo)
+
+- Live assets are served from the two pharmacy services only: `aipharmagent-relay` and
+  `aipharmagent-demo-connector`, with the public pages mirrored in `/root/npm/data/aipharmagent.com/`.
+  The staff app cache version is `?v=20261118w8`; central intake assets are `20261118-ux-5`.
+- Live Playwright verification on `demo.aipharmagent.com` and `aipharmagent.com`: 75 checks, 0 failed
+  (QR counter journey, staff-assisted submission, phone slot, public self-booking, security negatives,
+  responsive widths). Synthetic data only; `clinicalReady:false`, `realPatientData:false`.
+- The demo document upload is proxied with a bounded 3 MiB `documents` location while every other route
+  keeps the 64k default. Rollback material is under `/root/.config/aipharmagent/release-wave3-*`.
