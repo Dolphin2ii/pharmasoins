@@ -702,7 +702,7 @@ const INTAKE_PHARMACY = {
 };
 const INTAKE_KEY_ID = '0123456789abcdef0123456789abcdef';
 const INTAKE_PUBLIC = { reason: 'Motif de sauvegarde synthétique.', forSelf: 'self' };
-const INTAKE_PRIVATE = { fullName: 'Nom Privé Restauration', phone: '5145550198' };
+const INTAKE_PRIVATE = { fullName: 'Nom Privé Restauration', phone: '5145550198', priorFile: 'no' };
 
 function intakeFixture(store, intakeStore, now = () => new Date('2030-01-01T12:00:00.000Z')) {
   const service = createIntakeService({

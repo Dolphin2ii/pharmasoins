@@ -15,7 +15,7 @@ const PHARMACY = {
 };
 const KEY_ID = 'fedcba9876543210fedcba9876543210';
 const PUBLIC = { reason: 'Motif de test', forSelf: 'self' };
-const PRIVATE = { fullName: 'Patient Langue', phone: '5145550199' };
+const PRIVATE = { fullName: 'Patient Langue', phone: '5145550199', priorFile: 'no' };
 
 function fixture() {
   const store = new ConsultationStore(':memory:');

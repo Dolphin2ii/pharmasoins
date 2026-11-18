@@ -4,8 +4,12 @@
 const list = document.getElementById('staff-origins');
 const message = document.getElementById('staff-message');
 const retry = document.getElementById('staff-retry');
+const more = document.getElementById('staff-more');
 const STAFF_PATH = '/consultation/staff';
 const TIMEOUT_MS = 12_000;
+const PAGE = 50;
+let shownCount = 0;
+let hasMore = false;
 
 function acceptedOrigin(value) {
   try {
@@ -53,27 +57,14 @@ function renderPharmacy(pharmacy) {
   return card;
 }
 
-function render(pharmacies) {
-  const usable = pharmacies
-    .map((pharmacy) => ({ ...pharmacy, origin: acceptedOrigin(pharmacy.staffOrigin) }))
-    .filter((pharmacy) => pharmacy.origin);
-  list.replaceChildren();
-  message.textContent = '';
-  retry.hidden = true;
-  if (!usable.length) {
-    message.textContent = 'Aucune pharmacie n’a encore publié son accès local.';
-    return;
-  }
-  for (const pharmacy of usable) list.append(renderPharmacy(pharmacy));
-}
-
 // Un délai borné : une requête qui ne répond pas affiche une reprise, jamais une page vide.
-async function load() {
+async function load({ offset = 0, append = false } = {}) {
   message.textContent = 'Chargement…';
   retry.hidden = true;
+  if (more) more.hidden = true;
   let response;
   try {
-    response = await fetch('/relay/v1/directory', {
+    response = await fetch(`/relay/v1/directory?offset=${offset}`, {
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -94,7 +85,7 @@ async function load() {
     return;
   }
   const requested = new URLSearchParams(location.search).get('pharmacy');
-  if (requested) {
+  if (requested && !append) {
     const match = body.pharmacies.find((pharmacy) => pharmacy.id === requested);
     const origin = match && acceptedOrigin(match.staffOrigin);
     if (!origin) {
@@ -104,8 +95,18 @@ async function load() {
     location.replace(`${origin}${STAFF_PATH}`);
     return;
   }
-  render(body.pharmacies);
+  if (!append) list.replaceChildren();
+  const usable = body.pharmacies
+    .map((pharmacy) => ({ ...pharmacy, origin: acceptedOrigin(pharmacy.staffOrigin) }))
+    .filter((pharmacy) => pharmacy.origin);
+  message.textContent = '';
+  for (const pharmacy of usable) list.append(renderPharmacy(pharmacy));
+  shownCount = offset + body.pharmacies.length;
+  hasMore = body.hasMore === true;
+  if (more) more.hidden = !hasMore;
+  if (!shownCount) message.textContent = 'Aucune pharmacie n’a encore publié son accès local.';
 }
 
 retry?.addEventListener('click', () => { void load(); });
+more?.addEventListener('click', () => { void load({ offset: shownCount, append: true }); });
 await load();

@@ -198,14 +198,14 @@ test('the public flow stays pharmacy-owned, bounded and non-duplicating across t
   const saved = await call(context, phoneA, 'intake.save', {
     capability, revision: 0,
     publicAnswers: { reason: 'Motif fictif de test', forSelf: 'self' },
-    privateAnswers: { fullName: 'Patient Fictif Relay', phone: '5145550199' },
+    privateAnswers: { fullName: 'Patient Fictif Relay', phone: '5145550199', priorFile: 'no' },
     operationId: 'op_relay_save_0001',
   });
   assert.equal(saved.ok, true, JSON.stringify(saved));
   const replayed = await call(context, phoneA, 'intake.save', {
     capability, revision: 0,
     publicAnswers: { reason: 'Motif fictif de test', forSelf: 'self' },
-    privateAnswers: { fullName: 'Patient Fictif Relay', phone: '5145550199' },
+    privateAnswers: { fullName: 'Patient Fictif Relay', phone: '5145550199', priorFile: 'no' },
     operationId: 'op_relay_save_0001',
   });
   assert.equal(replayed.idempotent, true);
@@ -218,7 +218,7 @@ test('the public flow stays pharmacy-owned, bounded and non-duplicating across t
     capability, revision: saved.revision, consent: true,
     submissionId: 'sub_relay_000000000001',
     publicAnswers: { reason: 'Motif fictif de test', forSelf: 'self' },
-    privateAnswers: { fullName: 'Patient Fictif Relay', phone: '5145550199' },
+    privateAnswers: { fullName: 'Patient Fictif Relay', phone: '5145550199', priorFile: 'no' },
   });
   assert.equal(submitted.ok, true, JSON.stringify(submitted));
   assert.equal(submitted.status, 'submitted');
@@ -245,7 +245,7 @@ test('the public flow stays pharmacy-owned, bounded and non-duplicating across t
   const replay = await call(context, phoneA, 'intake.submit', {
     capability: 'x'.repeat(43), revision: 0,
     publicAnswers: { reason: 'Motif fictif de test', forSelf: 'self' },
-    privateAnswers: { fullName: 'Patient Fictif Relay', phone: '5145550199' },
+    privateAnswers: { fullName: 'Patient Fictif Relay', phone: '5145550199', priorFile: 'no' },
     submissionId: 'sub_relay_000000000001', consent: true,
   });
   assert.equal(replay.ok, true, JSON.stringify(replay));
@@ -254,7 +254,7 @@ test('the public flow stays pharmacy-owned, bounded and non-duplicating across t
   const changedReplay = await call(context, phoneA, 'intake.submit', {
     capability: 'x'.repeat(43), revision: 0,
     publicAnswers: { reason: 'Autre motif fictif', forSelf: 'self' },
-    privateAnswers: { fullName: 'Patient Fictif Relay', phone: '5145550199' },
+    privateAnswers: { fullName: 'Patient Fictif Relay', phone: '5145550199', priorFile: 'no' },
     submissionId: 'sub_relay_000000000001', consent: true,
   });
   // Without a capability that proves the case, a mismatched payload gets the same bounded
@@ -444,14 +444,14 @@ test('staff authentication is pharmacy-local and the relay carries no staff oper
   const saved = await call(context, pharmacyA, 'intake.save', {
     capability: created.capability, revision: 0,
     publicAnswers: { reason: 'Motif local fictif', forSelf: 'self' },
-    privateAnswers: { fullName: 'Patient Local Fictif', phone: '5145550198' },
+    privateAnswers: { fullName: 'Patient Local Fictif', phone: '5145550198', priorFile: 'no' },
     operationId: 'op_local_0000001',
   });
   const submitted = await call(context, pharmacyA, 'intake.submit', {
     capability: created.capability, revision: saved.revision, consent: true,
     submissionId: 'sub_local_0000001',
     publicAnswers: { reason: 'Motif local fictif', forSelf: 'self' },
-    privateAnswers: { fullName: 'Patient Local Fictif', phone: '5145550198' },
+    privateAnswers: { fullName: 'Patient Local Fictif', phone: '5145550198', priorFile: 'no' },
   });
   assert.equal(submitted.ok, true, JSON.stringify(submitted));
   const queue = await local('/api/staff/queue?status=submitted', { cookie: login.cookie });
@@ -703,4 +703,44 @@ test('a waiting connector poll loses authority when its transport is replaced or
     relay.stop?.();
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('withdrawal is effective, republishing restores the listing, and the directory pages past 50', async (t) => {
+  const context = await setup();
+  t.after(() => teardown(context));
+  const credentials = JSON.parse(fs.readFileSync(context.connectors[0].config.relay.enrollmentFile, 'utf8'));
+  const auth = { authorization: `Bearer ${credentials.connectorId}.${credentials.secret}`, 'content-type': 'application/json' };
+  const profile = (body) => fetch(`${context.relayOrigin}/relay/v1/connector/profile`, {
+    method: 'POST', headers: auth, body: JSON.stringify(body),
+  });
+  const listed = async () => (await (await fetch(`${context.relayOrigin}/relay/v1/directory`)).json());
+
+  const before = await listed();
+  assert.equal(before.total, 2);
+  const withdrawn = await profile({ publish: false });
+  assert.equal(withdrawn.status, 200);
+  assert.equal((await withdrawn.json()).published, false);
+  const after = await listed();
+  assert.deepEqual(after.pharmacies.map((pharmacy) => pharmacy.id), ['pharmacie-b'], 'the withdrawn pharmacy is not listed');
+  assert.equal(after.total, 1);
+  // The connector credential and its directory row are untouched: only the public listing changed.
+  assert.equal(context.relay.store.getPharmacy('pharmacie-a').key !== null, true);
+  assert.equal(Boolean(context.relay.store.connectorActive(credentials.connectorId)), true);
+
+  const republished = await profile({
+    name: 'Pharmacie A (fictive)', address: '1 rue Fictive', city: 'Montréal', postalCode: '',
+    phone: '5145550101', timezone: 'America/Toronto', publish: true,
+  });
+  assert.equal(republished.status, 200);
+  assert.deepEqual((await listed()).pharmacies.map((pharmacy) => pharmacy.id).sort(), ['pharmacie-a', 'pharmacie-b']);
+
+  // Bounded pagination keeps every pharmacy reachable instead of silently hiding the 51st.
+  const first = await (await fetch(`${context.relayOrigin}/relay/v1/directory?limit=1`)).json();
+  assert.equal(first.total, 2);
+  assert.equal(first.pharmacies.length, 1);
+  assert.equal(first.hasMore, true);
+  const second = await (await fetch(`${context.relayOrigin}/relay/v1/directory?limit=1&offset=1`)).json();
+  assert.equal(second.pharmacies.length, 1);
+  assert.equal(second.hasMore, false);
+  assert.notEqual(first.pharmacies[0].id, second.pharmacies[0].id);
 });

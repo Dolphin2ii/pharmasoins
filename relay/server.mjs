@@ -58,6 +58,12 @@ const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 's
 const sha256 = (value) => createHash('sha256').update(String(value)).digest('hex');
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+// A bounded integer query value: anything malformed falls back to the default instead of a 400 loop.
+const boundedInt = (value, fallback, min, max) => {
+  const number = Number(value);
+  if (!Number.isInteger(number) || number < min || number > max) return fallback;
+  return number;
+};
 
 function clientKey(req) {
   const peer = String(req.socket?.remoteAddress || '');
@@ -285,15 +291,21 @@ export function createRelayApp({ config, store = new RelayStore(config?.database
     const phoneParam = String(req.query.phone ?? '').trim();
     const phoneQuery = normalizePhone(phoneParam || query);
     if (phoneParam && !phoneQuery) return json(res, 400, { ok: false, code: 'phone-invalid' });
-    const pharmacies = (phoneParam ? store.findPharmaciesByPhone(phoneQuery ?? '') : store.listPharmacies())
-      .filter((pharmacy) => pharmacy.active && pharmacy.verifiedAt && pharmacy.key)
+    // Bounded pagination: a 51st pharmacy must stay discoverable instead of being silently hidden by a
+    // fixed cap. The answer states the real total so the page can offer "show more".
+    const limit = boundedInt(req.query.limit, 50, 1, 100);
+    const offset = boundedInt(req.query.offset, 0, 0, 100_000);
+    const matches = (phoneParam ? store.findPharmaciesByPhone(phoneQuery ?? '') : store.listPharmacies())
+      .filter((pharmacy) => pharmacy.active && pharmacy.verifiedAt && pharmacy.key && pharmacy.published)
       .filter((pharmacy) => {
         if (!query) return true;
         if (phoneQuery && pharmacy.phone === phoneQuery) return true;
         return [pharmacy.name, pharmacy.address, pharmacy.city, pharmacy.phone]
           .join(' ').toLowerCase().includes(query);
-      })
-      .slice(0, 50)
+      });
+    const total = matches.length;
+    const pharmacies = matches
+      .slice(offset, offset + limit)
       .map((pharmacy) => ({
         id: pharmacy.id, name: pharmacy.name, address: pharmacy.address, city: pharmacy.city,
         postalCode: pharmacy.postalCode, phone: pharmacy.phone, timezone: pharmacy.timezone,
@@ -302,7 +314,7 @@ export function createRelayApp({ config, store = new RelayStore(config?.database
         // its own TLS. The relay never proxies this route and sees no credential or answer.
         staffOrigin: pharmacy.staffOrigin || null,
       }));
-    json(res, 200, { ok: true, pharmacies });
+    json(res, 200, { ok: true, pharmacies, total, hasMore: offset + pharmacies.length < total });
   });
 
   router.get('/directory/:pharmacyId', (req, res) => {
@@ -362,6 +374,19 @@ export function createRelayApp({ config, store = new RelayStore(config?.database
     if (!connector) return;
     if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
     const body = isObject(req.body) ? req.body : {};
+    const current = store.getPharmacy(connector.pharmacy_id);
+    if (!current) return json(res, 404, { ok: false, code: 'pharmacy-unavailable' });
+    // `publish: false` is an effective withdrawal: the pharmacy leaves the public directory while its
+    // connector, its accepted cases and their tracking links keep working. It is not a skipped upload.
+    if (body.publish === false) {
+      const withdrawn = store.setPublished({ pharmacyId: connector.pharmacy_id, published: false });
+      if (!withdrawn.ok) return json(res, 404, withdrawn);
+      store.addEvent({
+        id: randomUUID(), kind: 'connector-profile-withdrawn', pharmacyId: connector.pharmacy_id,
+        meta: { connectorId: connector.id },
+      });
+      return json(res, 200, { ok: true, published: false });
+    }
     const name = typeof body.name === 'string' ? body.name.trim().slice(0, 200) : '';
     const phone = normalizePhone(String(body.phone ?? ''));
     if (!name || !phone) return json(res, 400, { ok: false, code: 'profile-invalid' });
@@ -371,8 +396,6 @@ export function createRelayApp({ config, store = new RelayStore(config?.database
     } catch {
       return json(res, 400, { ok: false, code: 'profile-invalid' });
     }
-    const current = store.getPharmacy(connector.pharmacy_id);
-    if (!current) return json(res, 404, { ok: false, code: 'pharmacy-unavailable' });
     // Verification, activation and the independently reviewed establishment identity stay operator
     // decisions. The store refuses a protected-identity change atomically; the route reports it honestly.
     const updated = store.updatePublicProfile({
@@ -387,6 +410,8 @@ export function createRelayApp({ config, store = new RelayStore(config?.database
     if (!updated.ok) {
       return json(res, updated.code === 'profile-identity-review-required' ? 409 : 404, updated);
     }
+    // A saved profile publishes the pharmacy again after a previous withdrawal.
+    store.setPublished({ pharmacyId: connector.pharmacy_id, published: true });
     store.addEvent({
       id: randomUUID(), kind: 'connector-profile-published', pharmacyId: connector.pharmacy_id,
       meta: { connectorId: connector.id },

@@ -62,17 +62,24 @@ export function createRelayTransport({
   }
 
   // Directory contact fields only; activation and verification remain relay operator decisions.
-  // A staff profile edit passes the new object so the directory reflects it without a restart.
+  // A staff profile edit passes the new object so the directory reflects it without a restart. An
+  // explicit `publish: false` is a real withdrawal, not a skipped upload.
   async function publishProfile(next = null) {
     const current = next ?? profile;
-    if (!current || current.publish !== true) return { skipped: true };
+    if (!current) return { skipped: true };
+    if (current.publish !== true) {
+      const withdrawn = await post('/relay/v1/connector/profile', { publish: false }, bearerFor(credentials));
+      if (withdrawn.status === 401) throw new Error('connector-revoked');
+      if (!withdrawn.ok) throw new Error(`relay-profile-refused:${withdrawn.status}`);
+      return { skipped: false, published: false };
+    }
     const result = await post('/relay/v1/connector/profile', {
       name: current.name, address: current.address, city: current.city,
-      postalCode: current.postalCode, phone: current.phone, timezone: current.timezone,
+      postalCode: current.postalCode, phone: current.phone, timezone: current.timezone, publish: true,
     }, bearerFor(credentials));
     if (result.status === 401) throw new Error('connector-revoked');
     if (!result.ok) throw new Error(`relay-profile-refused:${result.status}`);
-    return { skipped: false };
+    return { skipped: false, published: true };
   }
 
   async function postResponse(requestId, header, envelope) {
@@ -192,6 +199,9 @@ export function createRelayTransport({
     if (!response.ok) throw new Error(`relay-inbox-status:${response.status}`);
     const body = await response.json();
     if (!body || body.ok !== true || !Array.isArray(body.requests)) throw new Error('relay-inbox-invalid');
+    // The poll itself succeeded, so a transient startup/poll error is no longer the current state.
+    // Per-request failures below set it again.
+    state.lastError = null;
     for (const request of body.requests.slice(0, 16)) {
       if (abort.signal.aborted) break;
       try {

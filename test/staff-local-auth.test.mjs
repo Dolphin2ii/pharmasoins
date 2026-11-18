@@ -358,3 +358,101 @@ test('the local operator CLI bootstraps and recovers without putting a secret in
   assert.equal(auth.recoverPassword({ pharmacyId: PHARMACY, credential, username: 'pharmacist-a', password: 'replay-pass-123' }).ok, false);
   store.close();
 });
+
+test('a technician keeps the preparatory workflow but every pharmacist-only route is refused', async (t) => {
+  const { base, origin } = await setup(t);
+  const tech = await login(base, origin, 'tech-a');
+  const admin = await login(base, origin, 'pharmacist-a');
+  const call = (session, path, body) => fetch(`${base}/consultation${path}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json', cookie: session.cookie, origin,
+      'x-consultation-csrf': session.body.csrf,
+    },
+    body: JSON.stringify(body ?? {}),
+  });
+  const get = (session, path) => fetch(`${base}/consultation${path}`, {
+    headers: { cookie: session.cookie, origin },
+  });
+
+  const caseResult = await (await call(tech, '/api/staff/cases', { kind: 'new-rx', locale: 'fr' })).json();
+  assert.equal(caseResult.ok, true, JSON.stringify(caseResult));
+  const caseId = caseResult.consultation.id;
+  // Preparatory actions stay available to a technician.
+  assert.equal((await get(tech, '/api/staff/queue')).status, 200);
+  assert.equal((await call(tech, `/api/staff/consultations/${caseId}/notes`, { body: 'Note technicien.' })).status, 200);
+  // Assignment and contact logging are not role-refused for a technician (this case is still a draft,
+  // so the service answers with its lifecycle code rather than 403).
+  assert.notEqual((await call(tech, `/api/staff/consultations/${caseId}/assign`, {})).status, 403);
+  assert.notEqual((await call(tech, `/api/staff/consultations/${caseId}/contact-attempt`, { outcome: 'no-answer' })).status, 403);
+
+  // Every clinical/administrative action is a server-side refusal, not a hidden button.
+  for (const [path, body] of [
+    ['/api/staff/backup/export', {}],
+    ['/api/staff/backup/restore', { envelope: {}, confirm: true }],
+    ['/api/staff/password-resets', { username: 'pharmacist-a' }],
+    ['/api/staff/accounts', { username: 'tech-b', role: 'technician', password: 'long-enough-password' }],
+    ['/api/staff/accounts/pharmacist-a/role', { role: 'technician' }],
+    [`/api/staff/consultations/${caseId}/review`, {}],
+    [`/api/staff/consultations/${caseId}/complete`, { note: 'Fermeture technicien.' }],
+    [`/api/staff/consultations/${caseId}/status`, { status: 'cancelled' }],
+  ]) {
+    const refused = await call(tech, path, body);
+    assert.equal(refused.status, 403, path);
+    assert.equal((await refused.json()).code, 'role-unverified', path);
+  }
+  assert.equal((await get(tech, '/api/staff/accounts')).status, 403);
+  assert.equal((await get(tech, '/api/staff/audit')).status, 403);
+  assert.equal((await get(admin, '/api/staff/audit')).status, 200);
+});
+
+test('own password change refreshes this tab, ends earlier cookies and never needs a pharmacist', async (t) => {
+  const { base, origin } = await setup(t);
+  const tech = await login(base, origin, 'tech-a');
+  const change = (body, session = tech) => fetch(`${base}/consultation/api/staff/password-change`, {
+    ...json(body),
+    headers: { 'content-type': 'application/json', cookie: session.cookie, origin, 'x-consultation-csrf': session.body.csrf },
+  });
+  assert.equal((await change({ currentPassword: 'wrong-password', newPassword: 'changed-local-password' })).status, 401);
+  assert.equal((await change({ currentPassword: PASSWORD, newPassword: 'short' })).status, 400);
+  const changed = await change({ currentPassword: PASSWORD, newPassword: 'changed-local-password' });
+  assert.equal(changed.status, 200);
+  const refreshed = await changed.json();
+  assert.match(refreshed.csrf, /^[A-Za-z0-9_-]{20,}$/);
+  const cookie = changed.headers.get('set-cookie').split(';')[0];
+  // The refreshed cookie works; the cookie issued before the change does not.
+  assert.equal((await fetch(`${base}/consultation/api/staff/session`, { headers: { cookie } })).status, 200);
+  assert.equal((await fetch(`${base}/consultation/api/staff/session`, { headers: { cookie: tech.cookie } })).status, 401);
+  assert.equal((await login(base, origin, 'tech-a', 'changed-local-password')).response.status, 200);
+});
+
+test('a pharmacist creates and appoints a local account; the last pharmacist cannot be demoted', async (t) => {
+  const { base, origin } = await setup(t);
+  const admin = await login(base, origin, 'pharmacist-a');
+  const call = (path, body) => fetch(`${base}/consultation${path}`, {
+    ...json(body),
+    headers: { 'content-type': 'application/json', cookie: admin.cookie, origin, 'x-consultation-csrf': admin.body.csrf },
+  });
+  const created = await call('/api/staff/accounts', {
+    username: 'tech-b', role: 'technician', password: 'tech-b-local-pass',
+  });
+  assert.equal(created.status, 200, await created.clone().text());
+  assert.equal((await login(base, origin, 'tech-b', 'tech-b-local-pass')).response.status, 200);
+  // Duplicate and foreign-looking creations are refused without touching the existing account.
+  assert.equal((await call('/api/staff/accounts', { username: 'tech-b', role: 'pharmacist', password: 'another-local-pass' })).status, 409);
+
+  // Role succession: promoting then demoting another pharmacist is allowed; demoting the last
+  // enabled pharmacist of the pharmacy is refused.
+  assert.equal((await call('/api/staff/accounts/tech-b/role', { role: 'pharmacist' })).status, 200);
+  assert.equal((await call('/api/staff/accounts/tech-b/role', { role: 'technician' })).status, 200);
+  const refused = await call('/api/staff/accounts/pharmacist-a/role', { role: 'technician' });
+  assert.equal(refused.status, 409);
+  assert.equal((await refused.json()).code, 'last-pharmacist-required');
+  assert.equal((await login(base, origin, 'pharmacist-a')).response.status, 200, 'the last pharmacist still signs in');
+
+  // The audit log lists the facts without any password or reset secret.
+  const audit = await (await fetch(`${base}/consultation/api/staff/audit`, { headers: { cookie: admin.cookie } })).json();
+  assert.equal(audit.ok, true);
+  assert.ok(audit.audit.some((row) => row.action === 'account-created'));
+  assert.equal(JSON.stringify(audit).includes('tech-b-local-pass'), false);
+});

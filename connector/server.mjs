@@ -129,6 +129,7 @@ async function createRelayRuntime(config, store) {
     weeklyHours: stored?.weeklyHours ?? base.weeklyHours ?? Array(7).fill(null),
     closedDays: stored?.closedDays ?? base.closedDays ?? [],
     publish: stored?.publish ?? base.publish === true,
+    acceptingIntake: stored?.acceptingIntake ?? base.acceptingIntake !== false,
   };
   const intake = createIntakeService({
     intakeStore,

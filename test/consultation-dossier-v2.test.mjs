@@ -20,7 +20,7 @@ const PHARMACY = 'pharmacie-test-synthetique';
 const BETA = 'pharmacie-synthetique-beta';
 const PRESENT = new Date('2026-11-17T12:00:00.000Z');
 const RAMQ = 'ABCD12345678';
-const PRIVATE = { fullName: 'Patient Fictif Un', dateOfBirth: '1960-05-05', sex: 'male', weightKg: 80, ramq: RAMQ };
+const PRIVATE = { fullName: 'Patient Fictif Un', dateOfBirth: '1960-05-05', sex: 'male', weightKg: 80, ramq: RAMQ, priorFile: 'no' };
 const PUBLIC = { reason: 'Motif fictif de consultation' };
 const STAFF_PASSWORD = 'synthetic-staff-pass';
 
@@ -503,7 +503,7 @@ const INTAKE_PHARMACY = {
 };
 const KEY_ID = '0123456789abcdef0123456789abcdef';
 const INTAKE_PUBLIC = { reason: 'Motif fictif de test', forSelf: 'self' };
-const INTAKE_PRIVATE = { fullName: 'Patient Fictif', phone: '5145550199' };
+const INTAKE_PRIVATE = { fullName: 'Patient Fictif', phone: '5145550199', priorFile: 'no' };
 
 function intakeFixture() {
   let at = PRESENT;

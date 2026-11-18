@@ -171,6 +171,11 @@ export class RelayStore {
     if (!pharmacyColumns.some((column) => column.name === 'staff_origin')) {
       this.db.exec("ALTER TABLE relay_pharmacies ADD COLUMN staff_origin TEXT NOT NULL DEFAULT ''");
     }
+    // Directory publication is an effective state, not a skipped upload: withdrawing sets 0 and the
+    // pharmacy stops being listed while its connector, accepted cases and tracking links keep working.
+    if (!pharmacyColumns.some((column) => column.name === 'published')) {
+      this.db.exec('ALTER TABLE relay_pharmacies ADD COLUMN published INTEGER NOT NULL DEFAULT 1');
+    }
     this.depth = 0;
     const version = Number(this.db.prepare('PRAGMA user_version').get().user_version);
     if (version < RELAY_SCHEMA_VERSION) this.db.exec(`PRAGMA user_version = ${RELAY_SCHEMA_VERSION}`);
@@ -282,6 +287,14 @@ export class RelayStore {
     });
   }
 
+  // Effective directory publication. It never touches `active`/`verified_at` (those stay operator
+  // decisions) and it never revokes the connector: accepted intake and tracking keep working.
+  setPublished({ pharmacyId, published, at = iso() }) {
+    const result = this.db.prepare('UPDATE relay_pharmacies SET published = ?, updated_at = ? WHERE id = ?')
+      .run(published ? 1 : 0, at, String(pharmacyId));
+    return Number(result.changes) === 1 ? { ok: true, published: Boolean(published) } : { ok: false, code: 'pharmacy-unavailable' };
+  }
+
   // An operator sets the exact pharmacy-local HTTPS origin; it grants nothing at the relay and is
   // published only for discovery/redirect. A wrong or duplicated assignment is refused, never
   // silently replacing another pharmacy's route.
@@ -324,6 +337,7 @@ export class RelayStore {
       id: row.id, name: row.name, address: row.address, city: row.city,
       postalCode: row.postal_code, phone: row.phone, timezone: row.timezone,
       staffOrigin: row.staff_origin || '',
+      published: row.published !== 0,
       active: row.active === 1, verifiedAt: row.verified_at, updatedAt: row.updated_at,
       key: key ? { keyId: key.key_id, jwk: JSON.parse(key.public_jwk), publishedAt: key.published_at } : null,
     };

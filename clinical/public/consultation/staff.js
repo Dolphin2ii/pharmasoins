@@ -1,4 +1,4 @@
-import { CATALOG, LOCALES } from '/consultation/staff-i18n.js?v=20261117s1';
+import { CATALOG, LOCALES } from '/consultation/staff-i18n.js?v=20261118w10';
 // The pharmacist workspace is authored in French and English only. Patient locales stay separate.
 const STAFF_LOCALES = LOCALES.filter((code) => code === 'fr' || code === 'en');
 import { DEFINITION } from '/consultation/definition.js';
@@ -61,6 +61,10 @@ let caseFollowUps = [];
 let invitations = [];
 let lastQr = null;
 let sessionRole = null;
+// Two local capabilities: a pharmacist may attest, close, cancel, administer accounts and use the
+// encrypted backup; a technician keeps the preparatory workflow. The server enforces this and the UI
+// only reflects it (disabled with a reason, never a hidden-but-working action).
+const isPharmacist = () => sessionRole === 'pharmacist';
 // The technician-assistance editor is an explicit mode, never an always-open second form.
 let assistOpen = false;
 let activeLabPanel = 'fsc';
@@ -317,6 +321,28 @@ function applyLanguage() {  document.documentElement.lang = lang;
   text('settings-password', c().settings.password);
   text('settings-accounts', c().staff.accounts.title);
   text('settings-accounts-note', c().staff.accounts.note);
+  text('account-username-label', c().staff.accounts.username);
+  text('account-role-label', c().staff.accounts.role);
+  text('account-password-label', c().staff.accounts.password);
+  text('account-create', c().staff.accounts.create);
+  setSelectOptions('account-role', [
+    ['technician', c().staff.accounts.technician], ['pharmacist', c().staff.accounts.pharmacist],
+  ]);
+  text('settings-audit', c().settings.audit);
+  text('settings-audit-note', c().settings.auditNote);
+  text('audit-refresh', c().settings.auditRefresh);
+  text('password-current-label', c().settings.passwordCurrent);
+  text('password-new-label', c().settings.passwordNew);
+  text('password-change', c().settings.passwordChange);
+  text('care-title', c().staff.care.title);
+  text('assign-me', c().staff.care.assign);
+  text('contact-reached', c().staff.care.reached);
+  text('contact-no-answer', c().staff.care.noAnswer);
+  text('contact-voicemail', c().staff.care.voicemail);
+  text('complete-kind-label', c().staff.care.closureKind);
+  setSelectOptions('complete-kind', [
+    ['clinical', c().staff.care.closureClinical], ['administrative', c().staff.care.closureAdministrative],
+  ]);
   text('backup-create', c().settings.backupCreate);
   text('backup-restore', c().settings.backupRestore);
   text('backup-apply', c().settings.backupApply);
@@ -460,6 +486,12 @@ function renderQueue() {
       c().list[item.status] ?? item.status,
       submittedLabel(item.submittedAt ?? item.updatedAt ?? item.createdAt),
     ].filter(Boolean).join(' · ');
+    if (item.overdue) {
+      const late = document.createElement('span');
+      late.className = 'state-badge late';
+      late.textContent = c().staff.care.overdue;
+      label.append(' ', late);
+    }
     const actions = document.createElement('span');
     actions.className = 'row';
     const plan = document.createElement('button');
@@ -907,6 +939,7 @@ function renderCaseFollowUps() {
       complete.type = 'button';
       complete.className = 'secondary';
       complete.textContent = c().followUp.complete;
+      complete.disabled = !isPharmacist();
       complete.addEventListener('click', () => {
         const note = window.prompt(c().followUp.completeNote);
         if (note) void followUpAction(item.id, 'complete', { revision: item.revision, note });
@@ -915,6 +948,7 @@ function renderCaseFollowUps() {
       cancel.type = 'button';
       cancel.className = 'secondary';
       cancel.textContent = c().followUp.cancel;
+      cancel.disabled = !isPharmacist();
       cancel.addEventListener('click', () => {
         if (window.confirm(c().followUp.cancel)) void followUpAction(item.id, 'cancel', { revision: item.revision });
       });
@@ -985,6 +1019,60 @@ function renderCaseExtras(payload) {
     show('invitation-output', false);
     lastQr = null;
   }
+}
+
+// Care responsibility: explicit assignment, recorded contact attempts and the closure kind. A button
+// that the current role cannot use is disabled with the reason, and the server refuses it anyway.
+function contactLabel(outcome) {
+  const copy = c().staff.care;
+  return ({ reached: copy.reached, 'no-answer': copy.noAnswer, voicemail: copy.voicemail, 'wrong-number': copy.wrongNumber })[outcome]
+    ?? outcome;
+}
+
+function renderCare(payload) {
+  const consultation = payload.consultation;
+  const open = ['submitted', 'booked', 'completed'].includes(consultation.status);
+  show('care-panel', open);
+  if (!open) return;
+  const assigned = consultation.assignedTo;
+  text('care-assigned', assigned
+    ? `${c().staff.care.assigned}: ${assigned}`
+    : c().staff.care.unassigned);
+  const mine = assigned && assigned === session?.username;
+  const assign = byId('assign-me');
+  if (assign) {
+    assign.textContent = mine ? c().staff.care.assignedToMe : c().staff.care.assign;
+    assign.disabled = Boolean(mine) || !['submitted', 'booked'].includes(consultation.status);
+  }
+  const attempts = consultation.contactAttempts ?? [];
+  const last = attempts.length ? attempts[attempts.length - 1] : null;
+  text('care-contact-count', `${c().staff.care.attempts}: ${attempts.length}${last ? ` · ${contactLabel(last.outcome)}` : ''}`);
+  for (const button of document.querySelectorAll('[data-contact]')) {
+    button.disabled = !isPharmacist() || !['submitted', 'booked', 'completed'].includes(consultation.status);
+  }
+  text('care-note', isPharmacist() ? '' : c().staff.care.role);
+}
+
+async function assignToMe() {
+  if (!current || !isPharmacist()) return;
+  const id = current.consultation.id;
+  const result = await api(`/api/staff/consultations/${id}/assign`, { method: 'POST', body: {} });
+  if (!current || current.consultation.id !== id) return;
+  if (!result.ok) return setState('care-message', writeFailed(result, c().staff.care.role), 'error');
+  setState('care-message', c().staff.care.assignedMessage, 'ok');
+  await refreshCase();
+}
+
+async function recordContact(outcome) {
+  if (!current || !isPharmacist()) return;
+  const id = current.consultation.id;
+  const result = await api(`/api/staff/consultations/${id}/contact-attempt`, {
+    method: 'POST', body: { outcome },
+  });
+  if (!current || current.consultation.id !== id) return;
+  if (!result.ok) return setState('care-message', writeFailed(result, c().staff.care.role), 'error');
+  setState('care-message', c().staff.care.contactRecorded, 'ok');
+  await refreshCase();
 }
 
 const normalizeAnalyte = (value) => String(value ?? '')
@@ -1611,7 +1699,11 @@ function renderCase(payload) {
   renderNotes(payload.notes ?? []);
   bindCaseDrafts(consultation.id, consultation.followUp);
   show('complete-panel', consultation.status === 'submitted' || consultation.status === 'booked');
+  // A technician may prepare the case but cannot close it; the button says why instead of failing.
+  if (byId('complete-button')) byId('complete-button').disabled = !isPharmacist();
+  if (!isPharmacist()) setState('complete-message', c().staff.care.role, 'error');
   renderCaseExtras(payload);
+  renderCare(payload);
 }
 
 function renderNotes(notes) {
@@ -1636,9 +1728,11 @@ function renderAccounts() {
   list.replaceChildren();
   if (sessionRole !== 'pharmacist') {
     show('staff-accounts-section', false);
+    show('audit-section', false);
     return;
   }
   show('staff-accounts-section', true);
+  show('audit-section', true);
   if (!accountRows.length) {
     const item = document.createElement('li');
     item.textContent = c().staff.accounts.none;
@@ -1648,8 +1742,22 @@ function renderAccounts() {
   for (const account of accountRows) {
     const item = document.createElement('li');
     const label = document.createElement('span');
-    label.textContent = `${account.username}${account.role ? ` · ${account.role}` : ''}${account.disabled ? ` · ${c().staff.accounts.disabled}` : ''}`;
+    label.textContent = `${account.username}${account.disabled ? ` · ${c().staff.accounts.disabled}` : ''}`;
     item.append(label);
+    // Role succession is an explicit pharmacist decision; the last enabled pharmacist cannot be
+    // demoted (the server refuses it too).
+    const role = document.createElement('select');
+    role.setAttribute('aria-label', `${c().staff.accounts.role} ${account.username}`);
+    for (const [value, name] of [['technician', c().staff.accounts.technician], ['pharmacist', c().staff.accounts.pharmacist]]) {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = name;
+      role.append(option);
+    }
+    role.value = account.role === 'pharmacist' ? 'pharmacist' : 'technician';
+    role.disabled = Boolean(account.disabled);
+    role.addEventListener('change', () => { void changeRole(account.username, role.value); });
+    item.append(' ', role);
     if (!account.disabled) {
       const reset = document.createElement('button');
       reset.type = 'button';
@@ -1699,9 +1807,85 @@ async function toggleAccount(username, disabled) {
   const result = await api(`/api/staff/accounts/${encodeURIComponent(username)}`, {
     method: 'POST', body: { disabled },
   });
-  if (!result.ok) return setState('accounts-message', c().staff.accounts.refused, 'error');
+  if (!result.ok) {
+    return setState('accounts-message', result.code === 'last-pharmacist-required'
+      ? c().staff.accounts.lastPharmacist : c().staff.accounts.refused, 'error');
+  }
   setState('accounts-message', '');
   await loadAccounts();
+}
+
+async function changeRole(username, role) {
+  const result = await api(`/api/staff/accounts/${encodeURIComponent(username)}/role`, {
+    method: 'POST', body: { role },
+  });
+  if (!result.ok) {
+    setState('accounts-message', result.code === 'last-pharmacist-required'
+      ? c().staff.accounts.lastPharmacist : c().staff.accounts.refused, 'error');
+    return loadAccounts();
+  }
+  setState('accounts-message', c().staff.accounts.roleChanged, 'ok');
+  await loadAccounts();
+}
+
+async function createAccount() {
+  const username = byId('account-username').value.trim();
+  const password = byId('account-password').value;
+  const role = byId('account-role').value === 'pharmacist' ? 'pharmacist' : 'technician';
+  setState('accounts-message', '');
+  const result = await api('/api/staff/accounts', { method: 'POST', body: { username, role, password } });
+  if (!result.ok) {
+    const message = result.code === 'weak-password' ? c().staff.reset.weak
+      : result.code === 'account-exists' ? c().staff.accounts.refused : c().staff.accounts.refused;
+    return setState('accounts-message', message, 'error');
+  }
+  byId('account-username').value = '';
+  byId('account-password').value = '';
+  setState('accounts-message', c().staff.accounts.created, 'ok');
+  await loadAccounts();
+}
+
+async function loadAudit() {
+  if (!isPharmacist()) return;
+  const list = byId('audit-list');
+  if (!list) return;
+  list.replaceChildren();
+  const result = await api('/api/staff/audit');
+  if (!result.ok) return setState('audit-message', c().staff.accounts.refused, 'error');
+  setState('audit-message', '');
+  const rows = result.audit ?? [];
+  if (!rows.length) {
+    const item = document.createElement('li');
+    item.textContent = c().settings.auditEmpty;
+    list.append(item);
+    return;
+  }
+  // Facts only: action, account, actor and time. The server never returns a password, code or payload.
+  for (const row of rows) {
+    const item = document.createElement('li');
+    item.textContent = [row.at, row.action, row.username, row.actor].filter(Boolean).join(' · ');
+    list.append(item);
+  }
+}
+
+async function changeOwnPassword() {
+  const currentPassword = byId('password-current').value;
+  const newPassword = byId('password-new').value;
+  setState('password-change-message', '');
+  const result = await api('/api/staff/password-change', {
+    method: 'POST', body: { currentPassword, newPassword },
+  });
+  if (!result.ok) {
+    const message = result.code === 'weak-password' ? c().settings.passwordWeak
+      : result.code === 'current-password-invalid' ? c().settings.passwordWrong
+        : writeFailed(result, c().staff.accounts.refused);
+    return setState('password-change-message', message, 'error');
+  }
+  // The route returns a refreshed CSRF token for the new session cookie it just set.
+  csrf = result.csrf;
+  byId('password-current').value = '';
+  byId('password-new').value = '';
+  setState('password-change-message', c().settings.passwordChanged, 'ok');
 }
 
 function setupReset() {
@@ -1737,8 +1921,9 @@ function renderSettings() {
     ? `${session.username ?? ''} · ${session.pharmacyName || session.pharmacyId || ''}`
     : c().staff.sessionExpired);
   text('settings-backup-key', backupReady ? c().settings.backupKeyNote : c().settings.backupUnavailableKey);
-  byId('backup-create').disabled = !backupReady;
-  byId('backup-restore').disabled = !backupReady;
+  byId('backup-create').disabled = !backupReady || !isPharmacist();
+  byId('backup-restore').disabled = !backupReady || !isPharmacist();
+  if (byId('report-export')) byId('report-export').disabled = !isPharmacist();
 }
 
 // ---- pharmacy profile (role-gated) and local reports ----
@@ -1840,6 +2025,16 @@ function renderProfile() {
   publishText.textContent = copy.publish;
   publishLabel.append(publish, publishText);
   host.append(publishLabel);
+  const acceptingLabel = document.createElement('label');
+  acceptingLabel.className = 'inline-check';
+  const accepting = document.createElement('input');
+  accepting.type = 'checkbox';
+  accepting.id = 'profile-accepting';
+  accepting.checked = p.acceptingIntake !== false;
+  const acceptingText = document.createElement('span');
+  acceptingText.textContent = copy.acceptingIntake;
+  acceptingLabel.append(accepting, acceptingText);
+  host.append(acceptingLabel);
   for (const input of host.querySelectorAll('input, select')) input.disabled = !profileEditable;
   byId('profile-save').disabled = !profileEditable;
 }
@@ -1879,6 +2074,7 @@ async function saveProfile() {
     postalCode: value('postalCode'), phone: value('phone'), fax: value('fax'),
     timezone: value('timezone'), weeklyHours: days, closedDays,
     publish: byId('profile-publish')?.checked === true,
+    acceptingIntake: byId('profile-accepting')?.checked === true,
   };
   const result = await api('/api/staff/profile', { method: 'POST', body: { profile: payload } });
   if (!result.ok) {
@@ -2117,7 +2313,7 @@ async function completeCase() {
   if (!note) return setState('complete-message', c().staff.completeRequired, 'error');
   const result = await api(`/api/staff/consultations/${id}/complete`, {
     method: 'POST',
-    body: { note, followUp: byId('follow-up').checked },
+    body: { note, followUp: byId('follow-up').checked, closureKind: byId('complete-kind')?.value || 'clinical' },
   });
   // The case may have been switched or the session may have ended while the write was in flight.
   if (!current || current.consultation.id !== id) {
@@ -2241,6 +2437,7 @@ function openSettings() {
   void loadBackupStatus();
   void loadProfile();
   void loadReport();
+  void loadAudit();
 }
 
 function closeSettings() {
@@ -2460,6 +2657,12 @@ function renderSchedule() {
     state.className = 'state-badge';
     state.textContent = statusLabel(item.status);
     meta.append(badge, document.createTextNode(' '), state);
+    if (item.overdue) {
+      const late = document.createElement('span');
+      late.className = 'state-badge late';
+      late.textContent = c().staff.care.overdue;
+      meta.append(document.createTextNode(' '), late);
+    }
     if (item.patientDescription) meta.append(document.createTextNode(` · ${item.patientDescription}`));
     body.append(name, meta);
     const actions = document.createElement('span');
@@ -3458,6 +3661,13 @@ async function boot() {
   byId('backup-restore').addEventListener('click', () => byId('backup-file').click());
   byId('backup-file').addEventListener('change', () => { void previewBackup(byId('backup-file').files?.[0]); });
   byId('backup-apply').addEventListener('click', () => { void applyBackup(); });
+  byId('assign-me')?.addEventListener('click', () => { void assignToMe(); });
+  for (const button of document.querySelectorAll('[data-contact]')) {
+    button.addEventListener('click', () => { void recordContact(button.dataset.contact); });
+  }
+  byId('account-create')?.addEventListener('click', () => { void createAccount(); });
+  byId('audit-refresh')?.addEventListener('click', () => { void loadAudit(); });
+  byId('password-change')?.addEventListener('click', () => { void changeOwnPassword(); });
 
   const sessionInfo = await api('/api/staff/session');
   if (sessionInfo.ok) {

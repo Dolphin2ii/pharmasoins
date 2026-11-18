@@ -33,6 +33,7 @@
     <section id="view-confirm" aria-labelledby="confirm-title" hidden>
       <h1 id="confirm-title" tabindex="-1" data-i18n="choose">Confirmez votre pharmacie</h1>
       <ul id="pharmacy-list" class="cards"></ul>
+      <button id="more-pharmacies" type="button" class="link" data-i18n="showMore" hidden></button>
       <div id="fingerprint" class="note" hidden></div>
       <p class="error" id="key-error" role="alert" hidden></p>
       <button id="confirm-submit" type="button" class="primary" data-i18n="confirmPharmacy">Continuer avec cette pharmacie</button>
@@ -43,6 +44,7 @@
     <section id="view-prior" aria-labelledby="prior-title" hidden>
       <h1 id="prior-title" tabindex="-1" data-i18n="priorTitle">Votre dossier à cette pharmacie</h1>
       <p id="prior-pharmacy" class="pharmacy"></p>
+      <p class="note small" id="prior-draft-notice" data-i18n="priorDraftNotice"></p>
       <fieldset class="prior">
         <legend data-i18n="priorLegend">Avez-vous déjà un dossier à cette pharmacie?</legend>
         <label><input type="radio" name="prior-file" value="yes"> <span data-i18n="priorYes">Oui, j’ai déjà un dossier</span></label>
@@ -161,6 +163,6 @@
       <p class="safety" id="tracking-safety"></p>
     </section>
   </main>
-  <script type="module" src="/intake.js?v=20261118-ux-5"></script>
+  <script type="module" src="/intake.js?v=20261118-ux-6"></script>
 </body>
 </html>

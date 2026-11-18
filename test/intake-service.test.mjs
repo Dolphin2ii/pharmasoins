@@ -14,7 +14,7 @@ const PHARMACY = {
   phone: '5145550100', timezone: 'America/Toronto', weeklyHours: Array(7).fill(null), closedDays: [],
 };
 const PUBLIC = { reason: 'Motif fictif de test', forSelf: 'self' };
-const PRIVATE = { fullName: 'Patient Fictif', phone: '5145550199' };
+const PRIVATE = { fullName: 'Patient Fictif', phone: '5145550199', priorFile: 'no' };
 
 const KEY_ID = '0123456789abcdef0123456789abcdef';
 
@@ -1422,4 +1422,63 @@ test('the chosen window and the claimed consents are bound to the submission ide
     fixture.store.close();
     fixture.intakeStore.close();
   }
+});
+
+test('patient tracking projects only the contact count and the last outcome', () => {
+  const fixture = makeFixture();
+  const result = created(fixture);
+  const saved = save(fixture, result.capability, 0);
+  const submitted = submit(fixture, result.capability, saved.revision, {});
+  assert.equal(submitted.ok, true, JSON.stringify(submitted));
+  const caseId = fixture.intakeStore.db.prepare('SELECT id FROM intake_cases').get().id;
+  const consultationId = fixture.intakeStore.getSubmissionByCase(caseId).consultation_id;
+  const at = fixture.now().toISOString();
+  for (const outcome of ['no-answer', 'voicemail']) {
+    fixture.store.addContactAttempt({
+      id: consultationId, pharmacyId: PHARMACY.id,
+      attempt: { outcome, note: 'note interne du personnel', actor: 'pharm-a', at }, at,
+    });
+  }
+  const status = fixture.service.trackingStatus({ token: submitted.tracking.token });
+  assert.equal(status.ok, true, JSON.stringify(status));
+  assert.equal(status.contactAttemptCount, 2);
+  assert.equal(status.lastContactOutcome, 'voicemail');
+  // Staff identity and the internal note never reach the patient-safe projection.
+  const raw = JSON.stringify(status);
+  assert.equal(raw.includes('note interne du personnel'), false);
+  assert.equal(raw.includes('pharm-a'), false);
+  assert.equal(raw.includes(consultationId), false);
+});
+
+test('a pharmacy that stopped new intake refuses new public forms while existing ones keep working', () => {
+  const fixture = makeFixture();
+  const existing = created(fixture);
+  // The staff Settings profile save persists this in the same local profile the service reads.
+  fixture.intakeStore.setProfile({ acceptingIntake: false }, new Date().toISOString());
+  const verified = fixture.service.verifyKey({ code: KEY_ID });
+  assert.equal(fixture.service.createIntake({ locale: 'fr', keyVerification: verified.keyVerification }).code, 'pharmacy-not-accepting');
+  // Existing accepted work is untouched: the form still loads and saves.
+  assert.equal(fixture.service.load({ capability: existing.capability }).ok, true);
+  assert.equal(save(fixture, existing.capability, 0).ok, true);
+  fixture.intakeStore.setProfile({ acceptingIntake: true }, new Date().toISOString());
+  const verifiedAgain = fixture.service.verifyKey({ code: KEY_ID });
+  assert.equal(fixture.service.createIntake({ locale: 'fr', keyVerification: verifiedAgain.keyVerification }).ok, true);
+});
+
+test('a public self-start submission requires the prior-file answer', () => {
+  const fixture = makeFixture();
+  const result = created(fixture);
+  const saved = fixture.service.save({
+    capability: result.capability, revision: 0, publicAnswers: PUBLIC, privateAnswers: { fullName: 'Patient Fictif', phone: '5145550199' },
+    operationId: 'op_prior_missing',
+  });
+  assert.equal(saved.ok, true, JSON.stringify(saved));
+  const refused = fixture.service.submit({
+    capability: result.capability, revision: saved.revision, publicAnswers: PUBLIC,
+    privateAnswers: { fullName: 'Patient Fictif', phone: '5145550199' },
+    submissionId: 'sub_prior_00000000001', consent: true,
+  });
+  assert.equal(refused.code, 'prior-file-required');
+  const accepted = submit(fixture, result.capability, saved.revision, {});
+  assert.equal(accepted.ok, true, JSON.stringify(accepted));
 });

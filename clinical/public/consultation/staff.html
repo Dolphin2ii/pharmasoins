@@ -561,6 +561,20 @@
               <p class="status" id="booking-message" role="status" aria-live="polite"></p>
             </section>
 
+            <section class="panel" id="care-panel" aria-labelledby="care-title">
+              <h3 id="care-title"></h3>
+              <p class="muted small" id="care-assigned"></p>
+              <div class="row"><button type="button" class="secondary" id="assign-me"></button></div>
+              <p class="muted small" id="care-contact-count"></p>
+              <p class="muted small" id="care-note"></p>
+              <div class="row wrap-row">
+                <button type="button" class="secondary" data-contact="reached" id="contact-reached"></button>
+                <button type="button" class="secondary" data-contact="no-answer" id="contact-no-answer"></button>
+                <button type="button" class="secondary" data-contact="voicemail" id="contact-voicemail"></button>
+              </div>
+              <p class="status" id="care-message" role="status" aria-live="polite"></p>
+            </section>
+
             <section class="panel" id="review-panel" aria-labelledby="review-title">              <h3 id="review-title"></h3>
               <p class="muted small" id="review-note"></p>
               <p class="muted small" id="review-current"></p>
@@ -645,6 +659,13 @@
               </div>
               <div class="row">
                 <label class="inline-check"><input type="checkbox" id="follow-up"> <span id="follow-up-label"></span></label>
+              </div>
+              <div class="field">
+                <label for="complete-kind" id="complete-kind-label"></label>
+                <select id="complete-kind">
+                  <option value="clinical"></option>
+                  <option value="administrative"></option>
+                </select>
               </div>
               <div class="row"><button type="button" id="complete-button"></button></div>
               <p class="status" id="complete-message" role="status" aria-live="polite"></p>
@@ -757,8 +778,36 @@
         <h3 id="settings-accounts"></h3>
         <p class="muted small" id="settings-accounts-note"></p>
         <ul class="list" id="accounts-list"></ul>
+        <form id="account-create-form" novalidate>
+          <div class="two-columns">
+            <div class="field">
+              <label for="account-username" id="account-username-label"></label>
+              <input id="account-username" autocomplete="off" maxlength="64" autocapitalize="none" spellcheck="false">
+            </div>
+            <div class="field">
+              <label for="account-role" id="account-role-label"></label>
+              <select id="account-role">
+                <option value="technician"></option>
+                <option value="pharmacist"></option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="account-password" id="account-password-label"></label>
+            <input id="account-password" type="password" autocomplete="new-password">
+          </div>
+          <div class="row"><button type="button" class="secondary" id="account-create"></button></div>
+        </form>
         <p class="fine hidden" id="accounts-code"></p>
         <p class="status" id="accounts-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="form-section" id="audit-section">
+        <h3 id="settings-audit"></h3>
+        <p class="muted small" id="settings-audit-note"></p>
+        <div class="row"><button type="button" class="secondary" id="audit-refresh"></button></div>
+        <ul class="list" id="audit-list"></ul>
+        <p class="status" id="audit-message" role="status" aria-live="polite"></p>
       </section>
 
       <section class="form-section">
@@ -804,10 +853,24 @@
         <h3 id="settings-account"></h3>
         <p id="settings-account-line"></p>
         <p class="muted small" id="settings-password"></p>
+        <form id="password-change-form" novalidate>
+          <div class="two-columns">
+            <div class="field">
+              <label for="password-current" id="password-current-label"></label>
+              <input id="password-current" type="password" autocomplete="current-password">
+            </div>
+            <div class="field">
+              <label for="password-new" id="password-new-label"></label>
+              <input id="password-new" type="password" autocomplete="new-password">
+            </div>
+          </div>
+          <div class="row"><button type="button" class="secondary" id="password-change"></button></div>
+          <p class="status" id="password-change-message" role="status" aria-live="polite"></p>
+        </form>
       </section>
     </section>
   </dialog>
 
-  <script type="module" src="/consultation/assets/staff.js?v=20261118w9"></script>
+  <script type="module" src="/consultation/assets/staff.js?v=20261118w10"></script>
 </body>
 </html>

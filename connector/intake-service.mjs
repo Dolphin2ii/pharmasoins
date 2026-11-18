@@ -169,6 +169,10 @@ export function createIntakeService({
 
   function createIntake({ locale, keyVerification } = {}) {
     if (!isLocale(locale)) return fail('invalid-locale');
+    // Stopping new intake is a live pharmacy decision: it gates new public forms only. Existing
+    // accepted cases, staff work and tracking keep working (load/save/submit/status are untouched).
+    const accepting = intakeStore.getProfile?.()?.acceptingIntake ?? pharmacy.acceptingIntake;
+    if (accepting === false) return fail('pharmacy-not-accepting');
     const active = Number(intakeStore.db.prepare(
       "SELECT COUNT(*) AS count FROM intake_cases WHERE pharmacy_id = ? AND status = 'active' AND expires_at > ?",
     ).get(pharmacy.id, stamp()).count);
@@ -569,6 +573,9 @@ export function createIntakeService({
     for (const field of PUBLIC_PRIVATE_REQUIRED) {
       if (!privateLayer.answers[field]) return fail('private-layer-incomplete');
     }
+    // The prior-file answer is required evidence on a public self-start submission: the patient must
+    // state whether this pharmacy already holds a file. Staff-created and QR cases have their own paths.
+    if (!['yes', 'no', 'unsure'].includes(privateLayer.answers.priorFile)) return fail('prior-file-required');
     const matchers = buildPrivateMatchers(privateLayer.answers);
     const comment = commentLayer.value === null ? null : redactPrivate(commentLayer.value, matchers);
     // The preferred window is part of the operation identity: the same submission id with a different
@@ -794,6 +801,7 @@ export function createIntakeService({
     const consultation = store.getConsultation(submission.consultation_id);
     if (!consultation || consultation.pharmacyId !== pharmacy.id) return fail('tracking-invalid');
     const booking = store.bookedBlockForConsultation(consultation.id);
+    const attempts = Array.isArray(consultation.contactAttempts) ? consultation.contactAttempts : [];
     let status = 'unavailable';
     if (consultation.status === 'submitted') status = 'received';
     else if (consultation.status === 'booked') status = 'scheduled';
@@ -808,6 +816,10 @@ export function createIntakeService({
       locale: row.locale,
       copy: INTAKE_COPY[row.locale],
       trackingExpiresAt: record.expires_at,
+      // Patient-safe contact state: a count and the last recorded outcome. No staff name, note,
+      // timestamp or internal id travels with it.
+      contactAttemptCount: attempts.length,
+      lastContactOutcome: attempts.length ? attempts[attempts.length - 1].outcome : null,
       // Deliberately absent: name, RAMQ, answers, notes, consultation id, staff identity.
     };
   }

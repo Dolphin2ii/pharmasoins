@@ -111,6 +111,9 @@ export function createStaffAuth({ store, accounts, verifyMiss = null, now = () =
     if (!actorAccount || actorAccount.role !== 'pharmacist' || actorAccount.disabled) return fail('account-refused');
     if (!targetAccount || targetAccount.pharmacyId !== actorAccount.pharmacyId
       || targetAccount.username === actorAccount.username) return fail('account-refused');
+    // Disabling the last enabled pharmacist would remove every local administrator; refused.
+    if (disabled === true && targetAccount.role === 'pharmacist' && !targetAccount.disabled
+      && activePharmacists(targetAccount.pharmacyId).length <= 1) return fail('last-pharmacist-required');
     store.setStaffDisabled({
       pharmacyId: targetAccount.pharmacyId, username: targetAccount.username,
       disabled: disabled === true, at: now().toISOString(),
@@ -123,10 +126,87 @@ export function createStaffAuth({ store, accounts, verifyMiss = null, now = () =
   }
 
   function listAccounts(pharmacyId) {
-    return Object.keys(accounts).filter((name) => accounts[name].pharmacyId === pharmacyId).sort().map((name) => {
+    // Imported bootstrap accounts and locally created accounts of this pharmacy are one list. A
+    // local-only username is a real staff member, not an external identity.
+    const names = new Set(Object.keys(accounts).filter((name) => accounts[name].pharmacyId === pharmacyId));
+    for (const row of typeof store.listStaffCredentials === 'function' ? store.listStaffCredentials(pharmacyId) : []) {
+      names.add(row.username);
+    }
+    return [...names].sort().map((name) => {
       const account = get(name);
       return { username: name, role: account?.role ?? null, disabled: Boolean(account?.disabled) };
     });
+  }
+
+  // A pharmacy must always keep one enabled pharmacist who can administer it; otherwise a single
+  // mistaken action removes every local way back in (recovery stays a separate CLI procedure).
+  function activePharmacists(pharmacyId) {
+    return listAccounts(pharmacyId).filter((account) => account.role === 'pharmacist' && !account.disabled);
+  }
+
+  // Own-password change: the current password is verified, the new one is bounded, and the store
+  // raises the session epoch so every previously issued cookie is refused. The caller re-issues the
+  // current browser's cookie at the new epoch.
+  function changeOwnPassword({ username, currentPassword, newPassword } = {}) {
+    const account = get(username);
+    if (!account || account.disabled) return fail('account-refused');
+    if (typeof newPassword !== 'string' || newPassword.length < STAFF_PASSWORD_MIN
+      || newPassword.length > STAFF_PASSWORD_MAX) return fail('weak-password');
+    if (typeof currentPassword !== 'string' || !account.verify(currentPassword)) return fail('current-password-invalid');
+    store.setStaffPassword({
+      pharmacyId: account.pharmacyId, username: account.username,
+      passwordHash: hashPassword(newPassword), at: now().toISOString(),
+    });
+    store.auditStaffAuth({
+      at: now().toISOString(), action: 'password-changed', pharmacyId: account.pharmacyId,
+      username: account.username, actor: account.username,
+    });
+    return { ok: true, username: account.username, pharmacyId: account.pharmacyId };
+  }
+
+  const ACCOUNT_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+  const STAFF_ROLES = ['pharmacist', 'technician'];
+
+  function createAccount({ actor, username, role, password } = {}) {
+    const actorAccount = get(actor);
+    if (!actorAccount || actorAccount.role !== 'pharmacist' || actorAccount.disabled) return fail('account-refused');
+    const name = usernameOf(username).toLowerCase();
+    if (!ACCOUNT_NAME.test(name) || !STAFF_ROLES.includes(role)) return fail('account-invalid');
+    // A username is globally unique among imported and local accounts; an existing one is never
+    // silently taken over, in this pharmacy or another.
+    if (get(name)) return fail('account-exists');
+    if (typeof password !== 'string' || password.length < STAFF_PASSWORD_MIN
+      || password.length > STAFF_PASSWORD_MAX) return fail('weak-password');
+    store.tx(() => {
+      store.setStaffPassword({
+        pharmacyId: actorAccount.pharmacyId, username: name, passwordHash: hashPassword(password),
+        role, at: now().toISOString(),
+      });
+      store.auditStaffAuth({
+        at: now().toISOString(), action: 'account-created', pharmacyId: actorAccount.pharmacyId,
+        username: name, actor: actorAccount.username,
+      });
+    });
+    return { ok: true, account: { username: name, role, disabled: false } };
+  }
+
+  function setRole({ actor, target, role } = {}) {
+    const actorAccount = get(actor);
+    const targetAccount = get(target);
+    if (!actorAccount || actorAccount.role !== 'pharmacist' || actorAccount.disabled) return fail('account-refused');
+    if (!STAFF_ROLES.includes(role)) return fail('account-invalid');
+    if (!targetAccount || targetAccount.pharmacyId !== actorAccount.pharmacyId) return fail('account-refused');
+    if (targetAccount.role === role) return { ok: true, unchanged: true };
+    if (targetAccount.role === 'pharmacist' && !targetAccount.disabled
+      && activePharmacists(targetAccount.pharmacyId).length <= 1) return fail('last-pharmacist-required');
+    store.setStaffRole({
+      pharmacyId: targetAccount.pharmacyId, username: targetAccount.username, role, at: now().toISOString(),
+    });
+    store.auditStaffAuth({
+      at: now().toISOString(), action: 'role-changed', pharmacyId: actorAccount.pharmacyId,
+      username: targetAccount.username, actor: actorAccount.username,
+    });
+    return { ok: true, account: { username: targetAccount.username, role, disabled: targetAccount.disabled } };
   }
 
   // Owner recovery is a local-only operator procedure (see staff-cli.mjs). The credential is
@@ -186,6 +266,7 @@ export function createStaffAuth({ store, accounts, verifyMiss = null, now = () =
 
   return {
     get, verifyAccount, issueReset, redeemReset, setDisabled, listAccounts,
+    changeOwnPassword, createAccount, setRole,
     issueRecovery, recoverPassword, bootstrapPassword,
     recoveryAvailable: (pharmacyId) => Boolean(store.getStaffRecovery(pharmacyId)),
   };

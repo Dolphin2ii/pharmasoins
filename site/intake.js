@@ -238,6 +238,8 @@ const EXTRA = {
     priorContinue: 'Continuer', stageBack: '← Retour', stageNext: 'Continuer →',
     reviewTitle: 'Vérifier et envoyer', reviewEmpty: 'Aucune réponse pour le moment.',
     callPharmacy: 'Appeler la pharmacie', notifyOpen: 'M’avertir (page ouverte)',
+    priorDraftNotice: 'Vos réponses sont chiffrées et enregistrées temporairement à la pharmacie choisie pendant que vous remplissez le formulaire; rien n’est envoyé avant « Envoyer à la pharmacie ».',
+    showMore: 'Afficher plus',
   },
   en: {
     searchPlaceholder: 'Name, city or telephone', priorTitle: 'Your file at this pharmacy',
@@ -248,6 +250,8 @@ const EXTRA = {
     priorContinue: 'Continue', stageBack: '← Back', stageNext: 'Continue →',
     reviewTitle: 'Review and send', reviewEmpty: 'No answer yet.',
     callPharmacy: 'Call the pharmacy', notifyOpen: 'Notify me (page open)',
+    priorDraftNotice: 'Your answers are encrypted and saved temporarily at the selected pharmacy while you fill the form; nothing is submitted until you press “Send to the pharmacy”.',
+    showMore: 'Show more',
   },
   vi: {
     searchPlaceholder: 'Tên, thành phố hoặc điện thoại', priorTitle: 'Hồ sơ của bạn tại nhà thuốc này',
@@ -257,6 +261,8 @@ const EXTRA = {
     priorUnsureNote: 'Nhà thuốc sẽ kiểm tra hồ sơ trước khi trả lời.', priorRequired: 'Hãy chọn một câu trả lời.',
     priorContinue: 'Tiếp tục', stageBack: '← Quay lại', stageNext: 'Tiếp tục →',
     reviewTitle: 'Xem lại và gửi', reviewEmpty: 'Chưa có câu trả lời.', callPharmacy: 'Gọi nhà thuốc', notifyOpen: 'Thông báo cho tôi (trang đang mở)',
+    priorDraftNotice: 'Câu trả lời của bạn được mã hóa và lưu tạm tại nhà thuốc đã chọn trong khi bạn điền biểu mẫu; chỉ gửi khi bạn nhấn “Gửi đến nhà thuốc”.',
+    showMore: 'Hiển thị thêm',
   },
   es: {
     searchPlaceholder: 'Nombre, ciudad o teléfono', priorTitle: 'Su expediente en esta farmacia',
@@ -266,6 +272,8 @@ const EXTRA = {
     priorUnsureNote: 'La farmacia verificará su expediente antes de responder.', priorRequired: 'Elija una respuesta.',
     priorContinue: 'Continuar', stageBack: '← Atrás', stageNext: 'Continuar →',
     reviewTitle: 'Revisar y enviar', reviewEmpty: 'Aún no hay respuestas.', callPharmacy: 'Llamar a la farmacia', notifyOpen: 'Avisarme (página abierta)',
+    priorDraftNotice: 'Sus respuestas se cifran y se guardan temporalmente en la farmacia elegida mientras completa el formulario; nada se envía hasta que pulse «Enviar a la farmacia».',
+    showMore: 'Mostrar más',
   },
   el: {
     searchPlaceholder: 'Όνομα, πόλη ή τηλέφωνο', priorTitle: 'Ο φάκελός σας σε αυτό το φαρμακείο',
@@ -275,6 +283,8 @@ const EXTRA = {
     priorUnsureNote: 'Το φαρμακείο θα ελέγξει τον φάκελό σας πριν απαντήσει.', priorRequired: 'Επιλέξτε απάντηση.',
     priorContinue: 'Συνέχεια', stageBack: '← Πίσω', stageNext: 'Συνέχεια →',
     reviewTitle: 'Έλεγχος και αποστολή', reviewEmpty: 'Δεν υπάρχουν απαντήσεις ακόμη.', callPharmacy: 'Καλέστε το φαρμακείο', notifyOpen: 'Ειδοποίησέ με (σελίδα ανοιχτή)',
+    priorDraftNotice: 'Οι απαντήσεις σας κρυπτογραφούνται και αποθηκεύονται προσωρινά στο επιλεγμένο φαρμακείο όσο συμπληρώνετε τη φόρμα· τίποτα δεν αποστέλλεται πριν πατήσετε «Αποστολή στο φαρμακείο».',
+    showMore: 'Εμφάνιση περισσότερων',
   },
   it: {
     searchPlaceholder: 'Nome, città o telefono', priorTitle: 'La tua scheda presso questa farmacia',
@@ -284,6 +294,8 @@ const EXTRA = {
     priorUnsureNote: 'La farmacia verificherà la tua scheda prima di rispondere.', priorRequired: 'Scegli una risposta.',
     priorContinue: 'Continua', stageBack: '← Indietro', stageNext: 'Continua →',
     reviewTitle: 'Verifica e invia', reviewEmpty: 'Nessuna risposta per ora.', callPharmacy: 'Chiama la farmacia', notifyOpen: 'Avvisami (pagina aperta)',
+    priorDraftNotice: 'Le tue risposte sono cifrate e salvate temporaneamente presso la farmacia scelta mentre compili il modulo; nulla viene inviato prima di «Invia alla farmacia».',
+    showMore: 'Mostra altro',
   },
   'zh-Hans': {
     searchPlaceholder: '名称、城市或电话', priorTitle: '您在该药房的档案',
@@ -293,6 +305,8 @@ const EXTRA = {
     priorUnsureNote: '药房会在回复前核实您的档案。', priorRequired: '请选择一项。',
     priorContinue: '继续', stageBack: '← 返回', stageNext: '继续 →',
     reviewTitle: '检查并发送', reviewEmpty: '尚无回答。', callPharmacy: '致电药房', notifyOpen: '通知我（页面打开时）',
+    priorDraftNotice: '填写表格时，您的回答会加密并临时保存在所选药房；在您点击“发送至药房”之前不会提交任何内容。',
+    showMore: '显示更多',
   },
   'zh-Hant': {
     searchPlaceholder: '名稱、城市或電話', priorTitle: '您在該藥局的檔案',
@@ -302,6 +316,8 @@ const EXTRA = {
     priorUnsureNote: '藥局會在回覆前核實您的檔案。', priorRequired: '請選擇一項。',
     priorContinue: '繼續', stageBack: '← 返回', stageNext: '繼續 →',
     reviewTitle: '檢查並傳送', reviewEmpty: '尚無回答。', callPharmacy: '致電藥局', notifyOpen: '通知我（頁面開啟時）',
+    priorDraftNotice: '填寫表格時，您的回答會加密並暫時保存在所選藥局；在您按下「傳送至藥局」之前不會傳送任何內容。',
+    showMore: '顯示更多',
   },
 };
 for (const [locale, extraCopy] of Object.entries(EXTRA)) Object.assign(STATIC[locale], extraCopy);
@@ -502,6 +518,8 @@ const state = {
   reconciling: false,
   restarting: false,
   controls: {},
+  directoryQuery: '',
+  directoryHasMore: false,
   priorFile: null,
   stage: 0,
   trackingBound: false,
@@ -758,8 +776,26 @@ function renderPharmacy(pharmacies) {
   });
 }
 
-function readVerification(pharmacy) {
-  const key = `${VERIFY_PREFIX}${pharmacy.id}`;
+// Bounded pagination: the directory returns at most 100 per request, so a 51st pharmacy stays
+// reachable instead of disappearing behind a fixed cap.
+async function loadMorePharmacies() {
+  const button = $('more-pharmacies');
+  setBusy(button, true, null, t('showMore'));
+  try {
+    const response = await fetch(`/relay/v1/directory?q=${encodeURIComponent(state.directoryQuery)}&offset=${state.choices.length}`, { cache: 'no-store' });
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !body?.ok || !Array.isArray(body.pharmacies)) throw { code: 'lookup-failed' };
+    renderPharmacy([...(state.choices ?? []), ...body.pharmacies]);
+    state.directoryHasMore = body.hasMore === true;
+    button.hidden = !state.directoryHasMore;
+  } catch {
+    showError($('lookup-error'), t('offline'));
+  } finally {
+    setBusy(button, false, null, t('showMore'));
+  }
+}
+
+function readVerification(pharmacy) {  const key = `${VERIFY_PREFIX}${pharmacy.id}`;
   let record = state.memoryVerifications.get(pharmacy.id) ?? sessionGet(key);
   if (typeof record === 'string') {
     try { record = JSON.parse(record); } catch { return null; }
@@ -990,7 +1026,10 @@ async function lookup(event) {
       showError($('lookup-error'), t('noMatch'));
       return;
     }
+    state.directoryQuery = query;
+    state.directoryHasMore = body.hasMore === true;
     renderPharmacy(body.pharmacies);
+    if ($('more-pharmacies')) $('more-pharmacies').hidden = !state.directoryHasMore;
     state.pharmacy = null;
     view('confirm');
     if (body.pharmacies.length === 1) await selectPharmacy(body.pharmacies[0]);
@@ -2329,6 +2368,7 @@ function init() {
   // an HTTPS relay keeps both the unverified path and any fiction label off by configuration.
   void loadClientConfig();
   $('lookup-form').addEventListener('submit', lookup);
+  $('more-pharmacies')?.addEventListener('click', () => { void loadMorePharmacies(); });
   $('prior-continue').addEventListener('click', priorContinue);
   $('prior-back').addEventListener('click', () => { invalidateSelection(); state.priorFile = null; state.priorAcknowledged = false; view('confirm'); });
   for (const input of document.querySelectorAll('input[name="prior-file"]')) {

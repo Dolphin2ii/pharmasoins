@@ -156,6 +156,8 @@ export function validatePublicProfile(raw, { pharmacyId, pharmacyName } = {}) {
     weeklyHours,
     closedDays: [...closedDays].sort((a, b) => a - b),
     publish: raw.publish === true,
+    // Independent of directory publication: a pharmacy may stay listed while refusing new public forms.
+    acceptingIntake: raw.acceptingIntake !== false,
   };
 }
 

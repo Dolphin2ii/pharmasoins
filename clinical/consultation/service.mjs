@@ -140,6 +140,8 @@ const CLINICAL_META_DEFAULT = Object.freeze({
   frsModelAcknowledged: false,
 });
 const CONSENT_KEYS = ['collection', 'recordRetention', 'deidentifiedAiHelp'];
+// Recorded contact outcomes. A patient-safe projection exposes only the count and the last outcome.
+const CONTACT_OUTCOMES = Object.freeze(['reached', 'no-answer', 'voicemail', 'wrong-number']);
 const BOOKING_ID = /^[A-Za-z0-9-]{6,64}$/;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -157,6 +159,13 @@ const asJsonObject = (value, max) => {
   try {
     const parsed = JSON.parse(value);
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? value : null;
+  } catch { return null; }
+};
+const asJsonArray = (value, max) => {
+  if (typeof value !== 'string' || value.length > max) return null;
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : null;
   } catch { return null; }
 };
 
@@ -421,6 +430,34 @@ function validateBackupRows(data, pharmacyId) {
     const patientId = row.patient_id === null || row.patient_id === undefined
       ? newPatientId(id) : (PATIENT_ID.test(String(row.patient_id)) ? String(row.patient_id) : null);
     if (patientId === null) refuse();
+    // Version 11 care-responsibility facts. An older backup carries none and restores as unassigned;
+    // a present value is validated exactly rather than coerced.
+    const assignedTo = row.assigned_to === null || row.assigned_to === undefined
+      ? null : asString(row.assigned_to, 60);
+    if (assignedTo === null && row.assigned_to !== null && row.assigned_to !== undefined) refuse();
+    const assignedAt = row.assigned_at === null || row.assigned_at === undefined
+      ? null : asTimestamp(row.assigned_at);
+    if (assignedAt === null && row.assigned_at !== null && row.assigned_at !== undefined) refuse();
+    if ((assignedTo === null) !== (assignedAt === null)) refuse();
+    const closureKind = row.closure_kind === null || row.closure_kind === undefined
+      ? null : row.closure_kind;
+    if (closureKind !== null && !['clinical', 'administrative'].includes(closureKind)) refuse();
+    let contactAttemptsJson = null;
+    if (row.contact_attempts_json !== null && row.contact_attempts_json !== undefined) {
+      const parsed = asJsonArray(row.contact_attempts_json, 8192);
+      if (!parsed || parsed.length > 50) refuse();
+      for (const attempt of parsed) {
+        if (!attempt || typeof attempt !== 'object' || Array.isArray(attempt)) refuse();
+        if (!CONTACT_OUTCOMES.includes(attempt.outcome) || !asTimestamp(attempt.at)) refuse();
+        if (attempt.note !== null && attempt.note !== undefined
+          && (typeof attempt.note !== 'string' || attempt.note.length > 500)) refuse();
+        if (attempt.actor !== null && attempt.actor !== undefined
+          && (typeof attempt.actor !== 'string' || attempt.actor.length > 60)) refuse();
+      }
+      contactAttemptsJson = JSON.stringify(parsed.map((attempt) => ({
+        outcome: attempt.outcome, note: attempt.note ?? null, actor: attempt.actor ?? null, at: attempt.at,
+      })));
+    }
     return {
       id, account_id: row.account_id, pharmacy_id: pharmacyId, status: row.status, locale: row.locale,
       revision: row.revision, public_answers: publicAnswers, private_answers: privateAnswers,
@@ -440,6 +477,8 @@ function validateBackupRows(data, pharmacyId) {
       intake_case_id: intakeCaseId,
       channel, consent_json: consentJson, clinical_meta_json: clinicalMetaJson, patient_id: patientId,
       assisted_by: assistedBy, assisted_at: assistedAt,
+      assigned_to: assignedTo, assigned_at: assignedAt, closure_kind: closureKind,
+      contact_attempts_json: contactAttemptsJson,
     };
   });
   const messageRows = messages.map((row) => {
@@ -867,6 +906,12 @@ export function createConsultationService({
       consent: consultation.consent ?? null,
       booking: booking ? { blockId: booking.id, startsAt: booking.startsAt, endsAt: booking.endsAt } : null,
       hasUnread,
+      // Care responsibility facts: who acknowledged the case, and a 48-hour waiting badge. The badge is
+      // a prompt, not a promised response time.
+      assignedTo: consultation.assignedTo ?? null,
+      assignedAt: consultation.assignedAt ?? null,
+      overdue: consultation.status === 'submitted' && Boolean(consultation.submittedAt)
+        && now().getTime() - Date.parse(consultation.submittedAt) > 48 * 60 * 60 * 1000,
       patientName: listText(consultation.privateAnswers?.fullName, 80),
       patientDescription: listText(consultation.publicAnswers?.reason, 120)
         ?? listText(consultation.publicAnswers?.medication, 120),
@@ -1407,8 +1452,7 @@ export function createConsultationService({
     return haystack.includes(needle);
   }
 
-  const SAFE_SEARCH = /^[a-z0-9-]{1,40}$/i;
-  function matchesSearch(consultation, q) {
+  const SAFE_SEARCH = /^[a-z0-9-]{1,40}$/i;  function matchesSearch(consultation, q) {
     if (!q) return true;
     const needle = String(q).trim().toLowerCase().slice(0, 40);
     if (!needle) return true;
@@ -1719,6 +1763,10 @@ export function createConsultationService({
         assistedBy: consultation.assistedBy ?? null, assistedAt: consultation.assistedAt ?? null,
         originalSource: consultation.originalSource ?? null,
         channel: consultation.channel ?? 'web',
+        assignedTo: consultation.assignedTo ?? null,
+        assignedAt: consultation.assignedAt ?? null,
+        closureKind: consultation.closureKind ?? null,
+        contactAttempts: consultation.contactAttempts ?? [],
         revision: consultation.revision, submittedAt: consultation.submittedAt,
         completedAt: consultation.completedAt, followUp: consultation.followUp,
         hiddenAt: consultation.hiddenAt, finalComment: consultation.finalComment ?? '',
@@ -2088,6 +2136,54 @@ export function createConsultationService({
       });
       return { ok: true, status: 'cancelled', booking: null };
     }));
+  }
+
+  // Responsible-pharmacist acknowledgement. It is explicit, attributed and distinct from the
+  // notification read flag and from opening the dossier; a technician may assist the case without
+  // accepting clinical responsibility for it.
+  function staffAssign({ pharmacyId, consultationId, staffUser } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    const actor = cleanText(staffUser, 60);
+    if (!actor) return fail('unauthenticated');
+    return attempt(() => store.tx(() => {
+      const at = stamp();
+      if (!store.assignConsultation({
+        id: consultation.id, pharmacyId: pharmacy.id, staffUser: actor, at,
+      })) throw new Refusal('not-submittable');
+      const fresh = store.getConsultationForPharmacy(pharmacy.id, consultation.id);
+      return {
+        ok: true, assignedTo: fresh.assignedTo, assignedAt: fresh.assignedAt,
+        unchanged: consultation.assignedTo === actor,
+      };
+    }));
+  }
+
+  // One recorded contact attempt. The note is staff-private; the patient-facing tracking projection
+  // gets only the attempt count and the last outcome.
+  function staffContactAttempt({ pharmacyId, consultationId, staffUser, outcome, note } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    if (consultation.status === 'cancelled') return fail('not-submittable');
+    if (!CONTACT_OUTCOMES.includes(outcome)) return fail('invalid-outcome');
+    const hasNote = note !== undefined && note !== null && note !== '';
+    const text = hasNote ? cleanText(note, 500) : null;
+    if (hasNote && !text) return fail('invalid-note');
+    const attempt = {
+      outcome, note: text, actor: String(staffUser ?? '').slice(0, 60), at: stamp(),
+    };
+    const log = store.addContactAttempt({
+      id: consultation.id, pharmacyId: pharmacy.id, attempt, at: attempt.at,
+    });
+    if (!log) return fail('consultation-not-found');
+    return {
+      ok: true, contactAttemptCount: log.length, lastContactOutcome: attempt.outcome,
+      contactAttempts: log,
+    };
   }
 
   // Month badges for the staff calendar: booked appointments per Toronto day, never a patient detail.
@@ -2605,9 +2701,11 @@ export function createConsultationService({
   // Completion requires a documented note supplied in the same request. The transition is checked
   // inside the write transaction and a refusal throws, so the inserted note is rolled back and a
   // refused completion never leaves a note behind.
-  function staffComplete({ pharmacyId, consultationId, staffUser, note, followUp = false } = {}) {
+  function staffComplete({ pharmacyId, consultationId, staffUser, note, followUp = false, closureKind = 'clinical' } = {}) {
     const consultation = store.getConsultationForPharmacy(String(pharmacyId ?? ''), String(consultationId ?? ''));
     if (!consultation) return fail('consultation-not-found');
+    const kind = closureKind === undefined || closureKind === null ? 'clinical' : String(closureKind);
+    if (!['clinical', 'administrative'].includes(kind)) return fail('invalid-closure');
     const text = cleanText(note, NOTE_MAX);
     if (!text) return fail('note-required');
     const completable = (row) => Boolean(row) && (row.status === 'submitted' || row.status === 'booked');
@@ -2623,7 +2721,7 @@ export function createConsultationService({
           pharmacyId, body: text, createdAt: at,
         });
         if (!store.completeConsultation({
-          id: consultation.id, pharmacyId, at, followUp: followUp === true,
+          id: consultation.id, pharmacyId, at, followUp: followUp === true, closureKind: kind,
         })) throw refused;
         if (followUp === true) {
           store.insertFollowUp({
@@ -2632,7 +2730,7 @@ export function createConsultationService({
             createdBy: String(staffUser ?? '').slice(0, 60), createdAt: at,
           });
         }
-        return { ok: true, status: 'completed', notes: store.listNotes(consultation.id) };
+        return { ok: true, status: 'completed', closureKind: kind, notes: store.listNotes(consultation.id) };
       });
     } catch (error) {
       if (error === refused) return fail('not-submittable');
@@ -3065,6 +3163,7 @@ export function createConsultationService({
     staffCreateCase, staffAddLab, staffRemoveLab, staffAttestReview, staffAssistedSubmit,
     staffAddVital, staffRemoveVital, staffAddDocument, staffGetDocument, staffRemoveDocument,
     staffUpdateClinicalMeta, staffPatientList, staffPatientDossier, staffAssociatePatient, staffSplitPatient, staffPreview, staffSetStatus,
+    staffAssign, staffContactAttempt,
     staffMonthCalendar,
     staffCreateFollowUp, staffUpdateFollowUp, staffCompleteFollowUp, staffCancelFollowUp,
     staffBookFollowUp, staffBookConsultation,
