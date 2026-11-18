@@ -103,7 +103,9 @@ test('a staff-created new-Rx case runs through a single-use QR invitation', () =
   assert.equal(queueRow.patientDescription, NEW_RX.reason);
   assert.equal(JSON.stringify(queueRow).includes('renseignement'), false);
   assert.equal(JSON.stringify(queueRow).includes(PRIVATE.dateOfBirth), false);
-  assert.equal(JSON.stringify(queueRow).includes('514'), false);
+  // The row id is a random UUID whose hex can contain '514'; only the payload may be checked.
+  assert.equal(JSON.stringify({ ...queueRow, id: undefined }).includes('514'), false);
+  assert.equal(JSON.stringify(queueRow).includes('0102'), false);
   assert.equal('publicAnswers' in queueRow, false);
   assert.equal('privateAnswers' in queueRow, false);
   assert.equal('summary' in queueRow, false);

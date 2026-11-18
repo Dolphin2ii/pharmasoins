@@ -2620,10 +2620,11 @@ function renderMonth(counts) {
   const day = selectedDate || todayValue();
   const cursor = monthCursor || monthStart(day);
   const [year, month] = cursor.split('-').map(Number);
-  const first = new Date(Date.UTC(year, month - 1, 1));
+  const first = new Date(Date.UTC(year, month - 1, 1, 16));
   const offset = (first.getUTCDay() + 6) % 7;
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  text('month-title', new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' }).format(first));
+  // 16:00 UTC is midday in Toronto: formatting the 1st at 00:00 UTC named the previous month.
+  text('month-title', new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric', timeZone: TORONTO }).format(first));
   grid.replaceChildren();
   for (let index = 0; index < offset; index += 1) {
     const blank = document.createElement('span');
@@ -2637,7 +2638,7 @@ function renderMonth(counts) {
     button.className = 'month-day';
     button.textContent = String(number);
     button.setAttribute('aria-pressed', String(value === day));
-    button.setAttribute('aria-label', new Intl.DateTimeFormat(lang, { dateStyle: 'full' }).format(new Date(Date.UTC(year, month - 1, number, 16))));
+    button.setAttribute('aria-label', new Intl.DateTimeFormat(lang, { dateStyle: 'full', timeZone: TORONTO }).format(new Date(Date.UTC(year, month - 1, number, 16))));
     const count = counts?.get(value) ?? 0;
     if (count > 0) {
       const pill = document.createElement('span');

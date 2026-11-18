@@ -592,7 +592,9 @@ details.open-form summary { font-weight: 700; cursor: pointer; min-height: 2.4re
 .dossier-bar h2 { margin: 0; font-size: 1.35rem; }
 .dossier-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 .dossier-layout { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 1rem; align-items: start; }
-.patient-rail { display: grid; gap: 0.8rem; position: sticky; top: 4.8rem; max-height: calc(100dvh - 5.6rem); overflow-y: auto; padding-right: 0.15rem; }
+/* The whole rail is part of the dossier page: a sticky, height-capped rail clipped Identification
+   behind its own scrollbar and overlapped the clinical column in full-page captures. */
+.patient-rail { display: grid; gap: 0.8rem; min-width: 0; }
 .clinical-column { display: grid; gap: 0.85rem; min-width: 0; }
 /* A wide table scrolls inside its wrap instead of widening the whole dossier on a phone. */
 .clinical-column > * { min-width: 0; }

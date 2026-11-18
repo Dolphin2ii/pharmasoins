@@ -793,6 +793,15 @@ try {
   check('the month calendar renders beside the schedule',
     await staff.page.locator('#month-calendar').isVisible()
       && (await staff.page.locator('#month-grid button.month-day').count()) >= 28);
+  // 2026-11-01 00:00 UTC is 31 October in Toronto; the title must name the month its days belong to.
+  const expectedMonth = new Intl.DateTimeFormat('fr', { month: 'long', year: 'numeric', timeZone: 'America/Toronto' })
+    .format(new Date()).toLowerCase();
+  const monthTitle = (await staff.page.textContent('#month-title')).trim();
+  const firstDayLabel = (await staff.page.locator('#month-grid button.month-day').first().getAttribute('aria-label')) ?? '';
+  check('the month calendar title names the month its days belong to',
+    monthTitle.toLowerCase() === expectedMonth
+      && firstDayLabel.toLowerCase().includes(monthTitle.split(' ')[0].toLowerCase()),
+    `${monthTitle} vs ${expectedMonth} / ${firstDayLabel}`);
   await staff.page.click('#settings-open');
   await staff.page.waitForSelector('#settings-dialog[open]');
   check('the pharmacist language selector is fr/en only',
@@ -930,6 +939,21 @@ try {
   await staff.page.waitForSelector('#dossier-view:not(.hidden)', { timeout: 15000 });
   check('the counter case opens with a live QR and the technician entry',
     await staff.page.locator('#assist-toggle').isVisible());
+  // The patient rail is part of the page, not a nested scroller: a height-capped sticky rail clipped
+  // Identification and overlapped the clinical column.
+  const rail = await staff.page.evaluate(() => {
+    const node = document.querySelector('.patient-rail');
+    const style = getComputedStyle(node);
+    return {
+      position: style.position,
+      clipped: node.scrollHeight - node.clientHeight,
+      cards: node.querySelectorAll('.rail-card').length,
+      identification: /Identification/i.test(node.textContent ?? ''),
+    };
+  });
+  check('the patient rail shows every card without its own scrollbar',
+    rail.position !== 'sticky' && rail.clipped <= 1 && rail.cards >= 2 && rail.identification,
+    JSON.stringify(rail));
   check('age is unavailable before an exact date of birth is entered',
     (await staff.page.textContent('#calc-age')) === '—'
       && (await staff.page.textContent('#calc-age-hint')).length > 20);
