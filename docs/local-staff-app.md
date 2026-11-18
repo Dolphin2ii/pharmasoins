@@ -50,6 +50,16 @@ patient browser ──HTTPS──► aipharmagent.com (static discovery + encryp
   and no staff workspace script.
 - The pharmacy-local application is the existing consultation HTTP service, mounted by the connector
   at `/consultation/` with its staff routes, assets, backup and reporting surface.
+- Patient-facing links that belong to the platform (pharmacy registration, public intake/tracking)
+  are absolute: `/consultation/definition.js` publishes `relay.origin` from `config.relay.origin`,
+  and the staff page builds `${relay.origin}/register.html` and `${relay.origin}/intake.html#t=…`.
+  A relative path would 404 on a pharmacy-only origin, which serves no public site.
+- The staff boot loads `/consultation/staff-i18n.js` (fr+en only, versioned, bounded cache) instead of
+  the eight-locale patient catalog. All patient pages keep `/consultation/i18n.js`.
+- The workspace toolbar carries one-click **Nouveau code QR (comptoir)**: create a `new-rx` case,
+  issue its expiring case-bound invitation, open the case and focus the QR panel (SVG, readable link,
+  expiry, copy, patient sheet, revoke). The patient sheet is a standalone page with no dossier or
+  history; the scanned phone reaches `/consultation/invite#<token>` with a form-only session.
 
 ## Authentication and session model
 

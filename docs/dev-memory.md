@@ -1,6 +1,87 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-17 (hosted synthetic demo deployment of the pharmacy-local staff app on demo.aipharmagent.com; local reset/recovery, after-lock response clock and encrypted auth backup). This is a curated development handoff, not clinical evidence, a conversation archive or a certification. Canonical feature inventory: [features.md](features.md).
+Last updated: 2026-11-18 (slice 1 of the master plan: usable synthetic staff entrance — clean discovery layout, canonical registration link, Réclamacie-grade login, one-click counter QR, fr/en-only staff boot, DKG v10 JSON-LD projection, synthetic pharmacist handoff). This is a curated development handoff, not clinical evidence, a conversation archive or a certification. Canonical feature inventory: [features.md](features.md).
+
+## Slice 1 — usable synthetic staff entrance — 2026-11-18 (deployed to the hosted synthetic demo; not independently reviewed)
+
+- **Runtime/source record.** Runtime source is commit `812fcbf` on `main` of the private repository
+  `brxtrac/aipharmagent-cg` (pushed normally; `eebe4ae..812fcbf`). `/opt/aipharmagent-relay`
+  (`site/`, `clinical/`, `relay/`) and `/opt/aipharmagent-demo-connector` (`clinical/`, `connector/`)
+  were compared byte-for-byte against the repository after copying (`diff -rq`, clean). Only
+  `aipharmagent-relay` and `aipharmagent-demo-connector` were restarted; `aipharmagent-collecte` was
+  not touched.
+- **What changed.** (1) `site/staff.html` is now a standalone discovery page on `/intake.css` — the
+  previous page imported `consultation.css`, whose `.shell` is a two-column dashboard grid and whose
+  `.topbar` is sticky, so the header overlapped the panel in the reported screenshot. It is
+  `lang="fr-CA"`, French-only, with a bounded directory fetch and an explicit retry action. (2) The
+  local staff app links to `${DEFINITION.relay.origin}/register.html` instead of a relative path that
+  404s on a pharmacy-local origin; `/consultation/definition.js` now carries
+  `relay: { origin }` from `config.relay.origin`. (3) NPM `6.conf` forwards `register.html` and
+  `register.js` to the relay for the `aipharmagent.com` host only (backup, `nginx -t`, reload
+  inside the NPM container). (4) The login card now ships its French heading, labels, button and
+  “Mot de passe oublié?” text in HTML and has an `Afficher`/`Masquer` toggle. (5) The staff boot loads
+  `/consultation/staff-i18n.js` (fr+en, **157,4 KB → 46,4 KB** decoded) with a versioned URL and
+  `private, max-age=3600`; pages, API, print, `definition.js`, sessions and backups stay `no-store`,
+  and `/consultation/i18n.js` still carries all eight patient locales. (6) `#nav-qr-new` in the
+  workspace toolbar is the one-click counter action: create case → issue expiring case-bound QR →
+  open/focus the QR panel with the SVG, readable link, expiry, copy, patient sheet and revoke. The
+  patient sheet is a clean standalone page with no dossier/history. The public tracking/extend list
+  now loads on first sign-in rather than only after a nav click. (7) Reissued public tracking links
+  use the relay origin (`https://aipharmagent.com/intake.html#t=…`). (8) The queue-search debounce
+  uses a real `let queueSearchTimer`; every staff `fetch` is bounded (20 s) and a failed or timed-out
+  write is reported as unconfirmed/retryable instead of “expired”. (9) The review route resolves the
+  role with `resolveStaff(session.uid)?.role` like every other route. (10) New
+  `clinical/consultation/dkg-compat.mjs`: pure, synchronous, non-network origin-trail DKG v10 JSON-LD
+  projection, `optIn:false` default refusal, `publishStatus:"local_only"`, automated/human
+  publication labels, `https://aipharmagent.com/ka/…` ids matching `kg/schema/pharmagent.schema.json`.
+- **Synthetic demo credential handoff.** One dedicated synthetic pharmacist `demo.pharmacien`
+  (`role: "pharmacist"`, fictional `pharmacie-demo-synthetique`) was added to
+  `/etc/aipharmagent-demo-connector/staff-accounts.json` (salt+scrypt hash only, `0640`
+  root:aipharmagent-demo). The generated password lives only in
+  `/root/.config/aipharmagent/demo-credentials.txt` (`0600`, outside Git) and was given to the owner
+  out of band. No imported real account, no `collecte` data and no `/var/lib/aipharmagent-collecte/`
+  file was read or changed.
+- **Backup/rollback.** Private backup `/root/.config/aipharmagent/release-s1-20261118T032352Z/`
+  contains the quiesced pre-change `/opt` trees, `/etc` connector + unit files, the previous NPM
+  `6.conf`/`12.conf`, and a copy of the demo data dir (SQLite `PRAGMA integrity_check=ok` sampled
+  before the copy). Rollback: restore `6.conf` and `nginx -s reload`, restore the `/opt` trees and
+  `/etc` files, restart only relay and demo connector, restore the demo data dir if needed. The new
+  synthetic accounts/cases are additive; a code rollback must not delete accepted synthetic records.
+- **Verification on this tree.** `npm test` **929/929**, `npm run check` exit 0, `git diff --check`
+  clean. New `test/staff-ux-s1.test.mjs` **5/5** and `test/dkg-compat.test.mjs` **5/5**; updated
+  `test/public-ux.test.mjs` and `test/relay-intake-browser.mjs`. Browser harnesses re-run here:
+  `browser-check.mjs` **131/0**, `consultation-browser.mjs` **378/0**, `relay-intake-browser.mjs`
+  **130/0** (one transient autosave-timeout flake reproduced once, then 130/0 on re-run; not a product
+  failure). Chromium ran locally through `playwright-core` with an explicit `CHROME_PATH`.
+- **Live checks actually run.** `https://aipharmagent.com/staff.html`, `/register.html`,
+  `/register.js`, `/intake.css` and `/staff-discovery.js` return 200 (previously `/register.html` and
+  `/register.js` were 404 because the host only allowlisted the other relay pages). A registration
+  POST with an invalid payload returns `400 field-required`, proving the route reaches the relay
+  without creating a claim. On `https://demo.aipharmagent.com`: `/consultation/staff` 200 with
+  `staff-i18n.js` (47 503 bytes, `private, max-age=3600`), versioned `staff.js` (`public,
+  max-age=3600`), `definition.js` `relay.origin = https://aipharmagent.com` and `no-store`. Live API
+  smoke with `demo.pharmacien`: login (role pharmacist) → `POST /api/staff/cases` → invitation with QR
+  + expiry → redemption in an isolated cookie jar → save → submit → present in the counter queue →
+  attestation accepted with the local role → logout → 401 afterwards; private paths
+  (`/backup/`, `/api/staff/backup/export`, `/connector/status`, `/consultation/backups/`) 404. Live
+  Playwright **36/0**: discovery header does not overlap and does not overflow at 320/390/768/1440 px,
+  French-only copy, pre-script French login labels, password toggle both ways with `aria-pressed`,
+  one-click counter QR under 15 s with a decodable SVG data URL and stated expiry, copy/patient-sheet
+  labels, a tracking link copied from the demo origin that reads
+  `https://aipharmagent.com/intake.html#t=…`, the scanned invite page at 390 px with no dossier/queue/
+  staff panel and no overflow, and logout back to the login card. A separate navigation check
+  confirmed the demo staff page's “Inscrire une pharmacie” CTA is `https://aipharmagent.com/register.html`,
+  navigates there, renders the form with `intake.css` applied and no overflow (the only 401 in that
+  run is the expected unauthenticated session probe). Screenshots (`/tmp/opencode/s1-counter-qr.png`,
+  `s1-register-390.png`) are local-only and contain no credentials.
+- **Not done / blocked honestly.** No new public intake submission was created live, so the reissued
+  tracking link was exercised against existing synthetic intake cases; QR expiry/revocation refusal,
+  pharmacist reset and owner recovery stay covered by local suites, not asserted live. No `frp`
+  binary/route isolation, no Windows service/ACL/volume encryption, no physical restore drill, no
+  independent security/cryptographic/privacy/clinical review and no qualified locale review. DKG
+  compatibility is a local projection only: no daemon call, no export, no graph publication.
+  `clinicalReady:false`, `realPatientData:false`; no real pharmacy is connected and no real patient
+  data was used.
 
 ## Hosted synthetic demo release — 2026-11-17 (deployed; not independently reviewed)
 
