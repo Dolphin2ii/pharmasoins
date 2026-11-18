@@ -361,17 +361,17 @@ test('user_version only moves forward across the collecte and consultation store
   try {
     let collecte = new CollecteStore(db);
     let consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 9);
-    assert.equal(read(collecte), 9, 'the consultation module raised the shared file and collecte reads it back');
+    assert.equal(read(consultation), 10);
+    assert.equal(read(collecte), 10, 'the consultation module raised the shared file and collecte reads it back');
     consultation.close();
     collecte.close();
 
     // Re-opening collecte after the consultation module must not downgrade the file.
     collecte = new CollecteStore(db);
-    assert.equal(read(collecte), 9);
+    assert.equal(read(collecte), 10);
     collecte.close();
     consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 9);
+    assert.equal(read(consultation), 10);
     consultation.close();
 
     // A genuine v2 database still migrates forward through both modules.
@@ -382,7 +382,7 @@ test('user_version only moves forward across the collecte and consultation store
     assert.equal(read(collecte), 3);
     collecte.close();
     consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 9);
+    assert.equal(read(consultation), 10);
     consultation.close();
 
     // A v4 database written by the previous consultation slice is raised, not rebuilt.
@@ -390,7 +390,7 @@ test('user_version only moves forward across the collecte and consultation store
     previous.db.exec('PRAGMA user_version = 4');
     previous.close();
     consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 9);
+    assert.equal(read(consultation), 10);
     consultation.close();
 
     const inspection = new CollecteStore(db);

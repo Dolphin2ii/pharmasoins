@@ -584,3 +584,25 @@ test('a public replacement request is accepted after approval and can be publish
     assert.equal(store.getConnector('connector-first').revoked_at !== null, true);
   });
 });
+
+test('an operator identity correction keeps active/verified flags and is explicit', () => {
+  const { dir, store } = tempStore();
+  try {
+    const base = { address: '1 rue Test', city: 'Montréal', postalCode: 'H0H 0H0', phone: '5145550100' };
+    store.upsertPharmacy({
+      ...base, id: 'pharmacie-affichage', name: 'Ancien nom', active: true, verifiedAt: '2026-11-17T00:00:00.000Z',
+    });
+    const updated = store.operatorUpdateIdentity({
+      id: 'pharmacie-affichage', name: 'Pharmacie AI PharmAgent', address: 'Montréal, QC',
+      city: 'Montréal', postalCode: 'H0H 0H0', phone: '5145550142',
+    });
+    assert.equal(updated.name, 'Pharmacie AI PharmAgent');
+    assert.equal(updated.address, 'Montréal, QC');
+    assert.equal(updated.active, true);
+    assert.equal(updated.verifiedAt, '2026-11-17T00:00:00.000Z');
+    assert.throws(() => store.operatorUpdateIdentity({ id: 'absent', name: 'x' }), /pharmacy-not-found/);
+  } finally {
+    store.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -366,7 +366,7 @@ test('patient dossiers are explicit tenant-local associations, never an identity
   try {
     const first = createConsultation(f, { privateAnswers: PRIVATE }).consultation;
     const second = createConsultation(f, {
-      privateAnswers: { ...PRIVATE, fullName: 'PATIENT  Fictif Un ' },
+      privateAnswers: { ...PRIVATE, fullName: 'PATIENT  Fictif Un ', ramq: 'EFGH12345678' },
     }).consultation;
     const third = createConsultation(f, {
       privateAnswers: { fullName: 'Patient Fictif Deux', dateOfBirth: '1980-02-02' },
@@ -436,6 +436,15 @@ test('patient dossiers are explicit tenant-local associations, never an identity
     assert.equal(f.service.staffPatientDossier({
       pharmacyId: BETA, patientId: firstPatientId,
     }).code, 'patient-not-found');
+    // The one automatic association: the same valid RAMQ inside the same pharmacy. A mistyped or shared
+    // number can be split back to its own dossier, and no other case is changed.
+    const sameRamq = createConsultation(f, { privateAnswers: { ...PRIVATE } }).consultation;
+    assert.equal(f.store.getConsultation(sameRamq.id).patientId, firstPatientId);
+    const split = f.service.staffSplitPatient({ pharmacyId: PHARMACY, consultationId: sameRamq.id });
+    assert.equal(split.ok, true, JSON.stringify(split));
+    assert.equal(split.split, true);
+    assert.notEqual(f.store.getConsultation(sameRamq.id).patientId, firstPatientId);
+
     assert.equal(f.service.staffPatientDossier({
       pharmacyId: PHARMACY, patientId: 'ramq:ABCD12345678',
     }).code, 'patient-not-found');

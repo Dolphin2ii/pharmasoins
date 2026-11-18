@@ -27,7 +27,7 @@ function required(name) {
 }
 
 if (!command) {
-  console.error('usage: relay/cli.mjs <add-pharmacy|verify|deactivate|enroll|approve-key|revoke-connector|set-staff-origin|list|events|registration-list|registration-review|registration-approve|registration-deny> --config <file>');
+  console.error('usage: relay/cli.mjs <add-pharmacy|verify|deactivate|enroll|approve-key|revoke-connector|set-staff-origin|rename-pharmacy|list|events|registration-list|registration-review|registration-approve|registration-deny> --config <file>');
   process.exit(2);
 }
 
@@ -221,6 +221,23 @@ try {
       meta: { origin: result.pharmacy.staffOrigin },
     });
     console.log(JSON.stringify({ ok: true, pharmacy: result.pharmacy }, null, 2));
+  } else if (command === 'rename-pharmacy') {
+    // Operator-owned identity correction for the hosted deployment. It keeps active/verified flags and
+    // is audited; a future key replacement still requires fresh independent evidence.
+    if (flag('confirm') !== true) throw new Error('--confirm is required');
+    const id = required('pharmacy');
+    const before = store.getPharmacy(id);
+    if (!before) throw new Error('pharmacy-not-found');
+    const updated = store.operatorUpdateIdentity({
+      id,
+      name: option('name', before.name),
+      address: option('address', before.address),
+      city: option('city', before.city),
+      postalCode: option('postal', before.postalCode),
+      phone: option('phone', before.phone),
+    });
+    store.addEvent({ id: randomUUID(), kind: 'pharmacy-identity-corrected', pharmacyId: id, meta: { name: updated.name } });
+    console.log(JSON.stringify({ ok: true, pharmacy: updated }, null, 2));
   } else if (command === 'revoke-connector') {
     const id = required('connector');
     const revoked = store.revokeConnector(id);

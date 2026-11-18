@@ -182,6 +182,14 @@ export class IntakeStore {
     return Number(changed.changes) === 1;
   }
 
+  // A patient may switch the display language while the form is open. It is a presentation preference of
+  // this case only: answers, revision and the operation ledger are untouched.
+  setCaseLocale({ caseId, locale, at }) {
+    return Number(this.db.prepare(`
+      UPDATE intake_cases SET locale = ?, updated_at = ? WHERE id = ? AND status = 'active'
+    `).run(locale, at, caseId).changes) === 1;
+  }
+
   setCaseStatus({ caseId, status, at }) {
     if (!CASE_STATUSES.includes(status)) throw new Error('case-status-invalid');
     return Number(this.db.prepare('UPDATE intake_cases SET status = ?, updated_at = ? WHERE id = ? AND status = \'active\'')

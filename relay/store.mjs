@@ -123,6 +123,20 @@ CREATE UNIQUE INDEX IF NOT EXISTS relay_registrations_pending_phone
   ON relay_registrations(phone) WHERE status = 'pending';
 CREATE UNIQUE INDEX IF NOT EXISTS relay_registrations_facility_pending
   ON relay_registrations(facility_id) WHERE facility_id != '' AND status = 'pending';
+
+-- Optional voice phone control. A 6-digit code is stored only as a salted hash with a short expiry and
+-- an attempt counter; no plaintext code and no call content are retained.
+CREATE TABLE IF NOT EXISTS relay_voice_challenges (
+  id TEXT PRIMARY KEY,
+  phone TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used_at TEXT
+);
+CREATE INDEX IF NOT EXISTS relay_voice_challenges_phone ON relay_voice_challenges(phone, created_at);
 `;
 
 function iso(value = new Date()) {
@@ -160,6 +174,16 @@ export class RelayStore {
     this.depth = 0;
     const version = Number(this.db.prepare('PRAGMA user_version').get().user_version);
     if (version < RELAY_SCHEMA_VERSION) this.db.exec(`PRAGMA user_version = ${RELAY_SCHEMA_VERSION}`);
+    // Additive phone-control/geolocation columns. Older rows read as unverified/no-location.
+    const registrationColumns = this.db.prepare('PRAGMA table_info(relay_registrations)').all();
+    const addRegistrationColumn = (column, definition) => {
+      if (!registrationColumns.some((entry) => entry.name === column)) {
+        this.db.exec(`ALTER TABLE relay_registrations ADD COLUMN ${column} ${definition}`);
+      }
+    };
+    addRegistrationColumn('phone_control', "TEXT NOT NULL DEFAULT 'unverified'");
+    addRegistrationColumn('phone_verified_at', 'TEXT');
+    addRegistrationColumn('geo_json', 'TEXT');
   }
 
   tx(fn) {
@@ -665,12 +689,60 @@ export class RelayStore {
     return Number(this.db.prepare('DELETE FROM relay_requests WHERE expires_at <= ?').run(at).changes);
   }
 
-  // ---- pharmacy registration ----
-  createRegistration({ reference, claim, at = iso() }) {
+  // ---- voice phone control ----
+  createVoiceChallenge({ id, phone, codeHash, salt, createdAt, expiresAt }) {
     this.db.prepare(`
-      INSERT INTO relay_registrations (reference, status, phone, facility_id, pharmacy_id, claim_json, submitted_at, updated_at)
-      VALUES (?, 'pending', ?, ?, '', ?, ?, ?)
-    `).run(reference, claim.phone, claim.facilityId ?? '', JSON.stringify(claim), at, at);
+      INSERT INTO relay_voice_challenges (id, phone, code_hash, salt, created_at, expires_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(id, phone, codeHash, salt, createdAt, expiresAt);
+    return this.getVoiceChallenge(id);
+  }
+
+  getVoiceChallenge(id) {
+    return this.db.prepare('SELECT * FROM relay_voice_challenges WHERE id = ?').get(String(id)) ?? null;
+  }
+
+  incrementVoiceAttempt(id) {
+    return Number(this.db.prepare(`
+      UPDATE relay_voice_challenges SET attempts = attempts + 1 WHERE id = ? AND used_at IS NULL
+    `).run(String(id)).changes) === 1;
+  }
+
+  consumeVoiceChallenge({ id, at = iso() }) {
+    return Number(this.db.prepare(`
+      UPDATE relay_voice_challenges SET used_at = ? WHERE id = ? AND used_at IS NULL
+    `).run(at, id).changes) === 1;
+  }
+
+  purgeVoiceChallenges(at = iso()) {
+    return Number(this.db.prepare('DELETE FROM relay_voice_challenges WHERE expires_at <= ?').run(at).changes);
+  }
+
+  // ---- pharmacy registration ----
+  // Owner-authorized display-name correction for the hosted deployment. This is deliberately not the
+  // connector profile route: the reviewed identity stays under operator control, the pharmacy stays
+  // active/verified, and the change is audited. A later key replacement still needs fresh evidence
+  // because the stored review no longer matches the displayed name/address.
+  operatorUpdateIdentity({ id, name, address, city, postalCode, phone, at = iso() }) {
+    const pharmacy = this.getPharmacy(id);
+    if (!pharmacy) throw new Error('pharmacy-not-found');
+    this.db.prepare(`UPDATE relay_pharmacies SET name = ?, address = ?, city = ?, postal_code = ?, phone = ?,
+      updated_at = ? WHERE id = ?`)
+      .run(name, address, city, postalCode, phone, at, id);
+    return this.getPharmacy(id);
+  }
+  createRegistration({
+    reference, claim, phoneControl = 'unverified', phoneVerifiedAt = null, geo = null, at = iso(),
+  }) {
+    this.db.prepare(`
+      INSERT INTO relay_registrations
+        (reference, status, phone, facility_id, pharmacy_id, claim_json, submitted_at, updated_at,
+         phone_control, phone_verified_at, geo_json)
+      VALUES (?, 'pending', ?, ?, '', ?, ?, ?, ?, ?, ?)
+    `).run(
+      reference, claim.phone, claim.facilityId ?? '', JSON.stringify(claim), at, at,
+      phoneControl, phoneVerifiedAt, geo ? JSON.stringify(geo) : null,
+    );
     return this.getRegistration(reference);
   }
 
@@ -772,6 +844,9 @@ export class RelayStore {
       mismatches: JSON.parse(row.mismatches_json),
       submittedAt: row.submitted_at,
       updatedAt: row.updated_at,
+      phoneControl: row.phone_control ?? 'unverified',
+      phoneVerifiedAt: row.phone_verified_at ?? null,
+      geo: row.geo_json ? JSON.parse(row.geo_json) : null,
     };
   }
 

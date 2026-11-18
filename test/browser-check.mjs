@@ -152,7 +152,7 @@ statusMode = 'ok';
 // Synthetic patient demo reaches a local receipt without storage and resets on reload.
 {
   const { context, page, requests } = await pageAt(390, 900, '/patient-demo.html');
-  await page.getByRole('button', { name: 'Ajouter un récit fictif' }).click();
+  await page.getByRole('button', { name: 'Ajouter un récit d’exemple' }).click();
   await page.fill('#fictional-narrative', 'Scénario entièrement fictif, sans nom ni coordonnée réelle.');
   await page.getByRole('button', { name: 'Continuer', exact: true }).click();
   for (let i = 0; i < 20; i++) {

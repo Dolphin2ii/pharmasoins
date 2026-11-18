@@ -9,6 +9,7 @@
 import { sealRequest, openResponse } from '/relay/v1/envelope.js';
 import { actualKeyId, normalizeKeyId } from '/relay/v1/relay-browser.js';
 import { buildCallbackIcs, googleCalendarUrl } from '/relay/v1/ics.js';
+import { deriveRamq, formatRamq } from '/relay/v1/ramq.js';
 
 const $ = (id) => document.getElementById(id);
 const PUBLIC_OPERATIONS = new Set(['intake.verifyKey', 'intake.create', 'intake.load', 'intake.save', 'intake.submit', 'intake.slots', 'tracking.status']);
@@ -22,7 +23,7 @@ const VERIFY_PREFIX = 'aipharmagent.intake.verify.';
 // wording arrives inside the encrypted definition.
 const STATIC = {
   fr: {
-    keyMismatch: 'La clé publiée ne correspond pas à son empreinte réelle. N’envoyez rien et appelez la pharmacie à son numéro habituel.', keyCodeLabel: 'Empreinte affichée par cette page', keyCompareSummary: 'Afficher l’empreinte pour la comparer', keyVerifyNote: 'Votre demande sera chiffrée avec la clé que cette plateforme publie pour la pharmacie. La plateforme centrale pourrait techniquement la remplacer : ne poursuivez pas si vous préférez appeler la pharmacie.', keyLoading: 'Chargement de la clé…', keyRequired: 'La clé de la pharmacie n’est pas chargée. Réessayez.', keySyntheticLabel: 'Mode synthétique non sécurisé — tests locaux seulement', keySyntheticNote: 'Option réservée aux tests sur boucle locale. Elle n’existe pas en production et n’offre aucune protection contre la plateforme centrale.', keyChangedVerified: 'La clé de cette pharmacie a changé depuis votre dernier passage. Si vous n’êtes pas à l’origine de ce changement, appelez la pharmacie avant d’envoyer des renseignements.',    formExpiry: 'Formulaire valide jusqu’à', languageLocked: 'La langue ne peut pas être changée pendant que ce formulaire est ouvert.',
+    keyMismatch: 'La clé publiée ne correspond pas à son empreinte réelle. N’envoyez rien et appelez la pharmacie à son numéro habituel.', keyCodeLabel: 'Empreinte affichée par cette page', keyCompareSummary: 'Afficher l’empreinte pour la comparer', keyVerifyNote: 'Votre demande sera chiffrée avec la clé que cette plateforme publie pour la pharmacie. La plateforme centrale pourrait techniquement la remplacer : ne poursuivez pas si vous préférez appeler la pharmacie.', keyLoading: 'Chargement de la clé…', keyRequired: 'La clé de la pharmacie n’est pas chargée. Réessayez.', keySyntheticLabel: 'Mode de test local non sécurisé — ne pas utiliser pour de vraies données', keySyntheticNote: 'Option réservée aux tests sur boucle locale. Elle n’existe pas en production et n’offre aucune protection contre la plateforme centrale.', keyChangedVerified: 'La clé de cette pharmacie a changé depuis votre dernier passage. Si vous n’êtes pas à l’origine de ce changement, appelez la pharmacie avant d’envoyer des renseignements.',    formExpiry: 'Formulaire valide jusqu’à', languageLocked: 'La langue ne peut pas être changée pendant que ce formulaire est ouvert.',
     language: 'Langue', title: 'Demander une consultation',
     intro: 'Choisissez votre pharmacie dans la liste, puis remplissez le formulaire. Aucun compte n’est requis.',
     phoneLabel: 'Rechercher une pharmacie', lookup: 'Afficher les pharmacies', lookingUp: 'Chargement…',
@@ -38,7 +39,7 @@ const STATIC = {
     errorGeneric: 'Une erreur est survenue. Réessayez.', busy: 'La pharmacie est momentanément occupée. Réessayez plus tard.',
   },
   en: {
-    keyMismatch: 'The published key does not match its own fingerprint. Send nothing and call the pharmacy at its usual number.', keyCodeLabel: 'Fingerprint shown by this page', keyCompareSummary: 'Show the fingerprint to compare', keyVerifyNote: 'Your request is encrypted with the key this platform publishes for the pharmacy. The central platform could technically replace it; do not continue if you would rather call the pharmacy.', keyLoading: 'Loading the key…', keyRequired: 'The pharmacy key is not loaded. Try again.', keySyntheticLabel: 'Unsafe synthetic mode — local tests only', keySyntheticNote: 'Reserved for loopback tests. It does not exist in production and gives no protection against the central platform.', keyChangedVerified: 'This pharmacy’s key changed since your last visit. If you did not expect that, call the pharmacy before sending information.',    formExpiry: 'Form valid until', languageLocked: 'The language cannot be changed while this form is open.',
+    keyMismatch: 'The published key does not match its own fingerprint. Send nothing and call the pharmacy at its usual number.', keyCodeLabel: 'Fingerprint shown by this page', keyCompareSummary: 'Show the fingerprint to compare', keyVerifyNote: 'Your request is encrypted with the key this platform publishes for the pharmacy. The central platform could technically replace it; do not continue if you would rather call the pharmacy.', keyLoading: 'Loading the key…', keyRequired: 'The pharmacy key is not loaded. Try again.', keySyntheticLabel: 'Unsafe local test mode — do not use with real data', keySyntheticNote: 'Reserved for loopback tests. It does not exist in production and gives no protection against the central platform.', keyChangedVerified: 'This pharmacy’s key changed since your last visit. If you did not expect that, call the pharmacy before sending information.',    formExpiry: 'Form valid until', languageLocked: 'The language cannot be changed while this form is open.',
     language: 'Language', title: 'Ask for a consultation',
     intro: 'Choose your pharmacy from the list, then fill in the form. No account is required.',
     phoneLabel: 'Search for a pharmacy', lookup: 'Show pharmacies', lookingUp: 'Loading…',
@@ -54,7 +55,7 @@ const STATIC = {
     errorGeneric: 'Something went wrong. Try again.', busy: 'The pharmacy is momentarily busy. Try again later.',
   },
   vi: {
-    keyMismatch: 'Khóa đã công bố không khớp với dấu vân tay thực của nó. Không gửi gì và hãy gọi nhà thuốc theo số thường dùng.', keyCodeLabel: 'Dấu vân tay hiển thị trên trang này', keyCompareSummary: 'Hiện dấu vân tay để so sánh', keyVerifyNote: 'Yêu cầu của bạn được mã hóa bằng khóa mà nền tảng này công bố cho nhà thuốc. Nền tảng trung tâm có thể thay thế khóa đó về mặt kỹ thuật; đừng tiếp tục nếu bạn muốn gọi nhà thuốc.', keyLoading: 'Đang tải khóa…', keyRequired: 'Chưa tải được khóa của nhà thuốc. Hãy thử lại.', keySyntheticLabel: 'Chế độ tổng hợp không an toàn — chỉ kiểm thử cục bộ', keySyntheticNote: 'Chỉ dành cho kiểm thử loopback. Không tồn tại trong sản xuất và không bảo vệ trước nền tảng trung tâm.', keyChangedVerified: 'Khóa của nhà thuốc này đã thay đổi kể từ lần trước. Nếu bạn không biết về thay đổi này, hãy gọi nhà thuốc trước khi gửi thông tin.',    formExpiry: 'Biểu mẫu có hiệu lực đến', languageLocked: 'Không thể đổi ngôn ngữ khi biểu mẫu đang mở.',
+    keyMismatch: 'Khóa đã công bố không khớp với dấu vân tay thực của nó. Không gửi gì và hãy gọi nhà thuốc theo số thường dùng.', keyCodeLabel: 'Dấu vân tay hiển thị trên trang này', keyCompareSummary: 'Hiện dấu vân tay để so sánh', keyVerifyNote: 'Yêu cầu của bạn được mã hóa bằng khóa mà nền tảng này công bố cho nhà thuốc. Nền tảng trung tâm có thể thay thế khóa đó về mặt kỹ thuật; đừng tiếp tục nếu bạn muốn gọi nhà thuốc.', keyLoading: 'Đang tải khóa…', keyRequired: 'Chưa tải được khóa của nhà thuốc. Hãy thử lại.', keySyntheticLabel: 'Chế độ kiểm thử cục bộ không an toàn — không dùng dữ liệu thật', keySyntheticNote: 'Chỉ dành cho kiểm thử loopback. Không tồn tại trong sản xuất và không bảo vệ trước nền tảng trung tâm.', keyChangedVerified: 'Khóa của nhà thuốc này đã thay đổi kể từ lần trước. Nếu bạn không biết về thay đổi này, hãy gọi nhà thuốc trước khi gửi thông tin.',    formExpiry: 'Biểu mẫu có hiệu lực đến', languageLocked: 'Không thể đổi ngôn ngữ khi biểu mẫu đang mở.',
     language: 'Ngôn ngữ', title: 'Yêu cầu tư vấn', intro: 'Tìm nhà thuốc theo số điện thoại, sau đó điền biểu mẫu. Không cần tài khoản.',
     phoneLabel: 'Số điện thoại nhà thuốc', lookup: 'Tìm nhà thuốc', lookingUp: 'Đang tìm…',
     noMatch: 'Không có nhà thuốc tham gia nào khớp số này. Kiểm tra số hoặc gọi nhà thuốc.',
@@ -68,7 +69,7 @@ const STATIC = {
     errorGeneric: 'Đã xảy ra lỗi. Thử lại.', busy: 'Nhà thuốc đang bận. Thử lại sau.',
   },
   es: {
-    keyMismatch: 'La clave publicada no coincide con su propia huella. No envíe nada y llame a la farmacia a su número habitual.', keyCodeLabel: 'Huella mostrada por esta página', keyCompareSummary: 'Mostrar la huella para compararla', keyVerifyNote: 'Su solicitud se cifra con la clave que esta plataforma publica para la farmacia. La plataforma central podría sustituirla técnicamente; no continúe si prefiere llamar a la farmacia.', keyLoading: 'Cargando la clave…', keyRequired: 'La clave de la farmacia no está cargada. Inténtelo de nuevo.', keySyntheticLabel: 'Modo sintético no seguro — solo pruebas locales', keySyntheticNote: 'Reservado para pruebas en bucle local. No existe en producción y no protege frente a la plataforma central.', keyChangedVerified: 'La clave de esta farmacia cambió desde su última visita. Si no esperaba ese cambio, llame a la farmacia antes de enviar información.',    formExpiry: 'Formulario válido hasta', languageLocked: 'No se puede cambiar el idioma con el formulario abierto.',
+    keyMismatch: 'La clave publicada no coincide con su propia huella. No envíe nada y llame a la farmacia a su número habitual.', keyCodeLabel: 'Huella mostrada por esta página', keyCompareSummary: 'Mostrar la huella para compararla', keyVerifyNote: 'Su solicitud se cifra con la clave que esta plataforma publica para la farmacia. La plataforma central podría sustituirla técnicamente; no continúe si prefiere llamar a la farmacia.', keyLoading: 'Cargando la clave…', keyRequired: 'La clave de la farmacia no está cargada. Inténtelo de nuevo.', keySyntheticLabel: 'Modo de prueba local no seguro — no usar datos reales', keySyntheticNote: 'Reservado para pruebas en bucle local. No existe en producción y no protege frente a la plataforma central.', keyChangedVerified: 'La clave de esta farmacia cambió desde su última visita. Si no esperaba ese cambio, llame a la farmacia antes de enviar información.',    formExpiry: 'Formulario válido hasta', languageLocked: 'No se puede cambiar el idioma con el formulario abierto.',
     language: 'Idioma', title: 'Solicitar una consulta', intro: 'Encuentre su farmacia por teléfono y complete el formulario. No se requiere cuenta.',
     phoneLabel: 'Teléfono de la farmacia', lookup: 'Buscar la farmacia', lookingUp: 'Buscando…',
     noMatch: 'Ninguna farmacia participante coincide. Verifique el número o llame a su farmacia.',
@@ -82,7 +83,7 @@ const STATIC = {
     errorGeneric: 'Se produjo un error. Inténtelo de nuevo.', busy: 'La farmacia está ocupada. Inténtelo más tarde.',
   },
   el: {
-    keyMismatch: 'Το δημοσιευμένο κλειδί δεν ταιριάζει με το πραγματικό του αποτύπωμα. Μην στείλετε τίποτα και καλέστε το φαρμακείο στον συνήθη αριθμό.', keyCodeLabel: 'Αποτύπωμα που εμφανίζει αυτή η σελίδα', keyCompareSummary: 'Εμφάνιση αποτυπώματος για σύγκριση', keyVerifyNote: 'Το αίτημά σας κρυπτογραφείται με το κλειδί που δημοσιεύει αυτή η πλατφόρμα για το φαρμακείο. Η κεντρική πλατφόρμα θα μπορούσε τεχνικά να το αντικαταστήσει· μην συνεχίσετε αν προτιμάτε να καλέσετε το φαρμακείο.', keyLoading: 'Φόρτωση κλειδιού…', keyRequired: 'Το κλειδί του φαρμακείου δεν φορτώθηκε. Δοκιμάστε ξανά.', keySyntheticLabel: 'Μη ασφαλής συνθετική λειτουργία — μόνο τοπικές δοκιμές', keySyntheticNote: 'Μόνο για δοκιμές loopback. Δεν υπάρχει σε παραγωγή και δεν προστατεύει από την κεντρική πλατφόρμα.', keyChangedVerified: 'Το κλειδί αυτού του φαρμακείου άλλαξε από την τελευταία σας επίσκεψη. Αν δεν περιμένατε αυτή την αλλαγή, καλέστε το φαρμακείο πριν στείλετε πληροφορίες.',    formExpiry: 'Η φόρμα ισχύει έως', languageLocked: 'Η γλώσσα δεν αλλάζει όσο η φόρμα είναι ανοιχτή.',
+    keyMismatch: 'Το δημοσιευμένο κλειδί δεν ταιριάζει με το πραγματικό του αποτύπωμα. Μην στείλετε τίποτα και καλέστε το φαρμακείο στον συνήθη αριθμό.', keyCodeLabel: 'Αποτύπωμα που εμφανίζει αυτή η σελίδα', keyCompareSummary: 'Εμφάνιση αποτυπώματος για σύγκριση', keyVerifyNote: 'Το αίτημά σας κρυπτογραφείται με το κλειδί που δημοσιεύει αυτή η πλατφόρμα για το φαρμακείο. Η κεντρική πλατφόρμα θα μπορούσε τεχνικά να το αντικαταστήσει· μην συνεχίσετε αν προτιμάτε να καλέσετε το φαρμακείο.', keyLoading: 'Φόρτωση κλειδιού…', keyRequired: 'Το κλειδί του φαρμακείου δεν φορτώθηκε. Δοκιμάστε ξανά.', keySyntheticLabel: 'Μη ασφαλής τοπική λειτουργία δοκιμής — όχι πραγματικά δεδομένα', keySyntheticNote: 'Μόνο για δοκιμές loopback. Δεν υπάρχει σε παραγωγή και δεν προστατεύει από την κεντρική πλατφόρμα.', keyChangedVerified: 'Το κλειδί αυτού του φαρμακείου άλλαξε από την τελευταία σας επίσκεψη. Αν δεν περιμένατε αυτή την αλλαγή, καλέστε το φαρμακείο πριν στείλετε πληροφορίες.',    formExpiry: 'Η φόρμα ισχύει έως', languageLocked: 'Η γλώσσα δεν αλλάζει όσο η φόρμα είναι ανοιχτή.',
     language: 'Γλώσσα', title: 'Αίτημα συμβουλευτικής', intro: 'Βρείτε το φαρμακείο με το τηλέφωνο και συμπληρώστε τη φόρμα. Δεν απαιτείται λογαριασμός.',
     phoneLabel: 'Τηλέφωνο φαρμακείου', lookup: 'Εύρεση φαρμακείου', lookingUp: 'Αναζήτηση…',
     noMatch: 'Κανένα φαρμακείο δεν αντιστοιχεί. Ελέγξτε τον αριθμό ή καλέστε το φαρμακείο.',
@@ -96,7 +97,7 @@ const STATIC = {
     errorGeneric: 'Παρουσιάστηκε σφάλμα. Δοκιμάστε ξανά.', busy: 'Το φαρμακείο είναι προσωρινά απασχολημένο. Δοκιμάστε αργότερα.',
   },
   it: {
-    keyMismatch: 'La chiave pubblicata non corrisponde alla sua impronta reale. Non inviare nulla e chiama la farmacia al suo numero abituale.', keyCodeLabel: 'Impronta mostrata da questa pagina', keyCompareSummary: 'Mostra l’impronta per confrontarla', keyVerifyNote: 'La tua richiesta è cifrata con la chiave che questa piattaforma pubblica per la farmacia. La piattaforma centrale potrebbe tecnicamente sostituirla; non continuare se preferisci chiamare la farmacia.', keyLoading: 'Caricamento della chiave…', keyRequired: 'La chiave della farmacia non è caricata. Riprova.', keySyntheticLabel: 'Modalità sintetica non sicura — solo test locali', keySyntheticNote: 'Riservata ai test in loopback. Non esiste in produzione e non protegge dalla piattaforma centrale.', keyChangedVerified: 'La chiave di questa farmacia è cambiata dalla tua ultima visita. Se non te lo aspettavi, chiama la farmacia prima di inviare informazioni.',    formExpiry: 'Modulo valido fino al', languageLocked: 'La lingua non può essere cambiata con il modulo aperto.',
+    keyMismatch: 'La chiave pubblicata non corrisponde alla sua impronta reale. Non inviare nulla e chiama la farmacia al suo numero abituale.', keyCodeLabel: 'Impronta mostrata da questa pagina', keyCompareSummary: 'Mostra l’impronta per confrontarla', keyVerifyNote: 'La tua richiesta è cifrata con la chiave che questa piattaforma pubblica per la farmacia. La piattaforma centrale potrebbe tecnicamente sostituirla; non continuare se preferisci chiamare la farmacia.', keyLoading: 'Caricamento della chiave…', keyRequired: 'La chiave della farmacia non è caricata. Riprova.', keySyntheticLabel: 'Modalità di test locale non sicura — non usare dati reali', keySyntheticNote: 'Riservata ai test in loopback. Non esiste in produzione e non protegge dalla piattaforma centrale.', keyChangedVerified: 'La chiave di questa farmacia è cambiata dalla tua ultima visita. Se non te lo aspettavi, chiama la farmacia prima di inviare informazioni.',    formExpiry: 'Modulo valido fino al', languageLocked: 'La lingua non può essere cambiata con il modulo aperto.',
     language: 'Lingua', title: 'Richiedi una consulenza', intro: 'Trova la farmacia con il numero di telefono, poi compila il modulo. Nessun account richiesto.',
     phoneLabel: 'Telefono della farmacia', lookup: 'Trova la farmacia', lookingUp: 'Ricerca…',
     noMatch: 'Nessuna farmacia partecipante corrisponde. Controlla il numero o chiama la farmacia.',
@@ -110,7 +111,7 @@ const STATIC = {
     errorGeneric: 'Si è verificato un errore. Riprova.', busy: 'La farmacia è momentaneamente occupata. Riprova più tardi.',
   },
   'zh-Hans': {
-    keyMismatch: '已发布的密钥与其真实指纹不符。请勿发送任何内容，并拨打药房常用电话。', keyCodeLabel: '本页显示的指纹', keyCompareSummary: '显示指纹以便核对', keyVerifyNote: '您的请求将使用本平台为该药房公布的密钥加密。中央平台在技术上可能替换该密钥；如果您更愿意致电药房，请不要继续。', keyLoading: '正在加载密钥…', keyRequired: '药房密钥未加载。请重试。', keySyntheticLabel: '不安全的合成模式 — 仅供本地测试', keySyntheticNote: '仅用于回环测试。生产环境不存在，且不能防护中央平台。', keyChangedVerified: '自您上次访问以来，该药房的密钥已更改。如果您没有预期此更改，请在发送信息前致电药房。',    formExpiry: '表格有效期至', languageLocked: '表格打开时无法更改语言。',
+    keyMismatch: '已发布的密钥与其真实指纹不符。请勿发送任何内容，并拨打药房常用电话。', keyCodeLabel: '本页显示的指纹', keyCompareSummary: '显示指纹以便核对', keyVerifyNote: '您的请求将使用本平台为该药房公布的密钥加密。中央平台在技术上可能替换该密钥；如果您更愿意致电药房，请不要继续。', keyLoading: '正在加载密钥…', keyRequired: '药房密钥未加载。请重试。', keySyntheticLabel: '不安全的本地测试模式 — 请勿用于真实数据', keySyntheticNote: '仅用于回环测试。生产环境不存在，且不能防护中央平台。', keyChangedVerified: '自您上次访问以来，该药房的密钥已更改。如果您没有预期此更改，请在发送信息前致电药房。',    formExpiry: '表格有效期至', languageLocked: '表格打开时无法更改语言。',
     language: '语言', title: '申请咨询', intro: '通过电话号码找到药房，然后填写表格。无需账户。',
     phoneLabel: '药房电话号码', lookup: '查找药房', lookingUp: '搜索中…',
     noMatch: '没有参与药房符合此号码。请核对或直接致电药房。',
@@ -124,7 +125,7 @@ const STATIC = {
     errorGeneric: '发生错误。请重试。', busy: '药房暂时繁忙。请稍后再试。',
   },
   'zh-Hant': {
-    keyMismatch: '已發佈的金鑰與其真實指紋不符。請勿傳送任何內容，並撥打藥局常用電話。', keyCodeLabel: '本頁顯示的指紋', keyCompareSummary: '顯示指紋以便核對', keyVerifyNote: '您的請求將使用本平台為該藥局公開的金鑰加密。中央平台在技術上可能替換該金鑰；如果您更願意致電藥局，請不要繼續。', keyLoading: '正在載入金鑰…', keyRequired: '藥局金鑰未載入。請重試。', keySyntheticLabel: '不安全的合成模式 — 僅供本地測試', keySyntheticNote: '僅用於回環測試。生產環境不存在，且不能防護中央平台。', keyChangedVerified: '自您上次造訪以來，該藥局的金鑰已變更。如果您沒有預期此變更，請在傳送資訊前致電藥局。',    formExpiry: '表格有效期至', languageLocked: '表格開啟時無法變更語言。',
+    keyMismatch: '已發佈的金鑰與其真實指紋不符。請勿傳送任何內容，並撥打藥局常用電話。', keyCodeLabel: '本頁顯示的指紋', keyCompareSummary: '顯示指紋以便核對', keyVerifyNote: '您的請求將使用本平台為該藥局公開的金鑰加密。中央平台在技術上可能替換該金鑰；如果您更願意致電藥局，請不要繼續。', keyLoading: '正在載入金鑰…', keyRequired: '藥局金鑰未載入。請重試。', keySyntheticLabel: '不安全的本機測試模式 — 請勿用於真實資料', keySyntheticNote: '僅用於回環測試。生產環境不存在，且不能防護中央平台。', keyChangedVerified: '自您上次造訪以來，該藥局的金鑰已變更。如果您沒有預期此變更，請在傳送資訊前致電藥局。',    formExpiry: '表格有效期至', languageLocked: '表格開啟時無法變更語言。',
     language: '語言', title: '申請諮詢', intro: '透過電話號碼找到藥局，然後填寫表格。無需帳戶。',
     phoneLabel: '藥局電話號碼', lookup: '尋找藥局', lookingUp: '搜尋中…',
     noMatch: '沒有參與藥局符合此號碼。請核對或直接致電藥局。',
@@ -408,6 +409,68 @@ const PENDING = {
 };
 for (const [locale, copy] of Object.entries(PENDING)) Object.assign(STATIC[locale], copy);
 
+// Small strings for the prior/pending views and the single-pharmacy confirmation. The language can be
+// changed after the form is open, so every one of these views has to be fully localizable.
+const UX = {
+  fr: {
+    homeLabel: 'Accueil AI PharmAgent',
+    pendingHoldNote: 'Ne fermez pas cette page avant d’avoir vérifié. Aucun nouveau formulaire ne sera créé automatiquement.',
+    pharmacistLink: 'Vous êtes pharmacien ? Inscrire votre pharmacie',
+    ramqAmbiguous: 'Année de naissance ambiguë : choisissez la date.',
+    ramqDerived: 'Date et sexe dérivés de la RAMQ. Vérifiez.',
+  },
+  en: {
+    homeLabel: 'AI PharmAgent home',
+    pendingHoldNote: 'Do not close this page before checking. No new form is created automatically.',
+    pharmacistLink: 'Are you a pharmacist? Register your pharmacy',
+    ramqAmbiguous: 'Ambiguous birth year: choose the date.',
+    ramqDerived: 'Date and sex derived from the RAMQ. Please verify.',
+  },
+  vi: {
+    homeLabel: 'Trang chủ AI PharmAgent',
+    pendingHoldNote: 'Không đóng trang này trước khi kiểm tra. Không có biểu mẫu mới nào được tạo tự động.',
+    pharmacistLink: 'Bạn là dược sĩ? Đăng ký nhà thuốc của bạn',
+    ramqAmbiguous: 'Năm sinh không rõ: hãy chọn ngày.',
+    ramqDerived: 'Ngày sinh và giới tính suy ra từ RAMQ. Vui lòng kiểm tra.',
+  },
+  es: {
+    homeLabel: 'Inicio de AI PharmAgent',
+    pendingHoldNote: 'No cierre esta página antes de verificar. No se crea un formulario nuevo automáticamente.',
+    pharmacistLink: '¿Es farmacéutico? Inscriba su farmacia',
+    ramqAmbiguous: 'Año de nacimiento ambiguo: elija la fecha.',
+    ramqDerived: 'Fecha y sexo derivados del RAMQ. Verifique.',
+  },
+  el: {
+    homeLabel: 'Αρχική AI PharmAgent',
+    pendingHoldNote: 'Μην κλείσετε αυτή τη σελίδα πριν ελέγξετε. Δεν δημιουργείται νέα φόρμα αυτόματα.',
+    pharmacistLink: 'Είστε φαρμακοποιός; Καταχωρίστε το φαρμακείο σας',
+    ramqAmbiguous: 'Αμφίσημο έτος γέννησης: επιλέξτε την ημερομηνία.',
+    ramqDerived: 'Ημερομηνία και φύλο από το RAMQ. Ελέγξτε τα.',
+  },
+  it: {
+    homeLabel: 'Home di AI PharmAgent',
+    pendingHoldNote: 'Non chiudere questa pagina prima di aver verificato. Nessun nuovo modulo viene creato automaticamente.',
+    pharmacistLink: 'Sei un farmacista? Registra la tua farmacia',
+    ramqAmbiguous: 'Anno di nascita ambiguo: scegli la data.',
+    ramqDerived: 'Data e sesso derivati dal RAMQ. Verifica.',
+  },
+  'zh-Hans': {
+    homeLabel: 'AI PharmAgent 首页',
+    pendingHoldNote: '核对前请勿关闭此页面。不会自动创建新表格。',
+    pharmacistLink: '您是药剂师？注册您的药房',
+    ramqAmbiguous: '出生年份不明确：请选择日期。',
+    ramqDerived: '日期和性别来自 RAMQ，请核对。',
+  },
+  'zh-Hant': {
+    homeLabel: 'AI PharmAgent 首頁',
+    pendingHoldNote: '核對前請勿關閉此頁面。不會自動建立新表格。',
+    pharmacistLink: '您是藥師？註冊您的藥局',
+    ramqAmbiguous: '出生年份不明確：請選擇日期。',
+    ramqDerived: '日期和性別來自 RAMQ，請核對。',
+  },
+};
+for (const [locale, copy] of Object.entries(UX)) Object.assign(STATIC[locale], copy);
+
 const state = {
   locale: 'fr',
   copy: STATIC.fr,
@@ -491,8 +554,57 @@ function setLocale(locale, { persist = true } = {}) {
   for (const node of document.querySelectorAll('[data-i18n]')) {
     node.textContent = t(node.dataset.i18n);
   }
+  // The search placeholder and the home-link label follow the patient language too: they are visible
+  // before any pharmacy is chosen and must never stay in the previous language.
+  for (const node of document.querySelectorAll('[data-i18n-placeholder]')) {
+    node.setAttribute('placeholder', t(node.dataset.i18nPlaceholder));
+  }
+  for (const node of document.querySelectorAll('[data-i18n-aria-label]')) {
+    node.setAttribute('aria-label', t(node.dataset.i18nAriaLabel));
+  }
   if (state.definition) renderFormLabels();
   if (state.definition) renderRecipient();
+}
+
+// A language switch while the form is open is a normal patient action. The connector stores the new
+// case language and returns the localized strings; answers, private answers and the current stage stay
+// exactly where they are, and the final submit uses the newest locale.
+async function switchLocale(locale) {
+  if (!LOCALES.includes(locale)) return;
+  if (!state.capability || !state.pharmacy) {
+    setLocale(locale);
+    return;
+  }
+  const pharmacy = state.pharmacy;
+  const capability = state.capability;
+  const generation = state.selectionGeneration;
+  const select = $('lang');
+  select.disabled = true;
+  try {
+    const result = await relayCall(pharmacy, 'intake.load', { capability, locale });
+    if (generation !== state.selectionGeneration || state.capability !== capability) return;
+    if (!result?.ok) throw { code: result?.code || 'locale-failed' };
+    const previousExpiry = state.definition?.expiresAt;
+    state.definition = {
+      ...result.definition,
+      expiresAt: previousExpiry ?? result.definition.expiresAt,
+      pharmacy: state.definition?.pharmacy ?? result.definition.pharmacy,
+    };
+    state.copyOverride = null;
+    state.copy = result.definition.copy;
+    setLocale(locale);
+    buildForm({ preserveStage: true });
+    $('form-title').textContent = t('formTitle');
+    $('form-pharmacy').textContent = `${state.definition.pharmacy.name} · ${formatPhone(state.definition.pharmacy.phone)}`;
+    updateExpiry();
+    showLive('');
+  } catch (error) {
+    if (generation !== state.selectionGeneration) return;
+    select.value = state.locale;
+    showLive(errorCode(error) === 'rate-limited' ? t('busy') : t('offline'));
+  } finally {
+    select.disabled = false;
+  }
 }
 
 function showLive(message) {
@@ -846,7 +958,7 @@ async function loadClientConfig() {
     const body = await response.json().catch(() => null);
     // Only the loopback synthetic test relay reports this; anything else stays fail-closed.
     state.synthetic = Boolean(response.ok && body?.ok && body.synthetic === true);
-    // Operator-supplied fiction label for a demonstration deployment. Text only, before data entry.
+    // Operator-supplied notice shown before data entry (for example a hosted-access note).
     if (typeof body?.demoNotice === 'string' && body.demoNotice) {
       const notice = document.createElement('p');
       notice.className = 'demo-notice';
@@ -1064,8 +1176,7 @@ function fieldNode({ field, value, onInput, idPrefix, required }) {
   return wrap;
 }
 
-const QUESTION_STAGES = [
-  ['reason', 'forSelf', 'alreadyConsulted', 'familyDoctorAware', 'product', 'productRecommendedBy', 'onset', 'course'],
+const QUESTION_STAGES = [  ['reason', 'forSelf', 'alreadyConsulted', 'familyDoctorAware', 'product', 'productRecommendedBy', 'onset', 'course'],
   ['location', 'quality', 'intensity', 'onsetCircumstances', 'aggravating', 'relieving'],
 ];
 const ALL_STAGES = 5;
@@ -1075,9 +1186,60 @@ function stageForQuestion(id) {
   return index === -1 ? 3 : index + 1;
 }
 
+// RAMQ convenience for the patient: format in place and prefill the date of birth and sex only when a
+// single century is plausible for a living patient. An ambiguous 19xx/20xx number asks with two explicit
+// buttons instead of guessing; the patient can always overwrite the derived values.
+function attachIntakeRamqAssist() {
+  const ramq = $('private-ramq');
+  const dob = $('private-dateOfBirth');
+  const sex = $('private-sex');
+  if (!ramq) return;
+  const wrap = typeof ramq.closest === 'function' ? ramq.closest('.field') : null;
+  const hint = document.createElement('p');
+  hint.className = 'hint';
+  const choices = document.createElement('div');
+  choices.className = 'row';
+  wrap?.append(hint, choices);
+  const markDirty = () => {
+    state.dirty = true;
+    if (!state.submitting) state.submissionId = null;
+    scheduleSave();
+  };
+  const fill = (derived, value) => {
+    if (dob) { dob.value = value; state.privateAnswers.dateOfBirth = value; }
+    if (sex) { sex.value = derived.sex; state.privateAnswers.sex = derived.sex; }
+    choices.replaceChildren();
+    hint.textContent = `${derived.formatted} · ${derived.sex} · ${value} — ${t('ramqDerived')}`;
+    markDirty();
+  };
+  const refresh = () => {
+    const derived = deriveRamq(ramq.value);
+    choices.replaceChildren();
+    if (!derived.ok) { hint.textContent = ''; return; }
+    ramq.value = derived.formatted;
+    if (derived.dob) {
+      fill(derived, derived.dob);
+      return;
+    }
+    if (!derived.ambiguous) return;
+    for (const value of derived.centuryCandidates) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'secondary';
+      button.textContent = value;
+      button.addEventListener('click', () => fill(derived, value));
+      choices.append(button);
+    }
+    hint.textContent = `${derived.formatted} · ${derived.sex} — ${t('ramqAmbiguous')}`;
+  };
+  ramq.addEventListener('input', refresh);
+  if (ramq.value) refresh();
+}
+
 function renderFormLabels() {
   if (!state.definition) return;
   renderInto('identity-fields', state.definition.identity, state.privateAnswers, 'private', true);
+  attachIntakeRamqAssist();
   const buckets = [null, [], [], [], []];
   for (const field of state.definition.questions) buckets[stageForQuestion(field.id)]?.push(field);
   for (const [index, fields] of buckets.entries()) {
@@ -1308,10 +1470,11 @@ function renderInto(containerId, fields, target, prefix, isPrivate) {
   }
 }
 
-function buildForm() {
+function buildForm({ preserveStage = false } = {}) {
+  const stage = state.stage;
   state.controls = {};
-  state.stage = 0;
   renderFormLabels();
+  state.stage = preserveStage ? stage : 0;
   renderStage();
 }
 
@@ -1480,6 +1643,7 @@ async function reconcilePending() {
       privateAnswers: pending.privateAnswers,
       submissionId: pending.submissionId,
       consent: true,
+      ...(pending.locale ? { locale: pending.locale } : {}),
       ...(pending.preferredBlockId ? { preferredBlockId: pending.preferredBlockId } : {}),
       ...(pending.consentDetails ? { consentDetails: pending.consentDetails } : {}),
     });
@@ -1695,6 +1859,7 @@ async function submit() {
     capability,
     submissionId: state.submissionId ??= randomId('sub_'),
     revision: state.revision,
+    locale: state.locale,
     publicAnswers: { ...state.answers },
     privateAnswers: { ...state.privateAnswers },
     preferredBlockId: state.preferredBlockId || null,
@@ -1736,6 +1901,7 @@ async function submit() {
       privateAnswers: snapshot.privateAnswers,
       submissionId: snapshot.submissionId,
       consent: true,
+      ...(snapshot.locale ? { locale: snapshot.locale } : {}),
       ...(snapshot.preferredBlockId ? { preferredBlockId: snapshot.preferredBlockId } : {}),
       ...(snapshot.consentDetails ? { consentDetails: snapshot.consentDetails } : {}),
     });
@@ -1891,10 +2057,11 @@ function takeActiveTracking() {
   try { return JSON.parse(sessionGet(state.trackingActiveKey) || 'null'); } catch { return null; }
 }
 
-function takeTrackingFromHash() {
-  if (!location.hash.startsWith('#t=')) return null;
-  const value = decodeURIComponent(location.hash.slice(3));
-  history.replaceState(null, '', `${location.pathname}${location.search}`);
+function parseTrackingFragment(rawValue) {
+  let value = String(rawValue ?? '');
+  if (value.startsWith('#')) value = value.slice(1);
+  if (value.startsWith('t=')) value = value.slice(2);
+  value = decodeURIComponent(value);
   const parts = value.split(':');
   if (parts.length === 2 && parts[0] && parts[1]) {
     // Link from before the key binding existed. It cannot be authenticated, so it is handled
@@ -1907,6 +2074,28 @@ function takeTrackingFromHash() {
   const normalized = normalizeKeyId(keyId);
   if (!/^[a-f0-9]{16,64}$/.test(normalized)) return { pharmacyId, token, legacy: true };
   return { pharmacyId, keyId: normalized, token, legacy: false };
+}
+
+function takeTrackingFromHash() {
+  if (!location.hash.startsWith('#t=')) return null;
+  const parsed = parseTrackingFragment(location.hash);
+  history.replaceState(null, '', `${location.pathname}${location.search}`);
+  return parsed;
+}
+
+function trackingFromHref(href) {
+  const value = String(href ?? '');
+  const index = value.indexOf('#');
+  if (index < 0) return null;
+  const parsed = parseTrackingFragment(value.slice(index));
+  return parsed?.pharmacyId && parsed?.token ? parsed : null;
+}
+
+async function openTrackingFromHash() {
+  const parsed = takeTrackingFromHash();
+  if (!parsed?.pharmacyId || !parsed?.token) return false;
+  await openTracking(parsed);
+  return true;
 }
 
 async function loadPharmacyById(id) {
@@ -2131,12 +2320,9 @@ function init() {
   }
   state.locale = preferredLocale();
   select.addEventListener('change', () => {
-    if (state.capability) {
-      showLive(t('languageLocked'));
-      select.value = state.locale;
-      return;
-    }
-    setLocale(select.value);
+    // Live switching: the form stays open, answers and stage are preserved, and the connector records
+    // the new language so the submitted case and its tracking page use it.
+    void switchLocale(select.value);
   });
   setLocale(state.locale, { persist: false });
   // Safe to run in the background: it only reports the relay's synthetic flag and fiction label, and
@@ -2170,6 +2356,16 @@ function init() {
   $('save').addEventListener('click', () => save({ silent: false }));
   $('submit').addEventListener('click', submit);
   $('copy-link').addEventListener('click', copyTracking);
+  // The receipt's tracking link is an in-page fragment. Without these handlers a click (or a pasted
+  // #t= URL) would only change the address bar and never open the read-only tracking view.
+  $('tracking-link').addEventListener('click', (event) => {
+    const parsed = trackingFromHref(event.currentTarget.getAttribute('href'));
+    if (!parsed) return;
+    event.preventDefault();
+    history.replaceState(null, '', `${location.pathname}${location.search}`);
+    void openTracking(parsed);
+  });
+  window.addEventListener('hashchange', () => { void openTrackingFromHash(); });
   $('new-request').addEventListener('click', () => {
     invalidateSelection();
     state.definition = null;

@@ -26,7 +26,7 @@ export function createConnectorServer(config, {
   intake = null, relayStatus = null, identityInfo = null, profile = null, analytics = null,
   store: injected = null,
 } = {}) {
-  const store = injected ?? new ConsultationStore(config.databaseFile);
+  const store = injected ?? new ConsultationStore(config.databaseFile, { dbEncryptionKey: config.dbEncryptionKey ?? null });
   // A real pharmacy tenant row is additive and stays `connected = 0`: the public intake path binds the
   // tenant itself, while ordinary account routing to a real pharmacy remains disabled.
   store.ensurePharmacy(config.pharmacyId, config.pharmacyName);
@@ -42,6 +42,7 @@ export function createConnectorServer(config, {
   const staffAuth = createStaffAuth({ store, accounts: staff.accounts, verifyMiss: staff.verifyMiss });
   const service = createConsultationService({
     store, backupKey: config.backupKey, backupDir: config.backupDir,
+    backupSync: config.backupSync ?? null,
     // No provider key is configured by the connector; the static interview sequence is used.
     apiKey: undefined,
     staffRoleResolver: (username, pharmacyId) => {

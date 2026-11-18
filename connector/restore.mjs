@@ -13,20 +13,26 @@ import { loadConnectorConfig } from './config.mjs';
 import { loadRelayCredentials } from './enrollment.mjs';
 
 const REQUIRED_TABLES = ['patient_accounts', 'consultations', 'calendar_blocks', 'pharmacies'];
+const REQUIRED_INTAKE_TABLES = ['intake_cases', 'intake_submissions'];
 
 function stamp() {
   return new Date().toISOString().replace(/[:.]/g, '-');
 }
 
-function verifyDatabase(file, pharmacyId) {
+function verifyDatabase(file, pharmacyId, kind = 'clinical') {
   const db = new DatabaseSync(file);
   try {
     db.exec('PRAGMA busy_timeout = 5000');
     const integrity = db.prepare('PRAGMA integrity_check').get();
     if (String(Object.values(integrity)[0] ?? '') !== 'ok') throw new Error('restore-integrity-failed');
     const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name));
-    for (const table of REQUIRED_TABLES) {
+    for (const table of (kind === 'intake' ? REQUIRED_INTAKE_TABLES : REQUIRED_TABLES)) {
       if (!tables.has(table)) throw new Error('restore-schema-incompatible');
+    }
+    if (kind === 'intake') {
+      const foreign = db.prepare('SELECT COUNT(*) AS count FROM intake_cases WHERE pharmacy_id != ?').get(pharmacyId);
+      if (Number(foreign.count) > 0) throw new Error('restore-tenant-mix');
+      return { integrity: 'ok', tables: tables.size };
     }
     const pharmacy = db.prepare('SELECT id FROM pharmacies WHERE id = ?').get(pharmacyId);
     if (!pharmacy) throw new Error('restore-pharmacy-mismatch');
@@ -39,12 +45,59 @@ function verifyDatabase(file, pharmacyId) {
   }
 }
 
+// Accepted (submitted or updated) rows written after the snapshot was taken. A restore is destructive,
+// so a non-zero count must be acknowledged explicitly instead of silently discarding newer work.
+export function countNewerAcceptedRows(databaseFile, pharmacyId, sinceIso, kind = 'clinical') {
+  if (!sinceIso || !fs.existsSync(databaseFile)) return 0;
+  const db = new DatabaseSync(databaseFile);
+  try {
+    db.exec('PRAGMA busy_timeout = 5000');
+    if (kind === 'intake') {
+      const table = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'intake_cases'").get();
+      if (!table) return 0;
+      return Number(db.prepare('SELECT COUNT(*) AS count FROM intake_cases WHERE pharmacy_id = ? AND updated_at > ?')
+        .get(pharmacyId, sinceIso).count);
+    }
+    const table = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'consultations'").get();
+    if (!table) return 0;
+    return Number(db.prepare(`SELECT COUNT(*) AS count FROM consultations
+      WHERE pharmacy_id = ? AND COALESCE(submitted_at, updated_at) > ?`).get(pharmacyId, sinceIso).count);
+  } catch {
+    return 0;
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Decrypt, integrity-check and tenant-check one snapshot without touching the live database. Both the
+ * clinical and the intake snapshot must pass this before either is restored.
+ */
+export function preflightSnapshot({
+  snapshot, key, pharmacyId, databaseFile, kind = 'clinical',
+}) {
+  if (typeof databaseFile !== 'string' || !path.isAbsolute(databaseFile)) throw new Error('restore-target-invalid');
+  const targetDir = path.dirname(databaseFile);
+  const bytes = decryptSnapshot(key, pharmacyId, snapshot);
+  const temporary = path.join(targetDir, `.restore-check-${process.pid}-${randomBytes(6).toString('hex')}.sqlite`);
+  fs.mkdirSync(targetDir, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(temporary, bytes, { mode: 0o600 });
+  try {
+    const verified = verifyDatabase(temporary, pharmacyId, kind);
+    const newerAccepted = countNewerAcceptedRows(databaseFile, pharmacyId, snapshot.createdAt, kind);
+    return { ok: true, verified, bytes: bytes.length, newerAccepted, kind };
+  } finally {
+    try { fs.unlinkSync(temporary); } catch { /* already gone */ }
+  }
+}
+
 /**
  * Restore the clinical database from one encrypted snapshot.
  * `confirm` must be exactly true; `isRunning` may be supplied to refuse a live restore.
  */
 export function restoreDatabase({
   snapshot, key, pharmacyId, databaseFile, confirm = false, isRunning = () => false, now = () => new Date(),
+  kind = 'clinical',
 }) {
   if (confirm !== true) throw new Error('restore-unconfirmed');
   if (isRunning()) throw new Error('restore-connector-running');
@@ -55,7 +108,7 @@ export function restoreDatabase({
   fs.mkdirSync(targetDir, { recursive: true, mode: 0o700 });
   fs.writeFileSync(temporary, bytes, { mode: 0o600 });
   try {
-    verifyDatabase(temporary, pharmacyId);
+    verifyDatabase(temporary, pharmacyId, kind);
   } catch (error) {
     try { fs.unlinkSync(temporary); } catch { /* already gone */ }
     throw error;

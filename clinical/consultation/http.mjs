@@ -33,6 +33,9 @@ const STATUS_SET = new Set(STATUSES);
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const PRINT_MODULE = fileURLToPath(new URL('./print-document.mjs', import.meta.url));
+// Shared RAMQ helpers (format/derive). Pure and browser-safe, so the staff app and the QR form use the
+// same formatting and the same no-guess century rule.
+const RAMQ_MODULE = fileURLToPath(new URL('../shared/ramq.mjs', import.meta.url));
 
 function clientKey(req) {
   const peer = String(req.socket?.remoteAddress || '');
@@ -681,6 +684,12 @@ export function createConsultationApp({
     pharmacyId: session.pid, consultationId: req.params.id, patientId: body.patientId,
   })));
 
+  // Undo an automatic same-RAMQ association: this case returns to its own dossier. Staff-only, same
+  // tenant, and it never touches another case.
+  router.post('/api/staff/consultations/:id/patient/split', staffWrite((session, req) => service.staffSplitPatient({
+    pharmacyId: session.pid, consultationId: req.params.id,
+  })));
+
   // The clinical role is never taken from the request: it comes from the protected staff mapping,
   // resolved through the same local authority every other route uses.
   router.post('/api/staff/consultations/:id/review', staffWrite((session, req) => service.staffAttestReview({
@@ -983,6 +992,10 @@ ${body}
   router.get('/print-document.js', (_req, res) => {
     res.type('application/javascript').set({ ...HEADERS, 'content-security-policy': CSP })
       .sendFile(PRINT_MODULE);
+  });
+  router.get('/ramq.js', (_req, res) => {
+    res.type('application/javascript').set({ ...HEADERS, 'content-security-policy': CSP })
+      .sendFile(RAMQ_MODULE);
   });
   router.get('/i18n.js', (_req, res) => {
     res.type('application/javascript').set({ ...HEADERS, 'content-security-policy': CSP })

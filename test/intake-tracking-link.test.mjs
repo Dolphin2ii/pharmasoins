@@ -63,9 +63,12 @@ function harness({
   const nodes = new Map();
   let selectedPrior = null;
   const createNode = (id = '') => {
+    const listeners = new Map();
     const node = {
       _id: id, textContent: '', hidden: false, value: '', checked: false, disabled: false, dataset: {},
-      setAttribute() {}, removeAttribute() {}, focus() {}, addEventListener() {},
+      setAttribute() {}, removeAttribute() {}, focus() {},
+      addEventListener(type, handler) { listeners.set(type, handler); },
+      _listeners: listeners, closest: () => null,
       classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
       querySelector: () => null, querySelectorAll: () => [],
       replaceChildren(...items) {
@@ -146,10 +149,14 @@ function harness({
     }
     throw new Error(`unexpected fetch ${target}`);
   };
+  const windowStub = {
+    listeners: new Map(),
+    addEventListener(type, handler) { this.listeners.set(type, handler); },
+  };
   const context = vm.createContext({
     console, URL, URLSearchParams, crypto: globalThis.crypto, btoa, atob, AbortController,
     setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {},
-    document, location, history, fetch,
+    document, location, history, fetch, window: windowStub,
     localStorage: local.api, sessionStorage: sessionApi,
     actualKeyId: async (key) => {
       if (!key?.jwk) throw { code: 'pharmacy-unavailable' };
@@ -180,7 +187,7 @@ function harness({
   });
   vm.runInContext(SCRIPT, context, { filename: 'intake.js' });
   return {
-    context, nodes, local, session, sealed, requests, control,
+    context, nodes, local, session, sealed, requests, control, window: windowStub,
     setPrior: (value) => { selectedPrior = value; },
     hold(operation, promise) { control.holds.set(operation, promise); },
     failOnce(operation) { control.failOnce.add(operation); },
@@ -1008,4 +1015,28 @@ test('a conflicting independent pin blocks a pending replay before any envelope'
   assert.equal(h.sealed.filter((entry) => entry.operation === 'intake.submit').length, before, 'zero new envelopes');
   assert.notEqual(vm.runInContext('state.pendingSubmit', h.context), null, 'the pending record is preserved');
   assert.equal(h.local.map.get(keyPin('a')).includes('independent'), true, 'the pin is not downgraded');
+});
+
+test('the receipt tracking link and a #t= fragment both open the read-only tracking view', async () => {
+  const h = harness({ directory: { a: pharmacy('a') } });
+  h.context.init();
+  assert.equal(typeof h.window.listeners.get('hashchange'), 'function', 'a hashchange handler is wired');
+
+  // A pasted or bookmarked fragment: the click navigation never reloads the page, so the handler must act.
+  h.context.location.hash = `#t=a:${genuine.keyId}:${token}`;
+  h.window.listeners.get('hashchange')();
+  await new Promise((resolve) => setImmediate(resolve));
+  const firstDirectoryCalls = h.requests.filter((entry) => entry.url === '/relay/v1/directory/a').length;
+  assert.ok(firstDirectoryCalls >= 1, 'the fragment opened tracking instead of only changing the address bar');
+
+  // Clicking the receipt link itself works even when the fragment is already the current one.
+  const href = `https://relay.example/intake.html#t=a:${genuine.keyId}:${token}`;
+  let prevented = false;
+  h.nodes.get('tracking-link')._listeners.get('click')({
+    currentTarget: { getAttribute: () => href },
+    preventDefault: () => { prevented = true; },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(prevented, true);
+  assert.ok(h.requests.filter((entry) => entry.url === '/relay/v1/directory/a').length > firstDirectoryCalls);
 });

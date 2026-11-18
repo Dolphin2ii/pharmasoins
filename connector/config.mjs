@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { normalizePhone } from '../clinical/shared/phone.mjs';
+import { validateBackupSync } from './backup-sync.mjs';
 
 export const CONNECTOR_CONFIG_VERSION = 1;
 
@@ -273,6 +274,11 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false } = {}) 
   const sessionKey = readKeyFile(raw.sessionKeyFile, 'session-key');
   if (sessionKey.length < 32) throw new Error('session-key-too-short');
   const backupKey = readKeyFile(raw.backupKeyFile, 'backup-key');
+  // Optional application-level encryption at rest for the sensitive answer/note/document columns. This
+  // is a companion to OS full-disk encryption (BitLocker/LUKS), not a replacement for it.
+  const dbEncryptionKey = raw.dbEncryptionKeyFile === undefined
+    ? null : readKeyFile(raw.dbEncryptionKeyFile, 'db-encryption-key');
+  const backupSync = raw.backupSync === undefined ? null : validateBackupSync(raw.backupSync);
   const staffAccountsFile = requireAbsolute(raw.staffAccountsFile, 'staff-accounts-file');
   if (!fs.existsSync(staffAccountsFile)) throw new Error('staff-accounts-unreadable');
   const databaseFile = path.join(resolvedData, 'consultation.sqlite');
@@ -318,6 +324,8 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false } = {}) 
     host,
     sessionKey,
     backupKey,
+    dbEncryptionKey,
+    backupSync,
     staffAccountsFile,
     profile,
     relay,
@@ -327,7 +335,9 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false } = {}) 
     transports: {
       local: true,
       relay: relay ? 'outbound-long-poll' : 'not-configured',
-      sftp: 'not-configured', ssh: 'not-configured', cloudApi: 'not-configured',
+      sftp: backupSync?.mode === 'sftp' ? 'configured' : 'not-configured',
+      ssh: backupSync?.mode === 'scp' ? 'configured' : 'not-configured',
+      cloudApi: backupSync?.mode === 'rclone' ? 'configured' : 'not-configured',
     },
   };
 }

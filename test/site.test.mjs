@@ -113,7 +113,7 @@ test('public copy keeps clinical limits honest without the retired writer or Rec
   assert.match(documents, /Ce site ne fournit pas de conseil clinique personnalisé/);
   assert.doesNotMatch(patient, /conseil/i);
   assert.match(patient, /AI PharmAgent prépare votre demande; il ne remplace pas le jugement du pharmacien et ne fournit aucun avis clinique personnalisé/);
-  assert.match(patient, /Environnement de présentation AI PharmAgent/);
+  assert.match(patient, /Pharmacie AI PharmAgent/);
   assert.doesNotMatch(patient, /Familiprix|727-8967|view=signin/);
   assert.match(professionnel, /acte permis[\s\S]*remboursement[\s\S]*transmise ou payée sont distincts/);
   for (const html of [patient, documents, professionnel]) {
@@ -181,7 +181,7 @@ test('home offers exactly three audience choices and keeps the status inventory 
   assert.match(patient, /Aucun compte n’est requis/);
   assert.doesNotMatch(patient, /patient-demo\.html|Essayer le parcours fictif/);
   assert.match(patient, /Pharmacies disponibles/);
-  assert.match(patient, /Environnement de présentation AI PharmAgent/);
+  assert.match(patient, /Pharmacie AI PharmAgent/);
   assert.match(patient, /514-555-0142/);
   assert.doesNotMatch(patient, /Familiprix|727-8967/);
   assert.match(patient, /<svg[^>]*class="home-illustration"[^>]*aria-hidden="true"/);
@@ -190,7 +190,7 @@ test('home offers exactly three audience choices and keeps the status inventory 
   assert.doesNotMatch(patient, /<(?:form|input)\b/);
   const demoHtml = await read('patient-demo');
   const demoJs = await fs.readFile(new URL('../site/patient-demo.js', import.meta.url), 'utf8');
-  assert.match(demoHtml, /Démonstration fictive — aucune demande envoyée, aucun rendez-vous réel\./);
+  assert.match(demoHtml, /Exemple de parcours — aucune demande envoyée, aucun rendez-vous réel\./);
   assert.match(demoHtml, /connect-src 'none'/);
   assert.match(demoHtml, /form-action 'none'/);
   assert.doesNotMatch(demoHtml, /<(?:form|input)\b|contenteditable/i);

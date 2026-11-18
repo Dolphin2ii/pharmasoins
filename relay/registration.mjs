@@ -3,10 +3,14 @@
 // evidence from an authoritative source and an independent callback before approval, and directory
 // verification requires an approved request. Synthetic/offline by default: no SMS/voice provider is
 // configured, so phone control is stated as unverified rather than faked.
+import { createHash, randomBytes as nodeRandomBytes, timingSafeEqual } from 'node:crypto';
 import { normalizePhone } from '../clinical/shared/phone.mjs';
 
 const CONTROL = /[\u0000-\u001f\u007f]/;
 const REFERENCE = /^[A-Za-z0-9_-]{8,64}$/;
+const VOICE_CODE = /^\d{6}$/;
+export const VOICE_CODE_TTL_MS = 15 * 60 * 1000;
+export const VOICE_MAX_ATTEMPTS = 3;
 
 export const OWNER_STATUSES = ['verified-current', 'not-found', 'not-checked'];
 export const AUTHORITIES = ['owner', 'delegate'];
@@ -167,6 +171,107 @@ export function isReference(value) {
   return typeof value === 'string' && REFERENCE.test(value);
 }
 
+// ---- voice phone control (optional provider; fail closed when it is not configured) ----
+// No provider means no call: the registration stays a manual claim and `phoneControl` stays
+// `unverified`. A synthetic adapter injection exists only for tests and never ships as a live path.
+
+export function voiceCodeSalt() {
+  return nodeRandomBytes(16).toString('hex');
+}
+
+export function hashVoiceCode(code, salt) {
+  return createHash('sha256').update(`${salt}:${String(code)}`).digest('hex');
+}
+
+export function voiceCodeMatches(code, salt, expected) {
+  if (!VOICE_CODE.test(String(code ?? ''))) return false;
+  const left = Buffer.from(hashVoiceCode(code, salt));
+  const right = Buffer.from(String(expected ?? ''));
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+export function normalizeVoiceCode(value) {
+  const raw = String(value ?? '').replace(/[^0-9]/g, '');
+  return VOICE_CODE.test(raw) ? raw : null;
+}
+
+const spoken = (code) => String(code).split('').join(' ');
+
+// A provider adapter only builds/sends one request. It returns {provider} on an accepted hand-off and
+// throws on any failure, so the caller never reports a call that was not accepted.
+export function createVoiceProvider({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
+  const provider = String(env.AIPHARM_VOICE_PROVIDER ?? '').toLowerCase();
+  if (provider === 'twilio') {
+    const sid = env.TWILIO_ACCOUNT_SID;
+    const token = env.TWILIO_AUTH_TOKEN;
+    const from = env.TWILIO_FROM_NUMBER;
+    if (!sid || !token || !from) return null;
+    return {
+      name: 'twilio',
+      async send({ to, code }) {
+        const body = new URLSearchParams({
+          To: to,
+          From: from,
+          Twiml: `<Response><Say language="fr-CA">Votre code de vérification est ${spoken(code)}. Répétez : ${spoken(code)}.</Say></Response>`,
+        });
+        const response = await fetchImpl(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Calls.json`, {
+          method: 'POST',
+          headers: {
+            authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}`,
+            'content-type': 'application/x-www-form-urlencoded',
+          },
+          body: body.toString(),
+        });
+        if (!response.ok) throw new Error('voice-send-failed');
+        return { provider: 'twilio' };
+      },
+    };
+  }
+  if (provider === 'telnyx') {
+    const key = env.TELNYX_API_KEY;
+    const connectionId = env.TELNYX_CONNECTION_ID;
+    const from = env.TELNYX_FROM_NUMBER;
+    if (!key || !connectionId || !from) return null;
+    return {
+      name: 'telnyx',
+      async send({ to, code }) {
+        const response = await fetchImpl(`https://api.telnyx.com/v2/texml/calls/${encodeURIComponent(connectionId)}`, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+          body: JSON.stringify({
+            To: to,
+            From: from,
+            TeXml: `<Response><Say language="fr-CA">Votre code de vérification est ${spoken(code)}. Répétez : ${spoken(code)}.</Say></Response>`,
+          }),
+        });
+        if (!response.ok) throw new Error('voice-send-failed');
+        return { provider: 'telnyx' };
+      },
+    };
+  }
+  return null;
+}
+
+// Geolocation is an advisory extra signal. It never blocks a registration and is never treated as
+// proof: an owner may legitimately register from home or through a VPN.
+export function validateGeo(input) {
+  if (input === undefined || input === null) return null;
+  if (typeof input !== 'object' || Array.isArray(input)) return null;
+  const lat = Number(input.lat);
+  const lon = Number(input.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+  const accuracy = Number(input.accuracyM);
+  const capturedAt = String(input.capturedAt ?? '');
+  const parsed = Date.parse(capturedAt);
+  if (!Number.isFinite(parsed) || Math.abs(Date.now() - parsed) > 24 * 60 * 60 * 1000) return null;
+  return {
+    lat: Number(lat.toFixed(6)),
+    lon: Number(lon.toFixed(6)),
+    accuracyM: Number.isFinite(accuracy) && accuracy >= 0 && accuracy <= 100_000 ? Math.round(accuracy) : null,
+    capturedAt: new Date(parsed).toISOString(),
+  };
+}
+
 // Approval is refused unless the operator recorded independent evidence with a currently licensed
 // pharmacist owner, the submitted claim agrees with that evidence, the representative matches, and the
 // actual target pharmacy carries the same reviewed establishment identity. Phone control alone is not
@@ -259,6 +364,8 @@ export function sanitizedRegistration(record) {
     decidedAt: record.decidedAt ?? null,
     reason: record.reason ?? null,
     pharmacyId: record.pharmacyId ?? null,
-    phoneControl: record.claim?.phoneControl ?? 'unverified',
+    phoneControl: record.phoneControl ?? record.claim?.phoneControl ?? 'unverified',
+    phoneVerifiedAt: record.phoneVerifiedAt ?? null,
+    geoCaptured: Boolean(record.geo),
   };
 }

@@ -4,6 +4,7 @@
 // fragment, redeemed once, then removed from the address bar; never stored, logged or referred.
 import { CATALOG, LOCALES } from '/consultation/i18n.js';
 import { DEFINITION } from '/consultation/definition.js';
+import { deriveRamq } from '/consultation/ramq.js';
 
 const byId = (id) => document.getElementById(id);
 const text = (id, value) => { const el = byId(id); if (el) el.textContent = value; };
@@ -37,7 +38,7 @@ const CONSULTATION_STAGE_TWO = [
   'location', 'quality', 'intensity', 'onsetCircumstances', 'aggravating', 'relieving', 'associated',
   'labs', 'tried', 'preferences', 'clsc', 'support', 'other',
 ];
-const IDENTITY_IDS = ['fullName', 'dateOfBirth', 'phone', 'ramq'];
+const IDENTITY_IDS = ['fullName', 'dateOfBirth', 'ramq', 'sex', 'phone'];
 
 let lang = 'fr';
 let csrf = '';
@@ -166,6 +167,47 @@ function renderProgress() {
   });
 }
 
+// Format the RAMQ in place and prefill the birth date/sex only when one century is plausible. An
+// ambiguous number offers two explicit dates; nothing is guessed and every derived value stays editable.
+function attachInviteRamqAssist() {
+  const ramq = byId('p-ramq');
+  const dob = byId('p-dateOfBirth');
+  const sex = byId('p-sex');
+  if (!ramq) return;
+  const wrap = ramq.closest?.('.field') ?? null;
+  const hint = document.createElement('span');
+  hint.className = 'muted small';
+  const choices = document.createElement('div');
+  choices.className = 'row';
+  wrap?.append(hint, choices);
+  const fill = (derived, value) => {
+    if (dob) { dob.value = value; privateAnswers.dateOfBirth = value; }
+    if (sex) { sex.value = derived.sex; privateAnswers.sex = derived.sex; }
+    dirty = true;
+    choices.replaceChildren();
+    hint.textContent = `${derived.formatted} · ${value}`;
+  };
+  const refresh = () => {
+    const derived = deriveRamq(ramq.value);
+    choices.replaceChildren();
+    if (!derived.ok) { hint.textContent = ''; return; }
+    ramq.value = derived.formatted;
+    if (derived.dob) { fill(derived, derived.dob); return; }
+    if (!derived.ambiguous) return;
+    for (const value of derived.centuryCandidates) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'secondary';
+      button.textContent = value;
+      button.addEventListener('click', () => fill(derived, value));
+      choices.append(button);
+    }
+    hint.textContent = `${derived.formatted} · ?`;
+  };
+  ramq.addEventListener('input', refresh);
+  if (ramq.value) refresh();
+}
+
 function identityFields() {
   const identity = document.createElement('details');
   identity.className = 'optional-details';
@@ -183,21 +225,38 @@ function identityFields() {
     const label = document.createElement('label');
     label.htmlFor = `p-${id}`;
     label.textContent = `${c().privateLabels[id] ?? id}${isConsultation() && id === 'fullName' ? ' *' : ''}`;
-    const input = document.createElement('input');
+    const input = definition.kind === 'enum' ? document.createElement('select') : document.createElement('input');
     input.id = `p-${id}`;
-    input.type = 'text';
-    input.maxLength = definition.max ?? 120;
-    input.value = privateAnswers[id] ?? '';
-    input.addEventListener('input', () => {
+    if (definition.kind === 'enum') {
+      const empty = document.createElement('option');
+      empty.value = '';
+      empty.textContent = '—';
+      input.append(empty);
+      for (const value of definition.values ?? []) {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = answerLabel(id, value);
+        input.append(option);
+      }
+      input.value = privateAnswers[id] ?? '';
+    } else {
+      input.type = 'text';
+      input.maxLength = definition.max ?? 120;
+      input.value = privateAnswers[id] ?? '';
+    }
+    const capture = () => {
       privateAnswers[id] = input.value || undefined;
       dirty = true;
       if (id === 'fullName') text('identity-required', isConsultation() && !input.value.trim()
         ? consentCopy().identityRequired : '');
-    });
+    };
+    input.addEventListener('input', capture);
+    input.addEventListener('change', capture);
     wrap.append(label, input);
     grid.append(wrap);
   }
   identity.append(grid);
+  attachInviteRamqAssist();
   const required = document.createElement('p');
   required.className = 'status error';
   required.id = 'identity-required';

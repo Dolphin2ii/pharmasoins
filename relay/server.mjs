@@ -9,7 +9,7 @@ import { isIP } from 'node:net';
 import { loadRelayConfig } from './config.mjs';
 import { RelayStore } from './store.mjs';
 import { normalizePhone } from '../clinical/shared/phone.mjs';
-import { validateRegistration } from './registration.mjs';
+import { validateRegistration, createVoiceProvider, hashVoiceCode, normalizeVoiceCode, validateGeo, voiceCodeMatches, voiceCodeSalt, VOICE_CODE_TTL_MS, VOICE_MAX_ATTEMPTS } from './registration.mjs';
 import { canonicalJson, publicJwk, keyIdFor } from '../clinical/shared/envelope.mjs';
 import { CATALOG } from '../clinical/consultation/i18n.mjs';
 import {
@@ -22,6 +22,8 @@ const PUBLIC_DIR = fileURLToPath(new URL('../site/', import.meta.url));
 const ENVELOPE_MODULE = fileURLToPath(new URL('../clinical/shared/envelope.mjs', import.meta.url));
 const ICS_MODULE = fileURLToPath(new URL('../clinical/shared/ics.mjs', import.meta.url));
 const RELAY_BROWSER_MODULE = fileURLToPath(new URL('../clinical/shared/relay-browser.mjs', import.meta.url));
+// Pure RAMQ format/derive helpers, imported by the public intake page. No clinical data, no network.
+const RAMQ_MODULE = fileURLToPath(new URL('../clinical/shared/ramq.mjs', import.meta.url));
 const CONSULTATION_PUBLIC = fileURLToPath(new URL('../clinical/public/consultation/', import.meta.url));
 const STAFF_PAGE = fileURLToPath(new URL('../site/staff.html', import.meta.url));
 const INVITE_PAGE = fileURLToPath(new URL('../site/invite.html', import.meta.url));
@@ -99,9 +101,12 @@ function bearer(req) {
   return match ? { id: match[1], secret: match[2] } : null;
 }
 
-export function createRelayApp({ config, store = new RelayStore(config?.databaseFile), now = () => Date.now(), logger = null } = {}) {
+export function createRelayApp({ config, store = new RelayStore(config?.databaseFile), now = () => Date.now(), logger = null, voiceProvider } = {}) {
   if (!config || !config.databaseFile) throw new Error('relay config required');
   if (!store || typeof store.tx !== 'function') throw new Error('relay store required');
+  // No live provider means no call is placed: the challenge route fails closed instead of pretending to
+  // send a voice code. Tests inject a synthetic adapter explicitly.
+  const voice = voiceProvider === undefined ? createVoiceProvider() : voiceProvider;
   const app = express();
   app.disable('x-powered-by');
   const buckets = new Map();
@@ -177,8 +182,54 @@ export function createRelayApp({ config, store = new RelayStore(config?.database
     });
   });
 
+  // Optional voice phone control for onboarding. With no configured provider this fails closed: no call
+  // is pretended, the claim stays manual and `phoneControl` stays `unverified`.
+  router.post('/registration-voice', express.json({ limit: 2 * 1024, strict: true }), async (req, res) => {
+    if (limited(req, res, 'registration-voice', 5)) return;
+    if (!voice) return json(res, 503, { ok: false, code: 'voice-provider-unconfigured' });
+    const phoneNumber = normalizePhone(String(req.body?.phone ?? ''));
+    if (!phoneNumber) return json(res, 400, { ok: false, code: 'phone-invalid' });
+    const at = now();
+    const code = String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6, '0');
+    const id = `vc_${randomBytes(16).toString('base64url')}`;
+    const createdAt = new Date(at).toISOString();
+    const expiresAt = new Date(at + VOICE_CODE_TTL_MS).toISOString();
+    const salt = voiceCodeSalt();
+    store.createVoiceChallenge({
+      id, phone: phoneNumber, codeHash: hashVoiceCode(code, salt), salt, createdAt, expiresAt,
+    });
+    try {
+      await voice.send({ to: phoneNumber, code });
+    } catch {
+      // The hand-off was refused: report it plainly and never claim the call happened.
+      return json(res, 502, { ok: false, code: 'voice-send-failed' });
+    }
+    store.addEvent({ id: randomUUID(), kind: 'registration-voice-challenged', meta: { provider: voice.name } });
+    // The code itself is never returned, logged or stored in plaintext.
+    json(res, 201, { ok: true, challengeId: id, expiresAt, phoneControl: 'pending' });
+  });
+
+  // A 6-digit code is verified against a salted hash, within 15 minutes and three attempts. The attempt
+  // is counted before the comparison and the challenge is consumed only on success.
+  function verifyVoice({ challengeId, code, phone: claimedPhone, at }) {
+    if (typeof challengeId !== 'string' || !ID.test(challengeId)) return { ok: false, code: 'voice-code-invalid' };
+    return store.tx(() => {
+      const row = store.getVoiceChallenge(challengeId);
+      if (!row || row.used_at || row.phone !== claimedPhone) return { ok: false, code: 'voice-code-invalid' };
+      if (Date.parse(row.expires_at) <= at) return { ok: false, code: 'voice-code-expired' };
+      if (Number(row.attempts) >= VOICE_MAX_ATTEMPTS) return { ok: false, code: 'voice-attempts-exceeded' };
+      store.incrementVoiceAttempt(challengeId);
+      if (!voiceCodeMatches(code, row.salt, row.code_hash)) return { ok: false, code: 'voice-code-invalid' };
+      if (!store.consumeVoiceChallenge({ id: challengeId, at: new Date(at).toISOString() })) {
+        return { ok: false, code: 'voice-code-invalid' };
+      }
+      return { ok: true };
+    });
+  }
+
   // Public pharmacy registration request. It is only a claim: no pharmacy is created, verified,
-  // activated or listed, no phone challenge is sent (no provider is configured) and the response says so.
+  // activated or listed. Phone control is reported as verified only when a configured voice provider
+  // placed the call and the exact code was returned; otherwise it stays explicitly unverified.
   router.post('/registration-requests', express.json({ limit: 8 * 1024, strict: true }), (req, res) => {
     if (limited(req, res, 'registration', 5)) return;
     let claim;
@@ -188,13 +239,26 @@ export function createRelayApp({ config, store = new RelayStore(config?.database
       return json(res, 400, { ok: false, code: error?.message || 'registration-invalid' });
     }
     if (!claim.consent) return json(res, 400, { ok: false, code: 'consent-required' });
+    // Geolocation is advisory only: invalid or absent values are simply not stored.
+    const geo = validateGeo(req.body?.geo);
+    let phoneControl = 'unverified';
+    let phoneVerifiedAt = null;
+    const challengeId = typeof req.body?.voiceChallengeId === 'string' ? req.body.voiceChallengeId : null;
+    const code = normalizeVoiceCode(req.body?.voiceCode);
+    if (challengeId !== null || code !== null) {
+      if (!challengeId || !code) return json(res, 400, { ok: false, code: 'voice-code-invalid' });
+      const verdict = verifyVoice({ challengeId, code, phone: claim.phone, at: now() });
+      if (!verdict.ok) return json(res, 400, { ok: false, code: verdict.code });
+      phoneControl = 'voice-verified';
+      phoneVerifiedAt = new Date(now()).toISOString();
+    }
     if (store.findPendingRegistrationByPhone(claim.phone)) {
       // Do not reveal the existing request's status or details.
       return json(res, 409, { ok: false, code: 'registration-duplicate' });
     }
     const reference = `reg_${randomBytes(18).toString('base64url')}`;
     try {
-      store.createRegistration({ reference, claim });
+      store.createRegistration({ reference, claim, phoneControl, phoneVerifiedAt, geo });
     } catch (error) {
       // The unique open-phone index closes the read-then-insert race.
       if (/UNIQUE/i.test(String(error?.message))) {
@@ -202,12 +266,13 @@ export function createRelayApp({ config, store = new RelayStore(config?.database
       }
       throw error;
     }
-    store.addEvent({ id: randomUUID(), kind: 'registration-requested', meta: { reference } });
+    store.addEvent({ id: randomUUID(), kind: 'registration-requested', meta: { reference, phoneControl } });
     json(res, 201, {
       ok: true,
       reference,
       status: 'pending',
-      phoneControl: 'unverified',
+      phoneControl,
+      geoCaptured: Boolean(geo),
       note: 'manual-review-required',
     });
   });
@@ -510,6 +575,7 @@ export function createRelayApp({ config, store = new RelayStore(config?.database
   app.get('/relay/v1/envelope.js', (_req, res) => page(res, ENVELOPE_MODULE, 'text/javascript'));
   app.get('/relay/v1/ics.js', (_req, res) => page(res, ICS_MODULE, 'text/javascript'));
   app.get('/relay/v1/relay-browser.js', (_req, res) => page(res, RELAY_BROWSER_MODULE, 'text/javascript'));
+  app.get('/relay/v1/ramq.js', (_req, res) => page(res, RAMQ_MODULE, 'text/javascript'));
   app.get('/consultation/assets/consultation.css', (_req, res) => page(res, `${CONSULTATION_PUBLIC}consultation.css`, 'text/css'));
   app.get('/consultation/assets/staff.js', (_req, res) => page(res, `${CONSULTATION_PUBLIC}staff.js`, 'text/javascript'));
   app.get('/consultation/assets/invite.js', (_req, res) => page(res, `${CONSULTATION_PUBLIC}invite.js`, 'text/javascript'));

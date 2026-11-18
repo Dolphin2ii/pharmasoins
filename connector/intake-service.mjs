@@ -27,7 +27,7 @@ const MAX_SLOTS = 48;
 const CONSENT_KEYS = ['collection', 'recordRetention', 'deidentifiedAiHelp'];
 // Identification needed to call the patient back. The public flow requires a name and a callback
 // number; every other field is optional and none is derived from the RAMQ.
-const PUBLIC_PRIVATE_FIELDS = ['fullName', 'dateOfBirth', 'ramq', 'phone', 'phoneAlt', 'allergies', 'pregnant', 'breastfeeding', 'limitations'];
+const PUBLIC_PRIVATE_FIELDS = ['fullName', 'dateOfBirth', 'ramq', 'sex', 'phone', 'phoneAlt', 'allergies', 'pregnant', 'breastfeeding', 'limitations'];
 const PUBLIC_PRIVATE_REQUIRED = ['fullName', 'phone'];
 const MAX_ACTIVE_CASES = 200;
 const sha256 = (value) => createHash('sha256').update(String(value)).digest('hex');
@@ -219,14 +219,21 @@ export function createIntakeService({
     };
   }
 
-  function load({ capability } = {}) {
+  function load({ capability, locale } = {}) {
     const resolved = resolveCapability(capability);
     if (!resolved) return fail('intake-invalid');
     const blocked = openCase(resolved.row);
     if (blocked) return blocked;
+    // An explicit, valid locale updates the case language and returns the localized strings. Any other
+    // value keeps the stored language, so a stale client cannot blank the labels.
+    let row = resolved.row;
+    if (isLocale(locale) && locale !== row.locale) {
+      intakeStore.setCaseLocale({ caseId: row.id, locale, at: stamp() });
+      row = intakeStore.getCase(row.id) ?? row;
+    }
     return {
-      ok: true, ...caseView(resolved.row),
-      definition: { ...definitionFor(resolved.row.locale), caseRef: resolved.row.id.slice(0, 8), expiresAt: resolved.row.expires_at, serverTime: stamp(), pharmacy: {
+      ok: true, ...caseView(row),
+      definition: { ...definitionFor(row.locale), caseRef: row.id.slice(0, 8), expiresAt: row.expires_at, serverTime: stamp(), pharmacy: {
         name: pharmacy.name, address: pharmacy.address ?? '', city: pharmacy.city ?? '',
         phone: pharmacy.phone, timezone: pharmacy.timezone ?? 'America/Toronto',
         weeklyHours: pharmacy.weeklyHours ?? [], closedDays: pharmacy.closedDays ?? [],
@@ -479,6 +486,10 @@ export function createIntakeService({
       // transient case is recorded so a later replay cannot claim it from a different case.
       store.db.prepare("UPDATE consultations SET original_source = 'public-intake', intake_case_id = ? WHERE id = ?")
         .run(caseId, consultationId);
+      // Same-pharmacy dossier linking by exact normalized RAMQ; never across tenants.
+      store.linkRamq({
+        consultationId, pharmacyId: pharmacy.id, privateAnswers: payload.privateAnswers, at,
+      });
       if (payload.consent) {
         store.updateConsultationMeta({
           id: consultationId, pharmacyId: pharmacy.id, consentJson: JSON.stringify(payload.consent), at,
@@ -526,7 +537,7 @@ export function createIntakeService({
 
   function submit({
     capability, revision, publicAnswers, privateAnswers, submissionId, finalComment, consent,
-    preferredBlockId, consentDetails,
+    preferredBlockId, consentDetails, locale,
   } = {}) {
     if (consent !== true) return fail('consent-required');
     if (!isSubmissionId(submissionId)) return fail('invalid-submission');
@@ -578,6 +589,14 @@ export function createIntakeService({
     const proof = resolved ? null : capabilityProof(capability);
     const caseRow = resolved ? resolved.row : proof?.caseRow ?? null;
     const caseId = caseRow?.id ?? null;
+    // The language the patient reviewed in is the language of the committed record. It is metadata only
+    // and is not part of the payload hash, so a replay with the same operation still reconciles.
+    let caseLocale = caseRow?.locale ?? null;
+    if (caseRow && isLocale(locale) && locale !== caseRow.locale) {
+      intakeStore.setCaseLocale({ caseId: caseRow.id, locale, at: stamp() });
+      caseRow.locale = locale;
+      caseLocale = locale;
+    }
 
     // One reconciliation over both stores before any success, receipt or status change.
     const outcome = operationOutcome(submissionId, submissionHash, caseId);
@@ -610,8 +629,7 @@ export function createIntakeService({
           publicAnswers: publicLayer.answers,
           privateAnswers: privateLayer.answers,
           finalComment: comment,
-        },
-        outcome,
+        },        outcome,
         preferredBlockId: preferred,
       });
     }
@@ -624,7 +642,7 @@ export function createIntakeService({
     }
 
     const payload = {
-      locale: resolved.row.locale,
+      locale: caseLocale ?? resolved.row.locale,
       publicAnswers: publicLayer.answers,
       privateAnswers: privateLayer.answers,
       finalComment: comment,

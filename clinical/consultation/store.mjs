@@ -6,11 +6,42 @@
 // consultation channel, consent/clinical payloads, vitals and bounded documents. Version 9 adds the
 // explicit tenant-local patient association (`patient_id`, never derived from a name or RAMQ) and the
 // review digest version, so a new attestation binds vitals, documents and the clinical assessment.
+// Version 10 adds the normalized RAMQ column used only to link a patient's own cases at the same
+// pharmacy; it is a tenant-local association key, not an identity or a clinical fact.
 import fs from 'node:fs';
 import path from 'node:path';
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { normalizeRamq } from '../shared/ramq.mjs';
 
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
+// Application-level encryption at rest for the sensitive answer/note/document/assessment columns.
+// Ciphertext is self-describing, so legacy plaintext rows stay readable and are migrated only by the
+// explicit re-encryption helper. This is a companion layer to OS full-disk encryption, not a substitute.
+const FIELD_PREFIX = 'enc:v1:';
+const FIELD_AAD = Buffer.from('aipharmagent-field-v1', 'utf8');
+
+export function createFieldCodec(key) {
+  if (!Buffer.isBuffer(key) || key.length !== 32) throw new Error('db-encryption-key-must-be-32-bytes');
+  return {
+    encrypt(value) {
+      if (typeof value !== 'string' || value.startsWith(FIELD_PREFIX)) return value;
+      const iv = randomBytes(12);
+      const cipher = createCipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
+      cipher.setAAD(FIELD_AAD);
+      const data = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+      return `${FIELD_PREFIX}${iv.toString('base64')}:${cipher.getAuthTag().toString('base64')}:${data.toString('base64')}`;
+    },
+    decrypt(value) {
+      if (typeof value !== 'string' || !value.startsWith(FIELD_PREFIX)) return value;
+      const [iv, tag, data] = value.slice(FIELD_PREFIX.length).split(':');
+      const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64'), { authTagLength: 16 });
+      decipher.setAAD(FIELD_AAD);
+      decipher.setAuthTag(Buffer.from(tag, 'base64'));
+      return Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8');
+    },
+  };
+}
 // A callback window is 30 minutes. Derived, never stored: `ends_at = starts_at + SLOT_MS`.
 export const SLOT_MS = 30 * 60 * 1000;
 
@@ -387,15 +418,15 @@ const patientSessionRow = (row) => row && {
   revokedAt: row.revoked_at,
 };
 
-const consultationRow = (row) => row && {
+const consultationRow = (row, decode = (value) => value) => row && {
   id: row.id,
   accountId: row.account_id,
   pharmacyId: row.pharmacy_id,
   status: row.status,
   locale: row.locale,
   revision: row.revision,
-  publicAnswers: JSON.parse(row.public_answers),
-  privateAnswers: JSON.parse(row.private_answers),
+  publicAnswers: JSON.parse(decode(row.public_answers)),
+  privateAnswers: JSON.parse(decode(row.private_answers)),
   summary: row.summary ? JSON.parse(row.summary) : null,
   submissionId: row.submission_id,
   submissionHash: row.submission_hash,
@@ -409,26 +440,29 @@ const consultationRow = (row) => row && {
   formVersion: row.form_version ?? 'consultation-v1',
   channel: CHANNELS.includes(row.channel) ? row.channel : 'web',
   consent: safeJson(row.consent_json),
-  clinicalMeta: safeJson(row.clinical_meta_json),
+  clinicalMeta: safeJson(row.clinical_meta_json === null || row.clinical_meta_json === undefined
+    ? row.clinical_meta_json : decode(row.clinical_meta_json)),
   finalComment: row.final_comment ?? '',
   patientId: row.patient_id ?? `p_${row.id}`,
+  ramqNormalized: row.ramq_normalized ?? null,
   assistedBy: row.assisted_by ?? null,
   assistedAt: row.assisted_at ?? null,
   hiddenAt: row.hidden_at ?? null,
-  originalPublicAnswers: row.original_public_answers ? JSON.parse(row.original_public_answers) : null,
-  originalPrivateAnswers: row.original_private_answers ? JSON.parse(row.original_private_answers) : null,
+  originalPublicAnswers: row.original_public_answers ? JSON.parse(decode(row.original_public_answers)) : null,
+  originalPrivateAnswers: row.original_private_answers ? JSON.parse(decode(row.original_private_answers)) : null,
   originalSource: row.original_source ?? null,
   // The private halves use the same null-versus-empty rule as the public halves: a stored '{}' is an
   // empty snapshot, a NULL column is "no snapshot".
-  baselinePublicAnswers: row.baseline_public_answers ? JSON.parse(row.baseline_public_answers) : null,
-  baselinePrivateAnswers: row.baseline_private_answers ? JSON.parse(row.baseline_private_answers) : null,
-  submittedPublicAnswers: row.submitted_public_answers ? JSON.parse(row.submitted_public_answers) : null,
-  submittedPrivateAnswers: row.submitted_private_answers ? JSON.parse(row.submitted_private_answers) : null,
+  baselinePublicAnswers: row.baseline_public_answers ? JSON.parse(decode(row.baseline_public_answers)) : null,
+  baselinePrivateAnswers: row.baseline_private_answers ? JSON.parse(decode(row.baseline_private_answers)) : null,
+  submittedPublicAnswers: row.submitted_public_answers ? JSON.parse(decode(row.submitted_public_answers)) : null,
+  submittedPrivateAnswers: row.submitted_private_answers ? JSON.parse(decode(row.submitted_private_answers)) : null,
   // "Amended" means the current effective answers differ from the patient's own submission. Holding an
-  // original copy is not by itself an amendment.
+  // original copy is not by itself an amendment. Comparison happens on decoded values: two ciphertexts
+  // of equal plaintext use different IVs and must never look different.
   amended: Boolean(row.original_public_answers)
-    && (row.public_answers !== row.original_public_answers
-      || row.private_answers !== row.original_private_answers),
+    && (decode(row.public_answers) !== decode(row.original_public_answers)
+      || decode(row.private_answers) !== decode(row.original_private_answers)),
 };
 
 const FOLLOW_UP_STATUSES = ['pending', 'completed', 'cancelled'];
@@ -473,8 +507,9 @@ const markBusy = (error) => {
 };
 
 export class ConsultationStore {
-  constructor(filename) {
+  constructor(filename, { dbEncryptionKey = null } = {}) {
     if (typeof filename !== 'string' || !filename) throw new Error('Store path required');
+    this.codec = dbEncryptionKey === null || dbEncryptionKey === undefined ? null : createFieldCodec(dbEncryptionKey);
     if (filename !== ':memory:') fs.mkdirSync(path.dirname(filename), { recursive: true, mode: 0o700 });
     this.db = new DatabaseSync(filename);
     this.db.exec('PRAGMA busy_timeout = 5000');
@@ -487,6 +522,15 @@ export class ConsultationStore {
     }
     this.db.exec('PRAGMA foreign_keys = ON');
     this.db.exec(SCHEMA);
+    // Opening an encrypted database without its key would silently fail on every JSON column. Refuse
+    // immediately instead, so no caller can read or overwrite ciphertext as if it were plaintext.
+    if (!this.codec) {
+      const encrypted = this.db.prepare(`
+        SELECT 1 FROM consultations WHERE public_answers LIKE 'enc:v1:%' OR private_answers LIKE 'enc:v1:%'
+        LIMIT 1
+      `).get();
+      if (encrypted) throw new Error('db-encryption-key-required');
+    }
     // Additive columns for databases created by an older version. `PRAGMA user_version` is only
     // raised, never lowered, and an old file keeps working with the same interpretation.
     const columns = (table) => new Set(this.db.prepare(`PRAGMA table_info(${table})`).all().map((row) => row.name));
@@ -531,6 +575,11 @@ export class ConsultationStore {
     // may be unable to fill the QR form, and that must never be relabelled as patient-entered text.
     addColumn('consultations', 'assisted_by', 'TEXT');
     addColumn('consultations', 'assisted_at', 'TEXT');
+    // One normalized RAMQ per case (four letters + eight digits). Used inside one tenant only, to put
+    // a patient's own cases in the same dossier; it is never sent to the assistant, the queue or a
+    // summary and it never crosses a pharmacy boundary.
+    addColumn('consultations', 'ramq_normalized', 'TEXT');
+    this.db.exec('CREATE INDEX IF NOT EXISTS consultations_pharmacy_ramq ON consultations(pharmacy_id, ramq_normalized)');
     addColumn('patient_accounts', 'notify_email_verified_at', 'TEXT');
     this.db.exec('CREATE UNIQUE INDEX IF NOT EXISTS calendar_blocks_follow_up_booking ON calendar_blocks(follow_up_id) WHERE state = \'booked\' AND follow_up_id IS NOT NULL');
     const at = new Date().toISOString();
@@ -539,11 +588,127 @@ export class ConsultationStore {
         .run(pharmacy.id, pharmacy.name, at);
     }
     // Monotonic: only raise the version, never downgrade a database opened by a newer module.
-    if (Number(this.db.prepare('PRAGMA user_version').get().user_version) < SCHEMA_VERSION) {
+    const currentVersion = Number(this.db.prepare('PRAGMA user_version').get().user_version);
+    // One-time, idempotent backfill for databases created before version 10. It runs only while the
+    // recorded version is older, so a later explicit "Dissocier" is never silently undone on restart.
+    if (currentVersion < 10) this.#backfillRamq();
+    if (currentVersion < SCHEMA_VERSION) {
       this.db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     }
     if (filename !== ':memory:') fs.chmodSync(filename, 0o600);
     this.inTransaction = false;
+  }
+
+  // Version 10 backfill: normalize the RAMQ already present in a case's private layer and group cases
+  // of the same pharmacy that share it under one dossier id. It never invents a value, never links
+  // across tenants, and a case without a valid RAMQ keeps its own `p_<id>`.
+  #backfillRamq() {
+    const rows = this.db.prepare(`
+      SELECT id, pharmacy_id, private_answers, patient_id, created_at FROM consultations
+      WHERE pharmacy_id IS NOT NULL AND patient_id IS NOT NULL AND ramq_normalized IS NULL
+      ORDER BY created_at ASC
+    `).all();
+    const canonical = new Map();
+    for (const row of rows) {
+      let answers;
+      try { answers = JSON.parse(this.#decode(row.private_answers)); } catch { answers = null; }
+      const ramq = normalizeRamq(answers?.ramq);
+      if (!ramq) continue;
+      const key = `${row.pharmacy_id}|${ramq}`;
+      const patientId = canonical.get(key) ?? row.patient_id;
+      canonical.set(key, patientId);
+      if (patientId === row.patient_id) {
+        this.db.prepare('UPDATE consultations SET ramq_normalized = ? WHERE id = ?').run(ramq, row.id);
+      } else {
+        this.db.prepare('UPDATE consultations SET ramq_normalized = ?, patient_id = ? WHERE id = ?')
+          .run(ramq, patientId, row.id);
+      }
+    }
+  }
+
+  // Associate a case with the dossier of an earlier case of the SAME pharmacy that carries the same
+  // valid RAMQ. The caller has already stored the private answers; nothing is derived from a name or a
+  // date of birth, and an absent/invalid RAMQ leaves the case's own `p_<id>` dossier untouched.
+  linkRamq({ consultationId, pharmacyId, privateAnswers = {}, at }) {
+    const ramq = normalizeRamq(privateAnswers?.ramq);
+    if (!ramq) return null;
+    const existing = this.db.prepare(`
+      SELECT patient_id FROM consultations
+      WHERE pharmacy_id = ? AND ramq_normalized = ? AND id != ?
+      ORDER BY created_at ASC LIMIT 1
+    `).get(pharmacyId, ramq, consultationId);
+    const patientId = existing?.patient_id ?? null;
+    this.db.prepare(`
+      UPDATE consultations SET ramq_normalized = ?, patient_id = COALESCE(?, patient_id), updated_at = ?
+      WHERE id = ? AND pharmacy_id = ?
+    `).run(ramq, patientId, at, consultationId, pharmacyId);
+    return { ramq, patientId, linked: Boolean(patientId) };
+  }
+
+  // Explicit correction for a shared/typo'd RAMQ: the case gets its own dossier again. The normalized
+  // value is kept (it is what was typed) and the one-time backfill never runs again, so a restart does
+  // not re-link it.
+  splitPatient({ consultationId, pharmacyId, at }) {
+    const changed = this.db.prepare(`
+      UPDATE consultations SET patient_id = 'p_' || id, updated_at = ?
+      WHERE id = ? AND pharmacy_id = ?
+    `).run(at, consultationId, pharmacyId);
+    return Number(changed.changes) === 1;
+  }
+
+  #encode(value) {
+    return this.codec && typeof value === 'string' ? this.codec.encrypt(value) : value;
+  }
+
+  #decode(value) {
+    return this.codec && typeof value === 'string' ? this.codec.decrypt(value) : value;
+  }
+
+  // Inserting a backup row: legacy plaintext is encrypted, and a value that is already ciphertext is
+  // authenticated first. Ciphertext from another key therefore refuses the restore instead of becoming
+  // an unreadable row.
+  #recode(value) {
+    return this.codec && typeof value === 'string' ? this.codec.encrypt(this.codec.decrypt(value)) : value;
+  }
+
+  // Explicit, idempotent migration for a database that still holds legacy plaintext rows. It only
+  // rewrites the listed columns and reports how many rows changed; it never deletes or interprets data.
+  reencryptAtRest({ at = new Date().toISOString() } = {}) {
+    if (!this.codec) throw new Error('db-encryption-key-required');
+    return this.tx(() => {
+      let consultations = 0;
+      const rows = this.db.prepare('SELECT * FROM consultations').all();
+      const update = this.db.prepare(`UPDATE consultations SET
+        public_answers = ?, private_answers = ?, original_public_answers = ?, original_private_answers = ?,
+        baseline_public_answers = ?, baseline_private_answers = ?, submitted_public_answers = ?,
+        submitted_private_answers = ?, clinical_meta_json = ? WHERE id = ?`);
+      for (const row of rows) {
+        const next = [
+          this.#encode(row.public_answers), this.#encode(row.private_answers),
+          this.#encode(row.original_public_answers), this.#encode(row.original_private_answers),
+          this.#encode(row.baseline_public_answers), this.#encode(row.baseline_private_answers),
+          this.#encode(row.submitted_public_answers), this.#encode(row.submitted_private_answers),
+          this.#encode(row.clinical_meta_json),
+        ];
+        const before = [
+          row.public_answers, row.private_answers, row.original_public_answers, row.original_private_answers,
+          row.baseline_public_answers, row.baseline_private_answers, row.submitted_public_answers,
+          row.submitted_private_answers, row.clinical_meta_json,
+        ];
+        if (next.every((value, index) => value === before[index])) continue;
+        update.run(...next, row.id);
+        consultations += 1;
+      }
+      const notes = this.db.prepare('SELECT id, body FROM consultation_notes').all()
+        .filter((row) => !String(row.body).startsWith(FIELD_PREFIX));
+      const updateNote = this.db.prepare('UPDATE consultation_notes SET body = ? WHERE id = ?');
+      for (const row of notes) updateNote.run(this.#encode(row.body), row.id);
+      const documents = this.db.prepare('SELECT id, data_base64 FROM consultation_documents').all()
+        .filter((row) => !String(row.data_base64).startsWith(FIELD_PREFIX));
+      const updateDocument = this.db.prepare('UPDATE consultation_documents SET data_base64 = ? WHERE id = ?');
+      for (const row of documents) updateDocument.run(this.#encode(row.data_base64), row.id);
+      return { consultations, notes: notes.length, documents: documents.length, at };
+    });
   }
 
   close() { this.db.close(); }
@@ -669,7 +834,8 @@ export class ConsultationStore {
        created_at, updated_at, kind, form_version, channel, patient_id)
       VALUES (?, ?, NULL, 'draft', ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       consultation.id, consultation.accountId, consultation.locale,
-      JSON.stringify(consultation.publicAnswers ?? {}), JSON.stringify(consultation.privateAnswers ?? {}),
+      this.#encode(JSON.stringify(consultation.publicAnswers ?? {})),
+      this.#encode(JSON.stringify(consultation.privateAnswers ?? {})),
       consultation.createdAt, consultation.createdAt,
       consultation.kind ?? 'consultation', consultation.formVersion ?? 'consultation-v1',
       CHANNELS.includes(consultation.channel) ? consultation.channel : 'web',
@@ -678,23 +844,23 @@ export class ConsultationStore {
   }
 
   getConsultation(id) {
-    return consultationRow(this.db.prepare('SELECT * FROM consultations WHERE id = ?').get(id));
+    return consultationRow(this.db.prepare('SELECT * FROM consultations WHERE id = ?').get(id), (value) => this.#decode(value));
   }
 
   getConsultationForAccount(accountId, id) {
-    return consultationRow(this.db.prepare('SELECT * FROM consultations WHERE account_id = ? AND id = ?').get(accountId, id));
+    return consultationRow(this.db.prepare('SELECT * FROM consultations WHERE account_id = ? AND id = ?').get(accountId, id), (value) => this.#decode(value));
   }
 
   // The patient list hides a hidden case; the staff queue never does, so hiding is a patient-side
   // visibility preference and not a deletion of the pharmacy record.
   listConsultationsByAccount(accountId) {
     return this.db.prepare('SELECT * FROM consultations WHERE account_id = ? AND hidden_at IS NULL ORDER BY created_at DESC')
-      .all(accountId).map(consultationRow);
+      .all(accountId).map((row) => consultationRow(row, (value) => this.#decode(value)));
   }
 
   listHiddenConsultationsByAccount(accountId) {
     return this.db.prepare('SELECT * FROM consultations WHERE account_id = ? AND hidden_at IS NOT NULL ORDER BY created_at DESC')
-      .all(accountId).map(consultationRow);
+      .all(accountId).map((row) => consultationRow(row, (value) => this.#decode(value)));
   }
 
   hideConsultation(id, accountId, at) {
@@ -737,7 +903,7 @@ export class ConsultationStore {
       private_answers = ?, locale = COALESCE(?, locale), final_comment = COALESCE(?, final_comment), updated_at = ?
       WHERE id = ? AND account_id = ? AND revision = ?
       AND status IN ('draft','interviewing')`).run(
-      JSON.stringify(publicAnswers), JSON.stringify(privateAnswers), locale, finalComment, at, id, accountId, revision,
+      this.#encode(JSON.stringify(publicAnswers)), this.#encode(JSON.stringify(privateAnswers)), locale, finalComment, at, id, accountId, revision,
     ).changes === 1;
   }
 
@@ -760,10 +926,10 @@ export class ConsultationStore {
       original_source = CASE WHEN baseline_public_answers IS NOT NULL
         THEN 'pre-assist-baseline' ELSE 'patient-submission' END
       WHERE id = ? AND account_id = ? AND revision = ? AND status IN ('draft','interviewing')`).run(
-      pharmacyId, JSON.stringify(publicAnswers), JSON.stringify(privateAnswers), JSON.stringify(summary),
-      submissionId, submissionHash, JSON.stringify(transcriptFlags), at, at, finalComment,
-      JSON.stringify(publicAnswers), JSON.stringify(privateAnswers),
-      JSON.stringify(publicAnswers), JSON.stringify(privateAnswers),
+      pharmacyId, this.#encode(JSON.stringify(publicAnswers)), this.#encode(JSON.stringify(privateAnswers)),
+      JSON.stringify(summary), submissionId, submissionHash, JSON.stringify(transcriptFlags), at, at, finalComment,
+      this.#encode(JSON.stringify(publicAnswers)), this.#encode(JSON.stringify(privateAnswers)),
+      this.#encode(JSON.stringify(publicAnswers)), this.#encode(JSON.stringify(privateAnswers)),
       id, accountId, revision,
     ).changes === 1;
   }
@@ -785,8 +951,9 @@ export class ConsultationStore {
       baseline_captured_at = COALESCE(baseline_captured_at, ?),
       assisted_by = ?, assisted_at = ?
       WHERE id = ? AND pharmacy_id = ? AND revision = ? AND status IN ('draft','interviewing')`).run(
-      JSON.stringify(publicAnswers), JSON.stringify(privateAnswers), JSON.stringify(summary), at, at,
-      JSON.stringify(publicAnswers), JSON.stringify(privateAnswers),
+      this.#encode(JSON.stringify(publicAnswers)), this.#encode(JSON.stringify(privateAnswers)),
+      JSON.stringify(summary), at, at,
+      this.#encode(JSON.stringify(publicAnswers)), this.#encode(JSON.stringify(privateAnswers)),
       at, actor, at, id, pharmacyId, revision,
     ).changes === 1;
   }
@@ -808,8 +975,8 @@ export class ConsultationStore {
     return this.db.prepare(`UPDATE consultations SET revision = revision + 1, public_answers = ?,
       private_answers = ?, summary = ?, updated_at = ?
       WHERE id = ? AND pharmacy_id = ? AND revision = ? AND status IN ('draft','interviewing','submitted','booked')`)
-      .run(JSON.stringify(publicAnswers), JSON.stringify(privateAnswers), JSON.stringify(summary), at,
-        id, pharmacyId, revision).changes === 1;
+      .run(this.#encode(JSON.stringify(publicAnswers)), this.#encode(JSON.stringify(privateAnswers)),
+        JSON.stringify(summary), at, id, pharmacyId, revision).changes === 1;
   }
 
   getAmendment(consultationId, operationId) {
@@ -865,16 +1032,16 @@ export class ConsultationStore {
     const list = Array.isArray(statuses) && statuses.length ? statuses : null;
     if (!list) {
       return this.db.prepare('SELECT * FROM consultations WHERE pharmacy_id = ? ORDER BY submitted_at DESC')
-        .all(pharmacyId).map(consultationRow);
+        .all(pharmacyId).map((row) => consultationRow(row, (value) => this.#decode(value)));
     }
     const placeholders = list.map(() => '?').join(',');
     return this.db.prepare(`SELECT * FROM consultations WHERE pharmacy_id = ? AND status IN (${placeholders})
-      ORDER BY submitted_at DESC`).all(pharmacyId, ...list).map(consultationRow);
+      ORDER BY submitted_at DESC`).all(pharmacyId, ...list).map((row) => consultationRow(row, (value) => this.#decode(value)));
   }
 
   getConsultationForPharmacy(pharmacyId, id) {
     return consultationRow(this.db.prepare('SELECT * FROM consultations WHERE pharmacy_id = ? AND id = ?')
-      .get(pharmacyId, id));
+      .get(pharmacyId, id), (value) => this.#decode(value));
   }
 
   // ---- patient dossiers inside ONE pharmacy ----
@@ -883,7 +1050,7 @@ export class ConsultationStore {
   patientRows(pharmacyId) {
     return this.db.prepare(`SELECT * FROM consultations WHERE pharmacy_id = ?
       ORDER BY COALESCE(submitted_at, updated_at) DESC, created_at DESC`).all(pharmacyId)
-      .map(consultationRow);
+      .map((row) => consultationRow(row, (value) => this.#decode(value)));
   }
 
   listPatientsSummary(pharmacyId) {
@@ -1062,7 +1229,7 @@ export class ConsultationStore {
        actor, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       document.id, document.consultationId, document.pharmacyId, document.filename, document.mimeType,
-      document.sizeBytes, document.contextNote ?? null, document.dataBase64, document.actor,
+      document.sizeBytes, document.contextNote ?? null, this.#encode(document.dataBase64), document.actor,
       document.createdAt,
     );
   }
@@ -1084,7 +1251,7 @@ export class ConsultationStore {
       FROM consultation_documents WHERE consultation_id = ? ORDER BY created_at, id`)
       .all(String(consultationId ?? '')).map((row) => ({
         id: row.id, filename: row.filename, mimeType: row.mime_type, sizeBytes: Number(row.size_bytes),
-        contextNote: row.context_note, dataBase64: row.data_base64,
+        contextNote: row.context_note, dataBase64: this.#decode(row.data_base64),
       }));
   }
 
@@ -1102,7 +1269,7 @@ export class ConsultationStore {
     return row && {
       id: row.id, consultationId: row.consultation_id, filename: row.filename,
       mimeType: row.mime_type, sizeBytes: Number(row.size_bytes), contextNote: row.context_note,
-      dataBase64: row.data_base64, actor: row.actor, createdAt: row.created_at,
+      dataBase64: this.#decode(row.data_base64), actor: row.actor, createdAt: row.created_at,
     };
   }
 
@@ -1115,13 +1282,17 @@ export class ConsultationStore {
   // leaves the stored value untouched, so consent and the clinical assessment can be written
   // independently without a read-modify-write race.
   updateConsultationMeta({ id, pharmacyId, channel, consentJson, clinicalMetaJson, at }) {
+    // Consent stays in clear (it is a short structured statement); the clinical assessment is a
+    // sensitive answer payload and is encrypted like the answer columns.
+    const meta = clinicalMetaJson === null || clinicalMetaJson === undefined
+      ? clinicalMetaJson : this.#encode(clinicalMetaJson);
     return this.db.prepare(`UPDATE consultations SET
       channel = COALESCE(?, channel),
       consent_json = CASE WHEN ? IS NULL THEN consent_json ELSE ? END,
       clinical_meta_json = CASE WHEN ? IS NULL THEN clinical_meta_json ELSE ? END,
       updated_at = ? WHERE id = ? AND pharmacy_id = ?`).run(
       channel ?? null, consentJson ?? null, consentJson ?? null,
-      clinicalMetaJson ?? null, clinicalMetaJson ?? null, at, id, pharmacyId,
+      meta ?? null, meta ?? null, at, id, pharmacyId,
     ).changes === 1;
   }
 
@@ -1282,13 +1453,13 @@ export class ConsultationStore {
 
   addNote(note) {
     const result = this.db.prepare(`INSERT INTO consultation_notes (consultation_id, staff_user, pharmacy_id, body, created_at)
-      VALUES (?, ?, ?, ?, ?)`).run(note.consultationId, note.staffUser, note.pharmacyId, note.body, note.createdAt);
+      VALUES (?, ?, ?, ?, ?)`).run(note.consultationId, note.staffUser, note.pharmacyId, this.#encode(note.body), note.createdAt);
     return Number(result.lastInsertRowid);
   }
 
   listNotes(consultationId) {
     return this.db.prepare('SELECT staff_user, body, created_at FROM consultation_notes WHERE consultation_id = ? ORDER BY id')
-      .all(consultationId).map((row) => ({ staffUser: row.staff_user, body: row.body, createdAt: row.created_at }));
+      .all(consultationId).map((row) => ({ staffUser: row.staff_user, body: this.#decode(row.body), createdAt: row.created_at }));
   }
 
   // ---- staff session revocation ----
@@ -1608,6 +1779,16 @@ export class ConsultationStore {
   // Auth tables, patient sessions, other tenants and service secrets are never part of this scope.
   exportPharmacyScope(pharmacyId) {
     const plain = (row) => (row ? { ...row } : row);
+    // The backup envelope has its own AES-256-GCM key, so the rows inside it are plaintext: a backup
+    // stays restorable after the at-rest key is rotated, and the file itself never holds ciphertext the
+    // pharmacy cannot read back.
+    const decodeFields = (row, fields) => {
+      const copy = { ...row };
+      for (const field of fields) {
+        if (copy[field] !== null && copy[field] !== undefined) copy[field] = this.#decode(copy[field]);
+      }
+      return copy;
+    };
     const consultations = this.db.prepare(`SELECT id, account_id, pharmacy_id, status, locale, revision,
       public_answers, private_answers, summary, submission_id, submission_hash, transcript_flags,
       created_at, updated_at, submitted_at, completed_at, follow_up, kind, form_version,
@@ -1615,12 +1796,18 @@ export class ConsultationStore {
       baseline_public_answers, baseline_private_answers, baseline_captured_at,
       submitted_public_answers, submitted_private_answers, intake_case_id, channel, consent_json,
       clinical_meta_json, patient_id, assisted_by, assisted_at
-      FROM consultations WHERE pharmacy_id = ? ORDER BY created_at`).all(pharmacyId).map(plain);
+      FROM consultations WHERE pharmacy_id = ? ORDER BY created_at`).all(pharmacyId)
+      .map((row) => decodeFields(row, [
+        'public_answers', 'private_answers', 'original_public_answers', 'original_private_answers',
+        'baseline_public_answers', 'baseline_private_answers', 'submitted_public_answers',
+        'submitted_private_answers', 'clinical_meta_json',
+      ]));
     const messages = this.db.prepare(`SELECT m.consultation_id, m.role, m.locale, m.content, m.created_at
       FROM consultation_messages m JOIN consultations c ON c.id = m.consultation_id
       WHERE c.pharmacy_id = ? ORDER BY m.id`).all(pharmacyId).map(plain);
     const notes = this.db.prepare(`SELECT consultation_id, staff_user, pharmacy_id, body, created_at
-      FROM consultation_notes WHERE pharmacy_id = ? ORDER BY id`).all(pharmacyId).map(plain);
+      FROM consultation_notes WHERE pharmacy_id = ? ORDER BY id`).all(pharmacyId)
+      .map((row) => decodeFields(row, ['body']));
     const notifications = this.db.prepare(`SELECT audience, pharmacy_id, consultation_id, kind, payload_json,
       created_at, read_at FROM notifications WHERE pharmacy_id = ? ORDER BY id`).all(pharmacyId).map(plain);
     const blocks = this.db.prepare(`SELECT id, pharmacy_id, starts_at, state, consultation_id, follow_up_id,
@@ -1637,7 +1824,8 @@ export class ConsultationStore {
       FROM consultation_follow_ups WHERE pharmacy_id = ? ORDER BY created_at, id`).all(pharmacyId).map(plain);
     const amendments = this.db.prepare(`SELECT id, consultation_id, pharmacy_id, actor, base_revision,
       resulting_revision, operation_id, binding_hash, public_answers, private_answers, comment, created_at
-      FROM consultation_amendments WHERE pharmacy_id = ? ORDER BY created_at, rowid`).all(pharmacyId).map(plain);
+      FROM consultation_amendments WHERE pharmacy_id = ? ORDER BY created_at, rowid`).all(pharmacyId)
+      .map((row) => decodeFields(row, ['public_answers', 'private_answers']));
     // Same order as `listVitals`: the digest is canonicalised by id below, but a backup must still
     // reproduce the rows a reader sees, so the two queries never disagree.
     const vitals = this.db.prepare(`SELECT id, consultation_id, pharmacy_id, kind, measured_on, sbp, dbp,
@@ -1645,7 +1833,8 @@ export class ConsultationStore {
       ORDER BY measured_on DESC, created_at DESC, id DESC`).all(pharmacyId).map(plain);
     const documents = this.db.prepare(`SELECT id, consultation_id, pharmacy_id, filename, mime_type,
       size_bytes, context_note, data_base64, actor, created_at FROM consultation_documents
-      WHERE pharmacy_id = ? ORDER BY created_at, id`).all(pharmacyId).map(plain);
+      WHERE pharmacy_id = ? ORDER BY created_at, id`).all(pharmacyId)
+      .map((row) => decodeFields(row, ['data_base64']));
     // Staff authentication is pharmacy-local state, not a central account. It is backed up encrypted
     // so a restore returns the same login authority (hashes only) without any platform escrow.
     const staff = {
@@ -1729,16 +1918,17 @@ export class ConsultationStore {
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
         for (const row of data.consultations) {
           insertConsultation.run(row.id, row.account_id, row.pharmacy_id, row.status, row.locale, row.revision,
-            row.public_answers, row.private_answers, row.summary, row.submission_id, row.submission_hash,
+            this.#recode(row.public_answers), this.#recode(row.private_answers), row.summary,
+            row.submission_id, row.submission_hash,
             row.transcript_flags, row.created_at, row.updated_at, row.submitted_at, row.completed_at,
             row.follow_up, row.kind ?? 'consultation', row.form_version ?? 'consultation-v1',
             row.final_comment ?? null, row.hidden_at ?? null,
-            row.original_public_answers ?? null, row.original_private_answers ?? null,
-            row.original_source ?? null, row.baseline_public_answers ?? null,
-            row.baseline_private_answers ?? null, row.baseline_captured_at ?? null,
-            row.submitted_public_answers ?? null, row.submitted_private_answers ?? null,
+            this.#recode(row.original_public_answers ?? null), this.#recode(row.original_private_answers ?? null),
+            row.original_source ?? null, this.#recode(row.baseline_public_answers ?? null),
+            this.#recode(row.baseline_private_answers ?? null), row.baseline_captured_at ?? null,
+            this.#recode(row.submitted_public_answers ?? null), this.#recode(row.submitted_private_answers ?? null),
             row.intake_case_id ?? null, row.channel ?? 'web', row.consent_json ?? null,
-            row.clinical_meta_json ?? null, row.patient_id ?? `p_${row.id}`,
+            this.#recode(row.clinical_meta_json ?? null), row.patient_id ?? `p_${row.id}`,
             row.assisted_by ?? null, row.assisted_at ?? null);
         }
         const insertMessage = this.db.prepare(`INSERT INTO consultation_messages
@@ -1749,7 +1939,7 @@ export class ConsultationStore {
         const insertNote = this.db.prepare(`INSERT INTO consultation_notes
           (consultation_id, staff_user, pharmacy_id, body, created_at) VALUES (?, ?, ?, ?, ?)`);
         for (const row of data.notes) {
-          insertNote.run(row.consultation_id, row.staff_user, row.pharmacy_id, row.body, row.created_at);
+          insertNote.run(row.consultation_id, row.staff_user, row.pharmacy_id, this.#recode(row.body), row.created_at);
         }
         const insertNotification = this.db.prepare(`INSERT INTO notifications
           (audience, pharmacy_id, consultation_id, kind, payload_json, created_at, read_at)
@@ -1799,7 +1989,8 @@ export class ConsultationStore {
         for (const row of lists.amendments) {
           insertAmendment.run(row.id, row.consultation_id, row.pharmacy_id, row.actor,
             row.base_revision, row.resulting_revision, row.operation_id, row.binding_hash,
-            row.public_answers, row.private_answers, row.comment ?? null, row.created_at);
+            this.#recode(row.public_answers), this.#recode(row.private_answers), row.comment ?? null,
+            row.created_at);
         }
         const insertVital = this.db.prepare(`INSERT INTO consultation_vitals
           (id, consultation_id, pharmacy_id, kind, measured_on, sbp, dbp, pulse, glycemia, note, actor,
@@ -1814,7 +2005,7 @@ export class ConsultationStore {
            actor, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
         for (const row of lists.documents) {
           insertDocument.run(row.id, row.consultation_id, row.pharmacy_id, row.filename, row.mime_type,
-            row.size_bytes, row.context_note ?? null, row.data_base64, row.actor, row.created_at);
+            row.size_bytes, row.context_note ?? null, this.#recode(row.data_base64), row.actor, row.created_at);
         }
         return {
           consultations: data.consultations.length, messages: data.messages.length,

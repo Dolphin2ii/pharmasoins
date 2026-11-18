@@ -518,7 +518,7 @@ details.open-form summary { font-weight: 700; cursor: pointer; min-height: 2.4re
 
 .schedule-layout { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 1rem; align-items: start; }
 .schedule-layout #calendar-panel { background: var(--paper); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); padding: 1.15rem 1.2rem; min-width: 0; }
-.schedule-layout .right-sidebar { position: sticky; top: 4.8rem; display: flex; flex-direction: column; gap: 0.8rem; max-height: calc(100dvh - 5.6rem); }
+.schedule-layout .right-sidebar { position: sticky; top: 4.8rem; display: flex; flex-direction: column; gap: 0.8rem; height: calc(100dvh - 5.2rem); max-height: calc(100dvh - 5.2rem); overflow: hidden; }
 .schedule-date-title { margin: 0.15rem 0 0; font-size: 1.05rem; font-weight: 700; color: var(--accent-contrast); text-transform: capitalize; }
 .schedule-actions { display: flex; gap: 0.45rem; flex-wrap: wrap; justify-content: flex-end; }
 .schedule-actions .primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -559,26 +559,26 @@ details.open-form summary { font-weight: 700; cursor: pointer; min-height: 2.4re
 .chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 
 .editor-panel { overflow-y: auto; }
-#quick-panel { border-radius: 20px; }
+#quick-panel { border-radius: 20px; flex: 0 0 auto; overflow-y: auto; }
 #quick-panel .two-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 #quick-panel .field input, #quick-panel .field select, #quick-panel .field textarea { max-width: 100%; }
 #quick-panel .row button { flex: 1 1 auto; }
 
 .splitter {
-  height: 0.7rem; margin: 0.1rem 0; border-radius: 999px; cursor: row-resize;
+  height: 0.7rem; margin: 0.1rem 0; border-radius: 999px; cursor: row-resize; touch-action: none;
   background: linear-gradient(to bottom, transparent 40%, var(--line) 40%, var(--line) 60%, transparent 60%);
 }
 .splitter:focus-visible { outline-offset: 0; background: var(--accent-soft); }
 .splitter::after { content: "="; display: block; text-align: center; color: var(--muted); font-weight: 800; line-height: 0.7rem; }
 
-.month-calendar { border-radius: 20px; }
+.month-calendar { border-radius: 20px; flex: 1 1 auto; min-height: 170px; overflow-y: auto; }
 .month-head { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
 .month-head h2 { font-size: 1rem; margin: 0; text-transform: capitalize; }
 .month-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.2rem; margin: 0.5rem 0 0.25rem; font-size: 0.65rem; font-weight: 800; letter-spacing: 0.04em; color: var(--muted); text-align: center; }
 .month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.2rem; }
 .month-day {
-  position: relative; min-height: 2.1rem; background: var(--panel); border: 1px solid var(--line);
-  border-radius: 8px; color: var(--ink); font-size: 0.82rem; font-weight: 600; min-width: 0; padding: 0.1rem;
+  position: relative; min-height: 1.55rem; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; color: var(--ink); font-size: 0.78rem; font-weight: 600; min-width: 0; padding: 0.1rem;
 }
 .month-day.blank { border: 0; background: transparent; visibility: hidden; }
 .month-day[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -643,7 +643,7 @@ details.open-form summary { font-weight: 700; cursor: pointer; min-height: 2.4re
 
 @media (max-width: 1180px) {
   .schedule-layout { grid-template-columns: minmax(0, 1fr); }
-  .schedule-layout .right-sidebar { position: static; max-height: none; }
+  .schedule-layout .right-sidebar { position: static; height: auto; max-height: none; overflow: visible; }
   .dossier-layout { grid-template-columns: minmax(0, 1fr); }
   .patient-rail { position: static; max-height: none; overflow: visible; }
 }
@@ -660,6 +660,6 @@ details.open-form summary { font-weight: 700; cursor: pointer; min-height: 2.4re
   .filter-bar { grid-template-columns: 1fr; }
   .schedule-layout #calendar-panel, .rail-card { padding: 0.85rem; border-radius: 16px; }
   .calc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .month-day { min-height: 1.8rem; font-size: 0.74rem; }
+  .month-day { min-height: 1.55rem; font-size: 0.72rem; }
   .dossier-actions button { flex: 1 1 auto; }
 }

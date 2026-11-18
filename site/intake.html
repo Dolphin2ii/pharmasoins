@@ -10,7 +10,7 @@
 <body>
   <a class="skip" href="#main">Aller au contenu</a>
   <header class="top">
-    <a class="home-link" href="/" aria-label="Accueil AI PharmAgent">← AI PharmAgent</a>
+    <a class="home-link" href="/" aria-label="Accueil AI PharmAgent" data-i18n-aria-label="homeLabel">← AI PharmAgent</a>
     <label class="lang"><span data-i18n="language">Langue</span>
       <select id="lang" autocomplete="off"></select>
     </label>
@@ -24,7 +24,7 @@
       <p class="lead" data-i18n="intro"></p>
       <form id="lookup-form" novalidate>
         <label for="search" data-i18n="phoneLabel">Rechercher une pharmacie</label>
-        <input id="search" name="search" type="search" autocomplete="off" placeholder="Nom, ville ou téléphone">
+        <input id="search" name="search" type="search" autocomplete="off" placeholder="Nom, ville ou téléphone" data-i18n-placeholder="searchPlaceholder">
         <p class="error" id="lookup-error" role="alert" hidden></p>
         <button id="lookup-submit" type="submit" class="primary" data-i18n="lookup">Afficher les pharmacies</button>
       </form>
@@ -37,22 +37,23 @@
       <p class="error" id="key-error" role="alert" hidden></p>
       <button id="confirm-submit" type="button" class="primary" data-i18n="confirmPharmacy">Continuer avec cette pharmacie</button>
       <button id="confirm-back" type="button" class="link" data-i18n="changePharmacy">Changer de pharmacie</button>
+      <p class="note"><a href="/register.html" data-i18n="pharmacistLink">Vous êtes pharmacien ? Inscrire votre pharmacie</a></p>
     </section>
 
     <section id="view-prior" aria-labelledby="prior-title" hidden>
-      <h1 id="prior-title" tabindex="-1">Votre dossier à cette pharmacie</h1>
+      <h1 id="prior-title" tabindex="-1" data-i18n="priorTitle">Votre dossier à cette pharmacie</h1>
       <p id="prior-pharmacy" class="pharmacy"></p>
       <fieldset class="prior">
-        <legend>Avez-vous déjà un dossier à cette pharmacie?</legend>
-        <label><input type="radio" name="prior-file" value="yes"> Oui, j’ai déjà un dossier</label>
-        <label><input type="radio" name="prior-file" value="no"> Non, pas encore</label>
-        <label><input type="radio" name="prior-file" value="unsure"> Je ne sais pas</label>
+        <legend data-i18n="priorLegend">Avez-vous déjà un dossier à cette pharmacie?</legend>
+        <label><input type="radio" name="prior-file" value="yes"> <span data-i18n="priorYes">Oui, j’ai déjà un dossier</span></label>
+        <label><input type="radio" name="prior-file" value="no"> <span data-i18n="priorNo">Non, pas encore</span></label>
+        <label><input type="radio" name="prior-file" value="unsure"> <span data-i18n="priorUnsure">Je ne sais pas</span></label>
       </fieldset>
       <p class="note" id="prior-note" hidden></p>
       <p class="error" id="prior-error" role="alert" hidden></p>
       <div class="actions">
         <button id="prior-back" type="button" class="link" data-i18n="changePharmacy">Changer de pharmacie</button>
-        <button id="prior-continue" type="button" class="primary">Continuer</button>
+        <button id="prior-continue" type="button" class="primary" data-i18n="priorContinue">Continuer</button>
       </div>
     </section>
 
@@ -99,8 +100,8 @@
         </section>
         <p class="error" id="form-error" role="alert" hidden></p>
         <div class="actions stage-actions">
-          <button id="stage-back" type="button" class="ghost">← Retour</button>
-          <button id="stage-next" type="button" class="primary">Continuer →</button>
+          <button id="stage-back" type="button" class="ghost" data-i18n="stageBack">← Retour</button>
+          <button id="stage-next" type="button" class="primary" data-i18n="stageNext">Continuer →</button>
           <button id="save" type="button" class="ghost" data-i18n="save">Enregistrer le brouillon</button>
           <button id="submit" type="button" class="primary" data-i18n="submit">Envoyer à la pharmacie</button>
         </div>
@@ -111,15 +112,15 @@
     </section>
 
     <section id="view-pending" aria-labelledby="pending-title" hidden>
-      <h1 id="pending-title" tabindex="-1">Vérification de votre envoi</h1>
+      <h1 id="pending-title" tabindex="-1" data-i18n="pendingTitle">Vérification de votre envoi</h1>
       <p id="pending-message" class="lead" role="status" aria-live="polite"></p>
       <p id="pending-pharmacy" class="pharmacy"></p>
       <p class="error" id="pending-error" role="alert" hidden></p>
       <div class="actions">
-        <button id="pending-retry" type="button" class="primary">Vérifier de nouveau</button>
-        <button id="pending-restart" type="button" class="secondary" hidden>Nouveau formulaire avec mes réponses</button>
+        <button id="pending-retry" type="button" class="primary" data-i18n="pendingRetry">Vérifier de nouveau</button>
+        <button id="pending-restart" type="button" class="secondary" hidden data-i18n="expiredRestart">Nouveau formulaire avec mes réponses</button>
       </div>
-      <p class="note">Ne fermez pas cette page avant d’avoir vérifié. Aucun nouveau formulaire ne sera créé
+      <p class="note" data-i18n="pendingHoldNote">Ne fermez pas cette page avant d’avoir vérifié. Aucun nouveau formulaire ne sera créé
         automatiquement.</p>
     </section>
 

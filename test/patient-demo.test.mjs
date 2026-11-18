@@ -153,9 +153,9 @@ test('hostile narrative is rendered as text nodes, not parsed markup', () => {
     const root = new Node('section');
     mount(root);
     const click = text => root.all().find(node => node.tag === 'button' && node.textContent === text).listeners.click();
-    click('Ajouter un récit fictif');
+    click('Ajouter un récit d’exemple');
     const field = root.all().find(node => node.tag === 'textarea');
-    const errorText = 'Écrivez un récit fictif ou choisissez « Continuer sans récit ».';
+    const errorText = 'Écrivez un récit d’exemple ou choisissez « Continuer sans récit ».';
     assert.equal(field.attributes['aria-invalid'], 'true');
     assert.ok(root.all().some(node => node.textContent === errorText));
     field.value = '   ';
@@ -179,7 +179,7 @@ test('hostile narrative is rendered as text nodes, not parsed markup', () => {
       click(value);
       click('Revenir à la relecture');
       assert.ok(root.all().some(node => node.tag === 'li' && node.textContent?.startsWith('Pertinence et orientation :')));
-      root.all().find(node => node.tag === 'button' && node.attributes?.['aria-label'] === 'Modifier : Relais fictif').listeners.click();
+      root.all().find(node => node.tag === 'button' && node.attributes?.['aria-label'] === 'Modifier : Relais d’exemple').listeners.click();
       assert.equal(root.all().filter(node => node.className === 'choice').length, 1);
       assert.ok(root.all().some(node => node.textContent === 'Aucun créneau : illustrer seulement le résumé'));
       click('Revenir à la relecture');

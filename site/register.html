@@ -19,10 +19,11 @@
   <main id="main" class="wrap">
     <h1 id="register-title" tabindex="-1">Demande d’inscription d’une pharmacie</h1>
     <p class="lead">
-      Cette demande est examinée manuellement. Elle ne crée aucun compte, n’active aucune fiche publique
-      et aucun code n’est envoyé automatiquement. La plateforme vérifie le pharmacien propriétaire et le
-      numéro officiel de l’établissement auprès de sources indépendantes, puis effectue un appel de
-      confirmation avant toute activation. N’envoyez pas de renseignements personnels de patients.
+      Cette demande est examinée manuellement. Elle ne crée aucun compte et n’active aucune fiche
+      publique. La plateforme vérifie le pharmacien propriétaire et le numéro officiel de l’établissement
+      auprès de sources indépendantes, puis effectue une vérification avant toute activation.
+      Aucun code n’est envoyé automatiquement : la vérification par appel est facultative, seulement
+      si un fournisseur configuré est disponible. N’envoyez pas de renseignements personnels de patients.
     </p>
     <form id="register-form" novalidate>
       <div class="field">
@@ -44,6 +45,18 @@
       <div class="field">
         <label for="r-phone">Téléphone officiel de l’établissement</label>
         <input id="r-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required>
+      </div>
+      <div class="field">
+        <button type="button" id="r-voice" class="secondary">Vérifier ce numéro par appel (facultatif)</button>
+        <p class="hint" id="r-voice-status" role="status" aria-live="polite"></p>
+      </div>
+      <div class="field" id="r-voice-code-field" hidden>
+        <label for="r-voice-code">Code à 6 chiffres énoncé par l’appel</label>
+        <input id="r-voice-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+      </div>
+      <div class="field">
+        <button type="button" id="r-geo" class="secondary">Ajouter ma position (facultatif)</button>
+        <p class="hint" id="r-geo-status">Indice seulement. L’inscription reste possible sans position.</p>
       </div>
       <div class="field">
         <label for="r-owner">Pharmacien propriétaire (nom)</label>
@@ -78,7 +91,7 @@
     <section id="register-result" hidden aria-live="polite" tabindex="-1">
       <h2>Demande reçue</h2>
       <p>Référence : <code id="register-reference"></code></p>
-      <p class="hint">Statut : en attente d’examen manuel. Aucun code n’a été envoyé et la pharmacie n’est
+      <p class="hint" id="register-result-status">Statut : en attente d’examen manuel. La pharmacie n’est
         pas encore publiée. La plateforme vous contactera au numéro officiel de l’établissement après
         vérification indépendante.</p>
     </section>

@@ -222,6 +222,7 @@
                   </div>
                 </div>
                 <p class="muted small" id="quick-dob-hint"></p>
+                <div class="row" id="quick-dob-choices"></div>
                 <div class="field">
                   <label for="quick-reason" id="quick-reason-label">Motif</label>
                   <input id="quick-reason" maxlength="1000">
@@ -263,6 +264,7 @@
             <p class="eyebrow" id="dossier-eyebrow">Dossier de consultation</p>
             <h2 id="case-title" tabindex="-1"></h2>
             <p class="muted small" id="dossier-subtitle"></p>
+            <p class="patient-language" id="patient-language" hidden></p>
           </div>
           <div class="dossier-actions">
             <button type="button" class="secondary" id="case-qr">Code QR patient</button>
@@ -312,6 +314,8 @@
                   <select id="patient-link-select"></select>
                 </div>
                 <div class="row"><button type="button" class="secondary" id="patient-link-save">Associer ce cas</button></div>
+                <div class="row"><button type="button" class="secondary" id="patient-link-split" hidden>Dissocier ce cas</button></div>
+                <p class="muted small" id="patient-link-split-note" hidden>Pour une RAMQ erronée ou partagée : ce cas retrouve son propre dossier. Aucune autre consultation n’est modifiée.</p>
                 <p class="status" id="patient-link-message" role="status" aria-live="polite"></p>
               </details>
             </section>
@@ -342,8 +346,7 @@
             <section class="panel" aria-labelledby="answers-title">
               <h3 id="answers-title">Réponses du patient</h3>
               <p class="muted small" id="answers-note">Le questionnaire structuré reste dans ce dossier; l’aperçu dépersonnalisé n’emporte aucun identifiant.</p>
-              <div id="summary-body"></div>
-              <p class="muted small" id="summary-warn"></p>
+              <div id="summary-body"></div>              <p class="muted small" id="summary-warn"></p>
               <dl class="summary-list" id="consult-layer"></dl>
             </section>
 
@@ -352,6 +355,8 @@
               <p class="muted small" id="assist-note"></p>
               <p class="muted small" id="assist-warn"></p>
               <div id="assist-fields"></div>
+              <p class="muted small" id="assist-ramq-hint"></p>
+              <div class="row" id="assist-ramq-choices"></div>
               <div class="row"><button type="button" id="assist-save"></button></div>
               <p class="status" id="assist-message" role="status" aria-live="polite"></p>
               <div class="hidden" id="assist-submit-block">
@@ -769,6 +774,7 @@
         <label class="inline-check"><input type="checkbox" id="backup-confirm"> <span id="settings-backup-confirm"></span></label>
         <p class="status" id="backup-message" role="status" aria-live="polite"></p>
         <p class="muted small" id="backup-snapshot"></p>
+        <p class="muted small" id="backup-sync"></p>
       </section>
 
       <section class="form-section" aria-labelledby="settings-profile">

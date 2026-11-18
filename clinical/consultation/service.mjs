@@ -669,6 +669,7 @@ export function createConsultationService({
   sessionTtlMs = SESSION_TTL, resetTtlMs = RESET_TTL,
   assistantTransport = null, apiKey = process.env.DEEPSEEK_API_KEY,
   backupKey = null, backupDir = null,
+  backupSync = null,
   // Trusted clinical-role mapping for restoring attestations: (username, pharmacyId) => role|null.
   // Imported logins are not qualified by default; tests inject a synthetic mapping.
   staffRoleResolver = () => null,
@@ -925,6 +926,10 @@ export function createConsultationService({
       // The case belongs to the staff member's pharmacy from creation; the patient never chooses a
       // tenant, and routing is never derived from a scanned code.
       store.db.prepare('UPDATE consultations SET pharmacy_id = ? WHERE id = ?').run(pharmacy.id, consultationId);
+      // Same-pharmacy dossier linking by an exact normalized RAMQ only. No name/DOB guess.
+      store.linkRamq({
+        consultationId, pharmacyId: pharmacy.id, privateAnswers: privateLayer.answers, at,
+      });
       if (consentLayer.value) {
         store.updateConsultationMeta({
           id: consultationId, pharmacyId: pharmacy.id, consentJson: JSON.stringify(consentLayer.value), at,
@@ -1114,6 +1119,10 @@ export function createConsultationService({
       }
       // A submitted case has no live QR capability left; an unanswered phone form cannot mutate it.
       store.endInvitationSessions(current.id, at);
+      // Same-pharmacy dossier linking by the exact normalized RAMQ the patient supplied.
+      store.linkRamq({
+        consultationId: current.id, pharmacyId: pharmacy.id, privateAnswers: privateLayer.answers, at,
+      });
       if (consentLayer.value) {
         store.updateConsultationMeta({
           id: current.id, pharmacyId: pharmacy.id, at,
@@ -1999,12 +2008,36 @@ export function createConsultationService({
     if (!PATIENT_ID.test(target)) return fail('invalid-patient');
     const consultation = store.getConsultationForPharmacy(pharmacy.id, caseId);
     if (!consultation) return fail('consultation-not-found');
-    if (consultation.patientId === target) return { ok: true, patientId: target, idempotent: true };
+    if (consultation.patientId === target) {
+      // Same response shape as the writing path: an idempotent call still names the dossier.
+      const existing = staffPatientDossier({ pharmacyId: pharmacy.id, patientId: target });
+      return {
+        ok: true, patientId: target, idempotent: true,
+        patient: existing.ok ? existing.patient : undefined,
+      };
+    }
     const at = stamp();
     if (!store.associatePatient({ pharmacyId: pharmacy.id, patientId: target, consultationId: caseId, at })) {
       return fail('patient-not-found');
     }
     return { ok: true, patientId: target, patient: staffPatientDossier({ pharmacyId: pharmacy.id, patientId: target }).patient };
+  }
+
+  // Undo an automatic same-RAMQ association (for example a mistyped number that shared a dossier).
+  // The case keeps its own record and gets its own opaque dossier id; no clinical row is deleted and no
+  // other case is changed.
+  function staffSplitPatient({ pharmacyId, consultationId } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const caseId = String(consultationId ?? '');
+    const consultation = store.getConsultationForPharmacy(pharmacy.id, caseId);
+    if (!consultation) return fail('consultation-not-found');
+    const at = stamp();
+    if (!store.splitPatient({ consultationId: caseId, pharmacyId: pharmacy.id, at })) {
+      return fail('consultation-not-found');
+    }
+    const fresh = store.getConsultationForPharmacy(pharmacy.id, caseId);
+    return { ok: true, patientId: fresh.patientId, split: fresh.patientId !== consultation.patientId };
   }
 
   // ---- Aperçu (complete copy / de-identified copy) ----
@@ -2896,8 +2929,23 @@ export function createConsultationService({
   }
 
   function backupStatus() {
+    // Offsite sync is configured by the operator in the connector file; the settings view only reports
+    // mode/target and never a credential or key. Scheduling is an OS timer calling the CLI.
+    const sync = backupSync
+      ? {
+        configured: true,
+        mode: backupSync.mode,
+        intervalHours: backupSync.intervalHours,
+        target: backupSync.mode === 'local'
+          ? backupSync.destination
+          : backupSync.mode === 'rclone' ? `${backupSync.rcloneRemote}${backupSync.remotePath}` : `${backupSync.remote}:${backupSync.remotePath}`,
+        scheduled: false,
+      }
+      : { configured: false, mode: null, intervalHours: null, target: null, scheduled: false };
     if (!backupAvailable()) {
-      return { ok: true, available: false, keyConfigured: false, snapshotCount: 0, lastSnapshotAt: null };
+      return {
+        ok: true, available: false, keyConfigured: false, snapshotCount: 0, lastSnapshotAt: null, sync,
+      };
     }
     const files = snapshotFiles();
     let lastSnapshotAt = null;
@@ -2907,7 +2955,9 @@ export function createConsultationService({
         if (!lastSnapshotAt || at > lastSnapshotAt) lastSnapshotAt = at;
       } catch { /* a vanished snapshot is not an error */ }
     }
-    return { ok: true, available: true, keyConfigured: true, snapshotCount: files.length, lastSnapshotAt };
+    return {
+      ok: true, available: true, keyConfigured: true, snapshotCount: files.length, lastSnapshotAt, sync,
+    };
   }
 
   function writeSnapshot(pharmacyId) {
@@ -3014,7 +3064,7 @@ export function createConsultationService({
     staffQueue, staffCase, staffAddNote, staffAssist, staffComplete, notificationCount, markNotificationsRead,
     staffCreateCase, staffAddLab, staffRemoveLab, staffAttestReview, staffAssistedSubmit,
     staffAddVital, staffRemoveVital, staffAddDocument, staffGetDocument, staffRemoveDocument,
-    staffUpdateClinicalMeta, staffPatientList, staffPatientDossier, staffAssociatePatient, staffPreview, staffSetStatus,
+    staffUpdateClinicalMeta, staffPatientList, staffPatientDossier, staffAssociatePatient, staffSplitPatient, staffPreview, staffSetStatus,
     staffMonthCalendar,
     staffCreateFollowUp, staffUpdateFollowUp, staffCompleteFollowUp, staffCancelFollowUp,
     staffBookFollowUp, staffBookConsultation,

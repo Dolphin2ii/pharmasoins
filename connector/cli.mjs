@@ -1,13 +1,15 @@
 #!/usr/bin/env node
-// Connector operator CLI: enrollment, key rotation, snapshot, restore and the authorized aggregate
-// export. Everything runs on the pharmacy server against local files; nothing here is an HTTP API.
+// Connector operator CLI: enrollment, key rotation, snapshot, restore, at-rest encryption migration,
+// offsite backup sync and the authorized aggregate export. Everything runs on the pharmacy server
+// against local files; nothing here is an HTTP API.
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadConnectorConfig } from './config.mjs';
 import { loadOrCreateIdentity, rotateIdentity, publicIdentity } from './identity.mjs';
 import { enrollConnector, loadRelayCredentials, publishConnectorKey } from './enrollment.mjs';
 import { snapshotDatabase } from './snapshot.mjs';
-import { restoreDatabase, retireTransportIdentity, inspectRestoredCredential } from './restore.mjs';
+import { restoreDatabase, retireTransportIdentity, inspectRestoredCredential, preflightSnapshot } from './restore.mjs';
+import { syncSnapshot } from './backup-sync.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
 import { ConsultationStore } from '../clinical/consultation/store.mjs';
 import { IntakeStore } from './intake-store.mjs';
@@ -27,7 +29,7 @@ const required = (name) => {
 };
 
 if (!command) {
-  console.error('usage: connector/cli.mjs <status|enroll|rotate-key|snapshot|restore|aggregate> --config <file>');
+  console.error('usage: connector/cli.mjs <status|enroll|rotate-key|snapshot|restore|encrypt-at-rest|backup-sync|set-profile|aggregate> --config <file>');
   process.exit(2);
 }
 
@@ -85,32 +87,97 @@ try {
     console.log(JSON.stringify({ ok: true, ...result, ...extra }, null, 2));
   } else if (command === 'restore') {
     if (!flag('confirm')) throw new Error('--confirm is required');
+    // The connector must be stopped: this CLI cannot prove the service is down, so the operator states
+    // it explicitly and the restore route also refuses a live process when a caller supplies a check.
+    if (!flag('service-stopped')) throw new Error('stop-the-connector-and-pass---service-stopped');
+    const lockFile = path.join(path.dirname(config.databaseFile), 'connector.lock');
+    if (fs.existsSync(lockFile) && !flag('ignore-lock')) throw new Error('restore-connector-running');
     const snapshotFile = required('snapshot');
-    const snapshot = JSON.parse(fs.readFileSync(path.resolve(snapshotFile), 'utf8'));
+    const clinicalSnapshot = JSON.parse(fs.readFileSync(path.resolve(snapshotFile), 'utf8'));
+    const intakeSnapshot = option('intake-snapshot')
+      ? JSON.parse(fs.readFileSync(path.resolve(option('intake-snapshot')), 'utf8'))
+      : null;
+    // Pre-validate BOTH stores before mutating either: a bad intake snapshot must not leave the clinical
+    // database already replaced by a half-completed restore.
+    const clinicalPre = preflightSnapshot({
+      snapshot: clinicalSnapshot, key: config.backupKey, pharmacyId: config.pharmacyId,
+      databaseFile: config.databaseFile, kind: 'clinical',
+    });
+    const intakePre = intakeSnapshot
+      ? preflightSnapshot({
+        snapshot: intakeSnapshot, key: config.backupKey, pharmacyId: config.pharmacyId,
+        databaseFile: config.relay.intakeDatabaseFile, kind: 'intake',
+      })
+      : null;
+    const newerAccepted = clinicalPre.newerAccepted + (intakePre?.newerAccepted ?? 0);
+    if (newerAccepted > 0 && !flag('accept-newer')) {
+      throw new Error(`active-database-has-newer-accepted-rows:${newerAccepted}:pass---accept-newer-to-discard-them`);
+    }
     const result = restoreDatabase({
-      snapshot, key: config.backupKey, pharmacyId: config.pharmacyId,
+      snapshot: clinicalSnapshot, key: config.backupKey, pharmacyId: config.pharmacyId,
       databaseFile: config.databaseFile, confirm: true,
     });
-    const intakeSnapshot = option('intake-snapshot');
     const intakeResult = intakeSnapshot
       ? restoreDatabase({
-        snapshot: JSON.parse(fs.readFileSync(path.resolve(intakeSnapshot), 'utf8')),
-        key: config.backupKey, pharmacyId: config.pharmacyId,
-        databaseFile: config.relay.intakeDatabaseFile, confirm: true,
+        snapshot: intakeSnapshot, key: config.backupKey, pharmacyId: config.pharmacyId,
+        databaseFile: config.relay.intakeDatabaseFile, confirm: true, kind: 'intake',
       })
       : null;
     const retired = retireTransportIdentity({ config });
     console.log(JSON.stringify({
       ok: true, ...result, intake: intakeResult, transport: retired,
+      newerAcceptedBeforeRestore: newerAccepted,
       next: 'Start the connector normally, then re-enroll with a fresh one-time token from the relay operator.',
     }, null, 2));
+  } else if (command === 'encrypt-at-rest') {
+    // Explicit, idempotent migration of a database that already holds plaintext rows. It requires the
+    // configured db encryption key and refuses to run without it.
+    if (!config.dbEncryptionKey) throw new Error('db-encryption-key-not-configured');
+    const store = new ConsultationStore(config.databaseFile, { dbEncryptionKey: config.dbEncryptionKey });
+    try {
+      const result = store.reencryptAtRest();
+      console.log(JSON.stringify({ ok: true, ...result }, null, 2));
+    } finally {
+      store.close();
+    }
+  } else if (command === 'backup-sync') {
+    if (!config.backupSync) throw new Error('backup-sync-not-configured');
+    const snapshotFile = required('snapshot');
+    const result = await syncSnapshot({ snapshotFile: path.resolve(snapshotFile), sync: config.backupSync });
+    console.log(JSON.stringify(result, null, 2));
+  } else if (command === 'set-profile') {
+    // Owner-authorized display identity for the hosted deployment. Writes only the connector's own
+    // public-intake profile; clinical rows, staff accounts and the relay record are untouched.
+    if (!flag('confirm')) throw new Error('--confirm is required');
+    if (!config.relay) throw new Error('relay-not-configured');
+    const name = required('name');
+    const intakeStore = new IntakeStore(config.relay.intakeDatabaseFile);
+    try {
+      const stored = intakeStore.getProfile() ?? {};
+      const next = {
+        ...stored,
+        name,
+        address: option('address', stored.address ?? ''),
+        city: option('city', stored.city ?? ''),
+        postalCode: option('postal', stored.postalCode ?? ''),
+        phone: option('phone', stored.phone ?? ''),
+        timezone: stored.timezone ?? 'America/Toronto',
+        weeklyHours: stored.weeklyHours ?? Array(7).fill(null),
+        closedDays: stored.closedDays ?? [],
+        publish: stored.publish !== false,
+      };
+      intakeStore.setProfile(next, new Date().toISOString());
+      console.log(JSON.stringify({ ok: true, profile: next }, null, 2));
+    } finally {
+      intakeStore.close();
+    }
   } else if (command === 'aggregate') {
     if (!config.relay) throw new Error('relay-not-configured');
     const day = option('day');
     const period = day
       ? localDayBounds(day, config.profile?.timezone ?? 'America/Toronto')
       : { from: required('from'), to: required('to'), timeZone: config.profile?.timezone ?? 'America/Toronto' };
-    const store = new ConsultationStore(config.databaseFile);
+    const store = new ConsultationStore(config.databaseFile, { dbEncryptionKey: config.dbEncryptionKey ?? null });
     const intakeStore = fs.existsSync(config.relay.intakeDatabaseFile) ? new IntakeStore(config.relay.intakeDatabaseFile) : null;
     try {
       const authorization = {

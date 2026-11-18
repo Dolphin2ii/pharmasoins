@@ -2,6 +2,7 @@ import { CATALOG, LOCALES } from '/consultation/staff-i18n.js?v=20261117s1';
 // The pharmacist workspace is authored in French and English only. Patient locales stay separate.
 const STAFF_LOCALES = LOCALES.filter((code) => code === 'fr' || code === 'en');
 import { DEFINITION } from '/consultation/definition.js';
+import { deriveRamq, formatRamq } from '/consultation/ramq.js';
 
 const byId = (id) => document.getElementById(id);
 const text = (id, value) => { const element = byId(id); if (element) element.textContent = value; };
@@ -38,6 +39,10 @@ let monthCursor = '';
 let patientContext = null;
 let previewState = null;
 let selectedSlotId = '';
+// Derived only from a complete RAMQ typed in the quick form; never guessed when the century is
+// ambiguous (the two explicit buttons then choose it).
+let quickDob = '';
+let quickSex = '';
 let lastBadge = 0;
 let badgeReady = false;
 let poller = null;
@@ -777,6 +782,22 @@ function renderAssist(payload) {
     identity.append(field);
   }
   host.append(identity);
+  // RAMQ quick-fill: format in place, derive sex and date of birth only when the century is
+  // unambiguous, and otherwise offer the two explicit dates. Nothing is guessed.
+  wireRamqAssist({
+    ramqInput: byId('a-p-ramq'),
+    dobInput: byId('a-p-dateOfBirth'),
+    sexInput: byId('a-p-sex'),
+    hintNode: byId('assist-ramq-hint'),
+    choicesHost: byId('assist-ramq-choices'),
+    apply: (patch) => {
+      for (const [key, value] of Object.entries(patch)) {
+        if (value === undefined || value === '') delete draft.privateAnswers[key];
+        else draft.privateAnswers[key] = value;
+      }
+      draft.dirty = true;
+    },
+  });
   // The patient's evidence stays visible beside the effective, assisted answers. Both the selected
   // original/baseline and the exact submitted payload are shown, public and private layers, with the
   // source named by the server and never inferred here.
@@ -1418,6 +1439,63 @@ function bindCaseDrafts(consultationId, followUp) {
   panel.dataset.id = consultationId;
 }
 
+function hasAnswer(value) {
+  return value !== undefined && value !== null && value !== '';
+}
+
+// Free-text answers typed in another language are shown as typed. Nothing is machine-translated: the
+// pharmacist sees a language badge and can copy the exact text into their own tool if needed.
+function renderPatientLanguage(consultation) {
+  const node = byId('patient-language');
+  if (!node) return;
+  if (!consultation.locale || consultation.locale === lang) {
+    node.hidden = true;
+    node.replaceChildren();
+    return;
+  }
+  let languageName = consultation.locale;
+  try {
+    languageName = new Intl.DisplayNames([lang], { type: 'language' }).of(consultation.locale) ?? consultation.locale;
+  } catch { /* keep the raw locale tag */ }
+  const label = document.createElement('span');
+  label.textContent = d().dossier.patientLanguage.replace('{lang}', `${languageName} (${consultation.locale})`);
+  const copy = document.createElement('button');
+  copy.type = 'button';
+  copy.className = 'secondary';
+  copy.textContent = d().dossier.copyAnswers;
+  copy.addEventListener('click', () => { void copyDisplayedAnswers(); });
+  node.replaceChildren(label, copy);
+  node.hidden = false;
+}
+
+function displayedAnswersText() {
+  if (!current) return '';
+  const lines = [];
+  for (const id of Object.keys(DEFINITION.privateFields)) {
+    const value = current.consultation.privateAnswers?.[id];
+    if (!hasAnswer(value)) continue;
+    lines.push(`${c().fields[id]}: ${answerLabel(id, value)}`);
+  }
+  for (const question of caseQuestions(current.consultation)) {
+    const value = current.consultation.publicAnswers?.[question.id];
+    if (!hasAnswer(value)) continue;
+    lines.push(`${questionText(question.id)}: ${answerLabel(question.id, value)}`);
+  }
+  return lines.join('\n');
+}
+
+async function copyDisplayedAnswers() {
+  if (!current) return;
+  const value = displayedAnswersText();
+  if (!value) return setState('case-message', d().dossier.noAnswer, 'error');
+  try {
+    await navigator.clipboard.writeText(value);
+    setState('case-message', d().dossier.copyAnswersDone, 'ok');
+  } catch {
+    setState('case-message', d().dossier.copyAnswersFailed, 'error');
+  }
+}
+
 function renderCase(payload) {
   const consultation = payload.consultation;
   text('case-title', `${c().staff.case} ${consultation.id.slice(0, 8)} — ${statusLabel(consultation.status)}`);
@@ -1441,24 +1519,29 @@ function renderCase(payload) {
   renderBlocks();
   const privateLayer = byId('private-layer');
   privateLayer.replaceChildren();
+  // Only answered fields are listed. `0` and `false` are real answers and stay; an empty string, null
+  // or undefined is a skipped question and must not read as if the patient had supplied it.
   for (const id of Object.keys(DEFINITION.privateFields)) {
+    const value = consultation.privateAnswers?.[id];
+    if (!hasAnswer(value)) continue;
     const dt = document.createElement('dt');
     dt.textContent = c().fields[id];
     const dd = document.createElement('dd');
-    dd.textContent = answerLabel(id, consultation.privateAnswers?.[id]);
+    dd.textContent = answerLabel(id, value);
     privateLayer.append(dt, dd);
   }
   const layer = byId('consult-layer');
   layer.replaceChildren();
   for (const question of caseQuestions(consultation)) {
     const value = consultation.publicAnswers?.[question.id];
-    if (value === undefined || value === '') continue;
+    if (!hasAnswer(value)) continue;
     const dt = document.createElement('dt');
     dt.textContent = questionText(question.id);
     const dd = document.createElement('dd');
     dd.textContent = answerLabel(question.id, value);
     layer.append(dt, dd);
   }
+  renderPatientLanguage(consultation);
   const summary = byId('summary-body');
   summary.replaceChildren();
   if (consultation.summary) {
@@ -1495,15 +1578,20 @@ function renderCase(payload) {
     add(c().questions.support.q, consultation.summary.socialContext);
     summary.append(dl);
     if (consultation.summary.missing?.length) {
-      const heading = document.createElement('h4');
-      heading.textContent = c().staff.missing;
+      // Collapsed by default: the pharmacist sees the answered material first, and the list of what is
+      // still to ask is one click away rather than a wall of empty-sounding items.
+      const details = document.createElement('details');
+      details.className = 'missing-details';
+      const summaryLabel = document.createElement('summary');
+      summaryLabel.textContent = `${c().staff.missing} (${consultation.summary.missing.length})`;
       const ul = document.createElement('ul');
       for (const id of consultation.summary.missing) {
         const li = document.createElement('li');
         li.textContent = c().questions[id]?.q ?? id;
         ul.append(li);
       }
-      summary.append(heading, ul);
+      details.append(summaryLabel, ul);
+      summary.append(details);
     }
   } else {
     const p = document.createElement('p');
@@ -2072,6 +2160,11 @@ async function loadBackupStatus() {
   text('backup-snapshot', result.lastSnapshotAt
     ? `${c().settings.backupLastSnapshot}: ${submittedLabel(result.lastSnapshotAt)} · ${result.snapshotCount}`
     : c().settings.backupNoSnapshot);
+  // Offsite copy is configured on the pharmacy server; this view reports it and never a credential.
+  const sync = result.sync ?? { configured: false };
+  text('backup-sync', sync.configured
+    ? `${c().settings.backupSyncOn} ${sync.mode} · ${sync.target} · ${sync.intervalHours} h`
+    : c().settings.backupSyncOff);
   if (!backupReady) setState('backup-message', c().settings.backupUnavailable, 'error');
   renderSettings();
 }
@@ -2499,8 +2592,58 @@ function quickTimeOptions(day) {
   else select.value = '';
 }
 
-function prefillQuickTime() {
-  const select = byId('quick-time');
+// One RAMQ behaviour for the counter form and the technician panel. It formats the number as typed and
+// fills the birth date/sex only when one century is plausible for a living patient. Two explicit buttons
+// are offered when both are plausible; pressing one is the only way a century is chosen.
+function wireRamqAssist({ ramqInput, dobInput, sexInput, hintNode, choicesHost, apply }) {
+  if (!ramqInput) return;
+  const summarize = (derived, dob) => {
+    if (hintNode) {
+      hintNode.textContent = `${derived.formatted} · ${derived.sex}${dob ? ` · ${dob}` : ''}`
+        + `${dob ? ` — ${d().dossier.ramqDerived}` : ''}`;
+    }
+  };
+  const choose = (derived, value) => {
+    apply({ dateOfBirth: value, sex: derived.sex });
+    if (dobInput) dobInput.value = value;
+    if (sexInput) sexInput.value = derived.sex;
+    choicesHost?.replaceChildren();
+    summarize(derived, value);
+  };
+  const refresh = () => {
+    const derived = deriveRamq(ramqInput.value);
+    if (!derived.ok) {
+      choicesHost?.replaceChildren();
+      if (hintNode) hintNode.textContent = '';
+      return;
+    }
+    ramqInput.value = derived.formatted;
+    if (derived.dob) {
+      choose(derived, derived.dob);
+      return;
+    }
+    choicesHost?.replaceChildren();
+    if (!derived.ambiguous || !choicesHost) return;
+    for (const value of derived.centuryCandidates) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'secondary';
+      button.textContent = value;
+      button.addEventListener('click', () => choose(derived, value));
+      choicesHost.append(button);
+    }
+    if (hintNode) hintNode.textContent = `${derived.formatted} · ${derived.sex} — ${d().dossier.ramqAmbiguous}`;
+  };
+  ramqInput.addEventListener('input', () => {
+    const value = ramqInput.value === '' ? undefined : ramqInput.value.toUpperCase();
+    apply({ ramq: value });
+    refresh();
+  });
+  // A value restored from the server (assist draft) is formatted on render without writing a new value.
+  if (ramqInput.value) refresh();
+}
+
+function prefillQuickTime() {  const select = byId('quick-time');
   if (select && selectedSlotId) select.value = selectedSlotId;
 }
 
@@ -2536,6 +2679,10 @@ function resetQuick() {
   for (const id of ['quick-name', 'quick-phone', 'quick-ramq', 'quick-reason', 'quick-notes']) {
     if (byId(id)) byId(id).value = '';
   }
+  quickDob = '';
+  quickSex = '';
+  byId('quick-dob-choices')?.replaceChildren();
+  if (byId('quick-dob-hint')) byId('quick-dob-hint').textContent = d().quick.dobHint;
   selectedSlotId = '';
   if (byId('quick-date')) byId('quick-date').value = selectedDate || todayValue();
   quickTimeOptions(byId('quick-date')?.value || selectedDate || todayValue());
@@ -2556,6 +2703,10 @@ async function quickCreate({ withQr = false } = {}) {
     const privateAnswers = { fullName: name };
     if (phone) privateAnswers.phone = phone;
     if (ramq) privateAnswers.ramq = ramq.toUpperCase();
+    // Only values derived from a complete, unambiguous RAMQ are included; a still-ambiguous century
+    // stays blank until the staff member presses one of the two dates.
+    if (quickDob) privateAnswers.dateOfBirth = quickDob;
+    if (quickSex) privateAnswers.sex = quickSex;
     const body = {
       locale: lang,
       kind: 'consultation',
@@ -2718,6 +2869,12 @@ async function loadPatientContext(consultationId) {
   patientContext = result.ok ? (result.patients ?? []).find((row) => (row.cases ?? []).some((entry) => entry.id === consultationId)) ?? null : null;
   renderPatientHistory();
   renderPatientOptions(result.ok ? (result.patients ?? []) : [], patientContext?.patientId ?? current?.consultation.patientId ?? '');
+  // Splitting only makes sense for a case that carries a normalized RAMQ (the one automatic link).
+  const splittable = Boolean(current?.consultation?.ramqNormalized);
+  show('patient-link-split', splittable);
+  show('patient-link-split-note', splittable);
+  const split = byId('patient-link-split');
+  if (split) { split.textContent = d().dossier.split; split.disabled = false; }
 }
 
 // The dossier association is an explicit staff decision. Matching identity fields are only shown as
@@ -2757,6 +2914,24 @@ async function associatePatient() {
   setState('patient-link-message', d().dossier.linkSaved, 'ok');
   await refreshCase();
   await loadPatientContext(current.consultation.id);
+}
+
+async function splitPatient() {
+  if (!current) return;
+  if (!window.confirm(d().dossier.splitConfirm)) return;
+  const button = byId('patient-link-split');
+  if (button) button.disabled = true;
+  try {
+    const result = await api(`/api/staff/consultations/${current.consultation.id}/patient/split`, {
+      method: 'POST', body: {},
+    });
+    if (!result.ok) return setState('patient-link-message', writeFailed(result, d().dossier.splitFailed), 'error');
+    setState('patient-link-message', d().dossier.splitDone, 'ok');
+    await refreshCase();
+    await loadPatientContext(current.consultation.id);
+  } finally {
+    if (button) button.disabled = false;
+  }
 }
 
 function renderPatientHistory() {
@@ -3057,14 +3232,29 @@ async function removeDocument(documentId) {
 function setupSplitter() {
   const splitter = byId('splitter');
   const panel = byId('quick-panel');
+  const calendar = byId('month-calendar');
+  const sidebar = splitter?.closest('.right-sidebar') ?? panel?.parentElement ?? null;
   if (!splitter || !panel) return;
   const stored = Number(storage.get('consultation:staff-quick-height'));
+  const bounds = () => {
+    // The month panel keeps its own minimum; the quick panel may grow into the remaining space.
+    const available = sidebar?.clientHeight ? sidebar.clientHeight - 220 : 720;
+    return { min: 160, max: Math.max(240, Math.min(900, available)) };
+  };
+  // The splitter owns the quick-panel height; the month calendar takes the rest of the sidebar in the
+  // same gesture. Both are real flex children, so resizing one resizes the other.
   const apply = (height) => {
-    const bounded = Math.max(180, Math.min(720, Math.round(height)));
+    const { min, max } = bounds();
+    const bounded = Math.max(min, Math.min(max, Math.round(height)));
+    panel.style.flex = `0 0 ${bounded}px`;
     panel.style.maxHeight = `${bounded}px`;
+    if (calendar) calendar.style.flex = '1 1 auto';
     storage.set('consultation:staff-quick-height', String(bounded));
   };
-  if (Number.isFinite(stored) && stored > 0) panel.style.maxHeight = `${stored}px`;
+  if (Number.isFinite(stored) && stored > 0) {
+    panel.style.flex = `0 0 ${stored}px`;
+    panel.style.maxHeight = `${stored}px`;
+  }
   splitter.addEventListener('pointerdown', (event) => {
     event.preventDefault();
     const startY = event.clientY;
@@ -3078,9 +3268,13 @@ function setupSplitter() {
     window.addEventListener('pointerup', end);
   });
   splitter.addEventListener('keydown', (event) => {
-    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    apply(panel.getBoundingClientRect().height + (event.key === 'ArrowDown' ? 40 : -40));
+    const { min, max } = bounds();
+    const current = panel.getBoundingClientRect().height;
+    if (event.key === 'Home') apply(min);
+    else if (event.key === 'End') apply(max);
+    else apply(current + (event.key === 'ArrowDown' ? 40 : -40));
   });
 }
 
@@ -3196,6 +3390,17 @@ async function boot() {
   byId('preview-copy-ai').addEventListener('click', () => { void copyPreview(true); });
   byId('consent-save').addEventListener('click', () => { void saveConsent(); });
   byId('patient-link-save').addEventListener('click', () => { void associatePatient(); });
+  byId('patient-link-split').addEventListener('click', () => { void splitPatient(); });
+  wireRamqAssist({
+    ramqInput: byId('quick-ramq'),
+    hintNode: byId('quick-dob-hint'),
+    choicesHost: byId('quick-dob-choices'),
+    apply: (patch) => {
+      if (patch.dateOfBirth) quickDob = patch.dateOfBirth;
+      if (patch.sex) quickSex = patch.sex;
+      if ('ramq' in patch && !patch.ramq) { quickDob = ''; quickSex = ''; }
+    },
+  });
   byId('document-add').addEventListener('click', () => { void uploadDocument(); });
   byId('lab-add').addEventListener('click', () => { void addLab(); });
   byId('assist-save').addEventListener('click', () => { void saveAssist(); });

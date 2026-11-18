@@ -1,0 +1,94 @@
+// Patient-facing locale coverage and live language switching after the form is created.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import vm from 'node:vm';
+import { ConsultationStore } from '../clinical/consultation/store.mjs';
+import { IntakeStore } from '../connector/intake-store.mjs';
+import { createIntakeService } from '../connector/intake-service.mjs';
+import { LOCALES } from '../clinical/consultation/schema.mjs';
+import { INTAKE_COPY } from '../clinical/consultation/intake-copy.mjs';
+
+const PHARMACY = {
+  id: 'pharmacie-langue', name: 'Pharmacie Langue', address: '1 rue Test', city: 'Montréal',
+  phone: '5145550100', timezone: 'America/Toronto', weeklyHours: Array(7).fill(null), closedDays: [],
+};
+const KEY_ID = 'fedcba9876543210fedcba9876543210';
+const PUBLIC = { reason: 'Motif de test', forSelf: 'self' };
+const PRIVATE = { fullName: 'Patient Langue', phone: '5145550199' };
+
+function fixture() {
+  const store = new ConsultationStore(':memory:');
+  store.ensurePharmacy(PHARMACY.id, PHARMACY.name);
+  const intakeStore = new IntakeStore(':memory:');
+  const now = new Date('2026-11-18T14:00:00Z');
+  const service = createIntakeService({
+    intakeStore, store, pharmacy: PHARMACY, now: () => now,
+    settings: { trackingTtlMs: 7 * 24 * 60 * 60 * 1000, keyId: KEY_ID },
+  });
+  const verified = service.verifyKey({ code: KEY_ID });
+  assert.equal(verified.ok, true);
+  return { store, intakeStore, service, keyVerification: verified.keyVerification };
+}
+
+test('every data-i18n key used by the intake page exists in all eight patient locales', async () => {
+  const source = (await fs.readFile(new URL('../site/intake.js', import.meta.url), 'utf8'))
+    .replace(/^import .*$/gm, '')
+    .replace(/\ninit\(\);\s*$/, '\n');
+  const context = vm.createContext({});
+  vm.runInContext(source, context, { filename: 'intake.js' });
+  const STATIC = vm.runInContext('STATIC', context);
+  const html = await fs.readFile(new URL('../site/intake.html', import.meta.url), 'utf8');
+  const keys = new Set();
+  for (const match of html.matchAll(/data-i18n(?:-placeholder|-aria-label)?="([^"]+)"/g)) keys.add(match[1]);
+  // The prior/pending views and the stage buttons are the specific regression surface.
+  for (const key of ['priorTitle', 'priorLegend', 'priorYes', 'priorNo', 'priorUnsure', 'priorContinue',
+    'pendingTitle', 'pendingRetry', 'expiredRestart', 'pendingHoldNote', 'stageBack', 'stageNext',
+    'searchPlaceholder', 'homeLabel', 'pharmacistLink']) {
+    assert.equal(keys.has(key), true, `intake.html is missing data-i18n="${key}"`);
+  }
+  for (const locale of LOCALES) {
+    assert.ok(STATIC[locale], locale);
+    assert.ok(INTAKE_COPY[locale], locale);
+    // A page label resolves either from the static pre-form copy or from the encrypted definition copy.
+    for (const key of keys) {
+      assert.ok(STATIC[locale][key] || INTAKE_COPY[locale][key], `${locale}:${key}`);
+    }
+  }
+});
+
+test('the language can be changed after intake.create and keeps answers and revision', () => {
+  const fixtureInstance = fixture();
+  const { service, store, keyVerification } = fixtureInstance;
+  const created = service.createIntake({ locale: 'fr', keyVerification });
+  assert.equal(created.ok, true, JSON.stringify(created));
+  const capability = created.capability;
+  const saved = service.save({
+    capability, revision: 0, publicAnswers: PUBLIC, privateAnswers: PRIVATE, operationId: 'op_locale_1',
+  });
+  assert.equal(saved.ok, true, JSON.stringify(saved));
+
+  const loaded = service.load({ capability, locale: 'en' });
+  assert.equal(loaded.ok, true, JSON.stringify(loaded));
+  assert.equal(loaded.revision, 1, 'switching language does not touch the answer revision');
+  assert.equal(loaded.publicAnswers.reason, PUBLIC.reason);
+  assert.equal(loaded.privateAnswers.fullName, PRIVATE.fullName);
+  assert.equal(loaded.definition.locale, 'en');
+  assert.equal(loaded.definition.translation, 'authored');
+  const frReason = created.definition.questions.find((question) => question.id === 'reason').label;
+  const enReason = loaded.definition.questions.find((question) => question.id === 'reason').label;
+  assert.ok(enReason);
+  assert.notEqual(enReason, frReason, 'the form labels are localized, not only the chrome');
+
+  // An unsupported locale never blanks the stored language.
+  assert.equal(service.load({ capability, locale: 'xx' }).definition.locale, 'en');
+
+  const submitted = service.submit({
+    capability, revision: 1, publicAnswers: PUBLIC, privateAnswers: PRIVATE,
+    submissionId: 'sub_locale_000001', consent: true, locale: 'es',
+  });
+  assert.equal(submitted.ok, true, JSON.stringify(submitted));
+  const row = store.db.prepare('SELECT locale FROM consultations').get();
+  assert.equal(row.locale, 'es', 'the submitted case carries the language the patient last chose');
+  assert.equal(fixtureInstance.intakeStore.getCase(fixtureInstance.intakeStore.db.prepare('SELECT id FROM intake_cases').get().id).locale, 'es');
+});
