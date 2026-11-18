@@ -75,7 +75,7 @@ Last updated: 2026-11-18 (PharmaSoins rebrand, Cloudflare Pages static build, ev
   - `/etc/systemd/system/pharmasoins-relay.service`: dedicated unprivileged `pharmasoins-relay` user,
     `MemoryMax=250M`, `ProtectSystem=strict`, `ProtectHome=true`, `PrivateTmp=true`,
     `NoNewPrivileges=true`, `ReadWritePaths=/var/lib/pharmasoins-relay`, `Restart=on-failure`;
-    enabled and active (`MemoryCurrent` ≈ 21 MB).
+    enabled and active (`MemoryCurrent` 21 MB after the first start, 52 MB after the redeploy).
   - `/etc/nginx/sites-available/relay.pharmasoins.ca` (symlinked into `sites-enabled`) proxies
     `relay.pharmasoins.ca` HTTP to `http://127.0.0.1:27136` with `proxy_buffering off`,
     `proxy_read_timeout 65s`, `client_max_body_size 192k` and `X-Real-IP`; `nginx -t` passed and nginx
