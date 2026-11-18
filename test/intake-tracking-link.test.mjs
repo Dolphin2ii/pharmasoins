@@ -434,7 +434,9 @@ test('expired restart reacquires a token, preserves answers and returns to final
   await context.restartWithAnswers();
 
   const state = vm.runInContext('state', context);
-  assert.deepEqual(sealed.map((entry) => entry.operation), ['intake.verifyKey', 'intake.create', 'intake.save']);
+  assert.deepEqual(sealed.map((entry) => entry.operation),
+    ['intake.verifyKey', 'intake.create', 'intake.save', 'intake.slots'],
+    'the review stage also asks for open windows with the same live capability');
   assert.equal(sealed[1].payload.keyVerification, 'tok-new', 'the new case is created with a fresh token');
   assert.equal(state.capability, 'cap-new');
   assert.equal(state.answers.reason, 'x', 'answers are preserved');

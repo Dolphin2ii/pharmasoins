@@ -147,3 +147,49 @@ test('the projection is deterministic and refuses a malformed or unknown case', 
   });
   assert.equal('dcterms:created' in noTimes.document['@graph'][0], false);
 });
+
+test('optional clinical markers project presence and category only, never a raw value', () => {
+  const markers = {
+    hasVitals: true, clcrCalculated: true, frsCategory: 'intermediate',
+    labAnalyteCodes: ['hdl', 'creatinine'],
+  };
+  const result = projectConsultationJsonLd({
+    consultation: localCase(), pharmacyId: 'pharmacie-demo', optIn: true, clinicalMarkers: markers,
+  });
+  assert.equal(result.ok, true, JSON.stringify(result));
+  const entity = result.document['@graph'][0];
+  assert.equal(entity['pharm:hasVitals'], true);
+  assert.equal(entity['pharm:clcrCalculated'], true);
+  assert.equal(entity['pharm:frsCategory'], 'intermediate');
+  assert.deepEqual(entity['pharm:labAnalyteCodes'], ['creatinine', 'hdl']);
+  // An absent marker block adds no key at all.
+  const plain = projectConsultationJsonLd({ consultation: localCase(), pharmacyId: 'pharmacie-demo', optIn: true });
+  assert.equal(Object.keys(plain.document['@graph'][0]).some((key) => key.startsWith('pharm:lab')), false);
+  // Without opt-in, the markers are never even considered.
+  assert.equal(projectConsultationJsonLd({
+    consultation: localCase(), pharmacyId: 'pharmacie-demo', clinicalMarkers: markers,
+  }).code, 'opt-in-required');
+});
+
+test('clinical markers refuse an unknown key, a raw value, an unknown analyte and a bad category', () => {
+  const project = (clinicalMarkers) => projectConsultationJsonLd({
+    consultation: localCase(), pharmacyId: 'pharmacie-demo', optIn: true, clinicalMarkers,
+  });
+  // A raw value is not a marker: it is refused under whichever name a caller tries.
+  for (const markers of [
+    { creatinineValue: 95 }, { clcr: 72 }, { frsScore: 25 }, { fullName: 'PII' }, { notes: 'note' },
+  ]) {
+    assert.equal(project(markers).code, 'clinical-marker-refused', JSON.stringify(markers));
+  }
+  assert.equal(project({ hasVitals: 'yes' }).code, 'clinical-marker-refused');
+  assert.equal(project({ frsCategory: 'very-high' }).code, 'clinical-marker-refused');
+  assert.equal(project({ labAnalyteCodes: ['not-an-analyte'] }).code, 'clinical-marker-refused');
+  assert.equal(project({ labAnalyteCodes: 'creatinine' }).code, 'clinical-marker-refused');
+  assert.equal(project({ labAnalyteCodes: new Array(41).fill('hdl') }).code, 'clinical-marker-refused');
+  assert.equal(project([]).code, 'clinical-marker-refused');
+  assert.equal(project('markers').code, 'clinical-marker-refused');
+  // An empty marker object is accepted and projects nothing identifying.
+  const empty = project({});
+  assert.equal(empty.ok, true);
+  assert.equal(JSON.stringify(empty.document).includes('pharm:hasVitals'), false);
+});

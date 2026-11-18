@@ -110,6 +110,20 @@ function recordOperations(page) {
   return operations;
 }
 
+// Same-origin staff API for the flows the Wave 2 dashboard deliberately has no control for (the
+// new-Rx technician case is no longer a primary tab); it drives the real server with the real session.
+async function staffApi(page, apiPath, { method = 'GET', body } = {}) {
+  return page.evaluate(async ({ apiPath, method, body }) => {
+    const session = await (await fetch('/consultation/api/staff/session', { cache: 'no-store' })).json();
+    const response = await fetch(`/consultation${apiPath}`, {
+      method,
+      headers: { 'content-type': 'application/json', 'x-consultation-csrf': session.csrf },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: response.status, ...(await response.json().catch(() => ({}))) };
+  }, { apiPath, method, body });
+}
+
 function noOverflow(page, label) {
   return page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth,
@@ -266,7 +280,7 @@ try {
   await staffPage.fill('#password', password);
   await staffPage.click('#login-submit');
   await staffPage.waitForSelector('#workspace:not(.hidden)', { timeout: 30_000 });
-  await staffPage.waitForSelector('#queue-list li', { timeout: 20_000 });
+  await staffPage.waitForSelector('#queue-list li', { state: 'attached', timeout: 20_000 });
   check((await staffPage.locator('#nav-resources').count()) === 0, 'resources group is removed from the authenticated dashboard');
   await staffPage.click('#settings-open');
   await staffPage.waitForSelector('#settings-dialog[open]');
@@ -284,13 +298,14 @@ try {
   await noOverflow(staffPage, 'staff local 390');
   // In-pharmacy QR: staff create a new-Rx case, issue a link bound to the pharmacy key, and the phone
   // form opens through the relay. A tampered key id is refused before the form is shown.
-  await staffPage.click('#nav-newrx');
-  await staffPage.waitForSelector('#case-new:not(.hidden)');
-  await staffPage.click('#case-new');
-  await staffPage.waitForSelector('#case-panel:not(.hidden)', { timeout: 20_000 });
-  await staffPage.click('#invitation-create');
-  await staffPage.waitForSelector('#invitation-output:not(.hidden)', { timeout: 20_000 });
-  const inviteUrl = (await staffPage.locator('#invitation-link').textContent()).trim();
+  const rxCase = await staffApi(staffPage, '/api/staff/cases', {
+    method: 'POST', body: { locale: 'fr', kind: 'new-rx', channel: 'counter' },
+  });
+  check(rxCase.consultation?.kind === 'new-rx', 'staff can still open a new-prescription case');
+  const rxInvitation = await staffApi(staffPage, `/api/staff/consultations/${rxCase.consultation.id}/invitations`, {
+    method: 'POST', body: {},
+  });
+  const inviteUrl = String(rxInvitation.url ?? '');
   check(new RegExp(`^${connectorOrigin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/consultation/invite#[A-Za-z0-9_-]{40,128}$`).test(inviteUrl), 'QR link is case-bound on the pharmacy-local origin');
   const qrPage = await context.newPage();
   qrPage.on('pageerror', (error) => failures.push(`qr pageerror: ${error.message}`));
@@ -305,6 +320,47 @@ try {
   await badPage.waitForFunction(() => document.querySelector('#status-note').textContent.length > 10, null, { timeout: 10_000 });
   check(await badPage.locator('#form-panel').evaluate((node) => node.classList.contains('hidden')), 'an invalid invitation token never shows the QR form');
   check((await badPage.locator('#status-note').textContent()).length > 10, 'an invalid invitation token is refused with guidance');
+
+  // ---- capability-scoped open windows and atomic booking ----
+  await staffPage.setViewportSize({ width: 1440, height: 1000 });
+  const tomorrow = new Date(Date.now() + 86_400_000);
+  const pad = (value) => String(value).padStart(2, '0');
+  const blockValue = `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}T10:00`;
+  await staffPage.click('#blocks-open');
+  await staffPage.waitForSelector('#open-form[open]');
+  await staffPage.fill('#block-start', blockValue);
+  await staffPage.fill('#block-count', '1');
+  await staffPage.click('#block-create');
+  await staffPage.waitForFunction(() => document.querySelectorAll('#block-list li').length >= 1, null, { timeout: 20_000 });
+
+  const slotPage = await context.newPage();
+  slotPage.on('pageerror', (error) => failures.push(`slot pageerror: ${error.message}`));
+  const slotOps = recordOperations(slotPage);
+  await openPublicForm(slotPage, phone);
+  await slotPage.waitForSelector('#slot-options input', { timeout: 20_000 });
+  check(await slotPage.locator('#slot-picker').isVisible(), 'the review stage offers the open windows');
+  check((await slotPage.locator('#slot-waitlist').isChecked()) === true, 'the waiting list stays the default choice');
+  check(/\d/.test(await slotPage.locator('#slot-options label').first().textContent()), 'an open window is labelled with its date and time');
+  await slotPage.locator('#slot-options input').first().check();
+  await slotPage.check('#consent');
+  await slotPage.click('#submit');
+  await slotPage.waitForSelector('#view-receipt:not([hidden])', { timeout: 20_000 });
+  check(slotOps.includes('intake.slots'), 'the windows were read through the relay capability');
+  const bookingText = await slotPage.locator('#receipt-booking').textContent();
+  check(/Plage confirmée/.test(bookingText), `receipt states the confirmed window (${bookingText})`);
+  check(await slotPage.locator('#receipt-booking').isVisible(), 'the confirmed window is visible on the receipt');
+  await slotPage.setViewportSize({ width: 390, height: 844 });
+  await noOverflow(slotPage, 'slot receipt 390');
+  await slotPage.screenshot({ path: path.join(SHOT_DIR, 'intake-slot-receipt-390.png'), fullPage: true });
+  await slotPage.close();
+
+  const blocks = await staffPage.evaluate(async () => (
+    (await (await fetch('/consultation/api/calendar/staff/blocks')).json()).blocks ?? []
+  ));
+  check(blocks.some((block) => block.state === 'booked'), 'the chosen window is booked', JSON.stringify(blocks.map((block) => block.state)));
+  await staffPage.click('#nav-horaire');
+  await staffPage.waitForFunction(() => /Planifiée/.test(document.querySelector('#schedule-list')?.textContent ?? ''), null, { timeout: 20_000 });
+  check(/Planifiée/.test(await staffPage.textContent('#schedule-list')), 'the staff schedule shows the booked consultation');
 
   // Settings: editable profile for a pharmacist and local reports; aggregate export is refused when
   // the deployment has no authorization.

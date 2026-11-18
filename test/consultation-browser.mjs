@@ -52,6 +52,19 @@ async function setStaffLang(page, locale) {
   await page.waitForFunction((expected) => document.documentElement.lang === expected, locale);
   await page.click('#settings-close');
 }
+// Same-origin staff API used where the Wave 2 dashboard deliberately has no dedicated control
+// (the new-Rx technician flow is no longer a primary tab), so the browser harness still drives the
+// real server contract with the real cookie session and CSRF token.
+const staffApi = async (page, path, { method = 'GET', body } = {}) => page.evaluate(async ({ path, method, body }) => {
+  const session = await (await fetch('/consultation/api/staff/session', { cache: 'no-store' })).json();
+  const response = await fetch(`/consultation${path}`, {
+    method,
+    headers: { 'content-type': 'application/json', 'x-consultation-csrf': session.csrf },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: response.status, ...(await response.json().catch(() => ({}))) };
+}, { path, method, body });
+
 const results = [];
 const check = (name, condition, detail = '') => {
   results.push({ name, ok: Boolean(condition), detail });
@@ -160,7 +173,7 @@ async function newPage(viewport, { locale = 'fr-CA', timezoneId } = {}) {
   const errors = [];
   const external = [];
   const requests = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('pageerror', (error) => { errors.push(error.message); if (process.env.DEBUG_BROWSER) console.log('PAGEERROR', error.message); });
   page.on('console', (message) => {
     if (message.type() !== 'error') return;
     if (/Failed to load resource: the server responded with a status of (400|401|403|404|409|413|429)/.test(message.text())) return;
@@ -760,38 +773,63 @@ try {
   await staff.page.fill('#password', STAFF_PASSWORD);
   await staff.page.click('#login-submit');
   await staff.page.waitForSelector('#workspace:not(.hidden)');
-  check('the workspace opens on the consultation queue', await staff.page.locator('#consultations-panel').isVisible());
+  await staff.page.waitForSelector('#schedule-view:not(.hidden)');
+  const DASH = CATALOG.fr.staff.dashboard;
+  check('the workspace opens on the day schedule', await staff.page.locator('#schedule-view').isVisible());
+  check('the schedule is the default pressed tab',
+    (await staff.page.getAttribute('#nav-horaire', 'aria-pressed')) === 'true');
+  check('the three views are labelled once, in the top bar',
+    (await staff.page.textContent('#nav-horaire')) === DASH.tabs.horaire
+      && (await staff.page.textContent('#nav-patients')) === DASH.tabs.patients
+      && (await staff.page.textContent('#nav-historique')) === DASH.tabs.historique
+      && (await staff.page.locator('#nav-consultations').count()) === 0);
+  check('the new-Rx workflow left the primary navigation',
+    (await staff.page.locator('#nav-newrx').count()) === 0
+      && !/Nouvelle ordonnance/.test(await staff.page.textContent('#topbar')));
+  check('the schedule carries the counter, phone and window actions',
+    (await staff.page.textContent('#counter-open')) === DASH.schedule.counter
+      && (await staff.page.textContent('#phone-open')) === DASH.schedule.phone
+      && (await staff.page.textContent('#blocks-open')) === DASH.schedule.openSlots);
+  check('the month calendar renders beside the schedule',
+    await staff.page.locator('#month-calendar').isVisible()
+      && (await staff.page.locator('#month-grid button.month-day').count()) >= 28);
   await staff.page.click('#settings-open');
   await staff.page.waitForSelector('#settings-dialog[open]');
   check('the pharmacist language selector is fr/en only',
     JSON.stringify(await staff.page.locator('#language option').evaluateAll((options) => options.map((option) => option.value))) === JSON.stringify(STAFF_LOCALES));
   check('the pharmacist language defaults to French', (await staff.page.inputValue('#language')) === 'fr');
   await staff.page.click('#settings-close');
-  // The schedule now belongs to the follow-up workflow, not to every consultation.
-  check('the calendar is not stacked above the consultation queue', await staff.page.locator('#calendar-panel').isHidden());
-  check('the three workflows are named in the rail',
-    (await staff.page.textContent('#nav-newrx-label')) === CATALOG.fr.workflows.newRx
-      && (await staff.page.textContent('#nav-consultations-label')) === CATALOG.fr.workflows.consultation
-      && (await staff.page.textContent('#nav-followup-label')) === CATALOG.fr.workflows.followUp);
-  check('the selected workflow is exposed as a pressed control',
-    (await staff.page.getAttribute('#nav-consultations', 'aria-pressed')) === 'true');
-  await staff.page.click('#nav-followup');
-  check('the follow-up workflow shows the schedule', await staff.page.locator('#calendar-panel').isVisible());
-  check('the obsolete resources group is absent from the authenticated dashboard',
-    (await staff.page.locator('#nav-resources').count()) === 0 && (await staff.page.locator('#resources-panel').count()) === 0);
-  await staff.page.click('#nav-consultations');
-  check('returning to consultations hides the schedule', await staff.page.locator('#calendar-panel').isHidden());
+
+  await staff.page.click('#nav-patients');
+  await staff.page.waitForSelector('#patients-view:not(.hidden)');
+  await staff.page.waitForSelector('#patients-list li');
+  check('the Patients view lists the pharmacy dossiers', (await staff.page.locator('#patients-list li').count()) >= 1);
+  check('opening Patients hides the schedule', await staff.page.locator('#schedule-view').isHidden());
+  await staff.page.click('#nav-historique');
+  await staff.page.waitForSelector('#history-view:not(.hidden)');
+  await staff.page.waitForSelector('#history-table tr');
+  check('the history table lists every case with an open action',
+    (await staff.page.locator('#history-table tr').count()) >= 2
+      && (await staff.page.locator('#history-table button').count()) >= 2);
+  check('each history row offers Ouvrir, Suivi and Imprimer',
+    (await staff.page.locator('#history-table tr').first().locator('button').count()) === 3);
+  await staff.page.click('#nav-horaire');
+  await staff.page.waitForSelector('#schedule-view:not(.hidden)');
+
+  await staff.page.click('#waiting-open');
+  await staff.page.waitForSelector('#waiting-dialog[open]');
   await staff.page.waitForSelector('#queue-list li button');
-  check('the queue lists the submitted consultation', (await staff.page.locator('#queue-list li').count()) >= 1);
+  check('the waiting list opens as a dialog over the schedule', await staff.page.locator('#waiting-dialog').isVisible());
+  check('the waiting list holds the submitted requests', (await staff.page.locator('#queue-list li').count()) >= 1);
   await staff.page.waitForFunction(() => document.querySelector('#badge')?.textContent === '2');
   check('the badge counts both new requests', (await staff.page.textContent('#badge')) === '2');
   const queueText = await staff.page.textContent('#queue-list');
-  check('a queue row names the state and the patient language',
-    queueText.includes(CATALOG.fr.list.submitted) && queueText.includes(CATALOG.fr.name), queueText);
-  check('a queue row carries a submission time without a truncated identifier',
+  check('a waiting row names the state and the patient',
+    queueText.includes(CATALOG.fr.list.submitted) && queueText.includes(PRIVATE.fullName), queueText);
+  check('a waiting row carries a submission time without a truncated identifier',
     /\d/.test(queueText) && !/[0-9a-f]{8} —/.test(queueText), queueText);
-  // The queue is newest first; this patient's case is the older submission. A delayed response for
-  // the first click must never replace the case chosen last.
+  // The waiting list is newest first; this patient's case is the older submission. A delayed response
+  // for the first click must never replace the case chosen last.
   const submittedQueue = await staff.page.evaluate(async () => (
     await (await fetch('/consultation/api/staff/queue?status=submitted')).json()
   ).consultations);
@@ -803,9 +841,13 @@ try {
     }
     await route.continue();
   });
-  await staff.page.locator('#queue-list li button').first().click();
-  await staff.page.locator('#queue-list li button').last().click();
-  await staff.page.waitForSelector('#case-panel:not(.hidden)');
+  await staff.page.locator('#queue-list li').first().locator('button').last().click();
+  // The dialog closes on selection, so the second click is dispatched on the same rendered rows.
+  await staff.page.evaluate(() => {
+    const rows = document.querySelectorAll('#queue-list li');
+    rows[rows.length - 1].querySelectorAll('button')[1].click();
+  });
+  await staff.page.waitForSelector('#dossier-view:not(.hidden)');
   await staff.page.waitForTimeout(700);
   check('a slower case response never replaces the last chosen case',
     (await staff.page.textContent('#case-title')).includes(olderId.slice(0, 8)),
@@ -815,23 +857,32 @@ try {
   check('acknowledging one case keeps the other unread',
     (await staff.page.textContent('#badge')) === '1');
   const privateLayer = await staff.page.textContent('#private-layer');
-  check('the case view shows the private layer to the pharmacist',
+  check('the dossier shows the private layer to the pharmacist',
     privateLayer.includes(PRIVATE.fullName) && privateLayer.includes(PRIVATE.phone));
-  check('the case view shows the consultation layer', (await staff.page.textContent('#consult-layer')).includes(PUBLIC.reason));
-  check('the case view labels the assistant summary unverified', /non vérifié/.test(await staff.page.textContent('#summary-warn')));
+  check('the dossier shows the consultation layer', (await staff.page.textContent('#consult-layer')).includes(PUBLIC.reason));
+  check('the dossier labels the assistant summary unverified', /non vérifié/.test(await staff.page.textContent('#summary-warn')));
+  check('the dossier writes down that the private rail never reaches the AI',
+    /jamais envoyées à l’IA/.test(await staff.page.textContent('#privacy-shield')));
   // Unsent staff text is bound to its case: it never follows the pharmacist into another folder,
   // and reopening the first case restores it.
+  const openWaitingRow = async (index) => {
+    await staff.page.click('#waiting-open');
+    await staff.page.waitForSelector('#waiting-dialog[open]');
+    await staff.page.waitForSelector('#queue-list li button');
+    await staff.page.locator('#queue-list li').nth(index).locator('button').last().click();
+    await staff.page.waitForSelector('#dossier-view:not(.hidden)');
+  };
+  const backToSchedule = async () => {
+    await staff.page.click('#dossier-back');
+    await staff.page.waitForSelector('#schedule-view:not(.hidden)');
+  };
   await staff.page.fill('#note-body', 'Note fictive non encore ajoutée.');
-  await staff.page.click('#back-to-queue');
-  await staff.page.waitForSelector('#queue-list li button');
-  await staff.page.locator('#queue-list li button').first().click();
-  await staff.page.waitForSelector('#case-panel:not(.hidden)');
+  await backToSchedule();
+  await openWaitingRow(0);
   check('an unsent note never follows into another case', await staff.page.inputValue('#note-body') === '');
   check('another case opens with its own empty completion note', await staff.page.inputValue('#complete-note') === '');
-  await staff.page.click('#back-to-queue');
-  await staff.page.waitForSelector('#queue-list li button');
-  await staff.page.locator('#queue-list li button').last().click();
-  await staff.page.waitForSelector('#case-panel:not(.hidden)');
+  await backToSchedule();
+  await openWaitingRow(submittedQueue.length - 1);
   check('reopening the first case restores its unsent note',
     await staff.page.inputValue('#note-body') === 'Note fictive non encore ajoutée.');
   // A delayed note response for the case just left must not paint its notes into the next case.
@@ -840,40 +891,160 @@ try {
     await route.continue();
   });
   await staff.page.click('#add-note');
-  await staff.page.click('#back-to-queue');
-  await staff.page.waitForSelector('#queue-list li button');
-  await staff.page.locator('#queue-list li button').first().click();
-  await staff.page.waitForSelector('#case-panel:not(.hidden)');
+  await backToSchedule();
+  await openWaitingRow(0);
   await staff.page.waitForTimeout(700);
   check('a delayed note response never appears in another case',
     !(await staff.page.textContent('#notes')).includes('Note fictive non encore ajoutée.'));
   await staff.page.unroute('**/api/staff/consultations/*/notes');
-  // An unsent note and an unsent completion note both survive a language change and a case refresh.
+  // An unsent note and an unsent completion note both survive a language change.
   await staff.page.fill('#note-body', 'Note fictive non encore ajoutée.');
   await staff.page.fill('#complete-note', 'Note fictive non encore envoyée.');
   await setStaffLang(staff.page, 'en');
   check('the staff page title follows the display language',
     await staff.page.title() === CATALOG.en.staff.title, await staff.page.title());
-  check('the queue labels follow the display language',
+  check('the waiting list labels follow the display language',
     (await staff.page.textContent('#queue-list')).includes(CATALOG.en.list.submitted));
   check('an unsent completion note survives a language change',
     await staff.page.inputValue('#complete-note') === 'Note fictive non encore envoyée.');
-  await staff.page.click('#refresh');
-  await staff.page.waitForTimeout(400);
-  check('an unsent completion note survives a case refresh',
-    await staff.page.inputValue('#complete-note') === 'Note fictive non encore envoyée.');
-  check('an unsent note body survives the language change and refresh',
+  check('an unsent note body survives the language change',
     await staff.page.inputValue('#note-body') === 'Note fictive non encore ajoutée.');
   await setStaffLang(staff.page, 'fr');
   await staff.page.click('#complete-button');
   await staff.page.waitForFunction(() => /terminé/i.test(document.querySelector('#complete-message')?.textContent ?? ''));
   check('completion with the documented note succeeds', /terminé/i.test(await staff.page.textContent('#complete-message')));
-  await staff.page.waitForFunction(() => /Terminée/.test(document.querySelector('#case-title')?.textContent ?? ''));
-  check('the case heading follows the completed status', /Terminée/.test(await staff.page.textContent('#case-title')));
+  const completedLabel = CATALOG.fr.staff.dashboard.statuses.completed;
+  await staff.page.waitForFunction(
+    (label) => (document.querySelector('#case-title')?.textContent ?? '').includes(label), completedLabel);
+  check('the case heading follows the completed status',
+    (await staff.page.textContent('#case-title')).includes(completedLabel));
   check('the completion note appears in the case record',
     (await staff.page.textContent('#notes')).includes('Note fictive non encore envoyée.'));
   await shot(staff.page, 'consultation-staff-desktop');
   await noOverflow(staff.page, 'staff desktop');
+
+  // ---- 10b. counter case where the patient cannot fill the QR form ----
+  await staff.page.click('#dossier-back');
+  await staff.page.waitForSelector('#schedule-view:not(.hidden)');
+  await staff.page.click('#counter-open');
+  await staff.page.waitForSelector('#dossier-view:not(.hidden)', { timeout: 15000 });
+  check('the counter case opens with a live QR and the technician entry',
+    await staff.page.locator('#assist-toggle').isVisible());
+  check('age is unavailable before an exact date of birth is entered',
+    (await staff.page.textContent('#calc-age')) === '—'
+      && (await staff.page.textContent('#calc-age-hint')).length > 20);
+
+  await staff.page.click('#assist-toggle');
+  await staff.page.waitForSelector('#assist-panel:not(.hidden)');
+  await staff.page.fill('#a-reason', 'Démangeaisons fictives au bras depuis deux jours.');
+  await staff.page.selectOption('#a-forSelf', 'self');
+  await staff.page.fill('#a-p-fullName', 'Patient Fictif Assistance');
+  await staff.page.fill('#a-p-dateOfBirth', '1960-05-05');
+  await staff.page.selectOption('#a-p-sex', 'female');
+  await staff.page.fill('#a-p-weightKg', '70');
+  await staff.page.fill('#a-p-phone', '5145550108');
+  check('a draft without patient evidence explains why attestation is unavailable',
+    (await staff.page.textContent('#review-guidance')).length > 20
+      && (await staff.page.locator('#review-attest').isDisabled()));
+  // Sending on the patient's behalf requires the explicit consent record.
+  await staff.page.click('#assist-submit');
+  const consentRefusal = await staff.page.textContent('#assist-submit-message');
+  check('the assisted submission is refused without the patient consent',
+    consentRefusal.length > 0 && (await staff.page.locator('#review-attest').isDisabled()),
+    `${consentRefusal} | attest=${await staff.page.locator('#review-attest').isDisabled()}`);
+  await staff.page.check('#assist-consent');
+  await staff.page.click('#assist-submit');
+  await staff.page.waitForFunction(() => (document.querySelector('#case-title')?.textContent ?? '').includes('En attente')
+    && document.querySelector('#review-attest')?.disabled === false, null, { timeout: 15000 });
+  check('the staff-assisted submission is attributable and opens pharmacist review',
+    (await staff.page.textContent('#session-summary')).includes('owner')
+      && (await staff.page.locator('#review-attest').isEnabled()));
+  const assistedPanel = await staff.page.textContent('#assist-submitted');
+  check('the staff entry is named as staff-submitted, never as the patient submission',
+    (await staff.page.textContent('#assist-submitted-title')) === CATALOG.fr.assist.staffSubmittedTitle
+      && /personnel/i.test(assistedPanel)
+      && !/transmise par le patient/i.test(assistedPanel), assistedPanel.slice(0, 160));
+  // The submit block belongs to an editable case only; it is gone once the case is submitted.
+  await staff.page.waitForSelector('#assist-submit-block.hidden', { state: 'attached' });
+  // Laboratory inputs and a vital sign feed the calculators; the Framingham table stays unavailable
+  // until the pharmacist acknowledges the transcribed model.
+  const assistId = (await staff.page.textContent('#case-title')).match(/[0-9a-f]{8}/)?.[0] ?? '';
+  check('the assisted case reference is visible', assistId.length === 8, assistId);
+  for (const [analyte, value, unit] of [
+    ['Créatinine', '100', 'µmol/L'], ['Chol', '5.2', 'mmol/L'], ['HDL', '1.3', 'mmol/L'],
+  ]) {
+    await staff.page.fill('#lab-analyte', analyte);
+    await staff.page.fill('#lab-value', value);
+    await staff.page.fill('#lab-unit', unit);
+    await staff.page.fill('#lab-date', '2026-11-10');
+    await staff.page.selectOption('#lab-availability', 'available');
+    await staff.page.selectOption('#lab-source', 'dsq');
+    await staff.page.click('#lab-add');
+    await staff.page.waitForFunction((name) => (document.querySelector('#labs-list')?.textContent ?? '').includes(name), analyte, { timeout: 15000 });
+  }
+  const previewBeforeVital = await staff.page.textContent('#preview-text');
+  await staff.page.fill('#vital-sbp', '138');
+  await staff.page.fill('#vital-dbp', '86');
+  await staff.page.fill('#vital-date', '2026-11-11');
+  await staff.page.click('#vital-add');
+  await staff.page.waitForFunction(() => (document.querySelector('#vitals-list')?.textContent ?? '').includes('138'), null, { timeout: 15000 });
+  // A clinical write refreshes the Aperçu through `refreshCase`, without closing and reopening.
+  await staff.page.waitForFunction(
+    () => /TA 138\/86/.test(document.querySelector('#preview-text')?.textContent ?? ''),
+    null, { timeout: 15000 },
+  );
+  check('the Aperçu updates automatically after a vital sign is added',
+    !previewBeforeVital.includes('138/86')
+      && /TA 138\/86/.test(await staff.page.textContent('#preview-text')));
+  await staff.page.selectOption('#meta-smoker', 'no');
+  await staff.page.selectOption('#meta-hta', 'yes');
+  await staff.page.click('#meta-save');
+  await staff.page.waitForFunction(() => /Cockcroft/.test(document.querySelector('#calc-clcr-hint')?.textContent ?? ''), null, { timeout: 15000 });
+  check('the creatinine clearance is computed and states its limits',
+    /\d/.test(await staff.page.textContent('#calc-clcr'))
+      && /Cockcroft/.test(await staff.page.textContent('#calc-clcr-hint')));
+  check('the transcribed Framingham model stays unavailable until acknowledged',
+    (await staff.page.textContent('#calc-frs')) === '—'
+      && /non validée|not validated/.test(await staff.page.textContent('#calc-frs-hint')));
+  await staff.page.check('#meta-frs-ack');
+  await staff.page.click('#meta-save');
+  await staff.page.waitForFunction(() => /%/.test(document.querySelector('#calc-frs')?.textContent ?? ''), null, { timeout: 15000 });
+  check('an acknowledged model yields a labelled estimate',
+    /%/.test(await staff.page.textContent('#calc-frs'))
+      && /Framingham/.test(await staff.page.textContent('#calc-frs-hint')));
+
+  // The AI-facing copy is a structural whitelist and the full copy is explicitly local/identifying.
+  const assistedCaseId = await staff.page.evaluate(async () => {
+    const list = await (await fetch('/consultation/api/staff/queue?status=submitted')).json();
+    return (list.consultations ?? []).find((row) => row.patientName === 'Patient Fictif Assistance')?.id ?? '';
+  });
+  check('the assisted case is listed in the waiting list', assistedCaseId.length > 8, assistedCaseId);
+  const assistedPreview = await staffApi(staff.page, `/api/staff/consultations/${assistedCaseId}/preview`, {});
+  const aiCopy = String(assistedPreview.deidentifiedPreview ?? '');
+  check('the AI copy carries structured codes only',
+    /answer\.forSelf=self/.test(aiCopy)
+      && /lab\.creatinine=available/.test(aiCopy)
+      && /vital\.blood-pressure=recorded/.test(aiCopy)
+      && !/Patient Fictif|Démangeaisons|1960-05-05|5145550108/.test(aiCopy)
+      && !/\d{4}-\d{2}-\d{2}/.test(aiCopy), aiCopy);
+  check('the complete copy is the identifying local record',
+    assistedPreview.preview.includes('Patient Fictif Assistance')
+      && assistedPreview.preview.includes('Démangeaisons fictives'));
+  // Patient history is an explicit, staff-confirmed association; nothing is merged on a name match.
+  await staff.page.click('#patient-link summary');
+  const linkOptions = await staff.page.locator('#patient-link-select option').evaluateAll(
+    (options) => options.map((option) => option.value).filter(Boolean),
+  );
+  check('association candidates are addressed by opaque tenant-local ids',
+    linkOptions.length >= 1 && linkOptions.every((value) => /^p_[0-9a-f-]{36}$/.test(value)), linkOptions.join(','));
+  await staff.page.selectOption('#patient-link-select', linkOptions[0]);
+  await staff.page.click('#patient-link-save');
+  await staff.page.waitForFunction(() => /associé|linked/i.test(document.querySelector('#patient-link-message')?.textContent ?? ''), null, { timeout: 15000 });
+  check('the case joins the chosen dossier only after the explicit confirmation',
+    /associé|linked/i.test(await staff.page.textContent('#patient-link-message'))
+      && Number((await staff.page.textContent('#patient-history-count')).match(/\d+/)?.[0] ?? 0) >= 2);
+  await noOverflow(staff.page, 'assisted case 1440');
+  await shot(staff.page, 'consultation-assisted-1440');
 
   // A second pharmacy never sees the case.
   const otherStaff = await newPage({ width: 390, height: 820 });
@@ -883,13 +1054,16 @@ try {
   await otherStaff.page.fill('#password', STAFF_PASSWORD);
   await otherStaff.page.click('#login-submit');
   await otherStaff.page.waitForSelector('#workspace:not(.hidden)');
+  await otherStaff.page.click('#waiting-open');
+  await otherStaff.page.waitForSelector('#waiting-dialog[open]');
   await otherStaff.page.waitForFunction(() => document.querySelectorAll('#queue-list li').length === 0);
-  check('another pharmacy sees an empty queue', await otherStaff.page.locator('#queue-list li').count() === 0);
+  check('another pharmacy sees an empty waiting list', await otherStaff.page.locator('#queue-list li').count() === 0);
   const crossCase = await otherStaff.page.evaluate(async () => {
     const list = await (await fetch('/consultation/api/staff/queue?status=completed')).json();
     return list;
   });
   check('another pharmacy cannot list the completed case', crossCase.consultations.length === 0, JSON.stringify(crossCase));
+  await otherStaff.page.click('#waiting-close');
   await noOverflow(otherStaff.page, 'staff 390');
   await shot(otherStaff.page, 'consultation-staff-390', { fullPage: true });
   await otherStaff.context.close();
@@ -905,7 +1079,7 @@ try {
   await mobileStaff.page.waitForSelector('#workspace:not(.hidden)');
   await mobileStaff.page.waitForFunction(() => document.querySelectorAll('#queue-list li').length >= 1);
   check('the mobile queue identifies each row',
-    (await mobileStaff.page.textContent('#queue-list')).includes(CATALOG.fr.name));
+    (await mobileStaff.page.textContent('#queue-list')).includes(PRIVATE.fullName));
   await noOverflow(mobileStaff.page, 'staff queue 390');
   await shot(mobileStaff.page, 'consultation-staff-queue-390', { fullPage: true });
   await mobileStaff.context.close();
@@ -941,8 +1115,9 @@ try {
   await calendarStaff.page.fill('#password', STAFF_PASSWORD);
   await calendarStaff.page.click('#login-submit');
   await calendarStaff.page.waitForSelector('#workspace:not(.hidden)');
-  await calendarStaff.page.click('#nav-followup');
-  await calendarStaff.page.waitForSelector('#calendar-panel:not(.hidden)');
+  await calendarStaff.page.waitForSelector('#schedule-view:not(.hidden)');
+  await calendarStaff.page.click('#blocks-open');
+  await calendarStaff.page.waitForSelector('#open-form[open]');
   check('the grid explains the 30-minute window and the no-guarantee rule',
     /30 minutes/.test(await calendarStaff.page.textContent('#calendar-note')));
   await calendarStaff.page.fill('#block-start', localInput(blockStart));
@@ -989,36 +1164,24 @@ try {
   await calendarPatient.page.waitForFunction(() => document.querySelector('#patient-badge')?.classList.contains('hidden'));
   check('the badge clears once read', await calendarPatient.page.locator('#patient-badge').isHidden());
   await noOverflow(calendarPatient.page, 'patient calendar booked 1440');
-  await calendarStaff.page.click('#refresh');
+  // A plain day toggle re-reads the grid; the booked case is now a schedule card.
+  await calendarStaff.page.click('#date-prev');
+  await calendarStaff.page.click('#date-next');
   await calendarStaff.page.waitForFunction(() => /Réservée/.test(document.querySelector('#block-list')?.textContent ?? ''));
   check('the staff grid shows the booked window', /Réservée/.test(await calendarStaff.page.textContent('#block-list')));
-  await calendarStaff.page.click('#nav-consultations');
-  await calendarStaff.page.waitForSelector('#consultations-panel:not(.hidden)');
-  await calendarStaff.page.click('#queue-tabs button:nth-child(2)');
-  await calendarStaff.page.waitForSelector('#queue-list li button');
-  await calendarStaff.page.click('#queue-list li button');
-  await calendarStaff.page.waitForSelector('#case-panel:not(.hidden)');
-  check('the case view shows the booked window', /Fenêtre réservée/.test(await calendarStaff.page.textContent('#case-booking')));
-  // The grouped nav returns to the queue instead of leaving the case open with no way back.
-  await calendarStaff.page.click('#back-to-queue');
-  await calendarStaff.page.waitForSelector('#consultations-panel:not(.hidden)');
-  check('the workspace returns to the queue from a case',
-    await calendarStaff.page.locator('#consultations-panel').isVisible() && await calendarStaff.page.locator('#case-panel').isHidden());
-  await calendarStaff.page.click('#queue-list li button');
-  await calendarStaff.page.waitForSelector('#case-panel:not(.hidden)');
-  await calendarStaff.page.click('#nav-followup');
-  await calendarStaff.page.waitForSelector('#calendar-panel:not(.hidden)');
-  const moveButton = calendarStaff.page.locator('#block-list button', { hasText: 'Déplacer le dossier ici' });
-  check('an open window offers a move action for the booked case', await moveButton.count() > 0);
-  await moveButton.first().click();
-  await calendarStaff.page.waitForFunction(() => /déplacée/.test(document.querySelector('#calendar-message')?.textContent ?? ''));
-  check('a move reports success', /déplacée/.test(await calendarStaff.page.textContent('#calendar-message')));
-  // Cancelling the booked window returns the case to the waiting queue.
-  await calendarStaff.page.waitForFunction(() => /Réservée/.test(document.querySelector('#block-list')?.textContent ?? ''));
-  const bookedRow = calendarStaff.page.locator('#block-list li', { hasText: 'Réservée' });
-  await bookedRow.locator('button', { hasText: 'Retirer la fenêtre' }).first().click();
-  await calendarStaff.page.waitForFunction(() => /retirée/.test(document.querySelector('#calendar-message')?.textContent ?? ''));
-  check('a staff cancel of a booked window succeeds', /retirée/.test(await calendarStaff.page.textContent('#calendar-message')));
+  await calendarStaff.page.click('#nav-historique');
+  await calendarStaff.page.waitForSelector('#history-view:not(.hidden)');
+  await calendarStaff.page.locator('#history-table tr', { hasText: CATALOG.fr.staff.dashboard.statuses.booked })
+    .first().locator('button').first().click();
+  await calendarStaff.page.waitForSelector('#dossier-view:not(.hidden)');
+  check('a booked case opens from the history table',
+    (await calendarStaff.page.textContent('#case-title')).includes(CATALOG.fr.staff.dashboard.statuses.booked));
+  check('a booked case offers no second booking', await calendarStaff.page.locator('#booking-panel').isHidden());
+  await calendarStaff.page.click('#dossier-back');
+  await calendarStaff.page.waitForSelector('#schedule-view:not(.hidden)');
+  await calendarStaff.page.waitForFunction(() => document.querySelectorAll('#schedule-list li').length >= 1);
+  check('the day schedule lists the booked consultation',
+    /Planifiée/.test(await calendarStaff.page.textContent('#schedule-list')));
   await noOverflow(calendarStaff.page, 'staff calendar case');
   await calendarPatient.context.close();
   await calendarStaff.context.close();
@@ -1032,8 +1195,9 @@ try {
   await tokyo.page.fill('#password', STAFF_PASSWORD);
   await tokyo.page.click('#login-submit');
   await tokyo.page.waitForSelector('#workspace:not(.hidden)');
-  await tokyo.page.click('#nav-followup');
-  await tokyo.page.waitForSelector('#calendar-panel:not(.hidden)');
+  await tokyo.page.waitForSelector('#schedule-view:not(.hidden)');
+  await tokyo.page.click('#blocks-open');
+  await tokyo.page.waitForSelector('#open-form[open]');
   await tokyo.page.fill('#block-start', '2027-03-10T10:00');
   await tokyo.page.fill('#block-count', '1');
   await tokyo.page.click('#block-create');
@@ -1099,44 +1263,30 @@ try {
     await staff.page.fill('#password', STAFF_PASSWORD);
     await staff.page.click('#login-submit');
     await staff.page.waitForSelector('#workspace:not(.hidden)');
-    await staff.page.click('#nav-newrx');
-    await staff.page.waitForSelector('#case-new:not(.hidden)');
-    check('the new-prescription workflow offers a real case creation action',
-      (await staff.page.textContent('#case-new')) === CATALOG.fr.workflows.newRx);
-    await staff.page.click('#case-new');
-    await staff.page.waitForSelector('#case-panel:not(.hidden)');
-    check('a new-Rx case opens with laboratories and invitation panels',
-      await staff.page.locator('#labs-panel').isVisible() && await staff.page.locator('#invitation-panel').isVisible());
-    check('the new-Rx workflow does not stack the callback calendar', await staff.page.locator('#calendar-panel').isHidden());
-    await noOverflow(staff.page, 'staff newRx desktop');
-    await staff.page.screenshot({ path: path.join(SHOT_DIR, 'consultation-newrx-staff-1440.png'), fullPage: false });
-
-    // A case exists before the phone opens it: leaving, refreshing and logging back in must still list
-    // and reopen the same draft.
-    const caseReference = (await staff.page.textContent('#case-title')).replace(/[^a-z0-9]/gi, '').slice(-8);
-    await staff.page.click('#back-to-queue');
-    await staff.page.waitForSelector('#consultations-panel:not(.hidden)');
-    await staff.page.reload();
-    await staff.page.waitForSelector('#workspace:not(.hidden)');
-    await staff.page.click('#nav-newrx');
-    await staff.page.waitForFunction(() => /En attente|Draft|Brouillon/i.test(document.querySelector('#queue-list')?.textContent ?? ''), null, { timeout: 15000 });
-    check('the new-Rx draft remains in the queue after leaving and reloading',
-      await staff.page.locator('#queue-list li').count() >= 1);
-    await staff.page.locator('#queue-list li').first().locator('button').first().click();
-    await staff.page.waitForSelector('#case-panel:not(.hidden)');
-    check('the same draft reopens from the queue', (await staff.page.textContent('#case-title')).includes('Brouillon')
-      || (await staff.page.textContent('#case-title')).length > 0);
-    void caseReference;
-
-    // A single-use, expiring QR whose capability lives only in the fragment. The QR is decoded from
-    // the rendered image, not merely checked for an SVG element.
-    await staff.page.click('#invitation-create');
-    await staff.page.waitForSelector('#invitation-output:not(.hidden)');
-    const invitationUrl = (await staff.page.textContent('#invitation-link')).trim();
+    // The new-Rx workflow is no longer a primary tab: its case is created by the technician flow and
+    // reached through the same waiting list once the patient's form is submitted.
+    const rxCreated = await staffApi(staff.page, '/api/staff/cases', {
+      method: 'POST', body: { locale: 'fr', kind: 'new-rx', channel: 'counter' },
+    });
+    check('a technician can still open a new-prescription case', rxCreated.consultation?.kind === 'new-rx', JSON.stringify(rxCreated));
+    check('the new-Rx kind stays out of the primary navigation',
+      await staff.page.locator('#nav-newrx').count() === 0);
+    const rxInvitation = await staffApi(staff.page, `/api/staff/consultations/${rxCreated.consultation.id}/invitations`, {
+      method: 'POST', body: {},
+    });
+    const invitationUrl = String(rxInvitation.url ?? '');
     check('the invitation link uses the fragment and carries no patient identity',
       /^https?:\/\/[^/]+\/consultation\/invite#[A-Za-z0-9_-]{43}$/.test(invitationUrl)
-        && !invitationUrl.includes('Patient') && !invitationUrl.includes('RAMQ'));
-    const qrPng = await staff.page.locator('#invitation-qr').screenshot();
+        && !invitationUrl.includes('Patient') && !invitationUrl.includes('RAMQ'), invitationUrl);
+
+    // The server renders the same QR the sheet prints; it must decode to the fragment URL, not merely
+    // exist as markup.
+    const qrContext = await browser.newContext({ viewport: { width: 320, height: 320 } });
+    const qrPage = await qrContext.newPage();
+    await qrPage.setContent(`<body style="margin:0;background:#fff"><img id="qr" width="300" height="300" alt="" src="${rxInvitation.qrSvg ?? ''}"></body>`);
+    await qrPage.waitForFunction(() => document.querySelector('#qr')?.complete === true);
+    const qrPng = await qrPage.locator('#qr').screenshot();
+    await qrContext.close();
     const raster = PNG.sync.read(qrPng);
     const decoded = jsQRDecoder(new Uint8ClampedArray(raster.data), raster.width, raster.height);
     check('the printed QR actually decodes to the invitation link', decoded?.data === invitationUrl, decoded?.data ?? 'no decode');
@@ -1197,12 +1347,60 @@ try {
     check('a submitted invitation cannot be redeemed again', replay === 404, String(replay));
     await phone.context.close();
 
-    await staff.page.click('#refresh');
-    await staff.page.waitForFunction(() => /Nouvelle ordonnance|new prescription/i.test(document.querySelector('#queue-list')?.textContent ?? ''));
-    await staff.page.locator('#queue-list li button').first().click();
-    await staff.page.waitForSelector('#case-panel:not(.hidden)');
-    check('the same case reaches the technician queue',
-      (await staff.page.textContent('#case-title')).includes('new') || (await staff.page.textContent('#case-title')).length > 0);
+    // The same QR page serves a counter consultation: three stages and an explicit retention consent.
+    const consultCase = await staffApi(staff.page, '/api/staff/cases', {
+      method: 'POST', body: { locale: 'fr', kind: 'consultation', channel: 'counter' },
+    });
+    const consultInvitation = await staffApi(staff.page, `/api/staff/consultations/${consultCase.consultation.id}/invitations`, {
+      method: 'POST', body: {},
+    });
+    const consultPhone = await newPage({ width: 390, height: 844 });
+    await consultPhone.page.goto(consultInvitation.url);
+    await consultPhone.page.waitForSelector('#form-panel:not(.hidden)', { timeout: 15000 });
+    check('a counter consultation QR opens the consultation questionnaire',
+      (await consultPhone.page.textContent('#form-title')).includes(CATALOG.fr.patientConsultation.title));
+    await consultPhone.page.click('#next');
+    check('the consultation first stage requires a reason',
+      await consultPhone.page.locator('#stage-review').isHidden()
+        && await consultPhone.page.evaluate(() => document.activeElement?.id) === 'q-reason');
+    await consultPhone.page.fill('#q-reason', 'Démangeaisons fictives depuis deux jours.');
+    await consultPhone.page.click('#next');
+    await consultPhone.page.waitForFunction(() => /2\./.test(document.querySelector('#progress')?.textContent ?? ''));
+    check('the consultation second stage asks symptoms, not identity',
+      (await consultPhone.page.locator('#p-fullName').count()) === 0
+        && await consultPhone.page.locator('#q-location').isVisible());
+    await consultPhone.page.click('#next');
+    await consultPhone.page.waitForSelector('#stage-review:not(.hidden)');
+    check('the consultation review asks for the name and the retention consent',
+      await consultPhone.page.locator('#p-fullName').isVisible()
+        && await consultPhone.page.locator('#consent-record').isVisible());
+    await consultPhone.page.click('#submit');
+    check('the consultation cannot be sent without a name',
+      await consultPhone.page.locator('#done-panel').isHidden());
+    await consultPhone.page.fill('#p-fullName', 'Patient Fictif Consultation');
+    await consultPhone.page.click('#submit');
+    check('the consultation cannot be sent without consent',
+      await consultPhone.page.locator('#done-panel').isHidden());
+    await consultPhone.page.check('#consent-record');
+    await consultPhone.page.click('#submit');
+    await consultPhone.page.waitForSelector('#done-panel:not(.hidden)', { timeout: 15000 });
+    check('the consultation QR submits once with the explicit consent',
+      await consultPhone.page.locator('#form-panel').isHidden());
+    await consultPhone.context.close();
+
+    // The submitted form reaches the same waiting list; the row names the kind because no name was given.
+    await staff.page.click('#waiting-open');
+    await staff.page.waitForSelector('#waiting-dialog[open]');
+    const rxRow = `#queue-list li[data-case-id="${rxCreated.consultation.id}"]`;
+    await staff.page.waitForSelector(`${rxRow} button`, { timeout: 15000 });
+    check('the submitted new-Rx case reaches the waiting list',
+      /Nouvelle ordonnance|new prescription/i.test(await staff.page.textContent(rxRow)));
+    await staff.page.locator(rxRow).locator('button').last().click();
+    await staff.page.waitForSelector('#dossier-view:not(.hidden)');
+    check('a submitted dossier shows laboratories and hides the spent invitation panel',
+      await staff.page.locator('#labs-panel').isVisible() && await staff.page.locator('#invitation-panel').isHidden());
+    await noOverflow(staff.page, 'staff newRx desktop');
+    await shot(staff.page, 'consultation-newrx-staff-1440');
     await staff.page.fill('#lab-analyte', 'Créatinine fictive');
     await staff.page.fill('#lab-value', '82');
     await staff.page.fill('#lab-unit', 'µmol/L');
@@ -1215,7 +1413,9 @@ try {
     await staff.page.click('#review-attest');
     await staff.page.waitForFunction(() => /Révision courante/.test(document.querySelector('#review-current')?.textContent ?? ''));
     check('a trusted pharmacist role can attest the exact case', /Révision courante/.test(await staff.page.textContent('#review-current')));
-    check('the technician editor is present on the new-Rx case', await staff.page.locator('#assist-panel').isVisible());
+    await staff.page.click('#assist-toggle');
+    await staff.page.waitForSelector('#assist-panel:not(.hidden)');
+    check('the technician editor opens on demand', await staff.page.locator('#assist-panel').isVisible());
     await staff.page.fill('#a-medication', 'Médicament fictif corrigé au comptoir');
     await staff.page.fill('#a-p-phone', '5145550102');
     await staff.page.click('#assist-save');
@@ -1262,23 +1462,20 @@ try {
     check('a follow-up child is created on the encounter record',
       await staff.page.locator('#case-followups li').count() === followUpsBefore + 1
         && /2026-12-01/.test(await staff.page.textContent('#case-followups')));
-    await staff.page.click('#nav-followup');
-    await staff.page.waitForSelector('#calendar-panel:not(.hidden)');
-    await staff.page.waitForFunction(() => document.querySelectorAll('#followup-list li').length >= 1
-      || (document.querySelector('#followup-message')?.textContent ?? '').length > 0, null, { timeout: 15000 });
+    await staff.page.click('#dossier-back');
+    await staff.page.waitForSelector('#schedule-view:not(.hidden)');
+    await staff.page.selectOption('#filter-followup', 'followup');
+    await staff.page.waitForFunction(() => document.querySelectorAll('#followup-list li').length >= 1, null, { timeout: 15000 });
     check('the follow-up list loads without a server refusal',
-      (await staff.page.textContent('#followup-message')) === '', await staff.page.textContent('#followup-message'));
-    check('the follow-up appears in the Suivi list with its due date',
+      (await staff.page.textContent('#calendar-message')) === '', await staff.page.textContent('#calendar-message'));
+    check('the follow-up appears in the Suivi filter with its due date',
       /2026-12-01/.test(await staff.page.textContent('#followup-list')));
 
-    // The rendered search contract must agree with what the server filters on: reference, due date
-    // and the priority the row shows. The private note is deliberately not searchable.
-    const searchHint = CATALOG.fr.followUp.searchHint;
-    const placeholder = await staff.page.getAttribute('#queue-search', 'placeholder');
-    const searchLabel = await staff.page.textContent('#queue-search-label');
-    check('the Suivi search states its supported fields in the placeholder and accessible label',
-      placeholder === searchHint && searchLabel === `${CATALOG.fr.queue.search} — ${searchHint}`,
-      `${placeholder} / ${searchLabel}`);
+    // The rendered search contract must agree with what the server filters on: reference, due date and
+    // the priority the row shows. The private note is deliberately not searchable.
+    check('the search control states the generic fields it filters',
+      (await staff.page.getAttribute('#queue-search', 'placeholder')) === CATALOG.fr.queue.placeholder
+        && (await staff.page.textContent('#queue-search-label')) === CATALOG.fr.queue.search);
     const followUpTexts = () => staff.page.locator('#followup-list li').allTextContents();
     await staff.page.fill('#queue-search', '2026-12-01');
     await staff.page.waitForFunction(() => {
@@ -1306,34 +1503,30 @@ try {
     check('a private follow-up note never becomes searchable', await staff.page.locator('#followup-list li').count() === 0);
     check('an empty search result is explained, not a blank pane',
       await staff.page.locator('#followup-empty').isVisible());
-    await staff.page.fill('#queue-search', 'introuvable-sans-resultat');
-    await staff.page.waitForFunction(() => document.querySelectorAll('#followup-list li').length === 0, null, { timeout: 15000 });
     await staff.page.fill('#queue-search', '');
     await staff.page.waitForFunction(() => document.querySelectorAll('#followup-list li').length >= 1, null, { timeout: 15000 });
     await noOverflow(staff.page, 'staff suivi search 1440');
     await shot(staff.page, 'consultation-suivi-search-1440', { fullPage: false });
-    // Every display language carries the same truthful contract.
+    // Every display language keeps the truthful search contract.
     for (const locale of STAFF_LOCALES) {
       await setStaffLang(staff.page, locale);
       await staff.page.waitForFunction(
         (expected) => document.querySelector('#queue-search')?.getAttribute('placeholder') === expected,
-        CATALOG[locale].followUp.searchHint, { timeout: 15000 });
-      check(`the Suivi search contract follows ${locale}`,
-        (await staff.page.textContent('#queue-search-label'))
-          === `${CATALOG[locale].queue.search} — ${CATALOG[locale].followUp.searchHint}`);
+        CATALOG[locale].queue.placeholder, { timeout: 15000 });
+      check(`the search contract follows ${locale}`,
+        (await staff.page.textContent('#queue-search-label')) === CATALOG[locale].queue.search);
     }
     await setStaffLang(staff.page, 'fr');
-    // Suivi hierarchy: the calendar is the main pane beside the follow-up list, not a row beneath it.
+    await staff.page.selectOption('#filter-followup', 'all');
+    // The schedule keeps its 420 px editor beside the grid, never over it.
     const layout = await staff.page.evaluate(() => {
-      const calendar = document.querySelector('#calendar-panel').getBoundingClientRect();
-      const list = document.querySelector('#consultations-panel').getBoundingClientRect();
-      return { calendarLeft: calendar.left, calendarTop: calendar.top, calendarWidth: calendar.width,
-        listLeft: list.left, listTop: list.top, listWidth: list.width };
+      const grid = document.querySelector('.schedule-layout #calendar-panel').getBoundingClientRect();
+      const editor = document.querySelector('.schedule-layout #quick-panel').getBoundingClientRect();
+      return { gridRight: grid.right, editorLeft: editor.left, editorWidth: editor.width };
     });
-    check('the follow-up calendar is the main pane, left of the list',
-      layout.calendarLeft < layout.listLeft && layout.calendarWidth > layout.listWidth, JSON.stringify(layout));
-    // Selected rail chip contrast is measured, not asserted by selector existence.
-    const contrast = await staff.page.evaluate(() => {
+    check('the quick editor sits beside the schedule grid',
+      layout.editorWidth <= 460 && layout.editorLeft >= layout.gridRight - 2, JSON.stringify(layout));
+    const contrastOf = (selector) => staff.page.evaluate((selector) => {
       const parse = (value) => value.match(/[\d.]+/g).slice(0, 3).map(Number);
       const lum = (rgb) => {
         const [r, g, b] = rgb.map((channel) => {
@@ -1342,18 +1535,23 @@ try {
         });
         return 0.2126 * r + 0.7152 * g + 0.0722 * b;
       };
-      const button = document.querySelector('#nav-followup');
-      const chip = button.querySelector('.count');
-      const bg = lum(parse(getComputedStyle(chip).backgroundColor));
-      const fg = lum(parse(getComputedStyle(chip).color));
-      return { ratio: (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05), text: chip.textContent };
-    });
-    check('the selected workflow count chip keeps readable contrast',
-      contrast.ratio >= 4.5, `${contrast.ratio.toFixed(2)}:1 (${contrast.text})`);
-    await noOverflow(staff.page, 'staff followup 1440');
-    await staff.page.screenshot({ path: path.join(SHOT_DIR, 'consultation-followup-1440.png'), fullPage: false });
+      const element = document.querySelector(selector);
+      let node = element;
+      let background = 'rgba(0, 0, 0, 0)';
+      while (node && (background === 'rgba(0, 0, 0, 0)' || background === 'transparent')) {
+        background = getComputedStyle(node).backgroundColor;
+        node = node.parentElement;
+      }
+      const fg = lum(parse(getComputedStyle(element).color));
+      const bg = lum(parse(background));
+      return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+    }, selector);
+    const headingContrast = await contrastOf('#calendar-title');
+    check('the schedule heading keeps readable contrast', headingContrast >= 4.5, headingContrast.toFixed(2));
+    await noOverflow(staff.page, 'staff schedule 1440');
+    await staff.page.screenshot({ path: path.join(SHOT_DIR, 'consultation-schedule-1440.png'), fullPage: false });
 
-    // Mobile: the active case replaces the queue, with a visible Back that restores it.
+    // Mobile: the dossier replaces the schedule, with a visible Back that restores it.
     const mobile = await newPage({ width: 390, height: 844 });
     await mobile.page.goto(`${local}/staff`);
     await mobile.page.waitForSelector('#login-panel:not(.hidden)');
@@ -1361,41 +1559,31 @@ try {
     await mobile.page.fill('#password', STAFF_PASSWORD);
     await mobile.page.click('#login-submit');
     await mobile.page.waitForSelector('#workspace:not(.hidden)');
-    await mobile.page.click('#nav-consultations');
+    await mobile.page.waitForSelector('#schedule-view:not(.hidden)');
+    await mobile.page.click('#waiting-open');
+    await mobile.page.waitForSelector('#waiting-dialog[open]');
     await mobile.page.waitForSelector('#queue-list li button');
-    await mobile.page.locator('#queue-list li button').first().click();
-    await mobile.page.waitForSelector('#case-panel:not(.hidden)');
-    check('the mobile case view hides the full queue', await mobile.page.locator('#consultations-panel').isHidden());
-    check('the mobile case view has a visible Back control',
-      await mobile.page.locator('#back-to-queue').isVisible());
+    await mobile.page.locator('#queue-list li').first().locator('button').last().click();
+    await mobile.page.waitForSelector('#dossier-view:not(.hidden)');
+    check('the mobile dossier hides the schedule', await mobile.page.locator('#schedule-view').isHidden());
+    check('the mobile dossier has a visible Back control',
+      await mobile.page.locator('#dossier-back').isVisible());
     await noOverflow(mobile.page, 'mobile active case 390');
     await mobile.page.screenshot({ path: path.join(SHOT_DIR, 'consultation-case-390.png'), fullPage: false });
-    await mobile.page.click('#back-to-queue');
-    await mobile.page.waitForSelector('#consultations-panel:not(.hidden)');
-    check('Back returns to the queue on mobile', await mobile.page.locator('#case-panel').isHidden());
+    await mobile.page.click('#dossier-back');
+    await mobile.page.waitForSelector('#schedule-view:not(.hidden)');
+    check('Back returns to the schedule on mobile', await mobile.page.locator('#dossier-view').isHidden());
+    await noOverflow(mobile.page, 'mobile schedule 390');
     await mobile.context.close();
 
-    // Dark mode is a real theme, not a filter: the case surface is rendered and still readable.
+    // Dark mode is a real theme, not a filter: the schedule is rendered and still readable.
     await staff.page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
     await staff.page.waitForTimeout(50);
-    await staff.page.screenshot({ path: path.join(SHOT_DIR, 'consultation-followup-dark-1440.png'), fullPage: false });
+    await staff.page.screenshot({ path: path.join(SHOT_DIR, 'consultation-schedule-dark-1440.png'), fullPage: false });
     check('dark mode exposes a dark canvas variable',
       (await staff.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim())) === '#0e1622');
-    const darkContrast = await staff.page.evaluate(() => {
-      const parse = (value) => value.match(/[\d.]+/g).slice(0, 3).map(Number);
-      const lum = (rgb) => {
-        const [r, g, b] = rgb.map((channel) => {
-          const c = channel / 255;
-          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      };
-      const chip = document.querySelector('#nav-followup .count');
-      const bg = lum(parse(getComputedStyle(chip).backgroundColor));
-      const fg = lum(parse(getComputedStyle(chip).color));
-      return (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05);
-    });
-    check('the selected count chip keeps contrast in dark mode', darkContrast >= 4.5, darkContrast.toFixed(2));
+    const darkContrast = await contrastOf('#calendar-title');
+    check('the schedule heading keeps contrast in dark mode', darkContrast >= 4.5, darkContrast.toFixed(2));
     await staff.context.close();
 
     // A login without an operator-set role sees a truthful unavailable action, not a failing button.
@@ -1406,9 +1594,36 @@ try {
     await noRole.page.fill('#password', STAFF_PASSWORD);
     await noRole.page.click('#login-submit');
     await noRole.page.waitForSelector('#workspace:not(.hidden)');
-    await noRole.page.click('#nav-newrx');
-    await noRole.page.click('#case-new');
-    await noRole.page.waitForSelector('#case-panel:not(.hidden)');
+    const noRoleCase = await staffApi(noRole.page, '/api/staff/cases', {
+      method: 'POST', body: { locale: 'fr', kind: 'new-rx', channel: 'counter' },
+    });
+    const noRoleInvitation = await staffApi(noRole.page, `/api/staff/consultations/${noRoleCase.consultation.id}/invitations`, {
+      method: 'POST', body: {},
+    });
+    const noRolePhone = await newPage({ width: 390, height: 844 });
+    await noRolePhone.page.goto(noRoleInvitation.url);
+    await noRolePhone.page.waitForSelector('#form-panel:not(.hidden)', { timeout: 15000 });
+    await noRolePhone.page.fill('#q-reason', 'Renouvellement fictif sans rôle.');
+    await noRolePhone.page.fill('#q-medication', 'Médicament fictif 5 mg');
+    await noRolePhone.page.selectOption('#q-newPatient', 'no');
+    await noRolePhone.page.click('#next');
+    await noRolePhone.page.waitForFunction(() => /2\./.test(document.querySelector('#progress')?.textContent ?? ''));
+    for (const [id, value] of [
+      ['q-pregnancy', 'not-applicable'], ['q-breastfeeding', 'no'], ['q-smoking', 'none'],
+      ['q-allergies', 'no'], ['q-brandOnly', 'no'], ['q-insuranceChange', 'no'],
+      ['q-otherPharmacy', 'no'], ['q-medsChanged', 'no'], ['q-symptoms', 'no'],
+      ['q-otc', 'no'], ['q-adherence', 'regular'],
+    ]) await noRolePhone.page.selectOption(`#${id}`, value);
+    await noRolePhone.page.click('#next');
+    await noRolePhone.page.waitForSelector('#stage-review:not(.hidden)');
+    await noRolePhone.page.click('#submit');
+    await noRolePhone.page.waitForSelector('#done-panel:not(.hidden)', { timeout: 15000 });
+    await noRolePhone.context.close();
+    await noRole.page.click('#waiting-open');
+    await noRole.page.waitForSelector('#waiting-dialog[open]');
+    await noRole.page.waitForFunction(() => document.querySelectorAll('#queue-list li').length >= 1, null, { timeout: 15000 });
+    await noRole.page.locator('#queue-list li').first().locator('button').last().click();
+    await noRole.page.waitForSelector('#dossier-view:not(.hidden)');
     check('a login without a clinical role cannot press attestation',
       await noRole.page.locator('#review-attest').isDisabled());
     check('the unavailable role is explained, not hidden',
@@ -1425,32 +1640,47 @@ try {
     await staff.page.fill('#password', STAFF_PASSWORD);
     await staff.page.click('#login-submit');
     await staff.page.waitForSelector('#workspace:not(.hidden)');
-    await staff.page.click('#nav-newrx');
-    await staff.page.waitForSelector('#case-new:not(.hidden)');
+    let latestCaseId = '';
     const freshInvitation = async () => {
-      if (await staff.page.locator('#case-panel').isVisible()) {
-        await staff.page.click('#back-to-queue');
-      }
-      await staff.page.waitForSelector('#consultations-panel:not(.hidden)');
-      await staff.page.click('#case-new');
-      await staff.page.waitForSelector('#case-panel:not(.hidden)');
-      await staff.page.click('#invitation-create');
-      await staff.page.waitForSelector('#invitation-output:not(.hidden)');
-      return (await staff.page.textContent('#invitation-link')).trim();
+      const created = await staffApi(staff.page, '/api/staff/cases', {
+        method: 'POST', body: { locale: 'fr', kind: 'new-rx', channel: 'counter' },
+      });
+      latestCaseId = created.consultation.id;
+      const invitation = await staffApi(staff.page, `/api/staff/consultations/${latestCaseId}/invitations`, {
+        method: 'POST', body: {},
+      });
+      return invitation.url;
     };
-    // Opening the row is what reloads the case: the workspace refresh control only reloads lists.
-    const reopenLatestCase = async () => {
-      await staff.page.click('#back-to-queue');
-      await staff.page.waitForSelector('#consultations-panel:not(.hidden)');
-      await staff.page.locator('#queue-list li button').first().click();
-      await staff.page.waitForSelector('#case-panel:not(.hidden)');
-    };
+    // The amendment goes through the same server operation the technician editor calls, on a draft
+    // that the dashboard deliberately does not list before the patient submits.
     const assist = async (medication) => {
-      await staff.page.fill('#a-medication', medication);
-      await staff.page.click('#assist-save');
-      await staff.page.waitForFunction(
-        (expected) => (document.querySelector('#consult-layer')?.textContent ?? '').includes(expected),
-        medication, { timeout: 15000 });
+      const view = await staffApi(staff.page, `/api/staff/consultations/${latestCaseId}`);
+      const result = await staffApi(staff.page, `/api/staff/consultations/${latestCaseId}/assist`, {
+        method: 'POST',
+        body: {
+          revision: view.consultation.revision,
+          operationId: crypto.randomUUID().replaceAll('-', '').slice(0, 40),
+          publicAnswers: { ...view.consultation.publicAnswers, medication },
+          privateAnswers: { ...view.consultation.privateAnswers },
+        },
+      });
+      check('the technician amendment is stored on the draft', result.ok === true, JSON.stringify(result));
+    };
+    const reopenLatestCase = async () => {
+      if (await staff.page.locator('#dossier-view').isVisible()) await staff.page.click('#dossier-back');
+      await staff.page.waitForSelector('#schedule-view:not(.hidden)');
+      if (!(await staff.page.locator('#waiting-dialog[open]').count())) {
+        await staff.page.click('#waiting-open');
+        await staff.page.waitForSelector('#waiting-dialog[open]');
+      }
+      const row = `#queue-list li[data-case-id="${latestCaseId}"]`;
+      await staff.page.waitForSelector(`${row} button`, { timeout: 15000 });
+      await staff.page.locator(row).locator('button').last().click();
+      await staff.page.waitForSelector('#dossier-view:not(.hidden)');
+      if ((await staff.page.getAttribute('#assist-toggle', 'aria-expanded')) !== 'true') {
+        await staff.page.click('#assist-toggle');
+      }
+      await staff.page.waitForSelector('#assist-panel:not(.hidden)');
     };
     const stageTwo = async (page, suffix) => {
       await page.fill('#q-reason', `Renouvellement fictif ${suffix}`);

@@ -652,3 +652,46 @@ larger backup uploads and two environment values on the same unit; see the deplo
 - Verification: see `docs/dev-memory.md` for the exact counts of the run after these changes. Windows
   service/ACL, TLS, push/email, database encryption at rest and independent (including cryptographic)
   review remain external gates.
+
+## Wave 3 clinical-safety corrections (2026-11-18, local; not committed, not deployed)
+
+These replace earlier behaviour that could produce a clinical number or a "human verified" claim from
+unproven input. Each is a connected change in `calculators.mjs`, `service.mjs`, `store.mjs`,
+`staff.js`/`staff.html`, `invite.js`, `site/intake.js` and their tests.
+
+- **Age.** `calculateAge(dateOfBirth)` accepts an exact date of birth only. A RAMQ `YYMMDD` prefix has
+  no century (1926 and 2026 share `26`), so it is never used to derive an age: with a RAMQ but no DOB
+  the metric stays `null`, ClCr stays unavailable and the dossier states that an exact DOB is required.
+  Cockcroft-Gault is refused without age, sex, actual weight, a dated creatinine and µmol/L units.
+- **Framingham.** The transcribed 10-year CHD points table is labelled as unvalidated and is not
+  emitted until the pharmacist explicitly acknowledges the model for that case. The result carries the
+  model id, horizon, `verified:false` and its limitations. "HTA" or "hypertension" in the condition
+  list is no longer read as treated hypertension: only the explicit treatment field counts, and
+  leaving it unanswered keeps the risk unavailable instead of choosing a column.
+- **AI-facing copy.** `Copier (codes structurés pour IA)` is a structural whitelist, not a redaction
+  filter: only `kind`, `channel`, enum/numeric answer codes, analyte availability codes and vital kind
+  codes are emitted. Names, free text, notes, attachments, dates and the pharmacy identity cannot
+  appear, even when typed into an answer. The complete copy is labelled as the identifying local
+  record for the pharmacy software. Nothing is transmitted anywhere by either action.
+- **Attestation digest v2.** A pharmacist review now binds the exact answers, laboratories, vital
+  signs, each document's content hash with its context, the clinical assessment and the evidence
+  provenance. A restore recomputes the same digest; a changed or removed vital/document/meta refuses
+  the whole restore. Pre-version-9 (v1) attestations stay in history with reason
+  `legacy-digest-version` and are never treated as current again (including after a restore).
+- **Staff-assisted submission.** When the patient cannot fill the QR form, an authenticated staff
+  member submits with them through `POST /api/staff/consultations/:id/assisted-submit`: explicit
+  patient consent (collection + record retention) is required, the actor and time are stored, the
+  pre-entry baseline is kept, `original_source = staff-assisted-submission`, and no label presents the
+  entry as patient speech. The operation is revision-bound and idempotent; the pharmacist still
+  reviews and completes. Backups accept and re-verify that source.
+- **Patient dossiers.** Grouping is an explicit staff-confirmed association between cases of one
+  pharmacy, addressed by an opaque `p_<uuid>`. Matching name/DOB is only a search hint, never a merge;
+  a RAMQ is never an entity id or URL segment; a cross-tenant association is refused.
+- **Attachments and recovery.** A tenant's attachments are capped at 2 MiB total so an accepted file
+  always fits the 4 MiB encrypted export; a further upload is refused with `document-storage-full`
+  before storage. The deploy must also bound the proxy body for the document route (3 MiB) instead of
+  inheriting the 64 KiB general limit.
+- **Slot binding and races.** The chosen window remains part of the submission hash; the consent
+  record is written once. Two independent processes submitting the same window produce exactly one
+  booking and one honest waiting-list receipt (`booked:false, conflict:true`), and a replay returns the
+  same real outcome, never a second booking or a fabricated confirmation.

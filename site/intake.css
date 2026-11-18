@@ -165,6 +165,12 @@ legend { font-size: 1.15rem; font-weight: 700; padding: 0; margin-bottom: 0.5rem
   margin-bottom: 1rem;
   background: var(--surface);
 }
+/* Open windows at the review stage: one tappable chip per 30-minute slot, plus the waiting list. */
+.slot-picker { border-top: 1px solid var(--line); margin-top: 0.9rem; padding-top: 0.6rem; }
+.slot-picker h3 { font-size: 0.98rem; margin: 0.2rem 0; }
+.slot-options { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0.4rem 0; }
+.slot-options .consent { margin: 0; border: 1px solid var(--line); border-radius: 999px; padding: 0.35rem 0.75rem; font-size: 0.88rem; background: var(--surface); }
+.slot-options .consent:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
 .consent { display: flex; gap: 0.6rem; align-items: flex-start; font-weight: 500; margin: 0.8rem 0; }
 .consent input { flex: 0 0 auto; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -223,3 +229,75 @@ legend { font-size: 1.15rem; font-weight: 700; padding: 0; margin-bottom: 0.5rem
   overflow-wrap: anywhere;
   word-break: break-word;
 }
+
+/* ---- Staff discovery page: bright Québec-French paper surface, never a dark void ---- */
+.discovery {
+  --ink: #182c46;
+  --muted: #52627a;
+  --accent: #2459a2;
+  --accent-ink: #ffffff;
+  --canvas: #f3f6f8;
+  --surface: #ffffff;
+  --line: #d5dee7;
+  --danger: #a1291b;
+  --paper: #fffdf8;
+  color-scheme: light;
+}
+.discovery .top { background: var(--surface); }
+.discovery .brand { display: inline-flex; align-items: baseline; gap: 0.45rem; text-decoration: none; color: var(--ink); }
+.discovery .brand small { font-weight: 500; color: var(--muted); font-size: 0.82rem; }
+.discovery .brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  line-height: 1;
+}
+.discovery .lang { flex-wrap: wrap; }
+.discovery .lang a { color: var(--muted); text-decoration: none; font-weight: 600; padding: 0.35rem 0.5rem; border-radius: 999px; }
+.discovery .lang a:hover { color: var(--accent); }
+.discovery .wrap { max-width: 56rem; padding-top: 2rem; }
+.discovery h1 { font-size: clamp(1.7rem, 1.2rem + 1.6vw, 2.4rem); letter-spacing: -0.01em; }
+.discovery .lead { max-width: 44rem; font-size: 1.05rem; }
+.discovery .eyebrow {
+  margin: 0 0 0.4rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+.discovery .section-title { margin: 1.6rem 0 0.8rem; font-size: 1.1rem; }
+.discovery .actions { margin: 0.9rem 0 1.6rem; }
+.discovery .panel.onboarding { background: var(--paper); border-radius: 18px; box-shadow: 0 10px 30px rgba(24, 44, 70, 0.08); }
+.pharmacy-cards { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.9rem; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); }
+.pharmacy-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 1.1rem 1.15rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: 0 10px 26px rgba(24, 44, 70, 0.07);
+}
+.pharmacy-card-head { display: flex; align-items: center; gap: 0.5rem; }
+.pharmacy-name { margin: 0; font-size: 1.12rem; line-height: 1.25; }
+.pharmacy-facts { margin: 0; color: var(--muted); font-size: 0.92rem; }
+.origin-badge {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.12rem 0.55rem;
+  overflow-wrap: anywhere;
+}
+.pharmacy-card .button.primary { margin-top: 0.35rem; }
+.pharmacy-card .button.primary::after { content: none; }

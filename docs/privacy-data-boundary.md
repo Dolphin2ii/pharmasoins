@@ -132,3 +132,13 @@ Legal controller/privacy officer, EFVP and processor agreements, retention/delet
 incident response, a qualified pharmacist review of the machine-draft locales, Windows hosting
 verification, independent security review, and an explicit decision on tracking retention and relay
 operation. None of these is provided by passing tests.
+
+## AI-facing consultation copy is structural (2026-11-18, local)
+
+`Copier (codes structurés pour IA)` no longer runs a regex over arbitrary clinical text. It is built
+from a whitelist: case kind, channel, enum and bounded numeric answer codes, laboratory analyte
+availability codes and vital-sign kind codes. Free-text answers, notes, attachments, identity fields,
+dates and the pharmacy/tenant identity are structurally absent rather than redacted, so a name typed
+into "motif" cannot reach the copy. The complete `Copier (dossier pharmacie)` copy is a separate,
+explicitly local action that carries PHI; neither action transmits anything, and the consultation
+service records no request bodies or PHI in logs.

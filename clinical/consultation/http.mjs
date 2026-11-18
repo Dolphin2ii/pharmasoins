@@ -7,6 +7,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isIP } from 'node:net';
 import { LOCALES, isLocale, PRIVATE_FIELDS, CONSULTATION_QUESTIONS, NEW_RX_QUESTIONS, questionsFor, NEW_RX_FORM_VERSION, CASE_KINDS, STATUSES, STATIC_QUESTION_ORDER } from './schema.mjs';
+import { LAB_PANELS } from './calculators.mjs';
 import { CATALOG } from './i18n.mjs';
 import { TURN_CAP, loadInstructions } from './assistant.mjs';
 import { escapeHtml, renderPrintBody } from './print-document.mjs';
@@ -156,14 +157,18 @@ export function createConsultationApp({
     if (['unauthenticated', 'invalid-credentials'].includes(result.code)) return 401;
     if (['csrf-refused', 'origin-refused', 'role-unverified'].includes(result.code)) return 403;
     if (['consultation-not-found', 'account-not-found', 'pharmacy-unavailable', 'slot-not-found',
-      'follow-up-not-found', 'lab-not-found', 'invitation-invalid', 'invitation-expired',
+      'follow-up-not-found', 'lab-not-found', 'vital-not-found', 'document-not-found',
+      'patient-not-found', 'invitation-invalid', 'invitation-expired',
       'intake-not-found', 'intake-invalid'].includes(result.code)) return 404;
     if (['account-exists', 'reset-invalid', 'note-required', 'not-submittable', 'already-submitted',
       'turn-in-progress', 'submission-conflict', 'operation-conflict', 'operation-already-used',
       'revision-conflict', 'slot-taken', 'slot-exists', 'hold-expired', 'not-bookable',
       'interview-complete', 'review-stale', 'review-evidence-missing', 'delete-not-allowed',
-      'cancel-not-allowed', 'backup-unavailable', 'restore-unconfirmed',
-      'extension-limit', 'tracking-unavailable', 'analytics-low-count'].includes(result.code)) return 409;
+      'cancel-not-allowed', 'backup-unavailable', 'restore-unconfirmed', 'document-limit',
+      'extension-limit', 'tracking-unavailable', 'analytics-low-count', 'document-storage-full',
+      'consent-required'].includes(result.code)) return 409;
+    if (['document-too-large', 'body-too-large', 'backup-too-large'].includes(result.code)) return 413;
+    if (['document-type-refused', 'document-content-refused'].includes(result.code)) return 415;
     if (result.code === 'backup-foreign' || result.code === 'role-unverified' || result.code === 'analytics-unauthorized') return 403;
     if (result.code === 'mail-unavailable') return 409;
     return 400;
@@ -209,9 +214,12 @@ export function createConsultationApp({
     res.set({ ...HEADERS, 'content-security-policy': CSP }).sendFile(`${PUBLIC_DIR}${file}`);
   }
 
+  // A document upload carries base64 file content; its own parser enforces the larger bound.
+  const documentsPath = /^\/api\/staff\/consultations\/[^/]+\/documents$/;
+  const largeBodyPath = (path) => path === '/api/staff/backup/restore' || documentsPath.test(path);
   router.use((req, res, next) => {
     // A restore upload carries the encrypted envelope; its own parser enforces the larger bound.
-    const restoring = req.path === '/api/staff/backup/restore';
+    const restoring = largeBodyPath(req.path);
     if (!restoring && req.headers['content-length'] && Number(req.headers['content-length']) > BODY_LIMIT) {
       return json(res, 413, { ok: false, code: 'body-too-large' });
     }
@@ -222,7 +230,7 @@ export function createConsultationApp({
     next();
   });
   const jsonParser = express.json({ limit: BODY_LIMIT, strict: true, type: 'application/json' });
-  router.use((req, res, next) => (req.path === '/api/staff/backup/restore' ? next() : jsonParser(req, res, next)));
+  router.use((req, res, next) => (largeBodyPath(req.path) ? next() : jsonParser(req, res, next)));
   router.use((req, res, next) => {
     if (req.path.startsWith('/api/') && req.method !== 'POST' && req.method !== 'GET') {
       return json(res, 405, { ok: false, code: 'method-not-allowed' });
@@ -380,7 +388,7 @@ export function createConsultationApp({
   router.post('/api/consultations/:id/submit', patientWrite(({ account, body, req }) => service.submitConsultation({
     accountId: account.id, consultationId: req.params.id, revision: body.revision,
     pharmacyId: body.pharmacyId, publicAnswers: body.publicAnswers, privateAnswers: body.privateAnswers,
-    submissionId: body.submissionId,
+    submissionId: body.submissionId, consentDetails: body.consentDetails,
   })));
 
   router.post('/api/consultations/:id/assistant/start', patientWrite(({ account, req }) => service.startInterview({
@@ -553,6 +561,7 @@ export function createConsultationApp({
       pharmacyId: session.pid, statuses,
       followUp: req.query.followUp === '1' || req.query.followUp === 'true',
       kind: typeof req.query.kind === 'string' ? req.query.kind : null,
+      channel: typeof req.query.channel === 'string' ? req.query.channel : null,
       q: typeof req.query.q === 'string' ? req.query.q : '',
     });
   }));
@@ -580,7 +589,35 @@ export function createConsultationApp({
   })));
   router.post('/api/staff/cases', staffWrite((session, _req, body) => service.staffCreateCase({
     pharmacyId: session.pid, staffUser: session.uid, locale: body.locale,
+    kind: body.kind, channel: body.channel, publicAnswers: body.publicAnswers,
+    privateAnswers: body.privateAnswers, blockId: body.blockId, consent: body.consent,
   })));
+
+  // The complete pharmacy-software copy and the de-identified copy are computed from the same server
+  // state, so a browser cannot assemble a "de-identified" text that still carries an identifier.
+  router.get('/api/staff/consultations/:id/preview', staffRead((session, req) => service.staffPreview({
+    pharmacyId: session.pid, consultationId: req.params.id,
+  })));
+
+  router.get('/api/staff/consultations/:id/documents/:docId', (req, res) => {
+    if (rateLimited(req, res, 'staff', staffLimit)) return;
+    const session = readStaff(req);
+    if (!session) return json(res, 401, { ok: false, code: 'unauthenticated' });
+    const result = service.staffGetDocument({
+      pharmacyId: session.pid, consultationId: req.params.id, documentId: req.params.docId,
+    });
+    if (!result.ok) return json(res, statusFor(result), result);
+    const { document } = result;
+    const bytes = Buffer.from(document.dataBase64, 'base64');
+    const ascii = document.filename.replace(/[^\x20-\x7e]/gu, '_').replace(/["\\]/gu, '_');
+    // Always an attachment, never an inline render: a stored HTML-looking text file cannot become a
+    // same-origin document. The bytes are the validated bytes from the store.
+    res.set({
+      ...HEADERS, 'cache-control': 'no-store', 'content-type': document.mimeType,
+      'content-disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(document.filename)}`,
+      'content-length': String(bytes.length),
+    }).status(200).send(bytes);
+  });
 
   router.post('/api/staff/consultations/:id/labs', staffWrite((session, req, body) => service.staffAddLab({
     pharmacyId: session.pid, consultationId: req.params.id, actor: session.uid,
@@ -593,11 +630,70 @@ export function createConsultationApp({
     pharmacyId: session.pid, consultationId: req.params.id, labId: req.params.labId,
   })));
 
+  // ---- vital signs, bounded documents, channel/consent/assessment ----
+  router.post('/api/staff/consultations/:id/vitals', staffWrite((session, req, body) => service.staffAddVital({
+    pharmacyId: session.pid, consultationId: req.params.id, actor: session.uid,
+    kind: body.kind, measuredOn: body.measuredOn, sbp: body.sbp, dbp: body.dbp, pulse: body.pulse,
+    glycemia: body.glycemia, note: body.note,
+  })));
+
+  router.post('/api/staff/consultations/:id/vitals/:vitalId/remove', staffWrite((session, req) => service.staffRemoveVital({
+    pharmacyId: session.pid, consultationId: req.params.id, vitalId: req.params.vitalId,
+  })));
+
+  // 3 MiB of JSON is the ceiling: a 2 MiB file is ~2.8 MiB once base64-encoded, and the decoded size
+  // is checked again against the per-file bound.
+  router.post('/api/staff/consultations/:id/documents',
+    express.json({ limit: '3mb', strict: true, type: 'application/json' }),
+    staffWrite((session, req, body) => service.staffAddDocument({
+      pharmacyId: session.pid, consultationId: req.params.id, staffUser: session.uid,
+      filename: body.filename, mimeType: body.mimeType, dataBase64: body.dataBase64,
+      contextNote: body.contextNote,
+    })));
+
+  router.post('/api/staff/consultations/:id/documents/:docId/remove', staffWrite((session, req) => service.staffRemoveDocument({
+    pharmacyId: session.pid, consultationId: req.params.id, documentId: req.params.docId,
+  })));
+
+  router.post('/api/staff/consultations/:id/clinical-meta', staffWrite((session, req, body) => service.staffUpdateClinicalMeta({
+    pharmacyId: session.pid, consultationId: req.params.id,
+    clinicalMeta: body.clinicalMeta, consent: body.consent, channel: body.channel,
+  })));
+
+  // Only an explicit cancellation of a confirmed encounter is supported here; every other state has
+  // its own audited route, so a generic status write cannot skip a transition.
+  router.post('/api/staff/consultations/:id/status', staffWrite((session, req, body) => service.staffSetStatus({
+    pharmacyId: session.pid, consultationId: req.params.id, status: body.status,
+  })));
+
+  // ---- patient dossiers (one tenant) ----
+  router.get('/api/staff/patients', staffRead((session, req) => service.staffPatientList({
+    pharmacyId: session.pid, q: typeof req.query.q === 'string' ? req.query.q : '',
+  })));
+
+  router.get('/api/staff/patients/:patientId', staffRead((session, req) => service.staffPatientDossier({
+    pharmacyId: session.pid, patientId: req.params.patientId,
+  })));
+
+  // A dossier association is an explicit staff decision; the route cannot merge across tenants and
+  // matches identity fields are never used to group automatically.
+  router.post('/api/staff/consultations/:id/patient', staffWrite((session, req, body) => service.staffAssociatePatient({
+    pharmacyId: session.pid, consultationId: req.params.id, patientId: body.patientId,
+  })));
+
   // The clinical role is never taken from the request: it comes from the protected staff mapping,
   // resolved through the same local authority every other route uses.
   router.post('/api/staff/consultations/:id/review', staffWrite((session, req) => service.staffAttestReview({
     pharmacyId: session.pid, consultationId: req.params.id, staffUser: session.uid,
     role: resolveStaff(session.uid)?.role ?? null,
+  })));
+
+  // A patient unable to use the QR form is served by an authenticated staff member who enters the
+  // answers with them and records their consent. The actor is the session identity, never a body field.
+  router.post('/api/staff/consultations/:id/assisted-submit', staffWrite((session, req, body) => service.staffAssistedSubmit({
+    pharmacyId: session.pid, staffUser: session.uid, consultationId: req.params.id,
+    revision: body.revision, publicAnswers: body.publicAnswers, privateAnswers: body.privateAnswers,
+    operationId: body.operationId, consentDetails: body.consentDetails,
   })));
 
   // ---- follow-up children ----
@@ -720,6 +816,11 @@ export function createConsultationApp({
     pharmacyId: session.pid, from: Number(req.query.from) || undefined, to: Number(req.query.to) || undefined,
   })));
 
+  // Per-day appointment badges for the interactive month calendar.
+  router.get('/api/calendar/staff/month', staffRead((session, req) => service.staffMonthCalendar({
+    pharmacyId: session.pid, month: typeof req.query.month === 'string' ? req.query.month : '',
+  })));
+
   router.post('/api/calendar/staff/blocks', staffWrite((session, req, body) => service.staffCreateBlocks({
     pharmacyId: session.pid, staffUser: session.uid, startsAt: body.startsAt, count: body.count,
   })));
@@ -781,7 +882,8 @@ export function createConsultationApp({
   router.post('/api/invite/submit', inviteWrite(({ sessionToken, body, req }) => {
     const result = service.invitationSubmit({
       sessionToken, revision: body.revision, publicAnswers: body.publicAnswers,
-      privateAnswers: body.privateAnswers, submissionId: body.submissionId, finalComment: body.finalComment,
+      privateAnswers: body.privateAnswers, submissionId: body.submissionId,
+      finalComment: body.finalComment, consentDetails: body.consentDetails,
     });
     if (result.ok) req.res?.append?.('Set-Cookie', cookie(INVITE_COOKIE, '', 0));
     return result;
@@ -864,6 +966,9 @@ ${body}
       // deterministic position the server would use, without asking the assistant for a turn.
       staticOrder: STATIC_QUESTION_ORDER,
       turnCap: TURN_CAP,
+      // The eight laboratory panels travel with the definition so the workspace renders one canonical
+      // inventory instead of a second copy that can drift.
+      labPanels: LAB_PANELS,
       closing: loadInstructions().closing,
       opening: loadInstructions().opening,
       // Registration and public tracking pages live on the central directory, not on this

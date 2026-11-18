@@ -14,10 +14,17 @@ import {
 import { INTAKE_COPY } from '../clinical/consultation/intake-copy.mjs';
 import { buildPrivateMatchers, redactPrivate } from '../clinical/consultation/privacy.mjs';
 import { canonicalJson } from '../clinical/shared/envelope.mjs';
+import { SLOT_MS } from '../clinical/consultation/store.mjs';
 
 const OPERATION = /^[A-Za-z0-9_-]{8,128}$/;
 const TOKEN = /^[A-Za-z0-9_-]{40,128}$/;
+const BLOCK_ID = /^[A-Za-z0-9-]{6,64}$/;
 const FORM_VERSION = FORM_VERSIONS.consultation;
+// Open-slot discovery is bounded to two weeks and 48 proposals: enough for a real choice, not a
+// schedule dump.
+const SLOT_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+const MAX_SLOTS = 48;
+const CONSENT_KEYS = ['collection', 'recordRetention', 'deidentifiedAiHelp'];
 // Identification needed to call the patient back. The public flow requires a name and a callback
 // number; every other field is optional and none is derived from the RAMQ.
 const PUBLIC_PRIVATE_FIELDS = ['fullName', 'dateOfBirth', 'ramq', 'phone', 'phoneAlt', 'allergies', 'pregnant', 'breastfeeding', 'limitations'];
@@ -227,6 +234,23 @@ export function createIntakeService({
     };
   }
 
+  // Open pharmacist windows for the patient's own form. The capability is required: an anonymous
+  // crawler cannot read the pharmacy's schedule, and the answer carries no patient or staff data.
+  function slots({ capability } = {}) {
+    const resolved = resolveCapability(capability);
+    if (!resolved) return fail('intake-invalid');
+    const blocked = openCase(resolved.row);
+    if (blocked) return blocked;
+    const nowMs = now().getTime();
+    const open = store.listOpenBlocks(pharmacy.id, nowMs, MAX_SLOTS)
+      .filter((slot) => slot.startsAt <= nowMs + SLOT_WINDOW_MS);
+    return {
+      ok: true,
+      timezone: pharmacy.timezone ?? 'America/Toronto',
+      slots: open.map((slot) => ({ id: slot.id, startsAt: slot.startsAt, endsAt: slot.startsAt + SLOT_MS })),
+    };
+  }
+
   function normalizeLayers(publicAnswers, privateAnswers) {
     const publicLayer = normalizeConsultationAnswers(publicAnswers);
     if (!publicLayer.ok) return publicLayer;
@@ -334,7 +358,7 @@ export function createIntakeService({
 
   // Finalizes a case whose exact operation is already in the clinical ledger: no second commit, one
   // receipt. A revoked case is not resurrected; it gets a read-only receipt and no tracking.
-  function finalizeKnownCase({ caseRow, submissionId, submissionHash, payload, outcome }) {
+  function finalizeKnownCase({ caseRow, submissionId, submissionHash, payload, outcome, preferredBlockId = null }) {
     return intakeStore.tx(() => {
       const current = intakeStore.getCase(caseRow.id);
       if (!current || current.pharmacy_id !== pharmacy.id) return fail('intake-reconcile-required');
@@ -367,6 +391,8 @@ export function createIntakeService({
         return {
           ok: true, status: 'submitted', idempotent: true, submittedAt: at,
           tracking: null, trackingUnavailable: true, recovered: true,
+          consultationId: outcome.consultationId,
+          booking: bookingReceipt(store.bookedBlockForConsultation(outcome.consultationId), preferredBlockId),
         };
       }
       intakeStore.setSubmissionState({
@@ -381,6 +407,8 @@ export function createIntakeService({
       return {
         ok: true, status: 'submitted', idempotent: true, submittedAt: at,
         tracking, trackingUnavailable: tracking === null, recovered: true,
+        consultationId: outcome.consultationId,
+        booking: bookingReceipt(store.bookedBlockForConsultation(outcome.consultationId), preferredBlockId),
       };
     });
   }
@@ -402,6 +430,13 @@ export function createIntakeService({
     });
   }
 
+  // A booking receipt is derived from the stored window, never from the request: a replay after a
+  // lost acknowledgement reports what is actually booked, and a refused window is reported as a
+  // conflict instead of a silent success.
+  const bookingReceipt = (block, preferredBlockId) => (block
+    ? { booked: true, startsAt: block.startsAt, endsAt: block.endsAt, conflict: false }
+    : { booked: false, startsAt: null, endsAt: null, conflict: Boolean(preferredBlockId) });
+
   // Commit the exact payload into the authoritative local consultation database. Idempotent only for the
   // same operation: an existing row with a different payload, pharmacy or originating case is a bounded
   // conflict, never a silent success over an unrelated clinical record.
@@ -415,6 +450,7 @@ export function createIntakeService({
         if (existing.intake_case_id && existing.intake_case_id !== caseId) return { conflict: true };
         return {
           ok: true, consultationId: existing.id, idempotent: true, legacyOrigin: !existing.intake_case_id,
+          booking: bookingReceipt(store.bookedBlockForConsultation(existing.id), payload.preferredBlockId),
         };
       }
       const accountId = randomUUID();
@@ -427,7 +463,7 @@ export function createIntakeService({
       store.insertConsultation({
         id: consultationId, accountId, locale: payload.locale,
         publicAnswers: payload.publicAnswers, privateAnswers: payload.privateAnswers,
-        kind: 'consultation', formVersion: FORM_VERSION, createdAt: at,
+        kind: 'consultation', formVersion: FORM_VERSION, channel: 'web', createdAt: at,
       });
       store.db.prepare('UPDATE consultations SET pharmacy_id = ? WHERE id = ?').run(pharmacy.id, consultationId);
       const summary = buildSummary(payload.publicAnswers, { locale: payload.locale });
@@ -443,13 +479,30 @@ export function createIntakeService({
       // transient case is recorded so a later replay cannot claim it from a different case.
       store.db.prepare("UPDATE consultations SET original_source = 'public-intake', intake_case_id = ? WHERE id = ?")
         .run(caseId, consultationId);
+      if (payload.consent) {
+        store.updateConsultationMeta({
+          id: consultationId, pharmacyId: pharmacy.id, consentJson: JSON.stringify(payload.consent), at,
+        });
+      }
+      // The preferred window is claimed in the same transaction as the submission: it must still be
+      // open and in the future, or the case stays a clean `submitted` request with a booking conflict.
+      let booking = bookingReceipt(null, payload.preferredBlockId);
+      if (payload.preferredBlockId) {
+        const block = store.getBlockForPharmacy(pharmacy.id, payload.preferredBlockId);
+        if (block && store.bookOpenBlock({
+          pharmacyId: pharmacy.id, blockId: block.id, consultationId, at, nowMs: now().getTime(),
+        })) {
+          if (!store.setConsultationStatus(consultationId, 'booked', at)) throw new Error('intake-commit-failed');
+          booking = { booked: true, startsAt: block.startsAt, endsAt: block.startsAt + SLOT_MS, conflict: false };
+        }
+      }
       store.addNotification({
         audience: 'staff', pharmacyId: pharmacy.id, consultationId,
         kind: 'consultation-submitted',
         payload: { consultationId, locale: payload.locale, kind: 'consultation' },
         createdAt: at,
       });
-      return { ok: true, consultationId, idempotent: false, legacyOrigin: false };
+      return { ok: true, consultationId, idempotent: false, legacyOrigin: false, booking };
     });
   }
 
@@ -473,10 +526,29 @@ export function createIntakeService({
 
   function submit({
     capability, revision, publicAnswers, privateAnswers, submissionId, finalComment, consent,
+    preferredBlockId, consentDetails,
   } = {}) {
     if (consent !== true) return fail('consent-required');
     if (!isSubmissionId(submissionId)) return fail('invalid-submission');
     if (!Number.isInteger(revision) || revision < 0) return fail('invalid-revision');
+    const preferred = preferredBlockId === undefined || preferredBlockId === null || preferredBlockId === ''
+      ? null : String(preferredBlockId);
+    if (preferred !== null && !BLOCK_ID.test(preferred)) return fail('invalid-block');
+    let consentRecord = null;
+    if (consentDetails !== undefined && consentDetails !== null) {
+      if (typeof consentDetails !== 'object' || Array.isArray(consentDetails)) return fail('invalid-consent');
+      for (const key of Object.keys(consentDetails)) if (!CONSENT_KEYS.includes(key)) return fail('invalid-consent');
+      for (const key of CONSENT_KEYS) {
+        if (consentDetails[key] !== undefined && typeof consentDetails[key] !== 'boolean') return fail('invalid-consent');
+      }
+      consentRecord = {
+        collection: consentDetails.collection === true,
+        recordRetention: consentDetails.recordRetention === true,
+        deidentifiedAiHelp: consentDetails.deidentifiedAiHelp === true,
+        consentedAt: stamp(),
+        channel: 'web',
+      };
+    }
     const commentLayer = normalizeFinalComment(finalComment);
     if (!commentLayer.ok) return fail(commentLayer.code);
     const publicLayer = normalizeConsultationAnswers(publicAnswers, { requireComplete: true });
@@ -488,8 +560,15 @@ export function createIntakeService({
     }
     const matchers = buildPrivateMatchers(privateLayer.answers);
     const comment = commentLayer.value === null ? null : redactPrivate(commentLayer.value, matchers);
+    // The preferred window is part of the operation identity: the same submission id with a different
+    // window is a different operation and is refused as a conflict rather than silently rebooked.
+    // The preferred window is part of the operation identity: the same submission id with a different
+    // window is a different operation and is refused as a conflict rather than silently rebooked. The
+    // consent record is written once at commit and is not part of the hash, so a replay from an older
+    // client that predates consentDetails still reconciles to its own operation.
     const submissionHash = sha256(canonicalJson({
       public: publicLayer.answers, private: privateLayer.answers, comment: comment ?? undefined,
+      ...(preferred ? { preferredBlockId: preferred } : {}),
     }));
 
     // The originating case this request can prove: a live or expired capability resolves, and a revoked
@@ -511,7 +590,7 @@ export function createIntakeService({
       event('intake-submit-recovered-from-ledger');
       return {
         ok: true, status: 'submitted', idempotent: true, submittedAt: stamp(),
-        tracking: null, trackingUnavailable: true, recovered: true,
+        tracking: null, trackingUnavailable: true, recovered: true, booking: null,
       };
     }
     if (outcome.state === 'conflict') return fail('submission-conflict');
@@ -533,6 +612,7 @@ export function createIntakeService({
           finalComment: comment,
         },
         outcome,
+        preferredBlockId: preferred,
       });
     }
     if (!resolved) {
@@ -548,6 +628,8 @@ export function createIntakeService({
       publicAnswers: publicLayer.answers,
       privateAnswers: privateLayer.answers,
       finalComment: comment,
+      preferredBlockId: preferred,
+      consent: consentRecord,
     };
 
     // Step 1: durable intent. The checks are repeated inside this write transaction, because another
@@ -601,6 +683,7 @@ export function createIntakeService({
     if (prepared.bound) {
       return finalizeKnownCase({
         caseRow: intakeStore.getCase(caseId), submissionId, submissionHash, payload, outcome: prepared.bound,
+        preferredBlockId: preferred,
       });
     }
 
@@ -673,6 +756,7 @@ export function createIntakeService({
       ok: true, status: 'submitted', submittedAt: stamp(), tracking,
       trackingUnavailable: tracking === null,
       idempotent: false,
+      booking: committed.booking ?? null,
     };
   }
 
@@ -797,7 +881,7 @@ export function createIntakeService({
   }
 
   return {
-    createIntake, verifyKey, keyVerificationValid, load, save, submit, trackingStatus,
+    createIntake, verifyKey, keyVerificationValid, load, save, submit, slots, trackingStatus,
     staffList, staffExtend, staffRevoke, staffReissueTracking,
     purge, definitionFor,
     supportedLocales: LOCALES.filter((locale) => INTAKE_COPY[locale]),

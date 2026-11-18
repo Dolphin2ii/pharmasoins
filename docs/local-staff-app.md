@@ -219,3 +219,16 @@ Required properties:
 Not proven: a real frp run and route-isolation test, a Windows service/ACL/restore drill, volume
 encryption, real DNS/CA certificates, independent security/cryptographic review, qualified locale or
 clinical review. Do not describe any of those as done.
+
+## Wave 3 staff flows (2026-11-18, local; not deployed)
+
+- The dashboard is schedule-first with `Horaire | Patients | Historique`, a 420 px quick editor and a
+  month calendar; the full dossier replaces the view.
+- A patient who cannot use the QR form is served without it: `Mode saisie technicien` on a counter or
+  phone case opens `Soumettre pour le patient (personnel)`, which requires the recorded patient
+  consent, stores the staff actor/time and the pre-entry baseline, and labels the provenance
+  `staff-assisted-submission`. The pharmacist review and completion are unchanged and still required.
+- `Associer à un dossier patient` links a case to an existing dossier only after an explicit choice;
+  dossiers are opaque tenant-local ids and matching identity fields are never merged automatically.
+- Attachments are bounded per tenant so the encrypted export can always restore them; the public proxy
+  must allow the bounded document upload (3 MiB) for the pharmacy origin.

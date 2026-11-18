@@ -212,7 +212,7 @@ test('a submission notifies exactly the chosen pharmacy and never leaks the priv
   const alpha = service.staffQueue({ pharmacyId: PHARMACY });
   assert.equal(alpha.consultations.length, 1);
   const item = alpha.consultations[0];
-  assert.deepEqual(Object.keys(item).sort(), ['createdAt', 'followUp', 'id', 'kind', 'locale', 'patientDescription', 'patientName', 'status', 'submittedAt', 'updatedAt']);
+  assert.deepEqual(Object.keys(item).sort(), ['booking', 'channel', 'consent', 'createdAt', 'followUp', 'hasUnread', 'id', 'kind', 'locale', 'patientDescription', 'patientName', 'status', 'submittedAt', 'updatedAt']);
   // The authenticated worklist shows the bounded name and request description only.
   assert.equal(item.patientName, PRIVATE.fullName);
   assert.equal(item.patientDescription, PUBLIC.reason);
@@ -361,17 +361,17 @@ test('user_version only moves forward across the collecte and consultation store
   try {
     let collecte = new CollecteStore(db);
     let consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 7);
-    assert.equal(read(collecte), 7, 'the consultation module raised the shared file and collecte reads it back');
+    assert.equal(read(consultation), 9);
+    assert.equal(read(collecte), 9, 'the consultation module raised the shared file and collecte reads it back');
     consultation.close();
     collecte.close();
 
     // Re-opening collecte after the consultation module must not downgrade the file.
     collecte = new CollecteStore(db);
-    assert.equal(read(collecte), 7);
+    assert.equal(read(collecte), 9);
     collecte.close();
     consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 7);
+    assert.equal(read(consultation), 9);
     consultation.close();
 
     // A genuine v2 database still migrates forward through both modules.
@@ -382,7 +382,7 @@ test('user_version only moves forward across the collecte and consultation store
     assert.equal(read(collecte), 3);
     collecte.close();
     consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 7);
+    assert.equal(read(consultation), 9);
     consultation.close();
 
     // A v4 database written by the previous consultation slice is raised, not rebuilt.
@@ -390,7 +390,7 @@ test('user_version only moves forward across the collecte and consultation store
     previous.db.exec('PRAGMA user_version = 4');
     previous.close();
     consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 7);
+    assert.equal(read(consultation), 9);
     consultation.close();
 
     const inspection = new CollecteStore(db);

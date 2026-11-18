@@ -17,6 +17,42 @@ function acceptedOrigin(value) {
   } catch { return null; }
 }
 
+const readableHost = (origin) => {
+  try { return new URL(origin).host; } catch { return ''; }
+};
+
+// One structured card per pharmacy, with a real primary action. The directory only publishes the
+// name, the city and a staff origin; a missing city is omitted rather than invented.
+function renderPharmacy(pharmacy) {
+  const card = document.createElement('li');
+  card.className = 'pharmacy-card';
+  const head = document.createElement('div');
+  head.className = 'pharmacy-card-head';
+  const name = document.createElement('h3');
+  name.className = 'pharmacy-name';
+  name.textContent = pharmacy.name || readableHost(pharmacy.origin);
+  head.append(name);
+  card.append(head);
+
+  const facts = document.createElement('p');
+  facts.className = 'pharmacy-facts';
+  facts.textContent = [pharmacy.city, pharmacy.phone].filter(Boolean).join(' · ');
+  if (facts.textContent) card.append(facts);
+
+  const badge = document.createElement('span');
+  badge.className = 'origin-badge';
+  badge.textContent = readableHost(pharmacy.origin);
+  card.append(badge);
+
+  const action = document.createElement('a');
+  action.className = 'button primary';
+  action.href = `${pharmacy.origin}${STAFF_PATH}`;
+  action.rel = 'noopener';
+  action.textContent = 'Ouvrir l’espace pharmacien →';
+  card.append(action);
+  return card;
+}
+
 function render(pharmacies) {
   const usable = pharmacies
     .map((pharmacy) => ({ ...pharmacy, origin: acceptedOrigin(pharmacy.staffOrigin) }))
@@ -28,15 +64,7 @@ function render(pharmacies) {
     message.textContent = 'Aucune pharmacie n’a encore publié son accès local.';
     return;
   }
-  for (const pharmacy of usable) {
-    const item = document.createElement('li');
-    const link = document.createElement('a');
-    link.href = `${pharmacy.origin}${STAFF_PATH}`;
-    link.textContent = `${pharmacy.name} — ${new URL(pharmacy.origin).host}`;
-    link.rel = 'noopener';
-    item.append(link);
-    list.append(item);
-  }
+  for (const pharmacy of usable) list.append(renderPharmacy(pharmacy));
 }
 
 // Un délai borné : une requête qui ne répond pas affiche une reprise, jamais une page vide.

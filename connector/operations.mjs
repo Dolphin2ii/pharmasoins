@@ -15,6 +15,7 @@ export function createOperationHandler({ intake, invite } = {}) {
     'intake.load': (payload) => intake.load(payload),
     'intake.save': (payload) => intake.save(payload),
     'intake.submit': (payload) => intake.submit(payload),
+    'intake.slots': (payload) => intake.slots(payload),
     'tracking.status': (payload) => intake.trackingStatus(payload),
     'invite.redeem': (payload) => invite.redeem(payload),
     'invite.case': (payload) => invite.invitationCase(payload),

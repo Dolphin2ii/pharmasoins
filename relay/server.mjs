@@ -38,6 +38,12 @@ const PHARMACY = /^[a-z0-9][a-z0-9-]{0,62}$/;
 // Staff authentication no longer crosses this transport: it is refused at the relay boundary as well
 // as at the connector, so a supported but unreachable staff route cannot linger.
 const OPERATION = /^(intake|tracking|invite)\.[a-z][a-zA-Z0-9-]{2,20}$/;
+// The exact public operation set the relay will carry. The connector enforces the same list; keeping
+// it here too means an unknown operation is refused at the edge instead of being forwarded.
+const PUBLIC_OPERATIONS = new Set([
+  'intake.verifyKey', 'intake.create', 'intake.load', 'intake.save', 'intake.submit', 'intake.slots',
+  'tracking.status', 'invite.redeem', 'invite.case', 'invite.save', 'invite.submit',
+]);
 const KEY_ID = /^[a-f0-9]{16,64}$/;
 const HEADERS = {
   'cache-control': 'no-store',
@@ -74,7 +80,8 @@ function checkPublicRequest({ header, envelope, pharmacy, limits, now }) {
   if (!PHARMACY.test(String(header.pharmacyId ?? '')) || header.pharmacyId !== pharmacy.id) throw new Error('request-invalid');
   if (typeof header.keyId !== 'string' || !KEY_ID.test(header.keyId)) throw new Error('request-invalid');
   if (!pharmacy.key || pharmacy.key.keyId !== header.keyId) throw new Error('request-key-unknown');
-  if (typeof header.operation !== 'string' || !OPERATION.test(header.operation)) throw new Error('request-operation-refused');
+  if (typeof header.operation !== 'string' || !OPERATION.test(header.operation)
+    || !PUBLIC_OPERATIONS.has(header.operation)) throw new Error('request-operation-refused');
   if (typeof header.requestId !== 'string' || !ID.test(header.requestId)) throw new Error('request-invalid');
   if (typeof envelope.iv !== 'string' || typeof envelope.ct !== 'string') throw new Error('request-invalid');
   const issuedAt = Date.parse(header.issuedAt);

@@ -1,6 +1,109 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-18 (slice 1 of the master plan: usable synthetic staff entrance — clean discovery layout, canonical registration link, Réclamacie-grade login, one-click counter QR, fr/en-only staff boot, DKG v10 JSON-LD projection, synthetic pharmacist handoff). This is a curated development handoff, not clinical evidence, a conversation archive or a certification. Canonical feature inventory: [features.md](features.md).
+Last updated: 2026-11-18 (Wave 1 of the consultation UX overhaul: schema v8 channel/vitals/documents/consent, clinical calculators and Aperçu, consultation QR, patient dossiers, capability-gated public slots, backup v4, DKG v10 markers; not committed or deployed. Previous: slice 1 of the master plan — usable synthetic staff entrance: clean discovery layout, canonical registration link, Réclamacie-grade login, one-click counter QR, fr/en-only staff boot, DKG v10 JSON-LD projection, synthetic pharmacist handoff). This is a curated development handoff, not clinical evidence, a conversation archive or a certification. Canonical feature inventory: [features.md](features.md).
+
+## Consultation UX overhaul — Wave 1 backend/schema/calculator/relay slice — 2026-11-17 (wave 1 only: not committed, not deployed)
+
+Scope: Wave 1 of `.opencode/plans/pharmacy-consultation-ux-overhaul.md`. No UI was touched; Wave 2 owns
+`site/staff.html`, `clinical/public/consultation/{staff.html,staff.js,consultation.css,invite.js}`,
+`site/intake.{html,js}` and `i18n.mjs`. Wave 3 owns commit, push, encrypted backup, deploy and live checks.
+No deploy, restart, commit or push was run in this wave.
+
+- **Schema v8 (`clinical/consultation/store.mjs`).** Additive columns on `consultations` (`channel`
+  default `'web'`, `consent_json`, `clinical_meta_json`) via the existing `PRAGMA table_info` migration,
+  so an older file keeps its rows and `intake_case_id`. Additive tables `consultation_vitals` and
+  `consultation_documents` (indexed by `consultation_id`, no audio/video anywhere). New store methods:
+  `addVital/listVitals/removeVital`, `addDocument/listDocuments/getDocument/removeDocument/countDocuments`,
+  `updateConsultationMeta`, `setConsultationChannel`, `cancelConsultation`,
+  `listMonthBlockCounts(pharmacyId,startMs,endMs)` (booked appointments per America/Toronto day),
+  `listOpenBlocks(pharmacyId,fromMs,limit)` (id + start only), `bookOpenBlock(...)` (conditional claim of
+  an open, future window), `listPatientsSummary` / `listConsultationsForPatient` and the exported
+  `patientKeyFor` (RAMQ → name+DOB → `case:<id>`). `deleteDraftConsultation` and
+  `restorePharmacyScope` now include the two new tables.
+- **`clinical/consultation/calculators.mjs` (new).** `LAB_PANELS` (the eight Réclamacie panels: `fsc`,
+  `lipidique`, `ferrique`, `renal`/Biochimie, `diabete`, `hepatique`, `thyroide`, `autres`, with fr/en
+  labels, exact units and reference bounds), `calculateAge` (DOB, then RAMQ YYMMDD with a plausible
+  century), `calculateClCr` (exact Cockcroft-Gault, µmol/L only, 10–3000 / 20–350 / 18–120 bounds),
+  `calculateFrs` (the reference points/risk tables, mmol/L→mg/dL ×38.67, dated cholesterol/HDL/SBP,
+  treated/untreated HTA, smoking, categories low/intermediate/high), `computeCaseMetrics` and
+  `buildConsultationPreview` (complete copy vs `redactPii` copy that never writes identity and runs the
+  shared `redactPrivate` matcher over every remaining line).
+- **Service (`clinical/consultation/service.mjs`).** `staffCreateCase` keeps `new-rx` as the default kind
+  (the existing overhaul test depends on it) and accepts `kind`, `channel` (default `counter` for staff,
+  `web` for intake), `publicAnswers`, `privateAnswers`, `blockId` (same-transaction booking) and
+  `consent`. `staffCreateInvitation`, `staffAddLab` and `staffRemoveLab` now accept `consultation` cases.
+  Added `staffAddVital`, `staffRemoveVital`, `staffAddDocument`, `staffGetDocument`,
+  `staffRemoveDocument`, `staffUpdateClinicalMeta` (a changed clinical payload supersedes the
+  attestation; a consent or channel correction does not), `staffPatientList`, `staffPatientDossier`,
+  `staffPreview`, `staffSetStatus` (cancellation of a confirmed encounter only) and `staffMonthCalendar`.
+  `staffCase` returns `vitals`, `documents` (metadata only), `consent`, `clinicalMeta`, `channel` and
+  server-computed `calculations`; the queue adds `channel`, `consent`, `booking` (window only),
+  `hasUnread` and per-channel counts without any answer, RAMQ, DOB or laboratory value.
+- **HTTP (`clinical/consultation/http.mjs`).** Extended `POST /api/staff/cases`; new
+  `GET …/preview`, `POST …/vitals`, `POST …/vitals/:vitalId/remove`, `POST …/documents` (3 MiB JSON
+  parser on that route only, 2 MiB decoded per file), `GET …/documents/:docId` (authenticated
+  attachment, `no-store`, `nosniff`), `POST …/documents/:docId/remove`, `POST …/clinical-meta`,
+  `POST …/status`, `GET /api/staff/patients`, `GET /api/staff/patients/:patientKey` and
+  `GET /api/calendar/staff/month`. `definition.js` now carries `labPanels`. Typed status codes:
+  `document-type-refused`/`document-content-refused` 415, `document-limit` 409, `document-too-large`
+  and `backup-too-large` 413, `vital-not-found`/`document-not-found`/`patient-not-found` 404.
+- **Public open slots (`connector/intake-service.mjs`, `connector/operations.mjs`,
+  `connector/relay-client.mjs`, `relay/server.mjs`).** `intake.slots` is in the public operation set at
+  both the connector and the relay, requires a live (nonexpired, nonrevoked) intake form capability,
+  returns at most 48 open future windows inside 14 days and no patient or staff field. `intake.submit`
+  accepts `preferredBlockId` and `consentDetails`; the window id is part of the canonical
+  `submissionHash`, the booking is claimed in the commit transaction, and the receipt carries
+  `booking: { booked, startsAt, endsAt, conflict }`. A lost race leaves a clean `submitted` case with
+  `conflict: true`. The intake-created consultation stores channel `web` and the consent record.
+- **Backup v4 (`service.mjs`, `store.mjs`).** `createBackup` and the pre-restore snapshot export
+  `version: 4` with `vitals`, `documents`, `channel`, `consent_json` and `clinical_meta_json`; restore
+  accepts v1–v4 and validates every vital, every document (media type, magic bytes, canonical base64,
+  declared size) and every consent/clinical payload before any write. A tenant whose attachments exceed
+  the 4 MiB envelope bound gets `backup-too-large` instead of an unhandled error.
+- **DKG v10 (`clinical/consultation/dkg-compat.mjs`).** Optional `clinicalMarkers` (`hasVitals`,
+  `labAnalyteCodes`, `clcrCalculated`, `frsCategory`) project as `pharm:` presence/category terms only.
+  Unknown marker keys, raw values, unknown analyte codes and unknown categories are refused
+  (`clinical-marker-refused`); the existing five projection tests are unchanged.
+- **Tests.** `test/consultation-calculators.test.mjs` (8 cases) and
+  `test/consultation-dossier-v2.test.mjs` (13 cases) are new; `test/dkg-compat.test.mjs` gained two
+  marker tests. Connected expectations were updated, not relaxed: backup preview/restore counts gained
+  `vitals`/`documents`, the "future version" probe moved from 4 to 5, `user_version` assertions moved
+  from 7 to 8 in `test/consultation.test.mjs` and `test/consultation-calendar.test.mjs`, and the queue
+  key list gained `channel`/`consent`/`booking`/`hasUnread`. Full run: **952/952 `npm test`**,
+  `npm run check` exit 0, `git diff --check` clean.
+
+Constraints and handoff notes for Waves 2–3:
+
+1. A staff-created case defaults to `channel: 'counter'`; the public intake path writes `web`; `phone`
+   is explicit. Nothing derives the channel from a scanned code.
+2. FRS needs a smoking answer. The consultation questionnaire has none, so `clinical_meta_json` accepts
+   one optional extra key, `smoker` (boolean, absent by default). Without it (or a new-Rx `smoking`
+   answer) FRS reports `smoking-required` rather than assuming a non-smoker. Wave 2's form should offer
+   it next to `bpTreatmentStatus`.
+3. De-identification is aggressive by design: a clinical number equal to a private numeric value (for
+   example a pulse equal to the recorded weight) is printed as `[retiré]`. Do not "fix" that by
+   loosening the matcher.
+4. `clinical_meta_json` refuses unknown keys and merges a partial payload over the stored assessment;
+   clearing a field is explicit (empty string or empty array). A save that changes nothing does not
+   supersede the attestation.
+5. A vital sign and a document require a non-empty staff actor (`invalid-actor`); both supersede the
+   pharmacist attestation (`vitals-changed`, `documents-changed`).
+6. The review digest deliberately does not cover vitals/documents/clinical meta: including them would
+   change `restoredCaseDigest` and refuse every existing backup with a current attestation. The
+   invalidation-on-change rule is what protects the attestation instead.
+7. `POST /api/staff/consultations/:id/status` supports `cancelled` only. Presence states such as
+   `arrived`/`absent` were not added, because inventing new `STATUSES` values would break the queue,
+   backup validation and every status filter. Wave 2 should express presence with booking state.
+8. Attachments are bounded at 2 MiB per file and 10 per consultation; a pharmacy-wide backup can
+   therefore exceed the 4 MiB envelope and be refused. If Wave 3 needs larger backups, raise the bound
+   deliberately with the restore route limit, not ad hoc.
+9. Public slot discovery is capability-gated on purpose: the schedule is not readable by an anonymous
+   crawler, and the returned shape carries no patient, staff or booking identity.
+10. A counter/phone case created with answers and booked directly has no patient submission snapshot, so
+   `staffAttestReview` refuses it with `review-evidence-missing` (the gate that keeps a restore
+   verifiable). Wave 2 must either route the patient through the QR/one-time link, or ask for an
+   explicit staff-evidence path before promising "Attester la révision" on such a case. Completing it
+   with a note already works.
 
 ## Slice 1 — usable synthetic staff entrance — 2026-11-18 (deployed to the hosted synthetic demo; not independently reviewed)
 
@@ -1858,3 +1961,50 @@ Fixed collector/vault upstream unchanged-state integrity: checkpoint now retains
 - `test/browser-check.mjs` now records each mocked intake request (query, content type, truncated body) and covers successful file, allowed-URL and contribution submissions plus a destroyed-socket network failure: private-draft receipt, `kind`/`filename` query, forwarded URL and file content, contribution JSON `consent:true`/`noPatientData:true`, consent cleared on success, the explicit unconfirmed-transmission message with the password kept for retry, and no API call for the rejected unlisted URL. The previously unused `writerMode === 'network'` mock branch is now exercised. All traffic stays in the in-process server: no real API write, external request, dependency or production change.
 - Follow-up after the same review rejected the first console filter: the harness no longer ignores every `net::ERR_*` resource failure. Only a `net::ERR_*` console error whose location is `/writer-api/intake` (the intentional mocked socket reset) is skipped, and it is counted; every other network/resource failure is still recorded with its URL. A same-origin `/refused.js` socket reset now proves an unrelated failure is reported, and the writer page proves exactly one suppression occurs. Harness **110 checks, 0 failed** at 1440/390/320 px (107 before this fix); targeted `node --test test/site.test.mjs` 20/20; `npm test` **448/448**; `npm run check` exit 0; `git diff --check` clean. Both nits were then approved in that same review; its **448/448** tests and **110** browser checks are historical review counts, not current counts, and the pending flag for this exact pair is closed. No deploy, commit, push, restart, graph write or backend change.
 - Not committed, pushed, deployed or restarted, and unrelated uncommitted backend work in `scripts/` and `docs/` was left untouched. The live webroot still serves the previous `index.html`, so the new cache version takes effect only after a separately authorized copy. No clinical, legal or human-verification claim is made.
+
+## Consultation UI Wave 2: schedule-first dashboard, dossier, counter QR and public slot booking — 2026-11-18
+
+- Scope: build the staff-facing and patient-facing UI on the finished Wave 1 backend. No commit, push, backup, deploy, restart or live check in this wave; that is Wave 3. `.opencode/plans/`, Réclamacie legacy and `collecte` legacy files untouched.
+- `site/staff.html` + `site/staff-discovery.js` + `site/intake.css`: bright Québec-French discovery page, real pharmacy cards (name, city, phone, verified-host badge) with a primary `Ouvrir l’espace pharmacien →` button and an onboarding card to `/register.html`; header outside `<main>`; bounded 12 s fetch, retry action, `?pharmacy=` redirect kept.
+- `clinical/public/consultation/staff.html` + `staff.js` + `consultation.css`: evolved in place (existing IDs, assist, backup, profile, accounts, settings, notifications all kept). Sticky top bar with `+` brand, pharmacy name + « Espace consultations », tabs Horaire (default) / Patients / Historique, sync badge, notifications badge, Settings and logout. Horaire carries the `RENDEZ-VOUS · CONSULTATIONS` eyebrow, French date title, `Liste d’attente [N]` dialog, counter/phone creation actions, date navigation, `+ Ouvrir des plages`, the four filters, summary row, time-slotted appointment cards with channel/state badges, open-slot chips, the 420 px sticky quick editor with a keyboard splitter and the month calendar with count pills. The dossier replaces the view and contains the patient rail (privacy notice, bounded PDF/PNG/JPEG/WEBP/TXT documents with no audio/video control, patient history, session/notes/consent that states the pharmacy record is not auto-deleted) and the clinical column (QR, technician mode, structured answers with the unverified summary label, vitals, eight lab panels with search, age/sex/DFGe/ClCr/FRS with smoking and treated-HTA, role- and submission-gated attestation, completion, follow-ups, Aperçu with pharmacy and de-identified copies, collapsible DKG v10 preview `optIn:false`). `Nouvelle ordonnance` is out of the primary UI; `new-rx` stays in the backend and is created through the technician/API flow. Waiting-list « Planifier » opens the dossier booking panel instead of creating a case.
+- `invite.js` now serves both kinds: `consultation` in three stages (motif et contexte; symptômes, traitements, préférences; coordonnées + révision et consentement explicite de conservation) and the existing `new-rx`, in all eight patient locales, reusing the catalog questions/enums. Single-use redemption, fragment stripping, no dossier/history access and the explicit conflict recovery are unchanged; the retention consent travels with the submission as `consentDetails` and is stamped by the server.
+- Public booking: `site/intake.html/js/css` fetch `intake.slots` only at the review stage with the live capability, render 30-minute slot chips plus « Dès que possible (liste d’attente) » in eight locales, time out after 8 s without blocking, include `preferredBlockId` and `consentDetails` in the frozen payload and the pending replay, and show the confirmed window, the taken-slot fallback or the waiting-list notice on the receipt; read-only tracking shows the booked window or the waiting notice from the connector copy.
+- Backend touch needed by the UI: `staffAssist` handles both case kinds; `submitConsultation` accepts an explicit consent layer and no longer refuses a staff-owned case just because the tenant is not `connected`; the follow-up search carries `q`; entering a view re-reads its data and the idle 20 s poll refreshes the lists.
+- Fixed while testing: `d()` returned `c().dashboard` instead of `c().staff.dashboard` (boot crash before login bound); dead `followUpMode`/`showQueue`/`setMode` branches removed; `#summary-warn` restored in the answers panel; lab table wrapped in `.table-wrap` with a positioned wrapper so a wide table scrolls inside the panel instead of widening the page at 390 px; `#queue-list` rows carry `data-case-id` for reliable reopening; cache versions bumped (`staff.html` assets `20261118w3`, `site/intake` assets `20261118-ux-3`).
+- Verification this run (synthetic, local): `npm test` **954/954**, `npm run check` exit 0, `git diff --check` clean. Browser with the real modules and Playwright: `test/consultation-browser.mjs` **388 checks, 0 failed**, `test/relay-intake-browser.mjs` **140 checks, 0 failed**, `test/browser-check.mjs` **131 checks, 0 failed**. Covered: schedule default and tabs, waiting dialog, delayed case response, per-case unsent notes, completion, pharmacy isolation, three-window creation, patient booking through the public form, Montréal wall time from a Tokyo device, dark theme, mobile dossier + Back, no horizontal overflow at 1440/1024/768/390/320, QR decoded from the server SVG, new-Rx technician labs/attestation/assist provenance/follow-up search contract in fr/en, no-role attestation refusal, slot chips from `intake.slots`, atomic booking, receipt window and the staff schedule afterwards.
+- Not verified and not claimed: qualified pharmacist review of wording and of the FRS/ClCr presentation, real phone camera scan, cross-process slot races in a real pharmacy, Windows service/ACL/restore drill, independent security or privacy review. Everything is uncommitted and undeployed; `clinicalReady:false`, `realPatientData:false`. Next: Wave 3 verifies on the tree, commits and pushes to the private remote, backs up, deploys only the pharmacy components and records the live checks.
+
+## Wave 3: clinical-safety corrections and release preparation — 2026-11-18 (local; not committed/deployed)
+
+- Scope: answered the nine connected caveats from the owner's release instruction on the Wave 1+2 tree. No plan files, Réclamacie, collecte or DKG/MCP/timer changes. Nothing committed, pushed, deployed or restarted in this pass; the parent-requested independent review covers this exact tree and the live cutover waits for its disposition.
+- Concrete corrections (all with tests):
+  1. Age is exact-DOB only. The RAMQ `YYMMDD` century is never guessed; a RAMQ without DOB leaves age/ClCr unavailable with guidance. ClCr additionally requires a dated creatinine in µmol/L and returns its limitations.
+  2. Framingham is refused (`model-not-acknowledged`) until the pharmacist explicitly acknowledges the transcribed, unvalidated table; the result carries model id/horizon/`verified:false`/limitations. A diagnosis of HTA no longer implies treated hypertension; the explicit field (including "unknown") is required.
+  3. The AI-facing copy is a structural whitelist (kind/channel/enum+numeric codes/analyte availability/vital kinds). No identity, free text, note, attachment or date can be present; labels state that nothing is transmitted. The full copy is explicitly the identifying local pharmacy record.
+  4. Review digest v2 binds answers, labs, vitals, each document content hash + context, clinical meta and provenance; restore recomputes it and refuses any tampering/removal. Pre-v9 v1 attestations are demoted to history (`legacy-digest-version`) at store open and on restore, never current.
+  5. Staff-assisted submission without QR: `POST /api/staff/consultations/:id/assisted-submit` with explicit collection+retention consent, stored actor/time, pre-entry baseline, `original_source=staff-assisted-submission`, revision/operation-bound and idempotent; pharmacist review/complete unchanged; backups accept and re-verify it. Dossier shows "Soumission assistée par le personnel".
+  6. Patient dossiers are explicit staff-confirmed tenant-local associations with opaque `p_<uuid>` ids; name/DOB is a search hint only; RAMQ is never an id or URL segment; cross-tenant fails closed; UI `Associer à un dossier patient`.
+  7. Attachments are capped at 2 MiB per tenant so the 4 MiB encrypted export can always carry them; the next upload is refused with `document-storage-full` before storage and no document is accepted without supported recovery.
+  8. Intake slot + honest fallback: the window stays in the submission hash, consent is written once, and a real two-process race produces one booking and one waiting-list receipt; the replay returns the real outcome.
+  9. `sharedClinicalReady:false` unchanged; no assistant key configured, no outbound AI request, and the consent/retention wording never claims auto-deletion.
+- Schema is now version 9 (additive): `consultations.patient_id/assisted_by/assisted_at`, `consultation_reviews.digest_version`, and the one-time legacy review demotion. Existing synthetic rows/staff hashes/keys are preserved by the additive migration; a v4 backup still restores (optional fields default).
+- Verification on this tree: `npm test` **962/962**, `npm run check` exit 0, `git diff --check` clean. Browser with real modules: `consultation-browser.mjs` **403 checks, 0 failed** (now also: no-DOB age guidance, assisted submission without QR + consent refusal + attribution, ClCr limits, Framingham acknowledgement, structured AI copy, explicit dossier association), `relay-intake-browser.mjs` **140/0**, `browser-check.mjs` **131/0**. Staff catalog is 63,895 B and the guard is now a constant 64 KiB (it was 60 KiB; the added clinical-safety labels are the reason and the module is still fr/en only).
+- Release preparation actually performed (read-only against live):
+  - Repo/remote verified private (`brxtrac/aipharmagent-cg`, HEAD `56fad38`, runtime documented at `812fcbf`); candidate inventory is exactly the 31 modified + 3 new source/test/doc files; `.opencode/`, `data/`, env and keys remain excluded; secret scan of the diff is clean; `scripts/build-central-pages.mjs` regenerated with no further diff after a rerun.
+  - Live services inspected: `aipharmagent-relay` (27136) and `aipharmagent-demo-connector` (27135) active; `aipharmagent-collecte` (27134) untouched; ingest/curator/MCP untouched. Runtime paths `/opt/aipharmagent-relay`, `/opt/aipharmagent-demo-connector`, configs `/etc/aipharmagent-{relay,demo-connector}`, data `/var/lib/aipharmagent-relay` and `/var/lib/aipharmagent-demo-connector`, webroot `/root/npm/data/aipharmagent.com`, proxy configs `proxy_host/6.conf` (central) and `12.conf` (demo).
+  - Consistent online backup written to `/root/.config/aipharmagent/release-wave3-2026-11-18T06-55-56-422Z/` (0700): 159 files (configs incl. staff hashes, both proxy files, both runtime trees without `node_modules`, public webroot allowlist) plus WAL-safe `VACUUM INTO` copies of `relay.sqlite`, `consultation.sqlite`, `intake.sqlite`; each copy passes `PRAGMA integrity_check` and the manifest holds SHA-256s. Rollback is re-copying those trees/configs and restarting only the two pharmacy services; the live webroot is not part of the staff app.
+  - Proxy finding that the deploy must fix: `demo.aipharmagent.com` sends `/consultation/` with `client_max_body_size 64k`, which would reject any document upload; a targeted `^/consultation/api/staff/consultations/[A-Za-z0-9-]+/documents$` location with `client_max_body_size 3m` (matching the app's own 3 MiB parser) is required and is prepared, not applied.
+  - Live pre-deploy health: central `/health` 200, `/status` 200 with `sharedClinicalReady:false`, `/staff.html` 200, `/intake.html` 200, demo `/consultation/` 200. These are the old deployed bytes (`812fcbf`), so no new feature is claimed live.
+- Not done by design: no commit/push, no deploy, no nginx reload, no service restart, no live synthetic journey. Wave 3 live cutover (commit → deploy exact artifact → proxy bound → narrow reload → three journeys + screenshots → deployment record commit) remains pending the independent review disposition.
+- External gates unchanged: qualified pharmacist review of the FRS transcription and calculator presentation, real privacy/legal/EFVP work, Windows install/ACL/restore drill, and independent security review. `clinicalReady:false`, `realPatientData:false`.
+
+## Independent review rejection ses_e12863161ffef29al8FjY7pybi: three blockers fixed — 2026-11-18 (local; not committed/deployed)
+
+- The parent-requested independent review rejected the candidate with three blockers and three nits. Fixed all six on the same tree, added targeted regressions, and stopped again before commit/push/deploy for the quick confirmation review. No replanning.
+- Blocker 1 — restore failed for a v2 attestation with two or more vitals because the live digest hashed `listVitals` order (`measured_on DESC, created_at DESC`) while the restored digest hashed the export order (`measured_on, created_at, id`). Fixed both sides: the export query now matches the live order, and both `caseDigest` and `restoredCaseDigest` canonically sort labs, vitals and documents by their stable id before hashing, so query order can never change a digest. `documentsForDigest` now selects the id. Regression: attested case with three vitals (different dates/kinds), three labs and two documents round-trips with `ok:true` and keeps the current v2 review.
+- Blocker 2 — Framingham dropped cholesterol/HDL points when the converted value fell between integer bands (`6.2 mmol/L = 239.75 mg/dL` missed both `[200,239]` and `[240,279]`). Converted cholesterol, HDL and systolic BP are now rounded before the lookup, and `pointsForRange` returns `null` on a gap so the estimate becomes unavailable (`table-gap`) instead of silently scoring zero. Regression: exact band-edge cases (`4.11/4.14`, `5.15/5.18`, `6.18/6.2`, `7.22/7.25`; HDL `1.03/1.28/1.29/1.54/1.56`; fractional SBP) plus monotonic sweeps of cholesterol 3.0–9.0 and HDL 0.5–2.5 mmol/L with no gap and no downward dip.
+- Blocker 3 — a staff-assisted submission was titled "Version transmise par le patient (copie exacte)". Added `assist.staffSubmittedTitle` (fr/en) and the submitted panel now selects it whenever the recorded source is `staff-assisted-submission`; the patient wording is kept only for genuine patient submissions. Regression in the browser suite asserts the staff title and that the panel never says "transmise par le patient"; it also asserts the submit block is hidden once the case is submitted.
+- Nits — the quick-editor DOB hint no longer claims a RAMQ-derived date (exact `AAAA-MM-JJ` required); `#assist-submit-block` is shown only for `draft`/`interviewing`; and `refreshCase()` now calls `loadPreview()` itself, so every clinical write refreshes the Aperçu through one path (the three redundant call sites were removed).
+- Confirmation review found one remaining line: that `refreshCase()` edit had not actually landed, so `#preview-text`/`previewState` stayed stale after `#vital-add`, `#lab-add`, `#meta-save`, `#consent-save`, `#assist-save`, `#assist-submit` and `#document-add`. Fixed at `staff.js` inside `refreshCase()` (`await loadPreview();` right after `renderCase(result)`; `loadPreview()` re-checks the open case after its own await so a slow response cannot paint another case). Regression added in `consultation-browser.mjs`: after `#vital-add` the preview text must contain the new `TA 138/86` without closing/reopening the dossier, and the pre-write preview must not. Cache version is now `20261118w7`.
+- Verification after the fixes: `npm test` **964/964**, `npm run check` exit 0, `git diff --check` clean; `consultation-browser.mjs` **405/0**, `relay-intake-browser.mjs` **140/0**, `browser-check.mjs` **131/0**; staff catalog 64,091 B under the 64 KiB guard. The Wave 3 backup (`/root/.config/aipharmagent/release-wave3-2026-11-18T06-55-56-422Z/`) remains valid; cache version for the staff app is `20261118w7`.
+- State: candidate fixed locally, **not committed, pushed, deployed or restarted**; live services still run `812fcbf` bytes. Pending: quick confirmation review, then the authorized Wave 3 cutover (scoped commit/push, exact committed artifact deploy to relay + demo connector only, bounded document-upload proxy location, narrow nginx reload, three live synthetic journeys, deployment record commit).

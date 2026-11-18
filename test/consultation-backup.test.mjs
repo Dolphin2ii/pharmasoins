@@ -6,7 +6,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { ConsultationStore, SLOT_MS } from '../clinical/consultation/store.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
-import { encryptBackup } from '../clinical/consultation/backup.mjs';
+import { decryptBackup, encryptBackup } from '../clinical/consultation/backup.mjs';
 import { IntakeStore } from '../connector/intake-store.mjs';
 import { createIntakeService } from '../connector/intake-service.mjs';
 
@@ -21,9 +21,12 @@ function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'aipharmagent-backup-test-'));
 }
 
-function setup({ key = randomBytes(32), dir = tempDir(), now = () => new Date('2030-01-01T12:00:00.000Z') } = {}) {
+function setup({
+  key = randomBytes(32), dir = tempDir(), now = () => new Date('2030-01-01T12:00:00.000Z'),
+  staffRoleResolver = () => null,
+} = {}) {
   const store = new ConsultationStore(':memory:');
-  const service = createConsultationService({ store, now, backupKey: key, backupDir: dir });
+  const service = createConsultationService({ store, now, backupKey: key, backupDir: dir, staffRoleResolver });
   return { store, service, key, dir };
 }
 
@@ -255,10 +258,10 @@ test('an imported empty tenant is patient-hidden and its empty scope backs up an
     assert.equal(exported.ok, true, JSON.stringify(exported));
     const preview = service.restoreBackup({ pharmacyId: 'default', envelope: exported.envelope, preview: true });
     assert.equal(preview.ok, true, JSON.stringify(preview));
-    assert.deepEqual(preview.preview, { consultations: 0, messages: 0, notes: 0, notifications: 0, blocks: 0, labs: 0, reviews: 0, followUps: 0, amendments: 0 });
+    assert.deepEqual(preview.preview, { consultations: 0, messages: 0, notes: 0, notifications: 0, blocks: 0, labs: 0, reviews: 0, followUps: 0, amendments: 0, vitals: 0, documents: 0 });
     const restored = service.restoreBackup({ pharmacyId: 'default', envelope: exported.envelope, confirm: true });
     assert.equal(restored.ok, true, JSON.stringify(restored));
-    assert.deepEqual(restored.restored, { consultations: 0, messages: 0, notes: 0, notifications: 0, blocks: 0, labs: 0, reviews: 0, followUps: 0, amendments: 0 });
+    assert.deepEqual(restored.restored, { consultations: 0, messages: 0, notes: 0, notifications: 0, blocks: 0, labs: 0, reviews: 0, followUps: 0, amendments: 0, vitals: 0, documents: 0 });
     assert.equal(service.backupStatus().snapshotCount, 1);
     assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM consultations').get().n, 0);
   } finally {
@@ -369,7 +372,7 @@ test('restore refuses untrusted review/amendment provenance and keeps authentic 
     const missingLabs = clone(exported); missingLabs.labs = [];
     reject(missingLabs, 'missing canonical laboratory data');
     const futureVersion = encryptBackup(key, ALPHA, {
-      kind: 'pharmacy-data', version: 4, pharmacyId: ALPHA, createdAt: new Date().toISOString(), data: clone(exported),
+      kind: 'pharmacy-data', version: 5, pharmacyId: ALPHA, createdAt: new Date().toISOString(), data: clone(exported),
     });
     const future = target();
     assert.equal(future.service.restoreBackup({ pharmacyId: ALPHA, envelope: futureVersion, confirm: true }).code, 'backup-invalid');
@@ -928,4 +931,165 @@ test('a malformed or origin-only present binding refuses the restore before any 
   void original;
   intakeStore.close?.();
   source.store.close();
+});
+
+
+test('a current review binds vitals, documents and the clinical assessment, and restore refuses tampering', () => {
+  const alpha = setup({ staffRoleResolver: () => 'pharmacist' });
+  const { consultationId } = submittedCase(alpha.service);
+  const vital = alpha.service.staffAddVital({
+    pharmacyId: ALPHA, consultationId, actor: 'tech', kind: 'blood-pressure',
+    measuredOn: '2030-01-02', sbp: 138, dbp: 86, pulse: 72, note: 'fictif',
+  });
+  assert.equal(vital.ok, true, JSON.stringify(vital));
+  alpha.service.staffUpdateClinicalMeta({
+    pharmacyId: ALPHA, consultationId,
+    clinicalMeta: { conditions: ['HTA'], bpTreatmentStatus: 'yes', smoker: false, frsModelAcknowledged: true, interpretation: 'Révision fictive.' },
+  });
+  const review = alpha.service.staffAttestReview({
+    pharmacyId: ALPHA, consultationId, staffUser: 'pharm', role: 'pharmacist',
+  });
+  assert.equal(review.ok, true, JSON.stringify(review));
+  // The stored digest is version 2: the row says which contract it signed.
+  assert.equal(alpha.store.currentReview(consultationId).digestVersion, 2);
+
+  const exported = alpha.service.createBackup({ pharmacyId: ALPHA });
+  assert.equal(exported.ok, true, JSON.stringify(exported));
+
+  // A payload that keeps the review but edits the attested vital sign is refused: the digest covers
+  // it, so a restore cannot keep a "current human verification" for data the pharmacist never saw.
+  const edited = decryptBackup(alpha.key, ALPHA, exported.envelope);
+  edited.data.vitals[0].sbp = 150;
+  const forged = encryptBackup(alpha.key, ALPHA, edited);
+  assert.equal(alpha.service.restoreBackup({ pharmacyId: ALPHA, envelope: forged, confirm: true }).code, 'backup-invalid');
+
+  // Removing the attested document/vital is also a change of the attested evidence.
+  const removed = decryptBackup(alpha.key, ALPHA, exported.envelope);
+  removed.data.vitals = [];
+  const trimmed = encryptBackup(alpha.key, ALPHA, removed);
+  assert.equal(alpha.service.restoreBackup({ pharmacyId: ALPHA, envelope: trimmed, confirm: true }).code, 'backup-invalid');
+
+  // The untouched backup still restores, and the current review is preserved.
+  const restored = alpha.service.restoreBackup({ pharmacyId: ALPHA, envelope: exported.envelope, confirm: true });
+  assert.equal(restored.ok, true, JSON.stringify(restored));
+  assert.equal(alpha.store.currentReview(consultationId)?.digestVersion, 2);
+  alpha.store.close();
+  fs.rmSync(alpha.dir, { recursive: true, force: true });
+});
+
+test('a staff-assisted counter submission is attributable, restores as staff entry and still needs review', () => {
+  const alpha = setup({ staffRoleResolver: () => 'pharmacist' });
+  const created = alpha.service.staffCreateCase({
+    pharmacyId: ALPHA, staffUser: 'tech', locale: 'fr', kind: 'consultation', channel: 'counter',
+    privateAnswers: { fullName: 'Patient Fictif Assistance', dateOfBirth: '1985-04-12' },
+  });
+  assert.equal(created.ok, true, JSON.stringify(created));
+  const caseId = created.consultation.id;
+  const answers = { reason: 'Motif fictif saisi avec le patient.', forSelf: 'self', course: 'progressive' };
+
+  // Consent is never implied.
+  const noConsent = alpha.service.staffAssistedSubmit({
+    pharmacyId: ALPHA, staffUser: 'tech', consultationId: caseId, revision: 0,
+    publicAnswers: answers, privateAnswers: { fullName: 'Patient Fictif Assistance', dateOfBirth: '1985-04-12' },
+    operationId: 'assist-submit-1', consentDetails: { collection: true, recordRetention: false, deidentifiedAiHelp: false },
+  });
+  assert.equal(noConsent.code, 'consent-required');
+
+  const submitted = alpha.service.staffAssistedSubmit({
+    pharmacyId: ALPHA, staffUser: 'tech', consultationId: caseId, revision: 0,
+    publicAnswers: answers, privateAnswers: { fullName: 'Patient Fictif Assistance', dateOfBirth: '1985-04-12' },
+    operationId: 'assist-submit-1', consentDetails: { collection: true, recordRetention: true, deidentifiedAiHelp: false },
+  });
+  assert.equal(submitted.ok, true, JSON.stringify(submitted));
+  assert.equal(submitted.status, 'submitted');
+
+  // The same operation id replays to the same revision instead of submitting twice.
+  const replay = alpha.service.staffAssistedSubmit({
+    pharmacyId: ALPHA, staffUser: 'tech', consultationId: caseId, revision: 0,
+    publicAnswers: answers, privateAnswers: { fullName: 'Patient Fictif Assistance', dateOfBirth: '1985-04-12' },
+    operationId: 'assist-submit-1', consentDetails: { collection: true, recordRetention: true, deidentifiedAiHelp: false },
+  });
+  assert.equal(replay.ok, true);
+  assert.equal(replay.idempotent, true);
+  const again = alpha.service.staffAssistedSubmit({
+    pharmacyId: ALPHA, staffUser: 'tech', consultationId: caseId, revision: 0,
+    publicAnswers: { ...answers, reason: 'Autre motif' }, privateAnswers: { fullName: 'Patient Fictif Assistance' },
+    operationId: 'assist-submit-2', consentDetails: { collection: true, recordRetention: true, deidentifiedAiHelp: false },
+  });
+  assert.equal(again.code, 'already-submitted');
+
+  const view = alpha.service.staffCase({ pharmacyId: ALPHA, consultationId: caseId });
+  assert.equal(view.consultation.originalSource, 'staff-assisted-submission');
+  assert.equal(view.consultation.assistedBy, 'tech');
+  assert.equal(view.submittedAnswers.publicAnswers.reason, answers.reason);
+  assert.equal(view.originalAnswers, null, 'staff text is never labelled patient speech');
+  assert.equal(view.consultation.consent.recordRetention, true);
+
+  // The pharmacist can attest and the review is a current v2 attestation.
+  const review = alpha.service.staffAttestReview({
+    pharmacyId: ALPHA, consultationId: caseId, staffUser: 'pharm', role: 'pharmacist',
+  });
+  assert.equal(review.ok, true, JSON.stringify(review));
+
+  // A backup restores the same provenance and attribution.
+  const exported = alpha.service.createBackup({ pharmacyId: ALPHA });
+  assert.equal(exported.ok, true, JSON.stringify(exported));
+  const target = setup({ key: alpha.key, dir: tempDir(), staffRoleResolver: () => 'pharmacist' });
+  const restored = target.service.restoreBackup({ pharmacyId: ALPHA, envelope: exported.envelope, confirm: true });
+  assert.equal(restored.ok, true, JSON.stringify(restored));
+  const back = target.service.staffCase({ pharmacyId: ALPHA, consultationId: caseId });
+  assert.equal(back.consultation.assistedBy, 'tech');
+  assert.equal(back.consultation.originalSource, 'staff-assisted-submission');
+  assert.equal(target.store.currentReview(caseId)?.digestVersion, 2);
+  alpha.store.close();
+  target.store.close();
+  fs.rmSync(alpha.dir, { recursive: true, force: true });
+  fs.rmSync(target.dir, { recursive: true, force: true });
+});
+
+test('an attested case with several vitals, labs and documents round-trips and keeps its current review', () => {
+  const alpha = setup({ staffRoleResolver: () => 'pharmacist' });
+  const { consultationId } = submittedCase(alpha.service);
+  // Different dates and kinds: the live digest must not depend on the order a query returns them.
+  for (const [kind, measuredOn, extra] of [
+    ['blood-pressure', '2030-01-03', { sbp: 142, dbp: 88, pulse: 74 }],
+    ['glycemia', '2030-01-01', { glycemia: 6.4 }],
+    ['blood-pressure', '2030-01-05', { sbp: 136, dbp: 82, pulse: 70 }],
+  ]) {
+    assert.equal(alpha.service.staffAddVital({
+      pharmacyId: ALPHA, consultationId, actor: 'tech', kind, measuredOn, note: 'fictif', ...extra,
+    }).ok, true, `${kind} ${measuredOn}`);
+  }
+  for (const [analyte, value, unit] of [
+    ['Créatinine', '100', 'µmol/L'], ['Chol', '5.2', 'mmol/L'], ['HDL', '1.3', 'mmol/L'],
+  ]) {
+    assert.equal(alpha.service.staffAddLab({
+      pharmacyId: ALPHA, consultationId, actor: 'tech', analyte, value, unit,
+      source: 'dsq', availability: 'available', collectedOn: '2030-01-02',
+    }).ok, true, analyte);
+  }
+  for (const [filename, text] of [['contexte-a.txt', 'contexte fictif A'], ['contexte-b.txt', 'contexte fictif B']]) {
+    assert.equal(alpha.service.staffAddDocument({
+      pharmacyId: ALPHA, consultationId, staffUser: 'tech', filename, mimeType: 'text/plain',
+      dataBase64: Buffer.from(text).toString('base64'), contextNote: `note ${filename}`,
+    }).ok, true, filename);
+  }
+  const review = alpha.service.staffAttestReview({
+    pharmacyId: ALPHA, consultationId, staffUser: 'pharm', role: 'pharmacist',
+  });
+  assert.equal(review.ok, true, JSON.stringify(review));
+
+  const exported = alpha.service.createBackup({ pharmacyId: ALPHA });
+  assert.equal(exported.ok, true, JSON.stringify(exported));
+  const target = setup({ key: alpha.key, dir: tempDir(), staffRoleResolver: () => 'pharmacist' });
+  const restored = target.service.restoreBackup({ pharmacyId: ALPHA, envelope: exported.envelope, confirm: true });
+  assert.equal(restored.ok, true, JSON.stringify(restored));
+  assert.equal(target.store.currentReview(consultationId)?.digestVersion, 2, 'the current attestation survives');
+  assert.equal(target.service.staffCase({ pharmacyId: ALPHA, consultationId }).vitals.length, 3);
+  assert.equal(target.service.staffCase({ pharmacyId: ALPHA, consultationId }).labs.length, 3);
+  assert.equal(target.service.staffCase({ pharmacyId: ALPHA, consultationId }).documents.length, 2);
+  alpha.store.close();
+  target.store.close();
+  fs.rmSync(alpha.dir, { recursive: true, force: true });
+  fs.rmSync(target.dir, { recursive: true, force: true });
 });

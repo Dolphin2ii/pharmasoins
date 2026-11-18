@@ -2,12 +2,15 @@
 // same file as the collecte store, so both modules share one persistent test database without
 // sharing an open handle. Tables are created idempotently and `PRAGMA user_version` is raised
 // monotonically. Version 6 adds case kinds, versioned new-Rx questions, invitations (QR), staff
-// laboratories, review attestations, follow-up children and patient visibility.
+// laboratories, review attestations, follow-up children and patient visibility. Version 8 adds the
+// consultation channel, consent/clinical payloads, vitals and bounded documents. Version 9 adds the
+// explicit tenant-local patient association (`patient_id`, never derived from a name or RAMQ) and the
+// review digest version, so a new attestation binds vitals, documents and the clinical assessment.
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 9;
 // A callback window is 30 minutes. Derived, never stored: `ends_at = starts_at + SLOT_MS`.
 export const SLOT_MS = 30 * 60 * 1000;
 
@@ -68,7 +71,8 @@ CREATE TABLE IF NOT EXISTS consultations (
   submitted_at TEXT,
   completed_at TEXT,
   follow_up INTEGER NOT NULL DEFAULT 0,
-  intake_case_id TEXT
+  intake_case_id TEXT,
+  patient_id TEXT
 );
 CREATE INDEX IF NOT EXISTS consultations_account ON consultations(account_id);
 CREATE INDEX IF NOT EXISTS consultations_pharmacy ON consultations(pharmacy_id, status);
@@ -243,6 +247,7 @@ CREATE TABLE IF NOT EXISTS consultation_reviews (
   reviewer TEXT NOT NULL,
   role TEXT NOT NULL,
   digest TEXT NOT NULL,
+  digest_version INTEGER NOT NULL DEFAULT 2,
   revision INTEGER NOT NULL,
   created_at TEXT NOT NULL,
   superseded_at TEXT,
@@ -289,6 +294,40 @@ CREATE TABLE IF NOT EXISTS consultation_follow_ups (
   legacy INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS consultation_follow_ups_pharmacy ON consultation_follow_ups(pharmacy_id, status, due_on);
+
+-- Technician-recorded vital signs. A blood pressure row and a glycemia row are separate rows; an
+-- absent value is NULL, never a sentinel. Staff-only: never in a patient payload or a graph.
+CREATE TABLE IF NOT EXISTS consultation_vitals (
+  id TEXT PRIMARY KEY,
+  consultation_id TEXT NOT NULL,
+  pharmacy_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  measured_on TEXT NOT NULL,
+  sbp INTEGER,
+  dbp INTEGER,
+  pulse INTEGER,
+  glycemia REAL,
+  note TEXT,
+  actor TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS consultation_vitals_case ON consultation_vitals(consultation_id);
+
+-- Bounded local attachments (PDF/image/text only). The bytes stay on the pharmacy server; the size
+-- and media type are recorded so a restore can validate every row before writing it.
+CREATE TABLE IF NOT EXISTS consultation_documents (
+  id TEXT PRIMARY KEY,
+  consultation_id TEXT NOT NULL,
+  pharmacy_id TEXT NOT NULL,
+  filename TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  context_note TEXT,
+  data_base64 TEXT NOT NULL,
+  actor TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS consultation_documents_case ON consultation_documents(consultation_id);
 `;
 
 export const SYNTHETIC_PHARMACIES = [
@@ -296,6 +335,35 @@ export const SYNTHETIC_PHARMACIES = [
   { id: 'pharmacie-synthetique-alpha', name: 'Environnement de validation — 2' },
   { id: 'pharmacie-synthetique-beta', name: 'Environnement de validation — 3' },
 ];
+
+// How the encounter reached the pharmacy. `web` is the accountless public form and the default of
+// every row written before this column existed.
+export const CHANNELS = Object.freeze(['counter', 'phone', 'web']);
+export const VITAL_KINDS = Object.freeze(['blood-pressure', 'glycemia']);
+
+const safeJson = (value) => {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  } catch { return null; }
+};
+
+// A calendar day is the pharmacy's local day, never the server's UTC day.
+const TORONTO_DAY = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+export function torontoDay(ms) {
+  const parts = Object.fromEntries(TORONTO_DAY.formatToParts(new Date(ms)).map((part) => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+// A patient dossier is an explicit, tenant-local association between cases. A matching name and date
+// of birth is evidence a pharmacist may use to ASK, never proof of identity, and a RAMQ is never an
+// entity identifier (and never appears in a URL): so nothing is grouped automatically. A case that no
+// one associated keeps its own opaque `p_<case id>` dossier until staff confirm the association.
+export const PATIENT_ID = /^p_[0-9a-f-]{36}$/;
+export const newPatientId = (id) => `p_${id}`;
 
 const accountRow = (row) => row && {
   id: row.id,
@@ -339,7 +407,13 @@ const consultationRow = (row) => row && {
   followUp: row.follow_up === 1,
   kind: row.kind ?? 'consultation',
   formVersion: row.form_version ?? 'consultation-v1',
+  channel: CHANNELS.includes(row.channel) ? row.channel : 'web',
+  consent: safeJson(row.consent_json),
+  clinicalMeta: safeJson(row.clinical_meta_json),
   finalComment: row.final_comment ?? '',
+  patientId: row.patient_id ?? `p_${row.id}`,
+  assistedBy: row.assisted_by ?? null,
+  assistedAt: row.assisted_at ?? null,
   hiddenAt: row.hidden_at ?? null,
   originalPublicAnswers: row.original_public_answers ? JSON.parse(row.original_public_answers) : null,
   originalPrivateAnswers: row.original_private_answers ? JSON.parse(row.original_private_answers) : null,
@@ -436,9 +510,27 @@ export class ConsultationStore {
     addColumn('consultations', 'submitted_private_answers', 'TEXT');
     addColumn('consultations', 'original_source', 'TEXT');
     addColumn('consultations', 'intake_case_id', 'TEXT');
+    addColumn('consultations', 'channel', "TEXT NOT NULL DEFAULT 'web'");
+    addColumn('consultations', 'consent_json', 'TEXT');
+    addColumn('consultations', 'clinical_meta_json', 'TEXT');
     addColumn('calendar_blocks', 'follow_up_id', 'TEXT');
     addColumn('consultation_amendments', 'comment', 'TEXT');
     addColumn('patient_accounts', 'notify_email', 'TEXT');
+    // Explicit tenant-local patient association. An unassociated case gets its own opaque id and is
+    // never merged with another case by a name or date-of-birth guess.
+    addColumn('consultations', 'patient_id', 'TEXT');
+    this.db.exec(`UPDATE consultations SET patient_id = 'p_' || id WHERE patient_id IS NULL OR patient_id = ''`);
+    addColumn('consultation_reviews', 'digest_version', 'INTEGER NOT NULL DEFAULT 1');
+    // One-time interpretation of pre-version-9 attestations: a version-1 digest signed answers, labs
+    // and provenance only. It stays in history but is never "current" again, so it cannot vouch for
+    // vitals, documents or the clinical assessment it never covered.
+    this.db.prepare(`UPDATE consultation_reviews
+      SET superseded_at = COALESCE(superseded_at, ?), superseded_reason = COALESCE(superseded_reason, 'legacy-digest-version')
+      WHERE digest_version IS NULL OR digest_version < 2`).run(new Date().toISOString());
+    // A staff-assisted counter/phone submission is attributable to a named staff member; the patient
+    // may be unable to fill the QR form, and that must never be relabelled as patient-entered text.
+    addColumn('consultations', 'assisted_by', 'TEXT');
+    addColumn('consultations', 'assisted_at', 'TEXT');
     addColumn('patient_accounts', 'notify_email_verified_at', 'TEXT');
     this.db.exec('CREATE UNIQUE INDEX IF NOT EXISTS calendar_blocks_follow_up_booking ON calendar_blocks(follow_up_id) WHERE state = \'booked\' AND follow_up_id IS NOT NULL');
     const at = new Date().toISOString();
@@ -574,12 +666,14 @@ export class ConsultationStore {
   insertConsultation(consultation) {
     this.db.prepare(`INSERT INTO consultations
       (id, account_id, pharmacy_id, status, locale, revision, public_answers, private_answers,
-       created_at, updated_at, kind, form_version)
-      VALUES (?, ?, NULL, 'draft', ?, 0, ?, ?, ?, ?, ?, ?)`).run(
+       created_at, updated_at, kind, form_version, channel, patient_id)
+      VALUES (?, ?, NULL, 'draft', ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       consultation.id, consultation.accountId, consultation.locale,
       JSON.stringify(consultation.publicAnswers ?? {}), JSON.stringify(consultation.privateAnswers ?? {}),
       consultation.createdAt, consultation.createdAt,
       consultation.kind ?? 'consultation', consultation.formVersion ?? 'consultation-v1',
+      CHANNELS.includes(consultation.channel) ? consultation.channel : 'web',
+      consultation.patientId ?? `p_${consultation.id}`,
     );
   }
 
@@ -622,6 +716,8 @@ export class ConsultationStore {
     this.db.prepare('DELETE FROM consultation_messages WHERE consultation_id = ?').run(id);
     this.db.prepare('DELETE FROM consultation_save_operations WHERE consultation_id = ?').run(id);
     this.db.prepare('DELETE FROM consultation_labs WHERE consultation_id = ?').run(id);
+    this.db.prepare('DELETE FROM consultation_vitals WHERE consultation_id = ?').run(id);
+    this.db.prepare('DELETE FROM consultation_documents WHERE consultation_id = ?').run(id);
     this.db.prepare('DELETE FROM consultation_amendments WHERE consultation_id = ?').run(id);
     this.db.prepare('DELETE FROM consultation_reviews WHERE consultation_id = ?').run(id);
     this.db.prepare('DELETE FROM consultation_follow_ups WHERE consultation_id = ?').run(id);
@@ -669,6 +765,29 @@ export class ConsultationStore {
       JSON.stringify(publicAnswers), JSON.stringify(privateAnswers),
       JSON.stringify(publicAnswers), JSON.stringify(privateAnswers),
       id, accountId, revision,
+    ).changes === 1;
+  }
+
+  // A staff-assisted counter/phone submission: the staff member entered the answers because the
+  // patient could not use the QR form. It is stored as its own provenance source with the actor's
+  // name and time; `original_*` stays NULL and the empty pre-entry baseline is kept, so no label ever
+  // presents staff text as the patient's own words.
+  submitAssistedConsultation({
+    id, pharmacyId, revision, publicAnswers, privateAnswers, summary, actor, at,
+  }) {
+    return this.db.prepare(`UPDATE consultations SET revision = revision + 1, status = 'submitted',
+      public_answers = ?, private_answers = ?, summary = ?, updated_at = ?, submitted_at = ?,
+      submitted_public_answers = ?, submitted_private_answers = ?,
+      original_public_answers = NULL, original_private_answers = NULL,
+      original_source = 'staff-assisted-submission',
+      baseline_public_answers = COALESCE(baseline_public_answers, public_answers),
+      baseline_private_answers = COALESCE(baseline_private_answers, private_answers),
+      baseline_captured_at = COALESCE(baseline_captured_at, ?),
+      assisted_by = ?, assisted_at = ?
+      WHERE id = ? AND pharmacy_id = ? AND revision = ? AND status IN ('draft','interviewing')`).run(
+      JSON.stringify(publicAnswers), JSON.stringify(privateAnswers), JSON.stringify(summary), at, at,
+      JSON.stringify(publicAnswers), JSON.stringify(privateAnswers),
+      at, actor, at, id, pharmacyId, revision,
     ).changes === 1;
   }
 
@@ -756,6 +875,63 @@ export class ConsultationStore {
   getConsultationForPharmacy(pharmacyId, id) {
     return consultationRow(this.db.prepare('SELECT * FROM consultations WHERE pharmacy_id = ? AND id = ?')
       .get(pharmacyId, id));
+  }
+
+  // ---- patient dossiers inside ONE pharmacy ----
+  // The grouping key is derived from the same private layer the staff view already shows; nothing is
+  // written back, so two spellings of a name stay two dossiers rather than being merged by guess.
+  patientRows(pharmacyId) {
+    return this.db.prepare(`SELECT * FROM consultations WHERE pharmacy_id = ?
+      ORDER BY COALESCE(submitted_at, updated_at) DESC, created_at DESC`).all(pharmacyId)
+      .map(consultationRow);
+  }
+
+  listPatientsSummary(pharmacyId) {
+    const groups = new Map();
+    for (const row of this.patientRows(pharmacyId)) {
+      const patientId = row.patientId;
+      if (!groups.has(patientId)) {
+        groups.set(patientId, {
+          patientId, fullName: '', dateOfBirth: '', phone: '', caseCount: 0, latestAt: null, cases: [],
+          // Every identity spelling in the dossier is searchable; the displayed one stays the latest.
+          names: [], dateOfBirths: [], phones: [],
+        });
+      }
+      const group = groups.get(patientId);
+      group.caseCount += 1;
+      const name = row.privateAnswers?.fullName ?? '';
+      const birth = row.privateAnswers?.dateOfBirth ?? '';
+      const phone = row.privateAnswers?.phone ?? '';
+      if (name) group.names.push(name);
+      if (birth) group.dateOfBirths.push(birth);
+      if (phone) group.phones.push(phone);
+      group.fullName ||= name;
+      group.dateOfBirth ||= birth;
+      group.phone ||= phone;
+      const at = row.submittedAt ?? row.updatedAt;
+      if (!group.latestAt || String(at) > String(group.latestAt)) group.latestAt = at;
+      group.cases.push({
+        id: row.id, status: row.status, kind: row.kind, channel: row.channel, at,
+      });
+    }
+    return [...groups.values()].sort((left, right) => String(right.latestAt).localeCompare(String(left.latestAt)));
+  }
+
+  listConsultationsForPatient(pharmacyId, patientId) {
+    return this.patientRows(pharmacyId).filter((row) => row.patientId === patientId);
+  }
+
+  // Explicit association of one case to an existing dossier of the SAME pharmacy. There is no
+  // cross-tenant move and no implicit merge: the transaction re-reads both rows.
+  associatePatient({ pharmacyId, patientId, consultationId, at }) {
+    if (!PATIENT_ID.test(String(patientId ?? ''))) return false;
+    return this.tx(() => {
+      const target = this.db.prepare('SELECT 1 FROM consultations WHERE pharmacy_id = ? AND patient_id = ? LIMIT 1')
+        .get(pharmacyId, patientId);
+      if (!target) return false;
+      return this.db.prepare('UPDATE consultations SET patient_id = ?, updated_at = ? WHERE id = ? AND pharmacy_id = ?')
+        .run(patientId, at, consultationId, pharmacyId).changes === 1;
+    });
   }
 
   // ---- follow-up children ----
@@ -849,13 +1025,126 @@ export class ConsultationStore {
     this.db.prepare('DELETE FROM consultation_labs WHERE pharmacy_id = ?').run(pharmacyId);
   }
 
+  // ---- vital signs (staff-only) ----
+  addVital(vital) {
+    this.db.prepare(`INSERT INTO consultation_vitals
+      (id, consultation_id, pharmacy_id, kind, measured_on, sbp, dbp, pulse, glycemia, note, actor, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      vital.id, vital.consultationId, vital.pharmacyId, vital.kind, vital.measuredOn,
+      vital.sbp ?? null, vital.dbp ?? null, vital.pulse ?? null, vital.glycemia ?? null,
+      vital.note ?? null, vital.actor, vital.createdAt,
+    );
+  }
+
+  listVitals(consultationId) {
+    return this.db.prepare(`SELECT * FROM consultation_vitals WHERE consultation_id = ?
+      ORDER BY measured_on DESC, created_at DESC`).all(consultationId).map((row) => ({
+      id: row.id, consultationId: row.consultation_id, kind: row.kind, measuredOn: row.measured_on,
+      sbp: row.sbp, dbp: row.dbp, pulse: row.pulse, glycemia: row.glycemia,
+      note: row.note, actor: row.actor, createdAt: row.created_at,
+    }));
+  }
+
+  removeVital(consultationId, pharmacyId, vitalId) {
+    return this.db.prepare('DELETE FROM consultation_vitals WHERE id = ? AND consultation_id = ? AND pharmacy_id = ?')
+      .run(String(vitalId ?? ''), consultationId, pharmacyId).changes === 1;
+  }
+
+  // ---- bounded local documents (staff-only) ----
+  countDocuments(consultationId) {
+    return Number(this.db.prepare('SELECT COUNT(*) AS n FROM consultation_documents WHERE consultation_id = ?')
+      .get(consultationId).n);
+  }
+
+  addDocument(document) {
+    this.db.prepare(`INSERT INTO consultation_documents
+      (id, consultation_id, pharmacy_id, filename, mime_type, size_bytes, context_note, data_base64,
+       actor, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      document.id, document.consultationId, document.pharmacyId, document.filename, document.mimeType,
+      document.sizeBytes, document.contextNote ?? null, document.dataBase64, document.actor,
+      document.createdAt,
+    );
+  }
+
+  // Metadata only: the queue, the case view and a backup listing never carry the bytes.
+  listDocuments(consultationId) {
+    return this.db.prepare(`SELECT id, consultation_id, filename, mime_type, size_bytes, context_note,
+      actor, created_at FROM consultation_documents WHERE consultation_id = ? ORDER BY created_at, id`)
+      .all(consultationId).map((row) => ({
+        id: row.id, consultationId: row.consultation_id, filename: row.filename,
+        mimeType: row.mime_type, sizeBytes: Number(row.size_bytes), contextNote: row.context_note,
+        actor: row.actor, createdAt: row.created_at,
+      }));
+  }
+
+  // Content-level rows for the review digest: the file bytes are hashed, never exported.
+  documentsForDigest(consultationId) {
+    return this.db.prepare(`SELECT id, filename, mime_type, size_bytes, context_note, data_base64
+      FROM consultation_documents WHERE consultation_id = ? ORDER BY created_at, id`)
+      .all(String(consultationId ?? '')).map((row) => ({
+        id: row.id, filename: row.filename, mimeType: row.mime_type, sizeBytes: Number(row.size_bytes),
+        contextNote: row.context_note, dataBase64: row.data_base64,
+      }));
+  }
+
+  // Bounded recovery: the upload route refuses a document that would push this tenant past the
+  // configured total, so an accepted document always fits a supported encrypted export.
+  totalDocumentBytes(pharmacyId) {
+    return Number(this.db.prepare('SELECT COALESCE(SUM(size_bytes), 0) AS total FROM consultation_documents WHERE pharmacy_id = ?')
+      .get(String(pharmacyId ?? '')).total ?? 0);
+  }
+
+  getDocument(consultationId, pharmacyId, documentId) {
+    const row = this.db.prepare(`SELECT * FROM consultation_documents
+      WHERE id = ? AND consultation_id = ? AND pharmacy_id = ?`)
+      .get(String(documentId ?? ''), consultationId, pharmacyId);
+    return row && {
+      id: row.id, consultationId: row.consultation_id, filename: row.filename,
+      mimeType: row.mime_type, sizeBytes: Number(row.size_bytes), contextNote: row.context_note,
+      dataBase64: row.data_base64, actor: row.actor, createdAt: row.created_at,
+    };
+  }
+
+  removeDocument(consultationId, pharmacyId, documentId) {
+    return this.db.prepare('DELETE FROM consultation_documents WHERE id = ? AND consultation_id = ? AND pharmacy_id = ?')
+      .run(String(documentId ?? ''), consultationId, pharmacyId).changes === 1;
+  }
+
+  // One revision-bound write for the channel and the two bounded JSON payloads. A NULL argument
+  // leaves the stored value untouched, so consent and the clinical assessment can be written
+  // independently without a read-modify-write race.
+  updateConsultationMeta({ id, pharmacyId, channel, consentJson, clinicalMetaJson, at }) {
+    return this.db.prepare(`UPDATE consultations SET
+      channel = COALESCE(?, channel),
+      consent_json = CASE WHEN ? IS NULL THEN consent_json ELSE ? END,
+      clinical_meta_json = CASE WHEN ? IS NULL THEN clinical_meta_json ELSE ? END,
+      updated_at = ? WHERE id = ? AND pharmacy_id = ?`).run(
+      channel ?? null, consentJson ?? null, consentJson ?? null,
+      clinicalMetaJson ?? null, clinicalMetaJson ?? null, at, id, pharmacyId,
+    ).changes === 1;
+  }
+
+  setConsultationChannel({ id, pharmacyId, channel, at }) {
+    return this.db.prepare('UPDATE consultations SET channel = ?, updated_at = ? WHERE id = ? AND pharmacy_id = ?')
+      .run(channel, at, id, pharmacyId).changes === 1;
+  }
+
+  // A confirmed encounter (submitted or booked) can be withdrawn by staff without deleting the
+  // pharmacy record; a booked window is released in the same transaction by the caller.
+  cancelConsultation({ id, pharmacyId, at }) {
+    return this.db.prepare(`UPDATE consultations SET status = 'cancelled', updated_at = ?
+      WHERE id = ? AND pharmacy_id = ? AND status IN ('submitted','booked')`)
+      .run(at, id, pharmacyId).changes === 1;
+  }
+
   // ---- review attestations ----
   addReview(review) {
     this.db.prepare(`INSERT INTO consultation_reviews
-      (id, consultation_id, pharmacy_id, reviewer, role, digest, revision, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      (id, consultation_id, pharmacy_id, reviewer, role, digest, digest_version, revision, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       review.id, review.consultationId, review.pharmacyId, review.reviewer, review.role,
-      review.digest, review.revision, review.createdAt,
+      review.digest, review.digestVersion ?? 2, review.revision, review.createdAt,
     );
   }
 
@@ -863,6 +1152,7 @@ export class ConsultationStore {
     return this.db.prepare('SELECT * FROM consultation_reviews WHERE consultation_id = ? ORDER BY created_at, id')
       .all(consultationId).map((row) => ({
         id: row.id, reviewer: row.reviewer, role: row.role, digest: row.digest,
+        digestVersion: Number(row.digest_version ?? 1),
         revision: Number(row.revision), createdAt: row.created_at,
         supersededAt: row.superseded_at, supersededReason: row.superseded_reason,
       }));
@@ -874,6 +1164,7 @@ export class ConsultationStore {
     if (!row) return null;
     return {
       id: row.id, reviewer: row.reviewer, role: row.role, digest: row.digest,
+      digestVersion: Number(row.digest_version ?? 1),
       revision: Number(row.revision), createdAt: row.created_at,
     };
   }
@@ -1137,6 +1428,14 @@ export class ConsultationStore {
       AND audience = 'staff' AND read_at IS NULL`).run(at, pharmacyId).changes;
   }
 
+  // Which cases of this tenant have at least one unread staff notification. One query per worklist
+  // read, so a queue row can show an honest unread badge without a per-row query.
+  unreadConsultationIds(pharmacyId) {
+    return this.db.prepare(`SELECT DISTINCT consultation_id FROM notifications
+      WHERE pharmacy_id = ? AND audience = 'staff' AND read_at IS NULL`).all(pharmacyId)
+      .map((row) => row.consultation_id);
+  }
+
   // Patient notifications are keyed by the consultation's account; the table keeps one shape and
   // never needs the patient id in a dedicated column.
   countUnreadPatientNotifications(accountId) {
@@ -1162,8 +1461,7 @@ export class ConsultationStore {
   }
 
   // ---- calendar blocks ----
-  insertBlock(block) {
-    this.db.prepare(`INSERT INTO calendar_blocks
+  insertBlock(block) {    this.db.prepare(`INSERT INTO calendar_blocks
       (id, pharmacy_id, starts_at, state, consultation_id, hold_expires_at, created_by, created_at, updated_at, revision)
       VALUES (?, ?, ?, 'open', NULL, NULL, ?, ?, ?, 0)`).run(
       block.id, block.pharmacyId, block.startsAt, block.createdBy, block.createdAt, block.updatedAt,
@@ -1182,6 +1480,39 @@ export class ConsultationStore {
   listBlocks(pharmacyId, { from, to } = {}) {
     return this.db.prepare(`SELECT * FROM calendar_blocks WHERE pharmacy_id = ? AND state <> 'cancelled'
       AND starts_at >= ? AND starts_at <= ? ORDER BY starts_at`).all(pharmacyId, from, to).map(blockRow);
+  }
+
+  // The public-facing shape only: a window id and its start. No patient, staff or booking identity.
+  listOpenBlocks(pharmacyId, fromMs, limit = 48) {
+    return this.db.prepare(`SELECT id, starts_at FROM calendar_blocks
+      WHERE pharmacy_id = ? AND state = 'open' AND starts_at > ? ORDER BY starts_at LIMIT ?`)
+      .all(pharmacyId, fromMs, limit)
+      .map((row) => ({ id: row.id, startsAt: Number(row.starts_at) }));
+  }
+
+  // Booked appointments per Toronto day, for the staff month calendar. A cancelled window is not an
+  // appointment and is excluded by the state filter.
+  listMonthBlockCounts(pharmacyId, startMs, endMs) {
+    const rows = this.db.prepare(`SELECT starts_at FROM calendar_blocks
+      WHERE pharmacy_id = ? AND state = 'booked' AND starts_at >= ? AND starts_at <= ?`)
+      .all(pharmacyId, startMs, endMs);
+    const counts = new Map();
+    for (const row of rows) {
+      const day = torontoDay(Number(row.starts_at));
+      counts.set(day, (counts.get(day) ?? 0) + 1);
+    }
+    return [...counts.entries()].map(([day, count]) => ({ day, count })).sort((a, b) => a.day.localeCompare(b.day));
+  }
+
+  // One atomic claim of a still-open, still-future window. The conditional update is the guard: the
+  // loser of a race changes no row and is told the window is gone, never double-booked.
+  bookOpenBlock({ pharmacyId, blockId, consultationId, at, nowMs }) {
+    const current = Number.isSafeInteger(nowMs) ? nowMs : Date.parse(at);
+    if (!Number.isFinite(current)) return false;
+    return this.db.prepare(`UPDATE calendar_blocks SET state = 'booked', consultation_id = ?,
+      hold_expires_at = NULL, revision = revision + 1, updated_at = ?
+      WHERE id = ? AND pharmacy_id = ? AND state = 'open' AND starts_at > ?`)
+      .run(consultationId, at, String(blockId ?? ''), pharmacyId, current).changes === 1;
   }
 
   // Lazy hold expiry: the only mechanism, there is no sweep timer. Called on every calendar read
@@ -1282,7 +1613,8 @@ export class ConsultationStore {
       created_at, updated_at, submitted_at, completed_at, follow_up, kind, form_version,
       final_comment, hidden_at, original_public_answers, original_private_answers, original_source,
       baseline_public_answers, baseline_private_answers, baseline_captured_at,
-      submitted_public_answers, submitted_private_answers, intake_case_id
+      submitted_public_answers, submitted_private_answers, intake_case_id, channel, consent_json,
+      clinical_meta_json, patient_id, assisted_by, assisted_at
       FROM consultations WHERE pharmacy_id = ? ORDER BY created_at`).all(pharmacyId).map(plain);
     const messages = this.db.prepare(`SELECT m.consultation_id, m.role, m.locale, m.content, m.created_at
       FROM consultation_messages m JOIN consultations c ON c.id = m.consultation_id
@@ -1297,8 +1629,8 @@ export class ConsultationStore {
     const labs = this.db.prepare(`SELECT id, consultation_id, pharmacy_id, analyte, value, unit, collected_on,
       reference_range, source, availability, note, actor, created_at
       FROM consultation_labs WHERE pharmacy_id = ? ORDER BY created_at, id`).all(pharmacyId).map(plain);
-    const reviews = this.db.prepare(`SELECT id, consultation_id, pharmacy_id, reviewer, role, digest, revision,
-      created_at, superseded_at, superseded_reason
+    const reviews = this.db.prepare(`SELECT id, consultation_id, pharmacy_id, reviewer, role, digest,
+      digest_version, revision, created_at, superseded_at, superseded_reason
       FROM consultation_reviews WHERE pharmacy_id = ? ORDER BY created_at, id`).all(pharmacyId).map(plain);
     const followUps = this.db.prepare(`SELECT id, consultation_id, pharmacy_id, status, due_on, priority, note,
       revision, created_by, created_at, updated_at, completed_at, cancelled_at, legacy
@@ -1306,6 +1638,14 @@ export class ConsultationStore {
     const amendments = this.db.prepare(`SELECT id, consultation_id, pharmacy_id, actor, base_revision,
       resulting_revision, operation_id, binding_hash, public_answers, private_answers, comment, created_at
       FROM consultation_amendments WHERE pharmacy_id = ? ORDER BY created_at, rowid`).all(pharmacyId).map(plain);
+    // Same order as `listVitals`: the digest is canonicalised by id below, but a backup must still
+    // reproduce the rows a reader sees, so the two queries never disagree.
+    const vitals = this.db.prepare(`SELECT id, consultation_id, pharmacy_id, kind, measured_on, sbp, dbp,
+      pulse, glycemia, note, actor, created_at FROM consultation_vitals WHERE pharmacy_id = ?
+      ORDER BY measured_on DESC, created_at DESC, id DESC`).all(pharmacyId).map(plain);
+    const documents = this.db.prepare(`SELECT id, consultation_id, pharmacy_id, filename, mime_type,
+      size_bytes, context_note, data_base64, actor, created_at FROM consultation_documents
+      WHERE pharmacy_id = ? ORDER BY created_at, id`).all(pharmacyId).map(plain);
     // Staff authentication is pharmacy-local state, not a central account. It is backed up encrypted
     // so a restore returns the same login authority (hashes only) without any platform escrow.
     const staff = {
@@ -1320,7 +1660,7 @@ export class ConsultationStore {
         return row ? { credential_hash: row.credential_hash, created_at: row.created_at, used_at: row.used_at } : null;
       })(),
     };
-    return { consultations, messages, notes, notifications, blocks, labs, reviews, followUps, amendments, staff };
+    return { consultations, messages, notes, notifications, blocks, labs, reviews, followUps, amendments, vitals, documents, staff };
   }
 
   // Restore replaces one pharmacy's operational rows inside one transaction. Foreign keys are
@@ -1332,6 +1672,8 @@ export class ConsultationStore {
       reviews: Array.isArray(data.reviews) ? data.reviews : [],
       followUps: Array.isArray(data.followUps) ? data.followUps : [],
       amendments: Array.isArray(data.amendments) ? data.amendments : [],
+      vitals: Array.isArray(data.vitals) ? data.vitals : [],
+      documents: Array.isArray(data.documents) ? data.documents : [],
     };
     this.db.exec('PRAGMA foreign_keys = OFF');
     try {
@@ -1344,6 +1686,8 @@ export class ConsultationStore {
         this.db.prepare('DELETE FROM notifications WHERE pharmacy_id = ?').run(pharmacyId);
         this.db.prepare('DELETE FROM calendar_blocks WHERE pharmacy_id = ?').run(pharmacyId);
         this.db.prepare('DELETE FROM consultation_labs WHERE pharmacy_id = ?').run(pharmacyId);
+        this.db.prepare('DELETE FROM consultation_vitals WHERE pharmacy_id = ?').run(pharmacyId);
+        this.db.prepare('DELETE FROM consultation_documents WHERE pharmacy_id = ?').run(pharmacyId);
         this.db.prepare('DELETE FROM consultation_reviews WHERE pharmacy_id = ?').run(pharmacyId);
         this.db.prepare('DELETE FROM consultation_amendments WHERE pharmacy_id = ?').run(pharmacyId);
         this.db.prepare('DELETE FROM consultation_follow_ups WHERE pharmacy_id = ?').run(pharmacyId);
@@ -1380,8 +1724,9 @@ export class ConsultationStore {
            completed_at, follow_up, kind, form_version, final_comment, hidden_at,
            original_public_answers, original_private_answers, original_source,
            baseline_public_answers, baseline_private_answers, baseline_captured_at,
-           submitted_public_answers, submitted_private_answers, intake_case_id)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+           submitted_public_answers, submitted_private_answers, intake_case_id,
+           channel, consent_json, clinical_meta_json, patient_id, assisted_by, assisted_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
         for (const row of data.consultations) {
           insertConsultation.run(row.id, row.account_id, row.pharmacy_id, row.status, row.locale, row.revision,
             row.public_answers, row.private_answers, row.summary, row.submission_id, row.submission_hash,
@@ -1392,7 +1737,9 @@ export class ConsultationStore {
             row.original_source ?? null, row.baseline_public_answers ?? null,
             row.baseline_private_answers ?? null, row.baseline_captured_at ?? null,
             row.submitted_public_answers ?? null, row.submitted_private_answers ?? null,
-            row.intake_case_id ?? null);
+            row.intake_case_id ?? null, row.channel ?? 'web', row.consent_json ?? null,
+            row.clinical_meta_json ?? null, row.patient_id ?? `p_${row.id}`,
+            row.assisted_by ?? null, row.assisted_at ?? null);
         }
         const insertMessage = this.db.prepare(`INSERT INTO consultation_messages
           (consultation_id, role, locale, content, created_at) VALUES (?, ?, ?, ?, ?)`);
@@ -1429,11 +1776,12 @@ export class ConsultationStore {
             row.availability, row.note ?? null, row.actor, row.created_at);
         }
         const insertReview = this.db.prepare(`INSERT INTO consultation_reviews
-          (id, consultation_id, pharmacy_id, reviewer, role, digest, revision, created_at, superseded_at,
-           superseded_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+          (id, consultation_id, pharmacy_id, reviewer, role, digest, digest_version, revision, created_at,
+           superseded_at, superseded_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
         for (const row of lists.reviews) {
           insertReview.run(row.id, row.consultation_id, row.pharmacy_id, row.reviewer, row.role,
-            row.digest, row.revision, row.created_at, row.superseded_at ?? null, row.superseded_reason ?? null);
+            row.digest, row.digest_version ?? 1, row.revision, row.created_at, row.superseded_at ?? null,
+            row.superseded_reason ?? null);
         }
         const insertFollowUp = this.db.prepare(`INSERT INTO consultation_follow_ups
           (id, consultation_id, pharmacy_id, status, due_on, priority, note, revision, created_by,
@@ -1453,11 +1801,27 @@ export class ConsultationStore {
             row.base_revision, row.resulting_revision, row.operation_id, row.binding_hash,
             row.public_answers, row.private_answers, row.comment ?? null, row.created_at);
         }
+        const insertVital = this.db.prepare(`INSERT INTO consultation_vitals
+          (id, consultation_id, pharmacy_id, kind, measured_on, sbp, dbp, pulse, glycemia, note, actor,
+           created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+        for (const row of lists.vitals) {
+          insertVital.run(row.id, row.consultation_id, row.pharmacy_id, row.kind, row.measured_on,
+            row.sbp ?? null, row.dbp ?? null, row.pulse ?? null, row.glycemia ?? null, row.note ?? null,
+            row.actor, row.created_at);
+        }
+        const insertDocument = this.db.prepare(`INSERT INTO consultation_documents
+          (id, consultation_id, pharmacy_id, filename, mime_type, size_bytes, context_note, data_base64,
+           actor, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+        for (const row of lists.documents) {
+          insertDocument.run(row.id, row.consultation_id, row.pharmacy_id, row.filename, row.mime_type,
+            row.size_bytes, row.context_note ?? null, row.data_base64, row.actor, row.created_at);
+        }
         return {
           consultations: data.consultations.length, messages: data.messages.length,
           notes: data.notes.length, notifications: data.notifications.length, blocks: data.blocks.length,
           labs: lists.labs.length, reviews: lists.reviews.length, followUps: lists.followUps.length,
-          amendments: lists.amendments.length,
+          amendments: lists.amendments.length, vitals: lists.vitals.length,
+          documents: lists.documents.length,
         };
       });
     } finally {

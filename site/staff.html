@@ -5,35 +5,42 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Espace pharmacien — AI PharmAgent</title>
-  <link rel="stylesheet" href="/intake.css?v=20261117s1">
+  <link rel="stylesheet" href="/intake.css?v=20261118-ux-4">
 </head>
-<body>
+<body class="discovery">
   <a class="skip" href="#main">Aller au contenu</a>
   <header class="top">
-    <a class="brand" href="/">AI PharmAgent</a>
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">+</span> AI PharmAgent <small>Pharmacie · Québec</small></a>
     <nav class="lang" aria-label="Navigation">
+      <a href="/patient-demo.html">Patient</a>
       <a href="/professionnel.html">Professionnel</a>
       <a href="/">Accueil</a>
     </nav>
   </header>
   <main id="main" class="wrap">
-    <h1 id="staff-title" tabindex="-1">Espace pharmacien</h1>
+    <p class="eyebrow">Espace professionnel</p>
+    <h1 id="staff-title" tabindex="-1">Ouvrir l’espace pharmacien</h1>
     <p class="lead">
       Chaque pharmacie sert sa propre connexion et ses propres dossiers, sur son serveur, par une
       connexion chiffrée directe. Choisissez votre pharmacie ci-dessous.
     </p>
-    <section class="panel" aria-labelledby="staff-origins-title">
-      <h2 id="staff-origins-title">Pharmacies inscrites</h2>
-      <ul class="list" id="staff-origins"></ul>
-      <p class="status" id="staff-message" role="status" aria-live="polite"></p>
-      <p class="actions"><button type="button" class="secondary" id="staff-retry">Réessayer</button></p>
+
+    <section aria-labelledby="staff-origins-title">
+      <h2 id="staff-origins-title" class="section-title">Pharmacies inscrites</h2>
+      <ul class="pharmacy-cards" id="staff-origins"></ul>
+      <p class="status" id="staff-message" role="status" aria-live="polite">Chargement…</p>
+      <p class="actions"><button type="button" class="secondary" id="staff-retry" hidden>Réessayer</button></p>
     </section>
-    <section class="panel" aria-labelledby="staff-help-title">
-      <h2 id="staff-help-title">Aide</h2>
-      <p class="muted">Mot de passe oublié : contactez l’administrateur de votre pharmacie. Cette page ne reçoit aucun mot de passe, aucune réponse de patient et ne crée aucune session.</p>
-      <p class="hint"><a id="register-link" href="/register.html">Inscrire une pharmacie</a></p>
+
+    <section class="panel onboarding" aria-labelledby="staff-help-title">
+      <h2 id="staff-help-title">Inscrire une pharmacie</h2>
+      <p class="muted">
+        Mot de passe oublié : contactez l’administrateur de votre pharmacie. Cette page ne reçoit aucun
+        mot de passe, aucune réponse de patient et ne crée aucune session.
+      </p>
+      <p class="actions"><a class="button secondary" id="register-link" href="/register.html">Inscrire une pharmacie</a></p>
     </section>
   </main>
-  <script type="module" src="/staff-discovery.js?v=20261117s1"></script>
+  <script type="module" src="/staff-discovery.js?v=20261118w2"></script>
 </body>
 </html>

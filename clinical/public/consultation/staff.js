@@ -23,12 +23,21 @@ const SHOW_PATIENT = { fr: 'Imprimer / Afficher pour le patient', en: 'Print / s
 let lang = 'fr';
 let csrf = '';
 let session = null;
-let queueStatus = 'submitted';
+let queueStatus = 'all';
 let current = null;
 let blocks = [];
+let scheduleItems = [];
 let queueItems = [];
 let waitingCount = 0;
 let selectedDate = '';
+let view = 'schedule';
+let channelFilter = 'all';
+let followUpFilter = 'all';
+let allDates = false;
+let monthCursor = '';
+let patientContext = null;
+let previewState = null;
+let selectedSlotId = '';
 let lastBadge = 0;
 let badgeReady = false;
 let poller = null;
@@ -40,8 +49,6 @@ let pendingBackup = null;
 let syncKind = 'checking';
 // Three workflows are a real routing state, not three labels over one list: the selected workflow
 // decides the queue query (case kind or follow-up children) and which panels are meaningful.
-let mode = 'consultations';
-let followUpMode = false;
 let queueSearch = '';
 let queueSearchTimer = null;
 let counts = {};
@@ -49,6 +56,10 @@ let caseFollowUps = [];
 let invitations = [];
 let lastQr = null;
 let sessionRole = null;
+// The technician-assistance editor is an explicit mode, never an always-open second form.
+let assistOpen = false;
+let activeLabPanel = 'fsc';
+let labSearchTerm = '';
 // Unsaved technician edits per case: a poll or case refresh must not discard them.
 const assistDrafts = new Map();
 
@@ -140,11 +151,11 @@ function writeFailed(result, fallback) {
   return fallback;
 }
 
-function applyLanguage() {
-  document.documentElement.lang = lang;
+function applyLanguage() {  document.documentElement.lang = lang;
   document.title = c().staff.title;
   text('page-title', c().staff.title);
   text('brand-subtitle', c().staff.workspace);
+  applyDashboardLanguage();
   text('pharmacy-name', session?.pharmacyName || c().staff.title);
   text('sync-status', syncKind === 'online' ? c().staff.synced : syncKind === 'offline' ? c().staff.offline : c().staff.connecting);
   // The authenticated workspace is not a validation banner surface; the one pre-entry notice lives on
@@ -215,6 +226,9 @@ function applyLanguage() {
   text('assist-note', c().assist.note);
   text('assist-warn', c().assist.warn);
   text('assist-save', c().assist.save);
+  text('assist-submit', c().assist.submitAssisted);
+  text('assist-submit-note', c().assist.submitNote);
+  text('assist-consent-label', c().assist.consentLabel);
   text('assist-original-title', c().assist.original);
   text('labs-title', c().labs.title);
   text('labs-note', c().labs.note);
@@ -262,7 +276,6 @@ function applyLanguage() {
   text('queue-empty', c().queue.empty);
   renderSearchContract();
   text('case-new', c().workflows.newRx);
-  show('case-new', mode === 'newRx');
   renderCounts();
   renderCaseFollowUps();
   if (current) renderCaseExtras(current);
@@ -381,15 +394,10 @@ function setSync(kind) {
 
 async function loadQueue() {
   const params = new URLSearchParams();
-  if (followUpMode) {
-    params.set('followUp', '1');
-  } else if (mode === 'newRx') {
-    // The new-Rx worklist includes its owned drafts: a case exists before the phone opens it.
-    params.set('kind', 'new-rx');
-  } else {
-    params.set('status', queueStatus === 'followup' ? 'submitted' : queueStatus);
-    if (mode === 'consultations') params.set('kind', 'consultation');
-  }
+  // The schedule, the waiting list and the history table share one bounded read: every case state the
+  // pharmacy can display, filtered by the visible status/channel/search controls.
+  params.set('status', queueStatus === 'all' ? 'submitted,booked,completed,cancelled' : queueStatus);
+  if (channelFilter !== 'all') params.set('channel', channelFilter);
   if (queueSearch) params.set('q', queueSearch);
   const result = await api(`/api/staff/queue?${params.toString()}`);
   if (!result.ok) {
@@ -398,19 +406,26 @@ async function loadQueue() {
     return setState('queue-message', c().staff.sessionExpired, 'error');
   }
   setState('queue-message', '');
-  queueItems = result.consultations ?? [];
+  scheduleItems = result.consultations ?? [];
+  queueItems = scheduleItems.filter((item) => item.status === 'submitted');
   counts = result.counts ?? {};
   text('waiting-count', String(counts.waiting ?? 0));
   renderCounts();
   renderQueue();
-  renderFollowUps(result.followUps ?? []);
-  show('followup-list', followUpMode);
-  // In the follow-up workflow the list is the queue; case status tabs and the empty-case text do not
-  // describe children and would read as a second, contradictory list.
-  show('queue-tabs', mode === 'consultations');
-  show('queue-list', mode !== 'followup');
-  show('queue-empty', !followUpMode && queueItems.length === 0);
-  show('queue-note', !followUpMode);
+  renderSchedule();
+  renderHistory();
+  let followUps = result.followUps ?? [];
+  if (followUpFilter !== 'all') {
+    // The search box filters follow-ups too, so the same bounded query travels with the request.
+    const params = new URLSearchParams({ followUp: '1' });
+    if (queueSearch) params.set('q', queueSearch);
+    const children = await api(`/api/staff/queue?${params.toString()}`);
+    followUps = (children.followUps ?? []).filter((item) => (followUpFilter === 'urgent' ? item.priority === 1 : true));
+  }
+  renderFollowUps(followUps);
+  show('followup-list', followUpFilter !== 'all');
+  show('followup-empty', followUpFilter !== 'all' && followUps.length === 0);
+  show('queue-empty', queueItems.length === 0);
 }
 
 // Rendering from the cached list keeps labels in step with a display-language change.
@@ -420,6 +435,7 @@ function renderQueue() {
   list.replaceChildren();
   for (const item of queueItems) {
     const row = document.createElement('li');
+    row.dataset.caseId = item.id;
     // The authenticated staff worklist shows the patient's name and a short, bounded description of
     // the request (explicit product requirement), rendered as text nodes. Answers, notes, the
     // transcript and laboratories stay out of this payload; the public and patient views never see it.
@@ -435,18 +451,24 @@ function renderQueue() {
     const label = document.createElement('span');
     label.className = 'queue-meta';
     label.textContent = [
+      d().channels[item.channel] ?? item.channel,
       c().list[item.status] ?? item.status,
-      submittedLabel(item.status === 'completed' ? (item.completedAt ?? item.submittedAt) : (item.submittedAt ?? item.updatedAt ?? item.createdAt)),
-      c().kind[item.kind] ?? c().kind.consultation,
-      (CATALOG[item.locale] ?? CATALOG.fr).name,
-      item.followUp ? c().staff.followUp : '',
+      submittedLabel(item.submittedAt ?? item.updatedAt ?? item.createdAt),
     ].filter(Boolean).join(' · ');
+    const actions = document.createElement('span');
+    actions.className = 'row';
+    const plan = document.createElement('button');
+    plan.type = 'button';
+    plan.className = 'secondary';
+    plan.textContent = d().plan;
+    plan.addEventListener('click', () => { closeWaiting(); void openCase(item.id); });
     const open = document.createElement('button');
     open.type = 'button';
     open.className = 'secondary';
     open.textContent = c().list.open;
-    open.addEventListener('click', () => openCase(item.id));
-    row.append(identity, label, open);
+    open.addEventListener('click', () => { closeWaiting(); void openCase(item.id); });
+    actions.append(plan, open);
+    row.append(identity, label, actions);
     list.append(row);
   }
   show('queue-empty', queueItems.length === 0);
@@ -482,6 +504,10 @@ async function refreshCase() {
   }
   current = result;
   renderCase(result);
+  // Every clinical write funnels through `refreshCase`, so the Aperçu is refreshed exactly here
+  // instead of each caller remembering to ask again. `loadPreview` re-checks the open case after its
+  // own await, so a slow response cannot paint another case's preview.
+  await loadPreview();
 }
 
 // ---- callback calendar (availability grid) ----
@@ -517,48 +543,35 @@ function notificationsActive() {
   return notifyEnabled && notifySupported() && Notification.permission === 'granted';
 }
 
-// ---- workflow routing, counts and mode-specific panels ----
+// ---- workflow counts and views ----
 // A pending conflict must not be overwritten by a queued autosave while the reload action is shown.
 function conflictBlocked() {
   return Boolean(byId('reload-server') && !byId('reload-server').classList.contains('hidden'));
 }
 
-// The visible placeholder and the accessible name state exactly what the Suivi filter searches.
+// One placeholder and one accessible name for the control that filters every list.
 function renderSearchContract() {
-  const hint = followUpMode ? c().followUp.searchHint : null;
-  byId('queue-search')?.setAttribute('placeholder', hint ?? c().queue.placeholder);
-  text('queue-search-label', hint ? `${c().queue.search} — ${hint}` : c().queue.search);
+  byId('queue-search')?.setAttribute('placeholder', c().queue.placeholder);
+  text('queue-search-label', c().queue.search);
 }
 
-function setMode(next) {
-  mode = ['newRx', 'consultations', 'followup', 'calendar'].includes(next) ? next : 'consultations';
-  followUpMode = mode === 'followup';
-  renderSearchContract();
-  // The schedule is primary only in the follow-up workflow (and when explicitly opened); the queue
-  // is primary for new prescriptions and consultations.
-  show('calendar-panel', mode === 'followup' || mode === 'calendar');
-  show('consultations-panel', true);
-  document.body.classList.toggle('mode-followup', mode === 'followup');
-  document.body.classList.toggle('mode-newrx', mode === 'newRx');
-  show('followup-list', mode === 'followup');
-  show('queue-tabs', mode === 'consultations');
-  show('queue-list', mode !== 'followup');
-  show('queue-note', mode === 'consultations');
-  text('case-new', c().workflows.newRx);
-  show('case-new', mode === 'newRx');
-  text('queue-eyebrow', c().workflows[mode === 'newRx' ? 'newRx' : mode === 'followup' ? 'followUp' : 'consultation']);
-  text('queue-title', mode === 'followup' ? c().followUp.title : c().staff.waitingList);
-  if (mode !== 'calendar' || !followUpMode) loadQueue();
-  for (const [id, value] of [
-    ['nav-newrx', 'newRx'], ['nav-consultations', 'consultations'],
-    ['nav-followup', 'followup'], ['nav-calendar', 'calendar'],
-  ]) {
+// One dashboard, three views. `Horaire` is the default; `Patients` and `Historique` are read models
+// over the same tenant. The dossier replaces the view in place, never a second window.
+function setView(next) {
+  view = ['schedule', 'patients', 'history', 'dossier'].includes(next) ? next : 'schedule';
+  show('schedule-view', view === 'schedule');
+  show('patients-view', view === 'patients');
+  show('history-view', view === 'history');
+  show('dossier-view', view === 'dossier');
+  for (const [id, value] of [['nav-horaire', 'schedule'], ['nav-patients', 'patients'], ['nav-historique', 'history']]) {
     const button = byId(id);
     if (!button) continue;
-    const selected = mode === value;
-    button.setAttribute('aria-pressed', String(selected));
-    button.classList.toggle('active', selected);
+    button.setAttribute('aria-pressed', String(view === value || (value === 'schedule' && view === 'dossier')));
+    button.classList.toggle('active', view === value || (value === 'schedule' && view === 'dossier'));
   }
+  if (view === 'patients') void loadPatients();
+  if (view === 'history') renderHistory();
+  if (view === 'schedule') void loadMonth();
 }
 
 function renderCounts() {
@@ -669,12 +682,13 @@ function assistDraft(payload) {
 function renderAssist(payload) {
   const consultation = payload.consultation;
   const editableStatus = ['draft', 'interviewing', 'submitted', 'booked'].includes(consultation.status);
-  show('assist-panel', consultation.kind === 'new-rx' && editableStatus);
-  if (consultation.kind !== 'new-rx' || !editableStatus) return;
+  show('assist-panel', assistOpen && editableStatus);
+  show('assist-submit-block', ['draft', 'interviewing'].includes(consultation.status));
+  if (!editableStatus) return;
   const draft = assistDraft(payload);
   const host = byId('assist-fields');
   host.replaceChildren();
-  const questions = DEFINITION.newRx?.questions ?? [];
+  const questions = caseQuestions(consultation);
   const grid = document.createElement('div');
   grid.className = 'two-columns';
   for (const question of questions) {
@@ -694,7 +708,7 @@ function renderAssist(payload) {
       for (const value of question.values) {
         const option = document.createElement('option');
         option.value = value;
-        option.textContent = c().newRxEnum[value] ?? value;
+        option.textContent = answerLabel(question.id, value);
         select.append(option);
       }
       select.value = draft.publicAnswers[question.id] ?? '';
@@ -721,22 +735,44 @@ function renderAssist(payload) {
   host.append(grid);
   const identity = document.createElement('div');
   identity.className = 'two-columns';
-  for (const id of ['fullName', 'dateOfBirth', 'phone', 'ramq']) {
+  // Identification, sex, weight and height are what the clinical calculators need; they are captured
+  // by the technician in the same staff-attributed operation as the answers.
+  for (const id of ['fullName', 'dateOfBirth', 'ramq', 'phone', 'phoneAlt', 'sex', 'weightKg', 'heightCm', 'allergies']) {
     const definition = DEFINITION.privateFields[id];
     if (!definition) continue;
     const field = document.createElement('div');
     field.className = 'field';
     const label = document.createElement('label');
     label.htmlFor = `a-p-${id}`;
-    label.textContent = c().privateLabels[id] ?? id;
-    const input = document.createElement('input');
+    label.textContent = c().privateLabels[id] ?? c().fields?.[id] ?? id;
+    let input;
+    if (definition.kind === 'enum') {
+      input = document.createElement('select');
+      const empty = document.createElement('option');
+      empty.value = '';
+      empty.textContent = '—';
+      input.append(empty);
+      for (const value of definition.values) {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = answerLabel(id, value);
+        input.append(option);
+      }
+    } else {
+      input = document.createElement('input');
+      input.type = definition.kind === 'number' ? 'number' : 'text';
+      if (definition.kind === 'number') { input.min = '0'; input.step = '0.1'; }
+      input.maxLength = definition.max ?? 120;
+    }
     input.id = `a-p-${id}`;
-    input.maxLength = definition.max ?? 120;
     input.value = draft.privateAnswers[id] ?? '';
-    input.addEventListener('input', () => {
-      draft.privateAnswers[id] = input.value || undefined;
+    const capture = () => {
+      if (input.value === '') delete draft.privateAnswers[id];
+      else draft.privateAnswers[id] = definition.kind === 'number' ? Number(input.value) : input.value;
       draft.dirty = true;
-    });
+    };
+    input.addEventListener('input', capture);
+    input.addEventListener('change', capture);
     field.append(label, input);
     identity.append(field);
   }
@@ -757,7 +793,11 @@ function renderAssist(payload) {
   }
   show('assist-submitted', Boolean(payload.submittedAnswers));
   if (payload.submittedAnswers) {
-    text('assist-submitted-title', c().assist.submittedTitle);
+    // A staff-assisted submission is named as such: its exact copy is the staff entry with the
+    // patient, never "the patient's submitted version".
+    const staffAssisted = consultation.originalSource === 'staff-assisted-submission'
+      || payload.originalAnswers?.source === 'staff-assisted-submission';
+    text('assist-submitted-title', staffAssisted ? c().assist.staffSubmittedTitle : c().assist.submittedTitle);
     renderProvenance(byId('assist-submitted-list'), payload.submittedAnswers);
   }
 }
@@ -781,6 +821,33 @@ function renderProvenance(host, answers) {
     dd.textContent = String(value);
     host.append(dt, dd);
   }
+}
+
+// The patient cannot fill the QR form: the authenticated staff member submits on their behalf, with
+// the patient's recorded consent. The label and stored provenance say "staff-assisted", never
+// "patient submission", and the pharmacist still reviews and completes afterwards.
+async function submitAssisted() {
+  if (!current) return;
+  if (byId('assist-consent').checked !== true) {
+    return setState('assist-submit-message', c().assist.submitConsent, 'error');
+  }
+  const draft = assistDraft(current);
+  const result = await api(`/api/staff/consultations/${current.consultation.id}/assisted-submit`, {
+    method: 'POST',
+    body: {
+      revision: current.consultation.revision,
+      operationId: crypto.randomUUID().replaceAll('-', '').slice(0, 40),
+      publicAnswers: draft.publicAnswers,
+      privateAnswers: draft.privateAnswers,
+      consentDetails: { collection: true, recordRetention: true, deidentifiedAiHelp: false },
+    },
+  });
+  if (!result.ok) {
+    return setState('assist-submit-message', result.code === 'consent-required'
+      ? c().assist.submitConsent : writeFailed(result, c().assist.submitFailed), 'error');
+  }
+  setState('assist-submit-message', c().assist.submittedOkay, 'ok');
+  await refreshCase();
 }
 
 async function saveAssist() {
@@ -863,9 +930,10 @@ function renderCaseExtras(payload) {
     labs.append(row);
   }
   show('labs-empty', (payload.labs ?? []).length === 0);
-  show('labs-panel', payload.consultation.kind === 'new-rx');
+  renderLabPanel(payload);
+  show('labs-panel', true);
   // Review
-  show('review-panel', payload.consultation.kind !== 'draft');
+  show('review-panel', true);
   const review = payload.currentReview;
   text('review-current', review
     ? `${c().pharmacistReview.current}: ${review.reviewer} · ${review.createdAt}`
@@ -878,12 +946,16 @@ function renderCaseExtras(payload) {
     history.append(row);
   }
   // Imported logins have no clinical role: a truthful unavailable state, not a button that can only fail.
+  // A staff-created case with no patient submission has no verifiable evidence either (Wave 1 rule),
+  // so the guidance says exactly that instead of offering an attestation that must be refused.
   const canAttest = sessionRole === 'pharmacist';
-  byId('review-attest').disabled = !payload.consultation || Boolean(review) || !canAttest;
+  const hasEvidence = Boolean(payload.submittedAnswers);
+  byId('review-attest').disabled = !canAttest || !hasEvidence || Boolean(review);
   text('review-role-note', canAttest ? '' : c().pharmacistReview.role);
-  // Invitation (new-Rx only, editable only)
-  show('invitation-panel', payload.consultation.kind === 'new-rx'
-    && (payload.consultation.status === 'draft' || payload.consultation.status === 'interviewing'));
+  text('review-guidance', hasEvidence ? '' : d().reviewGuidance);
+  // The QR form is available for both case kinds while the case is still editable.
+  show('invitation-panel', ['draft', 'interviewing'].includes(payload.consultation.status));
+  show('case-qr', ['draft', 'interviewing'].includes(payload.consultation.status));
   const pending = (payload.invitations ?? []).find((entry) => !entry.redeemedAt && !entry.revokedAt);
   text('invitation-state', pending
     ? `${c().invitation.expires}: ${pending.expiresAt}`
@@ -894,8 +966,82 @@ function renderCaseExtras(payload) {
   }
 }
 
-async function addLab() {
-  if (!current) return;
+const normalizeAnalyte = (value) => String(value ?? '')
+  .normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+
+function panelLabRow(panelLab, labs) {
+  const keys = [panelLab.id, panelLab.label?.fr, panelLab.label?.en].map(normalizeAnalyte);
+  return (labs ?? []).find((row) => keys.includes(normalizeAnalyte(row.analyte))) ?? null;
+}
+
+// The eight pharmacy panels travel in the definition, so the workspace never keeps a second copy of
+// the analyte inventory that could drift from the server's.
+function renderLabPanel(payload) {
+  const chips = byId('lab-panels');
+  const body = byId('lab-panel-body');
+  if (!chips || !body) return;
+  const panels = DEFINITION.labPanels ?? [];
+  chips.replaceChildren();
+  for (const panel of panels) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'chip';
+    chip.textContent = panel.label?.[lang] ?? panel.id;
+    chip.setAttribute('aria-pressed', String(activeLabPanel === panel.id));
+    chip.addEventListener('click', () => { activeLabPanel = panel.id; renderLabPanel(payload); });
+    chips.append(chip);
+  }
+  const panel = panels.find((entry) => entry.id === activeLabPanel) ?? panels[0];
+  body.replaceChildren();
+  if (!panel) return;
+  const needle = normalizeAnalyte(byId('lab-search')?.value ?? labSearchTerm);
+  for (const panelLab of panel.labs) {
+    const label = panelLab.label?.[lang] ?? panelLab.id;
+    if (needle && !normalizeAnalyte(`${label} ${panelLab.id}`).includes(needle)) continue;
+    const stored = panelLabRow(panelLab, payload?.labs);
+    const row = document.createElement('tr');
+    const cell = (content) => {
+      const td = document.createElement('td');
+      if (typeof content === 'string') td.textContent = content;
+      else td.append(content);
+      return td;
+    };
+    row.append(cell(label));
+    row.append(cell(stored?.availability === 'available' ? String(stored.value ?? '') : d().labs.none));
+    row.append(cell(stored?.unit ?? panelLab.unit ?? ''));
+    row.append(cell(stored?.referenceRange ?? (panelLab.low !== null || panelLab.high !== null
+      ? `${panelLab.low ?? ''}–${panelLab.high ?? ''}` : '')));
+    row.append(cell(stored ? (c().labs[stored.availability] ?? stored.availability) : d().labs.notChecked));
+    const actions = document.createElement('span');
+    actions.className = 'row';
+    if (stored) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'secondary small';
+      remove.textContent = d().labs.remove;
+      remove.addEventListener('click', () => { void removeLab(stored.id); });
+      actions.append(remove);
+    } else {
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'secondary small';
+      add.textContent = d().labs.add;
+      add.addEventListener('click', () => {
+        byId('lab-analyte').value = panelLab.label?.fr ?? panelLab.id;
+        byId('lab-unit').value = panelLab.unit ?? '';
+        byId('lab-range').value = panelLab.low !== null || panelLab.high !== null
+          ? `${panelLab.low ?? ''}–${panelLab.high ?? ''}` : '';
+        byId('lab-date').value = selectedDate || todayValue();
+        byId('lab-value').focus();
+      });
+      actions.append(add);
+    }
+    row.append(cell(actions));
+    body.append(row);
+  }
+}
+
+async function addLab() {  if (!current) return;
   const body = {
     analyte: byId('lab-analyte').value,
     value: byId('lab-value').value,
@@ -1170,6 +1316,8 @@ async function loadBlocks() {
   }
   blocks = result.blocks ?? [];
   renderBlocks();
+  renderSchedule();
+  quickTimeOptions(selectedDate || todayValue());
 }
 
 async function createBlocks() {
@@ -1185,7 +1333,7 @@ async function createBlocks() {
     selectedDate = dateValue(result.blocks[0].startsAt);
     byId('staff-date').value = selectedDate;
   }
-  await loadBlocks();
+  await Promise.all([loadBlocks(), loadMonth()]);
 }
 
 async function cancelBlock(block) {
@@ -1226,11 +1374,11 @@ async function openCase(id) {
   }
   current = result;
   document.body.classList.add('case-open');
-  // On desktop the queue stays beside the case; the narrow viewport hides it via CSS so the active
-  // case is not pushed below the whole list.
-  show('case-panel', true);
-  show('nav-case', true);
+  setView('dossier');
+  show('assist-panel', false);
   renderCase(result);
+  void loadPatientContext(result.consultation.id);
+  void loadPreview();
   byId('case-title').focus();
   void markRead(id);
 }
@@ -1272,8 +1420,19 @@ function bindCaseDrafts(consultationId, followUp) {
 
 function renderCase(payload) {
   const consultation = payload.consultation;
-  text('case-title', `${c().staff.case} ${consultation.id.slice(0, 8)} — ${c().list[consultation.status] ?? consultation.status}`);
+  text('case-title', `${c().staff.case} ${consultation.id.slice(0, 8)} — ${statusLabel(consultation.status)}`);
+  text('dossier-subtitle', [
+    payload.consultation.privateAnswers?.fullName,
+    payload.consultation.privateAnswers?.phone,
+    channelLabel(consultation.channel),
+    payload.booking ? torontoTimeRange(payload.booking.startsAt, payload.booking.endsAt) : '',
+  ].filter(Boolean).join(' · '));
   setState('case-message', '');
+  renderSession(payload);
+  renderDocuments(payload);
+  renderVitals(payload);
+  renderClinical(payload);
+  renderPatientHistory();
   text('booking-title', c().calendar.bookingTitle);
   text('booking-note', c().calendar.bookingNone);
   text('case-booking', payload.booking
@@ -1754,19 +1913,28 @@ async function enterWorkspace(result) {
   show('login-panel', false);
   show('workspace', true);
   setWorkspaceChrome(true);
-  setMode(mode);
+  setView('schedule');
   if (!selectedDate) {
     selectedDate = todayValue();
     byId('staff-date').value = selectedDate;
+    if (byId('quick-date')) byId('quick-date').value = selectedDate;
   }
   if (!byId('block-start').value) byId('block-start').value = defaultBlockStart();
   if (poller) clearInterval(poller);
   // Badge and booking poll while the page is open; that is the whole delivery mechanism.
-  poller = setInterval(() => { void loadBadge(); if (current) void refreshCase(); }, 20000);
+  // Badge, open case and (when no case is open) the lists poll while the page is open; that is the
+  // whole delivery mechanism for a new request or a patient booking.
+  poller = setInterval(() => {
+    void loadBadge();
+    if (current) void refreshCase();
+    else void loadQueue();
+  }, 20000);
   setSync('checking');
-  await Promise.all([loadQueue(), loadBadge(), loadBlocks(), loadWaiting(), loadBackupStatus(), loadPublicIntake()]);
+  await Promise.all([loadQueue(), loadBadge(), loadBlocks(), loadWaiting(), loadBackupStatus(), loadPublicIntake(), loadMonth()]);
+  quickTimeOptions(selectedDate || todayValue());
   setSync('online');
   renderSettings();
+  renderSchedule();
   void loadAccounts();
 }
 
@@ -1832,19 +2000,6 @@ async function loadPublicIntake() {
     }
     list.append(row);
   }
-}
-
-function showQueue() {
-  document.body.classList.remove('case-open');
-  show('consultations-panel', true);
-  show('case-panel', false);
-  show('nav-case', false);
-  text('queue-title', c().staff.waitingList);
-  byId('queue-title').focus();
-  void loadQueue();
-  void loadBadge();
-  void loadWaiting();
-  void loadPublicIntake();
 }
 
 async function markRead(consultationId) {
@@ -1981,8 +2136,7 @@ async function applyBackup() {
   if (!result.ok) return setState('backup-message', backupError(result.code), 'error');
   setState('backup-message', `${c().settings.backupRestored} · ${c().settings.backupSnapshot}: ${result.snapshot}`, 'ok');
   current = null;
-  show('case-panel', false);
-  show('consultations-panel', true);
+  setView('schedule');
   await Promise.all([loadQueue(), loadWaiting(), loadBlocks(), loadBadge(), loadBackupStatus()]);
 }
 
@@ -2000,6 +2154,931 @@ function closeSettings() {
   const dialog = byId('settings-dialog');
   if (typeof dialog.close === 'function') dialog.close();
   else dialog.removeAttribute('open');
+}
+
+// ============================================================================
+// Wave 2 dashboard: Horaire (schedule), Patients, Historique and the dossier.
+// ============================================================================
+const d = () => c().staff.dashboard;
+
+function setSelectOptions(id, entries) {
+  const select = byId(id);
+  if (!select) return;
+  const current = select.value;
+  select.replaceChildren();
+  for (const [value, label] of entries) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = label;
+    select.append(option);
+  }
+  if (entries.some(([value]) => value === current)) select.value = current;
+}
+
+// Every dashboard label lives in the two-language staff catalog: the eight patient locales are never
+// bundled into this page.
+function applyDashboardLanguage() {
+  const copy = d();
+  text('nav-horaire', copy.tabs.horaire);
+  text('nav-patients', copy.tabs.patients);
+  text('nav-historique', copy.tabs.historique);
+  text('calendar-eyebrow', copy.schedule.eyebrow);
+  text('calendar-title', copy.schedule.title);
+  text('waiting-label', copy.schedule.waiting);
+  text('counter-open', copy.schedule.counter);
+  text('phone-open', copy.schedule.phone);
+  text('blocks-open', copy.schedule.openSlots);
+  text('block-list-title', copy.schedule.blocksTitle);
+  text('filter-status-label', copy.filters.status);
+  text('filter-channel-label', copy.filters.channel);
+  text('filter-followup-label', copy.filters.followUp);
+  text('filter-all-dates-label', copy.filters.allDates);
+  text('queue-search-label', copy.filters.search);
+  text('queue-search', byId('queue-search')?.value ?? '');
+  setSelectOptions('filter-status', [
+    ['all', copy.filters.all], ['submitted', copy.statuses.submitted], ['booked', copy.statuses.booked],
+    ['completed', copy.statuses.completed], ['cancelled', copy.statuses.cancelled],
+  ]);
+  setSelectOptions('filter-channel', [
+    ['all', copy.filters.all], ['counter', copy.channels.counter], ['phone', copy.channels.phone], ['web', copy.channels.web],
+  ]);
+  setSelectOptions('filter-followup', [
+    ['all', copy.filters.all], ['followup', copy.filters.followups], ['urgent', copy.filters.urgent],
+  ]);
+  text('schedule-empty', copy.schedule.empty);
+  text('open-slot-label', copy.schedule.openSlotsLabel);
+  text('quick-eyebrow', copy.quick.eyebrow);
+  text('quick-title', copy.quick.title);
+  text('quick-channel-label', copy.quick.channel);
+  text('quick-date-label', copy.quick.date);
+  text('quick-time-label', copy.quick.time);
+  text('quick-name-label', copy.quick.name);
+  text('quick-phone-label', copy.quick.phone);
+  text('quick-ramq-label', copy.quick.ramq);
+  text('quick-dob-hint', copy.quick.dobHint);
+  text('quick-reason-label', copy.quick.reason);
+  text('quick-notes-label', copy.quick.notes);
+  text('quick-save', copy.quick.save);
+  text('quick-qr', copy.quick.qr);
+  text('quick-open', copy.quick.open);
+  setSelectOptions('quick-channel', [
+    ['counter', copy.channels.counter], ['phone', copy.channels.phone], ['web', copy.channels.web],
+  ]);
+  byId('month-prev')?.setAttribute('aria-label', copy.month.previous);
+  byId('month-next')?.setAttribute('aria-label', copy.month.next);
+  text('dossier-eyebrow', copy.dossier.eyebrow);
+  text('dossier-back', copy.dossier.back);
+  text('case-qr', copy.dossier.qr);
+  text('assist-toggle', copy.dossier.assist);
+  text('case-print', copy.dossier.print);
+  text('identity-title', copy.dossier.identity);
+  text('privacy-shield', copy.dossier.privacy);
+  text('documents-title', copy.dossier.documents);
+  text('documents-note', copy.dossier.documentsNote);
+  text('document-file-label', copy.dossier.file);
+  text('document-note-label', copy.dossier.contextNote);
+  text('document-add', copy.dossier.upload);
+  text('documents-empty', copy.dossier.noDocuments);
+  text('patient-history-title', copy.dossier.historyTitle);
+  text('patient-link-title', copy.dossier.linkTitle);
+  text('patient-link-note', copy.dossier.linkNote);
+  text('patient-link-label', copy.dossier.linkLabel);
+  text('patient-link-save', copy.dossier.linkSave);
+  text('patient-history-empty', copy.dossier.noHistory);
+  text('session-title', copy.dossier.sessionTitle);
+  text('session-consent-title', copy.dossier.consentTitle);
+  text('consent-collection-label', copy.dossier.consentCollection);
+  text('consent-retention-label', copy.dossier.consentRetention);
+  text('consent-ai-label', copy.dossier.consentAi);
+  text('consent-save', copy.dossier.consentSave);
+  text('answers-title', copy.answers.title);
+  text('answers-note', copy.answers.note);
+  text('vitals-title', copy.vitals.title);
+  text('vitals-note', copy.vitals.note);
+  text('vital-kind-label', copy.vitals.kind);
+  text('vital-date-label', copy.vitals.date);
+  text('vital-sbp-label', copy.vitals.systolic);
+  text('vital-dbp-label', copy.vitals.diastolic);
+  text('vital-pulse-label', copy.vitals.pulse);
+  text('vital-glycemia-label', copy.vitals.glycemia);
+  text('vital-note-label', copy.vitals.note);
+  text('vital-add', copy.vitals.add);
+  text('vitals-empty', copy.vitals.empty);
+  setSelectOptions('vital-kind', [['blood-pressure', copy.vitals.bp], ['glycemia', copy.vitals.glycemia]]);
+  text('lab-search-label', copy.labs.search);
+  text('lab-table-caption', copy.labs.panelCaption);
+  text('clinical-title', copy.clinical.title);
+  text('calc-age-label', copy.clinical.age);
+  text('calc-sex-label', copy.clinical.sex);
+  text('calc-dfge-label', copy.clinical.dfge);
+  text('calc-clcr-label', copy.clinical.clcr);
+  text('calc-frs-label', copy.clinical.frs);
+  text('meta-conditions-label', copy.clinical.conditions);
+  text('meta-meds-label', copy.clinical.meds);
+  text('meta-interpretation-label', copy.clinical.interpretation);
+  text('meta-smoker-label', copy.clinical.smoker);
+  text('meta-hta-label', copy.clinical.hta);
+  text('meta-tech-label', copy.clinical.tech);
+  text('meta-pharm-label', copy.clinical.pharm);
+  text('meta-tech-complete-label', copy.clinical.techDone);
+  text('meta-pharm-complete-label', copy.clinical.pharmDone);
+  text('meta-save', copy.clinical.save);
+  setSelectOptions('meta-smoker', [['', copy.clinical.unknown], ['yes', copy.yes], ['no', copy.no]]);
+  setSelectOptions('meta-hta', [['', copy.clinical.unknown], ['no', copy.no], ['yes', copy.yes]]);
+  text('meta-frs-ack-label', copy.clinical.ackLabel);
+  text('preview-title', copy.preview.title);
+  text('preview-note', copy.preview.note);
+  text('preview-copy', copy.preview.copyFull);
+  text('preview-copy-ai', copy.preview.copyAi);
+  text('dkg-preview-title', copy.preview.dkgTitle);
+  text('dkg-note', copy.preview.dkgNote);
+  text('patients-eyebrow', copy.patients.eyebrow);
+  text('patients-title', copy.patients.title);
+  text('patients-search-label', copy.patients.search);
+  text('patients-empty', copy.patients.empty);
+  text('history-eyebrow', copy.history.eyebrow);
+  text('history-title', copy.history.title);
+  text('history-search-label', copy.history.search);
+  text('history-empty', copy.history.empty);
+  text('history-caption', copy.history.caption);
+  if (byId('preview-text') && !previewState) text('preview-text', copy.preview.unavailable);
+  if (byId('dkg-text')) text('dkg-text', copy.preview.dkgDisabled);
+  renderSchedule();
+  renderHistory();
+  renderPatients();
+  if (current) {
+    renderSession(current);
+    renderVitals(current);
+    renderClinical(current);
+    if (assistOpen) renderAssist(current);
+  }
+}
+
+
+function channelLabel(channel) {
+  return d().channels[channel] ?? d().channels.counter;
+}
+
+function statusLabel(status) {
+  return d().statuses[status] ?? c().list[status] ?? status;
+}
+
+const torontoTime = (ms) => new Intl.DateTimeFormat(lang, { timeZone: TORONTO, timeStyle: 'short' }).format(new Date(ms));
+const torontoTimeRange = (start, end) => `${torontoTime(start)}–${torontoTime(end)}`;
+const torontoLongDay = (dateString) => {
+  const [year, month, day] = String(dateString).split('-').map(Number);
+  return new Intl.DateTimeFormat(lang, { timeZone: TORONTO, dateStyle: 'full' }).format(new Date(Date.UTC(year, month - 1, day, 16)));
+};
+
+function appointmentDate(ms) {
+  return dateValue(ms);
+}
+
+// ---- Horaire ----
+function renderSchedule() {
+  const list = byId('schedule-list');
+  const chips = byId('open-slot-chips');
+  if (!list || !chips) return;
+  text('schedule-date-title', torontoLongDay(selectedDate || todayValue()));
+  const day = selectedDate || todayValue();
+  const appointments = scheduleItems
+    .filter((item) => item.booking && (allDates || appointmentDate(item.booking.startsAt) === day))
+    .sort((left, right) => left.booking.startsAt - right.booking.startsAt);
+  list.replaceChildren();
+  const nowMs = Date.now();
+  for (const item of appointments) {
+    const row = document.createElement('li');
+    const late = item.booking.endsAt < nowMs && ['submitted', 'booked'].includes(item.status);
+    row.className = `appointment${late ? ' late' : ''}${item.status === 'completed' ? ' done' : ''}`;
+    const time = document.createElement('span');
+    time.className = 'slot-time';
+    time.textContent = torontoTime(item.booking.startsAt);
+    const body = document.createElement('span');
+    body.className = 'slot-body';
+    const name = document.createElement('span');
+    name.className = 'slot-name';
+    name.textContent = item.patientName ?? c().kind[item.kind] ?? c().kind.consultation;
+    const meta = document.createElement('span');
+    meta.className = 'slot-meta';
+    const badge = document.createElement('span');
+    badge.className = `channel-badge ${item.channel ?? 'web'}`;
+    badge.textContent = channelLabel(item.channel);
+    const state = document.createElement('span');
+    state.className = 'state-badge';
+    state.textContent = statusLabel(item.status);
+    meta.append(badge, document.createTextNode(' '), state);
+    if (item.patientDescription) meta.append(document.createTextNode(` · ${item.patientDescription}`));
+    body.append(name, meta);
+    const actions = document.createElement('span');
+    actions.className = 'row appointment-actions';
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'secondary';
+    open.textContent = d().openCase;
+    open.addEventListener('click', () => { void openCase(item.id); });
+    actions.append(open);
+    row.append(time, body, actions);
+    list.append(row);
+  }
+  show('schedule-empty', appointments.length === 0);
+
+  // Open windows for the day, as chips that pre-fill the quick editor.
+  chips.replaceChildren();
+  const open = blocks.filter((block) => block.state === 'open' && dateValue(block.startsAt) === day);
+  for (const block of open) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'chip';
+    chip.textContent = torontoTime(block.startsAt);
+    chip.setAttribute('aria-pressed', String(selectedSlotId === block.id));
+    chip.addEventListener('click', () => { selectedSlotId = block.id; renderSchedule(); prefillQuickTime(); });
+    chips.append(chip);
+  }
+  show('open-slot-row', open.length > 0);
+
+  // Summary: the day's mix, the late count and the next appointment.
+  const late = appointments.filter((item) => item.booking.endsAt < nowMs && ['submitted', 'booked'].includes(item.status)).length;
+  const next = appointments.find((item) => item.booking.startsAt >= nowMs && ['submitted', 'booked'].includes(item.status));
+  const channelCount = (channel) => appointments.filter((item) => item.channel === channel).length;
+  text('schedule-summary', `${appointments.length} ${d().summary.consultations} · `
+    + `${channelLabel('counter')} ${channelCount('counter')} · ${channelLabel('phone')} ${channelCount('phone')} · ${channelLabel('web')} ${channelCount('web')}`);
+  text('schedule-next', `${d().summary.late} (${late}) · ${next
+    ? `${d().summary.next}: ${torontoTime(next.booking.startsAt)} ${next.patientName ?? ''}`.trim()
+    : d().summary.none}`);
+}
+
+function renderHistory() {
+  const body = byId('history-table');
+  if (!body) return;
+  body.replaceChildren();
+  const sorted = [...scheduleItems].sort((left, right) => String(right.submittedAt ?? right.updatedAt ?? '').localeCompare(String(left.submittedAt ?? left.updatedAt ?? '')));
+  for (const item of sorted) {
+    const row = document.createElement('tr');
+    const who = document.createElement('td');
+    const name = document.createElement('strong');
+    name.textContent = item.patientName ?? c().kind[item.kind] ?? c().kind.consultation;
+    who.append(name);
+    if (item.patientDescription) who.append(document.createElement('span'), document.createTextNode(` ${item.patientDescription}`));
+    const when = document.createElement('td');
+    when.textContent = item.booking
+      ? `${torontoLongDay(appointmentDate(item.booking.startsAt))} · ${torontoTimeRange(item.booking.startsAt, item.booking.endsAt)}`
+      : submittedLabel(item.submittedAt ?? item.updatedAt ?? item.createdAt);
+    const channel = document.createElement('td');
+    const badge = document.createElement('span');
+    badge.className = `channel-badge ${item.channel ?? 'web'}`;
+    badge.textContent = channelLabel(item.channel);
+    channel.append(badge);
+    const status = document.createElement('td');
+    status.textContent = statusLabel(item.status);
+    const actions = document.createElement('td');
+    actions.className = 'row';
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'secondary';
+    open.textContent = c().list.open;
+    open.addEventListener('click', () => { void openCase(item.id); });
+    // Suivi opens the same dossier at the follow-up form: one destination, a different intent.
+    const follow = document.createElement('button');
+    follow.type = 'button';
+    follow.className = 'secondary';
+    follow.textContent = c().workflows.followUp;
+    follow.addEventListener('click', () => {
+      void openCase(item.id).then(() => {
+        byId('followup-due')?.scrollIntoView?.({ block: 'center' });
+        byId('followup-due')?.focus?.();
+      });
+    });
+    const print = document.createElement('button');
+    print.type = 'button';
+    print.className = 'secondary';
+    print.textContent = d().history.print;
+    print.addEventListener('click', () => {
+      window.open(`/consultation/print/${encodeURIComponent(item.id)}`, '_blank', 'noopener');
+    });
+    actions.append(open, follow, print);
+    row.append(who, when, channel, status, actions);
+    body.append(row);
+  }
+  show('history-empty', sorted.length === 0);
+}
+
+function openWaiting() {
+  const dialog = byId('waiting-dialog');
+  if (!dialog) return;
+  if (typeof dialog.showModal === 'function') dialog.showModal();
+  else dialog.setAttribute('open', '');
+  void loadQueue();
+  byId('waiting-title')?.focus?.();
+}
+
+function closeWaiting() {
+  const dialog = byId('waiting-dialog');
+  if (!dialog) return;
+  if (typeof dialog.close === 'function') dialog.close();
+  else dialog.removeAttribute('open');
+}
+
+// ---- quick counter/phone editor ----
+function quickTimeOptions(day) {
+  const select = byId('quick-time');
+  if (!select) return;
+  const previous = select.value;
+  select.replaceChildren();
+  const blank = document.createElement('option');
+  blank.value = '';
+  blank.textContent = '—';
+  select.append(blank);
+  for (const block of blocks.filter((entry) => entry.state === 'open' && dateValue(entry.startsAt) === day)) {
+    const option = document.createElement('option');
+    option.value = block.id;
+    option.textContent = torontoTime(block.startsAt);
+    select.append(option);
+  }
+  if ([...select.options].some((option) => option.value === selectedSlotId)) select.value = selectedSlotId;
+  else if ([...select.options].some((option) => option.value === previous)) select.value = previous;
+  else select.value = '';
+}
+
+function prefillQuickTime() {
+  const select = byId('quick-time');
+  if (select && selectedSlotId) select.value = selectedSlotId;
+}
+
+// One click from the schedule: a blank counter consultation, its expiring case-bound QR, and the open
+// dossier so a technician can assist immediately if the patient cannot fill the form.
+async function counterQr() {
+  setView('schedule');
+  setState('quick-message', '');
+  const created = await api('/api/staff/cases', {
+    method: 'POST', body: { locale: lang, kind: 'consultation', channel: 'counter' },
+  });
+  if (!created.ok) return setState('quick-message', writeFailed(created, d().quick.failed), 'error');
+  const invitation = await api(`/api/staff/consultations/${created.consultation.id}/invitations`, { method: 'POST', body: {} });
+  await Promise.all([loadQueue(), loadBlocks()]);
+  await openCase(created.consultation.id);
+  if (!invitation.ok) return setState('invitation-message', writeFailed(invitation, d().quick.failed), 'error');
+  showInvitation(invitation);
+  byId('invitation-output')?.scrollIntoView?.({ block: 'center' });
+  byId('invitation-output')?.focus?.();
+}
+
+function prefillQuick(item, channel) {  selectedSlotId = item?.booking?.blockId ?? '';
+  if (byId('quick-channel')) byId('quick-channel').value = item?.channel ?? channel;
+  if (byId('quick-name')) byId('quick-name').value = item?.patientName ?? '';
+  if (byId('quick-reason')) byId('quick-reason').value = item?.patientDescription ?? '';
+  if (byId('quick-date')) byId('quick-date').value = selectedDate || todayValue();
+  quickTimeOptions(byId('quick-date')?.value || selectedDate || todayValue());
+  setView('schedule');
+  byId('quick-name')?.focus();
+}
+
+function resetQuick() {
+  for (const id of ['quick-name', 'quick-phone', 'quick-ramq', 'quick-reason', 'quick-notes']) {
+    if (byId(id)) byId(id).value = '';
+  }
+  selectedSlotId = '';
+  if (byId('quick-date')) byId('quick-date').value = selectedDate || todayValue();
+  quickTimeOptions(byId('quick-date')?.value || selectedDate || todayValue());
+}
+
+async function quickCreate({ withQr = false } = {}) {
+  const name = byId('quick-name').value.trim();
+  if (!name) {
+    setState('quick-message', d().quick.needName, 'error');
+    return null;
+  }
+  const button = withQr ? byId('quick-qr') : byId('quick-save');
+  if (button) button.disabled = true;
+  try {
+    const reason = byId('quick-reason').value.trim();
+    const phone = byId('quick-phone').value.trim();
+    const ramq = byId('quick-ramq').value.trim();
+    const privateAnswers = { fullName: name };
+    if (phone) privateAnswers.phone = phone;
+    if (ramq) privateAnswers.ramq = ramq.toUpperCase();
+    const body = {
+      locale: lang,
+      kind: 'consultation',
+      channel: byId('quick-channel').value,
+      publicAnswers: reason ? { reason } : {},
+      privateAnswers,
+    };
+    const blockId = byId('quick-time').value;
+    if (blockId) body.blockId = blockId;
+    const created = await api('/api/staff/cases', { method: 'POST', body });
+    if (!created.ok) {
+      setState('quick-message', writeFailed(created, d().quick.failed), 'error');
+      return null;
+    }
+    const notes = byId('quick-notes').value.trim();
+    if (notes) {
+      await api(`/api/staff/consultations/${created.consultation.id}/notes`, { method: 'POST', body: { body: notes } });
+    }
+    setState('quick-message', d().quick.created, 'ok');
+    resetQuick();
+    selectedDate = appointmentDate(created.booking?.startsAt ?? Date.now());
+    if (byId('staff-date')) byId('staff-date').value = selectedDate;
+    await Promise.all([loadQueue(), loadBlocks(), loadMonth(), loadBadge()]);
+    if (withQr) {
+      const invitation = await api(`/api/staff/consultations/${created.consultation.id}/invitations`, { method: 'POST', body: {} });
+      await openCase(created.consultation.id);
+      if (!invitation.ok) return created;
+      showInvitation(invitation);
+      byId('invitation-output')?.scrollIntoView?.({ block: 'center' });
+      return created;
+    }
+    await openCase(created.consultation.id);
+    return created;
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+// ---- month calendar ----
+function monthStart(day) {
+  return `${day.slice(0, 7)}-01`;
+}
+
+async function loadMonth() {
+  const day = selectedDate || todayValue();
+  const month = monthStart(day);
+  monthCursor = month;
+  renderMonth(null);
+  const result = await api(`/api/calendar/staff/month?month=${encodeURIComponent(month.slice(0, 7))}`);
+  if (!result.ok) {
+    setState('month-message', result.code === 'unauthenticated' ? '' : c().calendar.loadError, 'error');
+    renderMonth(new Map());
+    return;
+  }
+  setState('month-message', '');
+  renderMonth(new Map((result.days ?? []).map((entry) => [entry.day, entry.count])));
+}
+
+function renderMonth(counts) {
+  const grid = byId('month-grid');
+  if (!grid) return;
+  const day = selectedDate || todayValue();
+  const cursor = monthCursor || monthStart(day);
+  const [year, month] = cursor.split('-').map(Number);
+  const first = new Date(Date.UTC(year, month - 1, 1));
+  const offset = (first.getUTCDay() + 6) % 7;
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  text('month-title', new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' }).format(first));
+  grid.replaceChildren();
+  for (let index = 0; index < offset; index += 1) {
+    const blank = document.createElement('span');
+    blank.className = 'month-day blank';
+    grid.append(blank);
+  }
+  for (let number = 1; number <= daysInMonth; number += 1) {
+    const value = `${year}-${String(month).padStart(2, '0')}-${String(number).padStart(2, '0')}`;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'month-day';
+    button.textContent = String(number);
+    button.setAttribute('aria-pressed', String(value === day));
+    button.setAttribute('aria-label', new Intl.DateTimeFormat(lang, { dateStyle: 'full' }).format(new Date(Date.UTC(year, month - 1, number, 16))));
+    const count = counts?.get(value) ?? 0;
+    if (count > 0) {
+      const pill = document.createElement('span');
+      pill.className = 'pill';
+      pill.textContent = String(count);
+      button.append(pill);
+    }
+    button.addEventListener('click', () => {
+      selectedDate = value;
+      if (byId('staff-date')) byId('staff-date').value = value;
+      setView('schedule');
+      void Promise.all([loadBlocks(), loadMonth()]);
+    });
+    grid.append(button);
+  }
+}
+
+function shiftMonth(delta) {
+  const cursor = monthCursor || monthStart(selectedDate || todayValue());
+  const [year, month] = cursor.split('-').map(Number);
+  const next = new Date(Date.UTC(year, month - 1 + delta, 1));
+  monthCursor = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-01`;
+  void loadMonth();
+}
+
+// ---- patients view ----
+let patientRows = [];
+
+async function loadPatients() {
+  const result = await api('/api/staff/patients');
+  if (!result.ok) {
+    setState('patients-message', result.code === 'unauthenticated' ? '' : d().patients.failed, 'error');
+    return;
+  }
+  setState('patients-message', '');
+  patientRows = result.patients ?? [];
+  renderPatients();
+}
+
+function renderPatients() {
+  const list = byId('patients-list');
+  if (!list) return;
+  const needle = (byId('patients-search')?.value ?? '').trim().toLowerCase();
+  list.replaceChildren();
+  const rows = patientRows.filter((row) => !needle
+    || [row.fullName, row.dateOfBirth, row.phone].join(' ').toLowerCase().includes(needle));
+  for (const row of rows) {
+    const item = document.createElement('li');
+    const label = document.createElement('span');
+    const name = document.createElement('span');
+    name.className = 'patient-name';
+    name.textContent = row.fullName || d().patients.unnamed;
+    const meta = document.createElement('span');
+    meta.className = 'patient-meta';
+    const latest = row.cases?.[0];
+    meta.textContent = [
+      row.dateOfBirth, row.phone, `${row.caseCount} ${d().patients.cases}`,
+      latest ? `${statusLabel(latest.status)} · ${channelLabel(latest.channel)}` : '',
+    ].filter(Boolean).join(' · ');
+    label.append(name, meta);
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'secondary';
+    open.textContent = c().list.open;
+    open.addEventListener('click', () => {
+      if (latest) void openCase(latest.id);
+    });
+    item.append(label, open);
+    list.append(item);
+  }
+  show('patients-empty', rows.length === 0);
+}
+
+// ---- dossier: patient context, rail, vitals, clinical, preview, documents ----
+async function loadPatientContext(consultationId) {
+  const result = await api('/api/staff/patients');
+  patientContext = result.ok ? (result.patients ?? []).find((row) => (row.cases ?? []).some((entry) => entry.id === consultationId)) ?? null : null;
+  renderPatientHistory();
+  renderPatientOptions(result.ok ? (result.patients ?? []) : [], patientContext?.patientId ?? current?.consultation.patientId ?? '');
+}
+
+// The dossier association is an explicit staff decision. Matching identity fields are only shown as
+// candidates; nothing is merged automatically and no RAMQ is ever used as the identifier.
+function renderPatientOptions(patients, currentPatientId) {
+  const select = byId('patient-link-select');
+  if (!select) return;
+  select.replaceChildren();
+  const blank = document.createElement('option');
+  blank.value = '';
+  blank.textContent = d().dossier.linkChoose;
+  select.append(blank);
+  for (const row of patients) {
+    if (row.patientId === currentPatientId) continue;
+    const option = document.createElement('option');
+    option.value = row.patientId;
+    option.textContent = [
+      row.fullName || d().patients.unnamed,
+      row.dateOfBirth,
+      `${row.caseCount} ${d().patients.cases}`,
+    ].filter(Boolean).join(' · ');
+    select.append(option);
+  }
+}
+
+async function associatePatient() {
+  if (!current) return;
+  const patientId = byId('patient-link-select').value;
+  if (!patientId) return setState('patient-link-message', d().dossier.linkChoose, 'error');
+  const result = await api(`/api/staff/consultations/${current.consultation.id}/patient`, {
+    method: 'POST', body: { patientId },
+  });
+  if (!result.ok) {
+    return setState('patient-link-message', result.code === 'patient-not-found'
+      ? d().dossier.linkMissing : writeFailed(result, d().dossier.linkFailed), 'error');
+  }
+  setState('patient-link-message', d().dossier.linkSaved, 'ok');
+  await refreshCase();
+  await loadPatientContext(current.consultation.id);
+}
+
+function renderPatientHistory() {
+  const list = byId('patient-history');
+  if (!list) return;
+  list.replaceChildren();
+  const cases = patientContext?.cases ?? [];
+  text('patient-history-count', patientContext
+    ? `${d().dossier.historyCount} (${patientContext.caseCount})`
+    : d().dossier.historyCount);
+  for (const entry of cases) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'secondary';
+    button.textContent = `${entry.at ? submittedLabel(entry.at) : ''} · ${statusLabel(entry.status)} · ${channelLabel(entry.channel)}`
+      + (current && entry.id === current.consultation.id ? ` · ${d().dossier.current}` : '');
+    button.addEventListener('click', () => { void openCase(entry.id); });
+    item.append(button);
+    list.append(item);
+  }
+  show('patient-history-empty', cases.length === 0);
+}
+
+function renderSession(payload) {
+  const consultation = payload.consultation;
+  const meta = consultation.clinicalMeta ?? {};
+  const host = byId('session-summary');
+  host.replaceChildren();
+  const add = (label, value) => {
+    const dt = document.createElement('dt');
+    dt.textContent = label;
+    const dd = document.createElement('dd');
+    dd.textContent = value || '—';
+    host.append(dt, dd);
+  };
+  add(d().dossier.channel, channelLabel(consultation.channel));
+  add(d().dossier.date, consultation.submittedAt ? submittedLabel(consultation.submittedAt) : submittedLabel(consultation.updatedAt));
+  add(d().dossier.tech, meta.techInitials ?? '');
+  add(d().dossier.pharm, meta.pharmInitials ?? '');
+  add(d().dossier.techDone, meta.techComplete ? d().yes : d().no);
+  add(d().dossier.pharmDone, meta.pharmComplete ? d().yes : d().no);
+  // Staff-assisted submission is named as such: the answers were entered by this staff member with
+  // the patient, and the record says so instead of implying patient-entered text.
+  if (consultation.assistedBy) {
+    add(d().dossier.assistedBy, `${consultation.assistedBy}${consultation.assistedAt ? ` · ${submittedLabel(consultation.assistedAt)}` : ''}`);
+  }
+  // Consent is an explicit, stored statement about the pharmacy record: it is never implied by
+  // opening the dossier and the wording never promises deletion.
+  const consent = consultation.consent;
+  text('consent-box', consent
+    ? `${d().dossier.consentRecorded} ${consent.consentedAt ?? ''}`
+    : d().dossier.consentNote);
+  const collection = byId('consent-collection');
+  const retention = byId('consent-retention');
+  const ai = byId('consent-ai');
+  if (collection) collection.checked = consent?.collection === true;
+  if (retention) retention.checked = consent?.recordRetention === true;
+  if (ai) ai.checked = consent?.deidentifiedAiHelp === true;
+}
+
+function renderDocuments(payload) {
+  const list = byId('documents-list');
+  if (!list) return;
+  list.replaceChildren();
+  for (const document of payload.documents ?? []) {
+    const item = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = `${document.filename} · ${Math.ceil(document.sizeBytes / 1024)} ${d().dossier.kb}`
+      + `${document.contextNote ? ` · ${document.contextNote}` : ''}`;
+    const actions = document.createElement('span');
+    actions.className = 'row';
+    const download = document.createElement('a');
+    download.className = 'button secondary';
+    download.href = `/consultation/api/staff/consultations/${payload.consultation.id}/documents/${document.id}`;
+    download.textContent = d().dossier.download;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'secondary';
+    remove.textContent = d().dossier.remove;
+    remove.addEventListener('click', () => { void removeDocument(document.id); });
+    actions.append(download, remove);
+    item.append(label, actions);
+    list.append(item);
+  }
+  show('documents-empty', (payload.documents ?? []).length === 0);
+}
+
+function renderVitals(payload) {
+  const list = byId('vitals-list');
+  if (!list) return;
+  list.replaceChildren();
+  for (const vital of payload.vitals ?? []) {
+    const item = document.createElement('li');
+    const value = document.createElement('span');
+    value.className = 'vital-value';
+    value.textContent = vital.kind === 'blood-pressure'
+      ? `TA ${vital.sbp}${vital.dbp ? `/${vital.dbp}` : ''} mmHg${vital.pulse ? ` · ${vital.pulse}/min` : ''}`
+      : `${vital.glycemia} mmol/L`;
+    const meta = document.createElement('span');
+    meta.className = 'muted small';
+    meta.textContent = [vital.measuredOn, vital.note, vital.actor].filter(Boolean).join(' · ');
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'secondary small';
+    remove.textContent = d().vitals.remove;
+    remove.addEventListener('click', () => { void removeVital(vital.id); });
+    item.append(value, meta, remove);
+    list.append(item);
+  }
+  show('vitals-empty', (payload.vitals ?? []).length === 0);
+}
+
+function renderClinical(payload) {
+  const calculations = payload.calculations ?? {};
+  const meta = payload.consultation.clinicalMeta ?? {};
+  text('calc-age', calculations.age ?? '—');
+  text('calc-age-hint', calculations.age === null || calculations.age === undefined ? d().clinical.ageRequired : '');
+  text('calc-sex', calculations.sex ? (c().enum?.sex?.[calculations.sex] ?? calculations.sex) : '—');
+  text('calc-dfge', calculations.dfge?.value ? `${calculations.dfge.value} ${calculations.dfge.unit ?? ''}`.trim() : '—');
+  text('calc-clcr', calculations.clcr?.value ? `${calculations.clcr.value} ${calculations.clcr.unit}` : '—');
+  text('calc-clcr-hint', calculations.clcr?.value
+    ? d().clinical.clcrLimits
+    : d().clinical.clcrMissing);
+  text('calc-frs', calculations.frs?.score !== null && calculations.frs?.score !== undefined
+    ? `${calculations.frs.score} % · ${d().clinical.categories[calculations.frs.category] ?? calculations.frs.category}`
+    : '—');
+  text('calc-frs-hint', calculations.frs?.score === null || calculations.frs?.score === undefined
+    ? ((calculations.frs?.missing ?? []).includes('model-not-acknowledged')
+      ? d().clinical.frsAckRequired : d().clinical.frsMissing)
+    : d().clinical.frsModelNote);
+  if (byId('meta-conditions')) byId('meta-conditions').value = (meta.conditions ?? []).join(', ');
+  if (byId('meta-meds')) byId('meta-meds').value = meta.meds ?? '';
+  if (byId('meta-interpretation')) byId('meta-interpretation').value = meta.interpretation ?? '';
+  if (byId('meta-tech')) byId('meta-tech').value = meta.techInitials ?? '';
+  if (byId('meta-pharm')) byId('meta-pharm').value = meta.pharmInitials ?? '';
+  if (byId('meta-tech-complete')) byId('meta-tech-complete').checked = meta.techComplete === true;
+  if (byId('meta-pharm-complete')) byId('meta-pharm-complete').checked = meta.pharmComplete === true;
+  if (byId('meta-hta')) byId('meta-hta').value = ['yes', 'no'].includes(meta.bpTreatmentStatus) ? meta.bpTreatmentStatus : '';
+  if (byId('meta-frs-ack')) byId('meta-frs-ack').checked = meta.frsModelAcknowledged === true;
+  if (byId('meta-smoker')) {
+    byId('meta-smoker').value = typeof meta.smoker === 'boolean' ? (meta.smoker ? 'yes' : 'no') : '';
+  }
+}
+
+async function loadPreview() {
+  if (!current) return;
+  const id = current.consultation.id;
+  const result = await api(`/api/staff/consultations/${id}/preview`);
+  if (!current || current.consultation.id !== id) return;
+  if (!result.ok) {
+    previewState = null;
+    text('preview-text', d().preview.unavailable);
+    return;
+  }
+  previewState = result;
+  text('preview-text', result.preview);
+  text('dkg-text', d().preview.dkgDisabled);
+  setState('preview-message', '');
+}
+
+async function copyPreview(deidentified) {
+  if (!previewState) return;
+  const value = deidentified ? previewState.deidentifiedPreview : previewState.preview;
+  try {
+    await navigator.clipboard.writeText(value);
+    setState('preview-message', d().preview.copied, 'ok');
+  } catch {
+    setState('preview-message', d().preview.copyFailed, 'error');
+  }
+}
+
+async function saveClinicalMeta() {
+  if (!current) return;
+  const meta = {
+    conditions: byId('meta-conditions').value.split(',').map((value) => value.trim()).filter(Boolean),
+    meds: byId('meta-meds').value.trim(),
+    interpretation: byId('meta-interpretation').value.trim(),
+    techInitials: byId('meta-tech').value.trim().toUpperCase(),
+    pharmInitials: byId('meta-pharm').value.trim().toUpperCase(),
+    techComplete: byId('meta-tech-complete').checked,
+    pharmComplete: byId('meta-pharm-complete').checked,
+    frsModelAcknowledged: byId('meta-frs-ack').checked === true,
+  };
+  // An unanswered treatment status is stored as unanswered: treating blank as "untreated" would pick
+  // the Framingham column for the pharmacist.
+  const hta = byId('meta-hta').value;
+  if (hta === 'yes' || hta === 'no') meta.bpTreatmentStatus = hta;
+  const smoker = byId('meta-smoker').value;
+  if (smoker) meta.smoker = smoker === 'yes';
+  const result = await api(`/api/staff/consultations/${current.consultation.id}/clinical-meta`, {
+    method: 'POST', body: { clinicalMeta: meta },
+  });
+  if (!result.ok) return setState('meta-message', writeFailed(result, d().clinical.failed), 'error');
+  setState('meta-message', d().clinical.saved, 'ok');
+  await refreshCase();
+}
+
+async function addVital() {
+  if (!current) return;
+  const kind = byId('vital-kind').value;
+  const body = {
+    kind,
+    measuredOn: byId('vital-date').value || (selectedDate || todayValue()),
+    note: byId('vital-note').value.trim() || undefined,
+  };
+  if (kind === 'blood-pressure') {
+    body.sbp = Number(byId('vital-sbp').value);
+    if (byId('vital-dbp').value) body.dbp = Number(byId('vital-dbp').value);
+    if (byId('vital-pulse').value) body.pulse = Number(byId('vital-pulse').value);
+  } else {
+    body.glycemia = Number(byId('vital-glycemia').value);
+  }
+  const result = await api(`/api/staff/consultations/${current.consultation.id}/vitals`, { method: 'POST', body });
+  if (!result.ok) return setState('vital-message', writeFailed(result, d().vitals.invalid), 'error');
+  setState('vital-message', '');
+  for (const id of ['vital-sbp', 'vital-dbp', 'vital-pulse', 'vital-glycemia', 'vital-note']) byId(id).value = '';
+  await refreshCase();
+}
+
+async function removeVital(vitalId) {
+  if (!current) return;
+  if (!window.confirm(d().vitals.confirm)) return;
+  const result = await api(`/api/staff/consultations/${current.consultation.id}/vitals/${vitalId}/remove`, { method: 'POST', body: {} });
+  if (!result.ok) return setState('vital-message', writeFailed(result, d().vitals.invalid), 'error');
+  await refreshCase();
+}
+
+async function saveConsent() {
+  if (!current) return;
+  const consent = {
+    collection: byId('consent-collection').checked,
+    recordRetention: byId('consent-retention').checked,
+    deidentifiedAiHelp: byId('consent-ai').checked,
+  };
+  const result = await api(`/api/staff/consultations/${current.consultation.id}/clinical-meta`, {
+    method: 'POST', body: { consent },
+  });
+  if (!result.ok) return setState('consent-message', writeFailed(result, d().dossier.consentFailed), 'error');
+  setState('consent-message', d().dossier.consentSaved, 'ok');
+  await refreshCase();
+}
+
+function readFileBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const value = String(reader.result ?? '');
+      resolve(value.includes(',') ? value.slice(value.indexOf(',') + 1) : value);
+    };
+    reader.onerror = () => reject(new Error('read-failed'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function uploadDocument() {
+  if (!current) return;
+  const file = byId('document-file').files?.[0];
+  if (!file) return setState('document-message', d().dossier.chooseFile, 'error');
+  if (file.size > 2 * 1024 * 1024) return setState('document-message', d().dossier.fileTooBig, 'error');
+  const allowed = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'text/plain'];
+  if (!allowed.includes(file.type)) return setState('document-message', d().dossier.badType, 'error');
+  let dataBase64;
+  try {
+    dataBase64 = await readFileBase64(file);
+  } catch {
+    return setState('document-message', d().dossier.uploadFailed, 'error');
+  }
+  const result = await api(`/api/staff/consultations/${current.consultation.id}/documents`, {
+    method: 'POST',
+    body: { filename: file.name, mimeType: file.type, dataBase64, contextNote: byId('document-note').value.trim() || undefined },
+  });
+  byId('document-file').value = '';
+  byId('document-note').value = '';
+  if (!result.ok) {
+    const message = result.code === 'document-type-refused' ? d().dossier.badType
+      : result.code === 'document-too-large' ? d().dossier.fileTooBig
+        : result.code === 'document-content-refused' ? d().dossier.badContent
+          : result.code === 'document-limit' ? d().dossier.documentLimit
+            : result.code === 'document-storage-full' ? d().dossier.documentFull
+              : writeFailed(result, d().dossier.uploadFailed);
+    return setState('document-message', message, 'error');
+  }
+  setState('document-message', d().dossier.uploaded, 'ok');
+  await refreshCase();
+}
+
+async function removeDocument(documentId) {
+  if (!current) return;
+  if (!window.confirm(d().dossier.removeConfirm)) return;
+  const result = await api(`/api/staff/consultations/${current.consultation.id}/documents/${documentId}/remove`, { method: 'POST', body: {} });
+  if (!result.ok) return setState('document-message', writeFailed(result, d().dossier.uploadFailed), 'error');
+  await refreshCase();
+}
+
+function setupSplitter() {
+  const splitter = byId('splitter');
+  const panel = byId('quick-panel');
+  if (!splitter || !panel) return;
+  const stored = Number(storage.get('consultation:staff-quick-height'));
+  const apply = (height) => {
+    const bounded = Math.max(180, Math.min(720, Math.round(height)));
+    panel.style.maxHeight = `${bounded}px`;
+    storage.set('consultation:staff-quick-height', String(bounded));
+  };
+  if (Number.isFinite(stored) && stored > 0) panel.style.maxHeight = `${stored}px`;
+  splitter.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    const startY = event.clientY;
+    const startHeight = panel.getBoundingClientRect().height;
+    const move = (moveEvent) => apply(startHeight + (moveEvent.clientY - startY));
+    const end = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+  });
+  splitter.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    apply(panel.getBoundingClientRect().height + (event.key === 'ArrowDown' ? 40 : -40));
+  });
 }
 
 async function boot() {
@@ -2025,36 +3104,99 @@ async function boot() {
     const result = await api('/api/staff/logout', { method: 'POST', body: {} });
     if (result.ok || result.code === 'unauthenticated') leaveWorkspace();
   });
-  byId('refresh').addEventListener('click', () => {
-    setSync('checking');
-    Promise.all([loadQueue(), loadBadge(), loadBlocks(), loadWaiting()])
-      .then(() => setSync('online'))
-      .catch(() => setSync('offline'));
-  });
   byId('add-note').addEventListener('click', addNote);
   byId('complete-button').addEventListener('click', completeCase);
   byId('block-create').addEventListener('click', () => { void createBlocks(); });
   byId('notify-enable').addEventListener('click', () => { void toggleNotifications(); });
-  byId('back-to-queue').addEventListener('click', showQueue);
-  byId('nav-consultations').addEventListener('click', () => { setMode('consultations'); showQueue(); });
-  byId('nav-newrx').addEventListener('click', () => { setMode('newRx'); showQueue(); });
-  byId('nav-followup').addEventListener('click', () => {
-    setMode('followup');
-    show('consultations-panel', true);
-    show('case-panel', false);
-    void loadQueue();
-    byId('queue-title').focus();
-  });
+  byId('dossier-back').addEventListener('click', () => { current = null; setView('schedule'); void loadQueue(); });
+  // Entering a view re-reads its data, so a booking or a new request appears without a reload.
+  byId('nav-horaire').addEventListener('click', () => { setView('schedule'); void loadQueue(); });
+  byId('nav-patients').addEventListener('click', () => { setView('patients'); void loadPatients(); });
+  byId('nav-historique').addEventListener('click', () => { setView('history'); void loadQueue(); });
   byId('queue-search').addEventListener('input', () => {
     queueSearch = byId('queue-search').value;
     // A real debounce timer: the previous attempt stored the id on a string and cleared nothing.
     if (queueSearchTimer) clearTimeout(queueSearchTimer);
     queueSearchTimer = setTimeout(() => { void loadQueue(); }, 250);
   });
-  byId('nav-qr-new').addEventListener('click', () => { void quickCounterQr(); });
-  byId('case-new').addEventListener('click', () => { void createNewRxCase(); });
+  byId('history-search')?.addEventListener('input', () => {
+    queueSearch = byId('history-search').value;
+    if (queueSearchTimer) clearTimeout(queueSearchTimer);
+    queueSearchTimer = setTimeout(() => { void loadQueue(); }, 250);
+  });
+  byId('patients-search')?.addEventListener('input', renderPatients);
+  byId('filter-status')?.addEventListener('change', () => {
+    queueStatus = byId('filter-status').value;
+    void loadQueue();
+  });
+  byId('filter-channel')?.addEventListener('change', () => {
+    channelFilter = byId('filter-channel').value;
+    void loadQueue();
+  });
+  byId('filter-followup')?.addEventListener('change', () => {
+    followUpFilter = byId('filter-followup').value;
+    void loadQueue();
+  });
+  byId('filter-all-dates')?.addEventListener('change', () => {
+    allDates = byId('filter-all-dates').checked;
+    renderSchedule();
+  });
+  byId('counter-open').addEventListener('click', () => { void counterQr(); });
+  byId('phone-open').addEventListener('click', () => {
+    prefillQuick(null, 'phone');
+    byId('quick-name')?.focus();
+  });
+  byId('quick-save').addEventListener('click', () => { void quickCreate({ withQr: false }); });
+  byId('quick-qr').addEventListener('click', () => { void quickCreate({ withQr: true }); });
+  byId('quick-open').addEventListener('click', () => { void quickCreate({ withQr: false }); });
+  byId('quick-channel')?.addEventListener('change', () => {
+    if (byId('quick-channel').value !== 'counter') setState('quick-message', '');
+  });
+  byId('quick-date')?.addEventListener('change', () => {
+    selectedDate = byId('quick-date').value || todayValue();
+    if (byId('staff-date')) byId('staff-date').value = selectedDate;
+    quickTimeOptions(selectedDate);
+  });
+  byId('month-prev').addEventListener('click', () => shiftMonth(-1));
+  byId('month-next').addEventListener('click', () => shiftMonth(1));
+  byId('waiting-close').addEventListener('click', closeWaiting);
+  byId('waiting-open').addEventListener('click', openWaiting);
+  byId('blocks-open').addEventListener('click', () => {
+    const form = byId('open-form');
+    form.open = !form.open;
+    byId('blocks-open').setAttribute('aria-expanded', String(form.open));
+    if (form.open) byId('block-start').focus();
+  });
+  byId('case-qr').addEventListener('click', () => { void createInvitation(); });
+  byId('case-print').addEventListener('click', () => {
+    if (!current) return;
+    window.open(`/consultation/print/${encodeURIComponent(current.consultation.id)}`, '_blank', 'noopener');
+  });
+  byId('assist-toggle').addEventListener('click', () => {
+    assistOpen = !assistOpen;
+    byId('assist-toggle').setAttribute('aria-expanded', String(assistOpen));
+    if (current) renderAssist(current);
+    if (assistOpen) byId('assist-panel')?.scrollIntoView?.({ block: 'start' });
+  });
+  byId('lab-search')?.addEventListener('input', () => {
+    labSearchTerm = byId('lab-search').value;
+    if (current) renderLabPanel(current);
+  });
+  byId('vital-kind')?.addEventListener('change', () => {
+    const bp = byId('vital-kind').value === 'blood-pressure';
+    show('vital-bp-fields', bp);
+    show('vital-glycemia-field', !bp);
+  });
+  byId('vital-add').addEventListener('click', () => { void addVital(); });
+  byId('meta-save').addEventListener('click', () => { void saveClinicalMeta(); });
+  byId('preview-copy').addEventListener('click', () => { void copyPreview(false); });
+  byId('preview-copy-ai').addEventListener('click', () => { void copyPreview(true); });
+  byId('consent-save').addEventListener('click', () => { void saveConsent(); });
+  byId('patient-link-save').addEventListener('click', () => { void associatePatient(); });
+  byId('document-add').addEventListener('click', () => { void uploadDocument(); });
   byId('lab-add').addEventListener('click', () => { void addLab(); });
   byId('assist-save').addEventListener('click', () => { void saveAssist(); });
+  byId('assist-submit').addEventListener('click', () => { void submitAssisted(); });
   byId('review-attest').addEventListener('click', () => { void attestReview(); });
   byId('followup-add').addEventListener('click', addFollowUp);
   byId('invitation-create').addEventListener('click', () => { void createInvitation(); });
@@ -2081,37 +3223,19 @@ async function boot() {
       : (lang === 'fr' ? 'Afficher' : 'Show');
     input.focus();
   });
-  byId('nav-calendar').addEventListener('click', () => {
-    setMode('calendar');
-    show('calendar-panel', true);
-    byId('calendar-panel').scrollIntoView({ block: 'start' });
-    byId('calendar-title').focus();
-  });
-  byId('nav-case').addEventListener('click', () => {
-    if (!current) return;
-    show('consultations-panel', false);
-    show('case-panel', true);
-    show('nav-case', true);
-    byId('case-title').focus();
-  });
-  byId('waiting-open').addEventListener('click', () => {
-    queueStatus = 'submitted';
-    showQueue();
-  });
-  byId('badge').addEventListener('click', () => {
-    queueStatus = 'submitted';
-    showQueue();
-  });
+  byId('badge').addEventListener('click', openWaiting);
   byId('date-prev').addEventListener('click', () => showDay(-1));
   byId('date-next').addEventListener('click', () => showDay(1));
   byId('date-today').addEventListener('click', () => {
     selectedDate = todayValue();
     byId('staff-date').value = selectedDate;
-    void loadBlocks();
+    if (byId('quick-date')) byId('quick-date').value = selectedDate;
+    void Promise.all([loadBlocks(), loadMonth()]);
   });
   byId('staff-date').addEventListener('change', () => {
     selectedDate = byId('staff-date').value || todayValue();
-    void loadBlocks();
+    if (byId('quick-date')) byId('quick-date').value = selectedDate;
+    void Promise.all([loadBlocks(), loadMonth()]);
   });
   byId('settings-open').addEventListener('click', openSettings);
   byId('profile-save').addEventListener('click', () => { void saveProfile(); });

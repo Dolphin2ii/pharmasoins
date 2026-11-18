@@ -10,6 +10,7 @@
 // The private layer (`PRIVATE_FIELDS`), every free-text answer, notes, transcripts, laboratories and
 // the patient account are never read, so they cannot leak. The output is checked again before return.
 import { CASE_KINDS, LOCALES, PRIVATE_FIELDS, STATUSES } from './schema.mjs';
+import { LAB_PANELS } from './calculators.mjs';
 
 // The subset of `kg/schema/pharmagent.context.jsonld` this projection uses. Kept inline so the
 // runtime copy is self-contained; `test/dkg-compat.test.mjs` asserts it matches the published contract.
@@ -45,6 +46,43 @@ const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 
 const refused = (code) => ({ ok: false, code });
 
+// Optional clinical *markers*: presence and category only. A raw laboratory value, a patient
+// identifier or a free-text note is never a marker, and an unknown marker key is refused so a caller
+// cannot smuggle one in under a new name.
+const MARKER_KEYS = new Set(['hasVitals', 'labAnalyteCodes', 'clcrCalculated', 'frsCategory']);
+const FRS_CATEGORIES = new Set(['low', 'intermediate', 'high']);
+const ANALYTE_CODES = new Set(LAB_PANELS.flatMap((panel) => panel.labs.map((entry) => entry.id)));
+
+function projectMarkers(markers) {
+  if (markers === undefined || markers === null) return { ok: true, value: null };
+  if (typeof markers !== 'object' || Array.isArray(markers)) return refused('clinical-marker-refused');
+  for (const key of Object.keys(markers)) if (!MARKER_KEYS.has(key)) return refused('clinical-marker-refused');
+  const value = {};
+  if (markers.hasVitals !== undefined) {
+    if (typeof markers.hasVitals !== 'boolean') return refused('clinical-marker-refused');
+    value.hasVitals = markers.hasVitals;
+  }
+  if (markers.clcrCalculated !== undefined) {
+    if (typeof markers.clcrCalculated !== 'boolean') return refused('clinical-marker-refused');
+    value.clcrCalculated = markers.clcrCalculated;
+  }
+  if (markers.frsCategory !== undefined) {
+    if (!FRS_CATEGORIES.has(markers.frsCategory)) return refused('clinical-marker-refused');
+    value.frsCategory = markers.frsCategory;
+  }
+  if (markers.labAnalyteCodes !== undefined) {
+    if (!Array.isArray(markers.labAnalyteCodes) || markers.labAnalyteCodes.length > 40) {
+      return refused('clinical-marker-refused');
+    }
+    const codes = [...new Set(markers.labAnalyteCodes)];
+    if (!codes.every((code) => typeof code === 'string' && ANALYTE_CODES.has(code))) {
+      return refused('clinical-marker-refused');
+    }
+    value.labAnalyteCodes = codes.sort();
+  }
+  return { ok: true, value };
+}
+
 function stamp(value) {
   return typeof value === 'string' && TIMESTAMP.test(value) ? value : null;
 }
@@ -66,14 +104,20 @@ function reviewState(reviews) {
  * @param {string} input.pharmacyId Local tenant id; a pharmacy is an organization, not a patient.
  * @param {boolean} [input.optIn] Must be exactly `true`; the default refuses.
  * @param {object[]} [input.reviews] Staff review rows for this case (state only, never the text).
+ * @param {object} [input.clinicalMarkers] Optional non-identifying markers: `hasVitals`,
+ *   `labAnalyteCodes`, `clcrCalculated`, `frsCategory`. Raw values and identifiers are refused.
  * @returns {{ok: true, document: object} | {ok: false, code: string}}
  */
-export function projectConsultationJsonLd({ consultation, pharmacyId, optIn = false, reviews = [] } = {}) {
+export function projectConsultationJsonLd({
+  consultation, pharmacyId, optIn = false, reviews = [], clinicalMarkers = null,
+} = {}) {
   if (optIn !== true) return refused('opt-in-required');
   if (!consultation || typeof consultation !== 'object') return refused('consultation-required');
   for (const key of Object.keys(consultation)) {
     if (FORBIDDEN_OUTPUT.has(key)) return refused('private-field-refused');
   }
+  const markers = projectMarkers(clinicalMarkers);
+  if (!markers.ok) return markers;
   const id = String(consultation.id ?? '');
   const pharmacy = String(pharmacyId ?? '');
   if (!CASE_ID.test(id)) return refused('invalid-case-id');
@@ -111,6 +155,12 @@ export function projectConsultationJsonLd({ consultation, pharmacyId, optIn = fa
     'pharm:completedAt': stamp(consultation.completedAt),
   };
   for (const key of Object.keys(entity)) if (entity[key] === null) delete entity[key];
+  if (markers.value) {
+    if (markers.value.hasVitals !== undefined) entity['pharm:hasVitals'] = markers.value.hasVitals;
+    if (markers.value.clcrCalculated !== undefined) entity['pharm:clcrCalculated'] = markers.value.clcrCalculated;
+    if (markers.value.frsCategory !== undefined) entity['pharm:frsCategory'] = markers.value.frsCategory;
+    if (markers.value.labAnalyteCodes !== undefined) entity['pharm:labAnalyteCodes'] = markers.value.labAnalyteCodes;
+  }
 
   // A last structural check: no private field name and no object/array nesting that could smuggle a
   // free-text answer into the graph.

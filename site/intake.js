@@ -11,7 +11,7 @@ import { actualKeyId, normalizeKeyId } from '/relay/v1/relay-browser.js';
 import { buildCallbackIcs, googleCalendarUrl } from '/relay/v1/ics.js';
 
 const $ = (id) => document.getElementById(id);
-const PUBLIC_OPERATIONS = new Set(['intake.verifyKey', 'intake.create', 'intake.load', 'intake.save', 'intake.submit', 'tracking.status']);
+const PUBLIC_OPERATIONS = new Set(['intake.verifyKey', 'intake.create', 'intake.load', 'intake.save', 'intake.submit', 'intake.slots', 'tracking.status']);
 const LOCALES = ['fr', 'en', 'vi', 'zh-Hans', 'zh-Hant', 'es', 'el', 'it'];
 const TRACKING_KEY = 'aipharmagent.tracking';
 const PENDING_KEY = 'aipharmagent.pending-submit';
@@ -138,6 +138,92 @@ const STATIC = {
     errorGeneric: '發生錯誤。請重試。', busy: '藥局暫時忙碌。請稍後再試。',
   },
 };
+
+// Open-slot choice at the review stage. The labels are patient-facing in all eight locales; the
+// connector returns only ids and timestamps, never a patient or staff field.
+const SLOT_COPY = {
+  fr: {
+    slotTitle: 'Choisir une plage de consultation',
+    slotNote: 'Une plage dure 30 minutes. Si la plage choisie est déjà prise, votre demande reste en liste d’attente.',
+    slotWaitlist: 'Dès que possible (liste d’attente)',
+    slotLoading: 'Chargement des plages libres…',
+    slotUnavailable: 'Aucune plage libre pour le moment; votre demande ira en liste d’attente.',
+    slotBooked: 'Plage confirmée',
+    slotConflict: 'La plage choisie vient d’être prise. Votre demande est enregistrée en liste d’attente.',
+    slotWaitingNotice: 'Votre demande est en liste d’attente; la pharmacie vous appellera pour fixer une heure.',
+  },
+  en: {
+    slotTitle: 'Choose a consultation time',
+    slotNote: 'A slot lasts 30 minutes. If the chosen slot is already taken, your request stays on the waiting list.',
+    slotWaitlist: 'As soon as possible (waiting list)',
+    slotLoading: 'Loading open slots…',
+    slotUnavailable: 'No open slot right now; your request will go on the waiting list.',
+    slotBooked: 'Confirmed time',
+    slotConflict: 'The chosen time was just taken. Your request is recorded on the waiting list.',
+    slotWaitingNotice: 'Your request is on the waiting list; the pharmacy will call you to set a time.',
+  },
+  vi: {
+    slotTitle: 'Chọn khung giờ tư vấn',
+    slotNote: 'Mỗi khung giờ kéo dài 30 phút. Nếu khung giờ đã bị lấy, yêu cầu của bạn sẽ vào danh sách chờ.',
+    slotWaitlist: 'Sớm nhất có thể (danh sách chờ)',
+    slotLoading: 'Đang tải khung giờ trống…',
+    slotUnavailable: 'Hiện không có khung giờ trống; yêu cầu sẽ vào danh sách chờ.',
+    slotBooked: 'Khung giờ đã xác nhận',
+    slotConflict: 'Khung giờ vừa bị lấy. Yêu cầu của bạn đã được ghi vào danh sách chờ.',
+    slotWaitingNotice: 'Yêu cầu của bạn đang ở danh sách chờ; nhà thuốc sẽ gọi để hẹn giờ.',
+  },
+  es: {
+    slotTitle: 'Elegir una franja de consulta',
+    slotNote: 'Cada franja dura 30 minutos. Si la franja elegida ya está ocupada, su solicitud queda en lista de espera.',
+    slotWaitlist: 'Lo antes posible (lista de espera)',
+    slotLoading: 'Cargando franjas libres…',
+    slotUnavailable: 'No hay franjas libres por ahora; su solicitud irá a la lista de espera.',
+    slotBooked: 'Franja confirmada',
+    slotConflict: 'La franja elegida acaba de ocuparse. Su solicitud queda en lista de espera.',
+    slotWaitingNotice: 'Su solicitud está en lista de espera; la farmacia le llamará para fijar una hora.',
+  },
+  el: {
+    slotTitle: 'Επιλέξτε ώρα συμβουλευτικής',
+    slotNote: 'Κάθε ώρα διαρκεί 30 λεπτά. Αν η ώρα έχει ήδη κρατηθεί, το αίτημά σας μένει στη λίστα αναμονής.',
+    slotWaitlist: 'Το συντομότερο δυνατό (λίστα αναμονής)',
+    slotLoading: 'Φόρτωση διαθέσιμων ωρών…',
+    slotUnavailable: 'Δεν υπάρχει διαθέσιμη ώρα τώρα· το αίτημα θα πάει στη λίστα αναμονής.',
+    slotBooked: 'Επιβεβαιωμένη ώρα',
+    slotConflict: 'Η ώρα μόλις κρατήθηκε. Το αίτημά σας καταχωρίστηκε στη λίστα αναμονής.',
+    slotWaitingNotice: 'Το αίτημά σας είναι στη λίστα αναμονής· το φαρμακείο θα σας καλέσει για ώρα.',
+  },
+  it: {
+    slotTitle: 'Scegli una fascia di consultazione',
+    slotNote: 'Ogni fascia dura 30 minuti. Se la fascia scelta è già occupata, la richiesta resta in lista d’attesa.',
+    slotWaitlist: 'Il prima possibile (lista d’attesa)',
+    slotLoading: 'Caricamento fasce libere…',
+    slotUnavailable: 'Nessuna fascia libera al momento; la richiesta andrà in lista d’attesa.',
+    slotBooked: 'Fascia confermata',
+    slotConflict: 'La fascia scelta è appena stata occupata. La richiesta è registrata in lista d’attesa.',
+    slotWaitingNotice: 'La richiesta è in lista d’attesa; la farmacia la chiamerà per fissare un orario.',
+  },
+  'zh-Hans': {
+    slotTitle: '选择咨询时段',
+    slotNote: '每个时段为 30 分钟。若所选时段已被占用，您的请求将进入等候名单。',
+    slotWaitlist: '尽快（等候名单）',
+    slotLoading: '正在加载可用时段…',
+    slotUnavailable: '目前没有可用时段；您的请求将进入等候名单。',
+    slotBooked: '已确认时段',
+    slotConflict: '所选时段刚被占用。您的请求已记录在等候名单。',
+    slotWaitingNotice: '您的请求已进入等候名单；药房会致电与您确定时间。',
+  },
+  'zh-Hant': {
+    slotTitle: '選擇諮詢時段',
+    slotNote: '每個時段為 30 分鐘。若所選時段已被佔用，您的請求將進入等候名單。',
+    slotWaitlist: '儘快（等候名單）',
+    slotLoading: '正在載入可用時段…',
+    slotUnavailable: '目前沒有可用時段；您的請求將進入等候名單。',
+    slotBooked: '已確認時段',
+    slotConflict: '所選時段剛被佔用。您的請求已記錄在等候名單。',
+    slotWaitingNotice: '您的請求已進入等候名單；藥局會致電與您確定時間。',
+  },
+};
+for (const [locale, copy] of Object.entries(SLOT_COPY)) Object.assign(STATIC[locale], copy);
 
 // Additions for the directory list, the prior-file question and the staged form. The eight patient
 // locales stay available; fr/en are authored and the other six are machine drafts like the rest.
@@ -357,6 +443,10 @@ const state = {
   stage: 0,
   trackingBound: false,
   trackingActiveKey: 'aipharmagent.tracking.active',
+  slots: [],
+  slotsFor: null,
+  slotsLoading: false,
+  preferredBlockId: '',
 };
 
 function randomId(prefix = '') {
@@ -575,8 +665,19 @@ function saveVerification(pharmacy, token, expiresAt) {
 
 // Every selection change invalidates work that is still in flight: a delayed key response, prior gate
 // or case creation must never attach to the selection the user is looking at now.
+function resetSlots() {
+  state.slots = [];
+  state.slotsFor = null;
+  state.slotsLoading = false;
+  state.preferredBlockId = '';
+  if ($('slot-options')) $('slot-options').replaceChildren();
+  if ($('slot-picker')) $('slot-picker').hidden = true;
+  if ($('slot-status')) $('slot-status').textContent = '';
+}
+
 function invalidateSelection() {
   state.selectionGeneration += 1;
+  resetSlots();
   return state.selectionGeneration;
 }
 
@@ -880,6 +981,7 @@ async function startCase() {
     state.submitting = false;
     state.expired = false;
     state.submissionId = null;
+    resetSlots();
     state.copy = result.definition.copy;
     setLocale(state.locale, { persist: false });
     buildForm();
@@ -1048,6 +1150,84 @@ function renderRecipient() {
   $('submit').textContent = submitLabel();
 }
 
+// Open windows for this pharmacy, fetched only with the live form capability so an anonymous crawler
+// can never read a schedule. A failure or a timeout is non-blocking: the waiting list stays valid.
+const SLOT_TIMEOUT_MS = 8000;
+
+function slotLabel(slot) {
+  const timezone = state.definition?.pharmacy?.timezone || 'America/Toronto';
+  return new Intl.DateTimeFormat(state.locale, {
+    timeZone: timezone, dateStyle: 'full', timeStyle: 'short',
+  }).format(new Date(slot.startsAt));
+}
+
+function renderSlots(unavailable = false) {
+  const host = $('slot-options');
+  if (!host) return;
+  host.replaceChildren();
+  $('slot-waitlist').checked = state.preferredBlockId === '';
+  if (!state.slots.length) {
+    $('slot-picker').hidden = true;
+    $('slot-status').textContent = '';
+    state.preferredBlockId = '';
+    return;
+  }
+  $('slot-picker').hidden = false;
+  $('slot-status').textContent = unavailable ? t('slotUnavailable') : '';
+  for (const slot of state.slots) {
+    const label = document.createElement('label');
+    label.className = 'consent';
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'slot';
+    input.value = slot.id;
+    input.checked = state.preferredBlockId === slot.id;
+    input.addEventListener('change', () => { state.preferredBlockId = slot.id; });
+    const span = document.createElement('span');
+    span.textContent = slotLabel(slot);
+    label.append(input, span);
+    host.append(label);
+  }
+}
+
+function bindSlotWaitlist() {
+  const waitlist = $('slot-waitlist');
+  if (!waitlist || waitlist.dataset.bound === '1') return;
+  waitlist.dataset.bound = '1';
+  waitlist.addEventListener('change', () => { if (waitlist.checked) state.preferredBlockId = ''; });
+  document.querySelectorAll('input[name="slot"]').forEach((input) => {
+    input.addEventListener('change', () => {
+      if (input.value) state.preferredBlockId = input.value;
+    });
+  });
+}
+
+async function loadSlots() {
+  const pharmacy = state.pharmacy;
+  const capability = state.capability;
+  if (!pharmacy || !capability) return;
+  if (state.slotsFor === capability) return;
+  state.slotsFor = capability;
+  $('slot-picker').hidden = false;
+  bindSlotWaitlist();
+  $('slot-status').textContent = t('slotLoading');
+  let result = null;
+  try {
+    result = await Promise.race([
+      relayCall(pharmacy, 'intake.slots', { capability }).catch(() => null),
+      new Promise((resolve) => setTimeout(() => resolve(null), SLOT_TIMEOUT_MS)),
+    ]);
+  } catch {
+    result = null;
+  }
+  if (state.capability !== capability) return;
+  state.slots = result?.ok && Array.isArray(result.slots) ? result.slots : [];
+  if (state.preferredBlockId && !state.slots.some((slot) => slot.id === state.preferredBlockId)) {
+    state.preferredBlockId = '';
+  }
+  renderSlots(!result?.ok);
+}
+
 function renderStage() {
   const last = ALL_STAGES - 1;
   state.stage = Math.max(0, Math.min(Number(state.stage) || 0, last));
@@ -1070,7 +1250,7 @@ function renderStage() {
   $('stage-next').hidden = state.stage === last;
   $('save').hidden = state.stage === last;
   $('submit').hidden = state.stage !== last;
-  if (state.stage === last) { stageSummary(); renderRecipient(); }
+  if (state.stage === last) { stageSummary(); renderRecipient(); void loadSlots(); }
   ($(state.stage === last ? 'stage-review-title' : `stage-${state.stage}-title`))?.focus?.();
 }
 
@@ -1255,6 +1435,7 @@ function adoptPendingAnswers(pending) {
   if (!pending) return;
   state.answers = { ...(pending.publicAnswers ?? {}) };
   state.privateAnswers = { ...(pending.privateAnswers ?? {}) };
+  state.preferredBlockId = pending.preferredBlockId ?? '';
   state.priorFile = state.privateAnswers.priorFile ?? null;
 }
 
@@ -1299,6 +1480,8 @@ async function reconcilePending() {
       privateAnswers: pending.privateAnswers,
       submissionId: pending.submissionId,
       consent: true,
+      ...(pending.preferredBlockId ? { preferredBlockId: pending.preferredBlockId } : {}),
+      ...(pending.consentDetails ? { consentDetails: pending.consentDetails } : {}),
     });
     if (result?.ok) {
       clearPendingSubmit();
@@ -1514,6 +1697,12 @@ async function submit() {
     revision: state.revision,
     publicAnswers: { ...state.answers },
     privateAnswers: { ...state.privateAnswers },
+    preferredBlockId: state.preferredBlockId || null,
+    consentDetails: {
+      collection: true,
+      recordRetention: $('consent').checked === true,
+      deidentifiedAiHelp: false,
+    },
     frozenAt: new Date().toISOString(),
   };
   state.submitting = true;
@@ -1547,6 +1736,8 @@ async function submit() {
       privateAnswers: snapshot.privateAnswers,
       submissionId: snapshot.submissionId,
       consent: true,
+      ...(snapshot.preferredBlockId ? { preferredBlockId: snapshot.preferredBlockId } : {}),
+      ...(snapshot.consentDetails ? { consentDetails: snapshot.consentDetails } : {}),
     });
     if (generation !== state.selectionGeneration || state.capability !== capability) return;
     await settleSubmission(result);
@@ -1642,6 +1833,27 @@ function showReceipt(result) {
   showLive('');
   view('receipt');
   $('receipt-title').textContent = t('submitted');
+  const bookingBox = $('receipt-booking');
+  if (bookingBox) {
+    const booking = result?.booking ?? null;
+    if (booking?.booked) {
+      const timezone = state.definition?.pharmacy?.timezone || 'America/Toronto';
+      const when = `${new Intl.DateTimeFormat(state.locale, {
+        timeZone: timezone, dateStyle: 'full', timeStyle: 'short',
+      }).format(new Date(booking.startsAt))} – ${new Intl.DateTimeFormat(state.locale, {
+        timeZone: timezone, timeStyle: 'short',
+      }).format(new Date(booking.endsAt))}`;
+      bookingBox.textContent = `${t('slotBooked')}: ${when}`;
+      bookingBox.hidden = false;
+    } else if (booking?.conflict) {
+      bookingBox.textContent = t('slotConflict');
+      bookingBox.hidden = false;
+    } else {
+      // No window chosen: say so plainly instead of leaving the receipt silent about the wait.
+      bookingBox.textContent = t('slotWaitingNotice');
+      bookingBox.hidden = false;
+    }
+  }
   const box = $('tracking-box');
   if (result.tracking?.token) {
     rememberTracking(state.pharmacy.id, state.pharmacy.key.keyId, result.tracking.token);
@@ -1851,6 +2063,12 @@ function renderTracking(result, token) {
   } else {
     callback.hidden = true;
     actions.hidden = true;
+  }
+  // No confirmed window: say the request is on the waiting list instead of leaving a silent gap.
+  const waiting = $('tracking-waiting');
+  if (waiting) {
+    waiting.textContent = result.callback ? '' : (result.copy?.waitingNotice ?? '');
+    waiting.hidden = Boolean(result.callback) || !waiting.textContent;
   }
   $('tracking-retention').textContent = `${t('trackingRetention')} ${new Date(result.trackingExpiresAt).toLocaleString(state.locale, { dateStyle: 'medium', timeStyle: 'short' })}`;
   $('tracking-safety').textContent = result.copy?.safety ?? '';

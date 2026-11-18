@@ -1,7 +1,7 @@
-// QR patient form: one staff-created new-Rx case, form-only, no account, no dossier, no history.
-// Three meaningful stages: prescription context, conditional clinical details, then review with an
-// optional identity block. The invitation token is read from the URL fragment, redeemed once, then
-// removed from the address bar; it is never written to storage, a log or a referrer.
+// QR patient form: one staff-created case, form-only, no account, no dossier, no history. The same
+// page serves a counter `consultation` and a technician-assisted `new-rx`; the case kind decides the
+// questions, the stages and the labels, never the header. The invitation token is read from the URL
+// fragment, redeemed once, then removed from the address bar; never stored, logged or referred.
 import { CATALOG, LOCALES } from '/consultation/i18n.js';
 import { DEFINITION } from '/consultation/definition.js';
 
@@ -15,10 +15,12 @@ const setState = (value, kind = '') => {
   el.classList.toggle('ok', kind === 'ok');
 };
 
-const QUESTIONS = DEFINITION.newRx?.questions ?? [];
-const BY_ID = new Map(QUESTIONS.map((question) => [question.id, question]));
-const STAGE_ONE = new Set(['reason', 'medication', 'newPatient', 'context']);
-const DETAIL_PARENT = new Map([
+const NEW_RX_QUESTIONS = DEFINITION.newRx?.questions ?? [];
+const CONSULTATION_QUESTIONS = DEFINITION.questions ?? [];
+const NEW_RX_BY_ID = new Map(NEW_RX_QUESTIONS.map((question) => [question.id, question]));
+const CONSULTATION_BY_ID = new Map(CONSULTATION_QUESTIONS.map((question) => [question.id, question]));
+const NEW_RX_STAGE_ONE = new Set(['reason', 'medication', 'newPatient', 'context']);
+const NEW_RX_DETAIL_PARENT = new Map([
   ['pregnancyDue', ['pregnancy', ['yes']]],
   ['smokingAmount', ['smoking', ['current']]],
   ['allergyDetails', ['allergies', ['yes']]],
@@ -28,11 +30,19 @@ const DETAIL_PARENT = new Map([
   ['otcDetails', ['otc', ['yes']]],
   ['missedDetails', ['adherence', ['sometimes-missed', 'often-missed']]],
 ]);
+// The counter consultation form is patient-tailored: reason and timeline first, then the symptom
+// description and what has been tried, then identity, review and the explicit retention consent.
+const CONSULTATION_STAGE_ONE = ['reason', 'forSelf', 'onset', 'course', 'alreadyConsulted', 'familyDoctorAware', 'product'];
+const CONSULTATION_STAGE_TWO = [
+  'location', 'quality', 'intensity', 'onsetCircumstances', 'aggravating', 'relieving', 'associated',
+  'labs', 'tried', 'preferences', 'clsc', 'support', 'other',
+];
 const IDENTITY_IDS = ['fullName', 'dateOfBirth', 'phone', 'ramq'];
 
 let lang = 'fr';
 let csrf = '';
 let caseData = null;
+let kind = 'new-rx';
 let answers = {};
 let privateAnswers = {};
 let revision = 0;
@@ -46,9 +56,25 @@ let dirty = false;
 let conflict = null;
 
 const c = () => CATALOG[lang];
+const isConsultation = () => kind === 'consultation';
+const questions = () => (isConsultation() ? CONSULTATION_QUESTIONS : NEW_RX_QUESTIONS);
+const byIdQuestion = (id) => (isConsultation() ? CONSULTATION_BY_ID.get(id) : NEW_RX_BY_ID.get(id));
+const consentCopy = () => c().patientConsultation ?? CATALOG.fr.patientConsultation;
+
+function questionLabel(id) {
+  return isConsultation()
+    ? (c().questions?.[id]?.q ?? id)
+    : (c().newRxQuestions?.[id] ?? id);
+}
+
+function answerLabel(id, value) {
+  if (isConsultation()) return c().enum?.[id]?.[value] ?? String(value);
+  return c().newRxEnum?.[value] ?? String(value);
+}
 
 function detailActive(id) {
-  const rule = DETAIL_PARENT.get(id);
+  if (isConsultation()) return true;
+  const rule = NEW_RX_DETAIL_PARENT.get(id);
   if (!rule) return true;
   return rule[1].includes(answers[rule[0]]);
 }
@@ -58,7 +84,14 @@ function field(question) {
   wrap.className = 'field';
   const label = document.createElement('label');
   label.htmlFor = `q-${question.id}`;
-  label.textContent = c().newRxQuestions[question.id] ?? question.id;
+  label.textContent = questionLabel(question.id);
+  const hint = isConsultation() ? c().questions?.[question.id]?.hint : '';
+  if (hint) {
+    const note = document.createElement('span');
+    note.className = 'muted small';
+    note.textContent = ` ${hint}`;
+    label.append(note);
+  }
   wrap.append(label);
   if (question.kind === 'enum') {
     const select = document.createElement('select');
@@ -70,7 +103,7 @@ function field(question) {
     for (const option of question.values) {
       const element = document.createElement('option');
       element.value = option;
-      element.textContent = c().newRxEnum[option] ?? option;
+      element.textContent = answerLabel(question.id, option);
       select.append(element);
     }
     select.value = typeof answers[question.id] === 'string' ? answers[question.id] : '';
@@ -84,7 +117,7 @@ function field(question) {
     const input = document.createElement('input');
     input.id = `q-${question.id}`;
     input.type = question.kind === 'number' ? 'number' : 'text';
-    if (question.kind === 'number') { input.min = '0'; input.step = '0.1'; } else input.maxLength = question.max ?? 1000;
+    if (question.kind === 'number') { input.min = '0'; input.step = '1'; } else input.maxLength = question.max ?? 1000;
     input.value = answers[question.id] ?? '';
     input.addEventListener('input', () => {
       dirty = true;
@@ -97,16 +130,29 @@ function field(question) {
 }
 
 function detailWrap(questionId) {
-  const wrap = field(BY_ID.get(questionId));
+  const wrap = field(byIdQuestion(questionId));
   wrap.dataset.detail = questionId;
   return wrap;
 }
 
 function syncDetails() {
-  for (const id of DETAIL_PARENT.keys()) {
+  if (isConsultation()) return;
+  for (const id of NEW_RX_DETAIL_PARENT.keys()) {
     const wrapper = document.querySelector(`[data-detail="${id}"]`);
     if (wrapper) show(wrapper.id, detailActive(id));
   }
+}
+
+function group(legend, ids) {
+  const fieldset = document.createElement('fieldset');
+  const caption = document.createElement('legend');
+  caption.textContent = legend;
+  fieldset.append(caption);
+  for (const id of ids) {
+    if (!byIdQuestion(id)) continue;
+    fieldset.append(NEW_RX_DETAIL_PARENT.has(id) && !isConsultation() ? detailWrap(id) : field(byIdQuestion(id)));
+  }
+  return fieldset;
 }
 
 function renderProgress() {
@@ -120,6 +166,70 @@ function renderProgress() {
   });
 }
 
+function identityFields() {
+  const identity = document.createElement('details');
+  identity.className = 'optional-details';
+  if (isConsultation()) identity.open = true;
+  const summary = document.createElement('summary');
+  summary.textContent = isConsultation() ? consentCopy().identityTitle : c().privateLabels.identity;
+  identity.append(summary);
+  const grid = document.createElement('div');
+  grid.className = 'two-columns';
+  for (const id of IDENTITY_IDS) {
+    const definition = DEFINITION.privateFields[id];
+    if (!definition) continue;
+    const wrap = document.createElement('div');
+    wrap.className = 'field';
+    const label = document.createElement('label');
+    label.htmlFor = `p-${id}`;
+    label.textContent = `${c().privateLabels[id] ?? id}${isConsultation() && id === 'fullName' ? ' *' : ''}`;
+    const input = document.createElement('input');
+    input.id = `p-${id}`;
+    input.type = 'text';
+    input.maxLength = definition.max ?? 120;
+    input.value = privateAnswers[id] ?? '';
+    input.addEventListener('input', () => {
+      privateAnswers[id] = input.value || undefined;
+      dirty = true;
+      if (id === 'fullName') text('identity-required', isConsultation() && !input.value.trim()
+        ? consentCopy().identityRequired : '');
+    });
+    wrap.append(label, input);
+    grid.append(wrap);
+  }
+  identity.append(grid);
+  const required = document.createElement('p');
+  required.className = 'status error';
+  required.id = 'identity-required';
+  if (isConsultation() && !privateAnswers.fullName) required.textContent = consentCopy().identityRequired;
+  identity.append(required);
+  return identity;
+}
+
+function consentBlock() {
+  const box = document.createElement('div');
+  box.className = 'consent-block';
+  const title = document.createElement('h4');
+  title.textContent = consentCopy().consentTitle;
+  const note = document.createElement('p');
+  note.className = 'muted small';
+  note.textContent = consentCopy().consentNote;
+  box.append(title, note);
+  if (isConsultation()) {
+    const label = document.createElement('label');
+    label.className = 'inline-check';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.id = 'consent-record';
+    input.checked = false;
+    const span = document.createElement('span');
+    span.textContent = consentCopy().consentRecord;
+    label.append(input, span);
+    box.append(label);
+  }
+  return box;
+}
+
 function renderStage() {
   renderProgress();
   text('stage-title', stage === 1 ? c().steps.reason : stage === 2 ? c().steps.details : c().steps.review);
@@ -131,77 +241,46 @@ function renderStage() {
   const host = byId('stage-fields');
   host.replaceChildren();
   if (stage === 1) {
-    const group = document.createElement('fieldset');
-    const legend = document.createElement('legend');
-    legend.textContent = c().newRxQuestions.reason;
-    group.append(legend);
-    for (const id of ['reason', 'medication', 'newPatient', 'context']) group.append(field(BY_ID.get(id)));
-    host.append(group);
+    if (isConsultation()) {
+      host.append(group(questionLabel('reason'), CONSULTATION_STAGE_ONE));
+    } else {
+      host.append(group(c().newRxQuestions.reason, ['reason', 'medication', 'newPatient', 'context']));
+    }
   } else if (stage === 2) {
-    const groups = [
-      ['pregnancy', 'breastfeeding', 'smoking', 'pregnancyDue', 'smokingAmount'],
-      ['allergies', 'allergyDetails'],
-      ['brandOnly', 'insuranceChange', 'otherPharmacy', 'otherPharmacyDetails'],
-      ['medsChanged', 'medsChangedDetails'],
-      ['symptoms', 'symptomDetails'],
-      ['otc', 'otcDetails'],
-      ['adherence', 'missedDetails'],
-      ['weightKg', 'heightCm', 'other'],
-    ];
-    for (const ids of groups) {
-      const group = document.createElement('fieldset');
-      const legend = document.createElement('legend');
-      legend.textContent = c().newRxQuestions[ids[0]];
-      group.append(legend);
-      for (const id of ids) {
-        if (!BY_ID.has(id)) continue;
-        group.append(DETAIL_PARENT.has(id) ? detailWrap(id) : field(BY_ID.get(id)));
-      }
-      host.append(group);
+    if (isConsultation()) {
+      host.append(group(questionLabel('location'), CONSULTATION_STAGE_TWO.slice(0, 8)));
+      host.append(group(questionLabel('tried'), CONSULTATION_STAGE_TWO.slice(8)));
+    } else {
+      const groups = [
+        ['pregnancy', 'breastfeeding', 'smoking', 'pregnancyDue', 'smokingAmount'],
+        ['allergies', 'allergyDetails'],
+        ['brandOnly', 'insuranceChange', 'otherPharmacy', 'otherPharmacyDetails'],
+        ['medsChanged', 'medsChangedDetails'],
+        ['symptoms', 'symptomDetails'],
+        ['otc', 'otcDetails'],
+        ['adherence', 'missedDetails'],
+        ['weightKg', 'heightCm', 'other'],
+      ];
+      for (const ids of groups) host.append(group(c().newRxQuestions[ids[0]], ids));
     }
   } else {
     const list = byId('review-list');
     list.replaceChildren();
-    for (const question of QUESTIONS) {
+    for (const question of questions()) {
       if (!detailActive(question.id)) continue;
       const value = answers[question.id];
       if (value === undefined || value === '') continue;
       const dt = document.createElement('dt');
-      dt.textContent = c().newRxQuestions[question.id] ?? question.id;
+      dt.textContent = questionLabel(question.id);
       const dd = document.createElement('dd');
-      dd.textContent = question.kind === 'enum' ? (c().newRxEnum[value] ?? value) : String(value);
+      dd.textContent = question.kind === 'enum' ? answerLabel(question.id, value) : String(value);
       list.append(dt, dd);
     }
-    // Identity is optional and collapsed: the pharmacy already has the patient in front of it, and
-    // no name/RAMQ is required to submit this versioned form.
-    const identity = document.createElement('details');
-    identity.className = 'optional-details';
-    const summary = document.createElement('summary');
-    summary.textContent = c().privateLabels.identity;
-    identity.append(summary);
-    const grid = document.createElement('div');
-    grid.className = 'two-columns';
-    for (const id of IDENTITY_IDS) {
-      const definition = DEFINITION.privateFields[id];
-      if (!definition) continue;
-      const wrap = document.createElement('div');
-      wrap.className = 'field';
-      const label = document.createElement('label');
-      label.htmlFor = `p-${id}`;
-      label.textContent = c().privateLabels[id] ?? id;
-      const input = document.createElement('input');
-      input.id = `p-${id}`;
-      input.type = 'text';
-      input.maxLength = definition.max ?? 120;
-      input.value = privateAnswers[id] ?? '';
-      input.addEventListener('input', () => { privateAnswers[id] = input.value || undefined; dirty = true; });
-      wrap.append(label, input);
-      grid.append(wrap);
-    }
-    identity.append(grid);
-    // The optional identity block belongs with the review, not among the clinical fields.
-    byId('stage-review').querySelectorAll('details.optional-details').forEach((node) => node.remove());
-    byId('stage-review').append(identity);
+    // The review always carries the identity block (required for a consultation, optional for a
+    // new-Rx), then the explicit record-retention consent, then the browser is never allowed to
+    // remember the answers.
+    byId('stage-review').querySelectorAll('details.optional-details, .consent-block').forEach((node) => node.remove());
+    byId('stage-review').append(identityFields(), consentBlock());
   }
   syncDetails();
   byId('stage-title').focus();
@@ -216,11 +295,12 @@ function applyLanguage(next, { explicit = false } = {}) {
   text('skip-link', c().steps.skip);
   text('language-label', c().language);
   text('banner', c().banner);
-  text('invite-eyebrow', c().patientNewRx.title);
-  text('page-title', c().patientNewRx.title);
-  text('form-title', c().patientNewRx.title);
-  text('form-note', c().patientNewRx.note);
-  text('status-title', c().patientNewRx.title);
+  const title = isConsultation() ? consentCopy().title : c().patientNewRx.title;
+  text('invite-eyebrow', title);
+  text('page-title', title);
+  text('form-title', title);
+  text('form-note', isConsultation() ? consentCopy().note : c().patientNewRx.note);
+  text('status-title', title);
   text('form-pharmacy', caseData ? `${c().print.pharmacy}: ${caseData.pharmacyName}` : '');
   text('review-note', c().steps.reviewNote);
   text('final-comment-label', c().finalComment.label);
@@ -263,7 +343,7 @@ function activeAnswers() {
   const payload = { ...answers };
   // An inactive conditional detail is not sent as an assertion; the value stays in memory so a
   // reversible parent answer does not silently destroy typed text.
-  for (const id of DETAIL_PARENT.keys()) if (!detailActive(id)) delete payload[id];
+  if (!isConsultation()) for (const id of NEW_RX_DETAIL_PARENT.keys()) if (!detailActive(id)) delete payload[id];
   return payload;
 }
 
@@ -339,16 +419,23 @@ async function reapplyLocal() {
 
 function firstInvalid() {
   if (stage === 1) {
+    if (isConsultation()) {
+      if (!answers.reason || !String(answers.reason).trim()) return 'reason';
+      return null;
+    }
     for (const id of ['reason', 'medication']) {
       if (!answers[id] || !String(answers[id]).trim()) return id;
     }
   }
   if (stage === 2) {
-    for (const question of QUESTIONS) {
-      if (STAGE_ONE.has(question.id) || question.id === 'other') continue;
+    for (const question of questions()) {
+      if (NEW_RX_STAGE_ONE.has(question.id) || question.id === 'other') continue;
+      if (isConsultation() && !CONSULTATION_STAGE_TWO.includes(question.id)) continue;
       if (question.required && !answers[question.id]) return question.id;
-      const rule = DETAIL_PARENT.get(question.id);
-      if (rule && rule[1].includes(answers[rule[0]]) && !answers[question.id]) return question.id;
+      if (!isConsultation()) {
+        const rule = NEW_RX_DETAIL_PARENT.get(question.id);
+        if (rule && rule[1].includes(answers[rule[0]]) && !answers[question.id]) return question.id;
+      }
     }
   }
   return null;
@@ -369,20 +456,39 @@ function next() {
 
 async function submit() {
   if (busy) return;
+  if (isConsultation()) {
+    if (!privateAnswers.fullName) {
+      setState(consentCopy().identityRequired, 'error');
+      byId('p-fullName')?.focus();
+      return;
+    }
+    if (!byId('consent-record')?.checked) {
+      setState(consentCopy().consentRequired, 'error');
+      byId('consent-record')?.focus();
+      return;
+    }
+  }
   busy = true;
   byId('submit').disabled = true;
   try {
     submitId = submitId ?? crypto.randomUUID().replaceAll('-', '').slice(0, 40);
-    const result = await api('/api/invite/submit', {
-      method: 'POST',
-      body: {
-        revision,
-        publicAnswers: activeAnswers(),
-        privateAnswers: { ...privateAnswers },
-        submissionId: submitId,
-        finalComment: byId('final-comment')?.value ?? '',
-      },
-    });
+    const body = {
+      revision,
+      publicAnswers: activeAnswers(),
+      privateAnswers: { ...privateAnswers },
+      submissionId: submitId,
+      finalComment: byId('final-comment')?.value ?? '',
+    };
+    if (isConsultation()) {
+      // The patient's explicit retention statement travels with the operation; the server stamps the
+      // time it was given.
+      body.consentDetails = {
+        collection: true,
+        recordRetention: byId('consent-record').checked === true,
+        deidentifiedAiHelp: false,
+      };
+    }
+    const result = await api('/api/invite/submit', { method: 'POST', body });
     if (!result.ok) {
       if (result.code === 'revision-conflict') {
         await enterConflict(c().conflict.submitConflict);
@@ -423,6 +529,7 @@ async function redeem(token) {
 function openCase(result) {
   sessionReady = true;
   caseData = { pharmacyName: result.pharmacyName ?? '', consultation: result.consultation };
+  kind = result.consultation?.kind === 'consultation' ? 'consultation' : 'new-rx';
   revision = result.consultation?.revision ?? 0;
   answers = { ...(result.consultation?.publicAnswers ?? {}) };
   privateAnswers = { ...(result.consultation?.privateAnswers ?? {}) };
@@ -432,8 +539,6 @@ function openCase(result) {
   show('status-panel', false);
   show('form-panel', true);
   applyLanguage(lang);
-  text('form-note', c().patientNewRx.note);
-  text('form-pharmacy', `${c().print.pharmacy}: ${caseData.pharmacyName}`);
   renderStage();
   byId('form-title').focus();
 }

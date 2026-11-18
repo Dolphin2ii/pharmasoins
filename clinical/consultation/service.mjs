@@ -12,7 +12,8 @@ import {
   FOLLOW_UP_PRIORITIES,
 } from './schema.mjs';
 import { buildPrivateMatchers, redactPrivate as redactPrivateValue } from './privacy.mjs';
-import { SLOT_MS } from './store.mjs';
+import { CHANNELS, PATIENT_ID, SLOT_MS, VITAL_KINDS, newPatientId } from './store.mjs';
+import { buildConsultationPreview, buildStructuredCopy, computeCaseMetrics } from './calculators.mjs';
 import { assistantStatus, runAssistantTurn, staticTurn, openingQuestion, closingQuestion } from './assistant.mjs';
 import { catalogFor } from './i18n.mjs';
 import { encryptBackup, decryptBackup, MAX_BACKUP_BYTES } from './backup.mjs';
@@ -105,12 +106,43 @@ function cleanText(value, max) {
 // before any row is written.
 const BACKUP_LIMITS = Object.freeze({
   consultations: 5000, messages: 20000, notes: 20000, notifications: 20000, blocks: 10000,
-  labs: 20000, reviews: 20000, followUps: 20000, amendments: 20000,
+  labs: 20000, reviews: 20000, followUps: 20000, amendments: 20000, vitals: 20000, documents: 2000,
 });
 const BLOCK_STATES = new Set(['open', 'held', 'booked', 'cancelled']);
 const LAB_SOURCES = new Set(['dsq', 'manual']);
 const LAB_AVAILABILITY = new Set(['available', 'not-available', 'not-checked']);
 const FOLLOW_UP_STATE = new Set(['pending', 'completed', 'cancelled']);
+
+// Local attachments: four browsable formats and plain text. Audio and video are a different product
+// with different consent, retention and review obligations, so they are not accepted here at all.
+const DOCUMENT_TYPES = Object.freeze({
+  'application/pdf': 'pdf',
+  'image/png': 'png',
+  'image/jpeg': 'jpeg',
+  'image/webp': 'webp',
+  'text/plain': 'text',
+});
+const MAX_DOCUMENT_BYTES = 2 * 1024 * 1024;
+const MAX_DOCUMENTS_PER_CASE = 10;
+// Every accepted attachment must fit the encrypted export the pharmacy can actually restore. The
+// envelope bound is 4 MiB of plaintext and base64 inflates bytes by ~4/3, so the whole tenant's
+// attachments are capped at 2 MiB raw: a further upload is refused BEFORE it is stored instead of
+// being accepted into a state that has no supported recovery.
+const MAX_DOCUMENT_BYTES_PER_PHARMACY = 2 * 1024 * 1024;
+const DOCUMENT_NAME_MAX = 120;
+const DOCUMENT_NOTE_MAX = 300;
+const CLINICAL_META_LIMITS = { conditions: 20, condition: 60, meds: 2000, interpretation: 4000, initials: 8 };
+const CLINICAL_META_DEFAULT = Object.freeze({
+  conditions: [], meds: '', interpretation: '', techInitials: '', pharmInitials: '',
+  techComplete: false, pharmComplete: false,
+  // The Framingham table is a transcription, not a validated local model; the pharmacist must opt in
+  // per case before a percentage can be produced.
+  frsModelAcknowledged: false,
+});
+const CONSENT_KEYS = ['collection', 'recordRetention', 'deidentifiedAiHelp'];
+const BOOKING_ID = /^[A-Za-z0-9-]{6,64}$/;
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
 const asString = (value, max) => (typeof value === 'string' && value.length > 0 && value.length <= max ? value : null);
 const asTimestamp = (value) => (typeof value === 'string' && value.length <= 40 && !Number.isNaN(Date.parse(value)) ? value : null);
 const asDateOnly = (value) => {
@@ -128,6 +160,157 @@ const asJsonObject = (value, max) => {
   } catch { return null; }
 };
 
+// Explicit consent is recorded, never implied: each statement is a stored boolean plus the server
+// time it was given. A consent object without a timestamp is not evidence and is refused.
+function normalizeConsent(value, { at = null, channel = null } = {}) {
+  if (value === undefined || value === null) return { ok: true, value: null };
+  if (typeof value !== 'object' || Array.isArray(value)) return { ok: false, code: 'invalid-consent' };
+  for (const key of Object.keys(value)) {
+    if (!CONSENT_KEYS.includes(key) && key !== 'consentedAt' && key !== 'channel') {
+      return { ok: false, code: 'invalid-consent' };
+    }
+  }
+  for (const key of CONSENT_KEYS) {
+    if (value[key] !== undefined && typeof value[key] !== 'boolean') return { ok: false, code: 'invalid-consent' };
+  }
+  if (value.channel !== undefined && value.channel !== null && !CHANNELS.includes(value.channel)) {
+    return { ok: false, code: 'invalid-consent' };
+  }
+  const consentedAt = at ?? asTimestamp(value.consentedAt);
+  if (!consentedAt) return { ok: false, code: 'invalid-consent' };
+  return {
+    ok: true,
+    value: {
+      collection: value.collection === true,
+      recordRetention: value.recordRetention === true,
+      deidentifiedAiHelp: value.deidentifiedAiHelp === true,
+      consentedAt,
+      channel: CHANNELS.includes(value.channel) ? value.channel : (CHANNELS.includes(channel) ? channel : null),
+    },
+  };
+}
+
+// The clinical payload is a bounded, known-key object. An unknown key is refused instead of silently
+// dropped, so a misspelled field cannot look saved and then vanish from the preview.
+function normalizeClinicalMetaInput(value) {
+  if (value === undefined || value === null) return { ok: true, value: null };
+  if (typeof value !== 'object' || Array.isArray(value)) return { ok: false, code: 'invalid-clinical-meta' };
+  // `bpTreatmentStatus` is optional (unanswered is not "untreated"), so it is no longer part of the
+  // stored default but stays an accepted key.
+  const known = new Set([...Object.keys(CLINICAL_META_DEFAULT), 'smoker', 'bpTreatmentStatus']);
+  for (const key of Object.keys(value)) if (!known.has(key)) return { ok: false, code: 'invalid-clinical-meta' };
+  const meta = { ...CLINICAL_META_DEFAULT, conditions: [] };
+  if (value.conditions !== undefined) {
+    if (!Array.isArray(value.conditions) || value.conditions.length > CLINICAL_META_LIMITS.conditions) {
+      return { ok: false, code: 'invalid-clinical-meta' };
+    }
+    for (const entry of value.conditions) {
+      const text = cleanText(entry, CLINICAL_META_LIMITS.condition);
+      if (!text) return { ok: false, code: 'invalid-clinical-meta' };
+      meta.conditions.push(text);
+    }
+  }
+  for (const field of ['meds', 'interpretation']) {
+    if (value[field] === undefined) continue;
+    if (value[field] === '') { meta[field] = ''; continue; }
+    const text = cleanText(value[field], CLINICAL_META_LIMITS[field]);
+    if (!text) return { ok: false, code: 'invalid-clinical-meta' };
+    meta[field] = text;
+  }
+  for (const field of ['techInitials', 'pharmInitials']) {
+    if (value[field] === undefined) continue;
+    const text = String(value[field] ?? '').normalize('NFC').trim().toUpperCase();
+    if (!/^[A-Z0-9]{0,8}$/.test(text)) return { ok: false, code: 'invalid-clinical-meta' };
+    meta[field] = text;
+  }
+  for (const field of ['techComplete', 'pharmComplete', 'frsModelAcknowledged']) {
+    if (value[field] === undefined) continue;
+    if (typeof value[field] !== 'boolean') return { ok: false, code: 'invalid-clinical-meta' };
+    meta[field] = value[field];
+  }
+  if (value.bpTreatmentStatus !== undefined) {
+    if (!['yes', 'no'].includes(value.bpTreatmentStatus)) return { ok: false, code: 'invalid-clinical-meta' };
+    meta.bpTreatmentStatus = value.bpTreatmentStatus;
+  }
+  if (value.smoker !== undefined && value.smoker !== null) {
+    if (typeof value.smoker !== 'boolean') return { ok: false, code: 'invalid-clinical-meta' };
+    meta.smoker = value.smoker;
+  }
+  return { ok: true, value: meta };
+}
+
+const VITAL_NOTE_MAX = 200;
+function normalizeVitalInput({ kind, measuredOn, sbp, dbp, pulse, glycemia, note } = {}) {
+  if (!VITAL_KINDS.includes(kind)) return { ok: false, code: 'invalid-vital' };
+  const date = asDateOnly(String(measuredOn ?? ''));
+  if (!date) return { ok: false, code: 'invalid-vital' };
+  const noteText = note === undefined || note === null || note === '' ? null : cleanText(note, VITAL_NOTE_MAX);
+  if (note && !noteText) return { ok: false, code: 'invalid-vital' };
+  const blank = (value) => value === undefined || value === null || value === '';
+  const boundedInt = (value, low, high) => Number.isInteger(Number(value)) && Number(value) >= low && Number(value) <= high;
+  if (kind === 'blood-pressure') {
+    if (!boundedInt(sbp, 60, 260)) return { ok: false, code: 'invalid-vital' };
+    const diastolic = blank(dbp) ? null : Number(dbp);
+    if (diastolic !== null && !boundedInt(diastolic, 30, 180)) return { ok: false, code: 'invalid-vital' };
+    const pulseValue = blank(pulse) ? null : Number(pulse);
+    if (pulseValue !== null && !boundedInt(pulseValue, 20, 250)) return { ok: false, code: 'invalid-vital' };
+    return {
+      ok: true,
+      value: {
+        kind, measuredOn: date, sbp: Number(sbp), dbp: diastolic, pulse: pulseValue,
+        glycemia: null, note: noteText,
+      },
+    };
+  }
+  const value = blank(glycemia) ? Number.NaN : Number(glycemia);
+  if (!Number.isFinite(value) || value < 0.5 || value > 50) return { ok: false, code: 'invalid-vital' };
+  return { ok: true, value: { kind, measuredOn: date, sbp: null, dbp: null, pulse: null, glycemia: value, note: noteText } };
+}
+
+// Magic-byte check: the declared media type must match the bytes. A PDF renamed .png is refused, and
+// so is any audio/video container, because those media types are not accepted at all.
+function documentMagic(kind, bytes) {
+  if (kind === 'pdf') return bytes.subarray(0, 5).toString('latin1') === '%PDF-';
+  if (kind === 'png') {
+    return bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
+      && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+  }
+  if (kind === 'jpeg') return bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (kind === 'webp') {
+    return bytes.length > 12 && bytes.subarray(0, 4).toString('latin1') === 'RIFF'
+      && bytes.subarray(8, 12).toString('latin1') === 'WEBP';
+  }
+  if (kind === 'text') {
+    try {
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      return text.length > 0 && !/[\u0000\u0007\u000b\u000c\u001a\u001b]/u.test(text);
+    } catch { return false; }
+  }
+  return false;
+}
+
+function decodeDocument({ mimeType, dataBase64 } = {}) {
+  const kind = DOCUMENT_TYPES[String(mimeType ?? '')];
+  if (!kind) return { ok: false, code: 'document-type-refused' };
+  if (typeof dataBase64 !== 'string' || !dataBase64 || dataBase64.length % 4 !== 0
+    || !/^[A-Za-z0-9+/]+={0,2}$/u.test(dataBase64)) return { ok: false, code: 'document-invalid' };
+  const bytes = Buffer.from(dataBase64, 'base64');
+  // A non-canonical encoding would decode to the same bytes and is refused, so the stored string is
+  // exactly the bytes that were validated.
+  if (bytes.length === 0 || bytes.toString('base64') !== dataBase64) return { ok: false, code: 'document-invalid' };
+  if (bytes.length > MAX_DOCUMENT_BYTES) return { ok: false, code: 'document-too-large' };
+  if (!documentMagic(kind, bytes)) return { ok: false, code: 'document-content-refused' };
+  return { ok: true, sizeBytes: bytes.length };
+}
+
+function normalizeFilename(value) {
+  if (typeof value !== 'string') return null;
+  const text = value.normalize('NFC').replace(/[\\/]/gu, ' ')
+    .replace(/\.{2,}/gu, '.').replace(/\s+/gu, ' ').trim();
+  if (!text || text.length > DOCUMENT_NAME_MAX || /[\u0000-\u001f\u007f]/u.test(text)) return null;
+  return text;
+}
+
 function validateBackupRows(data, pharmacyId) {
   const refuse = () => { throw new Error('backup-invalid'); };
   if (!data || typeof data !== 'object' || Array.isArray(data)) refuse();
@@ -137,12 +320,15 @@ function validateBackupRows(data, pharmacyId) {
   const reviews = data.reviews ?? [];
   const followUps = data.followUps ?? [];
   const amendments = data.amendments ?? [];
-  if (![consultations, messages, notes, notifications, blocks, labs, reviews, followUps, amendments].every(Array.isArray)) refuse();
+  const vitals = data.vitals ?? [];
+  const documents = data.documents ?? [];
+  if (![consultations, messages, notes, notifications, blocks, labs, reviews, followUps, amendments, vitals, documents].every(Array.isArray)) refuse();
   if (consultations.length > BACKUP_LIMITS.consultations || messages.length > BACKUP_LIMITS.messages
     || notes.length > BACKUP_LIMITS.notes || notifications.length > BACKUP_LIMITS.notifications
     || blocks.length > BACKUP_LIMITS.blocks || labs.length > BACKUP_LIMITS.labs
     || reviews.length > BACKUP_LIMITS.reviews || followUps.length > BACKUP_LIMITS.followUps
-    || amendments.length > BACKUP_LIMITS.amendments) refuse();
+    || amendments.length > BACKUP_LIMITS.amendments || vitals.length > BACKUP_LIMITS.vitals
+    || documents.length > BACKUP_LIMITS.documents) refuse();
   const ids = new Set();
   const rows = consultations.map((row) => {
     if (!row || typeof row !== 'object') refuse();
@@ -184,7 +370,15 @@ function validateBackupRows(data, pharmacyId) {
     if ((baselinePublic === null) !== (baselinePrivate === null)) refuse();
     if ((submittedPublic === null) !== (submittedPrivate === null)) refuse();
     const originalSource = row.original_source ?? null;
-    if (originalSource !== null && !['patient-submission', 'pre-assist-baseline', 'public-intake'].includes(originalSource)) refuse();
+    if (originalSource !== null && !['patient-submission', 'pre-assist-baseline', 'public-intake', 'staff-assisted-submission'].includes(originalSource)) refuse();
+    const assistedBy = row.assisted_by === null || row.assisted_by === undefined
+      ? null : asString(row.assisted_by, 60);
+    if (assistedBy === null && row.assisted_by !== null && row.assisted_by !== undefined) refuse();
+    const assistedAt = row.assisted_at === null || row.assisted_at === undefined
+      ? null : asTimestamp(row.assisted_at);
+    if (assistedAt === null && row.assisted_at !== null && row.assisted_at !== undefined) refuse();
+    if ((assistedBy === null) !== (assistedAt === null)) refuse();
+    if (originalSource === 'staff-assisted-submission' && assistedBy === null) refuse();
     // The submission ledger identity is one exact operation. A present value must match the canonical
     // contract exactly: silently coercing or nulling an accepted id would let a restore and a replay
     // commit the same operation twice. Missing/null stays a genuine legacy ambiguity.
@@ -204,6 +398,29 @@ function validateBackupRows(data, pharmacyId) {
         ? row.intake_case_id : null);
     if (intakeCaseId === null && row.intake_case_id !== null && row.intake_case_id !== undefined) refuse();
     if (intakeCaseId !== null && (originalSource !== 'public-intake' || submissionId === null)) refuse();
+    // Version 8 adds the channel, the explicit consent record and the clinical payload. A row written
+    // by an older version reads as `web` with no consent/meta, and is never guessed at.
+    const channel = row.channel ?? 'web';
+    if (!CHANNELS.includes(channel)) refuse();
+    let consentJson = null;
+    if (row.consent_json !== null && row.consent_json !== undefined) {
+      const parsed = asJsonObject(row.consent_json, 2048);
+      if (!parsed) refuse();
+      const consent = normalizeConsent(JSON.parse(parsed));
+      if (!consent.ok) refuse();
+      consentJson = JSON.stringify(consent.value);
+    }
+    let clinicalMetaJson = null;
+    if (row.clinical_meta_json !== null && row.clinical_meta_json !== undefined) {
+      const parsed = asJsonObject(row.clinical_meta_json, 16384);
+      if (!parsed) refuse();
+      const meta = normalizeClinicalMetaInput(JSON.parse(parsed));
+      if (!meta.ok) refuse();
+      clinicalMetaJson = JSON.stringify(meta.value);
+    }
+    const patientId = row.patient_id === null || row.patient_id === undefined
+      ? newPatientId(id) : (PATIENT_ID.test(String(row.patient_id)) ? String(row.patient_id) : null);
+    if (patientId === null) refuse();
     return {
       id, account_id: row.account_id, pharmacy_id: pharmacyId, status: row.status, locale: row.locale,
       revision: row.revision, public_answers: publicAnswers, private_answers: privateAnswers,
@@ -221,6 +438,8 @@ function validateBackupRows(data, pharmacyId) {
         ? null : asTimestamp(row.baseline_captured_at),
       submitted_public_answers: submittedPublic, submitted_private_answers: submittedPrivate,
       intake_case_id: intakeCaseId,
+      channel, consent_json: consentJson, clinical_meta_json: clinicalMetaJson, patient_id: patientId,
+      assisted_by: assistedBy, assisted_at: assistedAt,
     };
   });
   const messageRows = messages.map((row) => {
@@ -301,9 +520,13 @@ function validateBackupRows(data, pharmacyId) {
     if (!asString(row.reviewer, 60) || row.role !== 'pharmacist' || !/^[a-f0-9]{64}$/.test(String(row.digest ?? ''))) refuse();
     if (!Number.isInteger(row.revision) || row.revision < 0 || !asTimestamp(row.created_at)) refuse();
     if (row.superseded_at !== null && row.superseded_at !== undefined && !asTimestamp(row.superseded_at)) refuse();
+    const digestVersion = row.digest_version === null || row.digest_version === undefined
+      ? 1 : Number(row.digest_version);
+    if (![1, 2].includes(digestVersion)) refuse();
     return {
       id, consultation_id: row.consultation_id, pharmacy_id: pharmacyId, reviewer: row.reviewer,
-      role: row.role, digest: row.digest, revision: row.revision, created_at: row.created_at,
+      role: row.role, digest: row.digest, digest_version: digestVersion,
+      revision: row.revision, created_at: row.created_at,
       superseded_at: row.superseded_at ?? null, superseded_reason: row.superseded_reason ?? null,
     };
   });
@@ -346,6 +569,49 @@ function validateBackupRows(data, pharmacyId) {
       base_revision: row.base_revision, resulting_revision: row.resulting_revision,
       operation_id: row.operation_id, binding_hash: row.binding_hash,
       public_answers: row.public_answers, private_answers: row.private_answers, created_at: row.created_at,
+    };
+  });
+  // Vital signs and attachments are validated exactly like the live write path before any row is
+  // written: a restored document must still decode, match its declared media type and respect the
+  // per-file bound.
+  const vitalIds = new Set();
+  const vitalRows = vitals.map((row) => {
+    if (!row || typeof row !== 'object' || row.pharmacy_id !== pharmacyId || !ids.has(row.consultation_id)) refuse();
+    const id = asString(row.id, 64);
+    if (!id || vitalIds.has(id)) refuse();
+    vitalIds.add(id);
+    const normalized = normalizeVitalInput({
+      kind: row.kind, measuredOn: row.measured_on, sbp: row.sbp, dbp: row.dbp, pulse: row.pulse,
+      glycemia: row.glycemia, note: row.note,
+    });
+    if (!normalized.ok) refuse();
+    if (!asString(row.actor, 60) || !asTimestamp(row.created_at)) refuse();
+    return {
+      id, consultation_id: row.consultation_id, pharmacy_id: pharmacyId,
+      kind: normalized.value.kind, measured_on: normalized.value.measuredOn,
+      sbp: normalized.value.sbp, dbp: normalized.value.dbp, pulse: normalized.value.pulse,
+      glycemia: normalized.value.glycemia, note: normalized.value.note,
+      actor: row.actor, created_at: row.created_at,
+    };
+  });
+  const documentIds = new Set();
+  const documentRows = documents.map((row) => {
+    if (!row || typeof row !== 'object' || row.pharmacy_id !== pharmacyId || !ids.has(row.consultation_id)) refuse();
+    const id = asString(row.id, 64);
+    if (!id || documentIds.has(id)) refuse();
+    documentIds.add(id);
+    const filename = normalizeFilename(row.filename);
+    if (!filename) refuse();
+    const decoded = decodeDocument({ mimeType: row.mime_type, dataBase64: row.data_base64 });
+    if (!decoded.ok) refuse();
+    if (!Number.isInteger(row.size_bytes) || row.size_bytes !== decoded.sizeBytes) refuse();
+    if (row.context_note !== null && row.context_note !== undefined
+      && (typeof row.context_note !== 'string' || !cleanText(row.context_note, DOCUMENT_NOTE_MAX))) refuse();
+    if (!asString(row.actor, 60) || !asTimestamp(row.created_at)) refuse();
+    return {
+      id, consultation_id: row.consultation_id, pharmacy_id: pharmacyId, filename,
+      mime_type: row.mime_type, size_bytes: row.size_bytes, context_note: row.context_note ?? null,
+      data_base64: row.data_base64, actor: row.actor, created_at: row.created_at,
     };
   });
   // Local staff authentication travels with the pharmacy's encrypted backup so a restore returns a
@@ -392,6 +658,7 @@ function validateBackupRows(data, pharmacyId) {
     consultations: rows, messages: messageRows, notes: noteRows,
     notifications: notificationRows, blocks: blockRows,
     labs: labRows, reviews: reviewRows, followUps: followUpRows, amendments: amendmentRows,
+    vitals: vitalRows, documents: documentRows,
     staff: staffRows,
   };
 }
@@ -553,6 +820,7 @@ export function createConsultationService({
       id: consultation.id, status: consultation.status, locale: consultation.locale,
       revision: consultation.revision, pharmacyId: consultation.pharmacyId,
       kind: consultation.kind, formVersion: consultation.formVersion,
+      channel: consultation.channel ?? 'web', consent: consultation.consent ?? null,
       publicAnswers: consultation.publicAnswers, privateAnswers: consultation.privateAnswers,
       summary: consultation.summary, submittedAt: consultation.submittedAt,
       completedAt: consultation.completedAt, followUp: consultation.followUp,
@@ -588,10 +856,16 @@ export function createConsultationService({
     };
   }
 
-  // The staff worklist adds the bounded identity/description; patient-facing lists never do.
-  function worklistItem(consultation) {
+  // The staff worklist adds the bounded identity/description; patient-facing lists never do. A booking
+  // is a window only (no patient identity) and consent is the stored statement, so neither can leak an
+  // answer, a RAMQ, a date of birth or a laboratory value into the list.
+  function worklistItem(consultation, { booking = null, hasUnread = false } = {}) {
     return {
       ...queueItem(consultation),
+      channel: consultation.channel ?? 'web',
+      consent: consultation.consent ?? null,
+      booking: booking ? { blockId: booking.id, startsAt: booking.startsAt, endsAt: booking.endsAt } : null,
+      hasUnread,
       patientName: listText(consultation.privateAnswers?.fullName, 80),
       patientDescription: listText(consultation.publicAnswers?.reason, 120)
         ?? listText(consultation.publicAnswers?.medication, 120),
@@ -610,30 +884,69 @@ export function createConsultationService({
     return { ok: true, consultation: patientConsultationView(saved) };
   }
 
-  // A new-Rx case is created by an authenticated staff member for a technician-assisted QR intake.
-  // The owning account is a disabled internal row: no login, no session, no dossier access.
-  function staffCreateCase({ pharmacyId, staffUser, locale } = {}) {
+  // A staff-created case. The default kind stays `new-rx` (the QR new-Rx workflow and its existing
+  // callers); `consultation` is the counter/phone encounter. Both can be created with their answers,
+  // consent and — for a phone or counter appointment — a still-open window, in one transaction.
+  function staffCreateCase({
+    pharmacyId, staffUser, locale, kind, channel, publicAnswers, privateAnswers, blockId, consent,
+  } = {}) {
     const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
     if (!pharmacy) return fail('pharmacy-unavailable');
     if (!isLocale(locale)) return fail('invalid-locale');
+    const caseKind = kind === undefined || kind === null ? 'new-rx' : String(kind);
+    if (!CASE_KINDS.includes(caseKind)) return fail('invalid-kind');
+    const caseChannel = channel === undefined || channel === null ? 'counter' : String(channel);
+    if (!CHANNELS.includes(caseChannel)) return fail('invalid-channel');
+    const formVersion = FORM_VERSIONS[caseKind];
+    const publicLayer = publicAnswers === undefined || publicAnswers === null
+      ? { ok: true, answers: {} } : normalizeAnswersFor(formVersion, publicAnswers);
+    if (!publicLayer.ok) return fail(publicLayer.code);
+    const privateLayer = privateAnswers === undefined || privateAnswers === null
+      ? { ok: true, answers: {} } : normalizePrivateAnswers(privateAnswers);
+    if (!privateLayer.ok) return fail(privateLayer.code);
+    const consentLayer = normalizeConsent(consent, { at: stamp(), channel: caseChannel });
+    if (!consentLayer.ok) return fail(consentLayer.code);
+    const wantsBooking = blockId !== undefined && blockId !== null && blockId !== '';
+    if (wantsBooking && !BOOKING_ID.test(String(blockId))) return fail('invalid-block');
     const accountId = randomUUID();
     const consultationId = randomUUID();
     const at = stamp();
-    return store.tx(() => {
+    return attempt(() => store.tx(() => {
       store.insertSystemAccount({
         id: accountId, emailNormalized: `invitation+${accountId}@invalid.local`,
         passwordHash: `disabled:${sha256(accountId)}`, locale, createdAt: at,
         disabledAt: at,
       });
       store.insertConsultation({
-        id: consultationId, accountId, locale, publicAnswers: {}, privateAnswers: {},
-        kind: 'new-rx', formVersion: NEW_RX_FORM_VERSION, createdAt: at,
+        id: consultationId, accountId, locale, publicAnswers: publicLayer.answers,
+        privateAnswers: privateLayer.answers, kind: caseKind, formVersion,
+        channel: caseChannel, createdAt: at,
       });
       // The case belongs to the staff member's pharmacy from creation; the patient never chooses a
       // tenant, and routing is never derived from a scanned code.
       store.db.prepare('UPDATE consultations SET pharmacy_id = ? WHERE id = ?').run(pharmacy.id, consultationId);
-      return { ok: true, consultation: patientConsultationView(store.getConsultation(consultationId)) };
-    });
+      if (consentLayer.value) {
+        store.updateConsultationMeta({
+          id: consultationId, pharmacyId: pharmacy.id, consentJson: JSON.stringify(consentLayer.value), at,
+        });
+      }
+      let booking = null;
+      if (wantsBooking) {
+        store.releaseExpiredHolds(now().getTime());
+        const block = store.getBlockForPharmacy(pharmacy.id, String(blockId));
+        if (!block) throw new Refusal('slot-not-found');
+        if (!store.bookOpenBlock({
+          pharmacyId: pharmacy.id, blockId: block.id, consultationId, at, nowMs: now().getTime(),
+        })) throw new Refusal('slot-taken');
+        if (!store.setConsultationStatus(consultationId, 'booked', at)) throw new Refusal('not-bookable');
+        booking = blockView(store.getBlock(block.id));
+      }
+      return {
+        ok: true,
+        consultation: patientConsultationView(store.getConsultation(consultationId)),
+        booking,
+      };
+    }));
   }
 
   function listConsultations({ accountId } = {}) {
@@ -735,11 +1048,15 @@ export function createConsultationService({
 
   function submitConsultation({
     accountId, consultationId, revision, pharmacyId, publicAnswers, privateAnswers, submissionId,
-    finalComment,
+    finalComment, consentDetails,
   } = {}) {
     if (!Number.isInteger(revision) || revision < 0) return fail('invalid-revision');
     if (!isSubmissionId(submissionId)) return fail('invalid-submission');
     if (!UUID.test(String(accountId ?? ''))) return fail('unauthenticated');
+    // The QR/phone form states the pharmacy record-retention consent explicitly; it is stored with
+    // this case and never implied by the submission.
+    const consentLayer = normalizeConsent(consentDetails, { at: stamp() });
+    if (!consentLayer.ok) return fail(consentLayer.code);
     // The form version is read before normalization because the rules differ; the transaction below
     // re-checks ownership, revision and status, so this read is never the authorization.
     const preview = store.getConsultationForAccount(accountId, String(consultationId ?? ''));
@@ -754,10 +1071,10 @@ export function createConsultationService({
     if (!commentLayer.ok) return fail(commentLayer.code);
     const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
     if (!pharmacy) return fail('pharmacy-unavailable');
-    // Ordinary patient routing needs a connected tenant. A new-Rx QR case was created by staff for
-    // their own pharmacy and its target is already fixed: submitting it to that same tenant is local
-    // staff work, not real-patient routing, so `connected` is not the gate there.
-    const alreadyOwned = preview.kind === 'new-rx' && preview.pharmacyId === pharmacy.id;
+    // Ordinary patient routing needs a connected tenant. A case already bound to this pharmacy was
+    // created by its own staff (QR new-Rx or counter consultation) or already committed there: that is
+    // local staff work, not real-patient routing, so `connected` is not the gate for it.
+    const alreadyOwned = preview.pharmacyId === pharmacy.id;
     if (!pharmacy.connected && !alreadyOwned) return fail('pharmacy-unavailable');
     return store.tx(() => {
       const current = store.getConsultationForAccount(accountId, String(consultationId ?? ''));
@@ -797,6 +1114,12 @@ export function createConsultationService({
       }
       // A submitted case has no live QR capability left; an unanswered phone form cannot mutate it.
       store.endInvitationSessions(current.id, at);
+      if (consentLayer.value) {
+        store.updateConsultationMeta({
+          id: current.id, pharmacyId: pharmacy.id, at,
+          consentJson: JSON.stringify({ ...consentLayer.value, channel: consentLayer.value.channel ?? current.channel }),
+        });
+      }
       store.addNotification({
         audience: 'staff', pharmacyId: pharmacy.id, consultationId: current.id,
         kind: current.kind === 'new-rx' ? 'new-rx-submitted' : 'consultation-submitted',
@@ -1089,11 +1412,13 @@ export function createConsultationService({
     return haystack.includes(needle);
   }
 
-  function staffQueue({ pharmacyId, statuses, followUp = false, kind = null, q = '' } = {}) {
+  function staffQueue({ pharmacyId, statuses, followUp = false, kind = null, channel = null, q = '' } = {}) {
     const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
     if (!pharmacy) return fail('pharmacy-unavailable');
     if (followUp === true) ensureLegacyFollowUps(pharmacy.id);
     const kindFilter = CASE_KINDS.includes(kind) ? kind : null;
+    const channelFilter = CHANNELS.includes(channel) ? channel : null;
+    const unread = new Set(store.unreadConsultationIds(pharmacy.id));
     const query = typeof q === 'string' ? q : '';
     // The waiting list is `submitted`: a confirmed callback window moves the case to `booked`, so a
     // submitted case has no confirmed date or time yet.
@@ -1113,8 +1438,11 @@ export function createConsultationService({
         ? statuses.filter((value) => STATUSES.includes(value))
         : newRxWorklist ? ['draft', 'interviewing', 'submitted', 'booked', 'completed'] : ['submitted', 'booked'])
         .filter((row) => (kindFilter ? row.kind === kindFilter : true))
+        .filter((row) => (channelFilter ? row.channel === channelFilter : true))
         .filter((row) => matchesSearch(row, query))
-        .map(worklistItem);
+        .map((row) => worklistItem(row, {
+          booking: store.bookedBlockForConsultation(row.id), hasUnread: unread.has(row.id),
+        }));
     const all = store.listConsultationsByPharmacy(pharmacy.id, ['submitted', 'booked', 'completed']);
     const pendingFollowUps = store.listFollowUps(pharmacy.id, ['pending']);
     const today = torontoToday();
@@ -1130,6 +1458,11 @@ export function createConsultationService({
         overdue: pendingFollowUps.filter((item) => item.dueOn && item.dueOn < today).length,
         newRx: all.filter((row) => row.kind === 'new-rx' && (row.status === 'submitted' || row.status === 'booked')).length,
         consultations: all.filter((row) => row.kind === 'consultation' && (row.status === 'submitted' || row.status === 'booked')).length,
+        channels: {
+          counter: all.filter((row) => row.channel === 'counter').length,
+          phone: all.filter((row) => row.channel === 'phone').length,
+          web: all.filter((row) => row.channel === 'web').length,
+        },
       },
       today,
     };
@@ -1147,57 +1480,111 @@ export function createConsultationService({
   // The review digest binds the exact case payload a pharmacist attested, including the
   // technician-entered laboratories. It is a hash, so it can be stored without storing a second copy
   // of the private layer.
+  // Version 2 binds every clinical element a pharmacist attests: the answers, laboratories, vital
+  // signs, the content hash of each attachment with its context, the clinical assessment and the
+  // consent, plus the exact evidence provenance. Version 1 bound only answers/labs/provenance, so a
+  // current v1 attestation can never survive as "current" once this module runs (see the restore path).
+  const CASE_DIGEST_VERSION = 2;
+
+  const labDigestRow = (lab) => ({
+    id: lab.id, analyte: lab.analyte, value: lab.value, unit: lab.unit, collectedOn: lab.collectedOn,
+    referenceRange: lab.referenceRange, source: lab.source, availability: lab.availability,
+  });
+
+  // Digest order is canonical, never the order a SQL query happened to return. Rows are sorted by
+  // their stable id before hashing so live and restored cases always sign the same sequence.
+  const byId = (left, right) => String(left.id ?? '').localeCompare(String(right.id ?? ''));
+
+  const vitalDigestRow = (vital) => ({
+    kind: vital.kind, measuredOn: vital.measuredOn, sbp: vital.sbp, dbp: vital.dbp,
+    pulse: vital.pulse, glycemia: vital.glycemia, note: vital.note,
+  });
+
+  const documentDigestRow = (document) => ({
+    filename: document.filename, mimeType: document.mimeType, sizeBytes: document.sizeBytes,
+    contextNote: document.contextNote, contentSha256: sha256(String(document.dataBase64 ?? '')),
+  });
+
+  const provenanceOf = (consultation) => ({
+    source: consultation.originalSource ?? null,
+    originalPublic: consultation.originalPublicAnswers,
+    originalPrivate: consultation.originalPrivateAnswers,
+    baselinePublic: consultation.baselinePublicAnswers,
+    baselinePrivate: consultation.baselinePrivateAnswers,
+    submittedPublic: consultation.submittedPublicAnswers,
+    submittedPrivate: consultation.submittedPrivateAnswers,
+  });
+
   function caseDigest(consultation) {
     const messages = store.listMessages(consultation.id)
       .filter((entry) => entry.role === 'patient').map((entry) => entry.content);
-    const labs = store.listLabs(consultation.id).map((lab) => ({
-      id: lab.id, analyte: lab.analyte, value: lab.value, unit: lab.unit, collectedOn: lab.collectedOn,
-      referenceRange: lab.referenceRange, source: lab.source, availability: lab.availability,
-    }));
     return sha256(canonicalJson({
+      version: CASE_DIGEST_VERSION,
       id: consultation.id, kind: consultation.kind, formVersion: consultation.formVersion,
       revision: consultation.revision, locale: consultation.locale,
       publicAnswers: consultation.publicAnswers, privateAnswers: consultation.privateAnswers,
-      finalComment: consultation.finalComment ?? '', patientMessages: messages, labs,
-      // The exact provenance is part of what a pharmacist attests: changing which payload is labelled
-      // the patient's evidence invalidates the current review instead of preserving it.
-      provenance: {
-        source: consultation.originalSource ?? null,
-        originalPublic: consultation.originalPublicAnswers,
-        originalPrivate: consultation.originalPrivateAnswers,
-        baselinePublic: consultation.baselinePublicAnswers,
-        baselinePrivate: consultation.baselinePrivateAnswers,
-        submittedPublic: consultation.submittedPublicAnswers,
-        submittedPrivate: consultation.submittedPrivateAnswers,
-      },
+      finalComment: consultation.finalComment ?? '', patientMessages: messages,
+      labs: store.listLabs(consultation.id).slice().sort(byId).map(labDigestRow),
+      vitals: store.listVitals(consultation.id).slice().sort(byId).map(vitalDigestRow),
+      documents: store.documentsForDigest(consultation.id).slice().sort(byId).map(documentDigestRow),
+      clinicalMeta: consultation.clinicalMeta ?? null,
+      provenance: provenanceOf(consultation),
     }));
   }
 
   // Recompute the exact review digest from a restored backup payload before it can be trusted as a
   // CURRENT human attestation. The digest contract is the same one the live review uses.
-  function restoredCaseDigest(row, messages, labs) {
+  function restoredCaseDigest(row, data, version = CASE_DIGEST_VERSION) {
     const publicAnswers = JSON.parse(row.public_answers);
     const privateAnswers = JSON.parse(row.private_answers);
-    const patientMessages = messages.filter((entry) => entry.consultation_id === row.id && entry.role === 'patient')
+    const patientMessages = data.messages
+      .filter((entry) => entry.consultation_id === row.id && entry.role === 'patient')
       .map((entry) => entry.content);
-    const caseLabs = labs.filter((lab) => lab.consultation_id === row.id).map((lab) => ({
+    const caseLabs = data.labs.filter((lab) => lab.consultation_id === row.id).slice().sort(byId).map((lab) => ({
       id: lab.id, analyte: lab.analyte, value: lab.value, unit: lab.unit, collectedOn: lab.collected_on,
       referenceRange: lab.reference_range, source: lab.source, availability: lab.availability,
     }));
     const snapshot = (value) => (value === null || value === undefined ? null : JSON.parse(value));
+    const provenance = {
+      source: row.original_source ?? null,
+      originalPublic: snapshot(row.original_public_answers),
+      originalPrivate: snapshot(row.original_private_answers),
+      baselinePublic: snapshot(row.baseline_public_answers),
+      baselinePrivate: snapshot(row.baseline_private_answers),
+      submittedPublic: snapshot(row.submitted_public_answers),
+      submittedPrivate: snapshot(row.submitted_private_answers),
+    };
+    // Version 1 keeps the exact historical contract. It is never recomputed as version 2: a legacy
+    // attestation stays bound to what it actually signed and cannot be upgraded to cover new data.
+    if (Number(version) <= 1) {
+      return sha256(canonicalJson({
+        id: row.id, kind: row.kind ?? 'consultation', formVersion: row.form_version ?? 'consultation-v1',
+        revision: row.revision, locale: row.locale, publicAnswers, privateAnswers,
+        finalComment: row.final_comment ?? '', patientMessages, labs: caseLabs, provenance,
+      }));
+    }
+    // Backup rows use the stored snake_case columns; the digest contract is the camelCase shape.
+    const caseVitals = data.vitals.filter((vital) => vital.consultation_id === row.id)
+      .slice().sort(byId)
+      .map((vital) => vitalDigestRow({
+        kind: vital.kind, measuredOn: vital.measured_on, sbp: vital.sbp, dbp: vital.dbp,
+        pulse: vital.pulse, glycemia: vital.glycemia, note: vital.note,
+      }));
+    const caseDocuments = data.documents.filter((document) => document.consultation_id === row.id)
+      .slice().sort(byId)
+      .map((document) => documentDigestRow({
+        filename: document.filename, mimeType: document.mime_type,
+        sizeBytes: Number(document.size_bytes), contextNote: document.context_note,
+        dataBase64: document.data_base64,
+      }));
     return sha256(canonicalJson({
+      version: CASE_DIGEST_VERSION,
       id: row.id, kind: row.kind ?? 'consultation', formVersion: row.form_version ?? 'consultation-v1',
       revision: row.revision, locale: row.locale, publicAnswers, privateAnswers,
       finalComment: row.final_comment ?? '', patientMessages, labs: caseLabs,
-      provenance: {
-        source: row.original_source ?? null,
-        originalPublic: snapshot(row.original_public_answers),
-        originalPrivate: snapshot(row.original_private_answers),
-        baselinePublic: snapshot(row.baseline_public_answers),
-        baselinePrivate: snapshot(row.baseline_private_answers),
-        submittedPublic: snapshot(row.submitted_public_answers),
-        submittedPrivate: snapshot(row.submitted_private_answers),
-      },
+      vitals: caseVitals, documents: caseDocuments,
+      clinicalMeta: snapshot(row.clinical_meta_json),
+      provenance,
     }));
   }
 
@@ -1212,7 +1599,7 @@ export function createConsultationService({
   function provenanceIsConsistent(row) {
     const parse = (value) => (value === null || value === undefined ? null : JSON.parse(value));
     const source = row.original_source ?? null;
-    if (source !== null && !['patient-submission', 'pre-assist-baseline', 'public-intake'].includes(source)) return false;
+    if (source !== null && !['patient-submission', 'pre-assist-baseline', 'public-intake', 'staff-assisted-submission'].includes(source)) return false;
     const originalPublic = parse(row.original_public_answers);
     const originalPrivate = parse(row.original_private_answers);
     // A recorded original without a declared source is unverifiable provenance: nobody can say whose
@@ -1240,6 +1627,16 @@ export function createConsultationService({
       if (!same(originalPublic, baselinePublic)) return false;
       if (!same(originalPrivate ?? {}, baselinePrivate ?? {})) return false;
     }
+    if (source === 'staff-assisted-submission') {
+      // Staff entered the answers because the patient could not use the QR form. There is no patient
+      // speech to show: no original snapshot is allowed, the submitted snapshot IS the staff entry,
+      // and the staff member and time are mandatory. Anything else would present staff text as the
+      // patient's own words.
+      if (originalPublic !== null || originalPrivate !== null) return false;
+      if (submittedPublic === null) return false;
+      if (typeof row.assisted_by !== 'string' || !row.assisted_by) return false;
+      if (!asTimestamp(row.assisted_at ?? null)) return false;
+    }
     // Legacy/unknown attribution (source null) keeps its stored defaults and is never labelled a
     // patient submission; a current review for such a row is refused by the review loop below.
     return true;
@@ -1248,42 +1645,50 @@ export function createConsultationService({
   function verifyRestoredProvenance(data, pharmacyId) {
     const byId = new Map(data.consultations.map((row) => [row.id, row]));
     for (const row of data.consultations) {
-      if (!provenanceIsConsistent(row)) return false;
+      if (!provenanceIsConsistent(row)) return { ok: false };
     }
     for (const row of data.amendments) {
       const caseRow = byId.get(row.consultation_id);
-      if (!caseRow) return false;
+      if (!caseRow) return { ok: false };
       const expected = amendmentBinding({
         consultationId: row.consultation_id, pharmacyId, actor: row.actor,
         baseRevision: row.base_revision,
         publicAnswers: JSON.parse(row.public_answers), privateAnswers: JSON.parse(row.private_answers),
         comment: row.comment ?? null,
       });
-      if (expected !== row.binding_hash) return false;
+      if (expected !== row.binding_hash) return { ok: false };
     }
     const currentByCase = new Map();
     for (const review of data.reviews) {
       if (review.superseded_at !== null) continue;
-      if (currentByCase.has(review.consultation_id)) return false;
+      if (currentByCase.has(review.consultation_id)) return { ok: false };
       currentByCase.set(review.consultation_id, review);
     }
+    // A version-1 attestation signed only answers/labs/provenance. It is preserved exactly as history
+    // but demoted on restore: keeping it "current" would let it vouch for vitals, documents and the
+    // clinical assessment it never covered.
+    const demote = [];
     for (const [caseId, review] of currentByCase) {
       const caseRow = byId.get(caseId);
-      if (!caseRow) return false;
-      if (staffRoleResolver(review.reviewer, pharmacyId) !== 'pharmacist') return false;
+      if (!caseRow) return { ok: false };
+      if (staffRoleResolver(review.reviewer, pharmacyId) !== 'pharmacist') return { ok: false };
+      const version = Number(review.digest_version ?? 1);
+      if (version <= 1) {
+        demote.push(review);
+        continue;
+      }
       // A current attestation needs a declared, verifiable evidence source; an unknown legacy origin
       // cannot become a current human review.
-      if ((caseRow.original_source ?? null) === null || caseRow.submitted_public_answers == null) return false;
-      const digest = restoredCaseDigest(caseRow, data.messages, data.labs);
-      if (digest !== review.digest) return false;
+      if ((caseRow.original_source ?? null) === null || caseRow.submitted_public_answers == null) return { ok: false };
+      if (restoredCaseDigest(caseRow, data, version) !== review.digest) return { ok: false };
     }
     // A historical row can only claim history if its actor is still a trusted pharmacist of the same
     // tenant; it is never used as current verification.
     for (const review of data.reviews) {
       if (review.superseded_at === null) continue;
-      if (staffRoleResolver(review.reviewer, pharmacyId) !== 'pharmacist') return false;
+      if (staffRoleResolver(review.reviewer, pharmacyId) !== 'pharmacist') return { ok: false };
     }
-    return true;
+    return { ok: true, demote };
   }
 
   function staffCase({ pharmacyId, consultationId } = {}) {
@@ -1295,16 +1700,23 @@ export function createConsultationService({
     const followUps = store.listFollowUpsForConsultation(pharmacy.id, consultation.id)
       .map((item) => followUpView(item, store.bookedBlockForFollowUp(item.id)));
     const reviews = store.listReviews(consultation.id);
+    const vitals = store.listVitals(consultation.id);
+    const labs = store.listLabs(consultation.id);
     return {
       ok: true,
       consultation: {
         id: consultation.id, kind: consultation.kind, formVersion: consultation.formVersion,
-        status: consultation.status, locale: consultation.locale,
+        status: consultation.status, locale: consultation.locale, patientId: consultation.patientId,
+        assistedBy: consultation.assistedBy ?? null, assistedAt: consultation.assistedAt ?? null,
+        originalSource: consultation.originalSource ?? null,
+        channel: consultation.channel ?? 'web',
         revision: consultation.revision, submittedAt: consultation.submittedAt,
         completedAt: consultation.completedAt, followUp: consultation.followUp,
         hiddenAt: consultation.hiddenAt, finalComment: consultation.finalComment ?? '',
         privateAnswers: consultation.privateAnswers, publicAnswers: consultation.publicAnswers,
         summary: consultation.summary, amended: consultation.amended,
+        consent: consultation.consent ?? null,
+        clinicalMeta: consultation.clinicalMeta ?? { ...CLINICAL_META_DEFAULT },
       },
       // The patient's own evidence is shown separately from the effective, staff-assisted answers.
       originalAnswers: consultation.originalPublicAnswers
@@ -1327,7 +1739,14 @@ export function createConsultationService({
       amendments: store.listAmendments(consultation.id),
       messages: store.listMessages(consultation.id),
       notes: store.listNotes(consultation.id),
-      labs: store.listLabs(consultation.id),
+      labs,
+      vitals,
+      // Metadata only: the bytes are served by the authenticated document route.
+      documents: store.listDocuments(consultation.id),
+      calculations: computeCaseMetrics({
+        consultation, vitals, labs,
+        clinicalMeta: consultation.clinicalMeta ?? {}, now: now(),
+      }),
       reviews,
       currentReview: store.currentReview(consultation.id),
       followUps,
@@ -1347,7 +1766,8 @@ export function createConsultationService({
     if (!pharmacy) return fail('pharmacy-unavailable');
     const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
     if (!consultation) return fail('consultation-not-found');
-    if (consultation.kind !== 'new-rx') return fail('not-supported');
+    // Laboratories belong to both case kinds: a counter consultation needs the same DSQ values.
+    if (!CASE_KINDS.includes(consultation.kind)) return fail('not-supported');
     const analyser = cleanText(analyte, LAB_MAX.analyte);
     if (!analyser) return fail('invalid-lab');
     if (!['dsq', 'manual'].includes(source)) return fail('invalid-lab');
@@ -1387,6 +1807,272 @@ export function createConsultationService({
     };
   }
 
+  // ---- vital signs (staff only) ----
+  function staffAddVital({
+    pharmacyId, consultationId, actor, kind, measuredOn, sbp, dbp, pulse, glycemia, note,
+  } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    const layer = normalizeVitalInput({ kind, measuredOn, sbp, dbp, pulse, glycemia, note });
+    if (!layer.ok) return fail(layer.code);
+    // A vital sign is attributable: the actor is the verified staff username, never an empty string.
+    const recordedBy = cleanText(actor, 60);
+    if (!recordedBy) return fail('invalid-actor');
+    const at = stamp();
+    return store.tx(() => {
+      store.addVital({
+        id: randomUUID(), consultationId: consultation.id, pharmacyId: pharmacy.id,
+        ...layer.value, actor: recordedBy, createdAt: at,
+      });
+      // A recorded vital sign is a clinical input: an earlier attestation no longer covers the case.
+      store.supersedeReviews(consultation.id, at, 'vitals-changed');
+      return { ok: true, vitals: store.listVitals(consultation.id), currentReview: store.currentReview(consultation.id) };
+    });
+  }
+
+  function staffRemoveVital({ pharmacyId, consultationId, vitalId } = {}) {
+    const consultation = store.getConsultationForPharmacy(String(pharmacyId ?? ''), String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    if (!store.removeVital(consultation.id, String(pharmacyId), String(vitalId ?? ''))) return fail('vital-not-found');
+    const at = stamp();
+    store.supersedeReviews(consultation.id, at, 'vitals-changed');
+    return { ok: true, vitals: store.listVitals(consultation.id), currentReview: store.currentReview(consultation.id) };
+  }
+
+  // ---- bounded local documents (staff only) ----
+  function staffAddDocument({
+    pharmacyId, consultationId, staffUser, filename, mimeType, dataBase64, contextNote,
+  } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    const name = normalizeFilename(filename);
+    if (!name) return fail('invalid-document');
+    const note = contextNote === undefined || contextNote === null || contextNote === ''
+      ? null : cleanText(contextNote, DOCUMENT_NOTE_MAX);
+    if (contextNote && !note) return fail('invalid-document');
+    const decoded = decodeDocument({ mimeType, dataBase64 });
+    if (!decoded.ok) return fail(decoded.code);
+    const recordedBy = cleanText(staffUser, 60);
+    if (!recordedBy) return fail('invalid-actor');
+    return attempt(() => store.tx(() => {
+      // The count is read inside the write transaction, so two uploads cannot both pass the bound.
+      if (store.countDocuments(consultation.id) >= MAX_DOCUMENTS_PER_CASE) throw new Refusal('document-limit');
+      if (store.totalDocumentBytes(pharmacy.id) + decoded.sizeBytes > MAX_DOCUMENT_BYTES_PER_PHARMACY) {
+        throw new Refusal('document-storage-full');
+      }
+      const at = stamp();
+      store.addDocument({
+        id: randomUUID(), consultationId: consultation.id, pharmacyId: pharmacy.id,
+        filename: name, mimeType, sizeBytes: decoded.sizeBytes, contextNote: note,
+        dataBase64, actor: recordedBy, createdAt: at,
+      });
+      store.supersedeReviews(consultation.id, at, 'documents-changed');
+      return {
+        ok: true, documents: store.listDocuments(consultation.id),
+        currentReview: store.currentReview(consultation.id),
+      };
+    }));
+  }
+
+  function staffGetDocument({ pharmacyId, consultationId, documentId } = {}) {
+    const consultation = store.getConsultationForPharmacy(String(pharmacyId ?? ''), String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    const document = store.getDocument(consultation.id, String(pharmacyId), String(documentId ?? ''));
+    if (!document) return fail('document-not-found');
+    return { ok: true, document };
+  }
+
+  function staffRemoveDocument({ pharmacyId, consultationId, documentId } = {}) {
+    const consultation = store.getConsultationForPharmacy(String(pharmacyId ?? ''), String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    if (!store.removeDocument(consultation.id, String(pharmacyId), String(documentId ?? ''))) {
+      return fail('document-not-found');
+    }
+    const at = stamp();
+    store.supersedeReviews(consultation.id, at, 'documents-changed');
+    return {
+      ok: true, documents: store.listDocuments(consultation.id),
+      currentReview: store.currentReview(consultation.id),
+    };
+  }
+
+  // ---- channel, consent and the pharmacist assessment ----
+  // A changed clinical payload supersedes the attestation; a channel or consent correction does not,
+  // because neither is part of what the pharmacist attested.
+  function staffUpdateClinicalMeta({
+    pharmacyId, consultationId, clinicalMeta, consent, channel,
+  } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    if (clinicalMeta === undefined && consent === undefined && channel === undefined) return fail('invalid-input');
+    // A partial payload is merged over the stored assessment, so omitting `conditions` never erases
+    // them; clearing a field is explicit (empty string or empty array).
+    const merged = clinicalMeta === undefined
+      ? undefined : { ...(consultation.clinicalMeta ?? {}), ...clinicalMeta };
+    const metaLayer = normalizeClinicalMetaInput(merged);
+    if (!metaLayer.ok) return fail(metaLayer.code);
+    const consentLayer = normalizeConsent(consent, { at: stamp(), channel: consultation.channel });
+    if (!consentLayer.ok) return fail(consentLayer.code);
+    if (channel !== undefined && channel !== null && !CHANNELS.includes(channel)) return fail('invalid-channel');
+    const metaChanged = metaLayer.value !== null
+      && canonicalJson(metaLayer.value) !== canonicalJson(consultation.clinicalMeta ?? null);
+    return attempt(() => store.tx(() => {
+      const at = stamp();
+      const consentJson = consentLayer.value ? JSON.stringify(consentLayer.value) : null;
+      const metaJson = metaLayer.value ? JSON.stringify(metaLayer.value) : null;
+      if (!store.updateConsultationMeta({
+        id: consultation.id, pharmacyId: pharmacy.id, at,
+        channel: CHANNELS.includes(channel) ? channel : null,
+        consentJson, clinicalMetaJson: metaJson,
+      })) throw new Refusal('consultation-not-found');
+      if (metaChanged) store.supersedeReviews(consultation.id, at, 'clinical-meta-changed');
+      const fresh = store.getConsultationForPharmacy(pharmacy.id, consultation.id);
+      return {
+        ok: true,
+        consultation: {
+          id: fresh.id, channel: fresh.channel, consent: fresh.consent ?? null,
+          clinicalMeta: fresh.clinicalMeta ?? { ...CLINICAL_META_DEFAULT },
+        },
+        currentReview: store.currentReview(fresh.id),
+        calculations: computeCaseMetrics({
+          consultation: fresh, vitals: store.listVitals(fresh.id), labs: store.listLabs(fresh.id),
+          clinicalMeta: fresh.clinicalMeta ?? {}, now: now(),
+        }),
+      };
+    }));
+  }
+
+  // ---- patient dossiers (one tenant only) ----
+  // A dossier is an explicit association between cases of this pharmacy, addressed by an opaque
+  // tenant-local `patientId`. It is never derived from a name, a date of birth or a RAMQ, and it is
+  // refused across tenants. Every lookup starts from the verified session tenant.
+  function staffPatientList({ pharmacyId, q = '' } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const needle = String(q ?? '').trim().toLowerCase().slice(0, 40);
+    const patients = store.listPatientsSummary(pharmacy.id).filter((row) => !needle
+      || [...row.names, ...row.dateOfBirths, ...row.phones, row.patientId].join(' ').toLowerCase().includes(needle));
+    return { ok: true, patients };
+  }
+
+  function staffPatientDossier({ pharmacyId, patientId } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const key = String(patientId ?? '');
+    if (!PATIENT_ID.test(key)) return fail('patient-not-found');
+    const rows = store.listConsultationsForPatient(pharmacy.id, key);
+    if (!rows.length) return fail('patient-not-found');
+    const latest = rows[0];
+    return {
+      ok: true,
+      patient: {
+        patientId: key,
+        fullName: rows.find((row) => row.privateAnswers?.fullName)?.privateAnswers.fullName ?? '',
+        dateOfBirth: rows.find((row) => row.privateAnswers?.dateOfBirth)?.privateAnswers.dateOfBirth ?? '',
+        phone: rows.find((row) => row.privateAnswers?.phone)?.privateAnswers.phone ?? '',
+        caseCount: rows.length,
+        latestAt: latest.submittedAt ?? latest.updatedAt,
+        cases: rows.map((row) => ({
+          id: row.id, kind: row.kind, status: row.status, channel: row.channel ?? 'web',
+          submittedAt: row.submittedAt, updatedAt: row.updatedAt, createdAt: row.createdAt,
+          consent: row.consent ?? null,
+          vitals: store.listVitals(row.id),
+          documents: store.listDocuments(row.id),
+        })),
+      },
+    };
+  }
+
+  // Staff explicitly confirm that a case belongs to an existing dossier of this pharmacy. Matching
+  // identity fields are shown as candidates only; nothing is merged on a guess.
+  function staffAssociatePatient({ pharmacyId, consultationId, patientId } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const caseId = String(consultationId ?? '');
+    const target = String(patientId ?? '');
+    if (!PATIENT_ID.test(target)) return fail('invalid-patient');
+    const consultation = store.getConsultationForPharmacy(pharmacy.id, caseId);
+    if (!consultation) return fail('consultation-not-found');
+    if (consultation.patientId === target) return { ok: true, patientId: target, idempotent: true };
+    const at = stamp();
+    if (!store.associatePatient({ pharmacyId: pharmacy.id, patientId: target, consultationId: caseId, at })) {
+      return fail('patient-not-found');
+    }
+    return { ok: true, patientId: target, patient: staffPatientDossier({ pharmacyId: pharmacy.id, patientId: target }).patient };
+  }
+
+  // ---- Aperçu (complete copy / de-identified copy) ----
+  function staffPreview({ pharmacyId, consultationId } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    const vitals = store.listVitals(consultation.id);
+    const labs = store.listLabs(consultation.id);
+    const calculations = computeCaseMetrics({
+      consultation, vitals, labs, clinicalMeta: consultation.clinicalMeta ?? {}, now: now(),
+    });
+    return {
+      ok: true,
+      preview: buildConsultationPreview({
+        consultation, vitals, labs, calculations, locale: consultation.locale,
+      }),
+      // The AI-facing copy is a structural whitelist of codes: no identity, free text, attachment,
+      // note or date can appear in it, and nothing is transmitted anywhere.
+      deidentifiedPreview: buildStructuredCopy({ consultation, vitals, labs }),
+      calculations,
+    };
+  }
+
+  // Withdrawing a confirmed encounter is an explicit staff action over existing statuses: a booked
+  // window is released and the patient is told; nothing is deleted from the pharmacy record.
+  function staffSetStatus({ pharmacyId, consultationId, status: next } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    if (next !== 'cancelled') return fail('not-supported');
+    if (!['submitted', 'booked'].includes(consultation.status)) return fail('not-submittable');
+    return attempt(() => store.tx(() => {
+      const at = stamp();
+      const block = store.bookedBlockForConsultation(consultation.id);
+      if (!store.cancelConsultation({ id: consultation.id, pharmacyId: pharmacy.id, at })) {
+        throw new Refusal('not-submittable');
+      }
+      if (block && !store.releaseBlock({ id: block.id, pharmacyId: pharmacy.id, at })) {
+        throw new Refusal('not-submittable');
+      }
+      notify({
+        audience: 'patient', pharmacyId: pharmacy.id, consultationId: consultation.id,
+        kind: 'consultation-cancelled',
+        payload: { consultationId: consultation.id, ...(block ? windowPayload(block) : {}) }, at,
+      });
+      return { ok: true, status: 'cancelled', booking: null };
+    }));
+  }
+
+  // Month badges for the staff calendar: booked appointments per Toronto day, never a patient detail.
+  function staffMonthCalendar({ pharmacyId, month } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const value = String(month ?? '');
+    if (!MONTH.test(value)) return fail('invalid-month');
+    const [year, monthNumber] = value.split('-').map(Number);
+    const start = Date.UTC(year, monthNumber - 1, 1) - 24 * 60 * 60 * 1000;
+    const end = Date.UTC(year, monthNumber, 1) + 24 * 60 * 60 * 1000;
+    return {
+      ok: true,
+      month: value,
+      days: store.listMonthBlockCounts(pharmacy.id, start, end).filter((row) => row.day.startsWith(value)),
+    };
+  }
+
   // ---- pharmacist review attestation ----
   // The role is not inferred from a login: HTTP supplies it from the protected staff-account mapping.
   // An imported Réclamacie login has no clinical role by default, so it cannot attest.
@@ -1407,7 +2093,8 @@ export function createConsultationService({
     if (current) return fail('review-stale');
     const review = {
       id: randomUUID(), consultationId: consultation.id, pharmacyId, reviewer: String(staffUser ?? '').slice(0, 60),
-      role, digest, revision: consultation.revision, createdAt: stamp(),
+      role, digest, digestVersion: CASE_DIGEST_VERSION,
+      revision: consultation.revision, createdAt: stamp(),
     };
     store.addReview(review);
     return { ok: true, review: store.currentReview(consultation.id) };
@@ -1544,7 +2231,9 @@ export function createConsultationService({
     if (!pharmacy) return fail('pharmacy-unavailable');
     const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
     if (!consultation) return fail('consultation-not-found');
-    if (consultation.kind !== 'new-rx') return fail('not-supported');
+    // The QR form is bound to whichever case the staff member created: a counter consultation and a
+    // new-Rx request use the same single-use, form-only phone session.
+    if (!CASE_KINDS.includes(consultation.kind)) return fail('not-supported');
     if (!editable(consultation)) return fail('already-submitted');
     if (!Number.isInteger(ttlMs) || ttlMs < 60_000 || ttlMs > 60 * 60 * 1000) return fail('invalid-expiry');
     const token = secret();
@@ -1707,13 +2396,14 @@ export function createConsultationService({
     if (!pharmacy) return fail('pharmacy-unavailable');
     const current = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
     if (!current) return fail('consultation-not-found');
-    if (current.kind !== 'new-rx') return fail('not-supported');
+    if (!CASE_KINDS.includes(current.kind)) return fail('not-supported');
     if (!editable(current) && !['submitted', 'booked'].includes(current.status)) return fail('already-submitted');
     if (!Number.isInteger(revision) || revision < 0) return fail('invalid-revision');
     if (typeof operationId !== 'string' || !OPERATION.test(operationId)) return fail('invalid-operation');
+    const formVersion = current.formVersion;
     const publicLayer = publicAnswers === undefined
       ? { ok: true, answers: current.publicAnswers }
-      : normalizeAnswersFor(NEW_RX_FORM_VERSION, publicAnswers);
+      : normalizeAnswersFor(formVersion, publicAnswers);
     if (!publicLayer.ok) return fail(publicLayer.code);
     const privateLayer = privateAnswers === undefined
       ? { ok: true, answers: current.privateAnswers }
@@ -1750,7 +2440,11 @@ export function createConsultationService({
         // transaction. An empty draft baseline is stored as empty and is never presented as a patient
         // submission; `original_source` records which evidence is the patient's.
         if (editable(fresh)) store.captureBaselineIfAbsent({ id: fresh.id, at });
-        const summary = buildNewRxSummary(publicLayer.answers, { locale: fresh.locale });
+        const summary = fresh.kind === 'new-rx'
+          ? buildNewRxSummary(publicLayer.answers, { locale: fresh.locale })
+          : buildSummary(publicLayer.answers, {
+            redFlags: fresh.transcriptFlags?.redFlags ?? [], locale: fresh.locale,
+          });
         if (!store.updateAssistedConsultation({
           id: fresh.id, pharmacyId: pharmacy.id, revision, publicAnswers: publicLayer.answers,
           privateAnswers: privateLayer.answers, summary, at,
@@ -1779,6 +2473,101 @@ export function createConsultationService({
     }
   }
 
+
+  // A patient who cannot fill the QR form (counter or phone) still gets a complete, attributable
+  // flow: the authenticated staff member enters the answers with the patient, records that the
+  // patient consented, and submits once. The provenance source says exactly that, the staff member
+  // and time are stored, the pre-entry state is kept as the baseline, and no label ever presents the
+  // entry as the patient's own submission. The pharmacist still reviews and completes afterwards.
+  function staffAssistedSubmit({
+    pharmacyId, staffUser, consultationId, revision, publicAnswers, privateAnswers, operationId,
+    consentDetails,
+  } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const current = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
+    if (!current) return fail('consultation-not-found');
+    if (!CASE_KINDS.includes(current.kind)) return fail('not-supported');
+    if (!Number.isInteger(revision) || revision < 0) return fail('invalid-revision');
+    if (typeof operationId !== 'string' || !OPERATION.test(operationId)) return fail('invalid-operation');
+    const actor = cleanText(staffUser, 60);
+    if (!actor) return fail('invalid-actor');
+    const consentLayer = normalizeConsent(consentDetails, { at: stamp(), channel: current.channel });
+    if (!consentLayer.ok) return fail(consentLayer.code);
+    // The patient's consent to collection and pharmacy-record retention is a statement the staff
+    // member records in person. It is never implied by pressing submit.
+    if (consentLayer.value?.collection !== true || consentLayer.value?.recordRetention !== true) {
+      return fail('consent-required');
+    }
+    const publicLayer = normalizeAnswersFor(current.formVersion, publicAnswers, { requireComplete: true });
+    if (!publicLayer.ok) return fail(publicLayer.code);
+    const privateLayer = normalizePrivateAnswers(privateAnswers, { requireComplete: current.kind !== 'new-rx' });
+    if (!privateLayer.ok) return fail(privateLayer.code);
+    const binding = amendmentBinding({
+      consultationId: current.id, pharmacyId: pharmacy.id, actor, baseRevision: revision,
+      publicAnswers: publicLayer.answers, privateAnswers: privateLayer.answers, comment: null,
+    });
+    const replay = (stored) => ({
+      ok: true, idempotent: true, status: 'submitted', revision: stored.resultingRevision,
+      operationCreatedAt: stored.createdAt,
+    });
+    // A lost acknowledgement may be retried after the case is already submitted: the stored operation
+    // replays to its own revision instead of being refused as a second submission.
+    const stored = store.getAmendment(current.id, operationId);
+    if (stored) return stored.bindingHash === binding ? replay(stored) : fail('operation-conflict');
+    if (!editable(current)) return fail('already-submitted');
+    try {
+      return store.tx(() => {
+        const fresh = store.getConsultationForPharmacy(pharmacy.id, current.id);
+        if (!fresh) return fail('consultation-not-found');
+        if (!editable(fresh)) return fail('already-submitted');
+        const existing = store.getAmendment(fresh.id, operationId);
+        if (existing) {
+          if (existing.bindingHash !== binding) return fail('operation-conflict');
+          return replay(existing);
+        }
+        if (fresh.revision !== revision) return fail('revision-conflict');
+        const at = stamp();
+        const summary = fresh.kind === 'new-rx'
+          ? buildNewRxSummary(publicLayer.answers, { locale: fresh.locale })
+          : buildSummary(publicLayer.answers, {
+            redFlags: fresh.transcriptFlags?.redFlags ?? [], locale: fresh.locale,
+          });
+        if (!store.submitAssistedConsultation({
+          id: fresh.id, pharmacyId: pharmacy.id, revision, publicAnswers: publicLayer.answers,
+          privateAnswers: privateLayer.answers, summary, actor, at,
+        })) return fail('revision-conflict');
+        store.insertAmendment({
+          id: randomUUID(), consultationId: fresh.id, pharmacyId: pharmacy.id, actor,
+          baseRevision: revision, resultingRevision: revision + 1, operationId, bindingHash: binding,
+          publicAnswers: publicLayer.answers, privateAnswers: privateLayer.answers, comment: null,
+          createdAt: at,
+        });
+        store.endInvitationSessions(fresh.id, at);
+        store.revokePendingInvitations(pharmacy.id, fresh.id, at);
+        store.updateConsultationMeta({
+          id: fresh.id, pharmacyId: pharmacy.id, at,
+          consentJson: JSON.stringify({ ...consentLayer.value, channel: fresh.channel }),
+        });
+        store.supersedeReviews(fresh.id, at, 'staff-assisted-submission');
+        store.addNotification({
+          audience: 'staff', pharmacyId: pharmacy.id, consultationId: fresh.id,
+          kind: fresh.kind === 'new-rx' ? 'new-rx-submitted' : 'consultation-submitted',
+          payload: { consultationId: fresh.id, locale: fresh.locale, kind: fresh.kind, assisted: true },
+          createdAt: at,
+        });
+        return { ok: true, status: 'submitted', revision: revision + 1, submittedAt: at, assistedBy: actor };
+      });
+    } catch (error) {
+      if (/UNIQUE/i.test(String(error?.message || ''))) {
+        const stored = store.getAmendment(current.id, operationId);
+        if (stored && stored.bindingHash === binding) return replay(stored);
+        return fail('operation-conflict');
+      }
+      if (error?.busy === true) return fail('busy');
+      throw error;
+    }
+  }
 
   // Completion requires a documented note supplied in the same request. The transition is checked
   // inside the write transaction and a refusal throws, so the inserted note is rolled back and a
@@ -2128,7 +2917,7 @@ export function createConsultationService({
     ensureLegacyFollowUps(pharmacyId);
     const data = store.exportPharmacyScope(pharmacyId);
     const envelope = encryptBackup(backupKey, pharmacyId, {
-      kind: 'pharmacy-data', version: 2, pharmacyId, createdAt, data,
+      kind: 'pharmacy-data', version: 4, pharmacyId, createdAt, data,
     });
     const name = `pre-restore-${createdAt.replace(/[:.]/g, '-')}-${safeName(pharmacyId)}.json`;
     const target = path.join(backupDir, name);
@@ -2146,10 +2935,17 @@ export function createConsultationService({
     const createdAt = stamp();
     ensureLegacyFollowUps(pharmacy.id);
     const payload = {
-      kind: 'pharmacy-data', version: 3, pharmacyId: pharmacy.id, createdAt,
+      kind: 'pharmacy-data', version: 4, pharmacyId: pharmacy.id, createdAt,
       data: store.exportPharmacyScope(pharmacy.id),
     };
-    const envelope = encryptBackup(backupKey, pharmacy.id, payload);
+    // Attachments live in the same scope, so a tenant with many large documents can exceed the
+    // envelope bound. That is reported as a bounded refusal, never an unhandled error.
+    let envelope;
+    try {
+      envelope = encryptBackup(backupKey, pharmacy.id, payload);
+    } catch {
+      return fail('backup-too-large');
+    }
     return {
       ok: true, filename: `consultations-${safeName(pharmacy.id)}-${createdAt.replace(/[:.]/g, '-')}.json`,
       envelope,
@@ -2166,8 +2962,9 @@ export function createConsultationService({
       payload = decryptBackup(backupKey, pharmacy.id, envelope);
     } catch { return fail('backup-invalid'); }
     // Version 1 envelopes predate laboratories, reviews and follow-up children; version 3 adds the
-    // pharmacy-local staff authentication block. A future version is refused rather than guessed.
-    if (payload.kind !== 'pharmacy-data' || ![1, 2, 3].includes(payload.version) || payload.pharmacyId !== pharmacy.id) {
+    // pharmacy-local staff authentication block; version 4 adds vitals, documents, the channel and the
+    // consent/clinical payloads. A future version is refused rather than guessed.
+    if (payload.kind !== 'pharmacy-data' || ![1, 2, 3, 4].includes(payload.version) || payload.pharmacyId !== pharmacy.id) {
       return fail('backup-invalid');
     }
     let data;
@@ -2175,7 +2972,16 @@ export function createConsultationService({
       data = validateBackupRows(payload.data, pharmacy.id);
     } catch { return fail('backup-invalid'); }
     // Provenance/trust verification happens before preview or any mutation.
-    if (!verifyRestoredProvenance(data, pharmacy.id)) return fail('backup-invalid');
+    const verified = verifyRestoredProvenance(data, pharmacy.id);
+    if (!verified.ok) return fail('backup-invalid');
+    // Demoted legacy attestations are written as history in the same restore, never as current proof.
+    if (verified.demote.length) {
+      const demotedAt = new Date().toISOString();
+      for (const review of verified.demote) {
+        review.superseded_at = demotedAt;
+        review.superseded_reason = 'legacy-digest-version';
+      }
+    }
     const createdAt = typeof payload.createdAt === 'string' ? payload.createdAt : null;
     // A preview decrypts, authenticates and validates the payload but writes nothing; the UI shows
     // these counts before the destructive confirmation.
@@ -2185,7 +2991,7 @@ export function createConsultationService({
           consultations: data.consultations.length, messages: data.messages.length,
           notes: data.notes.length, notifications: data.notifications.length, blocks: data.blocks.length,
           labs: data.labs.length, reviews: data.reviews.length, followUps: data.followUps.length,
-          amendments: data.amendments.length,
+          amendments: data.amendments.length, vitals: data.vitals.length, documents: data.documents.length,
         }, createdAt, version: payload.version,
       };
     }
@@ -2206,7 +3012,10 @@ export function createConsultationService({
     listPharmacies, createConsultation, listConsultations, getConsultation, saveConsultation,
     submitConsultation, startInterview, assistantTurn, assistantStatus: assistantStatusView,
     staffQueue, staffCase, staffAddNote, staffAssist, staffComplete, notificationCount, markNotificationsRead,
-    staffCreateCase, staffAddLab, staffRemoveLab, staffAttestReview,
+    staffCreateCase, staffAddLab, staffRemoveLab, staffAttestReview, staffAssistedSubmit,
+    staffAddVital, staffRemoveVital, staffAddDocument, staffGetDocument, staffRemoveDocument,
+    staffUpdateClinicalMeta, staffPatientList, staffPatientDossier, staffAssociatePatient, staffPreview, staffSetStatus,
+    staffMonthCalendar,
     staffCreateFollowUp, staffUpdateFollowUp, staffCompleteFollowUp, staffCancelFollowUp,
     staffBookFollowUp, staffBookConsultation,
     staffCreateInvitation, staffRevokeInvitation, redeemInvitation, invitationCase,

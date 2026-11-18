@@ -6,8 +6,8 @@ import { MAX_PAYLOAD_BYTES, openRequest } from '../clinical/shared/envelope.mjs'
 import { bearerFor, publishConnectorKey } from './enrollment.mjs';
 
 export const PUBLIC_OPERATIONS = Object.freeze([
-  'intake.verifyKey', 'intake.create', 'intake.load', 'intake.save', 'intake.submit', 'tracking.status',
-  'invite.redeem', 'invite.case', 'invite.save', 'invite.submit',
+  'intake.verifyKey', 'intake.create', 'intake.load', 'intake.save', 'intake.submit', 'intake.slots',
+  'tracking.status', 'invite.redeem', 'invite.case', 'invite.save', 'invite.submit',
 ]);
 // Staff authentication and staff operations are served by the pharmacy-local application, never
 // through this transport: a relay operation can only be accountless intake/tracking or a QR invite.

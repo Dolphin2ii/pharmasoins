@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>AI PharmAgent — Demander une consultation</title>
-  <link rel="stylesheet" href="/intake.css?v=20261117-ux-2">
+  <link rel="stylesheet" href="/intake.css?v=20261118-ux-4">
 </head>
 <body>
   <a class="skip" href="#main">Aller au contenu</a>
@@ -88,6 +88,13 @@
           <h2 id="stage-review-title" tabindex="-1" data-i18n="review">Vérifier et envoyer</h2>
           <p id="review-recipient" class="pharmacy"></p>
           <dl class="review" id="review-summary"></dl>
+          <div class="slot-picker" id="slot-picker" hidden>
+            <h3 id="slot-title" data-i18n="slotTitle">Choisir une plage de consultation</h3>
+            <p class="note" id="slot-note" data-i18n="slotNote"></p>
+            <label class="consent"><input type="radio" name="slot" id="slot-waitlist" value="" checked> <span data-i18n="slotWaitlist">Dès que possible (liste d’attente)</span></label>
+            <div id="slot-options" class="slot-options"></div>
+            <p class="note" id="slot-status" role="status" aria-live="polite"></p>
+          </div>
           <label class="consent"><input type="checkbox" id="consent"> <span data-i18n="consent"></span></label>
         </section>
         <p class="error" id="form-error" role="alert" hidden></p>
@@ -119,6 +126,7 @@
     <section id="view-receipt" aria-labelledby="receipt-title" hidden>
       <h1 id="receipt-title" tabindex="-1" data-i18n="submitted">Demande envoyée</h1>
       <p data-i18n="submittedNote"></p>
+      <p id="receipt-booking" class="callback" role="status" aria-live="polite" hidden></p>
       <div id="tracking-box" class="note" hidden>
         <p data-i18n="keepPrivate"></p>
         <p><a id="tracking-link" href="#"></a></p>
@@ -135,6 +143,7 @@
       <p id="tracking-status" class="status"></p>
       <ol class="timeline" id="tracking-timeline"></ol>
       <p id="tracking-callback" class="callback" hidden></p>
+      <p id="tracking-waiting" class="note" hidden></p>
       <p id="tracking-pharmacy" class="pharmacy"></p>
       <div id="tracking-actions" class="actions" hidden>
         <button id="ics" type="button" data-i18n="addCalendar"></button>
@@ -151,6 +160,6 @@
       <p class="safety" id="tracking-safety"></p>
     </section>
   </main>
-  <script type="module" src="/intake.js?v=20261117-ux-2"></script>
+  <script type="module" src="/intake.js?v=20261118-ux-4"></script>
 </body>
 </html>

@@ -1259,3 +1259,167 @@ test('a committed operation with a lost receipt is reconciled after expiry, neve
     fixture.close();
   }
 });
+
+test('two independent processes submitting the same open window: one booking, one honest waiting-list fallback', async () => {
+  const { spawn } = await import('node:child_process');
+  const fixture = makeFileFixture();
+  try {
+    const blockId = 'block-race-0001';
+    const startsAt = new Date('2026-11-16T17:00:00Z').getTime();
+    fixture.store.insertBlock({
+      id: blockId, pharmacyId: PHARMACY.id, startsAt,
+      createdBy: 'staff', createdAt: new Date(startsAt - 3_600_000).toISOString(),
+      updatedAt: new Date(startsAt - 3_600_000).toISOString(),
+    });
+    // Two different patients, each with its own live capability and saved revision.
+    const first = fixture.create();
+    const firstSaved = fixture.save(fixture.build(), first.capability, 0);
+    const second = fixture.create();
+    const secondSaved = fixture.save(fixture.build(), second.capability, 0);
+
+    const storeHref = new URL('../clinical/consultation/store.mjs', import.meta.url).href;
+    const intakeHref = new URL('../connector/intake-store.mjs', import.meta.url).href;
+    const serviceHref = new URL('../connector/intake-service.mjs', import.meta.url).href;
+    const script = `
+      import { ConsultationStore } from ${JSON.stringify(storeHref)};
+      import { IntakeStore } from ${JSON.stringify(intakeHref)};
+      import { createIntakeService } from ${JSON.stringify(serviceHref)};
+      const [clinicalFile, intakeFile, capability, revision, submissionId, blockId, target, tag] = process.argv.slice(1);
+      const store = new ConsultationStore(clinicalFile);
+      const intakeStore = new IntakeStore(intakeFile);
+      const service = createIntakeService({
+        intakeStore, store,
+        pharmacy: ${JSON.stringify(PHARMACY)},
+        now: () => new Date('2026-11-16T14:00:00Z'),
+        settings: { trackingTtlMs: 604800000, keyId: ${JSON.stringify(KEY_ID)} },
+      });
+      while (Date.now() < Number(target)) { /* start both processes together */ }
+      const result = service.submit({
+        capability, revision: Number(revision),
+        publicAnswers: ${JSON.stringify(PUBLIC)}, privateAnswers: ${JSON.stringify(PRIVATE)},
+        submissionId, preferredBlockId: blockId, consent: true,
+      });
+      store.close();
+      intakeStore.close();
+      console.log(JSON.stringify({ tag, ok: result.ok, code: result.code ?? null, booking: result.booking ?? null }));
+    `;
+    const target = Date.now() + 2500;
+    const run = (capability, revision, submissionId, tag) => new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [
+        '--input-type=module', '-e', script, fixture.clinicalFile, fixture.intakeFile,
+        capability, String(revision), submissionId, blockId, String(target), tag,
+      ]);
+      let out = '';
+      let err = '';
+      child.stdout.on('data', (chunk) => { out += chunk; });
+      child.stderr.on('data', (chunk) => { err += chunk; });
+      child.on('error', reject);
+      child.on('close', (code) => {
+        if (code !== 0) reject(new Error(`child exited ${code}: ${err}`));
+        else resolve(JSON.parse(out.trim()));
+      });
+    });
+    const forms = [
+      { tag: 'first', capability: first.capability, revision: firstSaved.revision, submissionId: 'sub_race_window_0001' },
+      { tag: 'second', capability: second.capability, revision: secondSaved.revision, submissionId: 'sub_race_window_0002' },
+    ];
+    const outcomes = await Promise.all(forms.map((form) => run(
+      form.capability, form.revision, form.submissionId, form.tag,
+    )));
+    assert.equal(outcomes.every((outcome) => outcome.ok), true, JSON.stringify(outcomes));
+    const booked = outcomes.filter((outcome) => outcome.booking?.booked === true);
+    const waiting = outcomes.filter((outcome) => outcome.booking?.booked === false);
+    assert.equal(booked.length, 1, JSON.stringify(outcomes));
+    assert.equal(waiting.length, 1, JSON.stringify(outcomes));
+    // The loser is told the truth: its request is recorded, the window was taken, and it is on the
+    // waiting list. It is never shown a confirmed time it does not have.
+    assert.equal(waiting[0].booking.conflict, true);
+    assert.equal(waiting[0].booking.startsAt, null);
+
+    const bookedRows = fixture.store.db.prepare("SELECT id FROM calendar_blocks WHERE state = 'booked'").all();
+    assert.equal(bookedRows.length, 1, 'exactly one booking for one window');
+    assert.equal(bookedRows[0].id, blockId);
+    const statuses = fixture.store.db.prepare('SELECT status, COUNT(*) AS n FROM consultations GROUP BY status').all();
+    assert.equal(statuses.find((row) => row.status === 'booked')?.n, 1);
+    assert.equal(statuses.find((row) => row.status === 'submitted')?.n, 1);
+
+    // A replay of the losing request returns the same real outcome (still on the waiting list), never a
+    // second booking and never a fabricated confirmation.
+    const replayConnections = fixture.open();
+    const replayFixture = fixture.buildOn(replayConnections);
+    // Whichever process lost the race is the one whose replay must stay honest.
+    const loser = forms.find((form) => outcomes.find((outcome) => outcome.tag === form.tag)?.booking?.conflict === true);
+    assert.ok(loser, JSON.stringify(outcomes));
+    try {
+      const replay = replayFixture.submit({
+        capability: loser.capability, revision: loser.revision, publicAnswers: PUBLIC,
+        privateAnswers: PRIVATE, submissionId: loser.submissionId, preferredBlockId: blockId, consent: true,
+      });
+      assert.equal(replay.ok, true, JSON.stringify(replay));
+      assert.equal(replay.idempotent, true);
+      assert.equal(replay.booking.booked, false);
+      assert.equal(replay.booking.conflict, true);
+      assert.equal(fixture.store.db.prepare("SELECT COUNT(*) AS n FROM calendar_blocks WHERE state = 'booked'").get().n, 1);
+    } finally {
+      replayConnections.intakeStore.close();
+      replayConnections.store.close();
+    }
+  } finally {
+    fixture.close();
+  }
+});
+
+test('the chosen window and the claimed consents are bound to the submission identity', () => {
+  const fixture = makeFixture();
+  try {
+    const startsAt = new Date('2026-11-16T18:00:00Z').getTime();
+    for (const id of ['block-bind-0001', 'block-bind-0002']) {
+      fixture.store.insertBlock({
+        id, pharmacyId: PHARMACY.id, startsAt: startsAt + (id.endsWith('2') ? 1_800_000 : 0),
+        createdBy: 'staff', createdAt: new Date(startsAt - 3_600_000).toISOString(),
+        updatedAt: new Date(startsAt - 3_600_000).toISOString(),
+      });
+    }
+    const intake = created(fixture);
+    const saved = save(fixture, intake.capability, 0);
+    const submissionId = 'sub_bind_window_0001';
+    const accepted = fixture.service.submit({
+      capability: intake.capability, revision: saved.revision, publicAnswers: PUBLIC, privateAnswers: PRIVATE,
+      submissionId, preferredBlockId: 'block-bind-0001', consent: true,
+      consentDetails: { collection: true, recordRetention: true, deidentifiedAiHelp: false },
+    });
+    assert.equal(accepted.ok, true, JSON.stringify(accepted));
+    assert.equal(accepted.booking.booked, true);
+
+    // Same id, different window: refused as a changed operation, not silently rebooked or confirmed.
+    const changedSlot = fixture.service.submit({
+      capability: intake.capability, revision: saved.revision, publicAnswers: PUBLIC, privateAnswers: PRIVATE,
+      submissionId, preferredBlockId: 'block-bind-0002', consent: true,
+      consentDetails: { collection: true, recordRetention: true, deidentifiedAiHelp: false },
+    });
+    assert.equal(changedSlot.code, 'submission-conflict');
+
+    // Consent is stored once at commit; a replay without the optional consentDetails (an older client)
+    // still reconciles to its own operation instead of becoming a conflict.
+    const legacyReplay = fixture.service.submit({
+      capability: intake.capability, revision: saved.revision, publicAnswers: PUBLIC, privateAnswers: PRIVATE,
+      submissionId, preferredBlockId: 'block-bind-0001', consent: true,
+    });
+    assert.equal(legacyReplay.ok, true, JSON.stringify(legacyReplay));
+    assert.equal(legacyReplay.idempotent, true);
+
+    // The exact replay (same window, same statements) is idempotent and returns the same booking.
+    const replay = fixture.service.submit({
+      capability: intake.capability, revision: saved.revision, publicAnswers: PUBLIC, privateAnswers: PRIVATE,
+      submissionId, preferredBlockId: 'block-bind-0001', consent: true,
+      consentDetails: { collection: true, recordRetention: true, deidentifiedAiHelp: false },
+    });
+    assert.equal(replay.ok, true, JSON.stringify(replay));
+    assert.equal(replay.idempotent, true);
+    assert.equal(replay.booking.booked, true);
+    assert.equal(replay.booking.startsAt, startsAt);
+  } finally {
+    fixture.store.close();
+    fixture.intakeStore.close();
+  }
+});
