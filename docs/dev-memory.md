@@ -8,8 +8,9 @@ Last updated: 2026-11-18 (care-workflow/capability wave: pharmacist-only clinica
   toggle, prior-file server rule, schema v11 care facts, account lifecycle, pagination,
   `lastError` hygiene) and follow-up `e942832` (the connector service and the local staff CLI
   now open the encrypted clinical store with the configured `dbEncryptionKey`). Both pushed
-  normally to `brxtrac/aipharmagent-cg` `main` (`167bb51..b70129a..e942832`). GitHub is the
-  implementation record; this file is the handoff.
+  normally to `brxtrac/aipharmagent-cg` `main` (`167bb51..b70129a..e942832`), plus the site-only
+  follow-up `5c4561a` (the public intake now states the `pharmacy-not-accepting` refusal instead
+  of a generic connection error). GitHub is the implementation record; this file is the handoff.
 - **Verification on this tree.** `npm test` **1004/1004**, `npm run check` exit 0,
   `git diff --check` clean. Chromium harnesses on the same bytes:
   `test/consultation-browser.mjs` **408/0**, `test/relay-intake-browser.mjs` **142/0**,
@@ -70,7 +71,7 @@ Last updated: 2026-11-18 (care-workflow/capability wave: pharmacist-only clinica
 - **Deployment actually performed.** Only `aipharmagent-relay` and
   `aipharmagent-demo-connector` were stopped and restarted; `aipharmagent-collecte`,
   `aipharmagent-mcp`, `tracabot` and Réclamacie were not touched. The exact commits
-  (`b70129a` + `e942832`) were copied with `rsync -a --delete` into
+  (`b70129a`, `e942832` and the site-only `5c4561a`) were copied with `rsync -a --delete` into
   `/opt/aipharmagent-relay/{site,clinical,relay}`, `/opt/aipharmagent-demo-connector/{clinical,connector}`
   and `/root/npm/data/aipharmagent.com` (site, no `nginx-mcp.conf`); `diff -rq` is clean for
   every pair. `/etc/aipharmagent-demo-connector/db.key` was provisioned (32 random bytes,
