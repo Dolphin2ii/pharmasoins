@@ -6,6 +6,7 @@ import { HermesGateRefusal, ingestThroughGate } from './hermes-ingest.mjs';
 import { convertPolicy } from './hermes-convert.mjs';
 import { budgetPath, releaseDocument, reserveDocument } from './hermes-budget.mjs';
 import { acquireOwnerLock, releaseOwnerLock } from './owner-lock.mjs';
+import { DOCUMENT_HEADERS, USER_AGENT } from './official-http.mjs';
 import fs from "node:fs/promises";
 import { constants } from "node:fs";
 import path from "node:path";
@@ -145,19 +146,15 @@ export function discover(html, source) {
   return [...links];
 }
 
-// Identify the collector honestly. Some Québec government hosts (notably LégisQuébec)
-// return 403 to Node's default `node` User-Agent while serving the same public document
-// to a request that identifies its client. This is not a browser spoof and not a
-// restriction bypass: if a host still refuses, the refusal is reported and retried.
-export const USER_AGENT = process.env.AIPHARM_USER_AGENT
-  || 'AI-PharmAgent/0.1 (+https://aipharmagent.com; open-source Québec pharmacy evidence collector)';
+// Identify the collector honestly through the shared acquisition identity (see official-http.mjs).
+export { USER_AGENT };
 
 export async function fetchBounded(raw, fetcher = fetch) {
   const url = officialUrl(raw);
   const response = await fetcher(url, {
     redirect: "error",
     signal: AbortSignal.timeout(20000),
-    headers: { "User-Agent": USER_AGENT, "Accept-Language": "fr-CA,fr;q=0.9,en;q=0.8" },
+    headers: DOCUMENT_HEADERS,
   });
   if (!response.ok || response.redirected) {
     // A server-provided retry hint is evidence for the caller's backoff; it is not a retry by itself.

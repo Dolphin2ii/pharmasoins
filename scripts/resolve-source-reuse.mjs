@@ -10,6 +10,7 @@ import { verifySourceReceipt } from './source-integrity.mjs';
 import { INTAKE_PHI, phiScan } from './curate.mjs';
 import { htmlText } from './html-text.mjs';
 import { PRIVACY_EXCEPTION_LABEL, PRIVACY_EXCEPTION_REASON, PRIVACY_MATCHER } from './privacy-exceptions.mjs';
+import { DOCUMENT_HEADERS } from './official-http.mjs';
 const hash = value => createHash('sha256').update(value).digest('hex');
 // HTML originals use the same deterministic rendering as intake and the collector, named by this
 // version so a renderer change fails closed instead of silently re-quoting a stored original.
@@ -380,7 +381,7 @@ export async function derivePrivacyScreeningEvidence({ dir }) {
 }
 async function acquire(url) {
   let response;
-  try { response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(30000) }); }
+  try { response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(30000), headers: DOCUMENT_HEADERS }); }
   catch (error) {
     if (isNetworkAcquisitionError(error)) throw new ReuseAcquisitionError();
     throw error;

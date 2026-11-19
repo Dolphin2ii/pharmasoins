@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { GRAPH_ID, chunk, dkgRequest, ensureGraph, slug, triplesForEntity } from "./dkg.mjs";
 import { INTAKE_PHI } from "./curate.mjs";
 import { verifySourceReceipt } from "./source-integrity.mjs";
+import { DOCUMENT_HEADERS } from "./official-http.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const MAX_BYTES = 8 * 1024 * 1024;
@@ -182,7 +183,7 @@ export async function readSource({ file, url, text, source }) {
   if (url) {
     const address = new URL(url);
     if (address.protocol !== "https:" || address.username || address.password || (address.port && address.port !== "443") || !ALLOWED_HOSTS.has(address.hostname)) throw new Error("URL is not an allowed public pharmacy source");
-    const response = await fetch(address, { redirect: "error", signal: AbortSignal.timeout(20000) });
+    const response = await fetch(address, { redirect: "error", signal: AbortSignal.timeout(20000), headers: DOCUMENT_HEADERS });
     if (!response.ok) { await response.body?.cancel(); throw new Error(`Fetch ${response.status}`); }
     if (Number(response.headers.get("content-length")) > MAX_BYTES) { await response.body?.cancel(); throw new Error("Source exceeds 8 MB"); }
     const type = response.headers.get("content-type") || "";

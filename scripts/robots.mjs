@@ -2,11 +2,14 @@
 // Anything uncertain refuses (network error, 5xx, 401/403, oversized or unusable rules), while a
 // genuine 404/410 means "no rules for this host". The group for our own acquisition identity is
 // consulted before the wildcard group, so a host that disallows AI-PharmAgent cannot be read.
-import { USER_AGENT } from './collect.mjs';
+import { USER_AGENT } from './official-http.mjs';
 
 const MAX_ROBOTS = 256 * 1024;
-// The robots product token of the User-Agent we actually send (e.g. `AI-PharmAgent`).
-export const ROBOTS_AGENT = (/^[\w.-]+/.exec(USER_AGENT)?.[0] || 'ai-pharmagent').toLowerCase();
+// The robots product token of the User-Agent we actually send (e.g. `AI-PharmAgent`), which sits
+// inside the default `Mozilla/5.0 (compatible; …)` form; a custom AIPHARM_USER_AGENT still uses its
+// leading product token.
+const productToken = /AI-PharmAgent\//i.test(USER_AGENT) ? 'AI-PharmAgent' : (/^[\w.-]+/.exec(USER_AGENT)?.[0] || 'ai-pharmagent');
+export const ROBOTS_AGENT = productToken.toLowerCase();
 
 // Returns null when a non-empty body carries no recognisable robots directive: an HTML-ish or plain
 // error page is not a permission to fetch.
@@ -62,7 +65,7 @@ export async function robotsPermits(url, { fetchImpl = fetch, timeoutMs = 10000 
   if (address.protocol !== 'https:' || address.username || address.password || address.port) return false;
   const robots = new URL('/robots.txt', address.origin);
   let response;
-  try { response = await fetchImpl(robots, { redirect: 'error', signal: AbortSignal.timeout(timeoutMs) }); }
+  try { response = await fetchImpl(robots, { redirect: 'error', signal: AbortSignal.timeout(timeoutMs), headers: { 'User-Agent': USER_AGENT, Accept: 'text/plain,*/*;q=0.8' } }); }
   catch { return false; }
   const drop = async () => { try { await response.body?.cancel?.(); } catch { /* already closed */ } };
   if (response.status === 404 || response.status === 410) { await drop(); return true; }

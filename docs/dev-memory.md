@@ -1,6 +1,78 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-19 (independent review rejection of the source-discovery fixes and its repair: the privacy screen was restored after the line-scoped patient-name regression, deadline classification/loop stops/reservation replay were fixed; plus Cloudflare public-plane relay target; see the first three sections). Previous: 2026-11-18 C1 independent-review corrections: final eight-locale QR banners, no built-in live AI transport and marked injected transport only, environment resolution at direct constructors, strict round-up geolocation; plus the schedule/dashboard layout fixes. C1 is still not independently accepted and nothing was deployed. Previous: C1 safety slice; PharmaSoins rebrand, Cloudflare Pages static build, event-driven relay long polls, and the first IONOS relay deployment.
+Last updated: 2026-11-19 (LégisQuébec 403 root-caused as an acquisition-identity defect and fixed with one shared ASCII identity; live private ingestion of the Pharmacy Act; RAMQ confirmed as a Cloudflare Managed Challenge that is not bypassed; see the first section). Previous: 2026-11-19 (independent review rejection of the source-discovery fixes and its repair: the privacy screen was restored after the line-scoped patient-name regression, deadline classification/loop stops/reservation replay were fixed; plus Cloudflare public-plane relay target). Previous: 2026-11-18 C1 independent-review corrections: final eight-locale QR banners, no built-in live AI transport and marked injected transport only, environment resolution at direct constructors, strict round-up geolocation; plus the schedule/dashboard layout fixes. C1 is still not independently accepted and nothing was deployed. Previous: C1 safety slice; PharmaSoins rebrand, Cloudflare Pages static build, event-driven relay long polls, and the first IONOS relay deployment.
+
+## LégisQuébec acquisition fixed, RAMQ confirmed blocked — 2026-11-19 (committed and pushed; not independently reviewed)
+
+The 403s on two legitimate official hosts were not the same problem, and only one of them is a
+collector defect.
+
+- **LégisQuébec: a transport-identification defect, not a block.** Reproduced read-only against
+  `www.legisquebec.gouv.qc.ca`: Node `fetch` with the old bare token
+  `AI-PharmAgent/0.1 (+https://aipharmagent.com; open-source Québec pharmacy evidence collector)`
+  got **403** for `/robots.txt` and all five configured document routes. Adding `Mozilla/5.0
+  (compatible; …)` **and** `Accept` fixed it only because that string was also ASCII: the exact string
+  proposed in the handoff (`… open-source Québec pharmacy evidence collector`) still returns **403**,
+  and a minimal probe shows why. Undici writes header values as latin1, so the `é` becomes byte
+  `0xE9` and the CloudFront edge refuses the request. Two independent causes, both confirmed by
+  A/B probes: (a) a bare product token is refused, a `Mozilla/5.0 (compatible; AI-PharmAgent/0.1;
+  +https://aipharmagent.com; open-source Quebec pharmacy evidence collector)` client is served; (b)
+  any non-ASCII byte in the header is refused even inside that compatible form. `Accept` alone changes
+  nothing; it is now sent because it is correct, not because it unblocked the host.
+- **One shared identity.** New `scripts/official-http.mjs` holds the ASCII `USER_AGENT` and the
+  document `Accept`/`Accept-Language` headers. `scripts/collect.mjs` (`fetchBounded`),
+  `scripts/intake.mjs` (URL read), `scripts/resolve-source-reuse.mjs` (original re-acquisition) and
+  `scripts/robots.mjs` (robots request, plus `Accept: text/plain,*/*;q=0.8`) all send it, so a
+  document fetched once is not refused later by the reuse resolver. `ROBOTS_AGENT` still resolves to
+  `ai-pharmagent` from inside the compatible form (a custom `AIPHARM_USER_AGENT` keeps its leading
+  product token), so a host that disallows `AI-PharmAgent` still wins over the wildcard group. No
+  browser spoof, no cookie, no challenge solving, no access-control bypass.
+- **RAMQ: a real access control, kept blocked.** Every tested `www.ramq.gouv.qc.ca` URL —
+  `robots.txt`, the pharmacist manual page, `/fr/professionnels/actualites`, the infolettres seed,
+  `/sitemap.xml` and the site root — returns **403** with `server: cloudflare` and
+  `cf-mitigated: challenge` (Cloudflare Managed Challenge, `cType: managed`) to Node `fetch`, curl,
+  web fetch and headless Chromium. `https://ramq.gouv.qc.ca/robots.txt` only 302s to the challenged
+  `www` host. No non-challenged official RAMQ feed was found: the données Québec CKAN search returns
+  **0** datasets for `RAMQ`, `assurance medicaments` and `medicaments`. Under the non-negotiable rule
+  not to bypass access controls, nothing was attempted against the challenge. The two RAMQ indexes
+  keep reporting `source-http-403` honestly with backoff; the owner path is a human-saved copy
+  submitted through the local `/writer` intake as a file (that route uploads a local file and never
+  fetches RAMQ), naming the official URL as source.
+- **Other allowlisted hosts re-verified with the new identity (HTTP 200):** INESSS guide/algorithms/
+  publications indexes, OPQ documentation and continuing-education seeds, the MSSS PIQ seed,
+  `publications.msss.gouv.qc.ca/msss/document-000105`, and `legisquebec.gouv.qc.ca/robots.txt`
+  (`User-agent: *`, only `showVersion`/`showPdf`/`resource`/`search*` disallowed).
+- **Live bounded run (one document, real gate, private WM only).** Reconciled before running: no
+  collector lock, latest scheduled cycle `2026-11-19T05:16:32Z`, next job due
+  `2026-11-19T11:00:00Z`, all five `legis-*` failures already past their `until`. Ran the real
+  `collect()` with a catalog restricted to the five LégisQuébec direct sources, `limit: 1`, a freshly
+  begun cycle budget (`AIPHARM_HERMES_MAX_PER_RUN=1`, `AIPHARM_HERMES_CONVERT=hermes`, `.env`
+  sourced as the wrapper does). Result: `lc/P-10` fetched **200**, converted through the Hermes
+  `dkg-edge` runtime and staged privately — receipt slug
+  `official-0678b-9431efaf26e62e5838f0972ce42ebbf1f8c4b6fe5383072dd0f399dba3543400`,
+  `layer: working-memory`, `shared:false`, 40 432 chars, 52 triples, state hash
+  `5107151090b8ac5e…`, and its `source-http-403` failure entry cleared. WM record
+  `hermes-unvalidated-2188a9b84913298d` subject `urn:aipharmagent:hermes:70fd3a63dcc91505` carries
+  `text/markdown`, pageCount 1, `promptVersion`, `sourceSha256 70fd3a63…` (matching the receipt) and
+  **8 exact French excerpts** (consolidation date «À jour au 15 octobre 2026», scope of pharmacy
+  practice, substitution and withdrawal rules, prescribing conflict of interest). Its SWM quads route
+  returns **404** — nothing was shared, promoted or published, and no VM/chain call was made. The run
+  reported `status: degraded` only because the four remaining LégisQuébec documents were deferred by
+  the one-document budget; their failures stay unresolved on purpose, not cleared.
+- **Verification.** Targeted `test/collect.test.mjs` **28/28** and `test/hermes-bundles.test.mjs`
+  **45/45**, including new offline assertions that `fetchBounded` sends the compatible ASCII identity
+  plus `Accept`, that `robotsPermits` sends `User-Agent` + `Accept: text/plain,*/*;q=0.8`, and that
+  `ROBOTS_AGENT` is still `ai-pharmagent`. Full `npm test` under `unshare -n` (loopback up) on this
+  tree: **1075/1075**. `npm run check` exit 0 (includes `build:pages`, 45 entries), `git diff --check`
+  clean. The concurrent C2 commit already on `main` (`8ccc924`) and the C3/C4 work still in the
+  working tree were left unstaged and unmodified.
+- **Size/PHI guards untouched.** `lc/C-26` (~645 KB of text, above the 256 KiB `MAX_SEGMENT_BYTES`)
+  still reports `document-too-large-for-model`, and `rc/P-10, r. 7` may still be refused as
+  `privacy-blocked`; no size, privacy or rights gate was relaxed to make LégisQuébec pass.
+- **Not done.** No publication, no SWM share, no VM/chain write, no quarantine change, no RAMQ
+  bypass, no new domain, no timer/unit/gateway restart. The four remaining LégisQuébec documents were
+  not ingested in this run, so their availability is proven by probe (HTTP 200) and not by a staged
+  receipt; clinical/legal interpretation of the new WM material still needs a human review.
 
 ## Independent review rejection and repair — 2026-11-19 (committed and pushed; not independently re-reviewed)
 

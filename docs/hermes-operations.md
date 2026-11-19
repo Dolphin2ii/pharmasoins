@@ -19,7 +19,7 @@ was assessed and blocked; see §7). §7 of
 | Piece | Path |
 |---|---|
 | Foundation orchestration (versioned) | `scripts/foundation-cycle.mjs` |
-| Pharmacy job wrapper (installed, inert while paused) | `deploy/hermes/aipharmagent_cycle.sh` → `/root/.hermes/profiles/dkg-edge/scripts/aipharmagent_cycle.sh` |
+| Pharmacy job wrapper (installed and active) | `deploy/hermes/aipharmagent_cycle.sh` → `/root/.hermes/profiles/dkg-edge/scripts/aipharmagent_cycle.sh` |
 | Ingestion boundary (all callers) | `scripts/hermes-ingest.mjs` → `ingestThroughGate` |
 | Runtime conversion + guard | `scripts/hermes-convert.mjs`, `scripts/hermes-guard.mjs` |
 | Bundle path (paused job, unchanged) | `scripts/hermes-run.mjs`, `scripts/hermes-bundles.mjs`, `scripts/hermes-collect.mjs` |
@@ -146,7 +146,7 @@ by `scripts/reclamacie-sources.mjs`.
 | INESSS PDF guides/reports, OPQ PDF documentation, OPQ PL 67 guide PDF | yes | supported (exact reuse grants exist per original) |
 | Éditeur officiel PL 67 statute/gazette PDFs | yes (private) | bundled, never promoted: no recognized grant |
 | INESSS publication HTML pages, OPQ statement/landing HTML pages | only with the exact existing grant in the page | HTML path implemented; unverified today |
-| MSSS PIQ chapter/record HTML, RAMQ HTML pages, LégisQuébec consolidated HTML | bundled as HTML only where fetched | never promoted: no recognized grant for MSSS/RAMQ/Éditeur officiel; RAMQ/Légis also 403 from this environment |
+| MSSS PIQ chapter/record HTML, RAMQ HTML pages, LégisQuébec consolidated HTML | bundled as HTML only where fetched | never promoted: no recognized grant for MSSS/RAMQ/Éditeur officiel; RAMQ still 403 here (Cloudflare Managed Challenge), LégisQuébec 200 since the shared acquisition identity was fixed on 2026-11-19 |
 | Catalogue, challenge, login, error, empty or JavaScript-only shells | no | `catalogue-page` / `challenge-page` / `empty-document`, no bundle |
 | Réclamacie toolbox PDFs | no | rights unknown, own dedicated script |
 | RUSHGQ (`sqgeriatrie.org` / `rushgq.org`), INSPQ, APES, Santé Canada, PubMed | no | no canonical configuration; needs an explicit owner decision before any host is added |
@@ -157,6 +157,16 @@ allowlist, one robots decision per URL (fail-closed), redirects refused entirely
 "error"`), URL allowlist re-checked by the shared `officialUrl` (no credentials, no non-443 port, no
 query). Retries are cross-run: per-URL failure `{count, until, category, hard}`, 1 h doubling to a
 7-day cap, a finite `Retry-After` honoured up to 7 days, counters saturating at 100.
+
+**Acquisition identity** — every request to an allowlisted host sends one shared identity
+(`scripts/official-http.mjs`): `Mozilla/5.0 (compatible; AI-PharmAgent/0.1; +https://aipharmagent.com;
+open-source Quebec pharmacy evidence collector)`, an explicit `Accept`, and `Accept-Language:
+fr-CA,fr`. LégisQuébec's CloudFront edge answers `403` to a bare product token but serves the same
+public document to this compatible form, and it refuses any non-ASCII byte in the header (undici writes
+header values as latin1, so `é` in `Québec` was enough to be blocked). The robots request sends the same
+`User-Agent` plus `Accept: text/plain,*/*;q=0.8`, and its group matching still uses the product token
+`ai-pharmagent`. This is identification, not a browser spoof or an access-control bypass: a host that
+still refuses (RAMQ's Cloudflare Managed Challenge) is reported and backed off.
 
 **Passages** — documents are classified by pathname: `.pdf` uses `pdftotext -q -enc UTF-8` (the same
 default rendering intake stores); everything else is fetched only if served as `text/html` or
@@ -287,7 +297,7 @@ different passages is excluded as `proposal-conflict` rather than merged.
 Published assets keep the established label `automatically curated; not human verified`;
 automated checks are never human or clinical verification. No VM/chain call is made.
 
-## 6. Scheduler contract, run budget and deployment state (ACTIVE, first tick pending)
+## 6. Scheduler contract, run budget and deployment state (ACTIVE, ticks observed)
 
 ### Scheduler kill behaviour (actual installed source, read-only)
 

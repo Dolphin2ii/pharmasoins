@@ -81,6 +81,11 @@ test('INESSS index retains French CDM clinical originals without widening the ho
 test("bounded fetch rejects redirects, errors, unsupported and oversized bodies", async () => {
   await assert.rejects(fetchBounded(first, async (_url, options) => {
     assert.equal(options.redirect, "error");
+    // The honest identity must reach the edge intact: LégisQuébec serves the ASCII
+    // `Mozilla/5.0 (compatible; AI-PharmAgent/...)` form and refuses a bare or non-ASCII token.
+    assert.match(options.headers["User-Agent"], /^Mozilla\/5\.0 \(compatible; AI-PharmAgent\/0\.1; \+https:\/\/aipharmagent\.com/);
+    assert.match(options.headers["User-Agent"], /^[\x20-\x7e]+$/);
+    assert.match(options.headers.Accept, /^text\/html/);
     return new Response("redirect", { status: 302 });
   }), /Fetch 302/);
   await assert.rejects(fetchBounded(first, async () => new Response("blocked", { status: 403 })), /403/);

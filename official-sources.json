@@ -57,14 +57,14 @@
       "seed": "https://www.ramq.gouv.qc.ca/fr/professionnels/pharmacien-pharmacienne/infolettres",
       "pathPattern": "^/SiteCollectionDocuments/professionnels/infolettres/[^?#]+\\.pdf$",
       "relevancePattern": "(?:pharmaci|infolettre|info[0-9])",
-      "verification": "2026-10-30: Official pharmacist archive indexed in search; direct fetch returns HTTP 403 from this environment. Collector reports this failure and retries next run."
+      "verification": "2026-10-30: Official current page identified in search. 2026-11-19: every URL on www.ramq.gouv.qc.ca (including robots.txt, HTML pages and /SiteCollectionDocuments/ files) answers HTTP 403 with the Cloudflare Managed Challenge (server: cloudflare, cf-mitigated: challenge) to Node fetch, curl, web fetch and headless Chromium; no official non-challenged RAMQ feed exists (données Québec has no RAMQ dataset). Not bypassed — it is an access control, so the refusal is reported and retried. Archive fetch remains blocked; no PDF filename is guessed."
     },
     {
       "id": "ramq-news",
       "seed": "https://www.ramq.gouv.qc.ca/fr/professionnels/actualites",
       "pathPattern": "^/fr/professionnels/actualites/[0-9]{4}-[0-9]{2}-[0-9]{2}/[^/]+$",
       "relevancePattern": "(?:pharmaci|medicament|remuneration.des.pharmaci)",
-      "verification": "2026-10-30: Official current news path indexed in search; direct fetch returns HTTP 403 from this environment."
+      "verification": "2026-10-30: Official current page identified in search. 2026-11-19: every URL on www.ramq.gouv.qc.ca (including robots.txt, HTML pages and /SiteCollectionDocuments/ files) answers HTTP 403 with the Cloudflare Managed Challenge (server: cloudflare, cf-mitigated: challenge) to Node fetch, curl, web fetch and headless Chromium; no official non-challenged RAMQ feed exists (données Québec has no RAMQ dataset). Not bypassed — it is an access control, so the refusal is reported and retried. News path remains blocked; retry only, never a fabricate."
     },
     {
       "id": "opq-practice-documentation",
@@ -86,7 +86,7 @@
       "mode": "direct",
       "pathPattern": "^/fr/professionnels/pharmacien-pharmacienne/manuel-pharmaciens$",
       "relevancePattern": "manuel-pharmaciens",
-      "verification": "2026-10-30: Official current pharmacist manual URL verified in search index; direct HTTP 403 from this environment. Retained for guarded retry; not a successful collection."
+      "verification": "2026-10-30: Official current page identified in search. 2026-11-19: every URL on www.ramq.gouv.qc.ca (including robots.txt, HTML pages and /SiteCollectionDocuments/ files) answers HTTP 403 with the Cloudflare Managed Challenge (server: cloudflare, cf-mitigated: challenge) to Node fetch, curl, web fetch and headless Chromium; no official non-challenged RAMQ feed exists (données Québec has no RAMQ dataset). Not bypassed — it is an access control, so the refusal is reported and retried. Direct source mode preserves the complete current manual page as evidence only if a permitted access path exists; no guessed PDF filename or obsolete dated manual."
     },
     {
       "id": "legis-pharmacy-act",
@@ -94,7 +94,7 @@
       "mode": "direct",
       "pathPattern": "^/fr/document/lc/P-10$",
       "relevancePattern": "P-10",
-      "verification": "2026-10-30: Official consolidated full-text HTML verified through web fetch, linked by OPQ law/ethics index or the Pharmacy Act regulations table. Node fetch returned HTTP 403; availability varies by transport. Direct mode, not fabricated anchor discovery."
+      "verification": "2026-10-30: Official consolidated full-text HTML verified through web fetch, linked by OPQ law/ethics index or the Pharmacy Act regulations table. 2026-11-19: the collector now sends one shared ASCII Mozilla/5.0 (compatible; AI-PharmAgent/0.1; …) identity and this exact URL returns HTTP 200 text/html under Node fetch (displayed consolidation date 2026-10-15); the earlier 403 was CloudFront refusing a bare product token and, separately, any non-ASCII header byte. Direct mode, not fabricated anchor discovery; per-document currency and human review are unchanged."
     },
     {
       "id": "legis-professional-code",
@@ -102,7 +102,7 @@
       "mode": "direct",
       "pathPattern": "^/fr/document/lc/C-26$",
       "relevancePattern": "C-26",
-      "verification": "2026-10-30: Official consolidated full-text HTML verified through web fetch, linked by OPQ law/ethics index or the Pharmacy Act regulations table. Node fetch returned HTTP 403; availability varies by transport. Direct mode, not fabricated anchor discovery."
+      "verification": "2026-10-30: Official consolidated full-text HTML verified through web fetch, linked by OPQ law/ethics index or the Pharmacy Act regulations table. 2026-11-19: the collector now sends one shared ASCII Mozilla/5.0 (compatible; AI-PharmAgent/0.1; …) identity and this exact URL returns HTTP 200 text/html under Node fetch (no consolidation date recorded); the earlier 403 was CloudFront refusing a bare product token and, separately, any non-ASCII header byte. Direct mode, not fabricated anchor discovery; per-document currency and human review are unchanged."
     },
     {
       "id": "legis-pharmacist-ethics",
@@ -110,7 +110,7 @@
       "mode": "direct",
       "pathPattern": "^/fr/document/rc/P-10,%20r\\.%207$",
       "relevancePattern": "P-10",
-      "verification": "2026-10-30: Official consolidated full-text HTML verified through web fetch, linked by OPQ law/ethics index or the Pharmacy Act regulations table. Node fetch returned HTTP 403; availability varies by transport. Direct mode, not fabricated anchor discovery."
+      "verification": "2026-10-30: Official consolidated full-text HTML verified through web fetch, linked by OPQ law/ethics index or the Pharmacy Act regulations table. 2026-11-19: the collector now sends one shared ASCII Mozilla/5.0 (compatible; AI-PharmAgent/0.1; …) identity and this exact URL returns HTTP 200 text/html under Node fetch (displayed consolidation date 2026-07-01); the earlier 403 was CloudFront refusing a bare product token and, separately, any non-ASCII header byte. Direct mode, not fabricated anchor discovery; per-document currency and human review are unchanged."
     },
     {
       "id": "legis-pharmacist-records",
@@ -118,7 +118,7 @@
       "mode": "direct",
       "pathPattern": "^/fr/document/rc/P-10,%20r\\.%2023$",
       "relevancePattern": "P-10",
-      "verification": "2026-10-30: Official consolidated full-text HTML verified through web fetch, linked by OPQ law/ethics index or the Pharmacy Act regulations table. Node fetch returned HTTP 403; availability varies by transport. Direct mode, not fabricated anchor discovery."
+      "verification": "2026-10-30: Official consolidated full-text HTML verified through web fetch, linked by OPQ law/ethics index or the Pharmacy Act regulations table. 2026-11-19: the collector now sends one shared ASCII Mozilla/5.0 (compatible; AI-PharmAgent/0.1; …) identity and this exact URL returns HTTP 200 text/html under Node fetch (displayed consolidation date 2026-07-01); the earlier 403 was CloudFront refusing a bare product token and, separately, any non-ASCII header byte. Direct mode, not fabricated anchor discovery; per-document currency and human review are unchanged."
     },
     {
       "id": "legis-pharmacist-activities",
@@ -126,7 +126,7 @@
       "mode": "direct",
       "pathPattern": "^/fr/document/rc/P-10,%20r\\.%203\\.2$",
       "relevancePattern": "P-10",
-      "verification": "2026-10-30: Official consolidated full-text HTML verified through web fetch, linked by OPQ law/ethics index or the Pharmacy Act regulations table. Node fetch returned HTTP 403; availability varies by transport. Direct mode, not fabricated anchor discovery."
+      "verification": "2026-10-30: Official consolidated full-text HTML verified through web fetch, linked by OPQ law/ethics index or the Pharmacy Act regulations table. 2026-11-19: the collector now sends one shared ASCII Mozilla/5.0 (compatible; AI-PharmAgent/0.1; …) identity and this exact URL returns HTTP 200 text/html under Node fetch (displayed consolidation date 2026-07-01); the earlier 403 was CloudFront refusing a bare product token and, separately, any non-ASCII header byte. Direct mode, not fabricated anchor discovery; per-document currency and human review are unchanged."
     }
   ]
 }

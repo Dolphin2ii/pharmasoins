@@ -258,6 +258,12 @@ test('robots rules are evaluated fail-closed with longest-match semantics', asyn
   assert.equal(await robotsPermits('http://www.opq.org/a.pdf', { fetchImpl: respond(200) }), false);
   // The group for the identity we actually send wins over the wildcard group.
   assert.equal(ROBOTS_AGENT, 'ai-pharmagent');
+  // The robots request carries the same honest identity and a text Accept header as document fetches.
+  let robotsRequest;
+  const capture = async (_url, options) => { robotsRequest = options; return respond(200, 'User-agent: *\nAllow: /\n')(); };
+  assert.equal(await robotsPermits('https://www.opq.org/a.pdf', { fetchImpl: capture }), true);
+  assert.match(robotsRequest.headers['User-Agent'], /^Mozilla\/5\.0 \(compatible; AI-PharmAgent\/0\.1; /);
+  assert.equal(robotsRequest.headers.Accept, 'text/plain,*/*;q=0.8');
   assert.equal(await robotsPermits('https://www.opq.org/a.pdf', { fetchImpl: respond(200, 'User-agent: AI-PharmAgent\nDisallow: /\n\nUser-agent: *\nAllow: /\n') }), false);
   assert.equal(await robotsPermits('https://www.opq.org/a.pdf', { fetchImpl: respond(200, 'User-agent: SomeOtherBot\nDisallow: /\n\nUser-agent: *\nAllow: /\n') }), true);
   // A plain-text error body is not a rules file and must not read as "allow everything".
