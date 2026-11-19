@@ -56,6 +56,18 @@ test('forged local grant and altered PDF cannot establish original rights', asyn
   rights.url = 'https://www.opq.org.evil.example/synthetic.pdf';
   await assert.rejects(verifyResolvedRights({ ...f, rights }), /Source-bound original/);
 });
+test('a line-wrapped patient name in an HTML original is a privacy refusal', async (t) => {
+  const f = await fixture(t, 'https://www.opq.org/synthetic.html');
+  const grant = 'La reproduction partielle de ce document est autorisée à condition d’en mentionner la source.';
+  for (const phi of ['patient\nJean Tremblay', 'nom du patient\nDupont']) {
+    const bytes = Buffer.from(`<html><body><p>${grant}</p><p>${phi}</p></body></html>`);
+    f.source['@graph'][0].sourceHash = hash(bytes); await f.save();
+    await fs.writeFile(path.join(f.dir, 'publication-original.html'), bytes);
+    const rights = { policy: 'OPQ-partial-reproduction', url: 'https://www.opq.org/synthetic.html', originalSha256: hash(bytes), pageNumber: 1, quote: grant };
+    await assert.rejects(verifyResolvedRights({ dir: f.dir, source: f.source, rights }), /privacy/i, phi);
+  }
+});
+
 test('resolver rejects symlinks and inconsistent embedded original hashes', async t => {
   const f = await fixture(t);
   f.source['@graph'].push({ ...f.source['@graph'][0], sourceHash: hash('different') }); await f.save();

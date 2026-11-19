@@ -140,6 +140,10 @@ export async function extractPl67({ dryRun = false, ingest: ingress, acquireSour
           report.extracts.push({ ...provenance, receipt });
         } catch (error) {
           report.errors.push({ ...provenance, error: error.message, matchedCategories: phiCategories(text + "\n" + source.url) });
+        } finally {
+          // The boundary settles any reservation it was handed, including on refusal; never replay
+          // a settled token into the next kind.
+          reservation = null;
         }
       }
     } catch (error) { report.errors.push({ id, url: source?.url, error: error.message }); }

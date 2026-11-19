@@ -5,7 +5,7 @@ import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ALLOWED_HOSTS } from './intake.mjs';
-import { ingestThroughGate } from './hermes-ingest.mjs';
+import { ingestThroughGate, HermesGateRefusal } from './hermes-ingest.mjs';
 import { budgetPath, releaseDocument, reserveDocument } from './hermes-budget.mjs';
 import { convertPolicy } from './hermes-convert.mjs';
 
@@ -77,7 +77,17 @@ export async function stageReclamacie({ manifest, dryRun = true, limit = 9, inge
         reservation = null; // settled exactly once by the boundary
         results.push({ id: doc.id, url: doc.url, sourceHash: doc.sha256, status: dryRun ? 'validated' : 'staged', receipt });
       } finally { await fs.rm(temp, { recursive: true, force: true }); }
-    } catch (error) { results.push({ id: doc.id, url: doc.url, status: 'blocked', error: error.message }); }
+    } catch (error) {
+      // A stage/cycle deadline pauses the whole stage: stop fetching and count what was not
+      // attempted as deferred, never as a source block or failure.
+      if (error instanceof HermesGateRefusal && error.category === 'hermes-stage-deadline') {
+        reservation = null; // settled exactly once by the boundary
+        deferred = documents.length - index;
+        results.push({ id: doc.id, url: doc.url, status: 'deferred', error: error.category });
+        break;
+      }
+      results.push({ id: doc.id, url: doc.url, status: 'blocked', error: error.message });
+    }
     finally { if (reservation) await releaseDocument({ file: budgetPath(), id: reservation.id }).catch(() => {}); }
   }
   return { dryRun, shared: false, needsHumanReview: true, rightsStatus: manifest.rightsStatus, results, ...(deferred ? { deferred } : {}) };

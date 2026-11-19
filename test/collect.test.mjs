@@ -519,3 +519,19 @@ test('a stage-deadline deferral pauses the source without a persisted source fai
   const state = JSON.parse(await fs.readFile(stateFile, 'utf8'));
   assert.equal(state.failures[first], undefined, 'a deadline pause never penalizes the source');
 });
+
+test('a stage-deadline deferral stops fetching later due documents and counts them deferred', async (t) => {
+  const stateFile = await temporary(t);
+  const { HermesGateRefusal } = await import('../scripts/hermes-ingest.mjs');
+  const fetched = [];
+  const report = await collect({ stateFile, config, fetcher: async (url) => {
+    fetched.push(url);
+    if (url === seed) return response(html);
+    return response('Public synthetic source text');
+  }, ingest: async () => { throw new HermesGateRefusal('cycle deadline reached; conversion deferred', 'hermes-stage-deadline'); } });
+  assert.deepEqual(fetched, [seed, first], 'the second due document is never fetched');
+  assert.equal(report.errors.length, 1);
+  assert.equal(report.errors[0].category, 'hermes-stage-deadline');
+  assert.equal(report.deferred, 2, 'both due documents are deferred');
+  assert.equal(report.hermes.deferred, 2);
+});

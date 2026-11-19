@@ -38,16 +38,12 @@ test("refuses draft, missing review, and PHI-like text", () => {
   }
 });
 
-test("the patient-name rule stays on its own line so official clinical prose is not blocked", () => {
-  // A real name on the same line as the word patient is still refused.
-  for (const sample of ["Patient Tremblay", "patient Jean Tremblay", "Patient: Tremblay", "patiente Dubois"]) {
+test("a line-wrapped or block-separated patient name is still screened as PHI", () => {
+  // Same line, colon form, and real names split by LF, CRLF, a blank block boundary or a page join.
+  for (const sample of ["Patient Tremblay", "patient Jean Tremblay", "Patient: Tremblay", "patiente Dubois",
+    "patient\nJean Tremblay", "patient\r\nDupont", "nom du patient\nDupont", "patient\n\nJean Tremblay",
+    "...traiter le patient\nGastrointestinal"]) {
     assert.equal(INTAKE_PHI.test(sample), true, sample);
-  }
-  // A sentence ending with "patient" followed by a new line is prose, not an identity: the previous
-  // newline-collapsing matcher refused every INESSS PDF on 2026-11-18 (for example Alzheimer_WEB_EN_VF,
-  // whose only hit was "patient" + the next page heading "Gastrointestinal").
-  for (const sample of ["...traiter le patient\nGastrointestinal", "suivi du patient\nIntolérance médicamenteuse", "Le patient\npeut présenter une toux."]) {
-    assert.equal(INTAKE_PHI.test(sample), false, sample);
   }
   // Every labelled identifier and date rule is unchanged, including across a line break.
   for (const sample of ["RAMQ ABCD12345678", "NAS 123 456 789", "né le 12 mars 1980", "née le\n1980-03-12", "patient : Tremblay", "numéro de dossier 1234567"]) {

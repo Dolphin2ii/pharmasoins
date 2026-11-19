@@ -31,10 +31,13 @@ Inspect journals privately; do not publish raw source text or credentials. `data
   72 documents) can no longer spend the whole per-cycle attempt budget. A document left out by the
   attempt or page budget is counted as `deferred`; `unresolvedFailed` counts the hard subset of
   `unresolved` separately without changing the fail-closed statuses. `foundation-cycle.mjs` exports
-  `AIPHARM_STAGE_DEADLINE_MS` alongside the cycle deadline, `convertDocument()` obeys the smallest of
-  the cycle/stage/420 s bounds, and a deadline-caused stop is `hermes-stage-deadline` — a deferral that
-  leaves the source unpenalized — so a stage killed at its cap can no longer leak the cycle's document
-  reservation and starve every later stage.
+  `AIPHARM_STAGE_DEADLINE_MS` alongside the cycle deadline, `foundation-loop.mjs` passes each child the
+  tightest of the inherited/stage cap, `convertDocument()` obeys the smallest of the cycle/stage/420 s
+  bounds, and a stop caused by the enclosing stage/cycle deadline is `hermes-stage-deadline` — a
+  deferral that leaves the source unpenalized. A genuine per-document `totalMs` timeout stays
+  `hermes-timeout` and backs the source off, and `collect`/`vault`/`reclamacie-sources` stop the loop
+  on `hermes-stage-deadline` instead of fetching/reading later items. A stage killed at its cap can no
+  longer leak the cycle's document reservation and starve every later stage.
 
 - `collect.mjs` reports a stable `category` on every source error and a `status` of `completed`, `degraded` or `failed`. Classification is by operation boundary: only acquisition refusals (HTTP 4xx/5xx, network, unsupported content type/size, empty body) are `degraded`; intake/DKG transport, receipt/checkpoint, local persistence and unknown failures are `failed` and exit 1. An ingest error whose text merely says `fetch failed` is not an acquisition refusal. A single revised exception applies: `scripts/intake.mjs` throws a typed `IntakePrivacyRefusal` (`category:"intake-privacy-block"`, `preWrite:true`) only before any persistent inbox/WM write; `collect.mjs` recognizes the actual exported class (not a matching name/category shape) and reports that refusal as `degraded` attention with a persisted soft unresolved/backoff entry. The same message text as an ordinary `Error`, a plain object with forged typed fields, any post/partial-write failure, and every integrity/OCR/limit failure remain hard. The PHI matcher and source/original privacy gates are unchanged. `/status` counts `degraded` stages separately, so a completed crawl is not reported as fully healthy.
 - Expected acquisition refusals and deterministic intake refusals (OCR cap, hard size/page limits) are recorded in `data/collector/state.json` under `failures` with bounded exponential backoff (acquisition 1 h, intake privacy 24 h, other intake/OCR 24 h, receipt integrity 6 h; doubling, capped at **7 days**). A later acquisition refusal never clears or downgrades a persisted hard receipt/intake failure; only verified checkpoint/intake success removes it. The owner-approved privacy revision permits a prior hard `intake-privacy-block` to become the same typed soft refusal, but a privacy refusal can never erase a different hard integrity category. Deferred refusals keep the cycle degraded or failed via `unresolved` until recovery. Deferred sources are skipped until due, so a handful of refusals cannot consume every six-hour attempt budget. Nothing is deleted or approved.

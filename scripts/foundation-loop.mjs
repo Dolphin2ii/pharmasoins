@@ -21,10 +21,16 @@ export function stageTimeoutMs(script, now = Date.now()) {
   const deadline = stageDeadlineMs();
   return deadline ? Math.min(cap, Math.max(5000, deadline - now - 5000)) : cap;
 }
+// Hand each child the tightest deadline it must obey: an already-shorter inherited stage/cycle
+// deadline is never loosened, and the child refuses before the parent's SIGKILL (which cannot settle
+// a leaked document reservation). collect.mjs passes it on to hermes-convert.mjs.
+export function stageDeadline(script, now = Date.now()) {
+  return Math.min(...[Number(process.env.AIPHARM_CYCLE_DEADLINE_MS) || 0, Number(process.env.AIPHARM_STAGE_DEADLINE_MS) || 0, now + stageTimeoutMs(script, now)].filter(Boolean));
+}
 
 async function command(script, args, root) {
   try {
-    const { stdout } = await exec(process.execPath, [path.join(ROOT, 'scripts', script), ...args], { cwd: root, timeout: stageTimeoutMs(script), maxBuffer: 8 * 1024 * 1024 });
+    const { stdout } = await exec(process.execPath, [path.join(ROOT, 'scripts', script), ...args], { cwd: root, timeout: stageTimeoutMs(script), maxBuffer: 8 * 1024 * 1024, env: { ...process.env, AIPHARM_STAGE_DEADLINE_MS: String(stageDeadline(script)) } });
     return { ok: true, data: JSON.parse(stdout) };
   } catch (error) {
     let data;

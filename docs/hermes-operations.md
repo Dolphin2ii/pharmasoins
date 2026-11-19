@@ -47,8 +47,11 @@ Exactly one owner may be active:
 
 The gate-off default is retained in the unit because it is not scheduled and is the safe fallback:
 starting it must not create a second converter owner. The independent reviewer accepted the repaired
-deadline/reservation contracts and authorized this resumption; the first scheduled tick is the
-remaining operational evidence and has not happened yet.
+deadline/reservation contracts and authorized resumption. The first scheduled ticks have since
+happened (latest observed `2026-11-19 00:00` America/Toronto); that cycle also exposed a killed-stage
+document-reservation leak, which was fixed the same day (see §2 and [foundation-loop.md](foundation-loop.md)).
+A fully clean automatic cycle is still not claimed: cycles remain exit 1 on the long-standing hard
+conditions above.
 
 The previous two divergent wrappers (`/root/.hermes/profiles/dkg-edge/scripts/` and
 `/root/.hermes/scripts/`) both parsed the legacy pipeline's last JSON block with a regex and treated
@@ -133,7 +136,7 @@ It discovers the existing configured sources and writes `aipharmagent.hermes.bun
 it never stages, shares, publishes, calls a model or touches a graph.
 
 **Scope** — the union of the tracked configurations, read as-is (no new seeds, no new hosts):
-`official-sources.json` (16) + `pl67-sources.json` (5) = 21 seeds, which covers all 18 code-owned
+`official-sources.json` (17) + `pl67-sources.json` (5) = 22 seeds, which covers all 19 code-owned
 `CATALOG` ids including the two `opq-pl67-*` targets. `reclamacie-sources.json` stays out: its own
 manifest declares `rightsStatus: unknown-human-source-rights-check-required` and it is fetched only
 by `scripts/reclamacie-sources.mjs`.
@@ -324,15 +327,15 @@ leave a `.tmp` file, never a half-written target.
   `reclamacie-sources.mjs` before every fetch. Budget exhaustion therefore means zero fetch, zero
   intake and zero fairness-state change.
 
-### Live state (paused, 2026-11-16 01:29 America/Toronto)
+### Live state (active, latest observed 2026-11-19 00:00 America/Toronto)
 
 | Item | Live state |
 |---|---|
-| Job `fbfcc5d9ef02` | **active** (`enabled: true`, `state: scheduled`), `0 */6 * * *` America/Toronto, `no_agent: true`, `deliver: local`, script `aipharmagent_cycle.sh`, next due `2026-11-16T06:00:00-05:00`; resumed 2026-11-16 02:08 with no pharmacy cycle process running and no local receipt yet |
+| Job `fbfcc5d9ef02` | **active** (`enabled: true`, `state: scheduled`), `0 */6 * * *` America/Toronto, `no_agent: true`, `deliver: local`, script `aipharmagent_cycle.sh`, next due `2026-11-19T06:00:00-05:00`; it has run on schedule since 2026-11-16, with the `2026-11-19 00:00` cycle the latest observed |
 | `aipharmagent-ingest.timer` | **disabled and inactive**; unit gate `off` (manual fallback only) |
 | Job wrapper | installed, byte-identical to `deploy/hermes/aipharmagent_cycle.sh`; explicitly `AIPHARM_HERMES_CONVERT=hermes`, `AIPHARM_HERMES_MAX_PER_RUN=1`, execs `foundation-cycle.mjs` |
 | Shared `dkg-edge` profile | untouched: `dkg.json` byte-identical to its pre-task backup, plugin marker-free; `config.yaml` content verified pre-task but byte-identity cannot be proven (pre-task copy removed under the no-secret-backup rule). The unrelated enabled job keeps its schedule and was not paused, moved or restarted. |
-| Gateway | not restarted. A fresh ticker heartbeat only proves the ticker process is alive, **not** that a job is loaded or production-verified; scheduler ownership must be shown by `cron list`/`cron status` plus the job record, and the first real tick is still unrun. |
+| Gateway | not restarted. A fresh ticker heartbeat only proves the ticker process is alive, **not** that a job is loaded or production-verified; scheduler ownership must be shown by `cron list`/`cron status` plus the job record. Scheduled ticks have run; a clean cycle is still not claimed. |
 
 Rollback: pause the job (`hermes -p dkg-edge cron pause fbfcc5d9ef02`), keep the timer disabled and the
 unit gate `off` (a manual service start still defers). To return to the service-owned schedule instead:
@@ -343,22 +346,25 @@ Verification: offline `npm test` **732/732** in `unshare -n` with loopback only,
 suites 28/28, `npm run check` exit 0, `git diff --check` clean. The bounded three-format live smoke and
 the boundary/security review remain valid conversion/boundary evidence, but they are **not** a four-stage
 deadline/budget proof; the deadline, reservation and process-group tests are the evidence for those
-contracts. Not verified: the first scheduled tick (pending 06:00 local), real backlog throughput,
-OCR-heavy originals, any publication.
+contracts. Not verified: a fully clean scheduled cycle (cycles still exit 1 on the long-standing hard
+conditions above), real backlog throughput, OCR-heavy originals, any publication.
 
 ## 7. Outstanding boundaries (not fixed by this work)
 
-- **Activation rejected, job paused.** The earlier boundary/smoke review passed and option B was
+- **Activation history and current state.** The earlier boundary/smoke review passed and option B was
   briefly active; the operational review then rejected it for the cycle-deadline and budget-reservation
-  gaps, now repaired. New ingestion stays stopped (job paused, timer disabled, gate `off`) until a fresh
-  independent review passes. Model dependency is explicit: one document per cycle, and a document the
-  model fails costs its own backoff, never a fallback to the old path.
+  gaps, which were repaired and accepted, and the job has run on its six-hour cron since. The
+  `2026-11-19 00:00` cycle exposed a killed-stage reservation leak, fixed the same day. Remaining
+  boundary: no fully green cycle yet, because the long-standing unresolved hard conditions above keep
+  the exit status non-zero. Model dependency is unchanged: one document per cycle, and a document the
+  model fails (including a genuine per-document timeout) costs its own backoff, never a fallback to the
+  old path; only an enclosing stage/cycle deadline is a deferral.
 - **Curator backlog, unchanged and honest.** The independent per-minute curator service is failing its
   exit status on one pre-existing unresolved publication (`privacy-screening-failed`), with 226
   rights-unresolved proposals, 78 empty proposals and 18 items needing attention. That predates this
   activation and is not caused by the smoke assets (all three stay `draft-open`, SWM 404). It is
-  reported, not silently repaired. New-source coverage is paused with the job, which is the accepted
-  containment cost of this review fix.
+  reported, not silently repaired. New-source coverage is currently enabled with the active job; the
+  unresolved publication backlog remains an honest boundary, not a claimed success.
 - **Review rejection** and the six fixes are recorded in
   [hermes-connector-ingestion.md](hermes-connector-ingestion.md) §1. Confirmed exposure paths are
   fixed; no compromise or credential exfiltration is claimed or established.

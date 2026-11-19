@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { foundationLoop, foundationExitFailure, stageTimeoutMs } from '../scripts/foundation-loop.mjs';
+import { foundationLoop, foundationExitFailure, stageDeadline, stageTimeoutMs } from '../scripts/foundation-loop.mjs';
 import { acquireLoopLock, releaseLoopLock } from '../scripts/loop-lock.mjs';
 import { publicStatus } from '../status.mjs';
 import path from 'node:path';
@@ -151,4 +151,25 @@ test('stage timeout allows both documents their bounded curator correction attem
   assert.ok(stageTimeoutMs('review-queue.mjs') > 2 * 2 * 120000);
   assert.equal(stageTimeoutMs('collect.mjs'), 900000);
   assert.equal(stageTimeoutMs('discovery-feedback.mjs'), 360000);
+});
+
+test('a tight inherited stage deadline is propagated to the collect child, never loosened', (t) => {
+  const cycle = process.env.AIPHARM_CYCLE_DEADLINE_MS;
+  const stage = process.env.AIPHARM_STAGE_DEADLINE_MS;
+  t.after(() => {
+    for (const [name, value] of [['AIPHARM_CYCLE_DEADLINE_MS', cycle], ['AIPHARM_STAGE_DEADLINE_MS', stage]]) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+  delete process.env.AIPHARM_CYCLE_DEADLINE_MS;
+  delete process.env.AIPHARM_STAGE_DEADLINE_MS;
+  assert.ok(stageDeadline('collect.mjs') <= Date.now() + 900001);
+  assert.ok(stageDeadline('collect.mjs') > Date.now() + 899000, 'the 15-minute collect cap applies');
+  const tight = Date.now() + 60000;
+  process.env.AIPHARM_STAGE_DEADLINE_MS = String(tight);
+  assert.ok(stageDeadline('collect.mjs') <= tight, 'the inherited stage deadline is never loosened to 15 minutes');
+  process.env.AIPHARM_STAGE_DEADLINE_MS = String(Date.now() + 1800000);
+  process.env.AIPHARM_CYCLE_DEADLINE_MS = String(Date.now() + 120000);
+  assert.ok(stageDeadline('collect.mjs') <= Date.now() + 121000, 'the cycle deadline still wins');
 });

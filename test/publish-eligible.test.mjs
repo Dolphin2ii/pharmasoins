@@ -1150,3 +1150,26 @@ test('an explicit hard deferral stays hard even when the next attempt is an ordi
   assert.equal(cursor.deferrals.source.hard, true);
   assert.equal(cursor.deferrals.source.category, 'no-candidates');
 });
+
+test('a line-wrapped patient name in the verified original refuses publication', async (t) => {
+  for (const phi of ['patient\nJean Tremblay', 'nom du patient\nDupont']) {
+    const f = await fixture(t);
+    const pageText = `${permission}\n${quote}\n${phi}`;
+    const original = sourcePdf(pageText.replace(/’/g, "'"));
+    await fs.writeFile(path.join(f.dir, 'publication-original.pdf'), original);
+    f.source['@graph'][0].sourceQuote = pageText;
+    f.source['@graph'][0].sourceHash = hash(original);
+    const raw = JSON.stringify(f.source);
+    await fs.writeFile(path.join(f.dir, 'source.jsonld'), raw);
+    await fs.writeFile(path.join(f.dir, 'intake.receipt.json'), JSON.stringify({ contextGraphId: 'aipharmagent', slug: 'source', payloadHash: hash(raw), status: 'written', layer: 'working-memory', shared: false }));
+    await fs.unlink(f.proposalPath);
+    f.proposal.sourceHash = hash(raw);
+    const proposalPath = path.join(f.dir, `curator-${hash(f.proposal.sourceHash + f.proposal.promptVersion)}.proposal.json`);
+    await fs.writeFile(proposalPath, JSON.stringify(f.proposal));
+    f.eligibility.sourceHash = hash(raw);
+    Object.assign(f.eligibility, { originalChars: await originalTextChars({ dir: f.dir }) });
+    Object.assign(f.eligibility.rightsEvidence, { originalSha256: hash(original), pageNumber: 1 });
+    await fs.writeFile(path.join(f.dir, 'publication-eligibility.json'), JSON.stringify(f.eligibility));
+    await assert.rejects(publishEligible({ inbox: f.inbox, slug: 'source', dryRun: true, request: f.request }), (error) => error.category === 'privacy-screening-failed', phi);
+  }
+});

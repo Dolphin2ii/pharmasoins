@@ -62,3 +62,20 @@ test('intake allowlist is required, provenance is stable on retry, changed conte
     else ALLOWED_HOSTS.delete('reclamacie.com');
   }
 });
+
+test('a stage-deadline deferral stops staging and is never reported as a source block', async () => {
+  const { HermesGateRefusal } = await import('../scripts/hermes-ingest.mjs');
+  const m = manifest();
+  m.documents.push({ ...m.documents[0], id: 'mpoc-boite-a-outil', url: 'https://reclamacie.com/ajustements/MPOC-boite-a-outil.pdf' });
+  const fetched = [];
+  const result = await stageReclamacie({
+    manifest: m, dryRun: false,
+    fetchSource: async (url) => { fetched.push(url); return new Response(bytes, { headers: { 'content-type': 'application/pdf' } }); },
+    ingestDocument: async () => { throw new HermesGateRefusal('cycle deadline reached; conversion deferred', 'hermes-stage-deadline'); },
+  });
+  assert.deepEqual(fetched, [m.documents[0].url], 'the second document is never fetched');
+  assert.equal(result.results.length, 1);
+  assert.equal(result.results[0].status, 'deferred');
+  assert.equal(result.results.some((item) => item.status === 'blocked'), false);
+  assert.equal(result.deferred, 2);
+});

@@ -367,6 +367,7 @@ export async function collect({
       if (gated) {
         try { reservation = await reserveDocument({ file: budgetPath(), stage: sourceId || null }); }
         catch (error) {
+          report.deferred += due.length - index;
           report.hermes.deferred += due.length - index;
           record('urn:aipharmagent:hermes:budget', new Error(`Hermes cycle budget unavailable (${error.reason || 'budget-unavailable'}); ingestion deferred`), 'hermes-conversion-budget', true);
           break;
@@ -425,6 +426,13 @@ export async function collect({
           if (error instanceof HermesGateRefusal) {
             report.hermes.deferred += 1;
             record(url, error, error.category, true);
+            // A stage/cycle deadline stops the whole run: do not fetch later documents into a stage
+            // that cannot convert them. Count them as deferred and leave every source unpenalized.
+            if (error.category === 'hermes-stage-deadline') {
+              report.deferred += due.length - index;
+              report.hermes.deferred += due.length - index - 1;
+              break;
+            }
             // A deliberate pause leaves the source untouched; a real attempt failure backs it off.
             if (!GATE_DEFERRAL.has(error.category)) await deferFailure(url, error.category, false);
             continue;

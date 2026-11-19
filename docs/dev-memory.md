@@ -1,6 +1,47 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-19 (Cloudflare public-plane relay target with D1, Durable Objects and hibernating sockets; plus source-discovery stall fixes and one live private ingestion; see the first two sections). Previous: 2026-11-18 C1 independent-review corrections: final eight-locale QR banners, no built-in live AI transport and marked injected transport only, environment resolution at direct constructors, strict round-up geolocation; plus the schedule/dashboard layout fixes. C1 is still not independently accepted and nothing was deployed. Previous: C1 safety slice; PharmaSoins rebrand, Cloudflare Pages static build, event-driven relay long polls, and the first IONOS relay deployment.
+Last updated: 2026-11-19 (independent review rejection of the source-discovery fixes and its repair: the privacy screen was restored after the line-scoped patient-name regression, deadline classification/loop stops/reservation replay were fixed; plus Cloudflare public-plane relay target; see the first three sections). Previous: 2026-11-18 C1 independent-review corrections: final eight-locale QR banners, no built-in live AI transport and marked injected transport only, environment resolution at direct constructors, strict round-up geolocation; plus the schedule/dashboard layout fixes. C1 is still not independently accepted and nothing was deployed. Previous: C1 safety slice; PharmaSoins rebrand, Cloudflare Pages static build, event-driven relay long polls, and the first IONOS relay deployment.
+
+## Independent review rejection and repair — 2026-11-19 (committed and pushed; not independently re-reviewed)
+
+The independent review of `06d8641`/`7f8d544` returned **NEEDS FIXES**. All findings were repaired on
+top of the live tree (which already carried concurrent Cloudflare relay commits `5b1392d`, `5d37ef1`
+and `4e752f9`; those unrelated files were not staged or changed):
+
+1. **Critical: the line-scoped patient-name rule was a privacy regression.** `INTAKE_PHI` returned
+   false for a name separated from the word `patient` by LF, CRLF, a blank HTML block boundary or a
+   page join (`patient\nJean Tremblay`, `patient\r\nDupont`, `nom du patient\nDupont`). The `[^\S\n]+`
+   shortcut and the newline-preserving `privacyText()` were reverted, so every pre-handoff, model, WM,
+   rights and SWM gate screens the line-spanning/label form again. No prose exception was invented:
+   the known false positive (`... le patient` + the next line's capitalized word) is accepted, and the
+   four INESSS PDFs it refuses return to `hermes-privacy-block` until a qualified privacy review
+   authorizes a narrower mechanism. Negative regressions cover `INTAKE_PHI`, `convertDocument`,
+   `verifyResolvedRights` and `publishEligible` for both line-wrapped samples.
+2. **Deadline classification was conflated.** A stage/cycle deadline and a per-document `totalMs`
+   exhaustion both surfaced as `cycle-deadline`, so a genuine per-document timeout could defer
+   forever instead of backing the source off. `convertDocument` now computes `deadlineBound`
+   explicitly: only an enclosing deadline shorter than `policy.timeoutMs`/`bound` is
+   `cycle-deadline`; pass-2 `policy.totalMs` exhaustion returns `hermes-timeout` (attempted
+   failure/backoff), and a pre-pass-2 stop with no deadline is `conversion-budget-exceeded`.
+3. **Deadline stops now stop the loop.** `collect`, `vault` and `reclamacie-sources` break immediately
+   on `hermes-stage-deadline`, count unattempted documents as `deferred`, and never fetch/read further
+   items or mark them `blocked`/`failed`. `collect`'s budget-exhaustion path now also increments
+   `report.deferred` so its counters stay truthful.
+4. **Child stage deadlines are propagated.** `foundation-loop.mjs` passes each child the tightest of
+   the inherited cycle/stage deadline and its own cap, so the 15-minute collect child (and
+   `hermes-convert`) refuses before the parent SIGKILL and never loosens a shorter inherited bound.
+5. **PL 67 reservation replay.** A failed `ingest` no longer leaves a settled reservation in scope
+   across `kinds`; the inner `finally` clears it, so the next kind reserves fresh and cannot replay a
+   spent token.
+6. **Stale operations text corrected** in `docs/hermes-operations.md` (first-tick status, 22 tracked
+   seeds / 19 catalog ids, and the stale §7 next-due reference).
+- **Verification.** Targeted suites (`curate`, `resolve-source-reuse`, `extract-pl67`,
+  `foundation-loop`, `collect`, `reclamacie-sources`, `vault`, `intake`, `hermes-collect`,
+  `hermes-bundles`, `hermes-convert`, `publish-eligible`) pass under `unshare -n` with loopback up;
+  full `npm test` **1059/1059** passes on this tree (the concurrent Cloudflare/collecte work that
+  required these commits is included), `npm run check` exit 0, `git diff --check` clean. This is a
+  code/test repair only: no graph, inbox, timer, unit, gateway or Cloudflare resource was touched and
+  nothing was published. The exact commit is the `main` HEAD pushed with this repair.
 
 ## Source discovery: stall diagnosis, bounded source additions and one live private ingestion — 2026-11-19 (working tree executed by the job; not independently reviewed)
 
@@ -20,12 +61,12 @@ Last updated: 2026-11-19 (Cloudflare public-plane relay target with D1, Durable 
      by the next line's capitalized word (`Gastrointestinal`, `Intolérance`, `Nom`) read as a patient
      name. Every official clinical PDF was refused: reproduced on four documents (for example
      `INESSS/Alzheimer_WEB_EN_VF.pdf`, whose only hit was `patient` + the next page heading). The
-     patient-name rule is now line-scoped (`[^\S\n]+`); every labelled identifier/date rule keeps its
-     full text (`\s` still spans newlines); zero-width characters are still removed (a naive
-     "replace control characters with a space" version broke that and a regression caught it); and the
-     structured `phiScan()` keeps the original line-spanning rule so a layout-separated name is still
-     reported and refused as a non-pad separator. Residual limit is in the code comment: a bare
-     surname on a following line is not matched by that rule alone.
+     first attempt to narrow the rule to one line (`[^\S\n]+` plus newline-preserving normalization)
+     was **rejected by independent review as a privacy regression** and has been reverted: it let
+     `patient\nJean Tremblay`, `patient\r\nDupont` and `nom du patient\nDupont` through every gate.
+     The matcher is line-spanning again; the false positive is accepted and the four INESSS PDFs stay
+     `hermes-privacy-block` until qualified privacy review authorizes a narrower mechanism. See the
+     review-repair section above.
   2. **No cross-catalog fairness.** Every cycle took the oldest-attempted documents in one flat list,
      so `inesss-guidelines` (72 documents) spent the attempt budget while the new INESSS/OPQ lists
      were never reached. Due documents are now interleaved round-robin per catalog, keeping
@@ -57,16 +98,17 @@ Last updated: 2026-11-19 (Cloudflare public-plane relay target with D1, Durable 
   no new domain was added. Config 16 → 17 sources, 18 → 19 adaptive targets, catalog 18 → 19.
 - **Verification on this tree.** Targeted suites for the touched modules pass and `npm run check` is
   exit 0 (includes `build:pages`, 44 entries); `git diff --check` clean. New/extended tests:
-  patient-name line scope (same-line names, colon form, cross-line prose, identifiers/DOB still
-  blocked across a newline), both catalogs (exact seed, mode, accepted/refused path shapes,
-  URL-normalization of `..`, explicit requirement mapping), catalog rotation under a 3-document
-  budget (`big 0, small 0, big 1`, three deferred), stage-deadline refusal with zero model invocations
-  and `hermes-stage-deadline` leaving no failure entry, and the updated tracked-scope count (22 seeds).
-  Concurrent unrelated work in the same tree (consultation UI/assistant, relay registration/cloudflare,
-  `package.json`) is untouched and its own failures are not claimed fixed here: `collecte-rollback`
-  `.bin` symlinks and, intermittently, `consultation-http` timestamp digits, `relay-e2e` proxy headers
-  and the workspace splitter fail independently of these files (reproduced with this change stashed).
-  Full-suite counts from this tree are therefore not a single stable number.
+  both catalogs (exact seed, mode, accepted/refused path shapes, URL-normalization of `..`, explicit
+  requirement mapping), catalog rotation under a 3-document budget (`big 0, small 0, big 1`, three
+  deferred), stage-deadline refusal with zero model invocations and `hermes-stage-deadline` leaving no
+  failure entry, and the updated tracked-scope count (22 seeds / 19 catalog ids). The line-scope
+  patient-name regression that this section originally added was removed by the review repair above
+  (line-wrapped names are refused again). Concurrent unrelated work in the same tree (consultation
+  UI/assistant, relay registration/cloudflare, `package.json`) is untouched and its own failures are
+  not claimed fixed here: `collecte-rollback` `.bin` symlinks and, intermittently,
+  `consultation-http` timestamp digits, `relay-e2e` proxy headers and the workspace splitter fail
+  independently of these files (reproduced with this change stashed). Full-suite counts from this tree
+  are therefore not a single stable number.
 - **Live bounded run (actual Hermes entry point, one owned cycle).** Started manually at
   `2026-11-19T05:12:26Z` through the installed pharmacy wrapper
   (`/root/.hermes/profiles/dkg-edge/scripts/aipharmagent_cycle.sh` → `foundation-cycle.mjs`, gate

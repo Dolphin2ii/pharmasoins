@@ -6,7 +6,7 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MAX_BYTES, MAX_FILE_BYTES } from "./intake.mjs";
-import { ingestThroughGate } from "./hermes-ingest.mjs";
+import { ingestThroughGate, HermesGateRefusal } from "./hermes-ingest.mjs";
 import { budgetPath, releaseDocument, reserveDocument } from "./hermes-budget.mjs";
 import { convertPolicy } from "./hermes-convert.mjs";
 import { verifyIntakeCheckpoint } from './checkpoint-integrity.mjs';
@@ -175,6 +175,14 @@ export async function runVault({ folder = VAULT_FOLDER, inbox = process.env.AIPH
         }
         result.ingested++;
       } catch (error) {
+        // A stage/cycle deadline pauses the whole stage: stop reading further files and count the
+        // unattempted ones as deferred instead of failed.
+        if (error instanceof HermesGateRefusal && error.category === 'hermes-stage-deadline') {
+          reservation = null; // the boundary settled it exactly once
+          result.deferred += entries.length - result.attempted;
+          result.truncated = true;
+          break;
+        }
         // Failed sources are never checkpointed, so the next invocation retries them.
         result.failed.push({ name: entry.name, error: error.message });
       } finally {

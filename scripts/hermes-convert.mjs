@@ -508,22 +508,26 @@ export async function convertDocument({
     const firstPrompt = promptFor({ kaName, graphId: GRAPH_ID, sha256, mediaType, pageCount, subject });
     let validated = null;
     let lastFailure = null;
-    const remaining = () => Math.min(
-      policy.totalMs - (Date.now() - startedAt),
-      Number.isFinite(deadline) ? deadline - Date.now() - 5000 : Number.POSITIVE_INFINITY,
-    );
+    const deadlineBound = () => Number.isFinite(deadline) ? deadline - Date.now() - 5000 : Number.POSITIVE_INFINITY;
+    const remaining = () => Math.min(policy.totalMs - (Date.now() - startedAt), deadlineBound());
     // Two document passes at most: the first, then one correction pass that only repeats the exact
     // quote rule. A document whose text the model cannot copy verbatim stays unconverted.
     for (let attempt = 0; attempt < 2 && !validated?.ok; attempt += 1) {
-      if (remaining() < 20000) return { ok: false, reason: 'conversion-budget-exceeded', refusals: guard.refusals.length };
+      const deadlineLeft = deadlineBound();
+      const bound = remaining();
+      if (bound < 20000) {
+        // The enclosing stage/cycle deadline is a deliberate pause (deferred). Only this document's
+        // own total budget is an attempted failure that backs the source off.
+        return { ok: false, reason: deadlineLeft < 20000 ? 'cycle-deadline' : 'conversion-budget-exceeded', refusals: guard.refusals.length };
+      }
       const prompt = attempt === 0
         ? firstPrompt
         : `${firstPrompt}\n\nYour previous work/result.json was rejected (${lastFailure}). Overwrite it with a corrected version whose quotes are exact character-for-character copies from one segment text.`;
-      const bound = remaining();
       const passed = await invoke(prompt, Math.min(policy.timeoutMs, bound));
       if (!passed.ok) {
-        // A timeout caused by the enclosing deadline is a pause, not a model or source failure.
-        const reason = passed.reason === 'hermes-timeout' && bound < policy.timeoutMs ? 'cycle-deadline' : passed.reason;
+        // A timeout counts as a pause only when the enclosing deadline actually forced a shorter
+        // bound. Pass-2 policy.totalMs exhaustion keeps 'hermes-timeout' (attempted failure/backoff).
+        const reason = passed.reason === 'hermes-timeout' && deadlineLeft < policy.timeoutMs && deadlineLeft <= bound ? 'cycle-deadline' : passed.reason;
         return { ...passed, reason, refusals: guard.refusals.length };
       }
       let raw;

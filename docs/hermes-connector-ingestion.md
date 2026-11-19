@@ -1,7 +1,7 @@
 # Hermes dkg-edge runtime ingestion — contract, review rejection and containment (2026-11-16)
 
-Status: **ACTIVE on the pharmacy job `fbfcc5d9ef02` since 2026-11-16 02:08 America/Toronto; first
-scheduled tick pending (next due 2026-11-16T06:00:00-05:00).** The bounded three-format smoke and the
+Status: **ACTIVE on the pharmacy job `fbfcc5d9ef02` since 2026-11-16 02:08 America/Toronto; scheduled
+ticks have run (latest observed 2026-11-19 00:00 America/Toronto, next due 06:00).** The bounded three-format smoke and the
 boundary/security review passed; the operational review then rejected the first activation for the
 missing cycle deadline and the preflight-not-reservation budget; those were repaired and the independent
 reviewer accepted the implementation and authorized resumption. The job is `enabled: true`,
@@ -193,7 +193,7 @@ Current, contained:
 |---|---|
 | `aipharmagent-ingest.service` | timer disabled (manual fallback only); `AIPHARM_HERMES_CONVERT=off`, `AIPHARM_HERMES_MAX_PER_RUN=1`; the cycle begins one budget then all four stages defer |
 | versioned `deploy/aipharmagent-ingest.service` | identical to the live unit |
-| Hermes job `fbfcc5d9ef02` | **active** (`enabled: true`, `state: scheduled`), resumed 2026-11-16 02:08 America/Toronto on schedule `0 */6 * * *`, `no_agent: true`, `deliver: local`, next due `2026-11-16T06:00:00-05:00` |
+| Hermes job `fbfcc5d9ef02` | **active** (`enabled: true`, `state: scheduled`), resumed 2026-11-16 02:08 America/Toronto on schedule `0 */6 * * *`, `no_agent: true`, `deliver: local`, next due `2026-11-19T06:00:00-05:00`; scheduled ticks have run (latest observed 2026-11-19 00:00) |
 | wrapper `aipharmagent_cycle.sh` | byte-identical to the versioned copy; execs `scripts/foundation-cycle.mjs`; loads `.env` (no gate override present); explicitly sets `AIPHARM_HERMES_CONVERT=hermes` and the cycle budget to 1, and the cycle self-enforces its own deadline. The live ingest unit keeps `off` because its timer is disabled and it is only the manual fallback |
 | `aipharmagent-ingest.timer` | **disabled and inactive** — the job is the only pharmacy schedule |
 | shared profile | `dkg.json` byte-identical to its pre-task backup, plugin marker-free; `config.yaml` content verified pre-task but byte-identity unprovable (backup removed); unrelated job untouched |
@@ -201,8 +201,8 @@ Current, contained:
 Activation history: option B was activated briefly on 2026-11-16 after the bounded live smoke, rejected by
 the operational review (no self-enforced deadline below the scheduler's 3600 s kill; a budget preflight
 was not a reservation), paused, repaired, and then accepted by the independent reviewer, who authorized
-resumption. It was resumed at 2026-11-16 02:08 America/Toronto; the first scheduled tick is still pending
-and production is not claimed until a local receipt exists.
+resumption. It was resumed at 2026-11-16 02:08 America/Toronto; scheduled ticks have since run and
+production is not claimed until a clean cycle is observed.
 
 Repairs now in the tree: `foundation-cycle.mjs` enforces a 50-minute cycle deadline (55-minute hard
 cap) with per-stage remaining caps and process-group SIGTERM→SIGKILL cleanup; `hermes-budget.mjs`
@@ -210,7 +210,14 @@ implements an atomic per-cycle DOCUMENT reservation that callers take before any
 work and settle exactly once (a reused record may release it, an attempted conversion keeps it spent);
 and every caller (`collect`, `vault`, `extract-pl67`, `reclamacie-sources`) stops without fetching or
 touching fairness state when the slot is gone. The budget lock never removes a lock whose recorded PID
-is alive.
+is alive. A 2026-11-19 independent review of the source-discovery change also found and fixed two
+contract details here: a stage/cycle deadline is now classified separately from a per-document
+`totalMs` timeout (only the enclosing deadline is `cycle-deadline`; a real document timeout stays
+`hermes-timeout` and backs the source off), the three loop callers stop at `hermes-stage-deadline`
+instead of reading later items, and `foundation-loop` propagates the tightest child stage deadline.
+That same review reverted a line-scoped patient-name relaxation in `scripts/curate.mjs`: line-wrapped
+names are refused again, so affected INESSS PDFs remain `hermes-privacy-block` until a qualified
+privacy review authorizes a narrower mechanism.
 
 Rollback: pause `fbfcc5d9ef02`; the timer stays disabled with the unit gate `off`, so ingestion is
 deferred. To return to the service-owned schedule, enable the timer, keep the gate `off`, and leave the

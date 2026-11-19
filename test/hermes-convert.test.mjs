@@ -294,11 +294,12 @@ testCase('the cycle deadline stops a second model pass and the connector retry',
     }));
     return { code: 0, signal: null, error: null, timedOut: false };
   };
-  // One pass fits, the correction pass and the connector retry do not.
-  process.env.AIPHARM_CYCLE_DEADLINE_MS = String(Date.now() + 26000);
+  // One pass fits, the correction pass and the connector retry do not: the enclosing deadline, not
+  // this document's own budget, is the cause, so it is a deferred pause.
+  process.env.AIPHARM_CYCLE_DEADLINE_MS = String(Date.now() + 25500);
   const result = await convertDocument({ ...base(staged, fake, agent({})), run: invalid });
   assert.equal(result.ok, false);
-  assert.equal(result.reason, 'conversion-budget-exceeded');
+  assert.equal(result.reason, 'cycle-deadline');
   assert.equal(calls, 1, 'no second pass or retry may start after the cycle deadline');
   // Less than one attempt's minimum left: the model is never started at all.
   process.env.AIPHARM_CYCLE_DEADLINE_MS = String(Date.now() + 5000);
@@ -334,6 +335,102 @@ testCase('the enclosing stage deadline stops the model before the parent kills t
   const allowed = await convertDocument({ ...base(staged, fake, agent({})), run: agent({}).run });
   assert.equal(allowed.ok, true, allowed.reason);
   assert.ok(calls === 0);
+});
+
+test('a line-wrapped patient name is refused before any model call', async (t) => {
+  const staged = await temporary(t, 'staged bytes');
+  let calls = 0;
+  for (const text of ['patient\nJean Tremblay', 'nom du patient\nDupont', 'patient\r\nDupont']) {
+    const result = await convertDocument({
+      ...base(staged, { url: 'http://127.0.0.1:1' }, { run: async () => { calls += 1; throw new Error('must not run'); } }),
+      segments: [{ pageNumber: 1, text }],
+    });
+    assert.equal(result.ok, false, text);
+    assert.equal(result.reason, 'privacy-blocked', text);
+  }
+  assert.equal(calls, 0);
+});
+
+const withDeadlines = (t, values) => {
+  const saved = new Map();
+  for (const [name, value] of Object.entries(values)) {
+    saved.set(name, process.env[name]);
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = String(value);
+  }
+  t.after(() => {
+    for (const [name, value] of saved) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+};
+
+// A validation failure that leaves a correction pass to be attempted after a real delay.
+const slowInvalid = (calls) => async (command, args, { cwd }) => {
+  calls.count += 1;
+  await new Promise((resolve) => setTimeout(resolve, 3000));
+  const sha256 = sha(await fs.readFile(path.join(cwd, 'work', 'source.pdf')));
+  await fs.writeFile(path.join(cwd, 'work', 'result.json'), JSON.stringify({
+    contextGraphId: GRAPH, source: { sha256, mediaType, pageCount: 1 },
+    passages: [{ quote: 'not present in the source text at all', pageNumber: 1 }],
+  }));
+  return { code: 0, signal: null, error: null, timedOut: false };
+};
+
+testCase('a per-document total-budget timeout stays hermes-timeout, never a deferred cycle-deadline', async (t) => {
+  const staged = await temporary(t);
+  const fake = await daemon(t);
+  withDeadlines(t, { AIPHARM_CYCLE_DEADLINE_MS: undefined, AIPHARM_STAGE_DEADLINE_MS: undefined });
+  const calls = { count: 0 };
+  // Pass 2 has less than one 240 s invocation left but still enough to start; with no enclosing
+  // deadline this is an attempted failure that must back the source off, not an infinite deferral.
+  const run = async (...args) => {
+    if (calls.count === 0) return slowInvalid(calls)(...args);
+    calls.count += 1;
+    return { code: null, signal: 'SIGKILL', error: null, timedOut: true };
+  };
+  const result = await convertDocument({ ...base(staged, fake, { run }), policy: { ...policy, totalMs: 24000, timeoutMs: 240000 } });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'hermes-timeout');
+  assert.equal(calls.count, 2);
+});
+
+testCase('exhausting only the document total budget is conversion-budget-exceeded', async (t) => {
+  const staged = await temporary(t);
+  const fake = await daemon(t);
+  withDeadlines(t, { AIPHARM_CYCLE_DEADLINE_MS: undefined, AIPHARM_STAGE_DEADLINE_MS: undefined });
+  const calls = { count: 0 };
+  const result = await convertDocument({ ...base(staged, fake, { run: slowInvalid(calls) }), policy: { ...policy, totalMs: 22000, timeoutMs: 240000 } });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'conversion-budget-exceeded');
+  assert.equal(calls.count, 1, 'no correction pass starts without enough document budget');
+});
+
+testCase('an enclosing deadline shorter than the invocation bound is a cycle-deadline pause', async (t) => {
+  const staged = await temporary(t);
+  const fake = await daemon(t);
+  withDeadlines(t, { AIPHARM_CYCLE_DEADLINE_MS: undefined, AIPHARM_STAGE_DEADLINE_MS: Date.now() + 60000 });
+  const calls = { count: 0 };
+  // The deadline, not the 240 s invocation bound, forced the shorter timeout.
+  const timedOut = await convertDocument({
+    ...base(staged, fake, agent({})),
+    policy: { ...policy, totalMs: 900000, timeoutMs: 240000 },
+    run: async () => { calls.count += 1; return { code: null, signal: 'SIGKILL', error: null, timedOut: true }; },
+  });
+  assert.equal(timedOut.reason, 'cycle-deadline');
+  assert.equal(calls.count, 1);
+
+  // Room for pass 1 but not pass 2: the pre-pass refusal is the same deferred pause.
+  process.env.AIPHARM_STAGE_DEADLINE_MS = String(Date.now() + 26000);
+  const second = { count: 0 };
+  const refused = await convertDocument({
+    ...base(staged, fake, agent({})),
+    policy: { ...policy, totalMs: 900000, timeoutMs: 240000 },
+    run: slowInvalid(second),
+  });
+  assert.equal(refused.reason, 'cycle-deadline');
+  assert.equal(second.count, 1);
 });
 
 testCase('a per-run, sanitised profile is built instead of using the host profile', async (t) => {

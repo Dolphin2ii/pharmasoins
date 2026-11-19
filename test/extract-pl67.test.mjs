@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { selectPages, makeExtract, phiCategories } from "../scripts/extract-pl67.mjs";
+import { selectPages, makeExtract, phiCategories, extractPl67 } from "../scripts/extract-pl67.mjs";
 import { ingest } from "../scripts/intake.mjs";
 
 const law = [
@@ -55,4 +55,23 @@ test("PHI diagnostics expose categories, never matched content", () => {
   assert.deepEqual(phiCategories("ABCD12345678"), ["health_card_identifier"]);
   assert.deepEqual(phiCategories("DOB: 2000-01-01"), ["labelled_birth_date"]);
   assert.deepEqual(phiCategories("un patient doit consulter"), []);
+});
+
+test("a failed kind never replays its settled reservation into the next kind", async () => {
+  let reserved = 0;
+  const seen = [];
+  const report = await extractPl67({
+    dryRun: false,
+    acquireSource: async () => ({ text: "", originalSha256: "a".repeat(64), originalFile: "/tmp/opencode/synthetic.pdf", originalBytes: 5 }),
+    selectPages: () => [],
+    reserve: async () => ({ id: `r${++reserved}` }),
+    ingest: async (input, options, { reservation }) => {
+      seen.push(reservation.id);
+      if (input.name === "pl67-1340-extract") throw new Error("synthetic conversion failure");
+      return { shared: false, layer: "working-memory", slug: "synthetic" };
+    },
+  });
+  // S1 (law) reserves r1; S2 1340 reserves r2 and fails; S2 1341 must reserve a fresh r3.
+  assert.deepEqual(seen, ["r1", "r2", "r3"]);
+  assert.equal(report.errors.length, 1);
 });

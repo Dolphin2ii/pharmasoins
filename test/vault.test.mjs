@@ -258,3 +258,19 @@ test('dry-run leaves existing cursor untouched and cursor write failures reject 
   assert.equal(await fs.readFile(cursor, 'utf8'), previous);
   assert.deepEqual((await fs.readdir(options.inbox)).sort(), ['vault-cursor.json']);
 });
+
+test('a stage-deadline deferral stops reading later vault files', async t => {
+  const options = await fixture(t);
+  await fs.writeFile(path.join(options.folder, 'a.md'), 'First public synthetic note');
+  await fs.writeFile(path.join(options.folder, 'b.md'), 'Second public synthetic note');
+  const { HermesGateRefusal } = await import('../scripts/hermes-ingest.mjs');
+  let calls = 0;
+  const result = await runVault({ ...options, ingestFn: async () => {
+    calls += 1;
+    throw new HermesGateRefusal('cycle deadline reached; conversion deferred', 'hermes-stage-deadline');
+  } });
+  assert.equal(calls, 1, 'only the first file is read');
+  assert.deepEqual(result.failed, []);
+  assert.equal(result.deferred, 1, 'the unread file is deferred, not failed');
+  assert.equal(result.truncated, true);
+});
