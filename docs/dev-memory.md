@@ -1,6 +1,95 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-19 (LégisQuébec 403 root-caused as an acquisition-identity defect and fixed with one shared ASCII identity; live private ingestion of the Pharmacy Act; RAMQ confirmed as a Cloudflare Managed Challenge that is not bypassed; see the first section). Previous: 2026-11-19 (independent review rejection of the source-discovery fixes and its repair: the privacy screen was restored after the line-scoped patient-name regression, deadline classification/loop stops/reservation replay were fixed; plus Cloudflare public-plane relay target). Previous: 2026-11-18 C1 independent-review corrections: final eight-locale QR banners, no built-in live AI transport and marked injected transport only, environment resolution at direct constructors, strict round-up geolocation; plus the schedule/dashboard layout fixes. C1 is still not independently accepted and nothing was deployed. Previous: C1 safety slice; PharmaSoins rebrand, Cloudflare Pages static build, event-driven relay long polls, and the first IONOS relay deployment.
+Last updated: 2026-11-19 (C2 keyed RAMQ + intake at-rest encryption, C3 clinical access audit/MFA/persistent rate limits, C4 legal holds/retention/patient rights; committed, pushed and deployed to the Cloudflare-Access-gated synthetic origins; **not independently reviewed**). Previous: 2026-11-19 (LégisQuébec 403 root-caused as an acquisition-identity defect and fixed with one shared ASCII identity; live private ingestion of the Pharmacy Act; RAMQ confirmed as a Cloudflare Managed Challenge that is not bypassed; see the first section). Previous: 2026-11-19 (independent review rejection of the source-discovery fixes and its repair: the privacy screen was restored after the line-scoped patient-name regression, deadline classification/loop stops/reservation replay were fixed; plus Cloudflare public-plane relay target). Previous: 2026-11-18 C1 independent-review corrections: final eight-locale QR banners, no built-in live AI transport and marked injected transport only, environment resolution at direct constructors, strict round-up geolocation; plus the schedule/dashboard layout fixes. C1 is still not independently accepted and nothing was deployed. Previous: C1 safety slice; PharmaSoins rebrand, Cloudflare Pages static build, event-driven relay long polls, and the first IONOS relay deployment.
+
+## C2 + C3 + C4 technical roadmap — 2026-11-19 (committed, pushed and deployed to the synthetic Access-gated origins; NOT independently reviewed)
+
+- **Commits and remote.** `8ccc924` (C2), `e49e88f` (C3), `3eb2a3d` (C4) on `main`, pushed normally to
+  the private repository `brxtrac/aipharmagent-cg`. Each commit was checked out on its own
+  (`git worktree`) and passes its own suites, so `main` is bisectable. C1 safeguards are untouched:
+  the `development | demonstration | clinical` gate still refuses `clinical`, and every status surface
+  still reports `clinicalReady:false`, `realPatientData:false`, `clinicalEnabled:false`,
+  `authorization:'nonclinical-only'`; the AI lock still refuses an external provider; three-decimal geo
+  quantization and the exact privacy contact are unchanged.
+- **C2 (schema v12).** `consultations.ramq_lookup_tag` is a deterministic HMAC-SHA256 of
+  `'aipharmagent-ramq-lookup-v1:' + ramqNormalized` keyed from `dbEncryptionKey`, indexed as
+  `(pharmacy_id, ramq_lookup_tag)`. With a key configured the plaintext `ramq_normalized` is never
+  stored, same-pharmacy dossier linking queries the tag, and the one-time backfill plus
+  `encrypt-at-rest` recompute the tag and scrub the plaintext value. Without a key the documented
+  development fallback keeps `ramq_normalized`. `IntakeStore` accepts `{ dbEncryptionKey }`, encrypts
+  `intake_cases.public_answers`/`private_answers` and `intake_submissions.payload_json` with the same
+  AES-256-GCM envelope, reads legacy plaintext transparently, and fails closed with
+  `db-encryption-key-required` when ciphertext exists and no key is supplied. The connector server and
+  CLI pass the configured key; `encrypt-at-rest` migrates `consultation.sqlite` and `intake.sqlite`.
+- **C3 (schema v13).** `clinical_access_audit` chains each entry's canonical fields and the previous
+  `entry_hash` from a per-pharmacy all-zero genesis; `verifyClinicalAuditChain` recomputes every row and
+  names the first broken `seq` after an edit, a deletion or a reorder. Pharmacist-only
+  `GET /api/staff/clinical-audit` returns entries plus `chainValid`/`total`; the chain travels in the
+  encrypted backup and is verified before a restore (an older backup without the block is never
+  destructive). Reads, mutations, backup export/restore and 401/403 `access-denied` refusals are
+  recorded; the action comes from the registered route, never from caller input. Staff TOTP is a
+  zero-dependency RFC 6238 implementation (SHA-1, 6 digits, 30 s, ±1 step, base32, `otpauth://`, local
+  QR SVG, eight single-use hashed backup codes, one use per step) with self-service enrollment, a
+  short-lived HMAC `challengeToken` instead of a session cookie, `mfaEnabled` on the session, and a
+  local-only `staff-cli.mjs disable-mfa`/owner recovery so nobody is locked out. `mfaRequired` is a
+  validated policy and an explicit future-clinical prerequisite (clinical still refused). Auth buckets
+  persist in `rate_limit_buckets` with an in-memory fallback on a read-only volume.
+- **C4 (schema v14).** `legal_holds`, `correction_log` and `pharmacy_settings.retention_policy_json`.
+  A hold blocks erasure (`409 legal-hold-active`) and excludes the dossier from retention until an
+  explicit release. `POST /api/staff/retention/preview|policy|run` uses a bounded per-pharmacy period
+  (30–3650 days, documented server default) and logs every decision. `GET
+  /api/staff/patients/:patientId/export` returns JSON plus a readable text summary without staff auth
+  hashes or the audit chain. `POST /api/staff/consultations/:id/correction` annotates without
+  overwriting the patient's submission. `POST /api/staff/patients/:patientId/erase` requires
+  `confirm:true`, scrubs answers/notes/documents/vitals/labs/interview text and the RAMQ tag, keeps a
+  tombstone row and the whole access log, and says plainly that already-exported encrypted backups are
+  not rewritten. New staff labels live in a separate `/consultation/staff-c34.js` module so
+  `staff-i18n.js` stays within its 64 KiB guard (62 974 bytes decoded).
+- **Verification actually run.** `npm test` **1075/1075** (16 new checks in
+  `test/compliance-c2-encryption.test.mjs` 4, `test/compliance-c3-audit-mfa.test.mjs` 7,
+  `test/compliance-c4-rights-retention.test.mjs` 5), `npm run check` exit 0 (includes `build:pages`,
+  45 entries), `git diff --check` clean, `npm audit --omit=dev --audit-level=high` reports only the two
+  known moderate transitive advisories (no high). Chromium on the same bytes:
+  `consultation-browser` **417/0**, `relay-intake-browser` **170/0**, `register-geo-browser` **8/0**,
+  `browser-check` **131/0**.
+- **Backup taken before deploying (WAL-safe).**
+  `/root/.config/aipharmagent/release-c2c4-20261119T064102Z/` (mode 0700): `sql/consultation.sqlite`
+  and `sql/intake.sqlite` produced by `VACUUM INTO` from the live files with
+  `PRAGMA integrity_check = ok`, `etc/{config.json,staff-accounts.json,db.key}` (0600), and
+  `opt/{aipharmagent-relay,aipharmagent-demo-connector,static-origin,state-dirs}.tar.gz` (0600). No
+  secret value was printed.
+- **Deployment actually performed.** Repo bytes were synced with `git archive` into
+  `/opt/aipharmagent-relay` (`clinical/ relay/ site/ package*.json`),
+  `/opt/aipharmagent-demo-connector` (`clinical/ connector/ package*.json`) and the static origin
+  `/root/npm/data/aipharmagent.com` (`site/` without `nginx-mcp.conf`, which is still untouched; the
+  nginx and MCP configuration were not modified). File modes were restored to the pre-existing
+  convention (immutable root 0555/0444 tree, 0755/0644 sources) after the first extraction left the
+  trees unreadable for the service users. `aipharmagent-demo-connector` was stopped, `connector/cli.mjs
+  encrypt-at-rest --config /etc/aipharmagent-demo-connector/config.json` was run as the demo user
+  (`consultations:0, ramqTagged:0, intake:{cases:26, submissions:19}`; a raw read now shows **0**
+  plaintext `intake_cases`/`intake_submissions` rows), and only `aipharmagent-relay` and
+  `aipharmagent-demo-connector` were restarted (`NRestarts 0`). `aipharmagent-collecte`,
+  `aipharmagent-mcp`, `tracabot` and Réclamacie were not touched.
+- **Live checks actually run.** `https://demo.aipharmagent.com/` and `https://aipharmagent.com/` answer
+  **302** to `valcyclovir.cloudflareaccess.com` (Access still gates the origin before any app route).
+  Against the deployed upstreams: `http://172.18.0.1:27135/connector/status` →
+  `environment:'demonstration'`, `clinicalReady:false`, `realPatientData:false`,
+  `authorization:'nonclinical-only'`, `staffApp.mfaRequired:false`, relay `lastError:null`,
+  `lastPollAt` advancing (`connected:false` is expected: that flag belongs to the WebSocket transport,
+  and this deployment uses `http`); `/consultation/` **200**, `/consultation/api/status` nonclinical,
+  `/consultation/staff-i18n.js` **62 974** bytes and `/consultation/staff-c34.js` served;
+  `http://172.18.0.1:27136/relay/v1/health` nonclinical, `/relay/v1/connector/inbox` **401**,
+  `/relay/v1/client-config` `verified-required`, the directory lists the one synthetic pharmacy. Live
+  Playwright against those deployed processes: **17 checks, 0 failed** (status flags, staff login form
+  with the MFA challenge hidden, label module import, intake notice and form, relay health, 401 inbox,
+  no page errors).
+- **Honest status and open items.** C2–C4 are **not** independently reviewed. The audit chain is
+  tamper-evident, not tamper-proof: someone who can rewrite the whole table and recompute every hash is
+  not detected. Retention periods, the erasure wording and the "backups are not rewritten" statement
+  need Québec counsel and the external legal/EFVP/MSSS/Health Canada signoffs that remain open; no
+  real patient data was used and clinical processing stays disabled. Not verified here: an actual
+  authenticator app on a phone, a real erasure or access request drill, provider-side backup erasure,
+  key rotation and Windows/host volume encryption.
 
 ## LégisQuébec acquisition fixed, RAMQ confirmed blocked — 2026-11-19 (committed and pushed; not independently reviewed)
 
