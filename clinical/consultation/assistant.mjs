@@ -327,6 +327,22 @@ export function staticTurn({ locale, assistantTurns = 0, answeredCount = 0 } = {
   };
 }
 
+// An injected transport is a capability, not a function shape: only this module can mint the mark.
+// The service and the direct entrypoint both refuse an unmarked function, so a caller cannot obtain
+// provider authority by passing a live-fetch adapter as if it were a test double.
+const INJECTED_TRANSPORT = Symbol('consultation-injected-test-transport');
+
+export function createTestAssistantTransport(handler) {
+  if (typeof handler !== 'function') throw new Error('transport-required');
+  const transport = async (payload) => handler(payload);
+  Object.defineProperty(transport, INJECTED_TRANSPORT, { value: true });
+  return transport;
+}
+
+export function isTestAssistantTransport(value) {
+  return typeof value === 'function' && value[INJECTED_TRANSPORT] === true;
+}
+
 // One retry on an invalid provider turn, then the deterministic static sequence.
 export async function runAssistantTurn(input, { transport, apiKey } = {}) {
   const status = assistantStatus({ apiKey });
@@ -335,8 +351,8 @@ export async function runAssistantTurn(input, { transport, apiKey } = {}) {
     assistantTurns: Number.isInteger(input?.assistantTurns) ? input.assistantTurns : 0,
     answeredCount: Number.isInteger(input?.answeredCount) ? input.answeredCount : 0,
   };
-  if (status.assistant !== 'configured' || typeof transport !== 'function') {
-    return { ...staticTurn(prepared), status };
+  if (status.assistant !== 'configured' || !isTestAssistantTransport(transport)) {
+    return { ...staticTurn(prepared), status: isTestAssistantTransport(transport) ? status : assistantStatus() };
   }
   const payload = buildProviderRequest(input);
   const privateMatchers = Array.isArray(input?.privateMatchers) ? input.privateMatchers : [];
@@ -358,20 +374,9 @@ export async function runAssistantTurn(input, { transport, apiKey } = {}) {
   return { ...staticTurn(prepared), status, fallback: 'static', fallbackReason: lastCode };
 }
 
-// Provider adapter. Only constructed when a key is present; a fake fetch is used in tests.
-export function createDeepSeekTransport({
-  apiKey, fetchImpl = globalThis.fetch, endpoint = 'https://api.deepseek.com/chat/completions',
-} = {}) {
-  if (typeof apiKey !== 'string' || apiKey.trim().length < 20) throw new Error('provider-key-required');
-  if (typeof fetchImpl !== 'function') throw new Error('fetch-required');
-  return async (payload) => {
-    const response = await fetchImpl(endpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify(payload),
-    });
-    if (!response?.ok) throw new Error('provider-http-error');
-    const body = await response.json();
-    return body?.choices?.[0]?.message?.content ?? '';
-  };
+// C1 has no live provider adapter. Tests must inject an explicit marked transport with
+// `createTestAssistantTransport`; a built-in fetch/endpoint would be an external call path that the
+// environment gate claims does not exist.
+export function createDeepSeekTransport() {
+  throw new Error('ai-external-provider-disabled');
 }

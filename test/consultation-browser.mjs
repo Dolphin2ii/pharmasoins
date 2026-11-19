@@ -18,7 +18,7 @@ import { createCollecteApp } from '../clinical/collecte-http.mjs';
 import { ConsultationStore } from '../clinical/consultation/store.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
 import { mountConsultation } from '../clinical/consultation/http.mjs';
-import { openingQuestion } from '../clinical/consultation/assistant.mjs';
+import { createTestAssistantTransport, openingQuestion } from '../clinical/consultation/assistant.mjs';
 import { CATALOG } from '../clinical/consultation/i18n.mjs';
 import { createRequire } from 'node:module';
 const harnessRequire = createRequire(import.meta.url);
@@ -149,7 +149,7 @@ const emergencyStore = new ConsultationStore(':memory:');
 const emergencyService = createConsultationService({
   store: emergencyStore,
   assistant: { enabled: true, processor: 'deepseek', approvedAssessmentRef: 'test-fixture', key: 'k'.repeat(32) },
-  assistantTransport: fakeTransport,
+  assistantTransport: createTestAssistantTransport(fakeTransport),
 });
 const emergencyApp = createCollecteApp({
   services: { [PHARMACY]: collecteService, [OTHER_PHARMACY]: otherCollecteService }, staffAccounts, sessionKey,

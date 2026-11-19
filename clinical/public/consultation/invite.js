@@ -602,7 +602,19 @@ function openCase(result) {
   byId('form-title').focus();
 }
 
+function setupLanguages() {
+  const select = byId('language');
+  if (!select) return;
+  for (const code of LOCALES) {
+    const option = document.createElement('option');
+    option.value = code;
+    option.textContent = CATALOG[code].name;
+    select.append(option);
+  }
+}
+
 async function boot() {
+  setupLanguages();
   const stored = (() => { try { return localStorage.getItem('consultation:invite-lang'); } catch { return null; } })();
   applyLanguage(LOCALES.includes(stored) ? stored : 'fr');
   byId('language').addEventListener('change', () => applyLanguage(byId('language').value, { explicit: true }));

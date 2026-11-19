@@ -8,7 +8,7 @@ import { ConsultationStore } from '../clinical/consultation/store.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
 import { CATALOG } from '../clinical/consultation/i18n.mjs';
 import { LOCALES, CONSULTATION_QUESTIONS, PRIVATE_FIELDS, STATIC_QUESTION_ORDER, buildSummary } from '../clinical/consultation/schema.mjs';
-import { closingQuestion, openingQuestion, loadInstructions, staticTurn, TURN_CAP } from '../clinical/consultation/assistant.mjs';
+import { closingQuestion, createTestAssistantTransport, openingQuestion, loadInstructions, staticTurn, TURN_CAP } from '../clinical/consultation/assistant.mjs';
 
 const PASSWORD = 'synthetic-pass-1';
 const PHARMACY = 'pharmacie-test-synthetique';
@@ -474,7 +474,7 @@ function assistantFixture({ configured = true, transport } = {}) {
     ...(configured
       ? {
         assistant: { enabled: true, processor: 'deepseek', approvedAssessmentRef: 'test-fixture', key: 'k'.repeat(32) },
-        assistantTransport: async (payload) => { calls += 1; return transport ? transport(payload) : PROVIDER_ECHO; },
+        assistantTransport: createTestAssistantTransport(async (payload) => { calls += 1; return transport ? transport(payload) : PROVIDER_ECHO; }),
       }
       : {}),
   });

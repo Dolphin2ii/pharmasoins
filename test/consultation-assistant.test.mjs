@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  TURN_CAP, assistantStatus, buildProviderRequest, closingQuestion, finalizeTurn, loadInstructions,
-  openingQuestion, runAssistantTurn, staticTurn, validateTurn,
+  TURN_CAP, assistantStatus, buildProviderRequest, closingQuestion, createTestAssistantTransport,
+  finalizeTurn, loadInstructions, openingQuestion, runAssistantTurn, staticTurn, validateTurn,
 } from '../clinical/consultation/assistant.mjs';
 import { LOCALES, RED_FLAG_CODES, presenceFlags } from '../clinical/consultation/schema.mjs';
 import { redFlagLabel } from '../clinical/consultation/i18n.mjs';
@@ -61,13 +61,13 @@ const VALID = {
 function captureTransport(responses) {
   const calls = [];
   let index = 0;
-  const transport = async (payload) => {
+  const transport = createTestAssistantTransport(async (payload) => {
     calls.push(payload);
     const value = responses[Math.min(index, responses.length - 1)];
     index += 1;
     if (value instanceof Error) throw value;
     return typeof value === 'string' ? value : JSON.stringify(value);
-  };
+  });
   return { transport, calls, get count() { return calls.length; } };
 }
 

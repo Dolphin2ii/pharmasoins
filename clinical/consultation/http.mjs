@@ -64,8 +64,11 @@ export function createConsultationApp({
   if (!Buffer.isBuffer(sessionKey) || sessionKey.length < 32) throw new Error('Session signing key required');
   const httpLoopback = !secureCookies && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin);
   if (typeof origin !== 'string' || (!origin.startsWith('https://') && !httpLoopback)) throw new Error('HTTPS origin required');
-  // A direct mount cannot become clinical by passing an option here.
-  const environmentName = resolveNonclinicalEnvironment({ configured: environment });
+  // A direct mount cannot become clinical by passing an option here, and it must agree with the
+  // process's explicit AIPHARM_ENV instead of ignoring a conflicting ambient setting.
+  const environmentName = resolveNonclinicalEnvironment({
+    configured: environment, fromEnv: process.env.AIPHARM_ENV,
+  });
 
   const patientKey = createHmac('sha256', sessionKey).update('aipharmagent-consultation-patient-session-v1').digest();  const staffKey = createHmac('sha256', sessionKey).update('aipharmagent-consultation-staff-session-v1').digest();
   const buckets = new Map();

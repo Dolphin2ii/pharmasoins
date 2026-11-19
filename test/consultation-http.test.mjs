@@ -12,7 +12,7 @@ import { ConsultationStore } from '../clinical/consultation/store.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
 import { mountConsultation } from '../clinical/consultation/http.mjs';
 import { CATALOG } from '../clinical/consultation/i18n.mjs';
-import { openingQuestion } from '../clinical/consultation/assistant.mjs';
+import { createTestAssistantTransport, openingQuestion } from '../clinical/consultation/assistant.mjs';
 
 const ORIGIN = 'https://aipharmagent.com';
 const BASE_URL = 'https://aipharmagent.com/collecte/p';
@@ -63,7 +63,7 @@ async function start(options = {}) {
     store,
     ...(options.assistantTransport
       ? {
-        assistantTransport: options.assistantTransport,
+        assistantTransport: createTestAssistantTransport(options.assistantTransport),
         assistant: {
           enabled: true, processor: 'deepseek', approvedAssessmentRef: 'test-fixture',
           key: options.apiKey ?? 'k'.repeat(32),

@@ -313,6 +313,34 @@ try {
   await qrPage.waitForSelector('#form-panel:not(.hidden)', { timeout: 20_000 });
   check((await qrPage.locator('#form-pharmacy').textContent()).includes('Pharmacie fictive du test'), 'QR form is bound to the pharmacy');
   check(!qrPage.url().includes('#'), 'the invitation capability is stripped from the address bar after binding');
+  // The exported banner is the last resolution step: prove the rendered QR banner carries the
+  // nonclinical warning in every locale, not only an earlier source string.
+  const bannerWarning = {
+    fr: 'aucun renseignement de santé réel', en: 'do not enter any real health information',
+    vi: 'không nhập bất kỳ thông tin sức khỏe thật nào', es: 'no introduzca información de salud real',
+    el: 'μην εισάγετε πραγματικές πληροφορίες υγείας', it: 'non inserire informazioni sanitarie reali',
+    'zh-Hans': '请勿输入任何真实健康信息', 'zh-Hant': '請勿輸入任何真實健康資訊',
+  };
+  const bannerExclusive = [
+    'accès réservé', 'only the chosen pharmacy has access', 'solo la farmacia elegida accede',
+    'πρόσβαση μόνο στο επιλεγμένο', 'accesso solo alla farmacia scelta',
+    '仅所选药房可访问', '僅所選藥局可存取',
+  ];
+  for (const locale of LOCALES) {
+    await qrPage.selectOption('#language', locale);
+    await qrPage.waitForFunction((expected) => document.documentElement.lang === expected, locale);
+    const banner = (await qrPage.textContent('#banner')).trim();
+    check(banner.includes(bannerWarning[locale]) && !bannerExclusive.some((phrase) => banner.includes(phrase)),
+      `visible QR banner warns truthfully in ${locale}: ${banner}`);
+  }
+  await qrPage.selectOption('#language', 'fr');
+  // The central QR page consumes the relay-served catalog; assert its final exported bytes too.
+  const centralCatalog = await (await fetch(`${origin}/relay/v1/central/i18n.js`)).text();
+  for (const locale of LOCALES) {
+    check(centralCatalog.includes(bannerWarning[locale])
+      && !bannerExclusive.some((phrase) => centralCatalog.includes(phrase)),
+    `central QR catalog warns in ${locale}`);
+  }
   const tampered = inviteUrl.replace(/#.*$/, `#${'0'.repeat(43)}`);
   const badPage = await context.newPage();
   await badPage.goto(tampered, { waitUntil: 'domcontentloaded' });

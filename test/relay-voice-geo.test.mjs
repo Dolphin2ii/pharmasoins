@@ -167,8 +167,15 @@ test('geo validation quantizes and bounds the raw payload regardless of forged p
     { lat: 45.502, lon: -73.567 },
   );
   assert.equal(coarse(45.5017, -73.5673, { accuracyM: 12.6 }).accuracyM, 13);
+  assert.equal(coarse(45.5017, -73.5673, { accuracyM: 12.1 }).accuracyM, 13, 'accuracy is never rounded down');
+  assert.equal(coarse(45.5017, -73.5673, { accuracyM: 0 }).accuracyM, 0);
+  assert.equal(coarse(45.5017, -73.5673, { accuracyM: null }).accuracyM, null, 'null accuracy is absent, not zero');
+  assert.equal(coarse(45.5017, -73.5673, { accuracyM: '12' }).accuracyM, null, 'a string accuracy is not coerced');
   assert.equal(coarse(45.5017, -73.5673, { accuracyM: -1 }).accuracyM, null);
   assert.equal(coarse(45.5017, -73.5673, { accuracyM: 999_999 }).accuracyM, null);
+  for (const [lat, lon] of [[null, -73], [45, null], ['45', -73], [45, '-73'], ['', ''], [false, 0]]) {
+    assert.equal(validateGeo({ lat, lon, capturedAt: now }), null, `malformed coordinate ${JSON.stringify([lat, lon])}`);
+  }
   assert.equal(coarse(90, 180).lat, 90);
   assert.equal(coarse(-90, -180).lon, -180);
   for (const input of [

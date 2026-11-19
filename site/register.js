@@ -63,9 +63,10 @@ voiceButton?.addEventListener('click', async () => {
 // It is a coarse hint, not an anonymity guarantee: longitude spacing depends on latitude.
 const round3 = (value) => Math.round(Number(value) * 1000) / 1000;
 const validGeo = (position) => {
-  const lat = Number(position?.coords?.latitude);
-  const lon = Number(position?.coords?.longitude);
-  return Number.isFinite(lat) && Number.isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+  const lat = position?.coords?.latitude;
+  const lon = position?.coords?.longitude;
+  return typeof lat === 'number' && typeof lon === 'number'
+    && Number.isFinite(lat) && Number.isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
 };
 
 geoButton?.addEventListener('click', () => {
@@ -81,10 +82,13 @@ geoButton?.addEventListener('click', () => {
       geoStatus.textContent = 'Position non disponible. L’inscription reste possible.';
       return;
     }
+    const accuracy = position.coords.accuracy;
     geo = {
       lat: round3(position.coords.latitude),
       lon: round3(position.coords.longitude),
-      accuracyM: Number(position.coords.accuracy),
+      // Optional accuracy is never rounded down: a smaller number would overstate the device.
+      accuracyM: typeof accuracy === 'number' && Number.isFinite(accuracy) && accuracy >= 0
+        ? Math.ceil(accuracy) : null,
       capturedAt: new Date().toISOString(),
     };
     geoRemove.hidden = false;

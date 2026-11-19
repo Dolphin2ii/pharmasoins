@@ -2,9 +2,16 @@
 // refused everywhere, and no ambient provider key can activate an external call.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { ConsultationStore } from '../clinical/consultation/store.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
-import { assistantStatus, runAssistantTurn, validateAiProcessor } from '../clinical/consultation/assistant.mjs';
+import { createConsultationApp } from '../clinical/consultation/http.mjs';
+import { RelayStore } from '../relay/store.mjs';
+import { createRelayApp } from '../relay/server.mjs';
+import {
+  assistantStatus, createDeepSeekTransport, createTestAssistantTransport, isTestAssistantTransport,
+  runAssistantTurn, validateAiProcessor,
+} from '../clinical/consultation/assistant.mjs';
 import {
   ENVIRONMENTS, resolveEnvironment, resolveNonclinicalEnvironment, environmentStatus,
 } from '../clinical/shared/environment.mjs';
@@ -100,7 +107,7 @@ test('AI opt-in requires an explicit provider, approval reference and key; an in
     const service = createConsultationService({
       store: instance,
       assistant: { enabled: true, processor: 'deepseek', approvedAssessmentRef: 'test-fixture', key: 'k'.repeat(32) },
-      assistantTransport: async () => '{}',
+      assistantTransport: createTestAssistantTransport(async () => '{}'),
     });
     assert.equal(service.assistantStatus().assistant, 'configured');
     assert.equal(service.assistantStatus().provider, 'deepseek');
@@ -108,5 +115,72 @@ test('AI opt-in requires an explicit provider, approval reference and key; an in
     assert.equal(service.assistantStatus().externalProvider, false);
   } finally {
     instance.close();
+  }
+});
+
+test('no built-in live transport exists and an unmarked function cannot obtain provider authority', async () => {
+  assert.throws(() => createDeepSeekTransport({ apiKey: 'k'.repeat(32) }), /ai-external-provider-disabled/);
+  const instance = store();
+  const assistant = { enabled: true, processor: 'deepseek', approvedAssessmentRef: 'test-fixture', key: 'k'.repeat(32) };
+  try {
+    // The factory path is refused through the service even with complete opt-in metadata.
+    assert.throws(() => createConsultationService({
+      store: instance, assistant,
+      assistantTransport: async () => '{}',
+    }), /ai-external-provider-disabled/);
+    // The direct entrypoint must not call an unmarked transport either.
+    let calls = 0;
+    const turn = await runAssistantTurn(
+      { locale: 'fr', assistantTurns: 0, answeredCount: 0 },
+      { transport: async () => { calls += 1; return '{}'; }, apiKey: 'k'.repeat(32) },
+    );
+    assert.equal(calls, 0);
+    assert.equal(turn.fallback, 'static');
+    assert.equal(turn.status.assistant, 'unconfigured');
+    // Only the module's explicit test factory mints the capability.
+    const marked = createTestAssistantTransport(async () => '{}');
+    assert.equal(isTestAssistantTransport(marked), true);
+    assert.equal(isTestAssistantTransport(async () => '{}'), false);
+    const allowed = createConsultationService({ store: instance, assistant, assistantTransport: marked });
+    assert.equal(allowed.assistantStatus().assistant, 'configured');
+  } finally {
+    instance.close();
+  }
+});
+
+test('every direct constructor resolves the ambient environment instead of ignoring it', () => {
+  const previous = process.env.AIPHARM_ENV;
+  const instance = store();
+  const relayStore = new RelayStore(':memory:');
+  try {
+    process.env.AIPHARM_ENV = 'clinical';
+    assert.throws(() => createConsultationService({ store: instance, environment: 'demonstration' }), /environment-conflict/);
+    assert.throws(() => createConsultationApp({
+      store: { tx() {} }, service: { sessionFromToken() {} },
+      staffAccounts: { owner: { pharmacyId: 'p', hash: 'salt:hash' } },
+      sessionKey: randomBytes(32), origin: 'http://127.0.0.1:1234', secureCookies: false,
+      environment: 'demonstration',
+    }), /environment-conflict/);
+    assert.throws(() => createRelayApp({
+      config: { databaseFile: ':memory:', environment: 'demonstration' }, store: relayStore,
+    }), /environment-conflict/);
+
+    process.env.AIPHARM_ENV = 'staging';
+    assert.throws(() => createConsultationService({ store: instance, environment: 'demonstration' }), /environment-invalid/);
+    assert.throws(() => createRelayApp({
+      config: { databaseFile: ':memory:', environment: 'demonstration' }, store: relayStore,
+    }), /environment-invalid/);
+
+    // A direct clinical intent is refused at every boundary, with or without an ambient value.
+    delete process.env.AIPHARM_ENV;
+    assert.throws(() => createConsultationService({ store: instance, environment: 'clinical' }), /clinical-mode-disabled/);
+    assert.throws(() => createRelayApp({
+      config: { databaseFile: ':memory:', environment: 'clinical' }, store: relayStore,
+    }), /clinical-mode-disabled/);
+  } finally {
+    if (previous === undefined) delete process.env.AIPHARM_ENV;
+    else process.env.AIPHARM_ENV = previous;
+    instance.close();
+    relayStore.close();
   }
 });

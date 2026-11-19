@@ -9,6 +9,7 @@ import { isIP } from 'node:net';
 import { loadRelayConfig } from './config.mjs';
 import { RelayStore } from './store.mjs';
 import { normalizePhone } from '../clinical/shared/phone.mjs';
+import { resolveNonclinicalEnvironment } from '../clinical/shared/environment.mjs';
 import { validateRegistration, createVoiceProvider, hashVoiceCode, normalizeVoiceCode, validateGeo, voiceCodeMatches, voiceCodeSalt, VOICE_CODE_TTL_MS, VOICE_MAX_ATTEMPTS } from './registration.mjs';
 import { canonicalJson, publicJwk, keyIdFor } from '../clinical/shared/envelope.mjs';
 import { definitionSource, i18nSource } from './static-modules.mjs';
@@ -101,8 +102,14 @@ function bearer(req) {
   return match ? { id: match[1], secret: match[2] } : null;
 }
 
-export function createRelayApp({ config, store = new RelayStore(config?.databaseFile), now = () => Date.now(), logger = null, voiceProvider } = {}) {
+export function createRelayApp({ config, store = null, now = () => Date.now(), logger = null, voiceProvider } = {}) {
   if (!config || !config.databaseFile) throw new Error('relay config required');
+  // Validate the environment before opening any store file: a direct constructor must not start a
+  // clinical-invalid relay merely because it bypassed the config loader.
+  const environmentName = resolveNonclinicalEnvironment({
+    configured: config.environment, fromEnv: process.env.AIPHARM_ENV,
+  });
+  if (!store) store = new RelayStore(config.databaseFile);
   if (!store || typeof store.tx !== 'function') throw new Error('relay store required');
   // No live provider means no call is placed: the challenge route fails closed instead of pretending to
   // send a voice code. Tests inject a synthetic adapter explicitly.
@@ -199,7 +206,7 @@ export function createRelayApp({ config, store = new RelayStore(config?.database
   router.get('/health', (_req, res) => {
     json(res, 200, {
       ok: true, service: 'aipharmagent-relay', version: 1,
-      environment: config.environment ?? 'demonstration',
+      environment: environmentName,
       authorization: 'nonclinical-only', clinicalEnabled: false,
       clinicalData: false, holdsPrivateKeys: false,
     });

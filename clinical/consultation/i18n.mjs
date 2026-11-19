@@ -2911,7 +2911,7 @@ export const CATALOG = (() => {
   // Readiness, privacy and scheduling limits stay explicit; nothing is turned into decorative filler.
   const SHORT = {
     fr: {
-      banner: 'Renseignements chiffrés; accès réservé à la pharmacie choisie.',
+      banner: 'Accès de validation : n’entrez aucun renseignement de santé réel. Les renseignements sont chiffrés entre ce navigateur et la pharmacie choisie.',
       draft: {
         guestNote: 'Vos réponses restent dans cette page; rien n’est envoyé ni conservé.',
         privateNote: 'Visible seulement par le pharmacien de la pharmacie choisie.',
@@ -2941,7 +2941,7 @@ export const CATALOG = (() => {
       },
     },
     en: {
-      banner: 'Information is encrypted; only the chosen pharmacy has access.',
+      banner: 'Validation access: do not enter any real health information. Information is encrypted between this browser and the chosen pharmacy.',
       draft: {
         guestNote: 'Your answers stay in this page; nothing is sent or stored.',
         privateNote: 'Visible only to the pharmacist of the chosen pharmacy.',
@@ -2971,7 +2971,7 @@ export const CATALOG = (() => {
       },
     },
     vi: {
-      banner: 'Thông tin được mã hóa; chỉ nhà thuốc đã chọn truy cập.',
+      banner: 'Truy cập thử nghiệm: không nhập bất kỳ thông tin sức khỏe thật nào. Thông tin được mã hóa giữa trình duyệt này và nhà thuốc đã chọn.',
       draft: {
         guestNote: 'Câu trả lời ở lại trang này; không gửi, không lưu.',
         privateNote: 'Chỉ dược sĩ của nhà thuốc đã chọn thấy.',
@@ -2985,7 +2985,7 @@ export const CATALOG = (() => {
       steps: { guestNote: 'Không gửi, không lưu.', connectedNote: 'Cần tài khoản để gửi.', reviewNote: 'Kiểm tra câu trả lời; vẫn sửa được.', guestPrintNote: 'Tự đưa tài liệu cho dược sĩ.', manualNote: 'Không tài khoản: đưa tài liệu cho nhà thuốc bạn chọn.' },
     },
     es: {
-      banner: 'Información cifrada; solo la farmacia elegida accede.',
+      banner: 'Acceso de validación: no introduzca información de salud real. La información está cifrada entre este navegador y la farmacia elegida.',
       draft: {
         guestNote: 'Sus respuestas quedan en esta página; nada se envía ni se guarda.',
         privateNote: 'Visible solo para el farmacéutico de la farmacia elegida.',
@@ -2999,7 +2999,7 @@ export const CATALOG = (() => {
       steps: { guestNote: 'Nada se envía ni se guarda.', connectedNote: 'Cuenta necesaria para enviar.', reviewNote: 'Revise sus respuestas; todo sigue editable.', guestPrintNote: 'Documento para entregar usted mismo.', manualNote: 'Sin cuenta: entregue el documento a la farmacia que elija.' },
     },
     el: {
-      banner: 'Κρυπτογραφημένα στοιχεία· πρόσβαση μόνο στο επιλεγμένο φαρμακείο.',
+      banner: 'Πρόσβαση δοκιμής: μην εισάγετε πραγματικές πληροφορίες υγείας. Τα στοιχεία κρυπτογραφούνται μεταξύ αυτού του προγράμματος και του επιλεγμένου φαρμακείου.',
       draft: {
         guestNote: 'Οι απαντήσεις μένουν σε αυτή τη σελίδα· τίποτα δεν αποστέλλεται.',
         privateNote: 'Ορατό μόνο στον φαρμακοποιό του επιλεγμένου φαρμακείου.',
@@ -3013,7 +3013,7 @@ export const CATALOG = (() => {
       steps: { guestNote: 'Τίποτα δεν αποστέλλεται.', connectedNote: 'Απαιτείται λογαριασμός.', reviewNote: 'Ελέγξτε τις απαντήσεις· όλα επεξεργάσιμα.', guestPrintNote: 'Έγγραφο για να το δώσετε μόνοι σας.', manualNote: 'Χωρίς λογαριασμό: δώστε το έγγραφο στο φαρμακείο σας.' },
     },
     it: {
-      banner: 'Informazioni cifrate; accesso solo alla farmacia scelta.',
+      banner: 'Accesso di validazione: non inserire informazioni sanitarie reali. Le informazioni sono cifrate tra questo browser e la farmacia scelta.',
       draft: {
         guestNote: 'Le risposte restano in questa pagina; nulla viene inviato o salvato.',
         privateNote: 'Visibile solo al farmacista della farmacia scelta.',
@@ -3027,7 +3027,7 @@ export const CATALOG = (() => {
       steps: { guestNote: 'Nulla viene inviato o salvato.', connectedNote: 'Account necessario per inviare.', reviewNote: 'Controlla le risposte; tutto resta modificabile.', guestPrintNote: 'Documento da consegnare tu stesso.', manualNote: 'Senza account: consegna il documento alla farmacia scelta.' },
     },
     'zh-Hans': {
-      banner: '信息已加密；仅所选药房可访问。',
+      banner: '验证访问：请勿输入任何真实健康信息。信息在此浏览器与所选药房之间加密。',
       draft: {
         guestNote: '回答只留在此页面，不会发送或保存。',
         privateNote: '仅所选药房的药师可见。',
@@ -3041,7 +3041,7 @@ export const CATALOG = (() => {
       steps: { guestNote: '不会发送或保存。', connectedNote: '发送需要账号。', reviewNote: '请检查回答；各步骤仍可修改。', guestPrintNote: '请自行把文件交给药师。', manualNote: '无账号：把文件交给您选择的药房。' },
     },
     'zh-Hant': {
-      banner: '資訊已加密；僅所選藥局可存取。',
+      banner: '驗證存取：請勿輸入任何真實健康資訊。資訊在此瀏覽器與所選藥局之間加密。',
       draft: {
         guestNote: '回答只留在此頁面，不會傳送或儲存。',
         privateNote: '僅所選藥局的藥師可見。',

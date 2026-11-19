@@ -8,6 +8,8 @@ import { IntakeStore } from '../connector/intake-store.mjs';
 import { createIntakeService } from '../connector/intake-service.mjs';
 import { LOCALES } from '../clinical/consultation/schema.mjs';
 import { INTAKE_COPY } from '../clinical/consultation/intake-copy.mjs';
+import { CATALOG } from '../clinical/consultation/i18n.mjs';
+import { i18nSource } from '../relay/static-modules.mjs';
 
 const PHARMACY = {
   id: 'pharmacie-langue', name: 'Pharmacie Langue', address: '1 rue Test', city: 'Montréal',
@@ -70,6 +72,27 @@ test('the nonclinical validation notice is visible before any entry in all patie
   const patient = await fs.readFile(new URL('../site/patient.html', import.meta.url), 'utf8');
   assert.match(documents, /Projet PharmaSoins/);
   assert.match(patient, /n’entrez aucun renseignement de santé réel\./);
+});
+
+test('the final QR banner warns in all eight locales and never claims exclusive pharmacy access', () => {
+  const warning = {
+    fr: 'aucun renseignement de santé réel', en: 'do not enter any real health information',
+    vi: 'không nhập bất kỳ thông tin sức khỏe thật nào', es: 'no introduzca información de salud real',
+    el: 'μην εισάγετε πραγματικές πληροφορίες υγείας', it: 'non inserire informazioni sanitarie reali',
+    'zh-Hans': '请勿输入任何真实健康信息', 'zh-Hant': '請勿輸入任何真實健康資訊',
+  };
+  const exclusive = [
+    'accès réservé', 'only the chosen pharmacy has access', 'solo la farmacia elegida accede',
+    'πρόσβαση μόνο στο επιλεγμένο', 'accesso solo alla farmacia scelta',
+    '仅所选药房可访问', '僅所選藥局可存取',
+  ];
+  const central = i18nSource();
+  for (const locale of LOCALES) {
+    const banner = CATALOG[locale]?.banner ?? '';
+    assert.ok(banner.includes(warning[locale]), `${locale}: ${banner}`);
+    for (const phrase of exclusive) assert.equal(banner.includes(phrase), false, `${locale}: ${banner}`);
+    assert.ok(central.includes(JSON.stringify(banner).slice(1, -1)), `central i18n is missing the ${locale} banner`);
+  }
 });
 
 test('the language can be changed after intake.create and keeps answers and revision', () => {

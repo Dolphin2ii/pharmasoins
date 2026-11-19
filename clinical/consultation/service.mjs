@@ -14,7 +14,7 @@ import {
 import { buildPrivateMatchers, redactPrivate as redactPrivateValue } from './privacy.mjs';
 import { CHANNELS, PATIENT_ID, SLOT_MS, VITAL_KINDS, newPatientId } from './store.mjs';
 import { buildConsultationPreview, buildStructuredCopy, computeCaseMetrics } from './calculators.mjs';
-import { assistantStatus, runAssistantTurn, staticTurn, openingQuestion, closingQuestion, validateAiProcessor } from './assistant.mjs';
+import { assistantStatus, runAssistantTurn, staticTurn, openingQuestion, closingQuestion, validateAiProcessor, isTestAssistantTransport } from './assistant.mjs';
 import { catalogFor } from './i18n.mjs';
 import { encryptBackup, decryptBackup, MAX_BACKUP_BYTES } from './backup.mjs';
 import { isSubmissionId, isSubmissionHash } from '../shared/submission-id.mjs';
@@ -725,12 +725,16 @@ export function createConsultationService({
     throw new Error('Consultation backup directory required with a key');
   }
   // A directly constructed service cannot bypass the environment gate. `clinical` is refused even with
-  // otherwise complete assistant configuration.
-  const environmentName = resolveNonclinicalEnvironment({ configured: environment });
+  // otherwise complete assistant configuration, and the ambient `AIPHARM_ENV` must agree with the
+  // explicit constructor value so a config typo cannot be silently ignored.
+  const environmentName = resolveNonclinicalEnvironment({
+    configured: environment, fromEnv: process.env.AIPHARM_ENV,
+  });
   // AI stays off unless an explicit, validated opt-in is supplied. In C1 even a complete opt-in is not
-  // sufficient for an external endpoint: only an injected in-process transport (tests) may be used.
+  // sufficient for an external endpoint: only a transport minted by the module's test factory may be
+  // used. A built-in live-fetch adapter is refused by the same rule.
   const assistantAuthorization = validateAiProcessor(assistant);
-  if (assistantAuthorization && typeof assistantTransport !== 'function') {
+  if (assistantAuthorization && !isTestAssistantTransport(assistantTransport)) {
     throw new Error('ai-external-provider-disabled');
   }
   const apiKey = assistantAuthorization ? assistantAuthorization.key : null;
