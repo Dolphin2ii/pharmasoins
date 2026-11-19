@@ -362,6 +362,11 @@ function applyLanguage() {  document.documentElement.lang = lang;
   text('login-mfa-label', x().mfaNote);
   text('login-mfa-code-label', x().mfaCode);
   text('login-mfa-submit', x().mfaEnable);
+  text('mfa-disable-password-label', x().mfaPassword);
+  text('mfa-disable-code-label', x().mfaCode);
+  text('login-enroll-note', x().mfaEnrollNote);
+  text('login-enroll-code-label', x().mfaCode);
+  text('login-enroll-enable', x().mfaEnable);
   text('password-current-label', c().settings.passwordCurrent);
   text('password-new-label', c().settings.passwordNew);
   text('password-change', c().settings.passwordChange);
@@ -1939,7 +1944,7 @@ function renderMfaState() {
   const enabled = Boolean(session?.mfaEnabled);
   text('mfa-state', enabled ? x().mfaOn : x().mfaOff);
   show('mfa-setup', !enabled);
-  show('mfa-disable', enabled);
+  show('mfa-disable-form', enabled);
   if (!enabled) show('mfa-enroll', false);
 }
 
@@ -1976,13 +1981,59 @@ async function enableMfa() {
 }
 
 async function disableMfa() {
-  const password = byId('password-current')?.value ?? '';
-  const code = byId('mfa-code')?.value.trim() ?? '';
+  // Its own password and factor fields: the Change-password and enrollment inputs belong to other
+  // actions and must not be borrowed here.
+  const password = byId('mfa-disable-password')?.value ?? '';
+  const code = byId('mfa-disable-code')?.value.trim() ?? '';
   const result = await api('/api/staff/mfa/disable', { method: 'POST', body: { password, code } });
-  if (!result.ok) return setState('mfa-message', x().mfaInvalid, 'error');
+  if (!result.ok) {
+    const message = result.code === 'mfa-required' ? x().mfaRequiredPolicy : x().mfaInvalid;
+    return setState('mfa-message', message, 'error');
+  }
+  byId('mfa-disable-password').value = '';
+  byId('mfa-disable-code').value = '';
   if (session) session.mfaEnabled = false;
   setState('mfa-message', x().mfaOff, 'ok');
   renderMfaState();
+}
+
+// Pre-session enrollment: the password is already proven, the factor is not yet on. The secret and its
+// one-time backup codes are shown once and enabling issues the staff session.
+let pendingEnrollmentToken = '';
+
+async function startLoginEnrollment(token) {
+  pendingEnrollmentToken = token;
+  setState('login-message', '');
+  const result = await api('/api/staff/mfa/enroll', { method: 'POST', body: { enrollmentToken: token } });
+  if (!result.ok) return setState('login-message', x().mfaEnrollFailed, 'error');
+  show('login-enroll', true);
+  text('login-enroll-secret', result.secret ?? '');
+  const image = byId('login-enroll-qr');
+  if (image && result.qrSvg) { image.src = result.qrSvg; image.hidden = false; }
+  const list = byId('login-enroll-codes');
+  if (list) {
+    list.replaceChildren();
+    for (const code of result.backupCodes ?? []) {
+      const item = document.createElement('li');
+      item.textContent = code;
+      list.append(item);
+    }
+  }
+  byId('login-enroll-code')?.focus();
+  return undefined;
+}
+
+async function enableLoginEnrollment() {
+  const result = await api('/api/staff/mfa/enroll/enable', {
+    method: 'POST',
+    body: { enrollmentToken: pendingEnrollmentToken, code: byId('login-enroll-code').value.trim() },
+  });
+  if (!result.ok) return setState('login-enroll-message', x().mfaInvalid, 'error');
+  pendingEnrollmentToken = '';
+  show('login-enroll', false);
+  show('login-mfa-form', false);
+  setState('login-enroll-message', '');
+  await enterWorkspace(result);
 }
 
 async function submitLoginMfa() {
@@ -3759,12 +3810,16 @@ async function boot() {
     });
     if (!result.ok) {
       const message = result.code === 'rate-limited' ? (c().staff.rateLimited ?? c().staff.wrong)
-        : result.code === 'mfa-enrollment-required' ? x().mfaUnavailable
+        : result.code === 'mfa-enrollment-required' ? x().mfaEnrollmentRequired
           : c().staff.wrong;
       return setState('login-message', message, 'error');
     }
     setState('login-message', '');
     // A password that yields only a challenge is not a session: the second factor is still required.
+    if (result.mfaEnrollmentRequired) {
+      await startLoginEnrollment(result.enrollmentToken);
+      return undefined;
+    }
     if (result.mfaRequired) {
       pendingMfaChallenge = result.challengeToken;
       show('login-mfa-form', true);
@@ -3945,6 +4000,7 @@ async function boot() {
   byId('mfa-enable')?.addEventListener('click', () => { void enableMfa(); });
   byId('mfa-disable')?.addEventListener('click', () => { void disableMfa(); });
   byId('login-mfa-form')?.addEventListener('submit', (event) => { event.preventDefault(); void submitLoginMfa(); });
+  byId('login-enroll-enable')?.addEventListener('click', () => { void enableLoginEnrollment(); });
   byId('hold-place')?.addEventListener('click', () => { void placeHold(); });
   byId('patient-export')?.addEventListener('click', () => { void exportPatient(); });
   byId('correction-save')?.addEventListener('click', () => { void saveCorrection(); });

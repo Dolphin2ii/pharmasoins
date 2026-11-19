@@ -323,8 +323,16 @@ export function createStaffAuth({ store, accounts, verifyMiss = null, now = () =
   function beginMfaSetup({ username } = {}) {
     const state = mfaState(username);
     if (!state || state.account.disabled) return fail('account-refused');
+    // An authenticated (CSRF-bearing) request must never be able to silently replace a working factor
+    // and switch it off: disabling is its own action with its own proof.
+    if (state.enabled) return fail('mfa-already-enabled');
     const secret = newTotpSecret();
     const backupCodes = newBackupCodes();
+    // An imported bootstrap account has no local row yet; enrollment creates one without touching its
+    // password hash or session epoch.
+    if (typeof store.ensureStaffCredential === 'function') {
+      store.ensureStaffCredential({ pharmacyId: state.account.pharmacyId, username: state.account.username, at: now().toISOString() });
+    }
     store.setStaffMfa({
       pharmacyId: state.account.pharmacyId, username: state.account.username, secret, enabled: false,
       backupHashes: backupCodes.map(hashBackupCode), at: now().toISOString(),
@@ -373,13 +381,20 @@ export function createStaffAuth({ store, accounts, verifyMiss = null, now = () =
       return fresh ? { method: 'totp' } : { replay: true };
     }
     const hash = hashBackupCode(value);
-    const remaining = state.backupHashes.filter((entry) => entry !== hash);
-    if (remaining.length === state.backupHashes.length) return null;
-    store.consumeStaffBackupCode({
-      pharmacyId: state.account.pharmacyId, username: state.account.username,
-      remainingHashes: remaining, at: now().toISOString(),
+    // Read, verify and remove inside one write transaction: two concurrent requests must never both
+    // redeem the same single-use code.
+    const consumed = store.tx(() => {
+      const fresh = store.getStaffMfa(state.account.pharmacyId, state.account.username);
+      const hashes = fresh?.backupHashes ?? [];
+      if (!hashes.includes(hash)) return null;
+      const remaining = hashes.filter((entry) => entry !== hash);
+      store.consumeStaffBackupCode({
+        pharmacyId: state.account.pharmacyId, username: state.account.username,
+        remainingHashes: remaining, at: now().toISOString(),
+      });
+      return { method: 'backup-code', remaining: remaining.length };
     });
-    return { method: 'backup-code', remaining: remaining.length };
+    return consumed;
   }
 
   // Returns `{ ok: true }` for a valid second factor, `mfa-replay` for a reused time step.
@@ -396,7 +411,10 @@ export function createStaffAuth({ store, accounts, verifyMiss = null, now = () =
     const state = mfaState(username);
     if (!state || state.account.disabled) return fail('account-refused');
     const passwordOk = typeof password === 'string' && password.length > 0 && state.account.verify(password);
-    const codeOk = Boolean(state.secret) && verifyMfaCode(state, code) !== null;
+    const verified = state.secret ? verifyMfaCode(state, code) : null;
+    // A replayed time step or an already-used backup code is NOT proof: disabling requires either the
+    // current password or a factor value that was valid and unused at this moment.
+    const codeOk = Boolean(verified) && verified.replay !== true;
     if (!passwordOk && !codeOk) return fail('mfa-invalid');
     store.clearStaffMfa({
       pharmacyId: state.account.pharmacyId, username: state.account.username, at: now().toISOString(),

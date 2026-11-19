@@ -151,9 +151,15 @@ test('a backup code works once and the policy flag refuses an unenrolled account
 
   const policy = await startApp({ mfaRequired: true, username: 'tech', role: 'technician' });
   try {
+    // Policy on and no factor: the proven password yields a bounded enrollment claim, never a session
+    // and never a permanent lockout.
     const response = await policy.post('/api/staff/login', { username: 'tech', password: PASSWORD });
-    assert.equal(response.status, 403);
-    assert.equal((await response.json()).code, 'mfa-enrollment-required');
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.mfaEnrollmentRequired, true);
+    assert.equal(typeof body.enrollmentToken, 'string');
+    assert.equal(body.challengeToken, undefined);
+    assert.equal(response.headers.get('set-cookie'), null);
   } finally {
     await policy.close();
   }

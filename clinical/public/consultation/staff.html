@@ -52,6 +52,18 @@
         <div class="row"><button type="submit" id="login-submit">Se connecter</button></div>
         <p class="status" id="login-message" role="status" aria-live="polite"></p>
       </form>
+      <div id="login-enroll" class="hidden">
+        <p class="muted small" id="login-enroll-note"></p>
+        <p class="fine" id="login-enroll-secret"></p>
+        <img id="login-enroll-qr" alt="" width="180" height="180" hidden>
+        <ul class="list" id="login-enroll-codes"></ul>
+        <div class="field">
+          <label for="login-enroll-code" id="login-enroll-code-label"></label>
+          <input id="login-enroll-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+        </div>
+        <div class="row"><button type="button" class="secondary" id="login-enroll-enable"></button></div>
+        <p class="status" id="login-enroll-message" role="status" aria-live="polite"></p>
+      </div>
       <form id="login-mfa-form" class="hidden" novalidate>
         <p class="muted small" id="login-mfa-label"></p>
         <div class="field">
@@ -872,7 +884,17 @@
         <p class="muted small" id="mfa-state"></p>
         <div class="row">
           <button type="button" class="secondary" id="mfa-setup"></button>
-          <button type="button" class="secondary hidden" id="mfa-disable"></button>
+        </div>
+        <div id="mfa-disable-form" class="hidden">
+          <div class="field">
+            <label for="mfa-disable-password" id="mfa-disable-password-label"></label>
+            <input id="mfa-disable-password" type="password" autocomplete="current-password">
+          </div>
+          <div class="field">
+            <label for="mfa-disable-code" id="mfa-disable-code-label"></label>
+            <input id="mfa-disable-code" inputmode="numeric" autocomplete="one-time-code" maxlength="11">
+          </div>
+          <div class="row"><button type="button" class="secondary" id="mfa-disable"></button></div>
         </div>
         <div id="mfa-enroll" class="hidden">
           <p class="muted small" id="mfa-secret-label"></p>

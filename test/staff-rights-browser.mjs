@@ -1,0 +1,107 @@
+// Browser check for the C3/C4 staff surfaces: settings sections, MFA enrollment and the dedicated
+// disable form, the dossier rights rail, and horizontal overflow at desktop and phone widths.
+import express from 'express';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import net from 'node:net';
+import { once } from 'node:events';
+import { randomBytes } from 'node:crypto';
+import { ConsultationStore } from '/root/aipharmagent-cg/clinical/consultation/store.mjs';
+import { createConsultationService, hashPassword } from '/root/aipharmagent-cg/clinical/consultation/service.mjs';
+import { createConsultationApp } from '/root/aipharmagent-cg/clinical/consultation/http.mjs';
+import { createStaffAuth, totpCode } from '/root/aipharmagent-cg/clinical/consultation/staff-auth.mjs';
+
+const { chromium } = await import(process.env.PLAYWRIGHT_CORE);
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-review-'));
+const store = new ConsultationStore(path.join(dir, 'db.sqlite'));
+store.ensurePharmacy('pharmacie-ui', 'Pharmacie UI');
+const passwordHash = hashPassword('synthetic-ui-pass-1');
+// One account per viewport: the first iteration enrolls a factor, which must not affect the second.
+const USERS = { 1440: 'owner-desktop', 390: 'owner-mobile' };
+for (const username of Object.values(USERS)) {
+  store.setStaffPassword({ pharmacyId: 'pharmacie-ui', username, role: 'pharmacist', passwordHash, at: new Date().toISOString() });
+}
+const staffAuth = createStaffAuth({ store, accounts: {} });
+const freePort = await new Promise((resolve) => {
+  const probe = net.createServer();
+  probe.listen(0, '127.0.0.1', () => { const { port } = probe.address(); probe.close(() => resolve(port)); });
+});
+const origin = `http://127.0.0.1:${freePort}`;
+const app = express();
+app.use('/consultation', createConsultationApp({
+  store, service: createConsultationService({ store }),
+  staffAccounts: Object.fromEntries(Object.values(USERS).map((username) => [
+    username, { pharmacyId: 'pharmacie-ui', hash: passwordHash, role: 'pharmacist' },
+  ])), staffAuth,
+  sessionKey: randomBytes(32), origin, secureCookies: false,
+}));
+const server = app.listen(freePort, '127.0.0.1');
+await once(server, 'listening');
+const base = origin;
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+let checks = 0;
+let failed = 0;
+const ok = (condition, label) => { checks += 1; if (!condition) { failed += 1; console.log(`FAIL ${label}`); } };
+try {
+  for (const width of [1440, 390]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    await page.goto(`${base}/consultation/staff`, { waitUntil: 'domcontentloaded' });
+    await page.fill('#username', USERS[width]);
+    await page.fill('#password', 'synthetic-ui-pass-1');
+    await page.click('#login-submit');
+    await page.waitForSelector('#workspace:not(.hidden)', { timeout: 15000 });
+
+    // A case to open in the dossier rail (CSRF comes from the authenticated session endpoint).
+    const session = await (await page.request.get(`${base}/consultation/api/staff/session`)).json();
+    const created = await (await page.request.post(`${base}/consultation/api/staff/cases`, {
+      headers: { origin, 'x-consultation-csrf': session.csrf },
+      data: { locale: 'fr' },
+    })).json();
+    ok(created.ok === true, `case created at ${width}`);
+    // Make it a submitted case so the queue (and therefore the dossier rail) lists it.
+    store.setConsultationStatus(created.consultation.id, 'submitted', new Date().toISOString());
+
+    await page.click('#settings-open');
+    await page.waitForSelector('#settings-dialog[open]', { timeout: 10000 });
+    ok(await page.isVisible('#settings-mfa'), `mfa section at ${width}`);
+    ok(await page.isVisible('#settings-clinical-audit'), `audit section at ${width}`);
+    ok(await page.isVisible('#retention-section'), `retention section at ${width}`);
+    ok(await page.isHidden('#mfa-disable-form'), `disable form hidden while no factor at ${width}`);
+
+    await page.click('#mfa-setup');
+    await page.waitForSelector('#mfa-enroll:not(.hidden)', { timeout: 10000 });
+    ok(await page.isVisible('#mfa-qr'), `QR rendered at ${width}`);
+    ok((await page.$$eval('#mfa-backup-list li', (nodes) => nodes.length)) === 8, `eight backup codes at ${width}`);
+    const secret = (await page.textContent('#mfa-secret-value')).trim();
+    await page.fill('#mfa-code', totpCode(secret));
+    await page.click('#mfa-enable');
+    await page.waitForSelector('#mfa-disable-form:not(.hidden)', { timeout: 10000 });
+    ok(await page.isVisible('#mfa-disable-password'), `dedicated disable password at ${width}`);
+    ok(await page.isVisible('#mfa-disable-code'), `dedicated disable code at ${width}`);
+    const settingsScroll = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, win: window.innerWidth }));
+    ok(settingsScroll.doc <= settingsScroll.win + 1, `settings overflow at ${width} (${settingsScroll.doc}/${settingsScroll.win})`);
+    await page.screenshot({ path: `/tmp/opencode/settings-review-${width}.png` });
+    await page.click('#settings-close');
+
+    // Dossier rail: the waiting-list row opens the case, and the rights card must fit.
+    await page.click('#waiting-open');
+    await page.waitForSelector('#queue-list li button', { timeout: 20000 });
+    await page.locator('#queue-list li').first().locator('button').last().click();
+    await page.waitForSelector('#dossier-view:not(.hidden)', { timeout: 20000 });
+    await page.waitForSelector('#rights-section:not(.hidden)', { timeout: 20000 });
+    ok(await page.isVisible('#rights-section'), `rights rail at ${width}`);
+    ok(await page.isVisible('#patient-export'), `export control at ${width}`);
+    const dossierScroll = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, win: window.innerWidth }));
+    ok(dossierScroll.doc <= dossierScroll.win + 1, `dossier overflow at ${width} (${dossierScroll.doc}/${dossierScroll.win})`);
+    await page.screenshot({ path: `/tmp/opencode/dossier-review-${width}.png` });
+    await page.close();
+  }
+} finally {
+  await browser.close();
+  server.close();
+  store.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+console.log(JSON.stringify({ checks, failed }));
+process.exitCode = failed ? 1 : 0;

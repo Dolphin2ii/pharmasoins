@@ -3,7 +3,7 @@
 // and a staff session using the same staff accounts and scrypt hashes as collecte, with its own
 // cookie and a signature derived from a distinct purpose string. Mutations require origin + CSRF.
 import express from 'express';
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isIP } from 'node:net';
 import { LOCALES, isLocale, PRIVATE_FIELDS, CONSULTATION_QUESTIONS, NEW_RX_QUESTIONS, questionsFor, NEW_RX_FORM_VERSION, CASE_KINDS, STATUSES, STATIC_QUESTION_ORDER } from './schema.mjs';
@@ -204,8 +204,9 @@ export function createConsultationApp({
 
   function statusFor(result) {
     if (!result || result.ok) return 200;
-    if (['unauthenticated', 'invalid-credentials', 'current-password-invalid'].includes(result.code)) return 401;
-    if (['csrf-refused', 'origin-refused', 'role-unverified'].includes(result.code)) return 403;
+    if (['unauthenticated', 'invalid-credentials', 'current-password-invalid', 'mfa-invalid'].includes(result.code)) return 401;
+    if (['csrf-refused', 'origin-refused', 'role-unverified', 'mfa-required', 'mfa-enrollment-required'].includes(result.code)) return 403;
+    if (['mfa-challenge-locked'].includes(result.code)) return 429;
     if (['consultation-not-found', 'account-not-found', 'pharmacy-unavailable', 'slot-not-found',
       'follow-up-not-found', 'lab-not-found', 'vital-not-found', 'document-not-found',
       'patient-not-found', 'invitation-invalid', 'invitation-expired', 'hold-not-found',
@@ -217,7 +218,7 @@ export function createConsultationApp({
       'cancel-not-allowed', 'backup-unavailable', 'restore-unconfirmed', 'document-limit',
       'extension-limit', 'tracking-unavailable', 'analytics-low-count', 'document-storage-full',
       'consent-required', 'last-pharmacist-required', 'legal-hold-active', 'erase-unconfirmed',
-      'retention-unconfirmed', 'mfa-replay'].includes(result.code)) return 409;
+      'retention-unconfirmed', 'mfa-replay', 'mfa-already-enabled', 'mfa-not-enrolled'].includes(result.code)) return 409;
     if (['document-too-large', 'body-too-large', 'backup-too-large'].includes(result.code)) return 413;
     if (['document-type-refused', 'document-content-refused'].includes(result.code)) return 415;
     if (result.code === 'backup-foreign' || result.code === 'role-unverified' || result.code === 'analytics-unauthorized') return 403;
@@ -525,27 +526,56 @@ export function createConsultationApp({
     return session;
   }
 
-  function mfaChallengeToken(username, account) {
-    const payload = Buffer.from(JSON.stringify({
-      uid: username, pid: account.pharmacyId, ep: Number(account.epoch ?? 0),
-      exp: now().getTime() + MFA_CHALLENGE_TTL_MS, n: randomBytes(8).toString('base64url'),
-    })).toString('base64url');
+  // One signed-claim helper for both the second-factor challenge and the pre-session enrollment token.
+  // The token only carries an id: the server-side row decides single use, the attempt cap and expiry.
+  function signStaffClaims(claims) {
+    const payload = Buffer.from(JSON.stringify(claims)).toString('base64url');
     return `${payload}.${sign(payload, mfaChallengeKey)}`;
   }
 
-  function readMfaChallenge(req) {
-    const body = isObject(req.body) ? req.body : {};
-    const raw = typeof body.challengeToken === 'string' ? body.challengeToken : '';
-    const [payload, signature] = raw.split('.');
+  function readStaffClaims(raw, purpose) {
+    const [payload, signature] = String(raw ?? '').split('.');
     if (!payload || !signature || !sameSecret(signature, sign(payload, mfaChallengeKey))) return null;
     let claims;
     try { claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')); } catch { return null; }
     if (!claims || typeof claims.uid !== 'string' || typeof claims.pid !== 'string'
       || !Number.isFinite(claims.exp) || claims.exp <= now().getTime()) return null;
+    if (purpose === 'enroll' ? claims.p !== 'enroll' : claims.p === 'enroll') return null;
     const account = resolveStaff(claims.uid);
     if (!account || account.disabled || account.pharmacyId !== claims.pid) return null;
     if (Number(claims.ep) !== Number(account.epoch ?? 0)) return null;
-    return { claims, account, code: typeof body.code === 'string' ? body.code : '' };
+    return { claims, account };
+  }
+
+  const CHALLENGE_STATE = (token) => createHash('sha256').update(String(token)).digest('hex');
+
+  function mfaChallengeToken(username, account) {
+    const id = randomBytes(16).toString('hex');
+    const token = signStaffClaims({
+      uid: username, pid: account.pharmacyId, ep: Number(account.epoch ?? 0),
+      exp: now().getTime() + MFA_CHALLENGE_TTL_MS, jti: id,
+    });
+    if (typeof store.insertMfaChallenge === 'function') {
+      store.insertMfaChallenge({
+        id, pharmacyId: account.pharmacyId, username, tokenHash: CHALLENGE_STATE(token),
+        createdAt: now().toISOString(), expiresAt: new Date(now().getTime() + MFA_CHALLENGE_TTL_MS).toISOString(),
+      });
+    }
+    return token;
+  }
+
+  function readMfaChallenge(req) {
+    const body = isObject(req.body) ? req.body : {};
+    const raw = typeof body.challengeToken === 'string' ? body.challengeToken : '';
+    const parsed = readStaffClaims(raw, 'mfa');
+    if (!parsed) return null;
+    const tokenHash = CHALLENGE_STATE(raw);
+    if (typeof store.findMfaChallenge === 'function') {
+      const record = store.findMfaChallenge(tokenHash);
+      if (!record || record.used_at || String(record.expires_at) <= now().toISOString()) return null;
+      if (Number(record.attempts) >= Number(record.max_attempts)) return { locked: true };
+    }
+    return { ...parsed, tokenHash, code: typeof body.code === 'string' ? body.code : '' };
   }
 
   router.post('/api/staff/login', (req, res) => {
@@ -566,12 +596,22 @@ export function createConsultationApp({
       return json(res, 401, { ok: false, code: 'invalid-credentials' });
     }
     // A second factor is required when the account enrolled one, or when the deployment's policy asks
-    // for it. The password alone then yields a short-lived challenge, never a session cookie.
+    // for it. The password alone then yields a short-lived claim, never a session cookie.
     const mfa = staffAuth ? staffAuth.mfaState(username) : null;
     if (mfa?.enabled || mfaRequired) {
       if (!mfa?.secret) {
-        // Fail closed but explicitly: an unenrolled account cannot satisfy the policy and is told why.
-        return json(res, 403, { ok: false, code: 'mfa-enrollment-required' });
+        // Not enrolled while the policy demands a factor: the password is proven, so the account may
+        // enroll here rather than being locked out (a restored backup can also leave the factor off).
+        if (!staffAuth) return json(res, 403, { ok: false, code: 'mfa-enrollment-required' });
+        return json(res, 200, {
+          ok: true,
+          mfaEnrollmentRequired: true,
+          enrollmentToken: signStaffClaims({
+            uid: username, pid: account.pharmacyId, ep: Number(account.epoch ?? 0),
+            exp: now().getTime() + MFA_CHALLENGE_TTL_MS, p: 'enroll',
+          }),
+          username,
+        });
       }
       return json(res, 200, {
         ok: true, mfaRequired: true, challengeToken: mfaChallengeToken(username, account), username,
@@ -590,10 +630,23 @@ export function createConsultationApp({
     if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
     if (!staffAuth) return json(res, 409, { ok: false, code: 'mfa-unavailable' });
     const challenge = readMfaChallenge(req);
-    // One bounded answer for a bad, expired or replayed factor: no account or state disclosure.
+    // One bounded answer for a bad, expired, replayed or locked challenge: no account state disclosure.
     if (!challenge) return json(res, 401, { ok: false, code: 'mfa-invalid' });
+    if (challenge.locked) return json(res, 429, { ok: false, code: 'mfa-challenge-locked' });
     const verified = staffAuth.verifyMfa({ username: challenge.claims.uid, code: challenge.code });
-    if (!verified.ok) return json(res, verified.code === 'mfa-replay' ? 409 : 401, verified);
+    if (!verified.ok) {
+      if (typeof store.failMfaChallenge === 'function') {
+        const state = store.failMfaChallenge({ tokenHash: challenge.tokenHash, at: now().toISOString() });
+        if (state.locked) return json(res, 429, { ok: false, code: 'mfa-challenge-locked' });
+      }
+      return json(res, verified.code === 'mfa-replay' ? 409 : 401, verified);
+    }
+    // The token is single use: a second request with the same token (even with another valid factor)
+    // must not open a second session.
+    if (typeof store.consumeMfaChallenge === 'function'
+      && !store.consumeMfaChallenge({ tokenHash: challenge.tokenHash, at: now().toISOString() })) {
+      return json(res, 401, { ok: false, code: 'mfa-invalid' });
+    }
     const { account } = challenge;
     const session = issueStaffSession({ res, account, username: challenge.claims.uid });
     json(res, 200, {
@@ -603,10 +656,49 @@ export function createConsultationApp({
     });
   });
 
-  // Enrollment is self-service: a secret and its one-time backup codes are shown once, and the factor
-  // is enforced only after the staff member proves it with a code from the authenticator.
+  // Pre-session enrollment: proven password, no session yet. The secret and its one-time backup codes
+  // are shown once; enabling verifies a code and only then issues the staff session.
+  router.post('/api/staff/mfa/enroll', (req, res) => {
+    if (rateLimited(req, res, 'staff-mfa', loginLimit)) return;
+    if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
+    if (!staffAuth) return json(res, 409, { ok: false, code: 'mfa-unavailable' });
+    const body = isObject(req.body) ? req.body : {};
+    const parsed = readStaffClaims(body.enrollmentToken, 'enroll');
+    if (!parsed) return json(res, 401, { ok: false, code: 'mfa-invalid' });
+    const state = staffAuth.mfaState(parsed.claims.uid);
+    if (!state || state.enabled) return json(res, 409, { ok: false, code: 'mfa-already-enabled' });
+    const result = staffAuth.beginMfaSetup({ username: parsed.claims.uid });
+    if (!result.ok) return json(res, statusFor(result), result);
+    return json(res, 200, { ok: true, ...result, qrSvg: qrSvg(result.otpauth) });
+  });
+
+  router.post('/api/staff/mfa/enroll/enable', (req, res) => {
+    if (rateLimited(req, res, 'staff-mfa', loginLimit)) return;
+    if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
+    if (!staffAuth) return json(res, 409, { ok: false, code: 'mfa-unavailable' });
+    const body = isObject(req.body) ? req.body : {};
+    const parsed = readStaffClaims(body.enrollmentToken, 'enroll');
+    if (!parsed) return json(res, 401, { ok: false, code: 'mfa-invalid' });
+    const state = staffAuth.mfaState(parsed.claims.uid);
+    if (!state?.secret) return json(res, 409, { ok: false, code: 'mfa-not-enrolled' });
+    const enabled = staffAuth.enableMfa({
+      username: parsed.claims.uid, code: typeof body.code === 'string' ? body.code : '',
+    });
+    if (!enabled.ok) return json(res, statusFor(enabled), enabled);
+    const account = resolveStaff(parsed.claims.uid);
+    if (!account) return json(res, 401, { ok: false, code: 'unauthenticated' });
+    const session = issueStaffSession({ res, account, username: parsed.claims.uid });
+    return json(res, 200, {
+      ok: true, csrf: session.csrf, pharmacyId: session.pid, username: parsed.claims.uid,
+      pharmacyName: account.pharmacyName ?? null, role: account.role ?? null, mfaEnabled: true,
+    });
+  });
+
+  // Enrollment from an authenticated session (self-service) is refused while a factor is active: the
+  // only way to replace it is disable-then-setup with its own proof.
   router.post('/api/staff/mfa/setup', staffWrite((session) => {
     if (!staffAuth) return { ok: false, code: 'mfa-unavailable' };
+    if (staffAuth.mfaState(session.uid)?.enabled) return { ok: false, code: 'mfa-already-enabled' };
     const result = staffAuth.beginMfaSetup({ username: session.uid });
     if (!result.ok) return result;
     return { ...result, qrSvg: qrSvg(result.otpauth) };
@@ -616,11 +708,13 @@ export function createConsultationApp({
     staffAuth ? staffAuth.enableMfa({ username: session.uid, code: body.code }) : { ok: false, code: 'mfa-unavailable' }
   ), { audit: 'mfa-enable' }));
 
-  router.post('/api/staff/mfa/disable', staffWrite((session, _req, body) => (
-    staffAuth
+  router.post('/api/staff/mfa/disable', staffWrite((session, _req, body) => {
+    // A deployment that requires a second factor cannot have one account turn it off.
+    if (mfaRequired) return { ok: false, code: 'mfa-required' };
+    return staffAuth
       ? staffAuth.disableMfa({ username: session.uid, password: body.password, code: body.code })
-      : { ok: false, code: 'mfa-unavailable' }
-  ), { audit: 'mfa-disable' }));
+      : { ok: false, code: 'mfa-unavailable' };
+  }, { audit: 'mfa-disable' }));
 
   router.post('/api/staff/logout', (req, res) => {
     if (rateLimited(req, res, 'staff', staffLimit)) return;
@@ -1066,7 +1160,7 @@ export function createConsultationApp({
   }), { pharmacist: true }));
 
   router.post('/api/staff/retention/run', staffWrite((session, _req, body) => service.staffRetentionRun({
-    pharmacyId: session.pid, confirm: body.confirm === true,
+    pharmacyId: session.pid, staffUser: session.uid, confirm: body.confirm === true,
   }), { pharmacist: true }));
 
   // The clinical role is never taken from the request: it comes from the protected staff mapping,

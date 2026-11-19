@@ -7,6 +7,8 @@
 //   node clinical/consultation/staff-cli.mjs issue-recovery --db <db> [--key-file <file>] --accounts <file> --pharmacy <id>
 //   node clinical/consultation/staff-cli.mjs recover --db <db> [--key-file <file>] --accounts <file> --pharmacy <id> --username <name>
 //   node clinical/consultation/staff-cli.mjs disable-mfa --db <db> [--key-file <file>] --accounts <file> --pharmacy <id> --username <name>
+//   node clinical/consultation/staff-cli.mjs enroll-mfa --db <db> [--key-file <file>] --accounts <file> --pharmacy <id> --username <name>
+//   node clinical/consultation/staff-cli.mjs enable-mfa --db <db> [--key-file <file>] --accounts <file> --pharmacy <id> --username <name>
 import fs from 'node:fs';
 import readline from 'node:readline';
 import { ConsultationStore } from './store.mjs';
@@ -44,8 +46,8 @@ function ask(label) {
   return new Promise((resolve) => waiters.push(resolve));
 }
 
-if (!command || !['bootstrap', 'issue-recovery', 'recover', 'disable-mfa'].includes(command)) {
-  console.error('staff-cli: command must be bootstrap, issue-recovery, recover or disable-mfa');
+if (!command || !['bootstrap', 'issue-recovery', 'recover', 'disable-mfa', 'enroll-mfa', 'enable-mfa'].includes(command)) {
+  console.error('staff-cli: command must be bootstrap, issue-recovery, recover, disable-mfa, enroll-mfa or enable-mfa');
   process.exit(2);
 }
 const databaseFile = required('--db');
@@ -94,6 +96,27 @@ try {
       console.log(`recovery-credential ${result.credential}`);
       console.error('staff-cli: recovery credential issued and printed once; previous credential is now invalid');
     }
+  } else if (command === 'enroll-mfa') {
+    // Pre-enrollment from the pharmacy server, for an account that cannot use the staff app yet (for
+    // example after a restore, or when a policy turns the second factor on before anyone enrolled).
+    const username = required('--username');
+    const result = auth.beginMfaSetup({ username });
+    if (!result.ok) {
+      console.error(`staff-cli: refused (${result.code})`);
+      process.exitCode = 1;
+    } else {
+      // Printed once, exactly like the recovery credential: store the secret offline and delete the log.
+      console.log(`otpauth ${result.otpauth}`);
+      console.log(`secret ${result.secret}`);
+      for (const code of result.backupCodes) console.log(`backup-code ${code}`);
+      console.error('staff-cli: enrollment material printed once; enable it from the staff app or with enable-mfa');
+    }
+  } else if (command === 'enable-mfa') {
+    const username = required('--username');
+    const code = await ask('Authenticator code');
+    const result = auth.enableMfa({ username, code });
+    console.log(result.ok ? 'staff-cli: second factor enabled' : 'staff-cli: refused');
+    process.exitCode = result.ok ? 0 : 1;
   } else if (command === 'disable-mfa') {
     // Lost authenticator and lost backup codes: the local operator removes the second factor. The
     // password and the owner recovery credential are untouched, and the reset is audited.

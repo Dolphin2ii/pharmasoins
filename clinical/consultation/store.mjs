@@ -14,14 +14,15 @@
 // Version 13 adds the tamper-evident clinical access audit (a per-pharmacy SHA-256 hash chain),
 // persistent rate-limit buckets and the staff TOTP-MFA columns. Version 14 adds legal holds, the
 // patient-requested correction log, a per-pharmacy retention policy and the patient-rights erasure
-// path (scrub + tombstone; no audit history is deleted).
+// path (scrub + tombstone; no audit history is deleted). Version 15 adds the `erased_at` tombstone
+// timestamp, the stateful MFA challenge ledger and the staff-credential MFA envelope coverage.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { normalizeRamq } from '../shared/ramq.mjs';
 
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 // The RAMQ lookup tag is a deterministic keyed HMAC: it links a patient's own cases inside one pharmacy
 // without storing the health-insurance number in a plaintext, indexed column. Without the key the
 // normalized value is kept instead (unencrypted local development/test mode only).
@@ -278,6 +279,21 @@ CREATE TABLE IF NOT EXISTS rate_limit_buckets (
   count INTEGER NOT NULL,
   until INTEGER NOT NULL
 );
+
+-- A second-factor challenge is a server-side, single-use, attempt-capped record. The signed token only
+-- carries an id: possession alone is never enough after use, after five failed attempts or after expiry.
+CREATE TABLE IF NOT EXISTS mfa_challenges (
+  id TEXT PRIMARY KEY,
+  pharmacy_id TEXT NOT NULL,
+  username TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  max_attempts INTEGER NOT NULL DEFAULT 5,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used_at TEXT
+);
+CREATE INDEX IF NOT EXISTS mfa_challenges_expiry ON mfa_challenges(expires_at);
 
 -- A legal hold freezes retention/erasure for one case or one dossier of this pharmacy. Only an explicit
 -- release clears it; nothing expires it automatically.
@@ -593,6 +609,7 @@ const consultationRow = (row, decode = (value) => value) => row && {
   assistedBy: row.assisted_by ?? null,
   assistedAt: row.assisted_at ?? null,
   hiddenAt: row.hidden_at ?? null,
+  erasedAt: row.erased_at ?? null,
   originalPublicAnswers: row.original_public_answers ? JSON.parse(decode(row.original_public_answers)) : null,
   originalPrivateAnswers: row.original_private_answers ? JSON.parse(decode(row.original_private_answers)) : null,
   originalSource: row.original_source ?? null,
@@ -675,7 +692,11 @@ export class ConsultationStore {
       const encrypted = this.db.prepare(`
         SELECT 1 FROM consultations WHERE public_answers LIKE 'enc:v1:%' OR private_answers LIKE 'enc:v1:%'
         LIMIT 1
-      `).get();
+      `).get() ?? (new Set(this.db.prepare('PRAGMA table_info(staff_credentials)').all().map((row) => row.name))
+        .has('mfa_secret')
+        ? this.db.prepare(`SELECT 1 FROM staff_credentials
+            WHERE mfa_secret LIKE 'enc:v1:%' OR mfa_backup_hashes_json LIKE 'enc:v1:%' LIMIT 1`).get()
+        : null);
       if (encrypted) throw new Error('db-encryption-key-required');
     }
     // Additive columns for databases created by an older version. `PRAGMA user_version` is only
@@ -739,6 +760,9 @@ export class ConsultationStore {
     addColumn('consultations', 'closure_kind', 'TEXT');
     addColumn('consultations', 'contact_attempts_json', 'TEXT');
     addColumn('patient_accounts', 'notify_email_verified_at', 'TEXT');
+    // Version 15: an erasure tombstone. A dossier whose rows were scrubbed keeps its id and this
+    // timestamp, is never a retention candidate again, and never claims to hold patient data.
+    addColumn('consultations', 'erased_at', 'TEXT');
     // Version 13: staff TOTP two-factor state. The secret is stored with the same at-rest envelope as
     // the clinical fields when a dbEncryptionKey is configured; only one-way backup-code hashes are kept.
     addColumn('staff_credentials', 'mfa_secret', 'TEXT');
@@ -925,7 +949,19 @@ export class ConsultationStore {
         .filter((row) => !String(row.data_base64).startsWith(FIELD_PREFIX));
       const updateDocument = this.db.prepare('UPDATE consultation_documents SET data_base64 = ? WHERE id = ?');
       for (const row of documents) updateDocument.run(this.#encode(row.data_base64), row.id);
-      return { consultations, notes: notes.length, documents: documents.length, ramqTagged, at };
+      // The staff second-factor secret and its one-way backup-code hashes use the same envelope.
+      let mfaRows = 0;
+      const updateMfa = this.db.prepare(`UPDATE staff_credentials SET mfa_secret = ?, mfa_backup_hashes_json = ?
+        WHERE pharmacy_id = ? AND username = ?`);
+      for (const row of this.db.prepare(`SELECT pharmacy_id, username, mfa_secret, mfa_backup_hashes_json
+        FROM staff_credentials WHERE mfa_secret IS NOT NULL OR mfa_backup_hashes_json IS NOT NULL`).all()) {
+        const secret = this.#encode(row.mfa_secret);
+        const hashes = this.#encode(row.mfa_backup_hashes_json);
+        if (secret === row.mfa_secret && hashes === row.mfa_backup_hashes_json) continue;
+        updateMfa.run(secret, hashes, row.pharmacy_id, row.username);
+        mfaRows += 1;
+      }
+      return { consultations, notes: notes.length, documents: documents.length, ramqTagged, mfaRows, at };
     });
   }
 
@@ -1302,6 +1338,8 @@ export class ConsultationStore {
       if (!groups.has(patientId)) {
         groups.set(patientId, {
           patientId, fullName: '', dateOfBirth: '', phone: '', caseCount: 0, latestAt: null, cases: [],
+          // The dossier is a tombstone once any of its cases carries the erasure timestamp.
+          erasedAt: null,
           // Every identity spelling in the dossier is searchable; the displayed one stays the latest.
           names: [], dateOfBirths: [], phones: [],
         });
@@ -1317,6 +1355,7 @@ export class ConsultationStore {
       group.fullName ||= name;
       group.dateOfBirth ||= birth;
       group.phone ||= phone;
+      if (row.erasedAt && !group.erasedAt) group.erasedAt = row.erasedAt;
       const at = row.submittedAt ?? row.updatedAt;
       if (!group.latestAt || String(at) > String(group.latestAt)) group.latestAt = at;
       group.cases.push({
@@ -1886,8 +1925,10 @@ export class ConsultationStore {
   // (read-only volume), so throttling never silently disappears.
   rateLimited({ key, limit, windowMs = 60_000, atMs }) {
     const at = Number(atMs);
-    this.db.prepare('DELETE FROM rate_limit_buckets WHERE until <= ?').run(at);
+    // The cleanup and the check-and-increment share one BEGIN IMMEDIATE transaction: a concurrent
+    // request or cleanup cannot see a half-applied bucket, and SQLITE_BUSY stays retryable (`markBusy`).
     return this.tx(() => {
+      this.db.prepare('DELETE FROM rate_limit_buckets WHERE until <= ?').run(at);
       const row = this.db.prepare('SELECT count, until FROM rate_limit_buckets WHERE key = ?').get(String(key));
       const slot = !row || Number(row.until) <= at
         ? { count: 0, until: at + windowMs }
@@ -1900,7 +1941,57 @@ export class ConsultationStore {
     });
   }
 
+  // ---- stateful MFA challenges ----
+  // The signed token names a row; the row is the authority for single use, the attempt cap and expiry.
+  insertMfaChallenge({
+    id, pharmacyId, username, tokenHash, createdAt, expiresAt, maxAttempts = 5,
+  }) {
+    return this.tx(() => {
+      this.db.prepare('DELETE FROM mfa_challenges WHERE expires_at <= ? OR used_at IS NOT NULL').run(createdAt);
+      this.db.prepare(`INSERT INTO mfa_challenges
+        (id, pharmacy_id, username, token_hash, attempts, max_attempts, created_at, expires_at)
+        VALUES (?, ?, ?, ?, 0, ?, ?, ?)`).run(
+        id, pharmacyId, username, tokenHash, maxAttempts, createdAt, expiresAt,
+      );
+      return { id };
+    });
+  }
+
+  findMfaChallenge(tokenHash) {
+    return this.db.prepare('SELECT * FROM mfa_challenges WHERE token_hash = ?').get(String(tokenHash)) ?? null;
+  }
+
+  // Marks one challenge used after a successful second factor. Returns false when another request won
+  // the race or the record is no longer usable, so a token can never open two sessions.
+  consumeMfaChallenge({ tokenHash, at }) {
+    return this.tx(() => this.db.prepare(`UPDATE mfa_challenges SET used_at = ?
+      WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?`).run(at, String(tokenHash), at).changes === 1);
+  }
+
+  // Counts a failed attempt and locks the challenge after its cap. Returns the remaining attempts (0 =
+  // locked) so the caller can answer a bounded refusal without disclosing anything else.
+  failMfaChallenge({ tokenHash, at }) {
+    return this.tx(() => {
+      const row = this.db.prepare('SELECT attempts, max_attempts, used_at, expires_at FROM mfa_challenges WHERE token_hash = ?')
+        .get(String(tokenHash));
+      if (!row || row.used_at || String(row.expires_at) <= String(at)) return { remaining: 0, locked: true };
+      const attempts = Number(row.attempts) + 1;
+      const locked = attempts >= Number(row.max_attempts);
+      this.db.prepare('UPDATE mfa_challenges SET attempts = ?, used_at = ? WHERE token_hash = ?')
+        .run(attempts, locked ? at : null, String(tokenHash));
+      return { remaining: Math.max(Number(row.max_attempts) - attempts, 0), locked };
+    });
+  }
+
   // ---- staff TOTP MFA ----
+  // A locally-owned row is required to store an MFA secret; an imported bootstrap account gets one here
+  // with an untouched password hash, so it can enroll without changing its password.
+  ensureStaffCredential({ pharmacyId, username, at = new Date().toISOString() }) {
+    this.db.prepare(`INSERT INTO staff_credentials (pharmacy_id, username, session_epoch, updated_at)
+      VALUES (?, ?, 0, ?) ON CONFLICT(pharmacy_id, username) DO NOTHING`).run(pharmacyId, username, at);
+    return true;
+  }
+
   getStaffMfa(pharmacyId, username) {
     const row = this.db.prepare(`SELECT mfa_secret, mfa_enabled, mfa_backup_hashes_json, mfa_last_step
       FROM staff_credentials WHERE pharmacy_id = ? AND username = ?`).get(pharmacyId, username);
@@ -2011,18 +2102,29 @@ export class ConsultationStore {
   // encrypted access log is never touched. Counts are returned for the tombstone entry.
   erasePatientData({ pharmacyId, patientId, at }) {
     return this.tx(() => {
+      // The hold is re-read after BEGIN IMMEDIATE: a hold placed between the caller's check and this
+      // write must still freeze the dossier. Nothing is mutated when it is active.
+      const hold = this.db.prepare(`SELECT 1 FROM legal_holds WHERE pharmacy_id = ? AND released_at IS NULL AND (
+          patient_id = ? OR consultation_id IN (SELECT id FROM consultations WHERE pharmacy_id = ? AND patient_id = ?)
+        ) LIMIT 1`).get(pharmacyId, patientId, pharmacyId, patientId);
+      if (hold) return { ok: false, code: 'legal-hold-active' };
       const cases = this.db.prepare('SELECT id FROM consultations WHERE pharmacy_id = ? AND patient_id = ?')
         .all(pharmacyId, patientId);
+      // `erased_at` is a coalesced tombstone: a repeated request keeps the original erasure time.
       const scrub = this.db.prepare(`UPDATE consultations SET public_answers = '{}', private_answers = '{}',
         summary = NULL, transcript_flags = NULL, final_comment = NULL,
         original_public_answers = NULL, original_private_answers = NULL, original_source = NULL,
         baseline_public_answers = NULL, baseline_private_answers = NULL, baseline_captured_at = NULL,
         submitted_public_answers = NULL, submitted_private_answers = NULL,
         clinical_meta_json = NULL, contact_attempts_json = NULL,
-        ramq_normalized = NULL, ramq_lookup_tag = NULL, updated_at = ? WHERE id = ? AND pharmacy_id = ?`);
-      const counts = { cases: 0, notes: 0, documents: 0, vitals: 0, labs: 0, messages: 0, amendments: 0 };
+        ramq_normalized = NULL, ramq_lookup_tag = NULL, erased_at = COALESCE(erased_at, ?), updated_at = ?
+        WHERE id = ? AND pharmacy_id = ?`);
+      const counts = {
+        cases: 0, notes: 0, documents: 0, vitals: 0, labs: 0, messages: 0, amendments: 0,
+        followUps: 0, invitations: 0, invitationSessions: 0,
+      };
       for (const row of cases) {
-        scrub.run(at, row.id, pharmacyId);
+        scrub.run(at, at, row.id, pharmacyId);
         counts.cases += 1;
         counts.notes += Number(this.db.prepare('DELETE FROM consultation_notes WHERE consultation_id = ? AND pharmacy_id = ?')
           .run(row.id, pharmacyId).changes);
@@ -2036,12 +2138,21 @@ export class ConsultationStore {
           .run(row.id).changes);
         counts.amendments += Number(this.db.prepare('DELETE FROM consultation_amendments WHERE consultation_id = ? AND pharmacy_id = ?')
           .run(row.id, pharmacyId).changes);
+        // Follow-ups stay as work items, but any free-text note is patient content and is scrubbed.
+        counts.followUps += Number(this.db.prepare(`UPDATE consultation_follow_ups SET note = NULL
+          WHERE consultation_id = ? AND pharmacy_id = ? AND note IS NOT NULL`).run(row.id, pharmacyId).changes);
+        // Any still-usable QR capability on an erased case is revoked: the form must not reopen it.
+        counts.invitations += Number(this.db.prepare(`UPDATE consultation_invitations SET revoked_at = ?
+          WHERE consultation_id = ? AND pharmacy_id = ? AND revoked_at IS NULL`).run(at, row.id, pharmacyId).changes);
+        counts.invitationSessions += Number(this.db.prepare(`UPDATE invitation_sessions SET ended_at = ?
+          WHERE consultation_id = ? AND pharmacy_id = ? AND ended_at IS NULL`).run(at, row.id, pharmacyId).changes);
       }
       // The dossier id itself is kept (an opaque tombstone): the access log and review history still
       // name the case, and nothing is re-linked to another patient by a scrubbed RAMQ.
-      return counts;
+      return { ok: true, erased: counts, erasedAt: at };
     });
   }
+
 
   // ---- notifications ----
   addNotification(notification) {
@@ -2276,7 +2387,7 @@ export class ConsultationStore {
       baseline_public_answers, baseline_private_answers, baseline_captured_at,
       submitted_public_answers, submitted_private_answers, intake_case_id, channel, consent_json,
       clinical_meta_json, patient_id, assisted_by, assisted_at, assigned_to, assigned_at, closure_kind,
-      contact_attempts_json, ramq_normalized, ramq_lookup_tag
+      contact_attempts_json, ramq_normalized, ramq_lookup_tag, erased_at
       FROM consultations WHERE pharmacy_id = ? ORDER BY created_at`).all(pharmacyId)
       .map((row) => decodeFields(row, [
         'public_answers', 'private_answers', 'original_public_answers', 'original_private_answers',
@@ -2335,13 +2446,14 @@ export class ConsultationStore {
     const legalHolds = this.db.prepare(`SELECT id, pharmacy_id, consultation_id, patient_id, reason,
       placed_by, placed_at, released_at, released_by FROM legal_holds WHERE pharmacy_id = ? ORDER BY placed_at`)
       .all(pharmacyId).map((row) => ({
-        id: row.id, consultation_id: row.consultation_id, patient_id: row.patient_id, reason: row.reason,
-        placed_by: row.placed_by, placed_at: row.placed_at, released_at: row.released_at, released_by: row.released_by,
+        id: row.id, pharmacy_id: row.pharmacy_id, consultation_id: row.consultation_id,
+        patient_id: row.patient_id, reason: row.reason, placed_by: row.placed_by,
+        placed_at: row.placed_at, released_at: row.released_at, released_by: row.released_by,
       }));
-    const corrections = this.db.prepare(`SELECT id, consultation_id, patient_id, note, actor, created_at
+    const corrections = this.db.prepare(`SELECT id, pharmacy_id, consultation_id, patient_id, note, actor, created_at
       FROM correction_log WHERE pharmacy_id = ? ORDER BY created_at`).all(pharmacyId).map((row) => ({
-      id: row.id, consultation_id: row.consultation_id, patient_id: row.patient_id,
-      note: row.note, actor: row.actor, created_at: row.created_at,
+      id: row.id, pharmacy_id: row.pharmacy_id, consultation_id: row.consultation_id,
+      patient_id: row.patient_id, note: row.note, actor: row.actor, created_at: row.created_at,
     }));
     // The access log is part of this pharmacy's encrypted backup; the chain is re-verified on restore.
     const clinicalAudit = this.db.prepare(`SELECT seq, id, at, pharmacy_id, actor, actor_role, action,
@@ -2417,8 +2529,8 @@ export class ConsultationStore {
            submitted_public_answers, submitted_private_answers, intake_case_id,
            channel, consent_json, clinical_meta_json, patient_id, assisted_by, assisted_at,
            assigned_to, assigned_at, closure_kind, contact_attempts_json,
-           ramq_normalized, ramq_lookup_tag)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+           ramq_normalized, ramq_lookup_tag, erased_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
         for (const row of data.consultations) {
           // The lookup value is rebuilt for THIS database: the keyed tag is recomputed from the plaintext
           // private layer inside the encrypted envelope, so a rotated at-rest key still links dossiers.
@@ -2440,7 +2552,8 @@ export class ConsultationStore {
             row.assisted_by ?? null, row.assisted_at ?? null,
             row.assigned_to ?? null, row.assigned_at ?? null, row.closure_kind ?? null,
             this.#recode(row.contact_attempts_json ?? null),
-            this.codec ? null : (ramq ?? row.ramq_normalized ?? null), ramqTag);
+            this.codec ? null : (ramq ?? row.ramq_normalized ?? null), ramqTag,
+            row.erased_at ?? null);
         }
         const insertMessage = this.db.prepare(`INSERT INTO consultation_messages
           (consultation_id, role, locale, content, created_at) VALUES (?, ?, ?, ?, ?)`);
@@ -2558,6 +2671,8 @@ export class ConsultationStore {
           amendments: lists.amendments.length, vitals: lists.vitals.length,
           documents: lists.documents.length,
           clinicalAudit: Array.isArray(data.clinicalAudit) ? data.clinicalAudit.length : 0,
+          legalHolds: Array.isArray(data.legalHolds) ? data.legalHolds.length : 0,
+          corrections: Array.isArray(data.corrections) ? data.corrections.length : 0,
         };
       });
     } finally {

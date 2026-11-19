@@ -108,6 +108,7 @@ function cleanText(value, max) {
 const BACKUP_LIMITS = Object.freeze({
   consultations: 5000, messages: 20000, notes: 20000, notifications: 20000, blocks: 10000,
   labs: 20000, reviews: 20000, followUps: 20000, amendments: 20000, vitals: 20000, documents: 2000,
+  legalHolds: 2000, corrections: 20000,
 });
 const BLOCK_STATES = new Set(['open', 'held', 'booked', 'cancelled']);
 const LAB_SOURCES = new Set(['dsq', 'manual']);
@@ -379,6 +380,7 @@ function validateBackupRows(data, pharmacyId) {
     if ((originalPublic === null) !== (originalPrivate === null)) refuse();
     if ((baselinePublic === null) !== (baselinePrivate === null)) refuse();
     if ((submittedPublic === null) !== (submittedPrivate === null)) refuse();
+    if (row.erased_at !== null && row.erased_at !== undefined && !asTimestamp(row.erased_at)) refuse();
     const originalSource = row.original_source ?? null;
     if (originalSource !== null && !['patient-submission', 'pre-assist-baseline', 'public-intake', 'staff-assisted-submission'].includes(originalSource)) refuse();
     const assistedBy = row.assisted_by === null || row.assisted_by === undefined
@@ -480,6 +482,8 @@ function validateBackupRows(data, pharmacyId) {
       assisted_by: assistedBy, assisted_at: assistedAt,
       assigned_to: assignedTo, assigned_at: assignedAt, closure_kind: closureKind,
       contact_attempts_json: contactAttemptsJson,
+      // The erasure tombstone travels with the backup: a restored dossier is still erased.
+      erased_at: row.erased_at === null || row.erased_at === undefined ? null : asTimestamp(row.erased_at),
     };
   });
   const messageRows = messages.map((row) => {
@@ -694,12 +698,61 @@ function validateBackupRows(data, pharmacyId) {
     }
     staffRows = { credentials, recovery };
   }
+  // Legal holds and correction annotations are safety-relevant rows. `undefined` means an older backup
+  // and is preserved as such, so a restore never deletes current holds or annotations.
+  let legalHoldRows;
+  if (data.legalHolds !== undefined) {
+    if (!Array.isArray(data.legalHolds) || data.legalHolds.length > BACKUP_LIMITS.legalHolds) refuse();
+    legalHoldRows = data.legalHolds.map((row) => {
+      if (!row || typeof row !== 'object' || row.pharmacy_id !== pharmacyId) refuse();
+      const id = asString(row.id, 64);
+      if (!id) refuse();
+      const consultationId = row.consultation_id === null || row.consultation_id === undefined
+        ? null : asString(row.consultation_id, 64);
+      if (consultationId === null && row.consultation_id !== null && row.consultation_id !== undefined) refuse();
+      if (consultationId !== null && !ids.has(consultationId)) refuse();
+      const patientId = row.patient_id === null || row.patient_id === undefined
+        ? null : (PATIENT_ID.test(String(row.patient_id)) ? String(row.patient_id) : null);
+      if (patientId === null && row.patient_id !== null && row.patient_id !== undefined) refuse();
+      if (patientId === null && consultationId === null) refuse();
+      if (!asString(row.reason, 500) || !asString(row.placed_by, 60) || !asTimestamp(row.placed_at)) refuse();
+      const releasedAt = row.released_at === null || row.released_at === undefined ? null : asTimestamp(row.released_at);
+      if (releasedAt === null && row.released_at !== null && row.released_at !== undefined) refuse();
+      const releasedBy = row.released_by === null || row.released_by === undefined ? null : asString(row.released_by, 60);
+      if (releasedBy === null && row.released_by !== null && row.released_by !== undefined) refuse();
+      return {
+        id, pharmacy_id: pharmacyId, consultation_id: consultationId, patient_id: patientId,
+        reason: row.reason, placed_by: row.placed_by, placed_at: row.placed_at,
+        released_at: releasedAt, released_by: releasedBy,
+      };
+    });
+    if (new Set(legalHoldRows.map((row) => row.id)).size !== legalHoldRows.length) refuse();
+  }
+  let correctionRows;
+  if (data.corrections !== undefined) {
+    if (!Array.isArray(data.corrections) || data.corrections.length > BACKUP_LIMITS.corrections) refuse();
+    correctionRows = data.corrections.map((row) => {
+      if (!row || typeof row !== 'object' || row.pharmacy_id !== pharmacyId) refuse();
+      const id = asString(row.id, 64);
+      const consultationId = asString(row.consultation_id, 64);
+      if (!id || !consultationId || !ids.has(consultationId)) refuse();
+      if (!asString(row.note, 2000) || !asString(row.actor, 60) || !asTimestamp(row.created_at)) refuse();
+      const patientId = row.patient_id === null || row.patient_id === undefined
+        ? null : (PATIENT_ID.test(String(row.patient_id)) ? String(row.patient_id) : null);
+      if (patientId === null && row.patient_id !== null && row.patient_id !== undefined) refuse();
+      return {
+        id, pharmacy_id: pharmacyId, consultation_id: consultationId, patient_id: patientId,
+        note: row.note, actor: row.actor, created_at: row.created_at,
+      };
+    });
+    if (new Set(correctionRows.map((row) => row.id)).size !== correctionRows.length) refuse();
+  }
   return {
     consultations: rows, messages: messageRows, notes: noteRows,
     notifications: notificationRows, blocks: blockRows,
     labs: labRows, reviews: reviewRows, followUps: followUpRows, amendments: amendmentRows,
     vitals: vitalRows, documents: documentRows,
-    staff: staffRows,
+    staff: staffRows, legalHolds: legalHoldRows, corrections: correctionRows,
   };
 }
 
@@ -2264,11 +2317,13 @@ export function createConsultationService({
     if (!PATIENT_ID.test(key)) return fail('patient-not-found');
     if (confirm !== true) return fail('erase-unconfirmed');
     if (!store.listConsultationsForPatient(pharmacy.id, key).length) return fail('patient-not-found');
-    if (store.hasActiveLegalHold({ pharmacyId: pharmacy.id, patientId: key })) return fail('legal-hold-active');
-    const erased = store.erasePatientData({ pharmacyId: pharmacy.id, patientId: key, at: stamp() });
+    const result = store.erasePatientData({ pharmacyId: pharmacy.id, patientId: key, at: stamp() });
+    // The store re-checks the hold inside BEGIN IMMEDIATE; its refusal wins over the earlier read.
+    if (result.ok === false) return fail(result.code);
     return {
       ok: true,
-      erased,
+      erased: result.erased,
+      erasedAt: result.erasedAt,
       warning: 'Les sauvegardes chiffrées déjà exportées ne sont pas réécrites; conservez la trace de cette demande.',
     };
   }
@@ -2280,6 +2335,8 @@ export function createConsultationService({
     const cutoffMs = now().getTime() - policy.clinicalRetentionDays * 24 * 60 * 60 * 1000;
     const cutoff = new Date(cutoffMs).toISOString();
     const patients = store.listPatientsSummary(pharmacyId)
+      // An already erased dossier is a tombstone: it never reappears in a preview or a run.
+      .filter((row) => !row.erasedAt)
       .filter((row) => row.latestAt && String(row.latestAt) < cutoff)
       .filter((row) => !store.hasActiveLegalHold({ pharmacyId, patientId: row.patientId }))
       .map((row) => ({ patientId: row.patientId, latestAt: row.latestAt, cases: row.cases.length }));
@@ -2295,20 +2352,40 @@ export function createConsultationService({
 
   // Applies the schedule: erasure scrub per eligible dossier. Every erasure is its own audit decision,
   // and a held dossier is never included.
-  function staffRetentionRun({ pharmacyId, confirm } = {}) {
+  function staffRetentionRun({ pharmacyId, staffUser = null, confirm } = {}) {
     const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
     if (!pharmacy) return fail('pharmacy-unavailable');
     if (confirm !== true) return fail('retention-unconfirmed');
     const { policy, patients } = retentionCandidates(pharmacy.id);
     const erased = [];
+    const held = [];
     for (const patient of patients) {
-      const counts = store.erasePatientData({ pharmacyId: pharmacy.id, patientId: patient.patientId, at: stamp() });
-      erased.push({ patientId: patient.patientId, cases: counts.cases });
+      // Each erasure runs in its own BEGIN IMMEDIATE transaction and re-checks the hold there; a hold
+      // placed after the preview therefore moves the dossier to `held` instead of being erased.
+      const result = store.erasePatientData({ pharmacyId: pharmacy.id, patientId: patient.patientId, at: stamp() });
+      if (result.ok === false) {
+        held.push({ patientId: patient.patientId, code: result.code });
+        continue;
+      }
+      erased.push({ patientId: patient.patientId, cases: result.erased.cases, erasedAt: result.erasedAt });
+      // One audit entry per purged dossier: the aggregate request entry alone cannot name which
+      // dossiers were anonymized. `insertClinicalAudit` is re-entrant, so this is not a second write
+      // path for the clinical rows themselves.
+      try {
+        store.insertClinicalAudit({
+          id: randomUUID(), at: stamp(), pharmacyId: pharmacy.id, actor: staffUser,
+          actorRole: staffUser ? staffRoleResolver(staffUser, pharmacy.id) : null,
+          action: 'retention-erase', objectType: 'patient', objectId: patient.patientId,
+          patientId: patient.patientId, purpose: `retention-${policy.clinicalRetentionDays}d`,
+          outcome: 'success',
+        });
+      } catch { /* the chain verifier exposes a missing entry */ }
     }
     return {
       ok: true,
       policy,
       erased,
+      held,
       total: erased.length,
       note: 'Sauvegardes chiffrées hors ligne non réécrites; le journal d’accès est conservé.',
     };

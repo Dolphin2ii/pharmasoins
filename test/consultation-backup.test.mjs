@@ -262,7 +262,7 @@ test('an imported empty tenant is patient-hidden and its empty scope backs up an
     assert.deepEqual(preview.preview, { consultations: 0, messages: 0, notes: 0, notifications: 0, blocks: 0, labs: 0, reviews: 0, followUps: 0, amendments: 0, vitals: 0, documents: 0 });
     const restored = service.restoreBackup({ pharmacyId: 'default', envelope: exported.envelope, confirm: true });
     assert.equal(restored.ok, true, JSON.stringify(restored));
-    assert.deepEqual(restored.restored, { consultations: 0, messages: 0, notes: 0, notifications: 0, blocks: 0, labs: 0, reviews: 0, followUps: 0, amendments: 0, vitals: 0, documents: 0, clinicalAudit: 0 });
+    assert.deepEqual(restored.restored, { consultations: 0, messages: 0, notes: 0, notifications: 0, blocks: 0, labs: 0, reviews: 0, followUps: 0, amendments: 0, vitals: 0, documents: 0, clinicalAudit: 0, legalHolds: 0, corrections: 0 });
     assert.equal(service.backupStatus().snapshotCount, 1);
     assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM consultations').get().n, 0);
   } finally {
