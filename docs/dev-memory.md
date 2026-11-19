@@ -1,6 +1,83 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-19 (C2 keyed RAMQ + intake at-rest encryption, C3 clinical access audit/MFA/persistent rate limits, C4 legal holds/retention/patient rights; committed, pushed and deployed to the Cloudflare-Access-gated synthetic origins; **not independently reviewed**). Previous: 2026-11-19 (LégisQuébec 403 root-caused as an acquisition-identity defect and fixed with one shared ASCII identity; live private ingestion of the Pharmacy Act; RAMQ confirmed as a Cloudflare Managed Challenge that is not bypassed; see the first section). Previous: 2026-11-19 (independent review rejection of the source-discovery fixes and its repair: the privacy screen was restored after the line-scoped patient-name regression, deadline classification/loop stops/reservation replay were fixed; plus Cloudflare public-plane relay target). Previous: 2026-11-18 C1 independent-review corrections: final eight-locale QR banners, no built-in live AI transport and marked injected transport only, environment resolution at direct constructors, strict round-up geolocation; plus the schedule/dashboard layout fixes. C1 is still not independently accepted and nothing was deployed. Previous: C1 safety slice; PharmaSoins rebrand, Cloudflare Pages static build, event-driven relay long polls, and the first IONOS relay deployment.
+Last updated: 2026-11-19 (C3/C4 independent review: eleven findings repaired in `f47bf5e`, schema v15, committed, pushed and deployed; **awaiting re-review**). Previous: C2 keyed RAMQ + intake at-rest encryption, C3 clinical access audit/MFA/persistent rate limits, C4 legal holds/retention/patient rights deployed to the Cloudflare-Access-gated synthetic origins. Previous: 2026-11-19 (LégisQuébec 403 root-caused as an acquisition-identity defect and fixed with one shared ASCII identity; live private ingestion of the Pharmacy Act; RAMQ confirmed as a Cloudflare Managed Challenge that is not bypassed; see the first section). Previous: 2026-11-19 (independent review rejection of the source-discovery fixes and its repair: the privacy screen was restored after the line-scoped patient-name regression, deadline classification/loop stops/reservation replay were fixed; plus Cloudflare public-plane relay target). Previous: 2026-11-18 C1 independent-review corrections: final eight-locale QR banners, no built-in live AI transport and marked injected transport only, environment resolution at direct constructors, strict round-up geolocation; plus the schedule/dashboard layout fixes. C1 is still not independently accepted and nothing was deployed. Previous: C1 safety slice; PharmaSoins rebrand, Cloudflare Pages static build, event-driven relay long polls, and the first IONOS relay deployment.
+
+## C3/C4 independent review — eleven findings repaired, schema v15 — 2026-11-19 (committed, pushed and deployed; awaiting re-review)
+
+The review of `301fa62` returned **NEEDS CHANGES** with eleven findings (5 High, 3 Medium, 3 Low). All
+are repaired in **`f47bf5e`**, pushed to `brxtrac/aipharmagent-cg`, and deployed to the synthetic
+Access-gated origins. C1 safeguards are unchanged (`clinicalReady:false`, `realPatientData:false`,
+`clinicalEnabled:false`, `authorization:'nonclinical-only'`, AI lock, 3-decimal geo, privacy contact).
+
+1. **High — backup completeness.** `validateBackupRows` now validates `legalHolds` and `corrections`
+   (bounded arrays, exact tenant `pharmacy_id`, ids, timestamps, case membership) and preserves
+   `undefined` for an older backup, so the restore never deletes current holds or annotations. The
+   regression restores a hold and proves erasure is still refused and the correction still exports; a
+   legacy backup without the blocks leaves both in place.
+2. **High — in-transaction hold re-check.** `erasePatientData` re-reads active `legal_holds` after
+   `BEGIN IMMEDIATE` (matching `patient_id` or any `consultation_id` of the dossier) and returns
+   `{ok:false,code:'legal-hold-active'}` before any write; the service honours that refusal and
+   `retention/run` reports `held` dossiers instead of erasing them.
+3. **High — erasure scope and tombstone.** `consultation_follow_ups.note` is scrubbed, open
+   `consultation_invitations` are revoked, active `invitation_sessions` are ended, and
+   `consultations.erased_at` (v15) is written with `COALESCE` so a repeat keeps the original time.
+   `erased_at` round-trips through the encrypted backup and `retentionCandidates` never offers an
+   already-erased dossier again.
+4. **High — MFA disable/setup/policy.** A replayed time step or a consumed backup code is refused as
+   proof; `/api/staff/mfa/setup` answers `409 mfa-already-enabled` instead of silently replacing an
+   active secret; a `mfaRequired` deployment refuses disable with `403 mfa-required`.
+5. **High — atomic backup codes.** The read, verification and removal of a backup-code hash happen
+   inside one write transaction, so two concurrent requests cannot both redeem the same code (a
+   `Promise.all` regression asserts exactly one winner and seven hashes remaining).
+6. **Medium — stateful challenges.** `mfa_challenges` (id, pharmacy, username, token hash, attempts,
+   `max_attempts=5`, expiry, `used_at`) is written inside a transaction; success marks the token used
+   atomically and a failure increments the attempts, answering `429 mfa-challenge-locked` after five.
+   Expired and used rows are pruned on insert.
+7. **Medium — pre-session enrollment.** With `mfaRequired` and no factor, a proven password returns a
+   bounded `enrollmentToken`; `/api/staff/mfa/enroll` shows the secret, otpauth URI, QR and eight
+   codes once, `.../enroll/enable` verifies a code and only then issues the staff session. `staff-cli`
+   gained `enroll-mfa` and `enable-mfa` for imported-only accounts (a real CLI regression runs both),
+   and the workspace shows a dedicated enrollment-required message.
+8. **Medium — disable form.** The Settings disable action has its own password and factor inputs; it no
+   longer borrows the change-password or enrollment fields.
+9. **Low — MFA envelope.** `staff_credentials.mfa_secret`/`mfa_backup_hashes_json` are part of the
+   startup fail-closed ciphertext check and of `reencryptAtRest` (`mfaRows`), with a legacy-plaintext
+   migration regression.
+10. **Low — rate-limit transaction.** The bucket cleanup and the check-and-increment share one
+    `BEGIN IMMEDIATE` transaction, so a concurrent request cannot hit an unwrapped `SQLITE_BUSY`; two
+    connections provably share one limit.
+11. **Low — per-dossier retention audit.** `retention/run` writes one `retention-erase` entry per erased
+    dossier (actor, role, purpose `retention-<days>d`), in addition to the request entry.
+
+- **Verification actually run.** `npm test` **1087/1087** (new `test/compliance-c34-review.test.mjs`
+  **12/12**, one regression per finding plus backup/CLI/browser guards), `npm run check` exit 0
+  (`build:pages`, 45 entries), `git diff --check` clean, `npm audit --omit=dev --audit-level=high` no
+  high. Chromium: `consultation-browser` **417/0**, `relay-intake-browser` **170/0**,
+  `register-geo-browser` **8/0**, `browser-check` **131/0**, and the new
+  `test/staff-rights-browser.mjs` **26/0** (settings sections, MFA enroll, dedicated disable inputs,
+  dossier rights rail, no horizontal overflow at 1440/390). `staff-i18n.js` stays 62 974 bytes;
+  `staff-c34.js` carries the new labels.
+- **Backup and deployment.** WAL-safe backup at
+  `/root/.config/aipharmagent/release-c2c4-fix-20261119T071419Z/` (mode 0700): `VACUUM INTO`
+  snapshots of `consultation.sqlite`/`intake.sqlite` with `integrity_check = ok`, `/etc` configs (0600)
+  and `/opt` + state tarballs (0600). Code synced from `f47bf5e` to `/opt/aipharmagent-relay`,
+  `/opt/aipharmagent-demo-connector` and `/root/npm/data/aipharmagent.com` (`nginx-mcp.conf` untouched;
+  modes restored to the immutable 0555/0444 convention). The connector was stopped, `encrypt-at-rest`
+  ran (`consultations:0, mfaRows:0, intake:{cases:0}` — already encrypted), and only
+  `aipharmagent-relay` and `aipharmagent-demo-connector` were restarted. The live store reports
+  `PRAGMA user_version = 15` with `erased_at` and `mfa_challenges` present.
+- **Live checks.** `https://demo.aipharmagent.com/` and `https://aipharmagent.com/` still answer **302**
+  to `valcyclovir.cloudflareaccess.com`; upstream `/connector/status` is
+  `environment:'demonstration'`, `clinicalReady:false`, `realPatientData:false`,
+  `lastError:null`, `lastPollAt` advancing, `staffApp.mfaRequired:false`; relay health nonclinical,
+  `/relay/v1/connector/inbox` **401**, `staff-i18n.js` **62 974** bytes, `staff-c34.js` served with the
+  new enrollment labels; deployed-process Playwright **17/0**.
+- **Still open (not claimed by a passing suite).** An independent re-review has not run yet. Retention
+  periods, the erasure wording and the "offline backups are not rewritten" statement still need Québec
+  counsel, and the external legal/EFVP/MSSS/Health Canada signoffs remain open; clinical processing
+  stays disabled and no real patient data was used. The audit chain remains tamper-evident, not
+  tamper-proof against a writer who recomputes every hash, and a real authenticator app, erasure drill,
+  provider-backup erasure and key rotation are still untested.
 
 ## C2 + C3 + C4 technical roadmap — 2026-11-19 (committed, pushed and deployed to the synthetic Access-gated origins; NOT independently reviewed)
 
