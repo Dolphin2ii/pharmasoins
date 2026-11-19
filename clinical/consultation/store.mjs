@@ -11,13 +11,15 @@
 // the care-responsibility facts: the responsible pharmacist acknowledgement, the closure kind and the
 // bounded contact-attempt log. None of them is inferred from a notification read flag. Version 12
 // replaces the plaintext RAMQ lookup value with a keyed HMAC tag when an at-rest key is configured.
+// Version 13 adds the tamper-evident clinical access audit (a per-pharmacy SHA-256 hash chain),
+// persistent rate-limit buckets and the staff TOTP-MFA columns.
 import fs from 'node:fs';
 import path from 'node:path';
-import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { normalizeRamq } from '../shared/ramq.mjs';
 
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 // The RAMQ lookup tag is a deterministic keyed HMAC: it links a patient's own cases inside one pharmacy
 // without storing the health-insurance number in a plaintext, indexed column. Without the key the
 // normalized value is kept instead (unencrypted local development/test mode only).
@@ -51,6 +53,57 @@ export function createFieldCodec(key) {
 }
 // A callback window is 30 minutes. Derived, never stored: `ends_at = starts_at + SLOT_MS`.
 export const SLOT_MS = 30 * 60 * 1000;
+
+// ---- tamper-evident clinical access audit ----
+// Every entry hashes its canonical fields together with the previous entry's hash inside the same
+// pharmacy, so a deleted, reordered or edited row breaks the chain at the first affected seq. The
+// genesis hash is a fixed all-zero value per pharmacy; nothing is chained across tenants.
+export const AUDIT_GENESIS = '0'.repeat(64);
+
+export function clinicalAuditHash(entry, prevHash) {
+  return createHash('sha256').update(JSON.stringify([
+    prevHash, entry.id, entry.at, entry.pharmacyId, entry.actor ?? null, entry.actorRole ?? null,
+    entry.action, entry.objectType, entry.objectId ?? null, entry.patientId ?? null,
+    entry.purpose ?? null, entry.outcome,
+  ])).digest('hex');
+}
+
+export const auditEntryRow = (row) => row && {
+  seq: Number(row.seq),
+  id: row.id,
+  at: row.at,
+  pharmacyId: row.pharmacy_id,
+  actor: row.actor ?? null,
+  actorRole: row.actor_role ?? null,
+  action: row.action,
+  objectType: row.object_type,
+  objectId: row.object_id ?? null,
+  patientId: row.patient_id ?? null,
+  purpose: row.purpose ?? null,
+  outcome: row.outcome,
+  prevHash: row.prev_hash,
+  entryHash: row.entry_hash,
+};
+
+// Pure verification over exported or restored entries, in seq order. The first broken entry is named,
+// so a truncated, reordered or edited history is reported instead of silently trusted.
+export function verifyClinicalAuditRows(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  let prev = AUDIT_GENESIS;
+  let lastSeq = 0;
+  for (const row of list) {
+    const entry = row && row.pharmacyId ? row : auditEntryRow(row);
+    if (!entry || !Number.isInteger(entry.seq) || entry.seq <= lastSeq) {
+      return { ok: false, total: list.length, brokenAt: entry?.seq ?? null };
+    }
+    lastSeq = entry.seq;
+    if (entry.prevHash !== prev || clinicalAuditHash(entry, prev) !== entry.entryHash) {
+      return { ok: false, total: list.length, brokenAt: entry.seq };
+    }
+    prev = entry.entryHash;
+  }
+  return { ok: true, total: list.length, head: prev };
+}
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS patient_accounts (
@@ -194,6 +247,97 @@ CREATE TABLE IF NOT EXISTS staff_auth_audit (
   pharmacy_id TEXT NOT NULL,
   username TEXT,
   actor TEXT
+);
+
+-- Tamper-evident clinical access/disclosure log. Each row chains the previous entry's hash inside one
+-- pharmacy; seq is monotonic and never reused, so a removal leaves a detectable gap.
+CREATE TABLE IF NOT EXISTS clinical_access_audit (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  id TEXT NOT NULL UNIQUE,
+  at TEXT NOT NULL,
+  pharmacy_id TEXT NOT NULL,
+  actor TEXT,
+  actor_role TEXT,
+  action TEXT NOT NULL,
+  object_type TEXT NOT NULL,
+  object_id TEXT,
+  patient_id TEXT,
+  purpose TEXT,
+  outcome TEXT NOT NULL,
+  prev_hash TEXT NOT NULL,
+  entry_hash TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS clinical_access_audit_pharmacy ON clinical_access_audit(pharmacy_id, seq);
+
+-- Brute-force throttling must survive a process restart. The fixed one-minute window keeps the table
+-- small and lets an expired bucket be pruned on every call.
+CREATE TABLE IF NOT EXISTS rate_limit_buckets (
+  key TEXT PRIMARY KEY,
+  count INTEGER NOT NULL,
+  until INTEGER NOT NULL
+);
+
+-- Tamper-evident clinical access/disclosure log. Each row chains the previous entry's hash inside one
+-- pharmacy; seq is monotonic and never reused, so a removal leaves a detectable gap.
+CREATE TABLE IF NOT EXISTS clinical_access_audit (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  id TEXT NOT NULL UNIQUE,
+  at TEXT NOT NULL,
+  pharmacy_id TEXT NOT NULL,
+  actor TEXT,
+  actor_role TEXT,
+  action TEXT NOT NULL,
+  object_type TEXT NOT NULL,
+  object_id TEXT,
+  patient_id TEXT,
+  purpose TEXT,
+  outcome TEXT NOT NULL,
+  prev_hash TEXT NOT NULL,
+  entry_hash TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS clinical_access_audit_pharmacy ON clinical_access_audit(pharmacy_id, seq);
+
+-- Brute-force throttling must survive a process restart. The fixed one-minute window keeps the table
+-- small and lets an expired bucket be pruned on every call.
+CREATE TABLE IF NOT EXISTS rate_limit_buckets (
+  key TEXT PRIMARY KEY,
+  count INTEGER NOT NULL,
+  until INTEGER NOT NULL
+);
+
+-- A legal hold freezes retention/erasure for one case or one dossier of this pharmacy. Only an explicit
+-- release clears it; nothing expires it automatically.
+CREATE TABLE IF NOT EXISTS legal_holds (
+  id TEXT PRIMARY KEY,
+  pharmacy_id TEXT NOT NULL,
+  consultation_id TEXT,
+  patient_id TEXT,
+  reason TEXT NOT NULL,
+  placed_by TEXT NOT NULL,
+  placed_at TEXT NOT NULL,
+  released_at TEXT,
+  released_by TEXT
+);
+CREATE INDEX IF NOT EXISTS legal_holds_pharmacy ON legal_holds(pharmacy_id, patient_id, released_at);
+
+-- A patient-requested correction is an annotation, not a silent overwrite of the original submission.
+CREATE TABLE IF NOT EXISTS correction_log (
+  id TEXT PRIMARY KEY,
+  pharmacy_id TEXT NOT NULL,
+  consultation_id TEXT NOT NULL,
+  patient_id TEXT,
+  note TEXT NOT NULL,
+  actor TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS correction_log_consultation ON correction_log(consultation_id, created_at);
+
+-- Retention is a pharmacy decision with an explicit, stored policy. No policy means the documented
+-- server default applies; nothing is purged implicitly.
+CREATE TABLE IF NOT EXISTS pharmacy_settings (
+  pharmacy_id TEXT PRIMARY KEY,
+  retention_policy_json TEXT,
+  updated_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS notifications (
@@ -621,6 +765,13 @@ export class ConsultationStore {
     addColumn('consultations', 'closure_kind', 'TEXT');
     addColumn('consultations', 'contact_attempts_json', 'TEXT');
     addColumn('patient_accounts', 'notify_email_verified_at', 'TEXT');
+    // Version 13: staff TOTP two-factor state. The secret is stored with the same at-rest envelope as
+    // the clinical fields when a dbEncryptionKey is configured; only one-way backup-code hashes are kept.
+    addColumn('staff_credentials', 'mfa_secret', 'TEXT');
+    addColumn('staff_credentials', 'mfa_enabled', 'INTEGER NOT NULL DEFAULT 0');
+    addColumn('staff_credentials', 'mfa_backup_hashes_json', 'TEXT');
+    addColumn('staff_credentials', 'mfa_last_step', 'INTEGER');
+    addColumn('staff_credentials', 'mfa_updated_at', 'TEXT');
     this.db.exec('CREATE UNIQUE INDEX IF NOT EXISTS calendar_blocks_follow_up_booking ON calendar_blocks(follow_up_id) WHERE state = \'booked\' AND follow_up_id IS NOT NULL');
     const at = new Date().toISOString();
     for (const pharmacy of SYNTHETIC_PHARMACIES) {
@@ -1624,10 +1775,11 @@ export class ConsultationStore {
   // Local rows of one pharmacy, for listing and for the last-pharmacist guard. Imported bootstrap
   // accounts have no row here; the caller merges both sources through the auth authority.
   listStaffCredentials(pharmacyId) {
-    return this.db.prepare(`SELECT username, role, disabled_at, session_epoch, updated_at
+    return this.db.prepare(`SELECT username, role, disabled_at, session_epoch, updated_at, mfa_enabled
       FROM staff_credentials WHERE pharmacy_id = ? ORDER BY username`).all(String(pharmacyId)).map((row) => ({
       username: row.username, role: row.role, disabledAt: row.disabled_at,
       sessionEpoch: Number(row.session_epoch), updatedAt: row.updated_at,
+      mfaEnabled: Number(row.mfa_enabled) === 1,
     }));
   }
 
@@ -1700,6 +1852,125 @@ export class ConsultationStore {
   listStaffAuthAudit(pharmacyId, limit = 50) {
     return this.db.prepare(`SELECT at, action, username, actor FROM staff_auth_audit
       WHERE pharmacy_id = ? ORDER BY id DESC LIMIT ?`).all(pharmacyId, limit);
+  }
+
+  // ---- clinical access audit (hash-chained) ----
+  // The chain head is read and the new entry inserted inside one write transaction, so two concurrent
+  // writers cannot fork the chain on the same previous hash.
+  insertClinicalAudit({
+    id, at, pharmacyId, actor = null, actorRole = null, action, objectType,
+    objectId = null, patientId = null, purpose = null, outcome = 'success',
+  }) {
+    const entry = {
+      id, at, pharmacyId, actor, actorRole,
+      action: String(action).slice(0, 60),
+      objectType: String(objectType).slice(0, 40),
+      objectId: objectId === null ? null : String(objectId).slice(0, 120),
+      patientId: patientId === null ? null : String(patientId).slice(0, 80),
+      purpose: purpose === null ? null : String(purpose).slice(0, 60),
+      outcome: String(outcome).slice(0, 60),
+    };
+    return this.tx(() => {
+      const head = this.db.prepare(`SELECT entry_hash FROM clinical_access_audit
+        WHERE pharmacy_id = ? ORDER BY seq DESC LIMIT 1`).get(pharmacyId);
+      const prevHash = head?.entry_hash ?? AUDIT_GENESIS;
+      const entryHash = clinicalAuditHash(entry, prevHash);
+      this.db.prepare(`INSERT INTO clinical_access_audit
+        (id, at, pharmacy_id, actor, actor_role, action, object_type, object_id, patient_id, purpose,
+         outcome, prev_hash, entry_hash)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        entry.id, entry.at, entry.pharmacyId, entry.actor, entry.actorRole, entry.action,
+        entry.objectType, entry.objectId, entry.patientId, entry.purpose, entry.outcome,
+        prevHash, entryHash,
+      );
+      return { ...entry, prevHash, entryHash };
+    });
+  }
+
+  listClinicalAudit({ pharmacyId, limit = 50, offset = 0 } = {}) {
+    const size = Math.min(Math.max(Number(limit) || 50, 1), 200);
+    const start = Math.max(Number(offset) || 0, 0);
+    return this.db.prepare(`SELECT * FROM clinical_access_audit WHERE pharmacy_id = ?
+      ORDER BY seq DESC LIMIT ? OFFSET ?`).all(pharmacyId, size, start).map(auditEntryRow);
+  }
+
+  countClinicalAudit(pharmacyId) {
+    return Number(this.db.prepare('SELECT COUNT(*) AS n FROM clinical_access_audit WHERE pharmacy_id = ?')
+      .get(pharmacyId).n);
+  }
+
+  // Full re-computation against the stored chain, oldest first.
+  verifyClinicalAuditChain(pharmacyId) {
+    const rows = this.db.prepare('SELECT * FROM clinical_access_audit WHERE pharmacy_id = ? ORDER BY seq ASC')
+      .all(pharmacyId).map(auditEntryRow);
+    return verifyClinicalAuditRows(rows);
+  }
+
+  // ---- persistent rate limiting ----
+  // Returns true when the caller is over the limit. A fixed one-minute window keeps the table bounded;
+  // an expired bucket is pruned on every call. Callers fall back to an in-memory map if the write fails
+  // (read-only volume), so throttling never silently disappears.
+  rateLimited({ key, limit, windowMs = 60_000, atMs }) {
+    const at = Number(atMs);
+    this.db.prepare('DELETE FROM rate_limit_buckets WHERE until <= ?').run(at);
+    return this.tx(() => {
+      const row = this.db.prepare('SELECT count, until FROM rate_limit_buckets WHERE key = ?').get(String(key));
+      const slot = !row || Number(row.until) <= at
+        ? { count: 0, until: at + windowMs }
+        : { count: Number(row.count), until: Number(row.until) };
+      if (slot.count >= limit) return true;
+      this.db.prepare(`INSERT INTO rate_limit_buckets (key, count, until) VALUES (?, ?, ?)
+        ON CONFLICT(key) DO UPDATE SET count = excluded.count, until = excluded.until`)
+        .run(String(key), slot.count + 1, slot.until);
+      return false;
+    });
+  }
+
+  // ---- staff TOTP MFA ----
+  getStaffMfa(pharmacyId, username) {
+    const row = this.db.prepare(`SELECT mfa_secret, mfa_enabled, mfa_backup_hashes_json, mfa_last_step
+      FROM staff_credentials WHERE pharmacy_id = ? AND username = ?`).get(pharmacyId, username);
+    if (!row) return null;
+    let backupHashes = [];
+    try { backupHashes = row.mfa_backup_hashes_json ? JSON.parse(this.#decode(row.mfa_backup_hashes_json)) : []; } catch { backupHashes = []; }
+    return {
+      secret: row.mfa_secret === null || row.mfa_secret === undefined ? null : this.#decode(row.mfa_secret),
+      enabled: Number(row.mfa_enabled) === 1,
+      backupHashes: Array.isArray(backupHashes) ? backupHashes : [],
+      lastStep: row.mfa_last_step === null || row.mfa_last_step === undefined ? null : Number(row.mfa_last_step),
+    };
+  }
+
+  // A pending enrollment stores the secret and the backup-code hashes; `enabled` flips only after a
+  // valid TOTP code proves the authenticator works. The secret uses the at-rest envelope when configured.
+  setStaffMfa({ pharmacyId, username, secret, enabled, backupHashes = null, at = new Date().toISOString() }) {
+    return this.db.prepare(`UPDATE staff_credentials SET mfa_secret = ?, mfa_enabled = ?,
+      mfa_backup_hashes_json = COALESCE(?, mfa_backup_hashes_json), mfa_updated_at = ?
+      WHERE pharmacy_id = ? AND username = ?`).run(
+      secret === null ? null : this.#encode(String(secret)), enabled ? 1 : 0,
+      backupHashes === null ? null : this.#encode(JSON.stringify(backupHashes)), at, pharmacyId, username,
+    ).changes === 1;
+  }
+
+  // One-time backup code: the consumed hash is removed, so a replay is refused.
+  consumeStaffBackupCode({ pharmacyId, username, remainingHashes, at = new Date().toISOString() }) {
+    return this.db.prepare(`UPDATE staff_credentials SET mfa_backup_hashes_json = ?, mfa_updated_at = ?
+      WHERE pharmacy_id = ? AND username = ?`).run(
+      this.#encode(JSON.stringify(remainingHashes)), at, pharmacyId, username,
+    ).changes === 1;
+  }
+
+  // A TOTP step can be used once: a replayed code within the ±1 window is refused.
+  setStaffMfaStep({ pharmacyId, username, step }) {
+    return this.db.prepare(`UPDATE staff_credentials SET mfa_last_step = ?
+      WHERE pharmacy_id = ? AND username = ? AND (mfa_last_step IS NULL OR mfa_last_step < ?)`)
+      .run(step, pharmacyId, username, step).changes === 1;
+  }
+
+  clearStaffMfa({ pharmacyId, username, at = new Date().toISOString() }) {
+    return this.db.prepare(`UPDATE staff_credentials SET mfa_secret = NULL, mfa_enabled = 0,
+      mfa_backup_hashes_json = NULL, mfa_last_step = NULL, mfa_updated_at = ?
+      WHERE pharmacy_id = ? AND username = ?`).run(at, pharmacyId, username).changes === 1;
   }
 
   // ---- notifications ----
@@ -1989,7 +2260,11 @@ export class ConsultationStore {
         return row ? { credential_hash: row.credential_hash, created_at: row.created_at, used_at: row.used_at } : null;
       })(),
     };
-    return { consultations, messages, notes, notifications, blocks, labs, reviews, followUps, amendments, vitals, documents, staff };
+    // The access log is part of this pharmacy's encrypted backup; the chain is re-verified on restore.
+    const clinicalAudit = this.db.prepare(`SELECT seq, id, at, pharmacy_id, actor, actor_role, action,
+      object_type, object_id, patient_id, purpose, outcome, prev_hash, entry_hash
+      FROM clinical_access_audit WHERE pharmacy_id = ? ORDER BY seq`).all(pharmacyId).map(auditEntryRow);
+    return { consultations, messages, notes, notifications, blocks, labs, reviews, followUps, amendments, vitals, documents, staff, clinicalAudit };
   }
 
   // Restore replaces one pharmacy's operational rows inside one transaction. Foreign keys are
@@ -2157,12 +2432,27 @@ export class ConsultationStore {
           insertDocument.run(row.id, row.consultation_id, row.pharmacy_id, row.filename, row.mime_type,
             row.size_bytes, row.context_note ?? null, this.#recode(row.data_base64), row.actor, row.created_at);
         }
+        // The audit chain is restored verbatim once its integrity has been verified by the caller; an
+        // older backup without this block leaves the pharmacy's current access log untouched.
+        if (Array.isArray(data.clinicalAudit)) {
+          this.db.prepare('DELETE FROM clinical_access_audit WHERE pharmacy_id = ?').run(pharmacyId);
+          const insertAudit = this.db.prepare(`INSERT INTO clinical_access_audit
+            (seq, id, at, pharmacy_id, actor, actor_role, action, object_type, object_id, patient_id,
+             purpose, outcome, prev_hash, entry_hash)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+          for (const row of data.clinicalAudit) {
+            insertAudit.run(row.seq, row.id, row.at, pharmacyId, row.actor ?? null, row.actorRole ?? null,
+              row.action, row.objectType, row.objectId ?? null, row.patientId ?? null,
+              row.purpose ?? null, row.outcome, row.prevHash, row.entryHash);
+          }
+        }
         return {
           consultations: data.consultations.length, messages: data.messages.length,
           notes: data.notes.length, notifications: data.notifications.length, blocks: data.blocks.length,
           labs: lists.labs.length, reviews: lists.reviews.length, followUps: lists.followUps.length,
           amendments: lists.amendments.length, vitals: lists.vitals.length,
           documents: lists.documents.length,
+          clinicalAudit: Array.isArray(data.clinicalAudit) ? data.clinicalAudit.length : 0,
         };
       });
     } finally {

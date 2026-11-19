@@ -6,6 +6,7 @@
 //   node clinical/consultation/staff-cli.mjs bootstrap --db <db> [--key-file <file>] --accounts <file> --pharmacy <id> --username <name>
 //   node clinical/consultation/staff-cli.mjs issue-recovery --db <db> [--key-file <file>] --accounts <file> --pharmacy <id>
 //   node clinical/consultation/staff-cli.mjs recover --db <db> [--key-file <file>] --accounts <file> --pharmacy <id> --username <name>
+//   node clinical/consultation/staff-cli.mjs disable-mfa --db <db> [--key-file <file>] --accounts <file> --pharmacy <id> --username <name>
 import fs from 'node:fs';
 import readline from 'node:readline';
 import { ConsultationStore } from './store.mjs';
@@ -43,8 +44,8 @@ function ask(label) {
   return new Promise((resolve) => waiters.push(resolve));
 }
 
-if (!command || !['bootstrap', 'issue-recovery', 'recover'].includes(command)) {
-  console.error('staff-cli: command must be bootstrap, issue-recovery or recover');
+if (!command || !['bootstrap', 'issue-recovery', 'recover', 'disable-mfa'].includes(command)) {
+  console.error('staff-cli: command must be bootstrap, issue-recovery, recover or disable-mfa');
   process.exit(2);
 }
 const databaseFile = required('--db');
@@ -93,6 +94,13 @@ try {
       console.log(`recovery-credential ${result.credential}`);
       console.error('staff-cli: recovery credential issued and printed once; previous credential is now invalid');
     }
+  } else if (command === 'disable-mfa') {
+    // Lost authenticator and lost backup codes: the local operator removes the second factor. The
+    // password and the owner recovery credential are untouched, and the reset is audited.
+    const username = required('--username');
+    const result = auth.resetMfa({ pharmacyId, username });
+    console.log(result.ok ? 'staff-cli: second factor cleared' : 'staff-cli: refused');
+    process.exitCode = result.ok ? 0 : 1;
   } else {
     const username = required('--username');
     const credential = await ask('Recovery credential');

@@ -2,7 +2,7 @@
 // bootstrap: a password reset, a disabled state, a session epoch and the owner recovery credential
 // live only on this pharmacy server, inside the encrypted data volume. There is no platform account
 // database, no central reset endpoint and no mailer (a reset code is handed over by the pharmacy).
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { hashPassword, verifyPassword } from './service.mjs';
 
 export const STAFF_RESET_TTL_MS = 60 * 60 * 1000;
@@ -12,6 +12,98 @@ const TOKEN = /^[A-Za-z0-9_-]{40,128}$/;
 const usernameOf = (value) => (typeof value === 'string' ? value.trim().slice(0, 64) : '');
 const hashToken = (token) => createHash('sha256').update(String(token)).digest('hex');
 const fail = (code) => ({ ok: false, code });
+
+// ---- RFC 6238 TOTP, zero dependencies ----
+// SHA-1, 6 digits, a 30-second period and a ±1 step window are the interoperable default every
+// authenticator app supports. The secret is 20 random bytes in RFC 4648 base32.
+export const TOTP_PERIOD_S = 30;
+export const TOTP_DIGITS = 6;
+const B32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+export function base32Encode(buffer) {
+  let bits = 0;
+  let value = 0;
+  let output = '';
+  for (const byte of buffer) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      output += B32_ALPHABET[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) output += B32_ALPHABET[(value << (5 - bits)) & 31];
+  return output;
+}
+
+export function base32Decode(text) {
+  const clean = String(text ?? '').toUpperCase().replace(/[^A-Z2-7]/g, '');
+  let bits = 0;
+  let value = 0;
+  const bytes = [];
+  for (const char of clean) {
+    const index = B32_ALPHABET.indexOf(char);
+    if (index < 0) throw new Error('totp-secret-invalid');
+    value = (value << 5) | index;
+    bits += 5;
+    if (bits >= 8) {
+      bytes.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+  return Buffer.from(bytes);
+}
+
+export const newTotpSecret = () => base32Encode(randomBytes(20));
+export const totpStep = (at = Date.now()) => Math.floor(at / 1000 / TOTP_PERIOD_S);
+
+export function totpCode(secret, { at = Date.now(), step = null } = {}) {
+  const counter = step ?? totpStep(at);
+  const message = Buffer.alloc(8);
+  message.writeBigUInt64BE(BigInt(counter));
+  const digest = createHmac('sha1', base32Decode(secret)).update(message).digest();
+  const offset = digest[digest.length - 1] & 0x0f;
+  const binary = ((digest[offset] & 0x7f) << 24) | (digest[offset + 1] << 16)
+    | (digest[offset + 2] << 8) | digest[offset + 3];
+  return String(binary % 10 ** TOTP_DIGITS).padStart(TOTP_DIGITS, '0');
+}
+
+// Returns the accepted step (so the caller can refuse a replay) or null.
+export function verifyTotp(secret, token, { at = Date.now(), window = 1 } = {}) {
+  const value = typeof token === 'string' ? token.trim() : '';
+  if (!new RegExp(`^\\d{${TOTP_DIGITS}}$`).test(value) || !secret) return null;
+  const base = totpStep(at);
+  for (let offset = -window; offset <= window; offset += 1) {
+    const step = base + offset;
+    if (step < 0) continue;
+    const expected = totpCode(secret, { step });
+    if (timingSafeEqual(Buffer.from(expected), Buffer.from(value))) return step;
+  }
+  return null;
+}
+
+export const MFA_ISSUER = 'PharmaSoins';
+
+export function otpauthUri({ secret, username, issuer = MFA_ISSUER }) {
+  const label = encodeURIComponent(`${issuer}:${username ?? ''}`);
+  const params = new URLSearchParams({
+    secret: String(secret ?? ''), issuer, algorithm: 'SHA1',
+    digits: String(TOTP_DIGITS), period: String(TOTP_PERIOD_S),
+  });
+  return `otpauth://totp/${label}?${params.toString()}`;
+}
+
+// Eight single-use recovery codes; only their SHA-256 is stored. Case, spaces and dashes are ignored
+// when a code is entered, so a hand-written copy still works.
+export const normalizeBackupCode = (code) => String(code ?? '').toLowerCase().replace(/[\s-]/g, '');
+export const hashBackupCode = (code) => createHash('sha256').update(normalizeBackupCode(code)).digest('hex');
+
+export function newBackupCodes(count = 8) {
+  return Array.from({ length: count }, () => {
+    const raw = randomBytes(5).toString('hex');
+    return `${raw.slice(0, 5)}-${raw.slice(5)}`;
+  });
+}
 
 /**
  * @param {object} options
@@ -134,7 +226,10 @@ export function createStaffAuth({ store, accounts, verifyMiss = null, now = () =
     }
     return [...names].sort().map((name) => {
       const account = get(name);
-      return { username: name, role: account?.role ?? null, disabled: Boolean(account?.disabled) };
+      return {
+        username: name, role: account?.role ?? null, disabled: Boolean(account?.disabled),
+        mfaEnabled: Boolean(mfaState(name)?.enabled),
+      };
     });
   }
 
@@ -209,6 +304,123 @@ export function createStaffAuth({ store, accounts, verifyMiss = null, now = () =
     return { ok: true, account: { username: targetAccount.username, role, disabled: targetAccount.disabled } };
   }
 
+  // ---- staff TOTP MFA ----
+  // Enrollment is self-service and proves the authenticator before it is enforced: a pending secret and
+  // its one-way backup-code hashes are stored, `enabled` flips only after a valid TOTP code. A recovery
+  // code is accepted once and removed, so it cannot be replayed.
+  function mfaState(username) {
+    const account = get(username);
+    if (!account) return null;
+    const row = store.getStaffMfa(account.pharmacyId, account.username);
+    return {
+      account,
+      enabled: Boolean(row?.enabled) && Boolean(row?.secret),
+      secret: row?.secret ?? null,
+      backupHashes: row?.backupHashes ?? [],
+    };
+  }
+
+  function beginMfaSetup({ username } = {}) {
+    const state = mfaState(username);
+    if (!state || state.account.disabled) return fail('account-refused');
+    const secret = newTotpSecret();
+    const backupCodes = newBackupCodes();
+    store.setStaffMfa({
+      pharmacyId: state.account.pharmacyId, username: state.account.username, secret, enabled: false,
+      backupHashes: backupCodes.map(hashBackupCode), at: now().toISOString(),
+    });
+    store.auditStaffAuth({
+      at: now().toISOString(), action: 'mfa-setup', pharmacyId: state.account.pharmacyId,
+      username: state.account.username, actor: state.account.username,
+    });
+    return {
+      ok: true, secret, backupCodes,
+      otpauth: otpauthUri({ secret, username: state.account.username }),
+    };
+  }
+
+  function enableMfa({ username, code } = {}) {
+    const state = mfaState(username);
+    if (!state || state.account.disabled) return fail('account-refused');
+    if (!state.secret) return fail('mfa-not-enrolled');
+    const step = verifyTotp(state.secret, code, { at: now().getTime() });
+    if (step === null) return fail('mfa-invalid');
+    store.setStaffMfa({
+      pharmacyId: state.account.pharmacyId, username: state.account.username,
+      secret: state.secret, enabled: true, at: now().toISOString(),
+    });
+    // The enabling code is a proof of possession, not a login: the step is not consumed here, so the
+    // staff member is not told their fresh code is already spent when they sign in a moment later.
+    store.auditStaffAuth({
+      at: now().toISOString(), action: 'mfa-enabled', pharmacyId: state.account.pharmacyId,
+      username: state.account.username, actor: state.account.username,
+    });
+    return { ok: true, mfaEnabled: true };
+  }
+
+  // A TOTP code or a single-use backup code. Returns null when neither matches, and `{ replay: true }`
+  // when a code for an already-used time step is presented again.
+  function verifyMfaCode(state, code) {
+    if (!state || !state.enabled) return null;
+    const value = typeof code === 'string' ? code.trim() : '';
+    if (new RegExp(`^\\d{${TOTP_DIGITS}}$`).test(value)) {
+      if (!state.secret) return null;
+      const step = verifyTotp(state.secret, value, { at: now().getTime() });
+      if (step === null) return null;
+      const fresh = store.setStaffMfaStep({
+        pharmacyId: state.account.pharmacyId, username: state.account.username, step,
+      });
+      return fresh ? { method: 'totp' } : { replay: true };
+    }
+    const hash = hashBackupCode(value);
+    const remaining = state.backupHashes.filter((entry) => entry !== hash);
+    if (remaining.length === state.backupHashes.length) return null;
+    store.consumeStaffBackupCode({
+      pharmacyId: state.account.pharmacyId, username: state.account.username,
+      remainingHashes: remaining, at: now().toISOString(),
+    });
+    return { method: 'backup-code', remaining: remaining.length };
+  }
+
+  // Returns `{ ok: true }` for a valid second factor, `mfa-replay` for a reused time step.
+  function verifyMfa({ username, code } = {}) {
+    const state = mfaState(username);
+    if (!state || state.account.disabled) return fail('mfa-invalid');
+    const result = verifyMfaCode(state, code);
+    if (!result) return fail('mfa-invalid');
+    if (result.replay) return fail('mfa-replay');
+    return { ok: true, method: result.method, remaining: result.remaining ?? null };
+  }
+
+  function disableMfa({ username, password, code } = {}) {
+    const state = mfaState(username);
+    if (!state || state.account.disabled) return fail('account-refused');
+    const passwordOk = typeof password === 'string' && password.length > 0 && state.account.verify(password);
+    const codeOk = Boolean(state.secret) && verifyMfaCode(state, code) !== null;
+    if (!passwordOk && !codeOk) return fail('mfa-invalid');
+    store.clearStaffMfa({
+      pharmacyId: state.account.pharmacyId, username: state.account.username, at: now().toISOString(),
+    });
+    store.auditStaffAuth({
+      at: now().toISOString(), action: 'mfa-disabled', pharmacyId: state.account.pharmacyId,
+      username: state.account.username, actor: state.account.username,
+    });
+    return { ok: true, mfaEnabled: false };
+  }
+
+  // Local operator reset: the recovery path that guarantees nobody is locked out because a phone was
+  // lost. It is never reachable over HTTP (staff-cli only) and it is recorded in the local auth audit.
+  function resetMfa({ pharmacyId, username } = {}) {
+    const account = get(username);
+    if (!account || account.pharmacyId !== String(pharmacyId ?? '')) return fail('mfa-reset-refused');
+    store.clearStaffMfa({ pharmacyId: account.pharmacyId, username: account.username, at: now().toISOString() });
+    store.auditStaffAuth({
+      at: now().toISOString(), action: 'mfa-reset', pharmacyId: account.pharmacyId,
+      username: account.username, actor: 'local-operator',
+    });
+    return { ok: true };
+  }
+
   // Owner recovery is a local-only operator procedure (see staff-cli.mjs). The credential is
   // independent of any password and of the backup key, is single use, and is never accepted by an
   // HTTP route.
@@ -268,6 +480,7 @@ export function createStaffAuth({ store, accounts, verifyMiss = null, now = () =
     get, verifyAccount, issueReset, redeemReset, setDisabled, listAccounts,
     changeOwnPassword, createAccount, setRole,
     issueRecovery, recoverPassword, bootstrapPassword,
+    mfaState, beginMfaSetup, enableMfa, verifyMfa, disableMfa, resetMfa,
     recoveryAvailable: (pharmacyId) => Boolean(store.getStaffRecovery(pharmacyId)),
   };
 }

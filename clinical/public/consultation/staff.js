@@ -1,4 +1,6 @@
 import { CATALOG, LOCALES } from '/consultation/staff-i18n.js?v=20261118w10';
+// C3/C4 labels live in their own module so the boot catalog keeps its 64 KiB bound.
+import { STAFF_EXTRA } from '/consultation/staff-c34.js?v=20261119c34';
 // The pharmacist workspace is authored in French and English only. Patient locales stay separate.
 const STAFF_LOCALES = LOCALES.filter((code) => code === 'fr' || code === 'en');
 import { DEFINITION } from '/consultation/definition.js';
@@ -73,6 +75,7 @@ let labSearchTerm = '';
 const assistDrafts = new Map();
 
 const c = () => CATALOG[lang];
+const x = () => STAFF_EXTRA[lang] ?? STAFF_EXTRA.fr;
 // Follow-ups are a workflow, not a status tab: the queue filters stay case statuses only.
 const FILTERS = [['submitted', 'submitted'], ['booked', 'booked'], ['completed', 'completed']];
 // A blocked or full localStorage must not stop the workspace from loading; display preferences are
@@ -330,6 +333,20 @@ function applyLanguage() {  document.documentElement.lang = lang;
   text('settings-audit', c().settings.audit);
   text('settings-audit-note', c().settings.auditNote);
   text('audit-refresh', c().settings.auditRefresh);
+  text('settings-clinical-audit', x().auditTitle);
+  text('settings-clinical-audit-note', x().auditNote);
+  text('clinical-audit-refresh', x().auditRefresh);
+  text('settings-mfa', x().mfaTitle);
+  text('settings-mfa-note', x().mfaNote);
+  text('mfa-setup', x().mfaSetup);
+  text('mfa-enable', x().mfaEnable);
+  text('mfa-disable', x().mfaDisable);
+  text('mfa-secret-label', x().mfaSecret);
+  text('mfa-backup-label', x().mfaBackup);
+  text('mfa-code-label', x().mfaCode);
+  text('login-mfa-label', x().mfaNote);
+  text('login-mfa-code-label', x().mfaCode);
+  text('login-mfa-submit', x().mfaEnable);
   text('password-current-label', c().settings.passwordCurrent);
   text('password-new-label', c().settings.passwordNew);
   text('password-change', c().settings.passwordChange);
@@ -1730,10 +1747,12 @@ function renderAccounts() {
   if (sessionRole !== 'pharmacist') {
     show('staff-accounts-section', false);
     show('audit-section', false);
+    show('clinical-audit-section', false);
     return;
   }
   show('staff-accounts-section', true);
   show('audit-section', true);
+  show('clinical-audit-section', true);
   if (!accountRows.length) {
     const item = document.createElement('li');
     item.textContent = c().staff.accounts.none;
@@ -1867,6 +1886,98 @@ async function loadAudit() {
     item.textContent = [row.at, row.action, row.username, row.actor].filter(Boolean).join(' · ');
     list.append(item);
   }
+}
+
+// ---- clinical access log, second factor, holds, patient rights and retention ----
+let pendingMfaChallenge = '';
+
+function auditLine(row) {
+  return [row.at, row.action, row.actor, row.objectId].filter(Boolean).join(' · ');
+}
+
+async function loadClinicalAudit() {
+  if (!isPharmacist()) return;
+  const list = byId('clinical-audit-list');
+  if (!list) return;
+  list.replaceChildren();
+  const result = await api('/api/staff/clinical-audit?limit=50');
+  if (!result.ok) return setState('clinical-audit-message', c().staff.accounts.refused, 'error');
+  setState('clinical-audit-message', '');
+  text('clinical-audit-state', `${result.chainValid ? x().auditValid : x().auditInvalid} · ${result.total}`);
+  const rows = result.entries ?? [];
+  if (!rows.length) {
+    const item = document.createElement('li');
+    item.textContent = x().auditEmpty;
+    list.append(item);
+    return;
+  }
+  for (const row of rows) {
+    const item = document.createElement('li');
+    item.textContent = auditLine(row);
+    list.append(item);
+  }
+}
+
+function renderMfaState() {
+  const enabled = Boolean(session?.mfaEnabled);
+  text('mfa-state', enabled ? x().mfaOn : x().mfaOff);
+  show('mfa-setup', !enabled);
+  show('mfa-disable', enabled);
+  if (!enabled) show('mfa-enroll', false);
+}
+
+async function startMfaSetup() {
+  const result = await api('/api/staff/mfa/setup', { method: 'POST', body: {} });
+  if (!result.ok) return setState('mfa-message', x().mfaUnavailable, 'error');
+  setState('mfa-message', '');
+  show('mfa-enroll', true);
+  text('mfa-secret-value', result.secret ?? '');
+  const image = byId('mfa-qr');
+  // The QR is a data-URL SVG from the same encoder the invitation codes use: no third-party request.
+  if (image && result.qrSvg) {
+    image.src = result.qrSvg;
+    image.hidden = false;
+  }
+  const list = byId('mfa-backup-list');
+  if (!list) return;
+  list.replaceChildren();
+  for (const code of result.backupCodes ?? []) {
+    const item = document.createElement('li');
+    item.textContent = code;
+    list.append(item);
+  }
+}
+
+async function enableMfa() {
+  const code = byId('mfa-code')?.value.trim() ?? '';
+  const result = await api('/api/staff/mfa/enable', { method: 'POST', body: { code } });
+  if (!result.ok) return setState('mfa-message', x().mfaInvalid, 'error');
+  if (session) session.mfaEnabled = true;
+  show('mfa-enroll', false);
+  setState('mfa-message', x().mfaOn, 'ok');
+  renderMfaState();
+}
+
+async function disableMfa() {
+  const password = byId('password-current')?.value ?? '';
+  const code = byId('mfa-code')?.value.trim() ?? '';
+  const result = await api('/api/staff/mfa/disable', { method: 'POST', body: { password, code } });
+  if (!result.ok) return setState('mfa-message', x().mfaInvalid, 'error');
+  if (session) session.mfaEnabled = false;
+  setState('mfa-message', x().mfaOff, 'ok');
+  renderMfaState();
+}
+
+async function submitLoginMfa() {
+  const result = await api('/api/staff/mfa/verify', {
+    method: 'POST',
+    body: { challengeToken: pendingMfaChallenge, code: byId('login-mfa-code').value.trim() },
+  });
+  if (!result.ok) return setState('login-mfa-message', x().mfaInvalid, 'error');
+  pendingMfaChallenge = '';
+  show('login-mfa-form', false);
+  setState('login-mfa-message', '');
+  await enterWorkspace(result);
 }
 
 async function changeOwnPassword() {
@@ -2194,6 +2305,7 @@ async function enterWorkspace(result) {
     pharmacyName: result.pharmacyName ?? '',
   };
   sessionRole = result.role ?? null;
+  session.mfaEnabled = result.mfaEnabled === true;
   text('pharmacy-name', session.pharmacyName || c().staff.title);
   show('login-panel', false);
   show('workspace', true);
@@ -2222,6 +2334,8 @@ async function enterWorkspace(result) {
   renderSettings();
   renderSchedule();
   void loadAccounts();
+  void loadClinicalAudit();
+  renderMfaState();
 }
 
 async function loadPublicIntake() {
@@ -3511,10 +3625,19 @@ async function boot() {
       body: { username: byId('username').value, password: byId('password').value },
     });
     if (!result.ok) {
-      const message = result.code === 'rate-limited' ? (c().staff.rateLimited ?? c().staff.wrong) : c().staff.wrong;
+      const message = result.code === 'rate-limited' ? (c().staff.rateLimited ?? c().staff.wrong)
+        : result.code === 'mfa-enrollment-required' ? x().mfaUnavailable
+          : c().staff.wrong;
       return setState('login-message', message, 'error');
     }
     setState('login-message', '');
+    // A password that yields only a challenge is not a session: the second factor is still required.
+    if (result.mfaRequired) {
+      pendingMfaChallenge = result.challengeToken;
+      show('login-mfa-form', true);
+      byId('login-mfa-code')?.focus();
+      return undefined;
+    }
     await enterWorkspace(result);
   });
   byId('logout').addEventListener('click', async () => {
@@ -3684,6 +3807,11 @@ async function boot() {
   }
   byId('account-create')?.addEventListener('click', () => { void createAccount(); });
   byId('audit-refresh')?.addEventListener('click', () => { void loadAudit(); });
+  byId('clinical-audit-refresh')?.addEventListener('click', () => { void loadClinicalAudit(); });
+  byId('mfa-setup')?.addEventListener('click', () => { void startMfaSetup(); });
+  byId('mfa-enable')?.addEventListener('click', () => { void enableMfa(); });
+  byId('mfa-disable')?.addEventListener('click', () => { void disableMfa(); });
+  byId('login-mfa-form')?.addEventListener('submit', (event) => { event.preventDefault(); void submitLoginMfa(); });
   byId('password-change')?.addEventListener('click', () => { void changeOwnPassword(); });
 
   const sessionInfo = await api('/api/staff/session');

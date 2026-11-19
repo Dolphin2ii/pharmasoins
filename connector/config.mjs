@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { normalizePhone } from '../clinical/shared/phone.mjs';
 import { validateBackupSync } from './backup-sync.mjs';
-import { resolveNonclinicalEnvironment } from '../clinical/shared/environment.mjs';
+import { assertClinicalPrerequisites, resolveNonclinicalEnvironment } from '../clinical/shared/environment.mjs';
 
 export const CONNECTOR_CONFIG_VERSION = 1;
 
@@ -282,6 +282,11 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false, env = p
   // Explicit environment with deterministic precedence and a safe nonclinical default. `clinical` is
   // declared but refused in this slice even with a valid HTTPS origin and every other setting correct.
   const environment = resolveNonclinicalEnvironment({ configured: raw.environment, fromEnv: env });
+  // Staff second-factor policy. It cannot unlock clinical processing (that stays refused) but the gate
+  // states the requirement explicitly instead of inventing an implicit default.
+  const mfaRequired = raw.mfaRequired === true;
+  if (raw.mfaRequired !== undefined && typeof raw.mfaRequired !== 'boolean') throw new Error('mfa-required-invalid');
+  assertClinicalPrerequisites({ environment, mfaRequired });
   // A `development` label means a loopback test runtime; a hosted HTTPS origin is demonstration hosting
   // (production infrastructure serving nonclinical data), never clinical authorization.
   if (environment === 'development' && !LOCAL_ORIGIN.test(publicOrigin)) {
@@ -331,6 +336,7 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false, env = p
   return {
     version: CONNECTOR_CONFIG_VERSION,
     environment,
+    mfaRequired,
     pharmacyId,
     pharmacyName,
     dataDir: resolvedData,

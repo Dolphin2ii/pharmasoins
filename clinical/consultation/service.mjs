@@ -12,7 +12,7 @@ import {
   FOLLOW_UP_PRIORITIES,
 } from './schema.mjs';
 import { buildPrivateMatchers, redactPrivate as redactPrivateValue } from './privacy.mjs';
-import { CHANNELS, PATIENT_ID, SLOT_MS, VITAL_KINDS, newPatientId } from './store.mjs';
+import { CHANNELS, PATIENT_ID, SLOT_MS, VITAL_KINDS, newPatientId, verifyClinicalAuditRows } from './store.mjs';
 import { buildConsultationPreview, buildStructuredCopy, computeCaseMetrics } from './calculators.mjs';
 import { assistantStatus, runAssistantTurn, staticTurn, openingQuestion, closingQuestion, validateAiProcessor, isTestAssistantTransport } from './assistant.mjs';
 import { catalogFor } from './i18n.mjs';
@@ -3137,6 +3137,14 @@ export function createConsultationService({
     try {
       data = validateBackupRows(payload.data, pharmacy.id);
     } catch { return fail('backup-invalid'); }
+    // The access log travels with the encrypted backup; a broken chain is refused before any mutation.
+    if (payload.data.clinicalAudit !== undefined) {
+      if (!Array.isArray(payload.data.clinicalAudit)) return fail('backup-invalid');
+      const chain = verifyClinicalAuditRows(payload.data.clinicalAudit);
+      if (!chain.ok) return fail('backup-invalid');
+      if (payload.data.clinicalAudit.some((row) => row?.pharmacyId !== pharmacy.id)) return fail('backup-invalid');
+      data.clinicalAudit = payload.data.clinicalAudit;
+    }
     // Provenance/trust verification happens before preview or any mutation.
     const verified = verifyRestoredProvenance(data, pharmacy.id);
     if (!verified.ok) return fail('backup-invalid');

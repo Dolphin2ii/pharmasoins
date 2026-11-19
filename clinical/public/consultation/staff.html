@@ -52,6 +52,15 @@
         <div class="row"><button type="submit" id="login-submit">Se connecter</button></div>
         <p class="status" id="login-message" role="status" aria-live="polite"></p>
       </form>
+      <form id="login-mfa-form" class="hidden" novalidate>
+        <p class="muted small" id="login-mfa-label"></p>
+        <div class="field">
+          <label for="login-mfa-code" id="login-mfa-code-label"></label>
+          <input id="login-mfa-code" name="login-mfa-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="11">
+        </div>
+        <div class="row"><button type="submit" class="secondary" id="login-mfa-submit"></button></div>
+        <p class="status" id="login-mfa-message" role="status" aria-live="polite"></p>
+      </form>
       <p class="hint"><button type="button" class="link" id="reset-toggle">Mot de passe oublié?</button></p>
       <div id="reset-panel" class="hidden">
         <p class="muted small" id="reset-note"></p>
@@ -810,6 +819,38 @@
         <p class="status" id="audit-message" role="status" aria-live="polite"></p>
       </section>
 
+      <section class="form-section" id="clinical-audit-section">
+        <h3 id="settings-clinical-audit"></h3>
+        <p class="muted small" id="settings-clinical-audit-note"></p>
+        <div class="row"><button type="button" class="secondary" id="clinical-audit-refresh"></button></div>
+        <p class="muted small" id="clinical-audit-state"></p>
+        <ul class="list" id="clinical-audit-list"></ul>
+        <p class="status" id="clinical-audit-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="form-section" id="mfa-section">
+        <h3 id="settings-mfa"></h3>
+        <p class="muted small" id="settings-mfa-note"></p>
+        <p class="muted small" id="mfa-state"></p>
+        <div class="row">
+          <button type="button" class="secondary" id="mfa-setup"></button>
+          <button type="button" class="secondary hidden" id="mfa-disable"></button>
+        </div>
+        <div id="mfa-enroll" class="hidden">
+          <p class="muted small" id="mfa-secret-label"></p>
+          <p class="fine" id="mfa-secret-value"></p>
+          <img id="mfa-qr" alt="" width="180" height="180" hidden>
+          <p class="muted small" id="mfa-backup-label"></p>
+          <ul class="list" id="mfa-backup-list"></ul>
+          <div class="field">
+            <label for="mfa-code" id="mfa-code-label"></label>
+            <input id="mfa-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+          </div>
+          <div class="row"><button type="button" class="secondary" id="mfa-enable"></button></div>
+        </div>
+        <p class="status" id="mfa-message" role="status" aria-live="polite"></p>
+      </section>
+
       <section class="form-section">
         <h3 id="settings-backup"></h3>
         <p class="muted small" id="settings-backup-note"></p>
@@ -871,6 +912,6 @@
     </section>
   </dialog>
 
-  <script type="module" src="/consultation/assets/staff.js?v=20261118w11"></script>
+  <script type="module" src="/consultation/assets/staff.js?v=20261119w12"></script>
 </body>
 </html>

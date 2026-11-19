@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { isIP } from 'node:net';
 import { LOCALES, isLocale, PRIVATE_FIELDS, CONSULTATION_QUESTIONS, NEW_RX_QUESTIONS, questionsFor, NEW_RX_FORM_VERSION, CASE_KINDS, STATUSES, STATIC_QUESTION_ORDER } from './schema.mjs';
 import { LAB_PANELS } from './calculators.mjs';
-import { CATALOG } from './i18n.mjs';
+import { CATALOG, STAFF_EXTRA } from './i18n.mjs';
 import { TURN_CAP, loadInstructions } from './assistant.mjs';
 import { escapeHtml, renderPrintBody } from './print-document.mjs';
 import { qrMatrix } from '../qr.mjs';
@@ -49,7 +49,7 @@ export function createConsultationApp({
   relayOrigin = null,
   now = () => new Date(), secureCookies = true, loginLimit = 10, patientLimit = 120, staffLimit = 300,
   backupLimit = 12, intake = null, profile = null, analytics = null, staffAuth = null,
-  environment = DEFAULT_ENVIRONMENT,
+  environment = DEFAULT_ENVIRONMENT, mfaRequired = false,
 } = {}) {
   if (!store || typeof store.tx !== 'function') throw new Error('Consultation store required');
   if (!service || typeof service.sessionFromToken !== 'function') throw new Error('Consultation service required');
@@ -71,6 +71,9 @@ export function createConsultationApp({
   });
 
   const patientKey = createHmac('sha256', sessionKey).update('aipharmagent-consultation-patient-session-v1').digest();  const staffKey = createHmac('sha256', sessionKey).update('aipharmagent-consultation-staff-session-v1').digest();
+  // A second-factor challenge is a short-lived signed claim, never a staff session cookie.
+  const mfaChallengeKey = createHmac('sha256', sessionKey).update('aipharmagent-consultation-staff-mfa-challenge-v1').digest();
+  const MFA_CHALLENGE_TTL_MS = 5 * 60 * 1000;
   const buckets = new Map();
   const router = express.Router();
 
@@ -157,6 +160,38 @@ export function createConsultationApp({
     return a.length === b.length && timingSafeEqual(a, b);
   }
 
+  // A signature-verified staff cookie whose session is no longer valid (expired, revoked epoch, disabled
+  // account) still names its own pharmacy: that is enough to record the denial without trusting input.
+  function staffCookieClaims(req) {
+    const raw = readCookie(req, STAFF_COOKIE);
+    if (!raw) return null;
+    const [payload, signature] = raw.split('.');
+    if (!payload || !signature || !sameSecret(signature, sign(payload, staffKey))) return null;
+    try {
+      const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+      return claims && typeof claims.pid === 'string' && typeof claims.uid === 'string' ? claims : null;
+    } catch { return null; }
+  }
+
+  // Every 401/403 on a staff API route is an access denial worth recording. The handler-level audit
+  // covers successful operations and role refusals of a live session; this hook catches the rest.
+  router.use((req, res, next) => {
+    if (!req.path.startsWith('/api/staff')) return next();
+    res.on('finish', () => {
+      if (res.statusCode !== 401 && res.statusCode !== 403) return;
+      const claims = staffCookieClaims(req);
+      if (!claims) return;
+      recordAccess({
+        session: { pid: claims.pid, uid: claims.uid },
+        action: 'access-denied',
+        objectType: 'route',
+        objectId: `${req.method} ${req.path}`.slice(0, 120),
+        outcome: `denied:${res.statusCode}`,
+      });
+    });
+    next();
+  });
+
   function cookie(name, value, maxAge) {
     const parts = [`${name}=${value}`, 'Path=/consultation', 'HttpOnly', 'SameSite=Strict', `Max-Age=${maxAge}`];
     if (secureCookies) parts.push('Secure');
@@ -181,7 +216,7 @@ export function createConsultationApp({
       'interview-complete', 'review-stale', 'review-evidence-missing', 'delete-not-allowed',
       'cancel-not-allowed', 'backup-unavailable', 'restore-unconfirmed', 'document-limit',
       'extension-limit', 'tracking-unavailable', 'analytics-low-count', 'document-storage-full',
-      'consent-required', 'last-pharmacist-required'].includes(result.code)) return 409;
+      'consent-required', 'last-pharmacist-required', 'mfa-replay'].includes(result.code)) return 409;
     if (['document-too-large', 'body-too-large', 'backup-too-large'].includes(result.code)) return 413;
     if (['document-type-refused', 'document-content-refused'].includes(result.code)) return 415;
     if (result.code === 'backup-foreign' || result.code === 'role-unverified' || result.code === 'analytics-unauthorized') return 403;
@@ -193,19 +228,69 @@ export function createConsultationApp({
     return readPatient(req);
   }
 
+  // Buckets live in SQLite so a restart does not wipe login/MFA throttling; a read-only volume falls
+  // back to the in-memory map instead of failing open silently.
   function rateLimited(req, res, bucket, limit) {
     const at = Date.now();
-    if (buckets.size > 1000) for (const [key, value] of buckets) if (value.until <= at) buckets.delete(key);
     const key = `${bucket}:${clientKey(req)}`;
-    const current = buckets.get(key);
-    const slot = !current || current.until <= at ? { count: 0, until: at + 60_000 } : current;
-    if (slot.count >= limit || buckets.size >= 2000) {
+    let limited;
+    try {
+      limited = typeof store.rateLimited === 'function'
+        ? store.rateLimited({ key, limit, windowMs: 60_000, atMs: at })
+        : null;
+    } catch {
+      limited = null;
+    }
+    if (limited === null) {
+      if (buckets.size > 1000) for (const [entry, value] of buckets) if (value.until <= at) buckets.delete(entry);
+      const current = buckets.get(key);
+      const slot = !current || current.until <= at ? { count: 0, until: at + 60_000 } : current;
+      if (slot.count >= limit || buckets.size >= 2000) {
+        json(res, 429, { ok: false, code: 'rate-limited' });
+        return true;
+      }
+      slot.count += 1;
+      buckets.set(key, slot);
+      return false;
+    }
+    if (limited) {
       json(res, 429, { ok: false, code: 'rate-limited' });
       return true;
     }
-    slot.count += 1;
-    buckets.set(key, slot);
     return false;
+  }
+
+  // Clinical access/disclosure audit. The actor, role and tenant come from the resolved staff session,
+  // never from the request body. A failed audit write must not turn a clinical read into an error, and
+  // the chain verifier reports any gap.
+  function recordAccess({ session, action, objectType, objectId = null, patientId = null, outcome = 'success' }) {
+    if (!session || !session.pid) return;
+    try {
+      store.insertClinicalAudit({
+        id: randomBytes(16).toString('hex'),
+        at: now().toISOString(),
+        pharmacyId: session.pid,
+        actor: session.uid ?? null,
+        actorRole: resolveStaff(session.uid)?.role ?? null,
+        action,
+        objectType,
+        objectId,
+        patientId,
+        purpose: null,
+        outcome,
+      });
+    } catch { /* best effort: verification exposes a missing or broken chain */ }
+  }
+
+  // The object a staff route acts on, derived from the route parameters only.
+  function auditTarget(req, action) {
+    if (req.params?.patientId) {
+      return { action, objectType: 'patient', objectId: req.params.patientId, patientId: req.params.patientId };
+    }
+    if (req.params?.id) {
+      return { action, objectType: 'consultation', objectId: req.params.id, patientId: null };
+    }
+    return { action, objectType: 'list', objectId: null, patientId: null };
   }
 
   const originAllowed = (req) => req.headers.origin === undefined || req.headers.origin === origin;
@@ -428,6 +513,40 @@ export function createConsultationApp({
   });
 
   // ---- staff (same staff accounts as collecte, separate cookie path) ----
+  function issueStaffSession({ res, account, username }) {
+    const session = {
+      sid: randomBytes(18).toString('base64url'), pid: account.pharmacyId, uid: username,
+      csrf: randomBytes(18).toString('base64url'), ep: Number(account.epoch ?? 0),
+      exp: now().getTime() + SESSION_TTL_MS,
+    };
+    const payload = Buffer.from(JSON.stringify(session)).toString('base64url');
+    res.append('Set-Cookie', cookie(STAFF_COOKIE, `${payload}.${sign(payload, staffKey)}`, Math.floor(SESSION_TTL_MS / 1000)));
+    return session;
+  }
+
+  function mfaChallengeToken(username, account) {
+    const payload = Buffer.from(JSON.stringify({
+      uid: username, pid: account.pharmacyId, ep: Number(account.epoch ?? 0),
+      exp: now().getTime() + MFA_CHALLENGE_TTL_MS, n: randomBytes(8).toString('base64url'),
+    })).toString('base64url');
+    return `${payload}.${sign(payload, mfaChallengeKey)}`;
+  }
+
+  function readMfaChallenge(req) {
+    const body = isObject(req.body) ? req.body : {};
+    const raw = typeof body.challengeToken === 'string' ? body.challengeToken : '';
+    const [payload, signature] = raw.split('.');
+    if (!payload || !signature || !sameSecret(signature, sign(payload, mfaChallengeKey))) return null;
+    let claims;
+    try { claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')); } catch { return null; }
+    if (!claims || typeof claims.uid !== 'string' || typeof claims.pid !== 'string'
+      || !Number.isFinite(claims.exp) || claims.exp <= now().getTime()) return null;
+    const account = resolveStaff(claims.uid);
+    if (!account || account.disabled || account.pharmacyId !== claims.pid) return null;
+    if (Number(claims.ep) !== Number(account.epoch ?? 0)) return null;
+    return { claims, account, code: typeof body.code === 'string' ? body.code : '' };
+  }
+
   router.post('/api/staff/login', (req, res) => {
     if (rateLimited(req, res, 'staff-login', loginLimit)) return;
     if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
@@ -445,19 +564,62 @@ export function createConsultationApp({
     if (!account || account.disabled || !valid) {
       return json(res, 401, { ok: false, code: 'invalid-credentials' });
     }
-    const session = {
-      sid: randomBytes(18).toString('base64url'), pid: account.pharmacyId, uid: username,
-      csrf: randomBytes(18).toString('base64url'), ep: Number(account.epoch ?? 0),
-      exp: now().getTime() + SESSION_TTL_MS,
-    };
-    const payload = Buffer.from(JSON.stringify(session)).toString('base64url');
-    res.append('Set-Cookie', cookie(STAFF_COOKIE, `${payload}.${sign(payload, staffKey)}`, Math.floor(SESSION_TTL_MS / 1000)));
+    // A second factor is required when the account enrolled one, or when the deployment's policy asks
+    // for it. The password alone then yields a short-lived challenge, never a session cookie.
+    const mfa = staffAuth ? staffAuth.mfaState(username) : null;
+    if (mfa?.enabled || mfaRequired) {
+      if (!mfa?.secret) {
+        // Fail closed but explicitly: an unenrolled account cannot satisfy the policy and is told why.
+        return json(res, 403, { ok: false, code: 'mfa-enrollment-required' });
+      }
+      return json(res, 200, {
+        ok: true, mfaRequired: true, challengeToken: mfaChallengeToken(username, account), username,
+      });
+    }
+    const session = issueStaffSession({ res, account, username });
     json(res, 200, {
       ok: true, csrf: session.csrf, pharmacyId: session.pid, username,
       pharmacyName: account.pharmacyName ?? null,
-      role: account.role ?? null,
+      role: account.role ?? null, mfaEnabled: false,
     });
   });
+
+  router.post('/api/staff/mfa/verify', (req, res) => {
+    if (rateLimited(req, res, 'staff-mfa', loginLimit)) return;
+    if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
+    if (!staffAuth) return json(res, 409, { ok: false, code: 'mfa-unavailable' });
+    const challenge = readMfaChallenge(req);
+    // One bounded answer for a bad, expired or replayed factor: no account or state disclosure.
+    if (!challenge) return json(res, 401, { ok: false, code: 'mfa-invalid' });
+    const verified = staffAuth.verifyMfa({ username: challenge.claims.uid, code: challenge.code });
+    if (!verified.ok) return json(res, verified.code === 'mfa-replay' ? 409 : 401, verified);
+    const { account } = challenge;
+    const session = issueStaffSession({ res, account, username: challenge.claims.uid });
+    json(res, 200, {
+      ok: true, csrf: session.csrf, pharmacyId: session.pid, username: challenge.claims.uid,
+      pharmacyName: account.pharmacyName ?? null, role: account.role ?? null,
+      mfaEnabled: true, method: verified.method,
+    });
+  });
+
+  // Enrollment is self-service: a secret and its one-time backup codes are shown once, and the factor
+  // is enforced only after the staff member proves it with a code from the authenticator.
+  router.post('/api/staff/mfa/setup', staffWrite((session) => {
+    if (!staffAuth) return { ok: false, code: 'mfa-unavailable' };
+    const result = staffAuth.beginMfaSetup({ username: session.uid });
+    if (!result.ok) return result;
+    return { ...result, qrSvg: qrSvg(result.otpauth) };
+  }, { audit: 'mfa-setup' }));
+
+  router.post('/api/staff/mfa/enable', staffWrite((session, _req, body) => (
+    staffAuth ? staffAuth.enableMfa({ username: session.uid, code: body.code }) : { ok: false, code: 'mfa-unavailable' }
+  ), { audit: 'mfa-enable' }));
+
+  router.post('/api/staff/mfa/disable', staffWrite((session, _req, body) => (
+    staffAuth
+      ? staffAuth.disableMfa({ username: session.uid, password: body.password, code: body.code })
+      : { ok: false, code: 'mfa-unavailable' }
+  ), { audit: 'mfa-disable' }));
 
   router.post('/api/staff/logout', (req, res) => {
     if (rateLimited(req, res, 'staff', staffLimit)) return;
@@ -478,6 +640,9 @@ export function createConsultationApp({
       ok: true, csrf: session.csrf, pharmacyId: session.pid, username: session.uid,
       pharmacyName: resolveStaff(session.uid)?.pharmacyName ?? null,
       role: resolveStaff(session.uid)?.role ?? null,
+      // Whether this account has a second factor. A deployment without the local authority has none.
+      mfaEnabled: Boolean(staffAuth ? staffAuth.mfaState(session.uid)?.enabled : false),
+      mfaRequired: mfaRequired === true,
     });
   });
 
@@ -600,12 +765,66 @@ export function createConsultationApp({
     json(res, 200, { ok: true, audit: store.listStaffAuthAudit(session.pid) });
   });
 
-  function staffRead(handler) {
+  // The clinical access/disclosure log, pharmacist-only. The chain is recomputed on every read, so a
+  // modified or deleted entry is visible instead of being presented as a complete history.
+  router.get('/api/staff/clinical-audit', (req, res) => {
+    if (rateLimited(req, res, 'staff', staffLimit)) return;
+    const session = readStaff(req);
+    if (!session) return json(res, 401, { ok: false, code: 'unauthenticated' });
+    if (!isPharmacist(session)) return json(res, 403, { ok: false, code: 'role-unverified' });
+    const limit = Number(req.query.limit ?? 50);
+    const offset = Number(req.query.offset ?? 0);
+    const chain = store.verifyClinicalAuditChain(session.pid);
+    json(res, 200, {
+      ok: true,
+      entries: store.listClinicalAudit({ pharmacyId: session.pid, limit, offset }),
+      chainValid: chain.ok,
+      total: store.countClinicalAudit(session.pid),
+    });
+  });
+
+  // The audit action of a staff route is derived from its registered path, not from caller input, so a
+  // route cannot be added with the wrong or a client-chosen action.
+  const AUDIT_ACTIONS = {
+    'GET /api/staff/consultations/:id': 'case-read',
+    'GET /api/staff/patients': 'patient-list',
+    'GET /api/staff/patients/:patientId': 'patient-dossier',
+    'GET /api/staff/consultations/:id/preview': 'preview-read',
+    'GET /api/staff/consultations/:id/documents/:docId': 'document-download',
+    'POST /api/staff/consultations/:id/notes': 'note-add',
+    'POST /api/staff/consultations/:id/complete': 'complete',
+    'POST /api/staff/consultations/:id/assign': 'assign',
+    'POST /api/staff/consultations/:id/contact-attempt': 'contact-attempt',
+    'POST /api/staff/consultations/:id/assist': 'assist',
+    'POST /api/staff/cases': 'case-create',
+    'POST /api/staff/consultations/:id/labs': 'lab-add',
+    'POST /api/staff/consultations/:id/labs/:labId/remove': 'lab-remove',
+    'POST /api/staff/consultations/:id/vitals': 'vital-add',
+    'POST /api/staff/consultations/:id/vitals/:vitalId/remove': 'vital-remove',
+    'POST /api/staff/consultations/:id/documents': 'document-upload',
+    'POST /api/staff/consultations/:id/documents/:docId/remove': 'document-remove',
+    'POST /api/staff/consultations/:id/clinical-meta': 'clinical-meta-update',
+    'POST /api/staff/consultations/:id/status': 'cancel',
+    'POST /api/staff/consultations/:id/review': 'review-attest',
+    'POST /api/staff/consultations/:id/assisted-submit': 'assisted-submit',
+    'POST /api/staff/consultations/:id/patient': 'patient-associate',
+    'POST /api/staff/consultations/:id/patient/split': 'patient-split',
+    'POST /api/staff/backup/export': 'backup-export',
+    'POST /api/staff/backup/restore': 'backup-restore',
+  };
+  const auditAction = (req) => AUDIT_ACTIONS[`${req.method} ${req.route?.path ?? ''}`] ?? null;
+
+  function staffRead(handler, audit = null, { pharmacist = false } = {}) {
     return (req, res) => {
       if (rateLimited(req, res, 'staff', staffLimit)) return;
       const session = readStaff(req);
       if (!session) return json(res, 401, { ok: false, code: 'unauthenticated' });
+      if (pharmacist && strictRoles && !isPharmacist(session)) {
+        return json(res, 403, { ok: false, code: 'role-unverified' });
+      }
       const result = handler(session, req);
+      const action = audit ?? auditAction(req);
+      if (action) recordAccess({ session, ...auditTarget(req, action), outcome: result?.ok ? 'success' : 'refused' });
       json(res, statusFor(result), result);
     };
   }
@@ -613,7 +832,7 @@ export function createConsultationApp({
   // Clinical and administrative authority are separate capabilities. When this deployment has a
   // local account authority, an action listed as pharmacist-only is enforced here on the server:
   // a technician keeps the preparatory workflow and the UI only hides/disables what it cannot do.
-  function staffWrite(handler, { pharmacist = false } = {}) {
+  function staffWrite(handler, { pharmacist = false, audit = null } = {}) {
     return (req, res) => {
       if (rateLimited(req, res, 'staff', staffLimit)) return;
       if (!originAllowed(req)) return json(res, 403, { ok: false, code: 'origin-refused' });
@@ -624,6 +843,8 @@ export function createConsultationApp({
         return json(res, 403, { ok: false, code: 'role-unverified' });
       }
       const result = handler(session, req, isObject(req.body) ? req.body : {});
+      const action = audit ?? auditAction(req);
+      if (action) recordAccess({ session, ...auditTarget(req, action), outcome: result?.ok ? 'success' : 'refused' });
       json(res, statusFor(result), result);
     };
   }
@@ -709,6 +930,10 @@ export function createConsultationApp({
     if (!session) return json(res, 401, { ok: false, code: 'unauthenticated' });
     const result = service.staffGetDocument({
       pharmacyId: session.pid, consultationId: req.params.id, documentId: req.params.docId,
+    });
+    recordAccess({
+      session, ...auditTarget(req, 'document-download'),
+      outcome: result.ok ? 'success' : 'refused',
     });
     if (!result.ok) return json(res, statusFor(result), result);
     const { document } = result;
@@ -1043,6 +1268,10 @@ ${body}
     const staff = readStaff(req);
     if (staff) {
       const result = service.staffCase({ pharmacyId: staff.pid, consultationId: req.params.id });
+      recordAccess({
+        session: staff, action: 'print', objectType: 'consultation', objectId: req.params.id,
+        outcome: result.ok ? 'success' : 'refused',
+      });
       if (result.ok) return send(result.consultation, staff.pid);
     }
     res.set({ ...HEADERS, 'content-security-policy': CSP }).status(404).type('text/plain; charset=utf-8')
@@ -1113,6 +1342,13 @@ ${body}
     res.type('application/javascript')
       .set({ ...HEADERS, 'cache-control': 'private, max-age=3600', 'content-security-policy': CSP })
       .send(staffI18nModule);
+  });
+  // The C3/C4 staff labels travel in their own small module so the boot catalog keeps its 64 KiB bound.
+  const staffExtraModule = `export const STAFF_EXTRA = ${JSON.stringify(STAFF_EXTRA)};\n`;
+  router.get('/staff-c34.js', (_req, res) => {
+    res.type('application/javascript')
+      .set({ ...HEADERS, 'cache-control': 'private, max-age=3600', 'content-security-policy': CSP })
+      .send(staffExtraModule);
   });
   router.use('/assets', express.static(PUBLIC_DIR, {
     index: false, dotfiles: 'deny', etag: false, maxAge: 0,

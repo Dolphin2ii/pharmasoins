@@ -41,6 +41,15 @@ export function resolveNonclinicalEnvironment(input, options) {
   return assertNonclinicalEnvironment(resolveEnvironment(input, options));
 }
 
+// A future clinical mode has prerequisites this build can check but never satisfy on its own: staff MFA
+// must be enabled by policy, and the mode is still refused by the C1 gate. Stating the requirement here
+// keeps the gate honest instead of letting a later change flip clinical on with no second factor.
+export function assertClinicalPrerequisites({ environment, mfaRequired } = {}) {
+  if (environment !== 'clinical') return true;
+  if (mfaRequired !== true) throw new Error('clinical-mfa-required');
+  throw new Error(CLINICAL_DISABLED_CODE);
+}
+
 // Truthful, non-sensitive status. It states what this build permits, not what an operator intends.
 export function environmentStatus(environment) {
   return {

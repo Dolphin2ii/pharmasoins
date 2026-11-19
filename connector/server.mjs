@@ -60,6 +60,7 @@ export function createConnectorServer(config, {
     relayOrigin: config.relay?.origin ?? null,
     secureCookies: config.publicOrigin.startsWith('https://'),
     intake, profile, analytics, staffAuth, environment: config.environment,
+    mfaRequired: config.mfaRequired === true,
   });
   app.get('/connector/status', (_req, res) => {
     res.set({ 'cache-control': 'no-store' }).json({
@@ -84,6 +85,9 @@ export function createConnectorServer(config, {
         centralCredentialAuthority: false,
         sessions: 'host-only cookie; HttpOnly; SameSite=Strict; Secure on https',
         passwordReset: 'local single-use code issued by a pharmacist; owner recovery is local-only',
+        // Optional policy: a second factor is demanded when the account enrolled one, or for every
+        // account when this flag is set. A future clinical mode requires it; clinical stays refused.
+        mfaRequired: config.mfaRequired === true,
       },
       // Deployment gates this process cannot measure. They stay explicitly unverified instead of
       // being promoted by a passing test suite.
