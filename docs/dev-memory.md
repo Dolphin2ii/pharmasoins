@@ -325,18 +325,21 @@ Last updated: 2026-11-19 (Cloudflare public-plane relay target with D1, Durable 
   removal omits `geo`, null coordinates are refused and omitted). The policy split to
   `relay/registration-core.mjs` was already present as an unrelated in-flight edit in this worktree;
   it is a prerequisite for the geo fix and is included, not reverted.
-- **Verification on the exact committed code candidate `03270e6` (clean worktree, shared
-  `node_modules`).** `npm test` **1022/1023**; the single failure is the pre-existing
-  `collecte-rollback` test counting the concurrently installed `miniflare`/`semver`/`workerd` `.bin`
-  symlinks in the shared `node_modules`, not a missing repository dependency. Excluding that
-  environment-only file: **1012/1012**. The uncommitted concurrent worktree additionally failed
-  `pages-build` relay-proxy 503 from the in-flight Cloudflare proxy changes. `npm run check` exit 0
+- **Verification on the isolated committed tree `e1af2df` (based on `origin/main` `7f8d544`,
+  shared `node_modules` symlinked, no dirty-worktree files).** `npm test` **1027/1028**; the single
+  failure is the pre-existing `collecte-rollback` test counting the concurrently installed
+  `miniflare`/`semver`/`workerd` `.bin` symlinks in the shared `node_modules`, not a missing
+  repository dependency. Excluding that environment-only file: **1017/1017**. `npm run check` exit 0
   (including `build:pages`, 44 entries), `git diff --check` clean. `relay-e2e`/`relay-config`/
   `relay-registration` plus environment tests **36/36**; focused C1 unit files **81/81**. Chromium on
-  the candidate: `relay-intake-browser` **166/0** (eight-locale rendered banner on the local and
-  central QR pages plus the served central catalog), `register-geo-browser` **8/0**, `browser-check` **131/0**,
-  `consultation-browser` **417/0** after the schedule-layout fixes below. These are engineering
-  checks, not clinical/legal approval.
+  the isolated tree with the requested Playwright/Chromium paths: `relay-intake-browser` **166/0**
+  (registration claim, eight-locale rendered banner on the local and central QR pages plus the served
+  central catalog), `register-geo-browser` **8/0**, `browser-check` **131/0**,
+  `consultation-browser` **417/0** after the schedule-layout fixes below. The correction commit
+  removes seven registration assertions (`conditions.html`, `#r-terms`, `#r-fallback`, `#r-authority`)
+  that had been copied from an uncommitted terms feature; they do not exist in the committed
+  `site/register.html` and aborted the harness before the central banner checks. These are
+  engineering checks, not clinical/legal approval.
 - The concurrent Cloudflare Worker/relay edits (`cloudflare/`, `package.json`, `package-lock.json`,
   `connector/*`, `scripts/*`, `functions/relay/*`) are left uncommitted and untouched except where
   noted; `relay/registration.mjs` is included only because the geo policy now re-exports the new
