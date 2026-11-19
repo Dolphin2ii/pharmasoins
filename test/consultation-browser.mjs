@@ -1076,6 +1076,8 @@ try {
   await staff.page.selectOption('#patient-link-select', linkOptions[0]);
   await staff.page.click('#patient-link-save');
   await staff.page.waitForFunction(() => /associé|linked/i.test(document.querySelector('#patient-link-message')?.textContent ?? ''), null, { timeout: 15000 });
+  // The count is refreshed by the follow-up read; wait for the rendered value, not just the message.
+  await staff.page.waitForFunction(() => Number(document.querySelector('#patient-history-count')?.textContent?.match(/\d+/)?.[0] ?? 0) >= 2, null, { timeout: 15000 });
   check('the case joins the chosen dossier only after the explicit confirmation',
     /associé|linked/i.test(await staff.page.textContent('#patient-link-message'))
       && Number((await staff.page.textContent('#patient-history-count')).match(/\d+/)?.[0] ?? 0) >= 2);
@@ -1672,6 +1674,7 @@ try {
       (await staff.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim())) === '#0e1622');
     const darkContrast = await contrastOf('#calendar-title');
     check('the schedule heading keeps contrast in dark mode', darkContrast >= 4.5, darkContrast.toFixed(2));
+    check('the staff workspace made no external request', staff.external.length === 0, staff.external.join(','));
     await staff.context.close();
 
     // A login without an operator-set role sees a truthful unavailable action, not a failing button.

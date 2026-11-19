@@ -133,7 +133,7 @@ Last updated: 2026-11-18 (C1 independent-review corrections: final eight-locale 
   `relay-registration` plus environment tests **36/36**; focused C1 unit files **81/81**. Chromium on
   the candidate: `relay-intake-browser` **166/0** (eight-locale rendered banner on the local and
   central QR pages plus the served central catalog), `register-geo-browser` **8/0**, `browser-check` **131/0**,
-  `consultation-browser` **416/0** after the schedule-layout fixes below. These are engineering
+  `consultation-browser` **417/0** after the schedule-layout fixes below. These are engineering
   checks, not clinical/legal approval.
 - The concurrent Cloudflare Worker/relay edits (`cloudflare/`, `package.json`, `package-lock.json`,
   `connector/*`, `scripts/*`, `functions/relay/*`) are left uncommitted and untouched except where
@@ -161,7 +161,7 @@ Last updated: 2026-11-18 (C1 independent-review corrections: final eight-locale 
   `20261118w10`.
 - Browser regressions in `test/consultation-browser.mjs`: shared top edge, `Horaire` heading,
   calendar inside the sidebar, splitter shrink/End restoration, mobile splitter hidden.
-  `consultation-browser` **416 checks, 0 failed**; `staff-ui-compact` updated and passing.
+  `consultation-browser` **417 checks, 0 failed**; `staff-ui-compact` updated and passing.
   `clinicalReady:false`, `realPatientData:false`; no deployment.
 
 ## PharmaSoins rebrand, Pages build, relay wakeups and IONOS relay — 2026-11-18 (relay deployed to IONOS; Pages build not deployed; not independently reviewed)
