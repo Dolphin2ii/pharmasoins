@@ -123,7 +123,7 @@ Last updated: 2026-11-18 (C1 independent-review corrections: final eight-locale 
   removal omits `geo`, null coordinates are refused and omitted). The policy split to
   `relay/registration-core.mjs` was already present as an unrelated in-flight edit in this worktree;
   it is a prerequisite for the geo fix and is included, not reverted.
-- **Verification on the exact committed candidate `e2e48b4` (clean worktree, shared
+- **Verification on the exact committed code candidate `03270e6` (clean worktree, shared
   `node_modules`).** `npm test` **1022/1023**; the single failure is the pre-existing
   `collecte-rollback` test counting the concurrently installed `miniflare`/`semver`/`workerd` `.bin`
   symlinks in the shared `node_modules`, not a missing repository dependency. Excluding that
