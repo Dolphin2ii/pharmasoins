@@ -60,6 +60,13 @@ async function open({ latitude = 45.50169999, longitude = -73.56739999, accuracy
   await page.fill('#r-representative', 'Marie Test');
   await page.fill('#r-role', 'Propriétaire');
   await page.check('#r-consent');
+  // Current origin/main renders the draft conditions controls; older archives do not. Probe instead
+  // of assuming either tree so the same harness submits on both.
+  if (await page.locator('#r-terms').count()) {
+    await page.check('#r-terms');
+    await page.check('#r-fallback');
+    await page.check('#r-authority');
+  }
   return { context, page, errors };
 }
 async function submit(page) {
