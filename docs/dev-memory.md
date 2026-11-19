@@ -97,7 +97,7 @@ and `4e752f9`; those unrelated files were not staged or changed):
   duplicate seeds. INSPQ and Canada's Drug Agency were probed and are Cloudflare-403 from this host, so
   no new domain was added. Config 16 → 17 sources, 18 → 19 adaptive targets, catalog 18 → 19.
 - **Verification on this tree.** Targeted suites for the touched modules pass and `npm run check` is
-  exit 0 (includes `build:pages`, 44 entries); `git diff --check` clean. New/extended tests:
+  exit 0 (includes `build:pages`, 45 entries); `git diff --check` clean. New/extended tests:
   both catalogs (exact seed, mode, accepted/refused path shapes, URL-normalization of `..`, explicit
   requirement mapping), catalog rotation under a 3-document budget (`big 0, small 0, big 1`, three
   deferred), stage-deadline refusal with zero model invocations and `hermes-stage-deadline` leaving no
@@ -306,7 +306,7 @@ and `4e752f9`; those unrelated files were not staged or changed):
   channel, forbids secrets/PHI in reports and states that there is no SLA, bounty or certification.
   Creating the workflow is not evidence that CI executed; no remote run was observed in this session.
 - **Verification actually run (local, synthetic only).** `npm test` **1020/1020**, `npm run check` exit
-  0 (includes `build:pages`, 44 entries), `git diff --check` clean,
+  0 (includes `build:pages`, 45 entries), `git diff --check` clean,
   `npm audit --omit=dev --audit-level=high` exit 0 (two moderate transitive advisories, no high).
   New `test/environment-gate.test.mjs` **4/4**: enum/default/typo/conflict, clinical refusal at direct
   construction, ambient-key zero calls, opt-in validation and injected-transport-only. Updated
@@ -367,19 +367,18 @@ and `4e752f9`; those unrelated files were not staged or changed):
   removal omits `geo`, null coordinates are refused and omitted). The policy split to
   `relay/registration-core.mjs` was already present as an unrelated in-flight edit in this worktree;
   it is a prerequisite for the geo fix and is included, not reverted.
-- **Verification on the isolated committed tree `4be0d3c` (based on `origin/main` `4e752f9`,
-  shared `node_modules` symlinked, no dirty-worktree files).** `npm test` **1048/1048** (the
-  concurrent `collecte-rollback` update no longer counts the extra `.bin` symlinks), `npm run check`
-  exit 0 (including `build:pages`, 44 entries), `git diff --check` clean. `relay-e2e`/
-  `relay-config`/`relay-registration` plus environment tests **36/36**; focused C1 unit files
-  **81/81**. Chromium on the isolated tree with the requested Playwright/Chromium paths:
-  `relay-intake-browser` **170/0** (registration claim, eight-locale rendered banner on the local and
-  central QR pages plus the served central catalog), `register-geo-browser` **8/0**,
-  `browser-check` **131/0**, `consultation-browser` **417/0** after the schedule-layout fixes below.
-  The correction commits remove the unconditional `conditions.html`/`#r-terms`/`#r-fallback`/
-  `#r-authority` assertions that aborted the reviewed `e6e825c` archive before the central banner
-  checks; the current origin/main renders those controls, so they are probed and asserted only when
-  present. These are engineering checks, not clinical/legal approval.
+- **Verification after the post-review registration fix (`38cb0ee`, on `origin/main` `4010621`,
+  no dirty files).** `npm test` **1059/1059**, `npm run check` exit 0 (including `build:pages`,
+  **45 entries**), `git diff --check` clean. `relay-e2e`/`relay-config`/`relay-registration` plus
+  environment tests **36/36**; focused C1 unit files **81/81**. Chromium with the requested
+  Playwright/Chromium paths: `relay-intake-browser` **170/0** (registration claim, eight-locale
+  rendered banner on the local and central QR pages plus the served central catalog),
+  `register-geo-browser` **8/0**, `browser-check` **131/0**, `consultation-browser` **417/0** after
+  the schedule-layout fixes below. The correction commits remove the unconditional
+  `conditions.html`/`#r-terms`/`#r-fallback`/`#r-authority` assertions that aborted the reviewed
+  `e6e825c` archive; current origin/main renders those required controls, so both harnesses probe
+  them and check them only when present. These are engineering checks, not clinical/legal
+  approval.
 - The concurrent Cloudflare Worker/relay edits (`cloudflare/`, `package.json`, `package-lock.json`,
   `connector/*`, `scripts/*`, `functions/relay/*`) are left uncommitted and untouched except where
   noted; `relay/registration.mjs` is included only because the geo policy now re-exports the new
