@@ -1562,6 +1562,44 @@ try {
     });
     check('the quick editor sits beside the schedule grid',
       layout.editorWidth <= 460 && layout.editorLeft >= layout.gridRight - 2, JSON.stringify(layout));
+    // The legacy callback labels used to overwrite the dashboard heading and a stray grid row pushed
+    // the schedule panel 367 px down while the month calendar was clipped by the sidebar.
+    const scheduleLayout = await staff.page.evaluate(() => {
+      const panel = document.querySelector('#calendar-panel').getBoundingClientRect();
+      const sidebar = document.querySelector('.right-sidebar').getBoundingClientRect();
+      const month = document.querySelector('#month-calendar').getBoundingClientRect();
+      const quick = document.querySelector('#quick-panel').getBoundingClientRect();
+      return {
+        panelTop: panel.top, sidebarTop: sidebar.top,
+        monthBottom: month.bottom, sidebarBottom: sidebar.bottom,
+        quickHeight: quick.height,
+        title: document.querySelector('#calendar-title').textContent,
+        eyebrow: document.querySelector('#calendar-eyebrow').textContent,
+      };
+    });
+    check('the schedule and the editor start on the same top edge',
+      Math.abs(scheduleLayout.panelTop - scheduleLayout.sidebarTop) <= 2,
+      JSON.stringify(scheduleLayout));
+    check('the schedule keeps the Horaire dashboard heading, not the legacy callback label',
+      scheduleLayout.title === DASH.schedule.title && scheduleLayout.eyebrow === DASH.schedule.eyebrow,
+      `${scheduleLayout.title} / ${scheduleLayout.eyebrow}`);
+    check('the month calendar fits inside the height-capped sidebar',
+      scheduleLayout.monthBottom <= scheduleLayout.sidebarBottom + 1,
+      JSON.stringify(scheduleLayout));
+    await staff.page.locator('#splitter').focus();
+    await staff.page.keyboard.press('ArrowUp');
+    const splitterUp = await staff.page.evaluate(() => ({
+      quick: document.querySelector('#quick-panel').getBoundingClientRect().height,
+      monthBottom: document.querySelector('#month-calendar').getBoundingClientRect().bottom,
+      sidebarBottom: document.querySelector('.right-sidebar').getBoundingClientRect().bottom,
+    }));
+    check('the splitter keyboard shrinks the editor and the calendar stays inside',
+      splitterUp.quick < scheduleLayout.quickHeight
+        && splitterUp.monthBottom <= splitterUp.sidebarBottom + 1,
+      JSON.stringify(splitterUp));
+    await staff.page.keyboard.press('End');
+    const splitterEnd = await staff.page.evaluate(() => document.querySelector('#quick-panel').getBoundingClientRect().height);
+    check('the splitter End key restores the editor within the sidebar', splitterEnd >= splitterUp.quick);
     const contrastOf = (selector) => staff.page.evaluate((selector) => {
       const parse = (value) => value.match(/[\d.]+/g).slice(0, 3).map(Number);
       const lum = (rgb) => {
@@ -1609,6 +1647,7 @@ try {
     await mobile.page.click('#dossier-back');
     await mobile.page.waitForSelector('#schedule-view:not(.hidden)');
     check('Back returns to the schedule on mobile', await mobile.page.locator('#dossier-view').isHidden());
+    check('the stacked schedule hides the desktop splitter', await mobile.page.locator('#splitter').isHidden());
     await noOverflow(mobile.page, 'mobile schedule 390');
     await mobile.context.close();
 

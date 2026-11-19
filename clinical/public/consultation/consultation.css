@@ -361,9 +361,7 @@ body.staff main { max-width: none; margin: 0; }
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg);
   box-shadow: var(--shadow); padding: 1.1rem; min-width: 0;
 }
-#consultations-panel { grid-column: 1; grid-row: 1; }
-.schedule-panel { grid-column: 1; grid-row: 2; }
-.right-sidebar { grid-column: 2; grid-row: 1 / span 2; display: grid; gap: 0.85rem; align-content: start; position: sticky; top: 4.6rem; max-height: calc(100dvh - 6rem); }
+.right-sidebar { grid-column: 2; grid-row: 1; display: grid; gap: 0.85rem; align-content: start; position: sticky; top: 4.6rem; max-height: calc(100dvh - 6rem); }
 /* Suivi: the schedule is the main pane and the follow-up list is its side list, not a row underneath. */
 body.mode-followup .schedule-panel { grid-column: 1; grid-row: 1; }
 body.mode-followup #consultations-panel {
@@ -563,6 +561,13 @@ details.open-form summary { font-weight: 700; cursor: pointer; min-height: 2.4re
 #quick-panel .two-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 #quick-panel .field input, #quick-panel .field select, #quick-panel .field textarea { max-width: 100%; }
 #quick-panel .row button { flex: 1 1 auto; }
+/* A compact editor beside the calendar: tighter rhythm so the primary actions stay reachable in
+   the height-capped rail instead of hiding below an internal scroll. */
+#quick-panel .editor-head { margin-bottom: 0.25rem; }
+#quick-panel .field { margin-bottom: 0.3rem; }
+#quick-panel .field label { margin-bottom: 0.15rem; }
+#quick-panel .field textarea { min-height: 3rem; }
+#quick-panel #quick-dob-hint { margin: 0.15rem 0 0.45rem; }
 
 .splitter {
   height: 0.7rem; margin: 0.1rem 0; border-radius: 999px; cursor: row-resize; touch-action: none;
@@ -572,6 +577,17 @@ details.open-form summary { font-weight: 700; cursor: pointer; min-height: 2.4re
 .splitter::after { content: "="; display: block; text-align: center; color: var(--muted); font-weight: 800; line-height: 0.7rem; }
 
 .month-calendar { border-radius: 20px; flex: 1 1 auto; min-height: 170px; overflow-y: auto; }
+/* Inside the height-capped sidebar the flex gap and the splitter already space the two panels;
+   a panel margin would push the calendar past the sidebar edge and clip it. */
+.schedule-layout #quick-panel, .schedule-layout .month-calendar { margin: 0; }
+/* The month grid has to fit six weeks in the fixed 180 px rail without an inner scroll. */
+.schedule-layout .month-calendar { padding: 0.35rem 0.55rem; }
+.schedule-layout .month-calendar .month-head h2 { font-size: 0.95rem; }
+.schedule-layout .month-calendar .month-head .icon-button { min-height: 1.9rem; padding: 0 0.35rem; font-size: 1.3rem; }
+.schedule-layout .month-calendar .month-weekdays { margin: 0.2rem 0 0.1rem; font-size: 0.6rem; }
+.schedule-layout .month-calendar .month-grid { gap: 0.15rem; }
+.schedule-layout .month-calendar .month-day { min-height: 1.05rem; padding: 0; font-size: 0.68rem; }
+.schedule-layout .month-calendar .month-day .pill { line-height: 0.95rem; font-size: 0.55rem; }
 .month-head { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
 .month-head h2 { font-size: 1rem; margin: 0; text-transform: capitalize; }
 .month-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.2rem; margin: 0.5rem 0 0.25rem; font-size: 0.65rem; font-weight: 800; letter-spacing: 0.04em; color: var(--muted); text-align: center; }
@@ -643,7 +659,9 @@ details.open-form summary { font-weight: 700; cursor: pointer; min-height: 2.4re
 
 @media (max-width: 1180px) {
   .schedule-layout { grid-template-columns: minmax(0, 1fr); }
-  .schedule-layout .right-sidebar { position: static; height: auto; max-height: none; overflow: visible; }
+  /* The sidebar is stacked below the schedule here, so it must not keep the desktop column 2. */
+  .schedule-layout .right-sidebar { grid-column: 1; grid-row: 2; position: static; height: auto; max-height: none; overflow: visible; }
+  .schedule-layout .splitter { display: none; }
   .dossier-layout { grid-template-columns: minmax(0, 1fr); }
   .patient-rail { position: static; max-height: none; overflow: visible; }
 }

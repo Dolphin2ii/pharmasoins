@@ -13,8 +13,11 @@ test('the workspace sidebar and splitter are constrained and touch-safe', async 
   assert.match(css, /\.month-calendar \{[^}]*flex: 1 1 auto[^}]*min-height: 170px[^}]*overflow-y: auto/s);
   assert.match(css, /\.month-day \{[^}]*min-height: 1\.55rem[^}]*font-size: 0\.78rem/s);
   assert.match(css, /\.splitter \{[^}]*touch-action: none/s);
-  // Mobile collapses the fixed sidebar height instead of clipping the calendar.
-  assert.match(css, /@media \(max-width: 1180px\)[\s\S]*\.schedule-layout \.right-sidebar \{ position: static; height: auto; max-height: none; overflow: visible; \}/);
+  // Mobile stacks the sidebar under the schedule instead of leaving it in the desktop column.
+  assert.match(css, /@media \(max-width: 1180px\)[\s\S]*\.schedule-layout \.right-sidebar \{ grid-column: 1; grid-row: 2; position: static; height: auto; max-height: none; overflow: visible; \}/);
+  assert.match(css, /@media \(max-width: 1180px\)[\s\S]*\.schedule-layout \.splitter \{ display: none; \}/);
+  // The old workflow grid must not push the schedule panel to row 2 on the new layout.
+  assert.doesNotMatch(css, /\.schedule-panel \{ grid-column: 1; grid-row: 2; \}/);
 });
 
 test('the splitter resizes both the quick panel and the month calendar', async () => {

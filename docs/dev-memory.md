@@ -1,6 +1,6 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-18 (C1 safety slice: explicit environment gate with clinical disabled, ambient-key AI lock, corrected registration/privacy disclosures, coarse geolocation, CI and SECURITY.md; see the first section). Previous: PharmaSoins rebrand, Cloudflare Pages static build, event-driven relay long polls, and the first IONOS relay deployment.
+Last updated: 2026-11-18 (C1 independent-review corrections: final eight-locale QR banners, no built-in live AI transport and marked injected transport only, environment resolution at direct constructors, strict round-up geolocation; plus the schedule/dashboard layout fixes. C1 is still not independently accepted and nothing was deployed.) Previous: C1 safety slice; PharmaSoins rebrand, Cloudflare Pages static build, event-driven relay long polls, and the first IONOS relay deployment.
 
 ## C1 safety slice: environment gate, AI lock, registration disclosures, geolocation minimization, CI — 2026-11-18 (local; not deployed; not independently reviewed)
 
@@ -83,6 +83,84 @@ Last updated: 2026-11-18 (C1 safety slice: explicit environment gate with clinic
   machine-draft locales, independent security/privacy/clinical review, and an explicit decision to
   enable clinical processing. C1 is not complete compliance.
 
+## C1 independent review corrections — 2026-11-18 (local; not deployed; C1 not yet accepted)
+
+- Independent review `ses_e0de7c9a0ffe0JOjexsVp4Bhwa` reviewed pinned `77dc262` + `f268fcd` and returned
+  **NEEDS CHANGES** with four findings. All four are fixed on this tree; the review did not accept C1,
+  and this section does not claim it did. No C2–C4 work, no deploy, restart, publish, provider call or
+  live data access.
+- **QR/invite banner.** The copy-reduction `SHORT[locale].banner` was the final exported value and had
+  dropped the nonclinical warning, leaving an unconditional "only the chosen pharmacy has access"
+  claim. The final eight banners now retain a concise « n’entrez aucun renseignement de santé réel »
+  (or the locale equivalent) plus encryption between the browser and the chosen pharmacy, with no
+  exclusive-access claim. `test/intake-locale-ux.test.mjs` asserts the imported final `CATALOG` and the
+  relay-served central catalog; `test/relay-intake-browser.mjs` asserts the rendered `#banner` after a
+  real QR redemption in all eight locales. The QR page's language selector was empty (a real UI gap
+  found by that test); `invite.js` now populates the eight patient locales before applying the stored
+  choice.
+- **AI transport.** `createDeepSeekTransport` no longer defaults to `globalThis.fetch` or a real
+  endpoint and now throws `ai-external-provider-disabled`. A plain function is not provider authority:
+  `assistant.mjs` mints a private-symbol capability only through
+  `createTestAssistantTransport`, and both `createConsultationService` and the direct
+  `runAssistantTurn` refuse an unmarked transport (the direct call returns the deterministic static
+  turn with zero calls). The service still throws if opt-in metadata is supplied without a marked
+  transport. `test/environment-gate.test.mjs` covers the built-in factory through the service, the
+  direct entrypoint, and the marked/unmarked distinction; the deterministic fallback tests are
+  unchanged.
+- **Environment resolution.** The direct consultation service, the HTTP mount and `createRelayApp`
+  now resolve `{ configured, fromEnv: process.env.AIPHARM_ENV }` before opening a relay store. An
+  explicit `demonstration` with ambient `clinical` throws `environment-conflict`, an ambient `staging`
+  throws `environment-invalid`, and a direct `clinical` throws `clinical-mode-disabled`. The relay
+  `/health` reports the resolved environment instead of the raw config field.
+  `test/environment-gate.test.mjs` exercises the constructors directly rather than only the loaders.
+- **Geolocation.** The server now requires numeric, finite coordinates before coercion (so `null`,
+  empty string, booleans and numeric strings are omitted instead of becoming `0/0`) and rounds optional
+  accuracy **up** (`Math.ceil`), never down; `null` accuracy is absent, not zero. The browser applies
+  the same strict coordinate check and round-up, requests nothing before the explicit button click,
+  and omits a malformed position. Tests: `test/relay-voice-geo.test.mjs` (fractional-below-half,
+  null/string/non-finite coordinates, removal semantics) and the real Chromium
+  `test/register-geo-browser.mjs` (8 checks: no pre-click geolocation, payload `45.502/-73.567/13`,
+  removal omits `geo`, null coordinates are refused and omitted). The policy split to
+  `relay/registration-core.mjs` was already present as an unrelated in-flight edit in this worktree;
+  it is a prerequisite for the geo fix and is included, not reverted.
+- **Verification on this tree.** `npm test` **1034/1036** with two pre-existing/concurrent failures
+  unrelated to this diff: `collecte-rollback` sees the concurrently added `miniflare`/`semver`/
+  `workerd` `.bin` symlinks (the concurrent `package.json` adds `miniflare`), and `pages-build`
+  "relay proxy forwards documented headers" receives 503 from the concurrently changed Cloudflare
+  proxy. `npm run check` exit 0 (including the concurrent Cloudflare checks and `build:pages`,
+  44 entries), `git diff --check` clean. `relay-e2e`/`relay-config`/`relay-registration` plus
+  environment tests **36/36**; the focused C1 unit files pass. Chromium:
+  `relay-intake-browser` **158/0** (new eight-locale rendered banner loop plus served central
+  catalog), `register-geo-browser` **8/0**. `consultation-browser` **414/0** after the schedule-layout
+  fixes below. These are engineering checks, not clinical/legal approval.
+- The concurrent Cloudflare Worker/relay edits (`cloudflare/`, `package.json`, `package-lock.json`,
+  `connector/*`, `scripts/*`, `functions/relay/*`) are left uncommitted and untouched except where
+  noted; `relay/registration.mjs` is included only because the geo policy now re-exports the new
+  `registration-core.mjs`.
+
+## Schedule/dashboard layout corrections — 2026-11-18 (local UI; not deployed)
+
+- The Wave 2 schedule sat 367 px below the topbar at 1440 px while the editor started at the top: a
+  legacy `.schedule-panel { grid-row: 2 }` rule from the retired `.shell` workflow still applied to the
+  new `.schedule-layout`. Removed the dead placement and pinned the sidebar to row 1; the schedule and
+  editor now share the same top edge. At 961–1180 px the sidebar kept `grid-column: 2` after the layout
+  collapsed to one column, squeezing the schedule to 365 px and placing the editor beside it; it is now
+  stacked at `grid-column: 1; grid-row: 2`, and the desktop-only splitter is hidden below 1180 px.
+- `applyLanguage()` called the legacy callback labels after `applyDashboardLanguage()`, so the visible
+  heading reverted to « Fenêtres de rappel »/« Rappels » instead of the dashboard « Horaire »/
+  « Rendez-vous · Consultations ». The dashboard pass is now last. The quick editor rhythm was
+  compacted (field/label margins, note height, DOB hint) so its Sauvegarder/Générer/ Ouvrir actions stay
+  visible in the height-capped rail at 1440×1024. The month calendar now fits exactly inside the
+  sidebar (its panel margin was pushing it 6 px past the clipped edge) with a compact six-week grid.
+- The splitter was never wired: `setupSplitter()` existed but `boot()` never called it, so pointer and
+  keyboard resizing did nothing and the saved height was unused. It is now wired once, re-clamps on
+  login and viewport resize, uses the real sidebar height, and is keyboard-operable
+  (`ArrowUp`/`ArrowDown`/`Home`/`End`). Cache versions: `staff.js` `20261118w11`, `consultation.css`
+  `20261118w10`.
+- Browser regressions in `test/consultation-browser.mjs`: shared top edge, `Horaire` heading,
+  calendar inside the sidebar, splitter shrink/End restoration, mobile splitter hidden.
+  `consultation-browser` **414 checks, 0 failed**; `staff-ui-compact` updated and passing.
+  `clinicalReady:false`, `realPatientData:false`; no deployment.
 
 ## PharmaSoins rebrand, Pages build, relay wakeups and IONOS relay — 2026-11-18 (relay deployed to IONOS; Pages build not deployed; not independently reviewed)
 

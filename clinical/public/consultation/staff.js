@@ -164,7 +164,6 @@ function applyLanguage() {  document.documentElement.lang = lang;
   document.title = c().staff.title;
   text('page-title', c().staff.title);
   text('brand-subtitle', c().staff.workspace);
-  applyDashboardLanguage();
   text('pharmacy-name', session?.pharmacyName || c().staff.title);
   text('sync-status', syncKind === 'online' ? c().staff.synced : syncKind === 'offline' ? c().staff.offline : c().staff.connecting);
   // The authenticated workspace is not a validation banner surface; the one pre-entry notice lives on
@@ -357,6 +356,8 @@ function applyLanguage() {  document.documentElement.lang = lang;
   renderDaySummary();
   renderSettings();
   if (current) renderCase(current);
+  // Dashboard labels are the final word: the historical callback labels above share element ids.
+  applyDashboardLanguage();
 }
 
 function setupLanguages() {
@@ -2196,6 +2197,7 @@ async function enterWorkspace(result) {
   text('pharmacy-name', session.pharmacyName || c().staff.title);
   show('login-panel', false);
   show('workspace', true);
+  fitSplitter();
   setWorkspaceChrome(true);
   setView('schedule');
   if (!selectedDate) {
@@ -3432,13 +3434,14 @@ async function removeDocument(documentId) {
   await refreshCase();
 }
 
+let applySplitterHeight = null;
+
 function setupSplitter() {
   const splitter = byId('splitter');
   const panel = byId('quick-panel');
   const calendar = byId('month-calendar');
   const sidebar = splitter?.closest('.right-sidebar') ?? panel?.parentElement ?? null;
   if (!splitter || !panel) return;
-  const stored = Number(storage.get('consultation:staff-quick-height'));
   const bounds = () => {
     // The month panel keeps its own minimum; the quick panel may grow into the remaining space.
     const available = sidebar?.clientHeight ? sidebar.clientHeight - 220 : 720;
@@ -3447,6 +3450,13 @@ function setupSplitter() {
   // The splitter owns the quick-panel height; the month calendar takes the rest of the sidebar in the
   // same gesture. Both are real flex children, so resizing one resizes the other.
   const apply = (height) => {
+    // Below 1180px the sidebar stacks under the schedule; there is no splitter to feed.
+    if (window.matchMedia('(max-width: 1180px)').matches) {
+      panel.style.flex = '';
+      panel.style.maxHeight = '';
+      if (calendar) calendar.style.flex = '';
+      return;
+    }
     const { min, max } = bounds();
     const bounded = Math.max(min, Math.min(max, Math.round(height)));
     panel.style.flex = `0 0 ${bounded}px`;
@@ -3454,10 +3464,9 @@ function setupSplitter() {
     if (calendar) calendar.style.flex = '1 1 auto';
     storage.set('consultation:staff-quick-height', String(bounded));
   };
-  if (Number.isFinite(stored) && stored > 0) {
-    panel.style.flex = `0 0 ${stored}px`;
-    panel.style.maxHeight = `${stored}px`;
-  }
+  applySplitterHeight = apply;
+  // The sidebar only has a real height once the workspace is visible; re-clamp then and on rotation.
+  window.addEventListener('resize', () => { if (!byId('workspace')?.classList.contains('hidden')) fitSplitter(); });
   splitter.addEventListener('pointerdown', (event) => {
     event.preventDefault();
     const startY = event.clientY;
@@ -3481,10 +3490,17 @@ function setupSplitter() {
   });
 }
 
+function fitSplitter() {
+  if (!applySplitterHeight) return;
+  const stored = Number(storage.get('consultation:staff-quick-height'));
+  applySplitterHeight(Number.isFinite(stored) && stored > 0 ? stored : Number.MAX_SAFE_INTEGER);
+}
+
 async function boot() {
   setupLanguages();
   setupTheme();
   setupNotifications();
+  setupSplitter();
   applyLanguage();
   setupReset();
   byId('login-form').addEventListener('submit', async (event) => {
