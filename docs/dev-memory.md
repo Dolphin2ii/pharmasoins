@@ -123,16 +123,18 @@ Last updated: 2026-11-18 (C1 independent-review corrections: final eight-locale 
   removal omits `geo`, null coordinates are refused and omitted). The policy split to
   `relay/registration-core.mjs` was already present as an unrelated in-flight edit in this worktree;
   it is a prerequisite for the geo fix and is included, not reverted.
-- **Verification on this tree.** `npm test` **1034/1036** with two pre-existing/concurrent failures
-  unrelated to this diff: `collecte-rollback` sees the concurrently added `miniflare`/`semver`/
-  `workerd` `.bin` symlinks (the concurrent `package.json` adds `miniflare`), and `pages-build`
-  "relay proxy forwards documented headers" receives 503 from the concurrently changed Cloudflare
-  proxy. `npm run check` exit 0 (including the concurrent Cloudflare checks and `build:pages`,
-  44 entries), `git diff --check` clean. `relay-e2e`/`relay-config`/`relay-registration` plus
-  environment tests **36/36**; the focused C1 unit files pass. Chromium:
-  `relay-intake-browser` **158/0** (new eight-locale rendered banner loop plus served central
-  catalog), `register-geo-browser` **8/0**. `consultation-browser` **414/0** after the schedule-layout
-  fixes below. These are engineering checks, not clinical/legal approval.
+- **Verification on the exact committed candidate `e2e48b4` (clean worktree, shared
+  `node_modules`).** `npm test` **1022/1023**; the single failure is the pre-existing
+  `collecte-rollback` test counting the concurrently installed `miniflare`/`semver`/`workerd` `.bin`
+  symlinks in the shared `node_modules`, not a missing repository dependency. Excluding that
+  environment-only file: **1012/1012**. The uncommitted concurrent worktree additionally failed
+  `pages-build` relay-proxy 503 from the in-flight Cloudflare proxy changes. `npm run check` exit 0
+  (including `build:pages`, 44 entries), `git diff --check` clean. `relay-e2e`/`relay-config`/
+  `relay-registration` plus environment tests **36/36**; focused C1 unit files **81/81**. Chromium on
+  the candidate: `relay-intake-browser` **158/0** (new eight-locale rendered banner loop plus served
+  central catalog), `register-geo-browser` **8/0**, `browser-check` **131/0**,
+  `consultation-browser` **414/0** after the schedule-layout fixes below. These are engineering
+  checks, not clinical/legal approval.
 - The concurrent Cloudflare Worker/relay edits (`cloudflare/`, `package.json`, `package-lock.json`,
   `connector/*`, `scripts/*`, `functions/relay/*`) are left uncommitted and untouched except where
   noted; `relay/registration.mjs` is included only because the geo policy now re-exports the new
