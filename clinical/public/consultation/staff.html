@@ -329,6 +329,29 @@
               </details>
             </section>
 
+            <section class="panel rail-card" id="rights-section" aria-labelledby="rights-title">
+              <h3 id="rights-title"></h3>
+              <p class="muted small" id="rights-note"></p>
+              <ul class="list" id="holds-list"></ul>
+              <p class="muted" id="holds-empty"></p>
+              <div class="field">
+                <label for="hold-reason" id="hold-reason-label"></label>
+                <input id="hold-reason" maxlength="300">
+              </div>
+              <div class="row">
+                <button type="button" class="secondary" id="hold-place"></button>
+                <button type="button" class="secondary" id="patient-export"></button>
+              </div>
+              <div class="field">
+                <label for="correction-note" id="correction-note-label"></label>
+                <textarea id="correction-note" maxlength="2000" rows="2"></textarea>
+              </div>
+              <div class="row"><button type="button" class="secondary" id="correction-save"></button></div>
+              <label class="inline-check"><input type="checkbox" id="erase-confirm"> <span id="erase-confirm-label"></span></label>
+              <div class="row"><button type="button" class="secondary" id="patient-erase"></button></div>
+              <p class="status" id="rights-message" role="status" aria-live="polite"></p>
+            </section>
+
             <section class="panel rail-card" aria-labelledby="session-title">
               <h3 id="session-title">Session, notes &amp; consentement</h3>
               <dl class="summary-list" id="session-summary"></dl>
@@ -826,6 +849,21 @@
         <p class="muted small" id="clinical-audit-state"></p>
         <ul class="list" id="clinical-audit-list"></ul>
         <p class="status" id="clinical-audit-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="form-section" id="retention-section">
+        <h3 id="settings-retention"></h3>
+        <div class="field">
+          <label for="retention-days" id="retention-days-label"></label>
+          <input id="retention-days" type="number" min="30" max="3650" step="1" inputmode="numeric">
+        </div>
+        <div class="row">
+          <button type="button" class="secondary" id="retention-save"></button>
+          <button type="button" class="secondary" id="retention-preview"></button>
+          <button type="button" class="secondary" id="retention-run"></button>
+        </div>
+        <p class="muted small" id="retention-state"></p>
+        <p class="status" id="retention-message" role="status" aria-live="polite"></p>
       </section>
 
       <section class="form-section" id="mfa-section">

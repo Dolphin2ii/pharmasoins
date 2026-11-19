@@ -12,14 +12,16 @@
 // bounded contact-attempt log. None of them is inferred from a notification read flag. Version 12
 // replaces the plaintext RAMQ lookup value with a keyed HMAC tag when an at-rest key is configured.
 // Version 13 adds the tamper-evident clinical access audit (a per-pharmacy SHA-256 hash chain),
-// persistent rate-limit buckets and the staff TOTP-MFA columns.
+// persistent rate-limit buckets and the staff TOTP-MFA columns. Version 14 adds legal holds, the
+// patient-requested correction log, a per-pharmacy retention policy and the patient-rights erasure
+// path (scrub + tombstone; no audit history is deleted).
 import fs from 'node:fs';
 import path from 'node:path';
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { normalizeRamq } from '../shared/ramq.mjs';
 
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 // The RAMQ lookup tag is a deterministic keyed HMAC: it links a patient's own cases inside one pharmacy
 // without storing the health-insurance number in a plaintext, indexed column. Without the key the
 // normalized value is kept instead (unencrypted local development/test mode only).
@@ -247,34 +249,6 @@ CREATE TABLE IF NOT EXISTS staff_auth_audit (
   pharmacy_id TEXT NOT NULL,
   username TEXT,
   actor TEXT
-);
-
--- Tamper-evident clinical access/disclosure log. Each row chains the previous entry's hash inside one
--- pharmacy; seq is monotonic and never reused, so a removal leaves a detectable gap.
-CREATE TABLE IF NOT EXISTS clinical_access_audit (
-  seq INTEGER PRIMARY KEY AUTOINCREMENT,
-  id TEXT NOT NULL UNIQUE,
-  at TEXT NOT NULL,
-  pharmacy_id TEXT NOT NULL,
-  actor TEXT,
-  actor_role TEXT,
-  action TEXT NOT NULL,
-  object_type TEXT NOT NULL,
-  object_id TEXT,
-  patient_id TEXT,
-  purpose TEXT,
-  outcome TEXT NOT NULL,
-  prev_hash TEXT NOT NULL,
-  entry_hash TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS clinical_access_audit_pharmacy ON clinical_access_audit(pharmacy_id, seq);
-
--- Brute-force throttling must survive a process restart. The fixed one-minute window keeps the table
--- small and lets an expired bucket be pruned on every call.
-CREATE TABLE IF NOT EXISTS rate_limit_buckets (
-  key TEXT PRIMARY KEY,
-  count INTEGER NOT NULL,
-  until INTEGER NOT NULL
 );
 
 -- Tamper-evident clinical access/disclosure log. Each row chains the previous entry's hash inside one
@@ -1973,6 +1947,102 @@ export class ConsultationStore {
       WHERE pharmacy_id = ? AND username = ?`).run(at, pharmacyId, username).changes === 1;
   }
 
+  // ---- legal holds, corrections, retention policy ----
+  placeLegalHold({ id, pharmacyId, consultationId = null, patientId = null, reason, placedBy, at }) {
+    this.db.prepare(`INSERT INTO legal_holds
+      (id, pharmacy_id, consultation_id, patient_id, reason, placed_by, placed_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`).run(id, pharmacyId, consultationId, patientId, reason, placedBy, at);
+    return { id, pharmacyId, consultationId, patientId, reason, placedBy, placedAt: at };
+  }
+
+  releaseLegalHold({ pharmacyId, holdId, releasedBy, at }) {
+    return this.db.prepare(`UPDATE legal_holds SET released_at = ?, released_by = ?
+      WHERE id = ? AND pharmacy_id = ? AND released_at IS NULL`).run(at, releasedBy, holdId, pharmacyId).changes === 1;
+  }
+
+  listLegalHolds({ pharmacyId, patientId = null, consultationId = null, activeOnly = false } = {}) {
+    const clauses = ['pharmacy_id = ?'];
+    const params = [pharmacyId];
+    if (patientId) { clauses.push('(patient_id = ? OR consultation_id IN (SELECT id FROM consultations WHERE pharmacy_id = ? AND patient_id = ?))'); params.push(patientId, pharmacyId, patientId); }
+    if (consultationId) { clauses.push('consultation_id = ?'); params.push(consultationId); }
+    if (activeOnly) clauses.push('released_at IS NULL');
+    return this.db.prepare(`SELECT * FROM legal_holds WHERE ${clauses.join(' AND ')} ORDER BY placed_at DESC`)
+      .all(...params).map((row) => ({
+        id: row.id, pharmacyId: row.pharmacy_id, consultationId: row.consultation_id,
+        patientId: row.patient_id, reason: row.reason, placedBy: row.placed_by,
+        placedAt: row.placed_at, releasedAt: row.released_at, releasedBy: row.released_by,
+      }));
+  }
+
+  hasActiveLegalHold({ pharmacyId, patientId = null, consultationId = null } = {}) {
+    return this.listLegalHolds({ pharmacyId, patientId, consultationId, activeOnly: true }).length > 0;
+  }
+
+  addCorrection({ id, pharmacyId, consultationId, patientId = null, note, actor, at }) {
+    this.db.prepare(`INSERT INTO correction_log (id, pharmacy_id, consultation_id, patient_id, note, actor, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`).run(id, pharmacyId, consultationId, patientId, note, actor, at);
+    return { id, note, actor, at };
+  }
+
+  listCorrections({ pharmacyId, consultationId }) {
+    return this.db.prepare(`SELECT * FROM correction_log WHERE pharmacy_id = ? AND consultation_id = ?
+      ORDER BY created_at DESC`).all(pharmacyId, consultationId).map((row) => ({
+      id: row.id, consultationId: row.consultation_id, patientId: row.patient_id,
+      note: row.note, actor: row.actor, at: row.created_at,
+    }));
+  }
+
+  getRetentionPolicy(pharmacyId) {
+    const row = this.db.prepare('SELECT retention_policy_json, updated_at FROM pharmacy_settings WHERE pharmacy_id = ?')
+      .get(pharmacyId);
+    if (!row?.retention_policy_json) return null;
+    try { return JSON.parse(row.retention_policy_json); } catch { return null; }
+  }
+
+  setRetentionPolicy({ pharmacyId, policy, at = new Date().toISOString() }) {
+    this.db.prepare(`INSERT INTO pharmacy_settings (pharmacy_id, retention_policy_json, updated_at) VALUES (?, ?, ?)
+      ON CONFLICT(pharmacy_id) DO UPDATE SET retention_policy_json = excluded.retention_policy_json,
+        updated_at = excluded.updated_at`).run(pharmacyId, JSON.stringify(policy), at);
+    return policy;
+  }
+
+  // Erasure scrub for one tenant-local dossier: answers, notes, documents, vitals, labs and interview
+  // text are removed, the case row and its professional review history stay as a tombstone, and the
+  // encrypted access log is never touched. Counts are returned for the tombstone entry.
+  erasePatientData({ pharmacyId, patientId, at }) {
+    return this.tx(() => {
+      const cases = this.db.prepare('SELECT id FROM consultations WHERE pharmacy_id = ? AND patient_id = ?')
+        .all(pharmacyId, patientId);
+      const scrub = this.db.prepare(`UPDATE consultations SET public_answers = '{}', private_answers = '{}',
+        summary = NULL, transcript_flags = NULL, final_comment = NULL,
+        original_public_answers = NULL, original_private_answers = NULL, original_source = NULL,
+        baseline_public_answers = NULL, baseline_private_answers = NULL, baseline_captured_at = NULL,
+        submitted_public_answers = NULL, submitted_private_answers = NULL,
+        clinical_meta_json = NULL, contact_attempts_json = NULL,
+        ramq_normalized = NULL, ramq_lookup_tag = NULL, updated_at = ? WHERE id = ? AND pharmacy_id = ?`);
+      const counts = { cases: 0, notes: 0, documents: 0, vitals: 0, labs: 0, messages: 0, amendments: 0 };
+      for (const row of cases) {
+        scrub.run(at, row.id, pharmacyId);
+        counts.cases += 1;
+        counts.notes += Number(this.db.prepare('DELETE FROM consultation_notes WHERE consultation_id = ? AND pharmacy_id = ?')
+          .run(row.id, pharmacyId).changes);
+        counts.documents += Number(this.db.prepare('DELETE FROM consultation_documents WHERE consultation_id = ? AND pharmacy_id = ?')
+          .run(row.id, pharmacyId).changes);
+        counts.vitals += Number(this.db.prepare('DELETE FROM consultation_vitals WHERE consultation_id = ? AND pharmacy_id = ?')
+          .run(row.id, pharmacyId).changes);
+        counts.labs += Number(this.db.prepare('DELETE FROM consultation_labs WHERE consultation_id = ? AND pharmacy_id = ?')
+          .run(row.id, pharmacyId).changes);
+        counts.messages += Number(this.db.prepare('DELETE FROM consultation_messages WHERE consultation_id = ?')
+          .run(row.id).changes);
+        counts.amendments += Number(this.db.prepare('DELETE FROM consultation_amendments WHERE consultation_id = ? AND pharmacy_id = ?')
+          .run(row.id, pharmacyId).changes);
+      }
+      // The dossier id itself is kept (an opaque tombstone): the access log and review history still
+      // name the case, and nothing is re-linked to another patient by a scrubbed RAMQ.
+      return counts;
+    });
+  }
+
   // ---- notifications ----
   addNotification(notification) {
     const result = this.db.prepare(`INSERT INTO notifications
@@ -2260,11 +2330,27 @@ export class ConsultationStore {
         return row ? { credential_hash: row.credential_hash, created_at: row.created_at, used_at: row.used_at } : null;
       })(),
     };
+    // Legal holds and correction annotations travel with the backup: a restore must not silently drop a
+    // hold that blocks erasure. An older backup without them leaves the current rows untouched.
+    const legalHolds = this.db.prepare(`SELECT id, pharmacy_id, consultation_id, patient_id, reason,
+      placed_by, placed_at, released_at, released_by FROM legal_holds WHERE pharmacy_id = ? ORDER BY placed_at`)
+      .all(pharmacyId).map((row) => ({
+        id: row.id, consultation_id: row.consultation_id, patient_id: row.patient_id, reason: row.reason,
+        placed_by: row.placed_by, placed_at: row.placed_at, released_at: row.released_at, released_by: row.released_by,
+      }));
+    const corrections = this.db.prepare(`SELECT id, consultation_id, patient_id, note, actor, created_at
+      FROM correction_log WHERE pharmacy_id = ? ORDER BY created_at`).all(pharmacyId).map((row) => ({
+      id: row.id, consultation_id: row.consultation_id, patient_id: row.patient_id,
+      note: row.note, actor: row.actor, created_at: row.created_at,
+    }));
     // The access log is part of this pharmacy's encrypted backup; the chain is re-verified on restore.
     const clinicalAudit = this.db.prepare(`SELECT seq, id, at, pharmacy_id, actor, actor_role, action,
       object_type, object_id, patient_id, purpose, outcome, prev_hash, entry_hash
       FROM clinical_access_audit WHERE pharmacy_id = ? ORDER BY seq`).all(pharmacyId).map(auditEntryRow);
-    return { consultations, messages, notes, notifications, blocks, labs, reviews, followUps, amendments, vitals, documents, staff, clinicalAudit };
+    return {
+      consultations, messages, notes, notifications, blocks, labs, reviews, followUps, amendments,
+      vitals, documents, staff, clinicalAudit, legalHolds, corrections,
+    };
   }
 
   // Restore replaces one pharmacy's operational rows inside one transaction. Foreign keys are
@@ -2431,6 +2517,25 @@ export class ConsultationStore {
         for (const row of lists.documents) {
           insertDocument.run(row.id, row.consultation_id, row.pharmacy_id, row.filename, row.mime_type,
             row.size_bytes, row.context_note ?? null, this.#recode(row.data_base64), row.actor, row.created_at);
+        }
+        if (Array.isArray(data.legalHolds)) {
+          this.db.prepare('DELETE FROM legal_holds WHERE pharmacy_id = ?').run(pharmacyId);
+          const insertHold = this.db.prepare(`INSERT INTO legal_holds
+            (id, pharmacy_id, consultation_id, patient_id, reason, placed_by, placed_at, released_at, released_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+          for (const row of data.legalHolds) {
+            insertHold.run(row.id, pharmacyId, row.consultation_id ?? null, row.patient_id ?? null,
+              row.reason, row.placed_by, row.placed_at, row.released_at ?? null, row.released_by ?? null);
+          }
+        }
+        if (Array.isArray(data.corrections)) {
+          this.db.prepare('DELETE FROM correction_log WHERE pharmacy_id = ?').run(pharmacyId);
+          const insertCorrection = this.db.prepare(`INSERT INTO correction_log
+            (id, pharmacy_id, consultation_id, patient_id, note, actor, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`);
+          for (const row of data.corrections) {
+            insertCorrection.run(row.id, pharmacyId, row.consultation_id, row.patient_id ?? null,
+              row.note, row.actor, row.created_at);
+          }
         }
         // The audit chain is restored verbatim once its integrity has been verified by the caller; an
         // older backup without this block leaves the pharmacy's current access log untouched.

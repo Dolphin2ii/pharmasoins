@@ -2106,6 +2106,215 @@ export function createConsultationService({
     return { ok: true, patientId: fresh.patientId, split: fresh.patientId !== consultation.patientId };
   }
 
+  // ---- patient rights: legal holds, access/portability export, correction, erasure, retention ----
+  // The retention schedule is a per-pharmacy decision with a documented default. It never deletes a
+  // case under an active legal hold, and every decision is written to the access audit by the caller.
+  const RETENTION_DEFAULT_DAYS = 1825;
+  const RETENTION_MIN_DAYS = 30;
+  const RETENTION_MAX_DAYS = 3650;
+
+  function retentionPolicy(pharmacyId) {
+    const stored = store.getRetentionPolicy(pharmacyId);
+    const days = Number(stored?.clinicalRetentionDays ?? RETENTION_DEFAULT_DAYS);
+    return {
+      clinicalRetentionDays: Number.isInteger(days) && days >= RETENTION_MIN_DAYS && days <= RETENTION_MAX_DAYS
+        ? days : RETENTION_DEFAULT_DAYS,
+      source: stored ? 'pharmacy' : 'server-default',
+    };
+  }
+
+  function staffSetRetention({ pharmacyId, clinicalRetentionDays } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const days = Number(clinicalRetentionDays);
+    if (!Number.isInteger(days) || days < RETENTION_MIN_DAYS || days > RETENTION_MAX_DAYS) {
+      return fail('retention-policy-invalid');
+    }
+    const policy = store.setRetentionPolicy({ pharmacyId: pharmacy.id, policy: { clinicalRetentionDays: days }, at: stamp() });
+    return { ok: true, policy: { ...policy, source: 'pharmacy' } };
+  }
+
+  function staffListHolds({ pharmacyId, patientId = null, consultationId = null } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    return {
+      ok: true,
+      holds: store.listLegalHolds({
+        pharmacyId: pharmacy.id,
+        patientId: patientId ? String(patientId) : null,
+        consultationId: consultationId ? String(consultationId) : null,
+      }),
+    };
+  }
+
+  function staffPlaceHold({ pharmacyId, consultationId, staffUser, reason } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    const text = String(reason ?? '').trim().slice(0, 500);
+    if (text.length < 3) return fail('hold-reason-required');
+    const hold = store.placeLegalHold({
+      id: randomUUID(), pharmacyId: pharmacy.id, consultationId: consultation.id,
+      patientId: consultation.patientId ?? null, reason: text, placedBy: String(staffUser ?? 'staff'), at: stamp(),
+    });
+    return { ok: true, hold };
+  }
+
+  function staffReleaseHold({ pharmacyId, holdId, staffUser } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    if (!store.releaseLegalHold({
+      pharmacyId: pharmacy.id, holdId: String(holdId ?? ''), releasedBy: String(staffUser ?? 'staff'), at: stamp(),
+    })) return fail('hold-not-found');
+    return { ok: true };
+  }
+
+  // A correction is an annotation attached to the case; the patient's original submission is preserved
+  // exactly as it was submitted and is never silently rewritten.
+  function staffCorrection({ pharmacyId, consultationId, staffUser, note } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    const text = String(note ?? '').trim().slice(0, 2000);
+    if (text.length < 3) return fail('correction-required');
+    const correction = store.addCorrection({
+      id: randomUUID(), pharmacyId: pharmacy.id, consultationId: consultation.id,
+      patientId: consultation.patientId ?? null, note: text, actor: String(staffUser ?? 'staff'), at: stamp(),
+    });
+    return { ok: true, correction };
+  }
+
+  // Structured access/portability export for the patient's own dossier: answers, vitals, labs, notes and
+  // metadata, plus a readable text summary. Staff authentication hashes and the audit chain are never
+  // part of it.
+  function staffExportPatient({ pharmacyId, patientId } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const key = String(patientId ?? '');
+    if (!PATIENT_ID.test(key)) return fail('patient-not-found');
+    const rows = store.listConsultationsForPatient(pharmacy.id, key);
+    if (!rows.length) return fail('patient-not-found');
+    const cases = rows.map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      status: row.status,
+      channel: row.channel ?? 'web',
+      createdAt: row.createdAt,
+      submittedAt: row.submittedAt,
+      completedAt: row.completedAt,
+      publicAnswers: row.publicAnswers ?? {},
+      privateAnswers: row.privateAnswers ?? {},
+      consent: row.consent ?? null,
+      vitals: store.listVitals(row.id),
+      labs: store.listLabs(row.id),
+      notes: store.listNotes(row.id),
+      documents: store.listDocuments(row.id).map((document) => ({
+        id: document.id, filename: document.filename, mimeType: document.mimeType,
+        sizeBytes: document.sizeBytes, createdAt: document.createdAt,
+      })),
+      corrections: store.listCorrections({ pharmacyId: pharmacy.id, consultationId: row.id }),
+    }));
+    const first = rows.find((row) => row.privateAnswers?.fullName) ?? rows[0];
+    const exportData = {
+      format: 'pharmasoins-patient-export',
+      version: 1,
+      generatedAt: stamp(),
+      pharmacy: { id: pharmacy.id, name: pharmacy.name },
+      patient: {
+        patientId: key,
+        fullName: first.privateAnswers?.fullName ?? '',
+        dateOfBirth: first.privateAnswers?.dateOfBirth ?? '',
+        phone: first.privateAnswers?.phone ?? '',
+      },
+      caseCount: cases.length,
+      cases,
+      holds: store.listLegalHolds({ pharmacyId: pharmacy.id, patientId: key }),
+    };
+    const lines = [
+      `Dossier ${key} — ${pharmacy.name}`,
+      `Nom : ${exportData.patient.fullName || '(non fourni)'}`,
+      `Date de naissance : ${exportData.patient.dateOfBirth || '(non fournie)'}`,
+      `Téléphone : ${exportData.patient.phone || '(non fourni)'}`,
+      `Cas : ${cases.length}`,
+      '',
+    ];
+    for (const item of cases) {
+      lines.push(`- ${item.submittedAt ?? item.createdAt} · ${item.kind} · ${item.status}`);
+      for (const [field, value] of Object.entries(item.publicAnswers ?? {})) {
+        if (value === undefined || value === null || value === '') continue;
+        lines.push(`  ${field} : ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`);
+      }
+      if (item.vitals.length) lines.push(`  signes vitaux : ${item.vitals.length}`);
+      if (item.labs.length) lines.push(`  analyses : ${item.labs.length}`);
+      if (item.documents.length) lines.push(`  documents : ${item.documents.length}`);
+      for (const correction of item.corrections) lines.push(`  correction ${correction.at} : ${correction.note}`);
+    }
+    return { ok: true, patientId: key, json: exportData, text: `${lines.join('\n')}\n` };
+  }
+
+  // Lawful erasure: an explicit confirmation, blocked by any active legal hold, scrubbing this tenant's
+  // rows for the dossier. The audit trail is preserved and the offline encrypted backups are NOT
+  // rewritten — the response says both plainly.
+  function staffErasePatient({ pharmacyId, patientId, confirm } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const key = String(patientId ?? '');
+    if (!PATIENT_ID.test(key)) return fail('patient-not-found');
+    if (confirm !== true) return fail('erase-unconfirmed');
+    if (!store.listConsultationsForPatient(pharmacy.id, key).length) return fail('patient-not-found');
+    if (store.hasActiveLegalHold({ pharmacyId: pharmacy.id, patientId: key })) return fail('legal-hold-active');
+    const erased = store.erasePatientData({ pharmacyId: pharmacy.id, patientId: key, at: stamp() });
+    return {
+      ok: true,
+      erased,
+      warning: 'Les sauvegardes chiffrées déjà exportées ne sont pas réécrites; conservez la trace de cette demande.',
+    };
+  }
+
+  // Patients whose latest activity is older than the retention period. An active legal hold (on the
+  // dossier or on one of its cases) excludes the dossier from the schedule.
+  function retentionCandidates(pharmacyId) {
+    const policy = retentionPolicy(pharmacyId);
+    const cutoffMs = now().getTime() - policy.clinicalRetentionDays * 24 * 60 * 60 * 1000;
+    const cutoff = new Date(cutoffMs).toISOString();
+    const patients = store.listPatientsSummary(pharmacyId)
+      .filter((row) => row.latestAt && String(row.latestAt) < cutoff)
+      .filter((row) => !store.hasActiveLegalHold({ pharmacyId, patientId: row.patientId }))
+      .map((row) => ({ patientId: row.patientId, latestAt: row.latestAt, cases: row.cases.length }));
+    return { policy: { ...policy, cutoff }, patients };
+  }
+
+  function staffRetentionPreview({ pharmacyId } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const { policy, patients } = retentionCandidates(pharmacy.id);
+    return { ok: true, policy, patients, total: patients.length };
+  }
+
+  // Applies the schedule: erasure scrub per eligible dossier. Every erasure is its own audit decision,
+  // and a held dossier is never included.
+  function staffRetentionRun({ pharmacyId, confirm } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    if (confirm !== true) return fail('retention-unconfirmed');
+    const { policy, patients } = retentionCandidates(pharmacy.id);
+    const erased = [];
+    for (const patient of patients) {
+      const counts = store.erasePatientData({ pharmacyId: pharmacy.id, patientId: patient.patientId, at: stamp() });
+      erased.push({ patientId: patient.patientId, cases: counts.cases });
+    }
+    return {
+      ok: true,
+      policy,
+      erased,
+      total: erased.length,
+      note: 'Sauvegardes chiffrées hors ligne non réécrites; le journal d’accès est conservé.',
+    };
+  }
+
+
   // ---- Aperçu (complete copy / de-identified copy) ----
   function staffPreview({ pharmacyId, consultationId } = {}) {
     const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
@@ -3193,6 +3402,8 @@ export function createConsultationService({
     staffCreateCase, staffAddLab, staffRemoveLab, staffAttestReview, staffAssistedSubmit,
     staffAddVital, staffRemoveVital, staffAddDocument, staffGetDocument, staffRemoveDocument,
     staffUpdateClinicalMeta, staffPatientList, staffPatientDossier, staffAssociatePatient, staffSplitPatient, staffPreview, staffSetStatus,
+    staffListHolds, staffPlaceHold, staffReleaseHold, staffCorrection, staffExportPatient, staffErasePatient,
+    staffSetRetention, staffRetentionPreview, staffRetentionRun,
     staffAssign, staffContactAttempt,
     staffMonthCalendar,
     staffCreateFollowUp, staffUpdateFollowUp, staffCompleteFollowUp, staffCancelFollowUp,

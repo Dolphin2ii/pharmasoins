@@ -208,7 +208,7 @@ export function createConsultationApp({
     if (['csrf-refused', 'origin-refused', 'role-unverified'].includes(result.code)) return 403;
     if (['consultation-not-found', 'account-not-found', 'pharmacy-unavailable', 'slot-not-found',
       'follow-up-not-found', 'lab-not-found', 'vital-not-found', 'document-not-found',
-      'patient-not-found', 'invitation-invalid', 'invitation-expired',
+      'patient-not-found', 'invitation-invalid', 'invitation-expired', 'hold-not-found',
       'intake-not-found', 'intake-invalid'].includes(result.code)) return 404;
     if (['account-exists', 'reset-invalid', 'note-required', 'not-submittable', 'already-submitted',
       'turn-in-progress', 'submission-conflict', 'operation-conflict', 'operation-already-used',
@@ -216,7 +216,8 @@ export function createConsultationApp({
       'interview-complete', 'review-stale', 'review-evidence-missing', 'delete-not-allowed',
       'cancel-not-allowed', 'backup-unavailable', 'restore-unconfirmed', 'document-limit',
       'extension-limit', 'tracking-unavailable', 'analytics-low-count', 'document-storage-full',
-      'consent-required', 'last-pharmacist-required', 'mfa-replay'].includes(result.code)) return 409;
+      'consent-required', 'last-pharmacist-required', 'legal-hold-active', 'erase-unconfirmed',
+      'retention-unconfirmed', 'mfa-replay'].includes(result.code)) return 409;
     if (['document-too-large', 'body-too-large', 'backup-too-large'].includes(result.code)) return 413;
     if (['document-type-refused', 'document-content-refused'].includes(result.code)) return 415;
     if (result.code === 'backup-foreign' || result.code === 'role-unverified' || result.code === 'analytics-unauthorized') return 403;
@@ -809,6 +810,14 @@ export function createConsultationApp({
     'POST /api/staff/consultations/:id/assisted-submit': 'assisted-submit',
     'POST /api/staff/consultations/:id/patient': 'patient-associate',
     'POST /api/staff/consultations/:id/patient/split': 'patient-split',
+    'POST /api/staff/consultations/:id/hold': 'hold-place',
+    'POST /api/staff/holds/:holdId/release': 'hold-release',
+    'GET /api/staff/patients/:patientId/export': 'patient-export',
+    'POST /api/staff/consultations/:id/correction': 'correction-add',
+    'POST /api/staff/patients/:patientId/erase': 'patient-erase',
+    'POST /api/staff/retention/preview': 'retention-preview',
+    'POST /api/staff/retention/run': 'retention-run',
+    'POST /api/staff/retention/policy': 'retention-policy',
     'POST /api/staff/backup/export': 'backup-export',
     'POST /api/staff/backup/restore': 'backup-restore',
   };
@@ -1015,6 +1024,50 @@ export function createConsultationApp({
   router.post('/api/staff/consultations/:id/patient/split', staffWrite((session, req) => service.staffSplitPatient({
     pharmacyId: session.pid, consultationId: req.params.id,
   })));
+
+  // ---- legal holds, patient rights and retention (pharmacist-only) ----
+  // A hold freezes retention and erasure for the case (and its dossier); erasure is refused while one is
+  // active. Every action is recorded in the clinical access audit by the routes above.
+  router.post('/api/staff/consultations/:id/hold', staffWrite((session, req, body) => service.staffPlaceHold({
+    pharmacyId: session.pid, consultationId: req.params.id, staffUser: session.uid, reason: body.reason,
+  }), { pharmacist: true }));
+
+  router.post('/api/staff/holds/:holdId/release', staffWrite((session, req) => service.staffReleaseHold({
+    pharmacyId: session.pid, holdId: req.params.holdId, staffUser: session.uid,
+  }), { pharmacist: true }));
+
+  router.get('/api/staff/holds', staffRead((session, req) => service.staffListHolds({
+    pharmacyId: session.pid,
+    patientId: typeof req.query.patientId === 'string' ? req.query.patientId : null,
+    consultationId: typeof req.query.consultationId === 'string' ? req.query.consultationId : null,
+  }), 'hold-list'));
+
+  // Access/portability export: the dossier as structured JSON plus a readable text summary.
+  router.get('/api/staff/patients/:patientId/export', staffRead((session, req) => service.staffExportPatient({
+    pharmacyId: session.pid, patientId: req.params.patientId,
+  }), 'patient-export', { pharmacist: true }));
+
+  // A patient-requested correction is an annotation; the original submission is never overwritten.
+  router.post('/api/staff/consultations/:id/correction', staffWrite((session, req, body) => service.staffCorrection({
+    pharmacyId: session.pid, consultationId: req.params.id, staffUser: session.uid, note: body.note,
+  }), { pharmacist: true }));
+
+  // Lawful erasure requires an explicit confirm. A legal hold answers 409 without touching a row.
+  router.post('/api/staff/patients/:patientId/erase', staffWrite((session, req, body) => service.staffErasePatient({
+    pharmacyId: session.pid, patientId: req.params.patientId, confirm: body.confirm === true,
+  }), { pharmacist: true }));
+
+  router.post('/api/staff/retention/preview', staffWrite((session) => service.staffRetentionPreview({
+    pharmacyId: session.pid,
+  }), { pharmacist: true }));
+
+  router.post('/api/staff/retention/policy', staffWrite((session, _req, body) => service.staffSetRetention({
+    pharmacyId: session.pid, clinicalRetentionDays: body.clinicalRetentionDays,
+  }), { pharmacist: true }));
+
+  router.post('/api/staff/retention/run', staffWrite((session, _req, body) => service.staffRetentionRun({
+    pharmacyId: session.pid, confirm: body.confirm === true,
+  }), { pharmacist: true }));
 
   // The clinical role is never taken from the request: it comes from the protected staff mapping,
   // resolved through the same local authority every other route uses.

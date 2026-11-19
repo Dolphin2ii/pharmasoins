@@ -336,6 +336,11 @@ function applyLanguage() {  document.documentElement.lang = lang;
   text('settings-clinical-audit', x().auditTitle);
   text('settings-clinical-audit-note', x().auditNote);
   text('clinical-audit-refresh', x().auditRefresh);
+  text('settings-retention', x().retentionTitle);
+  text('retention-days-label', x().retentionDays);
+  text('retention-save', x().retentionSave);
+  text('retention-preview', x().retentionPreview);
+  text('retention-run', x().retentionRun);
   text('settings-mfa', x().mfaTitle);
   text('settings-mfa-note', x().mfaNote);
   text('mfa-setup', x().mfaSetup);
@@ -344,6 +349,16 @@ function applyLanguage() {  document.documentElement.lang = lang;
   text('mfa-secret-label', x().mfaSecret);
   text('mfa-backup-label', x().mfaBackup);
   text('mfa-code-label', x().mfaCode);
+  text('rights-title', x().rightsTitle);
+  text('rights-note', x().rightsNote);
+  text('hold-place', x().holdPlace);
+  text('hold-reason-label', x().holdReason);
+  text('holds-empty', x().holdNone);
+  text('patient-export', x().exportPatient);
+  text('correction-note-label', x().correctionLabel);
+  text('correction-save', x().correctionSave);
+  text('erase-confirm-label', x().eraseConfirm);
+  text('patient-erase', x().erase);
   text('login-mfa-label', x().mfaNote);
   text('login-mfa-code-label', x().mfaCode);
   text('login-mfa-submit', x().mfaEnable);
@@ -1748,11 +1763,13 @@ function renderAccounts() {
     show('staff-accounts-section', false);
     show('audit-section', false);
     show('clinical-audit-section', false);
+    show('retention-section', false);
     return;
   }
   show('staff-accounts-section', true);
   show('audit-section', true);
   show('clinical-audit-section', true);
+  show('retention-section', true);
   if (!accountRows.length) {
     const item = document.createElement('li');
     item.textContent = c().staff.accounts.none;
@@ -1978,6 +1995,118 @@ async function submitLoginMfa() {
   show('login-mfa-form', false);
   setState('login-mfa-message', '');
   await enterWorkspace(result);
+}
+
+function activeHolds(holds) {
+  return (holds ?? []).filter((hold) => !hold.releasedAt);
+}
+
+async function loadHolds() {
+  const patientId = current?.consultation?.patientId;
+  const list = byId('holds-list');
+  if (!patientId || !list) return;
+  list.replaceChildren();
+  const result = await api(`/api/staff/holds?patientId=${encodeURIComponent(patientId)}`);
+  const holds = activeHolds(result.holds);
+  show('holds-empty', holds.length === 0);
+  for (const hold of holds) {
+    const item = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = `${hold.placedAt} · ${hold.reason}`;
+    const release = document.createElement('button');
+    release.type = 'button';
+    release.className = 'secondary';
+    release.textContent = x().holdRelease;
+    release.addEventListener('click', () => { void releaseHold(hold.id); });
+    item.append(label, release);
+    list.append(item);
+  }
+}
+
+async function placeHold() {
+  if (!current) return;
+  const reason = byId('hold-reason').value.trim();
+  const result = await api(`/api/staff/consultations/${current.consultation.id}/hold`, {
+    method: 'POST', body: { reason },
+  });
+  if (!result.ok) return setState('rights-message', c().staff.accounts.refused, 'error');
+  byId('hold-reason').value = '';
+  setState('rights-message', x().holdActive, 'ok');
+  await loadHolds();
+}
+
+async function releaseHold(holdId) {
+  const result = await api(`/api/staff/holds/${encodeURIComponent(holdId)}/release`, { method: 'POST', body: {} });
+  if (!result.ok) return setState('rights-message', c().staff.accounts.refused, 'error');
+  setState('rights-message', '');
+  await loadHolds();
+}
+
+async function exportPatient() {
+  const patientId = current?.consultation?.patientId;
+  if (!patientId) return;
+  const result = await api(`/api/staff/patients/${encodeURIComponent(patientId)}/export`);
+  if (!result.ok) return setState('rights-message', c().staff.accounts.refused, 'error');
+  const blob = new Blob([JSON.stringify(result.json, null, 2)], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `dossier-${patientId}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 0);
+  setState('rights-message', x().exportDone, 'ok');
+}
+
+async function saveCorrection() {
+  if (!current) return;
+  const note = byId('correction-note').value.trim();
+  const result = await api(`/api/staff/consultations/${current.consultation.id}/correction`, {
+    method: 'POST', body: { note },
+  });
+  if (!result.ok) return setState('rights-message', c().staff.accounts.refused, 'error');
+  byId('correction-note').value = '';
+  setState('rights-message', c().staff.noteSaved ?? '', 'ok');
+}
+
+async function erasePatient() {
+  const patientId = current?.consultation?.patientId;
+  if (!patientId) return;
+  if (!byId('erase-confirm').checked) return setState('rights-message', x().eraseConfirm, 'error');
+  const result = await api(`/api/staff/patients/${encodeURIComponent(patientId)}/erase`, {
+    method: 'POST', body: { confirm: true },
+  });
+  if (!result.ok) {
+    const message = result.code === 'legal-hold-active' ? x().eraseBlocked : c().staff.accounts.refused;
+    return setState('rights-message', message, 'error');
+  }
+  byId('erase-confirm').checked = false;
+  setState('rights-message', x().eraseDone, 'ok');
+  await refreshCase();
+}
+
+async function loadRetention() {
+  if (!isPharmacist()) return;
+  const result = await api('/api/staff/retention/preview', { method: 'POST', body: {} });
+  if (!result.ok) return;
+  if (byId('retention-days')) byId('retention-days').value = String(result.policy?.clinicalRetentionDays ?? '');
+  text('retention-state', `${x().retentionEligible} ${result.total ?? 0}`);
+}
+
+async function saveRetention() {
+  const result = await api('/api/staff/retention/policy', {
+    method: 'POST', body: { clinicalRetentionDays: Number(byId('retention-days').value) },
+  });
+  if (!result.ok) return setState('retention-message', c().staff.accounts.refused, 'error');
+  setState('retention-message', x().retentionSaved, 'ok');
+  await loadRetention();
+}
+
+async function runRetention() {
+  const result = await api('/api/staff/retention/run', { method: 'POST', body: { confirm: true } });
+  if (!result.ok) return setState('retention-message', c().staff.accounts.refused, 'error');
+  setState('retention-message', `${x().retentionEligible} ${result.total ?? 0}`, 'ok');
+  await loadRetention();
 }
 
 async function changeOwnPassword() {
@@ -2335,6 +2464,7 @@ async function enterWorkspace(result) {
   renderSchedule();
   void loadAccounts();
   void loadClinicalAudit();
+  void loadRetention();
   renderMfaState();
 }
 
@@ -3195,6 +3325,9 @@ async function loadPatientContext(consultationId) {
   show('patient-link-split-note', splittable);
   const split = byId('patient-link-split');
   if (split) { split.textContent = d().dossier.split; split.disabled = false; }
+  // Patient-rights actions are pharmacist-only; the server refuses them for a technician as well.
+  show('rights-section', isPharmacist());
+  if (isPharmacist()) void loadHolds();
 }
 
 // The dossier association is an explicit staff decision. Matching identity fields are only shown as
@@ -3812,6 +3945,13 @@ async function boot() {
   byId('mfa-enable')?.addEventListener('click', () => { void enableMfa(); });
   byId('mfa-disable')?.addEventListener('click', () => { void disableMfa(); });
   byId('login-mfa-form')?.addEventListener('submit', (event) => { event.preventDefault(); void submitLoginMfa(); });
+  byId('hold-place')?.addEventListener('click', () => { void placeHold(); });
+  byId('patient-export')?.addEventListener('click', () => { void exportPatient(); });
+  byId('correction-save')?.addEventListener('click', () => { void saveCorrection(); });
+  byId('patient-erase')?.addEventListener('click', () => { void erasePatient(); });
+  byId('retention-save')?.addEventListener('click', () => { void saveRetention(); });
+  byId('retention-preview')?.addEventListener('click', () => { void loadRetention(); });
+  byId('retention-run')?.addEventListener('click', () => { void runRetention(); });
   byId('password-change')?.addEventListener('click', () => { void changeOwnPassword(); });
 
   const sessionInfo = await api('/api/staff/session');
