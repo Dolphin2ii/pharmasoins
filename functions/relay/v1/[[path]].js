@@ -1,45 +1,50 @@
-// Cloudflare Pages Function: the public pages are static, but the relay API is not. Every
-// /relay/v1/* call is proxied to the relay origin. The generated static modules under this same
-// prefix are excluded from function routing in dist/_routes.json.
-const DEFAULT_ORIGIN = 'https://relay.pharmasoins.ca';
-const PUBLIC_ORIGIN = 'https://pharmasoins.ca';
-// The relay authenticates connectors with the bearer and the browser poll with this header, and
-// refuses a cross-origin write whose Origin is not its configured public origin. Nothing else from
-// the client is forwarded.
-const FORWARDED = ['authorization', 'x-relay-poll', 'content-type'];
+// Cloudflare Pages Function: forward /relay/v1/* to the relay Worker through a service binding.
+// The public pages stay static on Pages; the API keeps the same origin, which preserves the browser
+// API and avoids a second public proxy hop. No IONOS origin and no arbitrary upstream fallback exist
+// in this target.
+//
+// A forbidden cross-origin write is refused here as well as in the Worker. The function never sets or
+// rewrites Origin: a proxy that stamped the canonical origin would launder a malicious caller into a
+// trusted write.
+const DEFAULT_PUBLIC_ORIGIN = 'https://pharmasoins.ca';
+const FORWARDED = [
+  'authorization', 'x-relay-poll', 'content-type', 'origin', 'cf-connecting-ip',
+  'upgrade', 'sec-websocket-key', 'sec-websocket-version', 'sec-websocket-protocol',
+];
 
 export const onRequest = async ({ request, env }) => {
-  const origin = String(env?.RELAY_ORIGIN || DEFAULT_ORIGIN).replace(/\/+$/, '');
-  const url = new URL(request.url);
+  const publicOrigin = String(env?.PUBLIC_ORIGIN || DEFAULT_PUBLIC_ORIGIN).replace(/\/+$/, '');
+  const origin = request.headers.get('origin');
+  const write = request.method !== 'GET' && request.method !== 'HEAD';
+  if (write && origin && origin !== publicOrigin) {
+    return Response.json({ ok: false, code: 'origin-refused' }, { status: 403 });
+  }
+  const relay = env?.RELAY;
+  if (!relay || typeof relay.fetch !== 'function') {
+    return Response.json({ ok: false, code: 'relay-binding-missing' }, {
+      status: 503, headers: { 'cache-control': 'no-store' },
+    });
+  }
   const headers = new Headers();
   for (const name of FORWARDED) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
-  headers.set('origin', PUBLIC_ORIGIN);
-  const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
   let upstream;
   try {
-    upstream = await fetch(`${origin}${url.pathname}${url.search}`, {
-      method: request.method,
-      headers,
-      body: hasBody ? await request.text() : undefined,
-      redirect: 'manual',
-    });
+    upstream = await relay.fetch(new Request(request, { headers }));
   } catch {
-    // The relay is offline (or its origin is wrong): answer plainly instead of a broken page.
-    return new Response(JSON.stringify({ ok: false, code: 'relay-unavailable' }), {
-      status: 502,
-      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+    return Response.json({ ok: false, code: 'relay-unavailable' }, {
+      status: 502, headers: { 'cache-control': 'no-store' },
     });
   }
-  return new Response(await upstream.text(), {
+  // Pass the upstream body through, including a WebSocket upgrade response when the platform supports
+  // it on the service binding. No upstream header is trusted for cacheability.
+  const responseHeaders = new Headers(upstream.headers);
+  responseHeaders.set('cache-control', 'no-store');
+  return new Response(upstream.body, {
     status: upstream.status,
-    headers: {
-      'content-type': upstream.headers.get('content-type') || 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
-      'x-content-type-options': 'nosniff',
-      'referrer-policy': 'no-referrer',
-    },
+    headers: responseHeaders,
+    webSocket: upstream.webSocket,
   });
 };

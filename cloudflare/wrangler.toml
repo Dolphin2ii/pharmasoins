@@ -1,0 +1,71 @@
+# PharmaSoins central relay — Cloudflare Worker + D1 + per-pharmacy Durable Objects.
+# This file prepares resources; it does not create or upgrade anything by itself.
+# Production and preview MUST use different D1 databases, Durable Object namespaces and secrets.
+name = "pharmasoins-relay"
+main = "worker/index.mjs"
+compatibility_date = "2026-08-06"
+workers_dev = false
+
+# Same-origin routing is preferred: Pages binds this Worker as a service named RELAY and forwards
+# /relay/v1/*. Do not add a public workers.dev route for production data.
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pharmasoins-relay"
+# Replace with the id printed by `wrangler d1 create pharmasoins-relay`.
+database_id = "REPLACE_WITH_PRODUCTION_D1_ID"
+migrations_dir = "migrations"
+
+[[durable_objects.bindings]]
+name = "PHARMACY"
+class_name = "PharmacyRelay"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PharmacyRelay"]
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+PUBLIC_ORIGIN = "https://pharmasoins.ca"
+REQUEST_TTL_MS = "120000"
+BODY_LIMIT_BYTES = "131072"
+INFLIGHT_PER_PHARMACY = "32"
+ACTIVATION_POLICY = "synthetic-only"
+DEMO_NOTICE = ""
+
+# Secret to set outside this file:
+#   wrangler secret put OPERATOR_TOKEN
+# Use a dedicated high-entropy value generated for this Worker. Never reuse the DKG node-operator
+# token, a TRACaBot credential, a marketing credential or a local relay credential.
+
+# ---- preview / synthetic resources (never share production D1, DO state or secrets) ----
+[env.preview]
+name = "pharmasoins-relay-preview"
+workers_dev = true
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "pharmasoins-relay-preview"
+database_id = "REPLACE_WITH_PREVIEW_D1_ID"
+migrations_dir = "migrations"
+
+[[env.preview.durable_objects.bindings]]
+name = "PHARMACY"
+class_name = "PharmacyRelay"
+
+[[env.preview.migrations]]
+tag = "v1"
+new_sqlite_classes = ["PharmacyRelay"]
+
+[env.preview.triggers]
+crons = ["*/5 * * * *"]
+
+[env.preview.vars]
+PUBLIC_ORIGIN = "https://preview.pharmasoins.ca"
+REQUEST_TTL_MS = "120000"
+BODY_LIMIT_BYTES = "131072"
+INFLIGHT_PER_PHARMACY = "32"
+ACTIVATION_POLICY = "synthetic-only"
+DEMO_NOTICE = "Environnement de démonstration synthétique — aucune donnée de patient réelle."

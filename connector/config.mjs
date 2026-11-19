@@ -200,6 +200,10 @@ function relayBlock(raw, { pharmacyId, databaseFile, dataDir, allowLocalOrigin }
   if (allowSyntheticUnverifiedIntake && !LOCAL_ORIGIN.test(origin)) {
     throw new Error('synthetic-intake-requires-loopback');
   }
+  // Transport is an explicit deployment choice. No default fallback: an operator who selects
+  // WebSocket gets the hibernating socket or a bounded error, never a silent switch to long polling.
+  const transport = raw.transport === undefined ? 'http' : String(raw.transport);
+  if (!['http', 'websocket'].includes(transport)) throw new Error('relay-transport-invalid');
   return {
     origin,
     identityFile,
@@ -210,6 +214,7 @@ function relayBlock(raw, { pharmacyId, databaseFile, dataDir, allowLocalOrigin }
     trackingTtlMs,
     receiptRetentionDays,
     allowSyntheticUnverifiedIntake,
+    transport,
     maxExtensionMs: Math.max(intakeTtlMs, 2 * 60 * 60 * 1000),
   };
 }
@@ -347,7 +352,7 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false, env = p
     // Honest capability states: the reference connector does not implement these transports.
     transports: {
       local: true,
-      relay: relay ? 'outbound-long-poll' : 'not-configured',
+      relay: relay ? (relay.transport === 'websocket' ? 'outbound-hibernating-websocket' : 'outbound-long-poll') : 'not-configured',
       sftp: backupSync?.mode === 'sftp' ? 'configured' : 'not-configured',
       ssh: backupSync?.mode === 'scp' ? 'configured' : 'not-configured',
       cloudApi: backupSync?.mode === 'rclone' ? 'configured' : 'not-configured',

@@ -1,0 +1,128 @@
+# PharmaSoins central relay — Cloudflare target
+
+Status: **repo preparation only.** No Cloudflare resource was created, no secret was set, no route was
+published and no production or preview deployment was run in this slice. The public site is still the
+static Pages build; the existing IONOS relay was not modified or stopped.
+
+## What this is
+
+- A Worker (`worker/index.mjs`) that serves `/relay/v1/*` with the existing browser API names and status
+  codes.
+- D1 for the public directory, registration/approval evidence, enrollment tokens (hash only), connector
+  credentials (hash only), published public keys, key approval/retirement, terms acceptances and a
+  routing index.
+- One SQLite-backed Durable Object per pharmacy (`PharmacyRelay`) for durable, expiring encrypted
+  envelopes and one-time response consumption.
+- A hibernating WebSocket transport for connectors (`GET /relay/v1/connector/socket`). The existing
+  HTTP inbox remains available for compatibility. The connector chooses `relay.transport: "http"` or
+  `"websocket"` explicitly; there is no silent fallback.
+- A bearer-only operator admin API and `relay/cloudflare-cli.mjs`. No public unauthenticated admin.
+
+## Authority split
+
+| State | Canonical place | Notes |
+|---|---|---|
+| Pharmacy identity, registration, approval | D1 | `relay_registrations`, `relay_pharmacies` |
+| Enrollment tokens, connector secrets | D1 | only SHA-256 hashes; the raw secret is returned once |
+| Published keys, approval and retirement | D1 | `relay_connector_keys`; conditional guarded writes |
+| Revocation/replacement | D1 | a revoked connector cannot publish, poll, answer or re-activate |
+| Encrypted envelope and response state | pharmacy Durable Object | `requests` table; D1 never stores ciphertext |
+| One-time response consumption | pharmacy Durable Object | one synchronous DO event, single conditional update |
+| Request → pharmacy routing | D1 `relay_request_index` | routing only, never authorization; the poll token hash is in the DO |
+
+The DO re-reads D1 on socket connect, before every delivery batch and on every response write. If D1 is
+unavailable or the binding is ambiguous, delivery fails closed. A D1/Durable Object key change cannot
+be silently overwritten by a stale socket identity because the response write re-reads the connector,
+its exact capability and the request's owning key.
+
+## First-time setup (owner action)
+
+1. Create separate production and preview resources:
+   ```sh
+   wrangler d1 create pharmasoins-relay
+   wrangler d1 create pharmasoins-relay-preview
+   ```
+   Put both ids in `wrangler.toml`. Never share a D1 id, Durable Object namespace or secret between
+   production and preview.
+2. Apply migrations non-destructively:
+   ```sh
+   wrangler d1 migrations apply pharmasoins-relay --remote
+   wrangler d1 migrations apply pharmasoins-relay-preview --remote --env preview
+   ```
+3. Generate a dedicated operator token (at least 32 random characters) and store it as a secret:
+   ```sh
+   wrangler secret put OPERATOR_TOKEN
+   ```
+   Do not reuse the DKG node-operator token, a TRACaBot/marketing credential or a local relay
+   credential. The token is not printed by the CLI.
+4. Deploy the Worker and bind it to Pages:
+   ```sh
+   wrangler deploy
+   ```
+   In the Pages project, add a service binding named `RELAY` pointing at `pharmasoins-relay`. The Pages
+   Function `functions/relay/v1/[[path]].js` forwards `/relay/v1/*` through that binding. No IONOS
+   origin default and no arbitrary upstream proxy remain.
+5. Optionally add a Worker route for the WebSocket path if the Pages service binding does not carry the
+   upgrade in the chosen plan. `GET /relay/v1/connector/socket` must reach the Worker directly; it uses
+   connector-side `Authorization` headers, never a URL credential.
+6. Keep `info@pharmasoins.ca` on Email Routing as a general inbox only. It is not a confidential health
+   channel and is not an outbound clinical mailbox.
+
+## Operator commands
+
+```sh
+export PHARMASOINS_OPERATOR_TOKEN='...'
+node relay/cloudflare-cli.mjs list --url https://pharmasoins.ca
+node relay/cloudflare-cli.mjs add-pharmacy --url ... --id pharmacie-x --name 'Pharmacie X' --phone 5145550101
+node relay/cloudflare-cli.mjs registration-list --url ...
+node relay/cloudflare-cli.mjs registration-review --url ... --reference reg_... --owner-name ... \
+  --owner-license ... --owner-source-url ... --owner-retrieved-at ... --owner-status verified-current \
+  --facility-id ... --official-name ... --official-address ... --official-city ... --official-phone ... \
+  --establishment-source-url ... --establishment-retrieved-at ... --reviewed-by ...
+node relay/cloudflare-cli.mjs registration-approve --url ... --reference ... --pharmacy ... \
+  --connector ... --key ... --callback-at ... --callback-by ... --callback-reference ... \
+  --representative ... --authority owner --connector-intent initial
+node relay/cloudflare-cli.mjs approve-key --url ... --connector ... --key ... --request ...
+node relay/cloudflare-cli.mjs verify --url ... --id pharmacie-x --request ...
+node relay/cloudflare-cli.mjs enroll --url ... --pharmacy pharmacie-x
+node relay/cloudflare-cli.mjs revoke-connector --url ... --connector ...
+node relay/cloudflare-cli.mjs readiness --url ...
+```
+
+The sequence is the same as the local relay: enroll → pending key → review → approve → approve-key →
+verify. An approval is consumed for exactly one connector+key. A replacement revokes the superseded
+connector atomically. `verify` activates only the reviewed identity and the consumed key.
+
+## Cost and limits (current official docs, checked 2026-11-18)
+
+- SQLite-backed Durable Objects are available on both Free and Paid plans. Free limits can fail
+  requests; the Paid baseline is **US$5/month plus usage**.
+  <https://developers.cloudflare.com/durable-objects/platform/pricing/>
+- Hibernating WebSockets avoid continuous duration billing while a socket is idle.
+- Jurisdiction options are documented as EU/US/FedRAMP. `enam` is best effort, **not** a Canada or
+  Québec residency guarantee. <https://developers.cloudflare.com/durable-objects/reference/data-location/>
+- No zero-downtime, unlimited capacity, sub-millisecond latency or fixed-$5 total claim is made.
+
+Model monthly cost from requests, duration, storage and D1 rows read/written for the actual traffic.
+No paid upgrade, purchase or chargeable resource is created by this repository.
+
+## Readiness and privacy
+
+`/relay/v1/health` always reports `authorization: "nonclinical-only"`, `clinicalEnabled: false`,
+`clinicalData: false`, `holdsPrivateKeys: false`, `realPatientData: false` and
+`readiness.realPatientReady: false` with named unresolved gates. A configuration flag is reported as
+`ignoredReadinessConfiguration`, never honoured. Real-patient collection is blocked until the owner
+supplies the legal/privacy/clinical/security evidence named in `docs/owner-actions-cloudflare.md`.
+
+The relay sees ciphertext and identifying routing/registration metadata. It does not see patient
+answers, pharmacy private keys, staff passwords or clinical sessions. Cloudflare is a trusted hosting
+provider for the public plane and the relay metadata; this design does **not** move clinical records or
+DKG to Cloudflare.
+
+## Verification
+
+`node --test test/cloudflare-relay.test.mjs` runs the Worker in Miniflare/workerd with real D1 and
+SQLite-backed Durable Objects. It covers registration/approval/key authority, cross-pharmacy and
+wrong-key refusal, wrong bearer, revocation, expiry-before-cleanup, duplicate/oversized/malformed
+requests, one-time response consumption, origin refusal, admin bearer auth and the hibernating
+WebSocket path. The local emulator is not live edge or load proof.

@@ -38,6 +38,16 @@
       </ul>
       <p>Vous pouvez demander l’information, l’accès et la rectification des renseignements vous concernant, et retirer votre demande. Ces renseignements sont fournis à titre général et ne constituent pas un avis juridique. L’identité légale de l’exploitant reste à finaliser. La case ci-dessous confirme votre autorité pour faire la demande; elle ne remplace pas cette notice.</p>
     </section>
+    <section class="note" aria-labelledby="register-terms-title">
+      <h2 id="register-terms-title">Conditions de participation (brouillon)</h2>
+      <p>Lisez les <a href="/conditions.html">conditions de participation</a>. Elles sont un brouillon
+        de travail non validé par un juriste québécois; elles ne créent pas encore un contrat opposable.
+        Version présentée : <code id="terms-version">2026-11-18-draft-1</code>.</p>
+      <p>Le service est complémentaire et non urgent. Aucun délai de transmission, de lecture, de réponse
+        ou de prise en charge n’est garanti. Un accusé technique ne prouve pas qu’un membre du personnel a
+        lu la demande. Les urgences relèvent du 911; les conseils non urgents peuvent passer par
+        Info-Santé 811 ou la pharmacie. La pharmacie doit conserver un moyen téléphonique indépendant.</p>
+    </section>
     <form id="register-form" novalidate>
       <div class="field">
         <label for="r-name">Nom de la pharmacie</label>
@@ -98,6 +108,18 @@
       </div>
       <label class="consent"><input type="checkbox" id="r-consent" name="consent" required>
         <span>Je confirme être autorisé à faire cette demande pour cette pharmacie, j’ai lu la notice de confidentialité et j’accepte l’examen manuel.</span>
+      </label>
+      <label class="consent"><input type="checkbox" id="r-terms" name="terms" required>
+        <span>J’ai lu et j’accepte la version brouillon des conditions de participation présentée
+          ci-dessus. Je comprends qu’elle n’est pas encore validée par un juriste.</span>
+      </label>
+      <label class="consent"><input type="checkbox" id="r-fallback" name="fallback" required>
+        <span>Je confirme que la pharmacie conserve un processus téléphonique ou un autre moyen
+          indépendant pour les patients, y compris lorsque le service est indisponible.</span>
+      </label>
+      <label class="consent"><input type="checkbox" id="r-authority" name="authority" required>
+        <span>Je déclare être autorisé par la pharmacie à accepter ces conditions et à fournir ces
+          renseignements.</span>
       </label>
       <p class="error" id="register-error" role="alert" hidden></p>
       <div class="actions"><button id="register-submit" type="submit" class="primary">Envoyer la demande</button></div>

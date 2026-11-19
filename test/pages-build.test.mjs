@@ -71,36 +71,51 @@ test('_routes.json keeps the CDN modules out of the API proxy function', () => {
   assert.equal(exists('relay/v1/central/definition.js'), true);
 });
 
-test('the relay proxy forwards only the documented headers and fails cleanly when offline', async () => {
+test('the relay proxy uses a service binding, preserves Origin and fails closed without one', async () => {
   const { onRequest } = await import(pathToFileURL(path.join(new URL('..', import.meta.url).pathname, 'functions/relay/v1/[[path]].js')).href);
-  const calls = [];
-  const realFetch = globalThis.fetch;
-  try {
-    globalThis.fetch = async (url, init) => {
-      calls.push({ url, init });
+  let captured = null;
+  const binding = {
+    fetch: async (request) => {
+      captured = request;
       return new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } });
-    };
-    const request = new Request('https://pharmasoins.ca/relay/v1/requests?x=1', {
-      method: 'POST',
-      headers: { authorization: 'Bearer connector.secret', 'x-relay-poll': 'poll', 'content-type': 'application/json', cookie: 'must-not-forward' },
-      body: '{"a":1}',
-    });
-    const response = await onRequest({ request, env: {}, params: { path: ['requests'] } });
-    assert.equal(response.status, 200);
-    assert.equal(calls[0].url, 'https://relay.pharmasoins.ca/relay/v1/requests?x=1');
-    assert.equal(calls[0].init.headers.get('authorization'), 'Bearer connector.secret');
-    assert.equal(calls[0].init.headers.get('x-relay-poll'), 'poll');
-    assert.equal(calls[0].init.headers.get('origin'), 'https://pharmasoins.ca');
-    assert.equal(calls[0].init.headers.get('cookie'), null);
-    assert.equal(calls[0].init.body, '{"a":1}');
+    },
+  };
+  const request = new Request('https://pharmasoins.ca/relay/v1/requests?x=1', {
+    method: 'POST',
+    headers: {
+      authorization: 'Bearer connector.secret', 'x-relay-poll': 'poll',
+      'content-type': 'application/json', cookie: 'must-not-forward',
+      origin: 'https://pharmasoins.ca', 'cf-connecting-ip': '203.0.113.9',
+    },
+    body: '{"a":1}',
+  });
+  const response = await onRequest({ request, env: { RELAY: binding }, params: { path: ['requests'] } });
+  assert.equal(response.status, 200);
+  assert.equal(captured.url, 'https://pharmasoins.ca/relay/v1/requests?x=1');
+  assert.equal(captured.headers.get('authorization'), 'Bearer connector.secret');
+  assert.equal(captured.headers.get('x-relay-poll'), 'poll');
+  assert.equal(captured.headers.get('origin'), 'https://pharmasoins.ca');
+  assert.equal(captured.headers.get('cf-connecting-ip'), '203.0.113.9');
+  assert.equal(captured.headers.get('cookie'), null);
 
-    globalThis.fetch = async () => { throw new Error('offline'); };
-    const offline = await onRequest({ request, env: { RELAY_ORIGIN: 'https://relay.example/' }, params: {} });
-    assert.equal(offline.status, 502);
-    assert.deepEqual(await offline.json(), { ok: false, code: 'relay-unavailable' });
-  } finally {
-    globalThis.fetch = realFetch;
-  }
+  // A forbidden write origin is refused before the binding; the function never stamps the canonical
+  // origin onto an untrusted caller.
+  const evil = new Request('https://pharmasoins.ca/relay/v1/requests', {
+    method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://evil.example' }, body: '{}',
+  });
+  const refused = await onRequest({ request: evil, env: { RELAY: binding }, params: {} });
+  assert.equal(refused.status, 403);
+  assert.equal((await refused.json()).code, 'origin-refused');
+
+  const missing = await onRequest({ request, env: {}, params: {} });
+  assert.equal(missing.status, 503);
+  assert.equal((await missing.json()).code, 'relay-binding-missing');
+
+  const offline = await onRequest({
+    request, env: { RELAY: { fetch: async () => { throw new Error('offline'); } } }, params: {},
+  });
+  assert.equal(offline.status, 502);
+  assert.equal((await offline.json()).code, 'relay-unavailable');
 });
 
 test('the CI workflow is least-privilege and runs the documented checks without secrets', () => {

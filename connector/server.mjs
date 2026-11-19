@@ -15,7 +15,7 @@ import { snapshotDatabase } from './snapshot.mjs';
 import { IntakeStore } from './intake-store.mjs';
 import { createIntakeService } from './intake-service.mjs';
 import { createOperationHandler } from './operations.mjs';
-import { createRelayTransport } from './relay-client.mjs';
+import { createRelayTransport, createRelaySocketTransport } from './relay-client.mjs';
 import { loadOrCreateIdentity } from './identity.mjs';
 import { loadRelayCredentials } from './enrollment.mjs';
 import { createInviteGateway } from './relay-invite.mjs';
@@ -240,7 +240,7 @@ export async function startConnector(config) {
     // Only the QR invite capabilities still cross the relay. Staff login, sessions, profile, reports
     // and backups are local-only.
     gateway = createInviteGateway({ service });
-    transport = createRelayTransport({
+    transport = (config.relay.transport === 'websocket' ? createRelaySocketTransport : createRelayTransport)({
       relayOrigin: config.relay.origin,
       credentials: runtime.credentials,
       identity: runtime.identity,

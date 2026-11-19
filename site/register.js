@@ -16,6 +16,19 @@ const geoStatus = document.getElementById('r-geo-status');
 
 let voiceChallengeId = null;
 let geo = null;
+// The Worker is authoritative for the current terms hash/version. The static value is only a
+// fallback for a relay without the terms endpoint; a stale version is refused by the server.
+let termsVersion = document.getElementById('terms-version')?.textContent?.trim() || '2026-11-18-draft-1';
+fetch('/relay/v1/terms', { cache: 'no-store', signal: AbortSignal.timeout(10_000) })
+  .then((response) => response.ok ? response.json() : null)
+  .then((answer) => {
+    if (answer?.terms?.version) {
+      termsVersion = answer.terms.version;
+      const node = document.getElementById('terms-version');
+      if (node) node.textContent = answer.terms.version;
+    }
+  })
+  .catch(() => { /* the server still decides; a stale version is refused */ });
 
 function fail(message) {
   error.textContent = message;
@@ -123,6 +136,13 @@ form?.addEventListener('submit', async (event) => {
     representative: data.get('representative'), representativeRole: data.get('representativeRole'),
     contact: data.get('contact'), note: data.get('note'),
     consent: data.get('consent') === 'on',
+    terms: {
+      accepted: data.get('terms') === 'on',
+      version: termsVersion,
+      representative: String(data.get('representative') ?? ''),
+      declaredAuthority: data.get('authority') === 'on',
+      fallbackAcknowledged: data.get('fallback') === 'on',
+    },
     ...(voiceChallengeId ? { voiceChallengeId, voiceCode: code } : {}),
     ...(geo ? { geo } : {}),
   };
@@ -140,6 +160,12 @@ form?.addEventListener('submit', async (event) => {
       const code = answer?.code ?? '';
       if (code === 'registration-duplicate') return fail('Une demande pour ce numéro est déjà en cours d’examen.');
       if (code === 'consent-required') return fail('La confirmation d’autorisation est requise.');
+      if (code === 'terms-acceptance-required') return fail('Vous devez accepter les conditions de participation pour envoyer la demande.');
+      if (code === 'terms-version-stale') return fail('Les conditions ont changé. Rechargez la page et relisez la version courante.');
+      if (code === 'terms-hash-mismatch') return fail('La version des conditions ne correspond pas. Rechargez la page avant de réessayer.');
+      if (code === 'terms-fallback-acknowledgement-required') return fail('La confirmation d’un moyen téléphonique indépendant est requise.');
+      if (code === 'terms-authority-required') return fail('La déclaration d’autorité est requise.');
+      if (code === 'terms-representative-mismatch') return fail('Le nom de la personne responsable doit correspondre à celui des conditions.');
       if (code === 'voice-code-invalid') return fail('Code d’appel invalide. Vérifiez les six chiffres.');
       if (code === 'voice-code-expired') return fail('Code d’appel expiré. Demandez un nouvel appel ou continuez sans vérification par appel.');
       if (code === 'voice-attempts-exceeded') return fail('Trop de tentatives pour ce code. Demandez un nouvel appel ou continuez sans vérification par appel.');

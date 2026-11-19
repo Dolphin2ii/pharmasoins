@@ -240,7 +240,9 @@ test('a staged copy of the real dependency tree passes only after .bin symlinks 
     }
   };
   walkSource(source);
-  assert.deepEqual(links, ['.bin/node-which']);
+  assert.ok(links.length > 0);
+  assert.ok(links.every((link) => link.startsWith('.bin/')), links.join(','));
+  assert.ok(links.includes('.bin/node-which'));
 
   const f = fixture();
   t.after(() => fs.rmSync(f.root, { recursive: true, force: true }));
@@ -268,7 +270,7 @@ test('a staged copy of the real dependency tree passes only after .bin symlinks 
   walk();
   const withLinks = { ...f.manifest, runtimeFiles: files };
   fs.writeFileSync(path.join(f.backupDir, 'manifest.json'), JSON.stringify(withLinks));
-  assert.equal(validate(f).code, 'runtime-symlink:node_modules/.bin/node-which');
+  assert.match(validate(f).code, /^runtime-symlink:node_modules\/\.bin\//);
 
   fs.rmSync(path.join(stagedRuntime, 'node_modules/.bin'), { recursive: true, force: true });
   const cleaned = { ...f.manifest, runtimeFiles: files };

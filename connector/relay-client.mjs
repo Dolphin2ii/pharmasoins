@@ -1,7 +1,13 @@
-// Outbound relay transport for one pharmacy connector. There is no inbound port: the connector
-// authenticates with its own revocable credential, long-polls for opaque envelopes, decrypts them
-// with its local private key and answers inside the same request session. Every failure is bounded
-// and typed; nothing clinical is written to a log.
+// Outbound relay transports for one pharmacy connector. There is no inbound port: the connector
+// authenticates with its own revocable credential, receives opaque envelopes, decrypts them with its
+// local private key and answers inside the same session. Every failure is bounded and typed; nothing
+// clinical is written to a log.
+//
+// Two transports share the exact same processing:
+//   - `http` keeps the existing bounded long-poll inbox for compatibility.
+//   - `websocket` uses a hibernating Cloudflare Durable Object socket. It is explicitly configured;
+//     there is no silent fallback to another transport, because a fallback could change custody and
+//     delivery expectations.
 import { MAX_PAYLOAD_BYTES, openRequest } from '../clinical/shared/envelope.mjs';
 import { bearerFor, publishConnectorKey } from './enrollment.mjs';
 
@@ -13,85 +19,30 @@ export const PUBLIC_OPERATIONS = Object.freeze([
 // through this transport: a relay operation can only be accountless intake/tracking or a QR invite.
 const RELAY_OPERATION = /^(intake|tracking|invite)\./;
 const RESPONSE_TIMEOUT_MS = 15_000;
+const SOCKET_ACK_TIMEOUT_MS = 15_000;
 
 const sleep = (ms, signal) => new Promise((resolve) => {
   const timer = setTimeout(resolve, ms);
   signal?.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
 });
 
-export function createRelayTransport({
-  relayOrigin, credentials, identity, handler, claims, profile = null, fetchImpl = fetch,
-  waitMs = 25_000, logger = null,
-} = {}) {
-  if (typeof relayOrigin !== 'string' || !relayOrigin) throw new Error('relay-origin-required');
-  if (!credentials || !identity?.current) throw new Error('relay-credentials-required');
-  if (typeof handler !== 'function') throw new Error('relay-handler-required');
-  if (!claims || typeof claims.claimRequestId !== 'function') throw new Error('relay-replay-store-required');
-  const abort = new AbortController();
-  // Sealed responses are kept until the relay confirms delivery, so a lost acknowledgement can be
-  // resent on redelivery instead of leaving the browser waiting for a response that was produced.
-  const pendingResponses = new Map();
-  const state = {
+function initialState() {
+  return {
     startedAt: null, lastPollAt: null, lastDeliveryAt: null, lastError: null,
     delivered: 0, refused: 0, replayed: 0, revoked: false, running: false,
+    transport: null, connected: false,
   };
+}
+
+/** Decrypt/execute/seal pipeline shared by both transports. `sendResponse` must resolve only after the
+ * relay has acknowledged the response; on a lost acknowledgement the sealed response stays in
+ * `pendingResponses` and is resent when the same request id is redelivered. */
+function createRelayProcessor({ credentials, identity, handler, claims, logger, state, sendResponse }) {
+  const pendingResponses = new Map();
 
   function note(kind, error) {
     state.lastError = error ? String(error.message ?? error).slice(0, 120) : null;
     if (logger) logger(kind, state.lastError);
-  }
-
-  async function post(path, body, authorization) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), RESPONSE_TIMEOUT_MS);
-    try {
-      const response = await fetchImpl(`${relayOrigin}${path}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', ...(authorization ? { authorization } : {}) },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
-      return response;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  async function publishKey() {
-    await publishConnectorKey({ relayOrigin, credentials, identity, fetchImpl });
-  }
-
-  // Directory contact fields only; activation and verification remain relay operator decisions.
-  // A staff profile edit passes the new object so the directory reflects it without a restart. An
-  // explicit `publish: false` is a real withdrawal, not a skipped upload.
-  async function publishProfile(next = null) {
-    const current = next ?? profile;
-    if (!current) return { skipped: true };
-    if (current.publish !== true) {
-      const withdrawn = await post('/relay/v1/connector/profile', { publish: false }, bearerFor(credentials));
-      if (withdrawn.status === 401) throw new Error('connector-revoked');
-      if (!withdrawn.ok) throw new Error(`relay-profile-refused:${withdrawn.status}`);
-      return { skipped: false, published: false };
-    }
-    const result = await post('/relay/v1/connector/profile', {
-      name: current.name, address: current.address, city: current.city,
-      postalCode: current.postalCode, phone: current.phone, timezone: current.timezone, publish: true,
-    }, bearerFor(credentials));
-    if (result.status === 401) throw new Error('connector-revoked');
-    if (!result.ok) throw new Error(`relay-profile-refused:${result.status}`);
-    return { skipped: false, published: true };
-  }
-
-  async function postResponse(requestId, header, envelope) {
-    const response = await post(`/relay/v1/connector/responses/${encodeURIComponent(requestId)}`, {
-      header, envelope,
-    }, bearerFor(credentials));
-    if (response.status === 401) {
-      state.revoked = true;
-      throw new Error('connector-revoked');
-    }
-    if (!response.ok) throw new Error(`relay-response-refused:${response.status}`);
-    pendingResponses.delete(requestId);
   }
 
   function pruneResponses() {
@@ -117,10 +68,9 @@ export function createRelayTransport({
     })) {
       const cached = pendingResponses.get(header.requestId);
       if (cached) {
-        // The operation already ran and a sealed response exists: resend it rather than doing the
-        // work twice or leaving the patient waiting.
         try {
-          await postResponse(header.requestId, cached.header, cached.envelope);
+          await sendResponse(header.requestId, cached.header, cached.envelope);
+          pendingResponses.delete(header.requestId);
           state.delivered += 1;
           state.lastDeliveryAt = new Date().toISOString();
         } catch (error) {
@@ -165,7 +115,8 @@ export function createRelayTransport({
     });
     pruneResponses();
     try {
-      await postResponse(header.requestId, reply.header, reply.envelope);
+      await sendResponse(header.requestId, reply.header, reply.envelope);
+      pendingResponses.delete(header.requestId);
     } catch (error) {
       if (state.revoked) throw error;
       state.refused += 1;
@@ -176,9 +127,79 @@ export function createRelayTransport({
     state.lastDeliveryAt = new Date().toISOString();
   }
 
+  async function publishKey({ relayOrigin, fetchImpl }) {
+    await publishConnectorKey({ relayOrigin, credentials, identity, fetchImpl });
+  }
+
+  return { handleOne, pendingResponses, note, publishKey, pruneResponses };
+}
+
+export function createRelayTransport({
+  relayOrigin, credentials, identity, handler, claims, profile = null, fetchImpl = fetch,
+  waitMs = 25_000, logger = null,
+} = {}) {
+  if (typeof relayOrigin !== 'string' || !relayOrigin) throw new Error('relay-origin-required');
+  if (!credentials || !identity?.current) throw new Error('relay-credentials-required');
+  if (typeof handler !== 'function') throw new Error('relay-handler-required');
+  if (!claims || typeof claims.claimRequestId !== 'function') throw new Error('relay-replay-store-required');
+  const abort = new AbortController();
+  const state = { ...initialState(), transport: 'http' };
+
+  async function post(path, body, authorization) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), RESPONSE_TIMEOUT_MS);
+    try {
+      const response = await fetchImpl(`${relayOrigin}${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...(authorization ? { authorization } : {}) },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      return response;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function publishProfile(next = null) {
+    const current = next ?? profile;
+    if (!current) return { skipped: true };
+    if (current.publish !== true) {
+      const withdrawn = await post('/relay/v1/connector/profile', { publish: false }, bearerFor(credentials));
+      if (withdrawn.status === 401) throw new Error('connector-revoked');
+      if (!withdrawn.ok) throw new Error(`relay-profile-refused:${withdrawn.status}`);
+      return { skipped: false, published: false };
+    }
+    const result = await post('/relay/v1/connector/profile', {
+      name: current.name, address: current.address, city: current.city,
+      postalCode: current.postalCode, phone: current.phone, timezone: current.timezone, publish: true,
+    }, bearerFor(credentials));
+    if (result.status === 401) throw new Error('connector-revoked');
+    if (!result.ok) throw new Error(`relay-profile-refused:${result.status}`);
+    return { skipped: false, published: true };
+  }
+
+  async function sendResponse(requestId, header, envelope) {
+    const response = await post(`/relay/v1/connector/responses/${encodeURIComponent(requestId)}`, {
+      header, envelope,
+    }, bearerFor(credentials));
+    if (response.status === 401) {
+      state.revoked = true;
+      throw new Error('connector-revoked');
+    }
+    if (!response.ok) throw new Error(`relay-response-refused:${response.status}`);
+  }
+
+  const processor = createRelayProcessor({
+    credentials, identity, handler, claims, logger, state, sendResponse,
+  });
+
+  async function publishKey() {
+    return processor.publishKey({ relayOrigin, fetchImpl });
+  }
+
   async function runOnce({ wait = waitMs } = {}) {
     const bounded = Math.max(0, Math.min(wait, waitMs));
-    // A hung socket must not stall the loop: the request itself is bounded, not only the server wait.
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), bounded + 15_000);
     const signal = typeof AbortSignal.any === 'function'
@@ -199,16 +220,14 @@ export function createRelayTransport({
     if (!response.ok) throw new Error(`relay-inbox-status:${response.status}`);
     const body = await response.json();
     if (!body || body.ok !== true || !Array.isArray(body.requests)) throw new Error('relay-inbox-invalid');
-    // The poll itself succeeded, so a transient startup/poll error is no longer the current state.
-    // Per-request failures below set it again.
     state.lastError = null;
     for (const request of body.requests.slice(0, 16)) {
       if (abort.signal.aborted) break;
       try {
-        await handleOne(request);
+        await processor.handleOne(request);
       } catch (error) {
         state.refused += 1;
-        note('relay-request-failed', error);
+        processor.note('relay-request-failed', error);
       }
     }
     return body.requests.length;
@@ -224,15 +243,13 @@ export function createRelayTransport({
     try {
       await publishKey();
     } catch (error) {
-      note('relay-key-publish-failed', error);
+      processor.note('relay-key-publish-failed', error);
       noteRevoked(error);
     }
     try {
-      // A refused profile is not fatal: the directory keeps the independently reviewed identity and the
-      // operator must run a fresh registration review before those fields can change.
       await publishProfile();
     } catch (error) {
-      note('relay-profile-publish-refused', error);
+      processor.note('relay-profile-publish-refused', error);
       noteRevoked(error);
     }
     let backoff = 1_000;
@@ -242,7 +259,7 @@ export function createRelayTransport({
         backoff = 1_000;
       } catch (error) {
         if (state.revoked) break;
-        note('relay-poll-failed', error);
+        processor.note('relay-poll-failed', error);
         await sleep(backoff, abort.signal);
         backoff = Math.min(backoff * 2, 30_000);
       }
@@ -251,11 +268,182 @@ export function createRelayTransport({
   }
 
   return {
+    start, runOnce, publishKey, publishProfile,
+    stop: () => abort.abort(),
+    status: () => ({ ...state }),
+  };
+}
+
+/** Explicit hibernating-WebSocket transport. The bearer is sent as a handshake header (Node's
+ * WebSocket supports `headers`), never in the URL. Reconnect is bounded; the DO replays durable
+ * non-expired envelopes. No automatic fallback to HTTP: a deployment chooses one transport. */
+export function createRelaySocketTransport({
+  relayOrigin, credentials, identity, handler, claims, profile = null, fetchImpl = fetch,
+  logger = null, WebSocketImpl = globalThis.WebSocket,
+} = {}) {
+  if (typeof relayOrigin !== 'string' || !relayOrigin) throw new Error('relay-origin-required');
+  if (!credentials || !identity?.current) throw new Error('relay-credentials-required');
+  if (typeof handler !== 'function') throw new Error('relay-handler-required');
+  if (!claims || typeof claims.claimRequestId !== 'function') throw new Error('relay-replay-store-required');
+  if (typeof WebSocketImpl !== 'function') throw new Error('websocket-unavailable');
+  const origin = new URL(relayOrigin);
+  const socketUrl = `${origin.protocol === 'https:' ? 'wss:' : 'ws:'}//${origin.host}/relay/v1/connector/socket`;
+  const abort = new AbortController();
+  const state = { ...initialState(), transport: 'websocket' };
+  const pendingSends = new Map();
+  let socket = null;
+  let reconnectTimer = null;
+  let reconnectDelay = 1_000;
+
+  async function post(path, body) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), RESPONSE_TIMEOUT_MS);
+    try {
+      return await fetchImpl(`${relayOrigin}${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: bearerFor(credentials) },
+        body: JSON.stringify(body), signal: controller.signal,
+      });
+    } finally { clearTimeout(timer); }
+  }
+
+  async function publishKey() {
+    return processor.publishKey({ relayOrigin, fetchImpl });
+  }
+
+  async function publishProfile(next = null) {
+    const current = next ?? profile;
+    if (!current) return { skipped: true };
+    const body = current.publish === true
+      ? {
+        name: current.name, address: current.address, city: current.city,
+        postalCode: current.postalCode, phone: current.phone, timezone: current.timezone, publish: true,
+      }
+      : { publish: false };
+    const response = await post('/relay/v1/connector/profile', body);
+    if (response.status === 401) { state.revoked = true; throw new Error('connector-revoked'); }
+    if (!response.ok) throw new Error(`relay-profile-refused:${response.status}`);
+    return { skipped: false, published: body.publish === true };
+  }
+
+  function sendResponse(requestId, header, envelope) {
+    return new Promise((resolve, reject) => {
+      if (!socket || socket.readyState !== 1) { reject(new Error('websocket-not-open')); return; }
+      const timer = setTimeout(() => {
+        pendingSends.delete(requestId);
+        reject(new Error('relay-response-ack-timeout'));
+      }, SOCKET_ACK_TIMEOUT_MS);
+      pendingSends.set(requestId, { resolve, reject, timer });
+      try {
+        socket.send(JSON.stringify({ type: 'response', requestId, header, envelope }));
+      } catch (error) {
+        clearTimeout(timer);
+        pendingSends.delete(requestId);
+        reject(error);
+      }
+    });
+  }
+
+  const processor = createRelayProcessor({
+    credentials, identity, handler, claims, logger, state, sendResponse,
+  });
+
+  function failPendingSends(error) {
+    for (const [id, entry] of pendingSends) {
+      clearTimeout(entry.timer);
+      pendingSends.delete(id);
+      entry.reject(error);
+    }
+  }
+
+  function scheduleReconnect() {
+    if (abort.signal.aborted || state.revoked || reconnectTimer) return;
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      connect();
+    }, reconnectDelay);
+    reconnectDelay = Math.min(reconnectDelay * 2, 30_000);
+  }
+
+  function connect() {
+    if (abort.signal.aborted || state.revoked) return;
+    let ws;
+    try {
+      ws = new WebSocketImpl(socketUrl, [], { headers: { authorization: bearerFor(credentials) } });
+    } catch (error) {
+      processor.note('relay-socket-failed', error);
+      scheduleReconnect();
+      return;
+    }
+    socket = ws;
+    ws.addEventListener('open', () => {
+      state.connected = true;
+      state.lastPollAt = new Date().toISOString();
+      state.lastError = null;
+      reconnectDelay = 1_000;
+    });
+    ws.addEventListener('message', async (event) => {
+      let frame;
+      try { frame = JSON.parse(String(event.data)); } catch { return; }
+      if (frame?.type === 'request') {
+        try { await processor.handleOne(frame.request); } catch (error) {
+          state.refused += 1;
+          processor.note('relay-request-failed', error);
+        }
+        return;
+      }
+      if (frame?.type === 'response-accepted' || frame?.type === 'response-refused') {
+        const entry = pendingSends.get(frame.requestId);
+        if (!entry) return;
+        clearTimeout(entry.timer);
+        pendingSends.delete(frame.requestId);
+        if (frame.type === 'response-accepted') entry.resolve();
+        else entry.reject(new Error(`relay-response-refused:${frame.code ?? 'unknown'}`));
+      }
+    });
+    ws.addEventListener('close', (event) => {
+      state.connected = false;
+      if (socket === ws) socket = null;
+      failPendingSends(new Error('websocket-closed'));
+      // 1008 is the DO's revocation signal. No reconnect loop after an explicit revocation.
+      if (event?.code === 1008) { state.revoked = true; state.running = false; }
+      if (!state.revoked && !abort.signal.aborted) scheduleReconnect();
+    });
+    ws.addEventListener('error', () => {
+      // The close event owns reconnect. Do not log the URL or credential.
+      state.connected = false;
+    });
+  }
+
+  async function start() {
+    if (state.running) return;
+    state.running = true;
+    state.startedAt = new Date().toISOString();
+    const noteRevoked = (error) => {
+      if (String(error?.message || '') === 'connector-revoked') state.revoked = true;
+    };
+    try { await publishKey(); } catch (error) {
+      processor.note('relay-key-publish-failed', error); noteRevoked(error);
+    }
+    try { await publishProfile(); } catch (error) {
+      processor.note('relay-profile-publish-refused', error); noteRevoked(error);
+    }
+    if (!state.revoked) connect();
+  }
+
+  return {
     start,
-    runOnce,
     publishKey,
     publishProfile,
-    stop: () => abort.abort(),
+    runOnce: async () => { throw new Error('websocket-transport-uses-push'); },
+    stop: () => {
+      abort.abort();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+      failPendingSends(new Error('websocket-stopped'));
+      try { socket?.close(1000, 'stopped'); } catch { /* already closed */ }
+      state.running = false;
+    },
     status: () => ({ ...state }),
   };
 }

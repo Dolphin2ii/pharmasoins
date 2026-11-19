@@ -1,0 +1,656 @@
+// PharmaSoins central relay on Cloudflare Workers. Public static pages remain on Pages; this Worker
+// owns the API, D1 authority and per-pharmacy Durable Objects. It holds no clinical database, no
+// pharmacy private key and no plaintext envelope: requests and responses are opaque ciphertext.
+//
+// Browser API names and status codes are preserved. The connector keeps an explicit transport choice:
+// the existing HTTP inbox remains for compatibility, and `GET /relay/v1/connector/socket` is the
+// hibernating WebSocket path. A socket is authenticated with connector-side headers, never a URL
+// capability, and its authority is re-read from D1 on connect, before delivery and on every response.
+import { canonicalJson, keyIdFor, publicJwk } from '../../clinical/shared/envelope.mjs';
+import { normalizePhone } from '../../clinical/shared/phone.mjs';
+import { validateRegistration, validateReviewEvidence, validateApproval, compareClaimToEvidence } from '../../relay/registration-core.mjs';
+import { validateStaffOrigin } from '../../relay/registration-core.mjs';
+import {
+  listPharmacies, findPharmaciesByPhone, getPharmacy, authenticateConnector, verifyOperator,
+  upsertPharmacy, operatorUpdateIdentity, updatePublicProfile, setPublished, setStaffOrigin,
+  createEnrollment, consumeEnrollment, enrollConnector, publishKey, revokeConnector, approveKey,
+  activationBinding, activateVerified, deactivatePharmacy, getRegistration, listRegistrations,
+  findPendingRegistrationByPhone, createRegistration, reviewRegistration, approveRegistration,
+  denyRegistration, listEvents, listTermsAcceptances, addEvent, getPendingKey, listConnectors,
+} from './authority.mjs';
+import { readiness } from './readiness.mjs';
+import { currentTerms, validateAcceptance, termsVersion } from './terms.mjs';
+import {
+  ID, KEY_ID, PHARMACY, SECURITY_HEADERS, bearerToken, boundedInt, clientKey, isObject, isWrite,
+  json, limited, originAllowed, readJson, sha256,
+} from './util.mjs';
+
+export { PharmacyRelay } from './pharmacy.mjs';
+
+const PUBLIC_OPERATIONS = new Set([
+  'intake.verifyKey', 'intake.create', 'intake.load', 'intake.save', 'intake.submit', 'intake.slots',
+  'tracking.status', 'invite.redeem', 'invite.case', 'invite.save', 'invite.submit',
+]);
+const OPERATION = /^(intake|tracking|invite)\.[a-z][a-zA-Z0-9-]{2,20}$/;
+
+function publicOrigin(env) {
+  return String(env.PUBLIC_ORIGIN || 'https://pharmasoins.ca').replace(/\/+$/, '');
+}
+
+function stubFor(env, pharmacyId) {
+  return env.PHARMACY.get(env.PHARMACY.idFromName(String(pharmacyId)));
+}
+
+async function doJson(stub, path, body) {
+  const response = await stub.fetch(`https://do${path}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  return { status: response.status, body: await response.json().catch(() => null) };
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function requestTtl(env) {
+  const value = Number(env.REQUEST_TTL_MS ?? 120_000);
+  return Number.isInteger(value) && value >= 5_000 && value <= 15 * 60_000 ? value : 120_000;
+}
+
+function bodyLimit(env) {
+  const value = Number(env.BODY_LIMIT_BYTES ?? 131_072);
+  return Number.isInteger(value) && value >= 4_096 && value <= 512 * 1024 ? value : 131_072;
+}
+
+function checkPublicRequest({ header, envelope, pharmacy, limits, now }) {
+  if (!isObject(header) || !isObject(envelope)) throw new Error('request-invalid');
+  if (header.v !== 1) throw new Error('request-invalid');
+  if (!PHARMACY.test(String(header.pharmacyId ?? '')) || header.pharmacyId !== pharmacy.id) throw new Error('request-invalid');
+  if (typeof header.keyId !== 'string' || !KEY_ID.test(header.keyId)) throw new Error('request-invalid');
+  if (!pharmacy.key || pharmacy.key.keyId !== header.keyId) throw new Error('request-key-unknown');
+  if (typeof header.operation !== 'string' || !OPERATION.test(header.operation)
+    || !PUBLIC_OPERATIONS.has(header.operation)) throw new Error('request-operation-refused');
+  if (typeof header.requestId !== 'string' || !ID.test(header.requestId)) throw new Error('request-invalid');
+  if (typeof envelope.iv !== 'string' || typeof envelope.ct !== 'string') throw new Error('request-invalid');
+  const issuedAt = Date.parse(header.issuedAt);
+  const expiresAt = Date.parse(header.expiresAt);
+  if (!Number.isFinite(issuedAt) || !Number.isFinite(expiresAt) || expiresAt <= issuedAt) throw new Error('request-invalid');
+  if (issuedAt > now + 60_000) throw new Error('request-invalid');
+  if (expiresAt < now) throw new Error('request-expired');
+  if (expiresAt - now > limits.requestTtlMs + 60_000) throw new Error('request-invalid');
+  if (new TextEncoder().encode(canonicalJson({ header, envelope })).byteLength > limits.bodyBytes) throw new Error('request-too-large');
+}
+
+async function checkKeyPair(keyId, jwk) {
+  if (typeof keyId !== 'string' || !KEY_ID.test(keyId) || !isObject(jwk)) throw new Error('key-invalid');
+  const normalized = publicJwk(jwk);
+  if (await keyIdFor(normalized) !== keyId) throw new Error('key-invalid');
+  return { keyId, jwk: normalized };
+}
+
+async function admin(request, env) {
+  if (typeof env.OPERATOR_TOKEN !== 'string' || env.OPERATOR_TOKEN.length < 32) {
+    return json(503, { ok: false, code: 'operator-not-configured' });
+  }
+  if (!(await verifyOperator(env, request))) return json(401, { ok: false, code: 'operator-unauthenticated' });
+  return null;
+}
+
+function requireMethod(request, allowed) {
+  if (allowed.includes(request.method)) return null;
+  return json(405, { ok: false, code: 'method-not-allowed' }, { allow: allowed.join(', ') });
+}
+
+async function route(request, env) {
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+  const method = requireMethod(request, ['GET', 'HEAD', 'POST', 'OPTIONS']);
+  if (method && request.method !== 'OPTIONS') return method;
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...SECURITY_HEADERS, allow: 'GET,HEAD,POST' } });
+
+  // ---- public status ----
+  if (path === '/relay/v1/health' && request.method === 'GET') {
+    return json(200, {
+      ok: true, service: 'pharmasoins-relay-cloudflare', version: 1,
+      environment: 'demonstration', authorization: 'nonclinical-only', clinicalEnabled: false,
+      clinicalData: false, holdsPrivateKeys: false, realPatientData: false,
+      readiness: readiness(env),
+    });
+  }
+  if (path === '/relay/v1/client-config' && request.method === 'GET') {
+    return json(200, {
+      ok: true, intake: 'verified-required', synthetic: false,
+      demoNotice: typeof env.DEMO_NOTICE === 'string' && env.DEMO_NOTICE.trim() ? env.DEMO_NOTICE.trim().slice(0, 240) : null,
+      termsVersion: termsVersion(),
+      readiness: readiness(env),
+    });
+  }
+  if (path === '/relay/v1/terms' && request.method === 'GET') {
+    return json(200, { ok: true, terms: await currentTerms() });
+  }
+
+  // ---- directory ----
+  if (path === '/relay/v1/directory' && request.method === 'GET') {
+    if (await limited(env, request, 'directory', 120)) return json(429, { ok: false, code: 'rate-limited' });
+    const query = String(url.searchParams.get('q') ?? '').trim().toLowerCase();
+    const phoneParam = String(url.searchParams.get('phone') ?? '').trim();
+    const phoneQuery = normalizePhone(phoneParam || query);
+    if (phoneParam && !phoneQuery) return json(400, { ok: false, code: 'phone-invalid' });
+    const limit = boundedInt(url.searchParams.get('limit'), 50, 1, 100);
+    const offset = boundedInt(url.searchParams.get('offset'), 0, 0, 100_000);
+    const all = phoneParam ? await findPharmaciesByPhone(env.DB, phoneQuery) : await listPharmacies(env.DB);
+    const matches = all
+      .filter((pharmacy) => pharmacy.active && pharmacy.verifiedAt && pharmacy.key && pharmacy.published)
+      .filter((pharmacy) => {
+        if (!query) return true;
+        if (phoneQuery && pharmacy.phone === phoneQuery) return true;
+        return [pharmacy.name, pharmacy.address, pharmacy.city, pharmacy.phone].join(' ').toLowerCase().includes(query);
+      });
+    const total = matches.length;
+    const pharmacies = matches.slice(offset, offset + limit).map((pharmacy) => ({
+      id: pharmacy.id, name: pharmacy.name, address: pharmacy.address, city: pharmacy.city,
+      postalCode: pharmacy.postalCode, phone: pharmacy.phone, timezone: pharmacy.timezone,
+      key: pharmacy.key, staffOrigin: pharmacy.staffOrigin || null,
+    }));
+    return json(200, { ok: true, pharmacies, total, hasMore: offset + pharmacies.length < total });
+  }
+  const directoryId = /^\/relay\/v1\/directory\/([a-z0-9][a-z0-9-]{0,62})$/.exec(path);
+  if (directoryId && request.method === 'GET') {
+    if (await limited(env, request, 'directory', 120)) return json(429, { ok: false, code: 'rate-limited' });
+    const pharmacy = await getPharmacy(env.DB, directoryId[1]);
+    if (!pharmacy || !pharmacy.active || !pharmacy.verifiedAt || !pharmacy.key) {
+      return json(404, { ok: false, code: 'pharmacy-unavailable' });
+    }
+    return json(200, {
+      ok: true,
+      pharmacy: {
+        id: pharmacy.id, name: pharmacy.name, address: pharmacy.address, city: pharmacy.city,
+        postalCode: pharmacy.postalCode, phone: pharmacy.phone, timezone: pharmacy.timezone,
+        key: pharmacy.key, staffOrigin: pharmacy.staffOrigin || null,
+      },
+    });
+  }
+
+  // ---- registration ----
+  if (path === '/relay/v1/registration-voice' && request.method === 'POST') {
+    return json(503, { ok: false, code: 'voice-provider-unconfigured' });
+  }
+  if (path === '/relay/v1/registration-requests' && request.method === 'POST') {
+    if (await limited(env, request, 'registration', 5)) return json(429, { ok: false, code: 'rate-limited' });
+    if (!originAllowed(request, publicOrigin(env))) return json(403, { ok: false, code: 'origin-refused' });
+    let body;
+    try { body = await readJson(request, 8 * 1024); } catch (error) {
+      return json(error.message === 'body-too-large' ? 413 : 400, { ok: false, code: error.message });
+    }
+    let claim;
+    try { claim = validateRegistration(body ?? {}); } catch (error) {
+      return json(400, { ok: false, code: error?.message || 'registration-invalid' });
+    }
+    if (!claim.consent) return json(400, { ok: false, code: 'consent-required' });
+    let terms;
+    try { terms = await validateAcceptance(body?.terms); } catch (error) {
+      return json(error.message === 'terms-version-stale' ? 409 : 400, { ok: false, code: error?.message || 'terms-acceptance-required' });
+    }
+    if (termRepresentative(terms.representative) !== termRepresentative(claim.representative)) {
+      return json(400, { ok: false, code: 'terms-representative-mismatch' });
+    }
+    if (await findPendingRegistrationByPhone(env.DB, claim.phone)) {
+      return json(409, { ok: false, code: 'registration-duplicate' });
+    }
+    const reference = `reg_${crypto.randomUUID().replace(/-/g, '')}`;
+    try {
+      const registration = await createRegistration(env.DB, { reference, claim, terms, at: new Date().toISOString() });
+      return json(201, {
+        ok: true, reference, status: 'pending', phoneControl: 'unverified', termsVersion: terms.termsVersion,
+        termsStatus: terms.termsStatus, note: 'manual-review-required',
+      });
+    } catch (error) {
+      if (String(error?.message) === 'registration-duplicate') return json(409, { ok: false, code: 'registration-duplicate' });
+      return json(503, { ok: false, code: 'registration-unavailable' });
+    }
+  }
+
+  // ---- connector enrollment ----
+  if (path === '/relay/v1/enroll' && request.method === 'POST') {
+    if (await limited(env, request, 'enroll', 20)) return json(429, { ok: false, code: 'rate-limited' });
+    if (!originAllowed(request, publicOrigin(env))) return json(403, { ok: false, code: 'origin-refused' });
+    let body;
+    try { body = await readJson(request, 8 * 1024); } catch (error) {
+      return json(error.message === 'body-too-large' ? 413 : 400, { ok: false, code: error.message });
+    }
+    if (typeof body?.token !== 'string' || !/^[A-Za-z0-9_-]{32,128}$/.test(body.token)) {
+      return json(400, { ok: false, code: 'enrollment-invalid' });
+    }
+    let key;
+    try { key = await checkKeyPair(body.keyId, body.publicJwk); } catch { return json(400, { ok: false, code: 'key-invalid' }); }
+    const enrollment = await consumeEnrollment(env.DB, await sha256(body.token)).catch(() => null);
+    if (!enrollment) return json(404, { ok: false, code: 'enrollment-invalid' });
+    const pharmacy = await getPharmacy(env.DB, enrollment.pharmacy_id);
+    if (!pharmacy) return json(404, { ok: false, code: 'enrollment-invalid' });
+    const connectorId = crypto.randomUUID();
+    const secret = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
+    try {
+      await enrollConnector(env.DB, {
+        connectorId, pharmacyId: pharmacy.id, secretHash: await sha256(secret), keyId: key.keyId, jwk: key.jwk,
+      });
+    } catch {
+      return json(503, { ok: false, code: 'enrollment-unavailable' });
+    }
+    return json(201, { ok: true, connectorId, secret, pharmacyId: pharmacy.id });
+  }
+
+  // ---- connector profile/key ----
+  if (path === '/relay/v1/connector/profile' && request.method === 'POST') {
+    if (await limited(env, request, 'connector', 120)) return json(429, { ok: false, code: 'rate-limited' });
+    const connector = await authenticateConnector(env, request);
+    if (!connector) return json(401, { ok: false, code: 'connector-unauthenticated' });
+    if (!originAllowed(request, publicOrigin(env))) return json(403, { ok: false, code: 'origin-refused' });
+    let body;
+    try { body = await readJson(request, 8 * 1024); } catch (error) {
+      return json(error.message === 'body-too-large' ? 413 : 400, { ok: false, code: error.message });
+    }
+    if (body?.publish === false) {
+      const withdrawn = await setPublished(env.DB, { pharmacyId: connector.pharmacyId, published: false });
+      if (!withdrawn.ok) return json(404, withdrawn);
+      await addEvent(env.DB, { kind: 'connector-profile-withdrawn', pharmacyId: connector.pharmacyId, meta: { connectorId: connector.id } });
+      return json(200, { ok: true, published: false });
+    }
+    const name = typeof body?.name === 'string' ? body.name.trim().slice(0, 200) : '';
+    const phone = normalizePhone(String(body?.phone ?? ''));
+    if (!name || !phone) return json(400, { ok: false, code: 'profile-invalid' });
+    const timezone = typeof body?.timezone === 'string' && body.timezone.trim() ? body.timezone.trim().slice(0, 60) : 'America/Toronto';
+    try { new Intl.DateTimeFormat('en-CA', { timeZone: timezone }); } catch { return json(400, { ok: false, code: 'profile-invalid' }); }
+    const updated = await updatePublicProfile(env.DB, {
+      pharmacyId: connector.pharmacyId, name,
+      address: typeof body.address === 'string' ? body.address.trim().slice(0, 200) : '',
+      city: typeof body.city === 'string' ? body.city.trim().slice(0, 120) : '',
+      postalCode: typeof body.postalCode === 'string' ? body.postalCode.trim().slice(0, 12) : '',
+      phone, timezone,
+    });
+    if (!updated.ok) return json(updated.code === 'profile-identity-review-required' ? 409 : 404, updated);
+    await setPublished(env.DB, { pharmacyId: connector.pharmacyId, published: true });
+    await addEvent(env.DB, { kind: 'connector-profile-published', pharmacyId: connector.pharmacyId, meta: { connectorId: connector.id } });
+    return json(200, { ok: true });
+  }
+  if (path === '/relay/v1/connector/key' && request.method === 'POST') {
+    if (await limited(env, request, 'connector', 120)) return json(429, { ok: false, code: 'rate-limited' });
+    const connector = await authenticateConnector(env, request);
+    if (!connector) return json(401, { ok: false, code: 'connector-unauthenticated' });
+    if (!originAllowed(request, publicOrigin(env))) return json(403, { ok: false, code: 'origin-refused' });
+    let body;
+    try { body = await readJson(request, 8 * 1024); } catch (error) {
+      return json(error.message === 'body-too-large' ? 413 : 400, { ok: false, code: error.message });
+    }
+    let key;
+    try { key = await checkKeyPair(body?.keyId, body?.publicJwk); } catch { return json(400, { ok: false, code: 'key-invalid' }); }
+    let published;
+    try { published = await publishKey(env.DB, { connectorId: connector.id, keyId: key.keyId, jwk: key.jwk }); } catch (error) {
+      const code = String(error?.message);
+      if (code === 'duplicate-connector-key') return json(409, { ok: false, code });
+      return json(503, { ok: false, code: 'key-publish-unavailable' });
+    }
+    if (!published) return json(401, { ok: false, code: 'connector-unauthenticated' });
+    await addEvent(env.DB, {
+      kind: 'connector-key-published', pharmacyId: connector.pharmacyId,
+      meta: { connectorId: connector.id, keyId: key.keyId, approved: published.approved },
+    });
+    return json(200, { ok: true, keyId: key.keyId, pendingApproval: !published.approved });
+  }
+
+  // ---- connector HTTP inbox compatibility ----
+  if (path === '/relay/v1/connector/inbox' && request.method === 'GET') {
+    if (await limited(env, request, 'connector', 600)) return json(429, { ok: false, code: 'rate-limited' });
+    const connector = await authenticateConnector(env, request);
+    if (!connector) return json(401, { ok: false, code: 'connector-unauthenticated' });
+    const result = await doJson(stubFor(env, connector.pharmacyId), '/next', { connectorId: connector.id, limit: 16 });
+    if (result.status !== 200) return json(result.status, result.body ?? { ok: false, code: 'relay-unavailable' });
+    return json(200, { ok: true, requests: result.body?.requests ?? [] });
+  }
+
+  // ---- hibernating WebSocket connector transport ----
+  if (path === '/relay/v1/connector/socket' && request.method === 'GET') {
+    if (await limited(env, request, 'socket', 120)) return json(429, { ok: false, code: 'rate-limited' });
+    if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
+      return json(426, { ok: false, code: 'upgrade-required' });
+    }
+    const connector = await authenticateConnector(env, request);
+    if (!connector) return json(401, { ok: false, code: 'connector-unauthenticated' });
+    const stub = stubFor(env, connector.pharmacyId);
+    return stub.fetch(new Request('https://do/connect', {
+      headers: {
+        upgrade: 'websocket', 'x-relay-connector-id': connector.id,
+        'x-relay-credential-hash': connector.secretHash,
+      },
+    }));
+  }
+
+  const connectorResponse = /^\/relay\/v1\/connector\/responses\/([A-Za-z0-9_-]{8,128})$/.exec(path);
+  if (connectorResponse && request.method === 'POST') {
+    if (await limited(env, request, 'connector', 600)) return json(429, { ok: false, code: 'rate-limited' });
+    const connector = await authenticateConnector(env, request);
+    if (!connector) return json(401, { ok: false, code: 'connector-unauthenticated' });
+    if (!originAllowed(request, publicOrigin(env))) return json(403, { ok: false, code: 'origin-refused' });
+    let body;
+    try { body = await readJson(request, bodyLimit(env)); } catch (error) {
+      return json(error.message === 'body-too-large' ? 413 : 400, { ok: false, code: error.message });
+    }
+    const requestId = connectorResponse[1];
+    if (body?.header?.requestId !== requestId || body?.header?.operation !== 'response'
+      || body?.header?.pharmacyId !== connector.pharmacyId) {
+      return json(400, { ok: false, code: 'response-invalid' });
+    }
+    if (new TextEncoder().encode(canonicalJson({ header: body.header, envelope: body.envelope })).byteLength > bodyLimit(env)) {
+      return json(413, { ok: false, code: 'response-too-large' });
+    }
+    const result = await doJson(stubFor(env, connector.pharmacyId), '/response', {
+      requestId, header: body.header, envelope: body.envelope,
+      connectorId: connector.id, credentialHash: connector.secretHash,
+    });
+    return json(result.status, result.body ?? { ok: false, code: 'relay-unavailable' });
+  }
+
+  // ---- browser request/response ----
+  if (path === '/relay/v1/requests' && request.method === 'POST') {
+    if (await limited(env, request, 'requests', 60)) return json(429, { ok: false, code: 'rate-limited' });
+    if (!originAllowed(request, publicOrigin(env))) return json(403, { ok: false, code: 'origin-refused' });
+    let body;
+    try { body = await readJson(request, bodyLimit(env)); } catch (error) {
+      return json(error.message === 'body-too-large' ? 413 : 400, { ok: false, code: error.message });
+    }
+    const pharmacyId = String(body?.pharmacyId ?? '');
+    if (!PHARMACY.test(pharmacyId)) return json(400, { ok: false, code: 'request-invalid' });
+    const pharmacy = await getPharmacy(env.DB, pharmacyId);
+    if (!pharmacy || !pharmacy.active || !pharmacy.verifiedAt || !pharmacy.key) {
+      return json(404, { ok: false, code: 'pharmacy-unavailable' });
+    }
+    const now = Date.now();
+    try {
+      checkPublicRequest({
+        header: body.header, envelope: body.envelope, pharmacy,
+        limits: { requestTtlMs: requestTtl(env), bodyBytes: bodyLimit(env) }, now,
+      });
+    } catch (error) {
+      return json(error?.message === 'request-too-large' ? 413 : 400, { ok: false, code: error?.message || 'request-invalid' });
+    }
+    const requestId = body.header.requestId;
+    const at = new Date(now).toISOString();
+    const pollToken = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
+    const expiresAt = new Date(Math.min(Date.parse(body.header.expiresAt), now + requestTtl(env))).toISOString();
+    const stub = stubFor(env, pharmacyId);
+    const existing = await env.DB.prepare('SELECT request_id FROM relay_request_index WHERE request_id = ?').bind(requestId).first();
+    if (existing) {
+      const status = await stub.fetch(`https://do/status?requestId=${encodeURIComponent(requestId)}`).then((r) => r.json()).catch(() => null);
+      if (status?.present) return json(409, { ok: false, code: 'request-replayed' });
+      // A stale routing row without an envelope is not authority; clear it and continue.
+      await env.DB.prepare('DELETE FROM relay_request_index WHERE request_id = ?').bind(requestId).run();
+    }
+    const inserted = await env.DB.prepare(`INSERT INTO relay_request_index
+      (request_id, pharmacy_id, created_at, expires_at) VALUES (?, ?, ?, ?)
+      ON CONFLICT(request_id) DO NOTHING`).bind(requestId, pharmacyId, at, expiresAt).run();
+    if (Number(inserted.meta?.changes ?? 0) !== 1) return json(409, { ok: false, code: 'request-replayed' });
+    let enqueued;
+    try {
+      enqueued = await doJson(stub, '/enqueue', {
+        requestId, pharmacyId, header: body.header, envelope: body.envelope,
+        pollHash: await sha256(pollToken), keyId: body.header.keyId, expiresAt,
+        limit: Number(env.INFLIGHT_PER_PHARMACY ?? 32),
+      });
+    } catch {
+      enqueued = { status: 503, body: null };
+    }
+    if (enqueued.status >= 500 || enqueued.status === 404) {
+      await env.DB.prepare('DELETE FROM relay_request_index WHERE request_id = ?').bind(requestId).run().catch(() => {});
+      return json(503, { ok: false, code: 'relay-unavailable' });
+    }
+    if (enqueued.status !== 202) {
+      await env.DB.prepare('DELETE FROM relay_request_index WHERE request_id = ?').bind(requestId).run().catch(() => {});
+      return json(enqueued.status, enqueued.body ?? { ok: false, code: 'request-refused' });
+    }
+    return json(202, { ok: true, requestId, pollToken, expiresAt });
+  }
+
+  const browserResponse = /^\/relay\/v1\/responses\/([A-Za-z0-9_-]{8,128})$/.exec(path);
+  if (browserResponse && request.method === 'GET') {
+    if (await limited(env, request, 'responses', 600)) return json(429, { ok: false, code: 'rate-limited' });
+    const requestId = browserResponse[1];
+    const token = String(request.headers.get('x-relay-poll') ?? '');
+    if (token.length < 32 || token.length > 128) return json(400, { ok: false, code: 'request-invalid' });
+    const index = await env.DB.prepare('SELECT pharmacy_id FROM relay_request_index WHERE request_id = ?').bind(requestId).first();
+    if (!index) return json(404, { ok: false, code: 'request-unavailable' });
+    const stub = stubFor(env, index.pharmacy_id);
+    const wait = boundedInt(url.searchParams.get('wait'), 0, 0, 15_000);
+    const deadline = Date.now() + wait;
+    let result;
+    for (;;) {
+      result = await doJson(stub, '/poll', { requestId, pollHash: await sha256(token) });
+      if (result.status !== 202 || Date.now() >= deadline) break;
+      await sleep(Math.min(500, Math.max(0, deadline - Date.now())));
+    }
+    if (result.status === 404) {
+      // A wrong poll token and a consumed request have the same bounded answer. Do not delete the
+      // routing row here: an unauthenticated caller must not be able to break a live poll.
+      return json(404, { ok: false, code: 'request-unavailable' });
+    }
+    return json(result.status, result.body ?? { ok: false, code: 'request-unavailable' });
+  }
+
+  // ---- operator admin API (bearer token only; no public admin route) ----
+  if (path.startsWith('/relay/v1/admin/')) {
+    if (await limited(env, request, 'admin', 600)) return json(429, { ok: false, code: 'rate-limited' });
+    const denied = await admin(request, env);
+    if (denied) return denied;
+    return adminRoute(request, env, path);
+  }
+
+  return json(404, { ok: false, code: 'not-found' });
+}
+
+function termRepresentative(value) {
+  return String(value ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+async function adminRoute(request, env, path) {
+  const method = (allowed) => (allowed.includes(request.method) ? null : json(405, { ok: false, code: 'method-not-allowed' }));
+  if (path === '/relay/v1/admin/readiness' && request.method === 'GET') {
+    return json(200, { ok: true, readiness: readiness(env) });
+  }
+  if (path === '/relay/v1/admin/pharmacies' && request.method === 'GET') {
+    return json(200, { ok: true, pharmacies: await listPharmacies(env.DB) });
+  }
+  if (path === '/relay/v1/admin/pharmacies' && request.method === 'POST') {
+    let body;
+    try { body = await readJson(request, 16 * 1024); } catch (error) { return json(400, { ok: false, code: error.message }); }
+    if (!body || !PHARMACY.test(String(body.id ?? '')) || !normalizePhone(String(body.phone ?? ''))) {
+      return json(400, { ok: false, code: 'pharmacy-invalid' });
+    }
+    try {
+      const pharmacy = await upsertPharmacy(env.DB, {
+        id: body.id, name: String(body.name ?? ''), address: String(body.address ?? ''),
+        city: String(body.city ?? ''), postalCode: String(body.postalCode ?? ''),
+        phone: normalizePhone(String(body.phone)), timezone: String(body.timezone ?? 'America/Toronto'),
+      });
+      return json(200, { ok: true, pharmacy });
+    } catch (error) {
+      return json(409, { ok: false, code: String(error?.message || 'pharmacy-invalid') });
+    }
+  }
+  const pharmacyAction = /^\/relay\/v1\/admin\/pharmacies\/([a-z0-9][a-z0-9-]{0,62})\/(verify|deactivate|staff-origin|enroll|rename)$/.exec(path);
+  if (pharmacyAction && request.method === 'POST') {
+    const [, pharmacyId, action] = pharmacyAction;
+    let body = {};
+    try { body = await readJson(request, 16 * 1024); } catch (error) { return json(400, { ok: false, code: error.message }); }
+    if (action === 'verify') {
+      const policy = String(env.ACTIVATION_POLICY || 'synthetic-only');
+      if (policy !== 'synthetic-only') {
+        return json(409, {
+          ok: false, code: 'real-activation-blocked', policy,
+          readiness: readiness(env),
+          note: 'This build can activate only a clearly labelled synthetic demonstration. Real-patient activation requires the legal, privacy, clinical and security evidence outside this configuration.',
+        });
+      }
+      const pharmacy = await getPharmacy(env.DB, pharmacyId);
+      if (!pharmacy) return json(404, { ok: false, code: 'pharmacy-unavailable' });
+      const reference = String(body.reference ?? '');
+      const binding = await activationBinding(env.DB, { pharmacyId, reference });
+      if (!binding.ok) return json(409, { ok: false, code: binding.blockers[0], blockers: binding.blockers });
+      // Demonstration activation is allowed so synthetic checks can run; real-patient readiness stays
+      // false and is reported separately. No flag can promote it.
+      const result = await activateVerified(env.DB, {
+        pharmacyId, reference,
+        expected: {
+          connectorId: binding.binding.connectorId, keyId: binding.binding.keyId,
+          publicJwk: binding.binding.publicJwk,
+        },
+      });
+      if (!result.ok) return json(409, { ok: false, code: result.blockers[0], blockers: result.blockers });
+      return json(200, { ok: true, pharmacy: result.pharmacy, activation: 'synthetic-demo', realPatientReady: false });
+    }
+    if (action === 'deactivate') {
+      const ok = await deactivatePharmacy(env.DB, { pharmacyId });
+      return ok ? json(200, { ok: true }) : json(404, { ok: false, code: 'pharmacy-unavailable' });
+    }
+    if (action === 'staff-origin') {
+      let origin;
+      try { origin = validateStaffOrigin(body.origin); } catch { return json(400, { ok: false, code: 'staff-origin-invalid' }); }
+      const result = await setStaffOrigin(env.DB, { pharmacyId, origin });
+      return json(result.ok ? 200 : 409, result);
+    }
+    if (action === 'enroll') {
+      const pharmacy = await getPharmacy(env.DB, pharmacyId);
+      if (!pharmacy) return json(404, { ok: false, code: 'pharmacy-unavailable' });
+      const token = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
+      const expiresAt = new Date(Date.now() + (Number(body.expiresInMs) || 3_600_000)).toISOString();
+      await createEnrollment(env.DB, {
+        id: crypto.randomUUID(), pharmacyId, tokenHash: await sha256(token), expiresAt,
+        createdBy: String(body.createdBy ?? 'operator'),
+      });
+      return json(201, { ok: true, pharmacyId, enrollmentToken: token, expiresAt });
+    }
+    if (action === 'rename') {
+      const name = String(body.name ?? '').trim();
+      const address = String(body.address ?? '').trim();
+      const city = String(body.city ?? '').trim();
+      const postalCode = String(body.postalCode ?? '').trim();
+      const phone = normalizePhone(String(body.phone ?? ''));
+      if (!name || !phone) return json(400, { ok: false, code: 'identity-invalid' });
+      const pharmacy = await operatorUpdateIdentity(env.DB, { id: pharmacyId, name, address, city, postalCode, phone });
+      await addEvent(env.DB, { kind: 'pharmacy-identity-updated', pharmacyId, meta: { name, phone } });
+      return json(200, { ok: true, pharmacy });
+    }
+  }
+
+  if (path === '/relay/v1/admin/registrations' && request.method === 'GET') {
+    const status = new URL(request.url).searchParams.get('status');
+    return json(200, { ok: true, registrations: (await listRegistrations(env.DB, status || null)).map(sanitizeRegistration) });
+  }
+  const registrationAction = /^\/relay\/v1\/admin\/registrations\/([A-Za-z0-9_-]{8,64})\/(review|approve|deny)$/.exec(path);
+  if (registrationAction && request.method === 'POST') {
+    const [, reference, action] = registrationAction;
+    let body;
+    try { body = await readJson(request, 64 * 1024); } catch (error) { return json(400, { ok: false, code: error.message }); }
+    if (action === 'review') {
+      const registration = await getRegistration(env.DB, reference);
+      if (!registration) return json(404, { ok: false, code: 'registration-not-found' });
+      let evidence;
+      try { evidence = validateReviewEvidence(body); } catch (error) { return json(400, { ok: false, code: error?.message || 'evidence-invalid' }); }
+      const mismatches = compareClaimToEvidence(registration.claim, evidence);
+      const reviewed = await reviewRegistration(env.DB, { reference, evidence, mismatches });
+      return reviewed ? json(200, { ok: true, registration: sanitizeRegistration(reviewed), mismatches }) : json(409, { ok: false, code: 'registration-not-pending' });
+    }
+    if (action === 'deny') {
+      const denied = await denyRegistration(env.DB, { reference, reason: String(body.reason ?? '').slice(0, 500) });
+      return denied ? json(200, { ok: true, registration: sanitizeRegistration(denied) }) : json(409, { ok: false, code: 'registration-not-pending' });
+    }
+    const registration = await getRegistration(env.DB, reference);
+    if (!registration) return json(404, { ok: false, code: 'registration-not-found' });
+    if (registration.status !== 'pending') return json(409, { ok: false, code: 'registration-not-pending' });
+    let decision;
+    try { decision = validateApproval(body); } catch (error) { return json(400, { ok: false, code: error?.message || 'decision-invalid' }); }
+    const pharmacyId = decision.targetPharmacyId;
+    const pending = await getPendingKey(env.DB, decision.connectorId, decision.keyId);
+    if (!pending) return json(409, { ok: false, code: 'connector-key-not-found' });
+    const approved = await approveRegistration(env.DB, {
+      reference, pharmacyId, decision, reason: String(body.reason ?? '').slice(0, 500),
+      expectedKey: { connectorId: pending.connectorId, keyId: pending.keyId, fingerprint: pending.keyId, publicJwk: pending.publicJwk },
+    });
+    return json(approved.ok ? 200 : 409, approved);
+  }
+
+  if (path === '/relay/v1/admin/connectors' && request.method === 'GET') {
+    const pharmacyId = new URL(request.url).searchParams.get('pharmacyId');
+    return json(200, { ok: true, connectors: await listConnectors(env.DB, { pharmacyId }) });
+  }
+  const connectorAction = /^\/relay\/v1\/admin\/connectors\/([0-9a-f-]{36})\/(approve-key|revoke)$/.exec(path);
+  if (connectorAction && request.method === 'POST') {
+    const [, connectorId, action] = connectorAction;
+    let body;
+    try { body = await readJson(request, 32 * 1024); } catch (error) { return json(400, { ok: false, code: error.message }); }
+    if (action === 'revoke') {
+      const revoked = await revokeConnector(env.DB, { connectorId });
+      if (revoked) await addEvent(env.DB, { kind: 'connector-revoked', meta: { connectorId } });
+      return json(revoked ? 200 : 404, { ok: revoked, revoked });
+    }
+    const result = await approveKey(env.DB, {
+      connectorId, keyId: String(body.keyId ?? ''), reference: String(body.reference ?? ''),
+      approvedBy: String(body.approvedBy ?? 'operator'),
+    });
+    return json(result.ok ? 200 : 409, result);
+  }
+
+  if (path === '/relay/v1/admin/events' && request.method === 'GET') {
+    const pharmacyId = new URL(request.url).searchParams.get('pharmacyId') ?? '';
+    return json(200, { ok: true, events: await listEvents(env.DB, { pharmacyId, limit: 100 }) });
+  }
+  if (path === '/relay/v1/admin/terms-acceptances' && request.method === 'GET') {
+    const params = new URL(request.url).searchParams;
+    return json(200, {
+      ok: true,
+      acceptances: await listTermsAcceptances(env.DB, {
+        reference: params.get('reference'), pharmacyId: params.get('pharmacyId'), limit: 100,
+      }),
+    });
+  }
+
+  return json(404, { ok: false, code: 'not-found' });
+}
+
+function sanitizeRegistration(record) {
+  if (!record) return null;
+  return {
+    reference: record.reference, status: record.status, submittedAt: record.submittedAt,
+    name: record.claim?.name, city: record.claim?.city, phone: record.claim?.phone,
+    ownerName: record.claim?.ownerName, representative: record.claim?.representative,
+    reviewedBy: record.evidence?.reviewedBy ?? null,
+    ownerStatus: record.evidence?.owner?.status ?? null,
+    facilityId: record.evidence?.establishment?.facilityId ?? null,
+    connectorIntent: record.decision?.connectorIntent ?? null,
+    keyApprovalConsumedAt: record.decision?.consumedAt ?? null,
+    mismatches: record.mismatches ?? [], decidedAt: record.decision?.decidedAt ?? null,
+    reason: record.decision?.reason ?? null, pharmacyId: record.pharmacyId ?? null,
+    phoneControl: record.phoneControl ?? 'unverified', phoneVerifiedAt: record.phoneVerifiedAt ?? null,
+    geoCaptured: Boolean(record.geo), termsVersion: record.termsVersion, termsHash: record.termsHash,
+    termsStatus: record.termsStatus,
+  };
+}
+
+export default {
+  async fetch(request, env) {
+    try {
+      const response = await route(request, env);
+      // Strict security headers on every API response; Pages `_headers` cannot cover these.
+      const headers = new Headers(response.headers);
+      for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
+      if (!headers.has('content-type')) headers.set('content-type', 'application/json; charset=utf-8');
+      return new Response(response.body, { status: response.status, headers, webSocket: response.webSocket });
+    } catch (error) {
+      const code = String(error?.message || '');
+      const status = code === 'body-too-large' ? 413 : code === 'body-invalid' ? 400 : 500;
+      return json(status, { ok: false, code: code || 'internal-error' });
+    }
+  },
+  async scheduled(_controller, env, ctx) {
+    const at = new Date().toISOString();
+    ctx.waitUntil(env.DB.prepare('DELETE FROM relay_request_index WHERE expires_at <= ?').bind(at).run().catch(() => {}));
+    ctx.waitUntil(env.DB.prepare('DELETE FROM relay_rate_limits WHERE window_start < ?')
+      .bind(Date.now() - 24 * 60 * 60_000).run().catch(() => {}));
+  },
+};
