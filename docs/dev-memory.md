@@ -94,10 +94,10 @@ Last updated: 2026-11-18 (C1 independent-review corrections: final eight-locale 
   claim. The final eight banners now retain a concise « n’entrez aucun renseignement de santé réel »
   (or the locale equivalent) plus encryption between the browser and the chosen pharmacy, with no
   exclusive-access claim. `test/intake-locale-ux.test.mjs` asserts the imported final `CATALOG` and the
-  relay-served central catalog; `test/relay-intake-browser.mjs` asserts the rendered `#banner` after a
-  real QR redemption in all eight locales. The QR page's language selector was empty (a real UI gap
-  found by that test); `invite.js` now populates the eight patient locales before applying the stored
-  choice.
+  relay-served central catalog; `test/relay-intake-browser.mjs` asserts the rendered `#banner` on the local and central QR pages in
+  all eight locales. Both the shared QR page and `site/central-invite.js` also populate the
+  eight-locale selector, which was empty (a real UI gap found by that test), before applying the
+  stored choice.
 - **AI transport.** `createDeepSeekTransport` no longer defaults to `globalThis.fetch` or a real
   endpoint and now throws `ai-external-provider-disabled`. A plain function is not provider authority:
   `assistant.mjs` mints a private-symbol capability only through
@@ -131,8 +131,8 @@ Last updated: 2026-11-18 (C1 independent-review corrections: final eight-locale 
   `pages-build` relay-proxy 503 from the in-flight Cloudflare proxy changes. `npm run check` exit 0
   (including `build:pages`, 44 entries), `git diff --check` clean. `relay-e2e`/`relay-config`/
   `relay-registration` plus environment tests **36/36**; focused C1 unit files **81/81**. Chromium on
-  the candidate: `relay-intake-browser` **158/0** (new eight-locale rendered banner loop plus served
-  central catalog), `register-geo-browser` **8/0**, `browser-check` **131/0**,
+  the candidate: `relay-intake-browser` **166/0** (eight-locale rendered banner on the local and
+  central QR pages plus the served central catalog), `register-geo-browser` **8/0**, `browser-check` **131/0**,
   `consultation-browser` **414/0** after the schedule-layout fixes below. These are engineering
   checks, not clinical/legal approval.
 - The concurrent Cloudflare Worker/relay edits (`cloudflare/`, `package.json`, `package-lock.json`,
