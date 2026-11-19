@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { RelayStore } from '../relay/store.mjs';
 import { createRelayApp } from '../relay/server.mjs';
+import { validateGeo } from '../relay/registration.mjs';
 
 const CLAIM = {
   name: 'Pharmacie Voix', address: '1 rue Test', city: 'Montréal', postalCode: 'H0H 0H0',
@@ -121,7 +122,7 @@ test('a wrong code, an expired code and too many attempts are refused without ve
   });
 });
 
-test('geolocation is advisory: valid values are stored and invalid ones are simply omitted', async () => {
+test('geolocation is advisory, coarse and server-quantized; invalid values are simply omitted', async () => {
   await withApp({ voiceProvider: null }, async ({ origin, store }) => {
     const geo = { lat: 45.5017, lon: -73.5673, accuracyM: 40, capturedAt: new Date().toISOString() };
     const withLocation = await post(origin, 'registration-requests', { ...CLAIM, geo });
@@ -129,11 +130,25 @@ test('geolocation is advisory: valid values are stored and invalid ones are simp
     assert.equal(withLocation.status, 201, JSON.stringify(body));
     assert.equal(body.geoCaptured, true);
     const stored = store.listRegistrations()[0];
-    assert.equal(stored.geo.lat, 45.5017);
-    assert.equal(stored.geo.lon, -73.5673);
+    // Three decimals at both boundaries: 45.5017 → 45.502, -73.5673 → -73.567.
+    assert.equal(stored.geo.lat, 45.502);
+    assert.equal(stored.geo.lon, -73.567);
     // Nothing about location decides eligibility: the claim is still pending and unverified.
     assert.equal(stored.status, 'pending');
     assert.equal(stored.phoneControl, 'unverified');
+
+    // A forged client cannot keep six decimals: the server quantizes regardless of the raw payload.
+    const precision = await post(origin, 'registration-requests', {
+      ...CLAIM, phone: '5145550111',
+      geo: { lat: 45.5099999, lon: -73.5600001, accuracyM: 12.6, capturedAt: new Date().toISOString() },
+    });
+    assert.equal(precision.status, 201);
+    const quantized = store.listRegistrations().find((row) => row.phone === '5145550111');
+    assert.equal(quantized.geo.lat, 45.51);
+    assert.equal(quantized.geo.lon, -73.56);
+    assert.equal(quantized.geo.accuracyM, 13, 'accuracy is rounded to the nearest metre, never down');
+    assert.match(String(quantized.geo.lat), /^-?\d+(\.\d{1,3})?$/);
+    assert.match(String(quantized.geo.lon), /^-?\d+(\.\d{1,3})?$/);
 
     const invalid = await post(origin, 'registration-requests', {
       ...CLAIM, phone: '5145550199', geo: { lat: 999, lon: 0, capturedAt: 'not-a-date' },
@@ -142,4 +157,27 @@ test('geolocation is advisory: valid values are stored and invalid ones are simp
     const ignored = store.listRegistrations().find((row) => row.phone === '5145550199');
     assert.equal(ignored.geo, null);
   });
+});
+
+test('geo validation quantizes and bounds the raw payload regardless of forged precision', () => {
+  const now = new Date().toISOString();
+  const coarse = (lat, lon, extra = {}) => validateGeo({ lat, lon, capturedAt: now, ...extra });
+  assert.deepEqual(
+    { lat: coarse(45.50169999, -73.56739999).lat, lon: coarse(45.50169999, -73.56739999).lon },
+    { lat: 45.502, lon: -73.567 },
+  );
+  assert.equal(coarse(45.5017, -73.5673, { accuracyM: 12.6 }).accuracyM, 13);
+  assert.equal(coarse(45.5017, -73.5673, { accuracyM: -1 }).accuracyM, null);
+  assert.equal(coarse(45.5017, -73.5673, { accuracyM: 999_999 }).accuracyM, null);
+  assert.equal(coarse(90, 180).lat, 90);
+  assert.equal(coarse(-90, -180).lon, -180);
+  for (const input of [
+    { lat: 95, lon: 0 }, { lat: 0, lon: 181 }, { lat: 'NaN', lon: 0 },
+    { lat: 45, lon: -73, capturedAt: 'not-a-date' },
+    { lat: 45, lon: -73, capturedAt: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString() },
+  ]) {
+    assert.equal(validateGeo({ ...input, capturedAt: input.capturedAt ?? now }), null, JSON.stringify(input));
+  }
+  assert.equal(validateGeo(null), null);
+  assert.equal(validateGeo('45,-73'), null);
 });

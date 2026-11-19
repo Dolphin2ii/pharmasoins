@@ -9,6 +9,7 @@ export const INTAKE_COPY = {
     translation: 'authored',
     title: 'Demander une consultation',
     intro: 'Trouvez votre pharmacie par son numéro de téléphone, puis remplissez le formulaire. Aucun compte n’est requis.',
+    validationNotice: 'Accès de validation — n’entrez aucun renseignement de santé réel.',
     phoneLabel: 'Numéro de téléphone de la pharmacie',
     lookup: 'Trouver la pharmacie',
     lookingUp: 'Recherche…',
@@ -81,6 +82,7 @@ export const INTAKE_COPY = {
     translation: 'authored',
     title: 'Ask for a consultation',
     intro: 'Find your pharmacy by its telephone number, then fill in the form. No account is required.',
+    validationNotice: 'Validation access — do not enter any real health information.',
     phoneLabel: 'Pharmacy telephone number',
     lookup: 'Find the pharmacy',
     lookingUp: 'Searching…',
@@ -155,6 +157,7 @@ export const INTAKE_COPY = {
 const drafts = {
   vi: {
     title: 'Yêu cầu tư vấn', intro: 'Tìm nhà thuốc theo số điện thoại, sau đó điền biểu mẫu. Không cần tài khoản.',
+    validationNotice: 'Truy cập thử nghiệm — không nhập bất kỳ thông tin sức khỏe thật nào.',
     phoneLabel: 'Số điện thoại nhà thuốc', lookup: 'Tìm nhà thuốc', lookingUp: 'Đang tìm…',
     noMatch: 'Không có nhà thuốc tham gia nào khớp số này. Hãy kiểm tra số hoặc gọi trực tiếp nhà thuốc.',
     choose: 'Xác nhận nhà thuốc', confirmPharmacy: 'Tiếp tục với nhà thuốc này', notThis: 'Đây không phải nhà thuốc của tôi',
@@ -189,6 +192,7 @@ const drafts = {
   },
   es: {
     title: 'Solicitar una consulta', intro: 'Encuentre su farmacia por su número de teléfono y complete el formulario. No se requiere cuenta.',
+    validationNotice: 'Acceso de validación — no introduzca ninguna información de salud real.',
     phoneLabel: 'Número de teléfono de la farmacia', lookup: 'Buscar la farmacia', lookingUp: 'Buscando…',
     noMatch: 'Ninguna farmacia participante coincide con este número. Verifique el número o llame directamente a su farmacia.',
     choose: 'Confirme su farmacia', confirmPharmacy: 'Continuar con esta farmacia', notThis: 'No es mi farmacia',
@@ -223,6 +227,7 @@ const drafts = {
   },
   el: {
     title: 'Αίτημα συμβουλευτικής', intro: 'Βρείτε το φαρμακείο με τον αριθμό τηλεφώνου και συμπληρώστε τη φόρμα. Δεν απαιτείται λογαριασμός.',
+    validationNotice: 'Πρόσβαση δοκιμής — μην εισάγετε πραγματικές πληροφορίες υγείας.',
     phoneLabel: 'Τηλέφωνο φαρμακείου', lookup: 'Εύρεση φαρμακείου', lookingUp: 'Αναζήτηση…',
     noMatch: 'Κανένα συμμετέχον φαρμακείο δεν αντιστοιχεί σε αυτόν τον αριθμό. Ελέγξτε τον αριθμό ή καλέστε απευθείας το φαρμακείο.',
     choose: 'Επιβεβαιώστε το φαρμακείο', confirmPharmacy: 'Συνέχεια με αυτό το φαρμακείο', notThis: 'Δεν είναι το φαρμακείο μου',
@@ -257,6 +262,7 @@ const drafts = {
   },
   it: {
     title: 'Richiedi una consulenza', intro: 'Trova la farmacia con il numero di telefono, poi compila il modulo. Nessun account richiesto.',
+    validationNotice: 'Accesso di validazione — non inserire informazioni sanitarie reali.',
     phoneLabel: 'Numero di telefono della farmacia', lookup: 'Trova la farmacia', lookingUp: 'Ricerca…',
     noMatch: 'Nessuna farmacia partecipante corrisponde a questo numero. Controlla il numero o chiama direttamente la farmacia.',
     choose: 'Conferma la farmacia', confirmPharmacy: 'Continua con questa farmacia', notThis: 'Non è la mia farmacia',
@@ -291,6 +297,7 @@ const drafts = {
   },
   'zh-Hans': {
     title: '申请咨询', intro: '通过电话号码找到您的药房，然后填写表格。无需账户。',
+    validationNotice: '验证访问 — 请勿输入任何真实健康信息。',
     phoneLabel: '药房电话号码', lookup: '查找药房', lookingUp: '搜索中…',
     noMatch: '没有参与药房与此号码匹配。请核对号码或直接致电药房。',
     choose: '确认您的药房', confirmPharmacy: '使用此药房继续', notThis: '这不是我的药房',
@@ -325,6 +332,7 @@ const drafts = {
   },
   'zh-Hant': {
     title: '申請諮詢', intro: '透過電話號碼找到您的藥局，然後填寫表格。無需帳戶。',
+    validationNotice: '驗證存取 — 請勿輸入任何真實健康資訊。',
     phoneLabel: '藥局電話號碼', lookup: '尋找藥局', lookingUp: '搜尋中…',
     noMatch: '沒有參與藥局符合此號碼。請核對號碼或直接致電藥局。',
     choose: '確認您的藥局', confirmPharmacy: '使用此藥局繼續', notThis: '這不是我的藥局',

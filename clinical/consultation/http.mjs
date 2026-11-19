@@ -13,6 +13,7 @@ import { TURN_CAP, loadInstructions } from './assistant.mjs';
 import { escapeHtml, renderPrintBody } from './print-document.mjs';
 import { qrMatrix } from '../qr.mjs';
 import { verifyStaffPassword } from '../collecte-http.mjs';
+import { DEFAULT_ENVIRONMENT, environmentStatus, resolveNonclinicalEnvironment } from '../shared/environment.mjs';
 
 const PATIENT_COOKIE = 'consultation_patient';
 const STAFF_COOKIE = 'consultation_staff';
@@ -48,6 +49,7 @@ export function createConsultationApp({
   relayOrigin = null,
   now = () => new Date(), secureCookies = true, loginLimit = 10, patientLimit = 120, staffLimit = 300,
   backupLimit = 12, intake = null, profile = null, analytics = null, staffAuth = null,
+  environment = DEFAULT_ENVIRONMENT,
 } = {}) {
   if (!store || typeof store.tx !== 'function') throw new Error('Consultation store required');
   if (!service || typeof service.sessionFromToken !== 'function') throw new Error('Consultation service required');
@@ -62,6 +64,8 @@ export function createConsultationApp({
   if (!Buffer.isBuffer(sessionKey) || sessionKey.length < 32) throw new Error('Session signing key required');
   const httpLoopback = !secureCookies && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin);
   if (typeof origin !== 'string' || (!origin.startsWith('https://') && !httpLoopback)) throw new Error('HTTPS origin required');
+  // A direct mount cannot become clinical by passing an option here.
+  const environmentName = resolveNonclinicalEnvironment({ configured: environment });
 
   const patientKey = createHmac('sha256', sessionKey).update('aipharmagent-consultation-patient-session-v1').digest();  const staffKey = createHmac('sha256', sessionKey).update('aipharmagent-consultation-staff-session-v1').digest();
   const buckets = new Map();
@@ -331,7 +335,7 @@ export function createConsultationApp({
   router.get('/api/status', (_req, res) => {
     const assistant = service.assistantStatus();
     json(res, 200, {
-      ok: true, mode: 'synthetic-test', clinicalReady: false, realPatientData: false,
+      ok: true, mode: 'synthetic-test', ...environmentStatus(environmentName),
       assistant: assistant.assistant, provider: assistant.provider, instructions: assistant.instructions,
       mail: 'unavailable', email: { configured: false, delivery: 'unconfigured' },
       translation: { review: 'draft-unreviewed', locales: LOCALES },

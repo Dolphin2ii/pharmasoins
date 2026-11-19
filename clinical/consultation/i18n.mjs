@@ -5,7 +5,7 @@ import { LOCALES } from './schema.mjs';
 
 const fr = {
   name: 'Français', dir: 'ltr', review: 'authored', translationNote: '',
-  banner: 'Vos renseignements sont chiffrés entre ce navigateur et la pharmacie que vous choisissez.',
+  banner: 'Accès de validation — n’entrez aucun renseignement de santé réel. Vos renseignements sont chiffrés entre ce navigateur et la pharmacie que vous choisissez.',
   language: 'Langue',
   auth: {
     title: 'Compte patient',
@@ -386,7 +386,7 @@ const fr = {
 
 const en = {
   name: 'English', dir: 'ltr', review: 'authored', translationNote: '',
-  banner: 'Your information is encrypted between this browser and the pharmacy you choose.',
+  banner: 'Validation access — do not enter any real health information. Your information is encrypted between this browser and the pharmacy you choose.',
   language: 'Language',
   auth: {
     title: 'Patient account',
@@ -768,7 +768,7 @@ const en = {
 // Machine drafts (unreviewed) for the remaining six locales. Same key shape.
 const vi = {
   name: 'Tiếng Việt', dir: 'ltr', review: 'draft-machine-unreviewed', translationNote: 'Bản dịch nháp chưa được duyệt (chế độ thử).',
-  banner: 'Thông tin của bạn được mã hóa giữa trình duyệt này và nhà thuốc bạn chọn.',
+  banner: 'Truy cập thử nghiệm — không nhập bất kỳ thông tin sức khỏe thật nào. Thông tin của bạn được mã hóa giữa trình duyệt này và nhà thuốc bạn chọn.',
   language: 'Ngôn ngữ',
   auth: {
     title: 'Tài khoản bệnh nhân',
@@ -1029,7 +1029,7 @@ const vi = {
 
 const es = {
   name: 'Español', dir: 'ltr', review: 'draft-machine-unreviewed', translationNote: 'Traducción borrador no revisada (modo prueba).',
-  banner: 'Su información está cifrada entre este navegador y la farmacia que elija.',
+  banner: 'Acceso de validación — no introduzca ninguna información de salud real. Su información está cifrada entre este navegador y la farmacia que elija.',
   language: 'Idioma',
   auth: {
     title: 'Cuenta de paciente',
@@ -1290,7 +1290,7 @@ const es = {
 
 const el = {
   name: 'Ελληνικά', dir: 'ltr', review: 'draft-machine-unreviewed', translationNote: 'Μη αναθεωρημένη πρόχειρη μετάφραση (λειτουργία δοκιμής).',
-  banner: 'Τα στοιχεία σας κρυπτογραφούνται μεταξύ αυτού του προγράμματος και του φαρμακείου που επιλέγετε.',
+  banner: 'Πρόσβαση δοκιμής — μην εισάγετε πραγματικές πληροφορίες υγείας. Τα στοιχεία σας κρυπτογραφούνται μεταξύ αυτού του προγράμματος και του φαρμακείου που επιλέγετε.',
   language: 'Γλώσσα',
   auth: {
     title: 'Λογαριασμός ασθενούς',
@@ -1551,7 +1551,7 @@ const el = {
 
 const it = {
   name: 'Italiano', dir: 'ltr', review: 'draft-machine-unreviewed', translationNote: 'Traduzione bozza non revisionata (modalità test).',
-  banner: 'Le tue informazioni sono cifrate tra questo browser e la farmacia che scegli.',
+  banner: 'Accesso di validazione — non inserire informazioni sanitarie reali. Le tue informazioni sono cifrate tra questo browser e la farmacia che scegli.',
   language: 'Lingua',
   auth: {
     title: 'Account paziente',
@@ -1812,7 +1812,7 @@ const it = {
 
 const zhHans = {
   name: '简体中文', dir: 'ltr', review: 'draft-machine-unreviewed', translationNote: '未经审核的草稿翻译（测试模式）。',
-  banner: '您的信息在此浏览器与您选择的药房之间加密。',
+  banner: '验证访问 — 请勿输入任何真实健康信息。您的信息在此浏览器与您选择的药房之间加密。',
   language: '语言',
   auth: {
     title: '患者账户',
@@ -2073,7 +2073,7 @@ const zhHans = {
 
 const zhHant = {
   name: '繁體中文', dir: 'ltr', review: 'draft-machine-unreviewed', translationNote: '未經審核的草稿翻譯（測試模式）。',
-  banner: '您的資訊在此瀏覽器與您選擇的藥局之間加密。',
+  banner: '驗證存取 — 請勿輸入任何真實健康資訊。您的資訊在此瀏覽器與您選擇的藥局之間加密。',
   language: '語言',
   auth: {
     title: '病患帳戶',

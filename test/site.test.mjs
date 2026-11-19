@@ -144,13 +144,22 @@ test('public branding is PharmaSoins on pharmasoins.ca while the clinical graph 
   assert.match(intakeScript, /const TRACKING_KEY = 'aipharmagent\.tracking'/);
 });
 
-test('the privacy notice names PharmaSoins without inviting health information by email', async () => {
+test('the privacy notice names PharmaSoins and its privacy contact without attributing the project to a pharmacy', async () => {
   const documents = await fs.readFile(new URL('../site/documents.html', import.meta.url), 'utf8');
-  assert.match(documents, /Familiprix Florence Le Inc\., 2500 Rue Jean-Talon E, Montréal, QC H2A 1T7, 514-727-8967/);
+  assert.match(documents, /Responsable de la protection des renseignements personnels — Projet PharmaSoins/);
   assert.match(documents, /info@pharmasoins\.ca/);
   assert.match(documents, /N’envoyez jamais de renseignements de santé[^<]*par courriel/);
   assert.match(documents, /ne se déclare pas conforme à la Loi 25 ou à la LRSSS/);
   assert.match(documents, /ni hébergé au Québec/);
+  // The project is not owned or operated by a participating pharmacy; the old operator/contact block
+  // must not return as the project's privacy contact.
+  assert.doesNotMatch(documents, /Familiprix Florence Le Inc\., 2500 Rue Jean-Talon E/);
+  assert.doesNotMatch(documents, /514-727-8967/);
+  // Registration personal information is disclosed instead of a blanket "no personal information".
+  assert.match(documents, /Demandes d’inscription d’une pharmacie \(traitées par PharmaSoins\)/);
+  assert.match(documents, /référence OPQ facultative/);
+  assert.match(documents, /durée de conservation n’est pas encore fixée/);
+  assert.match(documents, /trois décimales/);
   assert.doesNotMatch(documents, /certification (?:Loi 25|LRSSS)/);
 });
 

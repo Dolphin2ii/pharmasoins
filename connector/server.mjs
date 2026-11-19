@@ -43,8 +43,8 @@ export function createConnectorServer(config, {
   const service = createConsultationService({
     store, backupKey: config.backupKey, backupDir: config.backupDir,
     backupSync: config.backupSync ?? null,
-    // No provider key is configured by the connector; the static interview sequence is used.
-    apiKey: undefined,
+    // No provider key or opt-in is configured by the connector; the static interview sequence is used.
+    environment: config.environment,
     staffRoleResolver: (username, pharmacyId) => {
       const account = staffAuth.get(username);
       return account && !account.disabled && account.pharmacyId === pharmacyId ? account.role ?? null : null;
@@ -59,7 +59,7 @@ export function createConnectorServer(config, {
     // pharmacy-local origin. Without a relay the local origin is the only known origin.
     relayOrigin: config.relay?.origin ?? null,
     secureCookies: config.publicOrigin.startsWith('https://'),
-    intake, profile, analytics, staffAuth,
+    intake, profile, analytics, staffAuth, environment: config.environment,
   });
   app.get('/connector/status', (_req, res) => {
     res.set({ 'cache-control': 'no-store' }).json({
@@ -75,6 +75,9 @@ export function createConnectorServer(config, {
       identity: identityInfo ? identityInfo() : null,
       clinicalReady: false,
       realPatientData: false,
+      environment: config.environment,
+      authorization: 'nonclinical-only',
+      clinicalEnabled: false,
       publicOrigin: config.publicOrigin,
       staffApp: {
         authAuthority: 'local',

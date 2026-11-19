@@ -4,6 +4,7 @@
 // explicit: there is no default production host, so a fork must state where its relay lives.
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveNonclinicalEnvironment } from '../clinical/shared/environment.mjs';
 
 export const RELAY_CONFIG_VERSION = 1;
 const PHARMACY = /^[a-z0-9][a-z0-9-]{0,62}$/;
@@ -21,7 +22,7 @@ function positiveInt(value, field, { min = 1, max = 1_000_000, fallback } = {}) 
   return number;
 }
 
-export function validateRelayConfig(raw, { allowLocalOrigin = false } = {}) {
+export function validateRelayConfig(raw, { allowLocalOrigin = false, env = process.env.AIPHARM_ENV } = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('config-missing');
   const stateDir = requireAbsolute(raw.stateDir, 'state-dir');
   fs.mkdirSync(stateDir, { recursive: true, mode: 0o700 });
@@ -29,6 +30,12 @@ export function validateRelayConfig(raw, { allowLocalOrigin = false } = {}) {
   const publicOrigin = String(raw.publicOrigin ?? '').replace(/\/+$/, '');
   if (!ORIGIN.test(publicOrigin) && !(allowLocalOrigin && LOCAL_ORIGIN.test(publicOrigin))) {
     throw new Error('public-origin-https-required');
+  }
+  // Same explicit, nonclinical gate as the connector: the relay has no clinical data path anyway, but a
+  // clinical label is refused instead of being treated as an intent this build can honour.
+  const environment = resolveNonclinicalEnvironment({ configured: raw.environment, fromEnv: env });
+  if (environment === 'development' && !LOCAL_ORIGIN.test(publicOrigin)) {
+    throw new Error('environment-conflict-development-requires-local-origin');
   }
   // Synthetic unverified intake is a test-only exception. It cannot be enabled for an HTTPS
   // production origin, so a real deployment cannot silently accept unverified public forms.
@@ -44,6 +51,7 @@ export function validateRelayConfig(raw, { allowLocalOrigin = false } = {}) {
   const host = typeof raw.host === 'string' && raw.host ? raw.host : '127.0.0.1';
   return {
     version: RELAY_CONFIG_VERSION,
+    environment,
     stateDir: resolvedState,
     databaseFile: path.join(resolvedState, 'relay.sqlite'),
     publicOrigin,

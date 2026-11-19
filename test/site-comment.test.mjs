@@ -86,7 +86,8 @@ test('mémoire privée, mémoire partagée et absence de brouillons', () => {
   assert.match(agent, /<textarea id="prompt" readonly/);
   assert.match(agent, /ni agenda, ni écriture au dossier, ni facturation/);
   assert.match(page, /les données patient y sont interdites/);
-  assert.match(page, /ne reçoit pas de renseignements personnels/);
+  assert.match(page, /Demandes d’inscription d’une pharmacie \(traitées par PharmaSoins\)/);
+  assert.match(page, /Dossiers cliniques et relais chiffré/);
   assert.match(page, /ne transmet aucune réclamation/);
 });
 
@@ -127,8 +128,8 @@ test('mission et parcours patient restent des visées, sans transmission', () =>
   assert.match(page, /soutienne durablement le bénéfice aux patients/);
   assert.match(page, /pas d’un résultat mesuré/);
   assert.match(page, /préparer une demande structurée pour la pharmacie de leur choix/);
-  assert.match(page, /n’utilisez pas de renseignements personnels pour le moment/);
-  assert.match(page, /ne reçoit pas de renseignements personnels/);
+  assert.match(page, /n’utilisez aucun renseignement de santé réel ni renseignement personnel pour le moment/);
+  assert.match(page, /Dossiers cliniques et relais chiffré/);
 });
 
 test('références externes présentées comme des références', () => {
@@ -149,7 +150,11 @@ test('références externes présentées comme des références', () => {
 });
 
 test('avis de confidentialité : droits, cadres applicables et non-garanties', () => {
-  for (const text of ['30 jours', 'EFVP', 'Loi 25', 'LRSSS', 'PIPEDA', 'hors Québec', 'responsable de la protection des renseignements personnels']) assert.ok(page.includes(text), text);
+  for (const text of ['EFVP', 'Loi 25', 'LRSSS', 'PIPEDA', 'hors Québec', 'responsable de la protection des renseignements personnels']) assert.ok(page.includes(text), text);
+  // Rights wording is conditional and explicitly not legal advice; no invented deadline is claimed.
+  assert.match(page, /ne constituent pas un avis juridique/);
+  assert.match(page, /durée de conservation n’est pas encore fixée/);
+  assert.doesNotMatch(page, /réponse dans les 30 jours/);
   assert.match(page, /ne se déclare pas conforme à la Loi 25 ou à la LRSSS/);
   assert.match(page, /ni hébergé au Québec, ni chiffré de bout en bout/);
   assert.match(page, /TLS et le chiffrement au repos ne sont pas du chiffrement de bout en bout/);

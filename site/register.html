@@ -25,6 +25,19 @@
       Aucun code n’est envoyé automatiquement : la vérification par appel est facultative, seulement
       si un fournisseur configuré est disponible. N’envoyez pas de renseignements personnels de patients.
     </p>
+    <section class="note" aria-labelledby="register-privacy-title">
+      <h2 id="register-privacy-title">Renseignements recueillis et confidentialité</h2>
+      <p>PharmaSoins est un projet technologique indépendant, maintenu par son responsable de projet et soutenu par des dons. Il n’est ni détenu ni exploité par une pharmacie participante. Chaque pharmacie demeure responsable des dossiers patients qu’elle contrôle.</p>
+      <ul>
+        <li><strong>Données de la demande :</strong> nom, adresse, ville et code postal de l’établissement, téléphone officiel, nom du pharmacien propriétaire et référence OPQ facultative, nom, rôle et coordonnées de la personne responsable, précisions facultatives, position approximative facultative, code d’appel facultatif et métadonnées nécessaires à la sécurité de la demande.</li>
+        <li><strong>Fins :</strong> examen manuel de la demande, vérification indépendante de l’établissement et du pharmacien propriétaire, prévention des doublons et des abus, et communications de suivi.</li>
+        <li><strong>Destinataires :</strong> l’équipe du projet PharmaSoins et, selon la configuration, ses fournisseurs d’hébergement et de téléphonie. La pharmacie visée par la demande ne la reçoit pas par l’intermédiaire de la plateforme.</li>
+        <li><strong>Position facultative :</strong> arrondie à trois décimales (échelle approximative, non une preuve d’identité ni d’emplacement exact). Elle n’est demandée qu’après votre action et peut être retirée; un refus ne bloque pas la demande.</li>
+        <li><strong>Conservation :</strong> la durée de conservation des demandes d’inscription n’est pas encore fixée et aucune suppression automatique n’est promise. Cette question reste un préalable à documenter avant une collecte réelle à grande échelle.</li>
+        <li><strong>Contact :</strong> Responsable de la protection des renseignements personnels — Projet PharmaSoins, <a href="mailto:info@pharmasoins.ca">info@pharmasoins.ca</a>. N’envoyez jamais de renseignements de santé ni de renseignements personnels sur un patient par courriel.</li>
+      </ul>
+      <p>Vous pouvez demander l’information, l’accès et la rectification des renseignements vous concernant, et retirer votre demande. Ces renseignements sont fournis à titre général et ne constituent pas un avis juridique. L’identité légale de l’exploitant reste à finaliser. La case ci-dessous confirme votre autorité pour faire la demande; elle ne remplace pas cette notice.</p>
+    </section>
     <form id="register-form" novalidate>
       <div class="field">
         <label for="r-name">Nom de la pharmacie</label>
@@ -56,6 +69,7 @@
       </div>
       <div class="field">
         <button type="button" id="r-geo" class="secondary">Ajouter ma position (facultatif)</button>
+        <button type="button" id="r-geo-remove" class="secondary" hidden>Retirer ma position</button>
         <p class="hint" id="r-geo-status">Indice seulement. L’inscription reste possible sans position.</p>
       </div>
       <div class="field">
@@ -83,7 +97,7 @@
         <textarea id="r-note" name="note" rows="3" maxlength="1000"></textarea>
       </div>
       <label class="consent"><input type="checkbox" id="r-consent" name="consent" required>
-        <span>Je confirme être autorisé à faire cette demande pour cette pharmacie et j’accepte l’examen manuel.</span>
+        <span>Je confirme être autorisé à faire cette demande pour cette pharmacie, j’ai lu la notice de confidentialité et j’accepte l’examen manuel.</span>
       </label>
       <p class="error" id="register-error" role="alert" hidden></p>
       <div class="actions"><button id="register-submit" type="submit" class="primary">Envoyer la demande</button></div>

@@ -41,6 +41,21 @@ test('connector configuration refuses missing secrets, defaults and network/sync
     assert.equal(config.centralFallback, undefined);
     assert.equal(config.transports.cloudApi, 'not-configured');
     assert.equal(path.isAbsolute(config.databaseFile), true);
+    // Explicit environment: safe nonclinical default, unknown/typo refused and clinical disabled even
+    // with a valid configuration.
+    assert.equal(config.environment, 'demonstration');
+    assert.throws(() => validateConnectorConfig(baseConfig(w, { environment: 'clinical' })), /clinical-mode-disabled/);
+    assert.throws(() => validateConnectorConfig(baseConfig(w, { environment: 'production' })), /environment-invalid/);
+    assert.throws(() => validateConnectorConfig(baseConfig(w), { env: 'clinical' }), /clinical-mode-disabled/);
+    assert.throws(() => validateConnectorConfig(baseConfig(w), { env: 'staging' }), /environment-invalid/);
+    assert.throws(() => validateConnectorConfig(
+      baseConfig(w, { environment: 'demonstration' }), { env: 'development' },
+    ), /environment-conflict/);
+    // A development label is loopback-only; a hosted HTTPS origin is demonstration hosting.
+    assert.throws(() => validateConnectorConfig(baseConfig(w, { environment: 'development' })), /environment-conflict-development-requires-local-origin/);
+    assert.doesNotThrow(() => validateConnectorConfig(
+      baseConfig(w, { environment: 'development', publicOrigin: 'http://127.0.0.1:27135' }), { allowLocalOrigin: true },
+    ));
 
     assert.throws(() => validateConnectorConfig(baseConfig(w, { dataDir: 'relative/data' })), /data-dir-must-be-absolute/);
     assert.throws(() => validateConnectorConfig(baseConfig(w, { dataDir: path.join(w.root, 'OneDrive', 'data') })), /data-dir-network-or-synced/);

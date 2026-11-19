@@ -62,7 +62,13 @@ async function start(options = {}) {
   const service = createConsultationService({
     store,
     ...(options.assistantTransport
-      ? { assistantTransport: options.assistantTransport, apiKey: options.apiKey ?? 'k'.repeat(32) }
+      ? {
+        assistantTransport: options.assistantTransport,
+        assistant: {
+          enabled: true, processor: 'deepseek', approvedAssessmentRef: 'test-fixture',
+          key: options.apiKey ?? 'k'.repeat(32),
+        },
+      }
       : {}),
   });
   mountConsultation(app, {
@@ -142,8 +148,13 @@ test('the consultation module mounts beside /collecte/ with strict headers', asy
   const status = await call(fixture.base, '/consultation/api/status');
   assert.equal(status.response.status, 200);
   assert.equal(status.data.assistant, 'unconfigured');
+  assert.equal(status.data.provider, 'none');
   assert.equal(status.data.mail, 'unavailable');
   assert.equal(status.data.clinicalReady, false);
+  assert.equal(status.data.realPatientData, false);
+  assert.equal(status.data.environment, 'demonstration');
+  assert.equal(status.data.authorization, 'nonclinical-only');
+  assert.equal(status.data.clinicalEnabled, false);
 
   // The collecte surface is unchanged and still answers its own status.
   const collecte = await call(fixture.base, '/collecte/api/status');

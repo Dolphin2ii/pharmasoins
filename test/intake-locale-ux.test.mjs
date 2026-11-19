@@ -57,6 +57,21 @@ test('every data-i18n key used by the intake page exists in all eight patient lo
   }
 });
 
+test('the nonclinical validation notice is visible before any entry in all patient locales', async () => {
+  const html = await fs.readFile(new URL('../site/intake.html', import.meta.url), 'utf8');
+  const notice = html.indexOf('data-i18n="validationNotice"');
+  assert.ok(notice > 0, 'intake.html carries the notice');
+  assert.ok(notice < html.indexOf('id="view-lookup"'), 'the notice is rendered before the lookup view');
+  for (const locale of LOCALES) {
+    assert.equal(typeof INTAKE_COPY[locale].validationNotice, 'string', locale);
+    assert.ok(INTAKE_COPY[locale].validationNotice.length > 10, locale);
+  }
+  const documents = await fs.readFile(new URL('../site/documents.html', import.meta.url), 'utf8');
+  const patient = await fs.readFile(new URL('../site/patient.html', import.meta.url), 'utf8');
+  assert.match(documents, /Projet PharmaSoins/);
+  assert.match(patient, /n’entrez aucun renseignement de santé réel\./);
+});
+
 test('the language can be changed after intake.create and keeps answers and revision', () => {
   const fixtureInstance = fixture();
   const { service, store, keyVerification } = fixtureInstance;

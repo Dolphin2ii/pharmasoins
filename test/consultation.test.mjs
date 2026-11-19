@@ -472,7 +472,10 @@ function assistantFixture({ configured = true, transport } = {}) {
     store,
     now: () => new Date('2030-01-01T12:00:00.000Z'),
     ...(configured
-      ? { apiKey: 'k'.repeat(32), assistantTransport: async (payload) => { calls += 1; return transport ? transport(payload) : PROVIDER_ECHO; } }
+      ? {
+        assistant: { enabled: true, processor: 'deepseek', approvedAssessmentRef: 'test-fixture', key: 'k'.repeat(32) },
+        assistantTransport: async (payload) => { calls += 1; return transport ? transport(payload) : PROVIDER_ECHO; },
+      }
       : {}),
   });
   return { store, service, calls: () => calls };

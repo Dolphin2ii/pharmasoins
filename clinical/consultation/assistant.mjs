@@ -1,7 +1,8 @@
-// Consultation assistant boundary. The provider is unconfigured unless DEEPSEEK_API_KEY is present,
-// in which case a strict JSON turn is produced; otherwise a deterministic static question sequence
-// is used. The engine never receives private-layer values: only presence booleans, the conversation
-// and the consultation-layer answers already collected.
+// Consultation assistant boundary. No provider is configured by default and no environment variable
+// activates one: an explicit, validated opt-in object plus an injected in-process transport is required
+// (tests only in this slice). Otherwise a deterministic static question sequence is used. The engine
+// never receives private-layer values: only presence booleans, the conversation and the
+// consultation-layer answers already collected.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { LOCALES, STATIC_QUESTION_ORDER, isLocale, isRedFlagCode } from './schema.mjs';
@@ -108,14 +109,33 @@ export function closingQuestion(locale) {
   return loadInstructions().closing[isLocale(locale) ? locale : 'fr'];
 }
 
-export function assistantStatus({ apiKey = process.env.DEEPSEEK_API_KEY } = {}) {
+// Explicit opt-in only. There is no ambient key lookup: a DEEPSEEK_API_KEY in the process environment
+// changes nothing here. A nonempty approvedAssessmentRef records an approval reference; it is metadata,
+// not legal or clinical approval, and C1 still refuses an external endpoint (see createConsultationService).
+export function validateAiProcessor(raw) {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw new Error('ai-config-invalid');
+  if (raw.enabled !== true) throw new Error('ai-opt-in-required');
+  if (raw.processor !== PROVIDER.id) throw new Error('ai-processor-unsupported');
+  const ref = typeof raw.approvedAssessmentRef === 'string' ? raw.approvedAssessmentRef.trim() : '';
+  if (!ref) throw new Error('ai-assessment-ref-required');
+  if (ref.length > 200 || /[\u0000-\u001f\u007f]/.test(ref)) throw new Error('ai-assessment-ref-invalid');
+  const key = typeof raw.key === 'string' ? raw.key.trim() : '';
+  if (key.length < 20) throw new Error('ai-key-required');
+  return { enabled: true, processor: PROVIDER.id, approvedAssessmentRef: ref, key };
+}
+
+// Status describes the behaviour actually permitted: no key argument means the static sequence, never
+// an environment-derived provider.
+export function assistantStatus({ apiKey } = {}) {
   const configured = typeof apiKey === 'string' && apiKey.trim().length >= 20;
   return {
     assistant: configured ? 'configured' : 'unconfigured',
-    provider: PROVIDER.id,
+    provider: configured ? PROVIDER.id : 'none',
     model: configured ? PROVIDER.model : null,
     instructions: loadInstructions().version,
     turns: configured ? 'provider' : 'static',
+    externalProvider: false,
   };
 }
 

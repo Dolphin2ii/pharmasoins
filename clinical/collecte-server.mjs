@@ -15,6 +15,17 @@ import { createConsultationService } from './consultation/service.mjs';
 import { mountConsultation } from './consultation/http.mjs';
 import { loadStaffAccounts } from './consultation/staff-accounts.mjs';
 import { parseBackupKey } from './consultation/backup.mjs';
+import { resolveNonclinicalEnvironment } from './shared/environment.mjs';
+
+// The legacy test mount is development/demonstration only. There is no clinical mode: a clinical label
+// is refused here, and the shared test hash account cannot be promoted to real-patient authority.
+let ENVIRONMENT;
+try {
+  ENVIRONMENT = resolveNonclinicalEnvironment({ fromEnv: process.env.AIPHARM_ENV });
+} catch (error) {
+  console.error(`aipharmagent collecte test service refused: ${error.message}`);
+  process.exit(1);
+}
 
 const PORT = Number(process.env.AIPHARM_COLLECTE_PORT || 27134);
 const HOST = process.env.AIPHARM_COLLECTE_HOST || '172.18.0.1';
@@ -39,6 +50,12 @@ if (!STAFF_HASH) {
 }
 if (SECRET.length < 43) {
   console.error('AIPHARM_COLLECTE_SESSION_SECRET must be an independent secret of at least 43 characters');
+  process.exit(1);
+}
+// The cookie escape exists only for a loopback development run; a demonstration must use Secure cookies.
+const INSECURE_COOKIE = process.env.AIPHARM_COLLECTE_INSECURE_COOKIE === '1';
+if (INSECURE_COOKIE && ENVIRONMENT !== 'development') {
+  console.error('AIPHARM_COLLECTE_INSECURE_COOKIE is a development-only loopback escape');
   process.exit(1);
 }
 
@@ -66,6 +83,7 @@ try {
 }
 const consultationService = createConsultationService({
   store: consultationStore, backupKey, backupDir: backupKey ? BACKUP_DIR : null,
+  environment: ENVIRONMENT,
   // Restore trust uses the same protected staff mapping as login; imported logins have no role.
   staffRoleResolver: (username, pharmacyId) => {
     const account = staffAccounts?.[username];
@@ -79,14 +97,15 @@ const app = createCollecteApp({
     isRevoked: (sid) => store.isStaffSessionRevoked(sid),
     revoke: (sid, at) => store.revokeStaffSession(sid, at),
   },
-  sessionKey, origin: ORIGIN, secureCookies: process.env.AIPHARM_COLLECTE_INSECURE_COOKIE !== '1',
+  sessionKey, origin: ORIGIN, secureCookies: !INSECURE_COOKIE,
   // AIPHARM_COLLECTE_INSECURE_COOKIE is a loopback-test escape only; never set it in deployment.
 });
 
 mountConsultation(app, {
   store: consultationStore, service: consultationService,
   staffAccounts, staffVerifyMiss,
-  sessionKey, origin: ORIGIN, secureCookies: process.env.AIPHARM_COLLECTE_INSECURE_COOKIE !== '1',
+  sessionKey, origin: ORIGIN, secureCookies: !INSECURE_COOKIE,
+  environment: ENVIRONMENT,
 });
 
 const server = app.listen(PORT, HOST, () => {

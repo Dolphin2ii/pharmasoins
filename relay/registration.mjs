@@ -253,7 +253,9 @@ export function createVoiceProvider({ env = process.env, fetchImpl = globalThis.
 }
 
 // Geolocation is an advisory extra signal. It never blocks a registration and is never treated as
-// proof: an owner may legitimately register from home or through a VPN.
+// proof: an owner may legitimately register from home or through a VPN. Coordinates are quantized to
+// three decimals (server-enforced, whatever the client sends). That is roughly 100 m of latitude but
+// longitude shrinks with latitude, and it is not a promise of anonymity or of an exact 110 m radius.
 export function validateGeo(input) {
   if (input === undefined || input === null) return null;
   if (typeof input !== 'object' || Array.isArray(input)) return null;
@@ -265,8 +267,10 @@ export function validateGeo(input) {
   const parsed = Date.parse(capturedAt);
   if (!Number.isFinite(parsed) || Math.abs(Date.now() - parsed) > 24 * 60 * 60 * 1000) return null;
   return {
-    lat: Number(lat.toFixed(6)),
-    lon: Number(lon.toFixed(6)),
+    lat: Number(lat.toFixed(3)),
+    lon: Number(lon.toFixed(3)),
+    // Rounded to the nearest metre, never truncated down: a smaller measured accuracy would be a claim
+    // the device did not make.
     accuracyM: Number.isFinite(accuracy) && accuracy >= 0 && accuracy <= 100_000 ? Math.round(accuracy) : null,
     capturedAt: new Date(parsed).toISOString(),
   };

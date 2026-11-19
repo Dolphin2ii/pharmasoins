@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { normalizePhone } from '../clinical/shared/phone.mjs';
 import { validateBackupSync } from './backup-sync.mjs';
+import { resolveNonclinicalEnvironment } from '../clinical/shared/environment.mjs';
 
 export const CONNECTOR_CONFIG_VERSION = 1;
 
@@ -236,7 +237,7 @@ function tunnelBlock(raw, publicOrigin) {
  * staffAccountsFile, backupKeyFile. The active data directory must be local and non-synced; the backup
  * directory may be a user-controlled synced folder, but only an encrypted snapshot is written there.
  */
-export function validateConnectorConfig(raw, { allowLocalOrigin = false } = {}) {
+export function validateConnectorConfig(raw, { allowLocalOrigin = false, env = process.env.AIPHARM_ENV } = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('config-missing');
   const pharmacyId = String(raw.pharmacyId ?? '');
   if (!PHARMACY.test(pharmacyId)) throw new Error('pharmacy-id-invalid');
@@ -271,6 +272,15 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false } = {}) 
   const publicOrigin = String(raw.publicOrigin ?? '').replace(/\/+$/, '');
   if (!ORIGIN.test(publicOrigin) && !(allowLocalOrigin && LOCAL_ORIGIN.test(publicOrigin))) {
     throw new Error('public-origin-https-required');
+  }
+
+  // Explicit environment with deterministic precedence and a safe nonclinical default. `clinical` is
+  // declared but refused in this slice even with a valid HTTPS origin and every other setting correct.
+  const environment = resolveNonclinicalEnvironment({ configured: raw.environment, fromEnv: env });
+  // A `development` label means a loopback test runtime; a hosted HTTPS origin is demonstration hosting
+  // (production infrastructure serving nonclinical data), never clinical authorization.
+  if (environment === 'development' && !LOCAL_ORIGIN.test(publicOrigin)) {
+    throw new Error('environment-conflict-development-requires-local-origin');
   }
 
   const sessionKey = readKeyFile(raw.sessionKeyFile, 'session-key');
@@ -315,6 +325,7 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false } = {}) 
 
   return {
     version: CONNECTOR_CONFIG_VERSION,
+    environment,
     pharmacyId,
     pharmacyName,
     dataDir: resolvedData,

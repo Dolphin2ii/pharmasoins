@@ -11,6 +11,7 @@ const voiceStatus = document.getElementById('r-voice-status');
 const voiceCodeField = document.getElementById('r-voice-code-field');
 const voiceCode = document.getElementById('r-voice-code');
 const geoButton = document.getElementById('r-geo');
+const geoRemove = document.getElementById('r-geo-remove');
 const geoStatus = document.getElementById('r-geo-status');
 
 let voiceChallengeId = null;
@@ -58,6 +59,15 @@ voiceButton?.addEventListener('click', async () => {
   }
 });
 
+// Same three-decimal quantization the relay enforces, applied before the value leaves the browser.
+// It is a coarse hint, not an anonymity guarantee: longitude spacing depends on latitude.
+const round3 = (value) => Math.round(Number(value) * 1000) / 1000;
+const validGeo = (position) => {
+  const lat = Number(position?.coords?.latitude);
+  const lon = Number(position?.coords?.longitude);
+  return Number.isFinite(lat) && Number.isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+};
+
 geoButton?.addEventListener('click', () => {
   if (!('geolocation' in navigator)) {
     geoStatus.textContent = 'Position non disponible dans ce navigateur.';
@@ -67,17 +77,28 @@ geoButton?.addEventListener('click', () => {
   navigator.geolocation.getCurrentPosition((position) => {
     geoButton.disabled = false;
     // Coarse advisory position only. It is never required and never treated as proof of the address.
+    if (!validGeo(position)) {
+      geoStatus.textContent = 'Position non disponible. L’inscription reste possible.';
+      return;
+    }
     geo = {
-      lat: position.coords.latitude,
-      lon: position.coords.longitude,
-      accuracyM: position.coords.accuracy,
+      lat: round3(position.coords.latitude),
+      lon: round3(position.coords.longitude),
+      accuracyM: Number(position.coords.accuracy),
       capturedAt: new Date().toISOString(),
     };
+    geoRemove.hidden = false;
     geoStatus.textContent = 'Position ajoutée comme indice seulement. L’inscription ne dépend pas d’elle.';
   }, () => {
     geoButton.disabled = false;
     geoStatus.textContent = 'Position refusée ou indisponible. L’inscription reste possible.';
   }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60_000 });
+});
+
+geoRemove?.addEventListener('click', () => {
+  geo = null;
+  geoRemove.hidden = true;
+  geoStatus.textContent = 'Position retirée. L’inscription reste possible.';
 });
 
 form?.addEventListener('submit', async (event) => {

@@ -103,6 +103,29 @@ test('the relay proxy forwards only the documented headers and fails cleanly whe
   }
 });
 
+test('the CI workflow is least-privilege and runs the documented checks without secrets', () => {
+  const ci = fs.readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  assert.match(ci, /^permissions:\n {2}contents: read$/m);
+  for (const command of [
+    'npm ci', 'npm test', 'npm run check', 'npm run build:pages',
+    'git diff --check', 'npm audit --omit=dev --audit-level=high',
+  ]) assert.ok(ci.includes(command), command);
+  assert.doesNotMatch(ci, /secrets\.|wrangler|pages deploy|cloudflare/i);
+  const actions = [...ci.matchAll(/uses: ([^@\s]+)@([0-9a-f]+)/g)];
+  assert.ok(actions.length > 0);
+  for (const [, name, sha] of actions) assert.match(sha, /^[0-9a-f]{40}$/, name);
+});
+
+test('the public pages are copied byte-for-byte into the static build', () => {
+  const siteDir = path.join(new URL('..', import.meta.url).pathname, 'site');
+  for (const file of [
+    'intake.html', 'intake.js', 'patient.html', 'register.html', 'register.js',
+    'documents.html', 'staff.html', 'invite.html',
+  ]) {
+    assert.equal(read(file), fs.readFileSync(path.join(siteDir, file), 'utf8'), file);
+  }
+});
+
 test('the MCP and status proxies answer 503 without an origin and stream through when configured', async () => {
   const base = new URL('..', import.meta.url).pathname;
   const mcp = await import(pathToFileURL(path.join(base, 'functions/mcp.js')).href);

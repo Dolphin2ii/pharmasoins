@@ -199,6 +199,8 @@ export function createRelayApp({ config, store = new RelayStore(config?.database
   router.get('/health', (_req, res) => {
     json(res, 200, {
       ok: true, service: 'aipharmagent-relay', version: 1,
+      environment: config.environment ?? 'demonstration',
+      authorization: 'nonclinical-only', clinicalEnabled: false,
       clinicalData: false, holdsPrivateKeys: false,
     });
   });

@@ -14,10 +14,11 @@ import {
 import { buildPrivateMatchers, redactPrivate as redactPrivateValue } from './privacy.mjs';
 import { CHANNELS, PATIENT_ID, SLOT_MS, VITAL_KINDS, newPatientId } from './store.mjs';
 import { buildConsultationPreview, buildStructuredCopy, computeCaseMetrics } from './calculators.mjs';
-import { assistantStatus, runAssistantTurn, staticTurn, openingQuestion, closingQuestion } from './assistant.mjs';
+import { assistantStatus, runAssistantTurn, staticTurn, openingQuestion, closingQuestion, validateAiProcessor } from './assistant.mjs';
 import { catalogFor } from './i18n.mjs';
 import { encryptBackup, decryptBackup, MAX_BACKUP_BYTES } from './backup.mjs';
 import { isSubmissionId, isSubmissionHash } from '../shared/submission-id.mjs';
+import { DEFAULT_ENVIRONMENT, resolveNonclinicalEnvironment } from '../shared/environment.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 // Fixed throwaway hash used to pay the scrypt cost on an unknown account. This is timing parity for
@@ -706,7 +707,8 @@ function validateBackupRows(data, pharmacyId) {
 export function createConsultationService({
   store, now = () => new Date(), randomBytes = nodeRandomBytes,
   sessionTtlMs = SESSION_TTL, resetTtlMs = RESET_TTL,
-  assistantTransport = null, apiKey = process.env.DEEPSEEK_API_KEY,
+  assistantTransport = null, assistant = null,
+  environment = DEFAULT_ENVIRONMENT,
   backupKey = null, backupDir = null,
   backupSync = null,
   // Trusted clinical-role mapping for restoring attestations: (username, pharmacyId) => role|null.
@@ -722,6 +724,16 @@ export function createConsultationService({
   if (backupKey !== null && (typeof backupDir !== 'string' || !backupDir)) {
     throw new Error('Consultation backup directory required with a key');
   }
+  // A directly constructed service cannot bypass the environment gate. `clinical` is refused even with
+  // otherwise complete assistant configuration.
+  const environmentName = resolveNonclinicalEnvironment({ configured: environment });
+  // AI stays off unless an explicit, validated opt-in is supplied. In C1 even a complete opt-in is not
+  // sufficient for an external endpoint: only an injected in-process transport (tests) may be used.
+  const assistantAuthorization = validateAiProcessor(assistant);
+  if (assistantAuthorization && typeof assistantTransport !== 'function') {
+    throw new Error('ai-external-provider-disabled');
+  }
+  const apiKey = assistantAuthorization ? assistantAuthorization.key : null;
 
   const stamp = () => now().toISOString();
   const secret = () => randomBytes(32).toString('base64url');
@@ -3152,7 +3164,11 @@ export function createConsultationService({
   }
 
   function assistantStatusView() {
-    return { ok: true, ...status(), opening: openingQuestion('fr') };
+    return {
+      ok: true, ...status(), environment: environmentName,
+      authorization: assistantAuthorization ? 'test-injected-transport' : 'static',
+      opening: openingQuestion('fr'),
+    };
   }
 
   return {

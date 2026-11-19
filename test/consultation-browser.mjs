@@ -148,7 +148,7 @@ const emergencyOrigin = `http://127.0.0.1:${emergencyPort}`;
 const emergencyStore = new ConsultationStore(':memory:');
 const emergencyService = createConsultationService({
   store: emergencyStore,
-  apiKey: 'k'.repeat(32),
+  assistant: { enabled: true, processor: 'deepseek', approvedAssessmentRef: 'test-fixture', key: 'k'.repeat(32) },
   assistantTransport: fakeTransport,
 });
 const emergencyApp = createCollecteApp({

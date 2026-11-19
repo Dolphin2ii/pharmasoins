@@ -49,7 +49,21 @@ test('relay configuration is explicit, bounded and refuses an insecure productio
     const config = validateRelayConfig({ stateDir: root, publicOrigin: 'https://relay.example' });
     assert.equal(config.databaseFile, path.join(fs.realpathSync(root), 'relay.sqlite'));
     assert.equal(config.port, 27136);
+    assert.equal(config.environment, 'demonstration');
     assert.equal(config.demoNotice, null);
+    // Same fail-closed environment gate as the connector.
+    assert.throws(() => validateRelayConfig({
+      stateDir: root, publicOrigin: 'https://relay.example', environment: 'clinical',
+    }), /clinical-mode-disabled/);
+    assert.throws(() => validateRelayConfig({
+      stateDir: root, publicOrigin: 'https://relay.example', environment: 'prod',
+    }), /environment-invalid/);
+    assert.throws(() => validateRelayConfig(
+      { stateDir: root, publicOrigin: 'https://relay.example' }, { env: 'clinical' },
+    ), /clinical-mode-disabled/);
+    assert.throws(() => validateRelayConfig(
+      { stateDir: root, publicOrigin: 'https://relay.example', environment: 'development' },
+    ), /environment-conflict-development-requires-local-origin/);
     assert.equal(validateRelayConfig({
       stateDir: root, publicOrigin: 'https://relay.example', demoNotice: 'Fictional demonstration only',
     }).demoNotice, 'Fictional demonstration only');
