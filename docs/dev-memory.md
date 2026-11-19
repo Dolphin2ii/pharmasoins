@@ -1,6 +1,6 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-19 (source-discovery stall fixes and one live private ingestion; see the first section). Previous: 2026-11-18 C1 independent-review corrections: final eight-locale QR banners, no built-in live AI transport and marked injected transport only, environment resolution at direct constructors, strict round-up geolocation; plus the schedule/dashboard layout fixes. C1 is still not independently accepted and nothing was deployed. Previous: C1 safety slice; PharmaSoins rebrand, Cloudflare Pages static build, event-driven relay long polls, and the first IONOS relay deployment.
+Last updated: 2026-11-19 (Cloudflare public-plane relay target with D1, Durable Objects and hibernating sockets; plus source-discovery stall fixes and one live private ingestion; see the first two sections). Previous: 2026-11-18 C1 independent-review corrections: final eight-locale QR banners, no built-in live AI transport and marked injected transport only, environment resolution at direct constructors, strict round-up geolocation; plus the schedule/dashboard layout fixes. C1 is still not independently accepted and nothing was deployed. Previous: C1 safety slice; PharmaSoins rebrand, Cloudflare Pages static build, event-driven relay long polls, and the first IONOS relay deployment.
 
 ## Source discovery: stall diagnosis, bounded source additions and one live private ingestion — 2026-11-19 (working tree executed by the job; not independently reviewed)
 
@@ -105,6 +105,104 @@ Last updated: 2026-11-19 (source-discovery stall fixes and one live private inge
   constraint on growth into SWM: `privacy-screening-failed` and 228 unresolved reuse records keep
   material in private WM until a permitted reuse basis exists. Clinical applicability is not inferred
   from any of this.
+
+## Cloudflare public-plane relay target — 2026-11-19 (local implementation; no Cloudflare resource, deploy or restart; not independently reviewed)
+
+- **Build and remote.** Implementation commit **`5b1392d9a0778332b91e7c7e015cee45c55c9958`** on `main`,
+  followed by this documentation commit; both pushed normally to the private repository
+  `brxtrac/aipharmagent-cg`. It is repo preparation only: **no Cloudflare account token, Pages project,
+  D1 database, Durable Object namespace, DNS record, route or secret was created or changed; no IONOS
+  service was modified or stopped; nothing was deployed.** Unrelated concurrent source-discovery work
+  was already committed by another session (`06d8641`, `7f8d544`) and is untouched.
+
+- **What changed.**
+  (1) **Cloudflare Worker target.** New `cloudflare/worker/index.mjs` serves the existing `/relay/v1`
+  browser API names and status codes: health/client-config/terms, directory, registration, enrollment,
+  connector profile/key, HTTP inbox compatibility, browser request/response and a bearer-only operator
+  admin API. `cloudflare/migrations/0001_relay.sql` defines D1 tables for the public directory,
+  enrollment/connector hashes, public keys, registrations/evidence, immutable terms acceptances,
+  request routing and rate limits. `cloudflare/wrangler.toml` prepares separate production/preview D1
+  and DO resources with placeholder ids; no resource exists yet.
+  (2) **Authority split, documented and enforced.** D1 is canonical for identity, registration,
+  credentials, key approval/retirement, revocation and terms evidence. One SQLite-backed
+  `PharmacyRelay` Durable Object per pharmacy is canonical for encrypted envelopes and one-time
+  response consumption. The D1 request index is routing only (no ciphertext, no poll hash). The DO
+  re-reads D1 on socket connect, before delivery and on every response; ambiguous authority fails
+  closed. Multi-write D1 operations use `db.batch()` plus guarded conditional statements, not a fake
+  `BEGIN/await` transaction.
+  (3) **Hibernating WebSocket transport.** `GET /relay/v1/connector/socket` authenticates from
+  connector-side `Authorization` headers (never a URL), uses `ctx.acceptWebSocket` and pushes durable
+  non-expired messages, replaying `pending`/`delivered` rows after reconnect. A response stays cached
+  until a `response-accepted` frame; a `1008` revocation closes the socket and stops reconnect.
+  `relay.transport` is explicit (`http` default or `websocket`); any other value refuses configuration
+  and there is no silent fallback. The existing HTTP inbox remains for compatibility.
+  (4) **Expiry and abuse bounds.** Every read filters `expires_at > now`; DO alarms and a cron delete
+  expired rows and routing indexes. One-time response consumption is a single synchronous DO event.
+  Per-pharmacy inflight is bounded (default 32), bodies are bounded before parsing, rate limits use
+  only the platform-set `CF-Connecting-IP`, and the admin API requires a dedicated token.
+  (5) **Pages binding and origin safety.** `functions/relay/v1/[[path]].js` now forwards through a
+  `RELAY` service binding, with no IONOS default. A forbidden write `Origin` is refused and the proxy
+  never stamps the canonical origin onto a caller, so a malicious origin cannot be laundered into a
+  trusted write. Strict `no-store`/`nosniff`/`DENY`/`no-referrer` headers are set on API responses.
+  (6) **Draft legal and readiness work.** `docs/legal/conditions-participation-pharmacie.md`,
+  `docs/legal/avis-patient-non-urgent.md` and `site/conditions.html` are French drafts explicitly
+  marked unvalidated by Québec counsel, with technical-receipt vs staff-review distinctions, no
+  guaranteed delay, emergency 911 / Info-Santé 811 / pharmacy guidance, encryption limits,
+  privacy allocation, mandatory-law carve-outs (bodily/moral injury, intentional/gross fault; CCQ
+  1437/1474/1475/1476 flagged for counsel) and no total waiver. Registration gained separate
+  **unpreselected** terms, independent-fallback and authority checkboxes; `register.js` sends the
+  version and acknowledgements but never the hash. The Worker serves an immutable `2026-11-18-draft-1`
+  payload, stores the exact version/hash with server time, refuses stale/substituted acceptances and
+  binds the acceptance to the reviewed pharmacy on approval without rewriting it.
+  (7) **Readiness and activation.** `/relay/v1/health` always reports
+  `authorization:'nonclinical-only'`, `clinicalEnabled:false`, `realPatientData:false`,
+  `realPatientReady:false` and twelve named unresolved gates. Flags such as `REAL_PATIENT_READY` are
+  reported as `ignoredReadinessConfiguration`, never honoured. `ACTIVATION_POLICY` defaults to
+  `synthetic-only`; any other value refuses activation with `real-activation-blocked`. The intake page
+  shows the French-primary non-urgent notice before the form in all eight patient locales, and the
+  receipt copy now says the pharmacy system received the request but staff may not have read or
+  reviewed it.
+  (8) **Operator tooling.** `relay/cloudflare-cli.mjs` drives the Worker admin API with
+  `PHARMASOINS_OPERATOR_TOKEN` (never on argv, never printed) for pharmacy add/verify/deactivate,
+  enrollment, review/approve/deny, exact-key approval, revocation, staff origin, rename, lists,
+  connector/key listing, events, terms acceptances and readiness. It does not use a Cloudflare account
+  token, the DKG node-operator token or another project's credential.
+  (9) **Handoff docs.** `docs/cloudflare-data-flow.md` (inventory, retention, backup/deletion limits,
+  trust boundaries), `docs/incident-response.md` (playbook + private register template),
+  `docs/privacy-rights-procedure.md`, `docs/vendor-efvp-checklist.md`,
+  `docs/owner-actions-cloudflare.md` and `cloudflare/README.md` (setup, cost facts, resource
+  separation) were added. Exact platform log/backup retention remains unknown and is documented as
+  unknown.
+
+- **Verification actually run (local, synthetic only).** `npm test` **1048/1048**, `npm run check`
+  exit 0 (includes `build:pages`, 45 entries), `git diff --check` clean. New
+  `test/cloudflare-relay.test.mjs` **13/13** on Miniflare/workerd with real D1 and SQLite-backed DOs:
+  registration→review→approval→approve-key→verify, full encrypted round trip, one-time poll
+  consumption, wrong bearer/key/pharmacy, revoke while socket open, expiry before cleanup,
+  duplicate/oversized/malformed/forbidden-origin refusals, admin bearer-only, real-activation refusal,
+  inflight bounds and WebSocket push. New `test/connector-socket.test.mjs` **2/2** (explicit transport,
+  header-only bearer, sealed response + acknowledgement); `test/cloudflare-legal.test.mjs` **5/5**.
+  Existing suites preserved: `test/relay-e2e.test.mjs`/`test/relay-client.test.mjs` 14/14,
+  `test/pages-build.test.mjs` 8/8 (service binding, origin refusal, no binding 503, offline 502),
+  `test/collecte-rollback.test.mjs` adjusted only for the new `.bin` symlinks. Chromium:
+  `test/relay-intake-browser.mjs` **170/0**, `test/browser-check.mjs` **131/0** at desktop/mobile
+  widths. Local synthetic benchmark (`scripts/cloudflare-benchmark.mjs`): 30 pharmacies × 2 concurrent
+  round trips, 0 errors, p50 901 ms, p95 1118 ms; this is a local emulator, not live edge/load proof.
+
+- **Not verified / blocked honestly.** No Cloudflare account, D1/DO resource, Pages project, route,
+  DNS record, secret or deployment exists. No live Pages service-binding or WebSocket-upgrade check,
+  no platform log/backup/restore drill, no paid plan or cost measurement, no real patient data and no
+  real pharmacy. CI was not observed running remotely. No independent security, privacy, clinical or
+  legal review; the participation conditions are a draft and the legal operator/RPRP are unresolved.
+  The agreement does not assert open-source public-repository status, donations, free-forever,
+  insurance, liability-waiver enforceability or legal entity status. Destructive clinical deletion and
+  provider-backup erasure are not promised.
+
+- **Owner next steps.** Follow `docs/owner-actions-cloudflare.md`: choose Free/Paid, create separate
+  production/preview D1 and DO resources, apply migrations, set `OPERATOR_TOKEN`, deploy the Worker,
+  add the Pages `RELAY` service binding (or the socket-only Worker route if the plan cannot carry the
+  upgrade), configure cron/log retention, and complete legal/privacy/clinical/security review before
+  any real-patient activation. Do not point `relay.pharmasoins.ca` at IONOS for this target.
 
 ## C1 safety slice: environment gate, AI lock, registration disclosures, geolocation minimization, CI — 2026-11-18 (local; not deployed; not independently reviewed)
 
