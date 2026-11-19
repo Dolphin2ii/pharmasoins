@@ -39,25 +39,25 @@ its exact capability and the request's owning key.
 
 1. Create separate production and preview resources:
    ```sh
-   wrangler d1 create pharmasoins-relay
-   wrangler d1 create pharmasoins-relay-preview
+   npx wrangler@4 d1 create pharmasoins-relay
+   npx wrangler@4 d1 create pharmasoins-relay-preview
    ```
    Put both ids in `wrangler.toml`. Never share a D1 id, Durable Object namespace or secret between
    production and preview.
 2. Apply migrations non-destructively:
    ```sh
-   wrangler d1 migrations apply pharmasoins-relay --remote
-   wrangler d1 migrations apply pharmasoins-relay-preview --remote --env preview
+   npx wrangler@4 d1 migrations apply pharmasoins-relay --remote
+   npx wrangler@4 d1 migrations apply pharmasoins-relay-preview --remote --env preview
    ```
 3. Generate a dedicated operator token (at least 32 random characters) and store it as a secret:
    ```sh
-   wrangler secret put OPERATOR_TOKEN
+   npx wrangler@4 secret put OPERATOR_TOKEN
    ```
    Do not reuse the DKG node-operator token, a TRACaBot/marketing credential or a local relay
    credential. The token is not printed by the CLI.
 4. Deploy the Worker and bind it to Pages:
    ```sh
-   wrangler deploy
+   npx wrangler@4 deploy
    ```
    In the Pages project, add a service binding named `RELAY` pointing at `pharmasoins-relay`. The Pages
    Function `functions/relay/v1/[[path]].js` forwards `/relay/v1/*` through that binding. No IONOS
