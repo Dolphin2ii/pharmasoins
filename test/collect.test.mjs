@@ -485,3 +485,37 @@ test('legacy collector hash-only state passes guarded intake before becoming unc
   assert.deepEqual((await collect(options)).unchanged, [first]);
   assert.equal(calls, 2);
 });
+
+test('catalogs rotate fairly so one large source cannot spend the whole document budget', async (t) => {
+  const stateFile = await temporary(t);
+  const big = [0, 1, 2, 3].map((i) => `https://www.inesss.qc.ca/big/${i}.html`);
+  const small = [0, 1].map((i) => `https://www.inesss.qc.ca/small/${i}.html`);
+  const index = (prefix, count) => Array.from({ length: count }, (_, i) => `<a href="/${prefix}/${i}.html">${prefix} guide ${i}</a>`).join('');
+  const config = { version: 1, sources: [
+    { id: 'big', seed: 'https://www.inesss.qc.ca/big/index.html', pathPattern: '^/big/[0-9]+\\.html$', relevancePattern: 'big' },
+    { id: 'small', seed: 'https://www.inesss.qc.ca/small/index.html', pathPattern: '^/small/[0-9]+\\.html$', relevancePattern: 'small' },
+  ] };
+  const fetched = [];
+  const report = await collect({ config, stateFile, limit: 3, fetcher: async (url) => {
+    if (url.endsWith('/big/index.html')) return response(index('big', 4));
+    if (url.endsWith('/small/index.html')) return response(index('small', 2));
+    fetched.push(url);
+    return response('Public synthetic source text');
+  }, ingest: async () => {} });
+  // Depth-first catalog order would take big 0, 1, 2 and never reach the smaller catalog this cycle.
+  assert.deepEqual(fetched, [big[0], small[0], big[1]]);
+  assert.deepEqual(report.ingested, fetched);
+  assert.equal(report.deferred, 3, 'the three unattempted documents are deferred, not dropped');
+  assert.equal(report.unresolvedFailed, 0);
+});
+
+test('a stage-deadline deferral pauses the source without a persisted source failure', async (t) => {
+  const stateFile = await temporary(t);
+  const { HermesGateRefusal } = await import('../scripts/hermes-ingest.mjs');
+  const report = await collect({ stateFile, config: { version: 1, sources: [{ id: 'official', seed: first, mode: 'direct' }] }, fetcher: async () => response('Public synthetic source text'), ingest: async () => { throw new HermesGateRefusal('cycle deadline reached; conversion deferred', 'hermes-stage-deadline'); } });
+  assert.equal(report.status, 'degraded');
+  assert.equal(report.errors[0].category, 'hermes-stage-deadline');
+  assert.equal(report.errors[0].url, first);
+  const state = JSON.parse(await fs.readFile(stateFile, 'utf8'));
+  assert.equal(state.failures[first], undefined, 'a deadline pause never penalizes the source');
+});

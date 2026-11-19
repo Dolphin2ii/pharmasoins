@@ -437,16 +437,19 @@ export async function convertDocument({
 } = {}) {
   const startedAt = Date.now();
   // The scheduler kills a 3600 s script (subprocess.run timeout), so the orchestrator sets an absolute
-  // cycle deadline well before that. A conversion never starts or retries past it: the remaining
-  // document time is the smaller of the 420 s document bound and the cycle's remaining wall clock.
+  // cycle deadline well before that. A conversion never starts or retries past it, nor past the
+  // enclosing stage's own deadline: the remaining document time is the smallest bound still available.
   const cycleDeadline = Number(process.env.AIPHARM_CYCLE_DEADLINE_MS) || 0;
+  const stageDeadline = Number(process.env.AIPHARM_STAGE_DEADLINE_MS) || 0;
+  const deadline = [cycleDeadline, stageDeadline].filter(Boolean).reduce((min, value) => Math.min(min, value), Number.POSITIVE_INFINITY);
   if (!file || !MEDIA_EXT[mediaType]) return { ok: false, reason: 'invalid-input' };
   if (!/^[a-f0-9]{64}$/.test(sha256 || '')) return { ok: false, reason: 'invalid-source-hash' };
   if (!Array.isArray(segments) || !segments.length) return { ok: false, reason: 'no-page-text' };
   const pageCount = segments.reduce((max, item) => Math.max(max, item.pageNumber), 0);
   if (Buffer.byteLength(JSON.stringify(segments)) > MAX_SEGMENT_BYTES) return { ok: false, reason: 'document-too-large-for-model', pageCount };
   if (!policy.enabled) return { ok: false, reason: policy.mode === 'legacy' ? 'conversion-disabled' : 'conversion-contained' };
-  if (cycleDeadline && cycleDeadline - Date.now() < 20000) return { ok: false, reason: 'cycle-deadline', pageCount };
+  // A deadline refusal is a deliberate pause, not a source failure: the caller reports it as deferred.
+  if (Number.isFinite(deadline) && deadline - Date.now() < 20000) return { ok: false, reason: 'cycle-deadline', pageCount };
 
   const bytes = await readBounded(file, 50 * 1024 * 1024);
   if (hash(bytes) !== sha256) return { ok: false, reason: 'source-changed' };
@@ -507,7 +510,7 @@ export async function convertDocument({
     let lastFailure = null;
     const remaining = () => Math.min(
       policy.totalMs - (Date.now() - startedAt),
-      cycleDeadline ? cycleDeadline - Date.now() - 5000 : Number.POSITIVE_INFINITY,
+      Number.isFinite(deadline) ? deadline - Date.now() - 5000 : Number.POSITIVE_INFINITY,
     );
     // Two document passes at most: the first, then one correction pass that only repeats the exact
     // quote rule. A document whose text the model cannot copy verbatim stays unconverted.
@@ -516,8 +519,13 @@ export async function convertDocument({
       const prompt = attempt === 0
         ? firstPrompt
         : `${firstPrompt}\n\nYour previous work/result.json was rejected (${lastFailure}). Overwrite it with a corrected version whose quotes are exact character-for-character copies from one segment text.`;
-      const passed = await invoke(prompt, Math.min(policy.timeoutMs, remaining()));
-      if (!passed.ok) return { ...passed, refusals: guard.refusals.length };
+      const bound = remaining();
+      const passed = await invoke(prompt, Math.min(policy.timeoutMs, bound));
+      if (!passed.ok) {
+        // A timeout caused by the enclosing deadline is a pause, not a model or source failure.
+        const reason = passed.reason === 'hermes-timeout' && bound < policy.timeoutMs ? 'cycle-deadline' : passed.reason;
+        return { ...passed, reason, refusals: guard.refusals.length };
+      }
       let raw;
       try { raw = (await readBounded(path.join(work, 'result.json'), MAX_RESULT)).toString('utf8'); }
       catch { return { ok: false, reason: 'result-missing', refusals: guard.refusals.length }; }

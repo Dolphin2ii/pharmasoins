@@ -44,7 +44,7 @@ function intakeCategory(error) {
 const INTAKE_BACKOFF = /^intake-(?:privacy-block|ocr-cap|limit)$/;
 // Deliberate pauses (gate off, no cycle budget) are not source failures: the source is untouched and
 // immediately eligible once the pause ends. Only an attempted conversion may back a source off.
-const GATE_DEFERRAL = new Set(['hermes-containment-deferred', 'hermes-conversion-budget']);
+const GATE_DEFERRAL = new Set(['hermes-containment-deferred', 'hermes-conversion-budget', 'hermes-stage-deadline']);
 // A missing intake checkpoint is local state drift (for example a quarantined source); a receipt that
 // exists but does not verify is a different, potentially corrupt condition. Both remain hard failures.
 const checkpointCategory = (error) => error?.code === 'ENOENT' ? 'checkpoint-missing' : 'receipt-integrity';
@@ -218,7 +218,7 @@ export async function collect({
   }
   // Quarantine is checked before discovery or acquisition; a malformed disposition fails closed.
   const quarantinePath = quarantineFile ?? path.join(path.dirname(stateFile), "quarantine.json");
-  const report = { checkedAt: new Date().toISOString(), completed: false, dryRun, layer: "working-memory", shared: false, pagesFetched: 0, discovered: [], ingested: [], unchanged: [], deferred: 0, quarantined: 0, unresolved: 0, status: "completed", errors: [], hermes: { converted: 0, reused: 0, deferred: 0 } };
+  const report = { checkedAt: new Date().toISOString(), completed: false, dryRun, layer: "working-memory", shared: false, pagesFetched: 0, discovered: [], ingested: [], unchanged: [], deferred: 0, quarantined: 0, unresolved: 0, unresolvedFailed: 0, status: "completed", errors: [], hermes: { converted: 0, reused: 0, deferred: 0 } };
   let unexpected = 0;
   const record = (url, error, category, expected = false) => {
     report.errors.push({ url, error: error.message, category });
@@ -281,13 +281,25 @@ export async function collect({
     }
     report.discovered = [...candidates.keys()];
     await checkpoint();
-    // Oldest checked first: unchanged documents must not starve updates later in the index.
+    // Oldest checked first: unchanged documents must not starve updates later in the index. Within
+    // that order, catalogs are interleaved round-robin so one large source cannot spend the whole
+    // per-cycle document budget while other catalogs wait (a real starvation observed on 2026-11-18:
+    // INESSS PDFs took every attempt and the new INESSS/OPQ indexes were never reached).
     const ordered = [...candidates].sort(([a], [b]) => (state.attempts?.[a] || state.documents[a]?.checkedAt || "").localeCompare(state.attempts?.[b] || state.documents[b]?.checkedAt || ""));
+    const lanes = new Map();
+    for (const entry of ordered) {
+      const lane = lanes.get(entry[1]) || [];
+      lane.push(entry);
+      lanes.set(entry[1], lane);
+    }
+    const fair = [];
+    const depth = Math.max(0, ...[...lanes.values()].map((lane) => lane.length));
+    for (let index = 0; index < depth; index += 1) for (const lane of lanes.values()) if (index < lane.length) fair.push(lane[index]);
     const nowMs = Date.now();
     // Permanent source refusals back off instead of consuming every run's attempt budget.
     const isQuarantined = ([url]) => quarantined.has(quarantineKey(url));
     report.quarantined += ordered.filter(isQuarantined).length;
-    const due = ordered.filter(([url]) => {
+    const due = fair.filter(([url]) => {
       if (isQuarantined([url])) return false;
       const failure = state.failures[url];
       return !failure || failure.until <= nowMs;
@@ -310,6 +322,7 @@ export async function collect({
     };
     const initialFailures = activeFailures();
     report.unresolved = initialFailures.length;
+    report.unresolvedFailed = initialFailures.filter(item => item.failure.failed === true).length;
     const unresolvedFailed = initialFailures.some(item => item.failure.failed === true);
     if (dryRun) {
       report.status = (unexpected || unresolvedFailed) ? "failed" : (report.errors.length || report.unresolved) ? "degraded" : "completed";
@@ -345,7 +358,9 @@ export async function collect({
     }
     let attempts = 0;
     for (const [index, [url, sourceId]] of due.entries()) {
-      if (attempts >= limit || report.pagesFetched >= maxPages) break;
+      // A document left out by the per-cycle attempt or page budget is deferred to the next cycle, not
+      // silently dropped; the fair rotation decides who gets the next slot.
+      if (attempts >= limit || report.pagesFetched >= maxPages) { report.deferred += due.length - index; break; }
       // Reserve the cycle's document slot atomically BEFORE the fetch and before any fairness/attempt
       // write. A status precheck was racy: two stage processes could both pass it and both fetch.
       let reservation = null;
@@ -450,6 +465,9 @@ export async function collect({
     report.completed = true;
     const remaining = activeFailures();
     report.unresolved = remaining.length;
+    // Soft, backed-off attention (a deferred privacy/OCR/source refusal) is not a pipeline failure.
+    // Reporting the hard subset separately keeps a chronic unresolved state readable without hiding it.
+    report.unresolvedFailed = remaining.filter(item => item.failure.failed === true).length;
     report.status = (unexpected || remaining.some(item => item.failure.failed === true)) ? "failed"
       : (report.errors.length || report.unresolved) ? "degraded" : "completed";
     await checkpoint();

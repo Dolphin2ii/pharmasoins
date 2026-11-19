@@ -310,6 +310,32 @@ testCase('the cycle deadline stops a second model pass and the connector retry',
   assert.equal(calls, 1);
 });
 
+testCase('the enclosing stage deadline stops the model before the parent kills the process group', async (t) => {
+  const staged = await temporary(t);
+  const fake = await daemon(t);
+  const cycle = process.env.AIPHARM_CYCLE_DEADLINE_MS;
+  const stage = process.env.AIPHARM_STAGE_DEADLINE_MS;
+  t.after(() => {
+    for (const [name, value] of [['AIPHARM_CYCLE_DEADLINE_MS', cycle], ['AIPHARM_STAGE_DEADLINE_MS', stage]]) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+  let calls = 0;
+  process.env.AIPHARM_CYCLE_DEADLINE_MS = String(Date.now() + 600000);
+  // The stage has less than one attempt left, so the smaller bound refuses and no settlement is leaked.
+  process.env.AIPHARM_STAGE_DEADLINE_MS = String(Date.now() + 5000);
+  const refused = await convertDocument({ ...base(staged, fake, agent({})), run: async () => { calls += 1; throw new Error('must not run'); } });
+  assert.equal(refused.ok, false);
+  assert.equal(refused.reason, 'cycle-deadline');
+  assert.equal(calls, 0, 'no model invocation starts after the stage deadline');
+  // The cycle bound alone still permits one pass when the stage has room.
+  process.env.AIPHARM_STAGE_DEADLINE_MS = String(Date.now() + 600000);
+  const allowed = await convertDocument({ ...base(staged, fake, agent({})), run: agent({}).run });
+  assert.equal(allowed.ok, true, allowed.reason);
+  assert.ok(calls === 0);
+});
+
 testCase('a per-run, sanitised profile is built instead of using the host profile', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'hermes-profile-test-'));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));

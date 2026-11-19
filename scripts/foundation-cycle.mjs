@@ -46,7 +46,10 @@ export function runStage(stage, { repo, node, flock, timeoutMs, absoluteDeadline
     // bwrap/model descendant are terminated together, so no lock holder or converter survives.
     const child = spawn(flock, ['-n', `/run/lock/${stage.lock}.lock`, node, path.join(repo, 'scripts', stage.script), ...stage.args], {
       cwd: repo, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
-      env: { ...process.env, AIPHARM_CYCLE_DEADLINE_MS: String(absoluteDeadline) },
+      // Both bounds are absolute so the stage and any model child stop themselves before the parent
+      // kills the process group: a SIGKILL cannot run a settlement and would leak the cycle's document
+      // reservation, starving every later stage of that cycle.
+      env: { ...process.env, AIPHARM_CYCLE_DEADLINE_MS: String(absoluteDeadline), AIPHARM_STAGE_DEADLINE_MS: String(Math.min(Date.now() + timeoutMs, absoluteDeadline)) },
     });
     const parts = [];
     let size = 0;

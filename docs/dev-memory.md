@@ -1,6 +1,104 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-18 (C1 independent-review corrections: final eight-locale QR banners, no built-in live AI transport and marked injected transport only, environment resolution at direct constructors, strict round-up geolocation; plus the schedule/dashboard layout fixes. C1 is still not independently accepted and nothing was deployed.) Previous: C1 safety slice; PharmaSoins rebrand, Cloudflare Pages static build, event-driven relay long polls, and the first IONOS relay deployment.
+Last updated: 2026-11-19 (source-discovery stall fixes and one live private ingestion; see the first section). Previous: 2026-11-18 C1 independent-review corrections: final eight-locale QR banners, no built-in live AI transport and marked injected transport only, environment resolution at direct constructors, strict round-up geolocation; plus the schedule/dashboard layout fixes. C1 is still not independently accepted and nothing was deployed. Previous: C1 safety slice; PharmaSoins rebrand, Cloudflare Pages static build, event-driven relay long polls, and the first IONOS relay deployment.
+
+## Source discovery: stall diagnosis, bounded source additions and one live private ingestion — 2026-11-19 (working tree executed by the job; not independently reviewed)
+
+- **Why the graph stopped growing.** Reconciled read-only before changing anything: 9 Hermes
+  `hermes-unvalidated-*` assets, WM 14 763 quads/1 251 subjects, SWM 26 147/1 962, collector state
+  95 documents (72 of them `inesss-guidelines`), 44 persisted failures and, in the previous cycle,
+  `discovered 132 / ingested 0 / unchanged 6 / deferred 10` with four `hermes-privacy-block`
+  refusals. Three concrete defects, all fixed here:
+  1. **Privacy false positive (the real starvation).** `privacyText()` collapsed newlines to spaces
+     before the heuristic patient-name rule, so ordinary prose (`… le patient` at a line end) followed
+     by the next line's capitalized word (`Gastrointestinal`, `Intolérance`, `Nom`) read as a patient
+     name. Every official clinical PDF was refused: reproduced on four documents (for example
+     `INESSS/Alzheimer_WEB_EN_VF.pdf`, whose only hit was `patient` + the next page heading). The
+     patient-name rule is now line-scoped (`[^\S\n]+`); every labelled identifier/date rule keeps its
+     full text (`\s` still spans newlines); zero-width characters are still removed (a naive
+     "replace control characters with a space" version broke that and a regression caught it); and the
+     structured `phiScan()` keeps the original line-spanning rule so a layout-separated name is still
+     reported and refused as a non-pad separator. Residual limit is in the code comment: a bare
+     surname on a following line is not matched by that rule alone.
+  2. **No cross-catalog fairness.** Every cycle took the oldest-attempted documents in one flat list,
+     so `inesss-guidelines` (72 documents) spent the attempt budget while the new INESSS/OPQ lists
+     were never reached. Due documents are now interleaved round-robin per catalog, keeping
+     oldest-first inside a catalog; a document left out by the attempt/page budget is counted as
+     deferred instead of vanishing from the counters, and `unresolvedFailed` reports the hard subset
+     of the unresolved list separately.
+  3. **A killed stage leaked the cycle's document reservation.** `reclamacie-sources` (4-minute stage
+     cap) can legitimately start a 420 s document conversion; the parent then SIGKILLs the group, the
+     `finally` never settles the reservation, and the rest of the cycle reported
+     `hermes-conversion-budget` and deferred 134 sources (observed in the 00:00 scheduled cycle on
+     2026-11-19). `foundation-cycle.mjs` now also exports `AIPHARM_STAGE_DEADLINE_MS`,
+     `convertDocument()` takes the smallest of the cycle, stage and 420 s document bounds, and a
+     deadline-caused stop is reported as `hermes-stage-deadline` — a deliberate pause that leaves the
+     source unpenalized — instead of a conversion failure. A genuine per-invocation timeout keeps its
+     existing failure/backoff path.
+- **Bounded source additions (code-owned allowlist only).** Two verified gaps, both HTTP 200 with the
+  collector's own agent and robots-compatible (OPQ allows `/wp-content/uploads/`, INESSS only blocks a
+  Solr filter query):
+  (1) `inesss-algorithms` — the INESSS algorithm/protocol index
+  (`https://www.inesss.qc.ca/formations-et-outils/outils-cliniques/outils-par-types/algorithmes.html`),
+  23 exact same-host PDF anchors (contrast-agent algorithm, national medical protocols, ITSS treatment
+  guides, oncology algorithms) that the guide index never links, restricted to
+  `^/fileadmin/doc/INESSS/(?:Rapports|Outils|Ordonnances_collectives)/[^?#]+\.pdf$`;
+  (2) OPQ's own regulations, reachable only through the existing `opq-practice-documentation` seed, so
+  its reviewed relevance filter now also admits `reglement|lignes-directrices` (four verified anchors:
+  Ordre organisation/elections, stages, professional inspection, mandatory continuing education). A
+  second catalog entry with the same seed was rejected because the legacy bundle parser silently drops
+  duplicate seeds. INSPQ and Canada's Drug Agency were probed and are Cloudflare-403 from this host, so
+  no new domain was added. Config 16 → 17 sources, 18 → 19 adaptive targets, catalog 18 → 19.
+- **Verification on this tree.** Targeted suites for the touched modules pass and `npm run check` is
+  exit 0 (includes `build:pages`, 44 entries); `git diff --check` clean. New/extended tests:
+  patient-name line scope (same-line names, colon form, cross-line prose, identifiers/DOB still
+  blocked across a newline), both catalogs (exact seed, mode, accepted/refused path shapes,
+  URL-normalization of `..`, explicit requirement mapping), catalog rotation under a 3-document
+  budget (`big 0, small 0, big 1`, three deferred), stage-deadline refusal with zero model invocations
+  and `hermes-stage-deadline` leaving no failure entry, and the updated tracked-scope count (22 seeds).
+  Concurrent unrelated work in the same tree (consultation UI/assistant, relay registration/cloudflare,
+  `package.json`) is untouched and its own failures are not claimed fixed here: `collecte-rollback`
+  `.bin` symlinks and, intermittently, `consultation-http` timestamp digits, `relay-e2e` proxy headers
+  and the workspace splitter fail independently of these files (reproduced with this change stashed).
+  Full-suite counts from this tree are therefore not a single stable number.
+- **Live bounded run (actual Hermes entry point, one owned cycle).** Started manually at
+  `2026-11-19T05:12:26Z` through the installed pharmacy wrapper
+  (`/root/.hermes/profiles/dkg-edge/scripts/aipharmagent_cycle.sh` → `foundation-cycle.mjs`, gate
+  `hermes`) with a temporary `AIPHARM_HERMES_MAX_PER_RUN=3` and a 45-minute cycle bound; the scheduled
+  00:00 job had finished at 05:07 and the ingest timer is disabled, so exactly one cycle ran. Finished
+  `05:26:05Z` (13.6 min), status `failed` from the two long-standing unresolved hard conditions, not
+  from a new failure. Three model attempts, all settled: Réclamacie staging (no new asset; that stage's
+  exit 1 keeps the cycle from claiming success), the INESSS contrast-agent algorithm
+  (`hermes-timeout` at the 240 s invocation bound), and the new OPQ regulation original, which was
+  **ingested privately through Hermes**: `urn:aipharmagent:hermes:2ac98402b8b7b870`,
+  `application/pdf`, 19 pages, 5 exact excerpts, WM quads only, `sourceSha256 2ac98402…` matching the
+  collector state hash for
+  `https://www.opq.org/wp-content/uploads/2026/11/Reglement-sur-lorganisation-de-lOrdre-des-pharmaciens-du-Quebec-et-les-elections-a-son-Conseil-dAdministration-1.pdf`
+  (slug `official-8dbd3-…`, receipt `written`, `shared:false`), plus an unsigned 9-candidate
+  review-needed proposal. Discovery improved to **149 discovered / 13 pages fetched / 1 ingested**; WM
+  14 763 → **15 019 quads / 1 271 subjects**; SWM **unchanged** (26 147/1 962) — nothing was published
+  or shared. The two RAMQ indexes still return 403 and were not bypassed.
+- **Discovery vs conversion vs SWM publication, measured separately.** Discovery = allowlisted catalog
+  links seen (149). Conversion = a document handed to the Hermes runtime that returned a validated
+  exact-quote record (1 of 3 attempts). Publication = the guarded publisher's SWM write (0; 21 rights
+  records, 228 unresolved, and this document has no reuse basis yet). A passing test does not certify
+  clinical correctness, and none of the automatically curated assets is human verified.
+- **Coverage matrix (logical catalogs, not physical asset graphs).** WM/SWM are the physical graphs;
+  the logical scopes are the code-owned catalogs. clinical: INESSS guides (72 documents) + INESSS
+  algorithms (0 → attempted, 1 timeout) + MSSS PIQ (7) — attempted, and the algorithm conversion was
+  stopped by the invocation bound; legal: LégisQuébec (0, HTTP 403) + OPQ documentation/regulations
+  (1 → 2) — one new private asset, SWM blocked on rights; billing: RAMQ manual/infolettres/news (0,
+  HTTP 403) — blocked, no permitted alternate original found; governance: no configured source, so
+  process evidence stays an owner task. Nothing here shows every physical subgraph is monitored or
+  that the 31 requirements have no evidence.
+- **Not done / still blocked.** No publication, no VM/chain write, no SWM readback claim, no
+  quarantine release, no checkpoint "repair" (the 9 hard `intake-ocr-cap` and 1 `checkpoint-missing`
+  entries stay), no RAMQ/Légis bypass, no OCR-cap or privacy-guard relaxation, no new domain, no
+  service unit/timer change. The INESSS algorithm PDF needs more than one 240 s invocation; resolving
+  that is a deliberate throughput change, not a silent budget raise. Rights remain the binding
+  constraint on growth into SWM: `privacy-screening-failed` and 228 unresolved reuse records keep
+  material in private WM until a permitted reuse basis exists. Clinical applicability is not inferred
+  from any of this.
 
 ## C1 safety slice: environment gate, AI lock, registration disclosures, geolocation minimization, CI — 2026-11-18 (local; not deployed; not independently reviewed)
 

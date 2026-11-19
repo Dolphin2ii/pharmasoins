@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assertShareable, payloadHash } from "../scripts/curate.mjs";
+import { INTAKE_PHI, assertShareable, payloadHash } from "../scripts/curate.mjs";
 
 const entity = {
   "@id": "https://aipharmagent.com/ka/demo/act",
@@ -35,6 +35,23 @@ test("refuses draft, missing review, and PHI-like text", () => {
   assert.doesNotThrow(() => check({ ...entity, description: "Communication RAMQ publiée le 2026-10-29. Contact institutionnel: communications@ramq.gouv.qc.ca, 418-555-0199." }));
   for (const sample of ["RAMQ ABCD12345678", "NAS 123 456 789", "né le 12 mars 1980", "née le 1980-03-12", "Patient Tremblay", "patient Jean Tremblay"]) {
     assert.throws(() => check({ ...entity, description: sample }), /PHI/, sample);
+  }
+});
+
+test("the patient-name rule stays on its own line so official clinical prose is not blocked", () => {
+  // A real name on the same line as the word patient is still refused.
+  for (const sample of ["Patient Tremblay", "patient Jean Tremblay", "Patient: Tremblay", "patiente Dubois"]) {
+    assert.equal(INTAKE_PHI.test(sample), true, sample);
+  }
+  // A sentence ending with "patient" followed by a new line is prose, not an identity: the previous
+  // newline-collapsing matcher refused every INESSS PDF on 2026-11-18 (for example Alzheimer_WEB_EN_VF,
+  // whose only hit was "patient" + the next page heading "Gastrointestinal").
+  for (const sample of ["...traiter le patient\nGastrointestinal", "suivi du patient\nIntolérance médicamenteuse", "Le patient\npeut présenter une toux."]) {
+    assert.equal(INTAKE_PHI.test(sample), false, sample);
+  }
+  // Every labelled identifier and date rule is unchanged, including across a line break.
+  for (const sample of ["RAMQ ABCD12345678", "NAS 123 456 789", "né le 12 mars 1980", "née le\n1980-03-12", "patient : Tremblay", "numéro de dossier 1234567"]) {
+    assert.equal(INTAKE_PHI.test(sample), true, sample);
   }
 });
 

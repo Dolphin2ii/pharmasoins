@@ -66,8 +66,8 @@ test('the tracked collector scope covers every configured source without a new h
   const official = JSON.parse(await fs.readFile(new URL('../official-sources.json', import.meta.url), 'utf8'));
   const pl67 = JSON.parse(await fs.readFile(new URL('../pl67-sources.json', import.meta.url), 'utf8'));
   const sources = parseConfigs([official, pl67]);
-  assert.equal(sources.length, 21);
-  assert.equal(new Set(sources.map((source) => source.id)).size, 21);
+  assert.equal(sources.length, 22);
+  assert.equal(new Set(sources.map((source) => source.id)).size, 22);
   for (const source of sources) {
     assert.ok(ALLOWED_HOSTS.has(new URL(source.seed).hostname), source.id);
     assert.ok(['direct', 'discovery'].includes(source.mode));

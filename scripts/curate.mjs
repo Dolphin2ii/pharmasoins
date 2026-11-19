@@ -22,9 +22,18 @@ const PATIENT_IDENTIFIERS = [
   String.raw`\b(?:date\s+de\s+naissance|naissance|DOB|born|né(?:e)?\s+le)\s*[:=-]?\s*(?:(?:19|20)\d{2}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/](?:19|20)\d{2}|\d{1,2}\s+[a-zéû]+\s+(?:19|20)\d{2})\b`,
 ];
 // Keep name capitalization meaningful without making identifier/DOB checks case-sensitive.
-const PATIENT_NAME = String.raw`\b(?:[Pp][Aa][Tt][Ii][Ee][Nn][Tt][Ee]?)\s+[A-ZÀ-Ý][A-Za-zÀ-ÿ'’-]+`;
+// shortcut: the name rule stays on one line; a bare surname after a line break relies on the
+// identifier/DOB patterns above. Without that boundary, ordinary prose (`... the patient` / next
+// line `Gastrointestinal ...`) reads as a patient name and blocks every official clinical PDF.
+const PATIENT_NAME = String.raw`\b(?:[Pp][Aa][Tt][Ii][Ee][Nn][Tt][Ee]?)[^\S\n]+[A-ZÀ-Ý][A-Za-zÀ-ÿ'’-]+`;
 const identifiers = new RegExp(PATIENT_IDENTIFIERS.join("|"), "i");
 const patientName = new RegExp(PATIENT_NAME);
+// phiScan keeps the original line-spanning name rule: a name split by a layout separator must still
+// be reported (and refused as a non-pad separator), unlike the intake gate above.
+const PATIENT_NAME_ANY = String.raw`\b(?:[Pp][Aa][Tt][Ii][Ee][Nn][Tt][Ee]?)\s+[A-ZÀ-Ý][A-Za-zÀ-ÿ'’-]+`;
+// Line breaks survive normalization as newlines so the name rule cannot span them; every other
+// control character becomes a space. `\s` in the identifier/DOB patterns still matches a newline,
+// so those checks stay exactly as conservative as before.
 function privacyText(value) {
   let text = String(value);
   // Decode common transport encodings before matching; this is not a de-identification proof.
@@ -35,7 +44,7 @@ function privacyText(value) {
     if (decoded === text) break;
     text = decoded;
   }
-  return text.normalize("NFKC").replace(/[\p{Cf}\p{Cc}]/gu, (char) => /[\n\r\t]/.test(char) ? " " : "");
+  return text.normalize("NFKC").replace(/[\p{Cf}\p{Cc}]/gu, (char) => /[\n\r]/.test(char) ? "\n" : (/[\t]/.test(char) ? " " : ""));
 }
 // A single heuristic matcher is shared by intake, proposal extraction and promotion.
 export const INTAKE_PHI = { test(value) { const text = privacyText(value); return identifiers.test(text) || patientName.test(text); } };
@@ -45,11 +54,11 @@ const PHI = INTAKE_PHI;
 // Geometry is evidence only; it never authorizes a screening exception.
 export function phiScan(value) {
   const text = privacyText(value);
-  const matches = [...text.matchAll(new RegExp(PATIENT_NAME, "g"))];
-  // privacyText normalizes newline, CR and tab to spaces for matching, so the separator must be
-  // classified from the original characters. Raw and normalized scans are aligned by count and
-  // matched text; any drift is treated as non-pad rather than guessed.
-  const raw = [...String(value).matchAll(new RegExp(PATIENT_NAME, "g"))];
+  const matches = [...text.matchAll(new RegExp(PATIENT_NAME_ANY, "g"))];
+  // privacyText keeps newlines, so the name separator must be classified from the original
+  // characters. Raw and normalized scans are aligned by count and matched text; any drift is
+  // treated as non-pad rather than guessed.
+  const raw = [...String(value).matchAll(new RegExp(PATIENT_NAME_ANY, "g"))];
   const aligned = raw.length === matches.length;
   const names = matches.map((match, index) => {
     const rawSeparator = aligned && privacyText(raw[index][0]) === match[0]

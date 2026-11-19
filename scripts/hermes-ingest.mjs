@@ -79,6 +79,9 @@ export async function ingestThroughGate(input, ingestOptions = {}, {
       });
     } finally { await fs.rm(temp, { recursive: true, force: true }); }
     if (!converted.ok) {
+      // A wall-clock refusal is a deliberate pause, not a source or conversion failure: the caller
+      // reports it deferred and leaves the source unpenalized.
+      if (converted.reason === 'cycle-deadline') throw new HermesGateRefusal('cycle deadline reached; conversion deferred', 'hermes-stage-deadline');
       const reason = converted.reason === 'privacy-blocked' ? 'privacy' : 'conversion';
       throw new HermesGateRefusal(`refused: ${converted.reason}`, reason === 'privacy' ? 'hermes-privacy-block' : 'hermes-convert-failed');
     }

@@ -18,12 +18,20 @@ const CATALOG = [
   { id: "opq-pl31-history", seed: "https://www.opq.org/nouvelles-activites/pharmaciens/", pathPattern: "^/materiel-documentation/(?:guide-exercice-activites-prof-pharm|resume-des-activites-professionnelles-des-pharmaciens|guide-dexercice-la-vaccination-par-le-pharmacien)/$", relevancePattern: "(?:activites|vaccination)" },
   { id: "opq-pl31-guide-history", seed: "https://www.opq.org/wp-content/uploads/2020/12/Guide_exercice_nouv_act_16dec2020.pdf", mode: "direct", pathPattern: "^/wp-content/uploads/2020/12/Guide_exercice_nouv_act_16dec2020\\.pdf$", relevancePattern: "Guide_exercice_nouv_act_16dec2020" },
   { id: "inesss-guidelines", seed: "https://www.inesss.qc.ca/formations-et-outils/outils-cliniques/outils-par-types/guides-dusage-optimal.html", pathPattern: "^/fileadmin/doc/(?:INESSS/(?:Rapports|Outils)/|CDM/UsageOptimal/Guides-serieI/).*\\.pdf$", relevancePattern: "(?:GUO|Usage[_-]optimal|Guide|Recommandations)" },
+  // 2026-11-18: the algorithm/protocol index is a separate INESSS page. Verified HTTP 200 with 23
+  // exact same-host PDF anchors (treatment algorithms, national medical protocols, ITSS guides) that
+  // the guide index never links. Same-host bounded discovery only, still not clinical approval.
+  { id: "inesss-algorithms", seed: "https://www.inesss.qc.ca/formations-et-outils/outils-cliniques/outils-par-types/algorithmes.html", pathPattern: "^/fileadmin/doc/INESSS/(?:Rapports|Outils|Ordonnances_collectives)/[^?#]+\\.pdf$", relevancePattern: "(?:algorithme|protocole|ordonnance|itss|traitement|depistage|guide|decisionnel)" },
   { id: "inesss-publications", seed: "https://www.inesss.qc.ca/publications/repertoire-des-publications.html", pathPattern: "^/publications/repertoire-des-publications/publication/[^/]+\\.html$", relevancePattern: "(?:usage.optimal|guide|algorithme|traitement|medicament|pharmaco|protocole)" },
   { id: "ramq-communications", seed: "https://www.ramq.gouv.qc.ca/fr/professionnels/pharmacien-pharmacienne/infolettres", pathPattern: "^/SiteCollectionDocuments/professionnels/infolettres/[^?#]+\\.pdf$", relevancePattern: "(?:pharmaci|infolettre|info[0-9])" },
   { id: "ramq-news", seed: "https://www.ramq.gouv.qc.ca/fr/professionnels/actualites", pathPattern: "^/fr/professionnels/actualites/[0-9]{4}-[0-9]{2}-[0-9]{2}/[^/]+$", relevancePattern: "(?:pharmaci|medicament|remuneration.des.pharmaci)" },
   { id: "opq-pl67-guide", seed: "https://www.opq.org/materiel-documentation/guide-dexercice-les-activites-professionnelles-des-pharmaciens-pl-67/", pathPattern: "^/(?:wp-content/uploads/[^?#]+\\.pdf|materiel-documentation/[^?#]+/)$", relevancePattern: "(?:guide|activit|pharmac|reglement|loi|67)" },
   { id: "opq-pl67-statement", seed: "https://www.opq.org/presse/soins-et-services-pharm-encore-mieux-adaptes-aux-besoins-de-la-population/", pathPattern: "^/(?:wp-content/uploads/[^?#]+\\.pdf|materiel-documentation/[^?#]+/|presse/[^?#]+/)$", relevancePattern: "(?:guide|activit|pharmac|reglement|loi|67)" },
-  { id: "opq-practice-documentation", seed: "https://www.opq.org/documentation/", pathPattern: "^/wp-content/uploads/[0-9]{4}/[0-9]{2}/[^/?#]+\\\.pdf$", relevancePattern: "(?:Guide|prescription|act_prof|delegation|substitution|norme|dossier|consent)" },
+  // 2026-11-18: the same reviewed OPQ documentation seed also publishes the order's own regulations
+  // (four exact PDF anchors verified; robots.txt allows /wp-content/uploads/). They are the only
+  // reachable legal-governance originals while LégisQuébec returns 403 here, so the existing filter
+  // admits them rather than adding a second catalog entry with a duplicate seed.
+  { id: "opq-practice-documentation", seed: "https://www.opq.org/documentation/", pathPattern: "^/wp-content/uploads/[0-9]{4}/[0-9]{2}/[^/?#]+\\\.pdf$", relevancePattern: "(?:Guide|prescription|act_prof|delegation|substitution|norme|dossier|consent|reglement|lignes-directrices)" },
   { id: "opq-continuing-education", seed: "https://www.opq.org/pratique-professionnelle/formation-continue/formation-continue-obligatoire/", pathPattern: "^/(?:pratique-professionnelle/formation-continue/formation-continue-obligatoire/pl67-form-obligatoire/|materiel-documentation/(?:calendrier_fc|pieces_justificatives_type_act|aide-memoire-declarer-act-fc)/)$", relevancePattern: "(?:formation|pl67|calendrier|justificatives|aide-memoire)" },
   { id: "ramq-pharmacist-manual", seed: "https://www.ramq.gouv.qc.ca/fr/professionnels/pharmacien-pharmacienne/manuel-pharmaciens", mode: "direct", pathPattern: "^/fr/professionnels/pharmacien-pharmacienne/manuel-pharmaciens$", relevancePattern: "manuel-pharmaciens" },
   { id: "legis-pharmacy-act", seed: "https://www.legisquebec.gouv.qc.ca/fr/document/lc/P-10", mode: "direct", pathPattern: "^/fr/document/lc/P-10$", relevancePattern: "P-10" },
@@ -34,7 +42,7 @@ const CATALOG = [
 ];
 // Historical PL 31/41 context is discoverable, never presumed current authority.
 const LEGAL = ["legis-pharmacy-act", "legis-pharmacist-activities", "legis-professional-code", "opq-pl67-guide", "opq-practice-documentation", "opq-continuing-education", "opq-pl67-statement", "opq-pl31-history", "opq-pl31-guide-history"];
-const CLINICAL = ["inesss-guidelines", "inesss-publications", "opq-pl67-guide", "msss-piq-index", "msss-piq-publication"];
+const CLINICAL = ["inesss-guidelines", "inesss-algorithms", "inesss-publications", "opq-pl67-guide", "msss-piq-index", "msss-piq-publication"];
 const BILLING = ["ramq-pharmacist-manual", "ramq-communications", "ramq-news"];
 const RECORDS = ["legis-pharmacist-records", "legis-pharmacist-ethics", ...LEGAL];
 const CONSENT = ["legis-pharmacist-ethics", "legis-professional-code", "opq-practice-documentation", "opq-pl67-guide"];

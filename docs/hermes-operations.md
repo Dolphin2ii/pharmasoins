@@ -1,15 +1,17 @@
 # Hermes cycle operations (aipharmagent)
 
-Status: **ACTIVE on the pharmacy job `fbfcc5d9ef02` since 2026-11-16 02:08 America/Toronto; the first
-scheduled tick is still pending (next due 2026-11-16T06:00:00-05:00).** The bounded live smoke passed,
-the operational review rejected the first activation for the missing cycle deadline and the
-preflight-not-reservation budget, those were repaired, and the independent reviewer then accepted the
-implementation and authorized resumption. The job is `enabled: true`, `state: scheduled`, on its
-original six-hour cron; `aipharmagent-ingest.timer` is disabled/inactive and the fallback unit gate is
-`off`, so exactly one pharmacy schedule exists. No gateway restart, no publication, no VM/chain call,
-no model/graph smoke for this activation. Production remains **unverified until the first scheduled
-tick produces a local receipt**. The unrelated enabled job in the same shared profile was not touched
-(a separation attempt was assessed and blocked; see §7). §7 of
+Status: **ACTIVE on the pharmacy job `fbfcc5d9ef02`; it has actually run on its six-hour cron since
+2026-11-16 and the 2026-11-19 00:00 America/Toronto cycle is the latest observed.** The job is
+`enabled: true`, on `0 */6 * * *`, `no_agent: true`, `deliver: local`, script `aipharmagent_cycle.sh`;
+`aipharmagent-ingest.timer` is disabled/inactive and the fallback unit gate is `off`, so exactly one
+pharmacy schedule exists. Observed reality instead of a clean green: cycles exit 1 because of
+long-standing unresolved hard conditions (`intake-ocr-cap`, one quarantined `checkpoint-missing`), so a
+non-zero cycle is not proof that nothing was ingested — check `data/collector/last-run.json`,
+`data/discovery/last-loop.json` and the actual WM assets. The 2026-11-19 00:00 cycle also exposed a
+killed-stage document-reservation leak (fixed the same day; see §2 and
+[foundation-loop.md](foundation-loop.md)). No gateway restart, no publication, no VM/chain call, no
+new domain. The unrelated enabled job in the same shared profile was not touched (a separation attempt
+was assessed and blocked; see §7). §7 of
 [hermes-connector-ingestion.md](hermes-connector-ingestion.md) lists the review blockers and fixes.
 
 ## 1. One canonical schedule, two possible owners
@@ -31,10 +33,11 @@ false success. The wrapper loads `$REPO/.env`, defaults `AIPHARM_HERMES_CONVERT`
 systemd unit keeps the gate at `off`: it is now only the manual/fallback path, not a second schedule,
 and a manual `systemctl start` there defers instead of converting.
 
-Current state (**active**, resumed 2026-11-16 02:08): job `fbfcc5d9ef02` is `enabled: true`,
+Current state (**active**): job `fbfcc5d9ef02` is `enabled: true`,
 `state: scheduled`, schedule `0 */6 * * *` America/Toronto, `no_agent: true`, `deliver: local`, script
-`aipharmagent_cycle.sh`, next due `2026-11-16T06:00:00-05:00`. `aipharmagent-ingest.timer` is
-**disabled and inactive** and the fallback unit gate is `off`, so exactly one schedule can convert.
+`aipharmagent_cycle.sh`; the latest observed cycle was 2026-11-19 00:00 and ran in 7 minutes.
+`aipharmagent-ingest.timer` is **disabled and inactive** and the fallback unit gate is `off`, so
+exactly one schedule can convert.
 Exactly one owner may be active:
 
 | Option | Cutover |
