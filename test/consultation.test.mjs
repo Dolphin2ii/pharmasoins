@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { CollecteStore } from '../clinical/collecte-store.mjs';
-import { ConsultationStore } from '../clinical/consultation/store.mjs';
+import { ConsultationStore, SCHEMA_VERSION } from '../clinical/consultation/store.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
 import { CATALOG } from '../clinical/consultation/i18n.mjs';
 import { LOCALES, CONSULTATION_QUESTIONS, PRIVATE_FIELDS, STATIC_QUESTION_ORDER, buildSummary } from '../clinical/consultation/schema.mjs';
@@ -361,17 +361,17 @@ test('user_version only moves forward across the collecte and consultation store
   try {
     let collecte = new CollecteStore(db);
     let consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 11);
-    assert.equal(read(collecte), 11, 'the consultation module raised the shared file and collecte reads it back');
+    assert.equal(read(consultation), SCHEMA_VERSION);
+    assert.equal(read(collecte), SCHEMA_VERSION, 'the consultation module raised the shared file and collecte reads it back');
     consultation.close();
     collecte.close();
 
     // Re-opening collecte after the consultation module must not downgrade the file.
     collecte = new CollecteStore(db);
-    assert.equal(read(collecte), 11);
+    assert.equal(read(collecte), SCHEMA_VERSION);
     collecte.close();
     consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 11);
+    assert.equal(read(consultation), SCHEMA_VERSION);
     consultation.close();
 
     // A genuine v2 database still migrates forward through both modules.
@@ -382,7 +382,7 @@ test('user_version only moves forward across the collecte and consultation store
     assert.equal(read(collecte), 3);
     collecte.close();
     consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 11);
+    assert.equal(read(consultation), SCHEMA_VERSION);
     consultation.close();
 
     // A v4 database written by the previous consultation slice is raised, not rebuilt.
@@ -390,7 +390,7 @@ test('user_version only moves forward across the collecte and consultation store
     previous.db.exec('PRAGMA user_version = 4');
     previous.close();
     consultation = new ConsultationStore(db);
-    assert.equal(read(consultation), 11);
+    assert.equal(read(consultation), SCHEMA_VERSION);
     consultation.close();
 
     const inspection = new CollecteStore(db);

@@ -1776,6 +1776,8 @@ export function createConsultationService({
       consultation: {
         id: consultation.id, kind: consultation.kind, formVersion: consultation.formVersion,
         status: consultation.status, locale: consultation.locale, patientId: consultation.patientId,
+        // A tenant-local association exists either as the plaintext development value or as the keyed tag.
+        ramqLinked: Boolean(consultation.ramqNormalized || consultation.ramqTagged),
         assistedBy: consultation.assistedBy ?? null, assistedAt: consultation.assistedAt ?? null,
         originalSource: consultation.originalSource ?? null,
         channel: consultation.channel ?? 'web',

@@ -3074,8 +3074,9 @@ async function loadPatientContext(consultationId) {
   patientContext = result.ok ? (result.patients ?? []).find((row) => (row.cases ?? []).some((entry) => entry.id === consultationId)) ?? null : null;
   renderPatientHistory();
   renderPatientOptions(result.ok ? (result.patients ?? []) : [], patientContext?.patientId ?? current?.consultation.patientId ?? '');
-  // Splitting only makes sense for a case that carries a normalized RAMQ (the one automatic link).
-  const splittable = Boolean(current?.consultation?.ramqNormalized);
+  // Splitting only makes sense for a case that carries a RAMQ association (the one automatic link).
+  // The keyed tag is the non-sensitive equivalent of the normalized value on an encrypted database.
+  const splittable = Boolean(current?.consultation?.ramqLinked ?? current?.consultation?.ramqNormalized);
   show('patient-link-split', splittable);
   show('patient-link-split-note', splittable);
   const split = byId('patient-link-split');

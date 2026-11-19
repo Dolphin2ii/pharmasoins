@@ -9,14 +9,19 @@
 // Version 10 adds the normalized RAMQ column used only to link a patient's own cases at the same
 // pharmacy; it is a tenant-local association key, not an identity or a clinical fact. Version 11 adds
 // the care-responsibility facts: the responsible pharmacist acknowledgement, the closure kind and the
-// bounded contact-attempt log. None of them is inferred from a notification read flag.
+// bounded contact-attempt log. None of them is inferred from a notification read flag. Version 12
+// replaces the plaintext RAMQ lookup value with a keyed HMAC tag when an at-rest key is configured.
 import fs from 'node:fs';
 import path from 'node:path';
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { normalizeRamq } from '../shared/ramq.mjs';
 
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
+// The RAMQ lookup tag is a deterministic keyed HMAC: it links a patient's own cases inside one pharmacy
+// without storing the health-insurance number in a plaintext, indexed column. Without the key the
+// normalized value is kept instead (unencrypted local development/test mode only).
+const RAMQ_TAG_CONTEXT = 'aipharmagent-ramq-lookup-v1:';
 // Application-level encryption at rest for the sensitive answer/note/document/assessment columns.
 // Ciphertext is self-describing, so legacy plaintext rows stay readable and are migrated only by the
 // explicit re-encryption helper. This is a companion layer to OS full-disk encryption, not a substitute.
@@ -458,6 +463,9 @@ const consultationRow = (row, decode = (value) => value) => row && {
   finalComment: row.final_comment ?? '',
   patientId: row.patient_id ?? `p_${row.id}`,
   ramqNormalized: row.ramq_normalized ?? null,
+  // A non-sensitive flag for the workspace: the keyed tag proves a same-pharmacy RAMQ association
+  // exists without exposing the health-insurance number or the plaintext lookup value.
+  ramqTagged: Boolean(row.ramq_lookup_tag),
   // Care responsibility: who accepted the case and when, how it was closed, and the recorded contact
   // attempts. A notification read or an opened folder never sets any of these.
   assignedTo: row.assigned_to ?? null,
@@ -529,6 +537,8 @@ export class ConsultationStore {
   constructor(filename, { dbEncryptionKey = null } = {}) {
     if (typeof filename !== 'string' || !filename) throw new Error('Store path required');
     this.codec = dbEncryptionKey === null || dbEncryptionKey === undefined ? null : createFieldCodec(dbEncryptionKey);
+    // Kept only for the keyed lookup tag; it is never written to a column or a log.
+    this.key = this.codec ? Buffer.from(dbEncryptionKey) : null;
     if (filename !== ':memory:') fs.mkdirSync(path.dirname(filename), { recursive: true, mode: 0o700 });
     this.db = new DatabaseSync(filename);
     this.db.exec('PRAGMA busy_timeout = 5000');
@@ -599,6 +609,10 @@ export class ConsultationStore {
     // summary and it never crosses a pharmacy boundary.
     addColumn('consultations', 'ramq_normalized', 'TEXT');
     this.db.exec('CREATE INDEX IF NOT EXISTS consultations_pharmacy_ramq ON consultations(pharmacy_id, ramq_normalized)');
+    // Version 12: a deterministic keyed tag replaces the indexed plaintext value whenever the store is
+    // encrypted at rest. The tenant-scoped index stays usable for same-pharmacy dossier linking.
+    addColumn('consultations', 'ramq_lookup_tag', 'TEXT');
+    this.db.exec('CREATE INDEX IF NOT EXISTS consultations_pharmacy_ramq_tag ON consultations(pharmacy_id, ramq_lookup_tag)');
     // Version 11: care responsibility is an explicit staff acknowledgement, not a read timestamp.
     // `closure_kind` separates a clinical closure from a purely administrative one, and the bounded
     // contact log keeps the recorded outcome of each attempt (never shown to the patient).
@@ -618,6 +632,9 @@ export class ConsultationStore {
     // One-time, idempotent backfill for databases created before version 10. It runs only while the
     // recorded version is older, so a later explicit "Dissocier" is never silently undone on restart.
     if (currentVersion < 10) this.#backfillRamq();
+    // Version 12 migrates the plaintext lookup value to the keyed tag (and scrubs it) on the first open
+    // with a configured key. Without a key the column stays as the documented development fallback.
+    if (currentVersion < 12) this.#backfillRamqTag();
     if (currentVersion < SCHEMA_VERSION) {
       this.db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     }
@@ -632,24 +649,59 @@ export class ConsultationStore {
     const rows = this.db.prepare(`
       SELECT id, pharmacy_id, private_answers, patient_id, created_at FROM consultations
       WHERE pharmacy_id IS NOT NULL AND patient_id IS NOT NULL AND ramq_normalized IS NULL
+        AND ramq_lookup_tag IS NULL
       ORDER BY created_at ASC
     `).all();
     const canonical = new Map();
+    const updatePlain = this.db.prepare('UPDATE consultations SET ramq_normalized = ? WHERE id = ?');
+    const updateTagged = this.db.prepare('UPDATE consultations SET ramq_lookup_tag = ? WHERE id = ?');
+    const updateLinked = this.db.prepare('UPDATE consultations SET ramq_normalized = ?, ramq_lookup_tag = ?, patient_id = ? WHERE id = ?');
     for (const row of rows) {
       let answers;
       try { answers = JSON.parse(this.#decode(row.private_answers)); } catch { answers = null; }
       const ramq = normalizeRamq(answers?.ramq);
       if (!ramq) continue;
-      const key = `${row.pharmacy_id}|${ramq}`;
+      const key = this.codec ? `${row.pharmacy_id}|${this.#ramqTag(ramq)}` : `${row.pharmacy_id}|${ramq}`;
       const patientId = canonical.get(key) ?? row.patient_id;
       canonical.set(key, patientId);
+      const stored = this.codec ? null : ramq;
+      const tag = this.#ramqTag(ramq);
       if (patientId === row.patient_id) {
-        this.db.prepare('UPDATE consultations SET ramq_normalized = ? WHERE id = ?').run(ramq, row.id);
+        if (this.codec) updateTagged.run(tag, row.id);
+        else updatePlain.run(ramq, row.id);
       } else {
-        this.db.prepare('UPDATE consultations SET ramq_normalized = ?, patient_id = ? WHERE id = ?')
-          .run(ramq, patientId, row.id);
+        updateLinked.run(stored, tag, patientId, row.id);
       }
     }
+  }
+
+  // Version 12 backfill: compute the keyed tag from the decrypted private layer and scrub the plaintext
+  // value. Idempotent and one-time (gated by the recorded schema version); with no key configured it
+  // does nothing so the documented development fallback keeps working.
+  #backfillRamqTag() {
+    if (!this.codec) return;
+    const rows = this.db.prepare(`
+      SELECT id, private_answers FROM consultations
+      WHERE ramq_normalized IS NOT NULL OR ramq_lookup_tag IS NULL
+    `).all();
+    const update = this.db.prepare('UPDATE consultations SET ramq_lookup_tag = ?, ramq_normalized = NULL WHERE id = ?');
+    for (const row of rows) {
+      let answers;
+      try { answers = JSON.parse(this.#decode(row.private_answers)); } catch { answers = null; }
+      const ramq = normalizeRamq(answers?.ramq);
+      if (!ramq) {
+        // No valid RAMQ: nothing to link, and the plaintext lookup value must not survive the migration.
+        this.db.prepare('UPDATE consultations SET ramq_normalized = NULL WHERE id = ?').run(row.id);
+        continue;
+      }
+      update.run(this.#ramqTag(ramq), row.id);
+    }
+  }
+
+  // The keyed lookup value for one normalized RAMQ, or null when at-rest encryption is not configured.
+  #ramqTag(ramq) {
+    if (!this.key || !ramq) return null;
+    return createHmac('sha256', this.key).update(`${RAMQ_TAG_CONTEXT}${ramq}`).digest('hex');
   }
 
   // Associate a case with the dossier of an earlier case of the SAME pharmacy that carries the same
@@ -658,16 +710,23 @@ export class ConsultationStore {
   linkRamq({ consultationId, pharmacyId, privateAnswers = {}, at }) {
     const ramq = normalizeRamq(privateAnswers?.ramq);
     if (!ramq) return null;
-    const existing = this.db.prepare(`
-      SELECT patient_id FROM consultations
-      WHERE pharmacy_id = ? AND ramq_normalized = ? AND id != ?
-      ORDER BY created_at ASC LIMIT 1
-    `).get(pharmacyId, ramq, consultationId);
+    const tag = this.#ramqTag(ramq);
+    const existing = tag
+      ? this.db.prepare(`
+        SELECT patient_id FROM consultations
+        WHERE pharmacy_id = ? AND ramq_lookup_tag = ? AND id != ?
+        ORDER BY created_at ASC LIMIT 1
+      `).get(pharmacyId, tag, consultationId)
+      : this.db.prepare(`
+        SELECT patient_id FROM consultations
+        WHERE pharmacy_id = ? AND ramq_normalized = ? AND id != ?
+        ORDER BY created_at ASC LIMIT 1
+      `).get(pharmacyId, ramq, consultationId);
     const patientId = existing?.patient_id ?? null;
     this.db.prepare(`
-      UPDATE consultations SET ramq_normalized = ?, patient_id = COALESCE(?, patient_id), updated_at = ?
+      UPDATE consultations SET ramq_normalized = ?, ramq_lookup_tag = ?, patient_id = COALESCE(?, patient_id), updated_at = ?
       WHERE id = ? AND pharmacy_id = ?
-    `).run(ramq, patientId, at, consultationId, pharmacyId);
+    `).run(tag ? null : ramq, tag, patientId, at, consultationId, pharmacyId);
     return { ramq, patientId, linked: Boolean(patientId) };
   }
 
@@ -703,12 +762,20 @@ export class ConsultationStore {
     if (!this.codec) throw new Error('db-encryption-key-required');
     return this.tx(() => {
       let consultations = 0;
+      let ramqTagged = 0;
       const rows = this.db.prepare('SELECT * FROM consultations').all();
       const update = this.db.prepare(`UPDATE consultations SET
         public_answers = ?, private_answers = ?, original_public_answers = ?, original_private_answers = ?,
         baseline_public_answers = ?, baseline_private_answers = ?, submitted_public_answers = ?,
         submitted_private_answers = ?, clinical_meta_json = ?, contact_attempts_json = ? WHERE id = ?`);
+      const updateRamq = this.db.prepare('UPDATE consultations SET ramq_lookup_tag = ?, ramq_normalized = NULL WHERE id = ?');
       for (const row of rows) {
+        // The keyed lookup tag is derived from the same decrypted private layer and replaces the
+        // plaintext value; this keeps same-pharmacy dossier linking working on an encrypted database.
+        if (row.ramq_normalized !== null && row.ramq_normalized !== undefined) {
+          updateRamq.run(this.#ramqTag(row.ramq_normalized), row.id);
+          ramqTagged += 1;
+        }
         const next = [
           this.#encode(row.public_answers), this.#encode(row.private_answers),
           this.#encode(row.original_public_answers), this.#encode(row.original_private_answers),
@@ -733,7 +800,7 @@ export class ConsultationStore {
         .filter((row) => !String(row.data_base64).startsWith(FIELD_PREFIX));
       const updateDocument = this.db.prepare('UPDATE consultation_documents SET data_base64 = ? WHERE id = ?');
       for (const row of documents) updateDocument.run(this.#encode(row.data_base64), row.id);
-      return { consultations, notes: notes.length, documents: documents.length, at };
+      return { consultations, notes: notes.length, documents: documents.length, ramqTagged, at };
     });
   }
 
@@ -1868,7 +1935,7 @@ export class ConsultationStore {
       baseline_public_answers, baseline_private_answers, baseline_captured_at,
       submitted_public_answers, submitted_private_answers, intake_case_id, channel, consent_json,
       clinical_meta_json, patient_id, assisted_by, assisted_at, assigned_to, assigned_at, closure_kind,
-      contact_attempts_json
+      contact_attempts_json, ramq_normalized, ramq_lookup_tag
       FROM consultations WHERE pharmacy_id = ? ORDER BY created_at`).all(pharmacyId)
       .map((row) => decodeFields(row, [
         'public_answers', 'private_answers', 'original_public_answers', 'original_private_answers',
@@ -1988,9 +2055,15 @@ export class ConsultationStore {
            baseline_public_answers, baseline_private_answers, baseline_captured_at,
            submitted_public_answers, submitted_private_answers, intake_case_id,
            channel, consent_json, clinical_meta_json, patient_id, assisted_by, assisted_at,
-           assigned_to, assigned_at, closure_kind, contact_attempts_json)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+           assigned_to, assigned_at, closure_kind, contact_attempts_json,
+           ramq_normalized, ramq_lookup_tag)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
         for (const row of data.consultations) {
+          // The lookup value is rebuilt for THIS database: the keyed tag is recomputed from the plaintext
+          // private layer inside the encrypted envelope, so a rotated at-rest key still links dossiers.
+          let ramq = null;
+          try { ramq = normalizeRamq(JSON.parse(row.private_answers ?? '{}')?.ramq); } catch { ramq = null; }
+          const ramqTag = this.#ramqTag(ramq);
           insertConsultation.run(row.id, row.account_id, row.pharmacy_id, row.status, row.locale, row.revision,
             this.#recode(row.public_answers), this.#recode(row.private_answers), row.summary,
             row.submission_id, row.submission_hash,
@@ -2005,7 +2078,8 @@ export class ConsultationStore {
             this.#recode(row.clinical_meta_json ?? null), row.patient_id ?? `p_${row.id}`,
             row.assisted_by ?? null, row.assisted_at ?? null,
             row.assigned_to ?? null, row.assigned_at ?? null, row.closure_kind ?? null,
-            this.#recode(row.contact_attempts_json ?? null));
+            this.#recode(row.contact_attempts_json ?? null),
+            this.codec ? null : (ramq ?? row.ramq_normalized ?? null), ramqTag);
         }
         const insertMessage = this.db.prepare(`INSERT INTO consultation_messages
           (consultation_id, role, locale, content, created_at) VALUES (?, ?, ?, ?, ?)`);

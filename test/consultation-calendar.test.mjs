@@ -9,7 +9,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { CollecteStore } from '../clinical/collecte-store.mjs';
-import { ConsultationStore, SLOT_MS } from '../clinical/consultation/store.mjs';
+import { ConsultationStore, SCHEMA_VERSION, SLOT_MS } from '../clinical/consultation/store.mjs';
 import { createConsultationService, isAlignedSlot } from '../clinical/consultation/service.mjs';
 import { CATALOG } from '../clinical/consultation/i18n.mjs';
 import { LOCALES } from '../clinical/consultation/schema.mjs';
@@ -550,7 +550,7 @@ test('the collecte status endpoint still has no assistant key after the calendar
   const collecte = new CollecteStore(db);
   const consultation = new ConsultationStore(db);
   try {
-    assert.equal(Number(consultation.db.prepare('PRAGMA user_version').get().user_version), 11);
+    assert.equal(Number(consultation.db.prepare('PRAGMA user_version').get().user_version), SCHEMA_VERSION);
     const indexes = consultation.db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'calendar_blocks'")
       .all();
     const slot = indexes.find((row) => row.name === 'calendar_blocks_slot');
@@ -563,7 +563,7 @@ test('the collecte status endpoint still has no assistant key after the calendar
       'created_by', 'created_at', 'updated_at', 'revision', 'follow_up_id',
     ]);
     // The collecte connection keeps seeing the raised version and its own tables.
-    assert.equal(Number(collecte.db.prepare('PRAGMA user_version').get().user_version), 11);
+    assert.equal(Number(collecte.db.prepare('PRAGMA user_version').get().user_version), SCHEMA_VERSION);
     assert.ok(collecte.db.prepare("SELECT name FROM sqlite_master WHERE name = 'forms'").get());
   } finally {
     consultation.close();

@@ -131,15 +131,26 @@ try {
     }, null, 2));
   } else if (command === 'encrypt-at-rest') {
     // Explicit, idempotent migration of a database that already holds plaintext rows. It requires the
-    // configured db encryption key and refuses to run without it.
+    // configured db encryption key and refuses to run without it. The transient intake store holds the
+    // same answer payloads, so it is migrated in the same operator step.
     if (!config.dbEncryptionKey) throw new Error('db-encryption-key-not-configured');
     const store = new ConsultationStore(config.databaseFile, { dbEncryptionKey: config.dbEncryptionKey });
+    const result = {};
     try {
-      const result = store.reencryptAtRest();
-      console.log(JSON.stringify({ ok: true, ...result }, null, 2));
+      Object.assign(result, store.reencryptAtRest());
     } finally {
       store.close();
     }
+    const intakeFile = config.relay?.intakeDatabaseFile;
+    if (intakeFile && fs.existsSync(intakeFile)) {
+      const intakeStore = new IntakeStore(intakeFile, { dbEncryptionKey: config.dbEncryptionKey });
+      try {
+        result.intake = intakeStore.reencryptAtRest();
+      } finally {
+        intakeStore.close();
+      }
+    }
+    console.log(JSON.stringify({ ok: true, ...result }, null, 2));
   } else if (command === 'backup-sync') {
     if (!config.backupSync) throw new Error('backup-sync-not-configured');
     const snapshotFile = required('snapshot');
@@ -151,7 +162,9 @@ try {
     if (!flag('confirm')) throw new Error('--confirm is required');
     if (!config.relay) throw new Error('relay-not-configured');
     const name = required('name');
-    const intakeStore = new IntakeStore(config.relay.intakeDatabaseFile);
+    const intakeStore = new IntakeStore(config.relay.intakeDatabaseFile, {
+      dbEncryptionKey: config.dbEncryptionKey ?? null,
+    });
     try {
       const stored = intakeStore.getProfile() ?? {};
       const base = config.profile ?? {};
@@ -183,7 +196,9 @@ try {
       ? localDayBounds(day, config.profile?.timezone ?? 'America/Toronto')
       : { from: required('from'), to: required('to'), timeZone: config.profile?.timezone ?? 'America/Toronto' };
     const store = new ConsultationStore(config.databaseFile, { dbEncryptionKey: config.dbEncryptionKey ?? null });
-    const intakeStore = fs.existsSync(config.relay.intakeDatabaseFile) ? new IntakeStore(config.relay.intakeDatabaseFile) : null;
+    const intakeStore = fs.existsSync(config.relay.intakeDatabaseFile)
+      ? new IntakeStore(config.relay.intakeDatabaseFile, { dbEncryptionKey: config.dbEncryptionKey ?? null })
+      : null;
     try {
       const authorization = {
         approved: flag('authorized'),

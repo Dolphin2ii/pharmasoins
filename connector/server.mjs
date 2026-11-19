@@ -117,7 +117,9 @@ async function createRelayRuntime(config, store) {
   const credentials = loadRelayCredentials(config.relay.enrollmentFile, {
     pharmacyId: config.pharmacyId, relayOrigin: config.relay.origin,
   });
-  const intakeStore = new IntakeStore(config.relay.intakeDatabaseFile);
+  const intakeStore = new IntakeStore(config.relay.intakeDatabaseFile, {
+    dbEncryptionKey: config.dbEncryptionKey ?? null,
+  });
   const stored = intakeStore.getProfile();
   const base = config.profile ?? {};
   const pharmacy = {

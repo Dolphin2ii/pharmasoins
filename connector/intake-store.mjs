@@ -6,6 +6,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { createFieldCodec } from '../clinical/consultation/store.mjs';
+
+// Columns that hold an answer payload use the same self-describing AES-256-GCM envelope as the
+// clinical store, so legacy plaintext rows stay readable and are migrated by the explicit helper.
 
 export const INTAKE_SCHEMA_VERSION = 1;
 export const CASE_STATUSES = ['active', 'submitted', 'expired', 'revoked'];
@@ -116,8 +120,9 @@ CREATE INDEX IF NOT EXISTS intake_events_pharmacy ON intake_events(pharmacy_id, 
 const iso = (value = new Date()) => value.toISOString();
 
 export class IntakeStore {
-  constructor(filename) {
+  constructor(filename, { dbEncryptionKey = null } = {}) {
     if (typeof filename !== 'string' || !filename) throw new Error('intake database path required');
+    this.codec = dbEncryptionKey === null || dbEncryptionKey === undefined ? null : createFieldCodec(dbEncryptionKey);
     fs.mkdirSync(path.dirname(filename), { recursive: true, mode: 0o700 });
     this.db = new DatabaseSync(filename);
     this.db.exec('PRAGMA journal_mode = WAL');
@@ -125,8 +130,68 @@ export class IntakeStore {
     this.db.exec('PRAGMA foreign_keys = ON');
     this.db.exec('PRAGMA busy_timeout = 5000');
     this.db.exec(SCHEMA);
+    // Fail closed: opening an encrypted intake database without its key would hand ciphertext to a
+    // JSON.parse path. The caller must supply the configured key instead of reading it as plaintext.
+    if (!this.codec && this.#hasCiphertext()) throw new Error('db-encryption-key-required');
     const version = Number(this.db.prepare('PRAGMA user_version').get().user_version);
     if (version < INTAKE_SCHEMA_VERSION) this.db.exec(`PRAGMA user_version = ${INTAKE_SCHEMA_VERSION}`);
+  }
+
+  #hasCiphertext() {
+    const caseRow = this.db.prepare(`SELECT 1 FROM intake_cases
+      WHERE public_answers LIKE 'enc:v1:%' OR private_answers LIKE 'enc:v1:%' LIMIT 1`).get();
+    if (caseRow) return true;
+    return Boolean(this.db.prepare(`SELECT 1 FROM intake_submissions
+      WHERE payload_json LIKE 'enc:v1:%' LIMIT 1`).get());
+  }
+
+  #encode(value) {
+    return this.codec && typeof value === 'string' ? this.codec.encrypt(value) : value;
+  }
+
+  #decode(value) {
+    return this.codec && typeof value === 'string' ? this.codec.decrypt(value) : value;
+  }
+
+  // Transparent legacy reads: a plaintext row is returned as it is, a ciphertext row is decrypted with
+  // the configured key. Callers keep parsing JSON exactly as before.
+  #caseRow(row) {
+    if (!row) return row;
+    return {
+      ...row,
+      public_answers: this.#decode(row.public_answers),
+      private_answers: this.#decode(row.private_answers),
+    };
+  }
+
+  #submissionRow(row) {
+    if (!row) return row;
+    return { ...row, payload_json: this.#decode(row.payload_json) };
+  }
+
+  // Explicit, idempotent migration of a transient intake database that still holds plaintext answers.
+  reencryptAtRest() {
+    if (!this.codec) throw new Error('db-encryption-key-required');
+    return this.tx(() => {
+      let cases = 0;
+      let submissions = 0;
+      const updateCase = this.db.prepare('UPDATE intake_cases SET public_answers = ?, private_answers = ? WHERE id = ?');
+      for (const row of this.db.prepare('SELECT id, public_answers, private_answers FROM intake_cases').all()) {
+        const publicAnswers = this.#encode(row.public_answers);
+        const privateAnswers = this.#encode(row.private_answers);
+        if (publicAnswers === row.public_answers && privateAnswers === row.private_answers) continue;
+        updateCase.run(publicAnswers, privateAnswers, row.id);
+        cases += 1;
+      }
+      const updateSubmission = this.db.prepare('UPDATE intake_submissions SET payload_json = ? WHERE case_id = ?');
+      for (const row of this.db.prepare('SELECT case_id, payload_json FROM intake_submissions').all()) {
+        const payload = this.#encode(row.payload_json);
+        if (payload === row.payload_json) continue;
+        updateSubmission.run(payload, row.case_id);
+        submissions += 1;
+      }
+      return { cases, submissions, encrypted: true };
+    });
   }
 
   tx(fn) {
@@ -155,14 +220,15 @@ export class IntakeStore {
   }
 
   getCase(id) {
-    return this.db.prepare('SELECT * FROM intake_cases WHERE id = ?').get(String(id)) ?? null;
+    return this.#caseRow(this.db.prepare('SELECT * FROM intake_cases WHERE id = ?').get(String(id)) ?? null);
   }
 
   updateCaseAnswers({ caseId, baseRevision, publicAnswers, privateAnswers, at }) {
     const changed = this.db.prepare(`
       UPDATE intake_cases SET public_answers = ?, private_answers = ?, revision = revision + 1,
         updated_at = ? WHERE id = ? AND revision = ? AND status = 'active' AND expires_at > ?
-    `).run(JSON.stringify(publicAnswers), JSON.stringify(privateAnswers), at, caseId, baseRevision, at);
+    `).run(this.#encode(JSON.stringify(publicAnswers)), this.#encode(JSON.stringify(privateAnswers)), at,
+      caseId, baseRevision, at);
     return Number(changed.changes) === 1;
   }
 
@@ -234,11 +300,15 @@ export class IntakeStore {
   // ---- submissions / durable receipt ----
 
   getSubmissionByCase(caseId) {
-    return this.db.prepare('SELECT * FROM intake_submissions WHERE case_id = ?').get(String(caseId)) ?? null;
+    return this.#submissionRow(
+      this.db.prepare('SELECT * FROM intake_submissions WHERE case_id = ?').get(String(caseId)) ?? null,
+    );
   }
 
   getSubmissionById(submissionId) {
-    return this.db.prepare('SELECT * FROM intake_submissions WHERE submission_id = ?').get(String(submissionId)) ?? null;
+    return this.#submissionRow(
+      this.db.prepare('SELECT * FROM intake_submissions WHERE submission_id = ?').get(String(submissionId)) ?? null,
+    );
   }
 
   // The receipt records the exact operation identity and state only. The answers live in the
@@ -248,8 +318,8 @@ export class IntakeStore {
     this.db.prepare(`
       INSERT INTO intake_submissions (case_id, pharmacy_id, submission_id, payload_hash, payload_json, state,
         attempts, created_at, updated_at)
-      VALUES (?, ?, ?, ?, '{}', 'prepared', 0, ?, ?)
-    `).run(caseId, pharmacyId, submissionId, payloadHash, at, at);
+      VALUES (?, ?, ?, ?, ?, 'prepared', 0, ?, ?)
+    `).run(caseId, pharmacyId, submissionId, payloadHash, this.#encode('{}'), at, at);
   }
 
   setSubmissionState({ caseId, state, consultationId = null, error = null, at }) {
