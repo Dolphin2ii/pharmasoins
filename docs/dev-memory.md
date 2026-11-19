@@ -1,6 +1,88 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-18 (PharmaSoins rebrand, Cloudflare Pages static build, event-driven relay long polls, and the first IONOS relay deployment; see the first section). Previous: care-workflow/capability wave (pharmacist-only clinical and administrative actions with technician preparation, effective directory withdrawal and an intake toggle, truthful draft-save notice, server-required prior-file answer, schema v11 assignment/contact/closure facts, local account lifecycle UI, directory pagination; deployed to the Access-gated hosted origins).
+Last updated: 2026-11-18 (C1 safety slice: explicit environment gate with clinical disabled, ambient-key AI lock, corrected registration/privacy disclosures, coarse geolocation, CI and SECURITY.md; see the first section). Previous: PharmaSoins rebrand, Cloudflare Pages static build, event-driven relay long polls, and the first IONOS relay deployment.
+
+## C1 safety slice: environment gate, AI lock, registration disclosures, geolocation minimization, CI — 2026-11-18 (local; not deployed; not independently reviewed)
+
+- **Scope and commit.** Implemented only the user-approved C1 items. No C2–C4 work: no keyed RAMQ
+  index, no intake-store encryption, no new audit/MFA/rate-limit/retention/rights engine, no schema
+  refactor and no production enablement. Implementation and tests are in commit `77dc26277b72d2585cc572ed115b395c75bf177d`,
+  followed by this documentation commit; both are pushed normally to
+  `brxtrac/aipharmagent-cg` (private). **No deploy, restart, Cloudflare/DNS/Pages publish, visibility
+  change, live OTP call, credential reset or DKG/VM write was performed.** The hosted runtimes still
+  run the previously deployed bytes.
+- **Environment gate.** New `clinical/shared/environment.mjs` defines
+  `development | demonstration | clinical`. A configured `environment` and `AIPHARM_ENV` must agree;
+  unknown values (`production`, `staging`, typos) and disagreement refuse startup
+  (`environment-invalid`, `environment-conflict`). The default is the safe nonclinical `demonstration`.
+  `clinical` is accepted by the enum only so intent is refused with `clinical-mode-disabled`: the
+  connector and relay refuse it at validation, `createConsultationService` and the HTTP mount refuse a
+  direct construction, and the legacy collecte/test service exits. `NODE_ENV` is never read, so
+  production hosting of a demonstration is distinct from clinical authorization. A `development` label
+  with a non-loopback origin is refused; the collecte insecure-cookie escape now requires
+  `development`. Status surfaces (`/connector/status`, `/consultation/api/status`, relay `/health`)
+  expose the environment and `authorization: 'nonclinical-only'` with `clinicalEnabled:false`,
+  `clinicalReady:false`, `realPatientData:false`.
+- **AI lock.** Removed the implicit `apiKey = process.env.DEEPSEEK_API_KEY` defaults from
+  `assistant.mjs` and `service.mjs`; `assistantStatus()` no longer reads the environment. A key in the
+  process environment therefore produces zero calls from the connector, the legacy mount or a directly
+  constructed service. Activation now needs an explicit validated opt-in
+  (`{ enabled:true, processor:'deepseek', approvedAssessmentRef, key }`); the reference is metadata,
+  not legal approval. C1 still refuses an external endpoint (`ai-external-provider-disabled`): only an
+  injected in-process transport (tests) is accepted. The static eight-locale question sequence is
+  unchanged.
+- **Registration and privacy disclosures.** Current public contact is exactly
+  `Responsable de la protection des renseignements personnels — Projet PharmaSoins` /
+  `info@pharmasoins.ca`; the formal legal operator identity remains to be finalized. Removed the
+  erroneous Familiprix Florence Le Inc. operator/contact block from the current Documents notice;
+  independent pharmacy facts stay in example/history pages. `documents.html` now distinguishes
+  PharmaSoins-handled registration data (establishment fields, owner name/OPQ reference,
+  representative name/role/contact, optional notes and coarse position, OTP/security metadata) from
+  pharmacy-controlled clinical records and encrypted relay forwarding; it lists actual processor
+  categories without inventing contracts, states that registration retention is undefined with no
+  automatic purge promise, describes geolocation as optional and approximate, and labels the rights
+  wording as general, not legal advice. `register.html` carries the same notice and ties the
+  authorization checkbox to it. The open-source/donation wording no longer implies a public repository
+  or charity status.
+- **Nonclinical notice before entry.** A concise notice, e.g.
+  « Accès de validation — n’entrez aucun renseignement de santé réel. », is visible before any input on
+  `patient.html`, on `intake.html` in all eight patient locales (static copy plus the encrypted
+  definition copy), and in the QR/invite banner in all eight locales. Access sign-in is not permission
+  for real clinical data; the pages do not claim automated PHI detection.
+- **Geolocation minimization.** `site/register.js` quantizes both coordinates to three decimals before
+  sending, validates finite/ranges, exposes an explicit remove action and still requests nothing before
+  a click. `relay/registration.mjs` re-quantizes regardless of forged client precision, validates
+  ranges, finite values and capture time, and rounds accuracy to the nearest metre (never down). The
+  code and copy do not claim a 110 m anonymity radius: three decimals are an approximate scale and
+  longitude spacing depends on latitude. No geolocation vendor was added.
+- **CI and security reporting.** `.github/workflows/ci.yml` runs on pull requests and pushes to `main`
+  with `contents: read`, no secrets, no deployment and pinned action commits: Node 22 `npm ci`,
+  `npm test`, `npm run check`, `npm run build:pages`, `git diff --check`,
+  `npm audit --omit=dev --audit-level=high`. `SECURITY.md` documents the owner's private reporting
+  channel, forbids secrets/PHI in reports and states that there is no SLA, bounty or certification.
+  Creating the workflow is not evidence that CI executed; no remote run was observed in this session.
+- **Verification actually run (local, synthetic only).** `npm test` **1020/1020**, `npm run check` exit
+  0 (includes `build:pages`, 44 entries), `git diff --check` clean,
+  `npm audit --omit=dev --audit-level=high` exit 0 (two moderate transitive advisories, no high).
+  New `test/environment-gate.test.mjs` **4/4**: enum/default/typo/conflict, clinical refusal at direct
+  construction, ambient-key zero calls, opt-in validation and injected-transport-only. Updated
+  `test/connector.test.mjs` and `test/relay-config.test.mjs` (environment precedence/conflict/clinical
+  refusal), `test/relay-voice-geo.test.mjs` (three-decimal server quantization, forged precision,
+  ranges, accuracy rounding), `test/intake-locale-ux.test.mjs` (notice before entry, eight locales),
+  `test/site.test.mjs` (exact privacy contact, no Familiprix operator block), and
+  `test/consultation-http.test.mjs` (truthful status). Chromium harnesses on this tree:
+  `test/browser-check.mjs` **131/0**, `test/relay-intake-browser.mjs` **142/0**,
+  `test/consultation-browser.mjs` **408/0** (local `playwright-core` from the installed OpenClaw tree,
+  Chromium 1228). Not verified in this slice: CI executed and a deployed configuration.
+- **Remaining work and external signoffs (not supplied by tests).** C2–C4: keyed RAMQ index,
+  intake-store encryption, clinical audit trail, MFA, rate-limit hardening, retention/deletion engine
+  and a privacy-rights workflow; the existing plaintext lookup and intake gaps remain documented, so
+  the whole database is not claimed encrypted. External: formal legal operator identity and privacy
+  officer designation, EFVP, processor contracts, LRSSS applicability opinion, retention/deletion and
+  incident procedures, Windows/host and volume-encryption verification, qualified pharmacist review of
+  machine-draft locales, independent security/privacy/clinical review, and an explicit decision to
+  enable clinical processing. C1 is not complete compliance.
+
 
 ## PharmaSoins rebrand, Pages build, relay wakeups and IONOS relay — 2026-11-18 (relay deployed to IONOS; Pages build not deployed; not independently reviewed)
 

@@ -3,6 +3,29 @@
 Status: code-inspected boundary for the current implementation. Not a Loi 25 / PIPEDA certification and
 not legal advice. No real patient data was used.
 
+## Runtime environment and clinical gate (2026-11-18, C1)
+
+Every clinical-adjacent process resolves an explicit environment: `development | demonstration |
+clinical`. The configured `environment` and `AIPHARM_ENV` must agree; an unknown value or a conflict
+refuses startup. With neither set the safe nonclinical default is `demonstration`. `NODE_ENV=production`
+is never read and never implies clinical authorization — it can only mean hosting a demonstration.
+
+`clinical` is a valid enum member so intent is refused with a bounded error (`clinical-mode-disabled`).
+This slice disables real-patient processing everywhere: the connector and relay refuse the label, a
+directly constructed consultation service or HTTP mount refuses it, and the legacy collecte/test mount
+refuses it at startup. A flag, an HTTPS origin, a key or an approval reference cannot promote a
+deployment in this slice. Status responses now expose the environment and `authorization:
+'nonclinical-only'`, with `clinicalEnabled`, `clinicalReady` and `realPatientData` all false.
+
+## AI lock (2026-11-18, C1)
+
+No environment variable activates an AI provider. The former implicit `DEEPSEEK_API_KEY` default was
+removed from the assistant and the consultation service; a key in the process environment now has no
+effect and produces zero external calls. The assistant runs the static question sequence unless an
+explicit, validated opt-in object (provider plus a nonempty `approvedAssessmentRef`) is supplied, and
+even then C1 refuses an external endpoint: only an injected in-process transport (tests) is accepted.
+The reference is metadata, not legal or clinical approval.
+
 ## Central relay (aipharmagent.com or a fork's own relay)
 
 | Data | Stored centrally? | Notes |
@@ -17,6 +40,7 @@ not legal advice. No real patient data was used.
 | Staff credentials (password, salted hash) | **No** | Verified and stored only on the pharmacy server. The relay has no account table, reset endpoint or session authority |
 | Staff reset code / owner recovery credential | **No** | Pharmacy-local; reset codes and the recovery credential are stored as one-way hashes, shown once, and never accepted by the relay or an HTTP recovery route |
 | Pharmacy registration claim: name, address, city, postal code, submitted phone, owner and representative names/role, optional contact/note | Yes, bounded | Public establishment/contact facts and a claim, not identity documents or patient data; no OTP is sent and phone control stays unverified until manual review |
+| Optional registration geolocation | Yes, bounded | Latitude/longitude quantized to three decimals by the client and again by the server, accuracy rounded to the nearest metre, capture time; no third-party geolocation API; refusing or removing it has no effect on the claim |
 | Operator review evidence: source URL, retrieval date, facility id, official name/address/phone, owner-status result, reviewer identity, callback date/reference | Yes, bounded | Point-in-time verification evidence for accountability; no raw copied registry documents, private identity papers or secrets |
 | Aggregate counters | Not automatically | Only through an explicitly authorized local export; no public display |
 
@@ -26,6 +50,19 @@ a key on first contact, attack confidentiality. Those limits are not solved by t
 self-start trusts the platform directory for the pharmacy-key association by explicit owner decision
 (2026-11-17); that is stated in the UI and is not independent key verification. Case-bound invitations,
 preserved independent pins and key-bound tracking links keep their stronger anchors.
+
+**Registration retention and privacy contact.** A numerical retention period for pharmacy registration
+claims is not defined and no automatic purge is promised; that remains a launch blocker, not an
+implemented policy. The public privacy contact is the project maintainer, identified without inventing a
+personal name, professional designation or legal entity:
+
+> Responsable de la protection des renseignements personnels — Projet PharmaSoins
+> info@pharmasoins.ca
+
+PharmaSoins is an independent, open-source, donation-supported project. It is not owned or operated by
+Familiprix Florence Le Inc. or by any participating pharmacy, and each pharmacy controls its own patient
+records. The formal legal operator identity is still to be finalized. Donations do not imply charity or
+tax status, and the MIT licence does not make any private repository public.
 
 A hosted synthetic demo of the staff application is served at `https://demo.aipharmagent.com`; browser
 TLS ends at the Cloudflare edge and the edge→origin leg is the encrypted Cloudflare Tunnel. The app and

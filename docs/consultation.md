@@ -59,9 +59,11 @@ served by the same process.
   filtered for advice (they would reject the patient's own words).
 - Assistant boundary `clinical/consultation/assistant.mjs`: loads
   `clinical/consultation/assistant-instructions.md` at runtime and preserves its version line; parses
-  the opening and required closing question for all eight locales from the file. `DEEPSEEK_API_KEY`
-  is absent, so status is `assistant:"unconfigured"`, the static question sequence is used and no
-  outbound request is attempted. Guardrails implemented and tested with a fake transport: strict
+  the opening and required closing question for all eight locales from the file. No environment
+  variable configures the provider, so status is `assistant:"unconfigured"`, the static question
+  sequence is used and no outbound request is attempted. An explicit validated opt-in (provider plus a
+  nonempty `approvedAssessmentRef` and key) is required; in C1 even a complete opt-in is refused for an
+  external endpoint, so only an injected in-process test transport is accepted. Guardrails implemented and tested with a fake transport: strict
   JSON schema, unknown keys rejected, one retry then static fallback, 12-turn cap, advice/dosage
   rejection, private-value rejection, closing question always last, and the captured outbound
   payload asserted to contain no private value.
