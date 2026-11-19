@@ -1600,6 +1600,19 @@ try {
     await staff.page.keyboard.press('End');
     const splitterEnd = await staff.page.evaluate(() => document.querySelector('#quick-panel').getBoundingClientRect().height);
     check('the splitter End key restores the editor within the sidebar', splitterEnd >= splitterUp.quick);
+    // The phone channel is a real creation path, not only a label on the toolbar.
+    await staff.page.click('#phone-open');
+    check('the phone action prefills its channel and focuses the name',
+      (await staff.page.inputValue('#quick-channel')) === 'phone'
+        && (await staff.page.evaluate(() => document.activeElement?.id)) === 'quick-name');
+    await staff.page.fill('#quick-name', 'Patient Téléphone Fictif');
+    await staff.page.fill('#quick-reason', 'Motif téléphone fictif');
+    await staff.page.click('#quick-save');
+    await staff.page.waitForSelector('#dossier-view:not(.hidden)', { timeout: 20_000 });
+    check('a saved phone consultation opens as a phone case',
+      (await staff.page.textContent('#session-summary')).includes(DASH.channels.phone));
+    await staff.page.click('#dossier-back');
+    await staff.page.waitForSelector('#schedule-view:not(.hidden)');
     const contrastOf = (selector) => staff.page.evaluate((selector) => {
       const parse = (value) => value.match(/[\d.]+/g).slice(0, 3).map(Number);
       const lum = (rgb) => {
