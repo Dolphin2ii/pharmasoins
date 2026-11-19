@@ -4,6 +4,12 @@ Last updated: 2026-11-19 (source-discovery stall fixes and one live private inge
 
 ## Source discovery: stall diagnosis, bounded source additions and one live private ingestion — 2026-11-19 (working tree executed by the job; not independently reviewed)
 
+- **Commit and deployment state.** Implementation commit **`06d8641`** on `main`, pushed normally to
+  `brxtrac/aipharmagent-cg` (private), followed by this documentation commit. No unit, timer, gateway
+  or service was restarted and nothing was copied to a hosted runtime: the live effect comes from the
+  Hermes job executing this working tree, which is the deployment model for these scripts. Rollback is
+  `git revert 06d8641` (the change is code/config only; no graph data, inbox artifact or receipt was
+  rewritten by it).
 - **Why the graph stopped growing.** Reconciled read-only before changing anything: 9 Hermes
   `hermes-unvalidated-*` assets, WM 14 763 quads/1 251 subjects, SWM 26 147/1 962, collector state
   95 documents (72 of them `inesss-guidelines`), 44 persisted failures and, in the previous cycle,
