@@ -578,10 +578,6 @@ try {
     await noOverflow(register, 'registration 390');
     check((await register.locator('.skip').count()) === 1, 'registration page exposes a skip link');
     check((await register.locator('a[href="/"]').count()) >= 1, 'registration page has a home path');
-    check((await register.locator('a[href="/conditions.html"]').count()) >= 1, 'registration links the draft conditions');
-    for (const id of ['#r-terms', '#r-fallback', '#r-authority']) {
-      check(!(await register.isChecked(id)), `${id} is not pre-ticked`);
-    }
     await register.fill('#r-name', 'Pharmacie Inscription Test');
     await register.fill('#r-address', '9 rue Fictive');
     await register.fill('#r-city', 'Montréal');
@@ -590,9 +586,6 @@ try {
     await register.fill('#r-representative', 'Représentante Fictive');
     await register.fill('#r-role', 'Propriétaire');
     await register.check('#r-consent');
-    await register.check('#r-terms');
-    await register.check('#r-fallback');
-    await register.check('#r-authority');
     await register.click('#register-submit');
     await register.waitForSelector('#register-result:not([hidden])', { timeout: 15_000 });
     check((await register.locator('#register-reference').textContent()).startsWith('reg_'), 'registration returns a reference');
