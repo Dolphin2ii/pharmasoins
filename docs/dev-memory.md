@@ -2,6 +2,25 @@
 
 Last updated: 2026-11-19 (C3/C4 independent review: eleven findings repaired in `f47bf5e`, schema v15, committed, pushed and deployed; **awaiting re-review**). Previous: C2 keyed RAMQ + intake at-rest encryption, C3 clinical access audit/MFA/persistent rate limits, C4 legal holds/retention/patient rights deployed to the Cloudflare-Access-gated synthetic origins. Previous: 2026-11-19 (LégisQuébec 403 root-caused as an acquisition-identity defect and fixed with one shared ASCII identity; live private ingestion of the Pharmacy Act; RAMQ confirmed as a Cloudflare Managed Challenge that is not bypassed; see the first section). Previous: 2026-11-19 (independent review rejection of the source-discovery fixes and its repair: the privacy screen was restored after the line-scoped patient-name regression, deadline classification/loop stops/reservation replay were fixed; plus Cloudflare public-plane relay target). Previous: 2026-11-18 C1 independent-review corrections: final eight-locale QR banners, no built-in live AI transport and marked injected transport only, environment resolution at direct constructors, strict round-up geolocation; plus the schedule/dashboard layout fixes. C1 is still not independently accepted and nothing was deployed. Previous: C1 safety slice; PharmaSoins rebrand, Cloudflare Pages static build, event-driven relay long polls, and the first IONOS relay deployment.
 
+## Agent front door and dev-memory tooling — 2026-11-19 (tooling only; no product code, no deployment)
+
+Two isolated project chiefs replaced the single `command-chief` front door in
+`~/.config/opencode/agents/`: `pharmasoins-chief` for this repository and product, `opendkg-chief` for
+the OpenDKG surfaces. `command-chief` is now hidden and kept only for the on-demand `/chief-brief`
+command; `opencode.json` `default_agent` is `pharmasoins-chief`; `chief-of-staff` and `team-control`
+are untouched.
+
+Pharmacy dev memory is the compact `pharmasoins-dev-memory` skill over the existing private
+`pharmasoins-dev` graph (`sessions`, `decisions`, `architecture`, `compliance`), and the
+`dkg-coding-memory` plugin now skips `/root/aipharmagent*` so raw chat turns are not captured there.
+Working Memory only by default; no Verifiable Memory publication.
+
+- **Verification actually run.** `npm test` **1087/1087**, `npm run check` exit 0 (`build-pages`, 45
+  entries), `git diff --check` clean, plugin `node --test` **8/8** (new pharmacy-directory skip test),
+  `opencode.json` parses and the three touched agent frontmatters use only V2 keys.
+- **Deployment.** None. Documentation and local agent configuration only; no service restart and no
+  clinical graph write.
+
 ## C3/C4 independent review — eleven findings repaired, schema v15 — 2026-11-19 (committed, pushed and deployed; awaiting re-review)
 
 The review of `301fa62` returned **NEEDS CHANGES** with eleven findings (5 High, 3 Medium, 3 Low). All

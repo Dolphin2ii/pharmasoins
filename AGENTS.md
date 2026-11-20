@@ -36,4 +36,9 @@
 
 ## Optional external memory
 
-Local Markdown is the canonical development handoff. Do not enable global MCP services or reuse another project's credentials merely for memory. If a development DKG mirror is added later, use an explicitly verified separate `aipharmagent-dev` scope and pharmacy-only authorization, private development WM only, no sharing or chain publication. Never relax the clinical server's hardcoded graph to support this.
+Local Markdown is the canonical development handoff: `docs/dev-memory.md` and `docs/features.md` are updated every meaningful run, and DKG memory is only a fast hint, never evidence. Do not enable global MCP services or reuse another project's credentials merely for memory.
+
+- Development DKG mirror: `pharmasoins-dev` (`did:dkg:context-graph:pharmasoins-dev`), private Working Memory only, subgraphs `sessions`, `decisions`, `architecture`, `compliance`, used through the `pharmasoins-dev-memory` skill in `/root/.config/opencode/skills/`. Write one compact structured summary at a checkpoint; no raw chat turns, no full diffs, no patient data, no secrets.
+- `pharmasoins-dev` is invite-only. A strictly non-secret, non-PHI, verified summary may be shared to its Shared Working Memory only when the operator asks; never publish to Verifiable Memory.
+- Never put development memory in `inbox/`, `clippings/` or the Obsidian source intake folder.
+- The clinical `aipharmagent` graph stays strictly separate: read-only SWM retrieval for the product, never development writes, and never relax the clinical server's hardcoded graph.
