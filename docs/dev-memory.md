@@ -1,6 +1,6 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-20 (Slices R1–R4 implemented, tested, committed, pushed and deployed; relay terms parity, site/Pages/NPM hardening, dual-schema SWM retrieval, ingestion unblock; **awaiting independent review**). Previous: 2026-11-19 C3/C4 review repairs (`f47bf5e`, schema v15) awaiting re-review; before that C2/C3/C4, the LégisQuébec identity fix and the C1 corrections.
+Last updated: 2026-11-20 (Slices R1–R4 implemented, tested, committed, pushed and deployed; relay terms parity, site/Pages/NPM hardening, dual-schema SWM retrieval, ingestion unblock; R1–R3 passed independent review, R4 review fixes in `d3cd8bb`; **awaiting final independent re-review**). Previous: 2026-11-19 C3/C4 review repairs (`f47bf5e`, schema v15) awaiting re-review; before that C2/C3/C4, the LégisQuébec identity fix and the C1 corrections.
 
 ## Slices R1–R4 — relay terms parity, public surface, dual-schema SWM, ingestion unblock (2026-11-20)
 
@@ -85,6 +85,39 @@ Commits on `origin/main` (`brxtrac/aipharmagent-cg`): `0a59d61` (R1), `4744bf2` 
   `9671f576536f5ea071ed843350f766ed`), and no LégisQuébec/Éditeur officiel/PIQ reproduction grant was
   added to `scripts/resolve-source-reuse.mjs` (Publications du Québec prohibits reproduction and AI
   ingestion without prior authorization; only INESSS/OPQ grants plus CC-BY-4.0/CC0-1.0 remain).
+
+### R4 review fixes — `d3cd8bb` (2026-11-20, after independent review)
+
+Independent review (`ses_e03ca23b7ffeo6Wc0dwcXbp4Q5`) passed R1–R3 and returned NEEDS CHANGES on two
+reproduced R4 defects; both are fixed and the four nits are done.
+
+1. **`INTAKE_PHI` form-label bypass removed.** `PATIENT_FORM_LABEL` is gone: a label such as `Nom :`
+   can be followed by its value on the next line, so `PATIENT\nNom :\nJean Tremblay`,
+   `IDENTIFICATION DU PATIENT\nNom :\nJean Tremblay`, the `Nom :   / Prénom : / Jean / Tremblay`
+   block and `patient\nNom :\nDupont, Jean` are blocked again. Only the closed clinical-heading
+   allowlist after a determiner plus a real line/column break is exempt. Regressions added for those
+   four strings plus `Prénom :`/`Date de naissance :` variants; a heading-only block stays allowed.
+2. **Draft chunking measures the bytes written.** `draftParts` now measures the exact on-disk form
+   (pretty-printed JSON + trailing newline) including the `-partXofY` suffix in every entity `@id`
+   and the `sourceSha256`/`partIndex`/`partCount` fields; the provisional split is re-measured with
+   the real part count and split further while any part exceeds 256 KiB, and `stageDraft` refuses an
+   oversized part before writing. Regressions for 240 KiB and 242 KiB sources assert every
+   `.jsonld` on disk is ≤ 262 144 bytes and parses.
+3. Nits: `legacyQuery` fetches a bounded row cap `max(limit*8, 100)` so `appliesTo` fan-out no longer
+   truncates a claim's concepts; `legacyEvidence` runs `assertPublicIds` on the source document; the
+   duplicate `references` heading is removed; the MCP test asserts a reader `tools/call` to
+   `stage_source` is refused.
+
+**Verification.** `npm test` **1101/1101**, `npm run check` exit 0, `npm run build:pages` 38 entries,
+`git diff --check` clean. Real PDFs re-screened: Alzheimer **passes**; `INESSS_OIPI_milieu_externe`
+and `INESSS_OIPI_outpatient` are **blocked** — both contain only an `IDENTIFICATION DU PATIENT
+Nom :`
+blank form header, and the reviewer's fix keeps form labels fail-closed, so they stay private. Live:
+`curator-loop` manually re-run (`ok:true`, `deferred-attention`, exit 0, `quarantined:1`), then only
+`aipharmagent-mcp` and `aipharmagent-curator` restarted (mcp runs from the repo; collecte's static
+`clinical/` pages were copied without a restart because no service code changed). Live MCP after the
+restart: `graph_info` SWM, reader `stage_source` refused, `Loi 67` 2, `AINS` 2, `otite` 1,
+`substitution` 2, all `not-human-verified`, `appliesTo` preserved.
 
 ### Still open
 
