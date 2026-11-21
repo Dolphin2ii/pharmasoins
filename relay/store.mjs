@@ -5,12 +5,13 @@
 // them. Anything not collected before its expiry is deleted.
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { normalizePhone as normalizePhoneNumber } from '../clinical/shared/phone.mjs';
 import { keyIdFor } from '../clinical/shared/envelope.mjs';
 import { CONNECTOR_INTENTS, activationBlockers, approvalBlockers, keyApprovalBlockers } from './registration.mjs';
 
-export const RELAY_SCHEMA_VERSION = 2;
+export const RELAY_SCHEMA_VERSION = 3;
 
 // The pharmacy-local staff application origin published for discovery/redirect only. The relay never
 // proxies, terminates TLS for, or receives credentials from that origin; it is an https host with no
@@ -112,8 +113,28 @@ CREATE TABLE IF NOT EXISTS relay_registrations (
   decision_json TEXT,
   mismatches_json TEXT NOT NULL DEFAULT '[]',
   submitted_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  terms_version TEXT NOT NULL DEFAULT '',
+  terms_hash TEXT NOT NULL DEFAULT '',
+  terms_status TEXT NOT NULL DEFAULT 'missing'
 );
+-- Immutable evidence of the exact terms version/hash an authorized representative accepted. Rows are
+-- never rewritten or backfilled; absence means no acceptance was recorded.
+CREATE TABLE IF NOT EXISTS relay_terms_acceptances (
+  id TEXT PRIMARY KEY,
+  reference TEXT NOT NULL,
+  pharmacy_id TEXT NOT NULL DEFAULT '',
+  terms_version TEXT NOT NULL,
+  terms_hash TEXT NOT NULL,
+  terms_status TEXT NOT NULL,
+  representative TEXT NOT NULL,
+  declared_authority TEXT NOT NULL,
+  fallback_acknowledged INTEGER NOT NULL DEFAULT 0,
+  accepted_at TEXT NOT NULL,
+  request_meta_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS relay_terms_acceptances_reference ON relay_terms_acceptances(reference);
+CREATE INDEX IF NOT EXISTS relay_terms_acceptances_pharmacy ON relay_terms_acceptances(pharmacy_id);
 CREATE INDEX IF NOT EXISTS relay_registrations_phone ON relay_registrations(phone);
 CREATE INDEX IF NOT EXISTS relay_registrations_facility ON relay_registrations(facility_id);
 -- At most one *open* claim per official phone and per reviewed facility: a duplicate pending request is
@@ -189,6 +210,10 @@ export class RelayStore {
     addRegistrationColumn('phone_control', "TEXT NOT NULL DEFAULT 'unverified'");
     addRegistrationColumn('phone_verified_at', 'TEXT');
     addRegistrationColumn('geo_json', 'TEXT');
+    // Terms evidence is additive: an older relay reports `missing` until a new request accepts.
+    addRegistrationColumn('terms_version', "TEXT NOT NULL DEFAULT ''");
+    addRegistrationColumn('terms_hash', "TEXT NOT NULL DEFAULT ''");
+    addRegistrationColumn('terms_status', "TEXT NOT NULL DEFAULT 'missing'");
     // In-process wakeup for the relay's long polls. A write from another process (the operator CLI)
     // cannot reach this registry, so every wait stays bounded and re-reads authority itself.
     this.listeners = new Set();
@@ -773,18 +798,65 @@ export class RelayStore {
     return this.getPharmacy(id);
   }
   createRegistration({
-    reference, claim, phoneControl = 'unverified', phoneVerifiedAt = null, geo = null, at = iso(),
+    reference, claim, phoneControl = 'unverified', phoneVerifiedAt = null, geo = null, terms = null, at = iso(),
   }) {
+    // The claim, its terms evidence and the immutable acceptance rows commit together: a registration
+    // can never exist with a partially recorded acceptance.
+    return this.tx(() => {
+      this.db.prepare(`
+        INSERT INTO relay_registrations
+          (reference, status, phone, facility_id, pharmacy_id, claim_json, submitted_at, updated_at,
+           phone_control, phone_verified_at, geo_json, terms_version, terms_hash, terms_status)
+        VALUES (?, 'pending', ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        reference, claim.phone, claim.facilityId ?? '', JSON.stringify(claim), at, at,
+        phoneControl, phoneVerifiedAt, geo ? JSON.stringify(geo) : null,
+        terms?.termsVersion ?? '', terms?.termsHash ?? '', terms?.termsStatus ?? 'missing',
+      );
+      if (terms) this.#insertTermsAcceptance({ reference, terms, at });
+      return this.getRegistration(reference);
+    });
+  }
+
+  // Historical acceptances are never rewritten: a second call for one reference is a no-op.
+  #insertTermsAcceptance({ reference, terms, at }) {
+    const existing = this.db.prepare('SELECT id FROM relay_terms_acceptances WHERE reference = ?').get(String(reference));
+    if (existing) return existing.id;
+    const id = `terms_${randomUUID()}`;
     this.db.prepare(`
-      INSERT INTO relay_registrations
-        (reference, status, phone, facility_id, pharmacy_id, claim_json, submitted_at, updated_at,
-         phone_control, phone_verified_at, geo_json)
-      VALUES (?, 'pending', ?, ?, '', ?, ?, ?, ?, ?, ?)
+      INSERT INTO relay_terms_acceptances
+        (id, reference, pharmacy_id, terms_version, terms_hash, terms_status, representative,
+         declared_authority, fallback_acknowledged, accepted_at, request_meta_json)
+      VALUES (?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
-      reference, claim.phone, claim.facilityId ?? '', JSON.stringify(claim), at, at,
-      phoneControl, phoneVerifiedAt, geo ? JSON.stringify(geo) : null,
+      id, reference, terms.termsVersion, terms.termsHash, terms.termsStatus, terms.representative,
+      terms.declaredAuthority, terms.fallbackAcknowledged === true ? 1 : 0, at, '{}',
     );
-    return this.getRegistration(reference);
+    return id;
+  }
+
+  getTermsAcceptance(reference) {
+    const row = this.db.prepare('SELECT * FROM relay_terms_acceptances WHERE reference = ?').get(String(reference));
+    if (!row) return null;
+    return {
+      id: row.id,
+      reference: row.reference,
+      pharmacyId: row.pharmacy_id || null,
+      termsVersion: row.terms_version,
+      termsHash: row.terms_hash,
+      termsStatus: row.terms_status,
+      representative: row.representative,
+      declaredAuthority: row.declared_authority,
+      fallbackAcknowledged: Number(row.fallback_acknowledged) === 1,
+      acceptedAt: row.accepted_at,
+    };
+  }
+
+  // Only the pharmacy binding is filled in on approval; the accepted version/hash never changes.
+  #bindTermsAcceptancePharmacy(reference, pharmacyId) {
+    this.db.prepare(`
+      UPDATE relay_terms_acceptances SET pharmacy_id = ? WHERE reference = ? AND pharmacy_id = ''
+    `).run(String(pharmacyId), String(reference));
   }
 
   getRegistration(reference) {
@@ -832,7 +904,9 @@ export class RelayStore {
         UPDATE relay_registrations SET status = ?, decision_json = ?, pharmacy_id = ?, updated_at = ?
         WHERE reference = ? AND status = 'pending'
       `).run(status, JSON.stringify({ ...decision, reason }), pharmacyId, at, reference);
-      return Number(changed.changes) === 1 ? this.getRegistration(reference) : null;
+      if (Number(changed.changes) !== 1) return null;
+      if (status === 'approved' && pharmacyId) this.#bindTermsAcceptancePharmacy(reference, pharmacyId);
+      return this.getRegistration(reference);
     });
   }
 
@@ -868,6 +942,7 @@ export class RelayStore {
         WHERE reference = ? AND status = 'pending'
       `).run(JSON.stringify({ ...decision, reason }), pharmacyId, at, reference);
       if (Number(changed.changes) !== 1) return { ok: false, code: 'registration-not-pending' };
+      this.#bindTermsAcceptancePharmacy(reference, pharmacyId);
       return { ok: true, registration: this.getRegistration(reference) };
     });
   }
@@ -888,6 +963,11 @@ export class RelayStore {
       phoneControl: row.phone_control ?? 'unverified',
       phoneVerifiedAt: row.phone_verified_at ?? null,
       geo: row.geo_json ? JSON.parse(row.geo_json) : null,
+      terms: {
+        version: row.terms_version || '',
+        hash: row.terms_hash || '',
+        status: row.terms_status || 'missing',
+      },
     };
   }
 

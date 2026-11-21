@@ -12,6 +12,7 @@ import { promisify } from 'node:util';
 import { RelayStore } from '../relay/store.mjs';
 import { validateRegistration } from '../relay/registration.mjs';
 import { generateIdentity } from '../clinical/shared/envelope.mjs';
+import { TERMS_VERSION } from '../cloudflare/worker/terms.mjs';
 
 const run = promisify(execFile);
 const cli = new URL('../relay/cli.mjs', import.meta.url).pathname;
@@ -202,7 +203,14 @@ test('a public replacement request is reviewed and published through the real CL
     await new Promise((resolve) => server.once('listening', resolve));
     const origin = `http://127.0.0.1:${server.address().port}`;
     const post = (body) => fetch(`${origin}/relay/v1/registration-requests`, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        terms: {
+          accepted: true, version: TERMS_VERSION, representative: body?.representative,
+          declaredAuthority: true, fallbackAcknowledged: true,
+        },
+        ...body,
+      }),
     });
     const claim = {
       name: PHARMACY.name, address: PHARMACY.address, city: PHARMACY.city, postalCode: PHARMACY.postalCode,

@@ -13,6 +13,7 @@ import {
   approvalBlockers, activationBlockers, sanitizedRegistration,
 } from '../relay/registration.mjs';
 import { seedApprovedRegistration } from './helpers/relay-registration-fixture.mjs';
+import { TERMS_VERSION } from '../cloudflare/worker/terms.mjs';
 
 const CLAIM = {
   name: 'Pharmacie Fictive', address: '1 rue Test', city: 'Montréal', postalCode: 'H0H 0H0',
@@ -67,7 +68,15 @@ async function withApp(fn) {
 }
 
 const post = (origin, body) => fetch(`${origin}/relay/v1/registration-requests`, {
-  method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(withTerms(body)),
+});
+// The relay now refuses a claim without the exact server-presented terms acceptance, like the Worker.
+const withTerms = (body) => ({
+  terms: {
+    accepted: true, version: TERMS_VERSION, representative: body?.representative,
+    declaredAuthority: true, fallbackAcknowledged: true,
+  },
+  ...body,
 });
 
 test('a registration request is pending only and never creates or lists a pharmacy', async () => {
@@ -601,6 +610,81 @@ test('an operator identity correction keeps active/verified flags and is explici
     assert.equal(updated.active, true);
     assert.equal(updated.verifiedAt, '2026-11-17T00:00:00.000Z');
     assert.throws(() => store.operatorUpdateIdentity({ id: 'absent', name: 'x' }), /pharmacy-not-found/);
+  } finally {
+    store.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the relay serves the exact immutable terms payload and advertises its version', async () => {
+  await withApp(async ({ origin }) => {
+    const served = await fetch(`${origin}/relay/v1/terms`);
+    assert.equal(served.status, 200);
+    const { terms } = await served.json();
+    assert.equal(terms.version, TERMS_VERSION);
+    // The hash is computed from the body the relay itself serves, never from the client.
+    assert.match(terms.hash, /^[a-f0-9]{64}$/);
+    const config = await (await fetch(`${origin}/relay/v1/client-config`)).json();
+    assert.equal(config.termsVersion, TERMS_VERSION);
+  });
+});
+
+test('registration without, with a stale, or with a mismatched terms acceptance fails closed', async () => {
+  await withApp(async ({ origin, store }) => {
+    const bare = await fetch(`${origin}/relay/v1/registration-requests`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(CLAIM),
+    });
+    assert.equal(bare.status, 400);
+    assert.equal((await bare.json()).code, 'terms-acceptance-required');
+
+    const stale = await post(origin, {
+      ...CLAIM, terms: { accepted: true, version: '2026-01-01-draft-0', representative: CLAIM.representative, declaredAuthority: true, fallbackAcknowledged: true },
+    });
+    assert.equal(stale.status, 409);
+    assert.equal((await stale.json()).code, 'terms-version-stale');
+
+    const mismatch = await post(origin, {
+      ...CLAIM, terms: { accepted: true, version: TERMS_VERSION, representative: 'Quelqu’un d’autre', declaredAuthority: true, fallbackAcknowledged: true },
+    });
+    assert.equal(mismatch.status, 400);
+    assert.equal((await mismatch.json()).code, 'terms-representative-mismatch');
+    assert.equal(store.listRegistrations().length, 0, 'a refused claim records nothing');
+  });
+});
+
+test('a valid claim records one immutable terms acceptance bound to the approved pharmacy', async () => {
+  const { dir, file, store } = tempStore();
+  try {
+    const { app, stop } = createRelayApp({
+      config: { databaseFile: file, publicOrigin: 'https://relay.example', limits: {} }, store,
+    });
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    try {
+      const response = await post(origin, CLAIM);
+      const body = await response.json();
+      assert.equal(response.status, 201, JSON.stringify(body));
+      assert.equal(body.termsVersion, TERMS_VERSION);
+      const reference = body.reference;
+      const acceptance = store.getTermsAcceptance(reference);
+      assert.equal(acceptance.termsVersion, TERMS_VERSION);
+      assert.equal(acceptance.representative, CLAIM.representative);
+      assert.equal(acceptance.pharmacyId, null);
+      assert.equal(store.getRegistration(reference).terms.hash, acceptance.termsHash);
+
+      // The accepted version/hash are the server's, never the client's.
+      assert.equal(acceptance.termsHash, (await (await fetch(`${origin}/relay/v1/terms`)).json()).terms.hash);
+
+      store.upsertPharmacy({ id: 'pharmacie-fictive', name: 'Pharmacie Fictive', address: '1 rue Test', city: 'Montréal', phone: '5145550100' });
+      store.reviewRegistration({ reference, evidence: validateReviewEvidence(EVIDENCE), mismatches: [] });
+      store.decideRegistration({ reference, status: 'approved', decision: {}, pharmacyId: 'pharmacie-fictive' });
+      assert.equal(store.getTermsAcceptance(reference).pharmacyId, 'pharmacie-fictive');
+      assert.equal(store.getTermsAcceptance(reference).termsHash, acceptance.termsHash);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+      stop();
+    }
   } finally {
     store.close();
     fs.rmSync(dir, { recursive: true, force: true });

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { RelayStore } from '../relay/store.mjs';
 import { createRelayApp } from '../relay/server.mjs';
 import { validateGeo } from '../relay/registration.mjs';
+import { TERMS_VERSION } from '../cloudflare/worker/terms.mjs';
 
 const CLAIM = {
   name: 'Pharmacie Voix', address: '1 rue Test', city: 'Montréal', postalCode: 'H0H 0H0',
@@ -40,7 +41,15 @@ async function withApp(options, fn) {
 }
 
 const post = (origin, route, body) => fetch(`${origin}/relay/v1/${route}`, {
-  method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  method: 'POST', headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(route === 'registration-requests' ? withTerms(body) : body),
+});
+const withTerms = (body) => ({
+  terms: {
+    accepted: true, version: TERMS_VERSION, representative: body?.representative,
+    declaredAuthority: true, fallbackAcknowledged: true,
+  },
+  ...body,
 });
 
 test('no configured provider fails closed: no call is placed and the claim stays unverified', async () => {

@@ -13,6 +13,7 @@ import { resolveNonclinicalEnvironment } from '../clinical/shared/environment.mj
 import { validateRegistration, createVoiceProvider, hashVoiceCode, normalizeVoiceCode, validateGeo, voiceCodeMatches, voiceCodeSalt, VOICE_CODE_TTL_MS, VOICE_MAX_ATTEMPTS } from './registration.mjs';
 import { canonicalJson, publicJwk, keyIdFor } from '../clinical/shared/envelope.mjs';
 import { definitionSource, i18nSource } from './static-modules.mjs';
+import { currentTerms, validateAcceptance, termsVersion } from '../cloudflare/worker/terms.mjs';
 
 const PUBLIC_DIR = fileURLToPath(new URL('../site/', import.meta.url));
 const ENVELOPE_MODULE = fileURLToPath(new URL('../clinical/shared/envelope.mjs', import.meta.url));
@@ -52,6 +53,9 @@ const HEADERS = {
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 const sha256 = (value) => createHash('sha256').update(String(value)).digest('hex');
+// Same normalization the Worker applies when it compares the accepting representative to the claim.
+const termRepresentative = (value) => String(value ?? '').toLowerCase().normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 // A bounded integer query value: anything malformed falls back to the default instead of a 400 loop.
 const boundedInt = (value, fallback, min, max) => {
@@ -221,7 +225,18 @@ export function createRelayApp({ config, store = null, now = () => Date.now(), l
       synthetic: config.allowSyntheticUnverifiedIntake === true,
       // Operator-supplied fiction label. It is not a security control and not a capability.
       demoNotice: config.demoNotice ?? null,
+      termsVersion: termsVersion(),
     });
+  });
+
+  // Same immutable payload the Worker serves. The body comes from the server, never the client, so a
+  // stale page cannot accept wording it did not read.
+  router.get('/terms', async (_req, res) => {
+    try {
+      json(res, 200, { ok: true, terms: await currentTerms() });
+    } catch {
+      json(res, 503, { ok: false, code: 'terms-unavailable' });
+    }
   });
 
   // Optional voice phone control for onboarding. With no configured provider this fails closed: no call
@@ -272,7 +287,7 @@ export function createRelayApp({ config, store = null, now = () => Date.now(), l
   // Public pharmacy registration request. It is only a claim: no pharmacy is created, verified,
   // activated or listed. Phone control is reported as verified only when a configured voice provider
   // placed the call and the exact code was returned; otherwise it stays explicitly unverified.
-  router.post('/registration-requests', express.json({ limit: 8 * 1024, strict: true }), (req, res) => {
+  router.post('/registration-requests', express.json({ limit: 8 * 1024, strict: true }), async (req, res) => {
     if (limited(req, res, 'registration', 5)) return;
     let claim;
     try {
@@ -281,6 +296,18 @@ export function createRelayApp({ config, store = null, now = () => Date.now(), l
       return json(res, 400, { ok: false, code: error?.message || 'registration-invalid' });
     }
     if (!claim.consent) return json(res, 400, { ok: false, code: 'consent-required' });
+    // Terms acceptance is validated against the server's own immutable payload before any write: a
+    // missing, stale or rehashed acceptance fails closed.
+    let terms;
+    try {
+      terms = await validateAcceptance(req.body?.terms);
+    } catch (error) {
+      const code = error?.message || 'terms-acceptance-required';
+      return json(res, code === 'terms-version-stale' ? 409 : 400, { ok: false, code });
+    }
+    if (termRepresentative(terms.representative) !== termRepresentative(claim.representative)) {
+      return json(res, 400, { ok: false, code: 'terms-representative-mismatch' });
+    }
     // Geolocation is advisory only: invalid or absent values are simply not stored.
     const geo = validateGeo(req.body?.geo);
     let phoneControl = 'unverified';
@@ -300,7 +327,7 @@ export function createRelayApp({ config, store = null, now = () => Date.now(), l
     }
     const reference = `reg_${randomBytes(18).toString('base64url')}`;
     try {
-      store.createRegistration({ reference, claim, phoneControl, phoneVerifiedAt, geo });
+      store.createRegistration({ reference, claim, phoneControl, phoneVerifiedAt, geo, terms });
     } catch (error) {
       // The unique open-phone index closes the read-then-insert race.
       if (/UNIQUE/i.test(String(error?.message))) {
@@ -315,6 +342,8 @@ export function createRelayApp({ config, store = null, now = () => Date.now(), l
       status: 'pending',
       phoneControl,
       geoCaptured: Boolean(geo),
+      termsVersion: terms.termsVersion,
+      termsStatus: terms.termsStatus,
       note: 'manual-review-required',
     });
   });
