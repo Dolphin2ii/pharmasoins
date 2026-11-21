@@ -101,7 +101,7 @@ LIMIT ${limit}`;
 }
 
 // ---- legacy scraper-extracted SWM claims (read-only, never upgraded) ----
-function legacyQuery(filter, limit) {
+function legacyQuery(filter, rowCap) {
   // Kept deliberately small: the daemon's planner returns nothing for this join once several
   // validation FILTERs are added, so every returned field is validated in `legacyEvidence` instead.
   return `PREFIX onto: <${LEGACY}>
@@ -117,7 +117,7 @@ WHERE {
   ${filter}
 }
 ORDER BY ?id
-LIMIT ${limit}`;
+LIMIT ${rowCap}`;
 }
 
 function value(binding) {
@@ -222,6 +222,7 @@ function legacyEvidence(row) {
     || documentTitle.length > MAX.documentTitle || INTAKE_PHI.test(documentTitle))) return null;
   const appliesTo = value(row.appliesTo);
   const concept = typeof appliesTo === "string" && appliesTo.startsWith("https://aipharmagent.org/concept/") ? localName(appliesTo) : undefined;
+  try { assertPublicIds({ sourceDocument }, "legacyEvidence"); } catch { return null; }
   return {
     id, type: LEGACY_TYPE, claim, topic: localName(topic), sourceDocument, sourceQuote,
     ...(pageNumber === undefined ? {} : { pageNumber }),
@@ -340,7 +341,10 @@ export async function searchEvidence({ term, topic, limit = 5, asOf = new Date()
   const filterB = `FILTER(${textClause(["?claim", "?topic", "?appliesTo", "?sourceDocument", "?documentTitle"], variants)})`;
   // Both schemas are read from SWM only; neither query can reach drafts.
   const rowsA = await queryRows(query(filterA, limit), limit, request);
-  const rowsB = await queryRows(legacyQuery(filterB, limit), limit, request);
+  // `appliesTo` fans one claim out into several rows, so a claim limit would truncate concepts (or
+  // return fewer distinct claims). A bounded row cap keeps every concept of the returned claims.
+  const legacyRowCap = Math.max(limit * 8, 100);
+  const rowsB = await queryRows(legacyQuery(filterB, legacyRowCap), legacyRowCap, request);
   const items = [...candidates(rowsA), ...legacyCandidates(rowsB)]
     .filter((item) => matches(item, variants, topic))
     .sort((left, right) => score(right, variants) - score(left, variants) || left.id.localeCompare(right.id))
@@ -356,7 +360,7 @@ export async function getEvidence({ id, asOf = new Date().toISOString().slice(0,
   subject(id);
   // A legacy claim can carry several `appliesTo` values, so its single-entity read is bounded at 25.
   const rows = LEGACY_ID.test(id)
-    ? legacyCandidates(await queryRows(legacyQuery(`VALUES ?id { <${id}> }`, 25), 25, request))
+    ? legacyCandidates(await queryRows(legacyQuery(`VALUES ?id { <${id}> }`, 200), 200, request))
     : candidates(await queryRows(query(`VALUES ?id { <${id}> }`, 1), 1, request));
   const item = rows.find((row) => row.id === id);
   if (!item) return null;

@@ -413,3 +413,31 @@ test("legacy claims carrying patient identifiers are withheld, and an unknown ur
   assert.equal(await getEvidence({ id: "urn:pharmagent:ains-risque-gi-eleve" }, respond()), null);
   await assert.rejects(getEvidence({ id: "https://example.org/claim/1" }, respond()), /Invalid evidence id/);
 });
+
+test("a legacy claim keeps every appliesTo concept despite the claim limit", async () => {
+  const concepts = ["ains-non-selectif", "coxib", "aas"];
+  const sparqls = [];
+  const rows = await searchEvidence({ term: "AINS", limit: 1 }, async (_method, _route, { sparql }) => {
+    sparqls.push(sparql);
+    if (isWarnings(sparql)) return { result: { bindings: [] } };
+    if (!isLegacy(sparql)) return { result: { bindings: [] } };
+    return { result: { bindings: concepts.map((concept) => legacyRow({ appliesTo: `https://aipharmagent.org/concept/${concept}` })) } };
+  });
+  const legacy = sparqls.find(isLegacy);
+  // The row cap must exceed the claim limit or appliesTo fans out past it.
+  assert.match(legacy, /LIMIT 100$/);
+  assert.equal(rows.length, 1);
+  assert.deepEqual(rows[0].appliesTo, [...concepts].sort());
+  const one = await getEvidence({ id: legacyId }, async (_method, _route, { sparql }) => {
+    if (isWarnings(sparql)) return { result: { bindings: [] } };
+    return { result: { bindings: concepts.map((concept) => legacyRow({ appliesTo: `https://aipharmagent.org/concept/${concept}` })) } };
+  });
+  assert.deepEqual(one.appliesTo, [...concepts].sort());
+  // A sourceDocument that is not a public identifier is rejected even when every other field parses.
+  const bad = await searchEvidence({ term: "Loi 67", limit: 1 }, async (_method, _route, { sparql }) => {
+    if (isWarnings(sparql)) return { result: { bindings: [] } };
+    if (!isLegacy(sparql)) return { result: { bindings: [] } };
+    return { result: { bindings: [legacyRow({ sourceDocument: "https://localhost/doc/1" })] } };
+  });
+  assert.deepEqual(bad, []);
+});

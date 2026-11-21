@@ -127,3 +127,21 @@ test("signed payload still requires valid inclusive endDate and ordered applicab
     assert.doesNotThrow(() => check({ ...entity, effectiveDate: endDate, endDate }));
   }
 });
+
+test("blank-looking patient form labels before a value never exempt the name", () => {
+  // The closed heading list never covers form labels: a label can be followed by its value on the
+  // next line, so `Nom :` must not mask what follows.
+  for (const sample of [
+    "PATIENT\nNom :\nJean Tremblay",
+    "IDENTIFICATION DU PATIENT\nNom :\nJean Tremblay",
+    "IDENTIFICATION DU PATIENT\nNom :   \nPrénom :\nJean\nTremblay",
+    "patient\nNom :\nDupont, Jean",
+    "PATIENT\nPrénom :\nMarie",
+    "IDENTIFICATION DU PATIENT\nNom :\nDupont",
+    "patient\nDate de naissance :\n1980-03-12",
+  ]) {
+    assert.equal(INTAKE_PHI.test(sample), true, JSON.stringify(sample));
+  }
+  // A heading-only block stays allowed, so the fix is not a blanket reopening.
+  assert.equal(INTAKE_PHI.test("IDENTIFICATION DU PATIENT\nSuivi"), false);
+});

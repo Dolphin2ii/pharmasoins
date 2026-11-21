@@ -205,6 +205,13 @@ test("owner and reader tool surfaces, get_evidence, 401 and capacity over Stream
     const ownerTools = JSON.parse((await list("e2e-owner-token")).text).result.tools.map((tool) => tool.name);
     assert.ok(ownerTools.includes("stage_source"), "the owner token exposes stage_source");
 
+    // A reader cannot even call the owner tool by name: the tool is not registered for that session.
+    const deniedStage = await rpc(base, "e2e-reader-token", {
+      jsonrpc: "2.0", id: 9, method: "tools/call",
+      params: { name: "stage_source", arguments: { text: "synthetic", noPatientData: true } },
+    });
+    assert.match(deniedStage.text, /not found|unknown|error/i);
+
     const info = JSON.parse((await rpc(base, "e2e-reader-token", { jsonrpc: "2.0", id: 11, method: "tools/call", params: { name: "graph_info", arguments: {} } })).text);
     assert.equal(info.contextGraphId, "aipharmagent");
     assert.equal(info.view, "shared-working-memory");

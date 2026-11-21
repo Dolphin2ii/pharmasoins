@@ -196,22 +196,51 @@ export async function readSource({ file, url, text, source }) {
 // A single JSON-LD draft must fit the bounded review/publication stages. Oversized documents are
 // split deterministically into `part i/N` assets that share the same source hash and sourceDocument.
 export const MAX_DRAFT_BYTES = 256 * 1024;
+// The bound applies to the file on disk: pretty-printed JSON plus the trailing newline.
+export function serializeDraft(payload) {
+  return `${JSON.stringify(payload, null, 2)}\n`;
+}
 
-export function draftParts(payload, max = MAX_DRAFT_BYTES) {
-  const head = { ...payload, "@graph": [] };
-  const parts = [];
+function draftPart({ payload, name, sourceHash, entities, index, count }) {
+  const partName = count > 1 ? `${name}-part${index + 1}of${count}` : name;
+  const partPayload = {
+    ...payload,
+    "@graph": entities.map((entity) => ({
+      ...entity,
+      "@id": entity["@id"].replace(`/ka/${name}/`, `/ka/${partName}/`),
+      ...(count > 1 ? { sourceSha256: sourceHash, partIndex: index + 1, partCount: count } : {}),
+    })),
+  };
+  return { name: partName, payload: partPayload, bytes: Buffer.byteLength(serializeDraft(partPayload)) };
+}
+
+export function draftParts({ payload, name, sourceHash, max = MAX_DRAFT_BYTES }) {
+  const entities = payload["@graph"];
+  if (!Array.isArray(entities) || !entities.length) throw new Error("A draft needs at least one entity");
+  const groups = [];
   let current = [];
-  for (const entity of payload["@graph"]) {
+  for (const entity of entities) {
     const attempt = [...current, entity];
-    if (current.length && Buffer.byteLength(JSON.stringify({ ...head, "@graph": attempt })) > max) {
-      parts.push(current);
+    const probe = draftPart({ payload, name, sourceHash, entities: attempt, index: groups.length, count: Math.max(groups.length + 2, 2) });
+    if (current.length && probe.bytes > max) {
+      groups.push(current);
       current = [entity];
     } else {
       current = attempt;
     }
   }
-  if (current.length) parts.push(current);
-  return parts;
+  if (current.length) groups.push(current);
+  // The provisional split used a guessed total; re-measure with the real `-partXofY` suffix and split
+  // any part that still overflows so the invariant holds for the bytes actually written.
+  for (;;) {
+    const count = groups.length;
+    const overflow = groups.findIndex((group, index) => draftPart({ payload, name, sourceHash, entities: group, index, count }).bytes > max);
+    if (overflow < 0) break;
+    const group = groups[overflow];
+    if (group.length < 2) throw new Error("A single draft segment exceeds the draft size bound");
+    groups.splice(overflow, 1, group.slice(0, group.length - 1), [group[group.length - 1]]);
+  }
+  return groups.map((group, index) => draftPart({ payload, name, sourceHash, entities: group, index, count: groups.length }));
 }
 
 export async function ingest(input, { dryRun = false, request = dkgRequest, inbox = process.env.AIPHARM_INBOX || path.join(root, "inbox"), extractedText } = {}) {
@@ -227,8 +256,8 @@ export async function ingest(input, { dryRun = false, request = dkgRequest, inbo
   const name = `${slug(input.name || raw.label).slice(0, 14)}-${version}`;
   // Validate even on retries: an allowlisted origin never bypasses the PHI guard.
   const payload = draft({ name, source: raw.source, text, mediaType, sourceHash, acquiredAt: Date.now() });
-  const groups = draftParts(payload);
-  const names = groups.length === 1 ? [name] : groups.map((_, index) => `${name}-part${index + 1}of${groups.length}`);
+  const parts = draftParts({ payload, name, sourceHash });
+  const names = parts.map((part) => part.name);
   const result = {
     contextGraphId: GRAPH_ID, slug: name, version, sourceHash, chars: text.length,
     layer: "working-memory", shared: false, jsonldPath: path.join(inbox, names[0], `${names[0]}.jsonld`),
@@ -236,19 +265,8 @@ export async function ingest(input, { dryRun = false, request = dkgRequest, inbo
   };
   if (dryRun) return result;
   const receipts = [];
-  for (const [index, entities] of groups.entries()) {
-    const partName = names[index];
-    const partPayload = groups.length === 1 ? payload : {
-      ...payload,
-      "@graph": entities.map((entity) => ({
-        ...entity,
-        "@id": entity["@id"].replace(`/ka/${name}/`, `/ka/${partName}/`),
-        sourceSha256: sourceHash,
-        partIndex: index + 1,
-        partCount: groups.length,
-      })),
-    };
-    receipts.push(await stageDraft({ partName, payload: partPayload, name, index, count: groups.length, raw, version, sourceHash, request, inbox }));
+  for (const [index, part] of parts.entries()) {
+    receipts.push(await stageDraft({ partName: part.name, payload: part.payload, name, index, count: parts.length, raw, version, sourceHash, request, inbox }));
   }
   const written = receipts.find((receipt) => receipt.status === "written") ?? receipts[0];
   return receipts.length === 1
@@ -266,6 +284,10 @@ async function stageDraft({ partName, payload, name, index, count, raw, version,
     contextGraphId: GRAPH_ID, slug: partName, version, sourceHash, layer: "working-memory", shared: false, jsonldPath,
     ...(count > 1 ? { part: { index: index + 1, count } } : {}),
   };
+  // Fail closed before anything is written: the down-stream stages enforce the same 256 KiB bound on
+  // the exact file, so an oversized part must never reach the inbox.
+  const serialized = serializeDraft(payload);
+  if (Buffer.byteLength(serialized) > MAX_DRAFT_BYTES) throw new Error("Draft part exceeds the 256 KiB bound");
   await fs.mkdir(dir, { recursive: true, mode: 0o700 });
   await fs.chmod(dir, 0o700);
   const lock = await fs.open(path.join(dir, ".intake.lock"), "wx", 0o600).catch((error) => {
@@ -290,7 +312,7 @@ async function stageDraft({ partName, payload, name, index, count, raw, version,
     try { staged = JSON.parse(await fs.readFile(jsonldPath, "utf8")); }
     catch (error) {
       if (error.code !== "ENOENT") throw error;
-      await fs.writeFile(jsonldPath, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600, flag: "wx" });
+      await fs.writeFile(jsonldPath, serialized, { mode: 0o600, flag: "wx" });
     }
     // A reviewer can edit the local JSON-LD; retries must never ingest that as the original draft.
     const acquiredAt = staged["@graph"]?.[0]?.acquiredAt;

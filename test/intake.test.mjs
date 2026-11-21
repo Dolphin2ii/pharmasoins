@@ -69,3 +69,28 @@ test("an oversized document is split into deterministic <= 256 KiB parts sharing
   assert.equal(readdirSync(path.join(inbox, result.parts[1])).includes("raw.txt"), false);
   assert.ok(calls.some((call) => call.route === "/api/knowledge-assets" && call.body.name === result.parts[1]));
 });
+
+test("a 240-242 KiB source still writes every part under 256 KiB on disk", async () => {
+  const { ingest, MAX_DRAFT_BYTES } = await import("../scripts/intake.mjs");
+  const { readFileSync } = await import("node:fs");
+  const HARD = 256 * 1024;
+  assert.equal(MAX_DRAFT_BYTES, HARD);
+  const line = "Le pharmacien vérifie la posologie, la surveillance et les contre-indications avant de poursuivre. ";
+  for (const kib of [240, 242]) {
+    const inbox = mkdtempSync(path.join(tmpdir(), `aipharm-${kib}-`));
+    const text = line.repeat(Math.ceil((kib * 1024) / line.length));
+    const request = async () => ({});
+    const result = await ingest({ text, name: `gros-${kib}`, source: "https://www.inesss.qc.ca/gros.html" }, { inbox, request });
+    const parts = result.parts ?? [result.slug];
+    assert.ok(parts.length >= 2, `${kib} KiB should split, got ${parts.length}`);
+    for (const part of parts) {
+      const file = path.join(inbox, part, `${part}.jsonld`);
+      const bytes = readFileSync(file);
+      assert.ok(bytes.length <= HARD, `${part} wrote ${bytes.length} bytes`);
+      // Both the review and publication stages read this exact file with the same 256 KiB bound.
+      const parsed = JSON.parse(bytes.toString("utf8"));
+      assert.ok(parsed["@graph"].length > 0);
+      assert.equal(parsed["@graph"][0].partCount, parts.length);
+    }
+  }
+});

@@ -49,22 +49,19 @@ const PATIENT_HEADINGS = new Set([
   "contre-indications", "contre-indication", "gastrointestinal", "gastro-intestinal", "intolérance",
   "evaluation", "évaluation", "surveillance", "prévention", "prevention", "tableau", "annexe",
   "inesss", "opq", "recommandations", "risques", "symptômes", "symptomes", "objectif", "contexte",
-  "références", "references", "notes", "summary", "background", "references",
+  "références", "references", "notes", "summary", "background",
 ]);
 const PATIENT_HEADING = /\b(?:le|la|du|de\s+la|au|aux|un|une|chez\s+le|pour\s+le|avec\s+le|the|a|for\s+the)\s+patient(?:e)?\s*(?:\r\n|\n|\r|\t| {2,})([A-ZÀ-Ý][A-Za-zÀ-ÿ'’-]+)/gi;
-// A blank public form ("IDENTIFICATION DU PATIENT / Nom : / Prénom :") is a template, not a record.
-// Only an empty label is exempted; a filled value keeps the whole document blocked.
-const PATIENT_FORM_LABEL = /\bpatient(?:e)?\s*(?:\r\n|\n|\r|\t| {2,})(Nom|Prénom|Date\s+de\s+naissance|Adresse|Téléphone|Sexe|Âge)\s*:(?=[ \t]*(?:\r\n|\n|\r|$))/gi;
 const maskLabel = (match, word) => {
   const at = match.lastIndexOf(word);
   return `${match.slice(0, at)}·${match.slice(at + word.length)}`;
 };
-// Masks only the allowlisted heading/label token itself, so a real name on either side is still screened.
+// Masks only the allowlisted heading token itself, so a real name on either side is still screened.
+// Form labels (`Nom :`, `Prénom :`) are never exempted: a label can precede a value on the next line.
 function maskPatientHeadings(value) {
-  const masked = String(value).replace(PATIENT_HEADING, (match, word) => (
+  return String(value).replace(PATIENT_HEADING, (match, word) => (
     PATIENT_HEADINGS.has(word.toLowerCase()) ? maskLabel(match, word) : match
   ));
-  return masked.replace(PATIENT_FORM_LABEL, maskLabel);
 }
 // A single heuristic matcher is shared by intake, proposal extraction and promotion.
 export const INTAKE_PHI = {
