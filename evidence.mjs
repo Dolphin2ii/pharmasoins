@@ -5,7 +5,14 @@ import { parseSourceEvidence } from "./scripts/source-evidence.mjs";
 const NS = "https://aipharmagent.com/ontology#";
 const TYPE = `${NS}ClinicalCandidate`;
 const ID = /^https:\/\/aipharmagent\.com\/ka\/[^\s<>"{}|^`\\\u0000-\u001f\u007f]+$/u;
-const MAX = { id: 2000, type: 100, claim: 4000, topic: 120, sourceDocument: 2000, sourceQuote: 12000, reviewStatus: 32, needsHumanReview: 5, publicationStatus: 80, humanVerification: 40, jurisdiction: 200, uncertainty: 4000, legalStatus: 200, effectiveDate: 100, endDate: 100, pageNumber: 20, sourceHash: 64, sourceDraft: 95, proposalHash: 64, curatorProposal: 99, promptVersion: 64, sourceEvidence: 128 * 1024, reuseEligibilityHash: 64, reusePolicy: 32, reuseRightsUrl: 2000, reuseRightsQuote: 12000, reuseRightsLocator: 500, reuseAttribution: 2000 };
+// Legacy scraper-extracted SWM claims (`https://aipharmagent.org/onto#ClinicalClaim`) and the small
+// `urn:pharmagent:` AINS set share the graph but not the curated candidate contract. They are read
+// only from SWM and never upgraded to reviewed or human-verified.
+const LEGACY = "https://aipharmagent.org/onto#";
+const LEGACY_TYPE = `${LEGACY}ClinicalClaim`;
+const LEGACY_ID = /^https:\/\/aipharmagent\.org\/claim\/[^\s<>"{}|^`\\\u0000-\u001f\u007f]+$/u;
+const URN_ID = /^urn:pharmagent:[a-z0-9][a-z0-9._~:-]{0,300}$/u;
+const MAX = { id: 2000, type: 100, claim: 4000, topic: 120, sourceDocument: 2000, sourceQuote: 12000, reviewStatus: 32, needsHumanReview: 5, publicationStatus: 80, humanVerification: 40, jurisdiction: 200, uncertainty: 4000, legalStatus: 200, effectiveDate: 100, endDate: 100, pageNumber: 20, sourceHash: 64, sourceDraft: 95, proposalHash: 64, curatorProposal: 99, promptVersion: 64, sourceEvidence: 128 * 1024, reuseEligibilityHash: 64, reusePolicy: 32, reuseRightsUrl: 2000, reuseRightsQuote: 12000, reuseRightsLocator: 500, reuseAttribution: 2000, documentTitle: 600 };
 
 function text(value, name, min, max) {
   if (typeof value !== "string" || /[\u0000-\u001f\u007f-\u009f]/u.test(value)) throw new Error(`Invalid ${name}`);
@@ -16,7 +23,9 @@ function text(value, name, min, max) {
 }
 
 function subject(id) {
-  if (typeof id !== "string" || id.length > MAX.id || !ID.test(id)) throw new Error("Invalid evidence id");
+  if (typeof id !== "string" || id.length > MAX.id || !(ID.test(id) || LEGACY_ID.test(id) || URN_ID.test(id))) {
+    throw new Error("Invalid evidence id");
+  }
   return id;
 }
 
@@ -40,7 +49,7 @@ function applicability(item, asOf) {
 
 function query(filter, limit) {
   return `PREFIX pharm: <${NS}>
-SELECT DISTINCT ?id ?type ?claim ?topic ?sourceDocument ?sourceQuote ?reviewStatus ?needsHumanReview ?jurisdiction ?uncertainty ?legalStatus ?effectiveDate ?endDate ?pageNumber ?sourceHash ?sourceDraft ?proposalHash ?curatorProposal ?promptVersion ?sourceEvidence ?publicationStatus ?humanVerification ?reuseEligibilityHash ?reusePolicy ?reuseRightsUrl ?reuseRightsQuote ?reuseRightsLocator ?reuseAttribution
+SELECT DISTINCT ?id ?type ?claim ?topic ?sourceDocument ?sourceQuote ?reviewStatus ?needsHumanReview ?jurisdiction ?uncertainty ?legalStatus ?effectiveDate ?endDate ?pageNumber ?sourceHash ?sourceDraft ?proposalHash ?curatorProposal ?promptVersion ?sourceEvidence ?publicationStatus ?humanVerification ?reuseEligibilityHash ?reusePolicy ?reuseRightsUrl ?reuseRightsQuote ?reuseRightsLocator ?reuseAttribution ?documentTitle
 WHERE {
   ?id a ?type ; pharm:claim ?claim ; pharm:topic ?topic ;
     pharm:sourceDocument ?sourceDocument ; pharm:sourceQuote ?sourceQuote ;
@@ -76,6 +85,7 @@ WHERE {
   OPTIONAL { ?id pharm:reuseRightsQuote ?reuseRightsQuote }
   OPTIONAL { ?id pharm:reuseRightsLocator ?reuseRightsLocator }
   OPTIONAL { ?id pharm:reuseAttribution ?reuseAttribution }
+  OPTIONAL { ?id pharm:documentTitle ?documentTitle . FILTER(STRLEN(STR(?documentTitle)) <= 600) }
   FILTER NOT EXISTS { ?id pharm:publicationStatus ?otherPublication . FILTER(!BOUND(?publicationStatus) || STR(?otherPublication) != STR(?publicationStatus)) }
   FILTER NOT EXISTS { ?id pharm:humanVerification ?otherVerification . FILTER(!BOUND(?humanVerification) || STR(?otherVerification) != STR(?humanVerification)) }
   FILTER(STR(?reviewStatus) != "automatically-curated" ||
@@ -90,12 +100,38 @@ ORDER BY ?id
 LIMIT ${limit}`;
 }
 
+// ---- legacy scraper-extracted SWM claims (read-only, never upgraded) ----
+function legacyQuery(filter, limit) {
+  // Kept deliberately small: the daemon's planner returns nothing for this join once several
+  // validation FILTERs are added, so every returned field is validated in `legacyEvidence` instead.
+  return `PREFIX onto: <${LEGACY}>
+PREFIX prov: <https://www.w3.org/ns/prov#>
+PREFIX dc: <http://purl.org/dc/elements/1.1/>
+SELECT DISTINCT ?id ?claim ?topic ?appliesTo ?sourceDocument ?sourceQuote ?pageNumber ?documentTitle
+WHERE {
+  ?id a onto:ClinicalClaim ; onto:statement ?claim ; onto:verbatimQuote ?sourceQuote ;
+      onto:topic ?topic ; prov:wasDerivedFrom ?sourceDocument .
+  OPTIONAL { ?id onto:appliesTo ?appliesTo }
+  OPTIONAL { ?id onto:pageNumber ?pageNumber }
+  OPTIONAL { ?sourceDocument dc:title ?documentTitle }
+  ${filter}
+}
+ORDER BY ?id
+LIMIT ${limit}`;
+}
+
 function value(binding) {
   if (typeof binding !== "string") return binding?.value;
   // The local daemon emits N-Triples-style quoted literals, unlike standard SPARQL JSON bindings.
   if (binding.startsWith('"')) {
     try { const decoded = JSON.parse(binding); return typeof decoded === "string" ? decoded : undefined; }
-    catch { return undefined; }
+    catch {
+      // Language-tagged (`"…"@fr`) and typed (`"…"^^<…>`) literals are the same values.
+      try {
+        const decoded = JSON.parse(binding.replace(/@[A-Za-z][A-Za-z-]*$/u, "").replace(/\^\^<[^>]*>$/u, ""));
+        return typeof decoded === "string" ? decoded : undefined;
+      } catch { return undefined; }
+    }
   }
   return binding;
 }
@@ -153,7 +189,51 @@ function evidence(row) {
   return item;
 }
 
-async function retrieve(sparql, limit, request, asOf) {
+// A local name is the readable part of a SWM IRI (`…/topic/gastro-intestinal`). It is display-only:
+// the canonical identifier stays in `id`, `sourceDocument` and the evidence warnings.
+function localName(iri) {
+  if (typeof iri !== "string") return undefined;
+  const tail = iri.split(/[#/]/).filter(Boolean).pop() ?? "";
+  let decoded = tail;
+  try { decoded = decodeURIComponent(tail); } catch { /* keep the raw tail */ }
+  return /^[A-Za-z0-9._~-]{1,120}$/u.test(decoded) ? decoded : undefined;
+}
+
+// Legacy Schema B items carry no curated receipt. They are returned as scraper-extracted and
+// explicitly not human verified; nothing here can promote them to reviewed.
+function legacyEvidence(row) {
+  if (!row || typeof row !== "object") return null;
+  const id = value(row.id);
+  const claim = value(row.claim);
+  const sourceQuote = value(row.sourceQuote);
+  const sourceDocument = value(row.sourceDocument);
+  const topic = value(row.topic);
+  if (typeof id !== "string" || !LEGACY_ID.test(id)) return null;
+  if (typeof sourceDocument !== "string" || !/^https:\/\/aipharmagent\.org\/[^\s<>"{}|^`\\\u0000-\u001f\u007f]+$/u.test(sourceDocument)) return null;
+  if (typeof topic !== "string" || !topic.startsWith("https://aipharmagent.org/topic/")) return null;
+  for (const [name, field, max] of [["claim", claim, 4000], ["sourceQuote", sourceQuote, 12000]]) {
+    if (typeof field !== "string" || !field.trim() || field.length > max
+      || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u.test(field) || INTAKE_PHI.test(field)) return null;
+  }
+  const pageNumber = value(row.pageNumber);
+  if (pageNumber !== undefined && (typeof pageNumber !== "string" || !/^\d{1,6}$/.test(pageNumber))) return null;
+  const documentTitle = value(row.documentTitle);
+  if (documentTitle !== undefined && (typeof documentTitle !== "string" || !documentTitle.trim()
+    || documentTitle.length > MAX.documentTitle || INTAKE_PHI.test(documentTitle))) return null;
+  const appliesTo = value(row.appliesTo);
+  const concept = typeof appliesTo === "string" && appliesTo.startsWith("https://aipharmagent.org/concept/") ? localName(appliesTo) : undefined;
+  return {
+    id, type: LEGACY_TYPE, claim, topic: localName(topic), sourceDocument, sourceQuote,
+    ...(pageNumber === undefined ? {} : { pageNumber }),
+    ...(documentTitle === undefined ? {} : { documentTitle }),
+    appliesTo: concept ? [concept] : [],
+    reviewStatus: "scraper-extracted", needsHumanReview: true,
+    publicationStatus: "scraper-extracted; not human verified", humanVerification: "not-human-verified",
+    useTimeWarning: "A pharmacist must verify clinical applicability and any proposed patient-specific action at use time. SWM retrieval is not certification of clinical correctness, legal authority or billing eligibility.",
+  };
+}
+
+async function queryRows(sparql, limit, request) {
   const payload = await request("POST", "/api/query", {
     sparql, contextGraphId: "aipharmagent", view: "shared-working-memory",
   }, { timeoutMs: 20000 });
@@ -161,10 +241,33 @@ async function retrieve(sparql, limit, request, asOf) {
   if (!Array.isArray(rows)) throw new Error("Invalid evidence query response");
   // Fail closed instead of silently scanning an unbounded daemon response.
   if (rows.length > limit) throw new Error("Evidence query exceeded result limit");
-  const items = rows.map(evidence).filter(Boolean).map((item) => ({ ...item, curatorWarnings: [], applicability: applicability(item, asOf) }));
-  if (!items.length) return items;
-  const ids = new Set(items.map((item) => subject(item.id)));
-  const warningPayload = await request("POST", "/api/query", {
+  return rows;
+}
+
+function candidates(rows) {
+  return rows.map(evidence).filter(Boolean).map((item) => ({ ...item, curatorWarnings: [], applicability: undefined }));
+}
+
+function legacyCandidates(rows) {
+  const byId = new Map();
+  for (const row of rows) {
+    const item = legacyEvidence(row);
+    if (!item) continue;
+    const existing = byId.get(item.id);
+    if (existing) {
+      for (const concept of item.appliesTo) if (!existing.appliesTo.includes(concept)) existing.appliesTo.push(concept);
+      continue;
+    }
+    byId.set(item.id, { ...item, curatorWarnings: [], applicability: undefined });
+  }
+  return [...byId.values()].map((item) => ({ ...item, appliesTo: [...item.appliesTo].sort() }));
+}
+
+// Curator warnings exist only on the curated aipharmagent.com schema. Legacy claims are not queried.
+async function hydrateWarnings(items, request) {
+  const ids = new Set(items.filter((item) => ID.test(item.id)).map((item) => subject(item.id)));
+  if (!ids.size) return items.map((item) => ({ ...item, curatorWarnings: [] }));
+  const payload = await request("POST", "/api/query", {
     sparql: `PREFIX pharm: <${NS}>
 SELECT DISTINCT ?id ?warning
 WHERE {
@@ -173,7 +276,7 @@ WHERE {
 }
 LIMIT 401`, contextGraphId: "aipharmagent", view: "shared-working-memory",
   }, { timeoutMs: 20000 });
-  const warnings = warningPayload?.result?.bindings ?? warningPayload?.results?.bindings ?? warningPayload?.result?.results?.bindings;
+  const warnings = payload?.result?.bindings ?? payload?.results?.bindings ?? payload?.result?.results?.bindings;
   if (!Array.isArray(warnings)) throw new Error("Invalid evidence warnings response");
   if (warnings.length > 400) throw new Error("Evidence warnings exceeded result limit");
   const byId = new Map([...ids].map((id) => [id, new Set()]));
@@ -185,7 +288,44 @@ LIMIT 401`, contextGraphId: "aipharmagent", view: "shared-working-memory",
     byId.get(id).add(warning);
     if (byId.get(id).size > 20) throw new Error("Evidence warnings exceeded per-item limit");
   }
-  return items.map((item) => ({ ...item, curatorWarnings: [...byId.get(item.id)] }));
+  return items.map((item) => ({ ...item, curatorWarnings: byId.has(item.id) ? [...byId.get(item.id)] : [] }));
+}
+
+// Search terms are matched literally and, for filenames/IRIs, compacted (`PL 67` -> `pl67`).
+function variantsOf(term) {
+  const lower = term.toLowerCase();
+  const compact = lower.replace(/[\s\-.\u2010\u2011\u2013\u2014'\u2019_/]+/gu, "");
+  return [...new Set([lower, compact].filter((variant) => variant.length >= 2))];
+}
+
+function textClause(fields, variants) {
+  const perVariant = variants.map((variant) => {
+    const literal = JSON.stringify(variant);
+    return `(${fields.map((field) => `CONTAINS(LCASE(STR(${field})), ${literal})`).join(" || ")})`;
+  });
+  return perVariant.join(" || ");
+}
+
+function searchFields(item) {
+  return [item.claim, item.topic, item.sourceQuote, item.sourceDocument, item.documentTitle,
+    ...(item.appliesTo ?? []), ...(item.sourceEvidence ?? []).map((passage) => passage.sourceQuote)]
+    .filter((field) => typeof field === "string").map((field) => field.toLowerCase());
+}
+
+function score(item, variants) {
+  const fields = searchFields(item);
+  let best = 0;
+  for (const field of fields) {
+    for (const [index, variant] of variants.entries()) {
+      if (field.includes(variant)) best = Math.max(best, index === 0 ? 3 : 2);
+    }
+  }
+  return best;
+}
+
+function matches(item, variants, topic) {
+  const hit = searchFields(item).some((field) => variants.some((variant) => field.includes(variant)));
+  return hit && (topic === undefined || String(item.topic ?? "").toLowerCase() === topic.toLowerCase());
 }
 
 /** Returns eligible source-backed SWM candidates with distinct automated/legacy review status. */
@@ -195,16 +335,31 @@ export async function searchEvidence({ term, topic, limit = 5, asOf = new Date()
   if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw new Error("Invalid limit: expected integer 1..20");
   if (topic !== undefined) topic = text(topic, "topic", 2, 120);
   // JSON string escaping is SPARQL-compatible after rejecting control characters.
-  const literal = JSON.stringify(term.toLowerCase());
-  const filter = `FILTER(CONTAINS(LCASE(STR(?claim)), ${literal}) || CONTAINS(LCASE(STR(?topic)), ${literal}) || CONTAINS(LCASE(STR(?sourceQuote)), ${literal}) || CONTAINS(LCASE(STR(?sourceEvidence)), ${literal}))${topic === undefined ? "" : `\n  FILTER(LCASE(STR(?topic)) = ${JSON.stringify(topic.toLowerCase())})`}`;
-  const rows = await retrieve(query(filter, limit), limit, request, asOf);
-  return rows.filter((row) => [row.claim, row.topic, row.sourceQuote, ...(row.sourceEvidence ?? []).map((passage) => passage.sourceQuote)].some((field) => field.toLowerCase().includes(term.toLowerCase())) && (topic === undefined || row.topic.toLowerCase() === topic.toLowerCase()));
+  const variants = variantsOf(term);
+  const filterA = `FILTER(${textClause(["?claim", "?topic", "?sourceQuote", "?sourceDocument", "?sourceEvidence", "?documentTitle"], variants)})`;
+  const filterB = `FILTER(${textClause(["?claim", "?topic", "?appliesTo", "?sourceDocument", "?documentTitle"], variants)})`;
+  // Both schemas are read from SWM only; neither query can reach drafts.
+  const rowsA = await queryRows(query(filterA, limit), limit, request);
+  const rowsB = await queryRows(legacyQuery(filterB, limit), limit, request);
+  const items = [...candidates(rowsA), ...legacyCandidates(rowsB)]
+    .filter((item) => matches(item, variants, topic))
+    .sort((left, right) => score(right, variants) - score(left, variants) || left.id.localeCompare(right.id))
+    .slice(0, limit);
+  if (!items.length) return items;
+  const hydrated = await hydrateWarnings(items, request);
+  return hydrated.map((item) => ({ ...item, applicability: applicability(item, asOf) }));
 }
 
 /** Returns one eligible SWM evidence item, or null; never reads drafts/working memory. */
 export async function getEvidence({ id, asOf = new Date().toISOString().slice(0, 10) }, request = dkgRequest) {
   asOf = referenceDate(asOf);
   subject(id);
-  const rows = await retrieve(query(`VALUES ?id { <${id}> }`, 1), 1, request, asOf);
-  return rows.find((row) => row.id === id) ?? null;
+  // A legacy claim can carry several `appliesTo` values, so its single-entity read is bounded at 25.
+  const rows = LEGACY_ID.test(id)
+    ? legacyCandidates(await queryRows(legacyQuery(`VALUES ?id { <${id}> }`, 25), 25, request))
+    : candidates(await queryRows(query(`VALUES ?id { <${id}> }`, 1), 1, request));
+  const item = rows.find((row) => row.id === id);
+  if (!item) return null;
+  const [hydrated] = await hydrateWarnings([item], request);
+  return { ...hydrated, applicability: applicability(hydrated, asOf) };
 }

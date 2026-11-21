@@ -1,8 +1,13 @@
 import { INTAKE_PHI } from "./scripts/curate.mjs";
 
-const SUBJECT = String.raw`(?:\?[A-Za-z][\w]*|<https://aipharmagent\.com/ka/[A-Za-z0-9._~/-]+>)`;
-const PREDICATE = String.raw`<(?:https://aipharmagent\.com/ontology#[A-Za-z][\w]*|http://www\.w3\.org/1999/02/22-rdf-syntax-ns#type|http://www\.w3\.org/2000/01/rdf-schema#label)>`;
-const OBJECT = String.raw`(?:\?[A-Za-z][\w]*|<https://aipharmagent\.com/(?:ka|ontology#)[A-Za-z0-9._~/-]+>|"[^"\\\n]{0,200}")`;
+// One read-only triple pattern over the pharmacy graph. Both SWM schemas are inspectable: the curated
+// `aipharmagent.com` namespace and the legacy `aipharmagent.org` claims, which share the same graph and
+// stay read-only here. Writes, GRAPH, SERVICE and multiple patterns remain refused.
+const IRI = String.raw`https:\/\/aipharmagent\.(?:com\/(?:ka|ontology#)|org\/(?:claim|doc|concept|topic|onto#))[A-Za-z0-9._~/-]*`;
+const URN = String.raw`urn:pharmagent:[A-Za-z0-9._~:-]+`;
+const SUBJECT = String.raw`(?:\?[A-Za-z][\w]*|<(?:${IRI}|${URN})>)`;
+const PREDICATE = String.raw`<(?:https://aipharmagent\.(?:com|org)\/onto(?:logy)?#[A-Za-z][\w]*|https://www\.w3\.org/ns/prov#wasDerivedFrom|http://www\.w3\.org/1999/02/22-rdf-syntax-ns#type|http://www\.w3\.org/2000/01/rdf-schema#label|http://purl\.org/dc/elements/1\.1/title)>`;
+const OBJECT = String.raw`(?:\?[A-Za-z][\w]*|<(?:${IRI}|${URN})>|"[^"\\\n]{0,200}")`;
 
 const PATTERN = new RegExp(
   `^(SELECT\\s+(?:\\?[A-Za-z][\\w]*\\s+){1,3}WHERE\\s*\\{|ASK\\s*\\{)\\s*${SUBJECT}\\s+${PREDICATE}\\s+${OBJECT}\\s*\\.?\\s*\\}\\s*(?:LIMIT\\s+(\\d{1,3}))?$`,

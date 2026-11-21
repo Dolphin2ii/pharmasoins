@@ -30,6 +30,7 @@ test("search uses fixed SWM graph, bounded typed source-backed projection", asyn
     assert.equal(method, "POST"); assert.equal(route, "/api/query");
     assert.equal(body.contextGraphId, "aipharmagent"); assert.equal(body.view, "shared-working-memory");
     assert.equal(options.timeoutMs, 20000);
+    if (body.sparql.includes("onto:ClinicalClaim")) return { result: { bindings: [] } };
     assert.match(body.sparql, /VALUES \?type \{ pharm:ClinicalCandidate \}/);
     assert.match(body.sparql, /pharm:sourceDocument \?sourceDocument ; pharm:sourceQuote \?sourceQuote/);
     assert.match(body.sparql, /FILTER NOT EXISTS.*pharm:SourceDraft/);
@@ -37,7 +38,8 @@ test("search uses fixed SWM graph, bounded typed source-backed projection", asyn
     assert.match(body.sparql, /LIMIT 2$/); assert.doesNotMatch(body.sparql, /SELECT \*/);
     return { result: { type: "bindings", bindings: [candidate()] } };
   });
-  assert.equal(calls, 2); assert.equal(rows.length, 1); assert.equal(rows[0].needsHumanReview, false);
+  // One query per schema (curated + legacy) and one warnings hydration.
+  assert.equal(calls, 3); assert.equal(rows.length, 1); assert.equal(rows[0].needsHumanReview, false);
 });
 
 test("hydrates all selected evidence warnings without consuming quote slots", async () => {
@@ -48,6 +50,7 @@ test("hydrates all selected evidence warnings without consuming quote slots", as
     assert.equal(body.contextGraphId, "aipharmagent");
     assert.equal(body.view, "shared-working-memory");
     assert.equal(options.timeoutMs, 20000);
+    if (body.sparql.includes("onto:ClinicalClaim")) return { result: { bindings: [] } };
     if (!isWarnings(body.sparql)) return { result: { bindings: [candidate(), candidate({ id: other, sourceQuote: "Monitor warfarin carefully." })] } };
     assert.ok(body.sparql.includes(`<${id}> <${other}>`));
     assert.match(body.sparql, /LIMIT 401$/);
@@ -59,7 +62,7 @@ test("hydrates all selected evidence warnings without consuming quote slots", as
       { id, warning: { value: "Another caveat" } },
     ] } };
   });
-  assert.equal(calls, 2);
+  assert.equal(calls, 3);
   assert.deepEqual(items.map((item) => item.curatorWarnings), [["First caveat\nSecond line", "Another caveat"], ["Other quote caveat"]]);
   const item = await getEvidence({ id }, respond(candidate()));
   assert.deepEqual(item.curatorWarnings, []);
@@ -193,7 +196,7 @@ test("get returns matching evidence only and uses safely validated ID", async ()
 test("empty SWM is honest; malformed, oversized and failed responses do not fall back", async () => {
   let calls = 0;
   assert.deepEqual(await searchEvidence({ term: "warfarin" }, async () => { calls++; return { result: { bindings: [] } }; }), []);
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
   await assert.rejects(searchEvidence({ term: "warfarin" }, async () => ({})), /Invalid evidence query response/);
   await assert.rejects(searchEvidence({ term: "warfarin", limit: 1 }, respond(candidate(), candidate())), /exceeded result limit/);
   await assert.rejects(searchEvidence({ term: "warfarin" }, async () => { throw new Error("unavailable"); }), /unavailable/);
@@ -205,6 +208,7 @@ test("scheduled legal evidence remains visible with date-only applicability and 
   const metadata = { legalStatus: "scheduled", effectiveDate: "2026-12-09", endDate: "2027-12-31" };
   const [item] = await searchEvidence({ term: "warfarin", asOf: "2026-10-29" }, async (_method, _route, { sparql }) => {
     if (isWarnings(sparql)) return { result: { bindings: [] } };
+    if (sparql.includes("onto:ClinicalClaim")) return { result: { bindings: [] } };
     for (const field of ["legalStatus", "effectiveDate", "endDate"]) assert.ok(sparql.includes(`OPTIONAL { ?id pharm:${field} ?${field}`));
     return { result: { bindings: [candidate(metadata)] } };
   });
@@ -287,11 +291,12 @@ test("retrieves complete separate passages as one logical result without extra q
     assert.equal(view, "shared-working-memory");
     assert.equal(contextGraphId, "aipharmagent");
     if (isWarnings(sparql)) return { result: { bindings: [{ id, warning: "Applies to the entire claim." }] } };
+    if (sparql.includes("onto:ClinicalClaim")) return { result: { bindings: [] } };
     assert.match(sparql, /OPTIONAL \{ \?id pharm:sourceEvidence \?sourceEvidence \}/);
     return { result: { bindings: [candidate({ pageNumber: "2", sourceEvidence: JSON.stringify(passages) })] } };
   };
   const [item] = await searchEvidence({ term: "pharmacist", limit: 1 }, request);
-  assert.equal(calls, 2);
+  assert.equal(calls, 3);
   assert.deepEqual(item.sourceEvidence, passages);
   assert.equal(item.sourceQuote, passages[0].sourceQuote);
   assert.deepEqual(item.curatorWarnings, ["Applies to the entire claim."]);
@@ -331,4 +336,80 @@ test('SWM readers retain exact INESSS attribution/noncommercial policies', async
     assert.equal(item.reuseAttribution, 'Synthetic publisher attribution');
     assert.equal(item.publicationStatus, 'automatically curated; not human verified');
   }
+});
+
+// ---- Slice R3: legacy `https://aipharmagent.org/onto#ClinicalClaim` SWM retrieval ----
+const legacyId = "https://aipharmagent.org/claim/pl67-2024-c31-presentation/c08";
+const legacyRow = (changes = {}) => ({
+  id: legacyId, type: "https://aipharmagent.org/onto#ClinicalClaim",
+  claim: '"Le projet de loi 67 ajoute le paragraphe 11° à l’article 17 de la Loi sur la pharmacie."@fr',
+  sourceQuote: '"« 11° prescrire un médicament. »;"@fr',
+  sourceDocument: "https://aipharmagent.org/doc/pl67-2024-c31-presentation",
+  topic: "https://aipharmagent.org/topic/prescription",
+  appliesTo: "https://aipharmagent.org/concept/prescription",
+  pageNumber: '"15"',
+  documentTitle: '"Projet de loi no 67 — Loi modifiant le Code des professions — Présentation"@fr',
+  ...changes,
+});
+const isLegacy = (sparql) => sparql.includes("onto:ClinicalClaim");
+
+test("legacy SWM claims are returned scraper-extracted, never reviewed or human verified", async () => {
+  const rows = await searchEvidence({ term: "Loi 67", limit: 3 }, async (_method, _route, { sparql }) => {
+    if (isWarnings(sparql)) return { result: { bindings: [] } };
+    if (!isLegacy(sparql)) return { result: { bindings: [] } };
+    assert.match(sparql, /onto:statement/);
+    assert.match(sparql, /prov:wasDerivedFrom/);
+    assert.match(sparql, /a onto:ClinicalClaim/);
+    assert.doesNotMatch(sparql, /SourceDraft/);
+    return { result: { bindings: [legacyRow(), legacyRow({ appliesTo: "https://aipharmagent.org/concept/activites-reservees" })] } };
+  });
+  assert.equal(rows.length, 1, "appliesTo rows collapse into one claim");
+  const [item] = rows;
+  assert.equal(item.type, "https://aipharmagent.org/onto#ClinicalClaim");
+  assert.equal(item.reviewStatus, "scraper-extracted");
+  assert.equal(item.needsHumanReview, true);
+  assert.equal(item.publicationStatus, "scraper-extracted; not human verified");
+  assert.equal(item.humanVerification, "not-human-verified");
+  assert.notEqual(item.reviewStatus, "reviewed");
+  assert.equal(item.claim, "Le projet de loi 67 ajoute le paragraphe 11° à l’article 17 de la Loi sur la pharmacie.");
+  assert.equal(item.sourceQuote, "« 11° prescrire un médicament. »;");
+  assert.equal(item.topic, "prescription");
+  assert.deepEqual(item.appliesTo, ["activites-reservees", "prescription"]);
+  assert.equal(item.pageNumber, "15");
+  assert.equal(item.documentTitle, "Projet de loi no 67 — Loi modifiant le Code des professions — Présentation");
+  assert.equal(item.sourceDocument, "https://aipharmagent.org/doc/pl67-2024-c31-presentation");
+  assert.match(item.useTimeWarning, /pharmacist must verify/i);
+  assert.equal(item.applicability.authority, false);
+});
+
+test("filenames and document titles are searchable, including compacted variants", async () => {
+  const sparqls = [];
+  const rows = await searchEvidence({ term: "PL 67", limit: 2 }, async (_method, _route, { sparql }) => {
+    sparqls.push(sparql);
+    if (isWarnings(sparql)) return { result: { bindings: [] } };
+    if (!isLegacy(sparql)) return { result: { bindings: [] } };
+    return { result: { bindings: [legacyRow({ claim: '"Autre énoncé."@fr', documentTitle: '"Projet de loi no 67"@fr' })] } };
+  });
+  const legacy = sparqls.find(isLegacy);
+  // `PL 67` alone never appears in the stored text; the compacted `pl67` matches the document IRI.
+  assert.match(legacy, /"pl67"/);
+  assert.match(legacy, /STR\(\?sourceDocument\)/);
+  assert.match(legacy, /STR\(\?documentTitle\)/);
+  assert.match(legacy, /STR\(\?appliesTo\)/);
+  assert.equal(rows.length, 1);
+});
+
+test("legacy claims carrying patient identifiers are withheld, and an unknown urn id is honest", async () => {
+  const rows = await searchEvidence({ term: "prescrire", limit: 2 }, async (_method, _route, { sparql }) => {
+    if (isWarnings(sparql)) return { result: { bindings: [] } };
+    if (!isLegacy(sparql)) return { result: { bindings: [] } };
+    return { result: { bindings: [legacyRow({ claim: '"Patient: Jean Tremblay — 11° prescrire un médicament."@fr' })] } };
+  });
+  assert.deepEqual(rows, []);
+  assert.equal(await getEvidence({ id: legacyId }, async (_method, _route, { sparql }) => {
+    if (isWarnings(sparql)) return { result: { bindings: [] } };
+    return { result: { bindings: [legacyRow()] } };
+  }).then((item) => item?.id), legacyId);
+  assert.equal(await getEvidence({ id: "urn:pharmagent:ains-risque-gi-eleve" }, respond()), null);
+  await assert.rejects(getEvidence({ id: "https://example.org/claim/1" }, respond()), /Invalid evidence id/);
 });

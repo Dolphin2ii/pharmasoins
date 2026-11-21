@@ -16,3 +16,25 @@ test("rejects another graph, joins, and missing limit", () => {
 test('reference query literals cannot carry known patient identifiers', () => {
   assert.throws(() => assertReadSparql('SELECT ?s WHERE { ?s <https://aipharmagent.com/ontology#claim> "NAM: ABCD12345678" } LIMIT 1'), /Patient-identifying/);
 });
+
+test('allows read-only inspection of the legacy SWM schema and urn:pharmagent subjects', () => {
+  const legacy = 'SELECT ?o WHERE { <https://aipharmagent.org/claim/pl67-2024-c31-presentation/c08> <https://aipharmagent.org/onto#statement> ?o } LIMIT 25';
+  assert.equal(assertReadSparql(legacy), legacy);
+  assert.ok(assertReadSparql('ASK { <https://aipharmagent.org/doc/p10-consolide-2026-10-15> <http://purl.org/dc/elements/1.1/title> ?o }').startsWith('ASK'));
+  assert.ok(assertReadSparql('SELECT ?doc WHERE { ?claim <https://www.w3.org/ns/prov#wasDerivedFrom> ?doc } LIMIT 3'));
+  assert.ok(assertReadSparql('SELECT ?o WHERE { <urn:pharmagent:ains-risque-gi-eleve> <https://aipharmagent.com/ontology#claim> ?o } LIMIT 20'));
+  assert.ok(assertReadSparql('SELECT ?o WHERE { <https://aipharmagent.org/claim/pl67-2024-c31-sanctionne/c13> <https://aipharmagent.org/onto#appliesTo> ?o } LIMIT 25'));
+});
+
+test('the extended allowlist still refuses writes, extra patterns, other graphs and oversized limits', () => {
+  const subject = '<https://aipharmagent.org/claim/pl67-2024-c31-presentation/c08>';
+  for (const sparql of [
+    `SELECT ?o WHERE { ${subject} <https://aipharmagent.org/onto#statement> ?o } LIMIT 26`,
+    `SELECT ?o WHERE { ${subject} <https://aipharmagent.org/onto#statement> ?o . ?s ?p ?o } LIMIT 5`,
+    `SELECT ?o WHERE { GRAPH <https://aipharmagent.org/onto> { ${subject} <https://aipharmagent.org/onto#statement> ?o } } LIMIT 5`,
+    `INSERT DATA { ${subject} <https://aipharmagent.org/onto#statement> "x" }`,
+    'SELECT ?o WHERE { <https://example.org/claim/1> <https://aipharmagent.org/onto#statement> ?o } LIMIT 5',
+    'SELECT ?o WHERE { <https://aipharmagent.org/claim/x/c1> <https://example.org/p> ?o } LIMIT 5',
+  ]) assert.throws(() => assertReadSparql(sparql), /pharmacy triple|LIMIT/i);
+  assert.throws(() => assertReadSparql('SELECT ?o WHERE { <https://aipharmagent.org/claim/c1> <https://aipharmagent.org/onto#statement> "Patient: Jean Tremblay" } LIMIT 1'), /Patient-identifying/);
+});

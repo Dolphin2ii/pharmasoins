@@ -44,7 +44,9 @@ function takeSlot() {
   const key = authStore.getStore()?.token || "anon";
   const prev = buckets.get(key);
   const next = !prev || prev.until <= now ? { count: 0, until: now + 60000 } : prev;
-  if (next.count >= 20 || active >= 4) throw new Error("Query capacity exceeded; retry later");
+  // 60 read calls per token per minute keeps a multi-step verification chain (graph_info, several
+  // search_evidence and get_evidence calls) inside one window while the concurrency cap below stays.
+  if (next.count >= 60 || active >= 4) throw new Error("Query capacity exceeded; retry later");
   next.count += 1;
   buckets.set(key, next);
   active += 1;
@@ -118,7 +120,7 @@ function mountTools(server, owner = false) {
   }));
 
   server.registerTool("search_graph", {
-    description: "Read one bounded triple from aipharmagent shared memory. Subject and object must be pharmacy KA IRIs or variables. Predicate must be the pharmacy ontology, rdf:type, or rdfs:label. SELECT needs LIMIT 1-25.",
+    description: "Read one bounded triple from aipharmagent shared memory, including the legacy aipharmagent.org claim/doc/topic IRIs and urn:pharmagent: subjects. Subject and object must be pharmacy IRIs or variables. Predicate must be the pharmacy ontology, prov:wasDerivedFrom, rdf:type, or rdfs:label. SELECT needs LIMIT 1-25.",
     inputSchema: { sparql: z.string().min(1).max(2000) },
   }, async ({ sparql }) => {
     const q = assertReadSparql(sparql);

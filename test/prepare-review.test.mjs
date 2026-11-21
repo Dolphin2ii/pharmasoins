@@ -72,6 +72,7 @@ test("prepares source-backed structured entities and an unapproved receipt; idem
     assert.equal(route, "/api/query");
     assert.equal(body.view, "shared-working-memory");
     if (body.sparql.includes("SELECT DISTINCT ?id ?warning")) return { results: { bindings: entity.curatorWarnings.map(warning => ({ id: row.id, warning: JSON.stringify(warning) })) } };
+    if (body.sparql.includes("onto:ClinicalClaim")) return { results: { bindings: [] } };
     assert.match(body.sparql, /pharm:claim \?claim/);
     return { results: { bindings: [row] } };
   });
