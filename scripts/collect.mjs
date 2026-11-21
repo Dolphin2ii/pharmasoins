@@ -387,7 +387,9 @@ export async function collect({
         const hash = createHash("sha256").update(document.bytes).digest("hex");
         const checkedAt = new Date().toISOString();
         if (state.documents[url]?.hash === hash && state.documents[url].slug !== undefined) {
-          try { await verifyIntakeCheckpoint({ inbox, slug: state.documents[url].slug }); }
+          try {
+            for (const partSlug of (state.documents[url].parts ?? [state.documents[url].slug])) await verifyIntakeCheckpoint({ inbox, slug: partSlug });
+          }
           catch (error) {
             const category = checkpointCategory(error);
             record(url, error, category);
@@ -449,14 +451,17 @@ export async function collect({
           if (receipt.hermes.reused) report.hermes.reused += 1;
           else report.hermes.converted += 1;
         }
-        try { await verifyIntakeCheckpoint({ inbox, slug: receipt?.slug }); }
+        try {
+          // A split source has one checkpoint per part; every part must verify before it is recorded.
+          for (const partSlug of (receipt?.parts ?? [receipt?.slug])) await verifyIntakeCheckpoint({ inbox, slug: partSlug });
+        }
         catch (error) {
           const category = checkpointCategory(error);
           record(url, error, category);
           await deferFailure(url, category, true);
           continue;
         }
-        state.documents[url] = { hash, sourceId, checkedAt, slug: receipt.slug };
+        state.documents[url] = { hash, sourceId, checkedAt, slug: receipt.slug, ...(receipt.parts ? { parts: receipt.parts } : {}) };
         delete state.failures[url];
         await saveState(stateFile, state);
         report.ingested.push(url);

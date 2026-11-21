@@ -263,3 +263,35 @@ test('backlog inventory failure stays visible without discarding successful publ
   assert.equal(report.ok, false);
   assert.deepEqual(report.errors, ['backlog-inventory-failed']);
 });
+
+test('an already-quarantined hard publication deferral no longer fails the loop every cycle', async t => {
+  const root = await temporary(t);
+  const report = await curatorLoop({ root, run: async script => {
+    if (script === 'review-queue.mjs') return { ok: true, data: [] };
+    if (script === 'publish-eligible.mjs') return { ok: true, data: {
+      published: 0, reused: 0, blocked: 0, failed: 0, integrityBlocks: 0, attention: 0,
+      unresolvedFailed: 0, unresolvedFailureCategories: [], quarantined: 1,
+      quarantinedCategories: ['privacy-screening-failed'], deferred: 1,
+    } };
+    if (script === 'curation-backlog.mjs') return { ok: true, data: { scope: 'local-receipt-backed-intake' } };
+    return { ok: true, data: {} };
+  } });
+  assert.equal(report.ok, true);
+  assert.equal(report.status, 'deferred-attention');
+  assert.deepEqual(report.errors, []);
+  assert.equal(report.quarantinedPublications, 1);
+  assert.deepEqual(report.quarantinedCategories, ['privacy-screening-failed']);
+  // A hard failure that is actually retried and fails again is still a loud error.
+  const again = await curatorLoop({ root, run: async script => {
+    if (script === 'review-queue.mjs') return { ok: true, data: [] };
+    if (script === 'publish-eligible.mjs') return { ok: false, data: {
+      published: 0, reused: 0, blocked: 0, failed: 1, integrityBlocks: 0, attention: 0,
+      unresolvedFailed: 1, unresolvedFailureCategories: ['privacy-screening-failed'], quarantined: 0,
+      quarantinedCategories: [], deferred: 1,
+    } };
+    if (script === 'curation-backlog.mjs') return { ok: true, data: { scope: 'local-receipt-backed-intake' } };
+    return { ok: true, data: {} };
+  } });
+  assert.equal(again.ok, false);
+  assert.deepEqual(again.errors, ['publication-unresolved-failed:privacy-screening-failed']);
+});

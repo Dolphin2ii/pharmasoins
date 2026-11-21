@@ -732,7 +732,10 @@ export async function publishEligibleBatch({ inbox = process.env.AIPHARM_INBOX |
         || typeof value.hard !== 'boolean')) {
       throw new Error('Invalid publication cursor');
     }
-    const report = { dryRun, attempted: 0, published: 0, reused: 0, eligible: 0, blocked: 0, integrityBlocks: 0, failed: 0, deferred: 0, attention: 0, unresolvedFailed: 0, unresolvedFailureCategories: [], truncated: false, failures: [], results: [] };
+    const report = { dryRun, attempted: 0, published: 0, reused: 0, eligible: 0, blocked: 0, integrityBlocks: 0, failed: 0, deferred: 0, attention: 0, quarantined: 0, quarantinedCategories: [], unresolvedFailed: 0, unresolvedFailureCategories: [], truncated: false, failures: [], results: [] };
+    // A hard deferral already recorded by an earlier cycle is quarantine, not a new failure: it stays
+    // visible in status and unpublished, but it does not fail every subsequent batch forever.
+    const hardFailedThisRun = new Set();
     const slugs = [];
     let scanned = 0;
     for await (const entry of await fs.opendir(inbox)) {
@@ -788,6 +791,7 @@ export async function publishEligibleBatch({ inbox = process.env.AIPHARM_INBOX |
         report.failed++;
         const category = error instanceof PublicationIntegrityError ? error.category : 'unexpected-publication-error';
         const action = (error instanceof PublicationIntegrityError && error.action) || INTEGRITY_ACTIONS[category] || INTEGRITY_ACTIONS['unexpected-publication-error'];
+        hardFailedThisRun.add(slug);
         report.failures.push({ category, action, slugHash: digest(slug).slice(0, 12) });
         report.results.push({ status: 'failed', shared: false, category, action, error: PUBLIC_FAILURE });
         defer(slug, category, 'failed', true);
@@ -795,11 +799,17 @@ export async function publishEligibleBatch({ inbox = process.env.AIPHARM_INBOX |
     }
     await saveCursor();
     report.deferred = slugs.filter(slug => { const value = cursor.deferrals[slug]; return value && value.until > now(); }).length;
-    const activeDeferrals = slugs.map(slug => cursor.deferrals[slug]).filter(Boolean);
-    report.attention = activeDeferrals.filter(value => value.hard !== true && Object.hasOwn(INTEGRITY_ACTIONS, value.category)).length;
-    report.unresolvedFailed = activeDeferrals.filter(value => value.hard === true).length;
-    report.unresolvedFailureCategories = [...new Set(activeDeferrals.filter(value => value.hard === true).map(value => value.category))].sort();
-    report.status = report.failed || report.unresolvedFailed ? 'failed' : report.attention || report.integrityBlocks ? 'attention-required' : 'ok';
+    const activeDeferrals = slugs.map(slug => [slug, cursor.deferrals[slug]]).filter(([, value]) => Boolean(value));
+    const hard = activeDeferrals.filter(([, value]) => value.hard === true);
+    report.attention = activeDeferrals.filter(([, value]) => value.hard !== true && Object.hasOwn(INTEGRITY_ACTIONS, value.category)).length;
+    // Only a hard failure that happened in THIS batch is a live failure; the rest stay quarantined.
+    const retried = hard.filter(([slug]) => hardFailedThisRun.has(slug));
+    const quarantined = hard.filter(([slug]) => !hardFailedThisRun.has(slug));
+    report.unresolvedFailed = retried.length;
+    report.unresolvedFailureCategories = [...new Set(retried.map(([, value]) => value.category))].sort();
+    report.quarantined = quarantined.length;
+    report.quarantinedCategories = [...new Set(quarantined.map(([, value]) => value.category))].sort();
+    report.status = report.failed || report.unresolvedFailed ? 'failed' : report.quarantined || report.attention || report.integrityBlocks ? 'attention-required' : 'ok';
     return report;
   } finally { await releaseOwnerLock(lock, batchLock); }
 }

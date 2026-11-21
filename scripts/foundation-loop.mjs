@@ -76,7 +76,7 @@ export async function foundationLoop({ root = ROOT, run = command, dryRun = fals
     const curated = await stage('review-queue', ['--max=2']);
     // Even partial extraction runs may contain valid proposals; invalid proposals still fail preparation.
     for (const item of Array.isArray(curated.data) ? curated.data : []) {
-      if (item.status === 'review-needed' && item.candidates !== 0 && /^[a-z0-9][a-z0-9-]{0,150}$/.test(item.slug)) {
+      if (item.status === 'review-needed' && item.candidates !== 0 && item.idempotent !== true && /^[a-z0-9][a-z0-9-]{0,150}$/.test(item.slug)) {
         const prepared = await stage('prepare-review', ['--slug', item.slug]);
         if (prepared.ok) {
           await stage('resolve-source-reuse', [item.slug, '--stage']);

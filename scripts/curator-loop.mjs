@@ -133,6 +133,11 @@ export async function curatorLoop({ root = ROOT, run = command } = {}) {
       if (Number.isSafeInteger(backlog.data.deferred) && backlog.data.deferred >= 0) report.deferredPublications = backlog.data.deferred;
       if (Number.isSafeInteger(backlog.data.attention) && backlog.data.attention >= 0) report.publicationAttention = backlog.data.attention;
       if (Number.isSafeInteger(backlog.data.unresolvedFailed) && backlog.data.unresolvedFailed >= 0) report.unresolvedPublications = backlog.data.unresolvedFailed;
+      // Already-quarantined hard deferrals are reported, never retried silently and never promoted.
+      if (Number.isSafeInteger(backlog.data.quarantined) && backlog.data.quarantined >= 0) {
+        report.quarantinedPublications = backlog.data.quarantined;
+        if (Array.isArray(backlog.data.quarantinedCategories)) report.quarantinedCategories = backlog.data.quarantinedCategories;
+      }
       report.shared ||= backlog.data.published + backlog.data.reused > 0;
     } else report.errors.push('publication-backlog-result-invalid');
     const inventory = await stage('curation-backlog.mjs', [], PREPARE_TIMEOUT_MS);
@@ -144,7 +149,7 @@ export async function curatorLoop({ root = ROOT, run = command } = {}) {
     report.ok = report.errors.length === 0 && (report.blockedIntegrity || 0) === 0;
     report.status = report.errors.length ? 'failed'
       : (report.blockedIntegrity || 0) > 0 ? 'attention-required'
-        : (report.publicationAttention || 0) > 0 ? 'deferred-attention'
+        : (report.publicationAttention || 0) > 0 || (report.quarantinedPublications || 0) > 0 ? 'deferred-attention'
           : (report.reuseRefusals || 0) > 0 ? 'degraded' : 'ok';
     await save();
     return report;

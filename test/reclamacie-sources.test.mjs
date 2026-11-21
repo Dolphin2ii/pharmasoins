@@ -56,7 +56,9 @@ test('intake allowlist is required, provenance is stable on retry, changed conte
     assert.equal(calls, 2);
     const large = manifest(); large.documents[0].bytes = 9 * 1024 * 1024;
     const blocked = await stageReclamacie({ ...options, manifest: large, fetchSource: () => assert.fail('Oversized source must not fetch') });
-    assert.equal(blocked.results[0].status, 'blocked');
+    // A known >8 MB manual source is reported for manual bounded intake, never as a cycle block.
+    assert.equal(blocked.results[0].status, 'oversized-manual-required');
+    assert.equal(blocked.results[0].error, 'manual-bounded-intake-required');
   } finally {
     if (allowed) ALLOWED_HOSTS.add('reclamacie.com');
     else ALLOWED_HOSTS.delete('reclamacie.com');

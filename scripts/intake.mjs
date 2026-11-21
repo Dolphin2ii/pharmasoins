@@ -193,6 +193,27 @@ export async function readSource({ file, url, text, source }) {
   return { bytes: Buffer.from(text), ext: ".txt", source: source || "urn:aipharmagent:operator-note", label: "note" };
 }
 
+// A single JSON-LD draft must fit the bounded review/publication stages. Oversized documents are
+// split deterministically into `part i/N` assets that share the same source hash and sourceDocument.
+export const MAX_DRAFT_BYTES = 256 * 1024;
+
+export function draftParts(payload, max = MAX_DRAFT_BYTES) {
+  const head = { ...payload, "@graph": [] };
+  const parts = [];
+  let current = [];
+  for (const entity of payload["@graph"]) {
+    const attempt = [...current, entity];
+    if (current.length && Buffer.byteLength(JSON.stringify({ ...head, "@graph": attempt })) > max) {
+      parts.push(current);
+      current = [entity];
+    } else {
+      current = attempt;
+    }
+  }
+  if (current.length) parts.push(current);
+  return parts;
+}
+
 export async function ingest(input, { dryRun = false, request = dkgRequest, inbox = process.env.AIPHARM_INBOX || path.join(root, "inbox"), extractedText } = {}) {
   const raw = await readSource(input);
   if ([".txt", ".md", ".html", ".csv"].includes(raw.ext)) {
@@ -201,55 +222,90 @@ export async function ingest(input, { dryRun = false, request = dkgRequest, inbo
   }
   screenRawSource(raw.bytes, raw.ext);
   const { text, mediaType } = await extractDocumentText(raw.bytes, raw.ext, typeof extractedText === "string" ? extractedText : undefined);
-  {
-    const sourceHash = hash(raw.bytes);
-    const version = hash(JSON.stringify({ sourceHash, source: raw.source, text, mediaType }));
-    const name = `${slug(input.name || raw.label).slice(0, 14)}-${version}`;
-    const dir = path.join(inbox, name);
-    const jsonldPath = path.join(dir, `${name}.jsonld`);
-    const receiptPath = path.join(dir, "intake.receipt.json");
-    const result = { contextGraphId: GRAPH_ID, slug: name, version, sourceHash, chars: text.length, layer: "working-memory", shared: false, jsonldPath };
-    // Validate even on retries: an allowlisted origin never bypasses the PHI guard.
-    const payload = draft({ name, source: raw.source, text, mediaType, sourceHash, acquiredAt: Date.now() });
-    if (dryRun) return result;
-    await fs.mkdir(dir, { recursive: true, mode: 0o700 });
-    await fs.chmod(dir, 0o700);
-    const lock = await fs.open(path.join(dir, ".intake.lock"), "wx", 0o600).catch((error) => {
-      if (error.code === "EEXIST") throw new Error("Intake already running; remove .intake.lock only after confirming its process stopped");
-      throw error;
-    });
-    try {
-      let receiptExists = true;
-      try { await fs.lstat(receiptPath); }
-      catch (error) { if (error.code !== "ENOENT") throw error; receiptExists = false; }
-      if (receiptExists) {
-        const staged = JSON.parse(await fs.readFile(jsonldPath, "utf8"));
-        const receipt = await verifySourceReceipt({ dir, slug: name, payload: staged });
-        if (receipt.version !== version || receipt.sourceHash !== sourceHash) throw new Error("Invalid intake receipt");
-        return { ...result, ...receipt, idempotent: true };
-      }
-      await fs.writeFile(path.join(dir, `raw${raw.ext}`), raw.bytes, { mode: 0o600, flag: "wx" }).catch((error) => { if (error.code !== "EEXIST") throw error; });
-      let staged = payload;
-      try { staged = JSON.parse(await fs.readFile(jsonldPath, "utf8")); }
-      catch (error) {
-        if (error.code !== "ENOENT") throw error;
-        await fs.writeFile(jsonldPath, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600, flag: "wx" });
-      }
-      // A reviewer can edit the local JSON-LD; retries must never ingest that as the original draft.
-      const acquiredAt = staged["@graph"]?.[0]?.acquiredAt;
-      const expected = { ...payload, "@graph": payload["@graph"].map((entity) => ({ ...entity, acquiredAt })) };
-      if (!Number.isFinite(acquiredAt) || JSON.stringify(staged) !== JSON.stringify(expected)) throw new Error("Staged draft changed; refusing unsafe retry");
-      const quads = staged["@graph"].flatMap(triplesForEntity);
-      await ensureGraph(request);
-      await request("POST", "/api/knowledge-assets", { contextGraphId: GRAPH_ID, name });
-      for (const part of chunk(quads, 400)) await request("POST", `/api/knowledge-assets/${name}/wm/write`, { contextGraphId: GRAPH_ID, quads: part });
-      const receipt = { ...result, status: "written", payloadHash: hash(JSON.stringify(staged)), writtenAt: Date.now(), triples: quads.length };
-      const pending = path.join(dir, ".intake.receipt.tmp");
-      await fs.writeFile(pending, `${JSON.stringify(receipt, null, 2)}\n`, { mode: 0o600 });
-      await fs.rename(pending, receiptPath);
-      return receipt;
-    } finally { await lock.close(); await fs.rm(path.join(dir, ".intake.lock")); }
+  const sourceHash = hash(raw.bytes);
+  const version = hash(JSON.stringify({ sourceHash, source: raw.source, text, mediaType }));
+  const name = `${slug(input.name || raw.label).slice(0, 14)}-${version}`;
+  // Validate even on retries: an allowlisted origin never bypasses the PHI guard.
+  const payload = draft({ name, source: raw.source, text, mediaType, sourceHash, acquiredAt: Date.now() });
+  const groups = draftParts(payload);
+  const names = groups.length === 1 ? [name] : groups.map((_, index) => `${name}-part${index + 1}of${groups.length}`);
+  const result = {
+    contextGraphId: GRAPH_ID, slug: name, version, sourceHash, chars: text.length,
+    layer: "working-memory", shared: false, jsonldPath: path.join(inbox, names[0], `${names[0]}.jsonld`),
+    ...(names.length > 1 ? { parts: names } : {}),
+  };
+  if (dryRun) return result;
+  const receipts = [];
+  for (const [index, entities] of groups.entries()) {
+    const partName = names[index];
+    const partPayload = groups.length === 1 ? payload : {
+      ...payload,
+      "@graph": entities.map((entity) => ({
+        ...entity,
+        "@id": entity["@id"].replace(`/ka/${name}/`, `/ka/${partName}/`),
+        sourceSha256: sourceHash,
+        partIndex: index + 1,
+        partCount: groups.length,
+      })),
+    };
+    receipts.push(await stageDraft({ partName, payload: partPayload, name, index, count: groups.length, raw, version, sourceHash, request, inbox }));
   }
+  const written = receipts.find((receipt) => receipt.status === "written") ?? receipts[0];
+  return receipts.length === 1
+    ? written
+    : { ...result, ...written, slug: name, partReceipts: receipts.map((receipt) => ({ slug: receipt.slug, status: receipt.status })) };
+}
+
+// One inbox directory per draft part, with its own receipt and checkpoint. A retry re-verifies the
+// existing receipt instead of re-writing the graph.
+async function stageDraft({ partName, payload, name, index, count, raw, version, sourceHash, request, inbox }) {
+  const dir = path.join(inbox, partName);
+  const jsonldPath = path.join(dir, `${partName}.jsonld`);
+  const receiptPath = path.join(dir, "intake.receipt.json");
+  const result = {
+    contextGraphId: GRAPH_ID, slug: partName, version, sourceHash, layer: "working-memory", shared: false, jsonldPath,
+    ...(count > 1 ? { part: { index: index + 1, count } } : {}),
+  };
+  await fs.mkdir(dir, { recursive: true, mode: 0o700 });
+  await fs.chmod(dir, 0o700);
+  const lock = await fs.open(path.join(dir, ".intake.lock"), "wx", 0o600).catch((error) => {
+    if (error.code === "EEXIST") throw new Error("Intake already running; remove .intake.lock only after confirming its process stopped");
+    throw error;
+  });
+  try {
+    let receiptExists = true;
+    try { await fs.lstat(receiptPath); }
+    catch (error) { if (error.code !== "ENOENT") throw error; receiptExists = false; }
+    if (receiptExists) {
+      const staged = JSON.parse(await fs.readFile(jsonldPath, "utf8"));
+      const receipt = await verifySourceReceipt({ dir, slug: partName, payload: staged });
+      if (receipt.version !== version || receipt.sourceHash !== sourceHash) throw new Error("Invalid intake receipt");
+      return { ...result, ...receipt, idempotent: true };
+    }
+    // The original bytes are kept once, with the first part; every part keeps the same source hash.
+    if (index === 0) {
+      await fs.writeFile(path.join(dir, `raw${raw.ext}`), raw.bytes, { mode: 0o600, flag: "wx" }).catch((error) => { if (error.code !== "EEXIST") throw error; });
+    }
+    let staged = payload;
+    try { staged = JSON.parse(await fs.readFile(jsonldPath, "utf8")); }
+    catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      await fs.writeFile(jsonldPath, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600, flag: "wx" });
+    }
+    // A reviewer can edit the local JSON-LD; retries must never ingest that as the original draft.
+    const acquiredAt = staged["@graph"]?.[0]?.acquiredAt;
+    const expected = { ...payload, "@graph": payload["@graph"].map((entity) => ({ ...entity, acquiredAt })) };
+    if (!Number.isFinite(acquiredAt) || JSON.stringify(staged) !== JSON.stringify(expected)) throw new Error("Staged draft changed; refusing unsafe retry");
+    const quads = staged["@graph"].flatMap(triplesForEntity);
+    await ensureGraph(request);
+    await request("POST", "/api/knowledge-assets", { contextGraphId: GRAPH_ID, name: partName });
+    for (const part of chunk(quads, 400)) await request("POST", `/api/knowledge-assets/${partName}/wm/write`, { contextGraphId: GRAPH_ID, quads: part });
+    const receipt = { ...result, status: "written", payloadHash: hash(JSON.stringify(staged)), writtenAt: Date.now(), triples: quads.length };
+    const pending = path.join(dir, ".intake.receipt.tmp");
+    await fs.writeFile(pending, `${JSON.stringify(receipt, null, 2)}\n`, { mode: 0o600 });
+    await fs.rename(pending, receiptPath);
+    return receipt;
+  } finally { await lock.close(); await fs.rm(path.join(dir, ".intake.lock")); }
 }
 
 async function main() {

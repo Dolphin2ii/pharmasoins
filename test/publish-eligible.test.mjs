@@ -374,7 +374,7 @@ test('deferral counters saturate and both expected and integrity delays reach th
   assert.ok(cursor.deferrals.source.until - nowMs <= cap + 5000);
 });
 
-test('deferred hard failures stay failed; known legacy integrity blocks stay attention', async t => {
+test('a new hard failure fails, and the carried hard deferral then stays visible without failing every cycle', async t => {
   const f = await fixture(t);
   const receiptPath = path.join(f.dir, 'intake.receipt.json');
   const receipt = await fs.readFile(receiptPath, 'utf8');
@@ -384,12 +384,13 @@ test('deferred hard failures stay failed; known legacy integrity blocks stay att
   const first = await run();
   assert.equal(first.failed, 1); assert.equal(first.unresolvedFailed, 1); assert.equal(first.status, 'failed');
   const deferred = await run();
-  assert.equal(deferred.failed, 0); assert.equal(deferred.unresolvedFailed, 1); assert.equal(deferred.attention, 0);
-  assert.equal(deferred.status, 'failed', 'a carried hard failure is not reported healthy');
+  assert.equal(deferred.failed, 0); assert.equal(deferred.unresolvedFailed, 0); assert.equal(deferred.attention, 0);
+  assert.equal(deferred.quarantined, 1); assert.deepEqual(deferred.quarantinedCategories, ['unexpected-publication-error']);
+  assert.equal(deferred.status, 'attention-required', 'a carried hard failure is never reported healthy');
   const cli = spawnSync(process.execPath, ['scripts/publish-eligible.mjs', '--batch', '--dry-run'], {
     cwd: path.resolve('.'), env: { ...process.env, AIPHARM_INBOX: f.inbox }, encoding: 'utf8',
   });
-  assert.equal(cli.status, 1); assert.equal(JSON.parse(cli.stdout).unresolvedFailed, 1);
+  assert.equal(cli.status, 0); assert.equal(JSON.parse(cli.stdout).quarantined, 1);
   await fs.writeFile(receiptPath, receipt);
   const accountingPath = path.join(f.dir, 'publication-accounting.json');
   const accounting = await fs.readFile(accountingPath);
@@ -398,8 +399,8 @@ test('deferred hard failures stay failed; known legacy integrity blocks stay att
   cursor.deferrals.source.until = clock - 1;
   await fs.writeFile(path.join(f.inbox, 'publication-cursor.json'), JSON.stringify(cursor));
   const softAfterHard = await run();
-  assert.equal(softAfterHard.status, 'failed', 'a soft block cannot downgrade a known hard failure');
-  assert.equal(softAfterHard.unresolvedFailed, 1);
+  assert.equal(softAfterHard.status, 'attention-required', 'a soft block cannot downgrade a known hard failure');
+  assert.equal(softAfterHard.unresolvedFailed, 0); assert.equal(softAfterHard.quarantined, 1);
   cursor = JSON.parse(await fs.readFile(path.join(f.inbox, 'publication-cursor.json'), 'utf8'));
   assert.equal(cursor.deferrals.source.hard, true);
   assert.equal(cursor.deferrals.source.category, 'unexpected-publication-error');
@@ -430,8 +431,9 @@ test('older deferrals without severity are classified conservatively', async t =
   const hard = await fixture(t);
   await fs.writeFile(path.join(hard.inbox, 'publication-cursor.json'), JSON.stringify({ version: 1, sequence: 1, attempts: { source: 1 },
     deferrals: { source: { count: 1, until: clock + 60_000, category: 'unexpected-publication-error' } } }));
+  // Never retried while its deferral is still in force, so it is quarantined attention, not a failure.
   const failed = await publishEligibleBatch({ ...hard, max: 1, dryRun: false, now: () => clock });
-  assert.equal(failed.unresolvedFailed, 1); assert.equal(failed.status, 'failed');
+  assert.equal(failed.unresolvedFailed, 0); assert.equal(failed.quarantined, 1); assert.equal(failed.status, 'attention-required');
   assert.equal(JSON.parse(await fs.readFile(path.join(hard.inbox, 'publication-cursor.json'), 'utf8')).deferrals.source.hard, true);
 });
 
@@ -866,7 +868,9 @@ test('present accounting identity, size or schema mismatch is hard while a genui
     cursor.deferrals.source.until = Date.now() - 1;
     await fs.writeFile(cursorPath, JSON.stringify(cursor));
     const retry = run(f.inbox, ['--batch', '--max=1']);
-    assert.equal(retry.status, 1, `${name} retention`);
+    // The hard evidence is retained and reported, but a later soft block no longer fails every cycle.
+    assert.equal(retry.status, 0, `${name} retention`);
+    assert.equal(JSON.parse(retry.stdout).quarantined, 1, `${name} retention`);
     cursor = JSON.parse(await fs.readFile(cursorPath));
     assert.equal(cursor.deferrals.source.hard, true, `${name} retention`);
     assert.equal(cursor.deferrals.source.category, 'publication-accounting-mismatch', `${name} retention`);
@@ -1143,8 +1147,9 @@ test('an explicit hard deferral stays hard even when the next attempt is an ordi
   await fs.writeFile(path.join(f.inbox, 'publication-cursor.json'), JSON.stringify({ version: 1, sequence: 1, attempts: { source: 1 },
     deferrals: { source: { count: 1, until: clock - 1, category: 'no-candidates', hard: true } } }));
   const result = await publishEligibleBatch({ ...f, max: 1, dryRun: false, now: () => clock });
-  assert.equal(result.status, 'failed');
-  assert.equal(result.unresolvedFailed, 1);
+  assert.equal(result.status, 'attention-required');
+  assert.equal(result.unresolvedFailed, 0);
+  assert.equal(result.quarantined, 1);
   assert.equal(result.attention, 0);
   const cursor = JSON.parse(await fs.readFile(path.join(f.inbox, 'publication-cursor.json'), 'utf8'));
   assert.equal(cursor.deferrals.source.hard, true);

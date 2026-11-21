@@ -29,6 +29,7 @@ if [ -r "$REPO/.env" ]; then
   set +a
 fi
 export AIPHARM_HERMES_CONVERT="${AIPHARM_HERMES_CONVERT:-hermes}"
-export AIPHARM_HERMES_MAX_PER_RUN="${AIPHARM_HERMES_MAX_PER_RUN:-1}"
+# Two conversions per run: 2 * 420 s worst case stays under the 900 s collect.mjs stage cap.
+export AIPHARM_HERMES_MAX_PER_RUN="${AIPHARM_HERMES_MAX_PER_RUN:-2}"
 
 exec /usr/bin/env node "$REPO/scripts/foundation-cycle.mjs" "$@"

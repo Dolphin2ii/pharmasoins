@@ -41,8 +41,39 @@ function privacyText(value) {
   }
   return text.normalize("NFKC").replace(/[\p{Cf}\p{Cc}]/gu, (char) => /[\n\r\t]/.test(char) ? " " : "");
 }
+// A clinical sentence often ends a line with "… le patient" and the next line starts a section
+// heading. That is prose, not a name. Only this closed, privacy-reviewed list is exempted, and only
+// after a determiner plus a real line/column break; every other capitalized word stays blocked.
+const PATIENT_HEADINGS = new Set([
+  "suivi", "indications", "indication", "traitement", "traitements", "diagnostic", "posologie",
+  "contre-indications", "contre-indication", "gastrointestinal", "gastro-intestinal", "intolérance",
+  "evaluation", "évaluation", "surveillance", "prévention", "prevention", "tableau", "annexe",
+  "inesss", "opq", "recommandations", "risques", "symptômes", "symptomes", "objectif", "contexte",
+  "références", "references", "notes", "summary", "background", "references",
+]);
+const PATIENT_HEADING = /\b(?:le|la|du|de\s+la|au|aux|un|une|chez\s+le|pour\s+le|avec\s+le|the|a|for\s+the)\s+patient(?:e)?\s*(?:\r\n|\n|\r|\t| {2,})([A-ZÀ-Ý][A-Za-zÀ-ÿ'’-]+)/gi;
+// A blank public form ("IDENTIFICATION DU PATIENT / Nom : / Prénom :") is a template, not a record.
+// Only an empty label is exempted; a filled value keeps the whole document blocked.
+const PATIENT_FORM_LABEL = /\bpatient(?:e)?\s*(?:\r\n|\n|\r|\t| {2,})(Nom|Prénom|Date\s+de\s+naissance|Adresse|Téléphone|Sexe|Âge)\s*:(?=[ \t]*(?:\r\n|\n|\r|$))/gi;
+const maskLabel = (match, word) => {
+  const at = match.lastIndexOf(word);
+  return `${match.slice(0, at)}·${match.slice(at + word.length)}`;
+};
+// Masks only the allowlisted heading/label token itself, so a real name on either side is still screened.
+function maskPatientHeadings(value) {
+  const masked = String(value).replace(PATIENT_HEADING, (match, word) => (
+    PATIENT_HEADINGS.has(word.toLowerCase()) ? maskLabel(match, word) : match
+  ));
+  return masked.replace(PATIENT_FORM_LABEL, maskLabel);
+}
 // A single heuristic matcher is shared by intake, proposal extraction and promotion.
-export const INTAKE_PHI = { test(value) { const text = privacyText(value); return identifiers.test(text) || patientName.test(text); } };
+export const INTAKE_PHI = {
+  test(value) {
+    const text = privacyText(value);
+    if (identifiers.test(text)) return true;
+    return patientName.test(privacyText(maskPatientHeadings(value)));
+  },
+};
 const PHI = INTAKE_PHI;
 // Structured scan for the one screening decision that needs match identity: a hash-bound
 // layout-column geometry record. It returns offsets and SHA-256 fingerprints, never matched text.

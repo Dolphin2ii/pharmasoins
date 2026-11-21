@@ -69,7 +69,8 @@ test('the job wrapper enables the gate for the job only, while the un-scheduled 
   const wrapper = readFileSync(path.join(repo, 'deploy/hermes/aipharmagent_cycle.sh'), 'utf8');
   // The job owns the schedule, so its wrapper is the one place that enables conversion.
   assert.match(wrapper, /export AIPHARM_HERMES_CONVERT="\$\{AIPHARM_HERMES_CONVERT:-hermes\}"/);
-  assert.match(wrapper, /export AIPHARM_HERMES_MAX_PER_RUN="\$\{AIPHARM_HERMES_MAX_PER_RUN:-1\}"/);
+  // Two documents fit the 900 s collect stage even if both exhaust a 420 s conversion (840 s).
+  assert.match(wrapper, /export AIPHARM_HERMES_MAX_PER_RUN="\$\{AIPHARM_HERMES_MAX_PER_RUN:-2\}"/);
   assert.match(wrapper, /foundation-cycle\.mjs/);
   assert.match(wrapper, /\. "\$REPO\/\.env"/);
   assert.equal(/hermes-run\.mjs/.test(wrapper), false);

@@ -12,12 +12,14 @@ test('foundation loop feeds validated discovery into scraping and checks automat
   const report = await foundationLoop({ root, run: async (script, args) => {
     calls.push({ script, args });
     if (script === 'collect.mjs') return { ok: false, data: { errors: ['403'] } };
-    if (script === 'review-queue.mjs') return { ok: false, data: [{ status: 'review-needed', slug: 'official-test' }, { status: 'review-needed', slug: '../private' }, { status: 'error', slug: 'failed' }, { status: 'review-needed', slug: 'empty-source', candidates: 0 }] };
+    if (script === 'review-queue.mjs') return { ok: false, data: [{ status: 'review-needed', slug: 'official-test' }, { status: 'review-needed', slug: '../private' }, { status: 'error', slug: 'failed' }, { status: 'review-needed', slug: 'empty-source', candidates: 0 }, { status: 'review-needed', slug: 'unchanged-source', candidates: 2, idempotent: true }] };
     return { ok: true, data: {} };
   } });
   assert.deepEqual(calls.map(c => c.script), ['discovery-feedback.mjs', 'collect.mjs', 'review-queue.mjs', 'prepare-review.mjs', 'resolve-source-reuse.mjs', 'publish-eligible.mjs', 'promote-approved.mjs', 'discovery-feedback.mjs']);
   assert.equal(calls[1].args[0], '--config');
   assert.deepEqual(calls[3].args, ['--slug', 'official-test']);
+  // An unchanged proposal is never re-prepared or re-published on every cycle.
+  assert.equal(calls.some(c => c.args?.[1] === 'unchanged-source'), false);
   assert.equal(report.automaticApproval, false);
   assert.ok(await fs.stat(`${root}/data/discovery/last-loop.json`));
   assert.equal((await fs.stat(`${root}/data/discovery/loop.lock`)).isFile(), true);

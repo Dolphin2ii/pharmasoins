@@ -42,7 +42,25 @@ test("a line-wrapped or block-separated patient name is still screened as PHI", 
   // Same line, colon form, and real names split by LF, CRLF, a blank block boundary or a page join.
   for (const sample of ["Patient Tremblay", "patient Jean Tremblay", "Patient: Tremblay", "patiente Dubois",
     "patient\nJean Tremblay", "patient\r\nDupont", "nom du patient\nDupont", "patient\n\nJean Tremblay",
-    "...traiter le patient\nGastrointestinal"]) {
+    "Pour le patient\nJean est allergique", "Chez le patient\nTremblay, 54 ans",
+    "...traiter le patient\nJean", "le patient\nTremblay a dit", "patient: Marie Gagnon"]) {
+    assert.equal(INTAKE_PHI.test(sample), true, sample);
+  }
+  // Only the closed, privacy-reviewed clinical/document headings are exempt, and only after a real
+  // line or column break. Everything else still reads as a name and stays blocked.
+  for (const heading of ["Suivi", "Indications", "Traitement", "Diagnostic", "Posologie", "Contre-indications",
+    "Gastrointestinal", "Intolérance", "Évaluation", "Surveillance", "Prévention", "Tableau", "Annexe",
+    "INESSS", "OPQ"]) {
+    for (const lead of ["le patient", "du patient", "au patient", "un patient", "chez le patient", "pour le patient", "avec le patient"]) {
+      assert.equal(INTAKE_PHI.test(`${lead}\n${heading}`), false, `${lead} / ${heading}`);
+      assert.equal(INTAKE_PHI.test(`${lead}   ${heading}`), false, `${lead} + column pad / ${heading}`);
+    }
+  }
+  assert.equal(INTAKE_PHI.test("...traiter le patient\nGastrointestinal"), false);
+  // A same-line name is never exempted, and a non-allowlisted word stays PHI even after a line break.
+  // The exemption requires a real break: the same sentence on one line still reads as a name.
+  assert.equal(INTAKE_PHI.test("traiter le patient Gastrointestinal"), true, "same line is not a heading break");
+  for (const sample of ["le patient\nGastroentérite", "le patient\nTremblay", "le patient\nDiabète", "le patient\nAlex"]) {
     assert.equal(INTAKE_PHI.test(sample), true, sample);
   }
   // Every labelled identifier and date rule is unchanged, including across a line break.

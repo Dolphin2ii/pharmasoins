@@ -40,6 +40,12 @@ export async function stageReclamacie({ manifest, dryRun = true, limit = 9, inge
   const documents = manifest.documents.slice(0, limit);
   let deferred = 0;
   for (const [index, doc] of documents.entries()) {
+    // The manifest is fixed and hash-bound, so a document above the shared 8 MB cap is a known manual
+    // job, not a cycle failure: it never downloads, reserves or touches per-document state.
+    if (doc.bytes > MAX_BYTES) {
+      results.push({ id: doc.id, url: doc.url, status: 'oversized-manual-required', bytes: doc.bytes, error: 'manual-bounded-intake-required' });
+      continue;
+    }
     // Reserve BEFORE the fetch: an exhausted cycle budget must not download or stage anything, and
     // must not touch per-document state.
     let reservation = null;
@@ -52,7 +58,6 @@ export async function stageReclamacie({ manifest, dryRun = true, limit = 9, inge
       }
     }
     try {
-      if (doc.bytes > MAX_BYTES) throw new Error('Manifest PDF exceeds shared intake 8 MB cap; manual bounded extraction required');
       const response = await fetchSource(doc.url, { redirect: 'error', signal: AbortSignal.timeout(20000) });
       if (!response.ok) { await response.body?.cancel(); throw new Error(`Fetch ${response.status}`); }
       const parts = [];
