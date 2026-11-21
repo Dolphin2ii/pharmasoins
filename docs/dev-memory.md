@@ -1,6 +1,100 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-19 (C3/C4 independent review: eleven findings repaired in `f47bf5e`, schema v15, committed, pushed and deployed; **awaiting re-review**). Previous: C2 keyed RAMQ + intake at-rest encryption, C3 clinical access audit/MFA/persistent rate limits, C4 legal holds/retention/patient rights deployed to the Cloudflare-Access-gated synthetic origins. Previous: 2026-11-19 (LégisQuébec 403 root-caused as an acquisition-identity defect and fixed with one shared ASCII identity; live private ingestion of the Pharmacy Act; RAMQ confirmed as a Cloudflare Managed Challenge that is not bypassed; see the first section). Previous: 2026-11-19 (independent review rejection of the source-discovery fixes and its repair: the privacy screen was restored after the line-scoped patient-name regression, deadline classification/loop stops/reservation replay were fixed; plus Cloudflare public-plane relay target). Previous: 2026-11-18 C1 independent-review corrections: final eight-locale QR banners, no built-in live AI transport and marked injected transport only, environment resolution at direct constructors, strict round-up geolocation; plus the schedule/dashboard layout fixes. C1 is still not independently accepted and nothing was deployed. Previous: C1 safety slice; PharmaSoins rebrand, Cloudflare Pages static build, event-driven relay long polls, and the first IONOS relay deployment.
+Last updated: 2026-11-20 (Slices R1–R4 implemented, tested, committed, pushed and deployed; relay terms parity, site/Pages/NPM hardening, dual-schema SWM retrieval, ingestion unblock; **awaiting independent review**). Previous: 2026-11-19 C3/C4 review repairs (`f47bf5e`, schema v15) awaiting re-review; before that C2/C3/C4, the LégisQuébec identity fix and the C1 corrections.
+
+## Slices R1–R4 — relay terms parity, public surface, dual-schema SWM, ingestion unblock (2026-11-20)
+
+Plan: `.opencode/plans/pharmasoins-readiness-and-graph-plan.md` (kept untracked/local by owner choice).
+Commits on `origin/main` (`brxtrac/aipharmagent-cg`): `0a59d61` (R1), `4744bf2` and the favicon polish
+(R2), `4a6b398` (R3), `df669d9` (R4), plus the docs commit for this section.
+
+- **R1 — Node relay terms parity.** `relay/store.mjs` schema v3 adds `terms_version/terms_hash/
+  terms_status` (additive `ALTER TABLE`) and an immutable `relay_terms_acceptances` row written in the
+  same transaction as the claim; approval binds only `pharmacy_id`. `relay/server.mjs` imports the
+  Worker's `cloudflare/worker/terms.mjs`, serves `GET /relay/v1/terms`, advertises `termsVersion` and
+  validates every acceptance before any write (400 missing/other, 409 stale, 400 representative
+  mismatch). `/opt/aipharmagent-relay` now also carries `cloudflare/worker/terms.mjs`.
+- **R2 — public surface.** `dist/` is central-only (local `consultation/assets/*`, `consultation/
+  {i18n,definition}.js` removed); `/consultation/staff` and `/collecte/` dead links replaced;
+  `aria-current` and one `intake.css?v=20261120-r1`; envelope-encryption wording plus central
+  key/JS trust disclosure in terms/conditions/legal draft with `TERMS_VERSION 2026-11-20-draft-1`;
+  `llms.txt` matches encrypted draft autosave; `/writer` drift removed from README/checklist/nginx
+  include; data-URI favicon removes the only console 404. New spawned-server Streamable HTTP test
+  covers Accept negotiation, reader/owner tool surfaces, `get_evidence`, 401 and the capacity bound.
+  NPM `6.conf`/`12.conf` use `/data/nginx/custom/pharmasoins_headers.conf`, add the Pages CSP to
+  static HTML, `no-store` on `conditions.html` and drop the retired `staff-central.js` route.
+- **R3 — dual-schema SWM.** `evidence.mjs` reads curated `ClinicalCandidate` **and** legacy
+  `aipharmagent.org/onto#ClinicalClaim` from `shared-working-memory` only. Legacy rows are always
+  `scraper-extracted` / `not-human-verified` / `needsHumanReview:true`; nothing upgrades them.
+  Search matches claim, quote, topic, `sourceDocument`, document title and `appliesTo`, including
+  compacted variants (`PL 67` → `pl67`). `query-guard.mjs` permits one read-only triple over the
+  legacy IRIs/`prov:wasDerivedFrom`/`urn:pharmagent:`; read cap 20 → 60 per token per 60 s.
+- **R4 — ingestion unblock.** `INTAKE_PHI` gains only a closed heading/label allowlist (determiner +
+  real line/column break, blank form labels); real names stay blocked. `foundation-loop` skips
+  idempotent proposals. Already-quarantined hard publication deferrals are `attention-required`, not
+  a 60-second failure loop. Oversized documents split into `part i/N` under 256 KiB sharing
+  `sourceSha256`/`sourceDocument`; `collect` verifies every part. Réclamacie `>8 MiB` reports
+  `oversized-manual-required`; `docs/manual-source-intake.md` documents the RAMQ/oversized runbook;
+  the Hermes wrapper defaults to 2 conversions/run (2×420 s < 900 s stage cap).
+
+### Verification actually run
+
+- `npm test` **1098/1098**; `npm run check` exit 0 (build 38 entries after the Pages cleanup);
+  `git diff --check` clean; `npm audit --omit=dev --audit-level=high` no high (2 moderate transitive).
+- Chromium: `browser-check` **131/0**, `relay-intake-browser` **170/0**, `consultation-browser`
+  **417/0**, `register-geo-browser` **8/0**, `staff-rights-browser` **26/0**.
+- Real PDFs re-screened through `INTAKE_PHI`: Alzheimer **passes**, OIPI externe **passes** (blank
+  form labels), OIPI outpatient **still blocked** on the English `PATIENT IDENTIFICATION` header —
+  kept fail-closed, not allowed.
+- Live after deploy: `27136/relay/v1/terms` **200** `2026-11-20-draft-1`; `27136/relay/v1/
+  client-config` carries the version; `27135/connector/status` `clinicalReady:false`,
+  `realPatientData:false`, `clinicalEnabled:false`; `27134/consultation/api/status`
+  `environment:"demonstration"`, `provider:"none"`, `clinicalReady:false`.
+- Live authenticated MCP with the `.env` reader token (never printed): `graph_info` aipharmagent/
+  reader/SWM, no-token **401**, `Loi 67` 2 cited claims, `PL 67` 2, `P-10` 1, `AINS` 3, `otite` 1
+  automated, `substitution` 2, each `get_evidence`-resolvable with `not-human-verified` labels;
+  reader tool list excludes `stage_source`, owner list includes it. `warfarine` and `1340-2026`
+  return **0**: the 11 `urn:pharmagent:ains-*` rows lack the curated audit fields and stay withheld.
+- Deployed pages through nginx (`/`, patient, professionnel, agent, documents, conditions, intake,
+  staff, register): 0 console errors, 0 4xx, no horizontal overflow at 1440px.
+- Curator loop run manually: `ok:true`, `deferred-attention`, exit **0**, `quarantined:1`
+  (`privacy-screening-failed`; official-a576b stays private), `publicationAttention:18`.
+
+### Backup, ops and deployment
+
+- WAL-safe backup `/root/.config/aipharmagent/release-r1r4-20261121T032831Z/` (0700): `VACUUM INTO`
+  snapshots with `integrity_check = ok` of `relay.sqlite`, `collecte-test.sqlite`,
+  `consultation.sqlite`, `intake.sqlite`; `/opt` and `/var/lib` tarballs; `/root/npm/data/
+  aipharmagent.com` tarball; `6.conf`/`12.conf`; collector state + inbox metadata; the live Hermes
+  wrapper. No secret was read into output.
+- `migrate-legacy-accounting.mjs --dry-run` then `--apply`: 19 scanned, 18 `already-migrated`, 0
+  eligible, 0 applied, 1 blocked (`privacy-screening-failed`). No sidecar rewritten.
+- Cleared 4 resolved LégisQuébec `source-http-403` backoffs and the 26 false-positive privacy
+  backoffs in `data/collector/state.json`; the RAMQ Managed Challenge entry is kept (never bypassed).
+- `systemctl disable --now pharmagent-parse-pdfs.timer pharmagent-parse-pdfs.service` and
+  `reset-failed`; the timer stays disabled and the service inactive.
+- Code synced to `/opt/aipharmagent-relay` (+`cloudflare/worker/terms.mjs`), `/opt/aipharmagent-
+  demo-connector`, `/opt/aipharmagent-collecte` (C1-gated `clinical/`; its SQLite untouched),
+  `/root/npm/data/aipharmagent.com` (`nginx-mcp.conf` excluded) and the Hermes wrapper. Runtime
+  trees restored to the read-only convention.
+- NPM `6.conf`/`12.conf` hardened; `nginx -t` OK; `nginx -s reload` inside `npm-app-1`. Only
+  `aipharmagent-relay`, `aipharmagent-demo-connector`, `aipharmagent-collecte`, `aipharmagent-mcp`
+  and `aipharmagent-curator` were restarted. TRACaBot, `trac-marketing` and Réclamacie untouched.
+- Not done by instruction: no GitHub repository under `github.com/pharmasoins`, no Cloudflare
+  DNS/Pages/D1/Worker change (`pharmasoins.ca` is not a zone in account
+  `9671f576536f5ea071ed843350f766ed`), and no LégisQuébec/Éditeur officiel/PIQ reproduction grant was
+  added to `scripts/resolve-source-reuse.mjs` (Publications du Québec prohibits reproduction and AI
+  ingestion without prior authorization; only INESSS/OPQ grants plus CC-BY-4.0/CC0-1.0 remain).
+
+### Still open
+
+- Independent review of R1–R4, and owner/privacy sign-off on the closed `INTAKE_PHI` heading/label
+  allowlist before relying on it for the 26 PDFs.
+- A full bounded collect cycle over the re-enabled sources has not been run; only the screen was
+  re-verified against real PDFs. `warfarine`/`1340-2026`-style terms return nothing because no eligible
+  SWM evidence exists yet.
+- Cloudflare Pages/D1/Worker and `pharmasoins.ca` DNS remain unprovisioned; the live host is still
+  `aipharmagent.com`. Legal/EFVP/counsel items from C1–C4 are unchanged.
 
 ## Agent front door and dev-memory tooling — 2026-11-19 (tooling only; no product code, no deployment)
 
