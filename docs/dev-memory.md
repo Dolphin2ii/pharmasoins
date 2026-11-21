@@ -1,6 +1,75 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-20 (Slices R1–R4 implemented, tested, committed, pushed and deployed; relay terms parity, site/Pages/NPM hardening, dual-schema SWM retrieval, ingestion unblock; R1–R3 passed independent review, R4 review fixes in `d3cd8bb`; **awaiting final independent re-review**). Previous: 2026-11-19 C3/C4 review repairs (`f47bf5e`, schema v15) awaiting re-review; before that C2/C3/C4, the LégisQuébec identity fix and the C1 corrections.
+Last updated: 2026-11-21 (PharmaSoins GitHub repo, Cloudflare zone/Pages/Worker/D1/DO and DNS/mail live; Pages Git integration blocked on the Cloudflare GitHub App install; R1–R4 final review ACCEPT reported out of session on `d3cd8bb`/`8bf6ddd`, not re-run here). Previous: 2026-11-20 Slices R1–R4 implemented, tested, committed, pushed and deployed.
+
+## PharmaSoins public plane on Cloudflare — 2026-11-21 (live, synthetic-only; Pages not Git-linked)
+
+Owner-approved slice: create the private pharmacy repo, use the existing PharmaSoins Cloudflare account and
+Namecheap domain API, and stand up the approved public plane. No paid plan, purchase or unrelated domain
+change. Clinical storage/DKG stayed off Cloudflare and the `aipharmagent` graph was not written.
+
+- **GitHub.** `pharmasoins/pharmasoins` created **private** in org `pharmasoins` (brxtrac is org admin),
+  `main` = `8bf6ddd` then this commit; default branch `main`, no webhook, no Actions secret. The verified
+  origin is still `brxtrac/aipharmagent-cg` (local `main` tracks `origin/main`); the pharmacy remote is the
+  added remote `pharmasoins`, never a replacement. Nothing force-pushed and no existing repo was touched.
+- **Account/zone, pre-existing and preserved.** Cloudflare account `9c082974f711f7abc681f9168cf9ffe3`
+  ("Pharmasoinsqc@gmail.com's Account", Free Website plan), zone `pharmasoins.ca`
+  `6578282ad65d417096b3d25d83585282` active since 2026-11-19, NS `angelina/jarred.ns.cloudflare.com`
+  (registrar `dns1/dns2.registrar-servers.com`), registrar NS already delegated per the Namecheap
+  `domains.getInfo` read, domain expiry 2027-11-18. DNSSEC disabled with no DS, so the delegation is
+  unsigned. The 10 records found were left byte-identical: apex/www proxied CNAME → `pharmasoins.pages.dev`,
+  three `MX route{1,2,3}.mx.cloudflare.net` (45/62/80), `v=spf1 include:_spf.mx.cloudflare.net ~all`,
+  `cf2024-1._domainkey`, `resend._domainkey`, `send`/`rsend` CNAME → `forge.rmta.net`. No DMARC and no CAA
+  record exists (absent before and after; not invented). Zone SSL mode `full`, always_use_https `off`.
+- **Mail.** Email Routing is `enabled/ready` with the pre-existing `contact@` rule and a **disabled** drop
+  catch-all. The published privacy contact `info@pharmasoins.ca` had no rule, so one literal forward rule
+  (`0cb34f9e22434b57a450a1fe4a1a51bf`) to the account's verified destination was added — additive, no
+  existing rule changed, no mailbox read, no mail sent, so delivery is configured but untested.
+- **Pages.** Project `pharmasoins` pre-existed as **direct upload with zero deployments** (so `pharmasoins.ca`
+  was a Cloudflare 522 before this run). Git integration is **blocked**: `POST /pages/projects` with a
+  `source` returns `8000011` (no Pages Git installation) and `GET /orgs/pharmasoins/installations` is empty;
+  the Cloudflare Pages GitHub App must be installed by the operator in the dashboard (interactive OAuth).
+  An **interim** `wrangler pages deploy dist` was run instead and is explicitly **not Git-synced**: production
+  `pharmasoins.ca`/`www`/`pharmasoins.pages.dev`, deployment `e4e6a82b.pharmasoins.pages.dev`, 33 files +
+  Functions + `_headers` + `_routes.json`. Service bindings were set on the project: `RELAY` →
+  `pharmasoins-relay` (production) and `pharmasoins-relay-preview` (preview). A later Git-linked project
+  cannot reuse this deployment; the empty direct-upload project must be deleted and recreated from Git with
+  build `npm run build:pages`, output `dist`.
+- **Cloudflare fix in this slice.** Pages answers `/x.html` with a 308 to `/x`, so the generated per-page
+  `no-store` blocks no longer matched the served path and pages fell back to `public, max-age=0,
+  must-revalidate`. `scripts/build-pages.mjs` now emits both `/x.html` and `/x` (`NO_STORE_PATHS`);
+  `test/pages-build.test.mjs` asserts `/intake`. `deployment_configs.production.html_handling="none"` was
+  rejected by the API (silently dropped), so the header fix is the supported path.
+- **Worker/D1/DO.** `pharmasoins-relay` deployed (version `e34befe2-8c02-4f48-b763-3946efd8e3d7`, cron
+  `*/5`), D1 `pharmasoins-relay` `69377506-3e53-45cf-a1a5-8544b69fa4b2`, DO namespace `7ee9d75e…`;
+  `pharmasoins-relay-preview` deployed (version `88fa5789…`, `https://pharmasoins-relay-preview.pharmasoins.workers.dev`,
+  D1 `55e9fbe0-4420-45af-a3a2-478bbcfdac30`, DO `9c3041e0…`). `0001_relay.sql` applied to both (13 tables in
+  production). The account had no workers.dev subdomain, so the free `pharmasoins` subdomain was registered —
+  `wrangler deploy` refuses without one. D1 ids are written into `cloudflare/wrangler.toml`; no secret is in
+  the repo.
+- **Operator token deliberately not set.** Inventing an `OPERATOR_TOKEN` nobody can retrieve would leave the
+  admin API unusable and still unowned, so `/relay/v1/admin/*` answers `503 operator-not-configured` (fail
+  closed). The operator runs `npx wrangler secret put OPERATOR_TOKEN` with their own value, then CLI
+  enrollment/approval works.
+- **Live checks this run** (curl/openssl, `server: cloudflare`): apex and `www` 200 with the strict CSP and
+  `no-store`; `/patient`, `/professionnel`, `/agent`, `/documents`, `/conditions`, `/register`, `/staff`,
+  `/intake` 200 (via the 308 pretty-URL hop) and `/site.js` 200; `/relay/v1/health` 200 with
+  `authorization:"nonclinical-only"`, `clinicalEnabled:false`, `clinicalData:false`,
+  `holdsPrivateKeys:false`, `realPatientData:false`, `realPatientReady:false` and 12 unresolved named gates;
+  `/relay/v1/directory` 200 `{"total":0}`; `/relay/v1/terms` 200 `2026-11-20-draft-1`
+  `0cea4ef7…`; `/relay/v1/client-config` 200; a write with a foreign `Origin` 403 `origin-refused`;
+  `/mcp` and `/status` 503 `mcp-unavailable` (no `MCP_ORIGIN` tunnel was created); `mcp.pharmasoins.ca`
+  does not resolve. Preview worker `/relay/v1/health` 200 with the same nonclinical flags.
+- **Verification.** `npm test` **1101/1101** (one earlier full run reported a single failure whose name was
+  not captured and did not reproduce in two later full runs), `npm run check` exit 0 (build 38 entries),
+  `test/pages-build.test.mjs` 8/8, `git diff --check` clean. Worker emulator suites were not re-run here;
+  the deployed bytes are the pushed tree.
+- **Known limits / not verified.** Pages Git build; the synthetic encrypted round trip and WebSocket upgrade
+  through the Pages service binding (needs the operator token and an enrolled synthetic pharmacy, so
+  registration/approval/verify were not exercised live); `/nope` returns `index.html` with **200**
+  (SPA-style fallback the API would not let us switch off) — soft 404, not a security issue; D1/DO restore
+  drill; platform log and backup retention; free-plan limits; and any load or latency claim. `clinicalReady:false`,
+  `realPatientData:false`, `clinicalEnabled:false` and the synthetic-only activation policy are unchanged.
 
 ## Slices R1–R4 — relay terms parity, public surface, dual-schema SWM, ingestion unblock (2026-11-20)
 

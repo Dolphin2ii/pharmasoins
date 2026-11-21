@@ -6,21 +6,20 @@ date elsewhere in private records.
 
 ## Cloudflare account and resources
 
-- [ ] Decide Free vs Paid. SQLite-backed Durable Objects exist on both; Free limits can fail requests and
-      the Paid baseline is US$5/month **plus usage**. No plan change or purchase was made.
-- [ ] Create a dedicated Cloudflare API token scoped to the pharmacy account/zone with the minimum
-      Workers, Pages, D1 and (if used) route permissions. Do not grant an account-wide token and do not
-      reuse another project's token.
-- [ ] Create `pharmasoins-relay` and `pharmasoins-relay-preview` D1 databases; put the ids in
-      `cloudflare/wrangler.toml`. Never share production and preview resources.
-- [ ] Apply migrations non-destructively (see `cloudflare/README.md`).
-- [ ] Set a dedicated `OPERATOR_TOKEN` secret (32+ random characters) and store it privately. Never use
-      the DKG node-operator token, a TRACaBot/marketing credential or a local relay credential.
-- [ ] Deploy the Worker and add the Pages service binding `RELAY`. Confirm `/relay/v1/health` reports
-      `realPatientReady:false`.
-- [ ] If the plan/path does not carry WebSocket upgrades through the Pages binding, add a Worker route
-      for `/relay/v1/connector/socket` only. Do not put a credential in the URL.
-- [ ] Configure the Worker cron trigger and confirm expired request-index/rate-limit cleanup runs.
+- [x] Free plan kept (no upgrade, no purchase). 2026-11-21.
+- [x] Dedicated pharmacy Cloudflare account/zone authorization in place; used only through the configured
+      provider CLI/auth. 2026-11-21.
+- [x] `pharmasoins-relay` (`69377506-3e53-45cf-a1a5-8544b69fa4b2`) and `pharmasoins-relay-preview`
+      (`55e9fbe0-4420-45af-a3a2-478bbcfdac30`) created and recorded in `cloudflare/wrangler.toml`. 2026-11-21.
+- [x] `0001_relay.sql` applied to both databases. 2026-11-21.
+- [ ] **Set `OPERATOR_TOKEN`** with `npx wrangler secret put OPERATOR_TOKEN` inside `cloudflare/` and keep it
+      private; until then the admin API answers `503 operator-not-configured` (deliberate). Never use the DKG
+      node-operator token, a TRACaBot/marketing credential or a local relay credential.
+- [x] Worker deployed (`pharmasoins-relay`, preview `pharmasoins-relay-preview`) and the Pages service
+      binding `RELAY` set on both project environments; `/relay/v1/health` reports `realPatientReady:false`. 2026-11-21.
+- [ ] Verify the WebSocket upgrade for `/relay/v1/connector/socket` through the Pages binding (untested; no
+      connector is enrolled yet). Do not add a public route or put a credential in the URL without checking.
+- [x] Worker cron `*/5` deployed with the Worker. 2026-11-21. Cleanup itself is unverified until rows exist.
 - [ ] Configure platform log retention and access; record the exact value. Do not log ciphertext,
       tokens, passwords or request bodies.
 - [ ] Keep `info@pharmasoins.ca` as general Email Routing only. Do not present it as a confidential
@@ -28,6 +27,14 @@ date elsewhere in private records.
 
 ## GitHub and CI
 
+- [x] Private repository `pharmasoins/pharmasoins` created; `main` pushed from the verified tree; no secret in
+      the repository and no Actions secret or webhook added. 2026-11-21.
+- [ ] Install the **Cloudflare Pages GitHub App** on the `pharmasoins` organization and grant it
+      `pharmasoins/pharmasoins` (dashboard → Workers & Pages → Create application → Pages → Connect to Git;
+      the install is interactive). Then delete the empty direct-upload project `pharmasoins` and recreate it
+      from Git: production branch `main`, build `npm run build:pages`, output `dist`, and re-add the
+      `RELAY` service bindings and the `pharmasoins.ca` / `www` custom domains. The current deployment is a
+      manual upload and is **not** Git-synced.
 - [ ] Keep secrets in GitHub environment secrets scoped to the deployment environment, never in PR/fork
       builds. A pull request from a fork must not receive Cloudflare credentials.
 - [ ] Create separate production and preview environments with manual approval if desired. Do not enable
@@ -39,11 +46,16 @@ date elsewhere in private records.
 
 ## DNS / domain
 
-- [ ] Confirm the Pages custom domain and TLS certificate for `pharmasoins.ca`.
-- [ ] Add only the DNS records required for Pages/Worker; do not touch `reclamacie.com` or
-      `dkgswarm.com`.
-- [ ] Do not point `relay.pharmasoins.ca` at IONOS for the new target. The old IONOS service is not
-      modified or stopped by this slice.
+- [x] `pharmasoins.ca` zone active on the pharmacy account; apex and `www` serve the Pages project with a
+      valid Cloudflare edge certificate. 2026-11-21.
+- [x] Registrar delegates to the Cloudflare nameservers (read from the Namecheap domain API); the existing
+      MX/SPF/DKIM/TXT records were preserved and DNSSEC stays disabled with no DS. An `info@pharmasoins.ca`
+      Email Routing forward rule was added to the verified destination; delivery itself was not tested.
+- [ ] Add DMARC (and CAA if desired) once the sending paths are settled. Neither record exists today.
+- [x] Only PharmaSoins records were touched; `reclamacie.com`, `dkgswarm.com` and every other domain were
+      left alone.
+- [ ] Verify the WebSocket path end to end after a connector is enrolled. The Worker has no public route
+      and the old IONOS service was neither modified nor stopped.
 
 ## Legal / privacy / clinical (owner or counsel)
 

@@ -26,6 +26,13 @@ const HTML_PAGES = [
   '/patient-demo.html', '/demo-origin.html', '/conditions.html',
 ];
 
+// Pages answers `/x.html` with a 308 to `/x`, so both forms need the no-store block or the served
+// page falls back to the CDN's revalidated default.
+const NO_STORE_PATHS = [...new Set(HTML_PAGES.flatMap((page) => {
+  const bare = page.replace(/\.html$/, '');
+  return [page, bare === '/index' ? '/' : bare];
+}))];
+
 // The static modules under /relay/v1/ must not be answered by the API proxy function.
 const STATIC_MODULE_PATHS = [
   '/relay/v1/envelope.js', '/relay/v1/ics.js', '/relay/v1/relay-browser.js', '/relay/v1/ramq.js',
@@ -53,7 +60,7 @@ export function buildPages({ root = ROOT, outDir = path.join(ROOT, 'dist') } = {
   write(outDir, 'relay/v1/central/i18n.js', i18nSource());
   write(outDir, 'relay/v1/central/definition.js', definitionSource());
 
-  write(outDir, '_headers', `${HEADERS}${HTML_PAGES.map((page) => `\n${page}\n  Cache-Control: no-store\n`).join('')}`);
+  write(outDir, '_headers', `${HEADERS}${NO_STORE_PATHS.map((page) => `\n${page}\n  Cache-Control: no-store\n`).join('')}`);
   write(outDir, '_routes.json', `${JSON.stringify({
     version: 1,
     include: ['/relay/v1/*', '/mcp', '/status'],

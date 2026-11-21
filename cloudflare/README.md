@@ -1,8 +1,10 @@
 # PharmaSoins central relay — Cloudflare target
 
-Status: **repo preparation only.** No Cloudflare resource was created, no secret was set, no route was
-published and no production or preview deployment was run in this slice. The public site is still the
-static Pages build; the existing IONOS relay was not modified or stopped.
+Status: **deployed to the PharmaSoins Cloudflare account on 2026-11-21 (synthetic-only).** Production and
+preview D1 databases, Durable Object namespaces, the Worker and its cron exist; the Pages project is live but
+still a manual upload (Git integration is blocked on the Cloudflare Pages GitHub App install) and
+`OPERATOR_TOKEN` is unset, so the admin API fails closed. The public site is the static Pages build; no
+clinical database, no pharmacy key and no DKG data is on Cloudflare.
 
 ## What this is
 

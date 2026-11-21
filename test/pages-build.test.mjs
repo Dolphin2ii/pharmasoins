@@ -56,7 +56,7 @@ test('_headers carries the strict policy and never caches a page', () => {
   for (const line of ['X-Frame-Options: DENY', 'X-Content-Type-Options: nosniff', 'Referrer-Policy: no-referrer']) {
     assert.ok(headers.includes(line), line);
   }
-  for (const page of ['/intake.html', '/staff.html', '/register.html', '/invite.html', '/']) {
+  for (const page of ['/intake.html', '/staff.html', '/register.html', '/invite.html', '/', '/intake']) {
     const block = headers.slice(headers.indexOf(`\n${page}\n`));
     assert.match(block.split('\n\n')[0], /Cache-Control: no-store/, page);
   }
