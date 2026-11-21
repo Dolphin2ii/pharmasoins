@@ -59,7 +59,10 @@ change. Clinical storage/DKG stayed off Cloudflare and the `aipharmagent` graph 
   `/relay/v1/directory` 200 `{"total":0}`; `/relay/v1/terms` 200 `2026-11-20-draft-1`
   `0cea4ef7…`; `/relay/v1/client-config` 200; a write with a foreign `Origin` 403 `origin-refused`;
   `/mcp` and `/status` 503 `mcp-unavailable` (no `MCP_ORIGIN` tunnel was created); `mcp.pharmasoins.ca`
-  does not resolve. Preview worker `/relay/v1/health` 200 with the same nonclinical flags.
+  does not resolve. Preview worker `/relay/v1/health` 200 with the same nonclinical flags. Registration
+  gates live without writing a row: no acceptance 400 `terms-acceptance-required`, `accepted:true` on version
+  `2020-01-01` 409 `terms-version-stale`, and the sixth request in the window 429 `rate-limited`; preview
+  `/relay/v1/admin/pharmacies` 503 `operator-not-configured`.
 - **Verification.** `npm test` **1101/1101** (one earlier full run reported a single failure whose name was
   not captured and did not reproduce in two later full runs), `npm run check` exit 0 (build 38 entries),
   `test/pages-build.test.mjs` 8/8, `git diff --check` clean. Worker emulator suites were not re-run here;
