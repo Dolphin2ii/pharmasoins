@@ -26,18 +26,21 @@ test('the static build produces every public page and generated module', () => {
     'relay/v1/envelope.js', 'relay/v1/ics.js', 'relay/v1/relay-browser.js', 'relay/v1/ramq.js',
     'relay/v1/central/i18n.js', 'relay/v1/central/definition.js',
     'relay/v1/central/consultation.css', 'relay/v1/central/invite-workspace.js',
-    'consultation/i18n.js', 'consultation/definition.js',
-    'consultation/assets/consultation.css', 'consultation/assets/staff.js', 'consultation/assets/invite.js',
   ]) assert.ok(exists(file), file);
+  // The pharmacy-local workspace is served by each pharmacy, so the CDN must not ship its modules.
+  for (const file of [
+    'consultation/i18n.js', 'consultation/definition.js', 'consultation/assets/consultation.css',
+    'consultation/assets/staff.js', 'consultation/assets/invite.js',
+  ]) assert.equal(exists(file), false, file);
 });
 
 test('the generated page modules are valid JavaScript with the relay contract', async () => {
-  const i18n = await import(pathToFileURL(path.join(built, 'consultation/i18n.js')).href);
+  const { i18nSource } = await import('../relay/static-modules.mjs');
+  const i18n = await import(pathToFileURL(path.join(built, 'relay/v1/central/i18n.js')).href);
   assert.equal(typeof i18n.CATALOG, 'object');
   assert.ok(Array.isArray(i18n.LOCALES) && i18n.LOCALES.includes('fr'));
-  const central = await import(pathToFileURL(path.join(built, 'relay/v1/central/i18n.js')).href);
-  assert.deepEqual(central.LOCALES, i18n.LOCALES);
-  const definition = await import(pathToFileURL(path.join(built, 'consultation/definition.js')).href);
+  assert.equal(read('relay/v1/central/i18n.js'), i18nSource());
+  const definition = await import(pathToFileURL(path.join(built, 'relay/v1/central/definition.js')).href);
   assert.deepEqual(definition.DEFINITION.locales, i18n.LOCALES);
   assert.ok(Array.isArray(definition.DEFINITION.questions));
   assert.equal(typeof definition.DEFINITION.opening?.fr, 'string');

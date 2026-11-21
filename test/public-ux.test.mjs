@@ -19,7 +19,8 @@ test('public navigation keeps a way home and no retired writer or Reclamacie sur
   await assert.rejects(fs.access(new URL('../site/writer.js', import.meta.url)));
   const professional = await site('professionnel.html');
   assert.match(professional, /href="\/staff\.html"/);
-  assert.match(professional, /href="\/consultation\/staff"/);
+  // The local workspace is served by each pharmacy, never by the central Pages site.
+  assert.doesNotMatch(professional, /href="\/consultation\/staff"|href="\/collecte\//);
   assert.doesNotMatch(professional, /Groupes de travail/);
 });
 

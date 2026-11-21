@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Conditions de participation — PharmaSoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261118-cf1">
+  <link rel="stylesheet" href="/intake.css?v=20261120-r1">
 </head>
 <body>
   <a class="skip" href="#main">Aller au contenu</a>
@@ -20,7 +20,7 @@
     <h1 id="terms-title" tabindex="-1">Conditions de participation des pharmacies</h1>
     <p class="note"><strong>Brouillon de travail — non validé par un conseiller juridique québécois.</strong>
       Ce texte n’est pas un avis juridique et ne doit pas être présenté comme opposable. Version
-      <code>2026-11-18-draft-1</code>. L’identité légale de l’exploitant et le responsable de la
+      <code>2026-11-20-draft-1</code>. L’identité légale de l’exploitant et le responsable de la
       protection des renseignements personnels restent à finaliser.</p>
 
     <section aria-labelledby="nature">
@@ -46,11 +46,12 @@
 
     <section aria-labelledby="encryption">
       <h2 id="encryption">3. Chiffrement et confiance</h2>
-      <p>Les enveloppes de demande et de réponse sont chiffrées de bout en bout entre le navigateur et le
-        connecteur de la pharmacie. La plateforme relaie du texte chiffré et voit des métadonnées
-        d’acheminement. Elle distribue la clé publique et le JavaScript public : un poste central
-        compromis pourrait techniquement substituer une clé ou lire le contenu avant chiffrement. Les
-        clés privées et les dossiers cliniques restent contrôlés par la pharmacie.</p>
+      <p>Les enveloppes de demande et de réponse sont chiffrées entre le navigateur et le connecteur de la
+        pharmacie : le texte des enveloppes est chiffré de bout en bout, mais la plateforme ne garantit
+        pas un chiffrement de bout en bout du service complet. La plateforme relaie du texte chiffré et
+        voit des métadonnées d’acheminement. Elle distribue aussi la clé publique et le JavaScript
+        public : un poste central compromis pourrait techniquement substituer une clé ou lire le contenu
+        avant chiffrement. Les clés privées et les dossiers cliniques restent contrôlés par la pharmacie.</p>
       <p>Le chiffrement ne protège pas contre un poste de pharmacie compromis, un navigateur compromis ou
         une erreur de destination.</p>
     </section>

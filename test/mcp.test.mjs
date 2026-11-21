@@ -61,8 +61,10 @@ test("reader can read graph_info and cannot write or skip the token", async () =
       assert.deepEqual(evidence.evidence, []);
       assert.match(evidence.warning, /automatically curated; not human verified/);
       assert.match(evidence.warning, /pharmacist.*at use time/i);
-      assert.equal(calls.length, 1);
+      // One query per SWM schema; every call is shared memory, never a draft view.
+      assert.equal(calls.length, 2);
       assert.equal(JSON.parse(calls[0].body).view, "shared-working-memory");
+      assert.equal(JSON.parse(calls[1].body).view, "shared-working-memory");
       calls.length = 0;
 
       const bad = await fetch(`${base}/mcp`, {
@@ -133,4 +135,104 @@ test("dry-run stage names aipharmagent and does not share", async () => {
   assert.equal(summary.contextGraphId, "aipharmagent");
   assert.equal(summary.share, false);
   assert.equal(summary.files, 1);
+});
+
+// ---- Streamable HTTP E2E over a real spawned server process ----
+async function freePort() {
+  const { createServer } = await import("node:net");
+  const server = createServer();
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
+async function rpc(base, token, body) {
+  const response = await fetch(`${base}/mcp`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`, "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+    },
+    body: JSON.stringify(body),
+  });
+  return { status: response.status, text: await toolText(response) };
+}
+
+test("owner and reader tool surfaces, get_evidence, 401 and capacity over Streamable HTTP", async () => {
+  const { spawn } = await import("node:child_process");
+  const { createServer } = await import("node:http");
+  const root = path.resolve(import.meta.dirname, "..");
+  // A local stub answers every SWM query with no bindings: this test proves transport/auth/limit
+  // behaviour, not retrieval content (that is evidence.test.mjs).
+  const stub = createServer((req, res) => {
+    let size = 0;
+    req.on("data", (chunk) => { size += chunk.length; if (size > 1_000_000) req.destroy(); });
+    req.on("end", () => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ result: { bindings: [] } }));
+    });
+  });
+  await new Promise((resolve) => stub.listen(0, "127.0.0.1", resolve));
+  const stubUrl = `http://127.0.0.1:${stub.address().port}`;
+  const port = await freePort();
+  const child = spawn(process.execPath, ["server.mjs"], {
+    cwd: root,
+    env: {
+      ...process.env, AIPHARM_MCP_PORT: String(port), AIPHARM_MCP_HOST: "127.0.0.1",
+      AIPHARM_READER_TOKEN: "e2e-reader-token", AIPHARM_OWNER_TOKEN: "e2e-owner-token",
+      AIPHARM_ALLOWED_HOSTS: "127.0.0.1", DKG_API_URL: stubUrl, DKG_API_TOKEN: "node-token",
+    },
+    stdio: "ignore",
+  });
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      try {
+        const health = await fetch(`${base}/health`);
+        if (health.ok) break;
+      } catch { /* not listening yet */ }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    const unauthorized = await fetch(`${base}/mcp`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    assert.equal(unauthorized.status, 401);
+
+    const list = (token) => rpc(base, token, { jsonrpc: "2.0", id: 10, method: "tools/list", params: {} });
+    const readerTools = JSON.parse((await list("e2e-reader-token")).text).result.tools.map((tool) => tool.name).sort();
+    for (const name of ["get_evidence", "graph_info", "search_evidence", "search_graph"]) assert.ok(readerTools.includes(name), name);
+    assert.equal(readerTools.includes("stage_source"), false, "a reader can never stage a source");
+
+    const ownerTools = JSON.parse((await list("e2e-owner-token")).text).result.tools.map((tool) => tool.name);
+    assert.ok(ownerTools.includes("stage_source"), "the owner token exposes stage_source");
+
+    const info = JSON.parse((await rpc(base, "e2e-reader-token", { jsonrpc: "2.0", id: 11, method: "tools/call", params: { name: "graph_info", arguments: {} } })).text);
+    assert.equal(info.contextGraphId, "aipharmagent");
+    assert.equal(info.view, "shared-working-memory");
+
+    const evidence = JSON.parse((await rpc(base, "e2e-reader-token", {
+      jsonrpc: "2.0", id: 12, method: "tools/call",
+      params: { name: "get_evidence", arguments: { id: "https://aipharmagent.org/claim/pl67-2024-c31-presentation/c08" } },
+    })).text);
+    assert.equal(evidence.view, "shared-working-memory");
+    assert.equal(evidence.evidence, null, "nothing is invented when SWM has no match");
+    assert.match(evidence.warning, /automatically curated; not human verified/);
+
+    const search = JSON.parse((await rpc(base, "e2e-reader-token", {
+      jsonrpc: "2.0", id: 13, method: "tools/call", params: { name: "search_evidence", arguments: { term: "Loi 67" } },
+    })).text);
+    assert.deepEqual(search.evidence, []);
+
+    // 60 read calls per token per 60s: the 61st is refused with a bounded capacity error.
+    const sparql = 'SELECT ?o WHERE { <https://aipharmagent.org/doc/p10-consolide-2026-10-15> <http://www.w3.org/2000/01/rdf-schema#label> ?o } LIMIT 1';
+    let refused = null;
+    for (let index = 0; index < 62 && !refused; index++) {
+      const out = await rpc(base, "e2e-reader-token", { jsonrpc: "2.0", id: 100 + index, method: "tools/call", params: { name: "search_graph", arguments: { sparql } } });
+      if (/capacity/i.test(out.text)) refused = out.text;
+    }
+    assert.ok(refused, "the read cap is enforced");
+    assert.match(refused, /retry later/);
+  } finally {
+    child.kill("SIGKILL");
+    await new Promise((resolve) => stub.close(resolve));
+  }
 });

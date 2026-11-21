@@ -5,7 +5,7 @@ opposable et ne pas solliciter d’acceptation réelle avant validation.** Ce do
 juridique. L’identité de l’exploitant, le RPRP, la base contractuelle et les assurances ne sont pas
 établis.
 
-Version de travail : `2026-11-18-draft-1`. Le texte servi par l’API (`/relay/v1/terms`) et son
+Version de travail : `2026-11-20-draft-1`. Le texte servi par l’API (`/relay/v1/terms`) et son
 empreinte SHA-256 sont la version de référence; toute modification du texte change l’empreinte.
 
 ## 1. Nature et limites du service
@@ -31,11 +31,12 @@ Aucune file d’attente centrale indéfinie et aucun repli clinique central ne s
 
 ## 3. Chiffrement et confiance
 
-Les enveloppes de demande et de réponse sont chiffrées de bout en bout entre le navigateur et le
-connecteur de la pharmacie. La plateforme relaie du texte chiffré et voit des métadonnées
-d’acheminement. Elle distribue la clé publique et le JavaScript public : un poste central compromis
-pourrait techniquement substituer une clé ou lire le contenu avant chiffrement. Les clés privées et
-les dossiers cliniques restent contrôlés par la pharmacie.
+Les enveloppes de demande et de réponse sont chiffrées entre le navigateur et le connecteur de la
+pharmacie : le texte des enveloppes est chiffré de bout en bout, mais la plateforme ne garantit pas un
+chiffrement de bout en bout du service complet. La plateforme relaie du texte chiffré et voit des
+métadonnées d’acheminement. Elle distribue aussi la clé publique et le JavaScript public : un poste
+central compromis pourrait techniquement substituer une clé ou lire le contenu avant chiffrement. Les
+clés privées et les dossiers cliniques restent contrôlés par la pharmacie.
 
 Le chiffrement ne protège pas contre un poste de pharmacie compromis, un navigateur compromis ou une
 erreur de destination.

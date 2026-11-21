@@ -1,15 +1,17 @@
-# AI PharmAgent
+# PharmaSoins
 
 Quebec pharmacy source intake, structured candidate extraction, and read-only shared graph access. Graph ID is fixed to `aipharmagent`; no marketing graph access, on-site chat, chain registration, or verified-memory publication.
 
 ## Live entry points
 
-- https://aipharmagent.com/ — copyable client setup and authentication limitations.
-- https://aipharmagent.com/llms.txt — machine-readable setup contract.
-- https://aipharmagent.com/mcp — bearer-authenticated MCP; reader tools `graph_info`, `search_evidence`, `get_evidence`, and bounded diagnostic `search_graph`. Separate owner token additionally exposes `stage_source` for text/official links.
-- https://aipharmagent.com/writer — owner password required at submission. PDF, image, text, and official URL intake; manual files up to 50 MiB, remote downloads and text up to 8 MiB. Password is not stored in the browser. Only a salted scrypt password hash is configured server-side.
+The intended public host is `https://pharmasoins.ca`; it is not provisioned yet, so treat these as the target entry points rather than a live claim. `https://aipharmagent.com` is the current working deployment.
 
-Reader and owner tokens plus the writer hash live only in private `.env`. Never distribute owner/node credentials. This service uses bearer authentication, **not OAuth**; clients without bearer-header support cannot connect directly. The requested writer password is low-entropy: change it before wider exposure.
+- `https://pharmasoins.ca/` — copyable client setup and authentication limitations.
+- `https://pharmasoins.ca/llms.txt` — machine-readable setup contract.
+- `https://pharmasoins.ca/mcp` — bearer-authenticated MCP; reader tools `graph_info`, `search_evidence`, `get_evidence`, and bounded diagnostic `search_graph`. Separate owner token additionally exposes `stage_source` for text/official links.
+- Public source intake is the authenticated MCP `stage_source` tool or the CLI (`scripts/intake.mjs`); the old browser `/writer` page is retired and the API refuses any other path. Limit: manual files up to 50 MiB, remote downloads and text up to 8 MiB.
+
+Reader and owner tokens plus the writer password hash live only in private `.env`. Never distribute owner/node credentials. This service uses bearer authentication, **not OAuth**; clients without bearer-header support cannot connect directly.
 
 Daemon access uses one explicit `DKG_API_TOKEN` from private `.env`; there is no generic `~/.dkg/auth.token` fallback. By owner authorization, that value is the existing node-operator token shared with the `tracabot` node. It is shared node administration, not a per-graph credential: the hardcoded `aipharmagent` graph is an application constraint, not server-enforced isolation. Anyone holding it can act as node operator, so it stays out of clients, logs and Git and is not copied elsewhere. The exception does not authorize reuse of TRACaBot services, configuration, application tokens or graph data.
 
@@ -43,7 +45,7 @@ Automated PHI screening is heuristic, not anonymization. Never submit patient re
 
 ## Continuous inputs
 
-`official-sources.json` contains bounded INESSS/RAMQ discovery filters. INESSS indexes and PDFs were fetched successfully. RAMQ returns HTTP 403 from this host; errors are reported and retried, never counted as success. Manually downloaded RAMQ PDFs can use the writer/vault; preserve their official URL when using CLI `--source`.
+`official-sources.json` contains bounded INESSS/RAMQ discovery filters. INESSS indexes and PDFs were fetched successfully. RAMQ returns HTTP 403 from this host; errors are reported and retried, never counted as success. Manually downloaded RAMQ PDFs go through the CLI intake or the Obsidian folder; preserve their official URL when using CLI `--source`.
 
 The only Obsidian input is `/home/miniclaw/Documents/notebot/AI PharmAgent/`. Put public professional clips, PDFs, images, or text directly inside this folder. PDF/images allow 50 MiB; text/HTML allow 8 MiB. Extraction and OCR limits still apply. README, hidden files, subfolders, symlinks, and all other vault folders are ignored. Do not put personal or patient information there. This dedicated folder is a narrow user-requested exception to the vault's older general project-dump exclusion.
 
@@ -80,4 +82,4 @@ Do not include credentials, patient identifiers, private source originals or con
 
 Project-owned source code and documentation are licensed under the [MIT License](LICENSE), copyright 2026 brxtrac and AI PharmAgent contributors.
 
-The MIT licence does not apply to third-party documents, quotations, excerpts, datasets or source originals. Those materials retain their own attribution, reproduction and noncommercial terms, including INESSS and OPQ restrictions. Nothing in this repository relicenses them, grants permission for commercial use, or turns automatically curated excerpts into human-verified or clinically certified content. See `site/comment.html#collaboration` and the source-specific rights records before redistributing any excerpt.
+The MIT licence does not apply to third-party documents, quotations, excerpts, datasets or source originals. Those materials retain their own attribution, reproduction and noncommercial terms, including INESSS and OPQ restrictions. Nothing in this repository relicenses them, grants permission for commercial use, or turns automatically curated excerpts into human-verified or clinically certified content. See `site/documents.html#collaboration` and the source-specific rights records before redistributing any excerpt.

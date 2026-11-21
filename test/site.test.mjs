@@ -237,16 +237,16 @@ test('home offers exactly three audience choices and keeps the status inventory 
   assert.match(demoHtml, /form-action 'none'/);
   assert.doesNotMatch(demoHtml, /<(?:form|input)\b|contenteditable/i);
   assert.doesNotMatch(demoJs, /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|sendBeacon)\b/);
-  // The professional entry point opens the centralized staff path and keeps the legacy local route.
+  // The professional entry point opens the centralized staff path; the local workspace is pharmacy-hosted.
   assert.match(professionnel, /class="button" href="\/staff\.html"/);
-  assert.match(professionnel, /href="\/consultation\/staff">\/consultation\/staff<\/a>/);
+  assert.doesNotMatch(professionnel, /href="\/consultation\/staff"/);
   assert.doesNotMatch(professionnel, /reclamacie\.com|Réclamacie/i);
   // The page's above-fold purpose is the pharmacist workspace, not the source inventory.
   assert.match(professionnel, /<h1 id="title">Votre espace de travail pharmacien<\/h1>/);
   assert.doesNotMatch(professionnel, /<h1[^>]*>Les sources professionnelles/);
   assert.doesNotMatch(professionnel, /Groupes de travail/);
   assert.match(professionnel, /id="references"/);
-  assert.match(professionnel, /href="\/collecte\/"/);
+  assert.doesNotMatch(professionnel, /href="\/collecte\/"/);
   assert.match(professionnel, /<details><summary>État documentaire de la base<\/summary>/);
   assert.match(agent, /href="\/llms\.txt">Consignes pour votre agent/);
   assert.match(agent, /<dt>Serveur<\/dt>/);

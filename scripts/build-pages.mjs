@@ -45,16 +45,11 @@ export function buildPages({ root = ROOT, outDir = path.join(ROOT, 'dist') } = {
     ['clinical/shared/relay-browser.mjs', 'relay/v1/relay-browser.js'],
     ['clinical/shared/ramq.mjs', 'relay/v1/ramq.js'],
     ['clinical/public/consultation/consultation.css', 'relay/v1/central/consultation.css'],
-    ['clinical/public/consultation/consultation.css', 'consultation/assets/consultation.css'],
     ['site/central-invite.js', 'relay/v1/central/invite-workspace.js'],
-    ['clinical/public/consultation/staff.js', 'consultation/assets/staff.js'],
-    ['clinical/public/consultation/invite.js', 'consultation/assets/invite.js'],
   ];
   for (const [from, to] of copies) write(outDir, to, fs.readFileSync(path.join(root, from)));
 
   // The relay builds these two in memory; the CDN needs the exact same bytes as files.
-  write(outDir, 'consultation/i18n.js', i18nSource());
-  write(outDir, 'consultation/definition.js', definitionSource());
   write(outDir, 'relay/v1/central/i18n.js', i18nSource());
   write(outDir, 'relay/v1/central/definition.js', definitionSource());
 

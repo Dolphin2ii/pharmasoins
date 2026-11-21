@@ -24,9 +24,9 @@ The operator is a Québec private enterprise. "Loi 25" below means the private-s
 
 | Flow / asset | Personal or health data | Where it goes | Protection actually implemented | Retention / deletion | Status |
 |---|---|---|---|---|---|
-| Public static site (`site/index.html`, `comment.html`, `llms.txt`) | None intentionally. No account, public form, analytics script or cookie code in the published assets. | Static hosting and any network/proxy logs outside this repository. | HTTPS is expected at the edge; not verified in code here. No application-level collection. | Host/proxy log retention not audited. | **Partial / unverified infrastructure.** |
+| Public static site (`site/index.html`, `documents.html`, `llms.txt`) | None intentionally. No account, public form, analytics script or cookie code in the published assets. | Static hosting and any network/proxy logs outside this repository. | HTTPS is expected at the edge; not verified in code here. No application-level collection. | Host/proxy log retention not audited. | **Partial / unverified infrastructure.** |
 | Patient demo (`site/patient-demo.html`, `patient-demo.js`) | Fictional answers and optional fictional narrative; real data prohibited. | Browser tab memory only. CSP blocks connections and form submission; no storage, transmission or model call. | No clinical encryption because no clinical record is created. | Cleared on reload/close. | **Implemented, synthetic only.** |
-| Owner writer (`site/writer.*`, `writer.mjs`) | Owner credential; professional source text/file; explicitly no patient data. | HTTPS request to the pharmacy writer endpoint; private working memory; receipts. | Owner password; size/type/host validation; private intake and provenance. Password not stored in browser. | Source/provenance retention for review and traceability; no formal schedule. | **Implemented; weak password rotation is an open blocker.** |
+| Owner source intake (`writer.mjs` mounted at `/writer-api` behind the authenticated MCP, CLI `scripts/intake.mjs`) | Owner credential; professional source text/file; explicitly no patient data. | HTTPS request to the intake endpoint; private working memory; receipts. | Bearer owner scrypt password hash; size/type/host validation; private intake and provenance. No browser writer page. | Source/provenance retention for review and traceability; no formal schedule. | **Implemented; weak password rotation is an open blocker.** |
 | MCP reader (`server.mjs`, `evidence.mjs`) | Bearer token; general non-identifying query terms. | Shared memory (SWM) only; no draft fallback. | Reader/owner separation; bounded typed queries; graph scope hardcoded to `aipharmagent`; no writes. | Query/access logs not established as a clinical audit trail. | **Implemented; not a patient-data system.** |
 | Curator / ingestion (`scripts/`, prompts) | Professional sources and model prompts; no patient records. | Private working memory, private originals, model provider used for extraction. | Privacy screening, receipt/hash checks, bounded outputs, separate automatic publication gates. | Private source retention; no clinical retention schedule. | **Implemented; provider clinical authorization not applicable while synthetic/source-only.** |
 | Clinical workflow module (`clinical/workflow.mjs`) | Synthetic contact, reason, answers, consent flags, slot. | Local encrypted file in a private directory; no HTTP route; imported only by tests. | AES-256-GCM, explicit 32-byte external key, pharmacy/time-zone binding, atomic writes, 1 MiB cap, private permissions, wrong-key/corrupt-backup refusal. | **No retention or deletion implemented.** | **Offline synthetic core only.** |
@@ -160,11 +160,11 @@ Verify the actual account and contract. Provider marketing pages, a development 
 
 ## 13. Public disclosure requirements
 
-The published notice must match the architecture and must not overclaim. Minimum truthful content (implemented in `site/comment.html#confidentialite`):
+The published notice must match the architecture and must not overclaim. Minimum truthful content (implemented in `site/documents.html#confidentialite`):
 
 - operator/project contact and the privacy-officer contact route;
 - what the public site and demo do and do not collect;
-- purposes of the writer/source intake and the prohibition on patient data;
+- purposes of the owner source intake and the prohibition on patient data;
 - that the patient service is not open and no real request is received;
 - rights of access, correction, portability and withdrawal, and how to exercise them;
 - retention/deletion principles and legal exceptions;
@@ -178,7 +178,7 @@ The published notice must match the architecture and must not overclaim. Minimum
 ### Implemented / verified now
 
 - [x] Synthetic demo with no transmission, storage or model call; CSP blocks connections and forms.
-- [x] Owner writer rejects patient-data confirmation failure and unofficial hosts; source intake stays private.
+- [x] Owner source intake rejects patient-data confirmation failure and unofficial hosts; source intake stays private.
 - [x] MCP reader is read-only, SWM-only, with hardcoded `aipharmagent` scope and no draft fallback.
 - [x] Offline synthetic AES-256-GCM state/backups with explicit key, pharmacy binding and non-destructive wrong-key/corrupt-backup refusal.
 - [x] Public notice states the service is closed and distinguishes automatic curation from human verification.

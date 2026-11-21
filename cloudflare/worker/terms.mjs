@@ -4,7 +4,7 @@
 // validated by Québec counsel, and the platform does not claim compliance with any statute.
 import { canonicalJson, sha256Hex } from '../../clinical/shared/envelope.mjs';
 
-export const TERMS_VERSION = '2026-11-18-draft-1';
+export const TERMS_VERSION = '2026-11-20-draft-1';
 export const TERMS_STATUS = 'draft-pending-quebec-legal-review';
 
 const BODY = Object.freeze({
@@ -27,7 +27,7 @@ const BODY = Object.freeze({
     'Si le lien avec la pharmacie est interrompu, le patient doit être orienté vers le téléphone de la pharmacie. Aucune file d’attente centrale indéfinie ni aucun repli clinique central n’est promis.',
   ],
   encryption: [
-    'Les enveloppes de demande et de réponse sont chiffrées de bout en bout entre le navigateur et le connecteur de la pharmacie. La plateforme relaie du texte chiffré et voit des métadonnées d’acheminement.',
+    'Les enveloppes de demande et de réponse sont chiffrées entre le navigateur et le connecteur de la pharmacie : le texte des enveloppes est chiffré de bout en bout, mais la plateforme ne garantit pas un chiffrement de bout en bout du service complet. La plateforme relaie du texte chiffré et voit des métadonnées d’acheminement.',
     'La plateforme distribue la clé publique et le code JavaScript public : un poste central compromis pourrait techniquement substituer une clé ou lire le contenu avant chiffrement. Les clés privées et les dossiers cliniques restent contrôlés par la pharmacie.',
     'Le chiffrement ne protège pas contre un poste de pharmacie compromis, un navigateur compromis ou une erreur de destination.',
   ],

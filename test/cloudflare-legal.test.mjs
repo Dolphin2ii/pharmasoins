@@ -60,6 +60,14 @@ test('the served terms payload is the same draft version and stays unapproved', 
   assert.equal(terms.legalReview.state, 'pending');
   assert.match(terms.hash, /^[a-f0-9]{64}$/);
   assert.match(read('site/conditions.html'), new RegExp(TERMS_VERSION));
+  // The encryption paragraph describes envelope encryption and the central key/JS trust limit; it
+  // must not claim an unconditional end-to-end encryption of the whole service.
+  const encryption = terms.encryption.join(' ');
+  assert.match(encryption, /chiffrées entre le navigateur et le connecteur/);
+  assert.match(encryption, /ne garantit pas un chiffrement de bout en bout du service complet/);
+  assert.match(encryption, /poste central compromis/);
+  assert.doesNotMatch(encryption, /sont chiffrées de bout en bout entre le navigateur/);
+  assert.match(read('site/conditions.html'), /ne garantit\s+pas un chiffrement de bout en bout du service complet/);
 });
 
 test('readiness is hard-blocked and a config flag is reported, not honoured', () => {
