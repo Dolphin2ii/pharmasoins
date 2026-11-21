@@ -1,6 +1,50 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-21 (PharmaSoins GitHub repo, Cloudflare zone/Pages/Worker/D1/DO and DNS/mail live; Pages Git integration blocked on the Cloudflare GitHub App install; R1–R4 final review ACCEPT reported out of session on `d3cd8bb`/`8bf6ddd`, not re-run here). Previous: 2026-11-20 Slices R1–R4 implemented, tested, committed, pushed and deployed.
+Last updated: 2026-11-21 (PharmaSoins GitHub repo, Cloudflare zone/Pages/Worker/D1/DO and DNS/mail live; Pages Git integration blocked on the Cloudflare Workers & Pages GitHub App install; R1–R4 final review ACCEPT reported out of session on `d3cd8bb`/`8bf6ddd`, not re-run here). Previous: 2026-11-20 Slices R1–R4 implemented, tested, committed, pushed and deployed.
+
+## Post-deploy verification, Git-integration preflight and handoff corrections — 2026-11-21 (no deployment)
+
+Verification-only pass after the live slice. **Nothing was deployed, deleted, cut over, restarted or changed
+in Cloudflare/GitHub settings**; the live Pages project and every DNS/mail/Access setting were left alone.
+
+- **Git preflight (read-only).** `GET /orgs/pharmasoins/installations` → `total_count: 0`, so the
+  Workers & Pages GitHub App is still **not installed**; `GET /repos/pharmasoins/pharmasoins/installations`
+  → 404, and `GET /user/installations` → 403 "You must authenticate with an access token authorized to a
+  GitHub App in order to list installations" (user token, expected; not used as evidence). The app is
+  `cloudflare-workers-and-pages` (owner `cloudflare`, current docs 2026-11-10). Account
+  `9c082974f711f7abc681f9168cf9ffe3` and project `pharmasoins` verified: `source: null` (Direct Upload),
+  domains `pharmasoins.pages.dev`/`pharmasoins.ca`/`www.pharmasoins.ca`, two production deployments with
+  `e4e6a82b-820f-4245-82bc-8ec780c2bb40` canonical. No create/delete probe was made.
+- **Docs answer.** Direct Upload cannot be converted: current Cloudflare docs say "you cannot switch to Git
+  integration later. You will have to create a new project with Git integration". Least-disruptive supported
+  path is a parallel Git project on its own `*.pages.dev`, verified first, then a staged custom-domain move
+  (delete the CNAME, remove the domain from the old project, add it on the new one). The `pharmasoins`
+  project **serves production, so it is not empty** and must not be deleted first; earlier "empty project"
+  wording was wrong and is corrected in `docs/features.md`, `docs/owner-actions-cloudflare.md` and here.
+- **Tests actually run this pass.** `npm run test:cloudflare` **20/20** (relay, connector socket, legal on
+  Miniflare/workerd); `npm test` **1101/1101** exit 0; `npm run check` exit 0 (38 build entries);
+  `git diff --check` clean. Chromium harnesses with the installed `playwright-core`/Chromium, synthetic
+  fixtures only: `browser-check` **131/0**, `relay-intake-browser` **170/0**, `consultation-browser`
+  **417/0**, `register-geo-browser` **8/0**, `staff-rights-browser` **26/0**. The single unexplained failure
+  from the first post-deploy full run (name never captured) did **not** recur in this pass either; it stays
+  historical and unproven, not "fixed".
+- **Live probes (GET only).** `/`, `/patient`, `/professionnel`, `/agent`, `/documents`, `/conditions`,
+  `/register`, `/staff`, `/intake`, `/comment` all 200 with `no-store` and the strict CSP; `/llms.txt` and
+  `/styles.css?v=20261116-ux-1` 200; linked `.html` URLs 308 to the pretty path (expected); `/relay/v1/health`
+  200 nonclinical with all gates unresolved, `/relay/v1/terms` 200 `2026-11-20-draft-1`,
+  `/relay/v1/directory` 200 `total:0`; `/mcp` and `/status` 503 `mcp-unavailable`;
+  `aipharmagent.com` and `demo.aipharmagent.com/consultation/` still 302 to the same Cloudflare Access app.
+  Unknown paths (`/nope-xyz`, `/foo/bar`) return `index.html` with **200** and `public, max-age=0,
+  must-revalidate` — a soft 404, still not fixed (a real 404 page is new user-visible copy, not a test-only
+  change).
+- **What is deployed vs not.** Live Pages bytes are the `dist` built *before* commit `2d4748b` (identical
+  content to that commit's build script, but a manual upload, not commit-bound). The Worker on Cloudflare was
+  deployed from the tree at `8bf6ddd` plus the then-uncommitted `wrangler.toml` ids; the worker code itself is
+  unchanged since. `2d4748b` and `1f1de70` changed only docs, `wrangler.toml` ids and the Pages header
+  generation, and **no new deployment was made today**. Unresolved: no `OPERATOR_TOKEN` (admin 503), so no
+  live enrollment, encrypted round trip or socket-upgrade proof; no MCP origin; no independent review and no
+  certification implied. `clinicalReady:false`, `realPatientData:false`, `clinicalEnabled:false`.
+
 
 ## PharmaSoins public plane on Cloudflare — 2026-11-21 (live, synthetic-only; Pages not Git-linked)
 
@@ -33,8 +77,10 @@ change. Clinical storage/DKG stayed off Cloudflare and the `aipharmagent` graph 
   `pharmasoins.ca`/`www`/`pharmasoins.pages.dev`, deployment `e4e6a82b.pharmasoins.pages.dev`, 33 files +
   Functions + `_headers` + `_routes.json`. Service bindings were set on the project: `RELAY` →
   `pharmasoins-relay` (production) and `pharmasoins-relay-preview` (preview). A later Git-linked project
-  cannot reuse this deployment; the empty direct-upload project must be deleted and recreated from Git with
-  build `npm run build:pages`, output `dist`.
+  cannot reuse this deployment: Direct Upload cannot be converted, so the supported least-disruptive path is a
+  **parallel** Git-integrated project on its own `*.pages.dev` host first, then a staged move of the
+  `pharmasoins.ca`/`www` custom domains (delete the CNAME and remove the domain from the old project, then add
+  it on the new one). The current project serves production and must not be deleted first.
 - **Cloudflare fix in this slice.** Pages answers `/x.html` with a 308 to `/x`, so the generated per-page
   `no-store` blocks no longer matched the served path and pages fell back to `public, max-age=0,
   must-revalidate`. `scripts/build-pages.mjs` now emits both `/x.html` and `/x` (`NO_STORE_PATHS`);

@@ -29,12 +29,16 @@ date elsewhere in private records.
 
 - [x] Private repository `pharmasoins/pharmasoins` created; `main` pushed from the verified tree; no secret in
       the repository and no Actions secret or webhook added. 2026-11-21.
-- [ ] Install the **Cloudflare Pages GitHub App** on the `pharmasoins` organization and grant it
-      `pharmasoins/pharmasoins` (dashboard → Workers & Pages → Create application → Pages → Connect to Git;
-      the install is interactive). Then delete the empty direct-upload project `pharmasoins` and recreate it
-      from Git: production branch `main`, build `npm run build:pages`, output `dist`, and re-add the
-      `RELAY` service bindings and the `pharmasoins.ca` / `www` custom domains. The current deployment is a
-      manual upload and is **not** Git-synced.
+- [ ] Install the **Cloudflare Workers & Pages GitHub App** on the `pharmasoins` organization with **Only
+      select repositories → `pharmasoins/pharmasoins`**, then authorize it for your GitHub user:
+      <https://github.com/apps/cloudflare-workers-and-pages/installations/new> (install) and
+      <https://github.com/settings/apps/authorizations> (authorize; separate step, once per person). Then
+      create a **parallel** Git-integrated Pages project (production branch `main`, build
+      `npm run build:pages`, output `dist`), verify it on its own `*.pages.dev`, and only then move
+      `pharmasoins.ca`/`www` over: delete the CNAME, remove the custom domain from the direct-upload project,
+      add it on the new project, and re-add the `RELAY` service bindings. The live project serves production
+      and is **not** empty, so do not delete it first. The current deployment is a manual upload and is
+      **not** Git-synced.
 - [ ] Keep secrets in GitHub environment secrets scoped to the deployment environment, never in PR/fork
       builds. A pull request from a fork must not receive Cloudflare credentials.
 - [ ] Create separate production and preview environments with manual approval if desired. Do not enable
