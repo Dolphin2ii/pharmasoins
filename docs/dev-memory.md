@@ -3467,6 +3467,15 @@ Fixed collector/vault upstream unchanged-state integrity: checkpoint now retains
   `valcyclovir.cloudflareaccess.com/cdn-cgi/access/login/…` (unchanged).
 - **Verification:** `npm run test:cloudflare` **20/20**, `npm test` **1101/1101** (0 fail), `npm run check` exit 0
   (`build-pages: wrote 38 entries to dist/`), `git diff --check` clean.
+- **Docs and build for this record.** An intermediate commit `52c99a2` ("Cut pharmasoins.ca and www over…") was
+  written and pushed by the earlier builder during this same window; it states both domains "ended
+  active/active/active", which was not true at the time, and is corrected here in `718fa71`. Pushing `718fa71` to
+  `pharmasoins/main` rebuilt the project: production deployment `751a6c35` is `deploy/success` of that commit
+  (previous builds `9b1cd6a8` of `52c99a2` and `3198d632` of `e77f8d6`). Both custom domains stayed `active` and
+  the apex still answers 200 afterwards. This host's Tailscale-backed stub resolver briefly returned `NXDOMAIN` for
+  `www.pharmasoins.ca` after the record was re-created; the authoritative nameserver and `1.1.1.1`/`8.8.8.8` answer
+  `172.64.80.1` and `curl --resolve` returns 200 with a valid certificate, so it is a local negative-cache artifact
+  (zone SOA negative TTL 1800 s), not a DNS defect.
 - **Security note (no secret recorded here).** An earlier read-only probe of `/root/.config/cloudflare/pharmasoinsqc`
   hit a header-format error that echoed the Cloudflare API token into a subagent's internal log. That token must be
   **rotated** by the operator; it is not republished anywhere and the file was only ever read line 2 in memory.
