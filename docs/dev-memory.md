@@ -31,9 +31,11 @@ origin, Worker, D1 or Durable Object was changed, and the live project was only 
   (commit `30680e5`, `deployment_trigger github:push`, branch `main`).
 - **First Git build succeeded.** Deployment `1f356543-8e50-4e9f-8804-5c0abf860a36` (`1f356543`),
   `environment: production`, `stage deploy/success`, built commit `30680e5`, canonical URL
-  `https://1f356543.pharmasoins-git.pages.dev`; project canonical deployment is `1f356543`. This is a real
-  Git-backed build, not a manual upload.
-- **`pharmasoins-git.pages.dev` verified read-only (2026-11-22).** `/`, `/patient`, `/professionnel`, `/agent`,
+  `https://1f356543.pharmasoins-git.pages.dev`. This is a real Git-backed build, not a manual upload.
+- **Every push to `pharmasoins/main` re-builds.** The follow-up docs commit `94831b2` produced deployment
+  `4a2d5f75` (`deploy/success`, same content), so a further docs push will add another identical build and
+  become canonical. Builds are cheap and idempotent here, but each docs update costs one build.
+- **`pharmasoins-git.pages.dev` verified read-only (2026-11-22), on `1f356543.pharmasoins-git.pages.dev`.** `/`, `/patient`, `/professionnel`, `/agent`,
   `/documents`, `/conditions`, `/register`, `/staff`, `/intake` → **200** with the strict relay CSP and
   `cache-control: no-store`. `/relay/v1/health` → 200 `authorization: "nonclinical-only"`,
   `clinicalEnabled:false`, `clinicalData:false`, `realPatientData:false`, `holdsPrivateKeys:false`,
