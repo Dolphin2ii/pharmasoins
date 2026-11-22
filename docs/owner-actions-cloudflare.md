@@ -61,15 +61,13 @@ date elsewhere in private records.
       **Rollback:** the old project is kept with **no** custom domain and its manual deployment `e4e6a82b`;
       re-add the two domains to `pharmasoins` and point the same two CNAMEs back to `pharmasoins.pages.dev`.
       Do not delete the old project until the Git project has served production for a full release cycle.
-- [ ] **Rotate the Cloudflare API token stored at `/root/.config/cloudflare/pharmasoinsqc`.** An earlier read-only
-      probe hit a header-format error that echoed the token into a subagent's transcript, so treat it as disclosed
-      and replace it, then confirm `GET /accounts/9c082974f711f7abc681f9168cf9ffe3` returns 200 with the new value.
+- [ ] **Rotate the Cloudflare API token at `/root/.config/cloudflare/pharmasoinsqc` (2026-11-22).** A read-only
+      probe hit a header-format error whose message echoed the token into an agent log, so treat it as disclosed:
+      replace it in the Cloudflare dashboard, update the file, and re-verify that
+      `GET /accounts/9c082974f711f7abc681f9168cf9ffe3` returns 200 with the new value before the next API write.
+      The old value must not be reused anywhere.
 - [ ] Automatic production deploys stay **off** for the Git project except the default `main` push build;
       record each push's build id before treating a commit as live. Every push to `pharmasoins/main` rebuilds it.
-- [ ] **Rotate the PharmaSoins Cloudflare API token.** On 2026-11-22 a probe of
-      `/root/.config/cloudflare/pharmasoinsqc` returned a header-format error whose message echoed the token
-      into an agent log. The file is still the only copy in use; rotate it, update the file, and re-verify
-      `GET /accounts/9c08…` before the next API write. Date: 2026-11-22.
 - [ ] Keep secrets in GitHub environment secrets scoped to the deployment environment, never in PR/fork
       builds. A pull request from a fork must not receive Cloudflare credentials.
 - [ ] Create separate production and preview environments with manual approval if desired. Do not enable

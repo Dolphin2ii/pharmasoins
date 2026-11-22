@@ -3476,7 +3476,9 @@ event, not two. Only the 522 window, the delete/re-add repair and the token note
   active/active/active", which was not true at the time, and is corrected here in `718fa71`. Pushing `718fa71` to
   `pharmasoins/main` rebuilt the project: production deployment `751a6c35` is `deploy/success` of that commit
   (previous builds `9b1cd6a8` of `52c99a2` and `3198d632` of `e77f8d6`). Both custom domains stayed `active` and
-  the apex still answers 200 afterwards. This host's Tailscale-backed stub resolver briefly returned `NXDOMAIN` for
+  the apex still answers 200 afterwards. The last production deployment observed in this run is `68814598`
+  (`deploy/success`) of `79527ce`, which merges the two records; every later docs-only push queues one more build,
+  so read the live build id from the Pages API rather than assuming a commit is served. This host's Tailscale-backed stub resolver briefly returned `NXDOMAIN` for
   `www.pharmasoins.ca` after the record was re-created; the authoritative nameserver and `1.1.1.1`/`8.8.8.8` answer
   `172.64.80.1` and `curl --resolve` returns 200 with a valid certificate, so it is a local negative-cache artifact
   (zone SOA negative TTL 1800 s), not a DNS defect.
