@@ -42,8 +42,11 @@ date elsewhere in private records.
       `npm run build:pages`, output `dist`, `RELAY` → production Worker and preview → preview Worker, no
       custom domain, no `MCP_ORIGIN`, no new secret). Project id/subdomain `pharmasoins-git.pages.dev`;
       `source` bound to `pharmasoins/pharmasoins` (`repo_id 1466189860`). The Pages API create does **not**
-      queue an initial build, so the first build came from the docs push to `pharmasoins/main`. Deployment
-      id, built commit and the `*.pages.dev` verification are recorded in `docs/dev-memory.md`. 2026-11-22.
+      queue an initial build, so the first build came from the docs push to `pharmasoins/main`: deployment
+      `1f356543-8e50-4e9f-8804-5c0abf860a36` (`deploy/success`) of commit `30680e5`, served at
+      `https://1f356543.pharmasoins-git.pages.dev` and verified there (public pages 200 with CSP/`no-store`,
+      `/relay/v1/health` `nonclinical-only` with 12 unresolved gates, `/relay/v1/terms`
+      `2026-11-20-draft-1`, `/relay/v1/directory` `total: 0`, admin/`/mcp`/`/status` 503). 2026-11-22.
 - [ ] **Decide the custom-domain cutover** to `pharmasoins-git`: delete the CNAME, remove the custom domain
       from the direct-upload project, add it on the new project, and re-add the `RELAY` service bindings.
       Requires its own explicit approval. The live project serves production and is **not** empty, so do not

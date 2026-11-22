@@ -1,8 +1,8 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-22 (parallel Git-linked Pages project `pharmasoins-git` **created** with the approved create once the owner finished the Cloudflare-side GitHub authorisation — see the section at the top; live `pharmasoins` project, `pharmasoins.ca`/`www`, DNS/mail/Access and `OPERATOR_TOKEN` untouched; R1–R4 review ACCEPT still reported out of session on `d3cd8bb`/`8bf6ddd`, not re-run here). Previous: 2026-11-21 post-deploy verification.
+Last updated: 2026-11-22 (parallel Git-linked Pages project `pharmasoins-git` **created and built** — deployment `1f356543` of `30680e5`, verified on `1f356543.pharmasoins-git.pages.dev`; live `pharmasoins` project, `pharmasoins.ca`/`www`, DNS/mail/Access and `OPERATOR_TOKEN` untouched; R1–R4 review ACCEPT still reported out of session on `d3cd8bb`/`8bf6ddd`, not re-run here). Previous: 2026-11-21 post-deploy verification.
 
-## Parallel Pages Git project created — 2026-11-22 (create only; custom-domain cutover not started)
+## Parallel Pages Git project created and built — 2026-11-22 (create + first build only; custom-domain cutover not started)
 
 The owner supplied a PharmaSoins-only Cloudflare credential and authorised retrying the already-approved parallel
 Git project. Exactly one create was issued; it **succeeded**. No custom domain, DNS, mail, Access, secret, MCP
@@ -24,16 +24,45 @@ origin, Worker, D1 or Durable Object was changed, and the live project was only 
   8000011` did not recur, so the missing authorisation step was the blocker and is now complete.
 - **Result.** Project `pharmasoins-git`, subdomain `pharmasoins-git.pages.dev`, only domain
   `pharmasoins-git.pages.dev`, `source.config` bound to `owner_id 359390453` / `repo_id 1466189860`,
-  `preview_deployment_setting "none"`. **No deployment was queued by the create itself**
-  (`/deployments` → 0 after ~2 minutes): the Pages API create does not start an initial build, so the first
-  build has to come from a push to `main` or the dashboard. That is a real limitation of this path, not a
-  claimed success.
+  `preview_deployment_setting "none"`, `RELAY` → `pharmasoins-relay` (production) and
+  `pharmasoins-relay-preview` (preview), `NODE_VERSION 22` plain text, `compatibility_date 2026-11-19`.
+  **No deployment was queued by the create itself** (`/deployments` → 0 after ~2 minutes): the Pages API
+  create does not start an initial build, so the first build came from the docs push to `pharmasoins/main`
+  (commit `30680e5`, `deployment_trigger github:push`, branch `main`).
+- **First Git build succeeded.** Deployment `1f356543-8e50-4e9f-8804-5c0abf860a36` (`1f356543`),
+  `environment: production`, `stage deploy/success`, built commit `30680e5`, canonical URL
+  `https://1f356543.pharmasoins-git.pages.dev`; project canonical deployment is `1f356543`. This is a real
+  Git-backed build, not a manual upload.
+- **`pharmasoins-git.pages.dev` verified read-only (2026-11-22).** `/`, `/patient`, `/professionnel`, `/agent`,
+  `/documents`, `/conditions`, `/register`, `/staff`, `/intake` → **200** with the strict relay CSP and
+  `cache-control: no-store`. `/relay/v1/health` → 200 `authorization: "nonclinical-only"`,
+  `clinicalEnabled:false`, `clinicalData:false`, `realPatientData:false`, `holdsPrivateKeys:false`,
+  `readiness.realPatientReady:false` with **12** unresolved gates (`operator-rprp-identified`, `efvp-completed`,
+  `processor-contracts`, `lrsss-opinion`, `retention-schedule`, `rights-procedure`, `incident-response`,
+  `security-review`, `privacy-review`, `clinical-review`, `legal-terms-approved`, `real-patient-authorization`).
+  `/relay/v1/terms` → 200 `version 2026-11-20-draft-1` (`draft-pending-quebec-legal-review`).
+  `/relay/v1/directory` → 200 `total: 0`. `/relay/v1/admin/pharmacies`, `/mcp` and `/status` → 503
+  `operator-not-configured` / `mcp-unavailable` (matching the live site). `RELAY` therefore works through the
+  Pages service binding on the Git project too.
+- **Origin behaviour, honestly.** The Pages Function still sends its fixed `Origin: https://pharmasoins.ca`
+  to the Worker, so the `.pages.dev` origin does not weaken the Worker's `Origin` check and no registration
+  write was attempted from it. Registering from `pharmasoins-git.pages.dev` in a browser would still be
+  refused by the Worker unless the function's origin were changed — deliberate, and unchanged by this slice.
+- **Live state confirmed untouched.** `pharmasoins` still `source: null`, canonical `e4e6a82b`
+  (`deploy/success`, 2026-11-21T04:55Z), domains `pharmasoins.pages.dev`/`pharmasoins.ca`/`www.pharmasoins.ca`;
+  apex, `www` and `pharmasoins.pages.dev` → 200 with CSP and `no-store`; `/mcp` on the apex → 503. No DNS,
+  mail, Access, Worker, D1 or DO change.
+- **Checks run after the doc commit.** `npm run test:cloudflare` **20/20**, `npm test` **1101/1101**,
+  `npm run check` exit 0 (38 build entries), `git diff --check` clean. Docs/README only; no runtime code
+  changed in this slice.
 - **Deliberately not done.** No custom domain, no CNAME/DNS record, no mail/Access edit, no `MCP_ORIGIN`, no
-  `OPERATOR_TOKEN` or any new secret, no manual-upload fallback on the new project, no paid upgrade. The
-  custom-domain cutover needs its own approval and the live project stays until then.
-- **Next action.** Owner decision: whether to move `pharmasoins.ca`/`www` to `pharmasoins-git` (staged:
-  remove from the old project, add to the new one, re-add `RELAY`). Until then the live site keeps serving the
-  manual upload `e4e6a82b`.
+  `OPERATOR_TOKEN` or any new secret, no manual-upload fallback on the new project, no paid upgrade, no
+  registration or connector write, no Access policy change. The custom-domain cutover needs its own approval
+  and the live project stays until then.
+- **Next action (single owner decision).** Approve or defer the staged `pharmasoins.ca`/`www` cutover to
+  `pharmasoins-git` (remove the custom domains from the old project, add them to the new one, re-add `RELAY`).
+  Until then the live site keeps serving the manual upload `e4e6a82b`, and every later push to
+  `pharmasoins/main` triggers a new build on `pharmasoins-git` only.
 
 ## Parallel Pages Git project — blocked on the Cloudflare-side GitHub authorisation — 2026-11-22 (superseded by the section above)
 
