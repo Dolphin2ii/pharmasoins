@@ -17,6 +17,12 @@ date elsewhere in private records.
       node-operator token, a TRACaBot/marketing credential or a local relay credential.
 - [x] Worker deployed (`pharmasoins-relay`, preview `pharmasoins-relay-preview`) and the Pages service
       binding `RELAY` set on both project environments; `/relay/v1/health` reports `realPatientReady:false`. 2026-11-21.
+      **Redeployed 2026-11-22** (owner-approved `wrangler deploy` in `cloudflare/`, no secret, no migration):
+      production version `70ffffae-0957-427c-ad85-32cb8568ab52`, preview `8f2054b9-b84f-40c1-b006-12860a44d2af`.
+      Live measure: `HEAD` **200** with **0 body bytes** on `/relay/v1/{health,client-config,terms,directory}`
+      (`GET` 2114/2003/4487/53 bytes), all 12 gates unresolved, admin **503** `operator-not-configured`,
+      preview `/relay/v1/health` 200 with `DEMO_NOTICE` on `/relay/v1/client-config`, and `/` 200 / `/status` 200 /
+      `/mcp` 401 unaffected.
 - [ ] Verify the WebSocket upgrade for `/relay/v1/connector/socket` through the Pages binding (untested; no
       connector is enrolled yet). Do not add a public route or put a credential in the URL without checking.
 - [x] Worker cron `*/5` deployed with the Worker. 2026-11-21. Cleanup itself is unverified until rows exist.
@@ -68,7 +74,9 @@ date elsewhere in private records.
       **HTTP 200** at 2026-11-22T04:36Z, and the file's mtime is `2026-11-21T22:52:57-05:00`. **Caveat to
       re-check:** a later probe that day hit the same error path and echoed the then-current value once
       more, so if the rotated value is the one that was echoed, rotate a second time; probe scripts must
-      redact error text. The retired value must not be reused anywhere.
+      redact error text. The retired value must not be reused anywhere. **Deferred by owner decision
+      (2026-11-22):** no further rotation is requested until the product is in its final production form;
+      every probe and deploy script must keep redacting error text and headers.
 - [ ] Automatic production deploys stay **off** for the Git project except the default `main` push build;
       record each push's build id before treating a commit as live. Every push to `pharmasoins/main` rebuilds it.
 - [ ] Keep secrets in GitHub environment secrets scoped to the deployment environment, never in PR/fork

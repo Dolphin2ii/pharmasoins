@@ -1,13 +1,47 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-22 (R5 pharmacist review queue + MCP tunnel: `mcp.pharmasoins.ca` → tunnel `000a45ed-16de-49fa-999b-22dea281c6bb` (healthy), `MCP_ORIGIN` set on `pharmasoins-git` and the authenticated `/mcp` chain verified live on canonical `6b015de9` of `a305d4d` (code `2e7dd9a`), `--priority` queue, MCP session-header forwarding, Worker `HEAD` parity in code only). Previous: 2026-11-22 custom-domain cutover.
+Last updated: 2026-11-22 (Worker deployed: `pharmasoins-relay` version `70ffffae-0957-427c-ad85-32cb8568ab52`, preview `8f2054b9-b84f-40c1-b006-12860a44d2af`; live `HEAD` returned 200 with zero body bytes on all four public paths). Previous: R5 pharmacist review queue + MCP tunnel: `mcp.pharmasoins.ca` → tunnel `000a45ed-16de-49fa-999b-22dea281c6bb` (healthy), `MCP_ORIGIN` set on `pharmasoins-git` and the authenticated `/mcp` chain verified live on canonical `6b015de9` of `a305d4d` (code `2e7dd9a`), `--priority` queue, MCP session-header forwarding, Worker `HEAD` parity in code only). Previous: 2026-11-22 custom-domain cutover.
+
+## Worker deploy of the `HEAD` parity (`2e7dd9a` code) — 2026-11-22
+
+Owner approved `wrangler deploy` for the two pharmacy Workers only. No secret was set, no D1 migration,
+no Pages/DNS/mail/tunnel edit and no plan change was made.
+
+- **Account and packaging.** Wrangler `4.166.0`; `CLOUDFLARE_API_TOKEN` read in memory from the 0600 file
+  (never printed) with account `9c082974f711f7abc681f9168cf9ffe3` = "Pharmasoinsqc@gmail.com's Account".
+  `wrangler deploy --dry-run` (production and `--env preview`) both packaged cleanly at
+  **103.88 KiB / 22.69 KiB gzip** with the expected bindings (`DB` → the per-environment D1,
+  `PHARMACY` → `PharmacyRelay`, `ACTIVATION_POLICY` `synthetic-only`, preview `DEMO_NOTICE` set).
+- **Deployed versions.** `pharmasoins-relay` → **`70ffffae-0957-427c-ad85-32cb8568ab52`** (cron `*/5`,
+  `workers_dev = false`, D1 `69377506-…`). `pharmasoins-relay-preview` → **`8f2054b9-b84f-40c1-b006-12860a44d2af`**
+  (`https://pharmasoins-relay-preview.pharmasoins.workers.dev`, D1 `55e9fbe0-…`).
+- **Live verification (real requests, in-memory probe).** `HEAD` **200** with **0 body bytes** and the same
+  `content-type` on `https://pharmasoins.ca/relay/v1/{health,client-config,terms,directory}`; the matching
+  `GET` bodies are **2114 / 2003 / 4487 / 53** bytes. `/relay/v1/health` still reports
+  `authorization: "nonclinical-only"`, `clinicalEnabled:false`, `clinicalData:false`,
+  `holdsPrivateKeys:false`, `realPatientData:false`, `realPatientReady:false` with all **12** gates
+  `unresolved`; `/relay/v1/directory` is `{"total":0}`; `/relay/v1/admin/pharmacies` **503**
+  `operator-not-configured` (45 bytes). Preview `/relay/v1/health` `HEAD` **200**/0 bytes, `GET` **200**
+  (2114); the preview `DEMO_NOTICE` is surfaced on `/relay/v1/client-config` (`GET` 200, `HEAD` 200/0 bytes,
+  `demoNotice: "Environnement de démonstration synthétique — aucune donnée de patient réelle."`), not in the
+  `/health` payload. `https://pharmasoins.ca/` **200**, `/status` **200** (`sharedClinicalReady:false`),
+  `/mcp` **401** `reader token required`.
+- **Checks.** `npm run test:cloudflare` **21/21**, `npm test` **1105/1105**, `npm run check` exit 0
+  (38-entry `build:pages`), `git diff --check` clean.
+- **Still open / not claimed.** `OPERATOR_TOKEN` stays unset, so enrollment/approval and the synthetic
+  encrypted round trip are still not live-verified; no pharmacist reviewed anything (`coverage.json`
+  `31/31 unknown`); `clinicalReady:false`, `realPatientData:false`, `clinicalEnabled:false` unchanged.
+- **Next action (single owner decision).** Set `OPERATOR_TOKEN`, or start Tier 1/Tier 2 pharmacist review,
+  or commission the independent security review. Token rotation is deliberately deferred per the owner
+  until the product is in final production form.
 
 ## R5 review queue, MCP session headers, Worker HEAD parity and the MCP tunnel — 2026-11-22
 
 Owner approved exactly two items: (1) one dedicated pharmacy-only Cloudflare Tunnel for `mcp.pharmasoins.ca`
 allowing only `/mcp`, `/status`, `/health` → `http://172.18.0.1:27133`, plus `MCP_ORIGIN` on
-`pharmasoins-git`; (2) the R5 code slice. **The `pharmasoins-relay` Worker was NOT deployed**: the new
-`HEAD` support is code + Miniflare-tested only, so it is live only when the owner runs `wrangler deploy`.
+`pharmasoins-git`; (2) the R5 code slice. **The `pharmasoins-relay` Worker was deployed on 2026-11-22** as
+version `70ffffae-0957-427c-ad85-32cb8568ab52` (preview `8f2054b9-…`), so the new `HEAD` support is live and
+verified with real requests (see the deploy section above).
 
 - **R5 — prioritised pharmacist review queue.** `scripts/curation-backlog.mjs` keeps `curationBacklog()`
   byte-identical and adds `curationPriority({ inbox, coveragePath })` plus `--priority` (read-only). It
@@ -27,7 +61,8 @@ allowing only `/mcp`, `/status`, `/health` → `http://172.18.0.1:27133`, plus `
   `x-content-type-options: nosniff`). Without them a Streamable HTTP client could never keep its session.
 - **Worker `HEAD` parity (code only).** `/relay/v1/{health,client-config,terms,directory}` and
   `/relay/v1/directory/:id` accept `HEAD` and return the GET status and headers with a null body; the new
-  Miniflare test covers all five plus the 404 path. **Not deployed** — `wrangler deploy` was not approved.
+  Miniflare test covers all five plus the 404 path. **Deployed 2026-11-22** as `pharmasoins-relay`
+  version `70ffffae-0957-427c-ad85-32cb8568ab52` (preview `8f2054b9-…`); see the deploy section above.
 - **Tunnel (Part B).** `cloudflared 2026.11.1` installed from the Cloudflare apt repo (amd64). Preflight
   reads: account `200`, zone DNS **10** records, project `pharmasoins-git` with `NODE_VERSION 22` and
   `RELAY` → `pharmasoins-relay`/production. `POST /cfd_tunnel` → id `000a45ed-16de-49fa-999b-22dea281c6bb`
@@ -80,16 +115,15 @@ allowing only `/mcp`, `/status`, `/health` → `http://172.18.0.1:27133`, plus `
 - **Checks.** `npm run test:cloudflare` **21/21** (20 + the new HEAD test), `npm test` **1105/1105**
   (1101 + 4 new: 2 priority-queue, 1 MCP session headers, 1 Worker HEAD), `npm run check` exit 0,
   `npm run build:pages` 38 entries, `git diff --check` clean.
-- **Still open / not claimed.** The Worker `HEAD` change is not live (needs `wrangler deploy`);
-  `OPERATOR_TOKEN` stays unset; no pharmacist reviewed anything, so `coverage.json` stays `31/31 unknown`;
+- **Still open / not claimed.** `OPERATOR_TOKEN` stays unset; no pharmacist reviewed anything, so `coverage.json` stays `31/31 unknown`;
   `clinicalReady:false`, `realPatientData:false`, `clinicalEnabled:false` and the synthetic-only policy
   are unchanged. `graph_info` still advertises `https://aipharmagent.com/mcp` as the endpoint. Preview
   builds carry no `MCP_ORIGIN`. One read-only probe hit a header-format error that echoed the Cloudflare
   API token into a tool log (no value repeated here); that is the open rotation item in
   `owner-actions-cloudflare.md`, and the probe script now redacts every error string. The `pharmasoins-dev`
   DKG read returned "(no activity)" before this run and the one checkpoint after it is the only entry.
-- **Next action (single owner decision).** Deploy the Worker (`wrangler deploy` in `cloudflare/`) if the
-  `HEAD` parity should be live, and/or set `OPERATOR_TOKEN` to exercise the admin/enrollment paths.
+- **Next action (single owner decision).** Set `OPERATOR_TOKEN` to exercise the admin/enrollment paths, or
+  start pharmacist review, or commission the independent security review.
 
 
 ## Custom-domain cutover to `pharmasoins-git` — 2026-11-22 (completed; old project kept as rollback)
