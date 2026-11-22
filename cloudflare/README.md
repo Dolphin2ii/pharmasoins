@@ -2,9 +2,11 @@
 
 Status: **deployed to the PharmaSoins Cloudflare account on 2026-11-21 (synthetic-only).** Production and
 preview D1 databases, Durable Object namespaces, the Worker and its cron exist; the Pages project is live but
-still a manual upload (Git integration is blocked on the Cloudflare Pages GitHub App install) and
-`OPERATOR_TOKEN` is unset, so the admin API fails closed. The public site is the static Pages build; no
-clinical database, no pharmacy key and no DKG data is on Cloudflare.
+still a manual upload (the Workers & Pages GitHub App is installed on org `pharmasoins`, but the separate
+Cloudflare-side GitHub authorisation is missing, so `POST /pages/projects` with a Git source answers
+`401 / 8000011` and no parallel Git project exists yet) and `OPERATOR_TOKEN` is unset, so the admin API fails
+closed. The public site is the static Pages build; no clinical database, no pharmacy key and no DKG data is on
+Cloudflare.
 
 ## What this is
 

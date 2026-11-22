@@ -1,6 +1,57 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-21 (PharmaSoins GitHub repo, Cloudflare zone/Pages/Worker/D1/DO and DNS/mail live; Pages Git integration blocked on the Cloudflare Workers & Pages GitHub App install; R1–R4 final review ACCEPT reported out of session on `d3cd8bb`/`8bf6ddd`, not re-run here). Previous: 2026-11-20 Slices R1–R4 implemented, tested, committed, pushed and deployed.
+Last updated: 2026-11-22 (PharmaSoins GitHub repo, Cloudflare zone/Pages/Worker/D1/DO and DNS/mail live; the Workers & Pages GitHub App is now installed on org `pharmasoins`, but the parallel Git-linked project is still blocked on the separate Cloudflare-side GitHub authorisation — exact denial recorded below; R1–R4 review ACCEPT still reported out of session on `d3cd8bb`/`8bf6ddd`, not re-run here). Previous: 2026-11-21 post-deploy verification.
+
+## Parallel Pages Git project — blocked on the Cloudflare-side GitHub authorisation — 2026-11-22 (nothing created, nothing deployed)
+
+The owner approved exactly one action: create and deploy a parallel Git-linked Pages project from the private
+`pharmasoins/pharmasoins` (`main`, repo root, build `npm run build:pages`, output `dist`), with isolated
+preview bindings and clinical readiness off, leaving the live project and DNS unchanged. The write was
+**refused by Cloudflare**; nothing was created, deployed or moved.
+
+- **App install verified from organisation metadata, not from the owner's statement.** `GET
+  /orgs/pharmasoins/installations` (user token, `read:org`) now returns one installation: id `184525582`,
+  `app_id 85455`, `app_slug cloudflare-workers-and-pages`, `repository_selection: "all"`, `suspended_at:
+  null`, created `2026-11-21T20:49:05-05:00`, `html_url .../installations/184525582`. The install blocker
+  recorded on 2026-11-21 is therefore resolved. `GET /repos/pharmasoins/pharmasoins/installation` answers
+  `401 "A JSON web token could not be decoded"` for a user token (App JWT only) and was not used as
+  evidence; `/user/installations` was **not** retried.
+- **Read-only preflight.** `pharmasoins-git` absent (`8000007`); the account lists only `pharmasoins`
+  (`source: null`, Direct Upload, domains `pharmasoins.pages.dev`/`pharmasoins.ca`/`www.pharmasoins.ca`,
+  `RELAY` → `pharmasoins-relay` production and `pharmasoins-relay-preview` preview, deployment `e4e6a82b`
+  at commit `8bf6ddd`, status success). Workers `pharmasoins-relay` / `pharmasoins-relay-preview` and D1
+  `69377506…` / `55e9fbe0…` unchanged. Token is account-owned (the `/user/tokens/verify` probe answers
+  `1000 Invalid API Token` by design; `/accounts` returns account `9c082974f711f7abc681f9168cf9ffe3`).
+- **Write attempt and exact denial.** `POST /accounts/9c08…/pages/projects` with
+  `source:{type:"github",config:{owner:"pharmasoins",repo_name:"pharmasoins",production_branch:"main",
+  production_deployments_enabled:true,preview_deployment_setting:"none",pr_comments_enabled:false}}`,
+  `build_config:{build_command:"npm run build:pages",destination_dir:"dist"}`,
+  `deployment_configs.production.services.RELAY` → `pharmasoins-relay`/production,
+  `deployment_configs.preview.services.RELAY` → `pharmasoins-relay-preview`/preview,
+  `NODE_VERSION 22` on both, `compatibility_date 2026-11-19` →
+  **HTTP 401, error `8000011`, "There is an internal issue with your Cloudflare Pages Git installation. If
+  this issue persists after reinstalling your installation, contact support: https://cfl.re/3WgEyrH."**
+  Read-back after the refusal: `pharmasoins-git` still `404 8000007`, account project list still one
+  project. No retry and no alternate path were attempted.
+- **Diagnosis from current docs (2026-11-22).** The GitHub integration page separates **install** (an org
+  owner grants repositories) from **authorize** (each person who connects a repository from Cloudflare
+  authorises the app with their own GitHub user). The install exists; the Cloudflare-side connection does
+  not, so Cloudflare cannot mint an installation token for the account API call. An account API token is
+  not a GitHub user, so only the owner can finish that step in the dashboard. The API error text ("reinstall
+  your installation") is consistent with that missing connection, not with a repository-selection problem
+  (`repository_selection` is `all`).
+- **Deliberately not done.** No retry after the 401, no second project name, no manual-upload substitute,
+  no custom domain, no DNS/mail/Access edit, no secret, no paid upgrade, no clinical activation, no MCP
+  origin. Live site re-read unchanged: apex and `www` 200 with `no-store` and the strict CSP, `/mcp` 503
+  `mcp-unavailable`; the DNS record set (apex/www CNAME, three MX, SPF, DKIM, send/rsend) is unchanged.
+- **Not verified.** The Git build itself, its commit SHA, deployment id, URL and Pages Functions behaviour,
+  because no project was created. The existing live deployment is still the manually uploaded `e4e6a82b`,
+  not Git-synced.
+- **Next action.** Owner completes the one-time Cloudflare dashboard step — Workers & Pages → Create →
+  Pages → Connect to Git → authorise `cloudflare-workers-and-pages` for the `pharmasoins` org — after which
+  the same approved create can be retried. The custom-domain move (`pharmasoins.ca`/`www`) still needs its
+  own exact approval; the existing project serves production and must not be deleted first.
+
 
 ## Post-deploy verification, Git-integration preflight and handoff corrections — 2026-11-21 (no deployment)
 
