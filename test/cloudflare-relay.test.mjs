@@ -3,6 +3,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startRelay } from './helpers/cloudflare-relay.mjs';
+import { originAllowed } from '../cloudflare/worker/util.mjs';
 import { generateIdentity, sealRequest, openRequest, openResponse } from '../clinical/shared/envelope.mjs';
 
 const BASE = 'http://localhost';
@@ -383,6 +384,142 @@ test('malformed, oversized and replayed requests are bounded', async () => {
   });
   assert.equal(noOrigin.status, 403);
   assert.equal((await noOrigin.json()).code, 'origin-refused');
+});
+
+test('connector POSTs without an Origin header are accepted while foreign, "null" and empty origins are refused', async () => {
+  const seed = await seedApproved();
+  const post = (path, body, headers) => mf.dispatchFetch(`${BASE}${path}`, {
+    method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body),
+  });
+
+  // Enrollment is connector-side: the CLI sends no Origin at all.
+  const enrollment = await admin(`/pharmacies/${seed.pharmacyId}/enroll`, { expiresInMs: 120_000 });
+  assert.equal(enrollment.status, 201, JSON.stringify(enrollment.body));
+  const identity = await generateIdentity();
+  const enrolled = await post('/relay/v1/enroll', {
+    token: enrollment.body.enrollmentToken, keyId: identity.keyId, publicJwk: identity.publicJwk,
+  });
+  assert.equal(enrolled.status, 201);
+  const enrolledBody = await enrolled.json();
+  assert.equal(enrolledBody.ok, true);
+
+  const connectorAuthorization = `Bearer ${enrolledBody.connectorId}.${enrolledBody.secret}`;
+  const profile = await post('/relay/v1/connector/profile', { publish: false }, { authorization: connectorAuthorization });
+  assert.equal(profile.status, 200, JSON.stringify(await profile.json()));
+
+  const key = await post('/relay/v1/connector/key', {
+    keyId: seed.identity.keyId, publicJwk: seed.identity.publicJwk,
+  }, { authorization: seed.authorization });
+  assert.equal(key.status, 200);
+
+  const { requestId, sealed } = await enqueue(seed);
+  const opened = await openRequest({
+    pharmacyId: seed.pharmacyId, privateJwk: seed.identity.privateJwk,
+    header: sealed.header, envelope: sealed.envelope,
+  });
+  const reply = await opened.reply({ ok: true, noOrigin: true });
+  const answered = await post(`/relay/v1/connector/responses/${requestId}`, {
+    header: reply.header, envelope: reply.envelope,
+  }, { authorization: seed.authorization });
+  assert.equal(answered.status, 200, JSON.stringify(await answered.json()));
+
+  // An absent Origin is not the same as a literal "null" or a foreign origin.
+  for (const origin of ['https://evil.example', 'null']) {
+    const refused = await post('/relay/v1/connector/profile', { publish: false }, { authorization: connectorAuthorization, origin });
+    assert.equal(refused.status, 403, JSON.stringify(origin));
+    assert.equal((await refused.json()).code, 'origin-refused', JSON.stringify(origin));
+  }
+  // Miniflare's dispatchFetch drops an empty header value, so that exact case is asserted on the helper.
+  assert.equal(originAllowed({ headers: new Headers({ origin: '' }) }, BASE), false);
+  assert.equal(originAllowed({ headers: new Headers({ origin: 'null' }) }, BASE), false);
+  assert.equal(originAllowed({ headers: new Headers() }, BASE), true);
+});
+
+test('an enrollment TTL is validated so Date#toISOString cannot throw a 500', async () => {
+  const seed = await seedApproved();
+  for (const expiresInMs of ['not-a-number', -1, 0, 59_999, 1e15, 30 * 24 * 60 * 60_000 + 1]) {
+    const response = await admin(`/pharmacies/${seed.pharmacyId}/enroll`, { expiresInMs });
+    assert.equal(response.status, 400, String(expiresInMs));
+    assert.equal(response.body.code, 'enrollment-ttl-invalid', String(expiresInMs));
+  }
+  assert.equal((await admin(`/pharmacies/${seed.pharmacyId}/enroll`, { expiresInMs: 120_000 })).status, 201);
+  assert.equal((await admin(`/pharmacies/${seed.pharmacyId}/enroll`, { createdBy: 'test' })).status, 201);
+});
+
+test('an oversized admin body answers 413 on the admin write routes', async () => {
+  const padding = 'x'.repeat(70_000);
+  const added = await admin('/pharmacies', { id: 'pharmacie-trop-longue', padding });
+  assert.equal(added.status, 413);
+  assert.equal(added.body.code, 'body-too-large');
+  const connector = await admin('/connectors/00000000-0000-0000-0000-000000000000/approve-key', { padding: 'x'.repeat(40_000) });
+  assert.equal(connector.status, 413);
+  assert.equal(connector.body.code, 'body-too-large');
+});
+
+test('the socket and the Durable Object bound a response to BODY_LIMIT_BYTES', async () => {
+  const seed = await seedApproved();
+  const upgrade = await mf.dispatchFetch(`${BASE}/relay/v1/connector/socket`, {
+    headers: { upgrade: 'websocket', authorization: seed.authorization, origin: BASE },
+  });
+  assert.equal(upgrade.status, 101);
+  const socket = upgrade.webSocket;
+  socket.accept();
+  const closes = [];
+  socket.addEventListener('close', (event) => closes.push(event.code));
+  socket.send(JSON.stringify({
+    type: 'response', requestId: 'req_frame_too_large', header: {}, envelope: { iv: 'i'.repeat(16), ct: 'c'.repeat(140_000) },
+  }));
+  for (let attempt = 0; attempt < 40 && !closes.length; attempt += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.ok(closes.includes(1009), 'an oversized frame is refused, not parsed');
+
+  const namespace = await mf.getDurableObjectNamespace('PHARMACY');
+  const stub = namespace.get(namespace.idFromName(seed.pharmacyId));
+  const big = await stub.fetch('https://do/response', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      requestId: 'req_do_too_large', connectorId: seed.connector.id, credentialHash: 'x',
+      header: {
+        v: 1, pharmacyId: seed.pharmacyId, keyId: seed.identity.keyId, requestId: 'req_do_too_large',
+        operation: 'response', issuedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      },
+      envelope: { iv: 'i'.repeat(16), ct: 'c'.repeat(140_000) },
+    }),
+  });
+  assert.equal(big.status, 409);
+  assert.equal((await big.json()).code, 'response-too-large');
+});
+
+test('a socket whose credential hash no longer matches the connector receives no ciphertext', async () => {
+  const seed = await seedApproved();
+  const upgrade = await mf.dispatchFetch(`${BASE}/relay/v1/connector/socket`, {
+    headers: { upgrade: 'websocket', authorization: seed.authorization, origin: BASE },
+  });
+  assert.equal(upgrade.status, 101);
+  const socket = upgrade.webSocket;
+  socket.accept();
+  const messages = [];
+  socket.addEventListener('message', (event) => messages.push(String(event.data)));
+  const changed = await db.prepare('UPDATE relay_connectors SET secret_hash = ? WHERE id = ?').bind('f'.repeat(64), seed.connector.id).run();
+  assert.equal(Number(changed.meta?.changes ?? 0), 1, 'the connector credential hash was replaced');
+  assert.equal((await inbox(seed)).status, 401, 'the old credential is refused after the hash change');
+  // Route the delivery through the Durable Object directly so the Worker's request rate limit cannot
+  // mask the broadcast check. Miniflare does not surface the broadcast's `close(1008)`, so the assertion
+  // is the observable security property: the stale socket capability receives no sealed request.
+  const namespace = await mf.getDurableObjectNamespace('PHARMACY');
+  const stub = namespace.get(namespace.idFromName(seed.pharmacyId));
+  const enqueued = await stub.fetch('https://do/enqueue', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      requestId: 'req_stale_capability', pollHash: 'p'.repeat(64), keyId: seed.identity.keyId,
+      header: { v: 1 }, envelope: { iv: 'i'.repeat(16), ct: 'c'.repeat(16) },
+      expiresAt: new Date(Date.now() + 60_000).toISOString(), limit: 32,
+    }),
+  });
+  assert.equal(enqueued.status, 202);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  assert.deepEqual(messages, [], 'a stale socket capability cannot receive ciphertext');
 });
 
 test('admin API is bearer-only and rejects a missing or wrong operator token', async () => {

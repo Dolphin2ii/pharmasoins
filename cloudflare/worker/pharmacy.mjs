@@ -8,7 +8,7 @@
 // reconnect replays any non-expired pending/delivered rows, and a response is only cleared after the
 // browser has consumed it once.
 import { currentKeyBinding, connectorActive } from './authority.mjs';
-import { ID, json } from './util.mjs';
+import { ID, bodyLimit, json } from './util.mjs';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS requests (
@@ -80,7 +80,10 @@ export class PharmacyRelay {
       try { attachment = ws.deserializeAttachment(); } catch { attachment = null; }
       if (!attachment?.connectorId) { try { ws.close(1008, 'unauthenticated'); } catch { /* gone */ } continue; }
       const authority = await this.#authority(attachment.connectorId);
-      if (!authority) { try { ws.close(1008, 'revoked'); } catch { /* gone */ } continue; }
+      if (!authority || authority.connector.secret_hash !== attachment.credentialHash) {
+        try { ws.close(1008, 'revoked'); } catch { /* gone */ }
+        continue;
+      }
       const keyId = authority.binding?.keyId ?? null;
       if (!keyId) continue;
       const pending = rows(this.sql.exec(`
@@ -121,8 +124,9 @@ export class PharmacyRelay {
       || typeof body?.envelope?.iv !== 'string' || typeof body?.envelope?.ct !== 'string') {
       return { ok: false, code: 'response-invalid' };
     }
-    const bound = Number(this.env.BODY_LIMIT_BYTES || 131072);
-    if (new TextEncoder().encode(JSON.stringify({ header: body.header, envelope: body.envelope })).byteLength > Math.max(bound, 256 * 1024)) {
+    // The same bound the Worker applies to the HTTP response body, counted in UTF-8 bytes so a
+    // multi-byte envelope cannot slip past a character count.
+    if (new TextEncoder().encode(JSON.stringify({ header: body.header, envelope: body.envelope })).byteLength > bodyLimit(this.env)) {
       return { ok: false, code: 'response-too-large' };
     }
     // Re-read authority inside the write path: a revocation or replacement that committed while this
@@ -275,7 +279,8 @@ export class PharmacyRelay {
     try { attachment = ws.deserializeAttachment(); } catch { attachment = null; }
     if (!attachment?.connectorId) { try { ws.close(1008, 'unauthenticated'); } catch { /* gone */ } return; }
     const raw = typeof message === 'string' ? message : new TextDecoder().decode(message);
-    if (raw.length > 256 * 1024) { try { ws.close(1009, 'too-large'); } catch { /* gone */ } return; }
+    const bytes = typeof message === 'string' ? new TextEncoder().encode(message).byteLength : message.byteLength;
+    if (bytes > bodyLimit(this.env)) { try { ws.close(1009, 'too-large'); } catch { /* gone */ } return; }
     let frame;
     try { frame = JSON.parse(raw); } catch {
       try { ws.close(1003, 'unsupported'); } catch { /* gone */ }

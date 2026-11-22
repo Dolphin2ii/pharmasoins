@@ -1,6 +1,37 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-22 (Worker deployed: `pharmasoins-relay` version `70ffffae-0957-427c-ad85-32cb8568ab52`, preview `8f2054b9-b84f-40c1-b006-12860a44d2af`; live `HEAD` returned 200 with zero body bytes on all four public paths). Previous: R5 pharmacist review queue + MCP tunnel: `mcp.pharmasoins.ca` → tunnel `000a45ed-16de-49fa-999b-22dea281c6bb` (healthy), `MCP_ORIGIN` set on `pharmasoins-git` and the authenticated `/mcp` chain verified live on canonical `6b015de9` of `a305d4d` (code `2e7dd9a`), `--priority` queue, MCP session-header forwarding, Worker `HEAD` parity in code only). Previous: 2026-11-22 custom-domain cutover.
+Last updated: 2026-11-22 (independent security/privacy review `ses_dfc2e37ceffeCbBD2Eq04K9JNP` returned **NEEDS CHANGES** on `e7c3fc1`; all five findings are fixed locally and the Worker is **NOT redeployed** — `pharmasoins-relay` still runs `70ffffae-0957-427c-ad85-32cb8568ab52`, preview `8f2054b9-b84f-40c1-b006-12860a44d2af`). Previous: Worker deployed with live `HEAD` 200 and zero body bytes on all four public paths). Previous: R5 pharmacist review queue + MCP tunnel: `mcp.pharmasoins.ca` → tunnel `000a45ed-16de-49fa-999b-22dea281c6bb` (healthy), `MCP_ORIGIN` set on `pharmasoins-git` and the authenticated `/mcp` chain verified live on canonical `6b015de9` of `a305d4d` (code `2e7dd9a`), `--priority` queue, MCP session-header forwarding, Worker `HEAD` parity in code only). Previous: 2026-11-22 custom-domain cutover.
+
+## Security/privacy review fixes (`e7c3fc1` → this commit) — 2026-11-22
+
+Independent security and privacy review `ses_dfc2e37ceffeCbBD2Eq04K9JNP` returned **NEEDS CHANGES** on
+`e7c3fc1`: one HIGH and three LOW findings. All are fixed in this commit. **No deployment, secret, migration,
+service restart or `.env` change was made in this slice.**
+
+- **HIGH — connector POSTs were refused (`403 origin-refused`).** `Headers#get('origin')` returns `null`, never
+  `undefined`, when the header is absent, and `connector/enrollment.mjs` / `connector/relay-client.mjs` send
+  none. `originAllowed` now accepts `null`/`undefined` and the exact public origin, and still refuses a literal
+  `"null"`, an empty value and any foreign origin. Tests cover `POST /relay/v1/enroll`,
+  `/connector/profile`, `/connector/key` and `/connector/responses/:id` with no `Origin`, plus the refusals.
+- **LOW — Pages security headers.** `functions/mcp.js` and `functions/status.js` now send
+  `x-frame-options: DENY` and `referrer-policy: no-referrer` on proxied responses and on the `503`
+  `mcp-unavailable` answers, matching `_headers` and the Worker `SECURITY_HEADERS`.
+- **LOW — Worker admin routes.** Every `readJson` catch in `index.mjs` maps `body-too-large` to `413` (the four
+  admin routes were `400`), and `POST /relay/v1/admin/enroll` validates `expiresInMs` within `60_000 … 30 days`
+  (`400 enrollment-ttl-invalid` for non-finite, negative, too small or too large), so `Date#toISOString` cannot
+  throw a `500`.
+- **LOW — Durable Object bounds.** `#broadcast` compares `connector.secret_hash` with the socket's
+  `credentialHash` and closes `1008` on mismatch; `#response` and `webSocketMessage` use the shared
+  `bodyLimit(env)` (`BODY_LIMIT_BYTES`, UTF-8 bytes) instead of a 256 KiB character count. Miniflare does not
+  surface a broadcast-initiated `close(1008)`, so that test asserts the observable property — the stale socket
+  receives no sealed request — and fails without the hash check.
+- **Verification:** `npm run test:cloudflare` **26/26**, `npm test` **1110/1110**, `npm run check` exit 0,
+  `npm run build:pages` 38 entries, `git diff --check` clean.
+- **NOT deployed.** `pharmasoins-relay` still runs `70ffffae` (preview `8f2054b9`); deploying the fixes needs a
+  separate approved `wrangler deploy` after re-review. Pushing to `pharmasoins/main` does rebuild the
+  `pharmasoins-git` Pages site, which updates `functions/{mcp,status}.js` on Pages only — not the Worker.
+- **Also unchanged:** `graph_info` still reports `aipharmagent.com/mcp` until the host `.env`
+  `AIPHARM_MCP_PUBLIC_URL` is updated; that host change stays out of scope.
 
 ## Worker deploy of the `HEAD` parity (`2e7dd9a` code) — 2026-11-22
 

@@ -25,6 +25,13 @@ date elsewhere in private records.
       `/mcp` 401 unaffected.
 - [ ] Verify the WebSocket upgrade for `/relay/v1/connector/socket` through the Pages binding (untested; no
       connector is enrolled yet). Do not add a public route or put a credential in the URL without checking.
+- [ ] **Redeploy the relay Worker after the security-review fixes are re-reviewed.** The `originAllowed` fix
+      (non-browser connector POSTs — enrollment and the connector CLI — send no `Origin`; an absent header is
+      now accepted while a literal `"null"`, an empty value and a foreign origin stay refused), the admin
+      `body-too-large` → `413` mapping, the validated `expiresInMs` enrollment TTL, the WebSocket
+      credential-hash check and the `BODY_LIMIT_BYTES` response bound are **committed locally only**.
+      `pharmasoins-relay` therefore still runs `70ffffae` (preview `8f2054b9`) until an approved
+      `wrangler deploy`; no secret and no migration are involved.
 - [x] Worker cron `*/5` deployed with the Worker. 2026-11-21. Cleanup itself is unverified until rows exist.
 - [ ] Configure platform log retention and access; record the exact value. Do not log ciphertext,
       tokens, passwords or request bodies.
@@ -116,10 +123,11 @@ date elsewhere in private records.
       `shared-working-memory`) → `search_evidence`/`get_evidence` chain with `not-human-verified` labels;
       `stage_source` was refused with `-32602`. **Rollback:** delete the `mcp` CNAME, the tunnel and the
       service, and remove `MCP_ORIGIN`; nothing else was touched.
-- [ ] **Decide whether to `wrangler deploy` the relay Worker.** The `HEAD` parity for
-      `/relay/v1/{health,client-config,terms,directory}` and `/relay/v1/directory/:id` is implemented and
-      Miniflare-tested (`npm run test:cloudflare` 21/21) but **not live**, because deploying the Worker was not
-      approved in this slice. Nothing else in the Worker changed.
+- [ ] **Decide whether to `wrangler deploy` the relay Worker again.** The `HEAD` parity is live as `70ffffae`
+      (the 2026-11-22 deploy above). The current local tree adds the review fixes named in the deploy bullet:
+      `originAllowed`, the admin `413` mapping, the enrollment-TTL validation, the WebSocket credential-hash
+      check and the `BODY_LIMIT_BYTES` bounds. They are Miniflare-tested but **not live**; deploying them needs
+      an approved `wrangler deploy` after re-review.
 - [x] Only PharmaSoins records were touched; `reclamacie.com`, `dkgswarm.com` and every other domain were
       left alone.
 - [ ] Verify the WebSocket path end to end after a connector is enrolled. The Worker has no public route

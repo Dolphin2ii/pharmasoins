@@ -1,12 +1,16 @@
 # PharmaSoins central relay — Cloudflare target
 
-Status: **deployed to the PharmaSoins Cloudflare account on 2026-11-21 (synthetic-only).** Production and
-preview D1 databases, Durable Object namespaces, the Worker and its cron exist; the site project `pharmasoins`
-is live but still a manual upload, and a **parallel Git-linked project `pharmasoins-git`** now exists
-(`pharmasoins-git.pages.dev`, production branch `main`, build `npm run build:pages`) once the Cloudflare-side
-GitHub authorisation was completed on 2026-11-22. The custom-domain cutover to it has **not** happened, and
-`OPERATOR_TOKEN` is unset, so the admin API fails closed. The public site is the static Pages build; no
-clinical database, no pharmacy key and no DKG data is on Cloudflare.
+Status: **deployed to the PharmaSoins Cloudflare account (synthetic-only); last Worker deploy 2026-11-22,
+production version `70ffffae-0957-427c-ad85-32cb8568ab52`, preview `8f2054b9-b84f-40c1-b006-12860a44d2af`.**
+Production and preview D1 databases, Durable Object namespaces, the Worker and its cron exist. The
+**Git-linked project `pharmasoins-git`** (production branch `main`, build `npm run build:pages`) serves
+`pharmasoins.ca` and `www.pharmasoins.ca` since the 2026-11-22 cutover; the old `pharmasoins` project is kept
+**domainless** as the rollback. `MCP_ORIGIN=https://mcp.pharmasoins.ca` is set on `pharmasoins-git` and that
+tunnel is live. `OPERATOR_TOKEN` is unset, so the admin API fails closed. **Local source is ahead of
+production:** the `originAllowed` fix (connector CLI/enrollment POSTs send no `Origin`) and the Worker
+hardening described below are committed but **not deployed**; `pharmasoins-relay` still runs `70ffffae`
+until a `wrangler deploy` is approved after re-review. The public site is the static Pages build; no clinical
+database, no pharmacy key and no DKG data is on Cloudflare.
 
 ## What this is
 

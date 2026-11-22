@@ -155,12 +155,17 @@ test('the MCP and status proxies answer 503 without an origin and stream through
   ]) {
     assert.equal(response.status, 503);
     assert.deepEqual(await response.json(), { ok: false, code: 'mcp-unavailable' });
+    for (const [name, value] of [['cache-control', 'no-store'], ['x-content-type-options', 'nosniff'], ['x-frame-options', 'DENY'], ['referrer-policy', 'no-referrer']]) {
+      assert.equal(response.headers.get(name), value, name);
+    }
   }
   const realFetch = globalThis.fetch;
   try {
     globalThis.fetch = async (url) => new Response('{"ok":true,"clinical":false}', { status: 200, headers: { 'content-type': 'application/json' } });
     const live = await status.onRequest({ env: { MCP_ORIGIN: 'https://mcp.pharmasoins.ca' } });
     assert.equal(live.status, 200);
+    assert.equal(live.headers.get('x-frame-options'), 'DENY');
+    assert.equal(live.headers.get('referrer-policy'), 'no-referrer');
     assert.deepEqual(await live.json(), { ok: true, clinical: false });
     globalThis.fetch = async () => { throw new Error('offline'); };
     assert.equal((await mcp.onRequest({ request, env: { MCP_ORIGIN: 'https://mcp.pharmasoins.ca' } })).status, 503);
@@ -189,6 +194,8 @@ test('the MCP proxy forwards the session and protocol-version response headers',
     assert.equal(streamed.headers.get('content-type'), 'text/event-stream');
     assert.equal(streamed.headers.get('cache-control'), 'no-store');
     assert.equal(streamed.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(streamed.headers.get('x-frame-options'), 'DENY');
+    assert.equal(streamed.headers.get('referrer-policy'), 'no-referrer');
     assert.equal(await streamed.text(), 'event: message\n');
     // An upstream response without the MCP headers stays a plain proxied answer.
     globalThis.fetch = async () => new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });

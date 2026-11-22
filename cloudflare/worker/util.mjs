@@ -102,9 +102,17 @@ export async function limited(env, request, bucket, limit, windowMs = 60_000) {
   }
 }
 
+/** Browsers send the public Origin; the connector CLI and enrollment client send none, and Headers
+ * returns null when a header is absent. Only the literal string "null", an empty Origin and a foreign
+ * origin are refused. */
 export function originAllowed(request, publicOrigin) {
   const origin = request.headers.get('origin');
-  return origin === undefined || origin === publicOrigin;
+  return origin === null || origin === undefined || origin === publicOrigin;
+}
+
+export function bodyLimit(env) {
+  const value = Number(env.BODY_LIMIT_BYTES ?? 131_072);
+  return Number.isInteger(value) && value >= 4_096 && value <= 512 * 1024 ? value : 131_072;
 }
 
 export function bearerToken(request) {

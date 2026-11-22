@@ -21,7 +21,7 @@ import {
 import { readiness } from './readiness.mjs';
 import { currentTerms, validateAcceptance, termsVersion } from './terms.mjs';
 import {
-  ID, KEY_ID, PHARMACY, SECURITY_HEADERS, bearerToken, boundedInt, clientKey, isObject, isWrite,
+  ID, KEY_ID, PHARMACY, SECURITY_HEADERS, bearerToken, bodyLimit, boundedInt, clientKey, isObject, isWrite,
   json, limited, originAllowed, readJson, sha256,
 } from './util.mjs';
 
@@ -53,11 +53,6 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function requestTtl(env) {
   const value = Number(env.REQUEST_TTL_MS ?? 120_000);
   return Number.isInteger(value) && value >= 5_000 && value <= 15 * 60_000 ? value : 120_000;
-}
-
-function bodyLimit(env) {
-  const value = Number(env.BODY_LIMIT_BYTES ?? 131_072);
-  return Number.isInteger(value) && value >= 4_096 && value <= 512 * 1024 ? value : 131_072;
 }
 
 function checkPublicRequest({ header, envelope, pharmacy, limits, now }) {
@@ -460,7 +455,7 @@ async function adminRoute(request, env, path) {
   }
   if (path === '/relay/v1/admin/pharmacies' && request.method === 'POST') {
     let body;
-    try { body = await readJson(request, 16 * 1024); } catch (error) { return json(400, { ok: false, code: error.message }); }
+    try { body = await readJson(request, 16 * 1024); } catch (error) { return json(error.message === 'body-too-large' ? 413 : 400, { ok: false, code: error.message }); }
     if (!body || !PHARMACY.test(String(body.id ?? '')) || !normalizePhone(String(body.phone ?? ''))) {
       return json(400, { ok: false, code: 'pharmacy-invalid' });
     }
@@ -479,7 +474,7 @@ async function adminRoute(request, env, path) {
   if (pharmacyAction && request.method === 'POST') {
     const [, pharmacyId, action] = pharmacyAction;
     let body = {};
-    try { body = await readJson(request, 16 * 1024); } catch (error) { return json(400, { ok: false, code: error.message }); }
+    try { body = await readJson(request, 16 * 1024); } catch (error) { return json(error.message === 'body-too-large' ? 413 : 400, { ok: false, code: error.message }); }
     if (action === 'verify') {
       const policy = String(env.ACTIVATION_POLICY || 'synthetic-only');
       if (policy !== 'synthetic-only') {
@@ -520,7 +515,12 @@ async function adminRoute(request, env, path) {
       const pharmacy = await getPharmacy(env.DB, pharmacyId);
       if (!pharmacy) return json(404, { ok: false, code: 'pharmacy-unavailable' });
       const token = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
-      const expiresAt = new Date(Date.now() + (Number(body.expiresInMs) || 3_600_000)).toISOString();
+      const ttlMs = body.expiresInMs === undefined ? 3_600_000 : Number(body.expiresInMs);
+      // A non-finite, negative or over-long TTL would make Date#toISOString throw a 500.
+      if (!Number.isFinite(ttlMs) || ttlMs < 60_000 || ttlMs > 30 * 24 * 60 * 60_000) {
+        return json(400, { ok: false, code: 'enrollment-ttl-invalid' });
+      }
+      const expiresAt = new Date(Date.now() + ttlMs).toISOString();
       await createEnrollment(env.DB, {
         id: crypto.randomUUID(), pharmacyId, tokenHash: await sha256(token), expiresAt,
         createdBy: String(body.createdBy ?? 'operator'),
@@ -548,7 +548,7 @@ async function adminRoute(request, env, path) {
   if (registrationAction && request.method === 'POST') {
     const [, reference, action] = registrationAction;
     let body;
-    try { body = await readJson(request, 64 * 1024); } catch (error) { return json(400, { ok: false, code: error.message }); }
+    try { body = await readJson(request, 64 * 1024); } catch (error) { return json(error.message === 'body-too-large' ? 413 : 400, { ok: false, code: error.message }); }
     if (action === 'review') {
       const registration = await getRegistration(env.DB, reference);
       if (!registration) return json(404, { ok: false, code: 'registration-not-found' });
@@ -585,7 +585,7 @@ async function adminRoute(request, env, path) {
   if (connectorAction && request.method === 'POST') {
     const [, connectorId, action] = connectorAction;
     let body;
-    try { body = await readJson(request, 32 * 1024); } catch (error) { return json(400, { ok: false, code: error.message }); }
+    try { body = await readJson(request, 32 * 1024); } catch (error) { return json(error.message === 'body-too-large' ? 413 : 400, { ok: false, code: error.message }); }
     if (action === 'revoke') {
       const revoked = await revokeConnector(env.DB, { connectorId });
       if (revoked) await addEvent(env.DB, { kind: 'connector-revoked', meta: { connectorId } });

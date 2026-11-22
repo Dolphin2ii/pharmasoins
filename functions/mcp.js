@@ -2,10 +2,20 @@
 // MCP_ORIGIN. Without it (or while that host is offline) the endpoint answers 503 instead of
 // looking like a working source service.
 const FORWARDED = ['authorization', 'content-type', 'accept', 'mcp-session-id', 'mcp-protocol-version'];
+// Matches Pages `_headers` and the relay Worker's SECURITY_HEADERS.
+const SECURITY_HEADERS = {
+  'cache-control': 'no-store',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'no-referrer',
+};
 
 const unavailable = () => new Response(JSON.stringify({ ok: false, code: 'mcp-unavailable' }), {
   status: 503,
-  headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  headers: {
+    'content-type': 'application/json; charset=utf-8',
+    ...SECURITY_HEADERS,
+  },
 });
 
 export const onRequest = async ({ request, env }) => {
@@ -32,8 +42,7 @@ export const onRequest = async ({ request, env }) => {
   // session without them.
   const responseHeaders = {
     'content-type': upstream.headers.get('content-type') || 'application/json; charset=utf-8',
-    'cache-control': 'no-store',
-    'x-content-type-options': 'nosniff',
+    ...SECURITY_HEADERS,
   };
   for (const name of ['mcp-session-id', 'mcp-protocol-version']) {
     const value = upstream.headers.get(name);
