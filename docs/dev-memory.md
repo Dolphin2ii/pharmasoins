@@ -1,59 +1,63 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-22 (offline A1 lawful evidence rights-review planner added; no runtime or graph change). Previous: relay Worker redeployed from `1b0875b` after re-review **ACCEPT** — production `406d4a22-bd9a-4131-b625-87c9a71aeea8`, preview `4935748d-2da9-41d9-a88f-3a5432cffa15` — and `AIPHARM_MCP_PUBLIC_URL=https://pharmasoins.ca` set on the host, so `graph_info` no longer advertises the legacy `aipharmagent.com/mcp`). Previous: security/privacy review `ses_dfc2e37ceffeCbBD2Eq04K9JNP` returned **NEEDS CHANGES** on `e7c3fc1`; fixes landed in `1b0875b`). Previous: Worker deployed with live `HEAD` 200 and zero body bytes on all four public paths). Previous: R5 pharmacist review queue + MCP tunnel: `mcp.pharmasoins.ca` → tunnel `000a45ed-16de-49fa-999b-22dea281c6bb` (healthy), `MCP_ORIGIN` set on `pharmasoins-git` and the authenticated `/mcp` chain verified live on canonical `6b015de9` of `a305d4d` (code `2e7dd9a`), `--priority` queue, MCP session-header forwarding, Worker `HEAD` parity in code only). Previous: 2026-11-22 custom-domain cutover.
+Last updated: 2026-11-22 (offline A1 planner repaired after a second NEEDS CHANGES review; no runtime or graph change). Previous: relay Worker redeployed from `1b0875b` after re-review **ACCEPT** — production `406d4a22-bd9a-4131-b625-87c9a71aeea8`, preview `4935748d-2da9-41d9-a88f-3a5432cffa15` — and `AIPHARM_MCP_PUBLIC_URL=https://pharmasoins.ca` set on the host, so `graph_info` no longer advertises the legacy `aipharmagent.com/mcp`). Previous: security/privacy review `ses_dfc2e37ceffeCbBD2Eq04K9JNP` returned **NEEDS CHANGES** on `e7c3fc1`; fixes landed in `1b0875b`). Previous: Worker deployed with live `HEAD` 200 and zero body bytes on all four public paths). Previous: R5 pharmacist review queue + MCP tunnel: `mcp.pharmasoins.ca` → tunnel `000a45ed-16de-49fa-999b-22dea281c6bb` (healthy), `MCP_ORIGIN` set on `pharmasoins-git` and the authenticated `/mcp` chain verified live on canonical `6b015de9` of `a305d4d` (code `2e7dd9a`), `--priority` queue, MCP session-header forwarding, Worker `HEAD` parity in code only). Previous: 2026-11-22 custom-domain cutover.
 
-## A1 lawful evidence rights-review planner — review repairs await re-verification
+## A1 lawful evidence rights-review planner — second review repaired, awaiting re-verification
 
-**Status: NEEDS CHANGES on first pass `b852ae0`, repaired in `ae77030`, awaiting new independent
-verification. Not accepted.** The verifier was `ses_dfbc01506ffeVxg9XQOVHc6lrn`. A1 remains offline
-only; A2/B are not started. No clinical graph read/write, ingestion, resolver, publisher, daemon,
-model, network, timer, unit, deployment, migration, config, site or secret change.
+**Status: NEEDS CHANGES on first pass `b852ae0`; second NEEDS CHANGES on
+`ace31ac463c02f2da3cd347ab00a87c42cd81096` (`ses_dfb897bc9ffeYfYa1XX86nnwua`); repaired in
+`b94cb0e3bf3ca18111f84838949d8bab308dcb5e`; awaiting a new independent review. Not accepted.**
+A1 remains offline only; A2/B are not started. No clinical graph read/write, ingestion, resolver,
+publisher, daemon, model, network, timer, unit, deployment, migration, config, site or secret change.
 
-- **Repairs (all seven findings).** (1) Public IDs are now revalidated independently of the syntactic
-  slug and screened for PHI/identifier-like digit runs; unsafe identities emit no name or hash, only a
-  stable `unsafe-identity` aggregate/reason, and the exported selector validates slug/host/revision and
-  never echoes caller data. (2) `publication-accounting.json` now has bounded no-follow
-  absent/valid/invalid facts with the house source-hash/original-hash/URL/chars contract; empty,
-  malformed, directory and dangling-symlink accounting always block and are never selected, while a
-  valid bound record does not block. (3) Rights state and accounting distinguish absent from invalid;
-  invalid rights always block; parsed proposals/payloads are shape-guarded so `null`/arrays cannot abort
-  a report; revision identity includes only safely validated rights content. (4) Every source segment
-  must carry one identical raw canonical HTTPS URL; userinfo, ports (including 443), query, fragment,
-  backslash, percent-encoded, uppercase/subdomain and `@` spoofs are refused before normalization, and
-  mixed identities are not rights-evaluable. (5) Supplied attempt state is validated before revision
-  handling; null/array/string/malformed values become fixed `unknown-attention`, invalid outer keys are
-  rejected without echo, terminal privacy/quarantine holds survive revision and `reviewed` status, and
-  a recorded rights shape no longer overrides a valid future backoff. (6) Root and per-folder traversal
-  are themselves bounded (`opendir`, 10,000 root visits, 500 artifacts/folder, 32 proposals and 32
-  publication receipts), with explicit incomplete/lower-bound flags, a documented
-  `bounded-filesystem-encounter` ordering (no global lexicographic promise), and fail-closed overflow.
-  (7) The selector returns selected tasks plus a bounded in-memory `nextState` of selections that can be
-  fed back across limit-1/4 calls; it records no attempt, requests no network action and writes no
-  cursor.
-- **Verification actually run (explicit safe allowlist only).** `node --test
-  test/lawful-evidence-plan.test.mjs test/curation-backlog.test.mjs` → **21/21 pass** (17 new + 4 legacy
-  byte-compatible); `node --test test/curator-loop.test.mjs test/foundation-loop.test.mjs` →
-  **21/21 pass** with loop command arrays unchanged; `node --check scripts/curation-backlog.mjs` clean;
-  `npm run check` **exit 0** (38-entry `build:pages`); `git diff --check` clean. Synthetic `/tmp/opencode`
-  trees only; the new test records opened/lstat paths and proves only the supplied inbox, its ancestors
-  and the versioned prompt were touched, patches `fetch` to zero calls, and snapshots protected trees
-  before/after.
-- **Full-suite isolation correction.** `npm test` was **not** run for these repairs. The earlier
-  `1120/1120` full-suite pass is not synthetic-only proof: that glob includes host-dependent files such
-  as `test/hermes-profile-load.test.mjs`, `test/hermes-convert.test.mjs` and
-  `test/hermes-budget.test.mjs`, which reference the installed `/root/.hermes` profile or probe
-  `/run/lock/aipharmagent-vault.lock`. Of 121 `test/*.test.mjs` files, only the four named above were
-  executed; the other 117 were deliberately omitted rather than filtered after invocation.
-- **Delivery.** Repair code/tests are commit **`ae7703051c3be0cd45b5c0ea3cfdcc63d3758a70`** on top of
-  the reviewed `b852ae0`; this docs record follows. Normal pushes to both private remotes are reported
-  with the run result. No deployment is claimed; a `pharmasoins/main` push may trigger a Git-linked
-  Pages build that was not checked here (no provider credentials used).
-- **Boundaries unchanged.** `reviewOnly:true`, `acquisitionAuthorized:false`,
-  `publicationEligible:false` on every report; no acquisition/publication permission, no real-inbox
-  run, no backlog-size or coverage growth claim; INESSS/OPQ entitlement stays unresolved;
-  `clinicalReady:false`, `realPatientData:false`, `clinicalEnabled:false` and the exact automatic label
-  are unchanged.
-- **Next.** New independent verification of A1 only. A2/B stay unstarted until the chief routes them.
+- **Fourth-round repairs (four blockers).** (1) Public identity now follows the generated house forms
+  only — `official-<24 hex>` or `official|pl67-<label 1..14>-<64 hex>` plus an optional
+  `-partNofM` — so a synthetic `official-patient-...` name cannot be emitted, while valid 64-hex,
+  digit-run and part IDs are preserved. Selector items, reservations and quarantine/attempt keys use
+  the same validation; unmatched reservations are dropped rather than echoed. (2) Accounting must now
+  bind `sourceHash`, the graph original hash (`Original PDF SHA256` or embedded `sourceHash`), an
+  actual source URL and the house optional media/extraction fields; any declared
+  `historicalPayloadHashes` must resolve to a currently verified receipt payload. A matching
+  sourceHash with an unrelated original hash, `not-a-url`, bad chars/format or arbitrary historical
+  hash stays blocked. (3) Planner filesystem access is Linux `/proc/self/fd` directory-fd pinned:
+  each root/ancestor component and each folder is opened `O_DIRECTORY|O_NOFOLLOW`, all leaf
+  reads/enumeration/receipt/proposal/accounting/rights helpers run through the pinned fd, and every
+  handle closes on success or failure. The shortcut is explicit: non-Linux or inaccessible `/proc`
+  fails closed; upgrade to an openat-style helper if cross-platform support is required. (4) Selector
+  state is compact (slug→revision plus a host rotation cursor), bounded at 1,000 entries and below the
+  256 KiB report bound; successive calls round-robin hosts across calls (oldest within each host),
+  replay 260/1,000 tasks at limit 1/4 through exhaustion plus one empty call, keep changed revisions
+  selectable, never clear terminal holds, and still write no cursor or attempt state.
+- **Verification actually run (explicit safe allowlist).** `env -i PATH=/usr/bin:/bin
+  HOME=/tmp/opencode/a1-home node --test test/lawful-evidence-plan.test.mjs
+  test/curation-backlog.test.mjs` → **25/25 pass** (21 new adversarial + 4 legacy byte-compatible);
+  the same isolated environment on `test/curator-loop.test.mjs test/foundation-loop.test.mjs` →
+  **21/21 pass** with loop command arrays unchanged; `node --check scripts/curation-backlog.mjs`
+  clean; `npm run check` **exit 0** (38-entry `build:pages`); `git diff --check` clean. The new tests
+  patch `fetch` to zero calls, assert opened/`lstat`/`opendir` paths never leave the supplied inbox or
+  the versioned prompt (except pinned `/proc/self/fd` and ancestor path components), and use
+  deterministic folder/ancestor substitution races that assert the pinned fd reads the original
+  folder rather than the outside target.
+- **Full-suite isolation correction.** `npm test` was **not** run. The earlier `1120/1120` full-suite
+  pass is not synthetic-only proof: the `test/*.test.mjs` glob includes installed-Hermes/profile and
+  `/run/lock/aipharmagent-vault.lock` tests (`test/hermes-profile-load.test.mjs`,
+  `test/hermes-convert.test.mjs`, `test/hermes-budget.test.mjs`). Only 4 of 121 test files ran; the
+  other 117 were deliberately omitted at selection time. No actual inbox, model, graph, credentials,
+  profiles or real run locks were touched.
+- **Delivery.** Repair code/tests are commit
+  **`b94cb0e3bf3ca18111f84838949d8bab308dcb5e`** on top of the reviewed `ace31ac`; this docs record
+  follows. Normal pushes to both private remotes are reported with the run result. No deployment is
+  claimed; a `pharmasoins/main` push may trigger an unchecked Pages build (no provider credentials
+  used).
+- **Boundaries unchanged.** Every report remains `reviewOnly:true`, `acquisitionAuthorized:false`,
+  `publicationEligible:false`; no acquisition/publication permission, no real-inbox run, no
+  backlog-size or coverage-growth claim. INESSS/OPQ entitlement remains unresolved;
+  `clinicalReady:false`, `realPatientData:false`, `clinicalEnabled:false`, the exact automatic label
+  and the distinct human payload status are unchanged.
+- **Remaining platform risk.** Directory identity pinning is Linux-only by design; other platforms
+  fail closed rather than fall back to a racy path. Public identity is tied to the current generated
+  forms; a future naming change needs an explicit contract update, not implicit acceptance.
+- **Next.** New independent verification of A1 only; A2/B stay unstarted until the chief routes them.
 
 ## Relay Worker deploy of `1b0875b` and the public MCP URL — 2026-11-22
 
