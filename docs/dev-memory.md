@@ -1,6 +1,51 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-22 (independent security/privacy review `ses_dfc2e37ceffeCbBD2Eq04K9JNP` returned **NEEDS CHANGES** on `e7c3fc1`; all five findings are fixed locally and the Worker is **NOT redeployed** — `pharmasoins-relay` still runs `70ffffae-0957-427c-ad85-32cb8568ab52`, preview `8f2054b9-b84f-40c1-b006-12860a44d2af`). Previous: Worker deployed with live `HEAD` 200 and zero body bytes on all four public paths). Previous: R5 pharmacist review queue + MCP tunnel: `mcp.pharmasoins.ca` → tunnel `000a45ed-16de-49fa-999b-22dea281c6bb` (healthy), `MCP_ORIGIN` set on `pharmasoins-git` and the authenticated `/mcp` chain verified live on canonical `6b015de9` of `a305d4d` (code `2e7dd9a`), `--priority` queue, MCP session-header forwarding, Worker `HEAD` parity in code only). Previous: 2026-11-22 custom-domain cutover.
+Last updated: 2026-11-22 (relay Worker redeployed from `1b0875b` after re-review **ACCEPT** — production `406d4a22-bd9a-4131-b625-87c9a71aeea8`, preview `4935748d-2da9-41d9-a88f-3a5432cffa15` — and `AIPHARM_MCP_PUBLIC_URL=https://pharmasoins.ca` set on the host, so `graph_info` no longer advertises the legacy `aipharmagent.com/mcp`). Previous: security/privacy review `ses_dfc2e37ceffeCbBD2Eq04K9JNP` returned **NEEDS CHANGES** on `e7c3fc1`; fixes landed in `1b0875b`). Previous: Worker deployed with live `HEAD` 200 and zero body bytes on all four public paths). Previous: R5 pharmacist review queue + MCP tunnel: `mcp.pharmasoins.ca` → tunnel `000a45ed-16de-49fa-999b-22dea281c6bb` (healthy), `MCP_ORIGIN` set on `pharmasoins-git` and the authenticated `/mcp` chain verified live on canonical `6b015de9` of `a305d4d` (code `2e7dd9a`), `--priority` queue, MCP session-header forwarding, Worker `HEAD` parity in code only). Previous: 2026-11-22 custom-domain cutover.
+
+## Relay Worker deploy of `1b0875b` and the public MCP URL — 2026-11-22
+
+Owner-approved `wrangler deploy` of the two pharmacy Workers plus the host `.env` MCP URL change. No secret was
+set, no D1 migration, no Pages/DNS/mail/tunnel edit and no plan change.
+
+- **Authorization.** Code `1b0875b` (the five security/privacy review fixes) carries the re-review verdict
+  **ACCEPT** supplied for this deploy run; the earlier review on `e7c3fc1` was NEEDS CHANGES.
+- **Packaging.** Wrangler `4.166.0`; `CLOUDFLARE_API_TOKEN` read in memory from the 0600 file (never printed)
+  with account `9c082974f711f7abc681f9168cf9ffe3`. `--dry-run` for production and `--env preview` (with
+  `--env=""` for the top-level Worker) both packaged cleanly at **104.39 KiB / 22.76 KiB gzip** with the expected
+  bindings (`DB` → per-environment D1, `PHARMACY` → `PharmacyRelay`, `ACTIVATION_POLICY` `synthetic-only`).
+- **Deployed versions.** `pharmasoins-relay` → **`406d4a22-bd9a-4131-b625-87c9a71aeea8`** (cron `*/5`,
+  `workers_dev = false`, D1 `69377506-…`). `pharmasoins-relay-preview` →
+  **`4935748d-2da9-41d9-a88f-3a5432cffa15`** (`https://pharmasoins-relay-preview.pharmasoins.workers.dev`,
+  D1 `55e9fbe0-…`). Both replace `70ffffae…` / `8f2054b9…`.
+- **Live `originAllowed` proof (real requests, in memory).** With **no `Origin` header**:
+  `POST /relay/v1/enroll` with an empty JSON body → **400** `{"code":"enrollment-invalid"}`;
+  `POST /relay/v1/connector/profile` with no bearer → **401** `{"code":"connector-unauthenticated"}`.
+  Neither is `403 origin-refused`, so an absent `Origin` is accepted live. With
+  `Origin: https://evil.example`, `POST /relay/v1/registration-requests` → **403** `origin-refused` (refusal
+  unchanged).
+- **Live health/flags.** `HEAD /relay/v1/health` → **200**, **0 body bytes**, same `content-type`;
+  `GET /relay/v1/health` → **200** (2092 bytes) with `authorization: "nonclinical-only"`,
+  `clinicalEnabled:false`, `clinicalData:false`, `holdsPrivateKeys:false`, `realPatientData:false`, and
+  `readiness` `{environment:"demonstration", clinicalReady:false, realPatientData:false, realPatientReady:false,
+  syntheticAllowed:true}` with **12/12 gates `unresolved`**. `GET /relay/v1/admin/pharmacies` → **503**
+  `operator-not-configured`. Preview `GET /relay/v1/health` → **200**, `clinicalEnabled:false`,
+  `realPatientData:false`.
+- **Part C — `AIPHARM_MCP_PUBLIC_URL`.** Set to `https://pharmasoins.ca` in the host `.env` through an in-memory
+  script that replaced only that key and verified every other line byte-identical (mode stays `0600`). Only
+  `aipharmagent-mcp.service` was restarted; `systemctl is-active aipharmagent-mcp pharmasoins-mcp-tunnel` → both
+  **active**. Through `https://pharmasoins.ca/mcp` with the reader token (never printed): `initialize` **200**
+  (`text/event-stream`, protocol `2025-06-18`, server `aipharmagent 0.1.0`), `tools/list` exactly the four reader
+  tools (**`stage_source` still absent**), and `graph_info` now returns
+  `mcp: "https://pharmasoins.ca/mcp"` with `contextGraphId: "aipharmagent"`, `view: "shared-working-memory"`,
+  `access: "reader"` — the legacy `https://aipharmagent.com/mcp` string is gone.
+- **Checks.** `npm run test:cloudflare` **26/26** before and after the deploy; full suite and `npm run check`
+  results are recorded with the docs commit.
+- **Still open / not claimed.** `OPERATOR_TOKEN` stays unset (`/relay/v1/admin/*` 503), so enrollment/approval, the
+  synthetic encrypted round trip and the WebSocket upgrade through the Pages binding are **not** live-verified; no
+  pharmacist reviewed anything (`coverage.json` `31/31 unknown`); `clinicalReady:false`, `realPatientData:false`,
+  `clinicalEnabled:false` unchanged. Cloudflare token rotation stays deferred by the owner until final production
+  form.
+
 
 ## Security/privacy review fixes (`e7c3fc1` → this commit) — 2026-11-22
 

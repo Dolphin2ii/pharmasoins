@@ -23,15 +23,24 @@ date elsewhere in private records.
       (`GET` 2114/2003/4487/53 bytes), all 12 gates unresolved, admin **503** `operator-not-configured`,
       preview `/relay/v1/health` 200 with `DEMO_NOTICE` on `/relay/v1/client-config`, and `/` 200 / `/status` 200 /
       `/mcp` 401 unaffected.
+      **Redeployed again 2026-11-22** after the security-review fixes (`1b0875b`, re-review verdict **ACCEPT**
+      supplied for this run) with owner-approved `wrangler deploy` in `cloudflare/`, no secret and no migration:
+      production version **`406d4a22-bd9a-4131-b625-87c9a71aeea8`**, preview
+      **`4935748d-2da9-41d9-a88f-3a5432cffa15`**. Live proof of the `originAllowed` fix: with no `Origin` header
+      `POST /relay/v1/enroll` → **400** `enrollment-invalid` and `POST /relay/v1/connector/profile` → **401**
+      `connector-unauthenticated` (neither is `403 origin-refused`), while `POST /relay/v1/registration-requests`
+      with `Origin: https://evil.example` still answers **403** `origin-refused`. `GET`/`HEAD` `/relay/v1/health`
+      **200**/0 bytes, `readiness.clinicalReady:false`, `realPatientData:false`, 12/12 gates unresolved, admin
+      **503** `operator-not-configured`.
 - [ ] Verify the WebSocket upgrade for `/relay/v1/connector/socket` through the Pages binding (untested; no
       connector is enrolled yet). Do not add a public route or put a credential in the URL without checking.
-- [ ] **Redeploy the relay Worker after the security-review fixes are re-reviewed.** The `originAllowed` fix
+- [x] **Redeploy the relay Worker after the security-review fixes — done 2026-11-22.** The `originAllowed` fix
       (non-browser connector POSTs — enrollment and the connector CLI — send no `Origin`; an absent header is
-      now accepted while a literal `"null"`, an empty value and a foreign origin stay refused), the admin
+      accepted while a literal `"null"`, an empty value and a foreign origin stay refused), the admin
       `body-too-large` → `413` mapping, the validated `expiresInMs` enrollment TTL, the WebSocket
-      credential-hash check and the `BODY_LIMIT_BYTES` response bound are **committed locally only**.
-      `pharmasoins-relay` therefore still runs `70ffffae` (preview `8f2054b9`) until an approved
-      `wrangler deploy`; no secret and no migration are involved.
+      credential-hash check and the `BODY_LIMIT_BYTES` response bound are **live** in production
+      `406d4a22-bd9a-4131-b625-87c9a71aeea8` (preview `4935748d-2da9-41d9-a88f-3a5432cffa15`) from code
+      `1b0875b` (re-review **ACCEPT**). No secret and no migration were involved.
 - [x] Worker cron `*/5` deployed with the Worker. 2026-11-21. Cleanup itself is unverified until rows exist.
 - [ ] Configure platform log retention and access; record the exact value. Do not log ciphertext,
       tokens, passwords or request bodies.
@@ -123,11 +132,19 @@ date elsewhere in private records.
       `shared-working-memory`) → `search_evidence`/`get_evidence` chain with `not-human-verified` labels;
       `stage_source` was refused with `-32602`. **Rollback:** delete the `mcp` CNAME, the tunnel and the
       service, and remove `MCP_ORIGIN`; nothing else was touched.
-- [ ] **Decide whether to `wrangler deploy` the relay Worker again.** The `HEAD` parity is live as `70ffffae`
-      (the 2026-11-22 deploy above). The current local tree adds the review fixes named in the deploy bullet:
-      `originAllowed`, the admin `413` mapping, the enrollment-TTL validation, the WebSocket credential-hash
-      check and the `BODY_LIMIT_BYTES` bounds. They are Miniflare-tested but **not live**; deploying them needs
-      an approved `wrangler deploy` after re-review.
+- [x] **Relay Worker deploy decision — taken 2026-11-22.** The `HEAD` parity and the review fixes
+      (`originAllowed`, the admin `413` mapping, the enrollment-TTL validation, the WebSocket credential-hash
+      check and the `BODY_LIMIT_BYTES` bounds) are now live as `pharmasoins-relay`
+      `406d4a22-bd9a-4131-b625-87c9a71aeea8` (preview `4935748d-2da9-41d9-a88f-3a5432cffa15`), deployed from
+      `1b0875b` after re-review **ACCEPT**. Verified live: absent-`Origin` connector POSTs are no longer
+      `403 origin-refused`, a foreign `Origin` still is, and admin stays `503 operator-not-configured`.
+- [x] **`AIPHARM_MCP_PUBLIC_URL=https://pharmasoins.ca` set 2026-11-22** in the private host `.env` — exactly
+      that one key replaced, every other line byte-identical, mode `0600` — and only `aipharmagent-mcp.service`
+      was restarted (`pharmasoins-mcp-tunnel.service` untouched and still active). Verified through
+      `https://pharmasoins.ca/mcp` with the reader token: `graph_info` now advertises
+      `mcp: "https://pharmasoins.ca/mcp"` with `contextGraphId: aipharmagent` and `view:
+      shared-working-memory`; `initialize`/`tools/list` still list only the four reader tools (`stage_source`
+      absent).
 - [x] Only PharmaSoins records were touched; `reclamacie.com`, `dkgswarm.com` and every other domain were
       left alone.
 - [ ] Verify the WebSocket path end to end after a connector is enrolled. The Worker has no public route
