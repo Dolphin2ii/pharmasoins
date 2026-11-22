@@ -1,6 +1,43 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-22 (relay Worker redeployed from `1b0875b` after re-review **ACCEPT** — production `406d4a22-bd9a-4131-b625-87c9a71aeea8`, preview `4935748d-2da9-41d9-a88f-3a5432cffa15` — and `AIPHARM_MCP_PUBLIC_URL=https://pharmasoins.ca` set on the host, so `graph_info` no longer advertises the legacy `aipharmagent.com/mcp`). Previous: security/privacy review `ses_dfc2e37ceffeCbBD2Eq04K9JNP` returned **NEEDS CHANGES** on `e7c3fc1`; fixes landed in `1b0875b`). Previous: Worker deployed with live `HEAD` 200 and zero body bytes on all four public paths). Previous: R5 pharmacist review queue + MCP tunnel: `mcp.pharmasoins.ca` → tunnel `000a45ed-16de-49fa-999b-22dea281c6bb` (healthy), `MCP_ORIGIN` set on `pharmasoins-git` and the authenticated `/mcp` chain verified live on canonical `6b015de9` of `a305d4d` (code `2e7dd9a`), `--priority` queue, MCP session-header forwarding, Worker `HEAD` parity in code only). Previous: 2026-11-22 custom-domain cutover.
+Last updated: 2026-11-22 (offline A1 lawful evidence rights-review planner added; no runtime or graph change). Previous: relay Worker redeployed from `1b0875b` after re-review **ACCEPT** — production `406d4a22-bd9a-4131-b625-87c9a71aeea8`, preview `4935748d-2da9-41d9-a88f-3a5432cffa15` — and `AIPHARM_MCP_PUBLIC_URL=https://pharmasoins.ca` set on the host, so `graph_info` no longer advertises the legacy `aipharmagent.com/mcp`). Previous: security/privacy review `ses_dfc2e37ceffeCbBD2Eq04K9JNP` returned **NEEDS CHANGES** on `e7c3fc1`; fixes landed in `1b0875b`). Previous: Worker deployed with live `HEAD` 200 and zero body bytes on all four public paths). Previous: R5 pharmacist review queue + MCP tunnel: `mcp.pharmasoins.ca` → tunnel `000a45ed-16de-49fa-999b-22dea281c6bb` (healthy), `MCP_ORIGIN` set on `pharmasoins-git` and the authenticated `/mcp` chain verified live on canonical `6b015de9` of `a305d4d` (code `2e7dd9a`), `--priority` queue, MCP session-header forwarding, Worker `HEAD` parity in code only). Previous: 2026-11-22 custom-domain cutover.
+
+## A1 offline lawful evidence rights-review planner — 2026-11-22
+
+Offline code and synthetic tests only. No clinical graph read/write, no ingestion, resolver, publisher, daemon, model,
+network, timer, unit, deployment, migration, config, site or secret change. One builder, no parallel children.
+
+- **Scope.** Phase A1 of the local ignored plan `.opencode/plans/pharmasoins-lawful-evidence-growth.md`; A2/B are not
+  started. `curationBacklog()` and `--priority` keep their outputs, interfaces and callers; active curator/foundation
+  loop command arrays are unchanged.
+- **Change.** `scripts/curation-backlog.mjs` adds `lawfulEvidencePlan({ inbox, attempts, quarantine, now, scanLimit,
+  selectLimit })`, the pure `selectLawfulReviewTasks()` and `--lawful-plan`. It reuses the existing no-follow bounded
+  reads, `verifySourceReceipt`, `evidenceFor`/`validateResult` and the rights-shape check; shared helpers were factored
+  without changing the protected outputs. It never reads originals, OCR, error journals or credentials.
+- **Output.** Sanitized slugs, exact allowlisted `www.inesss.qc.ca`/`www.opq.org` hosts, validated
+  receipt/proposal/rights-shape flags, stable enum reasons and aggregates. Eleven mutually exclusive dispositions sum
+  to the scanned population (`blocked-integrity`, `blocked-privacy`, `blocked-quarantine`, `blocked-accounting`,
+  `blocked-acquisition-unresolved`, `attention-proposal`, `rights-recorded-unverified`, `never-attempted`,
+  `retry-due`, `retry-deferred`, `unknown-attention`); overlapping flags are counted separately. Selection is at most
+  four, fair across hosts and oldest-attempted within a host. Terminal privacy/quarantine/missing-accounting items are
+  excluded from selection, never cleared. Every report says `reviewOnly:true`, `acquisitionAuthorized:false`,
+  `publicationEligible:false`; hosts and rights shapes never imply permission.
+- **Fail-closed bounds.** At most 1,000 folders per scan with explicit truncation; at most 256 KiB UTF-8 of report with
+  deterministic item truncation and preserved full-population counts; symlinked root/ancestor/folder/file, FIFO,
+  >256 KiB metadata, unsafe slugs, malformed `attempts`/`quarantine`/`now` and spoofed/credentialed/ported/fragment/
+  query/HTTP source URLs are refused or classified blocked. Unknown attempt enums become a fixed
+  `unknown-attention`. A changed source/proposal/rights/policy revision invalidates only that attempt; accounting and
+  quarantine holds persist.
+- **Verification (actually run, synthetic `/tmp/opencode` roots).** `test/lawful-evidence-plan.test.mjs` **10/10** and
+  `test/curation-backlog.test.mjs` **4/4**; `test/curator-loop.test.mjs` + `test/foundation-loop.test.mjs` **21/21**;
+  `npm test` **1120/1120**; `npm run check` exit 0 (38-entry `build:pages`); `node --check
+  scripts/curation-backlog.mjs` clean. Tests assert no writes/no external calls (patched `fetch` unused), no leaked
+  source text/URLs/paths/errors and protected fixture trees unchanged before/after.
+- **Not done / not claimed.** No real-inbox run, no acquisition or publication permission, no clinical graph change,
+  no backlog-size or coverage growth claim. INESSS/OPQ acquisition entitlement remains unresolved. No commit or push
+  yet in this run at write time; the scoped A1 commit is recorded below once verified.
+- **Next.** Chief review of A1; only then A2 (offline page/byte conversion partitioning), not started here.
+
 
 ## Relay Worker deploy of `1b0875b` and the public MCP URL — 2026-11-22
 
