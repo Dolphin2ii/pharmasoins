@@ -1,6 +1,77 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-22 (custom-domain cutover: `pharmasoins.ca`/`www` now served by the Git-linked `pharmasoins-git` project — canonical `3198d632` of `e77f8d6`, both domains `active`, CNAMEs re-pointed, other 8 records byte-identical, old project kept domainless for rollback; `OPERATOR_TOKEN`/`MCP_ORIGIN` still absent). Previous: 2026-11-22 parallel Git project create + build.
+Last updated: 2026-11-22 (R5 pharmacist review queue + MCP tunnel: `mcp.pharmasoins.ca` → tunnel `000a45ed-16de-49fa-999b-22dea281c6bb` (healthy), `MCP_ORIGIN` set on `pharmasoins-git`, `--priority` queue, MCP session-header forwarding, Worker `HEAD` parity in code only). Previous: 2026-11-22 custom-domain cutover.
+
+## R5 review queue, MCP session headers, Worker HEAD parity and the MCP tunnel — 2026-11-22
+
+Owner approved exactly two items: (1) one dedicated pharmacy-only Cloudflare Tunnel for `mcp.pharmasoins.ca`
+allowing only `/mcp`, `/status`, `/health` → `http://172.18.0.1:27133`, plus `MCP_ORIGIN` on
+`pharmasoins-git`; (2) the R5 code slice. **The `pharmasoins-relay` Worker was NOT deployed**: the new
+`HEAD` support is code + Miniflare-tested only, so it is live only when the owner runs `wrangler deploy`.
+
+- **R5 — prioritised pharmacist review queue.** `scripts/curation-backlog.mjs` keeps `curationBacklog()`
+  byte-identical and adds `curationPriority({ inbox, coveragePath })` plus `--priority` (read-only). It
+  scans only `official-*`/`pl67-*` folders with the existing symlink-safe path walk, `O_NOFOLLOW`
+  bounded 256 KiB reads and slug check, skips any folder already human-reviewed, and emits **only**
+  `slug`, `tier`, `sourceHost`, `candidateCount`, `packageReady`, `humanReviewed`, `rightsRecorded`
+  (plus `coverageSummary` `{total, unknown, reviewed}` and per-tier counts). Tiers: `pl67-*` and known
+  legal hosts → `tier1-pl67-legal`; INESSS/OPQ/MSSS/Canada.ca → `tier2-clinical-guidelines`; RAMQ hosts →
+  `tier3-ramq-billing`; anything else `other`. Every other argument still fails with the same message as
+  before. Real local run (`node scripts/curation-backlog.mjs --priority`): 145 unreviewed items —
+  **10** tier1, **135** tier2, **0** tier3, **0** other; 145 `packageReady`, 13 `rightsRecorded`;
+  `coverageSummary` `31/31 unknown` (unchanged `coverage.json`). The output was checked for quote/URL/
+  filename leakage: none. `packageReady` is a validated current proposal, not a permission;
+  `rightsRecorded` is a recorded rights shape, not an eligibility decision.
+- **MCP proxy session headers.** `functions/mcp.js` now forwards `mcp-session-id` and
+  `mcp-protocol-version` from the upstream response (keeping `content-type`, `cache-control: no-store`,
+  `x-content-type-options: nosniff`). Without them a Streamable HTTP client could never keep its session.
+- **Worker `HEAD` parity (code only).** `/relay/v1/{health,client-config,terms,directory}` and
+  `/relay/v1/directory/:id` accept `HEAD` and return the GET status and headers with a null body; the new
+  Miniflare test covers all five plus the 404 path. **Not deployed** — `wrangler deploy` was not approved.
+- **Tunnel (Part B).** `cloudflared 2026.11.1` installed from the Cloudflare apt repo (amd64). Preflight
+  reads: account `200`, zone DNS **10** records, project `pharmasoins-git` with `NODE_VERSION 22` and
+  `RELAY` → `pharmasoins-relay`/production. `POST /cfd_tunnel` → id `000a45ed-16de-49fa-999b-22dea281c6bb`
+  (`config_src: cloudflare`, status **healthy**, 4 connections). Token pulled from the API in memory into
+  `/etc/pharmasoins-mcp-tunnel/token.env` (**0600**, dir **0700**) and never printed;
+  `/etc/systemd/system/pharmasoins-mcp-tunnel.service` (`cloudflared tunnel --no-autoupdate run`,
+  `Type=notify`) is **active** and **enabled**. Ingress: `mcp.pharmasoins.ca` `^/(mcp|status|health)$` →
+  `http://172.18.0.1:27133`, default `http_status:404`. Proxied CNAME `mcp.pharmasoins.ca` →
+  `000a45ed….cfargotunnel.com` (record `234488e2c11a34b37499d3f851d9f307`, TTL 1): zone count **11**, the
+  previous **10** records byte-identical (ids, contents, proxy flags, TTLs), no duplicates.
+  `PATCH /pages/projects/pharmasoins-git` added `MCP_ORIGIN=https://mcp.pharmasoins.ca` and read back
+  `NODE_VERSION 22`, `RELAY` production and preview services, `compatibility_date 2026-11-19` and the
+  preview env vars all intact.
+- **Origin host allowlist.** The first tunneled request answered `403 Invalid Host: mcp.pharmasoins.ca`
+  because `.env`'s `AIPHARM_ALLOWED_HOSTS` was narrower than `server.mjs`'s default. `mcp.pharmasoins.ca`
+  was appended to that value (4 → 5 hosts, other values untouched, never printed) and only
+  `aipharmagent-mcp.service` was restarted. Tunnel results via `--resolve mcp.pharmasoins.ca:443:172.64.80.1`:
+  `/health` **200** `{"ok":true,"contextGraphId":"aipharmagent","readerConfigured":true}`, `/status`
+  **200** `sharedClinicalReady:false`, `/mcp` **401** `reader token required`, `/writer` and `/writer/x`
+  **404** (ingress default). The local resolver still returns nothing for the new name (the known
+  pre-existing local resolver artifact); authoritative and `1.1.1.1` answer `172.64.80.1`.
+- **Live verification after the code push.** Push of `2e7dd9a` to `pharmasoins/main` built deployment
+  `18d01f26` (`deploy/success`, `github:push`, `2e7dd9a`, 04:32:42Z) on `pharmasoins-git`, so the live
+  functions picked up both the new `functions/mcp.js` and `MCP_ORIGIN`. `POST https://pharmasoins.ca/mcp`
+  without a token → **401** `{"error":"reader token required"}`; `GET https://pharmasoins.ca/status` → **200**
+  with `sharedClinicalReady:false`. With the reader token (read in memory from `.env`, never printed):
+  `initialize` **200** protocol `2025-06-18`; `graph_info` → `contextGraphId: aipharmagent`,
+  `access: reader`, `view: shared-working-memory`; `search_evidence` `Loi 67` → **5** items, each
+  `reviewStatus: scraper-extracted`, `humanVerification: not-human-verified`, `needsHumanReview: true`,
+  `applicability: unknown`; `get_evidence` on the first id resolves the same labels; `stage_source` →
+  `isError` "Tool stage_source not found" (the reader tool list is `search_evidence, get_evidence,
+  graph_info, search_graph`); **no clinical write** was attempted. The origin is stateless here, so it
+  returns no `mcp-session-id`; the header forwarding is proven by unit test only.
+- **Checks.** `npm run test:cloudflare` **21/21** (20 + the new HEAD test), `npm test` **1105/1105**
+  (1101 + 4 new: 2 priority-queue, 1 MCP session headers, 1 Worker HEAD), `npm run check` exit 0,
+  `npm run build:pages` 38 entries, `git diff --check` clean.
+- **Still open / not claimed.** The Worker `HEAD` change is not live (needs `wrangler deploy`);
+  `OPERATOR_TOKEN` stays unset; no pharmacist reviewed anything, so `coverage.json` stays `31/31 unknown`;
+  `clinicalReady:false`, `realPatientData:false`, `clinicalEnabled:false` and the synthetic-only policy
+  are unchanged. The `pharmasoins-dev` DKG read returned "(no activity)" before this run and the one
+  checkpoint after it is the only entry.
+- **Next action (single owner decision).** Deploy the Worker (`wrangler deploy` in `cloudflare/`) if the
+  `HEAD` parity should be live, and/or set `OPERATOR_TOKEN` to exercise the admin/enrollment paths.
+
 
 ## Custom-domain cutover to `pharmasoins-git` — 2026-11-22 (completed; old project kept as rollback)
 

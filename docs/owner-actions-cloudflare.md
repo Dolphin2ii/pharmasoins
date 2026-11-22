@@ -87,6 +87,23 @@ date elsewhere in private records.
       MX/SPF/DKIM/TXT records were preserved and DNSSEC stays disabled with no DS. An `info@pharmasoins.ca`
       Email Routing forward rule was added to the verified destination; delivery itself was not tested.
 - [ ] Add DMARC (and CAA if desired) once the sending paths are settled. Neither record exists today.
+- [x] **Dedicated pharmacy-only Cloudflare Tunnel for the private MCP host, created 2026-11-22** with explicit
+      approval: tunnel `000a45ed-16de-49fa-999b-22dea281c6bb` (`pharmasoins-mcp`, remote config), status
+      `healthy` with 4 connections; ingress allows only `mcp.pharmasoins.ca` `^/(mcp|status|health)$` →
+      `http://172.18.0.1:27133` and answers `404` for every other path (`/writer` verified 404); proxied CNAME
+      `mcp.pharmasoins.ca` → `000a45ed….cfargotunnel.com` (record `234488e2c11a34b37499d3f851d9f307`, TTL 1).
+      Zone count is now **11**; the previous 10 records kept their exact ids and payloads. `cloudflared 2026.11.1`
+      runs as `pharmasoins-mcp-tunnel.service` (**enabled**, `Type=notify`, `--no-autoupdate`), reading its token
+      from `/etc/pharmasoins-mcp-tunnel/token.env` (0600, dir 0700). `MCP_ORIGIN=https://mcp.pharmasoins.ca` was
+      added to `pharmasoins-git` production env vars; `NODE_VERSION 22`, the `RELAY` production/preview service
+      bindings, `compatibility_date 2026-11-19` and the preview env vars were read back intact. Tunnel probes:
+      `/health` 200 `{"ok":true,"contextGraphId":"aipharmagent","readerConfigured":true}`, `/status` 200 with
+      `sharedClinicalReady:false`, `/mcp` 401 `reader token required`, `/writer` 404. **Rollback:** delete the
+      `mcp` CNAME, the tunnel and the service, and remove `MCP_ORIGIN`; nothing else was touched.
+- [ ] **Decide whether to `wrangler deploy` the relay Worker.** The `HEAD` parity for
+      `/relay/v1/{health,client-config,terms,directory}` and `/relay/v1/directory/:id` is implemented and
+      Miniflare-tested (`npm run test:cloudflare` 21/21) but **not live**, because deploying the Worker was not
+      approved in this slice. Nothing else in the Worker changed.
 - [x] Only PharmaSoins records were touched; `reclamacie.com`, `dkgswarm.com` and every other domain were
       left alone.
 - [ ] Verify the WebSocket path end to end after a connector is enrolled. The Worker has no public route
