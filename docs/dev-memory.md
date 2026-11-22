@@ -33,9 +33,14 @@ network, timer, unit, deployment, migration, config, site or secret change. One 
   `npm test` **1120/1120**; `npm run check` exit 0 (38-entry `build:pages`); `node --check
   scripts/curation-backlog.mjs` clean. Tests assert no writes/no external calls (patched `fetch` unused), no leaked
   source text/URLs/paths/errors and protected fixture trees unchanged before/after.
+- **Delivery.** A1 implementation committed as **`063dfefce619c4d8123acdc628808936cb56fa19`** and pushed
+  normally to private `origin/main` (`brxtrac/aipharmagent-cg`) and `pharmasoins/main`
+  (`pharmasoins/pharmasoins`); `git ls-remote` for both refs returns that exact hash and the worktree is clean. The
+  ignored plan was not committed. This docs-only follow-up records the evidence. A push to `pharmasoins/main` can
+  rebuild the Git-linked Pages site, but no provider output or deployment URL was checked in this run (no provider
+  credentials permitted here), so **no deployment success is claimed**.
 - **Not done / not claimed.** No real-inbox run, no acquisition or publication permission, no clinical graph change,
-  no backlog-size or coverage growth claim. INESSS/OPQ acquisition entitlement remains unresolved. No commit or push
-  yet in this run at write time; the scoped A1 commit is recorded below once verified.
+  no backlog-size or coverage growth claim. INESSS/OPQ acquisition entitlement remains unresolved.
 - **Next.** Chief review of A1; only then A2 (offline page/byte conversion partitioning), not started here.
 
 
