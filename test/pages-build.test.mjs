@@ -168,3 +168,34 @@ test('the MCP and status proxies answer 503 without an origin and stream through
     globalThis.fetch = realFetch;
   }
 });
+
+test('the MCP proxy forwards the session and protocol-version response headers', async () => {
+  const mcp = await import(pathToFileURL(path.join(new URL('..', import.meta.url).pathname, 'functions/mcp.js')).href);
+  const realFetch = globalThis.fetch;
+  const request = new Request('https://pharmasoins.ca/mcp', {
+    method: 'POST', headers: { authorization: 'Bearer t', 'content-type': 'application/json' }, body: '{}',
+  });
+  try {
+    globalThis.fetch = async () => new Response('event: message\n', {
+      status: 200,
+      headers: {
+        'content-type': 'text/event-stream', 'mcp-session-id': 'session-1',
+        'mcp-protocol-version': '2025-06-18',
+      },
+    });
+    const streamed = await mcp.onRequest({ request, env: { MCP_ORIGIN: 'https://mcp.pharmasoins.ca/' } });
+    assert.equal(streamed.headers.get('mcp-session-id'), 'session-1');
+    assert.equal(streamed.headers.get('mcp-protocol-version'), '2025-06-18');
+    assert.equal(streamed.headers.get('content-type'), 'text/event-stream');
+    assert.equal(streamed.headers.get('cache-control'), 'no-store');
+    assert.equal(streamed.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(await streamed.text(), 'event: message\n');
+    // An upstream response without the MCP headers stays a plain proxied answer.
+    globalThis.fetch = async () => new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+    const plain = await mcp.onRequest({ request, env: { MCP_ORIGIN: 'https://mcp.pharmasoins.ca' } });
+    assert.equal(plain.headers.get('mcp-session-id'), null);
+    assert.equal(plain.headers.get('mcp-protocol-version'), null);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

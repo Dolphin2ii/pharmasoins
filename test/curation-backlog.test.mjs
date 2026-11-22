@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { curationBacklog } from '../scripts/curation-backlog.mjs';
+import { curationBacklog, curationPriority } from '../scripts/curation-backlog.mjs';
+import { spawnSync } from 'node:child_process';
 
 const hash = value => createHash('sha256').update(value).digest('hex');
 const promptVersion = hash(await fs.readFile(new URL('../prompts/aipharmagent-curator.md', import.meta.url), 'utf8'));
@@ -12,12 +13,12 @@ async function fixture(t) {
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
   return dir;
 }
-async function source(inbox, slug, { invalidReceipt = false, unsupported = false } = {}) {
+async function source(inbox, slug, { invalidReceipt = false, unsupported = false, host = 'www.opq.org', reviewed = false } = {}) {
   const dir = path.join(inbox, slug);
   await fs.mkdir(dir);
   const payload = { '@graph': unsupported ? [{ '@type': 'pharm:Other' }] : [{
-    '@type': 'pharm:SourceDraft', reviewStatus: 'draft', needsHumanReview: true,
-    sourceDocument: { '@id': 'https://www.opq.org/synthetic.pdf' },
+    '@type': 'pharm:SourceDraft', reviewStatus: reviewed ? 'reviewed' : 'draft', needsHumanReview: !reviewed,
+    sourceDocument: { '@id': `https://${host}/synthetic.pdf` },
     sourceQuote: 'Synthetic public evidence passage only.', pageNumber: 1,
   }] };
   const text = JSON.stringify(payload);
@@ -95,4 +96,75 @@ test('inventory scans beyond 1000 source folders and rejects oversized and symli
   assert.equal(result.unprocessed, 1);
   await fs.symlink(inbox, path.join(inbox, 'root-link'));
   await assert.rejects(curationBacklog({ inbox: path.join(inbox, 'root-link') }), /symlink/);
+});
+
+test('the priority queue groups unreviewed sources by tier and emits public metadata only', async t => {
+  const inbox = await fixture(t);
+  const legal = await source(inbox, 'pl67-legal-claim', { host: 'www.legisquebec.gouv.qc.ca' });
+  await proposal(legal);
+  const clinical = await source(inbox, 'official-ines', { host: 'www.inesss.qc.ca' });
+  await fs.writeFile(path.join(clinical.dir, 'publication-eligibility.json'), JSON.stringify({
+    version: 1, sourceHash: clinical.sourceHash, authoritativeOriginal: true,
+    permission: 'permitted', policy: 'INESSS-attribution',
+    reuseScope: 'public-evidence-excerpts-and-derived-claims',
+    sourceUrls: ['https://www.inesss.qc.ca/synthetic.pdf'],
+    rightsEvidence: { quote: 'Synthetic rights shape, not proof.', url: 'https://www.inesss.qc.ca/synthetic.pdf' },
+  }));
+  await source(inbox, 'official-ramq', { host: 'www.ramq.gouv.qc.ca' });
+  await source(inbox, 'official-other', { host: 'example.ca' });
+  await source(inbox, 'official-reviewed', { reviewed: true });
+  await fs.mkdir(path.join(inbox, 'official-no-source'));
+  await fs.symlink(legal.dir, path.join(inbox, 'official-linked-directory'));
+  const linkedFile = await source(inbox, 'official-linked-file');
+  await fs.rename(path.join(linkedFile.dir, 'official-linked-file.jsonld'), path.join(linkedFile.dir, 'original'));
+  await fs.symlink('original', path.join(linkedFile.dir, 'official-linked-file.jsonld'));
+  const oversized = await source(inbox, 'official-oversized');
+  await fs.writeFile(path.join(oversized.dir, 'official-oversized.jsonld'), ' '.repeat(256 * 1024 + 1));
+  await source(inbox, 'aqpp-not-a-priority-prefix');
+  const coveragePath = path.join(inbox, 'coverage.json');
+  await fs.writeFile(coveragePath, JSON.stringify({
+    topics: [{ requirements: [{ status: 'unknown' }, { status: 'unknown' }, { status: 'covered' }] }],
+  }));
+  const result = await curationPriority({ inbox, coveragePath });
+  assert.deepEqual(result.coverageSummary, { total: 3, unknown: 2, reviewed: 1 });
+  assert.deepEqual(result.counts, {
+    total: 4, 'tier1-pl67-legal': 1, 'tier2-clinical-guidelines': 1, 'tier3-ramq-billing': 1, other: 1,
+  });
+  assert.deepEqual(result.queue.map(item => [item.slug, item.tier]), [
+    ['pl67-legal-claim', 'tier1-pl67-legal'],
+    ['official-ines', 'tier2-clinical-guidelines'],
+    ['official-ramq', 'tier3-ramq-billing'],
+    ['official-other', 'other'],
+  ]);
+  for (const item of result.queue) {
+    assert.deepEqual(Object.keys(item).sort(), [
+      'candidateCount', 'humanReviewed', 'packageReady', 'rightsRecorded', 'slug', 'sourceHost', 'tier',
+    ]);
+    assert.equal(item.humanReviewed, false);
+  }
+  assert.equal(result.queue[0].packageReady, true);
+  assert.equal(result.queue[0].sourceHost, 'www.legisquebec.gouv.qc.ca');
+  assert.equal(result.queue[1].rightsRecorded, true);
+  // Nothing but public provenance metadata leaves the local inventory.
+  assert.doesNotMatch(JSON.stringify(result), /Synthetic|sourceQuote|jsonld|https:|pdf|official-linked/i);
+});
+
+test('the --priority CLI is read-only and rejects every other argument', async t => {
+  const inbox = await fixture(t);
+  await source(inbox, 'official-cli', { host: 'www.opq.org' });
+  const script = new URL('../scripts/curation-backlog.mjs', import.meta.url).pathname;
+  const env = { ...process.env, AIPHARM_INBOX: inbox };
+  const run = args => spawnSync(process.execPath, [script, ...args], { env, encoding: 'utf8' });
+  const ok = run(['--priority']);
+  assert.equal(ok.status, 0, ok.stderr);
+  const parsed = JSON.parse(ok.stdout);
+  assert.equal(parsed.scope, 'local-priority-review-queue');
+  assert.deepEqual(parsed.queue.map(item => item.slug), ['official-cli']);
+  const before = await fs.readdir(path.join(inbox, 'official-cli'));
+  assert.deepEqual(await fs.readdir(path.join(inbox, 'official-cli')), before);
+  for (const args of [['nope'], ['--priority', 'extra']]) {
+    const bad = run(args);
+    assert.equal(bad.status, 1, args.join(' '));
+    assert.match(bad.stderr, /no private details emitted/);
+  }
 });

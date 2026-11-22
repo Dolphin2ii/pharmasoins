@@ -358,7 +358,7 @@ export async function searchEvidence({ term, topic, limit = 5, asOf = new Date()
 export async function getEvidence({ id, asOf = new Date().toISOString().slice(0, 10) }, request = dkgRequest) {
   asOf = referenceDate(asOf);
   subject(id);
-  // A legacy claim can carry several `appliesTo` values, so its single-entity read is bounded at 25.
+  // A legacy claim can carry several `appliesTo` values, so its single-entity read is bounded at 200.
   const rows = LEGACY_ID.test(id)
     ? legacyCandidates(await queryRows(legacyQuery(`VALUES ?id { <${id}> }`, 200), 200, request))
     : candidates(await queryRows(query(`VALUES ?id { <${id}> }`, 1), 1, request));

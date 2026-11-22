@@ -28,12 +28,16 @@ export const onRequest = async ({ request, env }) => {
     return unavailable();
   }
   // Streamed through: an MCP Streamable HTTP response can be server-sent events that stay open.
-  return new Response(upstream.body, {
-    status: upstream.status,
-    headers: {
-      'content-type': upstream.headers.get('content-type') || 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
-      'x-content-type-options': 'nosniff',
-    },
-  });
+  // The session and negotiated protocol version live in response headers, so a client cannot keep a
+  // session without them.
+  const responseHeaders = {
+    'content-type': upstream.headers.get('content-type') || 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+  };
+  for (const name of ['mcp-session-id', 'mcp-protocol-version']) {
+    const value = upstream.headers.get(name);
+    if (value) responseHeaders[name] = value;
+  }
+  return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
 };

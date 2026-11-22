@@ -105,9 +105,11 @@ async function route(request, env) {
   const method = requireMethod(request, ['GET', 'HEAD', 'POST', 'OPTIONS']);
   if (method && request.method !== 'OPTIONS') return method;
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...SECURITY_HEADERS, allow: 'GET,HEAD,POST' } });
+  // HEAD mirrors GET on the read-only public routes; the fetch wrapper drops the body.
+  const readOnly = request.method === 'GET' || request.method === 'HEAD';
 
   // ---- public status ----
-  if (path === '/relay/v1/health' && request.method === 'GET') {
+  if (path === '/relay/v1/health' && readOnly) {
     return json(200, {
       ok: true, service: 'pharmasoins-relay-cloudflare', version: 1,
       environment: 'demonstration', authorization: 'nonclinical-only', clinicalEnabled: false,
@@ -115,7 +117,7 @@ async function route(request, env) {
       readiness: readiness(env),
     });
   }
-  if (path === '/relay/v1/client-config' && request.method === 'GET') {
+  if (path === '/relay/v1/client-config' && readOnly) {
     return json(200, {
       ok: true, intake: 'verified-required', synthetic: false,
       demoNotice: typeof env.DEMO_NOTICE === 'string' && env.DEMO_NOTICE.trim() ? env.DEMO_NOTICE.trim().slice(0, 240) : null,
@@ -123,12 +125,12 @@ async function route(request, env) {
       readiness: readiness(env),
     });
   }
-  if (path === '/relay/v1/terms' && request.method === 'GET') {
+  if (path === '/relay/v1/terms' && readOnly) {
     return json(200, { ok: true, terms: await currentTerms() });
   }
 
   // ---- directory ----
-  if (path === '/relay/v1/directory' && request.method === 'GET') {
+  if (path === '/relay/v1/directory' && readOnly) {
     if (await limited(env, request, 'directory', 120)) return json(429, { ok: false, code: 'rate-limited' });
     const query = String(url.searchParams.get('q') ?? '').trim().toLowerCase();
     const phoneParam = String(url.searchParams.get('phone') ?? '').trim();
@@ -153,7 +155,7 @@ async function route(request, env) {
     return json(200, { ok: true, pharmacies, total, hasMore: offset + pharmacies.length < total });
   }
   const directoryId = /^\/relay\/v1\/directory\/([a-z0-9][a-z0-9-]{0,62})$/.exec(path);
-  if (directoryId && request.method === 'GET') {
+  if (directoryId && readOnly) {
     if (await limited(env, request, 'directory', 120)) return json(429, { ok: false, code: 'rate-limited' });
     const pharmacy = await getPharmacy(env.DB, directoryId[1]);
     if (!pharmacy || !pharmacy.active || !pharmacy.verifiedAt || !pharmacy.key) {
@@ -640,7 +642,10 @@ export default {
       const headers = new Headers(response.headers);
       for (const [name, value] of Object.entries(SECURITY_HEADERS)) headers.set(name, value);
       if (!headers.has('content-type')) headers.set('content-type', 'application/json; charset=utf-8');
-      return new Response(response.body, { status: response.status, headers, webSocket: response.webSocket });
+      // HEAD returns the GET status and headers with no body.
+      return new Response(request.method === 'HEAD' ? null : response.body, {
+        status: response.status, headers, webSocket: response.webSocket,
+      });
     } catch (error) {
       const code = String(error?.message || '');
       const status = code === 'body-too-large' ? 413 : code === 'body-invalid' ? 400 : 500;

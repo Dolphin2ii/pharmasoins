@@ -471,3 +471,23 @@ test('hibernating WebSocket authenticates with connector headers and replays dur
   assert.equal(poll.body.state, 'ready');
   socket.close(1000, 'done');
 });
+
+test('HEAD mirrors GET on the public read routes with headers and no body', async () => {
+  const pharmacy = await seedApproved();
+  for (const path of ['/relay/v1/health', '/relay/v1/client-config', '/relay/v1/terms', '/relay/v1/directory']) {
+    const response = await mf.dispatchFetch(`${BASE}${path}`, { method: 'HEAD' });
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get('content-type') ?? '', /application\/json/, path);
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff', path);
+    assert.equal(await response.text(), '', path);
+  }
+  const missing = await mf.dispatchFetch(`${BASE}/relay/v1/directory/pharmacie-inexistante`, { method: 'HEAD' });
+  assert.equal(missing.status, 404);
+  assert.equal(await missing.text(), '');
+  const found = await mf.dispatchFetch(`${BASE}/relay/v1/directory/${pharmacy.pharmacyId}`, { method: 'HEAD' });
+  assert.equal(found.status, 200);
+  assert.equal(await found.text(), '');
+  // HEAD is still not a write route.
+  const write = await mf.dispatchFetch(`${BASE}/relay/v1/requests`, { method: 'HEAD' });
+  assert.equal(write.status, 404);
+});
