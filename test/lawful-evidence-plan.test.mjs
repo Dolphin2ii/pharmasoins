@@ -331,6 +331,10 @@ test('fair selection is oldest first, alternates hosts, stops at the limit and n
   ];
   assert.deepEqual(selectLawfulReviewTasks(tasks, { now: NOW, limit: 2 }).map(task => task.slug), ['official-a', 'official-b']);
   assert.deepEqual(selectLawfulReviewTasks(tasks, { now: NOW, limit: 2 }), selectLawfulReviewTasks(tasks, { now: NOW, limit: 2 }));
+  assert.deepEqual(selectLawfulReviewTasks([
+    { slug: 'official-z', sourceHost: 'www.opq.org', disposition: 'never-attempted', revision: 'rz', rightsEvaluable: true },
+    { slug: 'official-a', sourceHost: 'www.inesss.qc.ca', disposition: 'never-attempted', revision: 'ra', rightsEvaluable: true, priorAttemptAt: 10 },
+  ], { now: NOW, limit: 1 }).map(task => task.slug), ['official-z']);
   const items = bySlug(all);
   assert.equal(items.get('official-o-held').disposition, 'blocked-quarantine');
   assert.equal(items.get('official-i-accounting').disposition, 'blocked-accounting');

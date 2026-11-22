@@ -252,6 +252,7 @@ function byName(left, right) {
 }
 
 const emptyFlags = () => Object.fromEntries(PLAN_FLAGS.map(flag => [flag, false]));
+const attemptAge = item => Number.isSafeInteger(item.priorAttemptAt) && item.priorAttemptAt >= 0 ? item.priorAttemptAt : 0;
 
 // Pure deterministic selector: oldest prior attempt first, then fair round-robin across hosts.
 export function selectLawfulReviewTasks(items, { now = Date.now(), limit = 4 } = {}) {
@@ -259,14 +260,14 @@ export function selectLawfulReviewTasks(items, { now = Date.now(), limit = 4 } =
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 4) throw new Error('limit must be 1–4');
   const candidates = items
     .filter(item => REVIEW_DISPOSITIONS.has(item.disposition) && item.rightsEvaluable && item.sourceHost)
-    .sort((left, right) => (left.priorAttemptAt - right.priorAttemptAt)
+    .sort((left, right) => (attemptAge(left) - attemptAge(right))
       || (left.slug < right.slug ? -1 : left.slug > right.slug ? 1 : 0));
   const groups = new Map();
   for (const item of candidates) {
     if (!groups.has(item.sourceHost)) groups.set(item.sourceHost, []);
     groups.get(item.sourceHost).push(item);
   }
-  const hosts = [...groups.keys()].sort((left, right) => groups.get(left)[0].priorAttemptAt - groups.get(right)[0].priorAttemptAt
+  const hosts = [...groups.keys()].sort((left, right) => attemptAge(groups.get(left)[0]) - attemptAge(groups.get(right)[0])
     || (left < right ? -1 : left > right ? 1 : 0));
   const selected = [];
   while (selected.length < limit) {
