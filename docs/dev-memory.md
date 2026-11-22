@@ -3427,3 +3427,51 @@ Fixed collector/vault upstream unchanged-state integrity: checkpoint now retains
 - Deployment: `git archive` of `0ae5e7f` copied to `/opt/aipharmagent-demo-connector/clinical/public/consultation` (`staff.js`, `staff.html`, `consultation.css`, mode `0444`, byte parity verified), then `aipharmagent-demo-connector` restarted (active since 03:20 EST). `aipharmagent-collecte` was not touched (active since 2026-11-16); Réclamacie, the MCP and TRACaBot were not touched. The relay service still serves the `31dd571` copies of those three static files; it is not the pharmacist origin, so it was left untouched on purpose.
 - Live re-verification on `https://demo.aipharmagent.com/consultation/staff`: **6/6 checks**, `#month-title` renders **"Novembre 2026"**, the day labels agree, the rail is not a sticky nested scroller and listing every card with `Identification` visible, no page error. Fresh screenshots: `/tmp/opencode/live-horaire-1440.png` (Novembre 2026) and `/tmp/opencode/live-dossier-1440.png` (complete unclipped rail, scrolled to top).
 - Unchanged state: synthetic only, `clinicalReady:false`, `realPatientData:false`; the external gates listed above still block any clinical claim.
+
+## Remediation of the broken custom-domain cutover to `pharmasoins-git` — 2026-11-22 (live, verified)
+
+- **What was actually broken.** The earlier builder (`ses_dfeb3533bffeUYPCiu8w19Daet`) added `pharmasoins.ca` and
+  `www.pharmasoins.ca` to `pharmasoins-git` **before** moving the two CNAMEs off `pharmasoins.pages.dev`.
+  Cloudflare recorded `verification_data.status: error` / `"Domain is incorrectly configured"` on both and the
+  hostnames stayed behind a **HTTP 522**. That builder also reported a commit **`a7026d5`** which does not exist:
+  `git cat-file -t a7026d5` → `fatal: Not a valid object name`, and `git log --all` contains no such commit.
+  `HEAD`, `origin/main` and `pharmasoins/main` were all `e77f8d6d871d1e39c8ce7baf9f63010e4829ce7d` before and after
+  this remediation. Nothing in that report beyond the API writes is corroborated.
+- **Repair, exactly two domains, no other resource touched.** `PATCH .../pages/projects/pharmasoins-git/domains/{d}`
+  (retry validation) reproduced the same `verification_data.status: error, error_message: "Domain is incorrectly
+  configured"`, so the stale attachment was removed and re-created on `pharmasoins-git` only:
+  `DELETE .../domains/{d}` → 200 then `POST .../domains {"name": d}` → 200 for each of `pharmasoins.ca` and
+  `www.pharmasoins.ca`. Both went `initializing` → `www` `active` within ~40 s → apex `active` at 03:35:34Z, each
+  ending `status: active / verification_data: active / validation_data: active`, `certificate_authority: google`,
+  `zone_tag 6578282ad65d417096b3d25d83585282`. No `OPERATOR_TOKEN`, `MCP_ORIGIN`, mail record, Email Routing,
+  DNSSEC, Namecheap or Worker/D1/DO change; the old `pharmasoins` project was not deleted.
+- **Side effect to know.** The Pages attachment recreates its CNAME in the same account, so the two Pages records
+  now have new ids (`4ae346b0…`, `8faa0c4d…`) with the same target `pharmasoins-git.pages.dev`, `proxied:true`.
+  The other eight records kept their exact ids and payloads: `MX route{1,2,3}.mx.cloudflare.net`,
+  `v=spf1 include:_spf.mx.cloudflare.net ~all`, `cf2024-1._domainkey`, `resend._domainkey`, `send`/`rsend` CNAME →
+  `forge.rmta.net`. Zone count is still **10**; no DMARC and no CAA exist.
+- **Build provenance.** `pharmasoins-git` production deployment `3198d632-7a06-4eb3-8068-cd5ec719ad6c` ran
+  `queued/initialize/clone_repo/build/deploy` all `success` and was triggered by `github:push` of commit
+  **`e77f8d6`** on `pharmasoins/pharmasoins` `main` (`commit_dirty:false`, `pr_comments_enabled:false`). Its
+  aliases are exactly `https://pharmasoins.ca` and `https://www.pharmasoins.ca`. `RELAY` service bindings are
+  intact: production → `pharmasoins-relay` (production), preview → `pharmasoins-relay-preview` (preview); only
+  `NODE_VERSION` is set as an env var. `pharmasoins` (`e4e6a82b`) still has **0** custom domains as rollback.
+- **Live HTTP checks actually run this run** (real `curl`, both hostnames, no fabrication): `/`, `/patient`,
+  `/professionnel`, `/agent`, `/documents`, `/conditions`, `/register`, `/staff`, `/intake` → **200** with
+  `cache-control: no-store`, strict `content-security-policy` and `x-frame-options: DENY`; `/patient.html` → **308**
+  to `/patient`. `/relay/v1/health` → **200**, `authorization:"nonclinical-only"`, `clinicalEnabled:false`,
+  `clinicalReady:false`, `realPatientData:false`, **12/12 readiness gates `unresolved`**; `/relay/v1/terms` → **200**
+  `2026-11-20-draft-1` (`draft-pending-quebec-legal-review`); `/relay/v1/directory` → **200** `{"total":0}`;
+  `/relay/v1/admin/pharmacies` → **503** `operator-not-configured`; `/mcp` and `/status` → **503**
+  `mcp-unavailable`. `https://aipharmagent.com/` and `https://demo.aipharmagent.com/` still **302** to
+  `valcyclovir.cloudflareaccess.com/cdn-cgi/access/login/…` (unchanged).
+- **Verification:** `npm run test:cloudflare` **20/20**, `npm test` **1101/1101** (0 fail), `npm run check` exit 0
+  (`build-pages: wrote 38 entries to dist/`), `git diff --check` clean.
+- **Security note (no secret recorded here).** An earlier read-only probe of `/root/.config/cloudflare/pharmasoinsqc`
+  hit a header-format error that echoed the Cloudflare API token into a subagent's internal log. That token must be
+  **rotated** by the operator; it is not republished anywhere and the file was only ever read line 2 in memory.
+- **Remaining blockers (unchanged, none claimed done):** `OPERATOR_TOKEN` unset (`503 operator-not-configured`
+  deliberate), `MCP_ORIGIN`/tunnel absent (`/mcp`, `/status` 503), no DMARC/CAA, connector WebSocket upgrade
+  untested, and every legal/privacy/clinical gate (legal operator + RPRP, EFVP, processor contracts, LRSSS opinion,
+  retention, rights procedure, incident response, independent review). `clinicalReady:false`,
+  `realPatientData:false`.

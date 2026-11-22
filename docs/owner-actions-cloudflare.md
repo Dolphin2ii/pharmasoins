@@ -50,14 +50,20 @@ date elsewhere in private records.
       `2026-11-20-draft-1`, `/relay/v1/directory` `total: 0`, admin/`/mcp`/`/status` 503). 2026-11-22.
 - [x] **Custom-domain cutover to `pharmasoins-git` performed 2026-11-22** with explicit owner approval and
       exactly two domains: `pharmasoins.ca` and `www.pharmasoins.ca` were deleted from `pharmasoins` (200 ×2)
-      and created on `pharmasoins-git` (200 ×2), both finishing `status active / validation active /
-      verification active` with a Google edge certificate. The two proxied CNAMEs were re-pointed to
-      `pharmasoins-git.pages.dev` (TTL auto, `proxied:true`); the other eight records were hash-verified
-      unchanged. A ~10 minute 522 window occurred while the new hostname attachment validated — removal of a
-      domain must be followed by deleting and re-creating the CNAME, not by patching it first.
+      and created on `pharmasoins-git` (200 ×2). The two proxied CNAMEs now point to `pharmasoins-git.pages.dev`
+      (TTL auto, `proxied:true`); the other eight records kept their exact ids and payloads (zone count still 10).
+      **Correction to the original record:** the first attempt added the domains *before* the CNAMEs moved, so both
+      stayed `verification_data: error` `"Domain is incorrectly configured"` behind a **HTTP 522**, and the claim
+      that they finished `active` was wrong. Remediated 2026-11-22 by retrying validation (`PATCH`, which reproduced
+      the error), then `DELETE` + `POST` of only those two domains on `pharmasoins-git`; both then went
+      `initializing` → `active` with a Google edge certificate, and `https://pharmasoins.ca` / `www` answer **200**.
+      Order to follow next time: move the CNAME first, then attach the domain.
       **Rollback:** the old project is kept with **no** custom domain and its manual deployment `e4e6a82b`;
       re-add the two domains to `pharmasoins` and point the same two CNAMEs back to `pharmasoins.pages.dev`.
       Do not delete the old project until the Git project has served production for a full release cycle.
+- [ ] **Rotate the Cloudflare API token stored at `/root/.config/cloudflare/pharmasoinsqc`.** An earlier read-only
+      probe hit a header-format error that echoed the token into a subagent's transcript, so treat it as disclosed
+      and replace it, then confirm `GET /accounts/9c082974f711f7abc681f9168cf9ffe3` returns 200 with the new value.
 - [ ] Automatic production deploys stay **off** for the Git project except the default `main` push build;
       record each push's build id before treating a commit as live. Every push to `pharmasoins/main` rebuilds it.
 - [ ] Keep secrets in GitHub environment secrets scoped to the deployment environment, never in PR/fork
