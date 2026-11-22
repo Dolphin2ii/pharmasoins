@@ -1,6 +1,63 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-22 (parallel Git-linked Pages project `pharmasoins-git` **created and built** — deployment `1f356543` of `30680e5`, verified on `1f356543.pharmasoins-git.pages.dev`; live `pharmasoins` project, `pharmasoins.ca`/`www`, DNS/mail/Access and `OPERATOR_TOKEN` untouched; R1–R4 review ACCEPT still reported out of session on `d3cd8bb`/`8bf6ddd`, not re-run here). Previous: 2026-11-21 post-deploy verification.
+Last updated: 2026-11-22 (custom-domain cutover: `pharmasoins.ca`/`www` now served by the Git-linked `pharmasoins-git` project — canonical `3198d632` of `e77f8d6`, both domains `active`, CNAMEs re-pointed, other 8 records byte-identical, old project kept domainless for rollback; `OPERATOR_TOKEN`/`MCP_ORIGIN` still absent). Previous: 2026-11-22 parallel Git project create + build.
+
+## Custom-domain cutover to `pharmasoins-git` — 2026-11-22 (completed; old project kept as rollback)
+
+The owner explicitly approved moving exactly the two custom domains. Nothing else on the zone, the mail
+records, Access, the Worker/D1/DO resources, `OPERATOR_TOKEN`, `MCP_ORIGIN` or the other domains was touched.
+
+- **Preflight (read only, account verified before any write).** `GET /accounts/9c082974f711f7abc681f9168cf9ffe3`
+  → 200, `"Pharmasoinsqc@gmail.com's Account"`; `GET /zones/6578282ad65d417096b3d25d83585282` → 200,
+  `pharmasoins.ca`, status `active`, same account. Zone held **10** records: apex and `www` CNAME →
+  `pharmasoins.pages.dev` (proxied, TTL 1), CNAME `send`/`rsend` → `send|rsend.forge.rmta.net` (DNS only,
+  TTL 3600), 3 MX → `route1|2|3.mx.cloudflare.net`, SPF TXT, `cf2024-1._domainkey` TXT, `resend._domainkey` TXT.
+  `pharmasoins-git` canonical deployment `3198d632` (`deploy/success`, commit `e77f8d6`, `github:push`), no
+  custom domain, `RELAY` → `pharmasoins-relay`/production and `pharmasoins-relay-preview`/preview; `pharmasoins`
+  canonical `e4e6a82b` (`deploy/success`, manual `ad_hoc`), domains `pharmasoins.ca` + `www` both
+  `active`/`active` with a Google certificate.
+- **Cutover API results, in order.** `DELETE /pages/projects/pharmasoins/domains/{pharmasoins.ca,www.
+  pharmasoins.ca}` → **200** twice; `POST /pages/projects/pharmasoins-git/domains` → **200** twice
+  (`status initializing`, `ca google`); `PATCH /zones/…/dns_records/{id}` on the two web CNAMEs with
+  `{content:"pharmasoins-git.pages.dev", proxied:true, ttl:1}` → **200** twice. Removing the domains did not
+  delete the DNS records. Four further PATCH calls that the script aimed at the MX/TXT rows were refused
+  **400** (`1046 managed by Email Routing`, `9004 type cannot be proxied`) and changed nothing — confirmed by
+  re-hashing all eight non-web records afterwards: **8/8 byte-identical** (same ids, contents, proxy flags,
+  TTLs). Record ids for the two web CNAMEs are now `4ae346b04f05fbfb76e907436a4f959a` (apex) and
+  `8faa0c4dbcd32d8a1ecdb2da807897c7` (`www`).
+- **Domain validation honestly.** Attaching the domains *before* the CNAME pointed at the new project left both
+  in `error / "Domain is incorrectly configured"` with `validation initializing` and a **522** on both
+  hostnames. Deleting and re-adding after the DNS switch moved them to `validation active / verification
+  pending`, then back to `error`; the state that finally settled was reached by removing the pair, deleting
+  the two CNAMEs, re-adding the domains and re-creating the records to `pharmasoins-git.pages.dev`. Both
+  domains then reported `status active, validation active, verification active` (Google CA) and both
+  hostnames answered **200**. The outage was a **~10 minute** 522 window caused by this ordering, not by the
+  Worker or the DNS content; the documented Pages behaviour (a CNAME added before the domain is associated
+  produces a 522) matches what was observed.
+- **Live verification on `https://pharmasoins.ca` and `https://www.pharmasoins.ca`** (TLS verified,
+  `ssl_verify_result 0`, Google edge certificate): `/`, `/patient`, `/professionnel`, `/agent`, `/documents`,
+  `/conditions`, `/register`, `/staff`, `/intake` → **200** with `cache-control: no-store` and the strict CSP
+  (`default-src 'none'; script-src 'self'; … form-action 'none'`); French titles unchanged.
+  `/relay/v1/health` → 200 `authorization nonclinical-only`, `clinicalEnabled:false`, `clinicalData:false`,
+  `realPatientData:false`, **12** unresolved gates; `/relay/v1/terms` → 200 `version 2026-11-20-draft-1`,
+  `draft-pending-quebec-legal-review`; `/relay/v1/directory` → 200 `total: 0`;
+  `/relay/v1/admin/pharmacies` → 503 `operator-not-configured`; `/mcp` and `/status` → 503
+  `mcp-unavailable`. `www` returns the same 200s including `/relay/v1/health`. `https://aipharmagent.com/` and
+  `https://demo.aipharmagent.com/` still **302** to the `valcyclovir.cloudflareaccess.com` Access login. No
+  registration, enrollment, connector or operator write was attempted.
+- **Rollback record.** `pharmasoins` still exists with **no** custom domain and its manual deployment
+  `e4e6a82b` intact; `pharmasoins.pages.dev` still serves it. Rollback = re-add the two domains to `pharmasoins`
+  and PATCH the same two CNAME records back to `pharmasoins.pages.dev` (proxied, TTL 1). Both projects still
+  carry the same `RELAY` bindings in production and preview.
+- **Checks.** `npm run test:cloudflare` **20/20**, `npm test` **1101/1101**, `npm run check` exit 0 (38 build
+  entries), `git diff --check` clean. Docs only; no runtime code changed in this slice.
+- **Still blocked, unchanged.** `OPERATOR_TOKEN` unset (`/relay/v1/admin/*` 503), no `MCP_ORIGIN`
+  (`/mcp`, `/status` 503), synthetic encrypted round trip and WebSocket upgrade through the Pages binding
+  unverified, and every legal/clinical/copyright gate open. `clinicalReady:false`, `realPatientData:false`,
+  `clinicalEnabled:false`.
+- **Next action (single owner decision).** Set `OPERATOR_TOKEN` (and later `MCP_ORIGIN`) so the admin,
+  enrollment and encrypted-round-trip paths can be exercised; otherwise the public plane is at its intended
+  non-clinical ceiling.
 
 ## Parallel Pages Git project created and built — 2026-11-22 (create + first build only; custom-domain cutover not started)
 

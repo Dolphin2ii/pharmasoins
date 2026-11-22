@@ -40,17 +40,26 @@ date elsewhere in private records.
       2026-11-22.
 - [x] **Parallel `pharmasoins-git` Pages project created** (production branch `main`, build
       `npm run build:pages`, output `dist`, `RELAY` → production Worker and preview → preview Worker, no
-      custom domain, no `MCP_ORIGIN`, no new secret). Project id/subdomain `pharmasoins-git.pages.dev`;
+      custom domain at creation, no `MCP_ORIGIN`, no new secret). Project id/subdomain
+      `pharmasoins-git.pages.dev`;
       `source` bound to `pharmasoins/pharmasoins` (`repo_id 1466189860`). The Pages API create does **not**
       queue an initial build, so the first build came from the docs push to `pharmasoins/main`: deployment
       `1f356543-8e50-4e9f-8804-5c0abf860a36` (`deploy/success`) of commit `30680e5`, served at
       `https://1f356543.pharmasoins-git.pages.dev` and verified there (public pages 200 with CSP/`no-store`,
       `/relay/v1/health` `nonclinical-only` with 12 unresolved gates, `/relay/v1/terms`
       `2026-11-20-draft-1`, `/relay/v1/directory` `total: 0`, admin/`/mcp`/`/status` 503). 2026-11-22.
-- [ ] **Decide the custom-domain cutover** to `pharmasoins-git`: delete the CNAME, remove the custom domain
-      from the direct-upload project, add it on the new project, and re-add the `RELAY` service bindings.
-      Requires its own explicit approval. The live project serves production and is **not** empty, so do not
-      delete it first. The current deployment is a manual upload and is **not** Git-synced.
+- [x] **Custom-domain cutover to `pharmasoins-git` performed 2026-11-22** with explicit owner approval and
+      exactly two domains: `pharmasoins.ca` and `www.pharmasoins.ca` were deleted from `pharmasoins` (200 ×2)
+      and created on `pharmasoins-git` (200 ×2), both finishing `status active / validation active /
+      verification active` with a Google edge certificate. The two proxied CNAMEs were re-pointed to
+      `pharmasoins-git.pages.dev` (TTL auto, `proxied:true`); the other eight records were hash-verified
+      unchanged. A ~10 minute 522 window occurred while the new hostname attachment validated — removal of a
+      domain must be followed by deleting and re-creating the CNAME, not by patching it first.
+      **Rollback:** the old project is kept with **no** custom domain and its manual deployment `e4e6a82b`;
+      re-add the two domains to `pharmasoins` and point the same two CNAMEs back to `pharmasoins.pages.dev`.
+      Do not delete the old project until the Git project has served production for a full release cycle.
+- [ ] Automatic production deploys stay **off** for the Git project except the default `main` push build;
+      record each push's build id before treating a commit as live. Every push to `pharmasoins/main` rebuilds it.
 - [ ] Keep secrets in GitHub environment secrets scoped to the deployment environment, never in PR/fork
       builds. A pull request from a fork must not receive Cloudflare credentials.
 - [ ] Create separate production and preview environments with manual approval if desired. Do not enable
@@ -63,7 +72,9 @@ date elsewhere in private records.
 ## DNS / domain
 
 - [x] `pharmasoins.ca` zone active on the pharmacy account; apex and `www` serve the Pages project with a
-      valid Cloudflare edge certificate. 2026-11-21.
+      valid Cloudflare edge certificate. 2026-11-21. Since the 2026-11-22 cutover both hostnames serve
+      `pharmasoins-git` (Git-linked) through `pharmasoins-git.pages.dev`; TLS verifies, pages answer 200 with
+      `no-store`, `/mcp` and `/status` answer 503.
 - [x] Registrar delegates to the Cloudflare nameservers (read from the Namecheap domain API); the existing
       MX/SPF/DKIM/TXT records were preserved and DNSSEC stays disabled with no DS. An `info@pharmasoins.ca`
       Email Routing forward rule was added to the verified destination; delivery itself was not tested.
