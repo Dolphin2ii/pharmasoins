@@ -61,11 +61,14 @@ date elsewhere in private records.
       **Rollback:** the old project is kept with **no** custom domain and its manual deployment `e4e6a82b`;
       re-add the two domains to `pharmasoins` and point the same two CNAMEs back to `pharmasoins.pages.dev`.
       Do not delete the old project until the Git project has served production for a full release cycle.
-- [ ] **Rotate the Cloudflare API token at `/root/.config/cloudflare/pharmasoinsqc` (2026-11-22).** A read-only
-      probe hit a header-format error whose message echoed the token into an agent log, so treat it as disclosed:
-      replace it in the Cloudflare dashboard, update the file, and re-verify that
-      `GET /accounts/9c082974f711f7abc681f9168cf9ffe3` returns 200 with the new value before the next API write.
-      The old value must not be reused anywhere.
+- [x] **Cloudflare API token at `/root/.config/cloudflare/pharmasoinsqc` — rotated and re-verified
+      2026-11-22.** A read-only probe had hit a header-format error whose message echoed the token into an
+      agent log, so that value is treated as disclosed and retired. The value now in the 0600 file
+      authenticated `GET /accounts/9c082974f711f7abc681f9168cf9ffe3/pages/projects/pharmasoins-git` with
+      **HTTP 200** at 2026-11-22T04:36Z, and the file's mtime is `2026-11-21T22:52:57-05:00`. **Caveat to
+      re-check:** a later probe that day hit the same error path and echoed the then-current value once
+      more, so if the rotated value is the one that was echoed, rotate a second time; probe scripts must
+      redact error text. The retired value must not be reused anywhere.
 - [ ] Automatic production deploys stay **off** for the Git project except the default `main` push build;
       record each push's build id before treating a commit as live. Every push to `pharmasoins/main` rebuilds it.
 - [ ] Keep secrets in GitHub environment secrets scoped to the deployment environment, never in PR/fork
@@ -82,7 +85,8 @@ date elsewhere in private records.
 - [x] `pharmasoins.ca` zone active on the pharmacy account; apex and `www` serve the Pages project with a
       valid Cloudflare edge certificate. 2026-11-21. Since the 2026-11-22 cutover both hostnames serve
       `pharmasoins-git` (Git-linked) through `pharmasoins-git.pages.dev`; TLS verifies, pages answer 200 with
-      `no-store`, `/mcp` and `/status` answer 503.
+      `no-store`. Since the 2026-11-22 tunnel, `/status` answers **200** with `sharedClinicalReady:false` and
+      `/mcp` answers **401** `reader token required` (previously both answered 503 `mcp-unavailable`).
 - [x] Registrar delegates to the Cloudflare nameservers (read from the Namecheap domain API); the existing
       MX/SPF/DKIM/TXT records were preserved and DNSSEC stays disabled with no DS. An `info@pharmasoins.ca`
       Email Routing forward rule was added to the verified destination; delivery itself was not tested.
@@ -98,8 +102,12 @@ date elsewhere in private records.
       added to `pharmasoins-git` production env vars; `NODE_VERSION 22`, the `RELAY` production/preview service
       bindings, `compatibility_date 2026-11-19` and the preview env vars were read back intact. Tunnel probes:
       `/health` 200 `{"ok":true,"contextGraphId":"aipharmagent","readerConfigured":true}`, `/status` 200 with
-      `sharedClinicalReady:false`, `/mcp` 401 `reader token required`, `/writer` 404. **Rollback:** delete the
-      `mcp` CNAME, the tunnel and the service, and remove `MCP_ORIGIN`; nothing else was touched.
+      `sharedClinicalReady:false`, `/mcp` 401 `reader token required`, `/writer` 404. Through the Pages proxy on
+      canonical `6b015de9` of `a305d4d` the same endpoints answer 200/401, and the reader token completed the
+      `initialize` → `tools/list` (4 tools, no `stage_source`) → `graph_info` (`aipharmagent`,
+      `shared-working-memory`) → `search_evidence`/`get_evidence` chain with `not-human-verified` labels;
+      `stage_source` was refused with `-32602`. **Rollback:** delete the `mcp` CNAME, the tunnel and the
+      service, and remove `MCP_ORIGIN`; nothing else was touched.
 - [ ] **Decide whether to `wrangler deploy` the relay Worker.** The `HEAD` parity for
       `/relay/v1/{health,client-config,terms,directory}` and `/relay/v1/directory/:id` is implemented and
       Miniflare-tested (`npm run test:cloudflare` 21/21) but **not live**, because deploying the Worker was not

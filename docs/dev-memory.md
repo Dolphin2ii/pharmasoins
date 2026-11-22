@@ -1,6 +1,6 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-22 (R5 pharmacist review queue + MCP tunnel: `mcp.pharmasoins.ca` → tunnel `000a45ed-16de-49fa-999b-22dea281c6bb` (healthy), `MCP_ORIGIN` set on `pharmasoins-git`, `--priority` queue, MCP session-header forwarding, Worker `HEAD` parity in code only). Previous: 2026-11-22 custom-domain cutover.
+Last updated: 2026-11-22 (R5 pharmacist review queue + MCP tunnel: `mcp.pharmasoins.ca` → tunnel `000a45ed-16de-49fa-999b-22dea281c6bb` (healthy), `MCP_ORIGIN` set on `pharmasoins-git` and the authenticated `/mcp` chain verified live on canonical `6b015de9` of `a305d4d` (code `2e7dd9a`), `--priority` queue, MCP session-header forwarding, Worker `HEAD` parity in code only). Previous: 2026-11-22 custom-domain cutover.
 
 ## R5 review queue, MCP session headers, Worker HEAD parity and the MCP tunnel — 2026-11-22
 
@@ -49,26 +49,45 @@ allowing only `/mcp`, `/status`, `/health` → `http://172.18.0.1:27133`, plus `
   **200** `sharedClinicalReady:false`, `/mcp` **401** `reader token required`, `/writer` and `/writer/x`
   **404** (ingress default). The local resolver still returns nothing for the new name (the known
   pre-existing local resolver artifact); authoritative and `1.1.1.1` answer `172.64.80.1`.
-- **Live verification after the code push.** Push of `2e7dd9a` to `pharmasoins/main` built deployment
-  `18d01f26` (`deploy/success`, `github:push`, `2e7dd9a`, 04:32:42Z) on `pharmasoins-git`, so the live
-  functions picked up both the new `functions/mcp.js` and `MCP_ORIGIN`. `POST https://pharmasoins.ca/mcp`
-  without a token → **401** `{"error":"reader token required"}`; `GET https://pharmasoins.ca/status` → **200**
-  with `sharedClinicalReady:false`. With the reader token (read in memory from `.env`, never printed):
-  `initialize` **200** protocol `2025-06-18`; `graph_info` → `contextGraphId: aipharmagent`,
-  `access: reader`, `view: shared-working-memory`; `search_evidence` `Loi 67` → **5** items, each
-  `reviewStatus: scraper-extracted`, `humanVerification: not-human-verified`, `needsHumanReview: true`,
-  `applicability: unknown`; `get_evidence` on the first id resolves the same labels; `stage_source` →
-  `isError` "Tool stage_source not found" (the reader tool list is `search_evidence, get_evidence,
-  graph_info, search_graph`); **no clinical write** was attempted. The origin is stateless here, so it
-  returns no `mcp-session-id`; the header forwarding is proven by unit test only.
+- **Live verification of `2e7dd9a` and `a305d4d` (2026-11-22, in-memory script, no secret printed).**
+  Push of `2e7dd9a` to `pharmasoins/main` built `18d01f26` (`deploy/success`, `github:push`, 04:32:42Z),
+  then the docs commit `a305d4d` built the current canonical `6b015de9` (`deploy/success`, `github:push`,
+  04:34:25Z); both rebuilt `pharmasoins-git` from this tree, so the live Pages Functions carry the new
+  `functions/mcp.js` and `MCP_ORIGIN`. Measured on `https://pharmasoins.ca/mcp`: unauthenticated `POST` →
+  **401** `reader token required`. With the reader token (read in memory from `.env`, never printed):
+  `initialize` → **200** (`text/event-stream`), protocol `2025-06-18`, server `aipharmagent` `0.1.0`, and
+  **no `mcp-session-id`** — the origin is stateless here, so the new header forwarding is proven by unit
+  test only; `tools/list` → exactly 4 reader tools (`search_evidence`, `get_evidence`, `graph_info`,
+  `search_graph`), **`stage_source` absent**; `graph_info` → `contextGraphId: aipharmagent`,
+  `access: reader`, `view: shared-working-memory`, its `mcp` text field still advertising the legacy
+  `https://aipharmagent.com/mcp`; `search_evidence` `{term:"Loi 67", limit:2}` → **2** cited SWM hits
+  (`…/claim/pl67-2024-c31-presentation/c01`, `c02`), each `reviewStatus: scraper-extracted`,
+  `humanVerification: not-human-verified`, `needsHumanReview: true`, `applicability {status:"unknown",
+  authority:false}` (the same call without `limit` returns 5); `get_evidence` on `c01` → same id and
+  labels, `publicationStatus: "scraper-extracted; not human verified"`, `sourceDocument` + `sourceQuote` +
+  `pageNumber:"2"` and a `useTimeWarning`; `tools/call stage_source` with the reader token → `isError`,
+  `MCP error -32602: Tool stage_source not found`, and **no clinical write was attempted**.
+  `GET https://pharmasoins.ca/status` → **200** with `sharedClinicalReady:false`, `reviewedCoverage`
+  `{total:31, unknown:31, reviewed:0}`, `candidateCount:1290`, `proposals:145`, `officialDocuments:145`;
+  the payload exposes no `clinicalReady`/`realPatientData` key, so those stay policy statements rather
+  than measured flags. Project read-back (`GET /accounts/9c082974…/pages/projects/pharmasoins-git`):
+  canonical `6b015de9` of `a305d4d`; production env keys `MCP_ORIGIN`
+  (`https://mcp.pharmasoins.ca`) and `NODE_VERSION` (`22`) with `RELAY` → `pharmasoins-relay`/production;
+  preview keys `NODE_VERSION` only (**no `MCP_ORIGIN`**, so a preview build still answers 503 on `/mcp`)
+  with `RELAY` → `pharmasoins-relay-preview`; `compatibility_date 2026-11-19`, no flags, **no
+  `OPERATOR_TOKEN`**. `systemctl is-active pharmasoins-mcp-tunnel` and `aipharmagent-mcp` → both
+  **active**.
 - **Checks.** `npm run test:cloudflare` **21/21** (20 + the new HEAD test), `npm test` **1105/1105**
   (1101 + 4 new: 2 priority-queue, 1 MCP session headers, 1 Worker HEAD), `npm run check` exit 0,
   `npm run build:pages` 38 entries, `git diff --check` clean.
 - **Still open / not claimed.** The Worker `HEAD` change is not live (needs `wrangler deploy`);
   `OPERATOR_TOKEN` stays unset; no pharmacist reviewed anything, so `coverage.json` stays `31/31 unknown`;
   `clinicalReady:false`, `realPatientData:false`, `clinicalEnabled:false` and the synthetic-only policy
-  are unchanged. The `pharmasoins-dev` DKG read returned "(no activity)" before this run and the one
-  checkpoint after it is the only entry.
+  are unchanged. `graph_info` still advertises `https://aipharmagent.com/mcp` as the endpoint. Preview
+  builds carry no `MCP_ORIGIN`. One read-only probe hit a header-format error that echoed the Cloudflare
+  API token into a tool log (no value repeated here); that is the open rotation item in
+  `owner-actions-cloudflare.md`, and the probe script now redacts every error string. The `pharmasoins-dev`
+  DKG read returned "(no activity)" before this run and the one checkpoint after it is the only entry.
 - **Next action (single owner decision).** Deploy the Worker (`wrangler deploy` in `cloudflare/`) if the
   `HEAD` parity should be live, and/or set `OPERATOR_TOKEN` to exercise the admin/enrollment paths.
 
