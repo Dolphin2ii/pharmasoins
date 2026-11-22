@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { verifySourceReceipt } from './source-integrity.mjs';
 import { evidenceFor, validateResult } from './review-queue.mjs';
+import { PHI } from './curate.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MAX = 256 * 1024;
@@ -21,12 +22,20 @@ const PLAN_POLICY = 'lawful-evidence-plan/v1';
 const PLAN_DISPOSITIONS = ['blocked-integrity', 'blocked-privacy', 'blocked-quarantine', 'blocked-accounting',
   'blocked-acquisition-unresolved', 'attention-proposal', 'rights-recorded-unverified', 'never-attempted',
   'retry-due', 'retry-deferred', 'unknown-attention'];
-const PLAN_FLAGS = ['integrity', 'privacy', 'quarantine', 'missingAccounting', 'unsupportedHost',
-  'unsupportedSourceUrl', 'missingProposal', 'staleProposal', 'invalidProposal', 'emptyProposal',
+const PLAN_FLAGS = ['integrity', 'privacy', 'quarantine', 'missingAccounting', 'invalidAccounting', 'unsupportedHost',
+  'unsupportedSourceUrl', 'inconsistentSource', 'unsafeIdentity', 'missingProposal', 'staleProposal', 'invalidProposal', 'emptyProposal',
   'invalidPublication', 'receiptVerified', 'currentPositiveProposal', 'rightsRecorded', 'rightsEvaluable',
   'needsRightsReview', 'neverAttempted', 'retryDue', 'retryDeferred', 'staleAttempt', 'unknownAttemptState'];
 const REVIEW_DISPOSITIONS = new Set(['rights-recorded-unverified', 'never-attempted', 'retry-due']);
 const ATTEMPT_STATUSES = new Set(['failed', 'refused', 'deferred', 'running', 'privacy-blocked', 'quarantined']);
+const HOLD_STATUSES = new Set(['privacy-blocked', 'quarantined']);
+// Bounded traversal constants: a hostile or huge inbox must not make enumeration unbounded.
+const ROOT_VISIT_LIMIT = 10000;
+const FOLDER_ARTIFACT_LIMIT = 500;
+const FOLDER_PROPOSAL_LIMIT = 32;
+const FOLDER_PUBLICATION_LIMIT = 32;
+const MAX_BACKOFF_MS = 31 * 24 * 60 * 60 * 1000;
+const REVISION = /^[a-f0-9]{64}$/;
 
 async function directory(dir) {
   const absolute = path.resolve(dir);
@@ -38,8 +47,7 @@ async function directory(dir) {
   return absolute;
 }
 
-async function read(file) {
-  const handle = await fs.open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+async function read(file) {  const handle = await fs.open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const stat = await handle.stat();
     if (!stat.isFile() || stat.size > MAX) throw new Error('Invalid or oversized file');
@@ -55,23 +63,33 @@ async function read(file) {
   } finally { await handle.close(); }
 }
 
+// `for await` on a Dir closes it; an explicit close then reports ERR_DIR_CLOSED.
+async function closeDir(handle) {
+  try { await handle.close(); }
+  catch (error) { if (error.code !== 'ERR_DIR_CLOSED') throw error; }
+}
+
 // A recorded rights shape is not a validated permission or a publication eligibility result.
+// Absence, invalid state and a valid shape stay distinguishable so corrupt metadata blocks.
 async function rightsFacts(dir, sourceHash) {
+  let text;
+  try { text = await read(path.join(dir, 'publication-eligibility.json')); }
+  catch (error) { return { status: error.code === 'ENOENT' ? 'absent' : 'invalid', hash: null }; }
   try {
-    const text = await read(path.join(dir, 'publication-eligibility.json'));
     const rights = JSON.parse(text);
-    if (rights.version !== 1 || rights.sourceHash !== sourceHash || rights.authoritativeOriginal !== true
+    if (!rights || typeof rights !== 'object' || Array.isArray(rights)
+      || rights.version !== 1 || rights.sourceHash !== sourceHash || rights.authoritativeOriginal !== true
       || rights.permission !== 'permitted' || !['OPQ-partial-reproduction', 'INESSS-attribution', 'INESSS-noncommercial-attribution'].includes(rights.policy)
       || rights.reuseScope !== 'public-evidence-excerpts-and-derived-claims'
       || !Array.isArray(rights.sourceUrls) || !rights.sourceUrls.length
       || !rights.rightsEvidence || typeof rights.rightsEvidence.quote !== 'string'
-      || typeof rights.rightsEvidence.url !== 'string') return { valid: false, hash: null };
-    return { valid: true, hash: hash(text) };
-  } catch { return { valid: false, hash: null }; }
+      || typeof rights.rightsEvidence.url !== 'string') return { status: 'invalid', hash: null };
+    return { status: 'valid', hash: hash(text) };
+  } catch { return { status: 'invalid', hash: null }; }
 }
 
 async function rightsRecorded(dir, sourceHash) {
-  return (await rightsFacts(dir, sourceHash)).valid;
+  return (await rightsFacts(dir, sourceHash)).status === 'valid';
 }
 
 async function verifyPublication(dir, slug, receiptName) {
@@ -234,17 +252,53 @@ export async function curationPriority({
 
 // Offline rights-review planner. It reads bounded local source/proposal/receipt/rights artifacts
 // only, and its output is review metadata: never an acquisition grant or a publication decision.
-function reviewHostOf(payload) {
-  const value = sourceDocumentOf(payload);
-  if (typeof value !== 'string' || !value) return { host: null, reason: 'unsupported-source-url' };
+// A public ID must be a safe slug, an official/pl67 prefix and free of identifier-like text.
+function publicIdOf(value) {
+  if (typeof value !== 'string' || !slugName.test(value)) return null;
+  if (!value.startsWith('official-') && !value.startsWith('pl67-')) return null;
+  if (PHI.test(value) || /\d{7,}/.test(value)) return null;
+  return value;
+}
+
+// Absence, invalid state and a valid bound record are distinct. Only the house contract fields
+// are accepted; invalid accounting always blocks instead of clearing the hold.
+async function accountingFacts(dir, sourceHash) {
+  let text;
+  try { text = await read(path.join(dir, 'publication-accounting.json')); }
+  catch (error) { return { status: error.code === 'ENOENT' ? 'absent' : 'invalid', hash: null }; }
   try {
-    const url = new URL(value);
-    if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash) {
-      return { host: null, reason: 'unsupported-source-url' };
-    }
-    if (!REVIEW_HOSTS.has(url.hostname)) return { host: null, reason: 'unsupported-host' };
-    return { host: url.hostname, reason: null };
-  } catch { return { host: null, reason: 'unsupported-source-url' }; }
+    const record = JSON.parse(text);
+    if (!record || typeof record !== 'object' || Array.isArray(record)
+      || record.version !== 1 || record.sourceHash !== sourceHash
+      || typeof record.sourceHash !== 'string' || !REVISION.test(record.sourceHash)
+      || typeof record.originalSha256 !== 'string' || !REVISION.test(record.originalSha256)
+      || typeof record.url !== 'string' || !record.url
+      || !Number.isSafeInteger(record.originalChars) || record.originalChars < 1) return { status: 'invalid', hash: null };
+    return { status: 'valid', hash: hash(text) };
+  } catch { return { status: 'invalid', hash: null }; }
+}
+
+// Every source segment must carry one identical canonical HTTPS URL. Raw unsafe forms are refused
+// before URL normalization can hide them; only exact allowlisted hosts remain reviewable.
+function reviewHostOf(payload) {
+  const graph = payload?.['@graph'];
+  if (!Array.isArray(graph) || !graph.length) return { host: null, reason: 'unsupported-source-url' };
+  const values = graph.map(segment => (typeof segment?.sourceDocument === 'string' ? segment.sourceDocument : segment?.sourceDocument?.['@id']));
+  if (values.some(value => typeof value !== 'string' || !value)) return { host: null, reason: 'unsupported-source-url' };
+  if (new Set(values).size !== 1) return { host: null, reason: 'inconsistent-source-identity' };
+  const value = values[0];
+  if (!value.startsWith('https://') || /[\\?#\s\u0000-\u001f]/.test(value)) return { host: null, reason: 'unsupported-source-url' };
+  const rest = value.slice('https://'.length);
+  const slash = rest.indexOf('/');
+  const authority = slash === -1 ? rest : rest.slice(0, slash);
+  if (!authority) return { host: null, reason: 'unsupported-source-url' };
+  if (/[@:%\\?#\s]/.test(authority)) return { host: null, reason: 'unsupported-source-url' };
+  if (!REVIEW_HOSTS.has(authority)) return { host: null, reason: 'unsupported-host' };
+  let url;
+  try { url = new URL(value); } catch { return { host: null, reason: 'unsupported-source-url' }; }
+  if (url.protocol !== 'https:' || url.host !== authority || url.hostname !== authority
+    || url.username || url.password || url.port || url.search || url.hash) return { host: null, reason: 'unsupported-source-url' };
+  return { host: authority, reason: null };
 }
 
 function byName(left, right) {
@@ -253,13 +307,53 @@ function byName(left, right) {
 
 const emptyFlags = () => Object.fromEntries(PLAN_FLAGS.map(flag => [flag, false]));
 const attemptAge = item => Number.isSafeInteger(item.priorAttemptAt) && item.priorAttemptAt >= 0 ? item.priorAttemptAt : 0;
+const validRevision = value => typeof value === 'string' && REVISION.test(value);
+const MAX_SELECTION_STATE = 256;
 
-// Pure deterministic selector: oldest prior attempt first, then fair round-robin across hosts.
-export function selectLawfulReviewTasks(items, { now = Date.now(), limit = 4 } = {}) {
+function attemptFacts(raw, revision, now, present) {
+  if (!present) return { present: false, valid: true, applicable: false, lastAttemptAt: 0 };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { present: true, valid: false, applicable: false, lastAttemptAt: 0 };
+  const nextRequired = ATTEMPT_STATUSES.has(raw.status) && !HOLD_STATUSES.has(raw.status) && raw.status !== 'running';
+  const valid = validRevision(raw.revision)
+    && typeof raw.status === 'string' && ATTEMPT_STATUSES.has(raw.status)
+    && Number.isSafeInteger(raw.lastAttemptAt) && raw.lastAttemptAt >= 0
+    && raw.lastAttemptAt <= now + MAX_BACKOFF_MS
+    && (raw.nextAttemptAt === undefined
+      || (Number.isSafeInteger(raw.nextAttemptAt) && raw.nextAttemptAt >= 0
+        && raw.nextAttemptAt >= raw.lastAttemptAt && raw.nextAttemptAt <= now + MAX_BACKOFF_MS))
+    && (!nextRequired || raw.nextAttemptAt !== undefined);
+  if (!valid) return { present: true, valid: false, applicable: false, lastAttemptAt: 0 };
+  return {
+    present: true, valid: true, applicable: raw.revision === revision,
+    status: raw.status, lastAttemptAt: raw.lastAttemptAt, nextAttemptAt: raw.nextAttemptAt,
+  };
+}
+
+function validSelectionItem(item) {
+  return item && typeof item === 'object'
+    && publicIdOf(item.slug) !== null && typeof item.sourceHost === 'string' && REVIEW_HOSTS.has(item.sourceHost)
+    && REVIEW_DISPOSITIONS.has(item.disposition) && item.rightsEvaluable === true && validRevision(item.revision);
+}
+
+// Pure deterministic selector. It returns a bounded selection plus a proposed in-memory next state;
+// entries are selections only, never recorded attempts and never evidence that network work happened.
+export function selectLawfulReviewTasks(items, { now = Date.now(), limit = 4, reservations = {} } = {}) {
   if (!Number.isSafeInteger(now) || now < 0) throw new Error('now must be a non-negative safe integer');
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 4) throw new Error('limit must be 1–4');
+  if (!reservations || typeof reservations !== 'object' || Array.isArray(reservations)) throw new Error('reservations must be an object');
+  const entries = Object.entries(reservations);
+  if (entries.length > MAX_SELECTION_STATE) throw new Error('reservation state is too large');
+  const reserved = new Map();
+  for (const [slug, state] of entries) {
+    if (publicIdOf(slug) === null || !state || typeof state !== 'object' || Array.isArray(state)
+      || !validRevision(state.revision) || !Number.isSafeInteger(state.proposedAt) || state.proposedAt < 0) {
+      throw new Error('Invalid reservation state');
+    }
+    reserved.set(slug, { revision: state.revision, proposedAt: state.proposedAt });
+  }
   const candidates = items
-    .filter(item => REVIEW_DISPOSITIONS.has(item.disposition) && item.rightsEvaluable && item.sourceHost)
+    .filter(validSelectionItem)
+    .filter(item => reserved.get(item.slug)?.revision !== item.revision)
     .sort((left, right) => (attemptAge(left) - attemptAge(right))
       || (left.slug < right.slug ? -1 : left.slug > right.slug ? 1 : 0));
   const groups = new Map();
@@ -276,12 +370,21 @@ export function selectLawfulReviewTasks(items, { now = Date.now(), limit = 4 } =
       if (selected.length >= limit) break;
       const next = groups.get(host).shift();
       if (!next) continue;
-      selected.push({ slug: next.slug, sourceHost: next.sourceHost, disposition: next.disposition, revision: next.revision, notBefore: now });
+      selected.push({
+        slug: next.slug, sourceHost: next.sourceHost, disposition: next.disposition,
+        revision: next.revision, notBefore: now, selectionOnly: true,
+        attemptRecorded: false, networkRequested: false,
+      });
       picked = true;
     }
     if (!picked) break;
   }
-  return selected;
+  const selections = Object.fromEntries(reserved);
+  for (const task of selected) selections[task.slug] = { revision: task.revision, proposedAt: now };
+  return {
+    selected,
+    nextState: { scope: 'lawful-review-selection', now, selections, attemptRecorded: false, networkRequested: false },
+  };
 }
 
 export async function lawfulEvidencePlan({
@@ -291,33 +394,49 @@ export async function lawfulEvidencePlan({
   now = Date.now(),
   scanLimit = 1000,
   selectLimit = 4,
+  reservations = {},
 } = {}) {
   if (!Number.isSafeInteger(now) || now < 0) throw new Error('now must be a non-negative safe integer');
   if (!Number.isSafeInteger(scanLimit) || scanLimit < 1 || scanLimit > 1000) throw new Error('scanLimit must be 1–1000');
   if (!Number.isSafeInteger(selectLimit) || selectLimit < 1 || selectLimit > 4) throw new Error('selectLimit must be 1–4');
   if (!attempts || typeof attempts !== 'object' || Array.isArray(attempts)) throw new Error('attempts must be an object');
-  if (!Array.isArray(quarantine) || quarantine.some(slug => typeof slug !== 'string' || !slugName.test(slug))) {
-    throw new Error('quarantine must be an array of validated slugs');
+  if (!Array.isArray(quarantine) || quarantine.some(slug => publicIdOf(slug) === null)) {
+    throw new Error('quarantine must be an array of validated public IDs');
+  }
+  for (const key of Object.keys(attempts)) {
+    if (publicIdOf(key) === null) throw new Error('Invalid attempt state');
   }
   inbox = await directory(inbox);
   const promptVersion = hash(await read(path.join(root, 'prompts/aipharmagent-curator.md')));
   const quarantineSet = new Set(quarantine);
 
-  const entries = (await fs.readdir(inbox, { withFileTypes: true }))
-    .filter(entry => (entry.name.startsWith('official-') || entry.name.startsWith('pl67-'))
-      && (entry.isDirectory() || entry.isSymbolicLink()))
-    .sort(byName);
-  const safe = entries.filter(entry => slugName.test(entry.name));
-  const examined = safe.slice(0, scanLimit);
+  // Enumeration itself is bounded. Encounter order is filesystem order, so a globally
+  // lexicographic prefix cannot be promised without an unbounded listing; the contract is
+  // an honest bounded encounter, sorted only within the visited set.
+  const sourceEntries = [];
+  let rootVisits = 0, rootTruncated = false;
+  const rootHandle = await fs.opendir(inbox);
+  try {
+    for await (const entry of rootHandle) {
+      if (rootVisits === ROOT_VISIT_LIMIT) { rootTruncated = true; break; }
+      rootVisits++;
+      if (!(entry.isDirectory() || entry.isSymbolicLink())) continue;
+      if (!entry.name.startsWith('official-') && !entry.name.startsWith('pl67-')) continue;
+      sourceEntries.push({ name: entry.name, symlink: entry.isSymbolicLink() });
+    }
+  } finally { await closeDir(rootHandle); }
+  sourceEntries.sort(byName);
+  const examined = sourceEntries.slice(0, scanLimit);
   const items = [];
-  let excludedReviewed = 0;
+  let excludedReviewed = 0, excludedUnsafeNames = 0, unsafeIdentities = 0, artifactVisits = 0;
 
   for (const entry of examined) {
-    const slug = entry.name;
-    const rawAttempt = Object.hasOwn(attempts, slug) && attempts[slug] && typeof attempts[slug] === 'object'
-      && !Array.isArray(attempts[slug]) ? attempts[slug] : null;
+    const slug = publicIdOf(entry.name);
+    const rawPresent = slug !== null && Object.hasOwn(attempts, slug);
+    const rawAttempt = rawPresent ? attempts[slug] : null;
+    const rawStatus = rawAttempt && typeof rawAttempt === 'object' && !Array.isArray(rawAttempt) ? rawAttempt.status : null;
     const item = {
-      slug, sourceHost: null, disposition: null, reasons: [],
+      slug: slug ?? null, sourceHost: null, disposition: null, reasons: [],
       currentPositiveProposal: false, receiptVerified: false, rightsRecorded: false, rightsEvaluable: false,
       needsRightsReview: false, neverAttempted: false, acquisitionAuthorized: false, publicationEligible: false,
       reviewOnly: true, selected: false, flags: emptyFlags(), priorAttemptAt: 0, revision: null,
@@ -328,7 +447,12 @@ export async function lawfulEvidencePlan({
       items.push(item);
       return item;
     };
-    if (entry.isSymbolicLink()) { decide('blocked-integrity', ['folder-symlink']); continue; }
+    if (!slugName.test(entry.name)) { excludedUnsafeNames++; continue; }
+    if (slug === null) { unsafeIdentities++; decide('blocked-integrity', ['unsafe-identity']); continue; }
+    // Terminal holds are independent of source/proposal revision and of 'reviewed' status.
+    if (rawStatus === 'privacy-blocked') { item.flags.privacy = true; decide('blocked-privacy', ['privacy-flagged']); continue; }
+    if (quarantineSet.has(slug) || rawStatus === 'quarantined') { item.flags.quarantine = true; decide('blocked-quarantine', ['quarantined']); continue; }
+    if (entry.symlink) { decide('blocked-integrity', ['folder-symlink']); continue; }
     const dir = path.join(inbox, slug);
     let sourceText, payload;
     try { await directory(dir); }
@@ -337,6 +461,7 @@ export async function lawfulEvidencePlan({
       sourceText = await read(path.join(dir, `${slug}.jsonld`));
       payload = JSON.parse(sourceText);
     } catch { decide('blocked-integrity', ['source-invalid']); continue; }
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) { decide('blocked-integrity', ['source-invalid']); continue; }
     try { await verifySourceReceipt({ dir, slug, payload }); }
     catch { decide('blocked-integrity', ['receipt-invalid']); continue; }
     item.receiptVerified = true;
@@ -355,27 +480,44 @@ export async function lawfulEvidencePlan({
       }
       continue;
     }
-    let artifacts;
-    try { artifacts = (await fs.readdir(dir)).sort(); }
+    let artifactHandle;
+    try { artifactHandle = await fs.opendir(dir); }
     catch { decide('blocked-integrity', ['artifact-invalid']); continue; }
+    const artifacts = [];
+    let artifactOverflow = false;
+    try {
+      for await (const artifact of artifactHandle) {
+        artifactVisits++;
+        if (artifacts.length >= FOLDER_ARTIFACT_LIMIT) { artifactOverflow = true; break; }
+        artifacts.push(artifact.name);
+      }
+    } catch { decide('blocked-integrity', ['artifact-invalid']); continue; }
+    finally { await closeDir(artifactHandle); }
+    if (artifactOverflow) { decide('blocked-integrity', ['artifact-overflow']); continue; }
+    artifacts.sort();
+    const receiptNames = artifacts.filter(name => /^automated-[a-f0-9]{64}\.receipt\.json$/.test(name));
+    if (receiptNames.length > FOLDER_PUBLICATION_LIMIT) { decide('blocked-integrity', ['publication-overflow']); continue; }
     let published = false, invalidPublication = false;
-    for (const name of artifacts) {
-      if (!/^automated-[a-f0-9]{64}\.receipt\.json$/.test(name)) continue;
+    for (const name of receiptNames) {
       try { await verifyPublication(dir, slug, name); published = true; }
       catch { invalidPublication = true; }
     }
-    const accounting = artifacts.includes('publication-accounting.json');
+    const accounting = await accountingFacts(dir, sourceHash);
+    if (accounting.status === 'invalid') { item.flags.invalidAccounting = true; decide('blocked-accounting', ['invalid-accounting']); continue; }
     const hostFacts = reviewHostOf(payload);
     item.sourceHost = hostFacts.host;
+    const proposalNames = artifacts.filter(name => proposalName.test(name));
+    if (proposalNames.length > FOLDER_PROPOSAL_LIMIT) { decide('blocked-integrity', ['proposal-overflow']); continue; }
 
     let currentProposal = null, emptyProposal = false, staleProposal = false, invalidProposal = false;
-    for (const name of artifacts.filter(name => proposalName.test(name))) {
+    for (const name of proposalNames) {
       let text;
       try { text = await read(path.join(dir, name)); }
       catch { invalidProposal = true; continue; }
       let proposal;
       try { proposal = JSON.parse(text); }
       catch { invalidProposal = true; continue; }
+      if (!proposal || typeof proposal !== 'object' || Array.isArray(proposal)) { invalidProposal = true; continue; }
       if (proposal.sourceHash !== sourceHash || proposal.promptVersion !== promptVersion) { staleProposal = true; continue; }
       if (name !== `curator-${hash(sourceHash + promptVersion)}.proposal.json`
         || proposal.status !== 'review-needed' || proposal.needsHumanReview !== true) { invalidProposal = true; continue; }
@@ -385,49 +527,42 @@ export async function lawfulEvidencePlan({
       else emptyProposal = true;
     }
     const rights = await rightsFacts(dir, sourceHash);
+    if (rights.status === 'invalid') { decide('blocked-integrity', ['invalid-rights-record']); continue; }
     item.currentPositiveProposal = Boolean(currentProposal);
-    item.rightsRecorded = rights.valid;
+    item.rightsRecorded = rights.status === 'valid';
     item.rightsEvaluable = item.receiptVerified && Boolean(hostFacts.host) && Boolean(currentProposal);
     item.revision = hash([sourceHash, promptVersion, currentProposal?.hash || '', rights.hash || '', PLAN_POLICY].join(':'));
-    item.flags.staleAttempt = Boolean(rawAttempt && rawAttempt.revision !== item.revision);
-    const attempt = rawAttempt && rawAttempt.revision === item.revision ? rawAttempt : null;
-    const privacyHold = rawAttempt?.status === 'privacy-blocked';
-    const quarantineHold = quarantineSet.has(slug) || rawAttempt?.status === 'quarantined';
-    item.flags.privacy = privacyHold;
-    item.flags.quarantine = quarantineHold;
-    let attemptUnknown = false;
-    if (attempt) {
-      const nextRequired = ATTEMPT_STATUSES.has(attempt.status) && !['running', 'privacy-blocked', 'quarantined'].includes(attempt.status);
-      attemptUnknown = !ATTEMPT_STATUSES.has(attempt.status) || !Number.isSafeInteger(attempt.lastAttemptAt) || attempt.lastAttemptAt < 0
-        || (nextRequired && (!Number.isSafeInteger(attempt.nextAttemptAt) || attempt.nextAttemptAt < 0));
-      item.priorAttemptAt = Number.isSafeInteger(attempt.lastAttemptAt) && attempt.lastAttemptAt >= 0 ? attempt.lastAttemptAt : 0;
-    }
+    const attempt = attemptFacts(rawAttempt, item.revision, now, rawPresent);
+    item.flags.staleAttempt = attempt.present && attempt.valid && !attempt.applicable;
+    item.priorAttemptAt = attempt.valid && attempt.applicable ? attempt.lastAttemptAt : 0;
 
-    if (privacyHold) decide('blocked-privacy', ['privacy-flagged']);
-    else if (quarantineHold) decide('blocked-quarantine', ['quarantined']);
-    else if (invalidPublication) decide('blocked-integrity', ['invalid-publication']);
-    else if (published && !accounting) decide('blocked-accounting', ['missing-accounting']);
+    if (invalidPublication) decide('blocked-integrity', ['invalid-publication']);
+    else if (published && accounting.status === 'absent') decide('blocked-accounting', ['missing-accounting']);
     else if (!hostFacts.host) decide('blocked-acquisition-unresolved', [hostFacts.reason]);
     else if (!currentProposal) {
       decide('attention-proposal', [invalidProposal ? 'invalid-proposal' : staleProposal ? 'stale-proposal'
         : emptyProposal ? 'empty-proposal' : 'missing-proposal']);
-    } else if (attemptUnknown) decide('unknown-attention', ['unknown-attempt-state']);
-    else if (rights.valid) decide('rights-recorded-unverified', ['rights-recorded-unverified']);
-    else if (!attempt) decide('never-attempted', ['never-attempted']);
-    else if (attempt.status === 'running' || attempt.nextAttemptAt > now) decide('retry-deferred', ['retry-deferred']);
+    } else if (attempt.present && !attempt.valid) decide('unknown-attention', ['unknown-attempt-state']);
+    else if (attempt.applicable && (attempt.status === 'running' || attempt.nextAttemptAt > now)) decide('retry-deferred', ['retry-deferred']);
+    else if (rights.status === 'valid') decide('rights-recorded-unverified', ['rights-recorded-unverified']);
+    else if (!attempt.applicable) decide('never-attempted', ['never-attempted']);
     else decide('retry-due', ['retry-due']);
   }
 
-  const selection = selectLawfulReviewTasks(items, { now, limit: selectLimit });
+  const selectionResult = selectLawfulReviewTasks(items, { now, limit: selectLimit, reservations });
+  const selection = selectionResult.selected;
   const selectedSet = new Set(selection.map(task => task.slug));
   for (const item of items) {
     item.selected = selectedSet.has(item.slug);
     item.flags.integrity = item.disposition === 'blocked-integrity';
     item.flags.privacy ||= item.disposition === 'blocked-privacy';
     item.flags.quarantine ||= item.disposition === 'blocked-quarantine';
-    item.flags.missingAccounting = item.disposition === 'blocked-accounting';
+    item.flags.missingAccounting = item.reasons.includes('missing-accounting');
+    item.flags.invalidAccounting ||= item.reasons.includes('invalid-accounting');
     item.flags.unsupportedHost = item.reasons.includes('unsupported-host');
     item.flags.unsupportedSourceUrl = item.reasons.includes('unsupported-source-url');
+    item.flags.inconsistentSource = item.reasons.includes('inconsistent-source-identity');
+    item.flags.unsafeIdentity = item.reasons.includes('unsafe-identity');
     item.flags.missingProposal = item.reasons.includes('missing-proposal');
     item.flags.staleProposal = item.reasons.includes('stale-proposal');
     item.flags.invalidProposal = item.reasons.includes('invalid-proposal');
@@ -456,12 +591,18 @@ export async function lawfulEvidencePlan({
     scope: 'local-lawful-evidence-plan', metadataOnly: true, reviewOnly: true,
     acquisitionAuthorized: false, publicationEligible: false, policyVersion: PLAN_POLICY, now,
     scan: {
-      limit: scanLimit, population: entries.length, examined: examined.length,
-      truncated: safe.length > examined.length, omitted: safe.length - examined.length,
-      excludedUnsafeNames: entries.length - safe.length, excludedReviewed,
+      limit: scanLimit, population: sourceEntries.length, examined: examined.length,
+      truncated: rootTruncated || sourceEntries.length > examined.length,
+      complete: !rootTruncated && sourceEntries.length <= examined.length,
+      omitted: sourceEntries.length - examined.length,
+      omittedIsLowerBound: rootTruncated,
+      ordering: 'bounded-filesystem-encounter', globalOrderGuaranteed: false,
+      rootVisits, rootVisitLimit: ROOT_VISIT_LIMIT, rootTruncated,
+      artifactVisits, artifactLimitPerFolder: FOLDER_ARTIFACT_LIMIT,
+      excludedUnsafeNames, unsafeIdentities, excludedReviewed,
     },
     counts, reconciliation: { dispositionsSum, equalsScanned: dispositionsSum === items.length, flagsOverlap: true },
-    selection: { mode: 'host-fair-oldest-first', limit: selectLimit, statePersisted: false, selected: selection },
+    selection: { mode: 'host-fair-oldest-first', limit: selectLimit, statePersisted: false, selected: selection, nextState: selectionResult.nextState },
   };
   const build = keep => {
     const keptSelection = selection.slice(0, keep);
