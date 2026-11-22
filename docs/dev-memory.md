@@ -1,8 +1,41 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-22 (PharmaSoins GitHub repo, Cloudflare zone/Pages/Worker/D1/DO and DNS/mail live; the Workers & Pages GitHub App is now installed on org `pharmasoins`, but the parallel Git-linked project is still blocked on the separate Cloudflare-side GitHub authorisation — exact denial recorded below; R1–R4 review ACCEPT still reported out of session on `d3cd8bb`/`8bf6ddd`, not re-run here). Previous: 2026-11-21 post-deploy verification.
+Last updated: 2026-11-22 (parallel Git-linked Pages project `pharmasoins-git` **created** with the approved create once the owner finished the Cloudflare-side GitHub authorisation — see the section at the top; live `pharmasoins` project, `pharmasoins.ca`/`www`, DNS/mail/Access and `OPERATOR_TOKEN` untouched; R1–R4 review ACCEPT still reported out of session on `d3cd8bb`/`8bf6ddd`, not re-run here). Previous: 2026-11-21 post-deploy verification.
 
-## Parallel Pages Git project — blocked on the Cloudflare-side GitHub authorisation — 2026-11-22 (nothing created, nothing deployed)
+## Parallel Pages Git project created — 2026-11-22 (create only; custom-domain cutover not started)
+
+The owner supplied a PharmaSoins-only Cloudflare credential and authorised retrying the already-approved parallel
+Git project. Exactly one create was issued; it **succeeded**. No custom domain, DNS, mail, Access, secret, MCP
+origin, Worker, D1 or Durable Object was changed, and the live project was only read.
+
+- **Auth and target account verified before the write.** `GET /accounts/9c082974f711f7abc681f9168cf9ffe3` with the
+  supplied bearer token → **HTTP 200**, account `id 9c082974f711f7abc681f9168cf9ffe3`,
+  `name "Pharmasoinsqc@gmail.com's Account"`. No other account, credential or project was read.
+- **Preflight.** `GET .../pages/projects/pharmasoins-git` → **404 / `8000007`** project not found. The account
+  listed one project, `pharmasoins` (`source: null` Direct Upload, domains `pharmasoins.pages.dev`,
+  `pharmasoins.ca`, `www.pharmasoins.ca`, canonical deployment `e4e6a82b` `deploy/success` of 2026-11-21T04:55Z,
+  `RELAY` service binding present in both environments) — read only, unchanged.
+- **Create.** `POST /accounts/9c08…/pages/projects` with `name pharmasoins-git`, `production_branch main`,
+  `build_config {build_command "npm run build:pages", destination_dir "dist"}`, `source github` →
+  `pharmasoins/pharmasoins`, `production_deployments_enabled true`, `preview_deployment_setting "none"`,
+  `pr_comments_enabled false`, `deployment_configs.production.services.RELAY` → `pharmasoins-relay`/production,
+  `preview.services.RELAY` → `pharmasoins-relay-preview`/preview, `NODE_VERSION 22` and
+  `compatibility_date 2026-11-19` on both → **HTTP 200, `success: true`, no errors**. The previous `401 /
+  8000011` did not recur, so the missing authorisation step was the blocker and is now complete.
+- **Result.** Project `pharmasoins-git`, subdomain `pharmasoins-git.pages.dev`, only domain
+  `pharmasoins-git.pages.dev`, `source.config` bound to `owner_id 359390453` / `repo_id 1466189860`,
+  `preview_deployment_setting "none"`. **No deployment was queued by the create itself**
+  (`/deployments` → 0 after ~2 minutes): the Pages API create does not start an initial build, so the first
+  build has to come from a push to `main` or the dashboard. That is a real limitation of this path, not a
+  claimed success.
+- **Deliberately not done.** No custom domain, no CNAME/DNS record, no mail/Access edit, no `MCP_ORIGIN`, no
+  `OPERATOR_TOKEN` or any new secret, no manual-upload fallback on the new project, no paid upgrade. The
+  custom-domain cutover needs its own approval and the live project stays until then.
+- **Next action.** Owner decision: whether to move `pharmasoins.ca`/`www` to `pharmasoins-git` (staged:
+  remove from the old project, add to the new one, re-add `RELAY`). Until then the live site keeps serving the
+  manual upload `e4e6a82b`.
+
+## Parallel Pages Git project — blocked on the Cloudflare-side GitHub authorisation — 2026-11-22 (superseded by the section above)
 
 The owner approved exactly one action: create and deploy a parallel Git-linked Pages project from the private
 `pharmasoins/pharmasoins` (`main`, repo root, build `npm run build:pages`, output `dist`), with isolated

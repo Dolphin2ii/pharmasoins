@@ -32,19 +32,22 @@ date elsewhere in private records.
 - [x] Install the **Cloudflare Workers & Pages GitHub App** on the `pharmasoins` organization. Verified from
       `GET /orgs/pharmasoins/installations` on 2026-11-22: installation `184525582`, `app_id 85455`,
       `cloudflare-workers-and-pages`, all repositories, not suspended. 2026-11-21/22.
-- [ ] **Authorise the app with your own GitHub user** (separate from installing it): in the Cloudflare
+- [x] **Authorise the app with your own GitHub user** (separate from installing it): in the Cloudflare
       dashboard, Workers & Pages → Create → Pages → **Connect to Git**, sign in/authorise
-      `cloudflare-workers-and-pages` for the `pharmasoins` org. Installing alone is not enough: the approved
-      API create answered **HTTP 401 / `8000011` "There is an internal issue with your Cloudflare Pages Git
-      installation"**, and no project was created. Do not retry the create until this dashboard connection
-      exists.
-- [ ] Then create a **parallel** Git-integrated Pages project (`pharmasoins-git`, production branch `main`,
-      build `npm run build:pages`, output `dist`, `RELAY` → production Worker and preview → preview Worker,
-      no custom domain, no `MCP_ORIGIN`), verify it on its own `*.pages.dev`, and only then move
-      `pharmasoins.ca`/`www` over with separate approval: delete the CNAME, remove the custom domain from the
-      direct-upload project, add it on the new project, and re-add the `RELAY` service bindings. The live
-      project serves production and is **not** empty, so do not delete it first. The current deployment is a
-      manual upload and is **not** Git-synced.
+      `cloudflare-workers-and-pages` for the `pharmasoins` org. Installing alone is not enough. Done: the
+      approved create was retried against the PharmaSoins account on 2026-11-22 and answered **HTTP 200**
+      (the earlier `401 / 8000011` no longer occurs), so the missing connection existed and is now complete.
+      2026-11-22.
+- [x] **Parallel `pharmasoins-git` Pages project created** (production branch `main`, build
+      `npm run build:pages`, output `dist`, `RELAY` → production Worker and preview → preview Worker, no
+      custom domain, no `MCP_ORIGIN`, no new secret). Project id/subdomain `pharmasoins-git.pages.dev`;
+      `source` bound to `pharmasoins/pharmasoins` (`repo_id 1466189860`). The Pages API create does **not**
+      queue an initial build, so the first build came from the docs push to `pharmasoins/main`. Deployment
+      id, built commit and the `*.pages.dev` verification are recorded in `docs/dev-memory.md`. 2026-11-22.
+- [ ] **Decide the custom-domain cutover** to `pharmasoins-git`: delete the CNAME, remove the custom domain
+      from the direct-upload project, add it on the new project, and re-add the `RELAY` service bindings.
+      Requires its own explicit approval. The live project serves production and is **not** empty, so do not
+      delete it first. The current deployment is a manual upload and is **not** Git-synced.
 - [ ] Keep secrets in GitHub environment secrets scoped to the deployment environment, never in PR/fork
       builds. A pull request from a fork must not receive Cloudflare credentials.
 - [ ] Create separate production and preview environments with manual approval if desired. Do not enable

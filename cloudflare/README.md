@@ -1,12 +1,12 @@
 # PharmaSoins central relay — Cloudflare target
 
 Status: **deployed to the PharmaSoins Cloudflare account on 2026-11-21 (synthetic-only).** Production and
-preview D1 databases, Durable Object namespaces, the Worker and its cron exist; the Pages project is live but
-still a manual upload (the Workers & Pages GitHub App is installed on org `pharmasoins`, but the separate
-Cloudflare-side GitHub authorisation is missing, so `POST /pages/projects` with a Git source answers
-`401 / 8000011` and no parallel Git project exists yet) and `OPERATOR_TOKEN` is unset, so the admin API fails
-closed. The public site is the static Pages build; no clinical database, no pharmacy key and no DKG data is on
-Cloudflare.
+preview D1 databases, Durable Object namespaces, the Worker and its cron exist; the site project `pharmasoins`
+is live but still a manual upload, and a **parallel Git-linked project `pharmasoins-git`** now exists
+(`pharmasoins-git.pages.dev`, production branch `main`, build `npm run build:pages`) once the Cloudflare-side
+GitHub authorisation was completed on 2026-11-22. The custom-domain cutover to it has **not** happened, and
+`OPERATOR_TOKEN` is unset, so the admin API fails closed. The public site is the static Pages build; no
+clinical database, no pharmacy key and no DKG data is on Cloudflare.
 
 ## What this is
 
