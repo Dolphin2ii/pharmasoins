@@ -3430,13 +3430,17 @@ Fixed collector/vault upstream unchanged-state integrity: checkpoint now retains
 
 ## Remediation of the broken custom-domain cutover to `pharmasoins-git` — 2026-11-22 (live, verified)
 
+This section describes the same cutover as the section above, from the retry that repaired it; read both as one
+event, not two. Only the 522 window, the delete/re-add repair and the token note below are additional facts.
+
 - **What was actually broken.** The earlier builder (`ses_dfeb3533bffeUYPCiu8w19Daet`) added `pharmasoins.ca` and
   `www.pharmasoins.ca` to `pharmasoins-git` **before** moving the two CNAMEs off `pharmasoins.pages.dev`.
   Cloudflare recorded `verification_data.status: error` / `"Domain is incorrectly configured"` on both and the
   hostnames stayed behind a **HTTP 522**. That builder also reported a commit **`a7026d5`** which does not exist:
   `git cat-file -t a7026d5` → `fatal: Not a valid object name`, and `git log --all` contains no such commit.
-  `HEAD`, `origin/main` and `pharmasoins/main` were all `e77f8d6d871d1e39c8ce7baf9f63010e4829ce7d` before and after
-  this remediation. Nothing in that report beyond the API writes is corroborated.
+  `HEAD`, `origin/main` and `pharmasoins/main` were all `e77f8d6` before this cutover; the record commit
+  `52c99a2` (section above) is its parent and is pushed to both remotes, and `a7026d5` is named nowhere in any
+  Git object — treat that reference as retracted. Nothing in that report beyond the API writes is corroborated.
 - **Repair, exactly two domains, no other resource touched.** `PATCH .../pages/projects/pharmasoins-git/domains/{d}`
   (retry validation) reproduced the same `verification_data.status: error, error_message: "Domain is incorrectly
   configured"`, so the stale attachment was removed and re-created on `pharmasoins-git` only:

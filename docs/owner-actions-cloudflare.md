@@ -66,6 +66,10 @@ date elsewhere in private records.
       and replace it, then confirm `GET /accounts/9c082974f711f7abc681f9168cf9ffe3` returns 200 with the new value.
 - [ ] Automatic production deploys stay **off** for the Git project except the default `main` push build;
       record each push's build id before treating a commit as live. Every push to `pharmasoins/main` rebuilds it.
+- [ ] **Rotate the PharmaSoins Cloudflare API token.** On 2026-11-22 a probe of
+      `/root/.config/cloudflare/pharmasoinsqc` returned a header-format error whose message echoed the token
+      into an agent log. The file is still the only copy in use; rotate it, update the file, and re-verify
+      `GET /accounts/9c08…` before the next API write. Date: 2026-11-22.
 - [ ] Keep secrets in GitHub environment secrets scoped to the deployment environment, never in PR/fork
       builds. A pull request from a fork must not receive Cloudflare credentials.
 - [ ] Create separate production and preview environments with manual approval if desired. Do not enable
