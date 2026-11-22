@@ -22,15 +22,15 @@ async function fixture(t) {
   return dir;
 }
 
-async function source(inbox, slug, { host = 'www.inesss.qc.ca', quote = QUOTE, reviewed = false, invalidReceipt = false, documents = null, originalHash = null } = {}) {
+async function source(inbox, slug, { host = 'www.inesss.qc.ca', quote = QUOTE, reviewed = false, invalidReceipt = false, documents = null, originalHash = hash(`original-${slug}`), originalHashes = null } = {}) {
   const dir = path.join(inbox, slug);
   await fs.mkdir(dir, { recursive: true });
   const urls = documents ?? [host.includes('://') ? host : `https://${host}/synthetic.pdf`];
   const payload = {
-    '@graph': urls.map(url => ({
+    '@graph': urls.map((url, index) => ({
       '@type': 'pharm:SourceDraft', reviewStatus: reviewed ? 'reviewed' : 'draft', needsHumanReview: !reviewed,
       sourceDocument: { '@id': url }, sourceQuote: quote, pageNumber: 1,
-      ...(originalHash ? { sourceHash: originalHash } : {}),
+      ...((originalHashes ? originalHashes[index] : originalHash) ? { sourceHash: originalHashes ? originalHashes[index] : originalHash } : {}),
     })),
   };
   const text = JSON.stringify(payload);
@@ -39,7 +39,7 @@ async function source(inbox, slug, { host = 'www.inesss.qc.ca', quote = QUOTE, r
     status: 'written', contextGraphId: invalidReceipt ? 'other' : 'aipharmagent', slug,
     layer: 'working-memory', shared: false, payloadHash: hash(text),
   }));
-  return { dir, sourceHash: hash(text), url: urls[0], originalHash };
+  return { dir, sourceHash: hash(text), url: urls[0], originalHash, originalHashes };
 }
 
 async function proposal(record, { version = promptVersion, candidates = 1, status = 'review-needed', needsHumanReview = true } = {}) {
@@ -71,11 +71,20 @@ const accountingRecord = (record, overrides = {}) => ({
   url: record.url, originalChars: 1, ...overrides,
 });
 
-async function publication(record, { accounting = null } = {}) {
-  const asset = { '@graph': [] };
-  const payloadHash = hash(JSON.stringify(asset));
+async function publication(record, { accounting = null, asset = undefined } = {}) {
+  const entity = {
+    '@id': `urn:pharmagent:auto-${hash(`entity-${record.dir}`)}`, '@type': 'pharm:ClinicalCandidate',
+    sourceDocument: { '@id': record.url }, sourceQuote: QUOTE, pageNumber: 1,
+    reviewStatus: 'automatically-curated', needsHumanReview: true,
+    publicationStatus: 'automatically curated; not human verified', humanVerification: 'not-human-verified',
+    reuseRightsUrl: { '@id': record.url }, reuseRightsQuote: 'Synthetic grant quote.',
+    reuseRightsLocator: 'p.1', reuseAttribution: `Source: ${record.url}`,
+    reusePolicy: 'INESSS-attribution', reuseOriginalSha256: record.originalHash,
+  };
+  const payload = asset !== undefined ? asset : { '@graph': [entity] };
+  const payloadHash = hash(JSON.stringify(payload));
   const name = `automated-${payloadHash}`;
-  await fs.writeFile(path.join(record.dir, `${name}.jsonld`), JSON.stringify(asset));
+  await fs.writeFile(path.join(record.dir, `${name}.jsonld`), JSON.stringify(payload));
   await fs.writeFile(path.join(record.dir, `${name}.receipt.json`), JSON.stringify({
     contextGraphId: 'aipharmagent', sourceSlug: path.basename(record.dir), assetName: name, payloadHash,
     shared: true, sharedAt: '2026-11-03T00:00:00Z',
@@ -143,7 +152,6 @@ test('classifies every disposition, keeps overlapping flags and reconciles disjo
   assert.deepEqual(
     Object.fromEntries([...items].map(([slug, item]) => [slug, item.disposition])),
     {
-      [id('official-integrity')]: 'blocked-integrity',
       [id('official-phi')]: 'blocked-privacy',
       [id('official-hold')]: 'blocked-quarantine',
       [id('official-accounting')]: 'blocked-accounting',
@@ -164,6 +172,8 @@ test('classifies every disposition, keeps overlapping flags and reconciles disjo
   assert.equal(items.get(id('official-invalid')).reasons[0], 'invalid-proposal');
   assert.equal(items.get(id('official-empty')).reasons[0], 'empty-proposal');
   assert.equal(items.get(id('official-unknown')).reasons[0], 'unknown-attempt-state');
+  assert.equal(report.items.filter(item => item.slug === null && item.reasons[0] === 'receipt-invalid').length, 1);
+  assert.equal(report.scan.unverifiedIdentities, 1);
   assert.equal(report.scan.excludedReviewed, 1);
   assert.equal(report.scan.examined, 15);
   assert.equal(report.counts.scanned, 14);
@@ -447,9 +457,9 @@ test('fair selection is oldest first, alternates hosts, stops at the limit and n
 
 test('the selector returns a proposed selection state that rotates tasks without persistence and validates inputs', () => {
   const items = [
-    { slug: id('official-a'), sourceHost: 'www.inesss.qc.ca', disposition: 'never-attempted', revision: 'a'.repeat(64), rightsEvaluable: true, priorAttemptAt: 10 },
-    { slug: id('official-b'), sourceHost: 'www.opq.org', disposition: 'never-attempted', revision: 'b'.repeat(64), rightsEvaluable: true, priorAttemptAt: 20 },
-    { slug: id('official-held'), sourceHost: 'www.opq.org', disposition: 'blocked-quarantine', revision: 'c'.repeat(64), rightsEvaluable: true, priorAttemptAt: 0 },
+    { slug: id('official-a'), sourceHost: 'www.inesss.qc.ca', disposition: 'never-attempted', revision: 'a'.repeat(64), receiptVerified: true, currentPositiveProposal: true, rightsEvaluable: true, priorAttemptAt: 10 },
+    { slug: id('official-b'), sourceHost: 'www.opq.org', disposition: 'never-attempted', revision: 'b'.repeat(64), receiptVerified: true, currentPositiveProposal: true, rightsEvaluable: true, priorAttemptAt: 20 },
+    { slug: id('official-held'), sourceHost: 'www.opq.org', disposition: 'blocked-quarantine', revision: 'c'.repeat(64), receiptVerified: true, currentPositiveProposal: true, rightsEvaluable: true, priorAttemptAt: 0 },
   ];
   const first = selectLawfulReviewTasks(items, { now: NOW, limit: 1 });
   assert.deepEqual(first.selected.map(task => task.slug), [id('official-a')]);
@@ -653,12 +663,12 @@ test('generated public identity forms are preserved, including long hex/digit an
   assert.doesNotMatch(JSON.stringify(report), /patient|Zzsynthetic/);
   const valid = selectLawfulReviewTasks([{
     slug: forms[1], sourceHost: 'www.inesss.qc.ca', disposition: 'never-attempted',
-    revision: hash('valid'), rightsEvaluable: true, priorAttemptAt: 0,
+    revision: hash('valid'), receiptVerified: true, currentPositiveProposal: true, rightsEvaluable: true, priorAttemptAt: 0,
   }], { now: NOW, limit: 1 });
   assert.deepEqual(valid.selected.map(task => task.slug), [forms[1]]);
   const rejected = selectLawfulReviewTasks([{
     slug: unsafe, sourceHost: 'www.inesss.qc.ca', disposition: 'never-attempted',
-    revision: hash('unsafe'), rightsEvaluable: true, priorAttemptAt: 0,
+    revision: hash('unsafe'), receiptVerified: true, currentPositiveProposal: true, rightsEvaluable: true, priorAttemptAt: 0,
   }], { now: NOW, limit: 1 });
   assert.deepEqual(rejected.selected, []);
   assert.doesNotMatch(JSON.stringify(rejected), /patient|Zzsynthetic/);
@@ -669,7 +679,7 @@ test('selector rotation replays 260 and 1000 tasks at limits 1 and 4, then accep
     slug: `official-${'r'.repeat(14)}-${hash(`revision-${index}`)}`,
     sourceHost: index % 2 ? 'www.opq.org' : 'www.inesss.qc.ca',
     disposition: 'never-attempted', revision: hash(`revision-${index}`),
-    rightsEvaluable: true, priorAttemptAt: index,
+    receiptVerified: true, currentPositiveProposal: true, rightsEvaluable: true, priorAttemptAt: index,
   }));
   for (const [count, limit] of [[260, 1], [260, 4], [1000, 1], [1000, 4]]) {
     const items = make(count);
@@ -799,4 +809,111 @@ test('the --lawful-plan CLI is read-only and rejects every other argument', asyn
     assert.match(bad.stderr, /no private details emitted/);
     assert.doesNotMatch(bad.stderr, /official-cli|Synthetic/);
   }
+});
+
+test('generated-format folders need source and receipt provenance before an identity is emitted', async t => {
+  const inbox = await fixture(t);
+  const empty = `official-zzperson-${hash('empty-folder')}`;
+  await fs.mkdir(path.join(inbox, empty));
+  const corrupt = await source(inbox, id('official-corrupt'));
+  await fs.writeFile(path.join(corrupt.dir, `${id('official-corrupt')}.jsonld`), 'not json');
+  const valid = await source(inbox, id('official-valid-provenance'));
+  await proposal(valid);
+  const report = await lawfulEvidencePlan({ inbox, now: NOW });
+  const serialized = JSON.stringify(report);
+  assert.doesNotMatch(serialized, new RegExp(empty));
+  assert.doesNotMatch(serialized, /zzperson/);
+  assert.equal(bySlug(report).get(id('official-valid-provenance')).disposition, 'never-attempted');
+  assert.equal(report.items.filter(item => item.slug === null && item.reasons[0] === 'source-invalid').length, 2);
+  assert.equal(report.scan.unverifiedIdentities, 2);
+  const base = {
+    slug: id('official-selector-proof'), sourceHost: 'www.inesss.qc.ca', disposition: 'never-attempted',
+    revision: hash('selector-proof'), priorAttemptAt: 0,
+  };
+  assert.deepEqual(selectLawfulReviewTasks([base], { now: NOW, limit: 1 }).selected, []);
+  assert.deepEqual(selectLawfulReviewTasks([{ ...base, receiptVerified: true, currentPositiveProposal: false, rightsEvaluable: true }], { now: NOW, limit: 1 }).selected, []);
+  assert.deepEqual(selectLawfulReviewTasks([{ ...base, receiptVerified: true, currentPositiveProposal: true, rightsEvaluable: true }], { now: NOW, limit: 1 }).selected.map(task => task.slug), [base.slug]);
+});
+
+test('undeclared accounting requires one uniform valid embedded original hash across every segment', async t => {
+  const inbox = await fixture(t);
+  const uniformHash = 'a'.repeat(64);
+  const mixedHash = 'b'.repeat(64);
+  const uniform = await source(inbox, id('official-original-uniform'), { documents: ['https://www.opq.org/x.pdf', 'https://www.opq.org/x.pdf'], originalHash: uniformHash, originalHashes: [uniformHash, uniformHash] });
+  await proposal(uniform);
+  await publication(uniform, { accounting: accountingRecord({ ...uniform, originalHash: uniformHash }) });
+  const mixed = await source(inbox, id('official-original-mixed'), { documents: ['https://www.opq.org/x.pdf', 'https://www.opq.org/x.pdf'], originalHash: uniformHash, originalHashes: [uniformHash, mixedHash] });
+  await proposal(mixed);
+  await publication(mixed, { accounting: accountingRecord({ ...mixed, originalHash: uniformHash }) });
+  const missing = await source(inbox, id('official-original-missing'), { documents: ['https://www.opq.org/x.pdf', 'https://www.opq.org/x.pdf'], originalHash: uniformHash, originalHashes: [uniformHash, null] });
+  await proposal(missing);
+  await publication(missing, { accounting: accountingRecord({ ...missing, originalHash: uniformHash }) });
+  const declaredHash = 'c'.repeat(64);
+  const declared = await source(inbox, id('official-original-declared'), { quote: `Original PDF SHA256: ${declaredHash}`, originalHash: uniformHash });
+  await fs.writeFile(path.join(declared.dir, 'publication-accounting.json'), JSON.stringify(accountingRecord({ ...declared, originalHash: declaredHash })));
+  const report = await lawfulEvidencePlan({ inbox, now: NOW });
+  assert.equal(bySlug(report).get(id('official-original-uniform')).disposition, 'never-attempted');
+  assert.equal(bySlug(report).get(id('official-original-uniform')).selected, true);
+  for (const slug of [id('official-original-mixed'), id('official-original-missing')]) {
+    assert.equal(bySlug(report).get(slug).disposition, 'blocked-accounting', slug);
+    assert.deepEqual(bySlug(report).get(slug).reasons, ['invalid-accounting'], slug);
+    assert.equal(bySlug(report).get(slug).selected, false, slug);
+  }
+  assert.equal(bySlug(report).get(id('official-original-declared')).disposition, 'attention-proposal');
+  assert.equal(bySlug(report).get(id('official-original-declared')).flags.invalidAccounting, false);
+});
+
+test('strict A1 publication facts reject null, empty and malformed entity graphs even with matching digests', async t => {
+  const inbox = await fixture(t);
+  const cases = [
+    ['official-publication-null', null],
+    ['official-publication-object', {}],
+    ['official-publication-empty', { '@graph': [] }],
+    ['official-publication-entity', { '@graph': [{}] }],
+    ['official-publication-source', { '@graph': [{ sourceDocument: { '@id': 'https://evil.example/x' } }] }],
+  ];
+  for (const [label, asset] of cases) {
+    const record = await source(inbox, id(label));
+    await proposal(record);
+    const payloadHash = await publication(record, { asset });
+    await fs.writeFile(path.join(record.dir, 'publication-accounting.json'),
+      JSON.stringify(accountingRecord(record, { historicalPayloadHashes: [payloadHash] })));
+  }
+  const valid = await source(inbox, id('official-publication-valid'));
+  await proposal(valid);
+  const validPayload = await publication(valid);
+  await fs.writeFile(path.join(valid.dir, 'publication-accounting.json'),
+    JSON.stringify(accountingRecord(valid, { historicalPayloadHashes: [validPayload] })));
+  const before = await snapshot(inbox);
+  const report = await lawfulEvidencePlan({ inbox, now: NOW });
+  for (const [label] of cases) {
+    const item = bySlug(report).get(id(label));
+    assert.ok(['blocked-accounting', 'blocked-integrity'].includes(item.disposition), label);
+    assert.equal(item.selected, false, label);
+  }
+  assert.equal(bySlug(report).get(id('official-publication-valid')).disposition, 'never-attempted');
+  assert.equal(bySlug(report).get(id('official-publication-valid')).selected, true);
+  assert.doesNotMatch(JSON.stringify(report), /Synthetic grant quote|sourceQuote|sourceDocument/);
+  assert.deepEqual(await snapshot(inbox), before);
+});
+
+test('selector rejects over-bound or duplicate review items before returning unusable state', () => {
+  const item = index => ({
+    slug: `official-${'z'.repeat(14)}-${hash(`bound-${index}`)}`,
+    sourceHost: index % 2 ? 'www.opq.org' : 'www.inesss.qc.ca',
+    disposition: 'never-attempted', revision: hash(`bound-revision-${index}`),
+    receiptVerified: true, currentPositiveProposal: true, rightsEvaluable: true, priorAttemptAt: index,
+  });
+  const thousand = Array.from({ length: 1000 }, (_, index) => item(index));
+  const state = {
+    selections: Object.fromEntries(thousand.map(record => [record.slug, record.revision])),
+    rotation: { next: 'www.inesss.qc.ca' },
+  };
+  assert.throws(() => selectLawfulReviewTasks([...thousand, item(1000), item(1001), item(1002), item(1003)],
+    { now: NOW, limit: 4, reservations: state }), /Too many review items/);
+  assert.throws(() => selectLawfulReviewTasks([...thousand, item(1000)], { now: NOW, limit: 1 }), /Too many review items/);
+  assert.throws(() => selectLawfulReviewTasks([thousand[0], thousand[0]], { now: NOW, limit: 1 }), /Duplicate review item identity/);
+  const exhausted = selectLawfulReviewTasks(thousand, { now: NOW, limit: 1, reservations: state });
+  assert.deepEqual(exhausted.selected, []);
+  assert.equal(Object.keys(exhausted.nextState.selections).length, 1000);
 });

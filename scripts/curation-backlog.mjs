@@ -103,6 +103,42 @@ async function verifyPublication(dir, slug, receiptName) {
   if (hash(JSON.stringify(asset)) !== receipt.payloadHash) throw new Error('Publication asset mismatch');
 }
 
+const REUSE_POLICIES = new Set(['OPQ-partial-reproduction', 'INESSS-attribution', 'INESSS-noncommercial-attribution']);
+
+// A1-only strict local publication facts. A matching digest is not legal or clinical validity:
+// the asset must be a non-empty entity graph with the house status/label and exact source,
+// original and grant bindings. The legacy backlog/priority path keeps verifyPublication().
+async function strictPublication(dir, slug, receiptName, expectedOriginal, sourceUrl) {
+  if (!expectedOriginal || !sourceUrl) throw new Error('Unverified publication provenance');
+  const receipt = JSON.parse(await read(path.join(dir, receiptName)));
+  const assetName = receiptName.replace('.receipt.json', '');
+  if (receipt.contextGraphId !== 'aipharmagent' || receipt.sourceSlug !== slug
+    || receipt.assetName !== assetName || assetName !== `automated-${receipt.payloadHash}`
+    || receipt.shared !== true || !Number.isFinite(Date.parse(receipt.sharedAt))
+    || receipt.publicationStatus !== 'automatically curated; not human verified'
+    || receipt.humanVerification !== 'not-human-verified') throw new Error('Invalid publication receipt');
+  const asset = JSON.parse(await read(path.join(dir, `${assetName}.jsonld`)));
+  if (hash(JSON.stringify(asset)) !== receipt.payloadHash) throw new Error('Publication asset mismatch');
+  if (!asset || typeof asset !== 'object' || Array.isArray(asset)) throw new Error('Invalid publication payload');
+  const entities = asset['@graph'];
+  if (!Array.isArray(entities) || !entities.length) throw new Error('Empty publication payload');
+  for (const entity of entities) {
+    if (!entity || typeof entity !== 'object' || Array.isArray(entity)) throw new Error('Invalid publication entity');
+    if (entity.reviewStatus !== 'automatically-curated' || entity.needsHumanReview !== true
+      || entity.publicationStatus !== 'automatically curated; not human verified'
+      || entity.humanVerification !== 'not-human-verified') throw new Error('Publication status mismatch');
+    if (typeof entity.sourceQuote !== 'string' || !entity.sourceQuote.trim()
+      || !Number.isSafeInteger(entity.pageNumber) || entity.pageNumber < 1
+      || entity.sourceDocument?.['@id'] !== sourceUrl) throw new Error('Publication source mismatch');
+    if (entity.reuseRightsUrl?.['@id'] !== sourceUrl
+      || typeof entity.reuseRightsQuote !== 'string' || !entity.reuseRightsQuote.trim()
+      || typeof entity.reuseAttribution !== 'string' || !entity.reuseAttribution
+      || !REUSE_POLICIES.has(entity.reusePolicy)
+      || entity.reuseOriginalSha256 !== expectedOriginal) throw new Error('Publication provenance mismatch');
+  }
+  return receipt.payloadHash;
+}
+
 // Local artifacts only: no daemon reconciliation, model calls, eligibility decisions or writes.
 export async function curationBacklog({ inbox = process.env.AIPHARM_INBOX || path.join(root, 'inbox') } = {}) {
   inbox = await directory(inbox);
@@ -253,10 +289,11 @@ export async function curationPriority({
 // only, and its output is review metadata: never an acquisition grant or a publication decision.
 // Public IDs are the generated forms the house pipeline actually writes: a collector
 // `official-<24 hex>` or an intake `official|pl67-<label 1..14>-<64 hex>` with an optional
-// part suffix. Anything else is not a public identity, regardless of prefix or wording.
+// part suffix. This is a format validator, not proof of provenance: callers must also
+// establish the exact intake receipt and source shape before emitting an identity.
 const PUBLIC_ID = new RegExp(`^(?:official-[a-f0-9]{24}|(?:official|pl67)-[a-z0-9-]{1,14}-[a-f0-9]{64})(?:-part[0-9]{1,3}of[0-9]{1,3})?$`);
 
-function publicIdOf(value) {
+function generatedIdFormatOf(value) {
   return typeof value === 'string' && PUBLIC_ID.test(value) ? value : null;
 }
 
@@ -274,6 +311,26 @@ function graphOriginalHash(segments) {
   return { declared: true, hash: first };
 }
 
+function validSourceShape(payload) {
+  const graph = payload?.['@graph'];
+  return Array.isArray(graph) && graph.length > 0 && graph.every(segment => segment
+    && typeof segment === 'object' && !Array.isArray(segment)
+    && typeof segment.sourceQuote === 'string' && segment.sourceQuote.trim()
+    && typeof (typeof segment.sourceDocument === 'string' ? segment.sourceDocument : segment.sourceDocument?.['@id']) === 'string');
+}
+
+// House semantics: a declaration overrides embedded hashes; without one EVERY segment must
+// carry the same valid 64-hex sourceHash. Mixed/missing values are not an original identity.
+function expectedOriginalOf(payload) {
+  const graph = payload?.['@graph'];
+  if (!Array.isArray(graph) || !graph.length) return null;
+  const declared = graphOriginalHash(graph);
+  if (declared.declared) return declared.hash;
+  const hashes = graph.map(item => item?.sourceHash);
+  if (hashes.some(value => !REVISION.test(value || '')) || new Set(hashes).size !== 1) return null;
+  return hashes[0];
+}
+
 async function accountingFacts(dir, sourceHash, payload, verifiedPayloads) {
   let text;
   try { text = await read(path.join(dir, 'publication-accounting.json')); }
@@ -286,12 +343,9 @@ async function accountingFacts(dir, sourceHash, payload, verifiedPayloads) {
       || typeof record.url !== 'string' || !record.url
       || !Number.isSafeInteger(record.originalChars) || record.originalChars < 1) return { status: 'invalid', hash: null };
     const graph = payload?.['@graph'];
-    const declared = graphOriginalHash(graph);
-    if (declared.declared && !declared.hash) return { status: 'invalid', hash: null };
-    const embedded = graph?.[0]?.sourceHash;
-    const expectedOriginal = declared.declared ? declared.hash : (/^[a-f0-9]{64}$/.test(embedded || '') ? embedded : null);
+    const expectedOriginal = expectedOriginalOf(payload);
     if (!expectedOriginal || record.originalSha256 !== expectedOriginal) return { status: 'invalid', hash: null };
-    if (!graph.some(item => item?.sourceDocument?.['@id'] === record.url)) return { status: 'invalid', hash: null };
+    if (!Array.isArray(graph) || !graph.every(item => item?.sourceDocument?.['@id'] === record.url)) return { status: 'invalid', hash: null };
     if (record.originalMediaType !== undefined && !['application/pdf', 'text/html'].includes(record.originalMediaType)) return { status: 'invalid', hash: null };
     if (record.originalExtraction !== undefined && record.originalExtraction !== HTML_EXTRACTION) return { status: 'invalid', hash: null };
     if (record.originalMediaType === 'text/html' && record.originalExtraction !== HTML_EXTRACTION) return { status: 'invalid', hash: null };
@@ -360,10 +414,13 @@ function attemptFacts(raw, revision, now, present) {
   };
 }
 
+// Pure helper: it enforces the planner's provenance flags but cannot re-read the filesystem,
+// so callers must treat these input objects as trusted planner output, not caller assertions alone.
 function validSelectionItem(item) {
   return item && typeof item === 'object'
-    && publicIdOf(item.slug) !== null && typeof item.sourceHost === 'string' && REVIEW_HOSTS.has(item.sourceHost)
-    && REVIEW_DISPOSITIONS.has(item.disposition) && item.rightsEvaluable === true && validRevision(item.revision);
+    && generatedIdFormatOf(item.slug) !== null && typeof item.sourceHost === 'string' && REVIEW_HOSTS.has(item.sourceHost)
+    && REVIEW_DISPOSITIONS.has(item.disposition) && item.receiptVerified === true
+    && item.currentPositiveProposal === true && item.rightsEvaluable === true && validRevision(item.revision);
 }
 
 function parseSelectionState(reservations) {
@@ -375,7 +432,7 @@ function parseSelectionState(reservations) {
   if (entries.length > MAX_SELECTION_STATE) throw new Error('Invalid reservation state');
   const parsed = new Map();
   for (const [slug, revision] of entries) {
-    if (publicIdOf(slug) === null || !validRevision(revision)) throw new Error('Invalid reservation state');
+    if (generatedIdFormatOf(slug) === null || !validRevision(revision)) throw new Error('Invalid reservation state');
     parsed.set(slug, revision);
   }
   let rotation = null;
@@ -392,8 +449,14 @@ function parseSelectionState(reservations) {
 export function selectLawfulReviewTasks(items, { now = Date.now(), limit = 4, reservations = {} } = {}) {
   if (!Number.isSafeInteger(now) || now < 0) throw new Error('now must be a non-negative safe integer');
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 4) throw new Error('limit must be 1–4');
+  if (!Array.isArray(items) || items.length > MAX_SELECTION_STATE) throw new Error('Too many review items');
   const state = parseSelectionState(reservations);
-  const current = new Map(items.filter(validSelectionItem).map(item => [item.slug, item.revision]));
+  const current = new Map();
+  for (const item of items) {
+    if (!validSelectionItem(item)) continue;
+    if (current.has(item.slug)) throw new Error('Duplicate review item identity');
+    current.set(item.slug, item.revision);
+  }
   const retained = new Map();
   for (const [slug, revision] of state.selections) if (current.get(slug) === revision) retained.set(slug, revision);
   const candidates = items
@@ -481,17 +544,17 @@ export async function lawfulEvidencePlan({
   if (!Number.isSafeInteger(scanLimit) || scanLimit < 1 || scanLimit > 1000) throw new Error('scanLimit must be 1–1000');
   if (!Number.isSafeInteger(selectLimit) || selectLimit < 1 || selectLimit > 4) throw new Error('selectLimit must be 1–4');
   if (!attempts || typeof attempts !== 'object' || Array.isArray(attempts)) throw new Error('attempts must be an object');
-  if (!Array.isArray(quarantine) || quarantine.some(slug => publicIdOf(slug) === null)) {
+  if (!Array.isArray(quarantine) || quarantine.some(slug => generatedIdFormatOf(slug) === null)) {
     throw new Error('quarantine must be an array of validated public IDs');
   }
   for (const key of Object.keys(attempts)) {
-    if (publicIdOf(key) === null) throw new Error('Invalid attempt state');
+    if (generatedIdFormatOf(key) === null) throw new Error('Invalid attempt state');
   }
   const promptVersion = hash(await read(path.join(root, 'prompts/aipharmagent-curator.md')));
   const quarantineSet = new Set(quarantine);
   const rootHandle = await pinDirectory(inbox);
   let rootVisits = 0, rootTruncated = false, artifactVisits = 0;
-  let excludedReviewed = 0, excludedUnsafeNames = 0, unsafeIdentities = 0;
+  let excludedReviewed = 0, excludedUnsafeNames = 0, unsafeIdentities = 0, unverifiedIdentities = 0;
   const sourceEntries = [];
   const items = [];
   let examined = [];
@@ -510,42 +573,46 @@ export async function lawfulEvidencePlan({
     examined = sourceEntries.slice(0, scanLimit);
 
     for (const entry of examined) {
-      const slug = publicIdOf(entry.name);
-      const rawPresent = slug !== null && Object.hasOwn(attempts, slug);
-      const rawAttempt = rawPresent ? attempts[slug] : null;
+      const folderId = generatedIdFormatOf(entry.name);
+      const rawPresent = folderId !== null && Object.hasOwn(attempts, folderId);
+      const rawAttempt = rawPresent ? attempts[folderId] : null;
       const rawStatus = rawAttempt && typeof rawAttempt === 'object' && !Array.isArray(rawAttempt) ? rawAttempt.status : null;
       const item = {
-        slug: slug ?? null, sourceHost: null, disposition: null, reasons: [],
+        slug: null, sourceHost: null, disposition: null, reasons: [],
         currentPositiveProposal: false, receiptVerified: false, rightsRecorded: false, rightsEvaluable: false,
         needsRightsReview: false, neverAttempted: false, acquisitionAuthorized: false, publicationEligible: false,
         reviewOnly: true, selected: false, flags: emptyFlags(), priorAttemptAt: 0, revision: null,
       };
       const decide = (disposition, reasons) => {
+        if (item.slug === null && folderId !== null) unverifiedIdentities++;
         item.disposition = disposition;
         item.reasons = reasons;
         items.push(item);
         return item;
       };
       if (!slugName.test(entry.name)) { excludedUnsafeNames++; continue; }
-      if (slug === null) { unsafeIdentities++; decide('blocked-integrity', ['unsafe-identity']); continue; }
-      // Terminal holds are independent of source/proposal revision and of 'reviewed' status.
-      if (rawStatus === 'privacy-blocked') { item.flags.privacy = true; decide('blocked-privacy', ['privacy-flagged']); continue; }
-      if (quarantineSet.has(slug) || rawStatus === 'quarantined') { item.flags.quarantine = true; decide('blocked-quarantine', ['quarantined']); continue; }
+      if (folderId === null) { unsafeIdentities++; decide('blocked-integrity', ['unsafe-identity']); continue; }
       if (entry.symlink) { decide('blocked-integrity', ['folder-symlink']); continue; }
       let folderHandle;
-      try { folderHandle = await pinChildDirectory(rootHandle, slug); }
+      try { folderHandle = await pinChildDirectory(rootHandle, entry.name); }
       catch { decide('blocked-integrity', ['directory-symlink']); continue; }
       const dir = `/proc/self/fd/${folderHandle.fd}`;
       try {
         let sourceText, payload;
         try {
-          sourceText = await read(path.join(dir, `${slug}.jsonld`));
+          sourceText = await read(path.join(dir, `${entry.name}.jsonld`));
           payload = JSON.parse(sourceText);
         } catch { decide('blocked-integrity', ['source-invalid']); continue; }
-        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) { decide('blocked-integrity', ['source-invalid']); continue; }
-        try { await verifySourceReceipt({ dir, slug, payload }); }
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !validSourceShape(payload)) {
+          decide('blocked-integrity', ['source-invalid']); continue;
+        }
+        try { await verifySourceReceipt({ dir, slug: entry.name, payload }); }
         catch { decide('blocked-integrity', ['receipt-invalid']); continue; }
+        item.slug = folderId;
         item.receiptVerified = true;
+        // Terminal holds are independent of source/proposal revision and of 'reviewed' status.
+        if (rawStatus === 'privacy-blocked') { item.flags.privacy = true; decide('blocked-privacy', ['privacy-flagged']); continue; }
+        if (quarantineSet.has(folderId) || rawStatus === 'quarantined') { item.flags.quarantine = true; decide('blocked-quarantine', ['quarantined']); continue; }
         if (Array.isArray(payload?.['@graph']) && payload['@graph'].some(segment => segment?.reviewStatus === 'reviewed')) {
           excludedReviewed++;
           continue;
@@ -578,18 +645,22 @@ export async function lawfulEvidencePlan({
         artifacts.sort();
         const receiptNames = artifacts.filter(name => /^automated-[a-f0-9]{64}\.receipt\.json$/.test(name));
         if (receiptNames.length > FOLDER_PUBLICATION_LIMIT) { decide('blocked-integrity', ['publication-overflow']); continue; }
+        const hostFacts = reviewHostOf(payload);
+        const graph = payload['@graph'];
+        const sourceUrl = graph.every(item => item?.sourceDocument?.['@id'] === graph[0]?.sourceDocument?.['@id'])
+          ? graph[0]?.sourceDocument?.['@id'] : null;
+        const expectedOriginal = expectedOriginalOf(payload);
         let published = false, invalidPublication = false;
         const verifiedPayloads = new Set();
         for (const name of receiptNames) {
           try {
-            await verifyPublication(dir, slug, name);
+            const payloadHash = await strictPublication(dir, entry.name, name, expectedOriginal, sourceUrl);
             published = true;
-            verifiedPayloads.add(name.slice('automated-'.length, -'.receipt.json'.length));
+            verifiedPayloads.add(payloadHash);
           } catch { invalidPublication = true; }
         }
         const accounting = await accountingFacts(dir, sourceHash, payload, verifiedPayloads);
         if (accounting.status === 'invalid') { item.flags.invalidAccounting = true; decide('blocked-accounting', ['invalid-accounting']); continue; }
-        const hostFacts = reviewHostOf(payload);
         item.sourceHost = hostFacts.host;
         const proposalNames = artifacts.filter(name => proposalName.test(name));
         if (proposalNames.length > FOLDER_PROPOSAL_LIMIT) { decide('blocked-integrity', ['proposal-overflow']); continue; }
@@ -686,7 +757,7 @@ export async function lawfulEvidencePlan({
       ordering: 'bounded-filesystem-encounter', globalOrderGuaranteed: false,
       rootVisits, rootVisitLimit: ROOT_VISIT_LIMIT, rootTruncated,
       artifactVisits, artifactLimitPerFolder: FOLDER_ARTIFACT_LIMIT,
-      excludedUnsafeNames, unsafeIdentities, excludedReviewed,
+      excludedUnsafeNames, unsafeIdentities, unverifiedIdentities, excludedReviewed,
     },
     counts, reconciliation: { dispositionsSum, equalsScanned: dispositionsSum === items.length, flagsOverlap: true },
     selection: { mode: 'host-round-robin-oldest-within-host', limit: selectLimit, statePersisted: false, selected: selection, nextState: selectionResult.nextState },
