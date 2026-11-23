@@ -11,6 +11,8 @@ import { INTAKE_PHI, phiScan } from './curate.mjs';
 import { htmlText } from './html-text.mjs';
 import { PRIVACY_EXCEPTION_LABEL, PRIVACY_EXCEPTION_REASON, PRIVACY_MATCHER } from './privacy-exceptions.mjs';
 import { DOCUMENT_HEADERS } from './official-http.mjs';
+import { robotsPermits } from './robots.mjs';
+import { validateRightsManifest } from './rights-manifest.mjs';
 const hash = value => createHash('sha256').update(value).digest('hex');
 // HTML originals use the same deterministic rendering as intake and the collector, named by this
 // version so a renderer change fails closed instead of silently re-quoting a stored original.
@@ -404,7 +406,85 @@ async function acquire(url) {
   }
   return { url, bytes, originalSha256: hash(bytes) };
 }
-export async function resolveSourceReuse({ inbox = process.env.AIPHARM_INBOX || path.resolve('inbox'), slug, stage = false, fetchOriginal = acquire } = {}) {
+function parseRetryAfterMs(header, capMs = 60000) {
+  if (!header) return null;
+  const trimmed = String(header).trim();
+  if (/^\d+$/.test(trimmed)) return Math.min(capMs, Number(trimmed) * 1000);
+  const ts = Date.parse(trimmed);
+  if (Number.isFinite(ts)) return Math.max(0, Math.min(capMs, ts - Date.now()));
+  return null;
+}
+// Explicit verified acquisition boundary: entitlement manifest and robots.txt must BOTH pass
+// before any original body request is issued. Never falls back to implicit host trust.
+export async function acquireVerifiedOriginal(
+  url,
+  { manifest, expectedOriginalSha256, now = Date.now(), fetchImpl = fetch, robotsImpl = robotsPermits, retryAfterCapMs = 60000 } = {},
+) {
+  const manifestCheck = validateRightsManifest(manifest, {
+    now,
+    expectedSourceUrl: url,
+    expectedOriginalSha256,
+  });
+  if (!manifestCheck.valid || !manifestCheck.acquisitionPermitted) {
+    throw new ReuseAcquisitionError(`Acquisition basis unresolved (${manifestCheck.reasons.join(', ') || 'not-permitted'})`);
+  }
+  const robotsOk = await robotsImpl(url, { fetchImpl });
+  if (!robotsOk) {
+    throw new ReuseAcquisitionError('Robots policy refused acquisition');
+  }
+  let response;
+  try {
+    response = await fetchImpl(url, { redirect: 'error', signal: AbortSignal.timeout(30000), headers: DOCUMENT_HEADERS });
+  } catch (error) {
+    if (isNetworkAcquisitionError(error)) throw new ReuseAcquisitionError();
+    throw error;
+  }
+  if (response.status === 403 || response.status === 429) {
+    const retryAfterMs = parseRetryAfterMs(response.headers?.get?.('retry-after'), retryAfterCapMs);
+    await response.body?.cancel?.().catch(() => {});
+    const err = new ReuseAcquisitionError(`Original acquisition refused (${response.status})`);
+    err.status = response.status;
+    if (retryAfterMs !== null) err.retryAfterMs = retryAfterMs;
+    throw err;
+  }
+  if (!response.ok || Number(response.headers.get('content-length')) > MAX) {
+    await response.body?.cancel?.().catch(() => {});
+    throw new ReuseAcquisitionError('Original unavailable or oversized');
+  }
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    if ((size += chunk.length) > MAX) {
+      await response.body?.cancel?.().catch(() => {});
+      throw new ReuseAcquisitionError('Original oversized');
+    }
+    chunks.push(chunk);
+  }
+  const bytes = Buffer.concat(chunks);
+  const format = formatForUrl(url);
+  if (format === 'pdf') {
+    if (bytes.subarray(0, 5).toString() !== '%PDF-') throw new Error('Original is not PDF');
+  } else {
+    const type = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (type !== 'text/html' && type !== 'application/xhtml+xml') throw new Error('Original is not HTML');
+    if (bytes.subarray(0, 5).toString() === '%PDF-') throw new Error('Original is not HTML');
+  }
+  const actualHash = hash(bytes);
+  if (expectedOriginalSha256 && actualHash !== expectedOriginalSha256) {
+    throw new Error('Reacquired original bytes mismatch');
+  }
+  return { url, bytes, originalSha256: actualHash };
+}
+export async function resolveSourceReuse({
+  inbox = process.env.AIPHARM_INBOX || path.resolve('inbox'),
+  slug,
+  stage = false,
+  fetchOriginal = acquire,
+  acquisitionManifest,
+  requireVerifiedAcquisition = false,
+  robotsImpl = robotsPermits,
+  now = Date.now(),
+} = {}) {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,159}$/.test(slug || '')) throw new Error('Source slug required');
   const dir = path.resolve(inbox, slug);
   let current = path.parse(dir).root;
@@ -424,6 +504,19 @@ export async function resolveSourceReuse({ inbox = process.env.AIPHARM_INBOX || 
     return { status: 'blocked', shared: false, reason: 'Existing rights record preserved; publisher must independently revalidate' };
   } catch (error) { if (error.code !== 'ENOENT') throw error; }
   const expected = originalHash(source, url);
+  if (requireVerifiedAcquisition || acquisitionManifest !== undefined) {
+    const manifestCheck = validateRightsManifest(acquisitionManifest, {
+      now,
+      expectedSourceUrl: url,
+      expectedOriginalSha256: expected,
+    });
+    if (!manifestCheck.valid || !manifestCheck.acquisitionPermitted) {
+      return { status: 'blocked', shared: false, reason: 'Acquisition entitlement unresolved or expired' };
+    }
+    if (!(await robotsImpl(url))) {
+      return { status: 'blocked', shared: false, reason: 'Robots policy refused acquisition' };
+    }
+  }
   const format = formatForUrl(url);
   const mediaType = MEDIA_TYPES[format];
   let original;
