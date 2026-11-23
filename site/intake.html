@@ -6,12 +6,12 @@
   <link rel="icon" href="data:,">
   <meta name="referrer" content="no-referrer">
   <title>PharmaSoins — Demander une consultation</title>
-  <link rel="stylesheet" href="/intake.css?v=20261120-r1">
+  <link rel="stylesheet" href="/intake.css?v=20261123-ux-2">
 </head>
 <body>
   <a class="skip" href="#main">Aller au contenu</a>
   <header class="top">
-    <a class="home-link" href="/" aria-label="Accueil PharmaSoins" data-i18n-aria-label="homeLabel">← PharmaSoins</a>
+    <a class="home-link brand" href="/" aria-label="Accueil PharmaSoins" data-i18n-aria-label="homeLabel"><span class="brand-mark" aria-hidden="true">+</span><span>← PharmaSoins</span></a>
     <label class="lang"><span data-i18n="language">Langue</span>
       <select id="lang" autocomplete="off"></select>
     </label>
@@ -22,29 +22,35 @@
     <p class="note" id="validation-notice" role="note" data-i18n="validationNotice"></p>
     <p class="safety" id="non-urgent-notice" role="note" data-i18n="nonUrgentNotice"></p>
 
-    <section id="view-lookup" aria-labelledby="lookup-title">
+    <section id="view-lookup" class="step-card" aria-labelledby="lookup-title">
       <h1 id="lookup-title" tabindex="-1" data-i18n="title">Demander une consultation</h1>
       <p class="lead" data-i18n="intro"></p>
       <form id="lookup-form" novalidate>
-        <label for="search" data-i18n="phoneLabel">Rechercher une pharmacie</label>
-        <input id="search" name="search" type="search" autocomplete="off" placeholder="Nom, ville ou téléphone" data-i18n-placeholder="searchPlaceholder">
+        <div class="field">
+          <label for="search" data-i18n="phoneLabel">Rechercher une pharmacie</label>
+          <input id="search" name="search" type="search" autocomplete="off" placeholder="Nom, ville ou téléphone" data-i18n-placeholder="searchPlaceholder">
+        </div>
         <p class="error" id="lookup-error" role="alert" hidden></p>
-        <button id="lookup-submit" type="submit" class="primary" data-i18n="lookup">Afficher les pharmacies</button>
+        <div class="actions">
+          <button id="lookup-submit" type="submit" class="primary" data-i18n="lookup">Afficher les pharmacies</button>
+        </div>
       </form>
     </section>
 
-    <section id="view-confirm" aria-labelledby="confirm-title" hidden>
+    <section id="view-confirm" class="step-card" aria-labelledby="confirm-title" hidden>
       <h1 id="confirm-title" tabindex="-1" data-i18n="choose">Confirmez votre pharmacie</h1>
       <ul id="pharmacy-list" class="cards"></ul>
       <button id="more-pharmacies" type="button" class="link" data-i18n="showMore" hidden></button>
       <div id="fingerprint" class="note" hidden></div>
       <p class="error" id="key-error" role="alert" hidden></p>
-      <button id="confirm-submit" type="button" class="primary" data-i18n="confirmPharmacy">Continuer avec cette pharmacie</button>
-      <button id="confirm-back" type="button" class="link" data-i18n="changePharmacy">Changer de pharmacie</button>
+      <div class="actions">
+        <button id="confirm-submit" type="button" class="primary" data-i18n="confirmPharmacy">Continuer avec cette pharmacie</button>
+        <button id="confirm-back" type="button" class="ghost" data-i18n="changePharmacy">Changer de pharmacie</button>
+      </div>
       <p class="note"><a href="/register.html" data-i18n="pharmacistLink">Vous êtes pharmacien ? Inscrire votre pharmacie</a></p>
     </section>
 
-    <section id="view-prior" aria-labelledby="prior-title" hidden>
+    <section id="view-prior" class="step-card" aria-labelledby="prior-title" hidden>
       <h1 id="prior-title" tabindex="-1" data-i18n="priorTitle">Votre dossier à cette pharmacie</h1>
       <p id="prior-pharmacy" class="pharmacy"></p>
       <p class="note small" id="prior-draft-notice" data-i18n="priorDraftNotice"></p>
@@ -62,7 +68,7 @@
       </div>
     </section>
 
-    <section id="view-form" aria-labelledby="form-title" hidden>
+    <section id="view-form" class="step-card" aria-labelledby="form-title" hidden>
       <h1 id="form-title" tabindex="-1" data-i18n="formTitle">Formulaire de consultation</h1>
       <p id="form-pharmacy" class="pharmacy"></p>
       <div id="form-expiry" class="note"></div>
@@ -116,7 +122,7 @@
       </form>
     </section>
 
-    <section id="view-pending" aria-labelledby="pending-title" hidden>
+    <section id="view-pending" class="step-card" aria-labelledby="pending-title" hidden>
       <h1 id="pending-title" tabindex="-1" data-i18n="pendingTitle">Vérification de votre envoi</h1>
       <p id="pending-message" class="lead" role="status" aria-live="polite"></p>
       <p id="pending-pharmacy" class="pharmacy"></p>
@@ -129,7 +135,7 @@
         automatiquement.</p>
     </section>
 
-    <section id="view-receipt" aria-labelledby="receipt-title" hidden>
+    <section id="view-receipt" class="step-card" aria-labelledby="receipt-title" hidden>
       <h1 id="receipt-title" tabindex="-1" data-i18n="submitted">Demande envoyée</h1>
       <p data-i18n="submittedNote"></p>
       <p id="receipt-booking" class="callback" role="status" aria-live="polite" hidden></p>
@@ -144,7 +150,7 @@
       <button id="new-request" type="button" class="link" data-i18n="newRequest"></button>
     </section>
 
-    <section id="view-tracking" aria-labelledby="tracking-title" hidden>
+    <section id="view-tracking" class="step-card" aria-labelledby="tracking-title" hidden>
       <h1 id="tracking-title" tabindex="-1" data-i18n="trackingTitle">Suivi de votre demande</h1>
       <p id="tracking-status" class="status"></p>
       <ol class="timeline" id="tracking-timeline"></ol>

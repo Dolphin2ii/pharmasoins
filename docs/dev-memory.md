@@ -1,6 +1,18 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-23 (`pharmasoins/main` synced + live `https://pharmasoins.ca/` 3-flow UX verified; lawful source entitlement matrix, 3 written permission request drafts, and offline `scripts/entitlement-report.mjs` added). Previous: `4bf5a973c52232af9bcaf95b87b2ce841de78002`.
+Last updated: 2026-11-23 (Patient & Professional Flow 1 UI polish across `site/intake.css`, `site/intake.html`, `site/register.html`, and `site/staff.html`, verified **56/56** unit + **309/309** Chromium checks on isolated Linux). Previous: `40750e87ce41c846de015230931bc6de961c1b70`.
+
+## Patient & Professional Flow 1 UI polish — 2026-11-23
+
+**Status: Implemented and verified locally + isolated Linux (`56/56` unit tests, `npm run check` exit 0, `131/131` `browser-check`, `8/8` `register-geo-browser`, `170/170` `relay-intake-browser`), pushed to BOTH `origin/main` and `pharmasoins/main`. Readiness gates unchanged (`clinicalReady: false`, `realPatientReady: false`, `OPERATOR_TOKEN` unset, directory `total: 0`, `synthetic-only`).**
+
+- **Unified light medical-paper UI (`site/intake.css?v=20261123-ux-2`).** Replaced the abrupt dark-mode default and unstyled raw inputs on `/intake` and `/register` with the light `#f3f6f8` / `#ffffff` / `#182c46` / `#2459a2` visual system matching `/`, `/patient`, `/staff`, and the local `/consultation/staff` workspace: sticky white top bar with `+ PharmaSoins` lockup, compact tinted pre-form notice bars (`#validation-notice`, `#non-urgent-notice`), elevated `.step-card` / `.form-card` / `.details-card` containers, pill step indicators (`#form-progress`), `:has(input:checked)` highlights on pharmacy/prior-file/slot cards, hairline `.review` dividers, 2-column `.field-grid` pairs collapsing cleanly on mobile (`<=600px`), and a quiet empty-state card (`#staff-origins:empty + #staff-message:not(:empty)`) on `/staff`.
+- **Preserved all safety, Bill 25, 8-locale i18n, and form contracts.** Kept every DOM `id`, `name`, `data-i18n*` key, unpreselected checkbox (`r-consent`, `r-terms`, `r-fallback`, `r-authority`), and pre-form notice order (`validationNotice` before `#view-lookup`, `nonUrgentNotice` before `#view-form`) intact across [site/intake.html](file:///c:/Users/othub/Projects/brxtrac/aipharmagent-cg/site/intake.html), [site/register.html](file:///c:/Users/othub/Projects/brxtrac/aipharmagent-cg/site/register.html), and [site/staff.html](file:///c:/Users/othub/Projects/brxtrac/aipharmagent-cg/site/staff.html).
+- **Verification run (after final UI edits on isolated Linux `192.168.4.199`, `env -i`).**
+  - `test/{site,site-comment,public-ux,staff-ux-s1,cloudflare-legal,intake-locale-ux,pages-build}.test.mjs`: **56/56 pass**.
+  - `npm run check`: **exit 0** (`build-pages: wrote 38 entries to dist/`).
+  - Chromium Playwright: `test/browser-check.mjs` **131/131** (1440px/390px/320px), `test/register-geo-browser.mjs` **8/8**, `test/relay-intake-browser.mjs` **170/170** (all 8 locales, overflow checks at 1440px & 320px).
+  - Note: What still blocks public/real-patient launch is operational/legal, not Flow 1 UI: `OPERATOR_TOKEN` unset on Cloudflare Worker (admin 503), `0` enrolled pharmacies in `/relay/v1/directory`, `ACTIVATION_POLICY: synthetic-only`, and the 12 unresolved legal/EFVP/counsel/pharmacist readiness gates (`/relay/v1/health`).
 
 ## Standing `pharmasoins/main` sync & lawful source entitlement resolution — 2026-11-23
 

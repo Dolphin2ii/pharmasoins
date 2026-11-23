@@ -6,23 +6,24 @@
   <link rel="icon" href="data:,">
   <meta name="robots" content="noindex">
   <title>Demande d’inscription d’une pharmacie — PharmaSoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261120-r1">
+  <link rel="stylesheet" href="/intake.css?v=20261123-ux-2">
 </head>
-<body>
+<body class="discovery">
   <a class="skip" href="#main">Aller au contenu</a>
   <header class="top">
-    <a class="brand" href="/">PharmaSoins</a>
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">+</span> PharmaSoins <small>Pharmacie · Québec</small></a>
     <nav class="lang" aria-label="Navigation">
       <a href="/staff.html">Connexion du personnel</a>
       <a href="/">Accueil</a>
     </nav>
   </header>
   <main id="main" class="wrap">
+    <p class="eyebrow">Espace professionnel</p>
     <h1 id="register-title" tabindex="-1">Demande d’inscription d’une pharmacie</h1>
     <p class="lead">
       Demande soumise à un examen manuel avant toute activation (vérification indépendante du pharmacien propriétaire et du numéro officiel). Aucun code n’est envoyé automatiquement; n’entrez aucun renseignement patient.
     </p>
-    <details class="note">
+    <details class="note details-card">
       <summary><strong>Confidentialité et conditions de participation (brouillon)</strong> — version <code id="terms-version">2026-11-20-draft-1</code></summary>
       <section aria-labelledby="register-privacy-title">
         <h2 id="register-privacy-title">Renseignements recueillis et confidentialité</h2>
@@ -42,82 +43,101 @@
       </section>
     </details>
     <form id="register-form" novalidate>
-      <div class="field">
-        <label for="r-name">Nom de la pharmacie</label>
-        <input id="r-name" name="name" autocomplete="organization" required maxlength="160">
-      </div>
-      <div class="field">
-        <label for="r-address">Adresse de l’établissement</label>
-        <input id="r-address" name="address" autocomplete="street-address" required maxlength="240">
-      </div>
-      <div class="field">
-        <label for="r-city">Ville</label>
-        <input id="r-city" name="city" autocomplete="address-level2" required maxlength="120">
-      </div>
-      <div class="field">
-        <label for="r-postal">Code postal (facultatif)</label>
-        <input id="r-postal" name="postalCode" autocomplete="postal-code" maxlength="16">
-      </div>
-      <div class="field">
-        <label for="r-phone">Téléphone officiel de l’établissement</label>
-        <input id="r-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required>
-      </div>
-      <div class="field">
-        <button type="button" id="r-voice" class="secondary">Vérifier ce numéro par appel (facultatif)</button>
-        <p class="hint" id="r-voice-status" role="status" aria-live="polite"></p>
-      </div>
-      <div class="field" id="r-voice-code-field" hidden>
-        <label for="r-voice-code">Code à 6 chiffres énoncé par l’appel</label>
-        <input id="r-voice-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
-      </div>
-      <div class="field">
-        <button type="button" id="r-geo" class="secondary">Ajouter ma position (facultatif)</button>
-        <button type="button" id="r-geo-remove" class="secondary" hidden>Retirer ma position</button>
-        <p class="hint" id="r-geo-status">Indice seulement. L’inscription reste possible sans position.</p>
-      </div>
-      <div class="field">
-        <label for="r-owner">Pharmacien propriétaire (nom)</label>
-        <input id="r-owner" name="ownerName" autocomplete="name" required maxlength="160">
-      </div>
-      <div class="field">
-        <label for="r-owner-ref">Référence OPQ du pharmacien (facultatif)</label>
-        <input id="r-owner-ref" name="ownerReference" maxlength="80">
-      </div>
-      <div class="field">
-        <label for="r-representative">Personne responsable de la demande</label>
-        <input id="r-representative" name="representative" required maxlength="160">
-      </div>
-      <div class="field">
-        <label for="r-role">Rôle dans la pharmacie</label>
-        <input id="r-role" name="representativeRole" required maxlength="120" placeholder="Propriétaire, pharmacien, gérant…">
-      </div>
-      <div class="field">
-        <label for="r-contact">Courriel ou téléphone de suivi (facultatif)</label>
-        <input id="r-contact" name="contact" maxlength="200">
-      </div>
-      <div class="field">
-        <label for="r-note">Précisions (facultatif)</label>
-        <textarea id="r-note" name="note" rows="3" maxlength="1000"></textarea>
-      </div>
-      <label class="consent"><input type="checkbox" id="r-consent" name="consent" required>
-        <span>Je confirme être autorisé à faire cette demande pour cette pharmacie, j’ai lu la notice de confidentialité et j’accepte l’examen manuel.</span>
-      </label>
-      <label class="consent"><input type="checkbox" id="r-terms" name="terms" required>
-        <span>J’ai lu et j’accepte la version brouillon des conditions de participation présentée
-          ci-dessus. Je comprends qu’elle n’est pas encore validée par un juriste.</span>
-      </label>
-      <label class="consent"><input type="checkbox" id="r-fallback" name="fallback" required>
-        <span>Je confirme que la pharmacie conserve un processus téléphonique ou un autre moyen
-          indépendant pour les patients, y compris lorsque le service est indisponible.</span>
-      </label>
-      <label class="consent"><input type="checkbox" id="r-authority" name="authority" required>
-        <span>Je déclare être autorisé par la pharmacie à accepter ces conditions et à fournir ces
-          renseignements.</span>
-      </label>
-      <p class="error" id="register-error" role="alert" hidden></p>
-      <div class="actions"><button id="register-submit" type="submit" class="primary">Envoyer la demande</button></div>
+      <fieldset class="form-card">
+        <legend>1. Établissement</legend>
+        <div class="field">
+          <label for="r-name">Nom de la pharmacie</label>
+          <input id="r-name" name="name" autocomplete="organization" required maxlength="160">
+        </div>
+        <div class="field">
+          <label for="r-address">Adresse de l’établissement</label>
+          <input id="r-address" name="address" autocomplete="street-address" required maxlength="240">
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label for="r-city">Ville</label>
+            <input id="r-city" name="city" autocomplete="address-level2" required maxlength="120">
+          </div>
+          <div class="field">
+            <label for="r-postal">Code postal (facultatif)</label>
+            <input id="r-postal" name="postalCode" autocomplete="postal-code" maxlength="16">
+          </div>
+        </div>
+        <div class="field">
+          <label for="r-phone">Téléphone officiel de l’établissement</label>
+          <input id="r-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required>
+        </div>
+        <div class="field">
+          <div class="inline-tools">
+            <button type="button" id="r-voice" class="secondary">Vérifier ce numéro par appel (facultatif)</button>
+          </div>
+          <p class="hint" id="r-voice-status" role="status" aria-live="polite"></p>
+        </div>
+        <div class="field" id="r-voice-code-field" hidden>
+          <label for="r-voice-code">Code à 6 chiffres énoncé par l’appel</label>
+          <input id="r-voice-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+        </div>
+        <div class="field">
+          <div class="inline-tools">
+            <button type="button" id="r-geo" class="secondary">Ajouter ma position (facultatif)</button>
+            <button type="button" id="r-geo-remove" class="secondary" hidden>Retirer ma position</button>
+          </div>
+          <p class="hint" id="r-geo-status">Indice seulement. L’inscription reste possible sans position.</p>
+        </div>
+      </fieldset>
+      <fieldset class="form-card">
+        <legend>2. Responsables et suivi</legend>
+        <div class="field-grid">
+          <div class="field">
+            <label for="r-owner">Pharmacien propriétaire (nom)</label>
+            <input id="r-owner" name="ownerName" autocomplete="name" required maxlength="160">
+          </div>
+          <div class="field">
+            <label for="r-owner-ref">Référence OPQ du pharmacien (facultatif)</label>
+            <input id="r-owner-ref" name="ownerReference" maxlength="80">
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label for="r-representative">Personne responsable de la demande</label>
+            <input id="r-representative" name="representative" required maxlength="160">
+          </div>
+          <div class="field">
+            <label for="r-role">Rôle dans la pharmacie</label>
+            <input id="r-role" name="representativeRole" required maxlength="120" placeholder="Propriétaire, pharmacien, gérant…">
+          </div>
+        </div>
+        <div class="field">
+          <label for="r-contact">Courriel ou téléphone de suivi (facultatif)</label>
+          <input id="r-contact" name="contact" maxlength="200">
+        </div>
+        <div class="field">
+          <label for="r-note">Précisions (facultatif)</label>
+          <textarea id="r-note" name="note" rows="3" maxlength="1000"></textarea>
+        </div>
+      </fieldset>
+      <fieldset class="form-card consent-list">
+        <legend>3. Confirmations requises</legend>
+        <label class="consent"><input type="checkbox" id="r-consent" name="consent" required>
+          <span>Je confirme être autorisé à faire cette demande pour cette pharmacie, j’ai lu la notice de confidentialité et j’accepte l’examen manuel.</span>
+        </label>
+        <label class="consent"><input type="checkbox" id="r-terms" name="terms" required>
+          <span>J’ai lu et j’accepte la version brouillon des conditions de participation présentée
+            ci-dessus. Je comprends qu’elle n’est pas encore validée par un juriste.</span>
+        </label>
+        <label class="consent"><input type="checkbox" id="r-fallback" name="fallback" required>
+          <span>Je confirme que la pharmacie conserve un processus téléphonique ou un autre moyen
+            indépendant pour les patients, y compris lorsque le service est indisponible.</span>
+        </label>
+        <label class="consent"><input type="checkbox" id="r-authority" name="authority" required>
+          <span>Je déclare être autorisé par la pharmacie à accepter ces conditions et à fournir ces
+            renseignements.</span>
+        </label>
+        <p class="error" id="register-error" role="alert" hidden></p>
+        <div class="actions"><button id="register-submit" type="submit" class="primary">Envoyer la demande</button></div>
+      </fieldset>
     </form>
-    <section id="register-result" hidden aria-live="polite" tabindex="-1">
+    <section id="register-result" class="step-card" hidden aria-live="polite" tabindex="-1">
       <h2>Demande reçue</h2>
       <p>Référence : <code id="register-reference"></code></p>
       <p class="hint" id="register-result-status">Statut : en attente d’examen manuel. La pharmacie n’est
