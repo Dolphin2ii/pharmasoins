@@ -22,12 +22,40 @@
         <div>
           <p class="eyebrow">Agent IA</p>
           <h1 id="title">Accès aux sources par MCP</h1>
-          <p class="home-lede">Accès gratuit en lecture seule, avec un client MCP compatible et un jeton lecteur fourni en privé par le propriétaire. Aucun accès aux informations confidentielles des patients.</p>
+          <p class="home-lede">Accès gratuit en lecture seule au graphe québécois (Streamable HTTP), avec jeton lecteur fourni en privé par le propriétaire. Aucune donnée patient.</p>
         </div>
       </div>
     </section>
-    <section class="page-body" aria-label="Connexion et limites du connecteur">
-      <dl class="agent-facts"><div><dt>Serveur</dt><dd><code>https://pharmasoins.ca/mcp</code><button type="button" class="small-button" data-copy="https://pharmasoins.ca/mcp">Copier l’URL</button></dd></div><div><dt>Authentification</dt><dd>Bearer lecteur, dans les réglages sécurisés du client. Jamais dans le chat ou l’URL.</dd></div><div><dt>Avant toute recherche</dt><dd>Appeler <code>graph_info</code> et vérifier <code>contextGraphId = aipharmagent</code>. Sinon, arrêter.</dd></div></dl>
+    <section class="page-body" aria-label="Connexion et outils MCP">
+      <dl class="agent-facts">
+        <div><dt>Serveur</dt><dd><code>https://pharmasoins.ca/mcp</code><button type="button" class="small-button" data-copy="https://pharmasoins.ca/mcp">Copier l’URL</button></dd></div>
+        <div><dt>Authentification</dt><dd><code>Authorization: Bearer &lt;jeton&gt;</code> dans la config du client (jamais dans le chat).</dd></div>
+        <div><dt>Vérification</dt><dd>Appeler <code>graph_info</code> : <code>contextGraphId</code> doit valoir <code>aipharmagent</code>.</dd></div>
+      </dl>
+      <div class="tool-grid" aria-label="Outils en lecture seule">
+        <article class="tool-card"><code>graph_info</code><p>Confirme le graphe <code>aipharmagent</code> et la vue mémoire partagée.</p></article>
+        <article class="tool-card"><code>search_evidence</code><p>Recherche par mots-clés (termes généraux, sans donnée patient).</p></article>
+        <article class="tool-card"><code>get_evidence</code><p>Retourne <code>sourceQuote</code>, <code>sourceDocument</code> et le statut exact.</p></article>
+        <article class="tool-card"><code>search_graph</code><p>Requête structurée en lecture seule sur les entités publiées.</p></article>
+      </div>
+      <div class="mcp-snippet">
+        <div class="mcp-snippet-head"><span>Configuration client MCP (Streamable HTTP)</span><button type="button" class="small-button" data-copy='{
+  "mcpServers": {
+    "aipharmagent": {
+      "url": "https://pharmasoins.ca/mcp",
+      "headers": { "Authorization": "Bearer ${env:AIPHARMAGENT_READER_TOKEN}" }
+    }
+  }
+}'>Copier le JSON</button></div>
+        <pre><code>{
+  "mcpServers": {
+    "aipharmagent": {
+      "url": "https://pharmasoins.ca/mcp",
+      "headers": { "Authorization": "Bearer ${env:AIPHARMAGENT_READER_TOKEN}" }
+    }
+  }
+}</code></pre>
+      </div>
       <div class="agent-actions"><button type="button" id="copy" class="small-button">Copier la consigne</button><a href="/llms.txt">Consignes pour votre agent</a></div>
       <p id="copied" class="feedback" role="status" aria-live="polite" hidden></p>
       <details><summary id="prompt-label">Lire la consigne de connexion</summary><p id="prompt-help" class="fine">Cette consigne ne configure pas le client et ne contient aucun jeton.</p><textarea id="prompt" readonly rows="7" spellcheck="false" aria-labelledby="prompt-label" aria-describedby="prompt-help">Connecte PharmaSoins en lecture seule : https://pharmasoins.ca/mcp (Streamable HTTP). Configure Authorization: Bearer uniquement dans les réglages sécurisés du client; ne demande jamais le jeton dans le chat. Si le client est incompatible, arrête. Lis https://pharmasoins.ca/llms.txt. Appelle graph_info et continue seulement si contextGraphId vaut exactement aipharmagent; sinon, arrête sans confirmer la connexion. Recherche uniquement des termes généraux non identifiants : aucune donnée patient dans les outils MCP ou le Web. Utilise search_evidence puis get_evidence, cite sourceQuote et sourceDocument et vérifie les dates. Conserve les avertissements et le statut de vérification : le libellé « automatically curated; not human verified » signale un contenu organisé automatiquement, sans vérification humaine; une vérification humaine distincte, liée au contenu exact, ne se présume pas. Le pharmacien évalue l’applicabilité clinique au moment de l’utilisation. Si le graphe est vide ou inaccessible, dis-le; distingue toute source Web officielle réellement consultée. Aucun contenu ne remplace la validation du pharmacien. N’écris ni dans le graphe ni dans un dossier; aucun acte, rendez-vous ou paiement n’est autorisé par cette connexion.</textarea></details>

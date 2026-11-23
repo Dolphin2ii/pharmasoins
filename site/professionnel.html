@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:,">
   <title>Espace pharmacien | PharmaSoins</title>
-  <meta name="description" content="Tableau de bord pharmacien : demandes, fenêtres de rappel de 30 minutes, dossiers, notes et sauvegardes locales chiffrées.">
+  <meta name="description" content="Tableau de bord pharmacien : demandes, fenêtres de rappel de 30 minutes, décisions de traitement, actes cliniques et sauvegardes locales chiffrées.">
   <link rel="canonical" href="https://pharmasoins.ca/professionnel.html">
   <link rel="alternate" type="text/plain" href="/llms.txt" title="Instructions pour les agents">
   <link rel="stylesheet" href="/styles.css?v=20261116-ux-1">
@@ -22,30 +22,24 @@
         <div>
           <p class="eyebrow">Professionnel</p>
           <h1 id="title">Votre espace de travail pharmacien</h1>
-          <p class="home-lede">Consultez les demandes reçues, ouvrez un dossier, planifiez une fenêtre de rappel de 30 minutes et documentez le suivi. Le tableau de bord réunit la file d’attente, le calendrier et les dossiers au même endroit.</p>
-          <p class="cta-row"><a class="button" href="/staff.html">Ouvrir l’espace pharmacien</a></p>
-      <p class="fine">Votre pharmacie n’est pas encore inscrite? <a id="register-link" href="/register.html">Demander une inscription</a> — examen manuel, aucune activation automatique.</p>
-          <p class="fine">L’espace central se connecte avec le nom d’utilisateur et le mot de passe du personnel de la pharmacie : aucun code de sécurité ni code par téléphone n’est demandé. Chaque pharmacie publie sa propre adresse de connexion et <a class="text-link" href="/staff.html">/staff.html</a> vous y redirige; cette plateforme centrale n’héberge ni l’espace de travail local ni les dossiers.</p>
+          <p class="home-lede">Gérez vos consultations, planifiez des rappels de 30 minutes et appuyez vos décisions cliniques et vos réclamations d’actes au même endroit.</p>
+          <p class="cta-row"><a class="button" href="/staff.html">Ouvrir l’espace pharmacien</a> <a class="button secondary" id="register-link" href="/register.html">Inscrire une pharmacie</a></p>
+          <p class="fine">Connexion directe sur le serveur de votre pharmacie (nom d’utilisateur et mot de passe locaux). Les inscriptions sont examinées manuellement.</p>
         </div>
       </div>
     </section>
-    <section class="page-body" aria-label="Fonctions de l’espace pharmacien" id="espace">
-      <h2>Ce que vous pouvez faire</h2>
-      <ul class="claim-checklist">
-        <li><strong>Traiter les demandes.</strong> File d’attente, état du dossier, réponses du patient et notes du pharmacien.</li>
-        <li><strong>Planifier un rappel.</strong> Ouvrez une fenêtre de 30 minutes selon vos disponibilités. Le patient est avisé dans le suivi et par alerte de navigateur lorsque la page reste ouverte; l’heure exacte de l’appel n’est pas garantie.</li>
-        <li><strong>Suivre les dossiers.</strong> Complétez un dossier, créez un suivi indépendant et exportez un rappel générique vers votre calendrier.</li>
-        <li><strong>Protéger les données.</strong> Les réponses sont chiffrées entre le navigateur du patient et la pharmacie. Les sauvegardes locales sont chiffrées.</li>
-      </ul>
-      <p><a class="text-link" href="/staff.html">Ouvrir l’espace pharmacien</a> · <a class="text-link" href="/register.html">Inscrire une pharmacie</a></p>
+    <section class="page-body" aria-label="Fonctions du tableau de bord" id="espace">
+      <div class="flow-steps">
+        <article class="flow-step"><span class="step-badge">1</span><h2>Consultations et rappels</h2><p>File d’attente, comptoir QR en 1 clic, plages de rappel de 30 minutes et suivis indépendants.</p></article>
+        <article class="flow-step"><span class="step-badge">2</span><h2>Traitements et actes</h2><p>Évaluez le régime actuel, le plan de traitement et l’admissibilité des actes cliniques au point de service.</p></article>
+        <article class="flow-step"><span class="step-badge">3</span><h2>Garde en pharmacie</h2><p>Dossiers chiffrés localement, audit d’accès et sauvegardes sous le contrôle de la pharmacie.</p></article>
+      </div>
     </section>
     <section class="page-body" aria-label="Références professionnelles" id="references">
-      <h2>Références professionnelles</h2>
-      <p>Le lecteur MCP donne accès en lecture seule à des extraits de sources admissibles. Les contenus publiés automatiquement portent le libellé « <span lang="en">automatically curated; not human verified</span> ». Ils ne constituent pas une validation clinique; le pharmacien doit en vérifier l’applicabilité au moment de l’utilisation. Une vérification humaine, lorsqu’elle existe, est distincte et liée au contenu exact; un contenu organisé automatiquement, sans vérification humaine, ne devient pas vérifié.</p>
-      <p>Vérifiez toujours les textes, leur date d’application et leurs limites auprès des sources officielles : <a href="https://www.opq.org/">OPQ</a>, <a href="https://www.inesss.qc.ca/">INESSS</a> et <a href="https://www.ramq.gouv.qc.ca/">RAMQ</a>.</p>
-      <p>Un acte permis, l’admissibilité au remboursement et une réclamation réellement transmise ou payée sont distincts. Ce service ne remplace ni les textes applicables ni le jugement clinique du pharmacien.</p>
-      <p><a class="text-link" href="/documents.html#sources">Comprendre les sources et leurs limites</a> · <a class="text-link" href="/agent.html">Connecter un lecteur MCP</a></p>
-      <details><summary>État documentaire de la base</summary><p id="status-date" class="fine">Statistiques non chargées</p><p id="status-message" role="status">Les compteurs ne sont pas disponibles pour le moment. Aucun total n’est présumé.</p><dl class="metrics"><div><dt>Sources en mémoire privée · non révisées</dt><dd id="count-documents">—</dd></div><div><dt>Extraits de source</dt><dd id="count-segments">—</dd></div><div><dt>Éléments à réviser</dt><dd id="count-candidates">—</dd></div><div><dt>Propositions préparées</dt><dd id="count-proposals">—</dd></div></dl><dl class="base-facts"><div><dt>Version du référentiel</dt><dd id="base-version">—</dd></div><div><dt>Dernier cycle terminé</dt><dd id="pipeline-date">Non disponible</dd></div><div><dt>Étapes en échec ou dégradées</dt><dd id="pipeline-stages">—</dd></div><div><dt>Exigences sans preuve révisée</dt><dd id="coverage-unknown">—</dd></div><div><dt>Signaux à corroborer</dt><dd id="independent-needs">—</dd></div></dl><p class="fine">Les extraits publiés automatiquement ne sont pas des références cliniques vérifiées par une personne. Ces compteurs décrivent le traitement documentaire, pas le contenu complet de la mémoire partagée. <a href="/documents.html#fonctionnement">Fonctionnement et limites</a></p></details>
+      <h2>Références au point de service</h2>
+      <p>Les extraits de sources admissibles (<a href="https://www.opq.org/">OPQ</a>, <a href="https://www.inesss.qc.ca/">INESSS</a>, <a href="https://www.ramq.gouv.qc.ca/">RAMQ</a>) consultables en mémoire partagée portent le libellé « <span lang="en">automatically curated; not human verified</span> ». Ce n’est pas une validation clinique : le pharmacien en vérifie l’applicabilité au moment d’utiliser l’outil; une vérification humaine, lorsqu’elle existe, est distincte et liée au contenu exact.</p>
+      <p class="fine">Un acte permis, l’admissibilité au remboursement et une réclamation réellement transmise ou payée sont distincts. <a class="text-link" href="/documents.html#sources">Sources et limites</a> · <a class="text-link" href="/agent.html">Connecter un agent MCP</a></p>
+      <details><summary>État documentaire de la base</summary><p id="status-date" class="fine">Statistiques non chargées</p><p id="status-message" role="status">Les compteurs ne sont pas disponibles pour le moment. Aucun total n’est présumé.</p><dl class="metrics"><div><dt>Sources en mémoire privée · non révisées</dt><dd id="count-documents">—</dd></div><div><dt>Extraits de source</dt><dd id="count-segments">—</dd></div><div><dt>Éléments à réviser</dt><dd id="count-candidates">—</dd></div><div><dt>Propositions préparées</dt><dd id="count-proposals">—</dd></div></dl><dl class="base-facts"><div><dt>Version du référentiel</dt><dd id="base-version">—</dd></div><div><dt>Dernier cycle terminé</dt><dd id="pipeline-date">Non disponible</dd></div><div><dt>Étapes en échec ou dégradées</dt><dd id="pipeline-stages">—</dd></div><div><dt>Exigences sans preuve révisée</dt><dd id="coverage-unknown">—</dd></div><div><dt>Signaux à corroborer</dt><dd id="independent-needs">—</dd></div></dl><p class="fine">Ces compteurs décrivent le traitement documentaire, pas une vérification clinique. <a href="/documents.html#fonctionnement">Fonctionnement et limites</a></p></details>
     </section>
     <footer class="footer"><span class="footer-brand">PharmaSoins <span>· Québec</span></span><a href="/">Accueil</a><a href="/documents.html">Documents</a><a href="/documents.html#confidentialite">Confidentialité</a><a href="/llms.txt">Pour les agents</a></footer>
   </main>

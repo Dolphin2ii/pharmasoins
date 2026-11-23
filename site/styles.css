@@ -78,3 +78,20 @@
 /* One concise pre-entry notice; the detailed limits stay in Documents. */
 .home .notice-inline{margin:0 0 20px;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:0 8px 8px 0;background:#f7f9fc;font-size:14px;line-height:1.55}
 .home .notice-inline strong{color:var(--ink)}
+
+/* Crisp 3-step flows, 4-tool MCP grid, and copyable JSON snippet for the three audience pages. */
+.home .cta-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.flow-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:20px 0 28px}
+.flow-step{background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px}
+.step-badge{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:1px solid #b6cecb;border-radius:50%;color:var(--blue);font-size:12px;font-weight:700;margin-bottom:10px}
+.flow-step h2,.flow-step h3{font-size:16px;font-weight:650;margin:0 0 6px;letter-spacing:-.015em;max-width:none}
+.flow-step p{font-size:13px;line-height:1.55;color:var(--muted);margin:0}
+.tool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0 24px}
+.tool-card{background:#f7f9fc;border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.tool-card code{font-size:13px;font-weight:700}
+.tool-card p{font-size:13px;color:var(--muted);margin:6px 0 0;line-height:1.5}
+.mcp-snippet{border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:18px 0 20px;background:#f7f9fc}
+.mcp-snippet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);background:#fff;font-size:12px;font-weight:600;color:var(--muted)}
+.mcp-snippet-head .small-button{margin:0;min-height:36px}
+.mcp-snippet pre{margin:0;padding:14px;border-radius:0;background:transparent;font-size:12px;line-height:1.55}
+@media(max-width:760px){.flow-steps,.tool-grid{grid-template-columns:1fr}}
