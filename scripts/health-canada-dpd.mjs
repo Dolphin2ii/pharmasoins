@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { INTAKE_PHI, validDate } from './curate.mjs';
+import { USER_AGENT } from './official-http.mjs';
 import { robotsPermits } from './robots.mjs';
 
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
@@ -129,10 +130,12 @@ const ALLOWED_FIELDS = new Set([
   'last_update_date',
 ]);
 
+const CONTROL_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u;
+
 function scanPhiDeep(value, seen = new Set()) {
   if (value === null || value === undefined) return;
   if (typeof value === 'string') {
-    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u.test(value)) {
+    if (CONTROL_CHARS.test(value)) {
       throw new Error('Control character refused in DPD payload');
     }
     if (INTAKE_PHI.test(value)) {
@@ -145,6 +148,9 @@ function scanPhiDeep(value, seen = new Set()) {
   seen.add(value);
   const entries = Array.isArray(value) ? value.map((v, i) => [String(i), v]) : Object.entries(value);
   for (const [k, v] of entries) {
+    if (CONTROL_CHARS.test(k) || k.length > 128) {
+      throw new Error('Invalid or oversized key in DPD payload');
+    }
     if (INTAKE_PHI.test(k)) {
       throw new Error('Possible PHI in DPD payload key; refused under privacy boundary');
     }
@@ -169,6 +175,10 @@ function cleanText(value, fieldName, max = 300) {
   return trimmed;
 }
 
+function codePointCompare(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 export function normalizeDpdProduct({
   drugCode,
   rawPayload,
@@ -182,9 +192,15 @@ export function normalizeDpdProduct({
   const sourceUrl = buildDpdProductUrl(drugCode);
   const expectedCode = Number(typeof drugCode === 'number' ? drugCode : String(drugCode).trim());
 
-  const retrievalIso = typeof retrievedAt === 'string' && Number.isFinite(Date.parse(retrievedAt))
-    ? new Date(Date.parse(retrievedAt)).toISOString()
-    : new Date(now).toISOString();
+  let retrievalIso;
+  if (retrievedAt !== undefined) {
+    if (typeof retrievedAt !== 'string' || !Number.isFinite(Date.parse(retrievedAt))) {
+      throw new Error('Invalid retrievedAt timestamp');
+    }
+    retrievalIso = new Date(Date.parse(retrievedAt)).toISOString();
+  } else {
+    retrievalIso = new Date(now).toISOString();
+  }
 
   if (rawPayload === null || rawPayload === undefined || typeof rawPayload !== 'object') {
     throw new Error('DPD payload must be an object or array');
@@ -206,7 +222,12 @@ export function normalizeDpdProduct({
     if (!row || typeof row !== 'object' || Array.isArray(row)) {
       throw new Error('DPD row must be an object');
     }
-    const rowCode = Number(row.drug_code);
+    let rowCode = null;
+    if (typeof row.drug_code === 'number') {
+      rowCode = row.drug_code;
+    } else if (typeof row.drug_code === 'string' && /^[1-9]\d{0,8}$/.test(row.drug_code.trim())) {
+      rowCode = Number(row.drug_code.trim());
+    }
     if (!Number.isSafeInteger(rowCode) || rowCode !== expectedCode) {
       throw new Error('DPD payload drug_code mismatch');
     }
@@ -248,11 +269,19 @@ export function normalizeDpdProduct({
     };
   });
 
-  // Ensure every row in an array payload agrees on core product identity (or sort deterministically).
-  normalizedRows.sort((a, b) => a.din.localeCompare(b.din) || a.brandName.localeCompare(b.brandName));
+  normalizedRows.sort((a, b) => codePointCompare(a.din, b.din) || codePointCompare(a.brandName, b.brandName));
   const primary = normalizedRows[0];
-  if (normalizedRows.some((r) => r.din !== primary.din || r.drugCode !== primary.drugCode)) {
-    throw new Error('DPD response rows contain conflicting product identities');
+  if (normalizedRows.some((r) =>
+    r.din !== primary.din
+    || r.drugCode !== primary.drugCode
+    || r.brandName !== primary.brandName
+    || r.className !== primary.className
+    || r.scopeStatus !== primary.scopeStatus
+    || r.companyName !== primary.companyName
+    || r.lastUpdateDate !== primary.lastUpdateDate
+    || r.lastUpdateDateStatus !== primary.lastUpdateDateStatus
+  )) {
+    throw new Error('DPD response rows contain conflicting product metadata');
   }
 
   const canonicalContent = canonicalize({
@@ -303,7 +332,7 @@ export function normalizeDpdProduct({
     canonicalRecordHash,
     revisionRelation,
     ...(previousCanonicalHash ? { previousCanonicalHash } : {}),
-    droppedFields: [...droppedFieldsSet].sort(),
+    droppedFields: [...droppedFieldsSet].sort(codePointCompare),
     reviewStatus: 'automatically-curated',
     needsHumanReview: true,
     publicationStatus: 'automatically curated; not human verified',
@@ -329,12 +358,12 @@ export function normalizeDpdProduct({
   };
 }
 
-function parseRetryAfterMs(header, capMs = 60000) {
+function parseRetryAfterMs(header, capMs = 60000, now = Date.now()) {
   if (!header) return null;
   const trimmed = String(header).trim();
   if (/^\d+$/.test(trimmed)) return Math.min(capMs, Number(trimmed) * 1000);
   const ts = Date.parse(trimmed);
-  if (Number.isFinite(ts)) return Math.max(0, Math.min(capMs, ts - Date.now()));
+  if (Number.isFinite(ts)) return Math.max(0, Math.min(capMs, ts - now));
   return null;
 }
 
@@ -394,7 +423,7 @@ export async function fetchDpdProduct({
       response = await fetchImpl(url, {
         redirect: 'error',
         signal: AbortSignal.timeout(DPD_TIMEOUT_MS),
-        headers: { Accept: 'application/json' },
+        headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
       });
     } catch (error) {
       lastError = new DpdTransportError(`DPD request failed: ${error?.name || 'network-error'}`, {
@@ -405,9 +434,8 @@ export async function fetchDpdProduct({
     }
 
     if (response.status === 403 || response.status === 429) {
-      const retryAfterMs = parseRetryAfterMs(response.headers?.get?.('retry-after'));
+      const retryAfterMs = parseRetryAfterMs(response.headers?.get?.('retry-after'), 60000, now);
       await response.body?.cancel?.().catch(() => {});
-      // Never immediately retry 403 or 429.
       throw new DpdTransportError(`DPD request refused (${response.status})`, {
         status: response.status,
         retryAfterMs,

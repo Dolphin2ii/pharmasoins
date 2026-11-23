@@ -124,6 +124,8 @@ async function strictPublication(dir, slug, receiptName, expectedOriginal, sourc
   if (!Array.isArray(entities) || !entities.length) throw new Error('Empty publication payload');
   for (const entity of entities) {
     if (!entity || typeof entity !== 'object' || Array.isArray(entity)) throw new Error('Invalid publication entity');
+    if (entity['@type'] !== 'pharm:ClinicalCandidate'
+      && entity['@type'] !== 'https://aipharmagent.com/ontology#ClinicalCandidate') throw new Error('Publication entity type mismatch');
     if (entity.reviewStatus !== 'automatically-curated' || entity.needsHumanReview !== true
       || entity.publicationStatus !== 'automatically curated; not human verified'
       || entity.humanVerification !== 'not-human-verified') throw new Error('Publication status mismatch');
@@ -132,7 +134,7 @@ async function strictPublication(dir, slug, receiptName, expectedOriginal, sourc
       || entity.sourceDocument?.['@id'] !== sourceUrl) throw new Error('Publication source mismatch');
     if (entity.reuseRightsUrl?.['@id'] !== sourceUrl
       || typeof entity.reuseRightsQuote !== 'string' || !entity.reuseRightsQuote.trim()
-      || typeof entity.reuseAttribution !== 'string' || !entity.reuseAttribution
+      || typeof entity.reuseAttribution !== 'string' || !entity.reuseAttribution.trim()
       || !REUSE_POLICIES.has(entity.reusePolicy)
       || entity.reuseOriginalSha256 !== expectedOriginal) throw new Error('Publication provenance mismatch');
   }

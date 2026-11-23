@@ -73,7 +73,7 @@ test('queryProductMetadataSwm uses shared-working-memory only with zero WM fallb
   assert.ok(res.items[0].useTimeWarning.includes('not human verified'));
 });
 
-test('rejects ClinicalCandidate/ClinicalClaim spoofing, human-verified promotion, missing provenance, exclusions, and PHI', () => {
+test('rejects ClinicalCandidate/ClinicalClaim spoofing, unknown keys, cross-field ID mismatch, human-verified promotion, missing provenance, exclusions, and PHI', () => {
   assert.throws(
     () => validateProductMetadataRecord(makeMetadata({ '@type': 'pharm:ClinicalCandidate' })),
     /Unsupported ProductMetadata @type/,
@@ -81,6 +81,26 @@ test('rejects ClinicalCandidate/ClinicalClaim spoofing, human-verified promotion
   assert.throws(
     () => validateProductMetadataRecord(makeMetadata({ claim: 'Should never appear' })),
     /cannot carry clinical claim field/,
+  );
+  assert.throws(
+    () => validateProductMetadataRecord(makeMetadata({ 'rdf:type': 'pharm:ClinicalCandidate' })),
+    /Unsupported ProductMetadata field/,
+  );
+  assert.throws(
+    () => validateProductMetadataRecord(makeMetadata({ clinicalGuidance: 'Take with food' })),
+    /cannot carry clinical claim field/,
+  );
+  assert.throws(
+    () => validateProductMetadataRecord(makeMetadata({ reimbursement: 'covered' })),
+    /Unsupported ProductMetadata field/,
+  );
+  assert.throws(
+    () => validateProductMetadataRecord(makeMetadata({ drugCode: 99999 })),
+    /mismatched ProductMetadata @id/,
+  );
+  assert.throws(
+    () => validateProductMetadataRecord(makeMetadata({ sourceDocument: { '@id': 'https://health-products.canada.ca/api/drug/drugproduct/?id=99999&lang=fr&type=json' } })),
+    /mismatched ProductMetadata sourceDocument/,
   );
   assert.throws(
     () => validateProductMetadataRecord(makeMetadata({ humanVerification: 'human-verified' })),
@@ -95,8 +115,8 @@ test('rejects ClinicalCandidate/ClinicalClaim spoofing, human-verified promotion
     /marketStatus must remain unknown/,
   );
   assert.throws(
-    () => validateProductMetadataRecord(makeMetadata({ attribution: '' })),
-    /missing licence attribution/,
+    () => validateProductMetadataRecord(makeMetadata({ attribution: 'short' })),
+    /exact licence attribution/,
   );
   assert.throws(
     () => validateProductMetadataRecord(makeMetadata({ exclusions: ['personal-information'] })),
@@ -108,7 +128,7 @@ test('rejects ClinicalCandidate/ClinicalClaim spoofing, human-verified promotion
   );
 });
 
-test('queryProductMetadataSwm fails closed on malformed rows or invalid input', async () => {
+test('queryProductMetadataSwm binds returned row id/DIN/drugCode to query, bounds JSON size, and fails closed on invalid input', async () => {
   await assert.rejects(
     queryProductMetadataSwm({ din: '123', request: async () => ({}) }),
     /8-digit/,
@@ -118,10 +138,74 @@ test('queryProductMetadataSwm fails closed on malformed rows or invalid input', 
       drugCode: 54321,
       request: async () => ({
         results: {
-          bindings: [{ recordJson: { value: JSON.stringify(makeMetadata({ humanVerification: 'human-verified' })) } }],
+          bindings: [{
+            id: { value: 'https://aipharmagent.com/ka/dpd-product/54321' },
+            recordJson: { value: JSON.stringify(makeMetadata({ humanVerification: 'human-verified' })) },
+          }],
         },
       }),
     }),
     /unverified automatic status/,
+  );
+
+  // Wrong DIN returned for queried DIN fails closed
+  const otherDrug = normalizeDpdProduct({
+    drugCode: 99999,
+    rawPayload: {
+      drug_code: 99999,
+      drug_identification_number: '99999999',
+      brand_name: 'AUTRE MEDICAMENT',
+      class_name: 'Human',
+      company_name: 'LABO AUTRE',
+      last_update_date: '2026-10-01',
+    },
+    now: NOW,
+  });
+  await assert.rejects(
+    queryProductMetadataSwm({
+      din: '02245678',
+      request: async () => ({
+        results: {
+          bindings: [{
+            id: { value: otherDrug['@id'] },
+            recordJson: { value: JSON.stringify(otherDrug) },
+          }],
+        },
+      }),
+    }),
+    /DIN mismatch with query/,
+  );
+
+  // Mismatched row.id fails closed
+  const record = makeMetadata();
+  await assert.rejects(
+    queryProductMetadataSwm({
+      din: '02245678',
+      request: async () => ({
+        results: {
+          bindings: [{
+            id: { value: 'https://aipharmagent.com/ka/dpd-product/99999' },
+            recordJson: { value: JSON.stringify(record) },
+          }],
+        },
+      }),
+    }),
+    /row id mismatch/,
+  );
+
+  // Oversized row JSON (>64 KiB) fails closed before JSON.parse
+  await assert.rejects(
+    queryProductMetadataSwm({
+      din: '02245678',
+      request: async () => ({
+        results: {
+          bindings: [{
+            id: { value: record['@id'] },
+            recordJson: { value: 'x'.repeat(70 * 1024) },
+          }],
+        },
+      }),
+    }),
+    /exceeds size bound/,
   );
 });

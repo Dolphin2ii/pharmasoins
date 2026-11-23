@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isIP } from 'node:net';
 import { INTAKE_PHI } from './curate.mjs';
 import {
   IntakePrivacyRefusal,
@@ -20,6 +21,7 @@ const SAFE_SLUG = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,159}$/;
 const SHA256_HEX = /^[a-f0-9]{64}$/;
 const PART_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,159}(?:-part\d{1,4}of\d{1,4})?$/;
 const SUPPORTED_EXT = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.tif', '.tiff', '.webp', '.html', '.txt', '.md', '.csv']);
+const PRIVATE_URN = /^urn:[^?#]*(?:conversation|chat|patient|clinical-record|medical-record)(?::|$)/i;
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 
 function assertSafeSlug(value) {
@@ -34,8 +36,8 @@ function assertCanonicalSourceUrl(value) {
     throw new Error('Invalid sourceUrl');
   }
   if (value.startsWith('urn:')) {
-    if (!/^urn:[a-z0-9][a-z0-9-]*:[^/?#]+$/i.test(value) || value.includes('..')) {
-      throw new Error('Invalid source URN');
+    if (!/^urn:[a-z0-9][a-z0-9-]*:[^/?#]+$/i.test(value) || value.includes('..') || PRIVATE_URN.test(value)) {
+      throw new Error('Invalid or private source URN');
     }
     return value;
   }
@@ -46,6 +48,7 @@ function assertCanonicalSourceUrl(value) {
     throw new Error('Invalid sourceUrl');
   }
   const authority = value.match(/^https:\/\/([^/]+)/)?.[1];
+  const host = url.hostname;
   if (
     url.protocol !== 'https:'
     || url.username
@@ -53,11 +56,13 @@ function assertCanonicalSourceUrl(value) {
     || url.port
     || url.search
     || url.hash
-    || authority !== url.hostname
-    || url.hostname.includes('..')
-    || /(?:^|\.)(?:localhost|local|internal|lan|home)\.?$/i.test(url.hostname)
+    || authority !== host
+    || !host.includes('.')
+    || isIP(host.replace(/^\[|\]$/g, '')) !== 0
+    || host.includes('..')
+    || /(?:^|\.)(?:localhost|local|internal|lan|home)\.?$/i.test(host)
   ) {
-    throw new Error('sourceUrl must be a canonical HTTPS URL without credentials, port, query or fragment');
+    throw new Error('sourceUrl must be a canonical public HTTPS URL without IP literal, credentials, port, query or fragment');
   }
   return url.href;
 }
@@ -65,6 +70,9 @@ function assertCanonicalSourceUrl(value) {
 export function validateOriginalIdentity({ slug, sourceUrl, originalSha256, totalPages }) {
   const safeSlug = assertSafeSlug(slug);
   const safeUrl = assertCanonicalSourceUrl(sourceUrl);
+  if (INTAKE_PHI.test(safeSlug) || INTAKE_PHI.test(safeUrl)) {
+    throw new IntakePrivacyRefusal('Possible PHI in source identity; de-identify before intake');
+  }
   if (typeof originalSha256 !== 'string' || !SHA256_HEX.test(originalSha256)) {
     throw new Error('originalSha256 must be a 64-character lowercase hex digest');
   }
@@ -93,8 +101,9 @@ function normalizePageEntries(pages, totalPages) {
   return byPage;
 }
 
-// Whole-document Bill 25 / privacy completeness gate. Every page 1..totalPages, plus raw bytes and
-// decoded PDF metadata when supplied, must pass before any downstream model exposure or handoff.
+// Whole-document Bill 25 / privacy completeness gate. Every page 1..totalPages (even pending, failed,
+// stale, or NUL-containing pages), joined cross-page text, raw bytes, and decoded PDF metadata
+// must pass before any downstream model exposure or handoff.
 export function screenDocumentCompleteness({
   rawBytes = null,
   ext = '.pdf',
@@ -121,6 +130,9 @@ export function screenDocumentCompleteness({
       throw new Error('rawBytes must be a Buffer or Uint8Array');
     }
     const buf = Buffer.isBuffer(rawBytes) ? rawBytes : Buffer.from(rawBytes);
+    if (sha256(buf) !== originalSha256) {
+      throw new Error('rawBytes SHA-256 mismatch with originalSha256');
+    }
     try {
       screenRawSource(buf, normalizedExt);
     } catch (error) {
@@ -146,12 +158,22 @@ export function screenDocumentCompleteness({
   const staleHashPages = [];
   const privacyBlockedPages = [];
   const screenedPages = [];
+  const orderedTexts = [];
 
   for (let pageNumber = 1; pageNumber <= totalPages; pageNumber++) {
     const entry = byPage.get(pageNumber);
     if (!entry) {
       missingPages.push(pageNumber);
       continue;
+    }
+    // Screen any present text FIRST so PHI on pending, failed, stale, or NUL pages cannot hide.
+    if (typeof entry.text === 'string' && entry.text.length > 0) {
+      orderedTexts.push(entry.text);
+      if (INTAKE_PHI.test(entry.text)) {
+        privacyBlocked = true;
+        privacyBlockedPages.push(pageNumber);
+        continue;
+      }
     }
     if (entry.originalSha256 !== undefined && entry.originalSha256 !== originalSha256) {
       staleHashPages.push(pageNumber);
@@ -162,23 +184,19 @@ export function screenDocumentCompleteness({
       unreadablePages.push(pageNumber);
       continue;
     }
-    if (typeof entry.text !== 'string' || !entry.text.trim()) {
+    if (typeof entry.text !== 'string' || !entry.text.trim() || entry.text.includes('\u0000')) {
       unreadablePages.push(pageNumber);
-      continue;
-    }
-    if (entry.text.includes('\u0000')) {
-      unreadablePages.push(pageNumber);
-      continue;
-    }
-    if (INTAKE_PHI.test(entry.text)) {
-      privacyBlocked = true;
-      privacyBlockedPages.push(pageNumber);
       continue;
     }
     screenedPages.push(pageNumber);
   }
 
   if (privacyBlockedPages.length) privacyReasons.push('page-text-phi');
+  if (orderedTexts.length > 1 && INTAKE_PHI.test(orderedTexts.join('\n'))) {
+    privacyBlocked = true;
+    privacyReasons.push('cross-page-phi');
+  }
+
   const complete = !privacyBlocked
     && missingPages.length === 0
     && unreadablePages.length === 0
@@ -278,7 +296,7 @@ export function planOcrChunks({
     totalPages,
     pendingPageCount: pendingPages.length,
     pendingPages,
-    chunks,
+    chunks: budgetExhausted ? [] : chunks,
     budget: {
       spentMs,
       deadlineMs,
@@ -364,6 +382,13 @@ export function planDocumentPartitions({
     originalSha256: identity.originalSha256,
   });
 
+  const effectiveBudget = budget?.totalBytes === undefined || (Number.isSafeInteger(budget.totalBytes) && budget.totalBytes >= 0)
+    ? {
+        ...budget,
+        totalBytes: Math.max(budget?.totalBytes ?? 0, rawBytes ? rawBytes.byteLength : 0),
+      }
+    : budget;
+
   const ocr = planOcrChunks({
     totalPages: identity.totalPages,
     pages: effectivePages,
@@ -371,7 +396,7 @@ export function planDocumentPartitions({
     maxPagesPerChunk,
     maxTotalPages,
     maxBytes,
-    budget,
+    budget: effectiveBudget,
   });
 
   const canPack = screening.handoffAllowed && !ocr.budget.budgetExhausted && ocr.pendingPageCount === 0;
@@ -413,8 +438,8 @@ export function planDocumentPartitions({
 
   let status = 'ready';
   if (screening.privacyBlocked) status = 'blocked-privacy';
-  else if (invalidatedPreviousParts) status = 'invalidated-original-changed';
   else if (ocr.budget.budgetExhausted) status = ocr.status;
+  else if (invalidatedPreviousParts && (!canPack || screening.staleHashPages.length > 0)) status = 'invalidated-original-changed';
   else if (!screening.handoffAllowed) status = 'incomplete-screening';
   else if (packingError) status = 'blocked-empty';
 
@@ -425,6 +450,8 @@ export function planDocumentPartitions({
     && previousPlan.status === status
     && JSON.stringify(previousPlan.parts || []) === JSON.stringify(parts),
   );
+
+  const modelExposureReady = Boolean(status === 'ready' && canPack && !packingError);
 
   return {
     policyVersion: PARTITION_POLICY,
@@ -448,7 +475,7 @@ export function planDocumentPartitions({
     idempotent,
     screening,
     ocr,
-    modelExposureReady: Boolean(canPack && !packingError),
+    modelExposureReady,
     partCount: parts.length,
     parts,
   };
@@ -468,10 +495,21 @@ export function verifyPartitionCheckpoint(plan, presentPartNames = []) {
     }
     presentSet.add(name);
   }
-  const expected = plan.parts.map((part) => part.partName);
+  const expected = plan.parts.map((part) => {
+    if (!part || typeof part.partName !== 'string' || !PART_NAME.test(part.partName) || part.partName.includes('..')) {
+      throw new Error('Unsafe expected part name in plan');
+    }
+    return part.partName;
+  });
   const missingParts = expected.filter((name) => !presentSet.has(name));
   const extraParts = [...presentSet].filter((name) => !expected.includes(name));
-  const complete = plan.modelExposureReady === true && expected.length > 0 && missingParts.length === 0;
+  const complete = plan.status === 'ready'
+    && plan.modelExposureReady === true
+    && plan.screening?.handoffAllowed === true
+    && plan.screening?.privacyBlocked !== true
+    && expected.length > 0
+    && missingParts.length === 0
+    && extraParts.length === 0;
   return {
     complete,
     expectedCount: expected.length,

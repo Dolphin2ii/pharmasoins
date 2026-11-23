@@ -58,6 +58,7 @@ test('plans OCR chunks cleanly at 10-page boundary vs 11 pages and enforces page
   });
   assert.equal(overCap.status, 'attention-page-cap');
   assert.equal(overCap.budget.budgetExhausted, true);
+  assert.deepEqual(overCap.chunks, []);
 });
 
 test('mixed text/scanned pages and failed OCR block handoff of the entire original', () => {
@@ -81,7 +82,7 @@ test('mixed text/scanned pages and failed OCR block handoff of the entire origin
   assert.equal(plan.parts.length, 0);
 });
 
-test('Bill 25 PHI on final unselected page, decoded PDF metadata, or raw bytes blocks entire original without echoing PHI', () => {
+test('Bill 25 PHI on final unselected page, pending/stale/NUL page, cross-page split, metadata, raw bytes, or slug/URL blocks cleanly without echoing PHI', () => {
   const hash = sha256('phi-pdf');
   const pagesWithFinalPhi = makePages(12, hash, {
     12: { text: 'Annexe confidentielle patient Tremblay RAMQ ABCD12345678' },
@@ -101,6 +102,34 @@ test('Bill 25 PHI on final unselected page, decoded PDF metadata, or raw bytes b
   assert.equal(JSON.stringify(planPagePhi).includes('ABCD12345678'), false);
   assert.equal(JSON.stringify(planPagePhi).includes('Tremblay'), false);
 
+  // PHI hidden on a pending / failed / stale-hash page must still yield blocked-privacy
+  const pendingPhi = planDocumentPartitions({
+    slug: SLUG,
+    sourceUrl: SOURCE_URL,
+    originalSha256: hash,
+    totalPages: 2,
+    pages: [
+      { pageNumber: 1, originalSha256: hash, status: 'complete', text: 'Page 1 normale.' },
+      { pageNumber: 2, originalSha256: sha256('stale'), status: 'pending', text: 'patient Jean Dupont\u0000' },
+    ],
+  });
+  assert.equal(pendingPhi.status, 'blocked-privacy');
+  assert.equal(pendingPhi.screening.privacyBlocked, true);
+  assert.deepEqual(pendingPhi.screening.privacyBlockedPages, [2]);
+
+  // PHI split across page 1 and page 2 boundary
+  const crossPage = screenDocumentCompleteness({
+    totalPages: 2,
+    originalSha256: hash,
+    pages: [
+      { pageNumber: 1, originalSha256: hash, status: 'complete', text: 'Dossier consulté pour le patient' },
+      { pageNumber: 2, originalSha256: hash, status: 'complete', text: 'Jean Tremblay durant la visite.' },
+    ],
+  });
+  assert.equal(crossPage.privacyBlocked, true);
+  assert.equal(crossPage.handoffAllowed, false);
+  assert.ok(crossPage.privacyReasons.includes('cross-page-phi'));
+
   const metaBlocked = screenDocumentCompleteness({
     pdfMetadata: 'Author: patient Jean Dupont\nPages: 2',
     totalPages: 2,
@@ -111,19 +140,37 @@ test('Bill 25 PHI on final unselected page, decoded PDF metadata, or raw bytes b
   assert.equal(metaBlocked.handoffAllowed, false);
   assert.ok(metaBlocked.privacyReasons.includes('pdf-metadata-phi'));
 
+  const rawBuf = Buffer.from('%PDF-1.4\nRAMQ: LABC80010112\n%%EOF');
+  const rawHash = sha256(rawBuf);
   const rawBlocked = screenDocumentCompleteness({
-    rawBytes: Buffer.from('%PDF-1.4\nRAMQ: LABC80010112\n%%EOF'),
+    rawBytes: rawBuf,
     ext: '.pdf',
     totalPages: 1,
-    pages: makePages(1, hash),
-    originalSha256: hash,
+    pages: makePages(1, rawHash),
+    originalSha256: rawHash,
   });
   assert.equal(rawBlocked.privacyBlocked, true);
   assert.equal(rawBlocked.handoffAllowed, false);
   assert.ok(rawBlocked.privacyReasons.includes('raw-bytes-phi'));
+
+  // rawBytes SHA-256 mismatch fails closed
+  assert.throws(
+    () => screenDocumentCompleteness({ rawBytes: rawBuf, ext: '.pdf', totalPages: 1, pages: makePages(1, hash), originalSha256: hash }),
+    /SHA-256 mismatch/,
+  );
+
+  // PHI in slug or sourceUrl is refused without echoing PHI
+  assert.throws(
+    () => validateOriginalIdentity({ slug: 'patient-ABCD12345678', sourceUrl: SOURCE_URL, originalSha256: hash, totalPages: 1 }),
+    /Possible PHI/,
+  );
+  assert.throws(
+    () => validateOriginalIdentity({ slug: SLUG, sourceUrl: 'https://www.inesss.qc.ca/RAMQ-ABCD12345678.pdf', originalSha256: hash, totalPages: 1 }),
+    /Possible PHI/,
+  );
 });
 
-test('deadline and attempt budgets keep failed attempts spent without resetting', () => {
+test('deadline and attempt budgets keep failed attempts spent without resetting, empty chunks on exhaustion, and count rawBytes', () => {
   const hash = sha256('budget-pdf');
   const pages = makePages(3, hash, { 3: { status: 'pending', text: '' } });
   const plan = planDocumentPartitions({
@@ -138,14 +185,30 @@ test('deadline and attempt budgets keep failed attempts spent without resetting'
   assert.equal(plan.ocr.budget.failedAttemptsRemainSpent, true);
   assert.equal(plan.ocr.budget.remainingAttempts, 0);
   assert.equal(plan.ocr.budget.remainingMs, 0);
+  assert.deepEqual(plan.ocr.chunks, []);
   assert.equal(plan.modelExposureReady, false);
   assert.equal(plan.parts.length, 0);
+
+  const oversizedBuf = Buffer.alloc(1024, 0x41);
+  const bufHash = sha256(oversizedBuf);
+  const byteCapPlan = planDocumentPartitions({
+    slug: SLUG,
+    sourceUrl: SOURCE_URL,
+    originalSha256: bufHash,
+    rawBytes: oversizedBuf,
+    ext: '.txt',
+    totalPages: 1,
+    pages: makePages(1, bufHash),
+    maxBytes: 512,
+  });
+  assert.equal(byteCapPlan.status, 'attention-byte-cap');
+  assert.equal(byteCapPlan.modelExposureReady, false);
+  assert.deepEqual(byteCapPlan.ocr.chunks, []);
 });
 
 test('multi-byte UTF-8 text at 240/242/256 KiB boundaries respects exact 256 KiB byte bound and preserves page numbers', () => {
   const hash = sha256('multibyte-pdf');
-  // 2-byte UTF-8 characters ('é') and 4-byte emoji ('💊') ensure char count != byte count.
-  const multiByteBlock = 'éàçôû💊'.repeat(1800); // ~10,800 chars, ~25,200 UTF-8 bytes per segment
+  const multiByteBlock = 'éàçôû💊'.repeat(1800);
   const pages = Array.from({ length: 12 }, (_, idx) => ({
     pageNumber: idx + 1,
     originalSha256: hash,
@@ -181,7 +244,7 @@ test('multi-byte UTF-8 text at 240/242/256 KiB boundaries respects exact 256 KiB
   assert.equal(plan.publicationEligible, false);
 });
 
-test('idempotent rerun, originalSha256 change invalidation, and missing checkpoint part detection', () => {
+test('idempotent rerun, originalSha256 change invalidation, consistent fresh-hash ready status, and strict checkpoint verification', () => {
   const hashA = sha256('original-A');
   const hashB = sha256('original-B');
   const pagesA = makePages(12, hashA, Object.fromEntries(Array.from({ length: 12 }, (_, i) => [i + 1, { text: 'É'.repeat(11900) }])));
@@ -205,7 +268,7 @@ test('idempotent rerun, originalSha256 change invalidation, and missing checkpoi
   assert.equal(second.invalidatedPreviousParts, false);
   assert.deepEqual(second.parts, first.parts);
 
-  // Changing originalSha256 invalidates all old parts and page completions carrying hashA.
+  // Old pages carrying hashA stay blocked when originalSha256 moves to hashB.
   const changed = planDocumentPartitions({
     slug: SLUG,
     sourceUrl: SOURCE_URL,
@@ -215,22 +278,49 @@ test('idempotent rerun, originalSha256 change invalidation, and missing checkpoi
     previousPlan: first,
   });
   assert.equal(changed.invalidatedPreviousParts, true);
+  assert.equal(changed.status, 'invalidated-original-changed');
   assert.equal(changed.modelExposureReady, false);
   assert.equal(changed.screening.staleHashPages.length, 12);
 
-  // Checkpoint verification catches a missing part.
+  // Freshly extracted hashB pages yield status 'ready' + modelExposureReady true + invalidatedPreviousParts true.
+  const freshB = planDocumentPartitions({
+    slug: SLUG,
+    sourceUrl: SOURCE_URL,
+    originalSha256: hashB,
+    totalPages: 2,
+    pages: makePages(2, hashB),
+    previousPlan: first,
+  });
+  assert.equal(freshB.invalidatedPreviousParts, true);
+  assert.equal(freshB.status, 'ready');
+  assert.equal(freshB.modelExposureReady, true);
+
+  // Checkpoint verification catches missing OR extra/stale parts.
   const fullCheck = verifyPartitionCheckpoint(first, first.parts.map((p) => p.partName));
   assert.equal(fullCheck.complete, true);
   const missingCheck = verifyPartitionCheckpoint(first, first.parts.slice(1).map((p) => p.partName));
   assert.equal(missingCheck.complete, false);
   assert.deepEqual(missingCheck.missingParts, [first.parts[0].partName]);
+  const extraCheck = verifyPartitionCheckpoint(first, [...first.parts.map((p) => p.partName), `${SLUG}-part99of99`]);
+  assert.equal(extraCheck.complete, false);
+  assert.deepEqual(extraCheck.extraParts, [`${SLUG}-part99of99`]);
 });
 
-test('path traversal, symlink-like slug, and spoofed sourceUrl fail closed', () => {
+test('path traversal, symlink-like slug, IP literals, single-label hosts, private URNs, and spoofed sourceUrl fail closed', () => {
   const hash = sha256('bad-id');
   assert.throws(() => validateOriginalIdentity({ slug: '../escape', sourceUrl: SOURCE_URL, originalSha256: hash, totalPages: 1 }), /Unsafe/);
   assert.throws(() => validateOriginalIdentity({ slug: 'a/b', sourceUrl: SOURCE_URL, originalSha256: hash, totalPages: 1 }), /Unsafe/);
-  assert.throws(() => validateOriginalIdentity({ slug: SLUG, sourceUrl: 'https://user:pass@www.inesss.qc.ca/doc.pdf', originalSha256: hash, totalPages: 1 }), /canonical HTTPS/);
-  assert.throws(() => validateOriginalIdentity({ slug: SLUG, sourceUrl: 'http://www.inesss.qc.ca/doc.pdf', originalSha256: hash, totalPages: 1 }), /canonical HTTPS/);
-  assert.throws(() => validateOriginalIdentity({ slug: SLUG, sourceUrl: 'https://localhost/doc.pdf', originalSha256: hash, totalPages: 1 }), /canonical HTTPS/);
+  for (const badUrl of [
+    'https://user:pass@www.inesss.qc.ca/doc.pdf',
+    'http://www.inesss.qc.ca/doc.pdf',
+    'https://localhost/doc.pdf',
+    'https://127.0.0.1/doc.pdf',
+    'https://169.254.169.254/doc.pdf',
+    'https://[::1]/doc.pdf',
+    'https://intranet/doc.pdf',
+    'urn:aipharmagent:patient:123',
+    'urn:aipharmagent:chat:abc',
+  ]) {
+    assert.throws(() => validateOriginalIdentity({ slug: SLUG, sourceUrl: badUrl, originalSha256: hash, totalPages: 1 }), /HTTPS|URN/);
+  }
 });

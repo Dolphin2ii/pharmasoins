@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import { constants } from 'node:fs';
+import { isIP } from 'node:net';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { INTAKE_PHI } from './curate.mjs';
@@ -19,10 +20,37 @@ export const FORBIDDEN_INBOX_FILENAMES = new Set([
   'intake.receipt.json',
 ]);
 
+const ALLOWED_MANIFEST_KEYS = new Set([
+  'version',
+  'publicSourceId',
+  'originalSha256',
+  'sourceUrl',
+  'grantEvidenceLocator',
+  'grantEvidenceHash',
+  'licensingUrl',
+  'conditionsUrl',
+  'permittedAcquisitionScope',
+  'permittedReuseScope',
+  'policy',
+  'attribution',
+  'noncommercialScope',
+  'reviewedAt',
+  'expiresAt',
+  'recheckAt',
+  'unresolvedRestrictions',
+  'acquisitionPermitted',
+  'reusePermitted',
+  'reviewerProvenance',
+]);
+
 const PUBLIC_ID = /^(?:official-[a-f0-9]{24}|(?:official|pl67)-[a-z0-9-]{1,14}-[a-f0-9]{64})(?:-part[0-9]{1,3}of[0-9]{1,3})?$/;
 const SHA256_HEX = /^[a-f0-9]{64}$/;
 const ROTATION_HOSTS = ['www.inesss.qc.ca', 'www.opq.org'];
+const PLACEHOLDER_REVIEWER = /\b(?:auto|automatic|agent|ai|llm|bot|placeholder|system|unknown|tbd|none|n\/a)\b/i;
+const VALID_PRIOR_STATUSES = new Set(['failed', 'refused', 'deferred', 'running', 'quarantined', 'privacy-blocked']);
+const HOLD_STATUSES = new Set(['quarantined', 'privacy-blocked']);
 const MAX_PROSE_LEN = 1000;
+const MAX_CANDIDATES = 1000;
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 
 function canonicalHttpsUrl(value) {
@@ -36,6 +64,7 @@ function canonicalHttpsUrl(value) {
     return null;
   }
   const authority = value.match(/^https:\/\/([^/]+)/)?.[1];
+  const host = url.hostname;
   if (
     url.protocol !== 'https:'
     || url.username
@@ -43,8 +72,13 @@ function canonicalHttpsUrl(value) {
     || url.port
     || url.search
     || url.hash
-    || authority !== url.hostname
-    || /(?:^|\.)(?:localhost|local|internal|lan|home)\.?$/i.test(url.hostname)
+    || authority !== host
+    || !host.includes('.')
+    || isIP(host.replace(/^\[|\]$/g, '')) !== 0
+    || url.href !== value
+    || url.pathname.includes('*')
+    || url.pathname.includes('..')
+    || /(?:^|\.)(?:localhost|local|internal|lan|home)\.?$/i.test(host)
   ) {
     return null;
   }
@@ -52,25 +86,36 @@ function canonicalHttpsUrl(value) {
 }
 
 function scanObjectForPhiAndBounds(value, seen = new Set()) {
-  if (value === null || value === undefined) return { phi: false, oversized: false };
-  if (typeof value === 'string') {
-    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u.test(value)) {
-      return { phi: false, oversized: false, invalidControl: true };
+  const result = { phi: false, oversized: false, invalidControl: false };
+  const walk = (node) => {
+    if (result.phi) return;
+    if (node === null || node === undefined) return;
+    if (typeof node === 'string') {
+      if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u.test(node)) {
+        result.invalidControl = true;
+      }
+      if (node.length > MAX_PROSE_LEN) result.oversized = true;
+      if (INTAKE_PHI.test(node)) result.phi = true;
+      return;
     }
-    if (value.length > MAX_PROSE_LEN) return { phi: INTAKE_PHI.test(value), oversized: true };
-    if (INTAKE_PHI.test(value)) return { phi: true, oversized: false };
-    return { phi: false, oversized: false };
-  }
-  if (typeof value !== 'object') return { phi: false, oversized: false };
-  if (seen.has(value)) return { phi: false, oversized: false };
-  seen.add(value);
-  const entries = Array.isArray(value) ? value.map((v, i) => [String(i), v]) : Object.entries(value);
-  for (const [key, item] of entries) {
-    if (INTAKE_PHI.test(key)) return { phi: true, oversized: false };
-    const sub = scanObjectForPhiAndBounds(item, seen);
-    if (sub.phi || sub.oversized || sub.invalidControl) return sub;
-  }
-  return { phi: false, oversized: false };
+    if (typeof node !== 'object') return;
+    if (seen.has(node)) return;
+    seen.add(node);
+    const entries = Array.isArray(node) ? node.map((v, i) => [String(i), v]) : Object.entries(node);
+    for (const [key, item] of entries) {
+      if (INTAKE_PHI.test(key)) {
+        result.phi = true;
+        return;
+      }
+      if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u.test(key)) {
+        result.invalidControl = true;
+      }
+      walk(item);
+      if (result.phi) return;
+    }
+  };
+  walk(value);
+  return result;
 }
 
 export function validateRightsManifest(
@@ -91,6 +136,21 @@ export function validateRightsManifest(
     reasons.push('manifest-prose-or-control-char-refused');
   }
 
+  // Reject automatic exception switches, wildcard switches, or unknown top-level fields.
+  if (
+    manifest.fairDealingGranted !== undefined
+    || manifest.wholeHostGranted !== undefined
+    || manifest.policy === 'fair-dealing-granted'
+  ) {
+    reasons.push('forbidden-automatic-exception-or-wildcard');
+  }
+  for (const key of Object.keys(manifest)) {
+    if (!ALLOWED_MANIFEST_KEYS.has(key)) {
+      reasons.push('unknown-manifest-field');
+      break;
+    }
+  }
+
   if (manifest.version !== RIGHTS_MANIFEST_VERSION) reasons.push('invalid-version');
   if (typeof manifest.publicSourceId !== 'string' || !PUBLIC_ID.test(manifest.publicSourceId)) {
     reasons.push('invalid-public-source-id');
@@ -103,14 +163,30 @@ export function validateRightsManifest(
   }
 
   const sourceUrl = canonicalHttpsUrl(manifest.sourceUrl);
-  if (!sourceUrl || !ALLOWED_MANIFEST_HOSTS.has(sourceUrl.hostname)) {
+  if (!sourceUrl || !ALLOWED_MANIFEST_HOSTS.has(sourceUrl.hostname) || sourceUrl.pathname.length <= 1) {
     reasons.push('unsupported-source-url');
   } else if (expectedSourceUrl && sourceUrl.href !== expectedSourceUrl) {
     reasons.push('source-url-mismatch');
   }
 
-  if (!canonicalHttpsUrl(manifest.licensingUrl)) reasons.push('invalid-licensing-url');
-  if (!canonicalHttpsUrl(manifest.conditionsUrl)) reasons.push('invalid-conditions-url');
+  const baseHost = sourceUrl ? sourceUrl.hostname.replace(/^www\./, '') : null;
+  const licensingUrl = canonicalHttpsUrl(manifest.licensingUrl);
+  const conditionsUrl = canonicalHttpsUrl(manifest.conditionsUrl);
+  if (
+    !licensingUrl
+    || !ALLOWED_MANIFEST_HOSTS.has(licensingUrl.hostname)
+    || (baseHost && licensingUrl.hostname.replace(/^www\./, '') !== baseHost)
+  ) {
+    reasons.push('invalid-licensing-url');
+  }
+  if (
+    !conditionsUrl
+    || !ALLOWED_MANIFEST_HOSTS.has(conditionsUrl.hostname)
+    || (baseHost && conditionsUrl.hostname.replace(/^www\./, '') !== baseHost)
+  ) {
+    reasons.push('invalid-conditions-url');
+  }
+
   if (typeof manifest.grantEvidenceLocator !== 'string' || !manifest.grantEvidenceLocator.trim()) {
     reasons.push('missing-grant-evidence-locator');
   }
@@ -118,14 +194,9 @@ export function validateRightsManifest(
     reasons.push('invalid-grant-evidence-hash');
   }
 
-  // Automatic fair-dealing switches or wildcard whole-host grants are explicitly refused.
-  if (manifest.fairDealingGranted !== undefined || manifest.wholeHostGranted !== undefined || manifest.policy === 'fair-dealing-granted') {
-    reasons.push('forbidden-automatic-exception-or-wildcard');
-  }
   if (typeof manifest.policy !== 'string' || !ALLOWED_POLICIES.has(manifest.policy)) {
     reasons.push('unsupported-policy');
-  } else if (sourceUrl) {
-    const baseHost = sourceUrl.hostname.replace(/^www\./, '');
+  } else if (baseHost) {
     if (manifest.policy.startsWith('OPQ-') && baseHost !== 'opq.org') reasons.push('policy-host-mismatch');
     if (manifest.policy.startsWith('INESSS-') && baseHost !== 'inesss.qc.ca') reasons.push('policy-host-mismatch');
   }
@@ -139,6 +210,9 @@ export function validateRightsManifest(
     reasons.push('noncommercial-obligation-violated');
   }
 
+  if (typeof manifest.acquisitionPermitted !== 'boolean' || typeof manifest.reusePermitted !== 'boolean') {
+    reasons.push('permission-flags-must-be-boolean');
+  }
   if (!ALLOWED_ACQUISITION_SCOPES.has(manifest.permittedAcquisitionScope)) {
     reasons.push('unsupported-acquisition-scope');
   }
@@ -160,19 +234,23 @@ export function validateRightsManifest(
     reasons.push('invalid-unresolved-restrictions');
   }
 
-  if (manifest.reviewerProvenance !== undefined) {
+  const needsReviewer = manifest.acquisitionPermitted === true || manifest.reusePermitted === true;
+  if (manifest.reviewerProvenance === undefined) {
+    if (needsReviewer) reasons.push('missing-reviewer-provenance');
+  } else {
     const rp = manifest.reviewerProvenance;
     if (
       !rp || typeof rp !== 'object' || Array.isArray(rp)
       || typeof rp.reviewerId !== 'string' || !rp.reviewerId.trim()
-      || /^(?:auto|automatic|agent|bot|placeholder|system)$/i.test(rp.reviewerId.trim())
+      || PLACEHOLDER_REVIEWER.test(rp.reviewerId.trim())
       || rp.kind !== 'human-reviewed'
     ) {
       reasons.push('invalid-reviewer-provenance');
     }
   }
 
-  const valid = reasons.length === 0;
+  const uniqueReasons = [...new Set(reasons)];
+  const valid = uniqueReasons.length === 0;
   const hasUnresolved = Array.isArray(manifest.unresolvedRestrictions) && manifest.unresolvedRestrictions.length > 0;
   const acquisitionPermitted = valid && manifest.acquisitionPermitted === true && !hasUnresolved;
   const reusePermitted = valid && manifest.reusePermitted === true && !hasUnresolved;
@@ -183,7 +261,7 @@ export function validateRightsManifest(
     reusePermitted,
     hasUnresolvedRestrictions: hasUnresolved,
     manifestHash: valid ? sha256(JSON.stringify(manifest)) : null,
-    reasons,
+    reasons: uniqueReasons,
   };
 }
 
@@ -208,6 +286,16 @@ async function ensurePrivateDirectory(dirPath) {
   return resolved;
 }
 
+function normalizePathForCompare(p) {
+  return process.platform === 'win32' ? p.toLowerCase() : p;
+}
+
+function isSameOrInside(target, base) {
+  const normTarget = normalizePathForCompare(target);
+  const normBase = normalizePathForCompare(base);
+  return normTarget === normBase || normTarget.startsWith(`${normBase}${path.sep}`);
+}
+
 export async function writePrivateRightsManifest({
   outputDir,
   inboxDir = process.env.AIPHARM_INBOX || path.resolve('inbox'),
@@ -217,10 +305,12 @@ export async function writePrivateRightsManifest({
   if (typeof outputDir !== 'string' || !outputDir.trim()) throw new Error('outputDir is required');
   const resolvedOut = path.resolve(outputDir);
   const resolvedInbox = path.resolve(inboxDir);
+  const realInbox = await fs.realpath(resolvedInbox).catch(() => resolvedInbox);
+  const outSegments = resolvedOut.split(path.sep).filter(Boolean).map((s) => s.toLowerCase());
   if (
-    resolvedOut === resolvedInbox
-    || resolvedOut.startsWith(`${resolvedInbox}${path.sep}`)
-    || path.basename(resolvedOut).toLowerCase() === 'inbox'
+    isSameOrInside(resolvedOut, resolvedInbox)
+    || isSameOrInside(resolvedOut, realInbox)
+    || outSegments.includes('inbox')
   ) {
     throw new Error('Private rights manifests must never be written inside the live inbox');
   }
@@ -231,6 +321,11 @@ export async function writePrivateRightsManifest({
   }
 
   const safeOut = await ensurePrivateDirectory(resolvedOut);
+  const realOut = await fs.realpath(safeOut).catch(() => safeOut);
+  if (isSameOrInside(realOut, resolvedInbox) || isSameOrInside(realOut, realInbox)) {
+    throw new Error('Private rights manifests must never be written inside the live inbox');
+  }
+
   const filename = `${manifest.publicSourceId}.rights-manifest.json`;
   if (FORBIDDEN_INBOX_FILENAMES.has(filename)) {
     throw new Error('Forbidden manifest filename');
@@ -243,7 +338,11 @@ export async function writePrivateRightsManifest({
     return { written: true, idempotent: false, path: target, manifestHash: validation.manifestHash };
   } catch (error) {
     if (error.code !== 'EEXIST') throw error;
-    const handle = await fs.open(target, constants.O_RDONLY | constants.O_NOFOLLOW);
+    const statBefore = await fs.lstat(target);
+    if (statBefore.isSymbolicLink() || !statBefore.isFile() || statBefore.size > 256 * 1024) {
+      throw new Error('Existing manifest file invalid or symlinked');
+    }
+    const handle = await fs.open(target, constants.O_RDONLY | (constants.O_NOFOLLOW || 0));
     try {
       const stat = await handle.stat();
       if (!stat.isFile() || stat.size > 256 * 1024) throw new Error('Existing manifest file invalid');
@@ -266,6 +365,32 @@ export function attemptBudgetKey({ publicSourceId, sourceHash, proposalHash, pol
   return sha256(`${publicSourceId}:${sourceHash}:${proposalHash}:${policyVersion}`);
 }
 
+function crossVersionHoldReason(attemptState, publicSourceId) {
+  if (attemptState.sourceHolds && Object.hasOwn(attemptState.sourceHolds, publicSourceId)) {
+    const reason = attemptState.sourceHolds[publicSourceId];
+    if (reason === 'privacy-blocked' || reason === 'quarantined') return reason;
+    return 'quarantined';
+  }
+  if (Array.isArray(attemptState.privacyBlocked) && attemptState.privacyBlocked.includes(publicSourceId)) {
+    return 'privacy-blocked';
+  }
+  if (Array.isArray(attemptState.quarantined) && attemptState.quarantined.includes(publicSourceId)) {
+    return 'quarantined';
+  }
+  if (attemptState.entries && typeof attemptState.entries === 'object') {
+    for (const entry of Object.values(attemptState.entries)) {
+      if (
+        entry && typeof entry === 'object'
+        && entry.publicSourceId === publicSourceId
+        && HOLD_STATUSES.has(entry.status)
+      ) {
+        return entry.status;
+      }
+    }
+  }
+  return null;
+}
+
 // Pure bounded rights-work selector separate from extraction idempotence.
 export function selectRightsWorkBatch({
   candidates = [],
@@ -277,14 +402,19 @@ export function selectRightsWorkBatch({
   if (!Number.isSafeInteger(now) || now < 0) throw new Error('now must be a non-negative safe integer');
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 4) throw new Error('limit must be 1..4');
   if (!Array.isArray(candidates)) throw new Error('candidates must be an array');
+  if (candidates.length > MAX_CANDIDATES) throw new Error(`Too many candidates (max ${MAX_CANDIDATES})`);
   if (!attemptState || typeof attemptState !== 'object' || Array.isArray(attemptState)) {
     throw new Error('attemptState must be an object');
   }
 
+  const seenIds = new Set();
   const eligible = [];
   const excluded = [];
   for (const candidate of candidates) {
-    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) continue;
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+      excluded.push({ publicSourceId: null, reason: 'invalid-candidate' });
+      continue;
+    }
     if (
       typeof candidate.publicSourceId !== 'string'
       || !PUBLIC_ID.test(candidate.publicSourceId)
@@ -298,39 +428,79 @@ export function selectRightsWorkBatch({
       excluded.push({ publicSourceId: null, reason: 'invalid-candidate' });
       continue;
     }
-    if (candidate.quarantined === true || candidate.privacyBlocked === true || candidate.missingAccounting === true) {
+    if (seenIds.has(candidate.publicSourceId)) {
+      throw new Error('Duplicate candidate publicSourceId');
+    }
+    seenIds.add(candidate.publicSourceId);
+
+    const holdReason = crossVersionHoldReason(attemptState, candidate.publicSourceId);
+    if (candidate.quarantined === true || candidate.privacyBlocked === true || candidate.missingAccounting === true || holdReason) {
       excluded.push({
         publicSourceId: candidate.publicSourceId,
-        reason: candidate.privacyBlocked ? 'privacy-blocked' : candidate.quarantined ? 'quarantined' : 'missing-accounting',
+        reason: holdReason || (candidate.privacyBlocked ? 'privacy-blocked' : candidate.quarantined ? 'quarantined' : 'missing-accounting'),
       });
       continue;
     }
+
+    const sourceTotals = attemptState.sourceTotals;
+    let sourceTotalAttempts = 0;
+    if (sourceTotals !== undefined) {
+      if (!sourceTotals || typeof sourceTotals !== 'object' || Array.isArray(sourceTotals)) {
+        throw new Error('Invalid attemptState.sourceTotals');
+      }
+      if (Object.hasOwn(sourceTotals, candidate.publicSourceId)) {
+        const rawTotal = sourceTotals[candidate.publicSourceId];
+        if (!Number.isSafeInteger(rawTotal) || rawTotal < 0) {
+          excluded.push({ publicSourceId: candidate.publicSourceId, reason: 'unknown-attempt-state' });
+          continue;
+        }
+        sourceTotalAttempts = rawTotal;
+      }
+    }
+
+    const maxTotalAttempts = candidate.maxTotalAttempts === undefined ? 8 : candidate.maxTotalAttempts;
+    if (!Number.isSafeInteger(maxTotalAttempts) || maxTotalAttempts < 1 || maxTotalAttempts > 8) {
+      excluded.push({ publicSourceId: candidate.publicSourceId, reason: 'invalid-candidate' });
+      continue;
+    }
+    if (sourceTotalAttempts >= maxTotalAttempts) {
+      excluded.push({ publicSourceId: candidate.publicSourceId, reason: 'source-budget-exhausted' });
+      continue;
+    }
+
     const key = attemptBudgetKey({
       publicSourceId: candidate.publicSourceId,
       sourceHash: candidate.sourceHash,
       proposalHash: candidate.proposalHash,
       policyVersion,
     });
-    // Cumulative budget per source stays invariant across versions if a prior total is tracked by publicSourceId.
-    const sourceTotalAttempts = Number.isSafeInteger(attemptState.sourceTotals?.[candidate.publicSourceId])
-      ? attemptState.sourceTotals[candidate.publicSourceId]
-      : 0;
-    const maxTotalAttempts = Number.isSafeInteger(candidate.maxTotalAttempts) ? candidate.maxTotalAttempts : 8;
-    if (sourceTotalAttempts >= maxTotalAttempts) {
-      excluded.push({ publicSourceId: candidate.publicSourceId, reason: 'source-budget-exhausted' });
-      continue;
-    }
-    const prior = attemptState.entries?.[key];
-    if (prior && typeof prior === 'object') {
-      if (prior.status === 'quarantined' || prior.status === 'privacy-blocked') {
+    const entries = attemptState.entries;
+    const hasPrior = Boolean(entries && typeof entries === 'object' && Object.hasOwn(entries, key));
+    const prior = hasPrior ? entries[key] : undefined;
+    if (hasPrior) {
+      if (
+        !prior || typeof prior !== 'object' || Array.isArray(prior)
+        || typeof prior.status !== 'string' || !VALID_PRIOR_STATUSES.has(prior.status)
+        || (prior.lastAttemptAt !== undefined && (!Number.isSafeInteger(prior.lastAttemptAt) || prior.lastAttemptAt < 0))
+        || (prior.nextAttemptAt !== undefined && (!Number.isSafeInteger(prior.nextAttemptAt) || prior.nextAttemptAt < 0))
+      ) {
+        excluded.push({ publicSourceId: candidate.publicSourceId, reason: 'unknown-attempt-state' });
+        continue;
+      }
+      if (HOLD_STATUSES.has(prior.status)) {
         excluded.push({ publicSourceId: candidate.publicSourceId, reason: prior.status });
         continue;
       }
-      if (Number.isSafeInteger(prior.nextAttemptAt) && prior.nextAttemptAt > now) {
+      if (prior.status === 'running') {
+        excluded.push({ publicSourceId: candidate.publicSourceId, reason: 'running-deferred' });
+        continue;
+      }
+      if (prior.nextAttemptAt !== undefined && prior.nextAttemptAt > now) {
         excluded.push({ publicSourceId: candidate.publicSourceId, reason: 'backoff-deferred' });
         continue;
       }
     }
+
     eligible.push({
       publicSourceId: candidate.publicSourceId,
       sourceHost: candidate.sourceHost,

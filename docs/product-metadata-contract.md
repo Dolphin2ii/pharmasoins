@@ -9,7 +9,8 @@ Status: **Offline schema & reader contract implemented; NOT activated in live MC
 Key invariants enforced by [kg/schema/product-metadata.schema.json](../kg/schema/product-metadata.schema.json) and [scripts/product-metadata-contract.mjs](../scripts/product-metadata-contract.mjs):
 
 - `metadataOnly === true` and `isClinicalClaim === false`
-- Clinical claim fields (`claim`, `recommendation`, `intervention`, `sourceQuote`, `dosage`, `indication`) are forbidden
+- Closed property schema (`additionalProperties: false`) forbidding `rdf:type` and clinical claim fields (`claim`, `recommendation`, `intervention`, `sourceQuote`, `dosage`, `indication`, `clinicalGuidance`)
+- Exact cross-field binding between `@id`, `drugCode`, `sourceDocument`, and the queried DIN/drugCode
 - `reviewStatus === "automatically-curated"`, `needsHumanReview === true`, `publicationStatus === "automatically curated; not human verified"`, `humanVerification === "not-human-verified"`
 - `marketStatus === "unknown"` (never inferred from a DIN)
 - SWM-only query contract (`contextGraphId: "aipharmagent"`, `view: "shared-working-memory"`, `wmFallback: false`)

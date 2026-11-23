@@ -381,6 +381,14 @@ export async function derivePrivacyScreeningEvidence({ dir }) {
     label: PRIVACY_EXCEPTION_LABEL,
   };
 }
+function parseRetryAfterMs(header, capMs = 60000, now = Date.now()) {
+  if (!header) return null;
+  const trimmed = String(header).trim();
+  if (/^\d+$/.test(trimmed)) return Math.min(capMs, Number(trimmed) * 1000);
+  const ts = Date.parse(trimmed);
+  if (Number.isFinite(ts)) return Math.max(0, Math.min(capMs, ts - now));
+  return null;
+}
 async function acquire(url) {
   let response;
   try { response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(30000), headers: DOCUMENT_HEADERS }); }
@@ -388,7 +396,15 @@ async function acquire(url) {
     if (isNetworkAcquisitionError(error)) throw new ReuseAcquisitionError();
     throw error;
   }
-  if (!response.ok || Number(response.headers.get('content-length')) > MAX) { await response.body?.cancel(); throw new ReuseAcquisitionError('Original unavailable or oversized'); }
+  if (response.status === 403 || response.status === 429) {
+    const retryAfterMs = parseRetryAfterMs(response.headers?.get?.('retry-after'));
+    await response.body?.cancel?.().catch(() => {});
+    const err = new ReuseAcquisitionError(`Original acquisition refused (${response.status})`);
+    err.status = response.status;
+    if (retryAfterMs !== null) err.retryAfterMs = retryAfterMs;
+    throw err;
+  }
+  if (!response.ok || !response.body || Number(response.headers.get('content-length')) > MAX) { await response.body?.cancel?.().catch(() => {}); throw new ReuseAcquisitionError('Original unavailable or oversized'); }
   const chunks = []; let size = 0;
   for await (const chunk of response.body) {
     if ((size += chunk.length) > MAX) { await response.body.cancel().catch(() => {}); throw new ReuseAcquisitionError('Original oversized'); }
@@ -405,14 +421,6 @@ async function acquire(url) {
     if (bytes.subarray(0, 5).toString() === '%PDF-') throw new Error('Original is not HTML');
   }
   return { url, bytes, originalSha256: hash(bytes) };
-}
-function parseRetryAfterMs(header, capMs = 60000) {
-  if (!header) return null;
-  const trimmed = String(header).trim();
-  if (/^\d+$/.test(trimmed)) return Math.min(capMs, Number(trimmed) * 1000);
-  const ts = Date.parse(trimmed);
-  if (Number.isFinite(ts)) return Math.max(0, Math.min(capMs, ts - Date.now()));
-  return null;
 }
 // Explicit verified acquisition boundary: entitlement manifest and robots.txt must BOTH pass
 // before any original body request is issued. Never falls back to implicit host trust.
@@ -440,14 +448,14 @@ export async function acquireVerifiedOriginal(
     throw error;
   }
   if (response.status === 403 || response.status === 429) {
-    const retryAfterMs = parseRetryAfterMs(response.headers?.get?.('retry-after'), retryAfterCapMs);
+    const retryAfterMs = parseRetryAfterMs(response.headers?.get?.('retry-after'), retryAfterCapMs, now);
     await response.body?.cancel?.().catch(() => {});
     const err = new ReuseAcquisitionError(`Original acquisition refused (${response.status})`);
     err.status = response.status;
     if (retryAfterMs !== null) err.retryAfterMs = retryAfterMs;
     throw err;
   }
-  if (!response.ok || Number(response.headers.get('content-length')) > MAX) {
+  if (!response.ok || !response.body || Number(response.headers.get('content-length')) > MAX) {
     await response.body?.cancel?.().catch(() => {});
     throw new ReuseAcquisitionError('Original unavailable or oversized');
   }
@@ -470,7 +478,8 @@ export async function acquireVerifiedOriginal(
     if (bytes.subarray(0, 5).toString() === '%PDF-') throw new Error('Original is not HTML');
   }
   const actualHash = hash(bytes);
-  if (expectedOriginalSha256 && actualHash !== expectedOriginalSha256) {
+  const pinnedHash = expectedOriginalSha256 ?? manifest.originalSha256;
+  if (actualHash !== pinnedHash) {
     throw new Error('Reacquired original bytes mismatch');
   }
   return { url, bytes, originalSha256: actualHash };

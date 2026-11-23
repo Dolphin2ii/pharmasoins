@@ -871,6 +871,26 @@ test('strict A1 publication facts reject null, empty and malformed entity graphs
     ['official-publication-empty', { '@graph': [] }],
     ['official-publication-entity', { '@graph': [{}] }],
     ['official-publication-source', { '@graph': [{ sourceDocument: { '@id': 'https://evil.example/x' } }] }],
+    ['official-publication-blank-attr', { '@graph': [{
+      '@id': 'urn:pharmagent:auto-blank', '@type': 'pharm:ClinicalCandidate',
+      sourceDocument: { '@id': 'https://www.inesss.qc.ca/synthetic.pdf' },
+      sourceQuote: 'Synthetic grant quote.', pageNumber: 1,
+      reviewStatus: 'automatically-curated', needsHumanReview: true,
+      publicationStatus: 'automatically curated; not human verified', humanVerification: 'not-human-verified',
+      reuseRightsUrl: { '@id': 'https://www.inesss.qc.ca/synthetic.pdf' },
+      reuseRightsQuote: 'Synthetic grant quote.', reuseRightsLocator: 'p.1', reuseAttribution: '   ',
+      reusePolicy: 'INESSS-attribution', reuseOriginalSha256: hash(`original-${id('official-publication-blank-attr')}`),
+    }] }],
+    ['official-publication-wrong-type', { '@graph': [{
+      '@id': 'urn:pharmagent:auto-wrong-type', '@type': 'pharm:SourceDraft',
+      sourceDocument: { '@id': 'https://www.inesss.qc.ca/synthetic.pdf' },
+      sourceQuote: 'Synthetic grant quote.', pageNumber: 1,
+      reviewStatus: 'automatically-curated', needsHumanReview: true,
+      publicationStatus: 'automatically curated; not human verified', humanVerification: 'not-human-verified',
+      reuseRightsUrl: { '@id': 'https://www.inesss.qc.ca/synthetic.pdf' },
+      reuseRightsQuote: 'Synthetic grant quote.', reuseRightsLocator: 'p.1', reuseAttribution: 'INESSS',
+      reusePolicy: 'INESSS-attribution', reuseOriginalSha256: hash(`original-${id('official-publication-wrong-type')}`),
+    }] }],
   ];
   for (const [label, asset] of cases) {
     const record = await source(inbox, id(label));

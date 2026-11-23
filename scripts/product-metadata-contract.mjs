@@ -5,9 +5,52 @@ export const PRODUCT_METADATA_SHORT_TYPE = 'pharm:ProductMetadata';
 export const PRODUCT_METADATA_TYPE = 'https://aipharmagent.com/ontology#ProductMetadata';
 export const SWM_ONLY_VIEW = 'shared-working-memory';
 export const MAX_METADATA_ROWS = 10;
+export const MAX_METADATA_ROW_BYTES = 64 * 1024;
 
 export const USE_TIME_WARNING =
   'Federal product metadata is automatically curated and not human verified. It does not establish clinical applicability, Québec practice authority, market availability, or RAMQ reimbursement eligibility.';
+
+const ALLOWED_RECORD_KEYS = new Set([
+  '@context',
+  '@id',
+  '@type',
+  'metadataOnly',
+  'isClinicalClaim',
+  'drugCode',
+  'din',
+  'brandName',
+  'className',
+  'scopeStatus',
+  'companyName',
+  'lastUpdateDate',
+  'lastUpdateDateStatus',
+  'marketStatus',
+  'jurisdiction',
+  'language',
+  'retrievedAt',
+  'rawSha256',
+  'canonicalRecordHash',
+  'revisionRelation',
+  'previousCanonicalHash',
+  'droppedFields',
+  'reviewStatus',
+  'needsHumanReview',
+  'publicationStatus',
+  'humanVerification',
+  'sourceDocument',
+  'datasetId',
+  'datasetUrl',
+  'publisher',
+  'licenceName',
+  'licenceVersion',
+  'licensingUrl',
+  'conditionsUrl',
+  'attribution',
+  'noEndorsementNotice',
+  'exclusions',
+  'manifestSha256',
+  'uncertainty',
+]);
 
 const FORBIDDEN_CLINICAL_FIELDS = new Set([
   'claim',
@@ -21,12 +64,12 @@ const FORBIDDEN_CLINICAL_FIELDS = new Set([
 
 const SHA256_HEX = /^[a-f0-9]{64}$/;
 const PRODUCT_ID = /^https:\/\/aipharmagent\.com\/ka\/dpd-product\/[1-9]\d{0,8}$/;
-const DPD_SOURCE_ID = /^https:\/\/health-products\.canada\.ca\/api\/drug\/drugproduct\/\?id=[1-9]\d{0,8}&lang=fr&type=json$/;
+const CONTROL_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u;
 
 function scanPhiDeep(value, seen = new Set()) {
   if (value === null || value === undefined) return;
   if (typeof value === 'string') {
-    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u.test(value)) {
+    if (CONTROL_CHARS.test(value)) {
       throw new Error('Control character refused in ProductMetadata');
     }
     if (INTAKE_PHI.test(value)) {
@@ -39,6 +82,9 @@ function scanPhiDeep(value, seen = new Set()) {
   seen.add(value);
   const entries = Array.isArray(value) ? value.map((v, i) => [String(i), v]) : Object.entries(value);
   for (const [k, v] of entries) {
+    if (CONTROL_CHARS.test(k) || k.length > 128) {
+      throw new Error('Invalid or oversized key in ProductMetadata');
+    }
     if (INTAKE_PHI.test(k)) {
       throw new Error('Patient-identifying information is not accepted in ProductMetadata key');
     }
@@ -55,13 +101,25 @@ export function validateProductMetadataRecord(record) {
       throw new Error(`ProductMetadata cannot carry clinical claim field "${forbidden}"`);
     }
   }
+  for (const key of Object.keys(record)) {
+    if (!ALLOWED_RECORD_KEYS.has(key)) {
+      throw new Error(`Unsupported ProductMetadata field "${key}"`);
+    }
+  }
 
+  if (record['@context'] !== 'https://aipharmagent.com/ontology#') {
+    throw new Error('Invalid ProductMetadata @context');
+  }
   const type = record['@type'];
   if (type !== PRODUCT_METADATA_SHORT_TYPE && type !== PRODUCT_METADATA_TYPE) {
     throw new Error('Unsupported ProductMetadata @type');
   }
-  if (typeof record['@id'] !== 'string' || !PRODUCT_ID.test(record['@id'])) {
-    throw new Error('Invalid ProductMetadata @id');
+  if (!Number.isSafeInteger(record.drugCode) || record.drugCode < 1 || record.drugCode > 999999999) {
+    throw new Error('Invalid ProductMetadata drugCode');
+  }
+  const expectedId = `https://aipharmagent.com/ka/dpd-product/${record.drugCode}`;
+  if (typeof record['@id'] !== 'string' || !PRODUCT_ID.test(record['@id']) || record['@id'] !== expectedId) {
+    throw new Error('Invalid or mismatched ProductMetadata @id');
   }
   if (record.metadataOnly !== true || record.isClinicalClaim !== false) {
     throw new Error('ProductMetadata must declare metadataOnly=true and isClinicalClaim=false');
@@ -78,23 +136,38 @@ export function validateProductMetadataRecord(record) {
   if (record.marketStatus !== 'unknown') {
     throw new Error('ProductMetadata marketStatus must remain unknown');
   }
-  if (!Number.isSafeInteger(record.drugCode) || record.drugCode < 1 || record.drugCode > 999999999) {
-    throw new Error('Invalid ProductMetadata drugCode');
+  if (record.jurisdiction !== 'Canada (federal)' || record.language !== 'fr') {
+    throw new Error('Invalid ProductMetadata jurisdiction or language');
   }
   if (typeof record.din !== 'string' || !/^\d{8}$/.test(record.din)) {
     throw new Error('Invalid ProductMetadata DIN');
   }
-  if (typeof record.brandName !== 'string' || !record.brandName.trim()) {
-    throw new Error('Missing ProductMetadata brandName');
+  if (typeof record.brandName !== 'string' || !record.brandName.trim() || record.brandName.length > 300) {
+    throw new Error('Invalid ProductMetadata brandName');
   }
-  if (typeof record.companyName !== 'string' || !record.companyName.trim()) {
-    throw new Error('Missing ProductMetadata companyName');
+  if (typeof record.companyName !== 'string' || !record.companyName.trim() || record.companyName.length > 300) {
+    throw new Error('Invalid ProductMetadata companyName');
+  }
+  if (record.className !== null && record.className !== undefined && (typeof record.className !== 'string' || record.className.length > 120)) {
+    throw new Error('Invalid ProductMetadata className');
   }
   if (!['human', 'excluded-non-human', 'unresolved'].includes(record.scopeStatus)) {
     throw new Error('Invalid ProductMetadata scopeStatus');
   }
   if (record.lastUpdateDate !== null && (typeof record.lastUpdateDate !== 'string' || !validDate(record.lastUpdateDate))) {
     throw new Error('Invalid ProductMetadata lastUpdateDate');
+  }
+  if (!['valid', 'absent', 'malformed'].includes(record.lastUpdateDateStatus)) {
+    throw new Error('Invalid ProductMetadata lastUpdateDateStatus');
+  }
+  if (!['initial', 'unchanged-duplicate', 'new-revision'].includes(record.revisionRelation)) {
+    throw new Error('Invalid ProductMetadata revisionRelation');
+  }
+  if (record.previousCanonicalHash !== undefined && (typeof record.previousCanonicalHash !== 'string' || !SHA256_HEX.test(record.previousCanonicalHash))) {
+    throw new Error('Invalid ProductMetadata previousCanonicalHash');
+  }
+  if (record.droppedFields !== undefined && (!Array.isArray(record.droppedFields) || record.droppedFields.some((f) => typeof f !== 'string'))) {
+    throw new Error('Invalid ProductMetadata droppedFields');
   }
   if (typeof record.retrievedAt !== 'string' || !Number.isFinite(Date.parse(record.retrievedAt))) {
     throw new Error('Invalid ProductMetadata retrievedAt');
@@ -106,14 +179,16 @@ export function validateProductMetadataRecord(record) {
     throw new Error('Invalid ProductMetadata canonicalRecordHash');
   }
 
-  const sourceId = typeof record.sourceDocument === 'string'
-    ? record.sourceDocument
-    : record.sourceDocument?.['@id'];
-  if (typeof sourceId !== 'string' || !DPD_SOURCE_ID.test(sourceId)) {
-    throw new Error('Invalid ProductMetadata sourceDocument');
+  const expectedSourceUrl = `https://health-products.canada.ca/api/drug/drugproduct/?id=${record.drugCode}&lang=fr&type=json`;
+  const sourceId = typeof record.sourceDocument === 'object' && record.sourceDocument !== null && !Array.isArray(record.sourceDocument) && Object.keys(record.sourceDocument).length === 1
+    ? record.sourceDocument['@id']
+    : null;
+  if (sourceId !== expectedSourceUrl) {
+    throw new Error('Invalid or mismatched ProductMetadata sourceDocument');
   }
   if (
-    record.licenceName !== DPD_LICENCE_MANIFEST.licenceName
+    record.publisher !== DPD_LICENCE_MANIFEST.publisher
+    || record.licenceName !== DPD_LICENCE_MANIFEST.licenceName
     || record.licenceVersion !== '2.0'
     || record.licensingUrl !== DPD_LICENCE_MANIFEST.licensingUrl
     || record.conditionsUrl !== DPD_LICENCE_MANIFEST.conditionsUrl
@@ -122,11 +197,11 @@ export function validateProductMetadataRecord(record) {
   ) {
     throw new Error('ProductMetadata missing OGL-Canada 2.0 licence provenance');
   }
-  if (typeof record.attribution !== 'string' || !record.attribution.trim()) {
-    throw new Error('ProductMetadata missing licence attribution');
+  if (record.attribution !== DPD_LICENCE_MANIFEST.attribution) {
+    throw new Error('ProductMetadata missing exact licence attribution');
   }
-  if (typeof record.noEndorsementNotice !== 'string' || !record.noEndorsementNotice.trim()) {
-    throw new Error('ProductMetadata missing no-endorsement notice');
+  if (record.noEndorsementNotice !== DPD_LICENCE_MANIFEST.noEndorsementNotice) {
+    throw new Error('ProductMetadata missing exact no-endorsement notice');
   }
   if (
     !Array.isArray(record.exclusions)
@@ -137,8 +212,8 @@ export function validateProductMetadataRecord(record) {
   if (record.manifestSha256 !== DPD_LICENCE_MANIFEST.manifestSha256) {
     throw new Error('ProductMetadata manifestSha256 mismatch');
   }
-  if (!Array.isArray(record.uncertainty) || !record.uncertainty.length) {
-    throw new Error('ProductMetadata missing uncertainty statements');
+  if (!Array.isArray(record.uncertainty) || !record.uncertainty.length || record.uncertainty.some((u) => typeof u !== 'string' || !u.trim())) {
+    throw new Error('ProductMetadata missing valid uncertainty statements');
   }
 
   assertPublicIds(record, 'ProductMetadata');
@@ -194,6 +269,9 @@ export async function queryProductMetadataSwm({ din, drugCode, request } = {}) {
   if (din !== undefined && INTAKE_PHI.test(String(din))) {
     throw new Error('Patient-identifying information is not accepted in query');
   }
+  const expectedCode = drugCode === undefined
+    ? null
+    : Number(typeof drugCode === 'number' ? drugCode : String(drugCode).trim());
   const sparql = buildSwmQuery({ din, drugCode });
   const response = await request(
     'POST',
@@ -212,9 +290,13 @@ export async function queryProductMetadataSwm({ din, drugCode, request } = {}) {
   const items = [];
   for (const row of rows) {
     if (!row || typeof row !== 'object') throw new Error('Malformed SWM ProductMetadata row');
+    const rowId = typeof row.id === 'string' ? row.id : row.id?.value;
     const rawJson = typeof row.recordJson === 'string' ? row.recordJson : row.recordJson?.value;
     if (typeof rawJson !== 'string' || !rawJson.trim()) {
       throw new Error('ProductMetadata row missing recordJson');
+    }
+    if (Buffer.byteLength(rawJson, 'utf8') > MAX_METADATA_ROW_BYTES) {
+      throw new Error('ProductMetadata row exceeds size bound');
     }
     let parsed;
     try {
@@ -222,7 +304,17 @@ export async function queryProductMetadataSwm({ din, drugCode, request } = {}) {
     } catch {
       throw new Error('ProductMetadata row contains invalid JSON');
     }
-    items.push(validateProductMetadataRecord(parsed));
+    const validated = validateProductMetadataRecord(parsed);
+    if (rowId !== validated['@id']) {
+      throw new Error('ProductMetadata row id mismatch');
+    }
+    if (din !== undefined && validated.din !== din) {
+      throw new Error('ProductMetadata row DIN mismatch with query');
+    }
+    if (expectedCode !== null && validated.drugCode !== expectedCode) {
+      throw new Error('ProductMetadata row drugCode mismatch with query');
+    }
+    items.push(validated);
   }
 
   return {
