@@ -1,6 +1,15 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-26 (PL 67 step 1: patient-form audit fixes and optional localized reason choice on `pl67-step1-form`; targeted Windows suites **50/50**, `npm run check` exit 0).
+Last updated: 2026-11-26 (PL 67 step 1 live; CI stabilization PR #10 open).
+
+## CI stabilization — 2026-11-26
+
+**Status: `ci-stabilization` from `7b03a37`; PR #10. No application behavior change.**
+
+- Added `scripts/test-ci.mjs` and `test/host-only-tests.txt`. `npm run test:ci` runs every test except five suites that need the dedicated host (`collecte-rollback`, `hermes-convert`, `hermes-profile-load`, `hermes-run`, `review-queue`); `npm test` and `npm run test:host` still run the full/host sets. The manifest carries the reason for each exclusion and the script fails if a named file disappears.
+- CI creates `/tmp/opencode` and installs `poppler-utils` before tests. The 208 host-environment failures on `ubuntu-latest` dropped to 26; the 26 are the five host-only suites now isolated from the portable CI run.
+- `hono` 4.13.22 and `@hono/node-server` 2.1.11 replace 4.13.14/2.1.5, removing the two moderate production advisories. `npm audit --omit=dev` reports 0.
+- `npm run check` includes the new script. Ubuntu `test` should now run end-to-end; `browser` remains 131/131 + 170/170.
 
 ## PL 67 step 1 — patient form — 2026-11-26
 

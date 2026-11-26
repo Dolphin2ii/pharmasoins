@@ -1,0 +1,8 @@
+# Suites that require the dedicated clinical host, not a generic ubuntu-latest runner.
+# One file name per line, then " - " and the reason. They still run with `npm test` and
+# `npm run test:host`; CI runs the portable remainder with `npm run test:ci`.
+collecte-rollback.test.mjs - needs root-owned nginx/runtime trees and real dependency symlink semantics
+hermes-convert.test.mjs - needs the installed Hermes runtime and its sandbox profile
+hermes-profile-load.test.mjs - needs /root/agent-blackbox/venv and the versioned Hermes profile
+hermes-run.test.mjs - needs the installed Hermes CLI and sandbox
+review-queue.test.mjs - depends on the host curator timeout behaviour
