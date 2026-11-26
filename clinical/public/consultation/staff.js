@@ -1143,7 +1143,7 @@ function renderWorksheet(payload) {
   text('ws-clarification-label', copy.clarification);
   text('ws-clarification-save', copy.clarificationSave);
 
-  const canEdit = isPharmacist();
+  const canEdit = isPharmacist() && worksheetState.confirmed !== true;
   byId('ws-service-date').value = worksheetState.serviceDate ?? '';
   byId('ws-service-date').disabled = !canEdit;
   byId('ws-authority').value = worksheetState.authorityBasis ?? '';

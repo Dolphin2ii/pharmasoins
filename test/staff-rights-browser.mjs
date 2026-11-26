@@ -91,6 +91,9 @@ try {
     await page.waitForSelector('#dossier-view:not(.hidden)', { timeout: 20000 });
     await page.waitForSelector('#rights-section:not(.hidden)', { timeout: 20000 });
     ok(await page.isVisible('#rights-section'), `rights rail at ${width}`);
+    ok(await page.isVisible('#worksheet-panel'), `worksheet panel at ${width}`);
+    ok((await page.locator('#ws-dimensions .ws-dimension').count()) === 4, `four worksheet dimensions at ${width}`);
+    ok(!(await page.isDisabled('#ws-save')), `pharmacist can save the worksheet at ${width}`);
     ok(await page.isVisible('#patient-export'), `export control at ${width}`);
     const dossierScroll = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, win: window.innerWidth }));
     ok(dossierScroll.doc <= dossierScroll.win + 1, `dossier overflow at ${width} (${dossierScroll.doc}/${dossierScroll.win})`);

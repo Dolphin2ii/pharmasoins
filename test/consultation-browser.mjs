@@ -872,6 +872,34 @@ try {
   check('the Bill 67 worksheet renders in the selected case', await staff.page.locator('#worksheet-panel').isVisible());
   check('the worksheet has four separate dimensions', (await staff.page.locator('#ws-dimensions .ws-dimension').count()) === 4);
   check('the worksheet states that no amount is calculated', /aucun montant/i.test(await staff.page.textContent('#worksheet-panel')));
+  // Complete a minimal worksheet through the UI, save, confirm, and verify the no-submission copy.
+  await staff.page.evaluate(() => {
+    const set = (id, value, event = 'change') => {
+      const node = document.getElementById(id);
+      if (!node) return;
+      node.value = value;
+      node.dispatchEvent(new Event(event, { bubbles: true }));
+    };
+    set('ws-service-date', '2026-01-10', 'input');
+    set('ws-activity', 'renewal');
+    const rationale = document.getElementById('ws-rationale');
+    rationale.value = 'Justification fictive navigateur.';
+    rationale.dispatchEvent(new Event('input', { bubbles: true }));
+    for (const list of ['requiredConditions', 'exclusions', 'documentationPresent']) {
+      for (const select of document.querySelectorAll(`[id^="ws-${list}-"][id$="-state"]`)) set(select.id, 'confirmed');
+    }
+    set('ws-dim-clinicalJudgment-state', 'pharmacist-confirmed');
+    for (const dimension of ['professionalAuthority', 'reimbursementEligibility', 'claimSubmissionPayment']) {
+      set(`ws-dim-${dimension}-state`, 'not-applicable');
+      set(`ws-dim-${dimension}-reason`, 'Fictif', 'input');
+    }
+  });
+  await staff.page.click('#ws-save');
+  await staff.page.waitForFunction(() => /Brouillon enregistré/.test(document.querySelector('#ws-message')?.textContent ?? ''), null, { timeout: 20000 });
+  await staff.page.click('#ws-confirm');
+  await staff.page.waitForFunction(() => /Aucune demande n’a été transmise/.test(document.querySelector('#ws-message')?.textContent ?? ''), null, { timeout: 20000 });
+  check('the worksheet confirms and states no claim was submitted', true);
+  check('the confirmed worksheet disables further edits', await staff.page.locator('#ws-save').isDisabled());
   check('the dossier shows the consultation layer', (await staff.page.textContent('#consult-layer')).includes(PUBLIC.reason));
   check('the dossier labels the assistant summary unverified', /non vérifié/.test(await staff.page.textContent('#summary-warn')));
   check('the dossier writes down that the private rail never reaches the AI',
