@@ -130,3 +130,9 @@ test('the language can be changed after intake.create and keeps answers and revi
   assert.equal(row.locale, 'es', 'the submitted case carries the language the patient last chose');
   assert.equal(fixtureInstance.intakeStore.getCase(fixtureInstance.intakeStore.db.prepare('SELECT id FROM intake_cases').get().id).locale, 'es');
 });
+
+test('an empty directory with an empty search does not claim a phone-number mismatch', async () => {
+  const source = await fs.readFile(new URL('../site/intake.js', import.meta.url), 'utf8');
+  assert.equal((source.match(/directoryEmpty:/g) ?? []).length, 8);
+  assert.match(source, /query \? t\('noMatch'\) : t\('directoryEmpty'\)/);
+});
