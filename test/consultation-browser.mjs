@@ -21,6 +21,7 @@ import { mountConsultation } from '../clinical/consultation/http.mjs';
 import { createTestAssistantTransport, openingQuestion } from '../clinical/consultation/assistant.mjs';
 import { CATALOG } from '../clinical/consultation/i18n.mjs';
 import { createRequire } from 'node:module';
+import { auditRenderedContrast, focusRingContrast } from './theme-contrast.mjs';
 const harnessRequire = createRequire(import.meta.url);
 const jsQRDecoder = harnessRequire(process.env.JSQR_MODULE || '/tmp/qr-oracle/node_modules/jsqr');
 const { PNG } = harnessRequire(process.env.PNGJS_MODULE || '/tmp/qr-oracle/node_modules/pngjs');
@@ -1294,6 +1295,92 @@ try {
     /Restauration terminée/.test(await settings.page.textContent('#backup-message')));
   await settings.page.keyboard.press('Escape');
   await settings.context.close();
+
+  // ---- 12b. theme matrix: rendered contrast, no flash, reload and logout persistence ----
+  {
+    const themed = await newPage({ width: 1440, height: 1000 });
+    const page = themed.page;
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const audit = async (label) => {
+      const result = await auditRenderedContrast(page);
+      check(`${label}: rendered text and UI contrast`, result.failures.length === 0 && result.textChecks >= 5,
+        JSON.stringify(result.failures.slice(0, 4)));
+    };
+    await page.goto(`${local}/staff`, { waitUntil: 'domcontentloaded' });
+    const boot = await page.evaluate(() => {
+      const script = document.querySelector('head script[src*="theme-boot"]');
+      return { present: Boolean(script), sync: Boolean(script) && !script.defer && !script.async };
+    });
+    check('a synchronous external script applies the stored theme before the module', boot.present && boot.sync,
+      JSON.stringify(boot));
+    await audit('staff sign-in light');
+
+    // The stored preference is the only input: no server write, no cookie.
+    await page.evaluate(() => localStorage.setItem('consultation:staff-theme', 'dark'));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const darkAtLoad = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      background: getComputedStyle(document.body).backgroundColor,
+    }));
+    check('the dark theme is applied at DOMContentLoaded after reload',
+      darkAtLoad.theme === 'dark' && !/255, 255, 255/.test(darkAtLoad.background), JSON.stringify(darkAtLoad));
+    await audit('staff sign-in dark');
+
+    await page.fill('#username', 'owner');
+    await page.fill('#password', STAFF_PASSWORD);
+    await page.click('#login-submit');
+    await page.waitForSelector('#workspace:not(.hidden)');
+    await audit('staff workspace dark');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'theme-dark-workspace.png') });
+    await page.click('#settings-open');
+    await page.waitForSelector('#settings-dialog[open]');
+    await audit('staff settings dialog dark');
+    const themeLabel = (await page.textContent('#settings-theme-label')) ?? '';
+    const themeState = await page.evaluate(() => {
+      const select = document.getElementById('theme-select');
+      return { value: select?.value, named: Boolean(select?.labels?.length) };
+    });
+    check('the theme control is named in French and reports its state',
+      /Thème/i.test(themeLabel) && themeState.named && themeState.value === 'dark',
+      JSON.stringify({ themeLabel, themeState }));
+    const badgeLabels = await page.evaluate(() => Array.from(document.querySelectorAll(
+      '.sync-status, .slot-state, .channel-badge, .state-badge, .tag',
+    )).map((node) => node.textContent.trim()).filter(Boolean));
+    check('status badges keep a text label in dark', badgeLabels.length >= 1, JSON.stringify(badgeLabels.slice(0, 4)));
+    const ringDark = await focusRingContrast(page, '#theme-select');
+    check('the focus ring meets 3:1 in dark', ringDark.ok, JSON.stringify(ringDark));
+    await page.selectOption('#theme-select', 'light');
+    await page.waitForTimeout(150);
+    await audit('staff settings dialog light');
+    const ringLight = await focusRingContrast(page, '#theme-select');
+    check('the focus ring meets 3:1 in light', ringLight.ok, JSON.stringify(ringLight));
+    await page.click('#settings-close');
+    await audit('staff workspace light');
+
+    await page.click('#waiting-open');
+    await page.waitForSelector('#queue-list li button', { timeout: 20000 });
+    await page.locator('#queue-list li').first().locator('button').last().click();
+    await page.waitForSelector('#dossier-view:not(.hidden)', { timeout: 20000 });
+    await audit('staff dossier light');
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    await page.waitForTimeout(100);
+    await audit('staff dossier dark');
+    await page.screenshot({ path: path.join(SHOT_DIR, 'theme-dark-dossier.png') });
+    check('the dark dossier keeps disabled controls visibly disabled',
+      await page.evaluate(() => Array.from(document.querySelectorAll('button:disabled'))
+        .every((node) => Number(getComputedStyle(node).opacity) < 1)));
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    await page.evaluate(() => localStorage.setItem('consultation:staff-theme', 'dark'));
+    await page.click('#logout');
+    await page.waitForSelector('#login-panel:not(.hidden)');
+    const afterLogout = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      stored: localStorage.getItem('consultation:staff-theme'),
+    }));
+    check('the theme preference survives logout', afterLogout.theme === 'dark' && afterLogout.stored === 'dark',
+      JSON.stringify(afterLogout));
+    await themed.context.close();
+  }
 
 
   // ---- 13. new-Rx: QR form, technician laboratories, pharmacist review, follow-up, mobile case ----

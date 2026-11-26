@@ -1,85 +1,117 @@
-/* AI PharmAgent consultation workspace — one visual system shared by the public site (blue/ink on a
-   cool paper canvas, Segoe UI stack, 10px radius). No external font or network asset. */
+/* AI PharmAgent consultation workspace â€” one visual system shared by the public site (blue/ink on a
+   cool paper canvas, Segoe UI stack, 10px radius). No external font or network asset.
+
+   The semantic tokens are the source of truth. Legacy names (--ink, --line, --panel, --warn, --ok,
+   --pending) alias them so older rules keep working. Interactive controls use --border, which meets
+   the 3:1 UI requirement on each surface; --border-subtle is only for decorative separators. */
 :root {
   color-scheme: light;
-  --ink: #182c46;
-  --muted: #526176;
-  --line: #dce3ec;
-  --panel: #ffffff;
-  --canvas: #f3f6f8;
-  --bg: var(--canvas);
-  --paper: #ffffff;
+  --text: #182c46;
+  --text-muted: #4a5a70;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-sunken: #f3f6f8;
+  --border: #6f7f95;
+  --border-subtle: #dce3ec;
   --accent: #2459a2;
-  --accent-dark: #1b447e;
+  --accent-hover: #1b447e;
   --accent-soft: #eaf1fa;
   --accent-ink: #ffffff;
   --accent-contrast: #0f2f5c;
-  --warn: #9a2f22;
-  --warn-soft: #fdeeea;
-  --ok: #1d6b41;
-  --ok-soft: #e8f5ee;
-  --pending: #735517;
-  --pending-soft: #f8f2e5;
-  --shadow: 0 10px 30px rgba(24, 44, 70, 0.08);
-  --shadow-strong: 0 18px 48px rgba(24, 44, 70, 0.14);
+  --focus: #1c4f92;
+  --danger: #9a2f22;
+  --danger-soft: #fdeeea;
+  --on-danger: #ffffff;
+  --success: #1d6b41;
+  --success-soft: #e8f5ee;
+  --warning: #735517;
+  --warning-soft: #f8f2e5;
+  --on-warning: #ffffff;
+  --overlay: rgba(8, 20, 36, 0.55);
+  --shadow-color: rgba(24, 44, 70, 0.08);
+  --shadow-color-strong: rgba(24, 44, 70, 0.14);
+  --ink: var(--text);
+  --muted: var(--text-muted);
+  --line: var(--border-subtle);
+  --panel: var(--surface);
+  --canvas: var(--surface-sunken);
+  --bg: var(--surface-sunken);
+  --paper: var(--surface);
+  --accent-dark: var(--accent-hover);
+  --warn: var(--danger);
+  --warn-soft: var(--danger-soft);
+  --ok: var(--success);
+  --ok-soft: var(--success-soft);
+  --pending: var(--warning);
+  --pending-soft: var(--warning-soft);
+  --shadow: 0 10px 30px var(--shadow-color);
+  --shadow-strong: 0 18px 48px var(--shadow-color-strong);
   --radius: 10px;
   --radius-lg: 16px;
-  --focus: #2459a2;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ink: #e7eef8;
-  --muted: #a7b4c6;
-  --line: #2c3a4d;
-  --panel: #16202f;
-  --canvas: #0e1622;
-  --bg: var(--canvas);
-  --paper: #16202f;
-  --accent: #7fb0e8;
-  --accent-dark: #a8c8f0;
+  --text: #e7eef8;
+  --text-muted: #b8c5d6;
+  --surface: #16202f;
+  --surface-raised: #1c2839;
+  --surface-sunken: #0e1622;
+  --border: #8ea1bb;
+  --border-subtle: #2c3a4d;
+  --accent: #8fbcf2;
+  --accent-hover: #b3d2f6;
   --accent-soft: #1d2c42;
   --accent-ink: #0b1524;
   --accent-contrast: #cfe2fb;
-  --warn: #ffb4a2;
-  --warn-soft: #3a2321;
-  --ok: #8fe0b0;
-  --ok-soft: #1d3328;
-  --pending: #f0c978;
-  --pending-soft: #3a3219;
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  --shadow-strong: 0 18px 48px rgba(0, 0, 0, 0.45);
-  --focus: #a8c8f0;
+  --focus: #d7e6fb;
+  --danger: #ffb4a2;
+  --danger-soft: #3a2321;
+  --on-danger: #2a120e;
+  --success: #8fe0b0;
+  --success-soft: #1d3328;
+  --warning: #f0c978;
+  --warning-soft: #3a3219;
+  --on-warning: #2a2109;
+  --overlay: rgba(0, 0, 0, 0.65);
+  --shadow-color: rgba(0, 0, 0, 0.35);
+  --shadow-color-strong: rgba(0, 0, 0, 0.45);
 }
 
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
     color-scheme: dark;
-    --ink: #e7eef8;
-    --muted: #a7b4c6;
-    --line: #2c3a4d;
-    --panel: #16202f;
-    --canvas: #0e1622;
-    --bg: var(--canvas);
-    --paper: #16202f;
-    --accent: #7fb0e8;
-    --accent-dark: #a8c8f0;
+    --text: #e7eef8;
+    --text-muted: #b8c5d6;
+    --surface: #16202f;
+    --surface-raised: #1c2839;
+    --surface-sunken: #0e1622;
+    --border: #8ea1bb;
+    --border-subtle: #2c3a4d;
+    --accent: #8fbcf2;
+    --accent-hover: #b3d2f6;
     --accent-soft: #1d2c42;
     --accent-ink: #0b1524;
     --accent-contrast: #cfe2fb;
-    --warn: #ffb4a2;
-    --warn-soft: #3a2321;
-    --ok: #8fe0b0;
-    --ok-soft: #1d3328;
-    --pending: #f0c978;
-    --pending-soft: #3a3219;
-    --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-    --shadow-strong: 0 18px 48px rgba(0, 0, 0, 0.45);
-    --focus: #a8c8f0;
+    --focus: #d7e6fb;
+    --danger: #ffb4a2;
+    --danger-soft: #3a2321;
+    --on-danger: #2a120e;
+    --success: #8fe0b0;
+    --success-soft: #1d3328;
+    --warning: #f0c978;
+    --warning-soft: #3a3219;
+    --on-warning: #2a2109;
+    --overlay: rgba(0, 0, 0, 0.65);
+    --shadow-color: rgba(0, 0, 0, 0.35);
+    --shadow-color-strong: rgba(0, 0, 0, 0.45);
   }
 }
 
 * { box-sizing: border-box; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
 html { font-size: 100%; scroll-padding-top: 6rem; }
 body {
   margin: 0;
@@ -141,8 +173,8 @@ body.staff .banner { max-width: 1500px; margin: 0.75rem auto; }
 .field label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 0.3rem; }
 .field input, .field textarea, .field select {
   width: 100%; max-width: 38rem; min-height: 2.75rem; padding: 0.55rem 0.65rem;
-  border: 1px solid var(--line); border-radius: var(--radius);
-  font: inherit; font-size: 1rem; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  font: inherit; font-size: 1rem; color: var(--text); background: var(--surface);
 }
 .field textarea { min-height: 6rem; resize: vertical; }
 .field .hint { color: var(--muted); font-size: 0.82rem; margin-top: 0.25rem; }
@@ -157,7 +189,7 @@ button, .button {
   text-decoration: none; transition: background 120ms ease, border-color 120ms ease;
 }
 button:hover:not(:disabled), .button:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
-button.secondary { background: var(--panel); color: var(--accent); border-color: var(--line); }
+button.secondary { background: var(--surface); color: var(--accent); border-color: var(--border); }
 button.secondary:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); }
 button:disabled { opacity: 0.55; cursor: not-allowed; }
 button.small { padding: 0.25rem 0.55rem; min-height: 2.2rem; font-size: 0.82rem; }
@@ -216,7 +248,7 @@ ul.slot-list li > span { flex: 1 1 12rem; min-width: 0; }
 button.badge, .badge {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 1.7rem; min-height: 1.7rem; padding: 0.1rem 0.45rem;
-  background: var(--warn); border-color: var(--warn); color: #fff;
+  background: var(--danger); border-color: var(--danger); color: var(--on-danger);
   border-radius: 999px; font-weight: 700; font-size: 0.78rem;
 }
 .status { font-size: 0.9rem; margin: 0.4rem 0 0; }
@@ -240,7 +272,7 @@ dl.summary-list dd { margin: 0; overflow-wrap: anywhere; }
 .red-flags h2 { color: var(--warn); margin-top: 0; }
 
 .tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.85rem; }
-.tabs button { background: var(--panel); color: var(--accent); border-color: var(--line); min-height: 2.4rem; padding: 0.35rem 0.7rem; font-size: 0.85rem; }
+.tabs button { background: var(--surface); color: var(--accent); border-color: var(--border); min-height: 2.4rem; padding: 0.35rem 0.7rem; font-size: 0.85rem; }
 .tabs button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 
 .visually-hidden {
@@ -253,7 +285,13 @@ dl.summary-list dd { margin: 0; overflow-wrap: anywhere; }
 .print-page main, .print-page header, .print-page footer { max-width: 48rem; margin: 0 auto; padding: 0 1rem; }
 .print-page .no-print { max-width: 48rem; margin: 1rem auto; padding: 0 1rem; }
 @media print {
-  body { background: #fff; }
+  /* Print/PDF always uses the light token set, even if the screen theme is dark. */
+  :root, :root[data-theme] {
+    color-scheme: light;
+    --text: #182c46; --text-muted: #4a5a70; --surface: #ffffff; --surface-sunken: #f3f6f8;
+    --border: #6f7f95; --border-subtle: #dce3ec; --danger: #9a2f22; --success: #1d6b41;
+  }
+  body { background: #fff; color: #182c46; }
   .banner, .no-print, nav, button { display: none !important; }
   .panel { border: 0; padding: 0; box-shadow: none; }
   a { color: inherit; text-decoration: none; }
@@ -317,7 +355,7 @@ body.staff main { max-width: none; margin: 0; }
 }
 .schedule-shortcuts button {
   min-height: 2.4rem; padding: 0.3rem 0.7rem; font-size: 0.82rem;
-  background: var(--panel); color: var(--ink); border-color: var(--line);
+  background: var(--surface); color: var(--text); border-color: var(--border);
 }
 .schedule-shortcuts button.active,
 .schedule-shortcuts button[aria-pressed="true"] {
@@ -427,7 +465,7 @@ details.open-form summary { font-weight: 700; cursor: pointer; min-height: 2.4re
   border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 0;
   background: var(--panel); color: var(--ink); box-shadow: var(--shadow-strong);
 }
-.settings-dialog::backdrop { background: rgba(8, 20, 36, 0.55); }
+.settings-dialog::backdrop { background: var(--overlay); }
 .settings-dialog section { padding: 1.1rem; }
 .form-section { border-top: 1px solid var(--line); padding-top: 0.9rem; margin-top: 0.9rem; }
 .form-section:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
@@ -496,19 +534,19 @@ details.open-form summary { font-weight: 700; cursor: pointer; min-height: 2.4re
 .home-link:hover{color:var(--accent);background:var(--accent-soft)}
 
 /* ============================================================================
-   Wave 2 — schedule-first dashboard and full-width dossier.
-   Bright Québec-French paper surface by default (Réclamacie-style cards on a
+   Wave 2 â€” schedule-first dashboard and full-width dossier.
+   Bright QuÃ©bec-French paper surface by default (RÃ©clamacie-style cards on a
    warm paper tint), with the optional dark theme kept in Settings.
    ========================================================================== */
 
 .view-tabs { display: flex; gap: 0.25rem; align-items: center; padding: 0.2rem; border-radius: 999px; background: var(--canvas); border: 1px solid var(--line); }
 .view-tabs .tab {
-  background: transparent; border: 1px solid transparent; color: var(--muted);
+  background: var(--surface); border: 1px solid var(--border); color: var(--text-muted);
   min-height: 2.2rem; padding: 0.25rem 0.9rem; font-size: 0.86rem; border-radius: 999px;
 }
 .view-tabs .tab:hover:not([aria-pressed="true"]) { background: var(--accent-soft); color: var(--accent-contrast); }
 .view-tabs .tab[aria-pressed="true"] {
-  background: var(--panel); color: var(--accent-contrast); border-color: var(--line);
+  background: var(--surface); color: var(--accent-contrast); border-color: var(--accent);
   font-weight: 700; box-shadow: 0 1px 4px rgba(24, 44, 70, 0.12);
 }
 #workspace { padding: 0 0 2.5rem; }
@@ -550,7 +588,7 @@ details.open-form summary { font-weight: 700; cursor: pointer; min-height: 2.4re
 .open-slot-row { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; margin: 0.3rem 0 0.7rem; }
 .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .chip {
-  background: var(--panel); color: var(--accent-contrast); border: 1px solid var(--line);
+  background: var(--surface); color: var(--accent-contrast); border: 1px solid var(--border);
   border-radius: 999px; padding: 0.2rem 0.6rem; min-height: 2rem; font-size: 0.8rem; font-weight: 700;
 }
 .chip:hover { background: var(--accent-soft); border-color: var(--accent); }
@@ -599,7 +637,7 @@ details.open-form summary { font-weight: 700; cursor: pointer; min-height: 2.4re
 .month-day.blank { border: 0; background: transparent; visibility: hidden; }
 .month-day[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .month-day .pill {
-  position: absolute; right: 0.12rem; bottom: 0.1rem; background: #f3c64b; color: #4a3500;
+  position: absolute; right: 0.12rem; bottom: 0.1rem; background: var(--warning); color: var(--on-warning);
   border-radius: 999px; font-size: 0.6rem; font-weight: 800; padding: 0 0.28rem; line-height: 1.15rem;
 }
 
@@ -652,7 +690,7 @@ details.open-form summary { font-weight: 700; cursor: pointer; min-height: 2.4re
 .wrap-row { flex-wrap: wrap; }
 
 .waiting-dialog { width: min(34rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); border: 1px solid var(--line); border-radius: 18px; padding: 0; background: var(--panel); color: var(--ink); box-shadow: var(--shadow-strong); }
-.waiting-dialog::backdrop { background: rgba(8, 20, 36, 0.5); }
+.waiting-dialog::backdrop { background: var(--overlay); }
 .waiting-dialog section { padding: 1.1rem; }
 
 .legacy-hidden { display: none !important; }

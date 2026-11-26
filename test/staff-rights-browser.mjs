@@ -11,6 +11,7 @@ import { ConsultationStore } from '../clinical/consultation/store.mjs';
 import { createConsultationService, hashPassword } from '../clinical/consultation/service.mjs';
 import { createConsultationApp } from '../clinical/consultation/http.mjs';
 import { createStaffAuth, totpCode } from '../clinical/consultation/staff-auth.mjs';
+import { auditRenderedContrast } from './theme-contrast.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-review-'));
@@ -49,6 +50,7 @@ const ok = (condition, label) => { checks += 1; if (!condition) { failed += 1; c
 try {
   for (const width of [1440, 390]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(`${base}/consultation/staff`, { waitUntil: 'domcontentloaded' });
     await page.fill('#username', USERS[width]);
     await page.fill('#password', 'synthetic-ui-pass-1');
@@ -101,6 +103,15 @@ try {
     const dossierScroll = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, win: window.innerWidth }));
     ok(dossierScroll.doc <= dossierScroll.win + 1, `dossier overflow at ${width} (${dossierScroll.doc}/${dossierScroll.win})`);
     await page.screenshot({ path: `/tmp/opencode/dossier-review-${width}.png` });
+
+    // Theme matrix: the same dossier must meet rendered contrast in dark, not only in light.
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    await page.waitForTimeout(100);
+    const darkAudit = await auditRenderedContrast(page);
+    ok(darkAudit.failures.length === 0,
+      `dossier dark contrast at ${width} ${JSON.stringify(darkAudit.failures.slice(0, 3))}`);
+    ok(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark', `dark theme applied at ${width}`);
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
     await page.close();
   }
 
@@ -120,6 +131,12 @@ try {
   ok(await techPage.isDisabled('#ws-confirm'), 'technician cannot confirm the worksheet');
   ok(!(await techPage.isDisabled('#ws-clarification')), 'technician can write a clarification');
   ok((await techPage.locator('select[id$="-missing"]').count()) === 4, 'technician sees four linked-item selects');
+  await techPage.emulateMedia({ reducedMotion: 'reduce' });
+  await techPage.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await techPage.waitForTimeout(100);
+  const techDark = await auditRenderedContrast(techPage);
+  ok(techDark.failures.length === 0, `technician dossier dark contrast ${JSON.stringify(techDark.failures.slice(0, 3))}`);
+  ok(await techPage.isDisabled('#ws-save'), 'technician save stays disabled in dark');
   await techPage.close();
 
   // Pharmacist completes a worksheet at phone width, including the linked-item select and focus.
