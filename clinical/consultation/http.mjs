@@ -9,6 +9,7 @@ import { isIP } from 'node:net';
 import { LOCALES, isLocale, PRIVATE_FIELDS, CONSULTATION_QUESTIONS, NEW_RX_QUESTIONS, questionsFor, NEW_RX_FORM_VERSION, CASE_KINDS, STATUSES, STATIC_QUESTION_ORDER } from './schema.mjs';
 import { LAB_PANELS } from './calculators.mjs';
 import { CATALOG, STAFF_EXTRA } from './i18n.mjs';
+import { STAFF_PL67 } from './staff-pl67.mjs';
 import { TURN_CAP, loadInstructions } from './assistant.mjs';
 import { escapeHtml, renderPrintBody } from './print-document.mjs';
 import { qrMatrix } from '../qr.mjs';
@@ -899,6 +900,7 @@ export function createConsultationApp({
     'POST /api/staff/consultations/:id/documents': 'document-upload',
     'POST /api/staff/consultations/:id/documents/:docId/remove': 'document-remove',
     'POST /api/staff/consultations/:id/clinical-meta': 'clinical-meta-update',
+    'POST /api/staff/consultations/:id/next-action': 'next-action-update',
     'POST /api/staff/consultations/:id/status': 'cancel',
     'POST /api/staff/consultations/:id/review': 'review-attest',
     'POST /api/staff/consultations/:id/assisted-submit': 'assisted-submit',
@@ -1091,6 +1093,11 @@ export function createConsultationApp({
     pharmacyId: session.pid, consultationId: req.params.id,
     clinicalMeta: body.clinicalMeta, consent: body.consent, channel: body.channel,
   })));
+
+  router.post('/api/staff/consultations/:id/next-action', staffWrite((session, req, body) => service.staffSetNextAction({
+    pharmacyId: session.pid, consultationId: req.params.id, staffUser: session.uid,
+    role: resolveStaff(session.uid)?.role ?? null, nextAction: body.nextAction,
+  }), { pharmacist: true }));
 
   // Only an explicit cancellation of a confirmed encounter is supported here; every other state has
   // its own audited route, so a generic status write cannot skip a transition.
@@ -1492,6 +1499,11 @@ ${body}
   });
   // The C3/C4 staff labels travel in their own small module so the boot catalog keeps its 64 KiB bound.
   const staffExtraModule = `export const STAFF_EXTRA = ${JSON.stringify(STAFF_EXTRA)};\n`;
+  router.get('/staff-pl67.js', (_req, res) => {
+    res.type('application/javascript')
+      .set({ ...HEADERS, 'cache-control': 'private, max-age=3600', 'content-security-policy': CSP })
+      .send(`export const STAFF_PL67 = ${JSON.stringify(STAFF_PL67)};\n`);
+  });
   router.get('/staff-c34.js', (_req, res) => {
     res.type('application/javascript')
       .set({ ...HEADERS, 'cache-control': 'private, max-age=3600', 'content-security-policy': CSP })

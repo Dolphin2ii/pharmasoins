@@ -212,7 +212,7 @@ test('a submission notifies exactly the chosen pharmacy and never leaks the priv
   const alpha = service.staffQueue({ pharmacyId: PHARMACY });
   assert.equal(alpha.consultations.length, 1);
   const item = alpha.consultations[0];
-  assert.deepEqual(Object.keys(item).sort(), ['assignedAt', 'assignedTo', 'booking', 'channel', 'consent', 'createdAt', 'followUp', 'hasUnread', 'id', 'kind', 'locale', 'overdue', 'patientDescription', 'patientName', 'status', 'submittedAt', 'updatedAt']);
+  assert.deepEqual(Object.keys(item).sort(), ['assignedAt', 'assignedTo', 'booking', 'channel', 'consent', 'createdAt', 'followUp', 'hasUnread', 'id', 'kind', 'locale', 'overdue', 'patientDescription', 'patientName', 'reportedIntent', 'status', 'submittedAt', 'updatedAt']);
   // The authenticated worklist shows the bounded name and request description only.
   assert.equal(item.patientName, PRIVATE.fullName);
   assert.equal(item.patientDescription, PUBLIC.reason);

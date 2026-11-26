@@ -137,6 +137,9 @@ const CLINICAL_META_LIMITS = { conditions: 20, condition: 60, meds: 2000, interp
 const CLINICAL_META_DEFAULT = Object.freeze({
   conditions: [], meds: '', interpretation: '', techInitials: '', pharmInitials: '',
   techComplete: false, pharmComplete: false,
+  // One plain next step for the selected case, written by the pharmacist. Never a coverage or
+  // eligibility outcome.
+  nextAction: '',
   // The Framingham table is a transcription, not a validated local model; the pharmacist must opt in
   // per case before a percentage can be produced.
   frsModelAcknowledged: false,
@@ -249,6 +252,11 @@ function normalizeClinicalMetaInput(value) {
   if (value.smoker !== undefined && value.smoker !== null) {
     if (typeof value.smoker !== 'boolean') return { ok: false, code: 'invalid-clinical-meta' };
     meta.smoker = value.smoker;
+  }
+  if (value.nextAction !== undefined) {
+    const text = cleanText(value.nextAction, 200);
+    if (!text && value.nextAction !== '') return { ok: false, code: 'invalid-clinical-meta' };
+    meta.nextAction = text ?? '';
   }
   // The patient's optional reason category is server-owned evidence. Only the one code is accepted
   // here, and the caller strips any staff-supplied replacement before normalization.
@@ -1002,6 +1010,7 @@ export function createConsultationService({
       patientName: listText(consultation.privateAnswers?.fullName, 80),
       patientDescription: listText(consultation.publicAnswers?.reason, 120)
         ?? listText(consultation.publicAnswers?.medication, 120),
+      reportedIntent: consultation.clinicalMeta?.pl67?.reportedIntent ?? null,
     };
   }
 
@@ -1844,6 +1853,7 @@ export function createConsultationService({
     const labs = store.listLabs(consultation.id);
     return {
       ok: true,
+      workflow: caseWorkflow({ consultation, followUps }),
       consultation: {
         id: consultation.id, kind: consultation.kind, formVersion: consultation.formVersion,
         status: consultation.status, locale: consultation.locale, patientId: consultation.patientId,
@@ -2093,6 +2103,76 @@ export function createConsultationService({
           consultation: fresh, vitals: store.listVitals(fresh.id), labs: store.listLabs(fresh.id),
           clinicalMeta: fresh.clinicalMeta ?? {}, now: now(),
         }),
+      };
+    }));
+  }
+
+  // ---- selected-case workflow summary (step 2) ----
+  // Four facts about the selected case, derived only from existing assignment, contact, booking,
+  // review and follow-up records. Unknown stays visible; nothing here is a coverage or claim status.
+  function caseWorkflow({ consultation, followUps }) {
+    const attempts = consultation.contactAttempts ?? [];
+    const last = attempts.length ? attempts[attempts.length - 1] : null;
+    const booking = store.bookedBlockForConsultation(consultation.id);
+    const pending = followUps.filter((item) => item.status === 'pending');
+    let owner = 'pharmacist';
+    let code = 'review';
+    if (['completed', 'cancelled'].includes(consultation.status)) {
+      owner = 'none'; code = 'closed';
+    } else if (!consultation.assignedTo) {
+      code = 'unassigned';
+    } else if (!store.currentReview(consultation.id)) {
+      code = 'review';
+    } else if (pending.length) {
+      code = 'follow-up';
+    } else {
+      code = 'monitor';
+    }
+    let callback = 'none';
+    if (booking) callback = 'scheduled';
+    else if (last?.outcome === 'reached') callback = 'reached';
+    else if (attempts.length) callback = 'attempted';
+    else if (pending.length) callback = 'follow-up-planned';
+    else if (consultation.status === 'submitted') callback = 'needed';
+    else if (consultation.status === 'completed') callback = 'not-planned';
+    const missing = [...new Set(Array.isArray(consultation.summary?.missing) ? consultation.summary.missing : [])];
+    return {
+      responsibility: { owner, code, assignedTo: consultation.assignedTo ?? null },
+      callback: {
+        state: callback, attempts: attempts.length,
+        lastOutcome: last?.outcome ?? null, lastAt: last?.at ?? null,
+        dueOn: pending[0]?.dueOn ?? null, priority: pending[0]?.priority ?? null,
+        booking: blockView(booking),
+      },
+      missingInformation: missing,
+      reportedIntent: consultation.clinicalMeta?.pl67?.reportedIntent ?? null,
+      nextAction: consultation.clinicalMeta?.nextAction ?? '',
+    };
+  }
+
+  function staffSetNextAction({ pharmacyId, consultationId, staffUser, role, nextAction } = {}) {
+    if (role !== 'pharmacist') return fail('role-unverified');
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    const text = cleanText(nextAction, 200);
+    if (!text && String(nextAction ?? '').trim() !== '') return fail('invalid-next-action');
+    const merged = { ...(consultation.clinicalMeta ?? {}), nextAction: text ?? '' };
+    const metaLayer = normalizeClinicalMetaInput(merged);
+    if (!metaLayer.ok) return fail(metaLayer.code);
+    const changed = canonicalJson(metaLayer.value) !== canonicalJson(consultation.clinicalMeta ?? null);
+    return attempt(() => store.tx(() => {
+      const at = stamp();
+      if (!store.updateConsultationMeta({
+        id: consultation.id, pharmacyId: pharmacy.id, at,
+        clinicalMetaJson: JSON.stringify(metaLayer.value),
+      })) throw new Refusal('consultation-not-found');
+      if (changed) store.supersedeReviews(consultation.id, at, 'next-action-changed');
+      const fresh = store.getConsultationForPharmacy(pharmacy.id, consultation.id);
+      return {
+        ok: true, nextAction: text ?? '', nextActionBy: String(staffUser ?? '').slice(0, 60), at,
+        currentReview: store.currentReview(fresh.id),
       };
     }));
   }
@@ -3500,6 +3580,7 @@ export function createConsultationService({
     staffCreateCase, staffAddLab, staffRemoveLab, staffAttestReview, staffAssistedSubmit,
     staffAddVital, staffRemoveVital, staffAddDocument, staffGetDocument, staffRemoveDocument,
     staffUpdateClinicalMeta, staffPatientList, staffPatientDossier, staffAssociatePatient, staffSplitPatient, staffPreview, staffSetStatus,
+    staffSetNextAction,
     staffListHolds, staffPlaceHold, staffReleaseHold, staffCorrection, staffExportPatient, staffErasePatient,
     staffSetRetention, staffRetentionPreview, staffRetentionRun,
     staffAssign, staffContactAttempt,

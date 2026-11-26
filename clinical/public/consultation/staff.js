@@ -1,6 +1,7 @@
 import { CATALOG, LOCALES } from '/consultation/staff-i18n.js?v=20261118w10';
 // C3/C4 labels live in their own module so the boot catalog keeps its 64 KiB bound.
 import { STAFF_EXTRA } from '/consultation/staff-c34.js?v=20261119c34';
+import { STAFF_PL67 } from '/consultation/staff-pl67.js?v=20261126s2';
 // The pharmacist workspace is authored in French and English only. Patient locales stay separate.
 const STAFF_LOCALES = LOCALES.filter((code) => code === 'fr' || code === 'en');
 import { DEFINITION } from '/consultation/definition.js';
@@ -76,6 +77,7 @@ const assistDrafts = new Map();
 
 const c = () => CATALOG[lang];
 const x = () => STAFF_EXTRA[lang] ?? STAFF_EXTRA.fr;
+const p = () => STAFF_PL67[lang] ?? STAFF_PL67.fr;
 // Follow-ups are a workflow, not a status tab: the queue filters stay case statuses only.
 const FILTERS = [['submitted', 'submitted'], ['booked', 'booked'], ['completed', 'completed']];
 // A blocked or full localStorage must not stop the workspace from loading; display preferences are
@@ -522,6 +524,9 @@ function renderQueue() {
     label.textContent = [
       d().channels[item.channel] ?? item.channel,
       c().list[item.status] ?? item.status,
+      item.reportedIntent
+        ? `${p().overview.patientReason}: ${p().overview.intents?.[item.reportedIntent] ?? item.reportedIntent}`
+        : `${p().overview.patientReason}: ${p().overview.patientReasonUnspecified}`,
       submittedLabel(item.submittedAt ?? item.updatedAt ?? item.createdAt),
     ].filter(Boolean).join(' · ');
     if (item.overdue) {
@@ -997,7 +1002,67 @@ function renderCaseFollowUps() {
   show('case-followups-empty', caseFollowUps.length === 0);
 }
 
+// ---- selected case: responsibility, callback, missing information, next action (step 2) ----
+function renderOverview(payload) {
+  const copy = p().overview;
+  const workflow = payload.workflow;
+  if (!workflow) return;
+  text('overview-title', copy.title);
+  text('overview-no-claim', copy.noClaim);
+  text('next-action-label', copy.nextAction);
+  text('next-action-hint', copy.nextActionHint);
+  text('next-action-save', copy.nextActionSave);
+  const list = byId('overview-list');
+  list.replaceChildren();
+  const add = (label, value) => {
+    const dt = document.createElement('dt');
+    dt.textContent = label;
+    const dd = document.createElement('dd');
+    dd.textContent = value;
+    list.append(dt, dd);
+  };
+  const responsibility = workflow.responsibility?.code;
+  add(copy.patientReason, workflow.reportedIntent
+    ? (copy.intents?.[workflow.reportedIntent] ?? workflow.reportedIntent)
+    : copy.patientReasonUnspecified);
+  add(copy.responsibility, `${copy.ownerPharmacist} — ${copy[`code${responsibility[0].toUpperCase()}${responsibility.slice(1)}`] ?? responsibility}`);
+  const callback = workflow.callback ?? {};
+  const callbackLabels = {
+    needed: copy.callbackNeeded, attempted: copy.callbackAttempted, reached: copy.callbackReached,
+    scheduled: copy.callbackScheduled, 'follow-up-planned': copy.callbackFollowUp,
+    'not-planned': copy.callbackNotPlanned, none: copy.callbackNone,
+  };
+  add(copy.callback, `${callbackLabels[callback.state] ?? callback.state}`
+    + `${callback.attempts ? ` · ${callback.attempts} ${copy.attempts}` : ''}`
+    + `${callback.booking ? ` · ${windowLabel(callback.booking)}` : ''}`);
+  const missing = workflow.missingInformation ?? [];
+  add(copy.missing, missing.length
+    ? missing.map((id) => questionText(id) || id).join(' · ')
+    : copy.missingNone);
+  const input = byId('next-action');
+  input.value = (payload.consultation.clinicalMeta?.nextAction ?? workflow.nextAction ?? '');
+  const locked = !isPharmacist() || ['completed', 'cancelled'].includes(payload.consultation.status);
+  input.disabled = locked;
+  byId('next-action-save').disabled = locked;
+  if (!isPharmacist()) setState('overview-message', copy.role);
+  else if (['completed', 'cancelled'].includes(payload.consultation.status)) setState('overview-message', copy.codeClosed);
+  else setState('overview-message', '');
+}
+
+async function saveNextAction() {
+  if (!current) return;
+  const value = byId('next-action').value.trim();
+  if (!value) return setState('overview-message', p().overview.nextActionRequired, 'error');
+  const result = await api(`/api/staff/consultations/${current.consultation.id}/next-action`, {
+    method: 'POST', body: { nextAction: value },
+  });
+  if (!result.ok) return setState('overview-message', p().overview.role, 'error');
+  setState('overview-message', p().overview.nextActionSaved, 'ok');
+  await refreshCase();
+}
+
 function renderCaseExtras(payload) {
+  renderOverview(payload);
   caseFollowUps = payload.followUps ?? [];
   invitations = payload.invitations ?? [];
   renderCaseFollowUps();
@@ -3937,6 +4002,7 @@ async function boot() {
   byId('assist-save').addEventListener('click', () => { void saveAssist(); });
   byId('assist-submit').addEventListener('click', () => { void submitAssisted(); });
   byId('review-attest').addEventListener('click', () => { void attestReview(); });
+  byId('next-action-save').addEventListener('click', () => { void saveNextAction(); });
   byId('followup-add').addEventListener('click', addFollowUp);
   byId('invitation-create').addEventListener('click', () => { void createInvitation(); });
   byId('invitation-revoke').addEventListener('click', () => { void revokeInvitation(); });
