@@ -33,7 +33,7 @@ jobs:
         run: npm ci
       - name: Install Playwright and Chromium
         run: |
-          npm install --no-save playwright@1.55.0
+          npm install --no-save playwright@1.65.1
           npx playwright install --with-deps chromium
       - name: Static site browser checks
         run: node test/browser-check.mjs
