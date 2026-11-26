@@ -19,7 +19,10 @@ const PRIVATE = { fullName: 'Patient Fictif Suivi', phone: '514 555 0188', prior
 
 function fixture(now = new Date('2030-01-01T12:00:00.000Z')) {
   const store = new ConsultationStore(':memory:');
-  const service = createConsultationService({ store, now: () => now });
+  const service = createConsultationService({
+    store, now: () => now,
+    staffRoleResolver: (user) => (String(user).startsWith('pharm') ? 'pharmacist' : 'technician'),
+  });
   return { store, service };
 }
 
@@ -48,7 +51,7 @@ test('a selected case answers responsibility, callback, missing information and 
   const initial = service.staffCase({ pharmacyId: PHARMACY, consultationId: id });
   assert.equal(initial.ok, true, JSON.stringify(initial));
   assert.equal(initial.workflow.responsibility.code, 'unassigned');
-  assert.equal(initial.workflow.responsibility.owner, 'pharmacist');
+  assert.equal(initial.workflow.responsibility.owner, 'unassigned');
   assert.equal(initial.workflow.callback.state, 'needed');
   assert.equal(initial.workflow.reportedIntent, null);
   assert.ok(Array.isArray(initial.workflow.missingInformation));
@@ -98,4 +101,46 @@ test('the next action is bounded, audited by actor and never overwritten by a te
   }).code, 'role-unverified');
   const after = service.staffCase({ pharmacyId: PHARMACY, consultationId: id }).consultation.clinicalMeta?.nextAction ?? '';
   assert.equal(after, before);
+});
+
+test('owner follows the assigned role, closed cases refuse writes, and the generic route cannot set the next action', () => {
+  const { service } = fixture();
+  const id = submittedCase(service, 'ffffffff-dddd-4eee-8fff-000000000003');
+
+  assert.equal(service.staffAssign({ pharmacyId: PHARMACY, consultationId: id, staffUser: 'tech-fictif' }).ok, true);
+  assert.equal(service.staffCase({ pharmacyId: PHARMACY, consultationId: id }).workflow.responsibility.owner, 'technician');
+
+  const generic = service.staffUpdateClinicalMeta({
+    pharmacyId: PHARMACY, consultationId: id, clinicalMeta: { nextAction: 'Écriture générique fictive', meds: 'Fictif' },
+  });
+  assert.equal(generic.ok, true, JSON.stringify(generic));
+  assert.equal(service.staffCase({ pharmacyId: PHARMACY, consultationId: id }).consultation.clinicalMeta.nextAction ?? '', '');
+
+  assert.equal(service.staffComplete({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm-fictif', note: 'Note fictive de fermeture.',
+  }).ok, true);
+  const closed = service.staffSetNextAction({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm-fictif', role: 'pharmacist', nextAction: 'Étape fictive.',
+  });
+  assert.equal(closed.code, 'not-submittable');
+  assert.equal(service.staffCase({ pharmacyId: PHARMACY, consultationId: id }).workflow.responsibility.owner, 'none');
+});
+
+test('a next-action change supersedes the review attestation', () => {
+  const { service } = fixture();
+  const id = submittedCase(service, 'ffffffff-dddd-4eee-8fff-000000000004');
+  const attested = service.staffAttestReview({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm-fictif', role: 'pharmacist',
+  });
+  assert.equal(attested.ok, true, JSON.stringify(attested));
+  const first = attested.review;
+  assert.ok(first);
+  const saved = service.staffSetNextAction({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm-fictif', role: 'pharmacist',
+    nextAction: 'Vérifier la durée réelle.',
+  });
+  assert.equal(saved.ok, true, JSON.stringify(saved));
+  const view = service.staffCase({ pharmacyId: PHARMACY, consultationId: id });
+  assert.equal(view.currentReview, null, 'a changed next action returns the case to not reviewed');
+  assert.ok(view.reviews.some((entry) => entry.id === first.id && entry.supersededAt));
 });

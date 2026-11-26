@@ -524,9 +524,6 @@ function renderQueue() {
     label.textContent = [
       d().channels[item.channel] ?? item.channel,
       c().list[item.status] ?? item.status,
-      item.reportedIntent
-        ? `${p().overview.patientReason}: ${p().overview.intents?.[item.reportedIntent] ?? item.reportedIntent}`
-        : `${p().overview.patientReason}: ${p().overview.patientReasonUnspecified}`,
       submittedLabel(item.submittedAt ?? item.updatedAt ?? item.createdAt),
     ].filter(Boolean).join(' · ');
     if (item.overdue) {
@@ -1022,22 +1019,27 @@ function renderOverview(payload) {
     list.append(dt, dd);
   };
   const responsibility = workflow.responsibility?.code;
+  const owner = workflow.responsibility?.owner ?? 'unknown';
+  const ownerLabels = {
+    pharmacist: copy.ownerPharmacist, technician: copy.ownerTechnician,
+    unassigned: copy.ownerUnassigned, none: copy.ownerNone, unknown: copy.ownerUnknown,
+  };
   add(copy.patientReason, workflow.reportedIntent
     ? (copy.intents?.[workflow.reportedIntent] ?? workflow.reportedIntent)
     : copy.patientReasonUnspecified);
-  add(copy.responsibility, `${copy.ownerPharmacist} — ${copy[`code${responsibility[0].toUpperCase()}${responsibility.slice(1)}`] ?? responsibility}`);
+  add(copy.responsibility, `${ownerLabels[owner] ?? copy.ownerUnknown} — ${copy[`code${responsibility[0].toUpperCase()}${responsibility.slice(1)}`] ?? responsibility}`);
   const callback = workflow.callback ?? {};
   const callbackLabels = {
     needed: copy.callbackNeeded, attempted: copy.callbackAttempted, reached: copy.callbackReached,
-    scheduled: copy.callbackScheduled, 'follow-up-planned': copy.callbackFollowUp,
+    'follow-up-planned': copy.callbackFollowUp,
     'not-planned': copy.callbackNotPlanned, none: copy.callbackNone,
   };
   add(copy.callback, `${callbackLabels[callback.state] ?? callback.state}`
-    + `${callback.attempts ? ` · ${callback.attempts} ${copy.attempts}` : ''}`
-    + `${callback.booking ? ` · ${windowLabel(callback.booking)}` : ''}`);
+    + `${callback.attempts ? ` · ${callback.attempts} ${copy.attempts}` : ''}`);
+  if (workflow.booking) add(copy.consultationScheduled, windowLabel(workflow.booking));
   const missing = workflow.missingInformation ?? [];
   add(copy.missing, missing.length
-    ? missing.map((id) => questionText(id) || id).join(' · ')
+    ? missing.map((id) => questionText(id) || copy.missingUnknown).join(' · ')
     : copy.missingNone);
   const input = byId('next-action');
   input.value = (payload.consultation.clinicalMeta?.nextAction ?? workflow.nextAction ?? '');
@@ -1056,7 +1058,10 @@ async function saveNextAction() {
   const result = await api(`/api/staff/consultations/${current.consultation.id}/next-action`, {
     method: 'POST', body: { nextAction: value },
   });
-  if (!result.ok) return setState('overview-message', p().overview.role, 'error');
+  if (!result.ok) {
+    const message = result.code === 'role-unverified' ? p().overview.role : p().overview.nextActionFailed;
+    return setState('overview-message', message, 'error');
+  }
   setState('overview-message', p().overview.nextActionSaved, 'ok');
   await refreshCase();
 }

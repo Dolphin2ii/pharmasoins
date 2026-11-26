@@ -1010,7 +1010,6 @@ export function createConsultationService({
       patientName: listText(consultation.privateAnswers?.fullName, 80),
       patientDescription: listText(consultation.publicAnswers?.reason, 120)
         ?? listText(consultation.publicAnswers?.medication, 120),
-      reportedIntent: consultation.clinicalMeta?.pl67?.reportedIntent ?? null,
     };
   }
 
@@ -2071,7 +2070,7 @@ export function createConsultationService({
     // them; clearing a field is explicit (empty string or empty array). The patient's reported reason
     // category is server-owned and a staff payload can never replace it.
     const patch = clinicalMeta === undefined ? undefined : { ...clinicalMeta };
-    if (patch) delete patch.pl67;
+    if (patch) { delete patch.pl67; delete patch.nextAction; }
     const merged = patch === undefined
       ? undefined : { ...(consultation.clinicalMeta ?? {}), ...patch };
     const metaLayer = normalizeClinicalMetaInput(merged);
@@ -2115,22 +2114,27 @@ export function createConsultationService({
     const last = attempts.length ? attempts[attempts.length - 1] : null;
     const booking = store.bookedBlockForConsultation(consultation.id);
     const pending = followUps.filter((item) => item.status === 'pending');
+    const assignedRole = consultation.assignedTo && typeof staffRoleResolver === 'function'
+      ? staffRoleResolver(consultation.assignedTo) : null;
     let owner = 'pharmacist';
     let code = 'review';
     if (['completed', 'cancelled'].includes(consultation.status)) {
       owner = 'none'; code = 'closed';
     } else if (!consultation.assignedTo) {
-      code = 'unassigned';
-    } else if (!store.currentReview(consultation.id)) {
-      code = 'review';
-    } else if (pending.length) {
-      code = 'follow-up';
-    } else {
-      code = 'monitor';
+      owner = 'unassigned'; code = 'unassigned';
+    } else if (assignedRole === 'technician') {
+      owner = 'technician';
+    } else if (assignedRole !== 'pharmacist') {
+      owner = 'unknown';
+    }
+    if (consultation.status === 'submitted' || consultation.status === 'booked') {
+      if (!consultation.assignedTo) code = 'unassigned';
+      else if (!store.currentReview(consultation.id)) code = 'review';
+      else if (pending.length) code = 'follow-up';
+      else code = 'monitor';
     }
     let callback = 'none';
-    if (booking) callback = 'scheduled';
-    else if (last?.outcome === 'reached') callback = 'reached';
+    if (last?.outcome === 'reached') callback = 'reached';
     else if (attempts.length) callback = 'attempted';
     else if (pending.length) callback = 'follow-up-planned';
     else if (consultation.status === 'submitted') callback = 'needed';
@@ -2142,8 +2146,8 @@ export function createConsultationService({
         state: callback, attempts: attempts.length,
         lastOutcome: last?.outcome ?? null, lastAt: last?.at ?? null,
         dueOn: pending[0]?.dueOn ?? null, priority: pending[0]?.priority ?? null,
-        booking: blockView(booking),
       },
+      booking: blockView(booking),
       missingInformation: missing,
       reportedIntent: consultation.clinicalMeta?.pl67?.reportedIntent ?? null,
       nextAction: consultation.clinicalMeta?.nextAction ?? '',
@@ -2156,6 +2160,7 @@ export function createConsultationService({
     if (!pharmacy) return fail('pharmacy-unavailable');
     const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
     if (!consultation) return fail('consultation-not-found');
+    if (!['submitted', 'booked'].includes(consultation.status)) return fail('not-submittable');
     const text = cleanText(nextAction, 200);
     if (!text && String(nextAction ?? '').trim() !== '') return fail('invalid-next-action');
     const merged = { ...(consultation.clinicalMeta ?? {}), nextAction: text ?? '' };

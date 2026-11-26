@@ -32,7 +32,7 @@ jobs:
         run: npm ci
       - name: Install Playwright and Chromium
         run: |
-          npm install --no-save playwright@1.65.1
+          npm install --no-save playwright@1.65.1 jsqr pngjs
           npx playwright install --with-deps chromium
       - name: Static site browser checks
         run: node test/browser-check.mjs
@@ -40,6 +40,15 @@ jobs:
         run: node test/relay-intake-browser.mjs
         env:
           SHOT_DIR: ${{ runner.temp }}/shots
+      - name: Consultation and staff browser checks
+        run: |
+          node test/consultation-browser.mjs
+          node test/staff-rights-browser.mjs
+        env:
+          SHOT_DIR: ${{ runner.temp }}/shots
+          PLAYWRIGHT_CORE: ${{ github.workspace }}/node_modules/playwright-core/index.mjs
+          JSQR_MODULE: ${{ github.workspace }}/node_modules/jsqr
+          PNGJS_MODULE: ${{ github.workspace }}/node_modules/pngjs
 
   test:
     runs-on: ubuntu-latest
