@@ -1328,11 +1328,15 @@ try {
     check('the system theme follows a dark OS preference',
       systemDark.theme === 'system' && !/255, 255, 255/.test(systemDark.background), JSON.stringify(systemDark));
     await audit('staff sign-in system dark');
+    const ringSystemDark = await focusRingContrast(page, '#username');
+    check('the sign-in field focus ring meets 3:1 in system dark', ringSystemDark.ok, JSON.stringify(ringSystemDark));
     await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
     await page.waitForTimeout(100);
     const systemLight = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     check('the system theme follows a light OS preference', systemLight === 'rgb(243, 246, 248)', systemLight);
     await audit('staff sign-in system light');
+    const ringSystemLight = await focusRingContrast(page, '#username');
+    check('the sign-in field focus ring meets 3:1 in system light', ringSystemLight.ok, JSON.stringify(ringSystemLight));
 
     // The stored preference is the only input: no server write, no cookie.
     await page.evaluate(() => localStorage.setItem('consultation:staff-theme', 'dark'));
@@ -1344,6 +1348,8 @@ try {
     check('the dark theme is applied at DOMContentLoaded after reload',
       darkAtLoad.theme === 'dark' && !/255, 255, 255/.test(darkAtLoad.background), JSON.stringify(darkAtLoad));
     await audit('staff sign-in dark');
+    const ringSignInDark = await focusRingContrast(page, '#username');
+    check('the sign-in field focus ring meets 3:1 in dark', ringSignInDark.ok, JSON.stringify(ringSignInDark));
 
     await page.fill('#username', 'owner');
     await page.fill('#password', STAFF_PASSWORD);
@@ -1355,6 +1361,16 @@ try {
     const disabledWorkspace = await auditDisabledStates(page);
     check('workspace disabled controls keep a non-colour cue',
       disabledWorkspace.failures.length === 0, JSON.stringify(disabledWorkspace.failures.slice(0, 3)));
+    const workspaceSampled = await page.evaluate(() => ({
+      search: Boolean(document.querySelector('#queue-search')),
+      primary: Array.from(document.querySelectorAll('button:not(:disabled)'))
+        .some((node) => getComputedStyle(node).backgroundColor !== 'rgba(0, 0, 0, 0)'),
+      calendarCells: document.querySelectorAll('.month-day').length,
+      checkboxes: document.querySelectorAll('input[type="checkbox"]').length,
+    }));
+    check('the workspace audit sampled search, primary, calendar and choice controls',
+      workspaceSampled.search && workspaceSampled.primary && workspaceSampled.calendarCells > 0
+        && workspaceSampled.checkboxes > 0, JSON.stringify(workspaceSampled));
     await page.screenshot({ path: path.join(SHOT_DIR, 'theme-dark-workspace.png') });
     await page.click('#settings-open');
     await page.waitForSelector('#settings-dialog[open]');
@@ -1380,11 +1396,46 @@ try {
     check('the focus ring meets 3:1 in light', ringLight.ok, JSON.stringify(ringLight));
     await page.click('#settings-close');
     await audit('staff workspace light');
+    const ringWorkspaceLight = await focusRingContrast(page, '#queue-search');
+    check('the workspace search focus ring meets 3:1 in light', ringWorkspaceLight.ok, JSON.stringify(ringWorkspaceLight));
+
+    // Authenticated views under the system preference: dark then light, without a reload.
+    await page.click('#settings-open');
+    await page.waitForSelector('#settings-dialog[open]');
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    await page.selectOption('#theme-select', 'system');
+    await page.click('#settings-close');
+    await audit('staff workspace system dark');
+    const ringSystemWorkspaceDark = await focusRingContrast(page, '#queue-search');
+    check('the workspace focus ring meets 3:1 in system dark', ringSystemWorkspaceDark.ok, JSON.stringify(ringSystemWorkspaceDark));
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    await page.waitForTimeout(100);
+    await audit('staff workspace system light');
+    const ringSystemWorkspaceLight = await focusRingContrast(page, '#queue-search');
+    check('the workspace focus ring meets 3:1 in system light', ringSystemWorkspaceLight.ok, JSON.stringify(ringSystemWorkspaceLight));
+    await page.click('#settings-open');
+    await page.waitForSelector('#settings-dialog[open]');
+    await page.selectOption('#theme-select', 'light');
+    await page.click('#settings-close');
 
     await page.click('#waiting-open');
     await page.waitForSelector('#queue-list li button', { timeout: 20000 });
     await page.locator('#queue-list li').first().locator('button').last().click();
     await page.waitForSelector('#dossier-view:not(.hidden)', { timeout: 20000 });
+    const nativeChoices = await page.evaluate(() => {
+      const checked = document.getElementById('consent-ai');
+      const unchecked = document.getElementById('consent-collection');
+      if (checked) checked.checked = true;
+      if (unchecked) unchecked.checked = false;
+      return ['consent-ai', 'consent-collection'].map((id) => {
+        const node = document.getElementById(id);
+        return node ? { id, checked: node.checked, visible: node.getBoundingClientRect().width > 0 } : { id, missing: true };
+      });
+    });
+    check('the dossier exercises a visible checked and unchecked choice',
+      nativeChoices.every((entry) => entry.visible)
+        && nativeChoices.some((entry) => entry.checked === true)
+        && nativeChoices.some((entry) => entry.checked === false), JSON.stringify(nativeChoices));
     await audit('staff dossier light');
     const ringDossier = await focusRingContrast(page, '#ws-rationale');
     check('the dossier rationale focus ring meets 3:1 in light', ringDossier.ok, JSON.stringify(ringDossier));
@@ -1398,28 +1449,40 @@ try {
     const ringDossierDark = await focusRingContrast(page, '#ws-rationale');
     check('the dossier rationale focus ring meets 3:1 in dark', ringDossierDark.ok, JSON.stringify(ringDossierDark));
 
-    // Print/PDF in a dark session must resolve the complete light palette, including notices.
-    await page.emulateMedia({ media: 'print', colorScheme: 'light', reducedMotion: 'reduce' });
+    // Print/PDF in a system-dark session must resolve the complete light palette, including notices.
+    await page.evaluate(() => {
+      localStorage.setItem('consultation:staff-theme', 'system');
+      document.documentElement.dataset.theme = 'system';
+    });
+    await page.emulateMedia({ media: 'print', colorScheme: 'dark', reducedMotion: 'reduce' });
     const printPalette = await page.evaluate(() => {
       const root = getComputedStyle(document.documentElement);
-      const token = (name) => root.getPropertyValue(name).trim();
+      const staff = getComputedStyle(document.body);
+      const token = (style, name) => style.getPropertyValue(name).trim();
       return {
-        text: token('--text'), muted: token('--text-muted'), surface: token('--surface'),
-        raised: token('--surface-raised'), sunken: token('--surface-sunken'),
-        border: token('--border'), accentSoft: token('--accent-soft'), warning: token('--warning'),
-        warningSoft: token('--warning-soft'), pendingSoft: token('--pending-soft'),
-        onDanger: token('--on-danger'), onWarning: token('--on-warning'),
-        danger: token('--danger'), success: token('--success'),
+        text: token(root, '--text'), muted: token(root, '--text-muted'), surface: token(root, '--surface'),
+        raised: token(root, '--surface-raised'), sunken: token(root, '--surface-sunken'),
+        border: token(root, '--border'), accentSoft: token(root, '--accent-soft'), warning: token(root, '--warning'),
+        warningSoft: token(root, '--warning-soft'), pendingSoft: token(root, '--pending-soft'),
+        onDanger: token(root, '--on-danger'), onWarning: token(root, '--on-warning'),
+        danger: token(root, '--danger'), success: token(root, '--success'),
+        staffBorder: token(staff, '--border'), staffMuted: token(staff, '--text-muted'),
+        staffWarning: token(staff, '--warning'), staffAccentSoft: token(staff, '--accent-soft'),
+        staffOnDanger: token(staff, '--on-danger'), staffOnWarning: token(staff, '--on-warning'),
         background: getComputedStyle(document.body).backgroundColor,
       };
     });
-    check('print resolves the complete light palette in a dark session',
+    check('print resolves the complete light palette in a system-dark session',
       printPalette.text === '#182c46' && printPalette.surface === '#ffffff'
         && printPalette.raised === '#ffffff' && printPalette.sunken === '#f3f6f8'
         && printPalette.border === '#6f7f95' && printPalette.accentSoft === '#eaf1fa'
         && printPalette.warning === '#735517' && printPalette.warningSoft === '#f8f2e5'
         && printPalette.pendingSoft === '#f8f2e5' && printPalette.onDanger === '#ffffff'
-        && printPalette.onWarning === '#ffffff' && /255, 255, 255/.test(printPalette.background),
+        && printPalette.onWarning === '#ffffff'
+        && printPalette.staffBorder === '#6f7f95' && printPalette.staffMuted === '#526176'
+        && printPalette.staffWarning === '#735517' && printPalette.staffAccentSoft === '#eaf1fa'
+        && printPalette.staffOnDanger === '#ffffff' && printPalette.staffOnWarning === '#ffffff'
+        && /255, 255, 255/.test(printPalette.background),
       JSON.stringify(printPalette));
     const printAudit = await auditRenderedContrast(page);
     check('print text keeps 4.5:1 on the light palette', printAudit.failures.length === 0,
@@ -1466,6 +1529,24 @@ try {
         && (!patientPalette.fieldBorder || patientPalette.fieldBorder === 'rgb(220, 227, 236)')
         && !patientPalette.boot,
       JSON.stringify(patientPalette));
+    const patientDisabled = await pub.page.evaluate(() => {
+      const buttons = Array.from(document.querySelectorAll('button')).filter((node) => !node.disabled);
+      buttons.slice(0, 2).forEach((node) => { node.disabled = true; });
+      return Array.from(document.querySelectorAll('button:disabled'))
+        .map((node) => ({ id: node.id, border: getComputedStyle(node).borderTopStyle }));
+    });
+    check('patient disabled controls keep their previous border',
+      patientDisabled.length >= 1 && patientDisabled.every((entry) => entry.border !== 'dashed'),
+      JSON.stringify(patientDisabled));
+    await pub.page.goto(`${local}/invite`, { waitUntil: 'domcontentloaded' });
+    const inviteDisabled = await pub.page.evaluate(() => {
+      const buttons = Array.from(document.querySelectorAll('button')).filter((node) => !node.disabled);
+      buttons.slice(0, 1).forEach((node) => { node.disabled = true; });
+      return Array.from(document.querySelectorAll('button:disabled'))
+        .map((node) => ({ id: node.id, border: getComputedStyle(node).borderTopStyle }));
+    });
+    check('invitation disabled controls keep their previous border',
+      inviteDisabled.every((entry) => entry.border !== 'dashed'), JSON.stringify(inviteDisabled));
     await pub.context.close();
   }
 

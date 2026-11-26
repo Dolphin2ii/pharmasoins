@@ -219,7 +219,8 @@ button, .button {
 button:hover:not(:disabled), .button:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
 button.secondary { background: var(--surface); color: var(--accent); border-color: var(--border); }
 button.secondary:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); }
-button:disabled { opacity: 0.55; cursor: not-allowed; border-style: dashed; }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+body.staff button:disabled { border-style: dashed; }
 body.staff input:disabled, body.staff select:disabled, body.staff textarea:disabled {
   opacity: 0.55; cursor: not-allowed; border-style: dashed;
 }

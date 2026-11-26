@@ -95,8 +95,12 @@ const IN_PAGE = ({ textMin, uiMin, uiSelectors }) => {
       // A badge is text on a tinted surface: its own label carries the contrast, not a boundary.
       const badgeLike = element.matches('.sync-status, .slot-state, .channel-badge, .state-badge, .tag');
       if (badgeLike && controlColor) componentContrast = Math.max(componentContrast, ratio(controlColor, elementBackground));
-      // Native checkbox/radio: the checked fill is the accent colour.
-      if (nativeChoice && accent) componentContrast = Math.max(componentContrast, ratio(accent, parentBackground));
+      // Native checkbox/radio: a checked control is identified by its accent fill; an unchecked one
+      // by its own border.
+      if (nativeChoice) {
+        if (element.checked && accent) componentContrast = Math.max(componentContrast, ratio(accent, parentBackground));
+        else if (border && border.a > 0) componentContrast = Math.max(componentContrast, ratio(border, parentBackground));
+      }
       uiChecks += 1;
       if (componentContrast < uiMin) {
         failures.push({
