@@ -1,4 +1,4 @@
-// Browser check for the C3/C4 staff surfaces: settings sections, MFA enrollment and the dedicated
+﻿// Browser check for the C3/C4 staff surfaces: settings sections, MFA enrollment and the dedicated
 // disable form, the dossier rights rail, and horizontal overflow at desktop and phone widths.
 import express from 'express';
 import fs from 'node:fs';
@@ -7,12 +7,12 @@ import path from 'node:path';
 import net from 'node:net';
 import { once } from 'node:events';
 import { randomBytes } from 'node:crypto';
-import { ConsultationStore } from '/root/aipharmagent-cg/clinical/consultation/store.mjs';
-import { createConsultationService, hashPassword } from '/root/aipharmagent-cg/clinical/consultation/service.mjs';
-import { createConsultationApp } from '/root/aipharmagent-cg/clinical/consultation/http.mjs';
-import { createStaffAuth, totpCode } from '/root/aipharmagent-cg/clinical/consultation/staff-auth.mjs';
+import { ConsultationStore } from '../clinical/consultation/store.mjs';
+import { createConsultationService, hashPassword } from '../clinical/consultation/service.mjs';
+import { createConsultationApp } from '../clinical/consultation/http.mjs';
+import { createStaffAuth, totpCode } from '../clinical/consultation/staff-auth.mjs';
 
-const { chromium } = await import(process.env.PLAYWRIGHT_CORE);
+const { chromium } = await import(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-review-'));
 const store = new ConsultationStore(path.join(dir, 'db.sqlite'));
 store.ensurePharmacy('pharmacie-ui', 'Pharmacie UI');
@@ -39,7 +39,7 @@ app.use('/consultation', createConsultationApp({
 const server = app.listen(freePort, '127.0.0.1');
 await once(server, 'listening');
 const base = origin;
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || chromium.executablePath() });
 let checks = 0;
 let failed = 0;
 const ok = (condition, label) => { checks += 1; if (!condition) { failed += 1; console.log(`FAIL ${label}`); } };

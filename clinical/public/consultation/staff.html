@@ -599,6 +599,19 @@
               </form>
             </section>
 
+            <section class="panel" id="overview-panel" aria-labelledby="overview-title">
+              <h3 id="overview-title"></h3>
+              <dl class="review" id="overview-list"></dl>
+              <p class="note small" id="overview-no-claim"></p>
+              <form id="next-action-form" novalidate>
+                <label for="next-action" id="next-action-label"></label>
+                <p class="note small" id="next-action-hint"></p>
+                <textarea id="next-action" maxlength="200" rows="2"></textarea>
+                <div class="row"><button type="button" id="next-action-save"></button></div>
+                <p class="status" id="overview-message" role="status" aria-live="polite"></p>
+              </form>
+            </section>
+
             <section class="panel hidden" id="booking-panel" aria-labelledby="booking-title">
               <h3 id="booking-title">Planifier</h3>
               <p class="muted small" id="booking-note"></p>
