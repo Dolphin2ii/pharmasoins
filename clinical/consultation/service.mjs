@@ -142,6 +142,9 @@ const CLINICAL_META_DEFAULT = Object.freeze({
   frsModelAcknowledged: false,
 });
 const CONSENT_KEYS = ['collection', 'recordRetention', 'deidentifiedAiHelp'];
+// Optional patient reason categories stored on the local case. Server-owned: staff may read but never
+// rewrite this code, and the clinical-meta save path strips any client-supplied value.
+const PL67_INTENT_CODES = ['symptoms', 'prevention', 'chronic-followup', 'renewal', 'adverse-effect', 'administration', 'other', 'unknown'];
 // Recorded contact outcomes. A patient-safe projection exposes only the count and the last outcome.
 const CONTACT_OUTCOMES = Object.freeze(['reached', 'no-answer', 'voicemail', 'wrong-number']);
 const BOOKING_ID = /^[A-Za-z0-9-]{6,64}$/;
@@ -208,7 +211,7 @@ function normalizeClinicalMetaInput(value) {
   if (typeof value !== 'object' || Array.isArray(value)) return { ok: false, code: 'invalid-clinical-meta' };
   // `bpTreatmentStatus` is optional (unanswered is not "untreated"), so it is no longer part of the
   // stored default but stays an accepted key.
-  const known = new Set([...Object.keys(CLINICAL_META_DEFAULT), 'smoker', 'bpTreatmentStatus']);
+  const known = new Set([...Object.keys(CLINICAL_META_DEFAULT), 'smoker', 'bpTreatmentStatus', 'pl67']);
   for (const key of Object.keys(value)) if (!known.has(key)) return { ok: false, code: 'invalid-clinical-meta' };
   const meta = { ...CLINICAL_META_DEFAULT, conditions: [] };
   if (value.conditions !== undefined) {
@@ -246,6 +249,21 @@ function normalizeClinicalMetaInput(value) {
   if (value.smoker !== undefined && value.smoker !== null) {
     if (typeof value.smoker !== 'boolean') return { ok: false, code: 'invalid-clinical-meta' };
     meta.smoker = value.smoker;
+  }
+  // The patient's optional reason category is server-owned evidence. Only the one code is accepted
+  // here, and the caller strips any staff-supplied replacement before normalization.
+  if (value.pl67 !== undefined) {
+    if (value.pl67 === null) {
+      meta.pl67 = null;
+    } else if (typeof value.pl67 !== 'object' || Array.isArray(value.pl67)) {
+      return { ok: false, code: 'invalid-clinical-meta' };
+    } else {
+      const reported = value.pl67.reportedIntent;
+      if (reported !== null && reported !== undefined && !PL67_INTENT_CODES.includes(reported)) {
+        return { ok: false, code: 'invalid-clinical-meta' };
+      }
+      meta.pl67 = reported ? { reportedIntent: reported } : {};
+    }
   }
   return { ok: true, value: meta };
 }
@@ -2040,9 +2058,12 @@ export function createConsultationService({
     if (!consultation) return fail('consultation-not-found');
     if (clinicalMeta === undefined && consent === undefined && channel === undefined) return fail('invalid-input');
     // A partial payload is merged over the stored assessment, so omitting `conditions` never erases
-    // them; clearing a field is explicit (empty string or empty array).
-    const merged = clinicalMeta === undefined
-      ? undefined : { ...(consultation.clinicalMeta ?? {}), ...clinicalMeta };
+    // them; clearing a field is explicit (empty string or empty array). The patient's reported reason
+    // category is server-owned and a staff payload can never replace it.
+    const patch = clinicalMeta === undefined ? undefined : { ...clinicalMeta };
+    if (patch) delete patch.pl67;
+    const merged = patch === undefined
+      ? undefined : { ...(consultation.clinicalMeta ?? {}), ...patch };
     const metaLayer = normalizeClinicalMetaInput(merged);
     if (!metaLayer.ok) return fail(metaLayer.code);
     const consentLayer = normalizeConsent(consent, { at: stamp(), channel: consultation.channel });

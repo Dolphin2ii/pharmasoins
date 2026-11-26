@@ -1508,3 +1508,33 @@ test('the optional reason category is localized, persisted, carried and never re
   assert.equal(olderSaved.reportedIntent, null);
   assert.equal(submit(fixture, older.capability, olderSaved.revision).ok, true);
 });
+
+test('clearing the reason is persisted as null and staff cannot replace it', () => {
+  const fixture = makeFixture();
+  const result = created(fixture);
+  const saved = save(fixture, result.capability, 0, { intent: 'renewal' });
+  assert.equal(saved.reportedIntent, 'renewal');
+  const cleared = save(fixture, result.capability, saved.revision, { intent: null });
+  assert.equal(cleared.ok, true, JSON.stringify(cleared));
+  assert.equal(cleared.reportedIntent, null);
+  assert.equal(fixture.service.load({ capability: result.capability }).reportedIntent, null);
+
+  const kept = save(fixture, result.capability, cleared.revision, { intent: 'renewal' });
+  assert.equal(kept.reportedIntent, 'renewal');
+  const submitted = submit(fixture, result.capability, kept.revision, { intent: 'renewal' });
+  assert.equal(submitted.ok, true, JSON.stringify(submitted));
+  const id = fixture.store.db.prepare('SELECT id FROM consultations').get().id;
+  const clinical = createConsultationService({ store: fixture.store });
+  const metaSave = clinical.staffUpdateClinicalMeta({
+    pharmacyId: PHARMACY.id, consultationId: id, clinicalMeta: { meds: 'Médicament fictif' },
+  });
+  assert.equal(metaSave.ok, true, JSON.stringify(metaSave));
+  assert.equal(metaSave.consultation.clinicalMeta.pl67.reportedIntent, 'renewal');
+  const attempted = clinical.staffUpdateClinicalMeta({
+    pharmacyId: PHARMACY.id, consultationId: id,
+    clinicalMeta: { pl67: { reportedIntent: 'prevention' } },
+  });
+  assert.equal(attempted.ok, true, JSON.stringify(attempted));
+  const view = clinical.staffCase({ pharmacyId: PHARMACY.id, consultationId: id });
+  assert.equal(view.consultation.clinicalMeta.pl67.reportedIntent, 'renewal');
+});

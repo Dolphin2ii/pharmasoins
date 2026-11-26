@@ -287,6 +287,7 @@ export function createIntakeService({
   function save({ capability, revision, publicAnswers, privateAnswers, operationId, intent } = {}) {
     if (!Number.isInteger(revision) || revision < 0) return fail('invalid-revision');
     if (typeof operationId !== 'string' || !OPERATION.test(operationId)) return fail('invalid-operation');
+    const intentProvided = intent !== undefined;
     const reportedIntent = intent === undefined || intent === null || intent === '' ? null : intent;
     if (reportedIntent !== null && !PL67_INTENTS.includes(reportedIntent)) return fail('invalid-intent');
     const resolved = resolveCapability(capability);
@@ -298,7 +299,7 @@ export function createIntakeService({
     const binding = sha256(canonicalJson({
       caseId: resolved.row.id, pharmacyId: pharmacy.id, revision,
       public: layers.public, private: layers.private,
-      ...(reportedIntent ? { intent: reportedIntent } : {}),
+      ...(intentProvided ? { intent: reportedIntent } : {}),
     }));
     return intakeStore.tx(() => {
       const current = intakeStore.getCase(resolved.row.id);
@@ -313,7 +314,8 @@ export function createIntakeService({
       const at = stamp();
       if (!intakeStore.updateCaseAnswers({
         caseId: current.id, baseRevision: revision,
-        publicAnswers: layers.public, privateAnswers: layers.private, reportedIntent, at,
+        publicAnswers: layers.public, privateAnswers: layers.private,
+        reportedIntent, intentProvided, at,
       })) return fail('revision-conflict');
       intakeStore.insertOperation({
         caseId: current.id, operationId, bindingHash: binding,
@@ -321,7 +323,7 @@ export function createIntakeService({
       });
       return {
         ok: true, revision: revision + 1, expiresAt: current.expires_at, serverTime: at,
-        reportedIntent: reportedIntent ?? current.reported_intent ?? null,
+        reportedIntent: intentProvided ? reportedIntent : (current.reported_intent ?? null),
       };
     });
   }
@@ -574,6 +576,7 @@ export function createIntakeService({
     if (consent !== true) return fail('consent-required');
     if (!isSubmissionId(submissionId)) return fail('invalid-submission');
     if (!Number.isInteger(revision) || revision < 0) return fail('invalid-revision');
+    const intentProvided = intent !== undefined;
     const reportedIntent = intent === undefined || intent === null || intent === '' ? null : intent;
     if (reportedIntent !== null && !PL67_INTENTS.includes(reportedIntent)) return fail('invalid-intent');
     const preferred = preferredBlockId === undefined || preferredBlockId === null || preferredBlockId === ''
@@ -617,7 +620,7 @@ export function createIntakeService({
     const submissionHash = sha256(canonicalJson({
       public: publicLayer.answers, private: privateLayer.answers, comment: comment ?? undefined,
       ...(preferred ? { preferredBlockId: preferred } : {}),
-      ...(reportedIntent ? { reportedIntent } : {}),
+      ...(intentProvided ? { reportedIntent } : {}),
     }));
 
     // The originating case this request can prove: a live or expired capability resolves, and a revoked
@@ -722,6 +725,7 @@ export function createIntakeService({
       }
       if (current.revision !== revision) return { code: 'revision-conflict' };
       if (reportedIntent !== null) intakeStore.setCaseIntent({ caseId: current.id, reportedIntent, at: stamp() });
+      else if (intentProvided) intakeStore.setCaseIntent({ caseId: current.id, reportedIntent: null, at: stamp() });
       try {
         intakeStore.insertSubmission({
           caseId: current.id, pharmacyId: pharmacy.id, submissionId,

@@ -1316,12 +1316,14 @@ function renderIntent() {
   label.textContent = intent.label;
   const hint = document.createElement('p');
   hint.className = 'hint';
+  hint.id = 'public-intent-hint';
   hint.textContent = intent.hint;
   const select = document.createElement('select');
   select.id = 'public-intent';
+  select.setAttribute('aria-describedby', hint.id);
   const none = document.createElement('option');
   none.value = '';
-  none.textContent = '—';
+  none.textContent = intent.blank ?? '—';
   select.append(none);
   for (const option of intent.values ?? []) {
     const node = document.createElement('option');
@@ -1569,6 +1571,7 @@ function goStage(delta) {
   const next = state.stage + delta;
   if (next < 0) return;
   if (next >= ALL_STAGES) return;
+  if (delta < 0) state.lastEdited = null;
   state.stage = next;
   renderStage();
 }
@@ -1662,7 +1665,7 @@ async function save({ silent = false } = {}) {
     revision: state.revision,
     publicAnswers: state.answers,
     privateAnswers: state.privateAnswers,
-    ...(state.intent ? { intent: state.intent } : {}),
+    intent: state.intent,
     operationId: randomId('op_'),
   };
   state.savingPromise = (async () => {
@@ -1792,7 +1795,7 @@ async function reconcilePending() {
       revision: pending.revision,
       publicAnswers: pending.publicAnswers,
       privateAnswers: pending.privateAnswers,
-      ...(pending.intent ? { intent: pending.intent } : {}),
+      intent: pending.intent,
       submissionId: pending.submissionId,
       consent: true,
       ...(pending.locale ? { locale: pending.locale } : {}),
@@ -2017,7 +2020,7 @@ async function submit() {
     locale: state.locale,
     publicAnswers: { ...state.answers },
     privateAnswers: { ...state.privateAnswers },
-    ...(state.intent ? { intent: state.intent } : {}),
+    intent: state.intent,
     preferredBlockId: state.preferredBlockId || null,
     consentDetails: {
       collection: true,
@@ -2055,7 +2058,7 @@ async function submit() {
       revision: snapshot.revision,
       publicAnswers: snapshot.publicAnswers,
       privateAnswers: snapshot.privateAnswers,
-      ...(snapshot.intent ? { intent: snapshot.intent } : {}),
+      intent: snapshot.intent,
       submissionId: snapshot.submissionId,
       consent: true,
       ...(snapshot.locale ? { locale: snapshot.locale } : {}),

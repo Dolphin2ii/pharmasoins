@@ -230,20 +230,20 @@ export class IntakeStore {
     return this.#caseRow(this.db.prepare('SELECT * FROM intake_cases WHERE id = ?').get(String(id)) ?? null);
   }
 
-  updateCaseAnswers({ caseId, baseRevision, publicAnswers, privateAnswers, reportedIntent = null, at }) {
+  updateCaseAnswers({ caseId, baseRevision, publicAnswers, privateAnswers, reportedIntent = null, intentProvided = false, at }) {
     const changed = this.db.prepare(`
       UPDATE intake_cases SET public_answers = ?, private_answers = ?,
-        reported_intent = COALESCE(?, reported_intent), revision = revision + 1,
+        reported_intent = CASE WHEN ? = 1 THEN ? ELSE reported_intent END, revision = revision + 1,
         updated_at = ? WHERE id = ? AND revision = ? AND status = 'active' AND expires_at > ?
     `).run(this.#encode(JSON.stringify(publicAnswers)), this.#encode(JSON.stringify(privateAnswers)),
-      reportedIntent, at,
+      intentProvided ? 1 : 0, reportedIntent, at,
       caseId, baseRevision, at);
     return Number(changed.changes) === 1;
   }
 
   setCaseIntent({ caseId, reportedIntent = null, at }) {
     return Number(this.db.prepare(`
-      UPDATE intake_cases SET reported_intent = COALESCE(?, reported_intent), updated_at = ?
+      UPDATE intake_cases SET reported_intent = ?, updated_at = ?
       WHERE id = ? AND status = 'active'
     `).run(reportedIntent, at, caseId).changes) === 1;
   }
