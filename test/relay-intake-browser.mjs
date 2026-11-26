@@ -731,6 +731,43 @@ try {
     check(ops.length === 0, 'tracking: a legacy link sends no envelope');
     await legacy.close();
   }
+  // W2-01b: the intake surface also carries the public theme choice.
+  for (const width of [1440, 390, 320]) {
+    const context = await browser.newContext({ viewport: { width, height: 900 } });
+    const page = await context.newPage();
+    await page.goto(`${origin}/intake.html`, { waitUntil: 'domcontentloaded' });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.selectOption('#theme-select', 'dark');
+    await page.waitForTimeout(150);
+    const dark = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      stored: localStorage.getItem('pharmasoins:theme'),
+      background: getComputedStyle(document.body).backgroundColor,
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      label: document.querySelector('label.theme-control .visually-hidden')?.textContent?.trim() ?? '',
+    }));
+    check(dark.theme === 'dark' && dark.stored === 'dark', `intake ${width}px dark theme applies ${JSON.stringify(dark)}`);
+    check(dark.overflow <= 1, `intake ${width}px dark no overflow (${dark.overflow})`);
+    check(dark.label === 'Thème', `intake ${width}px theme control named in French`);
+    const banner = await page.evaluate(() => {
+      const node = document.querySelector('.banner, #banner, .notice, .notice-inline');
+      if (!node) return null;
+      const style = getComputedStyle(node);
+      return { background: style.backgroundColor, color: style.color, text: node.textContent.trim().slice(0, 30) };
+    });
+    check(!banner || banner.background !== 'rgb(255, 255, 255)', `intake ${width}px dark notice surface ${JSON.stringify(banner)}`);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    check(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark',
+      `intake ${width}px dark theme survives reload`);
+    await page.emulateMedia({ media: 'print', colorScheme: 'dark', reducedMotion: 'reduce' });
+    const print = await page.evaluate(() => ({
+      ink: getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(),
+      background: getComputedStyle(document.documentElement).backgroundColor,
+    }));
+    check(['#182c46', '#192f40'].includes(print.ink) && /255, 255, 255/.test(print.background),
+      `intake ${width}px print stays light ${JSON.stringify(print)}`);
+    await context.close();
+  }
 } finally {
   await browser.close();
   server.kill('SIGTERM');

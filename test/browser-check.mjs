@@ -1,6 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { auditRenderedContrast, focusRingContrast } from './theme-contrast.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 
 const ROOT = path.resolve(import.meta.dirname, '../site');
@@ -184,6 +185,48 @@ statusMode = 'ok';
   const { context, page } = await pageAt(390, 900, '/documents.html', { javaScriptEnabled: false });
   check('comment page readable without JavaScript', (await page.locator('body').textContent()).includes('Confidentialité et droits'));
   await context.close();
+}
+
+// W2-01b: public theme matrix. The choice is local to the browser, so a reload is the only input.
+for (const width of [1440, 390, 320]) {
+  for (const route of ['/', '/patient.html', '/professionnel.html', '/documents.html', '/register.html']) {
+    const { context, page, errors } = await pageAt(width, 900, route);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.selectOption('#theme-select', 'dark');
+    await page.waitForTimeout(100);
+    const dark = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      stored: localStorage.getItem('pharmasoins:theme'),
+      background: getComputedStyle(document.documentElement).backgroundColor,
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      label: document.querySelector('label.theme-control .visually-hidden')?.textContent?.trim(),
+      options: Array.from(document.querySelectorAll('#theme-select option')).map((option) => option.textContent.trim()),
+    }));
+    check(`${route} ${width}px dark theme applies`, dark.theme === 'dark' && dark.stored === 'dark', JSON.stringify(dark));
+    check(`${route} ${width}px dark has no overflow`, dark.overflow <= 1, String(dark.overflow));
+    check(`${route} ${width}px theme control is named in French`,
+      dark.label === 'Thème' && dark.options.join(',') === 'Système,Clair,Sombre', JSON.stringify(dark));
+    const contrast = await auditRenderedContrast(page);
+    check(`${route} ${width}px dark contrast`, contrast.failures.length === 0, JSON.stringify(contrast.failures.slice(0, 3)));
+    const ring = await focusRingContrast(page, '#theme-select');
+    check(`${route} ${width}px theme focus ring`, ring.ok, JSON.stringify(ring));
+    await page.reload({ waitUntil: 'networkidle' });
+    check(`${route} ${width}px theme survives reload`,
+      await page.evaluate(() => document.documentElement.dataset.theme) === 'dark');
+    await page.emulateMedia({ media: 'print', colorScheme: 'light', reducedMotion: 'reduce' });
+    const print = await page.evaluate(() => ({
+      ink: getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(),
+      paper: getComputedStyle(document.documentElement).getPropertyValue('--paper').trim(),
+      background: getComputedStyle(document.documentElement).backgroundColor,
+    }));
+    check(`${route} ${width}px print stays light`,
+      ['#192f40', '#182c46'].includes(print.ink) && /fff/i.test(print.paper)
+        && /255, 255, 255/.test(print.background), JSON.stringify(print));
+    await page.emulateMedia({ media: 'screen', colorScheme: 'light', reducedMotion: 'reduce' });
+    await page.selectOption('#theme-select', 'system');
+    check(`${route} ${width}px theme control resets`, errors.length === 0, errors.join(' | '));
+    await context.close();
+  }
 }
 
 await browser.close();

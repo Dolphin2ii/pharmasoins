@@ -1,10 +1,18 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-26 (PL 67 steps 1–3 merged; Wave 2 W2-01a staff theme tokens on branch).
+Last updated: 2026-11-26 (W2-01a merged as `2218811`; W2-01b public theme on branch).
+
+## Wave 2 W2-01b — public and patient themes — 2026-11-26
+
+**Status: branch `w2-01b-public-theme` from `2218811`; PR pending Assurance. No deploy.**
+
+- Same system/light/dark choice on index, patient, professionnel, documents, register and intake. `site/theme.js` is an external synchronous head script that applies `pharmasoins:theme` before first paint; no inline script, no network, no dependency. The control is a labelled French select in each header; the choice survives reload.
+- `site/styles.css` and `site/intake.css` gain dark tokens and surface overrides for the existing light-only colours (cards, flow steps, notices, consent rows, timeline, billing band, file picker); print resets to the light palette. Patient practice pages keep the W2-01a palette because they load the clinical stylesheet, not these files.
+- Verification on Windows: `browser-check` **251/251** (131 baseline plus theme checks at 1440/390/320 for six surfaces: dark apply, reload persistence, French label, contrast, focus, print). `relay-intake-browser` theme matrix runs in Ubuntu CI; the Windows run needs the Linux relay helper. `npm run check` exit 0.
 
 ## Wave 2 W2-01a — staff theme tokens — 2026-11-26
 
-**Status: branch `w2-01a-theme-tokens` from `47bdeb5`; PR pending Assurance. No deploy.**
+**Status: merged as `2218811` (2026-11-26); both remotes; Cloudflare Pages success.**
 
 - One semantic token set (`--text`, `--text-muted`, `--surface`, `--surface-raised`, `--surface-sunken`, `--border`, `--border-subtle`, `--accent`, `--focus`, `--danger`, `--success`, `--warning`) with the legacy names aliased. Interactive controls use `--border` (>=3:1); `--border-subtle` stays for decorative separators. The contrast upgrade is scoped to `body.staff`; patient, invite and native-refusal pages keep their previous palette and disabled-button border (Issues #29/#30 fixed).
 - `theme-boot.js` is an external synchronous head script (CSP `script-src 'self'` unchanged) that applies the stored `consultation:staff-theme` before first paint; `staff.js` still owns the settings control. The preference survives reload and logout; it is never sent to the server.
