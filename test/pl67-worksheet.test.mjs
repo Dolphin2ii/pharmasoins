@@ -364,3 +364,93 @@ test('a first substantive save after review supersedes it and confirmation is on
   assert.equal(after.consultation.clinicalMeta.pl67.confirmed, false);
   assert.equal(after.currentReview, null);
 });
+
+test('the first worksheet save after a review supersedes it and confirmation audits its fields', () => {
+  const { service, store } = fixture();
+  const { id } = submittedCase(service, 'ffffffff-dddd-4eee-8fff-000000000010');
+  const attested = service.staffAttestReview({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist',
+  });
+  assert.equal(attested.ok, true);
+  assert.ok(service.staffCase({ pharmacyId: PHARMACY, consultationId: id }).currentReview);
+  const first = service.saveWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist', patch: DRAFT_BASE,
+  });
+  assert.equal(first.ok, true, JSON.stringify(first));
+  assert.equal(service.staffCase({ pharmacyId: PHARMACY, consultationId: id }).currentReview, null);
+
+  const confirmed = service.confirmWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist', patch: {},
+  });
+  assert.equal(confirmed.ok, true, JSON.stringify(confirmed));
+  const actions = store.db.prepare("SELECT action FROM clinical_access_audit WHERE action LIKE 'worksheet-change:%'").all()
+    .map((row) => row.action);
+  assert.ok(actions.includes('worksheet-change:confirmed'));
+  assert.ok(actions.includes('worksheet-change:confirmedBy'));
+});
+
+test('no-op clinical-meta and next-action saves keep a confirmed worksheet', () => {
+  const { service } = fixture();
+  const { id } = submittedCase(service, 'ffffffff-dddd-4eee-8fff-000000000011');
+  assert.equal(service.saveWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist', patch: DRAFT_BASE,
+  }).ok, true);
+  assert.equal(service.confirmWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist', patch: {},
+  }).ok, true);
+  assert.equal(service.staffUpdateClinicalMeta({
+    pharmacyId: PHARMACY, consultationId: id, clinicalMeta: { meds: '' },
+  }).ok, true);
+  assert.equal(service.staffCase({ pharmacyId: PHARMACY, consultationId: id }).consultation.clinicalMeta.pl67.confirmed, true);
+  assert.equal(service.staffSetNextAction({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist', nextAction: '',
+  }).ok, true);
+  assert.equal(service.staffCase({ pharmacyId: PHARMACY, consultationId: id }).consultation.clinicalMeta.pl67.confirmed, true);
+});
+
+test('a reordered unresolved question keeps its original author and time', () => {
+  const { service } = fixture();
+  const { id } = submittedCase(service, 'ffffffff-dddd-4eee-8fff-000000000012');
+  const first = service.saveWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist',
+    patch: { unresolvedQuestions: [{ text: 'Question A' }] },
+  });
+  assert.equal(first.ok, true);
+  const question = service.staffCase({ pharmacyId: PHARMACY, consultationId: id })
+    .consultation.clinicalMeta.pl67.unresolvedQuestions[0];
+  const reordered = service.saveWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'other', role: 'pharmacist',
+    patch: { unresolvedQuestions: [{ id: question.id, text: 'Question A', by: 'forge', at: '1999-01-01T00:00:00.000Z' }] },
+  });
+  assert.equal(reordered.ok, true, JSON.stringify(reordered));
+  const stored = service.staffCase({ pharmacyId: PHARMACY, consultationId: id })
+    .consultation.clinicalMeta.pl67.unresolvedQuestions[0];
+  assert.equal(stored.by, 'pharm');
+  assert.equal(stored.at, question.at);
+});
+
+test('worksheet markers stay out of patient export, preview and AI copy', () => {
+  const { service } = fixture();
+  const { id } = submittedCase(service, 'ffffffff-dddd-4eee-8fff-000000000013');
+  const markers = {
+    ...DRAFT_BASE,
+    activityRationale: 'MARKER-RATIONALE-FICTIF',
+    authorityBasis: 'MARKER-AUTHORITY-FICTIF',
+    coverageBasis: 'MARKER-COVERAGE-FICTIF',
+    unresolvedQuestions: [{ text: 'MARKER-QUESTION-FICTIVE' }],
+  };
+  assert.equal(service.saveWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist', patch: markers,
+  }).ok, true);
+  assert.equal(service.confirmWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist', patch: {},
+  }).ok, true);
+  const preview = service.staffPreview({ pharmacyId: PHARMACY, consultationId: id });
+  const view = service.staffCase({ pharmacyId: PHARMACY, consultationId: id });
+  const exported = service.staffExportPatient({ pharmacyId: PHARMACY, patientId: view.consultation.patientId });
+  for (const marker of ['MARKER-RATIONALE-FICTIF', 'MARKER-AUTHORITY-FICTIF', 'MARKER-COVERAGE-FICTIF', 'MARKER-QUESTION-FICTIVE']) {
+    assert.equal(preview.preview.includes(marker), false, `preview ${marker}`);
+    assert.equal(preview.deidentifiedPreview.includes(marker), false, `AI copy ${marker}`);
+    assert.equal(JSON.stringify(exported).includes(marker), false, `patient export ${marker}`);
+  }
+});

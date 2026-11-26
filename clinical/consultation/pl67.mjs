@@ -169,10 +169,12 @@ export function normalizePl67(input, previous = emptyPl67()) {
       if (!entry || typeof entry !== 'object') return { ok: false, code: 'invalid-worksheet' };
       const body = text(entry.text, 500);
       if (!body) return { ok: false, code: 'invalid-worksheet' };
+      const id = text(entry.id, 64);
+      if (id === null) return { ok: false, code: 'invalid-worksheet' };
       const by = text(entry.by, 60);
       const at = text(entry.at, 40);
       if (by === null || at === null) return { ok: false, code: 'invalid-worksheet' };
-      questions.push({ text: body, by: by ?? '', at: at ?? '' });
+      questions.push({ id: id ?? '', text: body, by: by ?? '', at: at ?? '' });
     }
     value.unresolvedQuestions = questions;
   }

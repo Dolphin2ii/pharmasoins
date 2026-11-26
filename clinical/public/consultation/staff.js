@@ -1155,7 +1155,7 @@ function renderWorksheet(payload) {
   byId('ws-rationale').value = worksheetState.activityRationale ?? '';
   byId('ws-rationale').disabled = !canEdit;
   byId('ws-clarification').value = worksheetState.clarification ?? '';
-  byId('ws-clarification-save').disabled = canEdit;
+  byId('ws-clarification-save').disabled = worksheetState.confirmed === true || isPharmacist();
   byId('ws-save').disabled = !canEdit;
   byId('ws-confirm').disabled = !canEdit;
 
@@ -1427,7 +1427,7 @@ function addUnresolvedQuestion() {
   const body = input.value.trim();
   if (!body) return setState('ws-message', p().worksheet.questionRequired, 'error');
   worksheetState.unresolvedQuestions = [...(worksheetState.unresolvedQuestions ?? []),
-    { text: body, by: session?.username ?? '', at: new Date().toISOString() }];
+    { id: crypto.randomUUID(), text: body, by: session?.username ?? '', at: new Date().toISOString() }];
   input.value = '';
   worksheetDirty = false;
   renderWorksheet(current);
