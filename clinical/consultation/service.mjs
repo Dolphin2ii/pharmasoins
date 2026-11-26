@@ -2070,6 +2070,9 @@ export function createConsultationService({
     if (patch) { delete patch.pl67; delete patch.nextAction; }
     const merged = patch === undefined
       ? undefined : { ...(consultation.clinicalMeta ?? {}), ...patch };
+    if (merged?.pl67?.confirmed === true) {
+      merged.pl67 = { ...merged.pl67, confirmed: false, confirmedBy: null, confirmedAt: null };
+    }
     const metaLayer = normalizeClinicalMetaInput(merged);
     if (!metaLayer.ok) return fail(metaLayer.code);
     const consentLayer = normalizeConsent(consent, { at: stamp(), channel: consultation.channel });
@@ -2161,6 +2164,9 @@ export function createConsultationService({
     const text = cleanText(nextAction, 200);
     if (!text && String(nextAction ?? '').trim() !== '') return fail('invalid-next-action');
     const merged = { ...(consultation.clinicalMeta ?? {}), nextAction: text ?? '' };
+    if (merged.pl67?.confirmed === true) {
+      merged.pl67 = { ...merged.pl67, confirmed: false, confirmedBy: null, confirmedAt: null };
+    }
     const metaLayer = normalizeClinicalMetaInput(merged);
     if (!metaLayer.ok) return fail(metaLayer.code);
     const changed = canonicalJson(metaLayer.value) !== canonicalJson(consultation.clinicalMeta ?? null);
@@ -2212,6 +2218,14 @@ export function createConsultationService({
     if (!layer.ok) return fail(layer.code);
     const issues = pl67Issues(layer.value, { now: now() });
     if (issues.length) return { ok: false, code: issues[0] };
+    const previousQuestions = current.unresolvedQuestions ?? [];
+    const stampActor = String(staffUser ?? '').slice(0, 60);
+    const stampAt = stamp();
+    layer.value.unresolvedQuestions = layer.value.unresolvedQuestions.map((question, index) => (
+      index < previousQuestions.length
+        ? { ...question, by: previousQuestions[index].by, at: previousQuestions[index].at }
+        : { ...question, by: stampActor, at: stampAt }
+    ));
     const onlyClarification = canonicalJson({ ...layer.value, clarification: '' })
       === canonicalJson({ ...current, clarification: '' });
     if (canonicalJson(layer.value) === canonicalJson(current)) {
@@ -2224,7 +2238,7 @@ export function createConsultationService({
         id: consultation.id, pharmacyId: pharmacy.id, at,
         clinicalMetaJson: JSON.stringify(metaWithWorksheet(consultation, layer.value)),
       });
-      if (!onlyClarification && consultation.clinicalMeta?.pl67) {
+      if (!onlyClarification && store.currentReview(consultation.id)) {
         store.supersedeReviews(consultation.id, at, 'worksheet-changed');
       }
       const actor = String(staffUser ?? '').slice(0, 60);
@@ -2248,6 +2262,7 @@ export function createConsultationService({
     if (!pharmacy) return fail('pharmacy-unavailable');
     const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
     if (!consultation) return fail('consultation-not-found');
+    if (consultation.clinicalMeta?.pl67?.confirmed === true) return fail('worksheet-confirmed');
     if (!['submitted', 'booked', 'completed'].includes(consultation.status)) return fail('not-submittable');
     if ((consultation.originalSource ?? null) === null || consultation.submittedPublicAnswers === null) {
       return fail('review-evidence-missing');
@@ -2273,6 +2288,12 @@ export function createConsultationService({
         id: randomUUID(), consultationId: fresh.id, pharmacyId: pharmacy.id,
         reviewer: String(staffUser ?? '').slice(0, 60), role, digest,
         digestVersion: CASE_DIGEST_VERSION, revision: fresh.revision, createdAt: at,
+      });
+      store.insertClinicalAudit({
+        id: randomUUID(), at, pharmacyId: pharmacy.id,
+        actor: String(staffUser ?? '').slice(0, 60), actorRole: role,
+        action: 'worksheet-confirm', objectType: 'consultation', objectId: fresh.id,
+        outcome: 'success',
       });
       return {
         ok: true, pl67: worksheet, currentReview: store.currentReview(fresh.id),

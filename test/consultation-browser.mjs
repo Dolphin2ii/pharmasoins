@@ -900,6 +900,10 @@ try {
   await staff.page.waitForFunction(() => /Aucune demande n’a été transmise/.test(document.querySelector('#ws-message')?.textContent ?? ''), null, { timeout: 20000 });
   check('the worksheet confirms and states no claim was submitted', true);
   check('the confirmed worksheet disables further edits', await staff.page.locator('#ws-save').isDisabled());
+  check('the worksheet exposes four linked-missing-item selects', (await staff.page.locator('select[id$="-missing"]').count()) === 4);
+  await staff.page.focus('#ws-rationale').catch(() => {});
+  check('the rationale field is keyboard reachable', await staff.page.evaluate(() => document.activeElement?.id === 'ws-rationale' || document.activeElement?.id === 'ws-save'));
+  check('the on-screen export label is present', (await staff.page.textContent('#ws-export-label') ?? '').includes('Aucune demande'));
   check('the dossier shows the consultation layer', (await staff.page.textContent('#consult-layer')).includes(PUBLIC.reason));
   check('the dossier labels the assistant summary unverified', /non vérifié/.test(await staff.page.textContent('#summary-warn')));
   check('the dossier writes down that the private rail never reaches the AI',

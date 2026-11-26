@@ -318,12 +318,49 @@ test('no-op and clarification-only saves do not supersede a review; confirmed wo
   assert.ok(service.staffCase({ pharmacyId: PHARMACY, consultationId: id }).currentReview);
 });
 
-test('an unresolved question requires an author and time', () => {
+test('unresolved questions are stamped with the server actor and time', () => {
   const { service } = fixture();
   const { id } = submittedCase(service, 'ffffffff-dddd-4eee-8fff-000000000008');
   const result = service.saveWorksheet({
     pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist',
-    patch: { unresolvedQuestions: [{ text: 'Question fictive sans auteur' }] },
+    patch: { unresolvedQuestions: [{ text: 'Question fictive', by: 'forge', at: '1999-01-01T00:00:00.000Z' }] },
   });
-  assert.equal(result.code, 'invalid-worksheet', JSON.stringify(result));
+  assert.equal(result.ok, true, JSON.stringify(result));
+  const stored = service.staffCase({ pharmacyId: PHARMACY, consultationId: id }).consultation.clinicalMeta.pl67.unresolvedQuestions[0];
+  assert.equal(stored.by, 'pharm');
+  assert.notEqual(stored.at, '1999-01-01T00:00:00.000Z');
+});
+
+test('a first substantive save after review supersedes it and confirmation is one-way', () => {
+  const { service } = fixture();
+  const { id } = submittedCase(service, 'ffffffff-dddd-4eee-8fff-000000000009');
+  assert.equal(service.saveWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist', patch: DRAFT_BASE,
+  }).ok, true);
+  const attested = service.staffAttestReview({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist',
+  });
+  assert.equal(attested.ok, true);
+  const changed = service.saveWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist',
+    patch: { activityRationale: 'Justification fictive modifiée.' },
+  });
+  assert.equal(changed.ok, true, JSON.stringify(changed));
+  assert.equal(service.staffCase({ pharmacyId: PHARMACY, consultationId: id }).currentReview, null);
+
+  const confirmed = service.confirmWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist', patch: {},
+  });
+  assert.equal(confirmed.ok, true, JSON.stringify(confirmed));
+  assert.equal(service.confirmWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist', patch: {},
+  }).code, 'worksheet-confirmed');
+
+  const meta = service.staffUpdateClinicalMeta({
+    pharmacyId: PHARMACY, consultationId: id, clinicalMeta: { meds: 'Médicament fictif' },
+  });
+  assert.equal(meta.ok, true, JSON.stringify(meta));
+  const after = service.staffCase({ pharmacyId: PHARMACY, consultationId: id });
+  assert.equal(after.consultation.clinicalMeta.pl67.confirmed, false);
+  assert.equal(after.currentReview, null);
 });

@@ -1,0 +1,17 @@
+import { ConsultationStore } from './clinical/consultation/store.mjs';
+import { createConsultationService } from './clinical/consultation/service.mjs';
+const PHARMACY = 'pharmacie-test-synthetique';
+const PASSWORD = 'synthetic-pass-1';
+const PUBLIC = { reason: 'Renouvellement fictif.', forSelf: 'self' };
+const PRIVATE = { fullName: 'Patient Fictif PL67', phone: '514 555 0199', priorFile: 'no' };
+const store = new ConsultationStore(':memory:');
+const service = createConsultationService({ store, now: () => new Date('2030-01-01T12:00:00.000Z') });
+const reg = service.register({ email: 'x@example.test', password: PASSWORD, locale: 'fr' });
+const session = service.sessionFromToken(reg.token);
+const created = service.createConsultation({ accountId: session.account.id, locale: 'fr' });
+const saved = service.saveConsultation({ accountId: session.account.id, consultationId: created.consultation.id, revision: 0, operationId: 'op-x-1', publicAnswers: PUBLIC, privateAnswers: PRIVATE });
+const sub = service.submitConsultation({ accountId: session.account.id, consultationId: created.consultation.id, revision: saved.revision, pharmacyId: PHARMACY, publicAnswers: PUBLIC, privateAnswers: PRIVATE, submissionId: 'ffffffff-dddd-4eee-8fff-000000000099' });
+console.log('sub', sub, 'id', created.consultation.id);
+console.log('case', service.staffCase({ pharmacyId: PHARMACY, consultationId: created.consultation.id }));
+console.log('save', service.saveWorksheet({ pharmacyId: PHARMACY, consultationId: created.consultation.id, staffUser: 'pharm', role: 'pharmacist', patch: { activityRationale: 'Fictif' } }));
+store.close();

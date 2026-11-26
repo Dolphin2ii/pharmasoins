@@ -22,6 +22,7 @@ const USERS = { 1440: 'owner-desktop', 390: 'owner-mobile' };
 for (const username of Object.values(USERS)) {
   store.setStaffPassword({ pharmacyId: 'pharmacie-ui', username, role: 'pharmacist', passwordHash, at: new Date().toISOString() });
 }
+store.setStaffPassword({ pharmacyId: 'pharmacie-ui', username: 'tech-ui', role: 'technician', passwordHash, at: new Date().toISOString() });
 const staffAuth = createStaffAuth({ store, accounts: {} });
 const freePort = await new Promise((resolve) => {
   const probe = net.createServer();
@@ -31,9 +32,9 @@ const origin = `http://127.0.0.1:${freePort}`;
 const app = express();
 app.use('/consultation', createConsultationApp({
   store, service: createConsultationService({ store }),
-  staffAccounts: Object.fromEntries(Object.values(USERS).map((username) => [
+  staffAccounts: Object.fromEntries([...Object.values(USERS).map((username) => [
     username, { pharmacyId: 'pharmacie-ui', hash: passwordHash, role: 'pharmacist' },
-  ])), staffAuth,
+  ]), ['tech-ui', { pharmacyId: 'pharmacie-ui', hash: passwordHash, role: 'technician' }]]), staffAuth,
   sessionKey: randomBytes(32), origin, secureCookies: false,
 }));
 const server = app.listen(freePort, '127.0.0.1');
@@ -100,6 +101,24 @@ try {
     await page.screenshot({ path: `/tmp/opencode/dossier-review-${width}.png` });
     await page.close();
   }
+
+  // Technician sees the worksheet but cannot save or confirm it; clarification remains available.
+  const techPage = await browser.newPage({ viewport: { width: 390, height: 900 } });
+  await techPage.goto(`${base}/consultation/staff`, { waitUntil: 'domcontentloaded' });
+  await techPage.fill('#username', 'tech-ui');
+  await techPage.fill('#password', 'synthetic-ui-pass-1');
+  await techPage.click('#login-submit');
+  await techPage.waitForSelector('#workspace:not(.hidden)', { timeout: 15000 });
+  await techPage.click('#waiting-open');
+  await techPage.waitForSelector('#queue-list li button', { timeout: 20000 });
+  await techPage.locator('#queue-list li').first().locator('button').last().click();
+  await techPage.waitForSelector('#dossier-view:not(.hidden)', { timeout: 20000 });
+  ok(await techPage.isVisible('#worksheet-panel'), 'technician sees the worksheet panel');
+  ok(await techPage.isDisabled('#ws-save'), 'technician cannot save the worksheet');
+  ok(await techPage.isDisabled('#ws-confirm'), 'technician cannot confirm the worksheet');
+  ok(!(await techPage.isDisabled('#ws-clarification')), 'technician can write a clarification');
+  ok((await techPage.locator('select[id$="-missing"]').count()) === 4, 'technician sees four linked-item selects');
+  await techPage.close();
 } finally {
   await browser.close();
   server.close();

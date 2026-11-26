@@ -171,8 +171,8 @@ export function normalizePl67(input, previous = emptyPl67()) {
       if (!body) return { ok: false, code: 'invalid-worksheet' };
       const by = text(entry.by, 60);
       const at = text(entry.at, 40);
-      if (!by || !at) return { ok: false, code: 'invalid-worksheet' };
-      questions.push({ text: body, by, at });
+      if (by === null || at === null) return { ok: false, code: 'invalid-worksheet' };
+      questions.push({ text: body, by: by ?? '', at: at ?? '' });
     }
     value.unresolvedQuestions = questions;
   }
