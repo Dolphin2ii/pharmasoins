@@ -7,18 +7,18 @@
 :root {
   color-scheme: light;
   --text: #182c46;
-  --text-muted: #4a5a70;
+  --text-muted: #526176;
   --surface: #ffffff;
   --surface-raised: #ffffff;
   --surface-sunken: #f3f6f8;
-  --border: #6f7f95;
+  --border: #dce3ec;
   --border-subtle: #dce3ec;
   --accent: #2459a2;
   --accent-hover: #1b447e;
   --accent-soft: #eaf1fa;
   --accent-ink: #ffffff;
   --accent-contrast: #0f2f5c;
-  --focus: #1c4f92;
+  --focus: #2459a2;
   --danger: #9a2f22;
   --danger-soft: #fdeeea;
   --on-danger: #ffffff;
@@ -108,9 +108,30 @@
   }
 }
 
+/* Staff-only contrast upgrade. Public and patient pages load this stylesheet too; they keep the
+   values above so W2-01b can adopt tokens on its own review. */
+body.staff {
+  --text-muted: #4a5a70;
+  --border: #6f7f95;
+  --focus: #1c4f92;
+}
+:root[data-theme="dark"] body.staff {
+  --text-muted: #b8c5d6;
+  --border: #8ea1bb;
+  --focus: #d7e6fb;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] body.staff {
+    --text-muted: #b8c5d6;
+    --border: #8ea1bb;
+    --focus: #d7e6fb;
+  }
+}
 * { box-sizing: border-box; }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  body.staff *, body.staff *::before, body.staff *::after {
+    transition-duration: 0.01ms !important; animation-duration: 0.01ms !important;
+  }
 }
 html { font-size: 100%; scroll-padding-top: 6rem; }
 body {
@@ -177,8 +198,9 @@ body.staff .banner { max-width: 1500px; margin: 0.75rem auto; }
   font: inherit; font-size: 1rem; color: var(--text); background: var(--surface);
 }
 .field textarea { min-height: 6rem; resize: vertical; }
-input[type="file"] { color: var(--text); }
-input[type="file"]::file-selector-button {
+body.staff input[type="checkbox"], body.staff input[type="radio"] { accent-color: var(--accent); }
+body.staff input[type="file"] { color: var(--text); }
+body.staff input[type="file"]::file-selector-button {
   font: inherit; font-weight: 600; color: var(--text); background: var(--surface-raised);
   border: 1px solid var(--border); border-radius: var(--radius);
   padding: 0.4rem 0.7rem; margin-right: 0.6rem; cursor: pointer;
@@ -197,7 +219,10 @@ button, .button {
 button:hover:not(:disabled), .button:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
 button.secondary { background: var(--surface); color: var(--accent); border-color: var(--border); }
 button.secondary:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); }
-button:disabled { opacity: 0.55; cursor: not-allowed; }
+button:disabled { opacity: 0.55; cursor: not-allowed; border-style: dashed; }
+body.staff input:disabled, body.staff select:disabled, body.staff textarea:disabled {
+  opacity: 0.55; cursor: not-allowed; border-style: dashed;
+}
 button.small { padding: 0.25rem 0.55rem; min-height: 2.2rem; font-size: 0.82rem; }
 .icon-button, .close-button {
   background: transparent; color: var(--accent); border-color: transparent;
@@ -294,10 +319,19 @@ dl.summary-list dd { margin: 0; overflow-wrap: anywhere; }
   /* Print/PDF always uses the light token set, even if the screen theme is dark. */
   :root, :root[data-theme] {
     color-scheme: light;
-    --text: #182c46; --text-muted: #4a5a70; --surface: #ffffff; --surface-sunken: #f3f6f8;
-    --border: #6f7f95; --border-subtle: #dce3ec; --danger: #9a2f22; --success: #1d6b41;
+    --text: #182c46; --text-muted: #526176; --surface: #ffffff; --surface-raised: #ffffff;
+    --surface-sunken: #f3f6f8; --border: #6f7f95; --border-subtle: #dce3ec;
+    --accent: #2459a2; --accent-hover: #1b447e; --accent-soft: #eaf1fa; --accent-ink: #ffffff;
+    --accent-contrast: #0f2f5c; --focus: #2459a2; --danger: #9a2f22; --danger-soft: #fdeeea;
+    --on-danger: #ffffff; --success: #1d6b41; --success-soft: #e8f5ee; --warning: #735517;
+    --warning-soft: #f8f2e5; --on-warning: #ffffff; --overlay: rgba(8, 20, 36, 0.55);
+    --shadow-color: rgba(24, 44, 70, 0.08); --shadow-color-strong: rgba(24, 44, 70, 0.14);
   }
   body { background: #fff; color: #182c46; }
+  body.staff {
+    background: #fff; color: #182c46;
+    --text-muted: #526176; --border: #6f7f95; --focus: #2459a2;
+  }
   .banner, .no-print, nav, button { display: none !important; }
   .panel { border: 0; padding: 0; box-shadow: none; }
   a { color: inherit; text-decoration: none; }
@@ -637,7 +671,7 @@ details.open-form summary { font-weight: 700; cursor: pointer; min-height: 2.4re
 .month-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.2rem; margin: 0.5rem 0 0.25rem; font-size: 0.65rem; font-weight: 800; letter-spacing: 0.04em; color: var(--muted); text-align: center; }
 .month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.2rem; }
 .month-day {
-  position: relative; min-height: 1.55rem; background: var(--panel); border: 1px solid var(--line);
+  position: relative; min-height: 1.55rem; background: var(--panel); border: 1px solid var(--border);
   border-radius: 8px; color: var(--ink); font-size: 0.78rem; font-weight: 600; min-width: 0; padding: 0.1rem;
 }
 .month-day.blank { border: 0; background: transparent; visibility: hidden; }
@@ -724,4 +758,18 @@ details.open-form summary { font-weight: 700; cursor: pointer; min-height: 2.4re
   .calc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .month-day { min-height: 1.55rem; font-size: 0.72rem; }
   .dossier-actions button { flex: 1 1 auto; }
+}
+
+/* Print is always light, including inside a dark staff session where body.staff overrides the
+   root tokens. This block comes last so it wins on equal specificity. */
+@media print {
+  :root[data-theme] body.staff, body.staff {
+    background: #fff; color: #182c46;
+    --text: #182c46; --text-muted: #526176; --surface: #ffffff; --surface-raised: #ffffff;
+    --surface-sunken: #f3f6f8; --border: #6f7f95; --border-subtle: #dce3ec;
+    --accent: #2459a2; --accent-hover: #1b447e; --accent-soft: #eaf1fa; --accent-ink: #ffffff;
+    --accent-contrast: #0f2f5c; --focus: #2459a2; --danger: #9a2f22; --danger-soft: #fdeeea;
+    --on-danger: #ffffff; --success: #1d6b41; --success-soft: #e8f5ee; --warning: #735517;
+    --warning-soft: #f8f2e5; --on-warning: #ffffff;
+  }
 }

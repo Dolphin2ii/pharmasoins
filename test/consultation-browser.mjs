@@ -21,7 +21,7 @@ import { mountConsultation } from '../clinical/consultation/http.mjs';
 import { createTestAssistantTransport, openingQuestion } from '../clinical/consultation/assistant.mjs';
 import { CATALOG } from '../clinical/consultation/i18n.mjs';
 import { createRequire } from 'node:module';
-import { auditRenderedContrast, focusRingContrast } from './theme-contrast.mjs';
+import { auditRenderedContrast, auditDisabledStates, focusRingContrast } from './theme-contrast.mjs';
 const harnessRequire = createRequire(import.meta.url);
 const jsQRDecoder = harnessRequire(process.env.JSQR_MODULE || '/tmp/qr-oracle/node_modules/jsqr');
 const { PNG } = harnessRequire(process.env.PNGJS_MODULE || '/tmp/qr-oracle/node_modules/pngjs');
@@ -1314,6 +1314,25 @@ try {
     check('a synchronous external script applies the stored theme before the module', boot.present && boot.sync,
       JSON.stringify(boot));
     await audit('staff sign-in light');
+    const ringSignIn = await focusRingContrast(page, '#username');
+    check('the sign-in field focus ring meets 3:1', ringSignIn.ok, JSON.stringify(ringSignIn));
+
+    // System theme: no stored override, the OS preference drives both palettes.
+    await page.evaluate(() => localStorage.setItem('consultation:staff-theme', 'system'));
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const systemDark = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      background: getComputedStyle(document.body).backgroundColor,
+    }));
+    check('the system theme follows a dark OS preference',
+      systemDark.theme === 'system' && !/255, 255, 255/.test(systemDark.background), JSON.stringify(systemDark));
+    await audit('staff sign-in system dark');
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    await page.waitForTimeout(100);
+    const systemLight = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    check('the system theme follows a light OS preference', systemLight === 'rgb(243, 246, 248)', systemLight);
+    await audit('staff sign-in system light');
 
     // The stored preference is the only input: no server write, no cookie.
     await page.evaluate(() => localStorage.setItem('consultation:staff-theme', 'dark'));
@@ -1331,6 +1350,11 @@ try {
     await page.click('#login-submit');
     await page.waitForSelector('#workspace:not(.hidden)');
     await audit('staff workspace dark');
+    const ringWorkspace = await focusRingContrast(page, '#queue-search');
+    check('the workspace search focus ring meets 3:1', ringWorkspace.ok, JSON.stringify(ringWorkspace));
+    const disabledWorkspace = await auditDisabledStates(page);
+    check('workspace disabled controls keep a non-colour cue',
+      disabledWorkspace.failures.length === 0, JSON.stringify(disabledWorkspace.failures.slice(0, 3)));
     await page.screenshot({ path: path.join(SHOT_DIR, 'theme-dark-workspace.png') });
     await page.click('#settings-open');
     await page.waitForSelector('#settings-dialog[open]');
@@ -1362,13 +1386,45 @@ try {
     await page.locator('#queue-list li').first().locator('button').last().click();
     await page.waitForSelector('#dossier-view:not(.hidden)', { timeout: 20000 });
     await audit('staff dossier light');
+    const ringDossier = await focusRingContrast(page, '#ws-rationale');
+    check('the dossier rationale focus ring meets 3:1 in light', ringDossier.ok, JSON.stringify(ringDossier));
     await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
     await page.waitForTimeout(100);
     await audit('staff dossier dark');
     await page.screenshot({ path: path.join(SHOT_DIR, 'theme-dark-dossier.png') });
-    check('the dark dossier keeps disabled controls visibly disabled',
-      await page.evaluate(() => Array.from(document.querySelectorAll('button:disabled'))
-        .every((node) => Number(getComputedStyle(node).opacity) < 1)));
+    const disabledDossier = await auditDisabledStates(page);
+    check('dossier disabled controls keep a non-colour cue',
+      disabledDossier.failures.length === 0, JSON.stringify(disabledDossier.failures.slice(0, 3)));
+    const ringDossierDark = await focusRingContrast(page, '#ws-rationale');
+    check('the dossier rationale focus ring meets 3:1 in dark', ringDossierDark.ok, JSON.stringify(ringDossierDark));
+
+    // Print/PDF in a dark session must resolve the complete light palette, including notices.
+    await page.emulateMedia({ media: 'print', colorScheme: 'light', reducedMotion: 'reduce' });
+    const printPalette = await page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement);
+      const token = (name) => root.getPropertyValue(name).trim();
+      return {
+        text: token('--text'), muted: token('--text-muted'), surface: token('--surface'),
+        raised: token('--surface-raised'), sunken: token('--surface-sunken'),
+        border: token('--border'), accentSoft: token('--accent-soft'), warning: token('--warning'),
+        warningSoft: token('--warning-soft'), pendingSoft: token('--pending-soft'),
+        onDanger: token('--on-danger'), onWarning: token('--on-warning'),
+        danger: token('--danger'), success: token('--success'),
+        background: getComputedStyle(document.body).backgroundColor,
+      };
+    });
+    check('print resolves the complete light palette in a dark session',
+      printPalette.text === '#182c46' && printPalette.surface === '#ffffff'
+        && printPalette.raised === '#ffffff' && printPalette.sunken === '#f3f6f8'
+        && printPalette.border === '#6f7f95' && printPalette.accentSoft === '#eaf1fa'
+        && printPalette.warning === '#735517' && printPalette.warningSoft === '#f8f2e5'
+        && printPalette.pendingSoft === '#f8f2e5' && printPalette.onDanger === '#ffffff'
+        && printPalette.onWarning === '#ffffff' && /255, 255, 255/.test(printPalette.background),
+      JSON.stringify(printPalette));
+    const printAudit = await auditRenderedContrast(page);
+    check('print text keeps 4.5:1 on the light palette', printAudit.failures.length === 0,
+      JSON.stringify(printAudit.failures.slice(0, 3)));
+    await page.emulateMedia({ media: 'screen', colorScheme: 'light', reducedMotion: 'reduce' });
     await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
     await page.evaluate(() => localStorage.setItem('consultation:staff-theme', 'dark'));
     await page.click('#logout');
@@ -1382,6 +1438,36 @@ try {
     await themed.context.close();
   }
 
+
+  // ---- 12c. public/patient pages keep the pre-W2-01a palette ----
+  {
+    const pub = await newPage({ width: 1440, height: 900 });
+    await pub.page.goto(`${local}/patient`, { waitUntil: 'domcontentloaded' });
+    const patientPalette = await pub.page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement);
+      const field = document.querySelector('input:not([type="hidden"])');
+      return {
+        staffClass: document.body.classList.contains('staff'),
+        theme: document.documentElement.dataset.theme || null,
+        path: location.pathname, title: document.title,
+        sheets: document.styleSheets.length,
+        bodyStart: document.body.textContent.trim().slice(0, 40),
+        muted: root.getPropertyValue('--text-muted').trim(),
+        border: root.getPropertyValue('--border').trim(),
+        focus: root.getPropertyValue('--focus').trim(),
+        fieldBorder: field ? getComputedStyle(field).borderTopColor : null,
+        boot: Boolean(document.querySelector('script[src*="theme-boot"]')),
+      };
+    });
+    check('patient pages keep the pre-W2-01a palette and no theme boot',
+      !patientPalette.staffClass && patientPalette.theme === null
+        && patientPalette.muted === '#526176' && patientPalette.border === '#dce3ec'
+        && patientPalette.focus === '#2459a2'
+        && (!patientPalette.fieldBorder || patientPalette.fieldBorder === 'rgb(220, 227, 236)')
+        && !patientPalette.boot,
+      JSON.stringify(patientPalette));
+    await pub.context.close();
+  }
 
   // ---- 13. new-Rx: QR form, technician laboratories, pharmacist review, follow-up, mobile case ----
   {

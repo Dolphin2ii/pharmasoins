@@ -80,10 +80,23 @@ const IN_PAGE = ({ textMin, uiMin, uiSelectors }) => {
       const border = parse(style.borderTopColor);
       const elementBackground = background(element);
       const parentBackground = background(element.parentElement ?? element);
-      const componentContrast = Math.max(
+      const controlColor = parse(style.color);
+      const nativeChoice = element.matches('input[type="checkbox"], input[type="radio"]');
+      const accent = nativeChoice ? parse(style.accentColor) : null;
+      let componentContrast = Math.max(
         width > 0 && border && border.a > 0 ? ratio(border, elementBackground) : 0,
         ratio(elementBackground, parentBackground),
       );
+      // A borderless icon control is identified by its glyph, not a box: the glyph colour is the
+      // non-text contrast the user sees.
+      const iconLike = (!border || border.a === 0 || width === 0)
+        && ratio(elementBackground, parentBackground) < 1.1;
+      if (iconLike && controlColor) componentContrast = Math.max(componentContrast, ratio(controlColor, elementBackground));
+      // A badge is text on a tinted surface: its own label carries the contrast, not a boundary.
+      const badgeLike = element.matches('.sync-status, .slot-state, .channel-badge, .state-badge, .tag');
+      if (badgeLike && controlColor) componentContrast = Math.max(componentContrast, ratio(controlColor, elementBackground));
+      // Native checkbox/radio: the checked fill is the accent colour.
+      if (nativeChoice && accent) componentContrast = Math.max(componentContrast, ratio(accent, parentBackground));
       uiChecks += 1;
       if (componentContrast < uiMin) {
         failures.push({
@@ -112,9 +125,39 @@ const IN_PAGE = ({ textMin, uiMin, uiSelectors }) => {
 
 export async function auditRenderedContrast(page, {
   textMin = 4.5, uiMin = 3,
-  uiSelectors = ['input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(:disabled)', 'select:not(:disabled)', 'textarea:not(:disabled)', '.chip', 'button.secondary', '.tabs button', '.view-tabs .tab', '#theme-select'],
+  uiSelectors = [
+    'input:not([type="hidden"]):not([type="file"]):not(:disabled)',
+    'select:not(:disabled)', 'textarea:not(:disabled)', 'button:not(:disabled)',
+    '.chip', '.month-day', '#queue-list li button', '.appointment',
+    '.channel-badge', '.state-badge', '.sync-status', '.slot-state', '.tag', '#theme-select',
+  ],
 } = {}) {
   return page.evaluate(IN_PAGE, { textMin, uiMin, uiSelectors });
+}
+
+// Disabled controls must stay distinguishable without relying on colour alone: reduced opacity plus
+// a dashed border, and an accessible name that still says what the control is.
+export async function auditDisabledStates(page) {
+  return page.evaluate(() => {
+    const failures = [];
+    let checks = 0;
+    for (const element of document.querySelectorAll('button:disabled, input:disabled, select:disabled, textarea:disabled')) {
+      if (element.type === 'hidden') continue;
+      const rect = element.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1) continue;
+      const style = getComputedStyle(element);
+      const opacity = Number(style.opacity);
+      const name = (element.getAttribute('aria-label') || element.textContent
+        || element.getAttribute('placeholder') || '').trim();
+      checks += 1;
+      if (opacity >= 0.85 || style.borderTopStyle !== 'dashed' || !name) {
+        failures.push({
+          id: element.id, opacity, border: style.borderTopStyle, name: name.slice(0, 30),
+        });
+      }
+    }
+    return { checks, failures };
+  });
 }
 
 // The focus ring is checked separately because it only exists while the element has focus.
