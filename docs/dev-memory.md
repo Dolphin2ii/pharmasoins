@@ -1,6 +1,15 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-26 (PL 67 step 1 live; CI stabilization merged as b306b68; step 2 rebased for re-review).
+Last updated: 2026-11-26 (PL 67 step 1/2 merged and live; step 3 worksheet on `pl67-step3-worksheet`).
+
+## PL 67 step 3 — Bill 67 worksheet — 2026-11-26
+
+**Status: `pl67-step3-worksheet` from `c2ea0b2`; PR pending Assurance. No deploy.**
+
+- Case-bound encrypted `clinicalMeta.pl67` worksheet: service date (no default; future refused), fixed activity category, authority basis with pharmacist-entered citations, ordered required/exclusion/documentation items, coverage basis, unresolved questions with author/time, activity rationale, four separate dimensions (`unknown` / `needs-information` / `pharmacist-confirmed` / `not-applicable`).
+- Confirmation is pharmacist-only, requires a complete worksheet and creates the existing review digest. Technician may save only `clarification`; the generic clinical-meta route cannot write worksheet fields. No amount, code, eligibility verdict, claim or submission is produced.
+- Worksheet fields are excluded from tracking, PDF/print, identifying copy, AI copy and aggregate reports; they travel in the encrypted backup and round-trip with the review.
+- Verification on Windows: pl67-worksheet + staff-case-workflow + consultation + staff-ux-s1 42/42; `npm run check` exit 0. Ubuntu test:ci/browser and the loopback demo remain pending.
 
 ## PL 67 step 2 — selected-case details — 2026-11-26
 

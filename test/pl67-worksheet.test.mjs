@@ -1,0 +1,214 @@
+// Bill 67 worksheet: synthetic round-trip, role boundary, confirmation rules and output exclusions.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { ConsultationStore } from '../clinical/consultation/store.mjs';
+import { createConsultationService } from '../clinical/consultation/service.mjs';
+
+const PHARMACY = 'pharmacie-test-synthetique';
+const OTHER = 'pharmacie-synthetique-beta';
+const PASSWORD = 'synthetic-pass-1';
+const PUBLIC = { reason: 'Renouvellement fictif de mon médicament.', forSelf: 'self' };
+const PRIVATE = { fullName: 'Patient Fictif PL67', phone: '514 555 0199', priorFile: 'no' };
+
+function fixture(now = new Date('2030-01-01T12:00:00.000Z')) {
+  const store = new ConsultationStore(':memory:');
+  const service = createConsultationService({ store, now: () => now });
+  return { store, service };
+}
+
+function submittedCase(service, submissionId = 'eeeeeeee-dddd-4eee-8fff-000000000001') {
+  const registered = service.register({ email: 'pl67@example.test', password: PASSWORD, locale: 'fr' });
+  assert.equal(registered.ok, true, JSON.stringify(registered));
+  const session = service.sessionFromToken(registered.token);
+  const created = service.createConsultation({ accountId: session.account.id, locale: 'fr' });
+  assert.equal(created.ok, true);
+  const saved = service.saveConsultation({
+    accountId: session.account.id, consultationId: created.consultation.id, revision: 0,
+    operationId: 'op-pl67-save-1', publicAnswers: PUBLIC, privateAnswers: PRIVATE,
+  });
+  assert.equal(saved.ok, true, JSON.stringify(saved));
+  const submitted = service.submitConsultation({
+    accountId: session.account.id, consultationId: created.consultation.id, revision: saved.revision,
+    pharmacyId: PHARMACY, publicAnswers: PUBLIC, privateAnswers: PRIVATE, submissionId,
+  });
+  assert.equal(submitted.ok, true, JSON.stringify(submitted));
+  return { id: created.consultation.id, accountId: session.account.id };
+}
+
+const FULL = {  serviceDate: '2029-12-20',
+  activityCategory: 'renewal',
+  authorityBasis: 'Fondement fictif saisi par le pharmacien.',
+  coverageBasis: '',
+  basisUnknownAcknowledged: true,
+  activityRationale: 'Justification fictive de démonstration.',
+  citations: [{
+    source: 'Source fictive', edition: 'Édition fictive du 19 novembre',
+    locator: 'Section fictive', consultedOn: '2029-12-20',
+  }],
+  lists: {
+    requiredConditions: [
+      { id: 'service-date', state: 'confirmed', note: '' },
+      { id: 'activity-qualifies', state: 'confirmed', note: '' },
+      { id: 'product-and-indication', state: 'confirmed', note: '' },
+      { id: 'documentation', state: 'missing', note: 'Note fictive manquante' },
+    ],
+    exclusions: [
+      { id: 'product-exclusion', state: 'not-applicable', note: 'Fictif' },
+      { id: 'indication-exclusion', state: 'not-applicable', note: 'Fictif' },
+      { id: 'qualifier-exclusion', state: 'not-applicable', note: 'Fictif' },
+    ],
+    documentationPresent: [
+      { id: 'assessment-note', state: 'confirmed', note: '' },
+      { id: 'activity-rationale', state: 'confirmed', note: '' },
+      { id: 'duration', state: 'missing', note: '' },
+      { id: 'follow-up-plan', state: 'confirmed', note: '' },
+    ],
+  },
+  unresolvedQuestions: [{ text: 'Question fictive non résolue', by: 'tech-fictif', at: '2030-01-01T12:00:00.000Z' }],
+  dimensions: {
+    clinicalJudgment: { state: 'pharmacist-confirmed', reason: '' },
+    professionalAuthority: { state: 'pharmacist-confirmed', reason: '' },
+    reimbursementEligibility: { state: 'needs-information', reason: '' },
+    claimSubmissionPayment: { state: 'not-applicable', reason: 'Aucune demande pour la démonstration.' },
+  },
+};
+
+test('worksheet: technician clarifies only; pharmacist confirms with four separate states', () => {
+  const { service } = fixture();
+  const { id } = submittedCase(service);
+
+  const caseView = service.staffCase({ pharmacyId: PHARMACY, consultationId: id });
+  assert.equal(caseView.ok, true, JSON.stringify(caseView));
+  assert.equal(caseView.workflow.responsibility.code, 'unassigned');
+  assert.equal(caseView.workflow.callback.state, 'needed');
+  assert.equal(caseView.workflow.reportedIntent, null);
+
+  const refused = service.saveWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'tech-fictif', role: 'technician',
+    patch: { serviceDate: '2029-12-20' },
+  });
+  assert.equal(refused.code, 'role-unverified');
+
+  const clarified = service.saveWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'tech-fictif', role: 'technician',
+    patch: { clarification: 'Clarification fictive du technicien.' },
+  });
+  assert.equal(clarified.ok, true, JSON.stringify(clarified));
+  assert.equal(clarified.pl67.clarification, 'Clarification fictive du technicien.');
+  assert.equal(clarified.pl67.dimensions.clinicalJudgment.state, 'unknown');
+
+  const saved = service.saveWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm-fictif', role: 'pharmacist', patch: FULL,
+  });
+  assert.equal(saved.ok, true, JSON.stringify(saved));
+
+  const blank = service.confirmWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm-fictif', role: 'pharmacist',
+    patch: { activityRationale: '   ' },
+  });
+  assert.equal(blank.code, 'rationale-required');
+  assert.equal(service.staffCase({ pharmacyId: PHARMACY, consultationId: id }).currentReview, null);
+
+  const confirmed = service.confirmWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm-fictif', role: 'pharmacist', patch: {},
+  });
+  assert.equal(confirmed.ok, true, JSON.stringify(confirmed));
+  assert.equal(confirmed.pl67.confirmed, true);
+  assert.equal(confirmed.pl67.dimensions.reimbursementEligibility.state, 'needs-information');
+  assert.ok(confirmed.currentReview);
+  assert.equal(confirmed.currentReview.reviewer, 'pharm-fictif');
+
+  const reopened = service.staffCase({ pharmacyId: PHARMACY, consultationId: id });
+  assert.equal(reopened.consultation.clinicalMeta.pl67.dimensions.claimSubmissionPayment.state, 'not-applicable');
+  assert.equal(reopened.consultation.clinicalMeta.pl67.unresolvedQuestions.length, 1);
+  assert.equal(reopened.consultation.status, 'submitted', 'the worksheet never changes the case to billed or paid');
+
+  // A tenant that is not this pharmacy cannot read the case or its worksheet.
+  assert.equal(service.staffCase({ pharmacyId: OTHER, consultationId: id }).code, 'consultation-not-found');
+
+  // The worksheet markers stay out of the tracking projection, the identifying copy and the AI copy.
+  const preview = service.staffPreview({ pharmacyId: PHARMACY, consultationId: id });
+  for (const marker of ['Justification fictive', 'Question fictive', 'Source fictive']) {
+    assert.equal(preview.preview.includes(marker), false, `identifying copy leaked ${marker}`);
+    assert.equal(preview.deidentifiedPreview.includes(marker), false, `AI copy leaked ${marker}`);
+  }
+});
+
+test('worksheet confirmation rejects contradictions and missing dates visibly', () => {
+  const { service } = fixture(new Date('2030-01-15T12:00:00.000Z'));
+  const { id } = submittedCase(service, 'eeeeeeee-dddd-4eee-8fff-000000000002');
+  assert.equal(service.saveWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist',
+    patch: { serviceDate: '2030-02-01' },
+  }).code, 'service-date-future');
+
+  const missing = service.confirmWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist',
+    patch: { ...FULL, serviceDate: '' },
+  });
+  assert.equal(missing.code, 'service-date-required');
+  assert.ok(missing.issues.includes('service-date-required'));
+
+  const notApplicable = service.confirmWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist',
+    patch: { ...FULL, dimensions: { ...FULL.dimensions, clinicalJudgment: { state: 'not-applicable', reason: '' } } },
+  });
+  assert.equal(notApplicable.code, 'clinicalJudgment-reason-required');
+
+  const noBasis = service.confirmWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist',
+    patch: {
+      ...FULL,
+      authorityBasis: '',
+      basisUnknownAcknowledged: false,
+      dimensions: { ...FULL.dimensions, professionalAuthority: { state: 'pharmacist-confirmed', reason: '' } },
+    },
+  });
+  assert.equal(noBasis.code, 'professionalAuthority-basis-required');
+});
+
+test('the encrypted backup round-trips the worksheet and its confirmation', () => {
+  const key = randomBytes(32);
+  const alphaDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pl67-backup-a-'));
+  const betaDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pl67-backup-b-'));
+  const alphaStore = new ConsultationStore(':memory:');
+  const alpha = createConsultationService({
+    store: alphaStore, backupKey: key, backupDir: alphaDir, staffRoleResolver: () => 'pharmacist',
+    now: () => new Date('2030-01-01T12:00:00.000Z'),
+  });
+  try {
+    const { id } = submittedCase(alpha, 'eeeeeeee-dddd-4eee-8fff-000000000003');
+    assert.equal(alpha.saveWorksheet({
+      pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist', patch: FULL,
+    }).ok, true);
+    assert.equal(alpha.confirmWorksheet({
+      pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist', patch: {},
+    }).ok, true);
+    const exported = alpha.createBackup({ pharmacyId: PHARMACY });
+    assert.equal(exported.ok, true, JSON.stringify(exported));
+    assert.equal(JSON.stringify(exported.envelope).includes('Justification fictive'), false, 'backup is ciphertext');
+    const betaStore = new ConsultationStore(':memory:');
+    const beta = createConsultationService({
+      store: betaStore, backupKey: key, backupDir: betaDir, staffRoleResolver: () => 'pharmacist',
+      now: () => new Date('2030-01-01T12:00:00.000Z'),
+    });
+    try {
+      const restored = beta.restoreBackup({ pharmacyId: PHARMACY, envelope: exported.envelope, confirm: true });
+      assert.equal(restored.ok, true, JSON.stringify(restored));
+      const view = beta.staffCase({ pharmacyId: PHARMACY, consultationId: id });
+      assert.equal(view.consultation.clinicalMeta.pl67.confirmed, true);
+      assert.equal(view.consultation.clinicalMeta.pl67.dimensions.reimbursementEligibility.state, 'needs-information');
+      assert.equal(view.currentReview.reviewer, 'pharm');
+    } finally {
+      betaStore.close();
+      fs.rmSync(betaDir, { recursive: true, force: true });
+    }
+  } finally {
+    alphaStore.close();
+    fs.rmSync(alphaDir, { recursive: true, force: true });
+  }
+});

@@ -14,6 +14,7 @@ import {
 import { buildPrivateMatchers, redactPrivate as redactPrivateValue } from './privacy.mjs';
 import { CHANNELS, PATIENT_ID, SLOT_MS, VITAL_KINDS, newPatientId, verifyClinicalAuditRows } from './store.mjs';
 import { buildConsultationPreview, buildStructuredCopy, computeCaseMetrics } from './calculators.mjs';
+import { emptyPl67, normalizePl67, pl67Issues, PL67_DIMENSIONS } from './pl67.mjs';
 import { assistantStatus, runAssistantTurn, staticTurn, openingQuestion, closingQuestion, validateAiProcessor, isTestAssistantTransport } from './assistant.mjs';
 import { catalogFor } from './i18n.mjs';
 import { encryptBackup, decryptBackup, MAX_BACKUP_BYTES } from './backup.mjs';
@@ -263,14 +264,10 @@ function normalizeClinicalMetaInput(value) {
   if (value.pl67 !== undefined) {
     if (value.pl67 === null) {
       meta.pl67 = null;
-    } else if (typeof value.pl67 !== 'object' || Array.isArray(value.pl67)) {
-      return { ok: false, code: 'invalid-clinical-meta' };
     } else {
-      const reported = value.pl67.reportedIntent;
-      if (reported !== null && reported !== undefined && !PL67_INTENT_CODES.includes(reported)) {
-        return { ok: false, code: 'invalid-clinical-meta' };
-      }
-      meta.pl67 = reported ? { reportedIntent: reported } : {};
+      const worksheet = normalizePl67(value.pl67, value.pl67);
+      if (!worksheet.ok) return { ok: false, code: 'invalid-clinical-meta' };
+      meta.pl67 = worksheet.value;
     }
   }
   return { ok: true, value: meta };
@@ -2182,6 +2179,90 @@ export function createConsultationService({
     }));
   }
 
+  // ---- Bill 67 decision and claims worksheet (step 3) ----
+  // A technician may record a clarification only. Every clinical/authority/coverage entry and the
+  // confirmation are pharmacist acts; the service refuses the rest even if the UI is bypassed.
+  const WORKSHEET_TECH_KEYS = new Set(['clarification']);
+
+  // Restore normalizes clinical meta to its full known-key shape before recomputing a review digest.
+  // Store that same shape now so a worksheet-backed review remains verifiable after restore.
+  function metaWithWorksheet(consultation, pl67) {
+    return {
+      ...CLINICAL_META_DEFAULT, conditions: [],
+      ...(consultation.clinicalMeta ?? {}),
+      pl67,
+    };
+  }
+
+  function saveWorksheet({ pharmacyId, consultationId, staffUser, role, patch } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    if (!['submitted', 'booked', 'completed'].includes(consultation.status)) return fail('not-submittable');
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return fail('invalid-worksheet');
+    if (role !== 'pharmacist') {
+      for (const key of Object.keys(patch)) {
+        if (!WORKSHEET_TECH_KEYS.has(key)) return fail('role-unverified');
+      }
+    }
+    const layer = normalizePl67(patch, consultation.clinicalMeta?.pl67 ?? emptyPl67());
+    if (!layer.ok) return fail(layer.code);
+    const issues = pl67Issues(layer.value, { now: now() });
+    if (issues.length) return { ok: false, code: issues[0] };
+    return attempt(() => store.tx(() => {
+      const at = stamp();
+      store.updateConsultationMeta({
+        id: consultation.id, pharmacyId: pharmacy.id, at,
+        clinicalMetaJson: JSON.stringify(metaWithWorksheet(consultation, layer.value)),
+      });
+      store.supersedeReviews(consultation.id, at, 'worksheet-changed');
+      return {
+        ok: true, pl67: layer.value, currentReview: store.currentReview(consultation.id),
+        dimensions: PL67_DIMENSIONS,
+      };
+    }));
+  }
+
+  function confirmWorksheet({ pharmacyId, consultationId, staffUser, role, patch } = {}) {
+    if (role !== 'pharmacist') return fail('role-unverified');
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    if (!['submitted', 'booked', 'completed'].includes(consultation.status)) return fail('not-submittable');
+    if ((consultation.originalSource ?? null) === null || consultation.submittedPublicAnswers === null) {
+      return fail('review-evidence-missing');
+    }
+    const layer = normalizePl67(patch ?? {}, consultation.clinicalMeta?.pl67 ?? emptyPl67());
+    if (!layer.ok) return fail(layer.code);
+    const at = stamp();
+    const worksheet = {
+      ...layer.value, confirmed: true,
+      confirmedBy: String(staffUser ?? '').slice(0, 60), confirmedAt: at,
+    };
+    const issues = pl67Issues(worksheet, { requireComplete: true, now: now() });
+    if (issues.length) return { ok: false, code: issues[0], issues };
+    return attempt(() => store.tx(() => {
+      store.updateConsultationMeta({
+        id: consultation.id, pharmacyId: pharmacy.id, at,
+        clinicalMetaJson: JSON.stringify(metaWithWorksheet(consultation, worksheet)),
+      });
+      store.supersedeReviews(consultation.id, at, 'worksheet-confirmed');
+      const fresh = store.getConsultationForPharmacy(pharmacy.id, consultation.id);
+      const digest = caseDigest(fresh);
+      store.addReview({
+        id: randomUUID(), consultationId: fresh.id, pharmacyId: pharmacy.id,
+        reviewer: String(staffUser ?? '').slice(0, 60), role, digest,
+        digestVersion: CASE_DIGEST_VERSION, revision: fresh.revision, createdAt: at,
+      });
+      return {
+        ok: true, pl67: worksheet, currentReview: store.currentReview(fresh.id),
+        review: store.currentReview(fresh.id),
+      };
+    }));
+  }
+
   // ---- patient dossiers (one tenant only) ----
   // A dossier is an explicit association between cases of this pharmacy, addressed by an opaque
   // tenant-local `patientId`. It is never derived from a name, a date of birth or a RAMQ, and it is
@@ -3585,7 +3666,7 @@ export function createConsultationService({
     staffCreateCase, staffAddLab, staffRemoveLab, staffAttestReview, staffAssistedSubmit,
     staffAddVital, staffRemoveVital, staffAddDocument, staffGetDocument, staffRemoveDocument,
     staffUpdateClinicalMeta, staffPatientList, staffPatientDossier, staffAssociatePatient, staffSplitPatient, staffPreview, staffSetStatus,
-    staffSetNextAction,
+    staffSetNextAction, saveWorksheet, confirmWorksheet,
     staffListHolds, staffPlaceHold, staffReleaseHold, staffCorrection, staffExportPatient, staffErasePatient,
     staffSetRetention, staffRetentionPreview, staffRetentionRun,
     staffAssign, staffContactAttempt,

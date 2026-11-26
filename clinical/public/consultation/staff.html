@@ -612,6 +612,76 @@
               </form>
             </section>
 
+            <section class="panel" id="worksheet-panel" aria-labelledby="worksheet-title">
+              <h3 id="worksheet-title"></h3>
+              <p class="note" id="worksheet-banner"></p>
+              <p class="note small"><span class="tag" id="worksheet-provisional"></span> <span id="worksheet-fee"></span></p>
+              <p class="note small" id="worksheet-role"></p>
+              <form id="worksheet-form" novalidate>
+                <div class="grid two">
+                  <div class="field">
+                    <label for="ws-service-date" id="ws-service-date-label"></label>
+                    <input id="ws-service-date" type="date">
+                    <p class="hint" id="ws-service-date-hint"></p>
+                  </div>
+                  <div class="field">
+                    <label for="ws-activity" id="ws-activity-label"></label>
+                    <select id="ws-activity"></select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="ws-authority" id="ws-authority-label"></label>
+                  <p class="hint" id="ws-authority-hint"></p>
+                  <textarea id="ws-authority" maxlength="1000" rows="2"></textarea>
+                </div>
+                <div class="field">
+                  <label for="ws-coverage" id="ws-coverage-label"></label>
+                  <p class="hint" id="ws-coverage-hint"></p>
+                  <textarea id="ws-coverage" maxlength="1000" rows="2"></textarea>
+                </div>
+                <label class="consent"><input type="checkbox" id="ws-basis-unknown"> <span id="ws-basis-unknown-label"></span></label>
+                <div class="field">
+                  <label for="ws-rationale" id="ws-rationale-label"></label>
+                  <p class="hint" id="ws-rationale-hint"></p>
+                  <textarea id="ws-rationale" maxlength="4000" rows="3"></textarea>
+                </div>
+                <fieldset>
+                  <legend id="ws-citations-title"></legend>
+                  <div id="ws-citations"></div>
+                  <div class="row"><button type="button" class="secondary" id="ws-add-citation"></button></div>
+                </fieldset>
+                <div id="ws-lists"></div>
+                <fieldset>
+                  <legend id="ws-unresolved-title"></legend>
+                  <p class="note small" id="ws-unresolved-hint"></p>
+                  <div id="ws-unresolved"></div>
+                  <div class="row">
+                    <label class="sr-only" for="ws-question" id="ws-question-label"></label>
+                    <input id="ws-question" maxlength="500">
+                    <button type="button" class="secondary" id="ws-add-question"></button>
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend id="ws-dimensions-title"></legend>
+                  <div id="ws-dimensions"></div>
+                </fieldset>
+                <div class="field" id="ws-clarification-field">
+                  <label for="ws-clarification" id="ws-clarification-label"></label>
+                  <textarea id="ws-clarification" maxlength="1000" rows="2"></textarea>
+                  <div class="row"><button type="button" class="secondary" id="ws-clarification-save"></button></div>
+                </div>
+                <div class="row">
+                  <button type="button" id="ws-save"></button>
+                  <button type="button" id="ws-confirm"></button>
+                </div>
+                <p class="status" id="ws-message" role="status" aria-live="polite"></p>
+              </form>
+              <p class="note small" id="ws-amount"></p>
+              <p class="note small" id="ws-no-submission"></p>
+              <p class="note small" id="ws-billing"></p>
+              <p class="note small" id="ws-local"></p>
+            </section>
+
             <section class="panel hidden" id="booking-panel" aria-labelledby="booking-title">
               <h3 id="booking-title">Planifier</h3>
               <p class="muted small" id="booking-note"></p>

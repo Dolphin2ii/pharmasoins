@@ -901,6 +901,8 @@ export function createConsultationApp({
     'POST /api/staff/consultations/:id/documents/:docId/remove': 'document-remove',
     'POST /api/staff/consultations/:id/clinical-meta': 'clinical-meta-update',
     'POST /api/staff/consultations/:id/next-action': 'next-action-update',
+    'POST /api/staff/consultations/:id/worksheet': 'worksheet-save',
+    'POST /api/staff/consultations/:id/worksheet/confirm': 'worksheet-confirm',
     'POST /api/staff/consultations/:id/status': 'cancel',
     'POST /api/staff/consultations/:id/review': 'review-attest',
     'POST /api/staff/consultations/:id/assisted-submit': 'assisted-submit',
@@ -1097,6 +1099,16 @@ export function createConsultationApp({
   router.post('/api/staff/consultations/:id/next-action', staffWrite((session, req, body) => service.staffSetNextAction({
     pharmacyId: session.pid, consultationId: req.params.id, staffUser: session.uid,
     role: resolveStaff(session.uid)?.role ?? null, nextAction: body.nextAction,
+  }), { pharmacist: true }));
+
+  router.post('/api/staff/consultations/:id/worksheet', staffWrite((session, req, body) => service.saveWorksheet({
+    pharmacyId: session.pid, consultationId: req.params.id, staffUser: session.uid,
+    role: resolveStaff(session.uid)?.role ?? null, patch: body,
+  })));
+
+  router.post('/api/staff/consultations/:id/worksheet/confirm', staffWrite((session, req, body) => service.confirmWorksheet({
+    pharmacyId: session.pid, consultationId: req.params.id, staffUser: session.uid,
+    role: resolveStaff(session.uid)?.role ?? null, patch: body,
   }), { pharmacist: true }));
 
   // Only an explicit cancellation of a confirmed encounter is supported here; every other state has

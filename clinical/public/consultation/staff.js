@@ -1069,8 +1069,340 @@ async function saveNextAction() {
   await refreshCase();
 }
 
+// ---- Bill 67 decision and claims worksheet (step 3) ----
+const WS_LISTS = {
+  requiredConditions: ['service-date', 'activity-qualifies', 'product-and-indication', 'documentation'],
+  exclusions: ['product-exclusion', 'indication-exclusion', 'qualifier-exclusion'],
+  documentationPresent: ['assessment-note', 'activity-rationale', 'duration', 'follow-up-plan'],
+};
+const WS_ACTIVITIES = ['common-condition', 'prevention', 'chronic-followup', 'renewal', 'adverse-effect', 'administration', 'substitution', 'other'];
+const WS_DIMENSIONS = ['clinicalJudgment', 'professionalAuthority', 'reimbursementEligibility', 'claimSubmissionPayment'];
+const WS_STATES = ['unknown', 'needs-information', 'pharmacist-confirmed', 'not-applicable'];
+const WS_ITEM_STATES = ['unverified', 'confirmed', 'missing', 'not-applicable'];
+let worksheetState = null;
+let worksheetDirty = false;
+let worksheetCaseId = null;
+
+function emptyWorksheet() {
+  return {
+    serviceDate: '', activityCategory: null, authorityBasis: '', coverageBasis: '',
+    basisUnknownAcknowledged: false, activityRationale: '', citations: [],
+    lists: Object.fromEntries(Object.entries(WS_LISTS).map(([id, items]) => [
+      id, items.map((itemId) => ({ id: itemId, state: 'unverified', note: '' })),
+    ])),
+    unresolvedQuestions: [],
+    dimensions: Object.fromEntries(WS_DIMENSIONS.map((id) => [id, { state: 'unknown', reason: '' }])),
+    confirmed: false,
+  };
+}
+
+function worksheetLabel() { return p().worksheet; }
+
+function markWorksheetDirty() { worksheetDirty = true; }
+
+function renderWorksheet(payload) {
+  const copy = worksheetLabel();
+  const id = payload.consultation.id;
+  if (worksheetCaseId !== id) {
+    worksheetCaseId = id;
+    worksheetState = payload.consultation.clinicalMeta?.pl67 ?? emptyWorksheet();
+    worksheetDirty = false;
+  }
+  // A poll must not overwrite text the pharmacist is still entering.
+  if (worksheetDirty) return;
+  worksheetState = payload.consultation.clinicalMeta?.pl67 ?? emptyWorksheet();
+  text('worksheet-title', copy.title);
+  text('worksheet-banner', copy.banner);
+  text('worksheet-provisional', copy.provisional);
+  text('worksheet-fee', copy.feeNotice);
+  text('worksheet-role', copy.role);
+  text('ws-service-date-label', copy.serviceDate);
+  text('ws-service-date-hint', copy.serviceDateHint);
+  text('ws-activity-label', copy.activity);
+  text('ws-authority-label', copy.authorityBasis);
+  text('ws-authority-hint', copy.authorityBasisHint);
+  text('ws-coverage-label', copy.coverageBasis);
+  text('ws-coverage-hint', copy.coverageBasisHint);
+  text('ws-basis-unknown-label', copy.basisUnknown);
+  text('ws-rationale-label', copy.rationale);
+  text('ws-rationale-hint', copy.rationaleHint);
+  text('ws-citations-title', copy.citations);
+  text('ws-add-citation', copy.addCitation);
+  text('ws-unresolved-title', copy.unresolved);
+  text('ws-unresolved-hint', copy.unresolvedHint);
+  text('ws-question-label', copy.question);
+  text('ws-add-question', copy.addQuestion);
+  text('ws-dimensions-title', copy.dimensions);
+  text('ws-save', copy.save);
+  text('ws-confirm', copy.confirm);
+  text('ws-amount', copy.amount);
+  text('ws-no-submission', copy.noSubmission);
+  text('ws-billing', copy.billingDecision);
+  text('ws-local', copy.localOnly);
+  text('ws-clarification-label', copy.clarification);
+  text('ws-clarification-save', copy.clarificationSave);
+
+  const canEdit = isPharmacist();
+  byId('ws-service-date').value = worksheetState.serviceDate ?? '';
+  byId('ws-service-date').disabled = !canEdit;
+  byId('ws-authority').value = worksheetState.authorityBasis ?? '';
+  byId('ws-authority').disabled = !canEdit;
+  byId('ws-coverage').value = worksheetState.coverageBasis ?? '';
+  byId('ws-coverage').disabled = !canEdit;
+  byId('ws-basis-unknown').checked = worksheetState.basisUnknownAcknowledged === true;
+  byId('ws-basis-unknown').disabled = !canEdit;
+  byId('ws-rationale').value = worksheetState.activityRationale ?? '';
+  byId('ws-rationale').disabled = !canEdit;
+  byId('ws-clarification').value = worksheetState.clarification ?? '';
+  byId('ws-clarification-save').disabled = canEdit;
+  byId('ws-save').disabled = !canEdit;
+  byId('ws-confirm').disabled = !canEdit;
+
+  const activity = byId('ws-activity');
+  activity.replaceChildren();
+  const unknown = document.createElement('option');
+  unknown.value = '';
+  unknown.textContent = copy.activityUnknown;
+  activity.append(unknown);
+  for (const code of WS_ACTIVITIES) {
+    const option = document.createElement('option');
+    option.value = code;
+    option.textContent = copy.activities[code] ?? code;
+    activity.append(option);
+  }
+  activity.value = worksheetState.activityCategory ?? '';
+  activity.disabled = !canEdit;
+
+  const citations = byId('ws-citations');
+  citations.replaceChildren();
+  for (const [index, citation] of (worksheetState.citations ?? []).entries()) {
+    const row = document.createElement('div');
+    row.className = 'ws-item';
+    const grid = document.createElement('div');
+    grid.className = 'grid two';
+    for (const [field, label, type] of [
+      ['source', copy.citationSource, 'text'], ['edition', copy.citationEdition, 'text'],
+      ['locator', copy.citationLocator, 'text'], ['consultedOn', copy.citationDate, 'date'],
+    ]) {
+      const wrap = document.createElement('div');
+      wrap.className = 'field';
+      const id = `ws-citation-${index}-${field}`;
+      const labelNode = document.createElement('label');
+      labelNode.htmlFor = id;
+      labelNode.textContent = label;
+      const input = document.createElement('input');
+      input.id = id;
+      input.type = type;
+      input.value = citation[field] ?? '';
+      input.disabled = !canEdit;
+      input.addEventListener('input', () => { worksheetState.citations[index][field] = input.value; markWorksheetDirty(); });
+      wrap.append(labelNode, input);
+      grid.append(wrap);
+    }
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'secondary';
+    remove.textContent = copy.removeCitation;
+    remove.disabled = !canEdit;
+    remove.addEventListener('click', () => {
+      worksheetState.citations.splice(index, 1);
+      worksheetDirty = false;
+      renderWorksheet(current);
+    });
+    row.append(grid, remove);
+    citations.append(row);
+  }
+
+  const lists = byId('ws-lists');
+  lists.replaceChildren();
+  for (const [listId, itemIds] of Object.entries(WS_LISTS)) {
+    const fieldset = document.createElement('fieldset');
+    const legend = document.createElement('legend');
+    legend.textContent = copy[listId === 'documentationPresent' ? 'documentation' : listId] ?? listId;
+    fieldset.append(legend);
+    for (const itemId of itemIds) {
+      const entry = (worksheetState.lists?.[listId] ?? []).find((item) => item.id === itemId)
+        ?? { id: itemId, state: 'unverified', note: '' };
+      const row = document.createElement('div');
+      row.className = 'ws-item';
+      const label = document.createElement('label');
+      label.textContent = copy.items[itemId] ?? itemId;
+      label.htmlFor = `ws-${listId}-${itemId}-state`;
+      const state = document.createElement('select');
+      state.id = `ws-${listId}-${itemId}-state`;
+      for (const code of WS_ITEM_STATES) {
+        const option = document.createElement('option');
+        option.value = code;
+        option.textContent = copy.itemStates[code] ?? code;
+        state.append(option);
+      }
+      state.value = entry.state;
+      state.disabled = !canEdit;
+      state.addEventListener('change', () => { entry.state = state.value; markWorksheetDirty(); });
+      const note = document.createElement('input');
+      note.type = 'text';
+      note.maxLength = 300;
+      note.placeholder = '';
+      note.value = entry.note ?? '';
+      note.disabled = !canEdit;
+      note.addEventListener('input', () => { entry.note = note.value; markWorksheetDirty(); });
+      row.append(label, state, note);
+      fieldset.append(row);
+    }
+    lists.append(fieldset);
+  }
+
+  const unresolved = byId('ws-unresolved');
+  unresolved.replaceChildren();
+  for (const question of worksheetState.unresolvedQuestions ?? []) {
+    const row = document.createElement('div');
+    row.className = 'ws-item';
+    const body = document.createElement('span');
+    body.textContent = question.text;
+    const meta = document.createElement('span');
+    meta.className = 'muted small';
+    meta.textContent = ` ┬╖ ${question.by ?? ''} ${question.at ?? ''}`.trim();
+    row.append(body, meta);
+    unresolved.append(row);
+  }
+
+  const dimensions = byId('ws-dimensions');
+  dimensions.replaceChildren();
+  for (const dimension of WS_DIMENSIONS) {
+    const entry = worksheetState.dimensions?.[dimension] ?? { state: 'unknown', reason: '' };
+    const row = document.createElement('div');
+    row.className = 'ws-dimension';
+    const heading = document.createElement('strong');
+    heading.textContent = copy.dimension[dimension] ?? dimension;
+    const grid = document.createElement('div');
+    grid.className = 'grid two';
+    const stateWrap = document.createElement('div');
+    stateWrap.className = 'field';
+    const stateLabel = document.createElement('label');
+    stateLabel.htmlFor = `ws-dim-${dimension}-state`;
+    stateLabel.textContent = copy.dimensions;
+    const state = document.createElement('select');
+    state.id = `ws-dim-${dimension}-state`;
+    for (const code of WS_STATES) {
+      const option = document.createElement('option');
+      option.value = code;
+      option.textContent = copy.state[code] ?? code;
+      state.append(option);
+    }
+    state.value = entry.state;
+    state.disabled = !canEdit;
+    state.addEventListener('change', () => { entry.state = state.value; markWorksheetDirty(); });
+    stateWrap.append(stateLabel, state);
+    const reasonWrap = document.createElement('div');
+    reasonWrap.className = 'field';
+    const reasonLabel = document.createElement('label');
+    reasonLabel.htmlFor = `ws-dim-${dimension}-reason`;
+    reasonLabel.textContent = copy.reason;
+    const reason = document.createElement('input');
+    reason.id = `ws-dim-${dimension}-reason`;
+    reason.type = 'text';
+    reason.maxLength = 500;
+    reason.value = entry.reason ?? '';
+    reason.disabled = !canEdit;
+    reason.addEventListener('input', () => { entry.reason = reason.value; markWorksheetDirty(); });
+    reasonWrap.append(reasonLabel, reason);
+    grid.append(stateWrap, reasonWrap);
+    row.append(heading, grid);
+    dimensions.append(row);
+  }
+  if (worksheetState.confirmed) setState('ws-message', `${copy.confirmed} ${copy.noSubmission}`, 'ok');
+}
+
+function collectWorksheet() {
+  const value = {
+    ...(worksheetState ?? emptyWorksheet()),
+    serviceDate: byId('ws-service-date').value,
+    activityCategory: byId('ws-activity').value || null,
+    authorityBasis: byId('ws-authority').value,
+    coverageBasis: byId('ws-coverage').value,
+    basisUnknownAcknowledged: byId('ws-basis-unknown').checked,
+    activityRationale: byId('ws-rationale').value,
+    clarification: byId('ws-clarification').value,
+  };
+  value.citations = (value.citations ?? []).filter((entry) => entry.source || entry.edition || entry.locator || entry.consultedOn);
+  value.dimensions = {};
+  for (const dimension of WS_DIMENSIONS) {
+    value.dimensions[dimension] = {
+      state: byId(`ws-dim-${dimension}-state`).value,
+      reason: byId(`ws-dim-${dimension}-reason`).value,
+    };
+  }
+  value.lists = {};
+  for (const [listId, itemIds] of Object.entries(WS_LISTS)) {
+    value.lists[listId] = itemIds.map((itemId) => ({
+      id: itemId,
+      state: byId(`ws-${listId}-${itemId}-state`).value,
+      note: (byId(`ws-${listId}-${itemId}-state`)?.closest('.ws-item')?.querySelector('input')?.value ?? ''),
+    }));
+  }
+  return value;
+}
+
+async function saveWorksheet({ confirm = false } = {}) {
+  if (!current || !isPharmacist()) return setState('ws-message', p().worksheet.role, 'error');
+  const body = collectWorksheet();
+  const result = await api(`/api/staff/consultations/${current.consultation.id}/worksheet${confirm ? '/confirm' : ''}`, {
+    method: 'POST', body,
+  });
+  if (!result.ok) {
+    const messages = {
+      'service-date-future': p().worksheet.serviceDateHint,
+      'service-date-required': p().worksheet.serviceDate,
+      'activity-required': p().worksheet.activity,
+      'rationale-required': p().worksheet.rationale,
+      'authority-basis-required': p().worksheet.authorityBasis,
+      'coverage-basis-required': p().worksheet.coverageBasis,
+      'clinicalJudgment-required': `${p().worksheet.dimension.clinicalJudgment} ΓÇö ${p().worksheet.state.unknown}`,
+    };
+    const field = result.code === 'rationale-required' ? 'ws-rationale'
+      : result.code === 'service-date-required' || result.code === 'service-date-future' ? 'ws-service-date'
+        : result.code === 'activity-required' ? 'ws-activity' : null;
+    setState('ws-message', messages[result.code] ?? (confirm ? p().worksheet.confirmFailed : p().worksheet.saveFailed), 'error');
+    if (field) byId(field)?.focus();
+    return;
+  }
+  worksheetDirty = false;
+  worksheetState = result.pl67 ?? worksheetState;
+  setState('ws-message', confirm ? `${p().worksheet.confirmed} ${p().worksheet.noSubmission}` : p().worksheet.saved, 'ok');
+  await refreshCase();
+}
+
+async function saveClarification() {
+  if (!current) return;
+  const result = await api(`/api/staff/consultations/${current.consultation.id}/worksheet`, {
+    method: 'POST', body: { clarification: byId('ws-clarification').value },
+  });
+  if (!result.ok) return setState('ws-message', writeFailed(result, p().worksheet.saveFailed), 'error');
+  worksheetDirty = false;
+  setState('ws-message', p().worksheet.saved, 'ok');
+  await refreshCase();
+}
+
+function addCitation() {
+  worksheetState.citations = [...(worksheetState.citations ?? []), { source: '', edition: '', locator: '', consultedOn: '' }];
+  worksheetDirty = false;
+  renderWorksheet(current);
+}
+
+function addUnresolvedQuestion() {
+  const input = byId('ws-question');
+  const body = input.value.trim();
+  if (!body) return setState('ws-message', p().worksheet.questionRequired, 'error');
+  worksheetState.unresolvedQuestions = [...(worksheetState.unresolvedQuestions ?? []),
+    { text: body, by: session?.username ?? '', at: new Date().toISOString() }];
+  input.value = '';
+  worksheetDirty = false;
+  renderWorksheet(current);
+}
+
 function renderCaseExtras(payload) {
   renderOverview(payload);
+  renderWorksheet(payload);
   caseFollowUps = payload.followUps ?? [];
   invitations = payload.invitations ?? [];
   renderCaseFollowUps();
@@ -4011,6 +4343,15 @@ async function boot() {
   byId('assist-submit').addEventListener('click', () => { void submitAssisted(); });
   byId('review-attest').addEventListener('click', () => { void attestReview(); });
   byId('next-action-save').addEventListener('click', () => { void saveNextAction(); });
+  byId('ws-save').addEventListener('click', () => { void saveWorksheet(); });
+  byId('ws-confirm').addEventListener('click', () => { void saveWorksheet({ confirm: true }); });
+  byId('ws-add-citation').addEventListener('click', addCitation);
+  byId('ws-add-question').addEventListener('click', addUnresolvedQuestion);
+  byId('ws-clarification-save').addEventListener('click', () => { void saveClarification(); });
+  for (const node of byId('worksheet-form').querySelectorAll('input, textarea, select')) {
+    node.addEventListener('input', markWorksheetDirty);
+    node.addEventListener('change', markWorksheetDirty);
+  }
   byId('followup-add').addEventListener('click', addFollowUp);
   byId('invitation-create').addEventListener('click', () => { void createInvitation(); });
   byId('invitation-revoke').addEventListener('click', () => { void revokeInvitation(); });
