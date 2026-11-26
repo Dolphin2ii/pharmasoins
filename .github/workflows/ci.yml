@@ -33,7 +33,7 @@ jobs:
         run: npm ci
       - name: Install Playwright and Chromium
         run: |
-          npm install --no-save playwright
+          npm install --no-save playwright@1.55.0
           npx playwright install --with-deps chromium
       - name: Static site browser checks
         run: node test/browser-check.mjs
@@ -60,10 +60,14 @@ jobs:
       - name: Tests (synthetic only, no network providers)
         run: npm test
       - name: Syntax and static build check
+        if: always()
         run: npm run check
       - name: Static Pages build
+        if: always()
         run: npm run build:pages
       - name: Whitespace check
+        if: always()
         run: git diff --check
       - name: Production dependency audit (high and above)
+        if: always()
         run: npm audit --omit=dev --audit-level=high

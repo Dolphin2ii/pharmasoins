@@ -1323,7 +1323,7 @@ function renderIntent() {
   select.setAttribute('aria-describedby', hint.id);
   const none = document.createElement('option');
   none.value = '';
-  none.textContent = intent.blank ?? '—';
+  none.textContent = intent.blank || '—';
   select.append(none);
   for (const option of intent.values ?? []) {
     const node = document.createElement('option');

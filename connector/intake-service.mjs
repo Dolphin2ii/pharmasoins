@@ -66,6 +66,7 @@ function definitionFor(locale) {
     // connector that does not know it still accepts the exact same answer payload.
     intent: {
       label: copy.intent?.label ?? 'Motif indiqué par le patient',
+      blank: copy.intent?.blank ?? '',
       hint: copy.intent?.hint ?? '',
       values: PL67_INTENTS.map((value) => ({ value, label: copy.intent?.values?.[value] ?? value })),
     },
@@ -611,18 +612,6 @@ export function createIntakeService({
     if (!['yes', 'no', 'unsure'].includes(privateLayer.answers.priorFile)) return fail('prior-file-required');
     const matchers = buildPrivateMatchers(privateLayer.answers);
     const comment = commentLayer.value === null ? null : redactPrivate(commentLayer.value, matchers);
-    // The preferred window is part of the operation identity: the same submission id with a different
-    // window is a different operation and is refused as a conflict rather than silently rebooked.
-    // The preferred window is part of the operation identity: the same submission id with a different
-    // window is a different operation and is refused as a conflict rather than silently rebooked. The
-    // consent record is written once at commit and is not part of the hash, so a replay from an older
-    // client that predates consentDetails still reconciles to its own operation.
-    const submissionHash = sha256(canonicalJson({
-      public: publicLayer.answers, private: privateLayer.answers, comment: comment ?? undefined,
-      ...(preferred ? { preferredBlockId: preferred } : {}),
-      ...(intentProvided ? { reportedIntent } : {}),
-    }));
-
     // The originating case this request can prove: a live or expired capability resolves, and a revoked
     // capability still identifies its case. Unknown capabilities prove none and can never bypass the case
     // or authorization of a known one.
@@ -630,6 +619,21 @@ export function createIntakeService({
     const proof = resolved ? null : capabilityProof(capability);
     const caseRow = resolved ? resolved.row : proof?.caseRow ?? null;
     const caseId = caseRow?.id ?? null;
+    // An older client that never sends the optional field keeps whatever the draft already holds.
+    const effectiveIntent = intentProvided
+      ? reportedIntent
+      : (PL67_INTENTS.includes(caseRow?.reported_intent) ? caseRow.reported_intent : null);
+    // The preferred window is part of the operation identity: the same submission id with a different
+    // window is a different operation and is refused as a conflict rather than silently rebooked. The
+    // consent record is written once at commit and is not part of the hash, so a replay from an older
+    // client that predates consentDetails still reconciles to its own operation.
+    const submissionHash = sha256(canonicalJson({
+      public: publicLayer.answers, private: privateLayer.answers, comment: comment ?? undefined,
+      ...(preferred ? { preferredBlockId: preferred } : {}),
+      ...(effectiveIntent ? { reportedIntent: effectiveIntent }
+        : (intentProvided ? { reportedIntent: null } : {})),
+    }));
+
     // The language the patient reviewed in is the language of the committed record. It is metadata only
     // and is not part of the payload hash, so a replay with the same operation still reconciles.
     let caseLocale = caseRow?.locale ?? null;
@@ -670,7 +674,7 @@ export function createIntakeService({
           publicAnswers: publicLayer.answers,
           privateAnswers: privateLayer.answers,
           finalComment: comment,
-          reportedIntent,
+          reportedIntent: effectiveIntent,
         },        outcome,
         preferredBlockId: preferred,
       });
@@ -690,7 +694,7 @@ export function createIntakeService({
       finalComment: comment,
       preferredBlockId: preferred,
       consent: consentRecord,
-      reportedIntent,
+      reportedIntent: effectiveIntent,
     };
 
     // Step 1: durable intent. The checks are repeated inside this write transaction, because another
@@ -724,8 +728,7 @@ export function createIntakeService({
         return { code: blocked.code };
       }
       if (current.revision !== revision) return { code: 'revision-conflict' };
-      if (reportedIntent !== null) intakeStore.setCaseIntent({ caseId: current.id, reportedIntent, at: stamp() });
-      else if (intentProvided) intakeStore.setCaseIntent({ caseId: current.id, reportedIntent: null, at: stamp() });
+      if (intentProvided) intakeStore.setCaseIntent({ caseId: current.id, reportedIntent: effectiveIntent, at: stamp() });
       try {
         intakeStore.insertSubmission({
           caseId: current.id, pharmacyId: pharmacy.id, submissionId,

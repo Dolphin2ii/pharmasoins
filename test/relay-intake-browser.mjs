@@ -6,8 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const { chromium } = await import(process.env.PLAYWRIGHT_CORE || '/tmp/opencode/pw/node_modules/playwright-core/index.mjs');
-const CHROME = process.env.CHROME_PATH || '/root/.cache/ms-playwright/chromium-1228/chrome-linux64/chrome';
+const { chromium } = await import(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const CHROME = process.env.CHROME_PATH || chromium.executablePath();
 const SHOT_DIR = process.env.SHOT_DIR || path.join(process.env.TEMP || '/tmp', 'opencode');
 const LOCALES = ['fr', 'en', 'vi', 'zh-Hans', 'zh-Hant', 'es', 'el', 'it'];
 

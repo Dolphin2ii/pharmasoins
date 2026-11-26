@@ -1487,6 +1487,7 @@ test('the optional reason category is localized, persisted, carried and never re
   const fixture = makeFixture();
   const result = created(fixture);
   assert.equal(result.definition.intent.values.length, 8);
+  assert.equal(result.definition.intent.blank, 'Ne pas préciser');
   assert.equal(result.definition.intent.values.find((entry) => entry.value === 'renewal').label, 'Renouvellement');
   assert.notEqual(result.definition.intent.label, result.definition.questions[0].label);
 
@@ -1526,7 +1527,7 @@ test('clearing the reason is persisted as null and staff cannot replace it', () 
   const id = fixture.store.db.prepare('SELECT id FROM consultations').get().id;
   const clinical = createConsultationService({ store: fixture.store });
   const metaSave = clinical.staffUpdateClinicalMeta({
-    pharmacyId: PHARMACY.id, consultationId: id, clinicalMeta: { meds: 'M�dicament fictif' },
+    pharmacyId: PHARMACY.id, consultationId: id, clinicalMeta: { meds: 'Médicament fictif' },
   });
   assert.equal(metaSave.ok, true, JSON.stringify(metaSave));
   assert.equal(metaSave.consultation.clinicalMeta.pl67.reportedIntent, 'renewal');
@@ -1537,4 +1538,15 @@ test('clearing the reason is persisted as null and staff cannot replace it', () 
   assert.equal(attempted.ok, true, JSON.stringify(attempted));
   const view = clinical.staffCase({ pharmacyId: PHARMACY.id, consultationId: id });
   assert.equal(view.consultation.clinicalMeta.pl67.reportedIntent, 'renewal');
+});
+
+test('submit without the optional field keeps the intent already saved in the draft', () => {
+  const fixture = makeFixture();
+  const result = created(fixture);
+  const saved = save(fixture, result.capability, 0, { intent: 'renewal' });
+  assert.equal(saved.reportedIntent, 'renewal');
+  const submitted = submit(fixture, result.capability, saved.revision, {});
+  assert.equal(submitted.ok, true, JSON.stringify(submitted));
+  const row = fixture.store.db.prepare('SELECT clinical_meta_json FROM consultations').get();
+  assert.equal(JSON.parse(row.clinical_meta_json).pl67.reportedIntent, 'renewal');
 });
