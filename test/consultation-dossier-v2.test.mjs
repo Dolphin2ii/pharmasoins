@@ -135,7 +135,7 @@ test('a consultation QR invitation redeems, saves and submits like the new-Rx on
     assert.equal(caseView.consultation.consent.recordRetention, true);
     assert.deepEqual(caseView.consultation.clinicalMeta, {
       conditions: [], meds: '', interpretation: '', techInitials: '', pharmInitials: '',
-      techComplete: false, pharmComplete: false, frsModelAcknowledged: false,
+      techComplete: false, pharmComplete: false, frsModelAcknowledged: false, nextAction: '',
     });
     // Laboratories belong to a consultation too.
     const lab = f.service.staffAddLab({
