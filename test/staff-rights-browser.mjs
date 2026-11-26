@@ -149,17 +149,14 @@ try {
     const rationale = document.getElementById('ws-rationale');
     rationale.value = 'Justification fictive mobile.';
     rationale.dispatchEvent(new Event('input', { bubbles: true }));
-    set('ws-documentationPresent-duration-state', 'missing');
     for (const list of ['requiredConditions', 'exclusions', 'documentationPresent']) {
-      for (const select of document.querySelectorAll(`[id^="ws-${list}-"][id$="-state"]`)) {
-        if (select.id !== 'ws-documentationPresent-duration-state') set(select.id, 'confirmed');
-      }
+      for (const select of document.querySelectorAll(`[id^="ws-${list}-"][id$="-state"]`)) set(select.id, 'confirmed');
     }
     set('ws-dim-clinicalJudgment-state', 'pharmacist-confirmed');
     set('ws-dim-professionalAuthority-state', 'not-applicable');
     set('ws-dim-professionalAuthority-reason', 'Fictif', 'input');
-    set('ws-dim-reimbursementEligibility-state', 'needs-information');
-    set('ws-dim-reimbursementEligibility-missing', 'duration');
+    set('ws-dim-reimbursementEligibility-state', 'not-applicable');
+    set('ws-dim-reimbursementEligibility-reason', 'Fictif', 'input');
     set('ws-dim-claimSubmissionPayment-state', 'not-applicable');
     set('ws-dim-claimSubmissionPayment-reason', 'Fictif', 'input');
   });
