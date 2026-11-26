@@ -9,7 +9,7 @@ Last updated: 2026-11-26 (PL 67 steps 1–3 merged; Wave 2 W2-01a staff theme to
 - One semantic token set (`--text`, `--text-muted`, `--surface`, `--surface-raised`, `--surface-sunken`, `--border`, `--border-subtle`, `--accent`, `--focus`, `--danger`, `--success`, `--warning`) with the legacy names aliased. Interactive controls use `--border` (>=3:1); `--border-subtle` stays for decorative separators.
 - `theme-boot.js` is an external synchronous head script (CSP `script-src 'self'` unchanged) that applies the stored `consultation:staff-theme` before first paint; `staff.js` still owns the settings control. The preference survives reload and logout; it is never sent to the server.
 - Print media pins the light token set, QR images stay on white, and `prefers-reduced-motion` removes colour transitions. Status stays text + surface, never colour alone.
-- Verification on Windows: `consultation-browser` **436/436**, `staff-rights-browser` **50/50** (dark technician dossier included), `staff-ui-compact` 4/4, `npm run check` exit 0. `test/theme-contrast.mjs` measures rendered colours (text 4.5:1, UI/focus 3:1, filled-field text) on sign-in, workspace, dossier and settings in both themes.
+- Verification on Windows: `consultation-browser` **436/436**, `staff-rights-browser` **50/50** (dark technician dossier included), `staff-ui-compact` 4/4, `npm run check` exit 0. Ubuntu on `bc10de0`: `test` **1119/1119**, `browser` 131/131 + 170/170 + 436/436 + 50/50, 0 failed. `test/theme-contrast.mjs` measures rendered colours (text 4.5:1, UI/focus 3:1, filled-field text) on sign-in, workspace, dossier and settings in both themes.
 
 ## PL 67 step 3 — Bill 67 worksheet — 2026-11-26
 
