@@ -129,6 +129,8 @@ try {
   await pharmPage.fill('#password', 'synthetic-ui-pass-1');
   await pharmPage.click('#login-submit');
   await pharmPage.waitForSelector('#workspace:not(.hidden)', { timeout: 15000 });
+  const pharmSession = await (await pharmPage.request.get(`${base}/consultation/api/staff/session`)).json();
+  ok(pharmSession.role === 'pharmacist', `pharmacist role at 390 (${pharmSession.role})`);
   await pharmPage.click('#waiting-open');
   await pharmPage.waitForSelector('#queue-list li button', { timeout: 20000 });
   await pharmPage.locator('#queue-list li').first().locator('button').last().click();
@@ -162,9 +164,13 @@ try {
     set('ws-dim-claimSubmissionPayment-reason', 'Fictif', 'input');
   });
   await pharmPage.click('#ws-save');
-  await pharmPage.waitForFunction(() => /Brouillon enregistré/.test(document.querySelector('#ws-message')?.textContent ?? ''), null, { timeout: 20000 });
+  await pharmPage.waitForTimeout(1500);
+  const savedMessage = await pharmPage.textContent('#ws-message');
+  ok(/Brouillon enregistré/.test(savedMessage ?? ''), `worksheet draft saved at 390 (${savedMessage})`);
   await pharmPage.click('#ws-confirm');
-  await pharmPage.waitForFunction(() => /Aucune demande n’a été transmise/.test(document.querySelector('#ws-message')?.textContent ?? ''), null, { timeout: 20000 });
+  await pharmPage.waitForTimeout(1500);
+  const confirmedMessage = await pharmPage.textContent('#ws-message');
+  ok(/Aucune demande n’a été transmise/.test(confirmedMessage ?? ''), `worksheet confirmed at 390 (${confirmedMessage})`);
   ok(await pharmPage.isDisabled('#ws-save'), 'pharmacist worksheet is read-only after confirm at 390');
   ok(await pharmPage.isDisabled('#ws-confirm'), 'confirm control is disabled after confirm at 390');
   await pharmPage.close();
