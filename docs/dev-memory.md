@@ -1,6 +1,15 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-23 (Patient & Professional Flow 1 UI polish across `site/intake.css`, `site/intake.html`, `site/register.html`, and `site/staff.html`, verified **56/56** unit + **309/309** Chromium checks on isolated Linux). Previous: `40750e87ce41c846de015230931bc6de961c1b70`.
+Last updated: 2026-11-26 (PL 67 step 1: patient-form audit fixes and optional localized reason choice on `pl67-step1-form`; targeted Windows suites **50/50**, `npm run check` exit 0).
+
+## PL 67 step 1 — patient form — 2026-11-26
+
+**Status: Implemented on short-lived branch `pl67-step1-form` from `b9638bd`; PR pending Assurance. No main push or deploy in this step.**
+
+- Distinct progress/heading labels « Description des symptômes » and « Autres renseignements » in all eight patient catalogs; review states that answers are an encrypted draft until explicit send; review rows expose an edit action and return focus to the edited item on desktop (heading on narrow screens); pharmacy-card grid uses `minmax(min(17rem, 100%), 1fr)` for 320 px/200% zoom. DOM ids, consent controls, prior-file gate, encrypted autosave, tracking and the 911/811 notice are unchanged.
+- Optional reason-for-visit select with eight localized option sets, codes only, no free text. It travels as a top-level `intent` beside `publicAnswers`; an older connector ignores it and still accepts the submission. The connector persists it (additive intake schema v2 column) and records `clinicalMeta.pl67.reportedIntent` at commit. Legacy cases read « À préciser ».
+- `loadInstructions` normalizes CRLF before parsing, fixing the Windows `instruction-locale-missing:it` Pages build failure.
+- Verification on Windows: `intake-service` 45/45, `intake-locale-ux` 4/4, `assistant-crlf` 1/1; `npm run check` exit 0 (38 entries). Chromium `relay-intake-browser` and Linux baseline still pending. No real-patient switch or deployment change.
 
 ## Patient & Professional Flow 1 UI polish — 2026-11-23
 

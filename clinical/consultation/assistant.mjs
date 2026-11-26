@@ -81,7 +81,9 @@ function quotedEntry(sectionText, locale) {
 // The instruction file is loaded at runtime and its version line is preserved verbatim.
 export function loadInstructions(path = INSTRUCTIONS_PATH) {
   if (cached && cached.path === path) return cached.value;
-  const source = fs.readFileSync(path, 'utf8');
+  // Normalize line endings before parsing: a Windows CRLF checkout must produce the same sections as
+  // the LF file, and the strict locale checks below otherwise see stray carriage returns.
+  const source = fs.readFileSync(path, 'utf8').replace(/\r\n?/g, '\n');
   const versionLine = (source.match(/^Version:.*$/m) ?? [''])[0].trim();
   if (!versionLine) throw new Error('instruction-version-missing');
   const first = section(source, '## First message');

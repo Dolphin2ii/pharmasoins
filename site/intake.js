@@ -39,6 +39,7 @@ const STATIC = {
     trackingKeyMismatch: 'Ce lien de suivi ne correspond pas à la clé publiée par la pharmacie. N’envoyez rien et appelez la pharmacie.',
     trackingLinkOld: 'Ce lien de suivi provient d’une version antérieure et ne peut pas être vérifié. Ouvrez le lien de suivi de votre reçu ou demandez un nouveau lien à la pharmacie.', retry: 'Réessayer',
     errorGeneric: 'Une erreur est survenue. Réessayez.', busy: 'La pharmacie est momentanément occupée. Réessayez plus tard.',
+    editAnswer: 'Modifier',
   },
   en: {
     keyMismatch: 'The published key does not match its own fingerprint. Send nothing and call the pharmacy at its usual number.', keyCodeLabel: 'Fingerprint shown by this page', keyCompareSummary: 'Show the fingerprint to compare', keyVerifyNote: 'Your request is encrypted with the key this platform publishes for the pharmacy. The central platform could technically replace it; do not continue if you would rather call the pharmacy.', keyLoading: 'Loading the key…', keyRequired: 'The pharmacy key is not loaded. Try again.', keySyntheticLabel: 'Unsafe local test mode — do not use with real data', keySyntheticNote: 'Reserved for loopback tests. It does not exist in production and gives no protection against the central platform.', keyChangedVerified: 'This pharmacy’s key changed since your last visit. If you did not expect that, call the pharmacy before sending information.',    formExpiry: 'Form valid until', languageLocked: 'The language cannot be changed while this form is open.',
@@ -57,6 +58,7 @@ const STATIC = {
     trackingKeyMismatch: 'This tracking link does not match the key the pharmacy publishes. Send nothing and call the pharmacy.',
     trackingLinkOld: 'This tracking link comes from an earlier version and cannot be verified. Open the tracking link in your receipt or ask the pharmacy for a new link.', retry: 'Try again',
     errorGeneric: 'Something went wrong. Try again.', busy: 'The pharmacy is momentarily busy. Try again later.',
+    editAnswer: 'Edit',
   },
   vi: {
     keyMismatch: 'Khóa đã công bố không khớp với dấu vân tay thực của nó. Không gửi gì và hãy gọi nhà thuốc theo số thường dùng.', keyCodeLabel: 'Dấu vân tay hiển thị trên trang này', keyCompareSummary: 'Hiện dấu vân tay để so sánh', keyVerifyNote: 'Yêu cầu của bạn được mã hóa bằng khóa mà nền tảng này công bố cho nhà thuốc. Nền tảng trung tâm có thể thay thế khóa đó về mặt kỹ thuật; đừng tiếp tục nếu bạn muốn gọi nhà thuốc.', keyLoading: 'Đang tải khóa…', keyRequired: 'Chưa tải được khóa của nhà thuốc. Hãy thử lại.', keySyntheticLabel: 'Chế độ kiểm thử cục bộ không an toàn — không dùng dữ liệu thật', keySyntheticNote: 'Chỉ dành cho kiểm thử loopback. Không tồn tại trong sản xuất và không bảo vệ trước nền tảng trung tâm.', keyChangedVerified: 'Khóa của nhà thuốc này đã thay đổi kể từ lần trước. Nếu bạn không biết về thay đổi này, hãy gọi nhà thuốc trước khi gửi thông tin.',    formExpiry: 'Biểu mẫu có hiệu lực đến', languageLocked: 'Không thể đổi ngôn ngữ khi biểu mẫu đang mở.',
@@ -72,7 +74,7 @@ const STATIC = {
     trackingNotFound: 'Liên kết theo dõi không hợp lệ. Gọi nhà thuốc.',
     trackingKeyMismatch: 'Liên kết theo dõi này không khớp với khóa mà nhà thuốc công bố. Không gửi gì và hãy gọi nhà thuốc.',
     trackingLinkOld: 'Liên kết theo dõi này từ phiên bản trước và không thể xác minh. Hãy mở liên kết trong biên nhận của bạn hoặc yêu cầu nhà thuốc cấp liên kết mới.', retry: 'Thử lại',
-    errorGeneric: 'Đã xảy ra lỗi. Thử lại.', busy: 'Nhà thuốc đang bận. Thử lại sau.',
+    errorGeneric: 'Đã xảy ra lỗi. Thử lại.', busy: 'Nhà thuốc đang bận. Thử lại sau.', editAnswer: 'Sửa',
   },
   es: {
     keyMismatch: 'La clave publicada no coincide con su propia huella. No envíe nada y llame a la farmacia a su número habitual.', keyCodeLabel: 'Huella mostrada por esta página', keyCompareSummary: 'Mostrar la huella para compararla', keyVerifyNote: 'Su solicitud se cifra con la clave que esta plataforma publica para la farmacia. La plataforma central podría sustituirla técnicamente; no continúe si prefiere llamar a la farmacia.', keyLoading: 'Cargando la clave…', keyRequired: 'La clave de la farmacia no está cargada. Inténtelo de nuevo.', keySyntheticLabel: 'Modo de prueba local no seguro — no usar datos reales', keySyntheticNote: 'Reservado para pruebas en bucle local. No existe en producción y no protege frente a la plataforma central.', keyChangedVerified: 'La clave de esta farmacia cambió desde su última visita. Si no esperaba ese cambio, llame a la farmacia antes de enviar información.',    formExpiry: 'Formulario válido hasta', languageLocked: 'No se puede cambiar el idioma con el formulario abierto.',
@@ -88,7 +90,7 @@ const STATIC = {
     trackingNotFound: 'Enlace de seguimiento no válido. Llame a la farmacia.',
     trackingKeyMismatch: 'Este enlace de seguimiento no coincide con la clave que publica la farmacia. No envíe nada y llame a la farmacia.',
     trackingLinkOld: 'Este enlace de seguimiento proviene de una versión anterior y no se puede verificar. Abra el enlace de su recibo o pida a la farmacia un enlace nuevo.', retry: 'Reintentar',
-    errorGeneric: 'Se produjo un error. Inténtelo de nuevo.', busy: 'La farmacia está ocupada. Inténtelo más tarde.',
+    errorGeneric: 'Se produjo un error. Inténtelo de nuevo.', busy: 'La farmacia está ocupada. Inténtelo más tarde.', editAnswer: 'Editar',
   },
   el: {
     keyMismatch: 'Το δημοσιευμένο κλειδί δεν ταιριάζει με το πραγματικό του αποτύπωμα. Μην στείλετε τίποτα και καλέστε το φαρμακείο στον συνήθη αριθμό.', keyCodeLabel: 'Αποτύπωμα που εμφανίζει αυτή η σελίδα', keyCompareSummary: 'Εμφάνιση αποτυπώματος για σύγκριση', keyVerifyNote: 'Το αίτημά σας κρυπτογραφείται με το κλειδί που δημοσιεύει αυτή η πλατφόρμα για το φαρμακείο. Η κεντρική πλατφόρμα θα μπορούσε τεχνικά να το αντικαταστήσει· μην συνεχίσετε αν προτιμάτε να καλέσετε το φαρμακείο.', keyLoading: 'Φόρτωση κλειδιού…', keyRequired: 'Το κλειδί του φαρμακείου δεν φορτώθηκε. Δοκιμάστε ξανά.', keySyntheticLabel: 'Μη ασφαλής τοπική λειτουργία δοκιμής — όχι πραγματικά δεδομένα', keySyntheticNote: 'Μόνο για δοκιμές loopback. Δεν υπάρχει σε παραγωγή και δεν προστατεύει από την κεντρική πλατφόρμα.', keyChangedVerified: 'Το κλειδί αυτού του φαρμακείου άλλαξε από την τελευταία σας επίσκεψη. Αν δεν περιμένατε αυτή την αλλαγή, καλέστε το φαρμακείο πριν στείλετε πληροφορίες.',    formExpiry: 'Η φόρμα ισχύει έως', languageLocked: 'Η γλώσσα δεν αλλάζει όσο η φόρμα είναι ανοιχτή.',
@@ -104,7 +106,7 @@ const STATIC = {
     trackingNotFound: 'Μη έγκυρος σύνδεσμος. Καλέστε το φαρμακείο.',
     trackingKeyMismatch: 'Αυτός ο σύνδεσμος παρακολούθησης δεν ταιριάζει με το κλειδί που δημοσιεύει το φαρμακείο. Μην στείλετε τίποτα και καλέστε το φαρμακείο.',
     trackingLinkOld: 'Αυτός ο σύνδεσμος προέρχεται από παλαιότερη έκδοση και δεν μπορεί να επαληθευτεί. Ανοίξτε τον σύνδεσμο της απόδειξής σας ή ζητήστε νέο σύνδεσμο από το φαρμακείο.', retry: 'Δοκιμάστε ξανά',
-    errorGeneric: 'Παρουσιάστηκε σφάλμα. Δοκιμάστε ξανά.', busy: 'Το φαρμακείο είναι προσωρινά απασχολημένο. Δοκιμάστε αργότερα.',
+    errorGeneric: 'Παρουσιάστηκε σφάλμα. Δοκιμάστε ξανά.', busy: 'Το φαρμακείο είναι προσωρινά απασχολημένο. Δοκιμάστε αργότερα.', editAnswer: 'Επεξεργασία',
   },
   it: {
     keyMismatch: 'La chiave pubblicata non corrisponde alla sua impronta reale. Non inviare nulla e chiama la farmacia al suo numero abituale.', keyCodeLabel: 'Impronta mostrata da questa pagina', keyCompareSummary: 'Mostra l’impronta per confrontarla', keyVerifyNote: 'La tua richiesta è cifrata con la chiave che questa piattaforma pubblica per la farmacia. La piattaforma centrale potrebbe tecnicamente sostituirla; non continuare se preferisci chiamare la farmacia.', keyLoading: 'Caricamento della chiave…', keyRequired: 'La chiave della farmacia non è caricata. Riprova.', keySyntheticLabel: 'Modalità di test locale non sicura — non usare dati reali', keySyntheticNote: 'Riservata ai test in loopback. Non esiste in produzione e non protegge dalla piattaforma centrale.', keyChangedVerified: 'La chiave di questa farmacia è cambiata dalla tua ultima visita. Se non te lo aspettavi, chiama la farmacia prima di inviare informazioni.',    formExpiry: 'Modulo valido fino al', languageLocked: 'La lingua non può essere cambiata con il modulo aperto.',
@@ -120,7 +122,7 @@ const STATIC = {
     trackingNotFound: 'Link non valido. Chiama la farmacia.',
     trackingKeyMismatch: 'Questo link di monitoraggio non corrisponde alla chiave pubblicata dalla farmacia. Non inviare nulla e chiama la farmacia.',
     trackingLinkOld: 'Questo link proviene da una versione precedente e non può essere verificato. Apri il link della ricevuta o chiedi alla farmacia un nuovo link.', retry: 'Riprova',
-    errorGeneric: 'Si è verificato un errore. Riprova.', busy: 'La farmacia è momentaneamente occupata. Riprova più tardi.',
+    errorGeneric: 'Si è verificato un errore. Riprova.', busy: 'La farmacia è momentaneamente occupata. Riprova più tardi.', editAnswer: 'Modifica',
   },
   'zh-Hans': {
     keyMismatch: '已发布的密钥与其真实指纹不符。请勿发送任何内容，并拨打药房常用电话。', keyCodeLabel: '本页显示的指纹', keyCompareSummary: '显示指纹以便核对', keyVerifyNote: '您的请求将使用本平台为该药房公布的密钥加密。中央平台在技术上可能替换该密钥；如果您更愿意致电药房，请不要继续。', keyLoading: '正在加载密钥…', keyRequired: '药房密钥未加载。请重试。', keySyntheticLabel: '不安全的本地测试模式 — 请勿用于真实数据', keySyntheticNote: '仅用于回环测试。生产环境不存在，且不能防护中央平台。', keyChangedVerified: '自您上次访问以来，该药房的密钥已更改。如果您没有预期此更改，请在发送信息前致电药房。',    formExpiry: '表格有效期至', languageLocked: '表格打开时无法更改语言。',
@@ -136,7 +138,7 @@ const STATIC = {
     trackingNotFound: '跟踪链接无效。请致电药房。',
     trackingKeyMismatch: '此跟踪链接与药房公布的密钥不匹配。请勿发送任何内容，并致电药房。',
     trackingLinkOld: '此跟踪链接来自较早版本，无法验证。请打开收据中的跟踪链接，或向药房索取新链接。', retry: '重试',
-    errorGeneric: '发生错误。请重试。', busy: '药房暂时繁忙。请稍后再试。',
+    errorGeneric: '发生错误。请重试。', busy: '药房暂时繁忙。请稍后再试。', editAnswer: '修改',
   },
   'zh-Hant': {
     keyMismatch: '已發佈的金鑰與其真實指紋不符。請勿傳送任何內容，並撥打藥局常用電話。', keyCodeLabel: '本頁顯示的指紋', keyCompareSummary: '顯示指紋以便核對', keyVerifyNote: '您的請求將使用本平台為該藥局公開的金鑰加密。中央平台在技術上可能替換該金鑰；如果您更願意致電藥局，請不要繼續。', keyLoading: '正在載入金鑰…', keyRequired: '藥局金鑰未載入。請重試。', keySyntheticLabel: '不安全的本機測試模式 — 請勿用於真實資料', keySyntheticNote: '僅用於回環測試。生產環境不存在，且不能防護中央平台。', keyChangedVerified: '自您上次造訪以來，該藥局的金鑰已變更。如果您沒有預期此變更，請在傳送資訊前致電藥局。',    formExpiry: '表格有效期至', languageLocked: '表格開啟時無法變更語言。',
@@ -152,7 +154,7 @@ const STATIC = {
     trackingNotFound: '追蹤連結無效。請致電藥局。',
     trackingKeyMismatch: '此追蹤連結與藥局公開的金鑰不符。請勿傳送任何內容，並致電藥局。',
     trackingLinkOld: '此追蹤連結來自較早版本，無法驗證。請開啟收據中的追蹤連結，或向藥局索取新連結。', retry: '重試',
-    errorGeneric: '發生錯誤。請重試。', busy: '藥局暫時忙碌。請稍後再試。',
+    errorGeneric: '發生錯誤。請重試。', busy: '藥局暫時忙碌。請稍後再試。', editAnswer: '修改',
   },
 };
 
@@ -545,6 +547,7 @@ const state = {
   directoryQuery: '',
   directoryHasMore: false,
   priorFile: null,
+  intent: null,
   stage: 0,
   trackingBound: false,
   trackingActiveKey: 'aipharmagent.tracking.active',
@@ -1152,6 +1155,7 @@ async function startCase() {
     state.casePharmacyId = pharmacy.id;
     state.revision = 0;
     state.answers = {};
+    state.intent = null;
     state.privateAnswers = state.priorFile ? { priorFile: state.priorFile } : {};
     state.submitting = false;
     state.expired = false;
@@ -1299,8 +1303,46 @@ function attachIntakeRamqAssist() {
   if (ramq.value) refresh();
 }
 
+function renderIntent() {
+  const host = $('intent-field');
+  if (!host) return;
+  host.replaceChildren();
+  const intent = state.definition?.intent;
+  if (!intent) return;
+  const field = document.createElement('div');
+  field.className = 'field';
+  const label = document.createElement('label');
+  label.htmlFor = 'public-intent';
+  label.textContent = intent.label;
+  const hint = document.createElement('p');
+  hint.className = 'hint';
+  hint.textContent = intent.hint;
+  const select = document.createElement('select');
+  select.id = 'public-intent';
+  const none = document.createElement('option');
+  none.value = '';
+  none.textContent = '—';
+  select.append(none);
+  for (const option of intent.values ?? []) {
+    const node = document.createElement('option');
+    node.value = option.value;
+    node.textContent = option.label;
+    select.append(node);
+  }
+  select.value = state.intent ?? '';
+  select.addEventListener('change', () => {
+    state.intent = select.value || null;
+    state.dirty = true;
+    if (!state.submitting) state.submissionId = null;
+    scheduleSave();
+  });
+  field.append(label, hint, select);
+  host.append(field);
+}
+
 function renderFormLabels() {
   if (!state.definition) return;
+  renderIntent();
   renderInto('identity-fields', state.definition.identity, state.privateAnswers, 'private', true);
   attachIntakeRamqAssist();
   const buckets = [null, [], [], [], []];
@@ -1333,16 +1375,52 @@ function stageSummary() {
   const fields = [...(state.definition?.identity ?? []), ...(state.definition?.questions ?? [])];
   let any = false;
   for (const field of fields) {
-    const layer = state.definition.identity.some((entry) => entry.id === field.id) ? state.privateAnswers : state.answers;
+    const isPrivate = state.definition.identity.some((entry) => entry.id === field.id);
+    const layer = isPrivate ? state.privateAnswers : state.answers;
     const value = layer[field.id];
     if (value === undefined || value === '') continue;
     any = true;
+    const fieldStage = isPrivate ? 0 : stageForQuestion(field.id);
     const dt = document.createElement('dt');
     dt.textContent = field.label;
     const dd = document.createElement('dd');
     const option = field.values?.find((entry) => entry.value === value);
     dd.textContent = option?.label ?? String(value);
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'secondary edit-answer';
+    edit.dataset.editId = field.id;
+    edit.dataset.editStage = String(fieldStage);
+    edit.textContent = t('editAnswer');
+    edit.addEventListener('click', () => {
+      state.lastEdited = field.id;
+      state.stage = fieldStage;
+      renderStage();
+      $(`${isPrivate ? 'private' : 'public'}-${field.id}`)?.focus?.();
+    });
+    dd.append(' ', edit);
     list.append(dt, dd);
+  }
+  if (state.intent && state.definition?.intent) {
+    any = true;
+    const dt = document.createElement('dt');
+    dt.textContent = state.definition.intent.label;
+    const dd = document.createElement('dd');
+    const option = state.definition.intent.values?.find((entry) => entry.value === state.intent);
+    dd.textContent = option?.label ?? state.intent;
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'secondary edit-answer';
+    edit.dataset.editId = 'intent';
+    edit.textContent = t('editAnswer');
+    edit.addEventListener('click', () => {
+      state.lastEdited = 'intent';
+      state.stage = 1;
+      renderStage();
+      $('public-intent')?.focus?.();
+    });
+    dd.append(' ', edit);
+    list.prepend(dt, dd);
   }
   if (!any) {
     const dt = document.createElement('dt');
@@ -1463,7 +1541,7 @@ function renderStage() {
   }
   const progress = $('form-progress');
   progress.replaceChildren();
-  const labels = [t('identityTitle'), t('reasonTitle'), t('detailsTitle'), t('detailsTitle'), t('reviewTitle')];
+  const labels = [t('identityTitle'), t('reasonTitle'), t('symptomsTitle'), t('otherInfoTitle'), t('reviewTitle')];
   for (let index = 0; index < ALL_STAGES; index += 1) {
     const item = document.createElement('li');
     item.textContent = labels[index];
@@ -1476,7 +1554,15 @@ function renderStage() {
   $('save').hidden = state.stage === last;
   $('submit').hidden = state.stage !== last;
   if (state.stage === last) { stageSummary(); renderRecipient(); void loadSlots(); }
-  ($(state.stage === last ? 'stage-review-title' : `stage-${state.stage}-title`))?.focus?.();
+  // Leaving a review edit returns focus to the edited item on desktop; on a phone the step heading is
+  // the reliable landmark because the review list is no longer on screen.
+  const edited = state.stage === last ? state.lastEdited : null;
+  if (state.stage === last) state.lastEdited = null;
+  if (edited && !window.matchMedia('(max-width: 600px)').matches) {
+    document.querySelector(`[data-edit-id="${edited}"]`)?.focus?.();
+  } else {
+    ($(state.stage === last ? 'stage-review-title' : `stage-${state.stage}-title`))?.focus?.();
+  }
 }
 
 function goStage(delta) {
@@ -1576,6 +1662,7 @@ async function save({ silent = false } = {}) {
     revision: state.revision,
     publicAnswers: state.answers,
     privateAnswers: state.privateAnswers,
+    ...(state.intent ? { intent: state.intent } : {}),
     operationId: randomId('op_'),
   };
   state.savingPromise = (async () => {
@@ -1661,6 +1748,7 @@ function adoptPendingAnswers(pending) {
   if (!pending) return;
   state.answers = { ...(pending.publicAnswers ?? {}) };
   state.privateAnswers = { ...(pending.privateAnswers ?? {}) };
+  state.intent = pending.intent ?? null;
   state.preferredBlockId = pending.preferredBlockId ?? '';
   state.priorFile = state.privateAnswers.priorFile ?? null;
 }
@@ -1704,6 +1792,7 @@ async function reconcilePending() {
       revision: pending.revision,
       publicAnswers: pending.publicAnswers,
       privateAnswers: pending.privateAnswers,
+      ...(pending.intent ? { intent: pending.intent } : {}),
       submissionId: pending.submissionId,
       consent: true,
       ...(pending.locale ? { locale: pending.locale } : {}),
@@ -1785,6 +1874,7 @@ async function restartWithAnswers() {
   const retained = {
     answers: { ...state.answers },
     private: { ...state.privateAnswers },
+    intent: state.intent,
     priorFile: state.priorFile,
     priorAcknowledged: state.priorAcknowledged,
   };
@@ -1819,6 +1909,7 @@ async function restartWithAnswers() {
     state.revision = 0;
     state.answers = retained.answers;
     state.privateAnswers = retained.private;
+    state.intent = retained.intent;
     state.priorFile = retained.priorFile;
     state.priorAcknowledged = retained.priorAcknowledged;
     state.expired = false;
@@ -1926,6 +2017,7 @@ async function submit() {
     locale: state.locale,
     publicAnswers: { ...state.answers },
     privateAnswers: { ...state.privateAnswers },
+    ...(state.intent ? { intent: state.intent } : {}),
     preferredBlockId: state.preferredBlockId || null,
     consentDetails: {
       collection: true,
@@ -1963,6 +2055,7 @@ async function submit() {
       revision: snapshot.revision,
       publicAnswers: snapshot.publicAnswers,
       privateAnswers: snapshot.privateAnswers,
+      ...(snapshot.intent ? { intent: snapshot.intent } : {}),
       submissionId: snapshot.submissionId,
       consent: true,
       ...(snapshot.locale ? { locale: snapshot.locale } : {}),
@@ -2448,6 +2541,7 @@ function init() {
       state.revision = result.revision;
       state.answers = result.publicAnswers;
       state.privateAnswers = result.privateAnswers;
+      state.intent = result.reportedIntent ?? null;
       state.dirty = false;
       buildForm();
       $('conflict').hidden = true;
