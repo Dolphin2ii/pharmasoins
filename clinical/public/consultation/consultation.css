@@ -177,6 +177,12 @@ body.staff .banner { max-width: 1500px; margin: 0.75rem auto; }
   font: inherit; font-size: 1rem; color: var(--text); background: var(--surface);
 }
 .field textarea { min-height: 6rem; resize: vertical; }
+input[type="file"] { color: var(--text); }
+input[type="file"]::file-selector-button {
+  font: inherit; font-weight: 600; color: var(--text); background: var(--surface-raised);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 0.4rem 0.7rem; margin-right: 0.6rem; cursor: pointer;
+}
 .field .hint { color: var(--muted); font-size: 0.82rem; margin-top: 0.25rem; }
 .field input:focus-visible, .field textarea:focus-visible, .field select:focus-visible { border-color: var(--accent); }
 .required > label::after { content: " *"; color: var(--warn); }
