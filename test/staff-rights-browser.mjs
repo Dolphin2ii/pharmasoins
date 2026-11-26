@@ -124,6 +124,10 @@ try {
 
   // Pharmacist completes a worksheet at phone width, including the linked-item select and focus.
   const pharmPage = await browser.newPage({ viewport: { width: 390, height: 900 } });
+  let confirmError = '';
+  pharmPage.on('response', async (response) => {
+    if (response.url().includes('/worksheet/confirm')) confirmError = await response.text().catch(() => '');
+  });
   await pharmPage.goto(`${base}/consultation/staff`, { waitUntil: 'domcontentloaded' });
   await pharmPage.fill('#username', 'pharm-ui');
   await pharmPage.fill('#password', 'synthetic-ui-pass-1');
@@ -167,7 +171,7 @@ try {
   await pharmPage.click('#ws-confirm');
   await pharmPage.waitForTimeout(1500);
   const confirmedMessage = await pharmPage.textContent('#ws-message');
-  ok(/Aucune demande n’a été transmise/.test(confirmedMessage ?? ''), `worksheet confirmed at 390 (${confirmedMessage})`);
+  ok(/Aucune demande n’a été transmise/.test(confirmedMessage ?? ''), `worksheet confirmed at 390 (${confirmedMessage}) ${confirmError}`);
   ok(await pharmPage.isDisabled('#ws-save'), 'pharmacist worksheet is read-only after confirm at 390');
   ok(await pharmPage.isDisabled('#ws-confirm'), 'confirm control is disabled after confirm at 390');
   await pharmPage.close();
