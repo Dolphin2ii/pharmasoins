@@ -21,7 +21,9 @@ function fixture(now = new Date('2030-01-01T12:00:00.000Z')) {
   const store = new ConsultationStore(':memory:');
   const service = createConsultationService({
     store, now: () => now,
-    staffRoleResolver: (user) => (String(user).startsWith('pharm') ? 'pharmacist' : 'technician'),
+    staffRoleResolver: (user, pharmacyId) => (
+      pharmacyId === PHARMACY && String(user).startsWith('pharm') ? 'pharmacist' : 'technician'
+    ),
   });
   return { store, service };
 }

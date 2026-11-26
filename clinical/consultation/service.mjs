@@ -2115,7 +2115,7 @@ export function createConsultationService({
     const booking = store.bookedBlockForConsultation(consultation.id);
     const pending = followUps.filter((item) => item.status === 'pending');
     const assignedRole = consultation.assignedTo && typeof staffRoleResolver === 'function'
-      ? staffRoleResolver(consultation.assignedTo) : null;
+      ? staffRoleResolver(consultation.assignedTo, consultation.pharmacyId) : null;
     let owner = 'pharmacist';
     let code = 'review';
     if (['completed', 'cancelled'].includes(consultation.status)) {
