@@ -1,6 +1,15 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-26 (PL 67 step 1 live; CI stabilization PR #10 open).
+Last updated: 2026-11-26 (PL 67 step 1 live; CI stabilization merged as b306b68; step 2 rebased for re-review).
+
+## PL 67 step 2 — selected-case details — 2026-11-26
+
+**Status: `pl67-step2-dashboard` rebased on merge `b306b68`; PR #8 pending re-review. No deploy.**
+
+- Selected case shows patient-reported reason, role-derived responsibility, callback state from contact attempts/Suivi only, a separate scheduled-consultation row, missing-information labels with fallback, and one pharmacist-written next action.
+- The next-action writer is only the dedicated pharmacist route; generic clinical-meta strips it and closed cases refuse it. A change supersedes the review.
+- Left follow-up list, bottom-right calendar and patient history tab unchanged. Technician owner resolves through `staffRoleResolver(assignedTo, pharmacyId)`.
+- Windows targeted tests: staff-case-workflow + staff-next-action-http + consultation + staff-ux-s1. Ubuntu `test:ci` and four browser harnesses rerun on the rebased head; demo pending conditions 1-6 + A-F.
 
 ## CI stabilization — 2026-11-26
 

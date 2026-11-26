@@ -1027,7 +1027,10 @@ function renderOverview(payload) {
   add(copy.patientReason, workflow.reportedIntent
     ? (copy.intents?.[workflow.reportedIntent] ?? workflow.reportedIntent)
     : copy.patientReasonUnspecified);
-  add(copy.responsibility, `${ownerLabels[owner] ?? copy.ownerUnknown} — ${copy[`code${responsibility[0].toUpperCase()}${responsibility.slice(1)}`] ?? responsibility}`);
+  const codeLabel = copy[`code${responsibility[0].toUpperCase()}${responsibility.slice(1)}`] ?? responsibility;
+  const responsibilityText = ['unassigned', 'none'].includes(owner)
+    ? codeLabel : `${ownerLabels[owner] ?? copy.ownerUnknown} — ${codeLabel}`;
+  add(copy.responsibility, responsibilityText);
   const callback = workflow.callback ?? {};
   const callbackLabels = {
     needed: copy.callbackNeeded, attempted: copy.callbackAttempted, reached: copy.callbackReached,
