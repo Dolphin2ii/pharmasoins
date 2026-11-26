@@ -2201,25 +2201,43 @@ export function createConsultationService({
     if (!consultation) return fail('consultation-not-found');
     if (!['submitted', 'booked', 'completed'].includes(consultation.status)) return fail('not-submittable');
     if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return fail('invalid-worksheet');
+    const current = consultation.clinicalMeta?.pl67 ?? emptyPl67();
+    if (current.confirmed === true) return fail('worksheet-confirmed');
     if (role !== 'pharmacist') {
       for (const key of Object.keys(patch)) {
         if (!WORKSHEET_TECH_KEYS.has(key)) return fail('role-unverified');
       }
     }
-    const layer = normalizePl67(patch, consultation.clinicalMeta?.pl67 ?? emptyPl67());
+    const layer = normalizePl67(patch, current);
     if (!layer.ok) return fail(layer.code);
     const issues = pl67Issues(layer.value, { now: now() });
     if (issues.length) return { ok: false, code: issues[0] };
+    const onlyClarification = canonicalJson({ ...layer.value, clarification: '' })
+      === canonicalJson({ ...current, clarification: '' });
+    if (canonicalJson(layer.value) === canonicalJson(current)) {
+      return { ok: true, pl67: current, currentReview: store.currentReview(consultation.id), dimensions: PL67_DIMENSIONS };
+    }
+    const changedFields = Object.keys(layer.value).filter((key) => canonicalJson(layer.value[key]) !== canonicalJson(current[key]));
     return attempt(() => store.tx(() => {
       const at = stamp();
       store.updateConsultationMeta({
         id: consultation.id, pharmacyId: pharmacy.id, at,
         clinicalMetaJson: JSON.stringify(metaWithWorksheet(consultation, layer.value)),
       });
-      store.supersedeReviews(consultation.id, at, 'worksheet-changed');
+      if (!onlyClarification && consultation.clinicalMeta?.pl67) {
+        store.supersedeReviews(consultation.id, at, 'worksheet-changed');
+      }
+      const actor = String(staffUser ?? '').slice(0, 60);
+      for (const field of changedFields.slice(0, 12)) {
+        store.insertClinicalAudit({
+          id: randomUUID(), at, pharmacyId: pharmacy.id, actor, actorRole: role,
+          action: `worksheet-change:${field}`.slice(0, 60), objectType: 'consultation',
+          objectId: consultation.id, outcome: 'success',
+        });
+      }
       return {
         ok: true, pl67: layer.value, currentReview: store.currentReview(consultation.id),
-        dimensions: PL67_DIMENSIONS,
+        dimensions: PL67_DIMENSIONS, changedFields,
       };
     }));
   }

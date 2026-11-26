@@ -869,6 +869,9 @@ try {
   const privateLayer = await staff.page.textContent('#private-layer');
   check('the dossier shows the private layer to the pharmacist',
     privateLayer.includes(PRIVATE.fullName) && privateLayer.includes(PRIVATE.phone));
+  check('the Bill 67 worksheet renders in the selected case', await staff.page.locator('#worksheet-panel').isVisible());
+  check('the worksheet has four separate dimensions', (await staff.page.locator('#ws-dimensions .ws-dimension').count()) === 4);
+  check('the worksheet states that no amount is calculated', /aucun montant/i.test(await staff.page.textContent('#worksheet-panel')));
   check('the dossier shows the consultation layer', (await staff.page.textContent('#consult-layer')).includes(PUBLIC.reason));
   check('the dossier labels the assistant summary unverified', /non vérifié/.test(await staff.page.textContent('#summary-warn')));
   check('the dossier writes down that the private rail never reaches the AI',

@@ -66,7 +66,7 @@ export function emptyPl67(reportedIntent = null) {
       documentationPresent: emptyList('documentationPresent'),
     },
     unresolvedQuestions: [],
-    dimensions: Object.fromEntries(PL67_DIMENSIONS.map((id) => [id, { state: 'unknown', reason: '' }])),
+    dimensions: Object.fromEntries(PL67_DIMENSIONS.map((id) => [id, { state: 'unknown', reason: '', missingItem: '' }])),
     confirmed: false,
     confirmedBy: null,
     confirmedAt: null,
@@ -171,8 +171,8 @@ export function normalizePl67(input, previous = emptyPl67()) {
       if (!body) return { ok: false, code: 'invalid-worksheet' };
       const by = text(entry.by, 60);
       const at = text(entry.at, 40);
-      if (by === null || at === null) return { ok: false, code: 'invalid-worksheet' };
-      questions.push({ text: body, ...(by ? { by } : {}), ...(at ? { at } : {}) });
+      if (!by || !at) return { ok: false, code: 'invalid-worksheet' };
+      questions.push({ text: body, by, at });
     }
     value.unresolvedQuestions = questions;
   }
@@ -186,7 +186,9 @@ export function normalizePl67(input, previous = emptyPl67()) {
       if (!isCode(entry.state, PL67_STATES)) return { ok: false, code: 'invalid-worksheet' };
       const reason = text(entry.reason, 500);
       if (reason === null) return { ok: false, code: 'invalid-worksheet' };
-      value.dimensions[id] = { state: entry.state, reason };
+      const missingItem = text(entry.missingItem, 120);
+      if (missingItem === null) return { ok: false, code: 'invalid-worksheet' };
+      value.dimensions[id] = { state: entry.state, reason, missingItem };
     }
   }
   return { ok: true, value };
@@ -196,28 +198,44 @@ const TORONTO_TODAY = (now) => new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit',
 }).format(now);
 
-const hasMissingItem = (pl67) => Object.values(pl67.lists ?? {})
-  .some((entries) => entries.some((entry) => entry.state === 'missing'))
-  || (pl67.unresolvedQuestions ?? []).length > 0;
+const missingItemIds = (pl67) => {
+  const ids = new Set();
+  for (const entries of Object.values(pl67.lists ?? {})) {
+    for (const entry of entries) if (entry.state === 'missing') ids.add(entry.id);
+  }
+  (pl67.unresolvedQuestions ?? []).forEach((_question, index) => ids.add(`question:${index}`));
+  return ids;
+};
 
-// A draft may be incomplete. These issues always block a save; the complete set blocks confirmation.
+// A draft may be incomplete. Dimension entry rules and a future date block every save; the complete
+// set additionally blocks confirmation.
 export function pl67Issues(pl67, { now = new Date(), requireComplete = false } = {}) {
   if (!pl67 || typeof pl67 !== 'object') return ['worksheet-invalid'];
   const issues = [];
   if (pl67.serviceDate && pl67.serviceDate > TORONTO_TODAY(now)) issues.push('service-date-future');
-  if (!requireComplete) return issues;
-  if (!pl67.serviceDate) issues.push('service-date-required');
-  if (!isCode(pl67.activityCategory, PL67_ACTIVITIES)) issues.push('activity-required');
-  if (typeof pl67.activityRationale !== 'string' || !pl67.activityRationale.trim()) issues.push('rationale-required');
+  const missing = missingItemIds(pl67);
   for (const id of PL67_DIMENSIONS) {
-    const state = pl67.dimensions?.[id]?.state;
-    if (!isCode(state, PL67_STATES) || state === 'unknown') issues.push(`${id}-required`);
-    if (state === 'not-applicable' && !pl67.dimensions[id].reason) issues.push(`${id}-reason-required`);
-    if (state === 'needs-information' && !hasMissingItem(pl67)) issues.push(`${id}-missing-item-required`);
+    const dimension = pl67.dimensions?.[id];
+    const state = dimension?.state;
+    if (!isCode(state, PL67_STATES) || state === 'unknown') {
+      if (requireComplete) issues.push(`${id}-required`);
+      continue;
+    }
+    if (state === 'not-applicable' && !dimension.reason) issues.push(`${id}-reason-required`);
+    if (state === 'needs-information' && !missing.has(dimension.missingItem)) {
+      issues.push(`${id}-missing-item-required`);
+    }
     if (state === 'pharmacist-confirmed' && ['professionalAuthority', 'reimbursementEligibility'].includes(id)) {
+      if (!pl67.serviceDate) issues.push('service-date-required');
       const basis = id === 'professionalAuthority' ? pl67.authorityBasis : pl67.coverageBasis;
       if (!basis && pl67.basisUnknownAcknowledged !== true) issues.push(`${id}-basis-required`);
     }
+  }
+  if (!requireComplete) return issues;
+  if (!isCode(pl67.activityCategory, PL67_ACTIVITIES)) issues.push('activity-required');
+  if (typeof pl67.activityRationale !== 'string' || !pl67.activityRationale.trim()) issues.push('rationale-required');
+  for (const [listId, entries] of Object.entries(pl67.lists ?? {})) {
+    if (entries.some((entry) => entry.state === 'unverified')) issues.push(`${listId}-unverified`);
   }
   return issues;
 }

@@ -1,7 +1,7 @@
 import { CATALOG, LOCALES } from '/consultation/staff-i18n.js?v=20261118w10';
 // C3/C4 labels live in their own module so the boot catalog keeps its 64 KiB bound.
 import { STAFF_EXTRA } from '/consultation/staff-c34.js?v=20261119c34';
-import { STAFF_PL67 } from '/consultation/staff-pl67.js?v=20261126s2';
+import { STAFF_PL67 } from '/consultation/staff-pl67.js?v=20261126s3';
 // The pharmacist workspace is authored in French and English only. Patient locales stay separate.
 const STAFF_LOCALES = LOCALES.filter((code) => code === 'fr' || code === 'en');
 import { DEFINITION } from '/consultation/definition.js';
@@ -1139,6 +1139,7 @@ function renderWorksheet(payload) {
   text('ws-no-submission', copy.noSubmission);
   text('ws-billing', copy.billingDecision);
   text('ws-local', copy.localOnly);
+  text('ws-export-label', copy.exportLabel);
   text('ws-clarification-label', copy.clarification);
   text('ws-clarification-save', copy.clarificationSave);
 
@@ -1293,6 +1294,37 @@ function renderWorksheet(payload) {
     state.disabled = !canEdit;
     state.addEventListener('change', () => { entry.state = state.value; markWorksheetDirty(); });
     stateWrap.append(stateLabel, state);
+    const missingOptions = [];
+    for (const [listId, entries] of Object.entries(WS_LISTS)) {
+      for (const itemId of entries) {
+        const item = (worksheetState.lists?.[listId] ?? []).find((entry) => entry.id === itemId);
+        if (item?.state === 'missing') missingOptions.push({ value: itemId, label: copy.items[itemId] ?? itemId });
+      }
+    }
+    (worksheetState.unresolvedQuestions ?? []).forEach((question, index) => {
+      missingOptions.push({ value: `question:${index}`, label: `${copy.question} ${index + 1}` });
+    });
+    const missingWrap = document.createElement('div');
+    missingWrap.className = 'field';
+    const missingLabel = document.createElement('label');
+    missingLabel.htmlFor = `ws-dim-${dimension}-missing`;
+    missingLabel.textContent = copy.linkedItem;
+    const missing = document.createElement('select');
+    missing.id = `ws-dim-${dimension}-missing`;
+    const none = document.createElement('option');
+    none.value = '';
+    none.textContent = copy.missingNone;
+    missing.append(none);
+    for (const option of missingOptions) {
+      const node = document.createElement('option');
+      node.value = option.value;
+      node.textContent = option.label;
+      missing.append(node);
+    }
+    missing.value = entry.missingItem ?? '';
+    missing.disabled = !canEdit;
+    missing.addEventListener('change', () => { entry.missingItem = missing.value; markWorksheetDirty(); });
+    missingWrap.append(missingLabel, missing);
     const reasonWrap = document.createElement('div');
     reasonWrap.className = 'field';
     const reasonLabel = document.createElement('label');
@@ -1306,7 +1338,7 @@ function renderWorksheet(payload) {
     reason.disabled = !canEdit;
     reason.addEventListener('input', () => { entry.reason = reason.value; markWorksheetDirty(); });
     reasonWrap.append(reasonLabel, reason);
-    grid.append(stateWrap, reasonWrap);
+    grid.append(stateWrap, missingWrap, reasonWrap);
     row.append(heading, grid);
     dimensions.append(row);
   }
@@ -1330,6 +1362,7 @@ function collectWorksheet() {
     value.dimensions[dimension] = {
       state: byId(`ws-dim-${dimension}-state`).value,
       reason: byId(`ws-dim-${dimension}-reason`).value,
+      missingItem: byId(`ws-dim-${dimension}-missing`).value,
     };
   }
   value.lists = {};
@@ -1403,6 +1436,7 @@ function addUnresolvedQuestion() {
 function renderCaseExtras(payload) {
   renderOverview(payload);
   renderWorksheet(payload);
+  show('worksheet-panel', true);
   caseFollowUps = payload.followUps ?? [];
   invitations = payload.invitations ?? [];
   renderCaseFollowUps();
