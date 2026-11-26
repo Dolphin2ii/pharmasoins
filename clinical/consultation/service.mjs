@@ -2224,11 +2224,19 @@ export function createConsultationService({
     const previousById = new Map(previousQuestions.map((question) => [question.id, question]));
     const stampActor = String(staffUser ?? '').slice(0, 60);
     const stampAt = stamp();
+    // Attribution is preserved only for the same stored question. A client id is not proof of
+    // identity: a replacement that reuses an id with different text is new, gets a server-generated
+    // id and is stamped now. New questions never choose their own id.
+    const usedIds = new Set();
     layer.value.unresolvedQuestions = layer.value.unresolvedQuestions.map((question) => {
       const old = question.id ? previousById.get(question.id) : null;
-      return old
-        ? { ...question, by: old.by, at: old.at }
-        : { ...question, id: question.id || randomUUID(), by: stampActor, at: stampAt };
+      if (old && old.text === question.text && !usedIds.has(old.id)) {
+        usedIds.add(old.id);
+        return { ...question, id: old.id, by: old.by, at: old.at };
+      }
+      const id = randomUUID();
+      usedIds.add(id);
+      return { ...question, id, by: stampActor, at: stampAt };
     });
     const onlyClarification = canonicalJson({ ...layer.value, clarification: '' })
       === canonicalJson({ ...current, clarification: '' });
@@ -2280,6 +2288,13 @@ export function createConsultationService({
     };
     const issues = pl67Issues(worksheet, { requireComplete: true, now: now() });
     if (issues.length) return { ok: false, code: issues[0], issues };
+    // Confirmation may carry a last patch. Audit those field changes too, not just the confirmation
+    // flags, so the confirm route cannot rewrite clinical fields without a field-level record.
+    const currentPl67 = consultation.clinicalMeta?.pl67 ?? emptyPl67();
+    const changedFields = Object.keys(worksheet).filter((key) => (
+      !['confirmed', 'confirmedBy', 'confirmedAt'].includes(key)
+      && canonicalJson(worksheet[key]) !== canonicalJson(currentPl67[key])
+    ));
     return attempt(() => store.tx(() => {
       store.updateConsultationMeta({
         id: consultation.id, pharmacyId: pharmacy.id, at,
@@ -2299,11 +2314,11 @@ export function createConsultationService({
         action: 'worksheet-confirm', objectType: 'consultation', objectId: fresh.id,
         outcome: 'success',
       });
-      for (const field of ['confirmed', 'confirmedBy', 'confirmedAt']) {
+      for (const field of [...changedFields, 'confirmed', 'confirmedBy', 'confirmedAt']) {
         store.insertClinicalAudit({
           id: randomUUID(), at, pharmacyId: pharmacy.id,
           actor: String(staffUser ?? '').slice(0, 60), actorRole: role,
-          action: `worksheet-change:${field}`, objectType: 'consultation',
+          action: `worksheet-change:${field}`.slice(0, 60), objectType: 'consultation',
           objectId: fresh.id, outcome: 'success',
         });
       }

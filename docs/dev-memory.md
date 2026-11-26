@@ -8,8 +8,9 @@ Last updated: 2026-11-26 (PL 67 step 1/2 merged and live; step 3 worksheet on `p
 
 - Case-bound encrypted `clinicalMeta.pl67` worksheet: service date (no default; future refused), fixed activity category, authority basis with pharmacist-entered citations, ordered required/exclusion/documentation items, coverage basis, unresolved questions with author/time, activity rationale, four separate dimensions (`unknown` / `needs-information` / `pharmacist-confirmed` / `not-applicable`).
 - Confirmation is pharmacist-only, requires a complete worksheet and creates the existing review digest. Technician may save only `clarification`; the generic clinical-meta route cannot write worksheet fields. No amount, code, eligibility verdict, claim or submission is produced.
-- Worksheet fields are excluded from tracking, PDF/print, identifying copy, AI copy and aggregate reports; they travel in the encrypted backup and round-trip with the review.
-- Verification on Windows: pl67-worksheet + staff-case-workflow + consultation + staff-ux-s1 42/42; `npm run check` exit 0. Ubuntu test:ci/browser and the loopback demo remain pending.
+- Worksheet fields are excluded from tracking, PDF/print, identifying copy, AI copy and aggregate reports; they travel in the encrypted backup and round-trip with the review. Marker tests cover the print route, patient export and the aggregate batch (the same object both JSON downloads serialize).
+- Unresolved-question attribution is preserved only when the stored id and text both match; a same-id replacement gets a new server id and a fresh author/time. The confirm route audits every field its last patch changes, not only the confirmation flags.
+- Verification on Windows: pl67-worksheet + connector-analytics + consultation-http + staff-case-workflow + staff-next-action-http + staff-ux-s1 48/48; `npm run check` exit 0. Ubuntu test:ci/browser pending. A local full `test:ci` deadlocks in `cloudflare-relay`/`relay-e2e` on this Windows host, so the portable count comes from Ubuntu CI.
 
 ## PL 67 step 2 — selected-case details — 2026-11-26
 

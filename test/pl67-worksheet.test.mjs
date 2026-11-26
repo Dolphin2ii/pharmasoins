@@ -429,6 +429,47 @@ test('a reordered unresolved question keeps its original author and time', () =>
   assert.equal(stored.at, question.at);
 });
 
+test('a same-id question replacement is new and keeps no old attribution', () => {
+  const clock = new Date('2030-01-01T12:00:00.000Z');
+  const { service } = fixture(clock);
+  const { id } = submittedCase(service, 'ffffffff-dddd-4eee-8fff-000000000014');
+  assert.equal(service.saveWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist',
+    patch: { unresolvedQuestions: [{ text: 'Question A' }] },
+  }).ok, true);
+  const old = service.staffCase({ pharmacyId: PHARMACY, consultationId: id })
+    .consultation.clinicalMeta.pl67.unresolvedQuestions[0];
+  clock.setUTCMinutes(clock.getUTCMinutes() + 5);
+  const replaced = service.saveWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'other', role: 'pharmacist',
+    patch: { unresolvedQuestions: [{ id: old.id, text: 'Question A remplacée' }] },
+  });
+  assert.equal(replaced.ok, true, JSON.stringify(replaced));
+  const stored = service.staffCase({ pharmacyId: PHARMACY, consultationId: id })
+    .consultation.clinicalMeta.pl67.unresolvedQuestions[0];
+  assert.equal(stored.text, 'Question A remplacée');
+  assert.notEqual(stored.id, old.id);
+  assert.equal(stored.by, 'other');
+  assert.notEqual(stored.at, old.at);
+});
+
+test('a confirm patch audits the fields it changes', () => {
+  const { service, store } = fixture();
+  const { id } = submittedCase(service, 'ffffffff-dddd-4eee-8fff-000000000015');
+  assert.equal(service.saveWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist', patch: DRAFT_BASE,
+  }).ok, true);
+  const confirmed = service.confirmWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist',
+    patch: { activityRationale: 'Justification fictive confirmée.' },
+  });
+  assert.equal(confirmed.ok, true, JSON.stringify(confirmed));
+  const actions = store.db.prepare("SELECT action FROM clinical_access_audit WHERE action LIKE 'worksheet-change:%'").all()
+    .map((row) => row.action);
+  assert.ok(actions.includes('worksheet-change:activityRationale'));
+  assert.ok(actions.includes('worksheet-change:confirmed'));
+});
+
 test('worksheet markers stay out of patient export, preview and AI copy', () => {
   const { service } = fixture();
   const { id } = submittedCase(service, 'ffffffff-dddd-4eee-8fff-000000000013');
