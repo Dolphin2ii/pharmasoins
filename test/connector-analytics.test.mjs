@@ -17,11 +17,11 @@ function fixture() {
   return store;
 }
 
-function addConsultation(store, { id, pharmacy = 'pharmacie-a', status = 'submitted', submittedAt, completedAt = null }) {
+function addConsultation(store, { id, pharmacy = 'pharmacie-a', status = 'submitted', submittedAt, completedAt = null, clinicalMeta = null }) {
   store.db.prepare(`INSERT INTO consultations
-    (id, account_id, pharmacy_id, status, locale, revision, public_answers, private_answers, created_at, updated_at, submitted_at, completed_at, kind, form_version)
-    VALUES (?, ?, ?, ?, 'fr', 1, '{}', '{}', ?, ?, ?, ?, 'consultation', 'consultation-v1')`)
-    .run(id, ACCOUNT, pharmacy, status, submittedAt, submittedAt, submittedAt, completedAt);
+    (id, account_id, pharmacy_id, status, locale, revision, public_answers, private_answers, clinical_meta_json, created_at, updated_at, submitted_at, completed_at, kind, form_version)
+    VALUES (?, ?, ?, ?, 'fr', 1, '{}', '{}', ?, ?, ?, ?, ?, 'consultation', 'consultation-v1')`)
+    .run(id, ACCOUNT, pharmacy, status, clinicalMeta === null ? null : JSON.stringify(clinicalMeta), submittedAt, submittedAt, submittedAt, completedAt);
 }
 
 test('local day bounds follow the Montreal DST transitions exactly', () => {
@@ -64,6 +64,13 @@ test('a global aggregate is refused until explicitly authorized and suppresses s
     for (let index = 0; index < 25; index += 1) {
       addConsultation(store, {
         id: `bulk-${index}`, submittedAt: `2026-03-08T${String(10 + (index % 8)).padStart(2, '0')}:${String(index).padStart(2, '0')}:00.000Z`,
+        clinicalMeta: index === 0
+          ? { pl67: {
+            activityRationale: 'MARKER-RATIONALE-FICTIF',
+            authorityBasis: 'MARKER-AUTHORITY-FICTIF',
+            unresolvedQuestions: [{ id: 'q-1', text: 'MARKER-QUESTION-FICTIVE', by: 'pharm', at: '2026-03-08T10:00:00.000Z' }],
+          } }
+          : null,
       });
     }
     addConsultation(store, { id: 'small-1', status: 'completed', submittedAt: '2026-03-08T12:00:00.000Z', completedAt: '2026-03-08T13:00:00.000Z' });
@@ -88,6 +95,11 @@ test('a global aggregate is refused until explicitly authorized and suppresses s
     assert.equal(text.includes('pharmacie-b'), false);
     assert.equal(text.includes('2026-03-08T15:00'), false);
     assert.equal(text.includes('Motif'), false);
+    // The aggregate export download serializes this same batch object. Worksheet free text and
+    // clinical markers stay out of it.
+    for (const marker of ['MARKER-RATIONALE-FICTIF', 'MARKER-AUTHORITY-FICTIF', 'MARKER-QUESTION-FICTIVE']) {
+      assert.equal(text.includes(marker), false, `aggregate export ${marker}`);
+    }
     assert.equal(aggregateIdentity(batch), 'batch-2026-03-08:1');
     // A period with too little activity is refused rather than published.
     assert.equal(buildAggregate({

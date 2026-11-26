@@ -22,6 +22,8 @@ const USERS = { 1440: 'owner-desktop', 390: 'owner-mobile' };
 for (const username of Object.values(USERS)) {
   store.setStaffPassword({ pharmacyId: 'pharmacie-ui', username, role: 'pharmacist', passwordHash, at: new Date().toISOString() });
 }
+store.setStaffPassword({ pharmacyId: 'pharmacie-ui', username: 'tech-ui', role: 'technician', passwordHash, at: new Date().toISOString() });
+store.setStaffPassword({ pharmacyId: 'pharmacie-ui', username: 'pharm-ui', role: 'pharmacist', passwordHash, at: new Date().toISOString() });
 const staffAuth = createStaffAuth({ store, accounts: {} });
 const freePort = await new Promise((resolve) => {
   const probe = net.createServer();
@@ -31,9 +33,10 @@ const origin = `http://127.0.0.1:${freePort}`;
 const app = express();
 app.use('/consultation', createConsultationApp({
   store, service: createConsultationService({ store }),
-  staffAccounts: Object.fromEntries(Object.values(USERS).map((username) => [
+  staffAccounts: Object.fromEntries([...Object.values(USERS).map((username) => [
     username, { pharmacyId: 'pharmacie-ui', hash: passwordHash, role: 'pharmacist' },
-  ])), staffAuth,
+  ]), ['tech-ui', { pharmacyId: 'pharmacie-ui', hash: passwordHash, role: 'technician' }],
+  ['pharm-ui', { pharmacyId: 'pharmacie-ui', hash: passwordHash, role: 'pharmacist' }]]), staffAuth,
   sessionKey: randomBytes(32), origin, secureCookies: false,
 }));
 const server = app.listen(freePort, '127.0.0.1');
@@ -91,12 +94,92 @@ try {
     await page.waitForSelector('#dossier-view:not(.hidden)', { timeout: 20000 });
     await page.waitForSelector('#rights-section:not(.hidden)', { timeout: 20000 });
     ok(await page.isVisible('#rights-section'), `rights rail at ${width}`);
+    ok(await page.isVisible('#worksheet-panel'), `worksheet panel at ${width}`);
+    ok((await page.locator('#ws-dimensions .ws-dimension').count()) === 4, `four worksheet dimensions at ${width}`);
+    ok(!(await page.isDisabled('#ws-save')), `pharmacist can save the worksheet at ${width}`);
     ok(await page.isVisible('#patient-export'), `export control at ${width}`);
     const dossierScroll = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, win: window.innerWidth }));
     ok(dossierScroll.doc <= dossierScroll.win + 1, `dossier overflow at ${width} (${dossierScroll.doc}/${dossierScroll.win})`);
     await page.screenshot({ path: `/tmp/opencode/dossier-review-${width}.png` });
     await page.close();
   }
+
+  // Technician sees the worksheet but cannot save or confirm it; clarification remains available.
+  const techPage = await browser.newPage({ viewport: { width: 390, height: 900 } });
+  await techPage.goto(`${base}/consultation/staff`, { waitUntil: 'domcontentloaded' });
+  await techPage.fill('#username', 'tech-ui');
+  await techPage.fill('#password', 'synthetic-ui-pass-1');
+  await techPage.click('#login-submit');
+  await techPage.waitForSelector('#workspace:not(.hidden)', { timeout: 15000 });
+  await techPage.click('#waiting-open');
+  await techPage.waitForSelector('#queue-list li button', { timeout: 20000 });
+  await techPage.locator('#queue-list li').first().locator('button').last().click();
+  await techPage.waitForSelector('#dossier-view:not(.hidden)', { timeout: 20000 });
+  ok(await techPage.isVisible('#worksheet-panel'), 'technician sees the worksheet panel');
+  ok(await techPage.isDisabled('#ws-save'), 'technician cannot save the worksheet');
+  ok(await techPage.isDisabled('#ws-confirm'), 'technician cannot confirm the worksheet');
+  ok(!(await techPage.isDisabled('#ws-clarification')), 'technician can write a clarification');
+  ok((await techPage.locator('select[id$="-missing"]').count()) === 4, 'technician sees four linked-item selects');
+  await techPage.close();
+
+  // Pharmacist completes a worksheet at phone width, including the linked-item select and focus.
+  const pharmPage = await browser.newPage({ viewport: { width: 390, height: 900 } });
+  let confirmError = '';
+  pharmPage.on('response', async (response) => {
+    if (response.url().includes('/worksheet/confirm')) confirmError = await response.text().catch(() => '');
+  });
+  await pharmPage.goto(`${base}/consultation/staff`, { waitUntil: 'domcontentloaded' });
+  await pharmPage.fill('#username', 'pharm-ui');
+  await pharmPage.fill('#password', 'synthetic-ui-pass-1');
+  await pharmPage.click('#login-submit');
+  await pharmPage.waitForSelector('#workspace:not(.hidden)', { timeout: 15000 });
+  const pharmSession = await (await pharmPage.request.get(`${base}/consultation/api/staff/session`)).json();
+  ok(pharmSession.role === 'pharmacist', `pharmacist role at 390 (${pharmSession.role})`);
+  await pharmPage.click('#waiting-open');
+  await pharmPage.waitForSelector('#queue-list li button', { timeout: 20000 });
+  await pharmPage.locator('#queue-list li').first().locator('button').last().click();
+  await pharmPage.waitForSelector('#dossier-view:not(.hidden)', { timeout: 20000 });
+  const pharmQueue = await (await pharmPage.request.get(`${base}/consultation/api/staff/queue?status=submitted`)).json();
+  const openedShort = (await pharmPage.textContent('#case-title')).match(/[0-9a-f]{8}/)?.[0] ?? '';
+  const pharmCaseId = (pharmQueue.consultations ?? []).find((entry) => entry.id.startsWith(openedShort))?.id;
+  store.db.prepare(`UPDATE consultations SET original_source = 'patient-submission',
+    submitted_public_answers = public_answers, submitted_private_answers = private_answers WHERE id = ?`).run(pharmCaseId);
+  ok((await pharmPage.locator('select[id$="-missing"]').count()) === 4, 'four linked-item selects at 390');
+  await pharmPage.focus('#ws-rationale');
+  ok(await pharmPage.evaluate(() => document.activeElement?.id === 'ws-rationale'), 'rationale receives keyboard focus at 390');
+  await pharmPage.evaluate(() => {
+    const set = (id, value, event = 'change') => {
+      const node = document.getElementById(id);
+      if (!node) return;
+      node.value = value;
+      node.dispatchEvent(new Event(event, { bubbles: true }));
+    };
+    set('ws-activity', 'renewal');
+    const rationale = document.getElementById('ws-rationale');
+    rationale.value = 'Justification fictive mobile.';
+    rationale.dispatchEvent(new Event('input', { bubbles: true }));
+    for (const list of ['requiredConditions', 'exclusions', 'documentationPresent']) {
+      for (const select of document.querySelectorAll(`[id^="ws-${list}-"][id$="-state"]`)) set(select.id, 'confirmed');
+    }
+    set('ws-dim-clinicalJudgment-state', 'pharmacist-confirmed');
+    set('ws-dim-professionalAuthority-state', 'not-applicable');
+    set('ws-dim-professionalAuthority-reason', 'Fictif', 'input');
+    set('ws-dim-reimbursementEligibility-state', 'not-applicable');
+    set('ws-dim-reimbursementEligibility-reason', 'Fictif', 'input');
+    set('ws-dim-claimSubmissionPayment-state', 'not-applicable');
+    set('ws-dim-claimSubmissionPayment-reason', 'Fictif', 'input');
+  });
+  await pharmPage.click('#ws-save');
+  await pharmPage.waitForTimeout(1500);
+  const savedMessage = await pharmPage.textContent('#ws-message');
+  ok(/Brouillon enregistré/.test(savedMessage ?? ''), `worksheet draft saved at 390 (${savedMessage})`);
+  await pharmPage.click('#ws-confirm');
+  await pharmPage.waitForTimeout(1500);
+  const confirmedMessage = await pharmPage.textContent('#ws-message');
+  ok(/Aucune demande n’a été transmise/.test(confirmedMessage ?? ''), `worksheet confirmed at 390 (${confirmedMessage}) ${confirmError}`);
+  ok(await pharmPage.isDisabled('#ws-save'), 'pharmacist worksheet is read-only after confirm at 390');
+  ok(await pharmPage.isDisabled('#ws-confirm'), 'confirm control is disabled after confirm at 390');
+  await pharmPage.close();
 } finally {
   await browser.close();
   server.close();

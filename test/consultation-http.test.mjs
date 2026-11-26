@@ -47,8 +47,14 @@ async function start(options = {}) {
     pharmacyId: PHARMACY, name: 'Pharmacie de test — données fictives', displayBaseUrl: BASE_URL, store: collecteStore,
   });
   const staffAccounts = {
-    owner: { pharmacyId: PHARMACY, hash: hash(STAFF_PASSWORD) },
-    betaOwner: { pharmacyId: 'pharmacie-synthetique-beta', hash: hash(STAFF_PASSWORD) },
+    owner: {
+      pharmacyId: PHARMACY, hash: hash(STAFF_PASSWORD),
+      ...(options.ownerRole ? { role: options.ownerRole } : {}),
+    },
+    betaOwner: {
+      pharmacyId: 'pharmacie-synthetique-beta', hash: hash(STAFF_PASSWORD),
+      ...(options.ownerRole ? { role: options.ownerRole } : {}),
+    },
   };
   const app = createCollecteApp({
     services: { [PHARMACY]: collecteService }, staffAccounts: { owner: staffAccounts.owner }, sessionKey, origin: ORIGIN,
@@ -686,6 +692,45 @@ test('the print document carries the consultation layer only, never the private 
   const staffPrint = await call(fixture.base, `/consultation/print/${id}`, { cookie: staff.cookie, origin: null });
   assert.equal(staffPrint.response.status, 200);
   assert.equal(staffPrint.data.includes(PRIVATE.fullName), false);
+});
+
+test('worksheet markers stay out of the print document and patient export', async (t) => {
+  const fixture = await start({ ownerRole: 'pharmacist' });
+  t.after(() => fixture.close());
+  const patient = await patientSession(fixture.base);
+  const created = await call(fixture.base, '/consultation/api/consultations', {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf, body: { locale: 'fr' },
+  });
+  const id = created.data.consultation.id;
+  await call(fixture.base, `/consultation/api/consultations/${id}/save`, {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf,
+    body: { revision: 0, publicAnswers: PUBLIC, privateAnswers: PRIVATE, operationId: 'op-ws-print' },
+  });
+  await call(fixture.base, `/consultation/api/consultations/${id}/submit`, {
+    method: 'POST', cookie: patient.cookie, csrf: patient.csrf,
+    body: { revision: 1, pharmacyId: PHARMACY, publicAnswers: PUBLIC, privateAnswers: PRIVATE, submissionId: 'eeeeeeee-ffff-4aaa-8bbb-000000000002' },
+  });
+  const staff = await staffSession(fixture.base);
+  const saved = await call(fixture.base, `/consultation/api/staff/consultations/${id}/worksheet`, {
+    method: 'POST', cookie: staff.cookie, csrf: staff.csrf,
+    body: {
+      activityRationale: 'MARKER-RATIONALE-FICTIF',
+      authorityBasis: 'MARKER-AUTHORITY-FICTIF',
+      unresolvedQuestions: [{ text: 'MARKER-QUESTION-FICTIVE' }],
+    },
+  });
+  assert.equal(saved.response.status, 200, JSON.stringify(saved.data));
+  const staffPrint = await call(fixture.base, `/consultation/print/${id}`, { cookie: staff.cookie, origin: null });
+  assert.equal(staffPrint.response.status, 200);
+  const patientId = fixture.store.db.prepare('SELECT patient_id FROM consultations WHERE id = ?').get(id).patient_id;
+  const exported = await call(fixture.base, `/consultation/api/staff/patients/${patientId}/export`, {
+    cookie: staff.cookie,
+  });
+  assert.equal(exported.response.status, 200, JSON.stringify(exported.data));
+  for (const marker of ['MARKER-RATIONALE-FICTIF', 'MARKER-AUTHORITY-FICTIF', 'MARKER-QUESTION-FICTIVE']) {
+    assert.equal(String(staffPrint.data).includes(marker), false, `print ${marker}`);
+    assert.equal(JSON.stringify(exported.data).includes(marker), false, `patient export ${marker}`);
+  }
 });
 
 test('the print document carries patient-authored content only, never assistant prose or a red-flag code', async (t) => {

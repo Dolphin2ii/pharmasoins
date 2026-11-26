@@ -14,6 +14,7 @@ import {
 import { buildPrivateMatchers, redactPrivate as redactPrivateValue } from './privacy.mjs';
 import { CHANNELS, PATIENT_ID, SLOT_MS, VITAL_KINDS, newPatientId, verifyClinicalAuditRows } from './store.mjs';
 import { buildConsultationPreview, buildStructuredCopy, computeCaseMetrics } from './calculators.mjs';
+import { emptyPl67, normalizePl67, pl67Issues, PL67_DIMENSIONS } from './pl67.mjs';
 import { assistantStatus, runAssistantTurn, staticTurn, openingQuestion, closingQuestion, validateAiProcessor, isTestAssistantTransport } from './assistant.mjs';
 import { catalogFor } from './i18n.mjs';
 import { encryptBackup, decryptBackup, MAX_BACKUP_BYTES } from './backup.mjs';
@@ -263,14 +264,10 @@ function normalizeClinicalMetaInput(value) {
   if (value.pl67 !== undefined) {
     if (value.pl67 === null) {
       meta.pl67 = null;
-    } else if (typeof value.pl67 !== 'object' || Array.isArray(value.pl67)) {
-      return { ok: false, code: 'invalid-clinical-meta' };
     } else {
-      const reported = value.pl67.reportedIntent;
-      if (reported !== null && reported !== undefined && !PL67_INTENT_CODES.includes(reported)) {
-        return { ok: false, code: 'invalid-clinical-meta' };
-      }
-      meta.pl67 = reported ? { reportedIntent: reported } : {};
+      const worksheet = normalizePl67(value.pl67, value.pl67);
+      if (!worksheet.ok) return { ok: false, code: 'invalid-clinical-meta' };
+      meta.pl67 = worksheet.value;
     }
   }
   return { ok: true, value: meta };
@@ -2073,6 +2070,11 @@ export function createConsultationService({
     if (patch) { delete patch.pl67; delete patch.nextAction; }
     const merged = patch === undefined
       ? undefined : { ...(consultation.clinicalMeta ?? {}), ...patch };
+    const patchChanged = patch !== undefined && Object.keys(patch)
+      .some((key) => canonicalJson(patch[key]) !== canonicalJson((consultation.clinicalMeta ?? {})[key]));
+    if (patchChanged && merged?.pl67?.confirmed === true) {
+      merged.pl67 = { ...merged.pl67, confirmed: false, confirmedBy: null, confirmedAt: null };
+    }
     const metaLayer = normalizeClinicalMetaInput(merged);
     if (!metaLayer.ok) return fail(metaLayer.code);
     const consentLayer = normalizeConsent(consent, { at: stamp(), channel: consultation.channel });
@@ -2164,9 +2166,12 @@ export function createConsultationService({
     const text = cleanText(nextAction, 200);
     if (!text && String(nextAction ?? '').trim() !== '') return fail('invalid-next-action');
     const merged = { ...(consultation.clinicalMeta ?? {}), nextAction: text ?? '' };
+    const changed = (consultation.clinicalMeta?.nextAction ?? '') !== (text ?? '');
+    if (changed && merged.pl67?.confirmed === true) {
+      merged.pl67 = { ...merged.pl67, confirmed: false, confirmedBy: null, confirmedAt: null };
+    }
     const metaLayer = normalizeClinicalMetaInput(merged);
     if (!metaLayer.ok) return fail(metaLayer.code);
-    const changed = canonicalJson(metaLayer.value) !== canonicalJson(consultation.clinicalMeta ?? null);
     return attempt(() => store.tx(() => {
       const at = stamp();
       if (!store.updateConsultationMeta({
@@ -2178,6 +2183,148 @@ export function createConsultationService({
       return {
         ok: true, nextAction: text ?? '', nextActionBy: String(staffUser ?? '').slice(0, 60), at,
         currentReview: store.currentReview(fresh.id),
+      };
+    }));
+  }
+
+  // ---- Bill 67 decision and claims worksheet (step 3) ----
+  // A technician may record a clarification only. Every clinical/authority/coverage entry and the
+  // confirmation are pharmacist acts; the service refuses the rest even if the UI is bypassed.
+  const WORKSHEET_TECH_KEYS = new Set(['clarification']);
+
+  // Restore normalizes clinical meta to its full known-key shape before recomputing a review digest.
+  // Store that same shape now so a worksheet-backed review remains verifiable after restore.
+  function metaWithWorksheet(consultation, pl67) {
+    return {
+      ...CLINICAL_META_DEFAULT, conditions: [],
+      ...(consultation.clinicalMeta ?? {}),
+      pl67,
+    };
+  }
+
+  function saveWorksheet({ pharmacyId, consultationId, staffUser, role, patch } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    if (!['submitted', 'booked', 'completed'].includes(consultation.status)) return fail('not-submittable');
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return fail('invalid-worksheet');
+    const current = consultation.clinicalMeta?.pl67 ?? emptyPl67();
+    if (current.confirmed === true) return fail('worksheet-confirmed');
+    if (role !== 'pharmacist') {
+      for (const key of Object.keys(patch)) {
+        if (!WORKSHEET_TECH_KEYS.has(key)) return fail('role-unverified');
+      }
+    }
+    const layer = normalizePl67(patch, current);
+    if (!layer.ok) return fail(layer.code);
+    const issues = pl67Issues(layer.value, { now: now() });
+    if (issues.length) return { ok: false, code: issues[0] };
+    const previousQuestions = current.unresolvedQuestions ?? [];
+    const previousById = new Map(previousQuestions.map((question) => [question.id, question]));
+    const stampActor = String(staffUser ?? '').slice(0, 60);
+    const stampAt = stamp();
+    // Attribution is preserved only for the same stored question. A client id is not proof of
+    // identity: a replacement that reuses an id with different text is new, gets a server-generated
+    // id and is stamped now. New questions never choose their own id.
+    const usedIds = new Set();
+    layer.value.unresolvedQuestions = layer.value.unresolvedQuestions.map((question) => {
+      const old = question.id ? previousById.get(question.id) : null;
+      if (old && old.text === question.text && !usedIds.has(old.id)) {
+        usedIds.add(old.id);
+        return { ...question, id: old.id, by: old.by, at: old.at };
+      }
+      const id = randomUUID();
+      usedIds.add(id);
+      return { ...question, id, by: stampActor, at: stampAt };
+    });
+    const onlyClarification = canonicalJson({ ...layer.value, clarification: '' })
+      === canonicalJson({ ...current, clarification: '' });
+    if (canonicalJson(layer.value) === canonicalJson(current)) {
+      return { ok: true, pl67: current, currentReview: store.currentReview(consultation.id), dimensions: PL67_DIMENSIONS };
+    }
+    const changedFields = Object.keys(layer.value).filter((key) => canonicalJson(layer.value[key]) !== canonicalJson(current[key]));
+    return attempt(() => store.tx(() => {
+      const at = stamp();
+      store.updateConsultationMeta({
+        id: consultation.id, pharmacyId: pharmacy.id, at,
+        clinicalMetaJson: JSON.stringify(metaWithWorksheet(consultation, layer.value)),
+      });
+      if (!onlyClarification && store.currentReview(consultation.id)) {
+        store.supersedeReviews(consultation.id, at, 'worksheet-changed');
+      }
+      const actor = String(staffUser ?? '').slice(0, 60);
+      for (const field of changedFields.slice(0, 12)) {
+        store.insertClinicalAudit({
+          id: randomUUID(), at, pharmacyId: pharmacy.id, actor, actorRole: role,
+          action: `worksheet-change:${field}`.slice(0, 60), objectType: 'consultation',
+          objectId: consultation.id, outcome: 'success',
+        });
+      }
+      return {
+        ok: true, pl67: layer.value, currentReview: store.currentReview(consultation.id),
+        dimensions: PL67_DIMENSIONS, changedFields,
+      };
+    }));
+  }
+
+  function confirmWorksheet({ pharmacyId, consultationId, staffUser, role, patch } = {}) {
+    if (role !== 'pharmacist') return fail('role-unverified');
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    if (consultation.clinicalMeta?.pl67?.confirmed === true) return fail('worksheet-confirmed');
+    if (!['submitted', 'booked', 'completed'].includes(consultation.status)) return fail('not-submittable');
+    if ((consultation.originalSource ?? null) === null || consultation.submittedPublicAnswers === null) {
+      return fail('review-evidence-missing');
+    }
+    const layer = normalizePl67(patch ?? {}, consultation.clinicalMeta?.pl67 ?? emptyPl67());
+    if (!layer.ok) return fail(layer.code);
+    const at = stamp();
+    const worksheet = {
+      ...layer.value, confirmed: true,
+      confirmedBy: String(staffUser ?? '').slice(0, 60), confirmedAt: at,
+    };
+    const issues = pl67Issues(worksheet, { requireComplete: true, now: now() });
+    if (issues.length) return { ok: false, code: issues[0], issues };
+    // Confirmation may carry a last patch. Audit those field changes too, not just the confirmation
+    // flags, so the confirm route cannot rewrite clinical fields without a field-level record.
+    const currentPl67 = consultation.clinicalMeta?.pl67 ?? emptyPl67();
+    const changedFields = Object.keys(worksheet).filter((key) => (
+      !['confirmed', 'confirmedBy', 'confirmedAt'].includes(key)
+      && canonicalJson(worksheet[key]) !== canonicalJson(currentPl67[key])
+    ));
+    return attempt(() => store.tx(() => {
+      store.updateConsultationMeta({
+        id: consultation.id, pharmacyId: pharmacy.id, at,
+        clinicalMetaJson: JSON.stringify(metaWithWorksheet(consultation, worksheet)),
+      });
+      store.supersedeReviews(consultation.id, at, 'worksheet-confirmed');
+      const fresh = store.getConsultationForPharmacy(pharmacy.id, consultation.id);
+      const digest = caseDigest(fresh);
+      store.addReview({
+        id: randomUUID(), consultationId: fresh.id, pharmacyId: pharmacy.id,
+        reviewer: String(staffUser ?? '').slice(0, 60), role, digest,
+        digestVersion: CASE_DIGEST_VERSION, revision: fresh.revision, createdAt: at,
+      });
+      store.insertClinicalAudit({
+        id: randomUUID(), at, pharmacyId: pharmacy.id,
+        actor: String(staffUser ?? '').slice(0, 60), actorRole: role,
+        action: 'worksheet-confirm', objectType: 'consultation', objectId: fresh.id,
+        outcome: 'success',
+      });
+      for (const field of [...changedFields, 'confirmed', 'confirmedBy', 'confirmedAt']) {
+        store.insertClinicalAudit({
+          id: randomUUID(), at, pharmacyId: pharmacy.id,
+          actor: String(staffUser ?? '').slice(0, 60), actorRole: role,
+          action: `worksheet-change:${field}`.slice(0, 60), objectType: 'consultation',
+          objectId: fresh.id, outcome: 'success',
+        });
+      }
+      return {
+        ok: true, pl67: worksheet, currentReview: store.currentReview(fresh.id),
+        review: store.currentReview(fresh.id),
       };
     }));
   }
@@ -3585,7 +3732,7 @@ export function createConsultationService({
     staffCreateCase, staffAddLab, staffRemoveLab, staffAttestReview, staffAssistedSubmit,
     staffAddVital, staffRemoveVital, staffAddDocument, staffGetDocument, staffRemoveDocument,
     staffUpdateClinicalMeta, staffPatientList, staffPatientDossier, staffAssociatePatient, staffSplitPatient, staffPreview, staffSetStatus,
-    staffSetNextAction,
+    staffSetNextAction, saveWorksheet, confirmWorksheet,
     staffListHolds, staffPlaceHold, staffReleaseHold, staffCorrection, staffExportPatient, staffErasePatient,
     staffSetRetention, staffRetentionPreview, staffRetentionRun,
     staffAssign, staffContactAttempt,
