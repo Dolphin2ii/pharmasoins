@@ -11,7 +11,7 @@ import { createFieldCodec } from '../clinical/consultation/store.mjs';
 // Columns that hold an answer payload use the same self-describing AES-256-GCM envelope as the
 // clinical store, so legacy plaintext rows stay readable and are migrated by the explicit helper.
 
-export const INTAKE_SCHEMA_VERSION = 1;
+export const INTAKE_SCHEMA_VERSION = 2;
 export const CASE_STATUSES = ['active', 'submitted', 'expired', 'revoked'];
 export const SUBMISSION_STATES = ['prepared', 'committing', 'committed', 'failed'];
 
@@ -27,6 +27,9 @@ CREATE TABLE IF NOT EXISTS intake_cases (
   private_answers TEXT NOT NULL DEFAULT '{}',
   source TEXT NOT NULL DEFAULT 'public',
   staff_ref TEXT,
+  -- The optional patient-selected reason category, stored as a stable code only. NULL means the
+  -- patient skipped it or an older client sent no such field.
+  reported_intent TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   expires_at TEXT NOT NULL,
@@ -130,6 +133,10 @@ export class IntakeStore {
     this.db.exec('PRAGMA foreign_keys = ON');
     this.db.exec('PRAGMA busy_timeout = 5000');
     this.db.exec(SCHEMA);
+    const caseColumns = new Set(this.db.prepare('PRAGMA table_info(intake_cases)').all().map((row) => row.name));
+    if (!caseColumns.has('reported_intent')) {
+      this.db.exec('ALTER TABLE intake_cases ADD COLUMN reported_intent TEXT');
+    }
     // Fail closed: opening an encrypted intake database without its key would hand ciphertext to a
     // JSON.parse path. The caller must supply the configured key instead of reading it as plaintext.
     if (!this.codec && this.#hasCiphertext()) throw new Error('db-encryption-key-required');
@@ -223,13 +230,22 @@ export class IntakeStore {
     return this.#caseRow(this.db.prepare('SELECT * FROM intake_cases WHERE id = ?').get(String(id)) ?? null);
   }
 
-  updateCaseAnswers({ caseId, baseRevision, publicAnswers, privateAnswers, at }) {
+  updateCaseAnswers({ caseId, baseRevision, publicAnswers, privateAnswers, reportedIntent = null, intentProvided = false, at }) {
     const changed = this.db.prepare(`
-      UPDATE intake_cases SET public_answers = ?, private_answers = ?, revision = revision + 1,
+      UPDATE intake_cases SET public_answers = ?, private_answers = ?,
+        reported_intent = CASE WHEN ? = 1 THEN ? ELSE reported_intent END, revision = revision + 1,
         updated_at = ? WHERE id = ? AND revision = ? AND status = 'active' AND expires_at > ?
-    `).run(this.#encode(JSON.stringify(publicAnswers)), this.#encode(JSON.stringify(privateAnswers)), at,
+    `).run(this.#encode(JSON.stringify(publicAnswers)), this.#encode(JSON.stringify(privateAnswers)),
+      intentProvided ? 1 : 0, reportedIntent, at,
       caseId, baseRevision, at);
     return Number(changed.changes) === 1;
+  }
+
+  setCaseIntent({ caseId, reportedIntent = null, at }) {
+    return Number(this.db.prepare(`
+      UPDATE intake_cases SET reported_intent = ?, updated_at = ?
+      WHERE id = ? AND status = 'active'
+    `).run(reportedIntent, at, caseId).changes) === 1;
   }
 
   markCaseSubmitted({ caseId, at }) {

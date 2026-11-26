@@ -4,10 +4,11 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const { chromium } = await import(process.env.PLAYWRIGHT_CORE || '/tmp/opencode/pw/node_modules/playwright-core/index.mjs');
-const CHROME = process.env.CHROME_PATH || '/root/.cache/ms-playwright/chromium-1228/chrome-linux64/chrome';
-const SHOT_DIR = process.env.SHOT_DIR || '/tmp/opencode';
+const { chromium } = await import(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const CHROME = process.env.CHROME_PATH || chromium.executablePath();
+const SHOT_DIR = process.env.SHOT_DIR || path.join(process.env.TEMP || '/tmp', 'opencode');
 const LOCALES = ['fr', 'en', 'vi', 'zh-Hans', 'zh-Hant', 'es', 'el', 'it'];
 
 let checks = 0;
@@ -20,7 +21,7 @@ function eq(actual, expected, message) {
   check(actual === expected, `${message} (expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)})`);
 }
 
-const server = spawn(process.execPath, [new URL('./helpers/relay-browser-server.mjs', import.meta.url).pathname], {
+const server = spawn(process.execPath, [fileURLToPath(new URL('./helpers/relay-browser-server.mjs', import.meta.url))], {
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 const ready = await new Promise((resolve, reject) => {

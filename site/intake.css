@@ -463,6 +463,7 @@ legend { font-size: 1.12rem; font-weight: 700; padding: 0; margin-bottom: 0.55re
 }
 .review dt { color: var(--muted); font-size: 0.9rem; font-weight: 600; padding-right: 0.75rem; }
 .review dd { margin: 0; overflow-wrap: anywhere; }
+.edit-answer { margin-top: 0.35rem; font-size: 0.85rem; padding: 0.25rem 0.6rem; }
 
 .timeline { list-style: none; counter-reset: step; padding: 0; margin: 1rem 0; display: grid; gap: 0.55rem; }
 .timeline li {
@@ -577,7 +578,7 @@ legend { font-size: 1.12rem; font-weight: 700; padding: 0; margin-bottom: 0.55re
   border-radius: 16px;
   box-shadow: var(--shadow);
 }
-.pharmacy-cards { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.9rem; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); }
+.pharmacy-cards { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.9rem; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); }
 .pharmacy-card {
   display: flex;
   flex-direction: column;

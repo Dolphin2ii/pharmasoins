@@ -1482,3 +1482,71 @@ test('a public self-start submission requires the prior-file answer', () => {
   const accepted = submit(fixture, result.capability, saved.revision, {});
   assert.equal(accepted.ok, true, JSON.stringify(accepted));
 });
+
+test('the optional reason category is localized, persisted, carried and never required', () => {
+  const fixture = makeFixture();
+  const result = created(fixture);
+  assert.equal(result.definition.intent.values.length, 8);
+  assert.equal(result.definition.intent.blank, 'Ne pas préciser');
+  assert.equal(result.definition.intent.values.find((entry) => entry.value === 'renewal').label, 'Renouvellement');
+  assert.notEqual(result.definition.intent.label, result.definition.questions[0].label);
+
+  const saved = save(fixture, result.capability, 0, { intent: 'renewal' });
+  assert.equal(saved.ok, true, JSON.stringify(saved));
+  assert.equal(saved.reportedIntent, 'renewal');
+  assert.equal(fixture.service.load({ capability: result.capability }).reportedIntent, 'renewal');
+  assert.equal(save(fixture, result.capability, 0, { intent: 'not-a-code' }).code, 'invalid-intent');
+
+  const submitted = submit(fixture, result.capability, saved.revision, { intent: 'renewal' });
+  assert.equal(submitted.ok, true, JSON.stringify(submitted));
+  const row = fixture.store.db.prepare('SELECT clinical_meta_json FROM consultations').get();
+  const meta = JSON.parse(row.clinical_meta_json);
+  assert.equal(meta.pl67.reportedIntent, 'renewal');
+
+  const older = created(fixture);
+  const olderSaved = save(fixture, older.capability, 0);
+  assert.equal(olderSaved.ok, true);
+  assert.equal(olderSaved.reportedIntent, null);
+  assert.equal(submit(fixture, older.capability, olderSaved.revision).ok, true);
+});
+
+test('clearing the reason is persisted as null and staff cannot replace it', () => {
+  const fixture = makeFixture();
+  const result = created(fixture);
+  const saved = save(fixture, result.capability, 0, { intent: 'renewal' });
+  assert.equal(saved.reportedIntent, 'renewal');
+  const cleared = save(fixture, result.capability, saved.revision, { intent: null });
+  assert.equal(cleared.ok, true, JSON.stringify(cleared));
+  assert.equal(cleared.reportedIntent, null);
+  assert.equal(fixture.service.load({ capability: result.capability }).reportedIntent, null);
+
+  const kept = save(fixture, result.capability, cleared.revision, { intent: 'renewal' });
+  assert.equal(kept.reportedIntent, 'renewal');
+  const submitted = submit(fixture, result.capability, kept.revision, { intent: 'renewal' });
+  assert.equal(submitted.ok, true, JSON.stringify(submitted));
+  const id = fixture.store.db.prepare('SELECT id FROM consultations').get().id;
+  const clinical = createConsultationService({ store: fixture.store });
+  const metaSave = clinical.staffUpdateClinicalMeta({
+    pharmacyId: PHARMACY.id, consultationId: id, clinicalMeta: { meds: 'Médicament fictif' },
+  });
+  assert.equal(metaSave.ok, true, JSON.stringify(metaSave));
+  assert.equal(metaSave.consultation.clinicalMeta.pl67.reportedIntent, 'renewal');
+  const attempted = clinical.staffUpdateClinicalMeta({
+    pharmacyId: PHARMACY.id, consultationId: id,
+    clinicalMeta: { pl67: { reportedIntent: 'prevention' } },
+  });
+  assert.equal(attempted.ok, true, JSON.stringify(attempted));
+  const view = clinical.staffCase({ pharmacyId: PHARMACY.id, consultationId: id });
+  assert.equal(view.consultation.clinicalMeta.pl67.reportedIntent, 'renewal');
+});
+
+test('submit without the optional field keeps the intent already saved in the draft', () => {
+  const fixture = makeFixture();
+  const result = created(fixture);
+  const saved = save(fixture, result.capability, 0, { intent: 'renewal' });
+  assert.equal(saved.reportedIntent, 'renewal');
+  const submitted = submit(fixture, result.capability, saved.revision, {});
+  assert.equal(submitted.ok, true, JSON.stringify(submitted));
+  const row = fixture.store.db.prepare('SELECT clinical_meta_json FROM consultations').get();
+  assert.equal(JSON.parse(row.clinical_meta_json).pl67.reportedIntent, 'renewal');
+});
