@@ -139,6 +139,11 @@ try {
   await pharmPage.waitForSelector('#queue-list li button', { timeout: 20000 });
   await pharmPage.locator('#queue-list li').first().locator('button').last().click();
   await pharmPage.waitForSelector('#dossier-view:not(.hidden)', { timeout: 20000 });
+  const pharmQueue = await (await pharmPage.request.get(`${base}/consultation/api/staff/queue?status=submitted`)).json();
+  const openedShort = (await pharmPage.textContent('#case-title')).match(/[0-9a-f]{8}/)?.[0] ?? '';
+  const pharmCaseId = (pharmQueue.consultations ?? []).find((entry) => entry.id.startsWith(openedShort))?.id;
+  store.db.prepare(`UPDATE consultations SET original_source = 'patient-submission',
+    submitted_public_answers = public_answers, submitted_private_answers = private_answers WHERE id = ?`).run(pharmCaseId);
   ok((await pharmPage.locator('select[id$="-missing"]').count()) === 4, 'four linked-item selects at 390');
   await pharmPage.focus('#ws-rationale');
   ok(await pharmPage.evaluate(() => document.activeElement?.id === 'ws-rationale'), 'rationale receives keyboard focus at 390');
