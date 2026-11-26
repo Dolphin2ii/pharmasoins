@@ -144,6 +144,7 @@ export async function auditRenderedContrast(page, {
 export async function auditDisabledStates(page) {
   return page.evaluate(() => {
     const failures = [];
+    const sampled = [];
     let checks = 0;
     for (const element of document.querySelectorAll('button:disabled, input:disabled, select:disabled, textarea:disabled')) {
       if (element.type === 'hidden') continue;
@@ -154,13 +155,14 @@ export async function auditDisabledStates(page) {
       const name = (element.getAttribute('aria-label') || element.textContent
         || element.getAttribute('placeholder') || '').trim();
       checks += 1;
+      sampled.push(element.id || element.tagName.toLowerCase());
       if (opacity >= 0.85 || style.borderTopStyle !== 'dashed' || !name) {
         failures.push({
           id: element.id, opacity, border: style.borderTopStyle, name: name.slice(0, 30),
         });
       }
     }
-    return { checks, failures };
+    return { checks, sampled, failures };
   });
 }
 

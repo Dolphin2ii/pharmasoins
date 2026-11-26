@@ -1372,6 +1372,22 @@ try {
       workspaceSampled.search && workspaceSampled.primary && workspaceSampled.calendarCells > 0
         && workspaceSampled.checkboxes > 0, JSON.stringify(workspaceSampled));
     await page.screenshot({ path: path.join(SHOT_DIR, 'theme-dark-workspace.png') });
+    await page.click('#waiting-open');
+    await page.waitForSelector('#waiting-dialog[open]');
+    await page.waitForSelector('#queue-list li button', { timeout: 20000 });
+    await audit('staff waiting dialog dark');
+    const waitingDark = await page.evaluate(() => ({
+      rows: document.querySelectorAll('#queue-list li').length,
+      rowText: document.querySelector('#queue-list li')?.textContent?.trim().slice(0, 40) ?? '',
+      labels: Array.from(document.querySelectorAll('#queue-list .queue-meta'))
+        .map((node) => node.textContent.trim()).filter(Boolean).slice(0, 4),
+    }));
+    check('the open waiting dialog has a measured row and status label in dark',
+      waitingDark.rows >= 1 && waitingDark.rowText.length > 0 && waitingDark.labels.length >= 1,
+      JSON.stringify(waitingDark));
+    const ringWaitingDark = await focusRingContrast(page, '#queue-list li button');
+    check('a waiting-list row keeps a 3:1 focus ring in dark', ringWaitingDark.ok, JSON.stringify(ringWaitingDark));
+    await page.click('#waiting-close');
     await page.click('#settings-open');
     await page.waitForSelector('#settings-dialog[open]');
     await audit('staff settings dialog dark');
@@ -1398,6 +1414,20 @@ try {
     await audit('staff workspace light');
     const ringWorkspaceLight = await focusRingContrast(page, '#queue-search');
     check('the workspace search focus ring meets 3:1 in light', ringWorkspaceLight.ok, JSON.stringify(ringWorkspaceLight));
+    await page.click('#waiting-open');
+    await page.waitForSelector('#waiting-dialog[open]');
+    await page.waitForSelector('#queue-list li button', { timeout: 20000 });
+    await audit('staff waiting dialog light');
+    const waitingLight = await page.evaluate(() => ({
+      rows: document.querySelectorAll('#queue-list li').length,
+      labels: Array.from(document.querySelectorAll('#queue-list .queue-meta'))
+        .map((node) => node.textContent.trim()).filter(Boolean).length,
+    }));
+    check('the open waiting dialog has a measured row and status label in light',
+      waitingLight.rows >= 1 && waitingLight.labels >= 1, JSON.stringify(waitingLight));
+    const ringWaitingLight = await focusRingContrast(page, '#queue-list li button');
+    check('a waiting-list row keeps a 3:1 focus ring in light', ringWaitingLight.ok, JSON.stringify(ringWaitingLight));
+    await page.click('#waiting-close');
 
     // Authenticated views under the system preference: dark then light, without a reload.
     await page.click('#settings-open');
@@ -1408,6 +1438,9 @@ try {
     await audit('staff workspace system dark');
     const ringSystemWorkspaceDark = await focusRingContrast(page, '#queue-search');
     check('the workspace focus ring meets 3:1 in system dark', ringSystemWorkspaceDark.ok, JSON.stringify(ringSystemWorkspaceDark));
+    const systemCanvas = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    check('the authenticated system-dark workspace uses the dark canvas',
+      systemCanvas === 'rgb(14, 22, 34)', systemCanvas);
     await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
     await page.waitForTimeout(100);
     await audit('staff workspace system light');
@@ -1444,8 +1477,9 @@ try {
     await audit('staff dossier dark');
     await page.screenshot({ path: path.join(SHOT_DIR, 'theme-dark-dossier.png') });
     const disabledDossier = await auditDisabledStates(page);
-    check('dossier disabled controls keep a non-colour cue',
-      disabledDossier.failures.length === 0, JSON.stringify(disabledDossier.failures.slice(0, 3)));
+    check('dossier disabled controls keep a non-colour cue with real samples',
+      disabledDossier.checks >= 1 && disabledDossier.failures.length === 0,
+      JSON.stringify({ sampled: disabledDossier.sampled, failures: disabledDossier.failures.slice(0, 3) }));
     const ringDossierDark = await focusRingContrast(page, '#ws-rationale');
     check('the dossier rationale focus ring meets 3:1 in dark', ringDossierDark.ok, JSON.stringify(ringDossierDark));
 
