@@ -136,3 +136,13 @@ test('an empty directory with an empty search does not claim a phone-number mism
   assert.equal((source.match(/directoryEmpty:/g) ?? []).length, 8);
   assert.match(source, /query \? t\('noMatch'\) : t\('directoryEmpty'\)/);
 });
+
+test('the no-match message covers name, city and phone in all locales', async () => {
+  const source = await fs.readFile(new URL('../site/intake.js', import.meta.url), 'utf8');
+  assert.equal((source.match(/noMatch:/g) ?? []).length, 8);
+  const fr = source.slice(source.indexOf("  fr: {"));
+  const frNoMatch = fr.match(/noMatch: '([^']+)'/)[1];
+  assert.match(frNoMatch, /nom/);
+  assert.match(frNoMatch, /ville/);
+  assert.match(frNoMatch, /num/);
+});
