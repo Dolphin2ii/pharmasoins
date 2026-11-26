@@ -56,8 +56,13 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Prepare synthetic test environment
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          mkdir -p /tmp/opencode
       - name: Tests (synthetic only, no network providers)
-        run: npm test
+        run: npm run test:ci
       - name: Syntax and static build check
         if: always()
         run: npm run check

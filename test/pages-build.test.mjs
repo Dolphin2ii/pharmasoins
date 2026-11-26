@@ -125,7 +125,7 @@ test('the CI workflow is least-privilege and runs the documented checks without 
   const ci = fs.readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
   assert.match(ci, /^permissions:\n {2}contents: read$/m);
   for (const command of [
-    'npm ci', 'npm test', 'npm run check', 'npm run build:pages',
+    'npm ci', 'npm run test:ci', 'npm run check', 'npm run build:pages',
     'git diff --check', 'npm audit --omit=dev --audit-level=high',
   ]) assert.ok(ci.includes(command), command);
   assert.doesNotMatch(ci, /secrets\.|wrangler|pages deploy|cloudflare/i);
