@@ -32,18 +32,53 @@ export function isPathInside(parent, child) {
   return relative !== '' && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
-// Resolve the nearest existing ancestor so a future (not yet created) path is compared by its real
-// location, including symlinked parents, instead of by its spelling.
-export function realpathNearest(target) {
+function pathExistsOrSymlink(target) {
+  try {
+    fs.lstatSync(target);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function resolveProtectedTarget(target, field) {
+  try {
+    return realpathNearest(target);
+  } catch (error) {
+    if (error?.code === 'ENOENT') return path.resolve(target);
+    throw new Error(`${field}-unreadable`);
+  }
+}
+
+function assertInsideProtectedRoot(protectedRoot, entries) {
+  if (!protectedRoot) return;
+  for (const [field, target] of entries) {
+    if (!isPathInside(protectedRoot, resolveProtectedTarget(target, field))) {
+      throw new Error(`${field}-outside-protected-root`);
+    }
+  }
+}
+// location, including symlinked parents and dangling symlinks, instead of by its spelling.
+export function realpathNearest(target, depth = 0) {
   let current = path.resolve(target);
   const suffix = [];
-  while (!fs.existsSync(current)) {
+  while (!pathExistsOrSymlink(current)) {
     const parent = path.dirname(current);
     if (parent === current) break;
     suffix.unshift(path.basename(current));
     current = parent;
   }
-  const base = fs.realpathSync(current);
+  let base;
+  try {
+    base = fs.realpathSync(current);
+  } catch (error) {
+    if (depth < 8 && fs.lstatSync(current).isSymbolicLink()) {
+      const linked = path.resolve(path.dirname(current), fs.readlinkSync(current));
+      base = realpathNearest(linked, depth + 1);
+    } else {
+      throw error;
+    }
+  }
   return suffix.length ? path.join(base, ...suffix) : base;
 }
 
@@ -242,10 +277,22 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false, env = p
   const protectedRoot = raw.protectedRoot === undefined
     ? null : requireAbsolute(raw.protectedRoot, 'protected-root');
   if (protectedRoot) {
-    assertWindowsProtectedPaths([{
-      target: protectedRoot, field: 'protected-root', kind: 'dir', access: 'write',
-      mustExist: true, requireProtectedRoot: true,
-    }]);
+    if (!isWindows()) {
+      let stat;
+      try {
+        stat = fs.lstatSync(protectedRoot);
+      } catch {
+        throw new Error('protected-root-unreadable');
+      }
+      if (stat.isSymbolicLink() || !stat.isDirectory()) {
+        throw new Error('protected-root-not-directory');
+      }
+    } else {
+      assertWindowsProtectedPaths([{
+        target: protectedRoot, field: 'protected-root', kind: 'dir', access: 'write',
+        mustExist: true, requireProtectedRoot: true,
+      }]);
+    }
   }
   const resolvedProtectedRoot = protectedRoot ? fs.realpathSync(protectedRoot) : null;
 
@@ -279,27 +326,29 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false, env = p
   const preStagingDir = raw.stagingDir === undefined
     ? path.join(dataDir, '.snapshot-staging')
     : requireAbsolute(raw.stagingDir, 'staging-dir');
-  if (resolvedProtectedRoot) {
-    const preInside = [
-      ['data-dir', dataDir],
-      ['backup-dir', backupDir],
-      ['staging-dir', preStagingDir],
-      ['session-key', rawSessionKeyFile],
-      ['backup-key', rawBackupKeyFile],
-      ['staff-accounts', rawStaffAccountsFile],
-      ...(rawDbKeyFile ? [['db-encryption-key', rawDbKeyFile]] : []),
-      ...(raw.relay && typeof raw.relay === 'object' && !Array.isArray(raw.relay) ? [
-        ['identity-file', raw.relay.identityFile],
-        ['enrollment-file', raw.relay.enrollmentFile],
-        ...(raw.relay.intakeDatabaseFile !== undefined ? [['intake-database-file', raw.relay.intakeDatabaseFile]] : []),
-      ] : []),
-    ];
-    for (const [field, target] of preInside) {
-      if (!isPathInside(resolvedProtectedRoot, path.resolve(target))) {
-        throw new Error(`${field}-outside-protected-root`);
-      }
-    }
-  }
+  assertInsideProtectedRoot(resolvedProtectedRoot, [
+    ['data-dir', dataDir],
+    ['backup-dir', backupDir],
+    ['staging-dir', preStagingDir],
+    ['session-key', rawSessionKeyFile],
+    ['backup-key', rawBackupKeyFile],
+    ['staff-accounts', rawStaffAccountsFile],
+    ...(rawDbKeyFile ? [['db-encryption-key', rawDbKeyFile]] : []),
+    ...(raw.relay && typeof raw.relay === 'object' && !Array.isArray(raw.relay) ? [
+      ['identity-file', raw.relay.identityFile],
+      ['enrollment-file', raw.relay.enrollmentFile],
+      ...(raw.relay.intakeDatabaseFile !== undefined ? [['intake-database-file', raw.relay.intakeDatabaseFile]] : []),
+    ] : []),
+  ]);
+  const staticAclChecks = [
+    { target: rawSessionKeyFile, field: 'session-key', kind: 'file', access: 'read', mustExist: true },
+    { target: rawBackupKeyFile, field: 'backup-key', kind: 'file', access: 'read', mustExist: true },
+    { target: rawStaffAccountsFile, field: 'staff-accounts', kind: 'file', access: 'read', mustExist: true },
+    ...(rawDbKeyFile
+      ? [{ target: rawDbKeyFile, field: 'db-encryption-key', kind: 'file', access: 'read', mustExist: true }]
+      : []),
+  ];
+  assertWindowsProtectedPaths(staticAclChecks);
   assertSnapshotLayout({
     databaseFile: path.join(dataDir, 'consultation.sqlite'),
     targetDir: backupDir, stagingDir: preStagingDir, dataDir,
@@ -352,12 +401,6 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false, env = p
   const relay = relayBlock(raw.relay, { pharmacyId, databaseFile, dataDir: resolvedData, allowLocalOrigin });
 
   const aclChecks = [
-    { target: rawSessionKeyFile, field: 'session-key', kind: 'file', access: 'read', mustExist: true },
-    { target: rawBackupKeyFile, field: 'backup-key', kind: 'file', access: 'read', mustExist: true },
-    { target: rawStaffAccountsFile, field: 'staff-accounts', kind: 'file', access: 'read', mustExist: true },
-    ...(rawDbKeyFile
-      ? [{ target: rawDbKeyFile, field: 'db-encryption-key', kind: 'file', access: 'read', mustExist: true }]
-      : []),
     ...['', '-wal', '-shm']
       .map((suffix) => `${databaseFile}${suffix}`)
       .filter((file) => fs.existsSync(file))
@@ -387,28 +430,21 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false, env = p
   const staffAccountsFile = rawStaffAccountsFile;
   if (!fs.existsSync(staffAccountsFile)) throw new Error('staff-accounts-unreadable');
 
-  if (resolvedProtectedRoot) {
-    const inside = [
-      ['data-dir', resolvedData],
-      ['backup-dir', resolvedBackup],
-      ['staging-dir', resolvedStaging],
-      ['database-file', databaseFile],
-      ['session-key', rawSessionKeyFile],
-      ['backup-key', rawBackupKeyFile],
-      ['staff-accounts', staffAccountsFile],
-      ...(rawDbKeyFile ? [['db-encryption-key', rawDbKeyFile]] : []),
-      ...(relay ? [
-        ['identity-file', relay.identityFile],
-        ['enrollment-file', relay.enrollmentFile],
-        ['intake-database-file', relay.intakeDatabaseFile],
-      ] : []),
-    ];
-    for (const [field, target] of inside) {
-      if (!isPathInside(resolvedProtectedRoot, target)) {
-        throw new Error(`${field}-outside-protected-root`);
-      }
-    }
-  }
+  assertInsideProtectedRoot(resolvedProtectedRoot, [
+    ['data-dir', resolvedData],
+    ['backup-dir', resolvedBackup],
+    ['staging-dir', resolvedStaging],
+    ['database-file', databaseFile],
+    ['session-key', rawSessionKeyFile],
+    ['backup-key', rawBackupKeyFile],
+    ['staff-accounts', staffAccountsFile],
+    ...(rawDbKeyFile ? [['db-encryption-key', rawDbKeyFile]] : []),
+    ...(relay ? [
+      ['identity-file', relay.identityFile],
+      ['enrollment-file', relay.enrollmentFile],
+      ['intake-database-file', relay.intakeDatabaseFile],
+    ] : []),
+  ]);
 
   const tunnel = tunnelBlock(raw.tunnel, publicOrigin);
   const port = raw.port === undefined ? 27135 : Number(raw.port);

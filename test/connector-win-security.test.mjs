@@ -147,6 +147,32 @@ test('pre-normalization path guard rejects UNC, device, rooted-without-drive, dr
         /backup-dir-outside-protected-root/,
       );
       assert.equal(fs.existsSync(path.join(outsideDir, 'backups')), false);
+
+      // Symlink/junction escape from inside protectedRoot to outside secret leaves zero dirs created
+      const outsideKey = path.join(outsideDir, 'outside.key');
+      writePrivateFileAtomic(outsideKey, `${randomBytes(32).toString('base64')}\n`, { field: 'session-key' });
+      const escapeDir = path.join(fixture.root, 'escape-dir');
+      fs.symlinkSync(outsideDir, escapeDir, IS_WIN ? 'junction' : 'dir');
+      assert.throws(
+        () => validateConnectorConfig(baseInput(fixture, port, {
+          sessionKeyFile: path.join(escapeDir, 'outside.key'),
+        }), { allowLocalOrigin: true }),
+        /session-key-outside-protected-root/,
+      );
+      assert.equal(fs.existsSync(fixture.dataDir), false);
+      assert.equal(fs.existsSync(fixture.backupDir), false);
+
+      if (!IS_WIN) {
+        const escapeFileLink = path.join(fixture.root, 'escape-key.lnk');
+        fs.symlinkSync(outsideKey, escapeFileLink);
+        assert.throws(
+          () => validateConnectorConfig(baseInput(fixture, port, {
+            sessionKeyFile: escapeFileLink,
+          }), { allowLocalOrigin: true }),
+          /session-key-outside-protected-root/,
+        );
+        assert.equal(fs.existsSync(fixture.dataDir), false);
+      }
     } finally {
       fs.rmSync(outsideDir, { recursive: true, force: true });
     }
@@ -154,6 +180,86 @@ test('pre-normalization path guard rejects UNC, device, rooted-without-drive, dr
     fs.rmSync(fixture.root, { recursive: true, force: true });
   }
 });
+
+if (!IS_WIN) {
+  test('POSIX supports synced backupDir snapshots, redacts missing/invalid protectedRoot, and allows symlinked ancestors', async () => {
+    const fixture = setupFixture('posix-prot-');
+    const aliasBase = fs.mkdtempSync(path.join(os.tmpdir(), 'posix-alias-'));
+    try {
+      const port = await freePort();
+      // 1. Missing, file, and symlink protectedRoot redact errors cleanly
+      assert.throws(
+        () => validateConnectorConfig(baseInput(fixture, port, {
+          protectedRoot: path.join(fixture.root, 'missing-root'),
+        }), { allowLocalOrigin: true }),
+        /protected-root-unreadable/,
+      );
+      assert.throws(
+        () => validateConnectorConfig(baseInput(fixture, port, {
+          protectedRoot: fixture.sessionKeyFile,
+        }), { allowLocalOrigin: true }),
+        /protected-root-not-directory/,
+      );
+      const rootSymlink = path.join(aliasBase, 'sym-root');
+      fs.symlinkSync(fixture.root, rootSymlink);
+      assert.throws(
+        () => validateConnectorConfig(baseInput(fixture, port, {
+          protectedRoot: rootSymlink,
+        }), { allowLocalOrigin: true }),
+        /protected-root-not-directory/,
+      );
+
+      // 2. Valid config under a symlinked ancestor (like /var -> /private/var) is accepted
+      const ancestorLink = path.join(aliasBase, 'var-alias');
+      fs.symlinkSync(fixture.root, ancestorLink);
+      const realChild = protectTestDirectory(path.join(fixture.root, 'nested-root'));
+      const aliasedRoot = path.join(ancestorLink, 'nested-root');
+      const aliasedSessionKey = path.join(aliasedRoot, 'session.key');
+      const aliasedBackupKey = path.join(aliasedRoot, 'backup.key');
+      const aliasedStaff = path.join(aliasedRoot, 'staff.json');
+      writePrivateFileAtomic(aliasedSessionKey, `${randomBytes(32).toString('base64')}\n`, { field: 'session-key' });
+      writePrivateFileAtomic(aliasedBackupKey, `${randomBytes(32).toString('base64')}\n`, { field: 'backup-key' });
+      writePrivateFileAtomic(aliasedStaff, `${JSON.stringify(makeStaffAccounts(fixture.pharmacyId), null, 2)}\n`, { field: 'staff' });
+      const aliasedConfig = validateConnectorConfig({
+        ...baseInput(fixture, port),
+        protectedRoot: realChild,
+        dataDir: path.join(aliasedRoot, 'data'),
+        backupDir: path.join(aliasedRoot, 'backups'),
+        stagingDir: path.join(aliasedRoot, 'staging'),
+        sessionKeyFile: aliasedSessionKey,
+        backupKeyFile: aliasedBackupKey,
+        staffAccountsFile: aliasedStaff,
+      }, { allowLocalOrigin: true });
+      assert.equal(fs.realpathSync(aliasedConfig.dataDir).startsWith(fs.realpathSync(realChild)), true);
+
+      // 3. Synced backupDir on POSIX works end-to-end across validateConnectorConfig and snapshotDatabase
+      const syncedBackupDir = path.join(fixture.root, 'OneDrive', 'backups');
+      const syncConfig = validateConnectorConfig({
+        ...baseInput(fixture, port),
+        protectedRoot: undefined,
+        dataDir: path.join(fixture.root, 'sync-data'),
+        stagingDir: path.join(fixture.root, 'sync-staging'),
+        backupDir: syncedBackupDir,
+      }, { allowLocalOrigin: true });
+      const store = new ConsultationStore(syncConfig.databaseFile);
+      store.ensurePharmacy(syncConfig.pharmacyId, 'Pharmacie POSIX Sync');
+      store.close();
+      const snap = snapshotDatabase({
+        databaseFile: syncConfig.databaseFile,
+        targetDir: syncConfig.backupDir,
+        stagingDir: syncConfig.stagingDir,
+        key: syncConfig.backupKey,
+        pharmacyId: syncConfig.pharmacyId,
+      });
+      assert.equal(snap.ok, true);
+      const envJson = JSON.parse(fs.readFileSync(path.join(syncConfig.backupDir, snap.filename), 'utf8'));
+      assert.equal(decryptSnapshot(syncConfig.backupKey, syncConfig.pharmacyId, envJson).length > 0, true);
+    } finally {
+      fs.rmSync(fixture.root, { recursive: true, force: true });
+      fs.rmSync(aliasBase, { recursive: true, force: true });
+    }
+  });
+}
 
 test('SQLite handles close cleanly on error across ConsultationStore, IntakeStore, and startConnector', async () => {
   const fixture = setupFixture('win-handle-');
@@ -270,6 +376,14 @@ if (IS_WIN) {
     const parentRoot = protectTestDirectory(fs.mkdtempSync(path.join(os.tmpdir(), 'win-parent-bad-')));
     try {
       const port = await freePort();
+      // Static secret ACL failure runs before creating dataDir, backupDir, or stagingDir
+      icacls([fixture.sessionKeyFile, '/grant', '*S-1-5-32-545:R']);
+      assert.throws(() => validateConnectorConfig(baseInput(fixture, port), { allowLocalOrigin: true }), /session-key-acl-too-open/);
+      assert.equal(fs.existsSync(fixture.dataDir), false);
+      assert.equal(fs.existsSync(fixture.backupDir), false);
+      assert.equal(fs.existsSync(fixture.stagingDir), false);
+      icacls([fixture.sessionKeyFile, '/remove', '*S-1-5-32-545']);
+
       const config = validateConnectorConfig(baseInput(fixture, port), { allowLocalOrigin: true });
       const store = new ConsultationStore(config.databaseFile, { dbEncryptionKey: randomBytes(32) });
       store.ensurePharmacy(fixture.pharmacyId, 'Pharmacie ACL');
@@ -358,6 +472,10 @@ if (IS_WIN) {
       fs.symlinkSync(outsideTarget, junctionPath, 'junction');
       assert.throws(
         () => validateConnectorConfig(baseInput(fixture, port, { backupDir: junctionPath }), { allowLocalOrigin: true }),
+        /backup-dir-outside-protected-root/,
+      );
+      assert.throws(
+        () => validateConnectorConfig(baseInput(fixture, port, { protectedRoot: undefined, backupDir: junctionPath }), { allowLocalOrigin: true }),
         /backup-dir-reparse-point-refused/,
       );
       assert.equal(fs.readdirSync(outsideTarget).length, 0);

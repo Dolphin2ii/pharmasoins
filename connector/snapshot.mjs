@@ -106,7 +106,10 @@ export function snapshotDatabase({
     const envelope = encryptSnapshot(key, pharmacyId, bytes);
     const name = `snapshot-${safe(pharmacyId)}-${stamp}.json`;
     const target = path.join(resolvedTarget, name);
-    writePrivateFileAtomic(target, JSON.stringify(envelope), { field: 'backup-snapshot' });
+    writePrivateFileAtomic(target, JSON.stringify(envelope), {
+      field: 'backup-snapshot',
+      allowSyncedName: !isWindows(),
+    });
     return { ok: true, filename: name, bytes: bytes.length, createdAt: envelope.createdAt, sha256: envelope.sha256 };
   } finally {
     // The staging file is local and never synced; cleanup keeps a failed run from leaving a plaintext

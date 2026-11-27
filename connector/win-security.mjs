@@ -439,8 +439,8 @@ export function ensureProtectedDirectory(directory, field = 'dir', { allowSynced
 /**
  * Verify an existing private file before reading or replacing it.
  */
-export function assertPrivateFileAccess(file, { field = 'file', access = 'read' } = {}) {
-  const normalized = assertSafeRawPath(file, field);
+export function assertPrivateFileAccess(file, { field = 'file', access = 'read', allowSyncedName = false } = {}) {
+  const normalized = assertSafeRawPath(file, field, { allowSyncedName });
   if (!isWindows()) {
     let stat;
     try {
@@ -453,7 +453,7 @@ export function assertPrivateFileAccess(file, { field = 'file', access = 'read' 
     return normalized;
   }
   assertWindowsProtectedPaths([{
-    target: normalized, field, kind: 'file', access, mustExist: true,
+    target: normalized, field, kind: 'file', access, mustExist: true, allowSyncedName,
   }]);
   return normalized;
 }
@@ -461,12 +461,12 @@ export function assertPrivateFileAccess(file, { field = 'file', access = 'read' 
 /**
  * Create/replace a secret file atomically with private permissions from its first write.
  */
-export function writePrivateFileAtomic(file, content, { field = 'file' } = {}) {
-  const normalized = assertSafeRawPath(file, field);
+export function writePrivateFileAtomic(file, content, { field = 'file', allowSyncedName = false } = {}) {
+  const normalized = assertSafeRawPath(file, field, { allowSyncedName });
   if (fs.existsSync(normalized)) {
-    assertPrivateFileAccess(normalized, { field, access: 'write' });
+    assertPrivateFileAccess(normalized, { field, access: 'write', allowSyncedName });
   }
-  const dir = ensureProtectedDirectory(path.dirname(normalized), `${field}-dir`);
+  const dir = ensureProtectedDirectory(path.dirname(normalized), `${field}-dir`, { allowSyncedName });
   const target = path.join(dir, path.basename(normalized));
   const temporary = path.join(dir, `.tmp-${process.pid}-${randomBytes(6).toString('hex')}`);
   try {
@@ -475,14 +475,14 @@ export function writePrivateFileAtomic(file, content, { field = 'file' } = {}) {
       fs.chmodSync(temporary, 0o600);
     } else {
       assertWindowsProtectedPaths([{
-        target: temporary, field, kind: 'file', access: 'write', mustExist: true,
+        target: temporary, field, kind: 'file', access: 'write', mustExist: true, allowSyncedName,
       }]);
     }
     fs.renameSync(temporary, target);
     if (!isWindows()) {
       fs.chmodSync(target, 0o600);
     }
-    assertPrivateFileAccess(target, { field, access: 'write' });
+    assertPrivateFileAccess(target, { field, access: 'write', allowSyncedName });
   } catch (error) {
     try { if (fs.existsSync(temporary)) fs.unlinkSync(temporary); } catch { /* best effort */ }
     throw error;
