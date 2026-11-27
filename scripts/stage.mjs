@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 import fs from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { GRAPH_ID, chunk, dkgRequest, ensureGraph, slug, triplesForEntity } from "./dkg.mjs";
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const positional = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 const jsonldDir = positional[0] || path.join(root, "kg/jsonld");
 const dryRun = process.argv.includes("--dry-run");

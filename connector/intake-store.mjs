@@ -126,22 +126,27 @@ export class IntakeStore {
   constructor(filename, { dbEncryptionKey = null } = {}) {
     if (typeof filename !== 'string' || !filename) throw new Error('intake database path required');
     this.codec = dbEncryptionKey === null || dbEncryptionKey === undefined ? null : createFieldCodec(dbEncryptionKey);
-    fs.mkdirSync(path.dirname(filename), { recursive: true, mode: 0o700 });
+    if (filename !== ':memory:') fs.mkdirSync(path.dirname(filename), { recursive: true, mode: 0o700 });
     this.db = new DatabaseSync(filename);
-    this.db.exec('PRAGMA journal_mode = WAL');
-    this.db.exec('PRAGMA synchronous = FULL');
-    this.db.exec('PRAGMA foreign_keys = ON');
-    this.db.exec('PRAGMA busy_timeout = 5000');
-    this.db.exec(SCHEMA);
-    const caseColumns = new Set(this.db.prepare('PRAGMA table_info(intake_cases)').all().map((row) => row.name));
-    if (!caseColumns.has('reported_intent')) {
-      this.db.exec('ALTER TABLE intake_cases ADD COLUMN reported_intent TEXT');
+    try {
+      this.db.exec('PRAGMA journal_mode = WAL');
+      this.db.exec('PRAGMA synchronous = FULL');
+      this.db.exec('PRAGMA foreign_keys = ON');
+      this.db.exec('PRAGMA busy_timeout = 5000');
+      this.db.exec(SCHEMA);
+      const caseColumns = new Set(this.db.prepare('PRAGMA table_info(intake_cases)').all().map((row) => row.name));
+      if (!caseColumns.has('reported_intent')) {
+        this.db.exec('ALTER TABLE intake_cases ADD COLUMN reported_intent TEXT');
+      }
+      // Fail closed: opening an encrypted intake database without its key would hand ciphertext to a
+      // JSON.parse path. The caller must supply the configured key instead of reading it as plaintext.
+      if (!this.codec && this.#hasCiphertext()) throw new Error('db-encryption-key-required');
+      const version = Number(this.db.prepare('PRAGMA user_version').get().user_version);
+      if (version < INTAKE_SCHEMA_VERSION) this.db.exec(`PRAGMA user_version = ${INTAKE_SCHEMA_VERSION}`);
+    } catch (error) {
+      try { this.db.close(); } catch { /* already closed */ }
+      throw error;
     }
-    // Fail closed: opening an encrypted intake database without its key would hand ciphertext to a
-    // JSON.parse path. The caller must supply the configured key instead of reading it as plaintext.
-    if (!this.codec && this.#hasCiphertext()) throw new Error('db-encryption-key-required');
-    const version = Number(this.db.prepare('PRAGMA user_version').get().user_version);
-    if (version < INTAKE_SCHEMA_VERSION) this.db.exec(`PRAGMA user_version = ${INTAKE_SCHEMA_VERSION}`);
   }
 
   #hasCiphertext() {

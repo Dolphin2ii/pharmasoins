@@ -7,18 +7,16 @@ import path from 'node:path';
 import { normalizePhone } from '../clinical/shared/phone.mjs';
 import { validateBackupSync } from './backup-sync.mjs';
 import { assertClinicalPrerequisites, resolveNonclinicalEnvironment } from '../clinical/shared/environment.mjs';
+import {
+  assertSafeRawPath, assertWindowsProtectedPaths, ensureProtectedDirectory, isWindows, looksNetworkOrSynced,
+} from './win-security.mjs';
 
 export const CONNECTOR_CONFIG_VERSION = 1;
+export { assertSafeRawPath, looksNetworkOrSynced };
 
 const PHARMACY = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const ORIGIN = /^https:\/\/[a-z0-9.-]+(:\d{2,5})?$/i;
 const LOCAL_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost)(:\d{2,5})?$/;
-
-// The active SQLite database must live on a local, non-synced directory. This is a conservative
-// heuristic: a UNC path, a mounted network root or a well-known sync folder is refused, and an
-// undetected junction/provider remains a documented uncertainty, not a claim.
-const NETWORK_PATH = /^\\\\|^\/(mnt|media|Volumes|net)\//i;
-const SYNC_MARKERS = /(onedrive|dropbox|google\s*drive|googledrive|icloud|sharepoint)/i;
 
 // Path-aware containment: a naive string prefix would treat `/backup-other` as inside `/backup`.
 // Platform comparison follows Windows case-insensitivity while separators come from `path`.
@@ -70,29 +68,21 @@ export function assertSnapshotLayout({ databaseFile, targetDir, stagingDir, data
   return { target, staging, dbDir, data };
 }
 
-export function looksNetworkOrSynced(directory) {
-  const value = String(directory ?? '');
-  return NETWORK_PATH.test(value) || SYNC_MARKERS.test(value);
+function requireAbsolute(directory, field, options) {
+  return assertSafeRawPath(directory, field, options);
 }
 
-function requireAbsolute(directory, field) {
-  if (typeof directory !== 'string' || !directory || !path.isAbsolute(directory)) {
-    throw new Error(`${field}-must-be-absolute`);
-  }
-  return path.normalize(directory);
-}
-
-function ensureWritable(directory, field) {
-  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
-  const probe = path.join(directory, `.write-probe-${process.pid}-${Date.now()}`);
+function ensureWritable(directory, field, options) {
+  const resolved = ensureProtectedDirectory(directory, field, options);
+  const probe = path.join(resolved, `.write-probe-${process.pid}-${Date.now()}`);
   try {
-    fs.writeFileSync(probe, 'probe', { mode: 0o600 });
+    fs.writeFileSync(probe, 'probe', { flag: 'wx', mode: 0o600 });
   } catch {
     throw new Error(`${field}-not-writable`);
   } finally {
     try { fs.unlinkSync(probe); } catch { /* best effort */ }
   }
-  return fs.realpathSync(directory);
+  return resolved;
 }
 
 function keyBytes(value, field) {
@@ -249,12 +239,76 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false, env = p
   const pharmacyName = typeof raw.pharmacyName === 'string' ? raw.pharmacyName.trim().slice(0, 200) : '';
   if (!pharmacyName) throw new Error('pharmacy-name-missing');
 
+  const protectedRoot = raw.protectedRoot === undefined
+    ? null : requireAbsolute(raw.protectedRoot, 'protected-root');
+  if (protectedRoot) {
+    assertWindowsProtectedPaths([{
+      target: protectedRoot, field: 'protected-root', kind: 'dir', access: 'write',
+      mustExist: true, requireProtectedRoot: true,
+    }]);
+  }
+  const resolvedProtectedRoot = protectedRoot ? fs.realpathSync(protectedRoot) : null;
+
   const dataDir = requireAbsolute(raw.dataDir, 'data-dir');
-  const backupDir = requireAbsolute(raw.backupDir, 'backup-dir');
+  const backupDir = requireAbsolute(raw.backupDir, 'backup-dir', {
+    allowSyncedName: !resolvedProtectedRoot && !isWindows(),
+  });
   if (looksNetworkOrSynced(dataDir)) throw new Error('data-dir-network-or-synced');
   if (dataDir === backupDir) throw new Error('backup-dir-must-differ');
+
+  // Pre-validate all secret/relay paths before creating any directory or reading any file.
+  const rawSessionKeyFile = requireAbsolute(raw.sessionKeyFile, 'session-key');
+  const rawBackupKeyFile = requireAbsolute(raw.backupKeyFile, 'backup-key');
+  const rawDbKeyFile = raw.dbEncryptionKeyFile === undefined
+    ? null : requireAbsolute(raw.dbEncryptionKeyFile, 'db-encryption-key');
+  const rawStaffAccountsFile = requireAbsolute(raw.staffAccountsFile, 'staff-accounts');
+  if (raw.stagingDir !== undefined) {
+    const rawStaging = requireAbsolute(raw.stagingDir, 'staging-dir');
+    if (looksNetworkOrSynced(rawStaging)) throw new Error('staging-dir-network-or-synced');
+    if (path.resolve(rawStaging) === path.resolve(backupDir)) throw new Error('staging-dir-must-differ-from-backup');
+  }
+  if (raw.relay !== undefined && raw.relay && typeof raw.relay === 'object' && !Array.isArray(raw.relay)) {
+    requireAbsolute(raw.relay.identityFile, 'identity-file');
+    requireAbsolute(raw.relay.enrollmentFile, 'enrollment-file');
+    if (raw.relay.intakeDatabaseFile !== undefined) {
+      requireAbsolute(raw.relay.intakeDatabaseFile, 'intake-database-file');
+    }
+  }
+
+  // Reject overlapping/nested data & backup trees before creating directories.
+  const preStagingDir = raw.stagingDir === undefined
+    ? path.join(dataDir, '.snapshot-staging')
+    : requireAbsolute(raw.stagingDir, 'staging-dir');
+  if (resolvedProtectedRoot) {
+    const preInside = [
+      ['data-dir', dataDir],
+      ['backup-dir', backupDir],
+      ['staging-dir', preStagingDir],
+      ['session-key', rawSessionKeyFile],
+      ['backup-key', rawBackupKeyFile],
+      ['staff-accounts', rawStaffAccountsFile],
+      ...(rawDbKeyFile ? [['db-encryption-key', rawDbKeyFile]] : []),
+      ...(raw.relay && typeof raw.relay === 'object' && !Array.isArray(raw.relay) ? [
+        ['identity-file', raw.relay.identityFile],
+        ['enrollment-file', raw.relay.enrollmentFile],
+        ...(raw.relay.intakeDatabaseFile !== undefined ? [['intake-database-file', raw.relay.intakeDatabaseFile]] : []),
+      ] : []),
+    ];
+    for (const [field, target] of preInside) {
+      if (!isPathInside(resolvedProtectedRoot, path.resolve(target))) {
+        throw new Error(`${field}-outside-protected-root`);
+      }
+    }
+  }
+  assertSnapshotLayout({
+    databaseFile: path.join(dataDir, 'consultation.sqlite'),
+    targetDir: backupDir, stagingDir: preStagingDir, dataDir,
+  });
+
   const resolvedData = ensureWritable(dataDir, 'data-dir');
-  const resolvedBackup = ensureWritable(backupDir, 'backup-dir');
+  const resolvedBackup = ensureWritable(backupDir, 'backup-dir', {
+    allowSyncedName: !resolvedProtectedRoot && !isWindows(),
+  });
   if (resolvedData === resolvedBackup) throw new Error('backup-dir-must-differ');
   // Plaintext snapshot staging belongs beside the live database, never in the (possibly synced)
   // backup destination. It is an explicit local path and is validated like the data directory.
@@ -293,19 +347,68 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false, env = p
     throw new Error('environment-conflict-development-requires-local-origin');
   }
 
-  const sessionKey = readKeyFile(raw.sessionKeyFile, 'session-key');
-  if (sessionKey.length < 32) throw new Error('session-key-too-short');
-  const backupKey = readKeyFile(raw.backupKeyFile, 'backup-key');
-  // Optional application-level encryption at rest for the sensitive answer/note/document columns. This
-  // is a companion to OS full-disk encryption (BitLocker/LUKS), not a replacement for it.
-  const dbEncryptionKey = raw.dbEncryptionKeyFile === undefined
-    ? null : readKeyFile(raw.dbEncryptionKeyFile, 'db-encryption-key');
-  const backupSync = raw.backupSync === undefined ? null : validateBackupSync(raw.backupSync);
-  const staffAccountsFile = requireAbsolute(raw.staffAccountsFile, 'staff-accounts-file');
-  if (!fs.existsSync(staffAccountsFile)) throw new Error('staff-accounts-unreadable');
   const databaseFile = path.join(resolvedData, 'consultation.sqlite');
   const profile = raw.profile === undefined ? null : validatePublicProfile(raw.profile, { pharmacyId, pharmacyName });
   const relay = relayBlock(raw.relay, { pharmacyId, databaseFile, dataDir: resolvedData, allowLocalOrigin });
+
+  const aclChecks = [
+    { target: rawSessionKeyFile, field: 'session-key', kind: 'file', access: 'read', mustExist: true },
+    { target: rawBackupKeyFile, field: 'backup-key', kind: 'file', access: 'read', mustExist: true },
+    { target: rawStaffAccountsFile, field: 'staff-accounts', kind: 'file', access: 'read', mustExist: true },
+    ...(rawDbKeyFile
+      ? [{ target: rawDbKeyFile, field: 'db-encryption-key', kind: 'file', access: 'read', mustExist: true }]
+      : []),
+    ...['', '-wal', '-shm']
+      .map((suffix) => `${databaseFile}${suffix}`)
+      .filter((file) => fs.existsSync(file))
+      .map((file) => ({ target: file, field: 'database-file', kind: 'file', access: 'write', mustExist: true })),
+    ...(relay
+      ? [
+        { target: relay.identityFile, field: 'identity-file', kind: 'file', access: 'write', mustExist: false },
+        { target: relay.enrollmentFile, field: 'enrollment-file', kind: 'file', access: 'write', mustExist: false },
+        { target: relay.intakeDatabaseFile, field: 'intake-database-file', kind: 'file', access: 'write', mustExist: false },
+        ...['-wal', '-shm']
+          .map((suffix) => `${relay.intakeDatabaseFile}${suffix}`)
+          .filter((file) => fs.existsSync(file))
+          .map((file) => ({ target: file, field: 'intake-database-file', kind: 'file', access: 'write', mustExist: true })),
+      ]
+      : []),
+  ];
+  assertWindowsProtectedPaths(aclChecks);
+
+  const sessionKey = readKeyFile(rawSessionKeyFile, 'session-key');
+  if (sessionKey.length < 32) throw new Error('session-key-too-short');
+  const backupKey = readKeyFile(rawBackupKeyFile, 'backup-key');
+  // Optional application-level encryption at rest for the sensitive answer/note/document columns. This
+  // is a companion to OS full-disk encryption (BitLocker/LUKS), not a replacement for it.
+  const dbEncryptionKey = rawDbKeyFile === null
+    ? null : readKeyFile(rawDbKeyFile, 'db-encryption-key');
+  const backupSync = raw.backupSync === undefined ? null : validateBackupSync(raw.backupSync);
+  const staffAccountsFile = rawStaffAccountsFile;
+  if (!fs.existsSync(staffAccountsFile)) throw new Error('staff-accounts-unreadable');
+
+  if (resolvedProtectedRoot) {
+    const inside = [
+      ['data-dir', resolvedData],
+      ['backup-dir', resolvedBackup],
+      ['staging-dir', resolvedStaging],
+      ['database-file', databaseFile],
+      ['session-key', rawSessionKeyFile],
+      ['backup-key', rawBackupKeyFile],
+      ['staff-accounts', staffAccountsFile],
+      ...(rawDbKeyFile ? [['db-encryption-key', rawDbKeyFile]] : []),
+      ...(relay ? [
+        ['identity-file', relay.identityFile],
+        ['enrollment-file', relay.enrollmentFile],
+        ['intake-database-file', relay.intakeDatabaseFile],
+      ] : []),
+    ];
+    for (const [field, target] of inside) {
+      if (!isPathInside(resolvedProtectedRoot, target)) {
+        throw new Error(`${field}-outside-protected-root`);
+      }
+    }
+  }
 
   const tunnel = tunnelBlock(raw.tunnel, publicOrigin);
   const port = raw.port === undefined ? 27135 : Number(raw.port);
@@ -335,6 +438,7 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false, env = p
 
   return {
     version: CONNECTOR_CONFIG_VERSION,
+    protectedRoot: resolvedProtectedRoot,
     environment,
     mfaRequired,
     pharmacyId,
@@ -367,6 +471,8 @@ export function validateConnectorConfig(raw, { allowLocalOrigin = false, env = p
 }
 
 export function loadConnectorConfig(file, options) {
-  const raw = JSON.parse(fs.readFileSync(requireAbsolute(file, 'config-file'), 'utf8'));
+  const normalized = requireAbsolute(file, 'config-file');
+  assertWindowsProtectedPaths([{ target: normalized, field: 'config-file', kind: 'file', access: 'read', mustExist: true }]);
+  const raw = JSON.parse(fs.readFileSync(normalized, 'utf8'));
   return validateConnectorConfig(raw, options);
 }

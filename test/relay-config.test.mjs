@@ -7,10 +7,11 @@ import { randomBytes } from 'node:crypto';
 import { validateRelayConfig } from '../relay/config.mjs';
 import { RelayStore } from '../relay/store.mjs';
 import { validateConnectorConfig } from '../connector/config.mjs';
+import { protectTestDirectory } from '../connector/win-security.mjs';
 import { approveKeyWithRegistration } from './helpers/relay-registration-fixture.mjs';
 
 function workspace() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'relay-config-'));
+  const root = protectTestDirectory(fs.mkdtempSync(path.join(os.tmpdir(), 'relay-config-')));
   const dataDir = path.join(root, 'data');
   fs.mkdirSync(dataDir, { recursive: true });
   const key = (name) => {

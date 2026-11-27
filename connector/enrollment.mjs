@@ -2,31 +2,25 @@
 // exactly one pharmacy; the connector exchanges it for its own connector id and secret. The secret is
 // stored 0600 on the pharmacy server and never appears in logs, the directory or a backup.
 import fs from 'node:fs';
-import path from 'node:path';
+import { assertPrivateFileAccess, assertSafeRawPath, writePrivateFileAtomic } from './win-security.mjs';
 
 export const CREDENTIALS_FORMAT = 'aipharmagent-relay-credentials';
 
 const TIMEOUT_MS = 15_000;
 
 function writePrivate(file, value) {
-  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  const temporary = `${file}.tmp-${process.pid}`;
-  fs.writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
-  fs.chmodSync(temporary, 0o600);
-  fs.renameSync(temporary, file);
-  fs.chmodSync(file, 0o600);
+  writePrivateFileAtomic(file, `${JSON.stringify(value, null, 2)}\n`, { field: 'enrollment' });
 }
 
 export function loadRelayCredentials(file, { pharmacyId, relayOrigin } = {}) {
-  if (typeof file !== 'string' || !file) throw new Error('enrollment-file-required');
+  const normalized = assertSafeRawPath(file, 'enrollment');
+  assertPrivateFileAccess(normalized, { field: 'enrollment', access: 'read' });
   let value;
   try {
-    value = JSON.parse(fs.readFileSync(file, 'utf8'));
+    value = JSON.parse(fs.readFileSync(normalized, 'utf8'));
   } catch {
     throw new Error('enrollment-unreadable');
   }
-  const stat = fs.statSync(file);
-  if ((stat.mode & 0o077) !== 0) throw new Error('enrollment-permissions-too-open');
   if (!value || value.format !== CREDENTIALS_FORMAT || value.version !== 1) throw new Error('enrollment-invalid');
   if (typeof value.connectorId !== 'string' || !/^[0-9a-f-]{36}$/.test(value.connectorId)) throw new Error('enrollment-invalid');
   if (typeof value.secret !== 'string' || value.secret.length < 32) throw new Error('enrollment-invalid');

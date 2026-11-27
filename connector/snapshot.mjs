@@ -7,6 +7,9 @@ import path from 'node:path';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { assertSnapshotLayout } from './config.mjs';
+import {
+  assertSafeRawPath, assertWindowsProtectedPaths, ensureProtectedDirectory, isWindows, writePrivateFileAtomic,
+} from './win-security.mjs';
 
 export const SNAPSHOT_FORMAT = 'aipharmagent-connector-snapshot';
 export const SNAPSHOT_VERSION = 1;
@@ -65,23 +68,31 @@ export function snapshotDatabase({
   // Test-only observation point after the plaintext snapshot exists. Production callers omit it.
   onStaged = null,
 }) {
-  if (!fs.existsSync(databaseFile)) throw new Error('database-missing');
+  const normalizedDb = assertSafeRawPath(databaseFile, 'database-file');
+  const normalizedTarget = assertSafeRawPath(targetDir, 'backup-dir', { allowSyncedName: !isWindows() });
+  if (!fs.existsSync(normalizedDb)) throw new Error('database-missing');
   // The consistent plaintext snapshot is staged in a private local directory, never in the backup
   // destination (which may be a synced folder). Only ciphertext is ever published there.
-  const staging = stagingDir || path.join(path.dirname(databaseFile), '.snapshot-staging');
+  const staging = stagingDir ? assertSafeRawPath(stagingDir, 'staging-dir') : path.join(path.dirname(normalizedDb), '.snapshot-staging');
   // Reject an unsafe layout before creating anything, then verify again once the directories exist so
   // an existing symlink resolves to its real target. No plaintext temp file exists before either check.
-  assertSnapshotLayout({ databaseFile, targetDir, stagingDir: staging });
-  fs.mkdirSync(staging, { recursive: true, mode: 0o700 });
-  try { fs.chmodSync(staging, 0o700); } catch { /* existing directory */ }
-  fs.mkdirSync(targetDir, { recursive: true, mode: 0o700 });
-  assertSnapshotLayout({ databaseFile, targetDir, stagingDir: staging });
+  assertSnapshotLayout({ databaseFile: normalizedDb, targetDir: normalizedTarget, stagingDir: staging });
+  const resolvedStaging = ensureProtectedDirectory(staging, 'staging-dir');
+  const resolvedTarget = ensureProtectedDirectory(normalizedTarget, 'backup-dir', { allowSyncedName: !isWindows() });
+  assertSnapshotLayout({ databaseFile: normalizedDb, targetDir: resolvedTarget, stagingDir: resolvedStaging });
+  if (isWindows()) {
+    const dbChecks = ['', '-wal', '-shm']
+      .map((suffix) => `${normalizedDb}${suffix}`)
+      .filter((file) => fs.existsSync(file))
+      .map((file) => ({ target: file, field: 'database-file', kind: 'file', access: 'read', mustExist: true }));
+    if (dbChecks.length) assertWindowsProtectedPaths(dbChecks);
+  }
   const stamp = now().toISOString().replace(/[:.]/g, '-');
-  const tempDb = path.join(staging, `.snapshot-${process.pid}-${Date.now()}-${randomBytes(6).toString('hex')}.sqlite`);
-  if (path.dirname(tempDb) === path.resolve(targetDir)) throw new Error('staging-dir-must-differ');
+  const tempDb = path.join(resolvedStaging, `.snapshot-${process.pid}-${Date.now()}-${randomBytes(6).toString('hex')}.sqlite`);
+  if (path.dirname(tempDb) === path.resolve(resolvedTarget)) throw new Error('staging-dir-must-differ');
   const cleanup = () => { try { fs.unlinkSync(tempDb); } catch { /* best effort */ } };
   try {
-    const db = new DatabaseSync(databaseFile);
+    const db = new DatabaseSync(normalizedDb);
     try {
       db.exec('PRAGMA busy_timeout = 5000');
       // One consistent file, including committed WAL content. The target is a bound parameter, so a
@@ -94,11 +105,8 @@ export function snapshotDatabase({
     const bytes = fs.readFileSync(tempDb);
     const envelope = encryptSnapshot(key, pharmacyId, bytes);
     const name = `snapshot-${safe(pharmacyId)}-${stamp}.json`;
-    const target = path.join(targetDir, name);
-    const temporary = path.join(targetDir, `.${name}.tmp`);
-    fs.writeFileSync(temporary, JSON.stringify(envelope), { mode: 0o600 });
-    fs.renameSync(temporary, target);
-    fs.chmodSync(target, 0o600);
+    const target = path.join(resolvedTarget, name);
+    writePrivateFileAtomic(target, JSON.stringify(envelope), { field: 'backup-snapshot' });
     return { ok: true, filename: name, bytes: bytes.length, createdAt: envelope.createdAt, sha256: envelope.sha256 };
   } finally {
     // The staging file is local and never synced; cleanup keeps a failed run from leaving a plaintext

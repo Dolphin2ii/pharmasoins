@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 import fs from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { isIP } from "node:net";
 import { parseSourceEvidence } from "./source-evidence.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { GRAPH_ID, chunk, dkgRequest, ensureGraph, slug, triplesForEntity } from "./dkg.mjs";
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const inbox = process.env.AIPHARM_INBOX || path.join(root, "inbox");
 const dryRun = process.argv.includes("--dry-run");
 const slugArg = process.argv.find((arg) => arg.startsWith("--slug="))?.slice(7)

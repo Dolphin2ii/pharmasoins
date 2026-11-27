@@ -37,8 +37,9 @@ function fakeSpawn(calls, { failCode = null } = {}) {
 
 test('configuration is explicit and mode-specific', () => {
   assert.equal(validateBackupSync(undefined), null);
-  assert.deepEqual(validateBackupSync({ mode: 'local', destination: '/var/backups/pharmacie', intervalHours: 12 }), {
-    mode: 'local', intervalHours: 12, destination: '/var/backups/pharmacie',
+  const localDest = process.platform === 'win32' ? 'C:\\var\\backups\\pharmacie' : '/var/backups/pharmacie';
+  assert.deepEqual(validateBackupSync({ mode: 'local', destination: localDest, intervalHours: 12 }), {
+    mode: 'local', intervalHours: 12, destination: localDest,
   });
   assert.throws(() => validateBackupSync({ mode: 'local', destination: 'relative/path' }), /absolute/);
   assert.throws(() => validateBackupSync({ mode: 'ftp' }), /mode-unsupported/);

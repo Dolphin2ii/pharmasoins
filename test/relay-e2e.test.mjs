@@ -8,6 +8,7 @@ import { randomBytes, createHash, scryptSync } from 'node:crypto';
 import { validateRelayConfig } from '../relay/config.mjs';
 import { createRelayApp } from '../relay/server.mjs';
 import { validateConnectorConfig } from '../connector/config.mjs';
+import { protectTestDirectory } from '../connector/win-security.mjs';
 import { startConnector } from '../connector/server.mjs';
 import { generateIdentity, sealRequest, openResponse } from '../clinical/shared/envelope.mjs';
 import { approveKeyWithRegistration, seedApprovedRegistration } from './helpers/relay-registration-fixture.mjs';
@@ -47,7 +48,7 @@ function staffFile(root, pharmacyId, password, role = null) {
 }
 
 async function setup() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'relay-e2e-'));
+  const root = protectTestDirectory(fs.mkdtempSync(path.join(os.tmpdir(), 'relay-e2e-')));
   const relayPort = await freePort();
   const relayConfig = validateRelayConfig({
     stateDir: path.join(root, 'relay'), publicOrigin: `http://127.0.0.1:${relayPort}`,
@@ -704,6 +705,7 @@ test('a waiting connector poll loses authority when its transport is replaced or
   } finally {
     await new Promise((resolve) => server.close(resolve));
     relay.stop?.();
+    relay.store?.close?.();
     fs.rmSync(root, { recursive: true, force: true });
   }
 });

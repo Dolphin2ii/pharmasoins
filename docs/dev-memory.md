@@ -3902,3 +3902,10 @@ The public patient page removed its fictional pharmacy and phone number. An expa
 ## Windows Pages checks (issue #36, 2026-11-27)
 
 The Pages tests now import proxy modules relative to the test file and read site assets by file URL. The workflow assertion accepts Windows and Unix line endings. On Windows, the Pages and site tests passed 33/33 after five Pages checks failed on main at 7dc76d3. Connector validation remains open under issue #36.
+
+## Windows connector, path-guard, ACL, handle-cleanup, and portability fixes (issue #36, 2026-11-27)
+
+- Added `connector/win-security.mjs` with pre-normalization raw path rejection (UNC, `\\?\`/`\\.\` device paths, rooted-without-drive, drive-relative, synced folders), fixed local NTFS volume verification, ancestor/target reparse-point rejection, Windows owner and numeric-SID DACL validation (`runtime SID`, `S-1-5-18`, `S-1-5-32-544`) with blocked-inheritance boundary and untrusted parent delete-child/modification checks, private atomic file writes, and POSIX `0600`/`0700` preservation on non-Windows hosts.
+- Wired the path guard, `protectedRoot` containment, ACL/parent/sidecar verification, and handle cleanup into `connector/config.mjs`, `connector/identity.mjs`, `connector/enrollment.mjs`, `connector/snapshot.mjs`, `connector/restore.mjs`, `connector/server.mjs`, `connector/intake-store.mjs`, and `clinical/consultation/store.mjs`.
+- Replaced `new URL(...).pathname` with `fileURLToPath(new URL(...))` across `scripts/{curate,extract-pl67,opq-excerpts,stage}.mjs` and `test/{cloudflare-legal,consultation-staff-auth,relay-cli-key-approval,staff-local-auth}.test.mjs`, and added Windows test workspace protection and `connector-win-security.test.mjs`.
+- Documented Stage 1 Windows demo exceptions versus gated production requirements in `docs/connector-deployment.md`. On this Windows 11 host (`brx\othub`), interactive second-ordinary-user OS logon isolation remains unexecuted without separate user credentials, while SID/DACL/parent-chain refusals are verified automatically via `icacls`/`.NET`.

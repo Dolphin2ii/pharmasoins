@@ -175,21 +175,31 @@ runtime cannot measure it.
 
 ## Testing on Windows (required before production)
 
-- Install the runtime and service, set ACLs so only the service account reads the data directory and
-  keys, and confirm no share exposes it.
+- Install the runtime and service under an unsynced local fixed NTFS `protectedRoot` (UNC, device/extended, rooted-without-drive, drive-relative, mapped network drives, synced OneDrive/Dropbox/Google Drive/iCloud folders, and reparse points are refused before any directory creation or write).
+- Enforce blocked inheritance (`AreAccessRulesProtected`), trusted owner, and numeric-SID DACLs limited to the runtime identity, `NT AUTHORITY\SYSTEM` (`S-1-5-18`), and `BUILTIN\Administrators` (`S-1-5-32-544`), plus non-permissive parent directories up to a trusted OS boundary, across `dataDir`, `backupDir`, `stagingDir`, key files, config/staff/identity/enrollment files, and SQLite `.sqlite`/`-wal`/`-shm` sidecars.
+- Confirm no SMB/network share exposes the protected tree.
 - Verify a physical restore from the backup destination, including a failed/wrong-key attempt.
-- Verify outbound connectivity through the pharmacy firewall and behaviour when it is cut: the public
-  flow must be unavailable, never silently accepted. Repeat for the staff tunnel: loss of the tunnel must
-  leave local access working and the remote page must show an offline/retry error.
-- Verify the per-pharmacy tunnel route cannot be claimed by another client or a shared token, and that a
-  replacement/revocation takes effect. This is external to this repository and must be tested for the
-  chosen component/version.
-- Verify the OS volume encryption covers the database, WAL, journals and temporary files, and that the
-  pharmacy-held recovery key is stored offline (never with the platform).
-- Confirm a Windows restart, a full disk and a killed process do not lose an acknowledged submission
-  (use synthetic data).
+- Verify outbound connectivity through the pharmacy firewall and behaviour when it is cut: the public flow must be unavailable, never silently accepted. Repeat for the staff tunnel: loss of the tunnel must leave local access working and the remote page must show an offline/retry error.
+- Verify the per-pharmacy tunnel route cannot be claimed by another client or a shared token, and that a replacement/revocation takes effect. This is external to this repository and must be tested for the chosen component/version.
+- Verify the OS volume encryption (BitLocker or equivalent hardware-backed TPM encryption) covers the database, WAL, journals, staging, and temporary files, and that the pharmacy-held recovery key is stored offline (never with the platform).
+- Confirm a Windows restart, a full disk and a killed process do not lose an acknowledged submission (use synthetic data).
 
-None of these are proven by the Linux test suite.
+None of these are proven by the Linux test suite. Interactive second-account Windows OS isolation must also be tested against a dedicated unprivileged standard account on the target Windows host when running multi-user verification.
+
+## Stage 1 Windows demo exceptions vs gated production requirements
+
+The Stage 1 Windows demo profile (`demo-lac-mauve` on a developer Windows 11 host) uses documented **demo-only** exceptions under strict guardrails:
+
+- **Demo-only exceptions:**
+  - Runs under an approved non-elevated interactive Windows demo account with **disposable synthetic credentials** and **synthetic fixtures only** (`clinicalReady: false`, `realPatientData: false`).
+  - Serves the local staff console over plain loopback HTTP (`http://127.0.0.1:<port>/consultation/staff`) without setting the `Secure` attribute on the loopback session cookie.
+- **Unchanged even in demo mode:**
+  - All Windows file-protection and path-guard checks remain enforced: fixed local NTFS `protectedRoot`, raw UNC/device/drive-relative/network/synced/reparse rejection prior to normalization, numeric-SID DACL + parent-chain enforcement, private first-write creation, encrypted SQLite + WAL protection, independently keyed encrypted snapshots in `backupDir`, and TOTP MFA + scrypt staff auth with isolated demo account/keys/stores/logs.
+- **Gated production requirements (mandatory before any real pharmacy or clinical use):**
+  - Dedicated least-privilege Windows service identity (separate from interactive human administrator/user sessions) owning the service and `protectedRoot`.
+  - Verified OS full-volume encryption covering all secret, database, WAL, staging, and temp locations.
+  - Independently keyed encrypted backups with tested physical restore and wrong-key refusal.
+  - Pharmacy-controlled HTTPS termination with `Secure` session cookies and verified firewall/tunnel route isolation.
 
 ## Hosted synthetic staff-origin demo (2026-11-17)
 

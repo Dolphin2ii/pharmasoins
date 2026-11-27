@@ -9,12 +9,13 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { ConsultationStore } from '../clinical/consultation/store.mjs';
 import { IntakeStore } from '../connector/intake-store.mjs';
 import { snapshotDatabase } from '../connector/snapshot.mjs';
+import { protectTestDirectory } from '../connector/win-security.mjs';
 import { preflightSnapshot, restoreDatabase } from '../connector/restore.mjs';
 
 const PHARMACY = 'pharmacie-restauration';
 
 function tempDir() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'restore-safety-'));
+  return protectTestDirectory(fs.mkdtempSync(path.join(os.tmpdir(), 'restore-safety-')));
 }
 
 function buildClinical(file) {

@@ -11,6 +11,9 @@ import { randomBytes } from 'node:crypto';
 import { decryptSnapshot } from './snapshot.mjs';
 import { loadConnectorConfig } from './config.mjs';
 import { loadRelayCredentials } from './enrollment.mjs';
+import {
+  assertPrivateFileAccess, assertSafeRawPath, ensureProtectedDirectory, isWindows,
+} from './win-security.mjs';
 
 const REQUIRED_TABLES = ['patient_accounts', 'consultations', 'calendar_blocks', 'pharmacies'];
 const REQUIRED_INTAKE_TABLES = ['intake_cases', 'intake_submissions'];
@@ -77,14 +80,14 @@ export function preflightSnapshot({
   snapshot, key, pharmacyId, databaseFile, kind = 'clinical',
 }) {
   if (typeof databaseFile !== 'string' || !path.isAbsolute(databaseFile)) throw new Error('restore-target-invalid');
-  const targetDir = path.dirname(databaseFile);
+  const normalizedDb = assertSafeRawPath(databaseFile, 'restore-target');
   const bytes = decryptSnapshot(key, pharmacyId, snapshot);
+  const targetDir = ensureProtectedDirectory(path.dirname(normalizedDb), 'restore-dir');
   const temporary = path.join(targetDir, `.restore-check-${process.pid}-${randomBytes(6).toString('hex')}.sqlite`);
-  fs.mkdirSync(targetDir, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(temporary, bytes, { mode: 0o600 });
+  fs.writeFileSync(temporary, bytes, { flag: 'wx', mode: 0o600 });
   try {
     const verified = verifyDatabase(temporary, pharmacyId, kind);
-    const newerAccepted = countNewerAcceptedRows(databaseFile, pharmacyId, snapshot.createdAt, kind);
+    const newerAccepted = countNewerAcceptedRows(normalizedDb, pharmacyId, snapshot.createdAt, kind);
     return { ok: true, verified, bytes: bytes.length, newerAccepted, kind };
   } finally {
     try { fs.unlinkSync(temporary); } catch { /* already gone */ }
@@ -102,11 +105,12 @@ export function restoreDatabase({
   if (confirm !== true) throw new Error('restore-unconfirmed');
   if (isRunning()) throw new Error('restore-connector-running');
   if (typeof databaseFile !== 'string' || !path.isAbsolute(databaseFile)) throw new Error('restore-target-invalid');
-  const targetDir = path.dirname(databaseFile);
+  const normalizedDb = assertSafeRawPath(databaseFile, 'restore-target');
   const bytes = decryptSnapshot(key, pharmacyId, snapshot);
+  const targetDir = ensureProtectedDirectory(path.dirname(normalizedDb), 'restore-dir');
+  const safeTargetDb = path.join(targetDir, path.basename(normalizedDb));
   const temporary = path.join(targetDir, `.restore-${process.pid}-${randomBytes(6).toString('hex')}.sqlite`);
-  fs.mkdirSync(targetDir, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(temporary, bytes, { mode: 0o600 });
+  fs.writeFileSync(temporary, bytes, { flag: 'wx', mode: 0o600 });
   try {
     verifyDatabase(temporary, pharmacyId, kind);
   } catch (error) {
@@ -115,18 +119,19 @@ export function restoreDatabase({
   }
 
   const at = stamp();
-  const aside = `${databaseFile}.pre-restore-${at}`;
+  const aside = `${safeTargetDb}.pre-restore-${at}`;
   let moved = false;
   try {
     for (const suffix of ['', '-wal', '-shm']) {
-      const source = `${databaseFile}${suffix}`;
+      const source = `${safeTargetDb}${suffix}`;
       if (fs.existsSync(source)) {
         fs.renameSync(source, `${aside}${suffix}`);
         if (suffix === '') moved = true;
       }
     }
-    fs.renameSync(temporary, databaseFile);
-    fs.chmodSync(databaseFile, 0o600);
+    fs.renameSync(temporary, safeTargetDb);
+    if (!isWindows()) fs.chmodSync(safeTargetDb, 0o600);
+    assertPrivateFileAccess(safeTargetDb, { field: 'restore-target', access: 'write' });
     return {
       ok: true,
       verified: { integrity: 'ok', bytes: bytes.length },
@@ -135,7 +140,7 @@ export function restoreDatabase({
     };
   } catch (error) {
     // Put the original back rather than leaving a half-restored connector.
-    try { if (moved && !fs.existsSync(databaseFile)) fs.renameSync(aside, databaseFile); } catch { /* reported below */ }
+    try { if (moved && !fs.existsSync(safeTargetDb)) fs.renameSync(aside, safeTargetDb); } catch { /* reported below */ }
     try { if (fs.existsSync(temporary)) fs.unlinkSync(temporary); } catch { /* best effort */ }
     throw error;
   }

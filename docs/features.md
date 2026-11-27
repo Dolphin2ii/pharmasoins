@@ -239,3 +239,5 @@ Patient pharmacy contact guidance (#46) is visible without opening a disclosure.
 - 2026-11-27 Accessible tap targets, notice typography, and print CSS (#51, #52, #57): ≥44×44 px nav/theme/language/disclosure/button targets, ≥16 px notices/guidance and ≥14 px fine print, and print rules hiding interactive controls on paper. Verified at 320, 390, 768, 1024, and 1440 px in local Playwright.
 
 Windows verification for the Pages build (issue #36, 2026-11-27) covers proxy imports, copied site assets and workflow permissions in a CRLF checkout. The Pages and site suites passed 33/33 locally.
+
+Windows connector hardening and portability (issue #36, 2026-11-27): enforced pre-normalization raw UNC/device/drive-relative/network/synced path rejection, fixed local NTFS `protectedRoot` containment, reparse-point refusal, numeric-SID DACL and parent-chain checks across connector configs/keys/stores/WAL/staging/backups, deterministic SQLite handle cleanup on error, `fileURLToPath` fixes across scripts and tests, and Stage 1 demo exceptions vs gated production requirements in `docs/connector-deployment.md`.
