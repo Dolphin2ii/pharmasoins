@@ -3888,3 +3888,7 @@ event, not two. Only the 522 window, the delete/re-add repair and the token note
   untested, and every legal/privacy/clinical gate (legal operator + RPRP, EFVP, processor contracts, LRSSS opinion,
   retention, rights procedure, incident response, independent review). `clinicalReady:false`,
   `realPatientData:false`.
+
+## Patient pharmacy listing (issue #46, 2026-11-27)
+
+The public patient page removed its fictional pharmacy and phone number. An expanded contact section directs patients to their usual pharmacy number. The directory in the intake application is still the source for published pharmacies. Post-deployment verification is pending.
