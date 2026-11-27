@@ -7,6 +7,7 @@ import path from 'node:path';
 import { normalizePhone } from '../clinical/shared/phone.mjs';
 import { validateBackupSync } from './backup-sync.mjs';
 import { assertClinicalPrerequisites, resolveNonclinicalEnvironment } from '../clinical/shared/environment.mjs';
+import { assertDatabaseSetIntact } from '../clinical/consultation/store.mjs';
 import {
   assertSafeRawPath, assertWindowsProtectedPaths, ensureProtectedDirectory, isWindows, looksNetworkOrSynced,
 } from './win-security.mjs';
@@ -340,7 +341,7 @@ export function validateConnectorConfig(raw, {
     throw new Error('environment-conflict-development-requires-local-origin');
   }
 
-  const preDataDir = realpathNearest(dataDir);
+  const preDataDir = resolveProtectedTarget(dataDir, 'data-dir');
   const preDatabaseFile = path.join(preDataDir, 'consultation.sqlite');
   const profile = raw.profile === undefined ? null : validatePublicProfile(raw.profile, { pharmacyId, pharmacyName });
   const preRelay = relayBlock(raw.relay, {
@@ -448,6 +449,8 @@ export function validateConnectorConfig(raw, {
       : []),
   ];
   assertWindowsProtectedPaths(preflightAclChecks);
+  assertDatabaseSetIntact(preDatabaseFile, 'database-file');
+  if (preRelay) assertDatabaseSetIntact(preRelay.intakeDatabaseFile, 'intake-database-file');
   assertSnapshotLayout({
     databaseFile: preDatabaseFile,
     targetDir: backupDir, stagingDir: rawStagingDir, dataDir,
@@ -507,6 +510,8 @@ export function validateConnectorConfig(raw, {
       : []),
   ];
   assertWindowsProtectedPaths(aclChecks);
+  assertDatabaseSetIntact(databaseFile, 'database-file');
+  if (relay) assertDatabaseSetIntact(relay.intakeDatabaseFile, 'intake-database-file');
 
   const resolvedConfigFile = rawConfigFile ? resolveProtectedTarget(rawConfigFile, 'config-file') : null;
   assertInsideProtectedRoot(resolvedProtectedRoot, [

@@ -6,8 +6,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { ConsultationStore } from '../clinical/consultation/store.mjs';
+import { ConsultationStore, RECOVERY_MARKER_SUFFIX } from '../clinical/consultation/store.mjs';
 import { IntakeStore } from '../connector/intake-store.mjs';
+import { validateConnectorConfig } from '../connector/config.mjs';
+import { startConnector } from '../connector/server.mjs';
 import { snapshotDatabase } from '../connector/snapshot.mjs';
 import { protectTestDirectory } from '../connector/win-security.mjs';
 import { preflightSnapshot, replaceDatabaseWithRollback, restoreDatabase } from '../connector/restore.mjs';
@@ -178,6 +180,128 @@ test('atomic restore rollback restores original database and WAL/SHM sidecars on
     }), /restore-target-acl-too-open/);
     assert.equal(fs.existsSync(emptyTarget), false);
     assert.equal(fs.existsSync(emptyTemp), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('rollback I/O failure keeps original DB and sidecars together, flags recovery required, and blocks startup', async () => {
+  const dir = tempDir();
+  try {
+    const dataDir = protectTestDirectory(path.join(dir, 'data'));
+    const backupDir = protectTestDirectory(path.join(dir, 'backups'));
+    const sessionKeyFile = path.join(dir, 'session.key');
+    const backupKeyFile = path.join(dir, 'backup.key');
+    const staffAccountsFile = path.join(dir, 'staff.json');
+    fs.writeFileSync(sessionKeyFile, randomBytes(32).toString('base64'), { mode: 0o600 });
+    fs.writeFileSync(backupKeyFile, randomBytes(32).toString('base64'), { mode: 0o600 });
+    fs.writeFileSync(staffAccountsFile, JSON.stringify({
+      format: 'aipharmagent-staff-accounts', version: 1, accounts: [],
+    }), { mode: 0o600 });
+
+    const originalDb = Buffer.from('original-db-intact');
+    const originalWal = Buffer.from('original-wal-intact');
+    const originalShm = Buffer.from('original-shm-intact');
+    const replacementDb = Buffer.from('unverified-replacement-bytes');
+
+    // Case 1: unlinking the replacement DB fails -> NEVER attach original -wal/-shm onto replacement DB.
+    const targetDb = path.join(dataDir, 'consultation.sqlite');
+    fs.writeFileSync(targetDb, originalDb, { mode: 0o600 });
+    fs.writeFileSync(`${targetDb}-wal`, originalWal, { mode: 0o600 });
+    fs.writeFileSync(`${targetDb}-shm`, originalShm, { mode: 0o600 });
+    const temp1 = path.join(dataDir, '.restore-staged-1.sqlite');
+    const aside1 = `${targetDb}.pre-restore-1`;
+    fs.writeFileSync(temp1, replacementDb, { mode: 0o600 });
+
+    const failUnlinkFs = {
+      existsSync: (p) => fs.existsSync(p),
+      renameSync: (a, b) => fs.renameSync(a, b),
+      unlinkSync: (p) => {
+        if (p === targetDb) throw new Error('EPERM: unlink-blocked');
+        return fs.unlinkSync(p);
+      },
+    };
+    assert.throws(() => replaceDatabaseWithRollback({
+      targetDb,
+      temporary: temp1,
+      aside: aside1,
+      verifyAfterReplace: () => { throw new Error('restore-target-acl-too-open'); },
+      fsOps: failUnlinkFs,
+    }), (err) => err.code === 'restore-rollback-failed-recovery-required' && err.recoveryRequired === true);
+
+    assert.deepEqual(fs.readFileSync(targetDb), replacementDb);
+    assert.equal(fs.existsSync(`${targetDb}-wal`), false, 'original WAL must never attach to unremoved replacement DB');
+    assert.equal(fs.existsSync(`${targetDb}-shm`), false, 'original SHM must never attach to unremoved replacement DB');
+    assert.deepEqual(fs.readFileSync(aside1), originalDb);
+    assert.deepEqual(fs.readFileSync(`${aside1}-wal`), originalWal);
+    assert.deepEqual(fs.readFileSync(`${aside1}-shm`), originalShm);
+    assert.equal(fs.existsSync(`${targetDb}${RECOVERY_MARKER_SUFFIX}`), true);
+
+    // Every config/startup/store/restore path refuses while recovery-required marker exists.
+    assert.throws(() => new ConsultationStore(targetDb), /store-restore-recovery-required/);
+    assert.throws(() => new IntakeStore(targetDb), /intake-database-restore-recovery-required/);
+    const cfgPayload = {
+      protectedRoot: dir,
+      pharmacyId: PHARMACY,
+      pharmacyName: 'Pharmacie restauration',
+      dataDir,
+      backupDir,
+      publicOrigin: 'https://pharmacie.example',
+      sessionKeyFile,
+      backupKeyFile,
+      staffAccountsFile,
+    };
+    assert.throws(() => validateConnectorConfig(cfgPayload), /database-file-restore-recovery-required/);
+    await assert.rejects(() => startConnector({ databaseFile: targetDb }), /database-file-restore-recovery-required/);
+    assert.throws(() => preflightSnapshot({
+      snapshot: {}, key: randomBytes(32), pharmacyId: PHARMACY, databaseFile: targetDb,
+    }), /restore-target-restore-recovery-required/);
+    assert.throws(() => restoreDatabase({
+      snapshot: {}, key: randomBytes(32), pharmacyId: PHARMACY, databaseFile: targetDb, confirm: true,
+    }), /restore-target-restore-recovery-required/);
+
+    // Case 2: unlinking replacement succeeds, restoring original DB succeeds, then restoring -wal fails ->
+    // re-parks original DB back to aside so the full original set stays together.
+    fs.unlinkSync(`${targetDb}${RECOVERY_MARKER_SUFFIX}`);
+    fs.unlinkSync(targetDb);
+    fs.renameSync(aside1, targetDb);
+    fs.renameSync(`${aside1}-wal`, `${targetDb}-wal`);
+    fs.renameSync(`${aside1}-shm`, `${targetDb}-shm`);
+    const temp2 = path.join(dataDir, '.restore-staged-2.sqlite');
+    const aside2 = `${targetDb}.pre-restore-2`;
+    fs.writeFileSync(temp2, replacementDb, { mode: 0o600 });
+
+    const failWalRestoreFs = {
+      existsSync: (p) => fs.existsSync(p),
+      unlinkSync: (p) => fs.unlinkSync(p),
+      renameSync: (a, b) => {
+        if (a === `${aside2}-wal` && b === `${targetDb}-wal`) throw new Error('EIO: wal-restore-blocked');
+        return fs.renameSync(a, b);
+      },
+    };
+    assert.throws(() => replaceDatabaseWithRollback({
+      targetDb,
+      temporary: temp2,
+      aside: aside2,
+      verifyAfterReplace: () => { throw new Error('restore-target-acl-too-open'); },
+      fsOps: failWalRestoreFs,
+    }), (err) => err.code === 'restore-rollback-failed-recovery-required' && err.recoveryRequired === true);
+
+    assert.equal(fs.existsSync(targetDb), false, 're-parked original DB must not sit without its WAL');
+    assert.equal(fs.existsSync(`${targetDb}-wal`), false);
+    assert.equal(fs.existsSync(`${targetDb}-shm`), false);
+    assert.deepEqual(fs.readFileSync(aside2), originalDb);
+    assert.deepEqual(fs.readFileSync(`${aside2}-wal`), originalWal);
+    assert.deepEqual(fs.readFileSync(`${aside2}-shm`), originalShm);
+    assert.equal(fs.existsSync(`${targetDb}${RECOVERY_MARKER_SUFFIX}`), true);
+
+    // Case 3: even without recovery marker, orphaned WAL/SHM without primary DB blocks startup.
+    fs.unlinkSync(`${targetDb}${RECOVERY_MARKER_SUFFIX}`);
+    fs.renameSync(`${aside2}-wal`, `${targetDb}-wal`);
+    assert.throws(() => new ConsultationStore(targetDb), /store-incomplete-sidecar-set/);
+    assert.throws(() => new IntakeStore(targetDb), /intake-database-incomplete-sidecar-set/);
+    assert.throws(() => validateConnectorConfig(cfgPayload), /database-file-incomplete-sidecar-set/);
+    await assert.rejects(() => startConnector({ databaseFile: targetDb }), /database-file-incomplete-sidecar-set/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

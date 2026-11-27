@@ -11,8 +11,10 @@ import { randomBytes } from 'node:crypto';
 import { decryptSnapshot } from './snapshot.mjs';
 import { loadConnectorConfig } from './config.mjs';
 import { loadRelayCredentials } from './enrollment.mjs';
+import { RECOVERY_MARKER_SUFFIX, assertDatabaseSetIntact } from '../clinical/consultation/store.mjs';
 import {
-  assertPrivateFileAccess, assertSafeRawPath, assertWindowsProtectedPaths, ensureProtectedDirectory, isWindows,
+  assertPrivateFileAccess, assertSafeRawPath, assertWindowsProtectedPaths,
+  ensureProtectedDirectory, isWindows, writePrivateFileAtomic,
 } from './win-security.mjs';
 
 const REQUIRED_TABLES = ['patient_accounts', 'consultations', 'calendar_blocks', 'pharmacies'];
@@ -81,6 +83,7 @@ export function preflightSnapshot({
 }) {
   if (typeof databaseFile !== 'string' || !path.isAbsolute(databaseFile)) throw new Error('restore-target-invalid');
   const normalizedDb = assertSafeRawPath(databaseFile, 'restore-target');
+  assertDatabaseSetIntact(normalizedDb, 'restore-target');
   assertWindowsProtectedPaths([
     { target: path.dirname(normalizedDb), field: 'restore-dir', kind: 'dir', access: 'write', mustExist: false },
     { target: normalizedDb, field: 'restore-target', kind: 'file', access: 'write', mustExist: fs.existsSync(normalizedDb) },
@@ -102,37 +105,83 @@ export function preflightSnapshot({
 
 /**
  * Atomically move the target database and its WAL/SHM sidecars aside, install `temporary`, and
- * run post-install verification. Any failure unlinks the unverified replacement and restores every
- * moved original file and sidecar before rethrowing.
+ * run post-install verification. If rollback fails at any step, keeps the original set together
+ * under `.pre-restore-*`, writes a private recovery marker, and throws `restore-rollback-failed-recovery-required`.
  */
-export function replaceDatabaseWithRollback({ targetDb, temporary, aside, verifyAfterReplace }) {
+export function replaceDatabaseWithRollback({ targetDb, temporary, aside, verifyAfterReplace, fsOps = fs }) {
   const movedSuffixes = [];
   let replaced = false;
   try {
     for (const suffix of ['', '-wal', '-shm']) {
       const source = `${targetDb}${suffix}`;
-      if (fs.existsSync(source)) {
-        fs.renameSync(source, `${aside}${suffix}`);
+      if (fsOps.existsSync(source)) {
+        fsOps.renameSync(source, `${aside}${suffix}`);
         movedSuffixes.push(suffix);
       }
     }
-    fs.renameSync(temporary, targetDb);
+    fsOps.renameSync(temporary, targetDb);
     replaced = true;
     verifyAfterReplace(targetDb);
     return { moved: movedSuffixes.includes('') };
   } catch (error) {
-    // Never leave an unverified replacement active; restore the original database and sidecars.
-    if (replaced) {
-      try { if (fs.existsSync(targetDb)) fs.unlinkSync(targetDb); } catch { /* reported below */ }
+    const recordRecoveryRequired = (failedStep, rollbackError) => {
+      const markerFile = `${targetDb}${RECOVERY_MARKER_SUFFIX}`;
+      const payload = `${JSON.stringify({
+        status: 'recovery-required',
+        failedStep,
+        initialError: error?.message || 'restore-failed',
+        rollbackError: rollbackError?.message || 'rollback-failed',
+        originalSetPrefix: path.basename(aside),
+        movedSuffixes: [...movedSuffixes],
+        recordedAt: new Date().toISOString(),
+      }, null, 2)}\n`;
+      try {
+        writePrivateFileAtomic(markerFile, payload, { field: 'restore-recovery' });
+      } catch { /* best effort; error below still signals recovery required */ }
+      const failure = new Error(`restore-rollback-failed-recovery-required: ${error?.message || 'restore-failed'}`);
+      failure.code = 'restore-rollback-failed-recovery-required';
+      failure.recoveryRequired = true;
+      failure.recoveryMarker = markerFile;
+      failure.originalPreservedAs = movedSuffixes.length ? aside : null;
+      failure.initialError = error;
+      failure.cause = rollbackError;
+      return failure;
+    };
+
+    // Never attach original WAL/SHM sidecars to an unremoved replacement database.
+    if (replaced && fsOps.existsSync(targetDb)) {
+      try {
+        fsOps.unlinkSync(targetDb);
+      } catch (unlinkError) {
+        throw recordRecoveryRequired('unlink-replacement', unlinkError);
+      }
+      if (fsOps.existsSync(targetDb)) {
+        throw recordRecoveryRequired('unlink-replacement', new Error('replacement-still-present'));
+      }
     }
+
+    const restoredSuffixes = [];
     for (const suffix of movedSuffixes) {
       const source = `${aside}${suffix}`;
       const dest = `${targetDb}${suffix}`;
       try {
-        if (fs.existsSync(source) && !fs.existsSync(dest)) fs.renameSync(source, dest);
-      } catch { /* reported below */ }
+        if (!fsOps.existsSync(source)) throw new Error(`original-missing${suffix || '-db'}`);
+        if (fsOps.existsSync(dest)) throw new Error(`target-occupied${suffix || '-db'}`);
+        fsOps.renameSync(source, dest);
+        restoredSuffixes.push(suffix);
+      } catch (restoreError) {
+        for (const backSuffix of [...restoredSuffixes].reverse()) {
+          try {
+            if (fsOps.existsSync(`${targetDb}${backSuffix}`) && !fsOps.existsSync(`${aside}${backSuffix}`)) {
+              fsOps.renameSync(`${targetDb}${backSuffix}`, `${aside}${backSuffix}`);
+            }
+          } catch { /* best effort; marker blocks incomplete startup */ }
+        }
+        throw recordRecoveryRequired(`restore-original${suffix || '-db'}`, restoreError);
+      }
     }
-    try { if (fs.existsSync(temporary)) fs.unlinkSync(temporary); } catch { /* best effort */ }
+
+    try { if (fsOps.existsSync(temporary)) fsOps.unlinkSync(temporary); } catch { /* best effort */ }
     throw error;
   }
 }
@@ -149,6 +198,7 @@ export function restoreDatabase({
   if (isRunning()) throw new Error('restore-connector-running');
   if (typeof databaseFile !== 'string' || !path.isAbsolute(databaseFile)) throw new Error('restore-target-invalid');
   const normalizedDb = assertSafeRawPath(databaseFile, 'restore-target');
+  assertDatabaseSetIntact(normalizedDb, 'restore-target');
   assertWindowsProtectedPaths([
     { target: path.dirname(normalizedDb), field: 'restore-dir', kind: 'dir', access: 'write', mustExist: false },
     { target: normalizedDb, field: 'restore-target', kind: 'file', access: 'write', mustExist: fs.existsSync(normalizedDb) },

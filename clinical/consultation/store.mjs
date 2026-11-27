@@ -668,9 +668,27 @@ const markBusy = (error) => {
   return error;
 };
 
+export const RECOVERY_MARKER_SUFFIX = '.restore-recovery-required';
+
+/**
+ * Refuse to open or configure a SQLite database when a failed restore rollback left recovery
+ * required or when WAL/SHM sidecar files exist without their primary database file.
+ */
+export function assertDatabaseSetIntact(databaseFile, field = 'database') {
+  if (typeof databaseFile !== 'string' || !databaseFile || databaseFile === ':memory:') return;
+  if (fs.existsSync(`${databaseFile}${RECOVERY_MARKER_SUFFIX}`)) {
+    throw new Error(`${field}-restore-recovery-required`);
+  }
+  if (!fs.existsSync(databaseFile)
+    && (fs.existsSync(`${databaseFile}-wal`) || fs.existsSync(`${databaseFile}-shm`))) {
+    throw new Error(`${field}-incomplete-sidecar-set`);
+  }
+}
+
 export class ConsultationStore {
   constructor(filename, { dbEncryptionKey = null } = {}) {
     if (typeof filename !== 'string' || !filename) throw new Error('Store path required');
+    assertDatabaseSetIntact(filename, 'store');
     this.codec = dbEncryptionKey === null || dbEncryptionKey === undefined ? null : createFieldCodec(dbEncryptionKey);
     // Kept only for the keyed lookup tag; it is never written to a column or a log.
     this.key = this.codec ? Buffer.from(dbEncryptionKey) : null;

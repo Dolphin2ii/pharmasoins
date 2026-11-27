@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { createFieldCodec } from '../clinical/consultation/store.mjs';
+import { assertDatabaseSetIntact, createFieldCodec } from '../clinical/consultation/store.mjs';
 
 // Columns that hold an answer payload use the same self-describing AES-256-GCM envelope as the
 // clinical store, so legacy plaintext rows stay readable and are migrated by the explicit helper.
@@ -125,6 +125,7 @@ const iso = (value = new Date()) => value.toISOString();
 export class IntakeStore {
   constructor(filename, { dbEncryptionKey = null } = {}) {
     if (typeof filename !== 'string' || !filename) throw new Error('intake database path required');
+    assertDatabaseSetIntact(filename, 'intake-database');
     this.codec = dbEncryptionKey === null || dbEncryptionKey === undefined ? null : createFieldCodec(dbEncryptionKey);
     if (filename !== ':memory:') fs.mkdirSync(path.dirname(filename), { recursive: true, mode: 0o700 });
     this.db = new DatabaseSync(filename);

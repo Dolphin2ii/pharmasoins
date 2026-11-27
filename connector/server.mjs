@@ -8,7 +8,7 @@ import express from 'express';
 import { pathToFileURL } from 'node:url';
 import { loadConnectorConfig, validatePublicProfile } from './config.mjs';
 import { assertWindowsProtectedPaths, isWindows } from './win-security.mjs';
-import { ConsultationStore } from '../clinical/consultation/store.mjs';
+import { ConsultationStore, assertDatabaseSetIntact } from '../clinical/consultation/store.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
 import { mountConsultation } from '../clinical/consultation/http.mjs';
 import { loadStaffAccounts } from '../clinical/consultation/staff-accounts.mjs';
@@ -170,6 +170,7 @@ async function createRelayRuntime(config, store) {
 }
 
 function assertDatabaseSidecarAcls(databaseFile, field) {
+  assertDatabaseSetIntact(databaseFile, field);
   if (!isWindows()) return;
   const targets = ['', '-wal', '-shm']
     .map((suffix) => `${databaseFile}${suffix}`)
