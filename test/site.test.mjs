@@ -242,7 +242,11 @@ test('home offers exactly three audience choices and keeps the status inventory 
   assert.doesNotMatch(professionnel, /href="\/consultation\/staff"/);
   assert.doesNotMatch(professionnel, /reclamacie\.com|Réclamacie/i);
   // The page's above-fold purpose is the pharmacist workspace, not the source inventory.
-  assert.match(professionnel, /<h1 id="title">Votre espace de travail pharmacien<\/h1>/);
+  assert.match(professionnel, /<h1 id="title">Espace d’essai pour les équipes en pharmacie<\/h1>/);
+  assert.match(professionnel, /Les cas présentés sont fictifs\./);
+  assert.match(professionnel, /décision clinique[\s\S]*autorisation professionnelle[\s\S]*conditions de remboursement[\s\S]*état d’une éventuelle réclamation/);
+  assert.match(professionnel, /ne calcule aucun montant et ne transmet aucune demande à la RAMQ/);
+  assert.doesNotMatch(professionnel, /Votre espace de travail pharmacien|appuyez vos décisions cliniques et vos réclamations/);
   assert.doesNotMatch(professionnel, /<h1[^>]*>Les sources professionnelles/);
   assert.doesNotMatch(professionnel, /Groupes de travail/);
   assert.match(professionnel, /id="references"/);

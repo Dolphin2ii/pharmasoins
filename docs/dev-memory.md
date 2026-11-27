@@ -3888,3 +3888,9 @@ event, not two. Only the 522 window, the delete/re-add repair and the token note
   untested, and every legal/privacy/clinical gate (legal operator + RPRP, EFVP, processor contracts, LRSSS opinion,
   retention, rights procedure, incident response, independent review). `clinicalReady:false`,
   `realPatientData:false`.
+
+## Professional trial framing and staff empty-state path (issues #48, #49, 2026-11-27)
+
+- Retitled `/professionnel.html` as `Espace d’essai pour les équipes en pharmacie` with explicit fictional-case framing (`Les cas présentés sont fictifs.`) and explicit four-state separation (clinical decision, professional authority, coverage conditions, claim status; no amount calculation and no RAMQ transmission).
+- Updated `/staff.html` and `site/staff-discovery.js` with clear empty-directory guidance, technician/pharmacist role guidance, one registration link (`Demander l’inscription au nom de ma pharmacie`), no premature password-reset copy, and a return link to `/professionnel.html`.
+- `[CLIN]` and `[JUR]` wording review gates remain open pending qualified pharmacist and Québec legal counsel review (`clinicalReady:false`, `realPatientData:false`).

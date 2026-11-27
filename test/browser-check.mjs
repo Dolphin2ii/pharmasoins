@@ -180,6 +180,56 @@ statusMode = 'ok';
   await context.close();
 }
 
+// /professionnel.html and /staff.html trial framing, empty-state guidance, single registration link and return link at 5 widths.
+for (const width of [320, 390, 768, 1024, 1440]) {
+  {
+    const { context, page, errors } = await pageAt(width, 900, '/professionnel.html');
+    const pro = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      title: document.querySelector('#title')?.textContent?.trim() ?? '',
+      body: document.querySelector('main')?.textContent ?? '',
+    }));
+    check(`professionnel ${width}px trial framing and four-state separation`,
+      pro.overflow <= 1
+        && pro.title === 'Espace d’essai pour les équipes en pharmacie'
+        && pro.body.includes('Les cas présentés sont fictifs.')
+        && pro.body.includes('ne transmet aucune demande à la RAMQ')
+        && errors.length === 0,
+      JSON.stringify({ pro: { overflow: pro.overflow, title: pro.title }, errors }));
+    await context.close();
+  }
+  {
+    const context = await browser.newContext({ viewport: { width, height: 900 }, permissions: [] });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.route('**/relay/v1/directory**', (route) => route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ ok: true, pharmacies: [], hasMore: false }),
+    }));
+    await page.goto(`${base}/staff.html`, { waitUntil: 'networkidle' });
+    const staff = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      message: document.querySelector('#staff-message')?.textContent?.trim() ?? '',
+      lead: document.querySelector('.lead')?.textContent?.trim() ?? '',
+      regCount: document.querySelectorAll('a[href="/register.html"]').length,
+      regText: document.querySelector('a[href="/register.html"]')?.textContent?.trim() ?? '',
+      returnText: document.querySelector('main a[href="/professionnel.html"]')?.textContent?.trim() ?? '',
+    }));
+    const contrast = await auditRenderedContrast(page);
+    check(`staff ${width}px empty guidance, technician note, single register link, return link and contrast`,
+      staff.overflow <= 1
+        && staff.message.includes('Aucune pharmacie ne propose de lien de connexion pour le moment')
+        && staff.lead.includes('Le technicien peut ajouter une précision; le pharmacien confirme et indique la prochaine action.')
+        && staff.regCount === 1
+        && staff.regText === 'Demander l’inscription au nom de ma pharmacie'
+        && staff.returnText === 'Retour à la présentation de l’espace d’essai'
+        && contrast.failures.length === 0 && errors.length === 0,
+      JSON.stringify({ staff, contrast: contrast.failures.slice(0, 2), errors }));
+    await context.close();
+  }
+}
+
 // No-JS explanation remains readable.
 {
   const { context, page } = await pageAt(390, 900, '/documents.html', { javaScriptEnabled: false });

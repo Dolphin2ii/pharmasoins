@@ -104,7 +104,7 @@ async function load({ offset = 0, append = false } = {}) {
   shownCount = offset + body.pharmacies.length;
   hasMore = body.hasMore === true;
   if (more) more.hidden = !hasMore;
-  if (!shownCount) message.textContent = 'Aucune pharmacie n’a encore publié son accès local.';
+  if (!list.children.length) message.textContent = 'Aucune pharmacie ne propose de lien de connexion pour le moment. Si votre pharmacie vous a donné un lien d’essai, utilisez-le. Sinon, demandez à la personne responsable.';
 }
 
 retry?.addEventListener('click', () => { void load(); });
