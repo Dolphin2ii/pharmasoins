@@ -302,6 +302,82 @@ test('rollback I/O failure keeps original DB and sidecars together, flags recove
     assert.throws(() => new IntakeStore(targetDb), /intake-database-incomplete-sidecar-set/);
     assert.throws(() => validateConnectorConfig(cfgPayload), /database-file-incomplete-sidecar-set/);
     await assert.rejects(() => startConnector({ databaseFile: targetDb }), /database-file-incomplete-sidecar-set/);
+
+    // Case 4: unavailable pre-move marker refuses before touching original DB or sidecars.
+    fs.renameSync(`${targetDb}-wal`, `${aside2}-wal`);
+    fs.renameSync(aside2, targetDb);
+    fs.renameSync(`${aside2}-wal`, `${targetDb}-wal`);
+    fs.renameSync(`${aside2}-shm`, `${targetDb}-shm`);
+    const temp3 = path.join(dataDir, '.restore-staged-3.sqlite');
+    const aside3 = `${targetDb}.pre-restore-3`;
+    fs.writeFileSync(temp3, replacementDb, { mode: 0o600 });
+    assert.throws(() => replaceDatabaseWithRollback({
+      targetDb,
+      temporary: temp3,
+      aside: aside3,
+      verifyAfterReplace: () => {},
+      fsOps: {
+        existsSync: (p) => fs.existsSync(p),
+        renameSync: (a, b) => fs.renameSync(a, b),
+        unlinkSync: (p) => fs.unlinkSync(p),
+        writeMarker: () => { throw new Error('EACCES: marker-unwritable'); },
+      },
+    }), /restore-recovery-marker-unavailable/);
+    assert.deepEqual(fs.readFileSync(targetDb), originalDb);
+    assert.deepEqual(fs.readFileSync(`${targetDb}-wal`), originalWal);
+    assert.deepEqual(fs.readFileSync(`${targetDb}-shm`), originalShm);
+    assert.equal(fs.existsSync(aside3), false);
+    assert.equal(fs.existsSync(temp3), false);
+
+    // Case 5: post-failure marker update fails while unlink fails -> pre-established marker still blocks startup.
+    const temp4 = path.join(dataDir, '.restore-staged-4.sqlite');
+    const aside4 = `${targetDb}.pre-restore-4`;
+    fs.writeFileSync(temp4, replacementDb, { mode: 0o600 });
+    let markerWrites = 0;
+    assert.throws(() => replaceDatabaseWithRollback({
+      targetDb,
+      temporary: temp4,
+      aside: aside4,
+      verifyAfterReplace: () => { throw new Error('restore-target-acl-too-open'); },
+      fsOps: {
+        existsSync: (p) => fs.existsSync(p),
+        renameSync: (a, b) => fs.renameSync(a, b),
+        unlinkSync: (p) => {
+          if (p === targetDb) throw new Error('EPERM: unlink-blocked');
+          return fs.unlinkSync(p);
+        },
+        writeMarker: (file, content) => {
+          markerWrites += 1;
+          if (markerWrites > 1) throw new Error('EIO: post-failure-marker-update-blocked');
+          fs.writeFileSync(file, content, { mode: 0o600 });
+        },
+      },
+    }), (err) => err.code === 'restore-rollback-failed-recovery-required' && err.recoveryRequired === true);
+    assert.equal(markerWrites, 2);
+    assert.equal(fs.existsSync(`${targetDb}${RECOVERY_MARKER_SUFFIX}`), true);
+    assert.deepEqual(fs.readFileSync(targetDb), replacementDb);
+    assert.equal(fs.existsSync(`${targetDb}-wal`), false);
+    assert.deepEqual(fs.readFileSync(aside4), originalDb);
+    assert.throws(() => new ConsultationStore(targetDb), /store-restore-recovery-required/);
+    assert.throws(() => new IntakeStore(targetDb), /intake-database-restore-recovery-required/);
+    assert.throws(() => validateConnectorConfig(cfgPayload), /database-file-restore-recovery-required/);
+    await assert.rejects(() => startConnector({ databaseFile: targetDb }), /database-file-restore-recovery-required/);
+
+    // Case 6: mid-restore interruption after pre-move marker leaves startup blocked until recovery.
+    fs.unlinkSync(`${targetDb}${RECOVERY_MARKER_SUFFIX}`);
+    fs.unlinkSync(targetDb);
+    fs.renameSync(aside4, targetDb);
+    fs.renameSync(`${aside4}-wal`, `${targetDb}-wal`);
+    fs.renameSync(`${aside4}-shm`, `${targetDb}-shm`);
+    const aside5 = `${targetDb}.pre-restore-5`;
+    fs.writeFileSync(`${targetDb}${RECOVERY_MARKER_SUFFIX}`, JSON.stringify({ status: 'restore-in-progress' }), { mode: 0o600 });
+    fs.renameSync(targetDb, aside5);
+    fs.renameSync(`${targetDb}-wal`, `${aside5}-wal`);
+    fs.renameSync(`${targetDb}-shm`, `${aside5}-shm`);
+    fs.writeFileSync(targetDb, replacementDb, { mode: 0o600 });
+    assert.throws(() => new ConsultationStore(targetDb), /store-restore-recovery-required/);
+    assert.throws(() => validateConnectorConfig(cfgPayload), /database-file-restore-recovery-required/);
+    await assert.rejects(() => startConnector({ databaseFile: targetDb }), /database-file-restore-recovery-required/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

@@ -104,11 +104,33 @@ export function preflightSnapshot({
 }
 
 /**
- * Atomically move the target database and its WAL/SHM sidecars aside, install `temporary`, and
- * run post-install verification. If rollback fails at any step, keeps the original set together
- * under `.pre-restore-*`, writes a private recovery marker, and throws `restore-rollback-failed-recovery-required`.
+ * Atomically establish and verify the recovery indicator before moving any file, move the target
+ * database and its WAL/SHM sidecars aside, install `temporary`, and run post-install verification.
+ * Clears the indicator only after installation or complete rollback is verified; if rollback or
+ * indicator clearing fails, keeps the recovery hold in place and throws a recovery-required error.
  */
 export function replaceDatabaseWithRollback({ targetDb, temporary, aside, verifyAfterReplace, fsOps = fs }) {
+  const markerFile = `${targetDb}${RECOVERY_MARKER_SUFFIX}`;
+  const writeMarker = fsOps.writeMarker
+    ?? ((file, content) => writePrivateFileAtomic(file, content, { field: 'restore-recovery' }));
+
+  try {
+    writeMarker(markerFile, `${JSON.stringify({
+      status: 'restore-in-progress',
+      originalSetPrefix: path.basename(aside),
+      startedAt: new Date().toISOString(),
+    }, null, 2)}\n`);
+    if (!fsOps.existsSync(markerFile)) {
+      throw new Error('restore-recovery-marker-unverifiable');
+    }
+  } catch (markerError) {
+    try { if (fsOps.existsSync(temporary)) fsOps.unlinkSync(temporary); } catch { /* best effort */ }
+    const failure = new Error(`restore-recovery-marker-unavailable: ${markerError?.message || 'marker-write-failed'}`);
+    failure.code = 'restore-recovery-marker-unavailable';
+    failure.cause = markerError;
+    throw failure;
+  }
+
   const movedSuffixes = [];
   let replaced = false;
   try {
@@ -122,10 +144,8 @@ export function replaceDatabaseWithRollback({ targetDb, temporary, aside, verify
     fsOps.renameSync(temporary, targetDb);
     replaced = true;
     verifyAfterReplace(targetDb);
-    return { moved: movedSuffixes.includes('') };
   } catch (error) {
     const recordRecoveryRequired = (failedStep, rollbackError) => {
-      const markerFile = `${targetDb}${RECOVERY_MARKER_SUFFIX}`;
       const payload = `${JSON.stringify({
         status: 'recovery-required',
         failedStep,
@@ -136,8 +156,9 @@ export function replaceDatabaseWithRollback({ targetDb, temporary, aside, verify
         recordedAt: new Date().toISOString(),
       }, null, 2)}\n`;
       try {
-        writePrivateFileAtomic(markerFile, payload, { field: 'restore-recovery' });
-      } catch { /* best effort; error below still signals recovery required */ }
+        // Pre-restore marker was already established before the first move; update it best-effort.
+        writeMarker(markerFile, payload);
+      } catch { /* pre-established marker remains on disk to block startup */ }
       const failure = new Error(`restore-rollback-failed-recovery-required: ${error?.message || 'restore-failed'}`);
       failure.code = 'restore-rollback-failed-recovery-required';
       failure.recoveryRequired = true;
@@ -168,6 +189,7 @@ export function replaceDatabaseWithRollback({ targetDb, temporary, aside, verify
         if (!fsOps.existsSync(source)) throw new Error(`original-missing${suffix || '-db'}`);
         if (fsOps.existsSync(dest)) throw new Error(`target-occupied${suffix || '-db'}`);
         fsOps.renameSync(source, dest);
+        if (!fsOps.existsSync(dest)) throw new Error(`restored-unverifiable${suffix || '-db'}`);
         restoredSuffixes.push(suffix);
       } catch (restoreError) {
         for (const backSuffix of [...restoredSuffixes].reverse()) {
@@ -175,15 +197,35 @@ export function replaceDatabaseWithRollback({ targetDb, temporary, aside, verify
             if (fsOps.existsSync(`${targetDb}${backSuffix}`) && !fsOps.existsSync(`${aside}${backSuffix}`)) {
               fsOps.renameSync(`${targetDb}${backSuffix}`, `${aside}${backSuffix}`);
             }
-          } catch { /* best effort; marker blocks incomplete startup */ }
+          } catch { /* best effort; pre-established marker blocks incomplete startup */ }
         }
         throw recordRecoveryRequired(`restore-original${suffix || '-db'}`, restoreError);
       }
     }
 
+    try {
+      if (fsOps.existsSync(markerFile)) fsOps.unlinkSync(markerFile);
+      if (fsOps.existsSync(markerFile)) throw new Error('restore-recovery-marker-still-present');
+    } catch (clearError) {
+      throw recordRecoveryRequired('clear-marker', clearError);
+    }
+
     try { if (fsOps.existsSync(temporary)) fsOps.unlinkSync(temporary); } catch { /* best effort */ }
     throw error;
   }
+
+  try {
+    if (fsOps.existsSync(markerFile)) fsOps.unlinkSync(markerFile);
+    if (fsOps.existsSync(markerFile)) throw new Error('restore-recovery-marker-still-present');
+  } catch (clearError) {
+    const failure = new Error(`restore-recovery-marker-clear-failed: ${clearError?.message || 'unlink-failed'}`);
+    failure.code = 'restore-recovery-marker-clear-failed';
+    failure.recoveryRequired = true;
+    failure.recoveryMarker = markerFile;
+    failure.cause = clearError;
+    throw failure;
+  }
+  return { moved: movedSuffixes.includes('') };
 }
 
 /**
