@@ -113,7 +113,6 @@ test('public copy keeps clinical limits honest without the retired writer or Rec
   assert.match(documents, /Ce site ne fournit pas de conseil clinique personnalisé/);
   assert.doesNotMatch(patient, /conseil/i);
   assert.match(patient, /PharmaSoins prépare une demande d’essai; il ne remplace pas le jugement du pharmacien et ne fournit aucun avis clinique personnalisé/);
-  assert.match(patient, /Pharmacie PharmaSoins/);
   assert.doesNotMatch(patient, /Familiprix|727-8967|view=signin/);
   assert.match(professionnel, /acte permis[\s\S]*remboursement[\s\S]*transmise ou payée sont distincts/);
   for (const html of [patient, documents, professionnel]) {
@@ -214,7 +213,9 @@ test('home offers exactly three audience choices and keeps the status inventory 
       assert.match(html, new RegExp(`href="/${target.replace('.', '\\.')}"`), `${name} → ${target}`);
     }
   }
-  assert.match(patient, /<a class="button" href="#joindre">Comment joindre ma pharmacie<\/a>/);
+  assert.match(patient, /<a class="button" href="#joindre-pharmacie">Comment joindre ma pharmacie<\/a>/);
+  assert.match(patient, /<h2 id="joindre-pharmacie" tabindex="-1">Joindre votre pharmacie<\/h2>/);
+  assert.doesNotMatch(patient, /id="joindre"/);
   assert.match(patient, /href="\/intake\.html">Voir le formulaire d’essai/);
   const mainStart = patient.indexOf('<main');
   const ctaPos = patient.indexOf('class="cta-row"');
@@ -228,9 +229,8 @@ test('home offers exactly three audience choices and keeps the status inventory 
   assert.doesNotMatch(patient, /view=signin|Se connecter à un ancien compte patient/);
   assert.match(patient, /Aucun compte n’est requis/);
   assert.doesNotMatch(patient, /patient-demo\.html|Essayer le parcours fictif/);
-  assert.match(patient, /Pharmacies disponibles/);
-  assert.match(patient, /Pharmacie PharmaSoins/);
-  assert.match(patient, /514-555-0142/);
+  assert.match(patient, /Appelez votre pharmacie au numéro que vous utilisez d’habitude/);
+  assert.doesNotMatch(patient, /Pharmacies disponibles|Pharmacie PharmaSoins|514-555-0142/);
   assert.doesNotMatch(patient, /Familiprix|727-8967/);
   assert.match(patient, /<svg[^>]*class="home-illustration"[^>]*aria-hidden="true"/);
   assert.match(patient, /href="tel:911"/);

@@ -83,6 +83,23 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   }
 }
 
+for (const width of [320, 390, 768, 1024, 1440]) {
+  const { context, page } = await pageAt(width, 900, '/patient.html');
+  const contact = page.getByRole('region', { name: 'Joindre votre pharmacie', exact: true });
+  const bodyText = await page.locator('body').textContent();
+  check(`patient ${width}px primary action targets the single open contact section`,
+    await contact.count() === 1 && await contact.isVisible()
+      && await contact.locator('h2#joindre-pharmacie').count() === 1
+      && await page.locator('#joindre').count() === 0
+      && await contact.locator('a[href="/documents.html#pour-qui"]').count() === 1
+      && !/Pharmacies disponibles|Pharmacie PharmaSoins|514-555-0142/.test(bodyText ?? '')
+      && await page.locator('main a.button').first().getAttribute('href') === '#joindre-pharmacie');
+  const bounds = await contact.getByText(/Appelez votre pharmacie/).boundingBox();
+  check(`patient ${width}px pharmacy phone guidance visible and fits`,
+    bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
+  await context.close();
+}
+
 // Each audience page carries the same navigation and the landing page carries no inventory.
 {
   const { context, page } = await pageAt(1440, 900, '/');
@@ -102,7 +119,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     check(`${route} header nav reaches the three pages and /documents.html`,
       ['/patient.html', '/professionnel.html', '/agent.html', '/documents.html'].every((href) => nav.includes(href)), nav.join(','));
     if (route === '/patient.html') {
-      check('patient primary action points to pharmacy phone guidance', await audiencePage.locator('main a.button').first().getAttribute('href') === '#joindre');
+      check('patient primary action points to pharmacy phone guidance', await audiencePage.locator('main a.button').first().getAttribute('href') === '#joindre-pharmacie');
       check('patient secondary action opens the trial intake', await audiencePage.locator('main a.button.secondary').getAttribute('href') === '/intake.html');
       check('patient page does not repeat dead language links', await audiencePage.locator('.lang-switch a').count() === 0);
       const text = await audiencePage.locator('body').textContent();
@@ -219,13 +236,14 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       return {
         noticeBeforeCta: notice < cta,
         safetyBeforeCta: (safety?.getBoundingClientRect().top ?? 9999) < cta,
+        safetyPx: safety ? parseFloat(getComputedStyle(safety).fontSize) : 0,
         has911: Boolean(tel911 && tel911.getBoundingClientRect().height > 0),
         has811: Boolean(tel811 && tel811.getBoundingClientRect().height > 0),
         hasOption1: (safety?.textContent ?? '').includes('option 1'),
       };
     });
     check(`patient ${width}px open trial notice and callable 911/811 option 1 above CTA`,
-      patientPos.noticeBeforeCta && patientPos.safetyBeforeCta && patientPos.has911 && patientPos.has811 && patientPos.hasOption1,
+      patientPos.noticeBeforeCta && patientPos.safetyBeforeCta && patientPos.safetyPx >= 16 && patientPos.has911 && patientPos.has811 && patientPos.hasOption1,
       JSON.stringify(patientPos));
     await context.close();
   }

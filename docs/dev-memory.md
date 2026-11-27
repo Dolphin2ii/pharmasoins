@@ -3889,6 +3889,10 @@ event, not two. Only the 522 window, the delete/re-add repair and the token note
   retention, rights procedure, incident response, independent review). `clinicalReady:false`,
   `realPatientData:false`.
 
+## Patient pharmacy listing (issue #46, 2026-11-27)
+
+The public patient page removed its fictional pharmacy and phone number. An expanded contact section directs patients to their usual pharmacy number. The directory in the intake application is still the source for published pharmacies. Post-deployment verification is pending.
+
 ## Public patient guidance, 911/811 reachability, and intake lookup states (issues #45, #47, #50, 2026-11-27)
 
 - Updated `/`, `/patient.html`, `/intake.html`, `site/intake.js`, and `clinical/consultation/intake-copy.mjs` (all 8 patient locales) so open trial-only framing, pharmacy phone fallback, and callable `tel:911` / Info-Santé `tel:811` option 1 guidance sit visibly above primary actions, and `/documents.html` exposes a top privacy contact notice (`mailto:info@pharmasoins.ca`, no health info by email).
