@@ -237,3 +237,5 @@ Final inventory verification: two targeted tests, **289/289 full tests**, and `n
 Patient pharmacy contact guidance (#46) is visible without opening a disclosure. Local browser checks cover 320, 390, 768, 1024 and 1440 px. The patient entry page displays no fictional pharmacy listing.
 
 - 2026-11-27 Accessible tap targets, notice typography, and print CSS (#51, #52, #57): ≥44×44 px nav/theme/language/disclosure/button targets, ≥16 px notices/guidance and ≥14 px fine print, and print rules hiding interactive controls on paper. Verified at 320, 390, 768, 1024, and 1440 px in local Playwright.
+
+Windows verification for the Pages build (issue #36, 2026-11-27) covers proxy imports, copied site assets and workflow permissions in a CRLF checkout. The Pages and site suites passed 33/33 locally.
