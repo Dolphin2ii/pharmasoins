@@ -3888,3 +3888,7 @@ event, not two. Only the 522 window, the delete/re-add repair and the token note
   untested, and every legal/privacy/clinical gate (legal operator + RPRP, EFVP, processor contracts, LRSSS opinion,
   retention, rights procedure, incident response, independent review). `clinicalReady:false`,
   `realPatientData:false`.
+
+## Windows Pages checks (issue #36, 2026-11-27)
+
+The Pages tests now import proxy modules relative to the test file and read site assets by file URL. The workflow assertion accepts Windows and Unix line endings. On Windows, the Pages and site tests passed 33/33 after five Pages checks failed on main at 7dc76d3. Connector validation remains open under issue #36.

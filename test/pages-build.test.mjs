@@ -75,7 +75,7 @@ test('_routes.json keeps the CDN modules out of the API proxy function', () => {
 });
 
 test('the relay proxy uses a service binding, preserves Origin and fails closed without one', async () => {
-  const { onRequest } = await import(pathToFileURL(path.join(new URL('..', import.meta.url).pathname, 'functions/relay/v1/[[path]].js')).href);
+  const { onRequest } = await import('../functions/relay/v1/[[path]].js');
   let captured = null;
   const binding = {
     fetch: async (request) => {
@@ -123,7 +123,7 @@ test('the relay proxy uses a service binding, preserves Origin and fails closed 
 
 test('the CI workflow is least-privilege and runs the documented checks without secrets', () => {
   const ci = fs.readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
-  assert.match(ci, /^permissions:\n {2}contents: read$/m);
+  assert.match(ci, /^permissions:\r?\n {2}contents: read$/m);
   for (const command of [
     'npm ci', 'npm run test:ci', 'npm run check', 'npm run build:pages',
     'git diff --check', 'npm audit --omit=dev --audit-level=high',
@@ -135,19 +135,17 @@ test('the CI workflow is least-privilege and runs the documented checks without 
 });
 
 test('the public pages are copied byte-for-byte into the static build', () => {
-  const siteDir = path.join(new URL('..', import.meta.url).pathname, 'site');
   for (const file of [
     'intake.html', 'intake.js', 'patient.html', 'register.html', 'register.js',
     'documents.html', 'staff.html', 'invite.html',
   ]) {
-    assert.equal(read(file), fs.readFileSync(path.join(siteDir, file), 'utf8'), file);
+    assert.equal(read(file), fs.readFileSync(new URL(`../site/${file}`, import.meta.url), 'utf8'), file);
   }
 });
 
 test('the MCP and status proxies answer 503 without an origin and stream through when configured', async () => {
-  const base = new URL('..', import.meta.url).pathname;
-  const mcp = await import(pathToFileURL(path.join(base, 'functions/mcp.js')).href);
-  const status = await import(pathToFileURL(path.join(base, 'functions/status.js')).href);
+  const mcp = await import('../functions/mcp.js');
+  const status = await import('../functions/status.js');
   const request = new Request('https://pharmasoins.ca/mcp', { method: 'POST', headers: { authorization: 'Bearer t', accept: 'application/json, text/event-stream' }, body: '{}' });
   for (const response of [
     await mcp.onRequest({ request, env: {} }),
@@ -175,7 +173,7 @@ test('the MCP and status proxies answer 503 without an origin and stream through
 });
 
 test('the MCP proxy forwards the session and protocol-version response headers', async () => {
-  const mcp = await import(pathToFileURL(path.join(new URL('..', import.meta.url).pathname, 'functions/mcp.js')).href);
+  const mcp = await import('../functions/mcp.js');
   const realFetch = globalThis.fetch;
   const request = new Request('https://pharmasoins.ca/mcp', {
     method: 'POST', headers: { authorization: 'Bearer t', 'content-type': 'application/json' }, body: '{}',
