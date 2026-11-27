@@ -216,11 +216,16 @@ export function pl67Issues(pl67, { now = new Date(), requireComplete = false } =
   const issues = [];
   if (pl67.serviceDate && pl67.serviceDate > TORONTO_TODAY(now)) issues.push('service-date-future');
   const missing = missingItemIds(pl67);
+  const requiredWhenComplete = new Set(['clinicalJudgment', 'professionalAuthority']);
   for (const id of PL67_DIMENSIONS) {
     const dimension = pl67.dimensions?.[id];
     const state = dimension?.state;
-    if (!isCode(state, PL67_STATES) || state === 'unknown') {
+    if (!isCode(state, PL67_STATES)) {
       if (requireComplete) issues.push(`${id}-required`);
+      continue;
+    }
+    if (state === 'unknown') {
+      if (requireComplete && requiredWhenComplete.has(id)) issues.push(`${id}-required`);
       continue;
     }
     if (state === 'not-applicable' && !dimension.reason) issues.push(`${id}-reason-required`);

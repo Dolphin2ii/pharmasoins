@@ -3892,3 +3892,9 @@ event, not two. Only the 522 window, the delete/re-add repair and the token note
 ## Patient pharmacy listing (issue #46, 2026-11-27)
 
 The public patient page removed its fictional pharmacy and phone number. An expanded contact section directs patients to their usual pharmacy number. The directory in the intake application is still the source for published pharmacies. Post-deployment verification is pending.
+
+## Intake recovery, backup normalization, and worksheet finalization (issues #37, #38, #39, 2026-11-27)
+
+- **Expired/revoked intake recovery (`#37`):** `connector/intake-service.mjs` checks durable `priorIntent` (not the optional reason-for-visit `intent` parameter) when a capability is expired or revoked, returning `intake-unsent` when no durable submission intent exists.
+- **Backup round-trip and digest parity (`#38`):** Public intake stores the canonical `normalizeClinicalMetaInput({ pl67: emptyPl67(reportedIntent) })` payload at commit, `validateBackupRows` raises `clinical_meta_json` validation to `65536` bytes for maximum-size Bill 67 worksheets, and `caseDigest` canonicalizes `clinicalMeta` through `normalizeClinicalMetaInput` so legacy partial rows also preserve digest parity on restore.
+- **Worksheet confirmation attribution and coverage rules (`#39`):** `confirmWorksheet` runs shared `stampUnresolvedQuestions` server attribution (matching `saveWorksheet`) and `pl67Issues` requires `clinicalJudgment` and `professionalAuthority` at finalization while allowing `reimbursementEligibility` and `claimSubmissionPayment` to stay `unknown`.

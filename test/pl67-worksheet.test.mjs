@@ -8,6 +8,8 @@ import { randomBytes } from 'node:crypto';
 import { ConsultationStore } from '../clinical/consultation/store.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
 import { PL67_LISTS } from '../clinical/consultation/pl67.mjs';
+import { IntakeStore } from '../connector/intake-store.mjs';
+import { createIntakeService } from '../connector/intake-service.mjs';
 
 const PHARMACY = 'pharmacie-test-synthetique';
 const OTHER = 'pharmacie-synthetique-beta';
@@ -494,4 +496,188 @@ test('worksheet markers stay out of patient export, preview and AI copy', () => 
     assert.equal(preview.deidentifiedPreview.includes(marker), false, `AI copy ${marker}`);
     assert.equal(JSON.stringify(exported).includes(marker), false, `patient export ${marker}`);
   }
+});
+
+test('public intake with reportedIntent and attestation round-trips through encrypted backup and legacy partial rows restore cleanly', () => {
+  const key = randomBytes(32);
+  const alphaDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pl67-intent-a-'));
+  const betaDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pl67-intent-b-'));
+  const alphaStore = new ConsultationStore(':memory:');
+  const intakeStore = new IntakeStore(':memory:');
+  alphaStore.ensurePharmacy(PHARMACY, 'Pharmacie Fictive');
+  const now = new Date('2030-01-01T12:00:00.000Z');
+  const alpha = createConsultationService({
+    store: alphaStore, backupKey: key, backupDir: alphaDir, staffRoleResolver: () => 'pharmacist',
+    now: () => now,
+  });
+  const intake = createIntakeService({
+    intakeStore, store: alphaStore,
+    pharmacy: { id: PHARMACY, name: 'Pharmacie Fictive', timezone: 'America/Toronto', weeklyHours: Array(7).fill(null), closedDays: [] },
+    now: () => now, settings: { trackingTtlMs: 7 * 24 * 60 * 60 * 1000, keyId: '0123456789abcdef0123456789abcdef' },
+  });
+  try {
+    const verified = intake.verifyKey({ code: '0123456789abcdef0123456789abcdef' });
+    assert.equal(verified.ok, true);
+    const created = intake.createIntake({ locale: 'fr', keyVerification: verified.keyVerification });
+    assert.equal(created.ok, true);
+    const saved = intake.save({
+      capability: created.capability, revision: 0, publicAnswers: PUBLIC, privateAnswers: PRIVATE,
+      intent: 'renewal', operationId: 'op_intent_backup_1',
+    });
+    assert.equal(saved.ok, true);
+    const submitted = intake.submit({
+      capability: created.capability, revision: saved.revision, publicAnswers: PUBLIC, privateAnswers: PRIVATE,
+      submissionId: 'eeeeeeee-dddd-4eee-8fff-000000000020', intent: 'renewal', consent: true,
+    });
+    assert.equal(submitted.ok, true, JSON.stringify(submitted));
+
+    const submittedId = alphaStore.db.prepare('SELECT id FROM consultations WHERE submission_id = ?')
+      .get('eeeeeeee-dddd-4eee-8fff-000000000020').id;
+
+    // Also create a second case modelling a legacy un-normalized partial row before review attestation.
+    const { id: legacyId } = submittedCase(alpha, 'eeeeeeee-dddd-4eee-8fff-000000000021');
+    alphaStore.db.prepare('UPDATE consultations SET clinical_meta_json = ? WHERE id = ?')
+      .run(JSON.stringify({ pl67: { reportedIntent: 'renewal' } }), legacyId);
+
+    assert.equal(alpha.staffAttestReview({
+      pharmacyId: PHARMACY, consultationId: submittedId, staffUser: 'pharm', role: 'pharmacist',
+    }).ok, true);
+    assert.equal(alpha.staffAttestReview({
+      pharmacyId: PHARMACY, consultationId: legacyId, staffUser: 'pharm', role: 'pharmacist',
+    }).ok, true);
+
+    const exported = alpha.createBackup({ pharmacyId: PHARMACY });
+    assert.equal(exported.ok, true, JSON.stringify(exported));
+
+    const betaStore = new ConsultationStore(':memory:');
+    const beta = createConsultationService({
+      store: betaStore, backupKey: key, backupDir: betaDir, staffRoleResolver: () => 'pharmacist',
+      now: () => now,
+    });
+    try {
+      const restored = beta.restoreBackup({ pharmacyId: PHARMACY, envelope: exported.envelope, confirm: true });
+      assert.equal(restored.ok, true, JSON.stringify(restored));
+      for (const id of [submittedId, legacyId]) {
+        const view = beta.staffCase({ pharmacyId: PHARMACY, consultationId: id });
+        assert.equal(view.consultation.clinicalMeta.pl67.reportedIntent, 'renewal');
+        assert.ok(view.currentReview, `review preserved for ${id}`);
+      }
+    } finally {
+      betaStore.close();
+      fs.rmSync(betaDir, { recursive: true, force: true });
+    }
+  } finally {
+    alphaStore.close();
+    intakeStore.close?.();
+    fs.rmSync(alphaDir, { recursive: true, force: true });
+  }
+});
+
+test('full-size valid Bill 67 worksheets exceeding 16 KiB round-trip through encrypted backup', () => {
+  const key = randomBytes(32);
+  const alphaDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pl67-big-a-'));
+  const betaDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pl67-big-b-'));
+  const alphaStore = new ConsultationStore(':memory:');
+  const alpha = createConsultationService({
+    store: alphaStore, backupKey: key, backupDir: alphaDir, staffRoleResolver: () => 'pharmacist',
+    now: () => new Date('2030-01-01T12:00:00.000Z'),
+  });
+  try {
+    const { id } = submittedCase(alpha, 'eeeeeeee-dddd-4eee-8fff-000000000022');
+    const largePatch = {
+      ...FULL,
+      authorityBasis: 'A'.repeat(900),
+      coverageBasis: 'B'.repeat(900),
+      activityRationale: 'R'.repeat(3900),
+      citations: Array.from({ length: 5 }, (_, i) => ({
+        source: `Source-${i}-${'S'.repeat(180)}`,
+        edition: `Edition-${i}-${'E'.repeat(100)}`,
+        locator: `Locator-${i}-${'L'.repeat(180)}`,
+        consultedOn: '2029-12-20',
+      })),
+      unresolvedQuestions: Array.from({ length: 20 }, (_, i) => ({
+        text: `Question-${i}-${'Q'.repeat(450)}`,
+      })),
+    };
+    const saved = alpha.saveWorksheet({
+      pharmacyId: PHARMACY, consultationId: id, staffUser: 'pharm', role: 'pharmacist', patch: largePatch,
+    });
+    assert.equal(saved.ok, true, JSON.stringify(saved));
+    const rawMeta = alphaStore.db.prepare('SELECT clinical_meta_json FROM consultations WHERE id = ?').get(id).clinical_meta_json;
+    assert.ok(rawMeta.length > 16384, `expected serialized clinical_meta_json > 16384, got ${rawMeta.length}`);
+
+    const exported = alpha.createBackup({ pharmacyId: PHARMACY });
+    assert.equal(exported.ok, true, JSON.stringify(exported));
+
+    const betaStore = new ConsultationStore(':memory:');
+    const beta = createConsultationService({
+      store: betaStore, backupKey: key, backupDir: betaDir, staffRoleResolver: () => 'pharmacist',
+      now: () => new Date('2030-01-01T12:00:00.000Z'),
+    });
+    try {
+      const restored = beta.restoreBackup({ pharmacyId: PHARMACY, envelope: exported.envelope, confirm: true });
+      assert.equal(restored.ok, true, JSON.stringify(restored));
+      const view = beta.staffCase({ pharmacyId: PHARMACY, consultationId: id });
+      assert.equal(view.consultation.clinicalMeta.pl67.unresolvedQuestions.length, 20);
+      assert.equal(view.consultation.clinicalMeta.pl67.activityRationale.length, 3900);
+    } finally {
+      betaStore.close();
+      fs.rmSync(betaDir, { recursive: true, force: true });
+    }
+  } finally {
+    alphaStore.close();
+    fs.rmSync(alphaDir, { recursive: true, force: true });
+  }
+});
+
+test('confirmWorksheet stamps unresolved questions server-side and permits unknown coverage/claim dimensions', () => {
+  const { service } = fixture(new Date('2030-01-15T12:00:00.000Z'));
+  const { id } = submittedCase(service, 'eeeeeeee-dddd-4eee-8fff-000000000023');
+  const unknownCoveragePatch = {
+    ...DRAFT_BASE,
+    serviceDate: '2030-01-10',
+    authorityBasis: 'Fondement fictif',
+    dimensions: {
+      clinicalJudgment: { state: 'pharmacist-confirmed', reason: '', missingItem: '' },
+      professionalAuthority: { state: 'pharmacist-confirmed', reason: '', missingItem: '' },
+      reimbursementEligibility: { state: 'unknown', reason: '', missingItem: '' },
+      claimSubmissionPayment: { state: 'unknown', reason: '', missingItem: '' },
+    },
+    unresolvedQuestions: [
+      { id: 'forged-id', text: 'Question forgée', by: 'spoofed-actor', at: '1999-01-01T00:00:00.000Z' },
+    ],
+  };
+
+  // Clinical judgment or authority left unknown still fails completion.
+  const missingClinical = service.confirmWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'real-pharm', role: 'pharmacist',
+    patch: {
+      ...unknownCoveragePatch,
+      dimensions: { ...unknownCoveragePatch.dimensions, clinicalJudgment: { state: 'unknown', reason: '', missingItem: '' } },
+    },
+  });
+  assert.equal(missingClinical.code, 'clinicalJudgment-required');
+
+  const missingAuthority = service.confirmWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'real-pharm', role: 'pharmacist',
+    patch: {
+      ...unknownCoveragePatch,
+      dimensions: { ...unknownCoveragePatch.dimensions, professionalAuthority: { state: 'unknown', reason: '', missingItem: '' } },
+    },
+  });
+  assert.equal(missingAuthority.code, 'professionalAuthority-required');
+
+  // Finalizing with unknown reimbursement/claim succeeds and overrides forged question attribution.
+  const confirmed = service.confirmWorksheet({
+    pharmacyId: PHARMACY, consultationId: id, staffUser: 'real-pharm', role: 'pharmacist',
+    patch: unknownCoveragePatch,
+  });
+  assert.equal(confirmed.ok, true, JSON.stringify(confirmed));
+  assert.equal(confirmed.pl67.dimensions.reimbursementEligibility.state, 'unknown');
+  assert.equal(confirmed.pl67.dimensions.claimSubmissionPayment.state, 'unknown');
+  const storedQuestion = confirmed.pl67.unresolvedQuestions[0];
+  assert.notEqual(storedQuestion.id, 'forged-id');
+  assert.equal(storedQuestion.by, 'real-pharm');
+  assert.notEqual(storedQuestion.at, '1999-01-01T00:00:00.000Z');
+  assert.equal(storedQuestion.at, confirmed.pl67.confirmedAt);
 });

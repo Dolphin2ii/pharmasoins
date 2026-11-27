@@ -210,7 +210,7 @@ function normalizeConsent(value, { at = null, channel = null } = {}) {
 
 // The clinical payload is a bounded, known-key object. An unknown key is refused instead of silently
 // dropped, so a misspelled field cannot look saved and then vanish from the preview.
-function normalizeClinicalMetaInput(value) {
+export function normalizeClinicalMetaInput(value) {
   if (value === undefined || value === null) return { ok: true, value: null };
   if (typeof value !== 'object' || Array.isArray(value)) return { ok: false, code: 'invalid-clinical-meta' };
   // `bpTreatmentStatus` is optional (unanswered is not "untreated"), so it is no longer part of the
@@ -447,7 +447,7 @@ function validateBackupRows(data, pharmacyId) {
     }
     let clinicalMetaJson = null;
     if (row.clinical_meta_json !== null && row.clinical_meta_json !== undefined) {
-      const parsed = asJsonObject(row.clinical_meta_json, 16384);
+      const parsed = asJsonObject(row.clinical_meta_json, 65536);
       if (!parsed) refuse();
       const meta = normalizeClinicalMetaInput(JSON.parse(parsed));
       if (!meta.ok) refuse();
@@ -1660,6 +1660,12 @@ export function createConsultationService({
     submittedPrivate: consultation.submittedPrivateAnswers,
   });
 
+  function canonicalClinicalMetaForDigest(raw) {
+    if (raw === null || raw === undefined) return null;
+    const normalized = normalizeClinicalMetaInput(raw);
+    return normalized.ok ? normalized.value : raw;
+  }
+
   function caseDigest(consultation) {
     const messages = store.listMessages(consultation.id)
       .filter((entry) => entry.role === 'patient').map((entry) => entry.content);
@@ -1672,7 +1678,7 @@ export function createConsultationService({
       labs: store.listLabs(consultation.id).slice().sort(byId).map(labDigestRow),
       vitals: store.listVitals(consultation.id).slice().sort(byId).map(vitalDigestRow),
       documents: store.documentsForDigest(consultation.id).slice().sort(byId).map(documentDigestRow),
-      clinicalMeta: consultation.clinicalMeta ?? null,
+      clinicalMeta: canonicalClinicalMetaForDigest(consultation.clinicalMeta),
       provenance: provenanceOf(consultation),
     }));
   }
@@ -2202,6 +2208,26 @@ export function createConsultationService({
     };
   }
 
+  // Attribution is preserved only for the same stored question. A client id is not proof of
+  // identity: a replacement that reuses an id with different text is new, gets a server-generated
+  // id and is stamped now. New questions never choose their own id.
+  function stampUnresolvedQuestions(incoming, previous, { staffUser, at }) {
+    const previousQuestions = previous?.unresolvedQuestions ?? [];
+    const previousById = new Map(previousQuestions.map((question) => [question.id, question]));
+    const stampActor = String(staffUser ?? '').slice(0, 60);
+    const usedIds = new Set();
+    return (incoming ?? []).map((question) => {
+      const old = question.id ? previousById.get(question.id) : null;
+      if (old && old.text === question.text && !usedIds.has(old.id)) {
+        usedIds.add(old.id);
+        return { ...question, id: old.id, by: old.by, at: old.at };
+      }
+      const id = randomUUID();
+      usedIds.add(id);
+      return { ...question, id, by: stampActor, at };
+    });
+  }
+
   function saveWorksheet({ pharmacyId, consultationId, staffUser, role, patch } = {}) {
     const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
     if (!pharmacy) return fail('pharmacy-unavailable');
@@ -2220,23 +2246,8 @@ export function createConsultationService({
     if (!layer.ok) return fail(layer.code);
     const issues = pl67Issues(layer.value, { now: now() });
     if (issues.length) return { ok: false, code: issues[0] };
-    const previousQuestions = current.unresolvedQuestions ?? [];
-    const previousById = new Map(previousQuestions.map((question) => [question.id, question]));
-    const stampActor = String(staffUser ?? '').slice(0, 60);
-    const stampAt = stamp();
-    // Attribution is preserved only for the same stored question. A client id is not proof of
-    // identity: a replacement that reuses an id with different text is new, gets a server-generated
-    // id and is stamped now. New questions never choose their own id.
-    const usedIds = new Set();
-    layer.value.unresolvedQuestions = layer.value.unresolvedQuestions.map((question) => {
-      const old = question.id ? previousById.get(question.id) : null;
-      if (old && old.text === question.text && !usedIds.has(old.id)) {
-        usedIds.add(old.id);
-        return { ...question, id: old.id, by: old.by, at: old.at };
-      }
-      const id = randomUUID();
-      usedIds.add(id);
-      return { ...question, id, by: stampActor, at: stampAt };
+    layer.value.unresolvedQuestions = stampUnresolvedQuestions(layer.value.unresolvedQuestions, current, {
+      staffUser, at: stamp(),
     });
     const onlyClarification = canonicalJson({ ...layer.value, clarification: '' })
       === canonicalJson({ ...current, clarification: '' });
@@ -2279,9 +2290,13 @@ export function createConsultationService({
     if ((consultation.originalSource ?? null) === null || consultation.submittedPublicAnswers === null) {
       return fail('review-evidence-missing');
     }
-    const layer = normalizePl67(patch ?? {}, consultation.clinicalMeta?.pl67 ?? emptyPl67());
+    const currentPl67 = consultation.clinicalMeta?.pl67 ?? emptyPl67();
+    const layer = normalizePl67(patch ?? {}, currentPl67);
     if (!layer.ok) return fail(layer.code);
     const at = stamp();
+    layer.value.unresolvedQuestions = stampUnresolvedQuestions(layer.value.unresolvedQuestions, currentPl67, {
+      staffUser, at,
+    });
     const worksheet = {
       ...layer.value, confirmed: true,
       confirmedBy: String(staffUser ?? '').slice(0, 60), confirmedAt: at,
@@ -2290,7 +2305,6 @@ export function createConsultationService({
     if (issues.length) return { ok: false, code: issues[0], issues };
     // Confirmation may carry a last patch. Audit those field changes too, not just the confirmation
     // flags, so the confirm route cannot rewrite clinical fields without a field-level record.
-    const currentPl67 = consultation.clinicalMeta?.pl67 ?? emptyPl67();
     const changedFields = Object.keys(worksheet).filter((key) => (
       !['confirmed', 'confirmedBy', 'confirmedAt'].includes(key)
       && canonicalJson(worksheet[key]) !== canonicalJson(currentPl67[key])
