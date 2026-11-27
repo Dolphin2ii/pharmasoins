@@ -221,3 +221,43 @@
   :root[data-theme="system"] .entrances a:hover,
   :root[data-theme="system"] .tool-card { background: var(--accent-soft); color: var(--ink); }
 }
+
+/* documents.html is script-free by its privacy guardrail: it follows the OS preference only. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --ink: #e6eef6; --muted: #aebccb; --teal: #7fc7c1; --teal-ink: #0b1524;
+    --teal-light: #16302f; --blue: #8fbcf2; --line: #2b3a49; --paper: #111b24;
+    --canvas: #0b141b; --pending: #f0c978; --pending-bg: #3a3219;
+    background: #0b141b;
+  }
+  :root:not([data-theme]) .home { background: #0b141b; }
+  :root:not([data-theme]) .bar { background: var(--paper); border-color: var(--line); }
+  :root:not([data-theme]) .button,
+  :root:not([data-theme]) button { color: var(--teal-ink); }
+  :root:not([data-theme]) .flow-step,
+  :root:not([data-theme]) .step-badge,
+  :root:not([data-theme]) .home .small-button,
+  :root:not([data-theme]) .home textarea { background: var(--paper); color: var(--ink); border-color: var(--line); }
+  :root:not([data-theme]) pre { background: #16222c; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .home {
+    --ink: #e6eef6; --muted: #aebccb; --teal: #7fc7c1; --blue: #8fbcf2; --line: #2b3a49;
+    background: #0b141b;
+  }
+}
+@media print {
+  :root:not([data-theme]), :root:not([data-theme]) .home {
+    color-scheme: light;
+    --ink: #192f40; --muted: #526575; --teal: #086b65; --teal-ink: #ffffff;
+    --teal-light: #e9f4f2; --blue: #355f8c; --line: #d8e2e8; --paper: #fff;
+    --canvas: #f3f6f8; --pending: #735517; --pending-bg: #f8f2e5;
+    background: #fff;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .skip { background: var(--paper); color: var(--teal); }
+}
