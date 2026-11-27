@@ -3903,6 +3903,10 @@ The public patient page removed its fictional pharmacy and phone number. An expa
 
 The Pages tests now import proxy modules relative to the test file and read site assets by file URL. The workflow assertion accepts Windows and Unix line endings. On Windows, the Pages and site tests passed 33/33 after five Pages checks failed on main at 7dc76d3. Connector validation remains open under issue #36.
 
+## Patient and intake print follow-up (issues #57 and #65)
+
+Print styles remove decorative patient content and compact the layout while retaining the help disclosure's screen state. The intake search label and field are hidden on paper, with the safety notice retained. Chromium print checks passed on all four public routes, including patient A4 and Letter with help open and closed. The Pages and site suites passed 33/33 locally. Firefox preview and post-deploy verification are tracked separately.
+
 ## Public patient guidance, 911/811 reachability, and intake lookup states (issues #45, #47, #50, 2026-11-27)
 
 - Updated `/`, `/patient.html`, `/intake.html`, `site/intake.js`, and `clinical/consultation/intake-copy.mjs` (all 8 patient locales) so open trial-only framing, pharmacy phone fallback, and callable `tel:911` / Info-Santé `tel:811` option 1 guidance sit visibly above primary actions, and `/documents.html` exposes a top privacy contact notice (`mailto:info@pharmasoins.ca`, no health info by email).

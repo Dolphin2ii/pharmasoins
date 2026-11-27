@@ -540,6 +540,27 @@ for (const route of ['/patient.html', '/professionnel.html', '/documents.html', 
   check(`${route} 390px print hides interactive chrome and keeps brand/heading on white`,
     printChrome.allChromeHidden && printChrome.brandVisible && printChrome.h1Visible && /255, 255, 255/.test(printChrome.bg),
     JSON.stringify(printChrome));
+  if (route.startsWith('/intake')) {
+    const field = page.locator('#search');
+    const label = page.locator('label[for="search"]');
+    const notice = page.locator('#non-urgent-notice');
+    check('printed intake omits search controls and retains safety numbers',
+      await field.isHidden() && await label.isHidden() && await notice.isVisible()
+        && /911/.test(await notice.innerText()) && /811/.test(await notice.innerText()));
+    await page.emulateMedia({ media: 'screen' });
+    check('intake search is available on screen', await field.isVisible() && await label.isVisible());
+  }
+  if (route === '/patient.html') {
+    for (const open of [false, true]) {
+      await page.locator('details').evaluate((details, expanded) => { details.open = expanded; }, open);
+      for (const format of ['A4', 'Letter']) {
+        const pdf = await page.pdf({ format, margin: { top: '12mm', bottom: '12mm', left: '12mm', right: '12mm' } });
+        // Chromium emits one uncompressed page dictionary per printed sheet.
+        const sheets = pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length;
+        check(`patient prints on one ${format} sheet with help ${open ? 'open' : 'closed'}`, sheets === 1, String(sheets));
+      }
+    }
+  }
   await context.close();
 }
 
