@@ -194,7 +194,7 @@ try {
     'marking documentation missing refreshes linked-item options immediately');
 
   // Basis error codes match backend codes and move focus to the basis textarea.
-  await pharmPage.fill('#ws-service-date', '2029-12-20');
+  await pharmPage.fill('#ws-service-date', '2026-11-20');
   await pharmPage.selectOption('#ws-dim-professionalAuthority-state', 'pharmacist-confirmed');
   await pharmPage.click('#ws-save');
   await pharmPage.waitForFunction(() => /Fondement/.test(document.querySelector('#ws-message')?.textContent ?? ''), null, { timeout: 10000 });
