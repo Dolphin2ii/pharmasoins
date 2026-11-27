@@ -269,7 +269,7 @@ function tunnelBlock(raw, publicOrigin) {
  * directory may be a user-controlled synced folder, but only an encrypted snapshot is written there.
  */
 export function validateConnectorConfig(raw, {
-  allowLocalOrigin = false, env = process.env.AIPHARM_ENV, configFile = null,
+  allowLocalOrigin = false, env = process.env.AIPHARM_ENV, configFile = null, allowRecoveryRetry = false,
 } = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('config-missing');
   const pharmacyId = String(raw.pharmacyId ?? '');
@@ -449,8 +449,8 @@ export function validateConnectorConfig(raw, {
       : []),
   ];
   assertWindowsProtectedPaths(preflightAclChecks);
-  assertDatabaseSetIntact(preDatabaseFile, 'database-file');
-  if (preRelay) assertDatabaseSetIntact(preRelay.intakeDatabaseFile, 'intake-database-file');
+  assertDatabaseSetIntact(preDatabaseFile, 'database-file', { allowRecoveryRetry });
+  if (preRelay) assertDatabaseSetIntact(preRelay.intakeDatabaseFile, 'intake-database-file', { allowRecoveryRetry });
   assertSnapshotLayout({
     databaseFile: preDatabaseFile,
     targetDir: backupDir, stagingDir: rawStagingDir, dataDir,
@@ -510,8 +510,8 @@ export function validateConnectorConfig(raw, {
       : []),
   ];
   assertWindowsProtectedPaths(aclChecks);
-  assertDatabaseSetIntact(databaseFile, 'database-file');
-  if (relay) assertDatabaseSetIntact(relay.intakeDatabaseFile, 'intake-database-file');
+  assertDatabaseSetIntact(databaseFile, 'database-file', { allowRecoveryRetry });
+  if (relay) assertDatabaseSetIntact(relay.intakeDatabaseFile, 'intake-database-file', { allowRecoveryRetry });
 
   const resolvedConfigFile = rawConfigFile ? resolveProtectedTarget(rawConfigFile, 'config-file') : null;
   assertInsideProtectedRoot(resolvedProtectedRoot, [

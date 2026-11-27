@@ -849,3 +849,683 @@ test('two-store partial rollback with companion WAL/SHM preserves per-store pref
     removeDir(dir);
   }
 });
+
+test('clinical-only preflight leaves live intake database and retained WAL/SHM byte-for-byte unchanged', () => {
+  const dir = tempDir();
+  try {
+    const dataDir = path.join(dir, 'data');
+    const backupDir = path.join(dir, 'backups');
+    const stagingDir = path.join(dataDir, '.snapshot-staging');
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.mkdirSync(backupDir, { recursive: true });
+    const sessionKeyFile = path.join(dir, 'session.key');
+    const backupKeyFile = path.join(dir, 'backup.key');
+    const staffAccountsFile = path.join(dir, 'staff.json');
+    const identityFile = path.join(dataDir, 'connector-identity.json');
+    const enrollmentFile = path.join(dataDir, 'relay-credentials.json');
+    fs.writeFileSync(sessionKeyFile, randomBytes(32).toString('base64'), { mode: 0o600 });
+    fs.writeFileSync(backupKeyFile, randomBytes(32).toString('base64'), { mode: 0o600 });
+    fs.writeFileSync(staffAccountsFile, JSON.stringify({
+      format: 'aipharmagent-staff-accounts', version: 1, accounts: [],
+    }), { mode: 0o600 });
+    fs.writeFileSync(identityFile, JSON.stringify({ current: { keyId: 'walro1' } }), { mode: 0o600 });
+    fs.writeFileSync(enrollmentFile, JSON.stringify({ connectorId: 'conn-ro', secret: 'sec-ro' }), { mode: 0o600 });
+
+    const clinicalFile = path.join(dataDir, 'consultation.sqlite');
+    const intakeFile = path.join(dataDir, 'intake.sqlite');
+    const { accountId } = buildClinical(clinicalFile);
+    const iInit = new IntakeStore(intakeFile);
+    iInit.close();
+
+    const cfgPayload = {
+      protectedRoot: dir,
+      pharmacyId: PHARMACY,
+      pharmacyName: 'Pharmacie restauration',
+      dataDir,
+      backupDir,
+      stagingDir,
+      publicOrigin: 'https://127.0.0.1:27135',
+      port: 27135,
+      sessionKeyFile,
+      backupKeyFile,
+      staffAccountsFile,
+      relay: {
+        origin: 'https://relay.pharmasoins.example',
+        identityFile,
+        enrollmentFile,
+        intakeDatabaseFile: intakeFile,
+        trackingTtlMs: 86_400_000,
+      },
+    };
+    const config = validateConnectorConfig(cfgPayload);
+    const snapClinicalT1 = snapshot(clinicalFile, path.join(dir, 'snap-c1'), config.backupKey);
+
+    // Advance clinical + intake to T2 and capture real uncheckpointed SQLite WAL + SHM bytes on disk.
+    const c2Id = randomUUID();
+    const case2Id = randomUUID();
+    const sub2Id = `sub_ro_${randomBytes(6).toString('hex')}`;
+    const cStore = new ConsultationStore(clinicalFile);
+    try {
+      cStore.insertConsultation({
+        id: c2Id, accountId, locale: 'fr', publicAnswers: { reason: 'WAL retenu' },
+        privateAnswers: { fullName: 'Patient WAL' }, kind: 'consultation', channel: 'web',
+        createdAt: '2026-01-02T00:00:00.000Z',
+      });
+      cStore.db.prepare('UPDATE consultations SET pharmacy_id = ?, submission_id = ?, intake_case_id = ? WHERE id = ?')
+        .run(PHARMACY, sub2Id, case2Id, c2Id);
+    } finally {
+      cStore.close();
+    }
+
+    let walBytes;
+    let shmBytes;
+    let dbMainSnapshotBytes;
+    const iWriter = new IntakeStore(intakeFile);
+    try {
+      iWriter.db.exec('PRAGMA wal_autocheckpoint = 0');
+      iWriter.insertCase({
+        id: case2Id, pharmacyId: PHARMACY, locale: 'fr', formVersion: 'consultation-v1',
+        createdAt: '2026-01-02T00:00:00.000Z', expiresAt: '2026-01-03T00:00:00.000Z',
+      });
+      iWriter.insertSubmission({
+        caseId: case2Id, pharmacyId: PHARMACY, submissionId: sub2Id, payloadHash: 'c'.repeat(64),
+        at: '2026-01-02T00:00:00.000Z',
+      });
+      iWriter.setSubmissionState({
+        caseId: case2Id, state: 'committed', consultationId: c2Id, at: '2026-01-02T00:00:00.000Z',
+      });
+      iWriter.markCaseSubmitted({ caseId: case2Id, at: '2026-01-02T00:00:00.000Z' });
+      dbMainSnapshotBytes = fs.readFileSync(intakeFile);
+      walBytes = fs.readFileSync(`${intakeFile}-wal`);
+      shmBytes = fs.readFileSync(`${intakeFile}-shm`);
+    } finally {
+      iWriter.close();
+    }
+    // Re-instate the exact pre-checkpoint retained DB + WAL + SHM set (simulating an uncheckpointed stop).
+    fs.writeFileSync(intakeFile, dbMainSnapshotBytes, { mode: 0o600 });
+    fs.writeFileSync(`${intakeFile}-wal`, walBytes, { mode: 0o600 });
+    fs.writeFileSync(`${intakeFile}-shm`, shmBytes, { mode: 0o600 });
+
+    const beforeMain = fs.readFileSync(intakeFile);
+    const beforeWal = fs.readFileSync(`${intakeFile}-wal`);
+    const beforeShm = fs.readFileSync(`${intakeFile}-shm`);
+
+    assert.throws(() => restoreConnector({
+      config,
+      clinicalSnapshot: snapClinicalT1.envelope,
+      confirm: true,
+      serviceStopped: true,
+      acceptNewer: true,
+    }), (err) => err.code === 'restore-pair-mismatch');
+
+    assert.deepEqual(fs.readFileSync(intakeFile), beforeMain, 'main intake DB bytes untouched by rejected preflight');
+    assert.deepEqual(fs.readFileSync(`${intakeFile}-wal`), beforeWal, 'retained intake WAL untouched and not deleted');
+    assert.deepEqual(fs.readFileSync(`${intakeFile}-shm`), beforeShm, 'retained intake SHM untouched and not deleted');
+    assert.equal(fs.existsSync(`${clinicalFile}${RECOVERY_MARKER_SUFFIX}`), false);
+    assert.equal(fs.existsSync(`${intakeFile}${RECOVERY_MARKER_SUFFIX}`), false);
+  } finally {
+    removeDir(dir);
+  }
+});
+
+test('pair validation checks payload fingerprints, accepts legacy/pending links, uses ID-free CLI errors, and supports retryRecovery under lock', async () => {
+  const dir = tempDir();
+  try {
+    const dataDir = path.join(dir, 'data');
+    const backupDir = path.join(dir, 'backups');
+    const stagingDir = path.join(dataDir, '.snapshot-staging');
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.mkdirSync(backupDir, { recursive: true });
+    const sessionKeyFile = path.join(dir, 'session.key');
+    const backupKeyFile = path.join(dir, 'backup.key');
+    const staffAccountsFile = path.join(dir, 'staff.json');
+    const identityFile = path.join(dataDir, 'connector-identity.json');
+    const enrollmentFile = path.join(dataDir, 'relay-credentials.json');
+    fs.writeFileSync(sessionKeyFile, randomBytes(32).toString('base64'), { mode: 0o600 });
+    fs.writeFileSync(backupKeyFile, randomBytes(32).toString('base64'), { mode: 0o600 });
+    fs.writeFileSync(staffAccountsFile, JSON.stringify({
+      format: 'aipharmagent-staff-accounts', version: 1, accounts: [],
+    }), { mode: 0o600 });
+    fs.writeFileSync(identityFile, JSON.stringify({ current: { keyId: 'hash123' } }), { mode: 0o600 });
+    fs.writeFileSync(enrollmentFile, JSON.stringify({ connectorId: 'conn-hash', secret: 'sec-hash' }), { mode: 0o600 });
+
+    const clinicalFile = path.join(dataDir, 'consultation.sqlite');
+    const intakeFile = path.join(dataDir, 'intake.sqlite');
+    const { id: legacyId, accountId } = buildClinical(clinicalFile);
+
+    // Valid compatible pair including: legacy minimal clinical link, pending intake receipt, and hash-bound case.
+    const boundConsultId = randomUUID();
+    const boundCaseId = randomUUID();
+    const boundSubId = `sub_hash_${randomBytes(6).toString('hex')}`;
+    const validHash = 'd'.repeat(64);
+    const pendingCaseId = randomUUID();
+    const pendingSubId = `sub_pend_${randomBytes(6).toString('hex')}`;
+
+    const cs1 = new ConsultationStore(clinicalFile);
+    try {
+      cs1.insertConsultation({
+        id: boundConsultId, accountId, locale: 'fr', publicAnswers: { reason: 'Hash exact' },
+        privateAnswers: { fullName: 'Patient Hash' }, kind: 'consultation', channel: 'web',
+        createdAt: '2026-01-02T00:00:00.000Z',
+      });
+      cs1.db.prepare('UPDATE consultations SET pharmacy_id = ?, submission_id = ?, submission_hash = ?, intake_case_id = ? WHERE id = ?')
+        .run(PHARMACY, boundSubId, validHash, boundCaseId, boundConsultId);
+    } finally {
+      cs1.close();
+    }
+
+    const is1 = new IntakeStore(intakeFile);
+    try {
+      // Legacy pre-column clinical link (no submission_id/submission_hash/intake_case_id on clinical row).
+      const legacyCaseId = randomUUID();
+      is1.insertCase({
+        id: legacyCaseId, pharmacyId: PHARMACY, locale: 'fr', formVersion: 'consultation-v1',
+        createdAt: '2026-01-01T00:00:00.000Z', expiresAt: '2026-01-02T00:00:00.000Z',
+      });
+      is1.insertSubmission({
+        caseId: legacyCaseId, pharmacyId: PHARMACY, submissionId: `sub_leg_${randomBytes(4).toString('hex')}`,
+        payloadHash: 'e'.repeat(64), at: '2026-01-01T00:00:00.000Z',
+      });
+      is1.setSubmissionState({
+        caseId: legacyCaseId, state: 'committed', consultationId: legacyId, at: '2026-01-01T00:00:00.000Z',
+      });
+      is1.markCaseSubmitted({ caseId: legacyCaseId, at: '2026-01-01T00:00:00.000Z' });
+
+      // Modern hash-bound committed case.
+      is1.insertCase({
+        id: boundCaseId, pharmacyId: PHARMACY, locale: 'fr', formVersion: 'consultation-v1',
+        createdAt: '2026-01-02T00:00:00.000Z', expiresAt: '2026-01-03T00:00:00.000Z',
+      });
+      is1.insertSubmission({
+        caseId: boundCaseId, pharmacyId: PHARMACY, submissionId: boundSubId, payloadHash: validHash,
+        at: '2026-01-02T00:00:00.000Z',
+      });
+      is1.setSubmissionState({
+        caseId: boundCaseId, state: 'committed', consultationId: boundConsultId, at: '2026-01-02T00:00:00.000Z',
+      });
+      is1.markCaseSubmitted({ caseId: boundCaseId, at: '2026-01-02T00:00:00.000Z' });
+
+      // Pending (uncommitted) intake receipt must be accepted cleanly.
+      is1.insertCase({
+        id: pendingCaseId, pharmacyId: PHARMACY, locale: 'fr', formVersion: 'consultation-v1',
+        createdAt: '2026-01-02T00:00:00.000Z', expiresAt: '2026-01-03T00:00:00.000Z',
+      });
+      is1.insertSubmission({
+        caseId: pendingCaseId, pharmacyId: PHARMACY, submissionId: pendingSubId, payloadHash: 'f'.repeat(64),
+        at: '2026-01-02T00:00:00.000Z',
+      });
+    } finally {
+      is1.close();
+    }
+
+    assert.equal(verifyDatabasePair({ clinicalDb: clinicalFile, intakeDb: intakeFile, pharmacyId: PHARMACY }).ok, true);
+
+    const cfgPayload = {
+      protectedRoot: dir,
+      pharmacyId: PHARMACY,
+      pharmacyName: 'Pharmacie restauration',
+      dataDir,
+      backupDir,
+      stagingDir,
+      publicOrigin: 'https://127.0.0.1:27135',
+      port: 27135,
+      sessionKeyFile,
+      backupKeyFile,
+      staffAccountsFile,
+      relay: {
+        origin: 'https://relay.pharmasoins.example',
+        identityFile,
+        enrollmentFile,
+        intakeDatabaseFile: intakeFile,
+        trackingTtlMs: 86_400_000,
+      },
+    };
+    const configFile = path.join(dir, 'config.json');
+    fs.writeFileSync(configFile, JSON.stringify(cfgPayload, null, 2), { mode: 0o600 });
+    const config = validateConnectorConfig(cfgPayload);
+    const validClinicalSnap = snapshot(clinicalFile, path.join(dir, 'snap-valid-c'), config.backupKey);
+    const validIntakeSnap = snapshot(intakeFile, path.join(dir, 'snap-valid-i'), config.backupKey);
+
+    // Mutate only intake payload_hash while keeping pharmacy, case, submission, and consultation IDs identical.
+    const isMismatch = new IntakeStore(intakeFile);
+    try {
+      isMismatch.db.prepare('UPDATE intake_submissions SET payload_hash = ? WHERE case_id = ?')
+        .run('9'.repeat(64), boundCaseId);
+    } finally {
+      isMismatch.close();
+    }
+    const mismatchedIntakeSnap = snapshot(intakeFile, path.join(dir, 'snap-bad-i'), config.backupKey);
+
+    let mismatchErr = null;
+    try {
+      restoreConnector({
+        config,
+        clinicalSnapshot: validClinicalSnap.envelope,
+        intakeSnapshot: mismatchedIntakeSnap.envelope,
+        confirm: true,
+        serviceStopped: true,
+        acceptNewer: true,
+      });
+    } catch (err) {
+      mismatchErr = err;
+    }
+    assert.ok(mismatchErr);
+    assert.equal(mismatchErr.code, 'restore-pair-mismatch');
+    assert.equal(mismatchErr.message, 'restore-pair-mismatch:submission-hash-mismatch');
+    assert.equal(mismatchErr.message.includes(boundCaseId), false, 'error must not contain case ID');
+    assert.equal(mismatchErr.message.includes(boundConsultId), false, 'error must not contain consultation ID');
+    assert.equal(mismatchErr.message.includes(boundSubId), false, 'error must not contain submission ID');
+
+    // Simulate failed prior restore leaving markers in recovery-required; startup stays blocked throughout retryRecovery.
+    const clinicalMarker = `${clinicalFile}${RECOVERY_MARKER_SUFFIX}`;
+    const intakeMarker = `${intakeFile}${RECOVERY_MARKER_SUFFIX}`;
+    fs.writeFileSync(clinicalMarker, JSON.stringify({ status: 'recovery-required', failedStep: 'intake-restore' }), { mode: 0o600 });
+    fs.writeFileSync(intakeMarker, JSON.stringify({ status: 'recovery-required', failedStep: 'restore-original-wal' }), { mode: 0o600 });
+
+    // A failed retry (e.g. mismatched snapshots) leaves BOTH recovery markers intact blocking startup.
+    assert.throws(() => restoreConnector({
+      config,
+      clinicalSnapshot: validClinicalSnap.envelope,
+      intakeSnapshot: mismatchedIntakeSnap.envelope,
+      confirm: true,
+      serviceStopped: true,
+      acceptNewer: true,
+      retryRecovery: true,
+    }), (err) => err.code === 'restore-pair-mismatch');
+    assert.equal(fs.existsSync(clinicalMarker), true);
+    assert.equal(fs.existsSync(intakeMarker), true);
+    assert.throws(() => new ConsultationStore(clinicalFile), /store-restore-recovery-required/);
+    assert.throws(() => validateConnectorConfig(cfgPayload), /database-file-restore-recovery-required/);
+
+    // A retry failure inside step 1 ALSO retains pre-existing markers and keeps startup blocked.
+    assert.throws(() => restoreConnector({
+      config,
+      clinicalSnapshot: validClinicalSnap.envelope,
+      intakeSnapshot: validIntakeSnap.envelope,
+      confirm: true,
+      serviceStopped: true,
+      acceptNewer: true,
+      retryRecovery: true,
+      restoreClinical: () => { throw new Error('disk-write-error'); },
+    }), /disk-write-error/);
+    assert.equal(fs.existsSync(clinicalMarker), true);
+    assert.equal(fs.existsSync(intakeMarker), true);
+    await assert.rejects(() => startConnector(config), /database-file-restore-recovery-required/);
+
+    // Real CLI --retry-recovery succeeds cleanly once valid matching pair + transport retirement verify.
+    const cliOut = JSON.parse(execFileSync(process.execPath, [
+      path.resolve(import.meta.dirname, '../connector/cli.mjs'),
+      'restore',
+      '--config', configFile,
+      '--snapshot', path.join(dir, 'snap-valid-c', 'snapshots', validClinicalSnap.filename),
+      '--intake-snapshot', path.join(dir, 'snap-valid-i', 'snapshots', validIntakeSnap.filename),
+      '--confirm',
+      '--service-stopped',
+      '--retry-recovery',
+    ], { encoding: 'utf8' }));
+    assert.equal(cliOut.ok, true);
+    assert.equal(cliOut.intake?.ok, true);
+    assert.equal(cliOut.transport?.retired?.length, 2);
+    assert.equal(fs.existsSync(clinicalMarker), false);
+    assert.equal(fs.existsSync(intakeMarker), false);
+    assert.equal(validateConnectorConfig(cfgPayload).pharmacyId, PHARMACY);
+  } finally {
+    removeDir(dir);
+  }
+});
+
+test('newer-clinical/older-intake mismatch is refused while legitimately purged older clinical rows stay restorable', () => {
+  const dir = tempDir();
+  const key = randomBytes(32);
+  try {
+    const dataDir = path.join(dir, 'data');
+    const backupDir = path.join(dir, 'backups');
+    const stagingDir = path.join(dataDir, '.snapshot-staging');
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.mkdirSync(backupDir, { recursive: true });
+    const sessionKeyFile = path.join(dir, 'session.key');
+    const backupKeyFile = path.join(dir, 'backup.key');
+    const staffAccountsFile = path.join(dir, 'staff.json');
+    const identityFile = path.join(dataDir, 'connector-identity.json');
+    const enrollmentFile = path.join(dataDir, 'relay-credentials.json');
+    fs.writeFileSync(sessionKeyFile, key.toString('base64'), { mode: 0o600 });
+    fs.writeFileSync(backupKeyFile, key.toString('base64'), { mode: 0o600 });
+    fs.writeFileSync(staffAccountsFile, JSON.stringify({
+      format: 'aipharmagent-staff-accounts', version: 1, accounts: [],
+    }), { mode: 0o600 });
+    fs.writeFileSync(identityFile, JSON.stringify({ current: { keyId: 'nc-1' } }), { mode: 0o600 });
+    fs.writeFileSync(enrollmentFile, JSON.stringify({ connectorId: 'conn-nc', secret: 'sec-nc' }), { mode: 0o600 });
+
+    const clinicalFile = path.join(dataDir, 'consultation.sqlite');
+    const intakeFile = path.join(dataDir, 'intake.sqlite');
+    const { accountId } = buildClinical(clinicalFile);
+
+    const oldCaseId = randomUUID();
+    const oldSubId = 'sub-old-1';
+    const oldHash = '1'.repeat(64);
+    const oldConsultId = randomUUID();
+    const laterActiveCaseId = randomUUID();
+    const laterSubId = 'sub-draft-2';
+    const laterHash = '2'.repeat(64);
+    const laterConsultId = randomUUID();
+    const postIntakeCaseId = randomUUID();
+    const postIntakeSubId = 'sub-post-3';
+    const postIntakeHash = '3'.repeat(64);
+    const postIntakeConsultId = randomUUID();
+
+    const storeOld = new ConsultationStore(clinicalFile);
+    const intakeOld = new IntakeStore(intakeFile);
+    try {
+      intakeOld.insertCase({
+        id: oldCaseId, pharmacyId: PHARMACY, locale: 'fr', formVersion: 'consultation-v1',
+        createdAt: '2026-10-01T08:00:00.000Z', expiresAt: '2026-10-02T08:00:00.000Z',
+      });
+      intakeOld.insertSubmission({
+        caseId: oldCaseId, pharmacyId: PHARMACY, submissionId: oldSubId, payloadHash: oldHash,
+        at: '2026-10-01T08:05:00.000Z',
+      });
+      storeOld.insertConsultation({
+        id: oldConsultId, accountId, locale: 'fr', publicAnswers: { reason: 'Ancien cas' },
+        privateAnswers: { fullName: 'Patient Ancien' }, kind: 'consultation', channel: 'web',
+        createdAt: '2026-10-01T08:06:00.000Z',
+      });
+      storeOld.db.prepare(
+        'UPDATE consultations SET pharmacy_id = ?, submission_id = ?, submission_hash = ?, intake_case_id = ?, submitted_at = ? WHERE id = ?',
+      ).run(PHARMACY, oldSubId, oldHash, oldCaseId, '2026-10-01T08:06:00.000Z', oldConsultId);
+      intakeOld.setSubmissionState({
+        caseId: oldCaseId, state: 'committed', consultationId: oldConsultId, at: '2026-10-01T08:06:00.000Z',
+      });
+      intakeOld.markCaseSubmitted({ caseId: oldCaseId, at: '2026-10-01T08:06:00.000Z' });
+
+      // T1 active draft still open in intake at T1 snapshot time.
+      intakeOld.insertCase({
+        id: laterActiveCaseId, pharmacyId: PHARMACY, locale: 'fr', formVersion: 'consultation-v1',
+        createdAt: '2026-10-01T09:00:00.000Z', expiresAt: '2026-10-02T09:00:00.000Z',
+      });
+    } finally {
+      intakeOld.close();
+      storeOld.close();
+    }
+
+    const cfgPayload = {
+      protectedRoot: dir,
+      pharmacyId: PHARMACY,
+      pharmacyName: 'Pharmacie restauration',
+      dataDir,
+      backupDir,
+      stagingDir,
+      publicOrigin: 'https://127.0.0.1:27135',
+      port: 27135,
+      sessionKeyFile,
+      backupKeyFile,
+      staffAccountsFile,
+      relay: {
+        origin: 'https://relay.pharmasoins.example',
+        identityFile,
+        enrollmentFile,
+        intakeDatabaseFile: intakeFile,
+        trackingTtlMs: 86_400_000,
+      },
+    };
+    const config = validateConnectorConfig(cfgPayload);
+
+    // T1 intake copy where the older committed case has been legitimately purged, while laterActiveCaseId is still an active draft.
+    const copiesDir = path.join(dir, 'copies');
+    fs.mkdirSync(copiesDir, { recursive: true });
+    const t1PurgedIntakeDb = path.join(copiesDir, 't1-purged-intake.sqlite');
+    fs.copyFileSync(intakeFile, t1PurgedIntakeDb);
+    const intakeT1Purged = new IntakeStore(t1PurgedIntakeDb);
+    try {
+      intakeT1Purged.db.prepare('DELETE FROM intake_tracking WHERE case_id = ?').run(oldCaseId);
+      intakeT1Purged.db.prepare('DELETE FROM intake_submissions WHERE case_id = ?').run(oldCaseId);
+      intakeT1Purged.db.prepare('DELETE FROM intake_cases WHERE id = ?').run(oldCaseId);
+    } finally {
+      intakeT1Purged.close();
+    }
+    const snapIntakeT1ActiveRaw = snapshot(t1PurgedIntakeDb, path.join(dir, 'snap-i-t1-active'), config.backupKey);
+    const snapIntakeT1Active = {
+      ...snapIntakeT1ActiveRaw,
+      envelope: { ...snapIntakeT1ActiveRaw.envelope, createdAt: '2026-10-01T09:30:00.000Z' },
+    };
+
+    // Clean T1 intake snapshot containing only the purged older state (no active draft).
+    const t1CleanIntakeDb = path.join(copiesDir, 't1-clean-intake.sqlite');
+    fs.copyFileSync(t1PurgedIntakeDb, t1CleanIntakeDb);
+    const intakeT1Clean = new IntakeStore(t1CleanIntakeDb);
+    try {
+      intakeT1Clean.db.prepare('DELETE FROM intake_tracking WHERE case_id = ?').run(laterActiveCaseId);
+      intakeT1Clean.db.prepare('DELETE FROM intake_submissions WHERE case_id = ?').run(laterActiveCaseId);
+      intakeT1Clean.db.prepare('DELETE FROM intake_cases WHERE id = ?').run(laterActiveCaseId);
+    } finally {
+      intakeT1Clean.close();
+    }
+    const snapIntakeT1PurgedOnlyRaw = snapshot(t1CleanIntakeDb, path.join(dir, 'snap-i-t1-purged'), config.backupKey);
+    const snapIntakeT1PurgedOnly = {
+      ...snapIntakeT1PurgedOnlyRaw,
+      envelope: { ...snapIntakeT1PurgedOnlyRaw.envelope, createdAt: '2026-10-01T09:30:00.000Z' },
+    };
+
+    // Clinical T2a: laterActiveCaseId has already been committed.
+    const storeT2a = new ConsultationStore(clinicalFile);
+    const intakeT2 = new IntakeStore(intakeFile);
+    try {
+      intakeT2.insertSubmission({
+        caseId: laterActiveCaseId, pharmacyId: PHARMACY, submissionId: laterSubId, payloadHash: laterHash,
+        at: '2026-10-01T10:00:00.000Z',
+      });
+      storeT2a.insertConsultation({
+        id: laterConsultId, accountId, locale: 'fr', publicAnswers: { reason: 'Cas brouillon soumis' },
+        privateAnswers: { fullName: 'Patient T2' }, kind: 'consultation', channel: 'web',
+        createdAt: '2026-10-01T10:01:00.000Z',
+      });
+      storeT2a.db.prepare(
+        'UPDATE consultations SET pharmacy_id = ?, submission_id = ?, submission_hash = ?, intake_case_id = ?, submitted_at = ? WHERE id = ?',
+      ).run(PHARMACY, laterSubId, laterHash, laterActiveCaseId, '2026-10-01T10:01:00.000Z', laterConsultId);
+      intakeT2.setSubmissionState({
+        caseId: laterActiveCaseId, state: 'committed', consultationId: laterConsultId, at: '2026-10-01T10:01:00.000Z',
+      });
+      intakeT2.markCaseSubmitted({ caseId: laterActiveCaseId, at: '2026-10-01T10:01:00.000Z' });
+    } finally {
+      intakeT2.close();
+      storeT2a.close();
+    }
+    const snapClinicalWithT2DraftSubmitted = snapshot(clinicalFile, path.join(dir, 'snap-c-t2-draft'), config.backupKey);
+
+    // Clinical T2b: post-intakeSnapshot case created & submitted after intakeSnapshot.createdAt, absent from T1 intake.
+    const clinicalT2PostOnlyDb = path.join(copiesDir, 'c-t2-post-only.sqlite');
+    fs.copyFileSync(clinicalFile, clinicalT2PostOnlyDb);
+    const storeT2PostOnly = new ConsultationStore(clinicalT2PostOnlyDb);
+    try {
+      storeT2PostOnly.db.prepare('DELETE FROM consultations WHERE id = ?').run(laterConsultId);
+      storeT2PostOnly.insertConsultation({
+        id: postIntakeConsultId, accountId, locale: 'fr', publicAnswers: { reason: 'Cas post-T1' },
+        privateAnswers: { fullName: 'Patient Post' }, kind: 'consultation', channel: 'web',
+        createdAt: '2026-10-01T10:15:00.000Z',
+      });
+      storeT2PostOnly.db.prepare(
+        'UPDATE consultations SET pharmacy_id = ?, submission_id = ?, submission_hash = ?, intake_case_id = ?, submitted_at = ? WHERE id = ?',
+      ).run(PHARMACY, postIntakeSubId, postIntakeHash, postIntakeCaseId, '2026-10-01T10:15:00.000Z', postIntakeConsultId);
+    } finally {
+      storeT2PostOnly.close();
+    }
+    const snapClinicalPostIntakeCase = snapshot(clinicalT2PostOnlyDb, path.join(dir, 'snap-c-t2-post'), config.backupKey);
+
+    // Clinical T1/T2c: only older row (<= intakeSnapshot.createdAt) legitimately purged from intake.
+    const clinicalPurgedAllowedDb = path.join(copiesDir, 'c-purged-allowed.sqlite');
+    fs.copyFileSync(clinicalFile, clinicalPurgedAllowedDb);
+    const storePurgedAllowed = new ConsultationStore(clinicalPurgedAllowedDb);
+    try {
+      storePurgedAllowed.db.prepare('DELETE FROM consultations WHERE id = ?').run(laterConsultId);
+    } finally {
+      storePurgedAllowed.close();
+    }
+    const snapClinicalPurgedOnly = snapshot(clinicalPurgedAllowedDb, path.join(dir, 'snap-c-purged-only'), config.backupKey);
+
+    // (clinical T2, intake T1): draft in T1 intake was already committed in clinical T2 -> refused without touching live files.
+    assert.throws(() => restoreConnector({
+      config,
+      clinicalSnapshot: snapClinicalWithT2DraftSubmitted.envelope,
+      intakeSnapshot: snapIntakeT1Active.envelope,
+      confirm: true,
+      serviceStopped: true,
+      acceptNewer: true,
+    }), (err) => err.code === 'restore-pair-mismatch' && err.message === 'restore-pair-mismatch:clinical-intake-diverged');
+
+    // (clinical T2, intake T1): case created & submitted after intakeSnapshot.createdAt is absent from T1 -> refused.
+    assert.throws(() => restoreConnector({
+      config,
+      clinicalSnapshot: snapClinicalPostIntakeCase.envelope,
+      intakeSnapshot: snapIntakeT1PurgedOnly.envelope,
+      confirm: true,
+      serviceStopped: true,
+      acceptNewer: true,
+    }), (err) => err.code === 'restore-pair-mismatch' && err.message === 'restore-pair-mismatch:clinical-ahead-of-intake-snapshot');
+
+    // Older clinical row (<= intakeSnapshot.createdAt) legitimately purged from intake -> restore succeeds cleanly.
+    const okRes = restoreConnector({
+      config,
+      clinicalSnapshot: snapClinicalPurgedOnly.envelope,
+      intakeSnapshot: snapIntakeT1PurgedOnly.envelope,
+      confirm: true,
+      serviceStopped: true,
+      acceptNewer: true,
+    });
+    assert.equal(okRes.ok, true);
+  } finally {
+    removeDir(dir);
+  }
+});
+
+test('two-store clean self-rollback and fresh-path restore omit phantom originalSetPrefix on intake marker', () => {
+  const dir = tempDir();
+  const key = randomBytes(32);
+  try {
+    const buildCaseEnv = (subName, withIntakeExisting = true) => {
+      const subDir = path.join(dir, subName);
+      fs.mkdirSync(subDir, { recursive: true });
+      protectTestDirectory(subDir);
+      const dataDir = path.join(subDir, 'data');
+      const backupDir = path.join(subDir, 'backups');
+      const stagingDir = path.join(dataDir, '.snapshot-staging');
+      fs.mkdirSync(dataDir, { recursive: true });
+      fs.mkdirSync(backupDir, { recursive: true });
+      const sessionKeyFile = path.join(subDir, 'session.key');
+      const backupKeyFile = path.join(subDir, 'backup.key');
+      const staffAccountsFile = path.join(subDir, 'staff.json');
+      const identityFile = path.join(dataDir, 'connector-identity.json');
+      const enrollmentFile = path.join(dataDir, 'relay-credentials.json');
+      fs.writeFileSync(sessionKeyFile, key.toString('base64'), { mode: 0o600 });
+      fs.writeFileSync(backupKeyFile, key.toString('base64'), { mode: 0o600 });
+      fs.writeFileSync(staffAccountsFile, JSON.stringify({
+        format: 'aipharmagent-staff-accounts', version: 1, accounts: [],
+      }), { mode: 0o600 });
+      fs.writeFileSync(identityFile, JSON.stringify({ current: { keyId: `np-${subName}` } }), { mode: 0o600 });
+      fs.writeFileSync(enrollmentFile, JSON.stringify({ connectorId: `conn-${subName}`, secret: 'sec-np' }), { mode: 0o600 });
+
+      const clinicalFile = path.join(dataDir, 'consultation.sqlite');
+      const intakeFile = path.join(dataDir, 'intake.sqlite');
+      buildClinical(clinicalFile);
+      const iStore = new IntakeStore(intakeFile);
+      try {
+        iStore.insertCase({
+          id: randomUUID(), pharmacyId: PHARMACY, locale: 'fr', formVersion: 'consultation-v1',
+          createdAt: '2026-10-01T08:00:00.000Z', expiresAt: '2026-10-02T08:00:00.000Z',
+        });
+      } finally {
+        iStore.close();
+      }
+      const snapC = snapshot(clinicalFile, path.join(subDir, 'snap-c'), key);
+      const snapI = snapshot(intakeFile, path.join(subDir, 'snap-i'), key);
+      if (!withIntakeExisting) {
+        for (const suffix of ['', '-wal', '-shm']) {
+          if (fs.existsSync(`${intakeFile}${suffix}`)) fs.unlinkSync(`${intakeFile}${suffix}`);
+        }
+      }
+      const config = validateConnectorConfig({
+        protectedRoot: subDir,
+        pharmacyId: PHARMACY,
+        pharmacyName: 'Pharmacie restauration',
+        dataDir,
+        backupDir,
+        stagingDir,
+        publicOrigin: 'https://127.0.0.1:27135',
+        port: 27135,
+        sessionKeyFile,
+        backupKeyFile,
+        staffAccountsFile,
+        relay: {
+          origin: 'https://relay.pharmasoins.example',
+          identityFile,
+          enrollmentFile,
+          intakeDatabaseFile: intakeFile,
+          trackingTtlMs: 86_400_000,
+        },
+      });
+      return { config, clinicalFile, intakeFile, snapC, snapI };
+    };
+
+    // Case 1: clinical succeeds with backup, intake fails verifyAfterReplace and cleanly rolls back in place.
+    const env1 = buildCaseEnv('case1', true);
+    const realFs = fs;
+    assert.throws(() => restoreConnector({
+      config: env1.config,
+      clinicalSnapshot: env1.snapC.envelope,
+      intakeSnapshot: env1.snapI.envelope,
+      confirm: true,
+      serviceStopped: true,
+      acceptNewer: true,
+      verifyPair: () => ({ ok: true, checkedLinks: 0 }),
+      fsOps: {
+        existsSync: (...a) => realFs.existsSync(...a),
+        unlinkSync: (...a) => realFs.unlinkSync(...a),
+        renameSync: (src, dst) => {
+          if (path.basename(src).startsWith('.restore-') && path.basename(dst) === 'intake.sqlite') {
+            throw new Error('injected-intake-install-error');
+          }
+          realFs.renameSync(src, dst);
+        },
+      },
+    }), (err) => err.code === 'restore-recovery-required');
+
+    const clinMarker1 = JSON.parse(fs.readFileSync(`${env1.clinicalFile}${RECOVERY_MARKER_SUFFIX}`, 'utf8'));
+    const intMarker1 = JSON.parse(fs.readFileSync(`${env1.intakeFile}${RECOVERY_MARKER_SUFFIX}`, 'utf8'));
+    assert.equal(clinMarker1.status, 'recovery-required');
+    assert.equal(typeof clinMarker1.originalSetPrefix, 'string');
+    assert.equal(clinMarker1.movedSuffixes.includes(''), true);
+    assert.equal(fs.existsSync(clinMarker1.originalPreservedAs), true);
+
+    assert.equal(intMarker1.status, 'recovery-required');
+    assert.equal('originalSetPrefix' in intMarker1, false);
+    assert.equal('movedSuffixes' in intMarker1, false);
+    assert.equal(intMarker1.originalPreservedAs, undefined);
+    assert.equal(
+      fs.readdirSync(path.dirname(env1.intakeFile)).some((name) => name.startsWith('intake.sqlite.pre-restore-')),
+      false,
+    );
+    assert.throws(() => new IntakeStore(env1.intakeFile), /intake-database-restore-recovery-required/);
+    const origCopy1 = path.join(dir, 'case1-orig-intake-check.sqlite');
+    fs.copyFileSync(env1.intakeFile, origCopy1);
+    const verifyOriginalIntake = new IntakeStore(origCopy1);
+    verifyOriginalIntake.close();
+
+    // Case 2: fresh intake path (no existing intake DB) succeeds, then retireIdentity fails.
+    const env2 = buildCaseEnv('case2', false);
+    assert.throws(() => restoreConnector({
+      config: env2.config,
+      clinicalSnapshot: env2.snapC.envelope,
+      intakeSnapshot: env2.snapI.envelope,
+      confirm: true,
+      serviceStopped: true,
+      acceptNewer: true,
+      retireIdentity: () => { throw new Error('retire-io-error'); },
+    }), (err) => err.code === 'restore-recovery-required');
+
+    const clinMarker2 = JSON.parse(fs.readFileSync(`${env2.clinicalFile}${RECOVERY_MARKER_SUFFIX}`, 'utf8'));
+    const intMarker2 = JSON.parse(fs.readFileSync(`${env2.intakeFile}${RECOVERY_MARKER_SUFFIX}`, 'utf8'));
+    assert.equal(typeof clinMarker2.originalSetPrefix, 'string');
+    assert.equal('originalSetPrefix' in intMarker2, false);
+    assert.equal('movedSuffixes' in intMarker2, false);
+  } finally {
+    removeDir(dir);
+  }
+});

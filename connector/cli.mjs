@@ -35,6 +35,7 @@ if (!command) {
 
 const config = loadConnectorConfig(required('config'), {
   allowLocalOrigin: process.env.AIPHARM_CONNECTOR_ALLOW_LOCAL === '1',
+  allowRecoveryRetry: command === 'restore' && flag('retry-recovery'),
 });
 
 try {
@@ -107,6 +108,7 @@ try {
       serviceStopped: flag('service-stopped'),
       ignoreLock: flag('ignore-lock'),
       acceptNewer: flag('accept-newer'),
+      retryRecovery: flag('retry-recovery'),
     });
     console.log(JSON.stringify({
       ...restored,
