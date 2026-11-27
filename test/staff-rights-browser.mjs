@@ -433,14 +433,14 @@ try {
   ok((await page1.isDisabled('#ws-save')) === false, 'late save ok from Case A leaves Case B controls unlocked');
 
   // 4b. Late 409 worksheet-confirmed response after navigating Case A -> Case B cannot discard Case B edits or lock Case B.
+  await openQueueCase(page1, 'Patient Fictif LateConfirmA');
+  await page1.fill('#ws-rationale', 'Brouillon A avant confirmation tardive');
   const lateConfirmRes = await (await page2.request.post(`${base}/consultation/api/staff/consultations/${caseLateConfirmA}/worksheet/confirm`, {
     headers: { origin, 'x-consultation-csrf': s2.csrf },
     data: confirmPayload('Confirme A pour collision tardive.'),
   })).json();
   ok(lateConfirmRes.ok === true, `session 2 confirmed caseLateConfirmA (${JSON.stringify(lateConfirmRes)})`);
-  await openQueueCase(page1, 'Patient Fictif LateConfirmA');
   const delayedConfirmA = await holdNextWorksheetPost(page1, caseLateConfirmA);
-  await page1.fill('#ws-rationale', 'Brouillon A avant confirmation tardive');
   await page1.click('#ws-save');
   await delayedConfirmA.capturedPromise;
   await openQueueCase(page1, 'Patient Fictif LateB');
