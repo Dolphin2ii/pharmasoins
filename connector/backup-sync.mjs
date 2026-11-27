@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { SNAPSHOT_FORMAT, SNAPSHOT_VERSION } from './snapshot.mjs';
+import { SNAPSHOT_FORMAT, SUPPORTED_SNAPSHOT_VERSIONS } from './snapshot.mjs';
 
 export const SYNC_MODES = ['local', 'scp', 'sftp', 'rclone'];
 const REMOTE = /^[a-z0-9._-]{1,64}@[a-z0-9.-]{1,253}$/i;
@@ -61,7 +61,7 @@ function assertCiphertextSnapshot(file) {
   } catch {
     throw new Error('sync-not-ciphertext');
   }
-  if (!envelope || envelope.format !== SNAPSHOT_FORMAT || envelope.version !== SNAPSHOT_VERSION
+  if (!envelope || envelope.format !== SNAPSHOT_FORMAT || !SUPPORTED_SNAPSHOT_VERSIONS.has(envelope.version)
     || typeof envelope.iv !== 'string' || typeof envelope.tag !== 'string' || typeof envelope.data !== 'string') {
     throw new Error('sync-not-ciphertext');
   }

@@ -686,7 +686,9 @@ export function assertDatabaseSetIntact(
     if (!holdAllowed && typeof expectedHoldToken === 'string' && expectedHoldToken.length > 0) {
       try {
         const parsed = JSON.parse(fs.readFileSync(markerFile, 'utf8'));
-        holdAllowed = parsed?.status === 'restore-in-progress' && parsed?.holdToken === expectedHoldToken;
+        holdAllowed = (parsed?.status === 'restore-in-progress'
+          || (parsed?.status === 'recovery-required' && parsed?.retryInProgress === true))
+          && parsed?.holdToken === expectedHoldToken;
       } catch {
         holdAllowed = false;
       }

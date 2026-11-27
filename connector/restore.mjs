@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes } from 'node:crypto';
-import { decryptSnapshot } from './snapshot.mjs';
+import { decryptSnapshot, isSnapshotCaptureVerified } from './snapshot.mjs';
 import { loadConnectorConfig } from './config.mjs';
 import { loadRelayCredentials } from './enrollment.mjs';
 import { RECOVERY_MARKER_SUFFIX, assertDatabaseSetIntact } from '../clinical/consultation/store.mjs';
@@ -83,8 +83,12 @@ function copyDatabaseSetToTemp(sourceDb, prefixLabel = '.restore-copy') {
 
 // Accepted (submitted or updated) rows written after the snapshot was taken. A restore is destructive,
 // so a non-zero count must be acknowledged explicitly instead of silently discarding newer work.
+// When an existing database cannot be inspected, fail closed rather than treating it as zero newer rows.
 export function countNewerAcceptedRows(databaseFile, pharmacyId, sinceIso, kind = 'clinical') {
-  if (!sinceIso || !fs.existsSync(databaseFile)) return 0;
+  if (!fs.existsSync(databaseFile)) return 0;
+  if (typeof sinceIso !== 'string' || !Number.isFinite(Date.parse(sinceIso))) {
+    throw new Error('restore-snapshot-timestamp-invalid');
+  }
   let tempCopy = null;
   let db = null;
   try {
@@ -94,16 +98,19 @@ export function countNewerAcceptedRows(databaseFile, pharmacyId, sinceIso, kind 
     db.exec('PRAGMA busy_timeout = 5000');
     if (kind === 'intake') {
       const table = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'intake_cases'").get();
-      if (!table) return 0;
+      if (!table) throw new Error('restore-schema-incompatible');
       return Number(db.prepare('SELECT COUNT(*) AS count FROM intake_cases WHERE pharmacy_id = ? AND updated_at > ?')
         .get(pharmacyId, sinceIso).count);
     }
     const table = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'consultations'").get();
-    if (!table) return 0;
+    if (!table) throw new Error('restore-schema-incompatible');
     return Number(db.prepare(`SELECT COUNT(*) AS count FROM consultations
       WHERE pharmacy_id = ? AND COALESCE(submitted_at, updated_at) > ?`).get(pharmacyId, sinceIso).count);
-  } catch {
-    return 0;
+  } catch (error) {
+    const failure = new Error(`restore-newer-row-check-failed: ${error?.message || 'inspection-failed'}`);
+    failure.code = 'restore-newer-row-check-failed';
+    failure.cause = error;
+    throw failure;
   } finally {
     try { db?.close(); } catch { /* already closed */ }
     tempCopy?.cleanup();
@@ -116,12 +123,21 @@ function pairMismatch(reason) {
   return error;
 }
 
+const MIN_RECEIPT_RETENTION_MS = 24 * 60 * 60 * 1000;
+
 /**
  * Verify a clinical and intake SQLite pair belong to the same pharmacy and have no committed intake
  * receipt, submitted intake case, active tracking link, or live case provenance pointing to a
  * missing or mismatched record (or mismatched payload fingerprint) across the pair.
  */
-export function verifyDatabasePair({ clinicalDb, intakeDb, pharmacyId, intakeCreatedAt = null }) {
+export function verifyDatabasePair({
+  clinicalDb,
+  intakeDb,
+  pharmacyId,
+  intakeCreatedAt = null,
+  intakeCaptureVerified = false,
+  receiptRetentionMs = MIN_RECEIPT_RETENTION_MS,
+}) {
   if (!clinicalDb || !intakeDb) return { ok: true, checkedLinks: 0 };
   if (!fs.existsSync(clinicalDb)) throw pairMismatch('clinical-missing');
   if (!fs.existsSync(intakeDb)) throw pairMismatch('intake-missing');
@@ -220,7 +236,11 @@ export function verifyDatabasePair({ clinicalDb, intakeDb, pharmacyId, intakeCre
     const clinicalLinked = clinical.prepare(
       'SELECT id, submission_id, submission_hash, intake_case_id, COALESCE(submitted_at, created_at) AS event_at FROM consultations WHERE pharmacy_id = ? AND (intake_case_id IS NOT NULL OR submission_id IS NOT NULL)',
     ).all(pharmacyId);
-    const intakeCreatedMs = intakeCreatedAt ? Date.parse(intakeCreatedAt) : NaN;
+    const intakeCreatedMs = typeof intakeCreatedAt === 'string' ? Date.parse(intakeCreatedAt) : NaN;
+    const effectiveRetentionMs = Math.max(
+      MIN_RECEIPT_RETENTION_MS,
+      Number.isFinite(Number(receiptRetentionMs)) ? Number(receiptRetentionMs) : MIN_RECEIPT_RETENTION_MS,
+    );
     for (const row of clinicalLinked) {
       if (row.intake_case_id) {
         const intakeCase = getIntakeCase.get(row.intake_case_id);
@@ -239,10 +259,19 @@ export function verifyDatabasePair({ clinicalDb, intakeDb, pharmacyId, intakeCre
           if (!committedMatch && !committingMatch) {
             throw pairMismatch('clinical-intake-diverged');
           }
-        } else if (Number.isFinite(intakeCreatedMs)) {
-          const eventMs = row.event_at ? Date.parse(row.event_at) : NaN;
-          if (Number.isFinite(eventMs) && eventMs > intakeCreatedMs) {
+        } else {
+          const eventMs = typeof row.event_at === 'string' ? Date.parse(row.event_at) : NaN;
+          if (!Number.isFinite(eventMs)) {
+            throw pairMismatch('clinical-timestamp-invalid');
+          }
+          if (!intakeCaptureVerified || !Number.isFinite(intakeCreatedMs)) {
+            throw pairMismatch('intake-capture-time-unverified');
+          }
+          if (eventMs > intakeCreatedMs) {
             throw pairMismatch('clinical-ahead-of-intake-snapshot');
+          }
+          if (intakeCreatedMs - eventMs < effectiveRetentionMs) {
+            throw pairMismatch('intake-missing-recent-receipt');
           }
         }
       }
@@ -294,7 +323,14 @@ export function preflightSnapshot({
 }
 
 function preflightRestoredPair({
-  clinicalSnapshot, intakeSnapshot = null, key, pharmacyId, clinicalDb, intakeDb,
+  clinicalSnapshot,
+  intakeSnapshot = null,
+  key,
+  pharmacyId,
+  clinicalDb,
+  intakeDb,
+  now = () => new Date(),
+  receiptRetentionMs = MIN_RECEIPT_RETENTION_MS,
 }) {
   if (!intakeDb) return { ok: true, checkedLinks: 0 };
   if (!intakeSnapshot && !fs.existsSync(intakeDb)) return { ok: true, checkedLinks: 0 };
@@ -314,9 +350,16 @@ function preflightRestoredPair({
   try {
     const stagedClinical = stageCandidate(clinicalSnapshot, clinicalDb, 'clinical');
     let candidateIntake;
+    let intakeCreatedAt;
+    let intakeCaptureVerified;
     if (intakeSnapshot) {
       candidateIntake = stageCandidate(intakeSnapshot, intakeDb, 'intake');
+      intakeCreatedAt = intakeSnapshot.createdAt ?? null;
+      intakeCaptureVerified = isSnapshotCaptureVerified(intakeSnapshot);
     } else {
+      // Capture the boundary strictly before copying live files so post-copy writes cannot alias under it.
+      intakeCreatedAt = now().toISOString();
+      intakeCaptureVerified = true;
       // Inspect a protected temp copy of the full live intake set so preflight never mutates WAL/SHM.
       intakeLiveCopy = copyDatabaseSetToTemp(intakeDb, '.restore-pair-live');
       candidateIntake = intakeLiveCopy.tempDb;
@@ -325,7 +368,9 @@ function preflightRestoredPair({
       clinicalDb: stagedClinical,
       intakeDb: candidateIntake,
       pharmacyId,
-      intakeCreatedAt: intakeSnapshot?.createdAt ?? null,
+      intakeCreatedAt,
+      intakeCaptureVerified,
+      receiptRetentionMs,
     });
   } finally {
     intakeLiveCopy?.cleanup();
@@ -343,19 +388,29 @@ function preflightRestoredPair({
  */
 export function replaceDatabaseWithRollback({
   targetDb, temporary, aside, verifyAfterReplace, fsOps = fs,
-  holdToken = null, retainRecoveryMarker = false,
+  holdToken = null, retainRecoveryMarker = false, priorRecovery = null,
 }) {
   const markerFile = `${targetDb}${RECOVERY_MARKER_SUFFIX}`;
   const writeMarker = fsOps.writeMarker
     ?? ((file, content) => writePrivateFileAtomic(file, content, { field: 'restore-recovery' }));
+  const hasPriorRecovery = priorRecovery?.status === 'recovery-required';
 
   try {
-    writeMarker(markerFile, `${JSON.stringify({
-      status: 'restore-in-progress',
-      ...(holdToken ? { holdToken } : {}),
-      originalSetPrefix: path.basename(aside),
-      startedAt: new Date().toISOString(),
-    }, null, 2)}\n`);
+    const preMovePayload = hasPriorRecovery
+      ? {
+        ...priorRecovery,
+        retryInProgress: true,
+        ...(holdToken ? { holdToken } : {}),
+        pendingOriginalSetPrefix: path.basename(aside),
+        retryStartedAt: new Date().toISOString(),
+      }
+      : {
+        status: 'restore-in-progress',
+        ...(holdToken ? { holdToken } : {}),
+        originalSetPrefix: path.basename(aside),
+        startedAt: new Date().toISOString(),
+      };
+    writeMarker(markerFile, `${JSON.stringify(preMovePayload, null, 2)}\n`);
     if (!fsOps.existsSync(markerFile)) {
       throw new Error('restore-recovery-marker-unverifiable');
     }
@@ -382,16 +437,34 @@ export function replaceDatabaseWithRollback({
     verifyAfterReplace(targetDb);
   } catch (error) {
     const recordRecoveryRequired = (failedStep, rollbackError) => {
-      const preservedPrefix = movedSuffixes.length ? path.basename(aside) : null;
-      const payload = `${JSON.stringify({
+      const movedPrefix = movedSuffixes.length ? path.basename(aside) : null;
+      const priorPrefix = hasPriorRecovery && typeof priorRecovery.originalSetPrefix === 'string' && priorRecovery.originalSetPrefix
+        ? priorRecovery.originalSetPrefix
+        : null;
+      const priorSuffixes = hasPriorRecovery && Array.isArray(priorRecovery.movedSuffixes)
+        ? priorRecovery.movedSuffixes
+        : [];
+      const preservedPrefix = movedPrefix ?? priorPrefix;
+      const preservedSuffixes = movedSuffixes.length ? [...movedSuffixes] : [...priorSuffixes];
+      const payloadObj = {
         status: 'recovery-required',
         failedStep,
         initialError: error?.message || 'restore-failed',
         rollbackError: rollbackError?.message || 'rollback-failed',
         ...(preservedPrefix ? { originalSetPrefix: preservedPrefix } : {}),
-        movedSuffixes: [...movedSuffixes],
+        ...(preservedSuffixes.length ? { movedSuffixes: preservedSuffixes } : { movedSuffixes: [] }),
+        ...(hasPriorRecovery && movedPrefix && priorPrefix && movedPrefix !== priorPrefix
+          ? {
+            priorRecovery: {
+              originalSetPrefix: priorPrefix,
+              movedSuffixes: [...priorSuffixes],
+              ...(priorRecovery.originalPreservedAs ? { originalPreservedAs: priorRecovery.originalPreservedAs } : {}),
+            },
+          }
+          : {}),
         recordedAt: new Date().toISOString(),
-      }, null, 2)}\n`;
+      };
+      const payload = `${JSON.stringify(payloadObj, null, 2)}\n`;
       try {
         // Pre-restore marker was already established before the first move; update it best-effort.
         writeMarker(markerFile, payload);
@@ -401,9 +474,11 @@ export function replaceDatabaseWithRollback({
       failure.recoveryRequired = true;
       failure.failedStep = failedStep;
       failure.recoveryMarker = markerFile;
-      failure.originalPreservedAs = movedSuffixes.length ? aside : null;
+      failure.originalPreservedAs = movedSuffixes.length
+        ? aside
+        : (hasPriorRecovery ? (priorRecovery.originalPreservedAs ?? null) : null);
       failure.originalSetPrefix = preservedPrefix;
-      failure.movedSuffixes = [...movedSuffixes];
+      failure.movedSuffixes = preservedSuffixes;
       failure.initialError = error;
       failure.cause = rollbackError;
       return failure;
@@ -482,7 +557,7 @@ export function replaceDatabaseWithRollback({
  */
 export function restoreDatabase({
   snapshot, key, pharmacyId, databaseFile, confirm = false, isRunning = () => false, now = () => new Date(),
-  kind = 'clinical', holdToken = null, retainRecoveryMarker = false, allowRecoveryRetry = false, fsOps = fs,
+  kind = 'clinical', holdToken = null, retainRecoveryMarker = false, allowRecoveryRetry = false, priorRecovery = null, fsOps = fs,
 }) {
   if (confirm !== true) throw new Error('restore-unconfirmed');
   if (isRunning()) throw new Error('restore-connector-running');
@@ -515,6 +590,7 @@ export function restoreDatabase({
     aside,
     holdToken,
     retainRecoveryMarker,
+    priorRecovery,
     fsOps,
     verifyAfterReplace: (installed) => {
       if (!isWindows()) fs.chmodSync(installed, 0o600);
@@ -579,7 +655,17 @@ export function restoreConnector({
 
   assertDatabaseSetIntact(clinicalDb, 'restore-target', { allowRecoveryRetry: retryRecovery });
   if (intakeDb) assertDatabaseSetIntact(intakeDb, 'restore-target', { allowRecoveryRetry: retryRecovery });
+  if (intakeDb && !intakeSnapshot && !fsOps.existsSync(intakeDb)) {
+    const intakeMarker = `${intakeDb}${RECOVERY_MARKER_SUFFIX}`;
+    if (fsOps.existsSync(intakeMarker) || fsOps.existsSync(`${intakeDb}-wal`) || fsOps.existsSync(`${intakeDb}-shm`)) {
+      throw new Error('intake-snapshot-required-for-intake-recovery');
+    }
+  }
 
+  const receiptRetentionMs = Math.max(
+    MIN_RECEIPT_RETENTION_MS,
+    Number(config?.relay?.receiptRetentionDays ?? 1) * 24 * 60 * 60 * 1000,
+  );
   const clinicalPre = preflightSnapshot({
     snapshot: clinicalSnapshot, key: config.backupKey, pharmacyId: config.pharmacyId,
     databaseFile: clinicalDb, kind: 'clinical', allowRecoveryRetry: retryRecovery,
@@ -597,6 +683,8 @@ export function restoreConnector({
     pharmacyId: config.pharmacyId,
     clinicalDb,
     intakeDb,
+    now,
+    receiptRetentionMs,
   });
   const newerAccepted = clinicalPre.newerAccepted + (intakePre?.newerAccepted ?? 0);
   if (newerAccepted > 0 && !acceptNewer) {
@@ -605,13 +693,26 @@ export function restoreConnector({
 
   const holdTargets = [
     { kind: 'clinical', db: clinicalDb, markerFile: `${clinicalDb}${RECOVERY_MARKER_SUFFIX}` },
-    ...(intakeDb && (intakeSnapshot || fsOps.existsSync(intakeDb))
+    ...(intakeDb && (intakeSnapshot || fsOps.existsSync(intakeDb) || fsOps.existsSync(`${intakeDb}${RECOVERY_MARKER_SUFFIX}`))
       ? [{ kind: 'intake', db: intakeDb, markerFile: `${intakeDb}${RECOVERY_MARKER_SUFFIX}` }]
       : []),
   ];
   const preExistingMarkers = new Set(
     holdTargets.filter((target) => fsOps.existsSync(target.markerFile)).map((target) => target.markerFile),
   );
+  const preExistingRecovery = new Map();
+  for (const target of holdTargets) {
+    if (!preExistingMarkers.has(target.markerFile)) continue;
+    try {
+      const raw = fsOps.readFileSync ? fsOps.readFileSync(target.markerFile, 'utf8') : fs.readFileSync(target.markerFile, 'utf8');
+      let parsed = null;
+      try {
+        const candidate = JSON.parse(raw);
+        if (candidate && typeof candidate === 'object') parsed = candidate;
+      } catch { /* retain raw text even if malformed JSON */ }
+      preExistingRecovery.set(target.markerFile, { raw, parsed });
+    } catch { /* best effort; preExistingMarkers still tracks presence */ }
+  }
   const holdToken = randomBytes(16).toString('hex');
   const writeMarker = fsOps.writeMarker
     ?? ((file, content) => writePrivateFileAtomic(file, content, { field: 'restore-recovery' }));
@@ -619,14 +720,26 @@ export function restoreConnector({
 
   try {
     for (const target of holdTargets) {
-      writeMarker(target.markerFile, `${JSON.stringify({
-        status: 'restore-in-progress',
-        scope: intakeSnapshot ? 'two-store' : 'clinical-store',
-        holdToken,
-        pharmacyId: config.pharmacyId,
-        stores: holdTargets.map((entry) => entry.kind),
-        startedAt: now().toISOString(),
-      }, null, 2)}\n`);
+      const priorParsed = preExistingRecovery.get(target.markerFile)?.parsed;
+      const holdPayload = priorParsed?.status === 'recovery-required'
+        ? {
+          ...priorParsed,
+          retryInProgress: true,
+          scope: intakeSnapshot ? 'two-store' : 'clinical-store',
+          holdToken,
+          pharmacyId: config.pharmacyId,
+          stores: holdTargets.map((entry) => entry.kind),
+          retryStartedAt: now().toISOString(),
+        }
+        : {
+          status: 'restore-in-progress',
+          scope: intakeSnapshot ? 'two-store' : 'clinical-store',
+          holdToken,
+          pharmacyId: config.pharmacyId,
+          stores: holdTargets.map((entry) => entry.kind),
+          startedAt: now().toISOString(),
+        };
+      writeMarker(target.markerFile, `${JSON.stringify(holdPayload, null, 2)}\n`);
       writtenMarkers.push(target.markerFile);
       if (!fsOps.existsSync(target.markerFile)) {
         throw new Error(`restore-recovery-marker-unverifiable:${target.kind}`);
@@ -634,6 +747,11 @@ export function restoreConnector({
     }
   } catch (markerError) {
     for (const file of [...writtenMarkers].reverse()) {
+      const priorEntry = preExistingRecovery.get(file);
+      if (priorEntry) {
+        try { writeMarker(file, priorEntry.raw); } catch { /* existing marker remains on disk */ }
+        continue;
+      }
       if (preExistingMarkers.has(file)) continue;
       try { if (fsOps.existsSync(file)) fsOps.unlinkSync(file); } catch { /* best effort */ }
     }
@@ -655,7 +773,9 @@ export function restoreConnector({
     result = restoreClinical({
       snapshot: clinicalSnapshot, key: config.backupKey, pharmacyId: config.pharmacyId,
       databaseFile: clinicalDb, confirm: true, now, kind: 'clinical',
-      holdToken, retainRecoveryMarker: true, allowRecoveryRetry: retryRecovery, fsOps,
+      holdToken, retainRecoveryMarker: true, allowRecoveryRetry: retryRecovery,
+      priorRecovery: preExistingRecovery.get(`${clinicalDb}${RECOVERY_MARKER_SUFFIX}`)?.parsed ?? null,
+      fsOps,
     });
     clinicalChanged = true;
 
@@ -663,7 +783,9 @@ export function restoreConnector({
       intakeResult = restoreIntake({
         snapshot: intakeSnapshot, key: config.backupKey, pharmacyId: config.pharmacyId,
         databaseFile: intakeDb, confirm: true, now, kind: 'intake',
-        holdToken, retainRecoveryMarker: true, allowRecoveryRetry: retryRecovery, fsOps,
+        holdToken, retainRecoveryMarker: true, allowRecoveryRetry: retryRecovery,
+        priorRecovery: preExistingRecovery.get(`${intakeDb}${RECOVERY_MARKER_SUFFIX}`)?.parsed ?? null,
+        fsOps,
       });
       intakeChanged = true;
     }
@@ -675,6 +797,8 @@ export function restoreConnector({
     if (intakeDb && (intakeSnapshot || fsOps.existsSync(intakeDb))) {
       let liveIntakeCopy = null;
       try {
+        const pairCaptureAt = intakeSnapshot ? (intakeSnapshot.createdAt ?? null) : now().toISOString();
+        const pairCaptureVerified = intakeSnapshot ? isSnapshotCaptureVerified(intakeSnapshot) : true;
         const pairIntakeDb = intakeSnapshot
           ? intakeDb
           : (liveIntakeCopy = copyDatabaseSetToTemp(intakeDb, '.restore-pair-check'))?.tempDb;
@@ -682,7 +806,9 @@ export function restoreConnector({
           clinicalDb,
           intakeDb: pairIntakeDb ?? intakeDb,
           pharmacyId: config.pharmacyId,
-          intakeCreatedAt: intakeSnapshot?.createdAt ?? null,
+          intakeCreatedAt: pairCaptureAt,
+          intakeCaptureVerified: pairCaptureVerified,
+          receiptRetentionMs,
         });
       } finally {
         liveIntakeCopy?.cleanup();
@@ -721,47 +847,64 @@ export function restoreConnector({
     const perStoreRecords = {};
     for (const target of holdTargets) {
       const existing = readExistingMarker(target.markerFile, fsOps);
+      const priorEntry = preExistingRecovery.get(target.markerFile);
+      const prior = priorEntry?.parsed?.status === 'recovery-required' ? priorEntry.parsed : null;
       const storeResult = target.kind === 'clinical' ? result : intakeResult;
       const isFailingStore = (target.kind === 'clinical' && failedStep === 'clinical-restore')
         || (target.kind === 'intake' && failedStep === 'intake-restore');
-      const isExistingRecovery = existing?.status === 'recovery-required';
-      const existingPrefix = isExistingRecovery && typeof existing?.originalSetPrefix === 'string' && existing.originalSetPrefix
-        ? existing.originalSetPrefix
-        : null;
-      const existingSuffixes = isExistingRecovery && Array.isArray(existing?.movedSuffixes) ? existing.movedSuffixes : null;
-      const movedSuffixes = existingSuffixes
-        ?? (Array.isArray(storeResult?.movedSuffixes)
-          ? storeResult.movedSuffixes
-          : (isFailingStore && Array.isArray(stepError?.movedSuffixes) ? stepError.movedSuffixes : []));
-      const candidatePrefix = existingPrefix
-        ?? storeResult?.originalSetPrefix
+      const existingRecovery = existing?.status === 'recovery-required' ? existing : prior;
+      const stepSuffixes = Array.isArray(storeResult?.movedSuffixes)
+        ? storeResult.movedSuffixes
+        : (isFailingStore && Array.isArray(stepError?.movedSuffixes) ? stepError.movedSuffixes : []);
+      const stepPrefix = storeResult?.originalSetPrefix
         ?? (isFailingStore ? stepError?.originalSetPrefix ?? null : null);
-      const originalSetPrefix = movedSuffixes.length > 0 || isExistingRecovery ? candidatePrefix : null;
-      const originalPreservedAs = storeResult?.originalPreservedAs
-        ?? (isFailingStore ? stepError?.originalPreservedAs ?? null : null)
-        ?? (originalSetPrefix && movedSuffixes.includes('')
-          ? path.join(path.dirname(target.db), originalSetPrefix)
-          : null);
+      const priorSuffixes = Array.isArray(existingRecovery?.movedSuffixes) ? existingRecovery.movedSuffixes : [];
+      const priorPrefix = typeof existingRecovery?.originalSetPrefix === 'string' && existingRecovery.originalSetPrefix
+        ? existingRecovery.originalSetPrefix
+        : null;
+      const movedSuffixes = stepSuffixes.length > 0 ? stepSuffixes : priorSuffixes;
+      const originalSetPrefix = stepSuffixes.length > 0
+        ? (stepPrefix ?? priorPrefix)
+        : (priorSuffixes.length > 0 || existingRecovery ? priorPrefix : null);
+      const originalPreservedAs = stepSuffixes.length > 0
+        ? (storeResult?.originalPreservedAs
+          ?? (isFailingStore ? stepError?.originalPreservedAs ?? null : null)
+          ?? (originalSetPrefix && movedSuffixes.includes('')
+            ? path.join(path.dirname(target.db), originalSetPrefix)
+            : null))
+        : (existingRecovery?.originalPreservedAs
+          ?? (originalSetPrefix && movedSuffixes.includes('')
+            ? path.join(path.dirname(target.db), originalSetPrefix)
+            : null));
+      const priorRecoveryMeta = stepSuffixes.length > 0 && priorPrefix && stepPrefix && priorPrefix !== stepPrefix
+        ? {
+          originalSetPrefix: priorPrefix,
+          movedSuffixes: [...priorSuffixes],
+          ...(existingRecovery?.originalPreservedAs ? { originalPreservedAs: existingRecovery.originalPreservedAs } : {}),
+        }
+        : (existingRecovery?.priorRecovery ?? null);
       const payloadObj = {
         status: 'recovery-required',
         store: target.kind,
         scope: intakeSnapshot ? 'two-store' : 'clinical-store',
-        failedStep: existing?.status === 'recovery-required' && existing?.failedStep
-          ? existing.failedStep
-          : failedStep,
+        failedStep: existingRecovery?.failedStep ? existingRecovery.failedStep : failedStep,
         outerFailedStep: failedStep,
-        initialError: existing?.initialError || stepError?.message || 'restore-failed',
-        ...(existing?.rollbackError ? { rollbackError: existing.rollbackError } : {}),
+        initialError: existingRecovery?.initialError || stepError?.message || 'restore-failed',
+        ...(existingRecovery?.rollbackError ? { rollbackError: existingRecovery.rollbackError } : {}),
         ...(originalSetPrefix ? { originalSetPrefix } : {}),
         ...(movedSuffixes.length ? { movedSuffixes: [...movedSuffixes] } : {}),
         ...(originalPreservedAs ? { originalPreservedAs } : {}),
+        ...(priorRecoveryMeta ? { priorRecovery: priorRecoveryMeta } : {}),
+        ...(retryRecovery ? { lastRetryError: stepError?.message || 'restore-failed' } : {}),
         clinicalChanged,
         intakeChanged,
         transportChanged,
         clinicalOriginalPreservedAs: result?.originalPreservedAs
-          ?? (failedStep === 'clinical-restore' ? (stepError?.originalPreservedAs ?? null) : null),
+          ?? (failedStep === 'clinical-restore' ? (stepError?.originalPreservedAs ?? null) : null)
+          ?? (target.kind === 'clinical' ? originalPreservedAs : null),
         intakeOriginalPreservedAs: intakeResult?.originalPreservedAs
-          ?? (failedStep === 'intake-restore' ? (stepError?.originalPreservedAs ?? null) : null),
+          ?? (failedStep === 'intake-restore' ? (stepError?.originalPreservedAs ?? null) : null)
+          ?? (target.kind === 'intake' ? originalPreservedAs : null),
         recordedAt: now().toISOString(),
       };
       perStoreRecords[target.kind] = payloadObj;
@@ -789,6 +932,10 @@ export function restoreConnector({
     for (const target of [...holdTargets].reverse()) {
       if (fsOps.existsSync(target.markerFile)) fsOps.unlinkSync(target.markerFile);
       if (fsOps.existsSync(target.markerFile)) throw new Error('restore-recovery-marker-still-present');
+    }
+    if (fsOps.existsSync(`${clinicalDb}${RECOVERY_MARKER_SUFFIX}`)
+      || (intakeDb && fsOps.existsSync(`${intakeDb}${RECOVERY_MARKER_SUFFIX}`))) {
+      throw new Error('restore-recovery-marker-still-present');
     }
   } catch (clearError) {
     const failure = new Error(`restore-recovery-marker-clear-failed: ${clearError?.message || 'unlink-failed'}`);
