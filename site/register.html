@@ -24,6 +24,8 @@
     <p class="lead">
       Demande soumise à un examen manuel avant toute activation (vérification indépendante du pharmacien propriétaire et du numéro officiel). Aucun code n’est envoyé automatiquement; n’entrez aucun renseignement patient.
     </p>
+    <p class="note" role="note"><strong>Environnement synthétique.</strong> Cette version n'accepte aucune demande d'inscription depuis le formulaire public. Les jeux de démonstration sont créés par l'équipe avec des données fictives.</p>
+    <p class="notice" id="registration-closed" role="note"><strong>Inscriptions fermées.</strong> Le formulaire est désactivé dans cette version. Aucune demande réelle ou fictive n'est transmise.</p>
     <details class="note details-card">
       <summary><strong>Confidentialité et conditions de participation (brouillon)</strong> — version <code id="terms-version">2026-11-20-draft-1</code></summary>
       <section aria-labelledby="register-privacy-title">
@@ -43,7 +45,7 @@
         <p>Consultez les <a href="/conditions.html">conditions de participation</a> (brouillon non validé par un juriste québécois). Le service est complémentaire et non urgent (urgences : 911; non urgent : Info-Santé 811 ou la pharmacie); aucun délai de réponse n’est garanti et la pharmacie conserve un moyen téléphonique indépendant.</p>
       </section>
     </details>
-    <form id="register-form" novalidate>
+    <form id="register-form" novalidate hidden>
       <fieldset class="form-card">
         <legend>1. Établissement</legend>
         <div class="field">
@@ -146,6 +148,6 @@
         vérification indépendante.</p>
     </section>
   </main>
-  <script type="module" src="/register.js?v=20261117s1"></script>
+  <script type="module" src="/register.js?v=20261127-5"></script>
 </body>
 </html>

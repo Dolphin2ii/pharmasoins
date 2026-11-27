@@ -225,6 +225,8 @@ export function createRelayApp({ config, store = null, now = () => Date.now(), l
       synthetic: config.allowSyntheticUnverifiedIntake === true,
       // Operator-supplied fiction label. It is not a security control and not a capability.
       demoNotice: config.demoNotice ?? null,
+      registration: process.env.AIPHARM_REGISTRATION_FIXTURES === '1' && config.host === '127.0.0.1'
+        ? 'synthetic-fixtures' : 'closed-synthetic-only',
       termsVersion: termsVersion(),
     });
   });

@@ -22,7 +22,7 @@ import { readiness } from './readiness.mjs';
 import { currentTerms, validateAcceptance, termsVersion } from './terms.mjs';
 import {
   ID, KEY_ID, PHARMACY, SECURITY_HEADERS, bearerToken, bodyLimit, boundedInt, clientKey, isObject, isWrite,
-  json, limited, originAllowed, readJson, sha256,
+  json, limited, originAllowed, readJson, sha256, constantTimeEqual,
 } from './util.mjs';
 
 export { PharmacyRelay } from './pharmacy.mjs';
@@ -115,6 +115,7 @@ async function route(request, env) {
   if (path === '/relay/v1/client-config' && readOnly) {
     return json(200, {
       ok: true, intake: 'verified-required', synthetic: false,
+      registration: 'closed-synthetic-only',
       demoNotice: typeof env.DEMO_NOTICE === 'string' && env.DEMO_NOTICE.trim() ? env.DEMO_NOTICE.trim().slice(0, 240) : null,
       termsVersion: termsVersion(),
       readiness: readiness(env),
@@ -173,6 +174,23 @@ async function route(request, env) {
   if (path === '/relay/v1/registration-requests' && request.method === 'POST') {
     if (await limited(env, request, 'registration', 5)) return json(429, { ok: false, code: 'rate-limited' });
     if (!originAllowed(request, publicOrigin(env))) return json(403, { ok: false, code: 'origin-refused' });
+    // Synthetic-only build: public pharmacy registration is closed. A real pharmacy or representative
+    // cannot create a pending registration here; only an explicitly authorized fixture mode may.
+    // Fixture writes require an isolated test key in addition to the operator token, so no normal
+    // operator session can create arbitrary registrations in a synthetic build.
+    const fixtureKey = String(env.FIXTURE_WRITE_KEY ?? '');
+    const suppliedKey = String(request.headers.get('x-fixture-key') ?? '');
+    const fixtureMode = String(env.REGISTRATION_REQUESTS_MODE ?? '') === 'synthetic-fixtures'
+      && fixtureKey.length >= 32
+      && fixtureKey.length === suppliedKey.length
+      && constantTimeEqual(fixtureKey, suppliedKey)
+      && await verifyOperator(env, request);
+    if (!fixtureMode) {
+      return json(409, {
+        ok: false, code: 'registration-synthetic-only',
+        note: 'This build accepts synthetic demonstration fixtures only. Real pharmacy registration is closed.',
+      });
+    }
     let body;
     try { body = await readJson(request, 8 * 1024); } catch (error) {
       return json(error.message === 'body-too-large' ? 413 : 400, { ok: false, code: error.message });
@@ -182,6 +200,10 @@ async function route(request, env) {
       return json(400, { ok: false, code: error?.message || 'registration-invalid' });
     }
     if (!claim.consent) return json(400, { ok: false, code: 'consent-required' });
+    // Fixture mode accepts only NANPA's fictional 555-0100–555-0199 block on the test area code.
+    if (fixtureMode && !/^51455501[0-9]{2}$/.test(String(claim.phone ?? ''))) {
+      return json(400, { ok: false, code: 'registration-fixture-only' });
+    }
     let terms;
     try { terms = await validateAcceptance(body?.terms); } catch (error) {
       return json(error.message === 'terms-version-stale' ? 409 : 400, { ok: false, code: error?.message || 'terms-acceptance-required' });

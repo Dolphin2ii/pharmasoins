@@ -8,6 +8,7 @@ import { generateIdentity, sealRequest, openRequest, openResponse } from '../cli
 
 const BASE = 'http://localhost';
 const TOKEN = 'test-operator-token-0123456789abcdef';
+const FIXTURE_KEY = 'test-fixture-write-key-0123456789abcdef';
 const JSON_HEADERS = { 'content-type': 'application/json', origin: BASE };
 let mf;
 let db;
@@ -33,7 +34,7 @@ async function admin(path, body = null, method = body ? 'POST' : 'GET') {
 async function json(path, { method = 'GET', body, headers = {} } = {}) {
   const response = await mf.dispatchFetch(`${BASE}${path}`, {
     method,
-    headers: { ...(body ? JSON_HEADERS : {}), ...headers },
+    headers: { ...(body ? JSON_HEADERS : {}), ...(path === '/relay/v1/registration-requests' ? { authorization: `Bearer ${TOKEN}`, 'x-fixture-key': FIXTURE_KEY } : {}), ...headers },
     body: body ? JSON.stringify(body) : undefined,
   });
   return { response, body: await response.json().catch(() => null) };
@@ -47,7 +48,7 @@ async function seedApproved({ id, phone, postalCode = 'H0H 0H0' } = {}) {
   counter += 1;
   const pharmacyId = id ?? `pharmacie-${counter}`;
   const identity = await generateIdentity();
-  const phoneNumber = phone ?? `514555${String(1000 + counter).slice(-4)}`;
+  const phoneNumber = phone ?? `51455501${String(100 + (counter % 100)).slice(-2)}`;
   const facilityId = `FAC-${counter}`;
   const reference = `reg_${counter.toString(36).padStart(8, '0')}${'x'.repeat(8)}`;
   const added = await admin('/pharmacies', {
@@ -172,7 +173,7 @@ test('the terms are an immutable draft and a stale or substituted acceptance is 
   assert.equal(again.hash, current.hash);
   const identity = await generateIdentity();
   const pharmacy = `terms-${++counter}`;
-  await admin('/pharmacies', { id: pharmacy, name: 'Terms Pharmacy', phone: '5145557777' });
+  await admin('/pharmacies', { id: pharmacy, name: 'Terms Pharmacy', phone: '5145550101' });
   const enrollment = await admin(`/pharmacies/${pharmacy}/enroll`, {});
   const enrolled = await json('/relay/v1/enroll', {
     method: 'POST', body: { token: enrollment.body.enrollmentToken, keyId: identity.keyId, publicJwk: identity.publicJwk },
@@ -180,7 +181,7 @@ test('the terms are an immutable draft and a stale or substituted acceptance is 
   assert.equal(enrolled.response.status, 201);
   const baseClaim = {
     name: 'Terms Pharmacy', address: '1 rue', city: 'Montréal', postalCode: 'H0H 0H0',
-    phone: '5145557777', ownerName: 'Owner', representative: 'Rep', representativeRole: 'owner', consent: true,
+    phone: '5145550101', ownerName: 'Owner', representative: 'Rep', representativeRole: 'owner', consent: true,
   };
   const stale = await json('/relay/v1/registration-requests', {
     method: 'POST',
@@ -609,8 +610,127 @@ test('hibernating WebSocket authenticates with connector headers and replays dur
   socket.close(1000, 'done');
 });
 
+test('synthetic-only builds refuse public pharmacy registration', async () => {
+  const closed = await startRelay({ REGISTRATION_REQUESTS_MODE: null });
+  try {
+    const termsResponse = await closed.mf.dispatchFetch(`${BASE}/relay/v1/terms`);
+    const current = (await termsResponse.json()).terms;
+    const configResponse = await closed.mf.dispatchFetch(`${BASE}/relay/v1/client-config`);
+    const config = await configResponse.json();
+    assert.equal(config.registration, 'closed-synthetic-only');
+    const phone = '5145559999';
+    const response = await closed.mf.dispatchFetch(`${BASE}/relay/v1/registration-requests`, {
+      method: 'POST', headers: JSON_HEADERS,
+      body: JSON.stringify({
+        name: 'Pharmacie Fictive Fermee', address: '1 rue Fictive', city: 'Montréal',
+        postalCode: 'H0H 0H0', phone, ownerName: 'Propriétaire Fictif',
+        representative: 'Représentant Fictif', representativeRole: 'propriétaire', consent: true,
+        terms: {
+          accepted: true, version: current.version, representative: 'Représentant Fictif',
+          declaredAuthority: true, fallbackAcknowledged: true,
+        },
+      }),
+    });
+    assert.equal(response.status, 409);
+    const body = await response.json();
+    assert.equal(body.code, 'registration-synthetic-only');
+    const registrations = await closed.db.prepare('SELECT COUNT(*) AS count FROM relay_registrations').first();
+    const acceptances = await closed.db.prepare('SELECT COUNT(*) AS count FROM relay_terms_acceptances').first();
+    assert.equal(Number(registrations.count), 0);
+    assert.equal(Number(acceptances.count), 0);
+  } finally {
+    await closed.mf.dispose();
+  }
+});
+
+test('fixture mode still refuses missing or unauthorized fixture credentials without writing', async () => {
+  const fixture = await startRelay({
+    REGISTRATION_REQUESTS_MODE: 'synthetic-fixtures',
+    FIXTURE_WRITE_KEY: 'test-fixture-write-key-0123456789abcdef',
+  });
+  try {
+    const beforeRegs = await fixture.db.prepare('SELECT COUNT(*) AS count FROM relay_registrations').first();
+    const missing = await fixture.mf.dispatchFetch(`${BASE}/relay/v1/registration-requests`, {
+      method: 'POST', headers: JSON_HEADERS, body: '{}',
+    });
+    assert.equal(missing.status, 409);
+    assert.equal((await missing.json()).code, 'registration-synthetic-only');
+    const wrongKey = await fixture.mf.dispatchFetch(`${BASE}/relay/v1/registration-requests`, {
+      method: 'POST',
+      headers: { ...JSON_HEADERS, authorization: `Bearer ${TOKEN}`, 'x-fixture-key': 'x'.repeat(32) },
+      body: '{}',
+    });
+    assert.equal(wrongKey.status, 409);
+    const validKeyNoOperator = await fixture.mf.dispatchFetch(`${BASE}/relay/v1/registration-requests`, {
+      method: 'POST',
+      headers: { ...JSON_HEADERS, 'x-fixture-key': 'test-fixture-write-key-0123456789abcdef' },
+      body: JSON.stringify({
+        name: 'Pharmacie Fictive Sans Operateur', address: '2 rue Fictive', city: 'Montreal Fictif',
+        postalCode: 'H0H 0H0', phone: '5145550101', ownerName: 'Proprietaire Fictif',
+        representative: 'Representant Fictif', representativeRole: 'proprietaire', consent: true,
+      }),
+    });
+    assert.equal(validKeyNoOperator.status, 409);
+    const termsResponse = await fixture.mf.dispatchFetch(`${BASE}/relay/v1/terms`);
+    const current = (await termsResponse.json()).terms;
+    const invalidNumber = await fixture.mf.dispatchFetch(`${BASE}/relay/v1/registration-requests`, {
+      method: 'POST',
+      headers: {
+        ...JSON_HEADERS, authorization: `Bearer ${TOKEN}`,
+        'x-fixture-key': 'test-fixture-write-key-0123456789abcdef',
+      },
+      body: JSON.stringify({
+        name: 'Pharmacie Fictive Refusee', address: '1 rue Fictive', city: 'Montreal Fictif',
+        postalCode: 'H0H 0H0', phone: '4165550100', ownerName: 'Proprietaire Fictif',
+        representative: 'Representant Fictif', representativeRole: 'proprietaire', consent: true,
+        terms: {
+          accepted: true, version: current.version, representative: 'Representant Fictif',
+          declaredAuthority: true, fallbackAcknowledged: true,
+        },
+      }),
+    });
+    assert.equal(invalidNumber.status, 400);
+    assert.equal((await invalidNumber.json()).code, 'registration-fixture-only');
+    const invalidOperator = await fixture.mf.dispatchFetch(`${BASE}/relay/v1/registration-requests`, {
+      method: 'POST',
+      headers: {
+        ...JSON_HEADERS, authorization: `Bearer ${'x'.repeat(32)}`,
+        'x-fixture-key': 'test-fixture-write-key-0123456789abcdef',
+      },
+      body: JSON.stringify({
+        name: 'Pharmacie Fictive Operateur Invalide', address: '3 rue Fictive', city: 'Montreal Fictif',
+        postalCode: 'H0H 0H0', phone: '5145550102', ownerName: 'Proprietaire Fictif',
+        representative: 'Representant Fictif', representativeRole: 'proprietaire', consent: true,
+        terms: {
+          accepted: true, version: current.version, representative: 'Representant Fictif',
+          declaredAuthority: true, fallbackAcknowledged: true,
+        },
+      }),
+    });
+    assert.equal(invalidOperator.status, 409);
+    const afterRegs = await fixture.db.prepare('SELECT COUNT(*) AS count FROM relay_registrations').first();
+    const afterTerms = await fixture.db.prepare('SELECT COUNT(*) AS count FROM relay_terms_acceptances').first();
+    assert.equal(Number(afterRegs.count), Number(beforeRegs.count));
+    assert.equal(Number(afterTerms.count), 0);
+  } finally {
+    await fixture.mf.dispose();
+  }
+});
+
 test('HEAD mirrors GET on the public read routes with headers and no body', async () => {
   const pharmacy = await seedApproved();
+  const profileRow = await db.prepare(
+    'SELECT name, address, city, postal_code, phone FROM relay_pharmacies WHERE id = ?',
+  ).bind(pharmacy.pharmacyId).first();
+  const publish = await mf.dispatchFetch(`${BASE}/relay/v1/connector/profile`, {
+    method: 'POST',
+    headers: { ...JSON_HEADERS, authorization: pharmacy.authorization },
+    body: JSON.stringify({
+      name: profileRow.name, address: profileRow.address, city: profileRow.city,
+      postalCode: profileRow.postal_code, phone: profileRow.phone, publish: true,
+    }),
+  });
+  assert.equal(publish.status, 200, await publish.text());
   for (const path of ['/relay/v1/health', '/relay/v1/client-config', '/relay/v1/terms', '/relay/v1/directory']) {
     const response = await mf.dispatchFetch(`${BASE}${path}`, { method: 'HEAD' });
     assert.equal(response.status, 200, path);

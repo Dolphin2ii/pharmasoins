@@ -1,6 +1,15 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-26 (W2-01a merged as `2218811`; W2-01b public theme on branch).
+Last updated: 2026-11-27 (Issue #34 registration gate on branch).
+
+## Issue #34 — registration gate — 2026-11-27
+
+**Status: branch `fix-34-registration-gate` from `cdde915`; PR pending Code Review and Assurance. No deploy.**
+
+- `POST /relay/v1/registration-requests` returns `409 registration-synthetic-only` unless `REGISTRATION_REQUESTS_MODE='synthetic-fixtures'`; the default refuses before parsing and writes no registration or terms rows.
+- Fixture bindings (`REGISTRATION_REQUESTS_MODE`, `FIXTURE_WRITE_KEY`) are exclusive to the isolated test harness and absent from hosted production/preview; fixture phone range is NANPA `514555-01xx`. UI rollback keeps the closed notice and server refusal; the Node relay never enters the hosted path.
+- `/register.html` hides the form and shows a closed notice when `/relay/v1/client-config` reports the closed default, so contact details are not posted. The form is available only in explicit fixture mode.
+- Tests cover the unset-binding default with a valid payload and zero D1 rows, plus the fixture path. The Node Express relay (`relay/server.mjs`) is not part of the hosted demo path and gets no equivalent gate; hosted demo uses the Worker only.
 
 ## Wave 2 W2-01b — public and patient themes — 2026-11-26
 

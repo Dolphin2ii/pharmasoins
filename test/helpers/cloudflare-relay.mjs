@@ -14,6 +14,18 @@ export function migrationSql() {
 }
 
 export async function startRelay(overrides = {}) {
+  const bindings = {
+    PUBLIC_ORIGIN: 'http://localhost',
+    OPERATOR_TOKEN: 'test-operator-token-0123456789abcdef',
+    REGISTRATION_REQUESTS_MODE: 'synthetic-fixtures',
+    FIXTURE_WRITE_KEY: 'test-fixture-write-key-0123456789abcdef',
+    REQUEST_TTL_MS: '120000',
+    BODY_LIMIT_BYTES: '131072',
+  };
+  for (const [key, value] of Object.entries(overrides)) {
+    if (value === null) delete bindings[key];
+    else bindings[key] = value;
+  }
   const mf = new Miniflare({
     modules: true,
     scriptPath: path.join(ROOT, 'cloudflare/worker/index.mjs'),
@@ -21,13 +33,7 @@ export async function startRelay(overrides = {}) {
     compatibilityFlags: ['nodejs_compat'],
     d1Databases: { DB: 'pharmasoins-relay-test' },
     durableObjects: { PHARMACY: { className: 'PharmacyRelay', useSQLite: true } },
-    bindings: {
-      PUBLIC_ORIGIN: 'http://localhost',
-      OPERATOR_TOKEN: 'test-operator-token-0123456789abcdef',
-      REQUEST_TTL_MS: '120000',
-      BODY_LIMIT_BYTES: '131072',
-      ...overrides,
-    },
+    bindings,
   });
   const db = await mf.getD1Database('DB');
   for (const statement of migrationStatements()) await db.prepare(statement).run();

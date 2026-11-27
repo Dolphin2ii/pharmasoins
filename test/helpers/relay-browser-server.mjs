@@ -45,6 +45,9 @@ const writeKey = (name) => {
 };
 const relayPort = await freePort();
 const relayOrigin = `http://127.0.0.1:${relayPort}`;
+// Test-only opt-in: the local loopback relay advertises fixture registration so the browser harness
+// can exercise the form. Production Worker stays closed and no public deployment sets this.
+process.env.AIPHARM_REGISTRATION_FIXTURES = '1';
 const relayConfig = validateRelayConfig({
   stateDir: path.join(root, 'relay'), publicOrigin: relayOrigin, port: relayPort, host: '127.0.0.1',
   // The harness drives one browser through many flows from one loopback address; production defaults
