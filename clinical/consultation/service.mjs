@@ -210,7 +210,7 @@ function normalizeConsent(value, { at = null, channel = null } = {}) {
 
 // The clinical payload is a bounded, known-key object. An unknown key is refused instead of silently
 // dropped, so a misspelled field cannot look saved and then vanish from the preview.
-function normalizeClinicalMetaInput(value) {
+export function normalizeClinicalMetaInput(value) {
   if (value === undefined || value === null) return { ok: true, value: null };
   if (typeof value !== 'object' || Array.isArray(value)) return { ok: false, code: 'invalid-clinical-meta' };
   // `bpTreatmentStatus` is optional (unanswered is not "untreated"), so it is no longer part of the
@@ -345,7 +345,7 @@ function normalizeFilename(value) {
   return text;
 }
 
-function validateBackupRows(data, pharmacyId) {
+function validateBackupRows(data, pharmacyId, rawClinicalMetaById = null) {
   const refuse = () => { throw new Error('backup-invalid'); };
   if (!data || typeof data !== 'object' || Array.isArray(data)) refuse();
   const { consultations, messages, notes, notifications, blocks } = data;
@@ -447,10 +447,14 @@ function validateBackupRows(data, pharmacyId) {
     }
     let clinicalMetaJson = null;
     if (row.clinical_meta_json !== null && row.clinical_meta_json !== undefined) {
-      const parsed = asJsonObject(row.clinical_meta_json, 16384);
+      const parsed = asJsonObject(row.clinical_meta_json, 65536);
       if (!parsed) refuse();
-      const meta = normalizeClinicalMetaInput(JSON.parse(parsed));
+      const rawMeta = JSON.parse(parsed);
+      const meta = normalizeClinicalMetaInput(rawMeta);
       if (!meta.ok) refuse();
+      if (rawClinicalMetaById && canonicalJson(rawMeta) !== canonicalJson(meta.value)) {
+        rawClinicalMetaById.set(id, rawMeta);
+      }
       clinicalMetaJson = JSON.stringify(meta.value);
     }
     const patientId = row.patient_id === null || row.patient_id === undefined
@@ -1679,7 +1683,7 @@ export function createConsultationService({
 
   // Recompute the exact review digest from a restored backup payload before it can be trusted as a
   // CURRENT human attestation. The digest contract is the same one the live review uses.
-  function restoredCaseDigest(row, data, version = CASE_DIGEST_VERSION) {
+  function restoredCaseDigest(row, data, version = CASE_DIGEST_VERSION, clinicalMetaOverride = undefined) {
     const publicAnswers = JSON.parse(row.public_answers);
     const privateAnswers = JSON.parse(row.private_answers);
     const patientMessages = data.messages
@@ -1728,7 +1732,7 @@ export function createConsultationService({
       revision: row.revision, locale: row.locale, publicAnswers, privateAnswers,
       finalComment: row.final_comment ?? '', patientMessages, labs: caseLabs,
       vitals: caseVitals, documents: caseDocuments,
-      clinicalMeta: snapshot(row.clinical_meta_json),
+      clinicalMeta: clinicalMetaOverride !== undefined ? clinicalMetaOverride : snapshot(row.clinical_meta_json),
       provenance,
     }));
   }
@@ -1787,7 +1791,7 @@ export function createConsultationService({
     return true;
   }
 
-  function verifyRestoredProvenance(data, pharmacyId) {
+  function verifyRestoredProvenance(data, pharmacyId, rawClinicalMetaById = new Map()) {
     const byId = new Map(data.consultations.map((row) => [row.id, row]));
     for (const row of data.consultations) {
       if (!provenanceIsConsistent(row)) return { ok: false };
@@ -1825,7 +1829,15 @@ export function createConsultationService({
       // A current attestation needs a declared, verifiable evidence source; an unknown legacy origin
       // cannot become a current human review.
       if ((caseRow.original_source ?? null) === null || caseRow.submitted_public_answers == null) return { ok: false };
-      if (restoredCaseDigest(caseRow, data, version) !== review.digest) return { ok: false };
+      if (restoredCaseDigest(caseRow, data, version) !== review.digest) {
+        const rawMeta = rawClinicalMetaById.get(caseId);
+        if (rawMeta === undefined || restoredCaseDigest(caseRow, data, version, rawMeta) !== review.digest) {
+          return { ok: false };
+        }
+        // Preserve the exact signed legacy clinicalMeta JSON so idempotent attestation and subsequent
+        // backup/restore round-trips keep matching without forging or re-signing the review digest.
+        caseRow.clinical_meta_json = JSON.stringify(rawMeta);
+      }
     }
     // A historical row can only claim history if its actor is still a trusted pharmacist of the same
     // tenant; it is never used as current verification.
@@ -2202,6 +2214,26 @@ export function createConsultationService({
     };
   }
 
+  // Attribution is preserved only for the same stored question. A client id is not proof of
+  // identity: a replacement that reuses an id with different text is new, gets a server-generated
+  // id and is stamped now. New questions never choose their own id.
+  function stampUnresolvedQuestions(incoming, previous, { staffUser, at }) {
+    const previousQuestions = previous?.unresolvedQuestions ?? [];
+    const previousById = new Map(previousQuestions.map((question) => [question.id, question]));
+    const stampActor = String(staffUser ?? '').slice(0, 60);
+    const usedIds = new Set();
+    return (incoming ?? []).map((question) => {
+      const old = question.id ? previousById.get(question.id) : null;
+      if (old && old.text === question.text && !usedIds.has(old.id)) {
+        usedIds.add(old.id);
+        return { ...question, id: old.id, by: old.by, at: old.at };
+      }
+      const id = randomUUID();
+      usedIds.add(id);
+      return { ...question, id, by: stampActor, at };
+    });
+  }
+
   function saveWorksheet({ pharmacyId, consultationId, staffUser, role, patch } = {}) {
     const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
     if (!pharmacy) return fail('pharmacy-unavailable');
@@ -2220,23 +2252,8 @@ export function createConsultationService({
     if (!layer.ok) return fail(layer.code);
     const issues = pl67Issues(layer.value, { now: now() });
     if (issues.length) return { ok: false, code: issues[0] };
-    const previousQuestions = current.unresolvedQuestions ?? [];
-    const previousById = new Map(previousQuestions.map((question) => [question.id, question]));
-    const stampActor = String(staffUser ?? '').slice(0, 60);
-    const stampAt = stamp();
-    // Attribution is preserved only for the same stored question. A client id is not proof of
-    // identity: a replacement that reuses an id with different text is new, gets a server-generated
-    // id and is stamped now. New questions never choose their own id.
-    const usedIds = new Set();
-    layer.value.unresolvedQuestions = layer.value.unresolvedQuestions.map((question) => {
-      const old = question.id ? previousById.get(question.id) : null;
-      if (old && old.text === question.text && !usedIds.has(old.id)) {
-        usedIds.add(old.id);
-        return { ...question, id: old.id, by: old.by, at: old.at };
-      }
-      const id = randomUUID();
-      usedIds.add(id);
-      return { ...question, id, by: stampActor, at: stampAt };
+    layer.value.unresolvedQuestions = stampUnresolvedQuestions(layer.value.unresolvedQuestions, current, {
+      staffUser, at: stamp(),
     });
     const onlyClarification = canonicalJson({ ...layer.value, clarification: '' })
       === canonicalJson({ ...current, clarification: '' });
@@ -2279,9 +2296,13 @@ export function createConsultationService({
     if ((consultation.originalSource ?? null) === null || consultation.submittedPublicAnswers === null) {
       return fail('review-evidence-missing');
     }
-    const layer = normalizePl67(patch ?? {}, consultation.clinicalMeta?.pl67 ?? emptyPl67());
+    const currentPl67 = consultation.clinicalMeta?.pl67 ?? emptyPl67();
+    const layer = normalizePl67(patch ?? {}, currentPl67);
     if (!layer.ok) return fail(layer.code);
     const at = stamp();
+    layer.value.unresolvedQuestions = stampUnresolvedQuestions(layer.value.unresolvedQuestions, currentPl67, {
+      staffUser, at,
+    });
     const worksheet = {
       ...layer.value, confirmed: true,
       confirmedBy: String(staffUser ?? '').slice(0, 60), confirmedAt: at,
@@ -2290,7 +2311,6 @@ export function createConsultationService({
     if (issues.length) return { ok: false, code: issues[0], issues };
     // Confirmation may carry a last patch. Audit those field changes too, not just the confirmation
     // flags, so the confirm route cannot rewrite clinical fields without a field-level record.
-    const currentPl67 = consultation.clinicalMeta?.pl67 ?? emptyPl67();
     const changedFields = Object.keys(worksheet).filter((key) => (
       !['confirmed', 'confirmedBy', 'confirmedAt'].includes(key)
       && canonicalJson(worksheet[key]) !== canonicalJson(currentPl67[key])
@@ -3672,9 +3692,10 @@ export function createConsultationService({
     if (payload.kind !== 'pharmacy-data' || ![1, 2, 3, 4].includes(payload.version) || payload.pharmacyId !== pharmacy.id) {
       return fail('backup-invalid');
     }
+    const rawClinicalMetaById = new Map();
     let data;
     try {
-      data = validateBackupRows(payload.data, pharmacy.id);
+      data = validateBackupRows(payload.data, pharmacy.id, rawClinicalMetaById);
     } catch { return fail('backup-invalid'); }
     // The access log travels with the encrypted backup; a broken chain is refused before any mutation.
     if (payload.data.clinicalAudit !== undefined) {
@@ -3685,7 +3706,7 @@ export function createConsultationService({
       data.clinicalAudit = payload.data.clinicalAudit;
     }
     // Provenance/trust verification happens before preview or any mutation.
-    const verified = verifyRestoredProvenance(data, pharmacy.id);
+    const verified = verifyRestoredProvenance(data, pharmacy.id, rawClinicalMetaById);
     if (!verified.ok) return fail('backup-invalid');
     // Demoted legacy attestations are written as history in the same restore, never as current proof.
     if (verified.demote.length) {

@@ -1550,3 +1550,73 @@ test('submit without the optional field keeps the intent already saved in the dr
   const row = fixture.store.db.prepare('SELECT clinical_meta_json FROM consultations').get();
   assert.equal(JSON.parse(row.clinical_meta_json).pl67.reportedIntent, 'renewal');
 });
+
+test('expired or revoked intake with a selected reason-for-visit returns unsent when no durable intent exists, and reconcile when one exists', () => {
+  const fixture = makeFileFixture();
+  try {
+    // 1. Expired without any durable submission intent: must answer intake-unsent even when intent is selected.
+    const a = fixture.create();
+    const savedA = fixture.build().save({
+      capability: a.capability, revision: 0, publicAnswers: PUBLIC, privateAnswers: PRIVATE,
+      intent: 'renewal', operationId: 'op_expired_intent_1',
+    });
+    assert.equal(savedA.ok, true, JSON.stringify(savedA));
+    fixture.advance(15 * 60 * 1000 + 1);
+    const unsentExpired = fixture.build().submit({
+      capability: a.capability, revision: savedA.revision, publicAnswers: PUBLIC, privateAnswers: PRIVATE,
+      submissionId: 'sub_expired_intent_1', intent: 'renewal', consent: true,
+    });
+    assert.equal(unsentExpired.code, 'intake-unsent', JSON.stringify(unsentExpired));
+    assert.equal(fixture.intakeStore.db.prepare('SELECT COUNT(*) AS n FROM intake_submissions').get().n, 0);
+
+    // 2. Revoked without any durable submission intent: must answer intake-unsent even when intent is selected.
+    fixture.advance(1000);
+    const r = fixture.create();
+    const savedR = fixture.build().save({
+      capability: r.capability, revision: 0, publicAnswers: PUBLIC, privateAnswers: PRIVATE,
+      intent: 'renewal', operationId: 'op_revoked_intent_1',
+    });
+    assert.equal(savedR.ok, true, JSON.stringify(savedR));
+    const revokedCaseId = fixture.intakeStore.db.prepare('SELECT id FROM intake_cases ORDER BY created_at DESC LIMIT 1').get().id;
+    fixture.intakeStore.revokeCapabilities({ caseId: revokedCaseId, at: '2026-11-16T14:20:00Z' });
+    fixture.intakeStore.setCaseStatus({ caseId: revokedCaseId, status: 'revoked', at: '2026-11-16T14:20:00Z' });
+    const unsentRevoked = fixture.build().submit({
+      capability: r.capability, revision: savedR.revision, publicAnswers: PUBLIC, privateAnswers: PRIVATE,
+      submissionId: 'sub_revoked_intent_1', intent: 'renewal', consent: true,
+    });
+    assert.equal(unsentRevoked.code, 'intake-unsent', JSON.stringify(unsentRevoked));
+
+    // 3. Revoked with a durable priorIntent (e.g. clinical write failed after acceptance): must answer intake-reconcile-required.
+    fixture.advance(1000);
+    const b = fixture.create();
+    const savedB = fixture.build().save({
+      capability: b.capability, revision: 0, publicAnswers: PUBLIC, privateAnswers: PRIVATE,
+      intent: 'renewal', operationId: 'op_expired_intent_2',
+    });
+    assert.equal(savedB.ok, true, JSON.stringify(savedB));
+    const originalTx = fixture.store.tx.bind(fixture.store);
+    let failOnce = true;
+    fixture.store.tx = (fn) => {
+      if (failOnce) { failOnce = false; throw new Error('injected-clinical-write-failure'); }
+      return originalTx(fn);
+    };
+    const failed = fixture.build().submit({
+      capability: b.capability, revision: savedB.revision, publicAnswers: PUBLIC, privateAnswers: PRIVATE,
+      submissionId: 'sub_expired_intent_2', intent: 'renewal', consent: true,
+    });
+    fixture.store.tx = originalTx;
+    assert.equal(failed.code, 'intake-unavailable');
+
+    const bCaseId = fixture.intakeStore.db.prepare('SELECT case_id FROM intake_submissions WHERE submission_id = ?')
+      .get('sub_expired_intent_2').case_id;
+    fixture.intakeStore.revokeCapabilities({ caseId: bCaseId, at: '2026-11-16T14:25:00Z' });
+    fixture.intakeStore.setCaseStatus({ caseId: bCaseId, status: 'revoked', at: '2026-11-16T14:25:00Z' });
+    const reconcile = fixture.build().submit({
+      capability: b.capability, revision: savedB.revision, publicAnswers: PUBLIC, privateAnswers: PRIVATE,
+      submissionId: 'sub_expired_intent_2', intent: 'renewal', consent: true,
+    });
+    assert.equal(reconcile.code, 'intake-reconcile-required', JSON.stringify(reconcile));
+  } finally {
+    fixture.close();
+  }
+});
