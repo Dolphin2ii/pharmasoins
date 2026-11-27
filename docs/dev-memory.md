@@ -3899,6 +3899,10 @@ The public patient page removed its fictional pharmacy and phone number. An expa
 - Raised notices, card descriptions, and guidance copy to ≥16 px and fine print/nav/metadata to ≥14 px (`>=15px` for nav links) across `site/styles.css` and `site/intake.css`.
 - Updated `@media print` in `site/styles.css` and `site/intake.css` to hide `.skip`, `.theme-control`, `.lang`, `.lang-field`, `nav`, `button`, `select`, and `.button` while preserving brand, headings, notices, and phone/mail links on white paper.
 
+## Windows Pages checks (issue #36, 2026-11-27)
+
+The Pages tests now import proxy modules relative to the test file and read site assets by file URL. The workflow assertion accepts Windows and Unix line endings. On Windows, the Pages and site tests passed 33/33 after five Pages checks failed on main at 7dc76d3. Connector validation remains open under issue #36.
+
 ## Public patient guidance, 911/811 reachability, and intake lookup states (issues #45, #47, #50, 2026-11-27)
 
 - Updated `/`, `/patient.html`, `/intake.html`, `site/intake.js`, and `clinical/consultation/intake-copy.mjs` (all 8 patient locales) so open trial-only framing, pharmacy phone fallback, and callable `tel:911` / Info-Santé `tel:811` option 1 guidance sit visibly above primary actions, and `/documents.html` exposes a top privacy contact notice (`mailto:info@pharmasoins.ca`, no health info by email).
