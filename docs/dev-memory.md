@@ -3888,3 +3888,9 @@ event, not two. Only the 522 window, the delete/re-add repair and the token note
   untested, and every legal/privacy/clinical gate (legal operator + RPRP, EFVP, processor contracts, LRSSS opinion,
   retention, rights procedure, incident response, independent review). `clinicalReady:false`,
   `realPatientData:false`.
+
+## Accessible tap targets, notice typography, and clean print CSS (issues #51, #52, #57, 2026-11-27)
+
+- Raised interactive targets (`.bar nav a`, `.lang a`, `#theme-select`, `#lang`, `summary`, `.small-button`, `.cards button`, ghost/link buttons) in `site/styles.css` and `site/intake.css` to a minimum of 44×44 px without horizontal overflow at 320 px.
+- Raised notices, card descriptions, and guidance copy to ≥16 px and fine print/nav/metadata to ≥14 px (`>=15px` for nav links) across `site/styles.css` and `site/intake.css`.
+- Updated `@media print` in `site/styles.css` and `site/intake.css` to hide `.skip`, `.theme-control`, `.lang`, `.lang-field`, `nav`, `button`, `select`, and `.button` while preserving brand, headings, notices, and phone/mail links on white paper.

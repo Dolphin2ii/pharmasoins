@@ -291,6 +291,52 @@
   :root[data-theme="system"] textarea,
   :root[data-theme="system"] select { border-color: #8ea1bb; }
 }
+
+/* #51 & #52: accessible >=44x44 tap targets and >=16px guidance / >=14px fine print for older readers. */
+.bar nav a,
+.home .bar nav a {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; min-width: 44px; padding: 10px 8px; font-size: 15px;
+}
+.mark, .home .mark { min-height: 44px; }
+.mark small, .home .mark small { font-size: 14px; letter-spacing: .05em; }
+.theme-control select { min-height: 44px; min-width: 44px; padding: 8px 10px; font-size: 14px; }
+summary, .home summary { display: list-item; min-height: 44px; padding: 10px 0; font-size: 16px; line-height: 1.5; }
+details p, .home details p { font-size: 16px; }
+.mcp-snippet-head { flex-wrap: wrap; font-size: 14px; }
+.mcp-snippet-head .small-button, .home .small-button, .small-button {
+  min-height: 44px; min-width: 44px; padding: 10px 14px; font-size: 14px;
+}
+.comment-toc a, .comment-actions a, .home .footer a, .footer a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 8px 2px;
+}
+.home .notice-inline,
+.entrances a > span:not(.entrance-arrow),
+.flow-step p,
+.tool-card p,
+.notice,
+.section-intro,
+.coverage-row p,
+.workflow p,
+.setup-steps,
+.agent-facts dd,
+.connection-fields dd { font-size: 16px; }
+.home .comment-links, .comment-toc, .comment-actions, .text-link, .button, button, .agent-actions, .home .quiet {
+  font-size: 15px;
+}
+.fine, .home .fine, .footer, .home .footer, .eyebrow, .home .eyebrow, .small-label,
+.base-facts dt, .metrics dt, .agent-facts dt, .connection-fields dt, .home .feedback, .badge, .reference-tag {
+  font-size: 14px;
+}
+@media (max-width: 760px) {
+  .home .bar nav { gap: 8px 14px; }
+  .home .comment-links, .comment-toc, .comment-actions { gap: 4px 18px; }
+}
+@media (max-width: 520px) {
+  .bar nav { gap: 8px 10px; }
+  .bar nav a { font-size: 15px; }
+}
+
 @media print {
   :root, :root[data-theme], :root:not([data-theme]),
   :root[data-theme] .home, :root:not([data-theme]) .home, :root[data-theme] .home .bar {
@@ -301,6 +347,12 @@
     background: #fff; color: #192f40;
   }
   .button, button { color: #ffffff; }
+  .skip,
+  .theme-control,
+  nav,
+  button,
+  select,
+  .button { display: none !important; }
 }
 
 @media print {
