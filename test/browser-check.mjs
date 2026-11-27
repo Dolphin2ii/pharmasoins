@@ -212,6 +212,56 @@ statusMode = 'ok';
   await context.close();
 }
 
+// /professionnel.html and /staff.html trial framing, empty-state guidance, single registration link and return link at 5 widths.
+for (const width of [320, 390, 768, 1024, 1440]) {
+  {
+    const { context, page, errors } = await pageAt(width, 900, '/professionnel.html');
+    const pro = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      title: document.querySelector('#title')?.textContent?.trim() ?? '',
+      body: document.querySelector('main')?.textContent ?? '',
+    }));
+    check(`professionnel ${width}px trial framing and four-state separation`,
+      pro.overflow <= 1
+        && pro.title === 'Espace d’essai pour les équipes en pharmacie'
+        && pro.body.includes('Les cas présentés sont fictifs.')
+        && pro.body.includes('ne transmet aucune demande à la RAMQ')
+        && errors.length === 0,
+      JSON.stringify({ pro: { overflow: pro.overflow, title: pro.title }, errors }));
+    await context.close();
+  }
+  {
+    const context = await browser.newContext({ viewport: { width, height: 900 }, permissions: [] });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.route('**/relay/v1/directory**', (route) => route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ ok: true, pharmacies: [], hasMore: false }),
+    }));
+    await page.goto(`${base}/staff.html`, { waitUntil: 'networkidle' });
+    const staff = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      message: document.querySelector('#staff-message')?.textContent?.trim() ?? '',
+      lead: document.querySelector('.lead')?.textContent?.trim() ?? '',
+      regCount: document.querySelectorAll('a[href="/register.html"]').length,
+      regText: document.querySelector('a[href="/register.html"]')?.textContent?.trim() ?? '',
+      returnText: document.querySelector('main a[href="/professionnel.html"]')?.textContent?.trim() ?? '',
+    }));
+    const contrast = await auditRenderedContrast(page);
+    check(`staff ${width}px empty guidance, technician note, single register link, return link and contrast`,
+      staff.overflow <= 1
+        && staff.message.includes('Aucune pharmacie ne propose de lien de connexion pour le moment')
+        && staff.lead.includes('Le technicien peut ajouter une précision; le pharmacien confirme et indique la prochaine action.')
+        && staff.regCount === 1
+        && staff.regText === 'Voir l’état des inscriptions'
+        && staff.returnText === 'Retour à la présentation de l’espace d’essai'
+        && contrast.failures.length === 0 && errors.length === 0,
+      JSON.stringify({ staff, contrast: contrast.failures.slice(0, 2), errors }));
+    await context.close();
+  }
+}
+
 // Above-fold trial notice, emergency/811 callable links and top privacy box across all 5 widths.
 for (const width of [320, 390, 768, 1024, 1440]) {
   {
@@ -267,6 +317,129 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   }
 }
 
+// Fictional regressions for #49: paginated staff directory states and closed-registration link destination at 390px.
+{
+  // 1. Page 1 without staffOrigin (hasMore: true) -> Page 2 with staffOrigin (hasMore: false).
+  const context = await browser.newContext({ viewport: { width: 390, height: 900 }, permissions: [] });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/relay/v1/directory**', (route) => {
+    const offset = Number(new URL(route.request().url()).searchParams.get('offset') ?? '0');
+    if (offset === 0) {
+      return route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true,
+          pharmacies: [{ id: 'fictive-no-staff', name: 'Pharmacie Sans Lien', city: 'Montréal', staffOrigin: null }],
+          hasMore: true,
+        }),
+      });
+    }
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({
+        ok: true,
+        pharmacies: [{ id: 'fictive-with-staff', name: 'Pharmacie Fictive Accès', city: 'Québec', phone: '4185550109', staffOrigin: 'https://demo-fictive.example' }],
+        hasMore: false,
+      }),
+    });
+  });
+  await page.goto(`${base}/staff.html`, { waitUntil: 'networkidle' });
+  const pageOneState = await page.evaluate(() => ({
+    cardCount: document.querySelectorAll('#staff-origins li').length,
+    moreVisible: !document.getElementById('staff-more')?.hidden,
+    message: document.getElementById('staff-message')?.textContent?.trim() ?? '',
+  }));
+  check('staff paginated page 1 without staffOrigin shows interim guidance and keeps Afficher plus visible',
+    pageOneState.cardCount === 0 && pageOneState.moreVisible
+      && pageOneState.message.includes('Aucun lien de connexion affiché sur cette page')
+      && !pageOneState.message.includes('Aucune pharmacie ne propose de lien de connexion pour le moment'),
+    JSON.stringify(pageOneState));
+  await page.click('#staff-more');
+  await page.waitForSelector('#staff-origins li');
+  const pageTwoState = await page.evaluate(() => ({
+    cardCount: document.querySelectorAll('#staff-origins li').length,
+    moreHidden: Boolean(document.getElementById('staff-more')?.hidden),
+    message: document.getElementById('staff-message')?.textContent?.trim() ?? '',
+    href: document.querySelector('#staff-origins a.button.primary')?.getAttribute('href') ?? '',
+  }));
+  check('staff paginated page 2 reveals pharmacy card, clears message, and hides Afficher plus',
+    pageTwoState.cardCount === 1 && pageTwoState.moreHidden && pageTwoState.message === ''
+      && pageTwoState.href === 'https://demo-fictive.example/consultation/staff' && errors.length === 0,
+    JSON.stringify({ pageTwoState, errors }));
+  await context.close();
+}
+
+{
+  // 2. Page 1 without staffOrigin (hasMore: true) -> Page 2 also without staffOrigin (hasMore: false).
+  const context = await browser.newContext({ viewport: { width: 390, height: 900 }, permissions: [] });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/relay/v1/directory**', (route) => {
+    const offset = Number(new URL(route.request().url()).searchParams.get('offset') ?? '0');
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({
+        ok: true,
+        pharmacies: [{ id: `fictive-${offset}`, name: `Pharmacie Sans Lien ${offset}`, staffOrigin: null }],
+        hasMore: offset === 0,
+      }),
+    });
+  });
+  await page.goto(`${base}/staff.html`, { waitUntil: 'networkidle' });
+  const pageOneEmpty = await page.evaluate(() => ({
+    moreVisible: !document.getElementById('staff-more')?.hidden,
+    message: document.getElementById('staff-message')?.textContent?.trim() ?? '',
+  }));
+  await page.click('#staff-more');
+  await page.waitForFunction(() => document.getElementById('staff-more')?.hidden === true);
+  const exhausted = await page.evaluate(() => ({
+    cardCount: document.querySelectorAll('#staff-origins li').length,
+    moreHidden: Boolean(document.getElementById('staff-more')?.hidden),
+    message: document.getElementById('staff-message')?.textContent?.trim() ?? '',
+  }));
+  check('staff announces final empty state only after paginated results are exhausted',
+    pageOneEmpty.moreVisible && pageOneEmpty.message.includes('Aucun lien de connexion affiché sur cette page')
+      && exhausted.cardCount === 0 && exhausted.moreHidden
+      && exhausted.message.includes('Aucune pharmacie ne propose de lien de connexion pour le moment')
+      && errors.length === 0,
+    JSON.stringify({ pageOneEmpty, exhausted, errors }));
+  await context.close();
+}
+
+{
+  // 3. Closed registration destination from staff page link.
+  const context = await browser.newContext({ viewport: { width: 390, height: 900 }, permissions: [] });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('**/relay/v1/directory**', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ ok: true, pharmacies: [], hasMore: false }),
+  }));
+  await page.route('**/relay/v1/client-config', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ ok: true, registration: 'closed-synthetic-only' }),
+  }));
+  await page.goto(`${base}/staff.html`, { waitUntil: 'networkidle' });
+  await Promise.all([
+    page.waitForURL('**/register.html'),
+    page.click('#register-link'),
+  ]);
+  await page.waitForSelector('#registration-closed:not([hidden])');
+  const regState = await page.evaluate(() => ({
+    closedVisible: !document.getElementById('registration-closed')?.hidden,
+    closedText: document.getElementById('registration-closed')?.textContent?.trim() ?? '',
+    formHidden: Boolean(document.getElementById('register-form')?.hidden),
+  }));
+  check('staff register link opens closed registration status page with hidden form',
+    regState.closedVisible && regState.closedText.includes('Inscriptions fermées')
+      && regState.formHidden && errors.length === 0,
+    JSON.stringify({ regState, errors }));
+  await context.close();
+}
 // #51, #52, #57: accessible >=44x44 tap targets, >=16px notices / >=14px fine print, and clean print chrome across 5 widths.
 for (const width of [320, 390, 768, 1024, 1440]) {
   for (const route of ['/', '/patient.html', '/professionnel.html', '/agent.html', '/documents.html', '/staff.html', '/register.html', '/intake.html?lang=fr']) {
@@ -564,7 +737,6 @@ for (const route of ['/patient.html', '/professionnel.html', '/documents.html', 
   }
   await context.close();
 }
-
 // No-JS explanation remains readable.
 {
   const { context, page } = await pageAt(390, 900, '/documents.html', { javaScriptEnabled: false });
