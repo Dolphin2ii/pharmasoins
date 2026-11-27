@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { auditRenderedContrast, focusRingContrast } from './theme-contrast.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const CHROME = process.env.CHROME_PATH || chromium.executablePath();
@@ -735,27 +736,83 @@ try {
   for (const width of [1440, 390, 320]) {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
     const page = await context.newPage();
+    const themeRequests = [];
+    page.on('request', (request) => themeRequests.push(request.url()));
     await page.goto(`${origin}/intake.html`, { waitUntil: 'domcontentloaded' });
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.selectOption('#theme-select', 'dark');
+    const themeStart = themeRequests.length;
+    await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
+    const noticeAudit = () => page.evaluate(() => {
+      const parse = (value) => {
+        const match = String(value).match(/rgba?\(([^)]+)\)/);
+        if (!match) return null;
+        const parts = match[1].split(/[ ,/]+/).filter(Boolean).map(Number);
+        return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
+      };
+      const channel = (v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
+      const lum = (c) => (0.2126 * channel(c.r)) + (0.7152 * channel(c.g)) + (0.0722 * channel(c.b));
+      const ratio = (a, b) => { const x = lum(a); const y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const bg = (el) => {
+        const layers = [];
+        for (let node = el; node; node = node.parentElement) {
+          const color = parse(getComputedStyle(node).backgroundColor);
+          if (color && color.a > 0) layers.push(color);
+        }
+        let base = { r: 255, g: 255, b: 255, a: 1 };
+        for (let i = layers.length - 1; i >= 0; i -= 1) {
+          const top = layers[i];
+          base = { r: top.r * top.a + base.r * (1 - top.a), g: top.g * top.a + base.g * (1 - top.a), b: top.b * top.a + base.b * (1 - top.a), a: 1 };
+        }
+        return base;
+      };
+      return ['validation-notice', 'non-urgent-notice'].map((id) => {
+        const node = document.getElementById(id);
+        if (!node || node.getBoundingClientRect().width < 1) return { id, visible: false, ratio: 0 };
+        return { id, visible: true, ratio: Number(ratio(parse(getComputedStyle(node).color), bg(node)).toFixed(2)) };
+      });
+    });
+
+    await page.selectOption('#theme-select', 'light');
     await page.waitForTimeout(150);
-    const dark = await page.evaluate(() => ({
+    const light = await page.evaluate(() => ({
       theme: document.documentElement.dataset.theme,
       stored: localStorage.getItem('pharmasoins:theme'),
       background: getComputedStyle(document.body).backgroundColor,
       overflow: document.documentElement.scrollWidth - innerWidth,
       label: document.querySelector('label.theme-control .visually-hidden')?.textContent?.trim() ?? '',
     }));
-    check(dark.theme === 'dark' && dark.stored === 'dark', `intake ${width}px dark theme applies ${JSON.stringify(dark)}`);
-    check(dark.overflow <= 1, `intake ${width}px dark no overflow (${dark.overflow})`);
-    check(dark.label === 'Thème', `intake ${width}px theme control named in French`);
-    const banner = await page.evaluate(() => {
-      const node = document.querySelector('.banner, #banner, .notice, .notice-inline');
-      if (!node) return null;
-      const style = getComputedStyle(node);
-      return { background: style.backgroundColor, color: style.color, text: node.textContent.trim().slice(0, 30) };
-    });
-    check(!banner || banner.background !== 'rgb(255, 255, 255)', `intake ${width}px dark notice surface ${JSON.stringify(banner)}`);
+    check(light.theme === 'light' && light.stored === 'light', `intake ${width}px light theme applies ${JSON.stringify(light)}`);
+    check(light.overflow <= 1, `intake ${width}px light no overflow (${light.overflow})`);
+    const lightNotices = await noticeAudit();
+    check(lightNotices.every((entry) => entry.visible && entry.ratio >= 4.5),
+      `intake ${width}px light safety notices ${JSON.stringify(lightNotices)}`);
+    const lightAudit = await auditRenderedContrast(page);
+    check(lightAudit.failures.length === 0, `intake ${width}px light rendered contrast ${JSON.stringify(lightAudit.failures.slice(0, 3))}`);
+    const lightRing = await focusRingContrast(page, '#theme-select');
+    check(lightRing.ok, `intake ${width}px light theme focus ring ${JSON.stringify(lightRing)}`);
+    check(light.label === 'Thème', `intake ${width}px theme control named in French`);
+
+    await page.focus('#theme-select');
+    await page.keyboard.press('End');
+    await page.waitForTimeout(150);
+    const dark = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      stored: localStorage.getItem('pharmasoins:theme'),
+      background: getComputedStyle(document.body).backgroundColor,
+      focus: document.activeElement?.id ?? '',
+    }));
+    check(dark.theme === 'dark' && dark.stored === 'dark' && dark.focus === 'theme-select',
+      `intake ${width}px dark theme applies from the keyboard ${JSON.stringify(dark)}`);
+    const darkNotices = await noticeAudit();
+    check(darkNotices.every((entry) => entry.visible && entry.ratio >= 4.5),
+      `intake ${width}px dark safety notices ${JSON.stringify(darkNotices)}`);
+    const darkAudit = await auditRenderedContrast(page);
+    check(darkAudit.failures.length === 0, `intake ${width}px dark rendered contrast ${JSON.stringify(darkAudit.failures.slice(0, 3))}`);
+    const darkRing = await focusRingContrast(page, '#theme-select');
+    check(darkRing.ok, `intake ${width}px dark theme focus ring ${JSON.stringify(darkRing)}`);
+    check(themeRequests.slice(themeStart).every((url) => url.startsWith(origin) || url.startsWith('data:')),
+      `intake ${width}px theme switch stays same-origin ${themeRequests.filter((url) => !url.startsWith(origin)).join(',')}`);
+    check(themeRequests.slice(themeStart).filter((url) => url.includes('/relay/')).length === 0,
+      `intake ${width}px theme switch makes no relay request`);
     await page.reload({ waitUntil: 'domcontentloaded' });
     check(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark',
       `intake ${width}px dark theme survives reload`);
@@ -766,6 +823,14 @@ try {
     }));
     check(['#182c46', '#192f40'].includes(print.ink) && /255, 255, 255/.test(print.background),
       `intake ${width}px print stays light ${JSON.stringify(print)}`);
+    await page.emulateMedia({ media: 'screen', colorScheme: 'dark', reducedMotion: 'reduce' });
+    await page.selectOption('#theme-select', 'system');
+    const systemDark = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    await page.emulateMedia({ media: 'screen', colorScheme: 'light', reducedMotion: 'reduce' });
+    await page.waitForTimeout(100);
+    const systemLight = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    check(systemDark === 'rgb(14, 22, 34)' && systemLight === 'rgb(243, 246, 248)',
+      `intake ${width}px system palette follows the OS ${JSON.stringify({ systemDark, systemLight })}`);
     await context.close();
   }
 } finally {

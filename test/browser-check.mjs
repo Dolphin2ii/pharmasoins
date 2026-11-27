@@ -218,10 +218,18 @@ for (const width of [1440, 390, 320]) {
       ink: getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(),
       paper: getComputedStyle(document.documentElement).getPropertyValue('--paper').trim(),
       background: getComputedStyle(document.documentElement).backgroundColor,
+      home: (() => {
+        const node = document.querySelector('.home');
+        if (!node) return null;
+        const style = getComputedStyle(node);
+        return { ink: style.color, background: style.backgroundColor };
+      })(),
     }));
     check(`${route} ${width}px print stays light`,
       ['#192f40', '#182c46'].includes(print.ink) && /fff/i.test(print.paper)
-        && /255, 255, 255/.test(print.background), JSON.stringify(print));
+        && /255, 255, 255/.test(print.background)
+        && (!print.home || (print.home.ink === 'rgb(25, 47, 64)' && /255, 255, 255/.test(print.home.background))),
+      JSON.stringify(print));
     await page.emulateMedia({ media: 'screen', colorScheme: 'light', reducedMotion: 'reduce' });
     await page.selectOption('#theme-select', 'system');
     check(`${route} ${width}px theme control resets`, errors.length === 0, errors.join(' | '));

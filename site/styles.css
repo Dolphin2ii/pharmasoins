@@ -261,3 +261,44 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .skip { background: var(--paper); color: var(--teal); }
 }
+
+.theme-control select { border-color: #6f7f95; }
+@media print {
+  :root[data-theme] .home,
+  :root[data-theme] .home .bar {
+    color-scheme: light;
+    --ink: #192f40; --muted: #526575; --teal: #086b65; --teal-ink: #ffffff;
+    --teal-light: #e9f4f2; --blue: #355f8c; --line: #d8e2e8; --paper: #fff;
+    --canvas: #f3f6f8; --pending: #735517; --pending-bg: #f8f2e5;
+    background: #fff; color: #192f40;
+  }
+}
+
+:root { --accent-soft: #eaf1fa; }
+:root[data-theme="dark"] { --accent-soft: #1d2c42; }
+@media (prefers-color-scheme: dark) { :root[data-theme="system"] { --accent-soft: #1d2c42; } }
+:root[data-theme="dark"] .button:hover,
+:root[data-theme="dark"] button:hover { background: #0f6b62; border-color: #0f6b62; color: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .button:hover,
+  :root[data-theme="system"] button:hover { background: #0f6b62; border-color: #0f6b62; color: #fff; }
+}
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] select { border-color: #8ea1bb; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] input,
+  :root[data-theme="system"] textarea,
+  :root[data-theme="system"] select { border-color: #8ea1bb; }
+}
+@media print {
+  :root, :root[data-theme], :root:not([data-theme]),
+  :root[data-theme] .home, :root:not([data-theme]) .home, :root[data-theme] .home .bar {
+    color-scheme: light;
+    --ink: #192f40; --muted: #526575; --teal: #086b65; --teal-ink: #ffffff;
+    --teal-light: #e9f4f2; --blue: #355f8c; --line: #d8e2e8; --paper: #fff;
+    --canvas: #fff; --accent-soft: #eaf1fa; --pending: #735517; --pending-bg: #f8f2e5;
+    background: #fff; color: #192f40;
+  }
+  .button, button { color: #ffffff; }
+}
