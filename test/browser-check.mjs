@@ -5,6 +5,12 @@ import { auditRenderedContrast, focusRingContrast } from './theme-contrast.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 
 const ROOT = path.resolve(import.meta.dirname, '../site');
+const SHARED = {
+  '/relay/v1/envelope.js': '../clinical/shared/envelope.mjs',
+  '/relay/v1/ics.js': '../clinical/shared/ics.mjs',
+  '/relay/v1/relay-browser.js': '../clinical/shared/relay-browser.mjs',
+  '/relay/v1/ramq.js': '../clinical/shared/ramq.mjs',
+};
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
 let statusMode = 'ok';
 const status = (overrides = {}) => ({ officialDocuments: 42, sourceSegments: 221, candidateCount: 42, proposals: 5, sharedClinicalReady: false, updatedAt: '2026-11-07T12:00:00.000Z', sourceVersion: 12, pipeline: { status: 'failed', lastCompletedAt: '2026-11-07T11:00:00.000Z', criticalStages: 2, degradedStages: 1, totalStages: 6 }, reviewedCoverage: { status: 'reported', total: 31, unknown: 31, reviewed: 0 }, independentSourceNeeds: 1, ...overrides });
@@ -16,6 +22,14 @@ const server = http.createServer(async (req, res) => {
       if (statusMode === 'unavailable') { res.writeHead(503); return res.end('unavailable'); }
       if (statusMode === 'bad') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"officialDocuments":"many"}'); }
       res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(status()));
+    }
+    if (url.pathname === '/relay/v1/client-config') {
+      res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: true, synthetic: false }));
+    }
+    if (SHARED[url.pathname]) {
+      const data = await fs.readFile(path.resolve(ROOT, SHARED[url.pathname]));
+      res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' });
+      return res.end(data);
     }
     if (url.pathname === '/refused.js') return req.socket.destroy();
     let name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
@@ -67,6 +81,15 @@ for (const width of [1440, 390, 320]) {
     if (route === '/patient-demo.html') check(`demo ${width}px no storage`, metrics.storage === 0);
     await context.close();
   }
+}
+
+for (const width of [320, 390, 768, 1024, 1440]) {
+  const { context, page } = await pageAt(width, 900, '/patient.html');
+  const contact = page.getByRole('region', { name: 'Joindre votre pharmacie' });
+  const bounds = await contact.getByText(/Appelez votre pharmacie/).boundingBox();
+  check(`patient ${width}px pharmacy phone guidance visible and fits`,
+    bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
+  await context.close();
 }
 
 // Each audience page carries the same navigation and the landing page carries no inventory.
@@ -177,6 +200,71 @@ statusMode = 'ok';
   check('demo makes no external requests', requests.every((value) => value.startsWith(base) || value.startsWith('data:')));
   await page.reload({ waitUntil: 'networkidle' });
   check('demo reload resets', await page.getByText('Étape 1 sur').count() > 0);
+  await context.close();
+}
+
+// #51, #52, #57: accessible >=44x44 tap targets, >=16px notices / >=14px fine print, and clean print chrome across 5 widths.
+for (const width of [320, 390, 768, 1024, 1440]) {
+  for (const route of ['/', '/patient.html', '/professionnel.html', '/agent.html', '/documents.html', '/staff.html', '/register.html', '/intake.html?lang=fr']) {
+    const { context, page, errors } = await pageAt(width, 900, route);
+    const ux = await page.evaluate(() => {
+      const overflow = document.documentElement.scrollWidth - innerWidth;
+      const targets = [...document.querySelectorAll('header nav a, header .lang a, #theme-select, #lang, summary, .mcp-snippet-head .small-button')]
+        .filter((el) => {
+          const s = getComputedStyle(el);
+          return s.display !== 'none' && s.visibility !== 'hidden' && el.getBoundingClientRect().width > 0;
+        })
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return { tag: el.tagName, id: el.id || el.textContent.trim().slice(0, 20), w: Math.round(r.width), h: Math.round(r.height) };
+        });
+      const smallTargets = targets.filter((t) => t.w < 44 || t.h < 44);
+      const noticeNodes = [...document.querySelectorAll('.notice-inline, #validation-notice, #non-urgent-notice, .safety, .entrances a > span:not(.entrance-arrow), .flow-step p')]
+        .filter((el) => getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0);
+      const smallNotices = noticeNodes
+        .map((el) => ({ cls: el.id || el.className, px: parseFloat(getComputedStyle(el).fontSize) }))
+        .filter((entry) => entry.px < 16);
+      const fineNodes = [...document.querySelectorAll('.fine, .footer, .eyebrow, .lang a')]
+        .filter((el) => getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0);
+      const smallFine = fineNodes
+        .map((el) => ({ cls: el.className || el.tagName, px: parseFloat(getComputedStyle(el).fontSize) }))
+        .filter((entry) => entry.px < 14);
+      return { overflow, smallTargets, smallNotices, smallFine };
+    });
+    const lightAudit = route === '/agent.html' ? { failures: [] } : await auditRenderedContrast(page);
+    check(`${route} ${width}px no overflow, >=44px targets, >=16px notices, >=14px fine print and contrast`,
+      ux.overflow <= 1 && ux.smallTargets.length === 0 && ux.smallNotices.length === 0 && ux.smallFine.length === 0
+        && lightAudit.failures.length === 0 && errors.length === 0,
+      JSON.stringify({ ux, contrast: lightAudit.failures.slice(0, 2), errors }));
+    await context.close();
+  }
+}
+
+for (const route of ['/patient.html', '/professionnel.html', '/documents.html', '/intake.html?lang=fr']) {
+  const { context, page } = await pageAt(390, 900, route);
+  if (await page.locator('#theme-select').count()) {
+    await page.selectOption('#theme-select', 'dark');
+    await page.waitForTimeout(100);
+    const darkAudit = await auditRenderedContrast(page);
+    check(`${route} 390px dark contrast passes`, darkAudit.failures.length === 0, JSON.stringify(darkAudit.failures.slice(0, 2)));
+  }
+  await page.emulateMedia({ media: 'print', colorScheme: 'dark', reducedMotion: 'reduce' });
+  const printChrome = await page.evaluate(() => {
+    const hidden = [...document.querySelectorAll('.theme-control, .lang, nav, button, select, .button')]
+      .map((el) => ({ sel: el.className || el.tagName, display: getComputedStyle(el).display }));
+    const visibleBrand = document.querySelector('.mark, .brand');
+    const visibleH1 = document.querySelector('h1');
+    return {
+      allChromeHidden: hidden.every((item) => item.display === 'none'),
+      badChrome: hidden.filter((item) => item.display !== 'none'),
+      brandVisible: Boolean(visibleBrand && getComputedStyle(visibleBrand).display !== 'none'),
+      h1Visible: Boolean(visibleH1 && getComputedStyle(visibleH1).display !== 'none'),
+      bg: getComputedStyle(document.documentElement).backgroundColor,
+    };
+  });
+  check(`${route} 390px print hides interactive chrome and keeps brand/heading on white`,
+    printChrome.allChromeHidden && printChrome.brandVisible && printChrome.h1Visible && /255, 255, 255/.test(printChrome.bg),
+    JSON.stringify(printChrome));
   await context.close();
 }
 

@@ -782,6 +782,37 @@ input, select, textarea { border-color: #6f7f95; }
     --ink: #182c46; --muted: #526176; --accent: #2459a2;
   }
   :root[data-theme] .top .theme-control select { background: #fff; color: #182c46; border-color: #6f7f95; }
+  .skip,
+  .theme-control,
+  .lang,
+  .lang-field,
+  nav,
+  button,
+  select,
+  .button { display: none !important; }
 }
+
+/* #51 & #52: accessible >=44x44 tap targets and >=16px notices / >=14px metadata on intake, staff, register. */
+.brand, .home-link.brand { min-height: 44px; }
+.brand small { font-size: 0.875rem; }
+.lang span, .lang select, .lang a, .theme-control select { font-size: 0.94rem; }
+.lang a {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; min-width: 44px; padding: 0.5rem 0.75rem;
+}
+.lang select, .theme-control select {
+  min-height: 44px; min-width: 44px; max-width: 100%; padding: 0.45rem 0.7rem;
+}
+summary, .details-card summary {
+  display: list-item; min-height: 44px; padding: 0.6rem 0; font-size: 1rem; line-height: 1.5;
+}
+button.ghost, button.link, .inline-tools button, .edit-answer, .cards button { min-height: 44px; }
+#validation-notice, .safety, #non-urgent-notice, .demo-notice, .banner, .error,
+.note, .hint, .field .hint, #staff-origins:empty + #staff-message:not(:empty),
+.pharmacy-facts, .details-card, label, .consent, .review dt, .field > label {
+  font-size: 1rem; line-height: 1.55;
+}
+.discovery .eyebrow, .progress, .tracking-retention, .origin-badge, .edit-answer { font-size: 0.875rem; }
+.timeline li::before { width: 1.55rem; height: 1.55rem; font-size: 0.875rem; }
 
 .button.secondary, button.secondary { border-color: #6f7f95; }
