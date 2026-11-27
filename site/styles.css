@@ -359,6 +359,19 @@ details p, .home details p { font-size: 16px; }
 @media print {
   :root:not([data-theme]) .comment pre,
   :root[data-theme] .home pre { background: #fff; color: #192f40; }
+  .patient-page .home-illustration,
+  .patient-page .cta-row,
+  .patient-page .footer { display: none; }
+  .patient-page .bar { min-height: 0; padding: 0; }
+  .patient-page .home-main { padding: 0; }
+  .patient-page .home-intro { display: block; }
+  .patient-page .home-intro h1 { font-size: 24pt; margin: 6pt 0; }
+  .patient-page .home-hero:has(+ .page-body) { padding: 12pt 0; }
+  .patient-page .page-body { max-width: none; padding-bottom: 0; }
+  .patient-page .flow-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 8pt 0; }
+  .patient-page .flow-step { padding: 8pt; }
+  .patient-page details { padding: 4pt 0; }
+  .patient-page summary { min-height: 0; padding: 2pt 0; }
 }
 
 .button.secondary, button.secondary { color: var(--teal); }

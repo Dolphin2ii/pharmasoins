@@ -1,6 +1,17 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-27 (Issue #34 registration gate on branch).
+Last updated: 2026-11-27 (DEMO-01 HD2 founder demo scope remediation & durable routing ordering on branch `demo-01-hd2-scope`).
+
+## DEMO-01 — HD2 founder demo scope — 2026-11-27
+
+**Status: branch `demo-01-hd2-scope` merged with `main` (`a5e1d706` after #58 Windows Pages fixes); PR #44 remediated for Code Review and Assurance re-review. HD2 and Stage 1 remain on hold; no deploy.**
+
+- `cloudflare/migrations/0002_demo_isolation.sql` adds `relay_pharmacies.demo_only` (`0 | 1`) with `CHECK (demo_only IN (0, 1) AND (demo_only = 0 OR published = 0))`. `upsertPharmacy`, `setPublished`, `activateVerified`, `deactivatePharmacy`, and `POST /relay/v1/connector/profile` keep `published = 0` for `DEMO_TENANT` and any `demo_only = 1` row, so the demo tenant stays unpublished server-side even if `DEMO_*` bindings are absent or removed out of order.
+- Founder demo sessions (`ps_demo` `HttpOnly; SameSite=Strict; Path=/relay/v1` cookies, stored as SHA-256 hashes) live in the demo pharmacy's `PharmacyRelay` Durable Object (`demo_sessions` table). `POST /relay/v1/demo/session` requires an active verified demo pharmacy, sets `demo_only = 1, published = 0`, and mints a cookie in DO `demo_sessions`; `DELETE /relay/v1/demo/session` revokes it in that same DO. `PharmacyRelay` `POST /poll` awaits D1 `checkPollAuthority`, then synchronously rechecks `demo_sessions`, expiry, and ready state with zero `await` before one-time consumption, so revocation completed before consumption leaves the reply ready. DO `alarm()` and `scheduled()` (`/cleanup`) prune expired sessions.
+- **Durable routing before connector visibility (ordinary and demo paths):** `POST /relay/v1/requests` fails closed (`503`) if a stale-index `/status` check fails, then delegates acceptance to `PharmacyRelay` `POST /enqueue` (removing the old `/delete` endpoint). DO `/enqueue` synchronously checks demo session/expiry when applicable, stages the request locally as non-deliverable `state = 'staged'` (invisible to `#broadcast()`, `/connect`, `/next`, `/response`, and `/poll`), inserts D1 `relay_request_index`, synchronously re-verifies demo session/expiry with zero `await`, and only then promotes `staged -> pending` and schedules `#broadcast()`. On D1 error, uniqueness conflict, or mid-write session revocation/expiry, DO `/enqueue` deletes the `staged` row and issues a scoped D1 `DELETE` (`request_id`, `pharmacy_id`, `created_at`) only when it may have inserted the row, preserving conflicting rows and allowing safe client retries.
+- `resolveDemoScope` and `checkPollAuthority` distinguish absent demo credentials (`none`) from invalid, expired, revoked, or header-misused credentials (`401 demo-session-invalid`) with zero fallback to public routes. `functions/relay/v1/[[path]].js` scopes forwarded credentials by route, forwards only `ps_demo` cookies, and never forwards `x-demo-access`. `staffOrigin` is masked to `null` for `DEMO_TENANT` and `demo_only` rows.
+- Ordered teardown in `cloudflare/README.md`: close issuance (`DEMO_EXPIRES_AT` / remove `DEMO_ACCESS_TOKEN`), revoke connector and deactivate pharmacy (calling DO `/demo-session/revoke-all`), then remove `DEMO_TENANT` and remaining `DEMO_*` bindings.
+- Tests in `test/cloudflare-relay.test.mjs` (**28/28 pass**), `test/pages-build.test.mjs` (**9/9 pass**, preserving #58 Windows fixes), `test/connector-socket.test.mjs`, `test/cloudflare-legal.test.mjs`, `test/site.test.mjs`, `test/site-comment.test.mjs`, and `test/helpers/cloudflare-relay.mjs` cover Pages-to-Worker encrypted delivery, `staffOrigin` masking, foreign/unpublished/invalid/expired/revoked refusals, staged-until-durable-routing visibility barriers, D1 failure/ambiguous-write/conflict/retry and mid-write revocation fault injection, deterministic mid-authority revocation ordering, `connector/profile` publish clamping, ordered teardown, and `alarm()`/`scheduled()` pruning.
 
 ## Issue #34 — registration gate — 2026-11-27
 
@@ -3903,9 +3914,14 @@ The public patient page removed its fictional pharmacy and phone number. An expa
 
 The Pages tests now import proxy modules relative to the test file and read site assets by file URL. The workflow assertion accepts Windows and Unix line endings. On Windows, the Pages and site tests passed 33/33 after five Pages checks failed on main at 7dc76d3. Connector validation remains open under issue #36.
 
+## Patient and intake print follow-up (issues #57 and #65)
+
+Print styles remove decorative patient content and compact the layout while retaining the help disclosure's screen state. The intake search label and field are hidden on paper, with the safety notice retained. Chromium print checks passed on all four public routes, including patient A4 and Letter with help open and closed. The Pages and site suites passed 33/33 locally. Firefox preview and post-deploy verification are tracked separately.
+
 ## Staff Bill 67 worksheet UI fixes (issue #40, 2026-11-27)
 
 - Flushed live DOM edits before citation/question additions or citation removals, rendered from in-memory `worksheetState` with `worksheetDirty` preserved, and disabled citation/question controls when `!canEdit`.
 - Refreshed `ws-dim-*-missing` `<select>` options live when checklist items change to `missing` or unresolved questions are added, and added localized `missingNone` labels in `clinical/consultation/staff-pl67.mjs`.
 - Fixed the `follow-up` overview responsibility lookup (`codeFollowUp`), `professionalAuthority-basis-required` / `reimbursementEligibility-basis-required` error-code and focus mappings, and UTF-8 mojibake in `staff.js` and `consultation.css` comments, with browser assertions in `test/staff-rights-browser.mjs`.
 - Enforced authoritative server `confirmed === true` lock over dirty local drafts on same-case poll refreshes and `worksheet-confirmed` save responses (including disabling `#ws-clarification`), cleared `#ws-question` and `#ws-message` on case switches, and added `resetWorksheetView()` on `leaveWorkspace()`/`enterWorkspace()`, with two-session, case-switch, and logout/re-login browser regressions in `test/staff-rights-browser.mjs`.
+- Guarded `saveWorksheet`, `saveClarification`, and `refreshCase` response handling in `clinical/public/consultation/staff.js` (plus `#dossier-back` navigation) with `isActiveCaseSession(originCaseId, originCaseToken, originSessionToken)` so delayed `200` and `409 worksheet-confirmed` responses cannot clear dirty state, lock controls, or alter status after switching dossiers or sessions, covered by delayed-response regression checks in `test/staff-rights-browser.mjs`.

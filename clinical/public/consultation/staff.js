@@ -50,6 +50,7 @@ let lastBadge = 0;
 let badgeReady = false;
 let poller = null;
 let caseToken = 0;
+let sessionToken = 0;
 let notifyEnabled = false;
 let theme = 'system';
 let backupReady = false;
@@ -571,12 +572,14 @@ async function loadBadge() {
 
 async function refreshCase() {
   if (!current) return;
-  const id = current.consultation.id;
-  const result = await api(`/api/staff/consultations/${id}`);
-  // A poll response may land after the pharmacist opened another case.
-  if (!current || current.consultation.id !== id) return;
+  const originCaseId = current.consultation.id;
+  const originCaseToken = caseToken;
+  const originSessionToken = sessionToken;
+  const result = await api(`/api/staff/consultations/${originCaseId}`);
+  // A poll or write-refresh response may land after switching cases or sessions.
+  if (!isActiveCaseSession(originCaseId, originCaseToken, originSessionToken)) return;
   if (!result.ok) {
-    if (result.code === 'unauthenticated') leaveWorkspace();
+    if (result.code === 'unauthenticated' && originSessionToken === sessionToken) leaveWorkspace();
     return;
   }
   current = result;
@@ -1118,6 +1121,15 @@ function resetWorksheetView() {
   assistDrafts.clear();
 }
 
+function isActiveCaseSession(originCaseId, originCaseToken, originSessionToken) {
+  return Boolean(
+    session
+    && originSessionToken === sessionToken
+    && originCaseToken === caseToken
+    && current?.consultation?.id === originCaseId,
+  );
+}
+
 function cloneWorksheet(value) {
   return structuredClone(value ?? emptyWorksheet());
 }
@@ -1451,10 +1463,14 @@ function collectWorksheet({ keepEmptyCitations = false } = {}) {
 
 async function saveWorksheet({ confirm = false } = {}) {
   if (!current || !isPharmacist()) return setState('ws-message', p().worksheet.role, 'error');
+  const originCaseId = current.consultation.id;
+  const originCaseToken = caseToken;
+  const originSessionToken = sessionToken;
   const body = collectWorksheet();
-  const result = await api(`/api/staff/consultations/${current.consultation.id}/worksheet${confirm ? '/confirm' : ''}`, {
+  const result = await api(`/api/staff/consultations/${originCaseId}/worksheet${confirm ? '/confirm' : ''}`, {
     method: 'POST', body,
   });
+  if (!isActiveCaseSession(originCaseId, originCaseToken, originSessionToken)) return;
   if (!result.ok) {
     if (result.code === 'worksheet-confirmed') {
       worksheetDirty = false;
@@ -1494,9 +1510,13 @@ async function saveWorksheet({ confirm = false } = {}) {
 
 async function saveClarification() {
   if (!current) return;
-  const result = await api(`/api/staff/consultations/${current.consultation.id}/worksheet`, {
+  const originCaseId = current.consultation.id;
+  const originCaseToken = caseToken;
+  const originSessionToken = sessionToken;
+  const result = await api(`/api/staff/consultations/${originCaseId}/worksheet`, {
     method: 'POST', body: { clarification: byId('ws-clarification').value },
   });
+  if (!isActiveCaseSession(originCaseId, originCaseToken, originSessionToken)) return;
   if (!result.ok) {
     if (result.code === 'worksheet-confirmed') {
       worksheetDirty = false;
@@ -3000,6 +3020,7 @@ function leaveWorkspace() {
   lastBadge = 0;
   badgeReady = false;
   caseToken += 1;
+  sessionToken += 1;
   caseDrafts.clear();
   resetWorksheetView();
   document.body.classList.remove('case-open');
@@ -3017,6 +3038,7 @@ function leaveWorkspace() {
 }
 
 async function enterWorkspace(result) {
+  sessionToken += 1;
   resetWorksheetView();
   csrf = result.csrf;
   session = {
@@ -4376,7 +4398,7 @@ async function boot() {
   byId('complete-button').addEventListener('click', completeCase);
   byId('block-create').addEventListener('click', () => { void createBlocks(); });
   byId('notify-enable').addEventListener('click', () => { void toggleNotifications(); });
-  byId('dossier-back').addEventListener('click', () => { current = null; setView('schedule'); void loadQueue(); });
+  byId('dossier-back').addEventListener('click', () => { caseToken += 1; current = null; setView('schedule'); void loadQueue(); });
   // Entering a view re-reads its data, so a booking or a new request appears without a reload.
   byId('nav-horaire').addEventListener('click', () => { setView('schedule'); void loadQueue(); });
   byId('nav-patients').addEventListener('click', () => { setView('patients'); void loadPatients(); });

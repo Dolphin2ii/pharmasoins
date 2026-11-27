@@ -314,6 +314,11 @@ try {
   const caseTwoSave = await makeSubmittedCase(page1, s1.csrf, 'Patient Fictif TwoSave');
   const caseSwitchA = await makeSubmittedCase(page1, s1.csrf, 'Patient Fictif SwitchA');
   const caseSwitchB = await makeSubmittedCase(page1, s1.csrf, 'Patient Fictif SwitchB');
+  const caseLateSaveA = await makeSubmittedCase(page1, s1.csrf, 'Patient Fictif LateSaveA');
+  const caseLateConfirmA = await makeSubmittedCase(page1, s1.csrf, 'Patient Fictif LateConfirmA');
+  const caseLateClarifA = await makeSubmittedCase(page1, s1.csrf, 'Patient Fictif LateClarifA');
+  const caseLateB = await makeSubmittedCase(page1, s1.csrf, 'Patient Fictif LateB');
+  const caseSessionLate = await makeSubmittedCase(page1, s1.csrf, 'Patient Fictif SessionLate');
 
   const confirmPayload = (rationale) => ({
     serviceDate: '',
@@ -390,6 +395,103 @@ try {
   ok((await page1.inputValue('#ws-question')) === '', 're-login and reopening same case clears #ws-question');
   ok((await page1.inputValue('#ws-rationale')) === '', 're-login and reopening same case clears dirty rationale');
   ok((await page1.textContent('#ws-message')) === '', 're-login and reopening same case clears stale #ws-message');
+
+  // 4. Delayed worksheet responses must not mutate another dossier or a subsequent staff session.
+  const holdNextWorksheetPost = async (page, caseId) => {
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    let captured;
+    const capturedPromise = new Promise((resolve) => { captured = resolve; });
+    const pattern = `**/consultation/api/staff/consultations/${caseId}/worksheet`;
+    await page.route(pattern, async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      await page.unroute(pattern);
+      captured();
+      await gate;
+      try {
+        const response = await route.fetch();
+        await route.fulfill({ response });
+      } catch {
+        try { await route.abort(); } catch { /* page/session closed */ }
+      }
+    });
+    return { capturedPromise, release };
+  };
+
+  // 4a. Late 200 save response after navigating Case A -> Case B preserves Case B edits & status.
+  await openQueueCase(page1, 'Patient Fictif LateSaveA');
+  const delayedSaveA = await holdNextWorksheetPost(page1, caseLateSaveA);
+  await page1.fill('#ws-rationale', 'Sauvegarde tardive A');
+  await page1.click('#ws-save');
+  await delayedSaveA.capturedPromise;
+  await openQueueCase(page1, 'Patient Fictif LateB');
+  await page1.fill('#ws-rationale', 'Brouillon B preserve');
+  delayedSaveA.release();
+  await page1.waitForTimeout(200);
+  ok((await page1.inputValue('#ws-rationale')) === 'Brouillon B preserve', 'late save ok from Case A leaves Case B dirty rationale intact');
+  ok((await page1.textContent('#ws-message')) === '', 'late save ok from Case A leaves Case B #ws-message empty');
+  ok((await page1.isDisabled('#ws-save')) === false, 'late save ok from Case A leaves Case B controls unlocked');
+
+  // 4b. Late 409 worksheet-confirmed response after navigating Case A -> Case B cannot discard Case B edits or lock Case B.
+  const lateConfirmRes = await (await page2.request.post(`${base}/consultation/api/staff/consultations/${caseLateConfirmA}/worksheet/confirm`, {
+    headers: { origin, 'x-consultation-csrf': s2.csrf },
+    data: confirmPayload('Confirme A pour collision tardive.'),
+  })).json();
+  ok(lateConfirmRes.ok === true, `session 2 confirmed caseLateConfirmA (${JSON.stringify(lateConfirmRes)})`);
+  await openQueueCase(page1, 'Patient Fictif LateConfirmA');
+  const delayedConfirmA = await holdNextWorksheetPost(page1, caseLateConfirmA);
+  await page1.fill('#ws-rationale', 'Brouillon A avant confirmation tardive');
+  await page1.click('#ws-save');
+  await delayedConfirmA.capturedPromise;
+  await openQueueCase(page1, 'Patient Fictif LateB');
+  await page1.fill('#ws-rationale', 'Brouillon B intact apres 409 A');
+  await page1.fill('#ws-question', 'Question B intacte');
+  delayedConfirmA.release();
+  await page1.waitForTimeout(200);
+  ok((await page1.inputValue('#ws-rationale')) === 'Brouillon B intact apres 409 A', 'late worksheet-confirmed from Case A does not overwrite Case B rationale');
+  ok((await page1.inputValue('#ws-question')) === 'Question B intacte', 'late worksheet-confirmed from Case A does not clear Case B question');
+  ok((await page1.isDisabled('#ws-save')) === false, 'late worksheet-confirmed from Case A does not lock Case B');
+  ok((await page1.textContent('#ws-message')) === '', 'late worksheet-confirmed from Case A leaves Case B message untouched');
+
+  // 4c. Late clarification response (technician) after Case A -> Case B leaves Case B clarification intact.
+  const ctxTech = await browser.newContext({ viewport: { width: 390, height: 900 } });
+  const lateTechPage = await ctxTech.newPage();
+  await lateTechPage.goto(`${base}/consultation/staff`, { waitUntil: 'domcontentloaded' });
+  await lateTechPage.fill('#username', 'tech-ui');
+  await lateTechPage.fill('#password', 'synthetic-ui-pass-1');
+  await lateTechPage.click('#login-submit');
+  await lateTechPage.waitForSelector('#workspace:not(.hidden)', { timeout: 15000 });
+  await openQueueCase(lateTechPage, 'Patient Fictif LateClarifA');
+  const delayedClarifA = await holdNextWorksheetPost(lateTechPage, caseLateClarifA);
+  await lateTechPage.fill('#ws-clarification', 'Clarification tardive A');
+  await lateTechPage.click('#ws-clarification-save');
+  await delayedClarifA.capturedPromise;
+  await openQueueCase(lateTechPage, 'Patient Fictif LateB');
+  await lateTechPage.fill('#ws-clarification', 'Clarification B preservee');
+  delayedClarifA.release();
+  await lateTechPage.waitForTimeout(200);
+  ok((await lateTechPage.inputValue('#ws-clarification')) === 'Clarification B preservee', 'late clarification save from Case A preserves Case B input');
+  ok((await lateTechPage.textContent('#ws-message')) === '', 'late clarification save from Case A leaves Case B message empty');
+  await ctxTech.close();
+
+  // 4d. Session change (logout & re-login reopening the exact same case ID) ignores delayed response from prior session.
+  await openQueueCase(page1, 'Patient Fictif SessionLate');
+  const delayedSessionSave = await holdNextWorksheetPost(page1, caseSessionLate);
+  await page1.fill('#ws-rationale', 'Brouillon session 1 tardif');
+  await page1.click('#ws-save');
+  await delayedSessionSave.capturedPromise;
+  await page1.click('#logout');
+  await page1.waitForSelector('#login-panel:not(.hidden)', { timeout: 10000 });
+  await page1.fill('#username', 'pharm-ui');
+  await page1.fill('#password', 'synthetic-ui-pass-1');
+  await page1.click('#login-submit');
+  await page1.waitForSelector('#workspace:not(.hidden)', { timeout: 15000 });
+  await openQueueCase(page1, 'Patient Fictif SessionLate');
+  await page1.fill('#ws-rationale', 'Brouillon session 2 neuf');
+  delayedSessionSave.release();
+  await page1.waitForTimeout(200);
+  ok((await page1.inputValue('#ws-rationale')) === 'Brouillon session 2 neuf', 'late save from prior session cannot clobber reopened case in new session');
+  ok((await page1.textContent('#ws-message')) === '', 'late save from prior session cannot set #ws-message in new session');
 
   await ctx1.close();
   await ctx2.close();
