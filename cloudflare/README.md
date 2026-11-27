@@ -127,6 +127,16 @@ answers, pharmacy private keys, staff passwords or clinical sessions. Cloudflare
 provider for the public plane and the relay metadata; this design does **not** move clinical records or
 DKG to Cloudflare.
 
+## Founder demo scope (HD2 / DEMO-01) — migration, cleanup and rollback
+
+- **Schema migration (`0002_demo_sessions.sql`):** Adds `relay_demo_sessions` (SHA-256 `token_hash`, `tenant`, `created_at`, `expires_at`, `revoked_at`) with expiry and tenant lookup indexes. Apply migrations in order (`0001_relay.sql`, then `0002_demo_sessions.sql`) via `npx wrangler@4 d1 migrations apply ... --remote` before setting `DEMO_TENANT`, `DEMO_ACCESS_TOKEN`, and `DEMO_EXPIRES_AT`.
+- **Session isolation & lifecycle:** `POST /relay/v1/demo/session` validates the bootstrap secret (`DEMO_ACCESS_TOKEN`, never used on data routes) and mints an `HttpOnly; SameSite=Strict; Path=/relay/v1` `ps_demo` cookie stored hashed in D1. `DELETE /relay/v1/demo/session` revokes the cookie immediately. Invalid, expired, or revoked demo credentials fail closed with `401 demo-session-invalid` (never falling back to public listings), and the Pages Function strips all non-`ps_demo` cookies and route-disallowed credentials.
+- **Polling & cron cleanup:** `GET /relay/v1/responses/:requestId` and `PharmacyRelay` `POST /poll` verify pharmacy publication and live demo-session authority before returning pending state or consuming a one-time reply. `scheduled()` (`*/5` cron) prunes expired and revoked `relay_demo_sessions` rows alongside expired routing rows and rate-limit buckets.
+- **Rollback & teardown:** To close the hosted founder demo without losing isolation on in-flight requests:
+  1. Remove `DEMO_TENANT`, `DEMO_ACCESS_TOKEN`, and `DEMO_EXPIRES_AT` (or rotate `DEMO_EXPIRES_AT` into the past) and keep `demo-lac-mauve` unpublished (`published = 0`).
+  2. Revoke remaining sessions (`DELETE FROM relay_demo_sessions WHERE revoked_at IS NULL;` or let `0002_demo_sessions.sql` stay in place while `DEMO_*` secrets are absent). Because `checkPollAuthority` rejects unpublished non-demo tenants with `404` and `resolveDemoScope` rejects any remaining `ps_demo` cookie with `401` once `DEMO_*` bindings are gone, outstanding demo tracking stays closed immediately without consuming pending DO replies.
+  3. Deactivate the demo pharmacy (`relay/cloudflare-cli.mjs`) and revoke its connector when retiring the environment.
+
 ## Verification
 
 `node --test test/cloudflare-relay.test.mjs` runs the Worker in Miniflare/workerd with real D1 and

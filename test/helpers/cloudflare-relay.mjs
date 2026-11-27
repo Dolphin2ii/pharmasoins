@@ -2,12 +2,18 @@
 // migration and expose the service, D1 and Durable Object namespaces. No mocked Express layer.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Miniflare } from 'miniflare';
 
-const ROOT = path.resolve(new URL('../../', import.meta.url).pathname);
+const ROOT = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 
 export function migrationSql() {
-  return fs.readFileSync(path.join(ROOT, 'cloudflare/migrations/0001_relay.sql'), 'utf8')
+  const dir = path.join(ROOT, 'cloudflare/migrations');
+  return fs.readdirSync(dir)
+    .filter((name) => name.endsWith('.sql'))
+    .sort()
+    .map((name) => fs.readFileSync(path.join(dir, name), 'utf8'))
+    .join('\n')
     .split('\n')
     .filter((line) => !line.trim().startsWith('--'))
     .join('\n');

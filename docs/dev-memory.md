@@ -1,6 +1,15 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-27 (Issue #34 registration gate on branch).
+Last updated: 2026-11-27 (DEMO-01 HD2 founder demo scope rebased onto main `7dc76d3c`).
+
+## DEMO-01 — HD2 founder demo scope — 2026-11-27
+
+**Status: branch `demo-01-hd2-scope` rebased onto `main` (`7dc76d3c`); PR #44 pending Code Review and Assurance. No deploy.**
+
+- `cloudflare/migrations/0002_demo_sessions.sql` adds `relay_demo_sessions` (hashed tokens, expiry, revocation). `POST /relay/v1/demo/session` exchanges the bootstrap secret (`DEMO_ACCESS_TOKEN`, refused on all data routes) for a revocable `ps_demo` `HttpOnly; SameSite=Strict; Path=/relay/v1` cookie; `DELETE /relay/v1/demo/session` revokes it immediately.
+- `resolveDemoScope` and `checkPollAuthority` distinguish absent demo credentials (`none`) from invalid, expired, revoked, or header-misused credentials (`401 demo-session-invalid`) with zero fallback to public routes. `PharmacyRelay` `/poll` checks authority before returning pending state or consuming a one-time reply, and `scheduled()` prunes expired/revoked demo sessions.
+- `functions/relay/v1/[[path]].js` scopes forwarded credentials by route, forwards only `ps_demo` cookies, and never forwards `x-demo-access`. `staffOrigin` is masked to `null` for `DEMO_TENANT`.
+- Tests in `test/cloudflare-relay.test.mjs`, `test/pages-build.test.mjs`, and `test/helpers/cloudflare-relay.mjs` cover Pages-to-Worker fictional encrypted delivery, `staffOrigin` masking, foreign/unpublished/invalid/expired/revoked refusals (including mid-poll revocation and expiry without consuming DO replies), rollback closure, and `scheduled()` pruning alongside the Issue #34 registration gate.
 
 ## Issue #34 — registration gate — 2026-11-27
 

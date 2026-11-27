@@ -17,6 +17,7 @@ import {
   activationBinding, activateVerified, deactivatePharmacy, getRegistration, listRegistrations,
   findPendingRegistrationByPhone, createRegistration, reviewRegistration, approveRegistration,
   denyRegistration, listEvents, listTermsAcceptances, addEvent, getPendingKey, listConnectors,
+  demoTenant, isDemoTenant, demoCookieEntry, resolveDemoScope, checkPollAuthority,
 } from './authority.mjs';
 import { readiness } from './readiness.mjs';
 import { currentTerms, validateAcceptance, termsVersion } from './terms.mjs';
@@ -97,9 +98,9 @@ function requireMethod(request, allowed) {
 async function route(request, env) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '') || '/';
-  const method = requireMethod(request, ['GET', 'HEAD', 'POST', 'OPTIONS']);
+  const method = requireMethod(request, ['GET', 'HEAD', 'POST', 'DELETE', 'OPTIONS']);
   if (method && request.method !== 'OPTIONS') return method;
-  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...SECURITY_HEADERS, allow: 'GET,HEAD,POST' } });
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...SECURITY_HEADERS, allow: 'GET,HEAD,POST,DELETE' } });
   // HEAD mirrors GET on the read-only public routes; the fetch wrapper drops the body.
   const readOnly = request.method === 'GET' || request.method === 'HEAD';
 
@@ -125,9 +126,63 @@ async function route(request, env) {
     return json(200, { ok: true, terms: await currentTerms() });
   }
 
+  // ---- founder demo session (HD2) ----
+  // The bootstrap secret is used strictly to mint a revocable HttpOnly session cookie here;
+  // it never authorizes data routes or falls back to public traffic.
+  if (path === '/relay/v1/demo/session' && request.method === 'POST') {
+    if (await limited(env, request, 'demo-session', 10)) return json(429, { ok: false, code: 'rate-limited' });
+    if (!originAllowed(request, publicOrigin(env))) return json(403, { ok: false, code: 'origin-refused' });
+    const tenant = demoTenant(env);
+    const expected = String(env.DEMO_ACCESS_TOKEN ?? '');
+    const expiresAt = Date.parse(String(env.DEMO_EXPIRES_AT ?? ''));
+    if (!tenant || expected.length < 32 || !Number.isFinite(expiresAt)) {
+      return json(404, { ok: false, code: 'demo-unavailable' });
+    }
+    if (Date.now() > expiresAt) return json(403, { ok: false, code: 'demo-expired' });
+    const header = String(request.headers.get('authorization') ?? '');
+    const supplied = header.startsWith('Bearer ') ? header.slice(7) : '';
+    if (supplied.length < 32 || !constantTimeEqual(supplied, expected)) {
+      return json(403, { ok: false, code: 'demo-unauthorized' });
+    }
+    const maxAge = Math.max(1, Math.floor((expiresAt - Date.now()) / 1000));
+    const secure = publicOrigin(env).startsWith('https://') ? '; Secure' : '';
+    const token = `${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/-/g, '');
+    const at = new Date().toISOString();
+    await env.DB.prepare(`INSERT INTO relay_demo_sessions
+      (token_hash, tenant, created_at, expires_at, revoked_at) VALUES (?, ?, ?, ?, NULL)`)
+      .bind(await sha256(token), tenant, at, new Date(expiresAt).toISOString()).run();
+    return new Response(JSON.stringify({ ok: true, tenant, expiresAt: new Date(expiresAt).toISOString() }), {
+      status: 200,
+      headers: {
+        ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
+        'set-cookie': `ps_demo=${token}; Path=/relay/v1; HttpOnly; SameSite=Strict${secure}; Max-Age=${maxAge}`,
+      },
+    });
+  }
+  if (path === '/relay/v1/demo/session' && request.method === 'DELETE') {
+    if (await limited(env, request, 'demo-session', 10)) return json(429, { ok: false, code: 'rate-limited' });
+    if (!originAllowed(request, publicOrigin(env))) return json(403, { ok: false, code: 'origin-refused' });
+    const secure = publicOrigin(env).startsWith('https://') ? '; Secure' : '';
+    const cookie = demoCookieEntry(request);
+    if (cookie.token.length >= 32) {
+      await env.DB.prepare('UPDATE relay_demo_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL')
+        .bind(new Date().toISOString(), await sha256(cookie.token)).run();
+    }
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: {
+        ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
+        'set-cookie': `ps_demo=; Path=/relay/v1; HttpOnly; SameSite=Strict${secure}; Max-Age=0`,
+      },
+    });
+  }
+
   // ---- directory ----
   if (path === '/relay/v1/directory' && readOnly) {
     if (await limited(env, request, 'directory', 120)) return json(429, { ok: false, code: 'rate-limited' });
+    const scope = await resolveDemoScope(request, env);
+    if (scope.status === 'invalid') return json(401, { ok: false, code: 'demo-session-invalid' });
+    const demoAllowed = scope.status === 'valid';
     const query = String(url.searchParams.get('q') ?? '').trim().toLowerCase();
     const phoneParam = String(url.searchParams.get('phone') ?? '').trim();
     const phoneQuery = normalizePhone(phoneParam || query);
@@ -136,7 +191,8 @@ async function route(request, env) {
     const offset = boundedInt(url.searchParams.get('offset'), 0, 0, 100_000);
     const all = phoneParam ? await findPharmaciesByPhone(env.DB, phoneQuery) : await listPharmacies(env.DB);
     const matches = all
-      .filter((pharmacy) => pharmacy.active && pharmacy.verifiedAt && pharmacy.key && pharmacy.published)
+      .filter((pharmacy) => pharmacy.active && pharmacy.verifiedAt && pharmacy.key
+        && (demoAllowed ? isDemoTenant(env, pharmacy.id) : (pharmacy.published && !isDemoTenant(env, pharmacy.id))))
       .filter((pharmacy) => {
         if (!query) return true;
         if (phoneQuery && pharmacy.phone === phoneQuery) return true;
@@ -146,15 +202,23 @@ async function route(request, env) {
     const pharmacies = matches.slice(offset, offset + limit).map((pharmacy) => ({
       id: pharmacy.id, name: pharmacy.name, address: pharmacy.address, city: pharmacy.city,
       postalCode: pharmacy.postalCode, phone: pharmacy.phone, timezone: pharmacy.timezone,
-      key: pharmacy.key, staffOrigin: pharmacy.staffOrigin || null,
+      key: pharmacy.key, staffOrigin: isDemoTenant(env, pharmacy.id) ? null : (pharmacy.staffOrigin || null),
     }));
     return json(200, { ok: true, pharmacies, total, hasMore: offset + pharmacies.length < total });
   }
   const directoryId = /^\/relay\/v1\/directory\/([a-z0-9][a-z0-9-]{0,62})$/.exec(path);
   if (directoryId && readOnly) {
     if (await limited(env, request, 'directory', 120)) return json(429, { ok: false, code: 'rate-limited' });
+    const scope = await resolveDemoScope(request, env);
+    if (scope.status === 'invalid') return json(401, { ok: false, code: 'demo-session-invalid' });
+    const demoAllowed = scope.status === 'valid';
+    const targetIsDemo = isDemoTenant(env, directoryId[1]);
+    if ((demoAllowed && !targetIsDemo) || (!demoAllowed && targetIsDemo)) {
+      return json(404, { ok: false, code: 'pharmacy-unavailable' });
+    }
     const pharmacy = await getPharmacy(env.DB, directoryId[1]);
-    if (!pharmacy || !pharmacy.active || !pharmacy.verifiedAt || !pharmacy.key) {
+    if (!pharmacy || !pharmacy.active || !pharmacy.verifiedAt || !pharmacy.key
+      || (!pharmacy.published && !demoAllowed)) {
       return json(404, { ok: false, code: 'pharmacy-unavailable' });
     }
     return json(200, {
@@ -162,7 +226,7 @@ async function route(request, env) {
       pharmacy: {
         id: pharmacy.id, name: pharmacy.name, address: pharmacy.address, city: pharmacy.city,
         postalCode: pharmacy.postalCode, phone: pharmacy.phone, timezone: pharmacy.timezone,
-        key: pharmacy.key, staffOrigin: pharmacy.staffOrigin || null,
+        key: pharmacy.key, staffOrigin: targetIsDemo ? null : (pharmacy.staffOrigin || null),
       },
     });
   }
@@ -370,14 +434,22 @@ async function route(request, env) {
   if (path === '/relay/v1/requests' && request.method === 'POST') {
     if (await limited(env, request, 'requests', 60)) return json(429, { ok: false, code: 'rate-limited' });
     if (!originAllowed(request, publicOrigin(env))) return json(403, { ok: false, code: 'origin-refused' });
+    const scope = await resolveDemoScope(request, env);
+    if (scope.status === 'invalid') return json(401, { ok: false, code: 'demo-session-invalid' });
+    const demoAllowed = scope.status === 'valid';
     let body;
     try { body = await readJson(request, bodyLimit(env)); } catch (error) {
       return json(error.message === 'body-too-large' ? 413 : 400, { ok: false, code: error.message });
     }
     const pharmacyId = String(body?.pharmacyId ?? '');
     if (!PHARMACY.test(pharmacyId)) return json(400, { ok: false, code: 'request-invalid' });
+    const targetIsDemo = isDemoTenant(env, pharmacyId);
+    if ((demoAllowed && !targetIsDemo) || (!demoAllowed && targetIsDemo)) {
+      return json(404, { ok: false, code: 'pharmacy-unavailable' });
+    }
     const pharmacy = await getPharmacy(env.DB, pharmacyId);
-    if (!pharmacy || !pharmacy.active || !pharmacy.verifiedAt || !pharmacy.key) {
+    if (!pharmacy || !pharmacy.active || !pharmacy.verifiedAt || !pharmacy.key
+      || (!pharmacy.published && !demoAllowed)) {
       return json(404, { ok: false, code: 'pharmacy-unavailable' });
     }
     const now = Date.now();
@@ -389,10 +461,18 @@ async function route(request, env) {
     } catch (error) {
       return json(error?.message === 'request-too-large' ? 413 : 400, { ok: false, code: error?.message || 'request-invalid' });
     }
+    let cappedMs = Math.min(Date.parse(body.header.expiresAt), now + requestTtl(env));
+    if (demoAllowed) {
+      const demoExpiresMs = Date.parse(String(env.DEMO_EXPIRES_AT ?? ''));
+      if (!Number.isFinite(demoExpiresMs) || demoExpiresMs <= now) {
+        return json(401, { ok: false, code: 'demo-session-invalid' });
+      }
+      cappedMs = Math.min(cappedMs, demoExpiresMs);
+    }
     const requestId = body.header.requestId;
     const at = new Date(now).toISOString();
     const pollToken = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
-    const expiresAt = new Date(Math.min(Date.parse(body.header.expiresAt), now + requestTtl(env))).toISOString();
+    const expiresAt = new Date(cappedMs).toISOString();
     const stub = stubFor(env, pharmacyId);
     const existing = await env.DB.prepare('SELECT request_id FROM relay_request_index WHERE request_id = ?').bind(requestId).first();
     if (existing) {
@@ -429,17 +509,26 @@ async function route(request, env) {
   const browserResponse = /^\/relay\/v1\/responses\/([A-Za-z0-9_-]{8,128})$/.exec(path);
   if (browserResponse && request.method === 'GET') {
     if (await limited(env, request, 'responses', 600)) return json(429, { ok: false, code: 'rate-limited' });
+    const scope = await resolveDemoScope(request, env);
+    if (scope.status === 'invalid') return json(401, { ok: false, code: 'demo-session-invalid' });
     const requestId = browserResponse[1];
     const token = String(request.headers.get('x-relay-poll') ?? '');
     if (token.length < 32 || token.length > 128) return json(400, { ok: false, code: 'request-invalid' });
     const index = await env.DB.prepare('SELECT pharmacy_id FROM relay_request_index WHERE request_id = ?').bind(requestId).first();
     if (!index) return json(404, { ok: false, code: 'request-unavailable' });
+    const initialAuth = await checkPollAuthority(env, index.pharmacy_id, scope.tokenHash);
+    if (!initialAuth.ok) return json(initialAuth.status, { ok: false, code: initialAuth.code });
     const stub = stubFor(env, index.pharmacy_id);
+    const pollHash = await sha256(token);
     const wait = boundedInt(url.searchParams.get('wait'), 0, 0, 15_000);
     const deadline = Date.now() + wait;
     let result;
-    for (;;) {
-      result = await doJson(stub, '/poll', { requestId, pollHash: await sha256(token) });
+    for (let attempt = 0; ; attempt += 1) {
+      if (attempt > 0) {
+        const pollAuth = await checkPollAuthority(env, index.pharmacy_id, scope.tokenHash);
+        if (!pollAuth.ok) return json(pollAuth.status, { ok: false, code: pollAuth.code });
+      }
+      result = await doJson(stub, '/poll', { requestId, pollHash, demoTokenHash: scope.tokenHash });
       if (result.status !== 202 || Date.now() >= deadline) break;
       await sleep(Math.min(500, Math.max(0, deadline - Date.now())));
     }
@@ -679,5 +768,7 @@ export default {
     ctx.waitUntil(env.DB.prepare('DELETE FROM relay_request_index WHERE expires_at <= ?').bind(at).run().catch(() => {}));
     ctx.waitUntil(env.DB.prepare('DELETE FROM relay_rate_limits WHERE window_start < ?')
       .bind(Date.now() - 24 * 60 * 60_000).run().catch(() => {}));
+    ctx.waitUntil(env.DB.prepare('DELETE FROM relay_demo_sessions WHERE expires_at <= ? OR revoked_at IS NOT NULL')
+      .bind(at).run().catch(() => {}));
   },
 };

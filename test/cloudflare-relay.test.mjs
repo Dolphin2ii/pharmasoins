@@ -3,19 +3,26 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startRelay } from './helpers/cloudflare-relay.mjs';
-import { originAllowed } from '../cloudflare/worker/util.mjs';
+import { originAllowed, sha256 } from '../cloudflare/worker/util.mjs';
 import { generateIdentity, sealRequest, openRequest, openResponse } from '../clinical/shared/envelope.mjs';
+import { onRequest as pagesRelay } from '../functions/relay/v1/[[path]].js';
+import workerEntry from '../cloudflare/worker/index.mjs';
 
 const BASE = 'http://localhost';
 const TOKEN = 'test-operator-token-0123456789abcdef';
 const FIXTURE_KEY = 'test-fixture-write-key-0123456789abcdef';
+const DEMO_TOKEN = 'test-demo-access-token-0123456789';
 const JSON_HEADERS = { 'content-type': 'application/json', origin: BASE };
 let mf;
 let db;
 let counter = 0;
+let demoSeed = null;
 
 before(async () => {
-  const started = await startRelay();
+  const started = await startRelay({
+    DEMO_TENANT: 'demo-lac-mauve', DEMO_ACCESS_TOKEN: DEMO_TOKEN,
+    DEMO_EXPIRES_AT: '2099-01-01T00:00:00.000Z',
+  });
   mf = started.mf;
   db = started.db;
 });
@@ -31,11 +38,35 @@ async function admin(path, body = null, method = body ? 'POST' : 'GET') {
   return { status: response.status, body: await response.json().catch(() => null) };
 }
 
-async function json(path, { method = 'GET', body, headers = {} } = {}) {
-  const response = await mf.dispatchFetch(`${BASE}${path}`, {
+async function json(path, { method = 'GET', body, headers = {}, dispatcher = mf } = {}) {
+  const response = await dispatcher.dispatchFetch(`${BASE}${path}`, {
     method,
     headers: { ...(body ? JSON_HEADERS : {}), ...(path === '/relay/v1/registration-requests' ? { authorization: `Bearer ${TOKEN}`, 'x-fixture-key': FIXTURE_KEY } : {}), ...headers },
     body: body ? JSON.stringify(body) : undefined,
+  });
+  return { response, body: await response.json().catch(() => null) };
+}
+
+async function viaPages(path, { method = 'GET', body, headers = {}, dispatcher = mf } = {}) {
+  const response = await pagesRelay({
+    request: new Request(`${BASE}${path}`, {
+      method,
+      headers: { ...(body ? JSON_HEADERS : {}), ...headers },
+      body: body ? JSON.stringify(body) : undefined,
+    }),
+    env: {
+      PUBLIC_ORIGIN: BASE,
+      RELAY: {
+        fetch: async (req) => {
+          const rawBody = req.method === 'GET' || req.method === 'HEAD' || !req.body ? undefined : await req.arrayBuffer();
+          return dispatcher.dispatchFetch(req.url, {
+            method: req.method,
+            headers: Object.fromEntries(req.headers.entries()),
+            body: rawBody,
+          });
+        },
+      },
+    },
   });
   return { response, body: await response.json().catch(() => null) };
 }
@@ -405,7 +436,17 @@ test('connector POSTs without an Origin header are accepted while foreign, "null
   assert.equal(enrolledBody.ok, true);
 
   const connectorAuthorization = `Bearer ${enrolledBody.connectorId}.${enrolledBody.secret}`;
-  const profile = await post('/relay/v1/connector/profile', { publish: false }, { authorization: connectorAuthorization });
+  const unpublished = await post('/relay/v1/connector/profile', { publish: false }, { authorization: connectorAuthorization });
+  assert.equal(unpublished.status, 200, JSON.stringify(await unpublished.json()));
+  const unpubSubmit = await enqueue(seed);
+  assert.equal(unpubSubmit.start.response.status, 404);
+  const profileRow = await db.prepare(
+    'SELECT name, address, city, postal_code, phone FROM relay_pharmacies WHERE id = ?',
+  ).bind(seed.pharmacyId).first();
+  const profile = await post('/relay/v1/connector/profile', {
+    name: profileRow.name, address: profileRow.address, city: profileRow.city,
+    postalCode: profileRow.postal_code, phone: profileRow.phone, publish: true,
+  }, { authorization: connectorAuthorization });
   assert.equal(profile.status, 200, JSON.stringify(await profile.json()));
 
   const key = await post('/relay/v1/connector/key', {
@@ -608,6 +649,412 @@ test('hibernating WebSocket authenticates with connector headers and replays dur
   assert.equal(poll.response.status, 200);
   assert.equal(poll.body.state, 'ready');
   socket.close(1000, 'done');
+});
+
+test('HD2 demo scope isolates founder traffic through Pages, enforces refusals and preserves replies on mid-poll revocation', async () => {
+  const demo = await seedApproved({ id: 'demo-lac-mauve', phone: '5145550199' });
+  demoSeed = demo;
+  const setOrigin = await admin(`/pharmacies/${demo.pharmacyId}/staff-origin`, { origin: 'https://staff.lac-mauve.example' });
+  assert.equal(setOrigin.status, 200, JSON.stringify(setOrigin.body));
+  const originRow = await db.prepare('SELECT staff_origin FROM relay_pharmacies WHERE id = ?').bind(demo.pharmacyId).first();
+  assert.equal(originRow.staff_origin, 'https://staff.lac-mauve.example');
+
+  const unpublishDemo = await json('/relay/v1/connector/profile', {
+    method: 'POST', headers: { authorization: demo.authorization }, body: { publish: false },
+  });
+  assert.equal(unpublishDemo.response.status, 200);
+  const demoRow = await db.prepare('SELECT published FROM relay_pharmacies WHERE id = ?').bind(demo.pharmacyId).first();
+  assert.equal(Number(demoRow.published), 0);
+
+  const foreignPublished = await seedApproved();
+  const foreignUnpublished = await seedApproved();
+  const unpublishForeign = await json('/relay/v1/connector/profile', {
+    method: 'POST', headers: { authorization: foreignUnpublished.authorization }, body: { publish: false },
+  });
+  assert.equal(unpublishForeign.response.status, 200);
+
+  // Seed one ready reply on foreignPublished so demo-session poll refusal can assert zero consumption.
+  const foreignReq = await enqueue(foreignPublished, { payload: { foreign: 'keep-ready' } });
+  assert.equal(foreignReq.start.response.status, 202);
+  const foreignInbox = await inbox(foreignPublished);
+  const foreignOpened = await openRequest({
+    pharmacyId: foreignPublished.pharmacyId, privateJwk: foreignPublished.identity.privateJwk,
+    header: foreignInbox.body.requests[0].header, envelope: foreignInbox.body.requests[0].envelope,
+  });
+  const foreignReply = await foreignOpened.reply({ ok: true, foreign: 'unconsumed' });
+  assert.equal((await json(`/relay/v1/connector/responses/${foreignReq.requestId}`, {
+    method: 'POST', headers: { authorization: foreignPublished.authorization }, body: foreignReply,
+  })).response.status, 200);
+  const foreignDo = (await mf.getDurableObjectNamespace('PHARMACY')).get((await mf.getDurableObjectNamespace('PHARMACY')).idFromName(foreignPublished.pharmacyId));
+
+  // Anonymous callers see only published non-demo pharmacies and cannot access demo or unpublished tenants.
+  const anonList = await viaPages('/relay/v1/directory?limit=100');
+  assert.equal(anonList.response.status, 200);
+  assert.equal(anonList.body.pharmacies.some((p) => p.id === demo.pharmacyId), false);
+  assert.equal(anonList.body.pharmacies.some((p) => p.id === foreignUnpublished.pharmacyId), false);
+  assert.equal(anonList.body.pharmacies.some((p) => p.id === foreignPublished.pharmacyId), true);
+  assert.equal((await viaPages(`/relay/v1/directory/${demo.pharmacyId}`)).response.status, 404);
+  assert.equal((await viaPages(`/relay/v1/directory/${foreignUnpublished.pharmacyId}`)).response.status, 404);
+
+  const anonSealedDemo = await sealRequest({
+    pharmacyId: demo.pharmacyId, keyId: demo.identity.keyId, recipientPublicJwk: demo.identity.publicJwk,
+    operation: 'intake.submit', payload: { blocked: 'anon' }, requestId: `req_anon_demo_${Date.now()}`, ttlMs: 60_000,
+  });
+  const anonSubmitDemo = await viaPages('/relay/v1/requests', {
+    method: 'POST', body: { pharmacyId: demo.pharmacyId, header: anonSealedDemo.header, envelope: anonSealedDemo.envelope },
+  });
+  assert.equal(anonSubmitDemo.response.status, 404);
+  assert.equal(await db.prepare('SELECT request_id FROM relay_request_index WHERE request_id = ?').bind(anonSealedDemo.header.requestId).first(), null);
+
+  const anonSubmitUnpub = await viaPages('/relay/v1/requests', {
+    method: 'POST', body: { pharmacyId: foreignUnpublished.pharmacyId, header: anonSealedDemo.header, envelope: anonSealedDemo.envelope },
+  });
+  assert.equal(anonSubmitUnpub.response.status, 404);
+
+  // Bootstrap secrets and invalid/unknown cookies never authorize data routes or fall back to public listings.
+  for (const badHeaders of [
+    { 'x-demo-access': DEMO_TOKEN },
+    { authorization: `Bearer ${DEMO_TOKEN}` },
+    { cookie: `ps_demo=${'f'.repeat(64)}` },
+  ]) {
+    const dir = await json('/relay/v1/directory?limit=100', { headers: badHeaders });
+    assert.equal(dir.response.status, 401);
+    assert.equal(dir.body.code, 'demo-session-invalid');
+    const detail = await json(`/relay/v1/directory/${foreignPublished.pharmacyId}`, { headers: badHeaders });
+    assert.equal(detail.response.status, 401);
+    const submit = await json('/relay/v1/requests', {
+      method: 'POST', headers: badHeaders,
+      body: { pharmacyId: demo.pharmacyId, header: anonSealedDemo.header, envelope: anonSealedDemo.envelope },
+    });
+    assert.equal(submit.response.status, 401);
+    assert.equal(await db.prepare('SELECT request_id FROM relay_request_index WHERE request_id = ?').bind(anonSealedDemo.header.requestId).first(), null);
+  }
+  const pagesBadCookie = await viaPages('/relay/v1/directory?limit=100', { headers: { cookie: `ps_demo=${'e'.repeat(64)}; other=1` } });
+  assert.equal(pagesBadCookie.response.status, 401);
+
+  // Issue session via Pages: wrong bearer is refused, valid bearer yields an HttpOnly cookie.
+  const badMint = await viaPages('/relay/v1/demo/session', {
+    method: 'POST', headers: { authorization: `Bearer ${DEMO_TOKEN}x`, 'cf-connecting-ip': '198.51.100.201' },
+  });
+  assert.equal(badMint.response.status, 403);
+  assert.equal(badMint.body.code, 'demo-unauthorized');
+
+  const mint = await viaPages('/relay/v1/demo/session', {
+    method: 'POST', headers: { authorization: `Bearer ${DEMO_TOKEN}`, 'cf-connecting-ip': '198.51.100.202' },
+  });
+  assert.equal(mint.response.status, 200, JSON.stringify(mint.body));
+  const setCookie = mint.response.headers.get('set-cookie') ?? '';
+  assert.match(setCookie, /ps_demo=/);
+  assert.match(setCookie, /HttpOnly/);
+  assert.match(setCookie, /SameSite=Strict/);
+  assert.match(setCookie, /Path=\/relay\/v1/);
+  const cookie = setCookie.split(';')[0];
+  assert.notEqual(cookie, `ps_demo=${DEMO_TOKEN}`);
+  const mixedCookie = `${cookie}; unrelated=strip-me`;
+
+  // Authorized session sees only demo-lac-mauve with staffOrigin masked to null and cannot reach foreign tenants.
+  const demoList = await viaPages('/relay/v1/directory?limit=100', { headers: { cookie: mixedCookie } });
+  assert.equal(demoList.response.status, 200);
+  assert.deepEqual(demoList.body.pharmacies.map((p) => p.id), [demo.pharmacyId]);
+  assert.equal(demoList.body.pharmacies[0].staffOrigin, null);
+
+  const demoDetail = await viaPages(`/relay/v1/directory/${demo.pharmacyId}`, { headers: { cookie: mixedCookie } });
+  assert.equal(demoDetail.response.status, 200);
+  assert.equal(demoDetail.body.pharmacy.staffOrigin, null);
+
+  assert.equal((await viaPages(`/relay/v1/directory/${foreignPublished.pharmacyId}`, { headers: { cookie: mixedCookie } })).response.status, 404);
+  const foreignSubmit = await viaPages('/relay/v1/requests', {
+    method: 'POST', headers: { cookie: mixedCookie },
+    body: { pharmacyId: foreignPublished.pharmacyId, header: anonSealedDemo.header, envelope: anonSealedDemo.envelope },
+  });
+  assert.equal(foreignSubmit.response.status, 404);
+  assert.equal(await db.prepare('SELECT request_id FROM relay_request_index WHERE request_id = ?').bind(anonSealedDemo.header.requestId).first(), null);
+  const foreignPoll = await viaPages(`/relay/v1/responses/${foreignReq.requestId}`, {
+    headers: { cookie: mixedCookie, 'x-relay-poll': foreignReq.start.body.pollToken },
+  });
+  assert.equal(foreignPoll.response.status, 404);
+  assert.equal((await (await foreignDo.fetch(`https://do/status?requestId=${encodeURIComponent(foreignReq.requestId)}`)).json()).state, 'ready');
+
+  // Full Pages -> Worker -> connector -> Pages encrypted fictional intake & tracking round trip.
+  const reqId1 = `req_demo_e2e_${Date.now()}`;
+  const sealed1 = await sealRequest({
+    pharmacyId: demo.pharmacyId, keyId: demo.identity.keyId, recipientPublicJwk: demo.identity.publicJwk,
+    operation: 'intake.submit', payload: { patient: 'Fictif Lac Mauve', reason: 'renouvellement-demo' },
+    requestId: reqId1, ttlMs: 60_000,
+  });
+  const submitted1 = await viaPages('/relay/v1/requests', {
+    method: 'POST', headers: { cookie: mixedCookie },
+    body: { pharmacyId: demo.pharmacyId, header: sealed1.header, envelope: sealed1.envelope },
+  });
+  assert.equal(submitted1.response.status, 202, JSON.stringify(submitted1.body));
+  const pollToken1 = submitted1.body.pollToken;
+
+  const demoInbox = await inbox(demo);
+  assert.equal(demoInbox.status, 200);
+  assert.equal(demoInbox.body.requests.length, 1);
+  assert.equal(JSON.stringify(demoInbox.body).includes('Fictif Lac Mauve'), false);
+  const opened1 = await openRequest({
+    pharmacyId: demo.pharmacyId, privateJwk: demo.identity.privateJwk,
+    header: demoInbox.body.requests[0].header, envelope: demoInbox.body.requests[0].envelope,
+  });
+  assert.deepEqual(opened1.payload, { patient: 'Fictif Lac Mauve', reason: 'renouvellement-demo' });
+  const reply1 = await opened1.reply({ ok: true, receipt: 'REC-DEMO-1' });
+  assert.equal((await json(`/relay/v1/connector/responses/${reqId1}`, {
+    method: 'POST', headers: { authorization: demo.authorization }, body: reply1,
+  })).response.status, 200);
+
+  // Refusals before authorized poll must never consume the ready DO reply.
+  const demoNamespace = await mf.getDurableObjectNamespace('PHARMACY');
+  const demoDo = demoNamespace.get(demoNamespace.idFromName(demo.pharmacyId));
+  assert.equal((await viaPages(`/relay/v1/responses/${reqId1}`, { headers: { 'x-relay-poll': pollToken1 } })).response.status, 404);
+  assert.equal((await viaPages(`/relay/v1/responses/${reqId1}`, { headers: { cookie: `ps_demo=${'d'.repeat(64)}`, 'x-relay-poll': pollToken1 } })).response.status, 401);
+  assert.equal((await json(`/relay/v1/responses/${reqId1}`, { headers: { 'x-demo-access': DEMO_TOKEN, 'x-relay-poll': pollToken1 } })).response.status, 401);
+  assert.equal((await (await demoDo.fetch(`https://do/status?requestId=${encodeURIComponent(reqId1)}`)).json()).state, 'ready');
+
+  const tracked1 = await viaPages(`/relay/v1/responses/${reqId1}`, { headers: { cookie: mixedCookie, 'x-relay-poll': pollToken1 } });
+  assert.equal(tracked1.response.status, 200, JSON.stringify(tracked1.body));
+  assert.equal(JSON.stringify(tracked1.body).includes('REC-DEMO-1'), false);
+  const decrypted1 = await openResponse({ session: sealed1.session, header: tracked1.body.header, envelope: tracked1.body.envelope });
+  assert.deepEqual(decrypted1.payload, { ok: true, receipt: 'REC-DEMO-1' });
+  assert.equal((await viaPages(`/relay/v1/responses/${reqId1}`, { headers: { cookie: mixedCookie, 'x-relay-poll': pollToken1 } })).response.status, 404);
+
+  // Mid-poll revocation via Pages DELETE must stop the waiting poll without consuming the ready reply.
+  const reqId2 = `req_demo_revoke_${Date.now()}`;
+  const sealed2 = await sealRequest({
+    pharmacyId: demo.pharmacyId, keyId: demo.identity.keyId, recipientPublicJwk: demo.identity.publicJwk,
+    operation: 'intake.submit', payload: { patient: 'Fictif Revocation' }, requestId: reqId2, ttlMs: 60_000,
+  });
+  const submitted2 = await viaPages('/relay/v1/requests', {
+    method: 'POST', headers: { cookie: mixedCookie },
+    body: { pharmacyId: demo.pharmacyId, header: sealed2.header, envelope: sealed2.envelope },
+  });
+  assert.equal(submitted2.response.status, 202);
+  const pollToken2 = submitted2.body.pollToken;
+
+  const pendingRevokePoll = viaPages(`/relay/v1/responses/${reqId2}?wait=4000`, {
+    headers: { cookie: mixedCookie, 'x-relay-poll': pollToken2 },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  const revoke = await viaPages('/relay/v1/demo/session', {
+    method: 'DELETE', headers: { cookie: mixedCookie, origin: BASE, 'cf-connecting-ip': '198.51.100.203' },
+  });
+  assert.equal(revoke.response.status, 200);
+  assert.match(revoke.response.headers.get('set-cookie') ?? '', /ps_demo=;.*Max-Age=0/);
+
+  const inbox2 = await inbox(demo);
+  const item2 = inbox2.body.requests.find((r) => r.requestId === reqId2);
+  assert.ok(item2);
+  const opened2 = await openRequest({
+    pharmacyId: demo.pharmacyId, privateJwk: demo.identity.privateJwk, header: item2.header, envelope: item2.envelope,
+  });
+  const reply2 = await opened2.reply({ ok: true, afterRevoke: 'REC-DEMO-2' });
+  assert.equal((await json(`/relay/v1/connector/responses/${reqId2}`, {
+    method: 'POST', headers: { authorization: demo.authorization }, body: reply2,
+  })).response.status, 200);
+
+  const revokedResult = await pendingRevokePoll;
+  assert.equal(revokedResult.response.status, 401);
+  assert.equal(revokedResult.body.code, 'demo-session-invalid');
+  assert.equal((await (await demoDo.fetch(`https://do/status?requestId=${encodeURIComponent(reqId2)}`)).json()).state, 'ready');
+
+  // Direct DO /poll with the revoked token hash also refuses without consuming the reply.
+  const revokedTokenHash = await sha256(cookie.slice('ps_demo='.length));
+  const directDoRevoked = await demoDo.fetch('https://do/poll', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ requestId: reqId2, pollHash: await sha256(pollToken2), demoTokenHash: revokedTokenHash }),
+  });
+  assert.equal(directDoRevoked.status, 401);
+  assert.equal((await (await demoDo.fetch(`https://do/status?requestId=${encodeURIComponent(reqId2)}`)).json()).state, 'ready');
+
+  // Revoked cookie fails closed on directory & submission too (never falling back to foreignPublished).
+  assert.equal((await viaPages('/relay/v1/directory?limit=100', { headers: { cookie: mixedCookie } })).response.status, 401);
+  assert.equal((await viaPages('/relay/v1/requests', {
+    method: 'POST', headers: { cookie: mixedCookie },
+    body: { pharmacyId: demo.pharmacyId, header: anonSealedDemo.header, envelope: anonSealedDemo.envelope },
+  })).response.status, 401);
+
+  // Minting a fresh session recovers the unconsumed reply for reqId2.
+  const mint2 = await viaPages('/relay/v1/demo/session', {
+    method: 'POST', headers: { authorization: `Bearer ${DEMO_TOKEN}`, 'cf-connecting-ip': '198.51.100.204' },
+  });
+  assert.equal(mint2.response.status, 200);
+  const cookie2 = mint2.response.headers.get('set-cookie').split(';')[0];
+  const recovered2 = await viaPages(`/relay/v1/responses/${reqId2}`, { headers: { cookie: cookie2, 'x-relay-poll': pollToken2 } });
+  assert.equal(recovered2.response.status, 200);
+  const decrypted2 = await openResponse({ session: sealed2.session, header: recovered2.body.header, envelope: recovered2.body.envelope });
+  assert.deepEqual(decrypted2.payload, { ok: true, afterRevoke: 'REC-DEMO-2' });
+});
+
+test('HD2 expired window, mid-poll session expiry, rollback closure and scheduled cleanup hold', async () => {
+  assert.ok(demoSeed);
+  // 1. Mid-poll session expiry on the active relay stops delivery without consuming the DO reply.
+  const mintExp = await viaPages('/relay/v1/demo/session', {
+    method: 'POST', headers: { authorization: `Bearer ${DEMO_TOKEN}`, 'cf-connecting-ip': '198.51.100.205' },
+  });
+  assert.equal(mintExp.response.status, 200);
+  const cookieExp = mintExp.response.headers.get('set-cookie').split(';')[0];
+  const expTokenHash = await sha256(cookieExp.slice('ps_demo='.length));
+
+  const reqExp = `req_demo_exp_${Date.now()}`;
+  const sealedExp = await sealRequest({
+    pharmacyId: demoSeed.pharmacyId, keyId: demoSeed.identity.keyId, recipientPublicJwk: demoSeed.identity.publicJwk,
+    operation: 'intake.verifyKey', payload: { patient: 'Fictif Expiry' }, requestId: reqExp, ttlMs: 60_000,
+  });
+  const subExp = await viaPages('/relay/v1/requests', {
+    method: 'POST', headers: { cookie: cookieExp },
+    body: { pharmacyId: demoSeed.pharmacyId, header: sealedExp.header, envelope: sealedExp.envelope },
+  });
+  assert.equal(subExp.response.status, 202);
+  const demoDo = (await mf.getDurableObjectNamespace('PHARMACY')).get((await mf.getDurableObjectNamespace('PHARMACY')).idFromName(demoSeed.pharmacyId));
+
+  const pendingExpPoll = viaPages(`/relay/v1/responses/${reqExp}?wait=4000`, {
+    headers: { cookie: cookieExp, 'x-relay-poll': subExp.body.pollToken },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  await db.prepare('UPDATE relay_demo_sessions SET expires_at = ? WHERE token_hash = ?')
+    .bind('2020-01-01T00:00:00.000Z', expTokenHash).run();
+  const inboxExp = await inbox(demoSeed);
+  const itemExp = inboxExp.body.requests.find((r) => r.requestId === reqExp);
+  assert.ok(itemExp);
+  const openedExp = await openRequest({
+    pharmacyId: demoSeed.pharmacyId, privateJwk: demoSeed.identity.privateJwk,
+    header: itemExp.header, envelope: itemExp.envelope,
+  });
+  const replyExp = await openedExp.reply({ ok: true, afterExp: 'REC-EXP' });
+  assert.equal((await json(`/relay/v1/connector/responses/${reqExp}`, {
+    method: 'POST', headers: { authorization: demoSeed.authorization }, body: replyExp,
+  })).response.status, 200);
+
+  const expiredResult = await pendingExpPoll;
+  assert.equal(expiredResult.response.status, 401);
+  assert.equal(expiredResult.body.code, 'demo-session-invalid');
+  assert.equal((await (await demoDo.fetch(`https://do/status?requestId=${encodeURIComponent(reqExp)}`)).json()).state, 'ready');
+  const directDoExpired = await demoDo.fetch('https://do/poll', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ requestId: reqExp, pollHash: await sha256(subExp.body.pollToken), demoTokenHash: expTokenHash }),
+  });
+  assert.equal(directDoExpired.status, 401);
+  assert.equal((await (await demoDo.fetch(`https://do/status?requestId=${encodeURIComponent(reqExp)}`)).json()).state, 'ready');
+
+  // 2. Expired DEMO_EXPIRES_AT relay with seeded unpublished demo + published foreign keeps demo hidden and rejects invalid/demo cookies.
+  const expired = await startRelay({
+    DEMO_TENANT: 'demo-lac-mauve', DEMO_ACCESS_TOKEN: DEMO_TOKEN,
+    DEMO_EXPIRES_AT: '2020-01-01T00:00:00.000Z',
+  });
+  try {
+    const seedTenant = async (id, phone, published) => {
+      await expired.mf.dispatchFetch(`${BASE}/relay/v1/admin/pharmacies`, {
+        method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ id, name: `Pharmacie ${id}`, address: '1 rue Fictive', city: 'Montréal', postalCode: 'H0H 0H0', phone }),
+      });
+      const enr = await (await expired.mf.dispatchFetch(`${BASE}/relay/v1/admin/pharmacies/${id}/enroll`, {
+        method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: '{}',
+      })).json();
+      const ident = await generateIdentity();
+      const enrolled = await (await expired.mf.dispatchFetch(`${BASE}/relay/v1/enroll`, {
+        method: 'POST', headers: JSON_HEADERS,
+        body: JSON.stringify({ token: enr.enrollmentToken, keyId: ident.keyId, publicJwk: ident.publicJwk }),
+      })).json();
+      const at = new Date().toISOString();
+      await expired.db.prepare('UPDATE relay_connector_keys SET approved_at = ? WHERE connector_id = ? AND key_id = ?').bind(at, enrolled.connectorId, ident.keyId).run();
+      await expired.db.prepare('UPDATE relay_pharmacies SET active = 1, verified_at = ?, published = ? WHERE id = ?').bind(at, published ? 1 : 0, id).run();
+      return { id, ident, authorization: `Bearer ${enrolled.connectorId}.${enrolled.secret}` };
+    };
+    const expDemo = await seedTenant('demo-lac-mauve', '5145550188', false);
+    const expForeign = await seedTenant('foreign-exp', '5145550189', true);
+
+    const session = await expired.mf.dispatchFetch(`${BASE}/relay/v1/demo/session`, {
+      method: 'POST', headers: { ...JSON_HEADERS, authorization: `Bearer ${DEMO_TOKEN}` },
+    });
+    assert.equal(session.status, 403);
+    assert.equal((await session.json()).code, 'demo-expired');
+    for (const badHeaders of [{ 'x-demo-access': DEMO_TOKEN }, { cookie: `ps_demo=${'a'.repeat(64)}` }]) {
+      const list = await expired.mf.dispatchFetch(`${BASE}/relay/v1/directory?limit=100`, { headers: badHeaders });
+      assert.equal(list.status, 401);
+      assert.equal((await list.json()).code, 'demo-session-invalid');
+    }
+    const anonList = await (await expired.mf.dispatchFetch(`${BASE}/relay/v1/directory?limit=100`)).json();
+    assert.deepEqual(anonList.pharmacies.map((p) => p.id), [expForeign.id]);
+    assert.equal(anonList.pharmacies.some((p) => p.id === expDemo.id), false);
+  } finally {
+    await expired.mf.dispose();
+  }
+
+  // 3. Rollback closure: removing DEMO_* bindings keeps unpublished demo tracking closed without consuming replies.
+  const rollback = await startRelay();
+  try {
+    const rbId = 'demo-lac-mauve';
+    await rollback.mf.dispatchFetch(`${BASE}/relay/v1/admin/pharmacies`, {
+      method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ id: rbId, name: 'Pharmacie du Lac Mauve', address: '1 rue Fictive', city: 'Montréal', postalCode: 'H0H 0H0', phone: '5145550177' }),
+    });
+    const rbEnr = await (await rollback.mf.dispatchFetch(`${BASE}/relay/v1/admin/pharmacies/${rbId}/enroll`, {
+      method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: '{}',
+    })).json();
+    const rbIdent = await generateIdentity();
+    const rbEnrolled = await (await rollback.mf.dispatchFetch(`${BASE}/relay/v1/enroll`, {
+      method: 'POST', headers: JSON_HEADERS,
+      body: JSON.stringify({ token: rbEnr.enrollmentToken, keyId: rbIdent.keyId, publicJwk: rbIdent.publicJwk }),
+    })).json();
+    const at = new Date().toISOString();
+    await rollback.db.prepare('UPDATE relay_connector_keys SET approved_at = ? WHERE connector_id = ? AND key_id = ?').bind(at, rbEnrolled.connectorId, rbIdent.keyId).run();
+    await rollback.db.prepare('UPDATE relay_pharmacies SET active = 1, verified_at = ?, published = 0 WHERE id = ?').bind(at, rbId).run();
+
+    const rbReqId = `req_rb_${Date.now()}`;
+    const rbPollToken = 'p'.repeat(48);
+    const rbSealed = await sealRequest({
+      pharmacyId: rbId, keyId: rbIdent.keyId, recipientPublicJwk: rbIdent.publicJwk,
+      operation: 'intake.submit', payload: { rollback: true }, requestId: rbReqId, ttlMs: 60_000,
+    });
+    const rbDoNs = await rollback.mf.getDurableObjectNamespace('PHARMACY');
+    const rbDo = rbDoNs.get(rbDoNs.idFromName(rbId));
+    assert.equal((await rbDo.fetch('https://do/enqueue', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        requestId: rbReqId, pollHash: await sha256(rbPollToken), keyId: rbIdent.keyId,
+        header: rbSealed.header, envelope: rbSealed.envelope, expiresAt: rbSealed.header.expiresAt, limit: 32,
+      }),
+    })).status, 202);
+    await rollback.db.prepare('INSERT INTO relay_request_index (request_id, pharmacy_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
+      .bind(rbReqId, rbId, at, rbSealed.header.expiresAt).run();
+    const rbOpened = await openRequest({
+      pharmacyId: rbId, privateJwk: rbIdent.privateJwk, header: rbSealed.header, envelope: rbSealed.envelope,
+    });
+    const rbReply = await rbOpened.reply({ ok: true, rb: 'still-closed' });
+    assert.equal((await rollback.mf.dispatchFetch(`${BASE}/relay/v1/connector/responses/${rbReqId}`, {
+      method: 'POST',
+      headers: { ...JSON_HEADERS, authorization: `Bearer ${rbEnrolled.connectorId}.${rbEnrolled.secret}` },
+      body: JSON.stringify({ header: rbReply.header, envelope: rbReply.envelope }),
+    })).status, 200);
+
+    const anonRbPoll = await viaPages(`/relay/v1/responses/${rbReqId}`, {
+      headers: { 'x-relay-poll': rbPollToken }, dispatcher: rollback.mf,
+    });
+    assert.equal(anonRbPoll.response.status, 404);
+    const staleCookieRbPoll = await viaPages(`/relay/v1/responses/${rbReqId}`, {
+      headers: { cookie: `ps_demo=${'b'.repeat(64)}`, 'x-relay-poll': rbPollToken }, dispatcher: rollback.mf,
+    });
+    assert.equal(staleCookieRbPoll.response.status, 401);
+    assert.equal((await (await rbDo.fetch(`https://do/status?requestId=${encodeURIComponent(rbReqId)}`)).json()).state, 'ready');
+  } finally {
+    await rollback.mf.dispose();
+  }
+
+  // 4. scheduled() deletes expired and revoked demo sessions while retaining active ones.
+  const nowIso = new Date().toISOString();
+  const futureIso = '2099-01-01T00:00:00.000Z';
+  await db.prepare('INSERT INTO relay_demo_sessions (token_hash, tenant, created_at, expires_at, revoked_at) VALUES (?, ?, ?, ?, ?)')
+    .bind('hash-expired', 'demo-lac-mauve', nowIso, '2020-01-01T00:00:00.000Z', null).run();
+  await db.prepare('INSERT INTO relay_demo_sessions (token_hash, tenant, created_at, expires_at, revoked_at) VALUES (?, ?, ?, ?, ?)')
+    .bind('hash-revoked', 'demo-lac-mauve', nowIso, futureIso, nowIso).run();
+  await db.prepare('INSERT INTO relay_demo_sessions (token_hash, tenant, created_at, expires_at, revoked_at) VALUES (?, ?, ?, ?, ?)')
+    .bind('hash-active', 'demo-lac-mauve', nowIso, futureIso, null).run();
+  const waits = [];
+  await workerEntry.scheduled({}, { DB: db }, { waitUntil: (promise) => waits.push(promise) });
+  await Promise.all(waits);
+  assert.equal(await db.prepare('SELECT token_hash FROM relay_demo_sessions WHERE token_hash = ?').bind('hash-expired').first(), null);
+  assert.equal(await db.prepare('SELECT token_hash FROM relay_demo_sessions WHERE token_hash = ?').bind('hash-revoked').first(), null);
+  assert.ok(await db.prepare('SELECT token_hash FROM relay_demo_sessions WHERE token_hash = ?').bind('hash-active').first());
 });
 
 test('synthetic-only builds refuse public pharmacy registration', async () => {

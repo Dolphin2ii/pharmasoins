@@ -521,4 +521,91 @@ export async function listTermsAcceptances(db, { reference = null, pharmacyId = 
   return rows.results ?? [];
 }
 
+export function demoTenant(env) {
+  return String(env?.DEMO_TENANT ?? '').trim();
+}
+
+export function isDemoTenant(env, pharmacyId) {
+  const tenant = demoTenant(env);
+  return Boolean(tenant) && String(pharmacyId) === tenant;
+}
+
+export function demoWindowActive(env, now = Date.now()) {
+  const expected = String(env?.DEMO_ACCESS_TOKEN ?? '');
+  const tenant = demoTenant(env);
+  const expiresAt = Date.parse(String(env?.DEMO_EXPIRES_AT ?? ''));
+  return Boolean(tenant) && expected.length >= 32 && Number.isFinite(expiresAt) && now <= expiresAt;
+}
+
+export function demoCookieEntry(request) {
+  const raw = String(request?.headers?.get('cookie') ?? '');
+  if (!raw) return { present: false, token: '' };
+  const parts = raw.split(';').map((part) => part.trim()).filter((part) => part.startsWith('ps_demo='));
+  if (!parts.length) return { present: false, token: '' };
+  // Fail closed if multiple ps_demo cookies are supplied so cookie-smuggling cannot shadow an invalid cookie.
+  if (parts.length > 1) return { present: true, token: '' };
+  return { present: true, token: parts[0].slice('ps_demo='.length).trim() };
+}
+
+export async function resolveDemoScope(request, env, now = Date.now()) {
+  const cookie = demoCookieEntry(request);
+  const hasDemoHeader = request.headers.has('x-demo-access');
+  const expected = String(env?.DEMO_ACCESS_TOKEN ?? '');
+  const header = String(request.headers.get('authorization') ?? '');
+  const bearer = header.startsWith('Bearer ') ? header.slice(7) : '';
+  const suppliedBootstrap = expected.length >= 32 && bearer.length >= 32 && constantTimeEqual(bearer, expected);
+  if (!cookie.present && !hasDemoHeader && !suppliedBootstrap) {
+    return { status: 'none', tenant: null, tokenHash: null };
+  }
+  // Bootstrap secrets and custom demo headers never authorize data routes or fall back to public traffic.
+  if (hasDemoHeader || suppliedBootstrap || !cookie.present || cookie.token.length < 32) {
+    return { status: 'invalid', tenant: null, tokenHash: null };
+  }
+  if (!demoWindowActive(env, now)) {
+    return { status: 'invalid', tenant: null, tokenHash: null };
+  }
+  const tenant = demoTenant(env);
+  const tokenHash = await sha256(cookie.token);
+  try {
+    const row = await env.DB.prepare(`SELECT tenant FROM relay_demo_sessions
+      WHERE token_hash = ? AND tenant = ? AND revoked_at IS NULL AND expires_at > ?`)
+      .bind(tokenHash, tenant, new Date(now).toISOString()).first();
+    if (!row) return { status: 'invalid', tenant: null, tokenHash: null };
+    return { status: 'valid', tenant, tokenHash };
+  } catch {
+    return { status: 'invalid', tenant: null, tokenHash: null };
+  }
+}
+
+export async function checkPollAuthority(env, pharmacyId, demoTokenHash = null, now = Date.now()) {
+  if (!env?.DB) return { ok: false, status: 503, code: 'relay-unavailable' };
+  let pharmacy;
+  try {
+    pharmacy = await env.DB.prepare('SELECT active, verified_at, published FROM relay_pharmacies WHERE id = ?')
+      .bind(String(pharmacyId)).first();
+  } catch {
+    return { ok: false, status: 503, code: 'relay-unavailable' };
+  }
+  if (!pharmacy || pharmacy.active !== 1 || !pharmacy.verified_at) {
+    return { ok: false, status: 404, code: 'request-unavailable' };
+  }
+  const published = pharmacy.published !== 0;
+  const targetIsDemo = isDemoTenant(env, pharmacyId);
+  if (demoTokenHash) {
+    if (!targetIsDemo) return { ok: false, status: 404, code: 'request-unavailable' };
+    if (!demoWindowActive(env, now)) return { ok: false, status: 401, code: 'demo-session-invalid' };
+    try {
+      const row = await env.DB.prepare(`SELECT tenant FROM relay_demo_sessions
+        WHERE token_hash = ? AND tenant = ? AND revoked_at IS NULL AND expires_at > ?`)
+        .bind(demoTokenHash, String(pharmacyId), new Date(now).toISOString()).first();
+      if (!row) return { ok: false, status: 401, code: 'demo-session-invalid' };
+      return { ok: true };
+    } catch {
+      return { ok: false, status: 503, code: 'relay-unavailable' };
+    }
+  }
+  if (!published || targetIsDemo) return { ok: false, status: 404, code: 'request-unavailable' };
+  return { ok: true };
+}
+
 export { compareClaimToEvidence, establishmentMismatches, publicJwk };

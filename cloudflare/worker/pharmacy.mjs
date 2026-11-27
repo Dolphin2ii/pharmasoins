@@ -7,7 +7,7 @@
 // duration billing while idle. Durable messages, not in-memory waiter maps, are the authority. A
 // reconnect replays any non-expired pending/delivered rows, and a response is only cleared after the
 // browser has consumed it once.
-import { currentKeyBinding, connectorActive } from './authority.mjs';
+import { currentKeyBinding, connectorActive, checkPollAuthority } from './authority.mjs';
 import { ID, bodyLimit, json } from './util.mjs';
 
 const SCHEMA = `
@@ -252,16 +252,30 @@ export class PharmacyRelay {
       if (Date.parse(row.expires_at) <= Date.parse(at)) {
         return json(410, { ok: false, code: 'request-expired' });
       }
-      if (row.state !== 'ready' || !row.response_envelope_json) {
+      // Enforce current pharmacy and demo-session authority before returning pending state or consuming a reply.
+      const demoTokenHash = typeof body?.demoTokenHash === 'string' && body.demoTokenHash ? body.demoTokenHash : null;
+      const auth = await checkPollAuthority(this.env, this.pharmacyId, demoTokenHash);
+      if (!auth.ok) {
+        return json(auth.status, { ok: false, code: auth.code });
+      }
+      const consumeAt = this.#at();
+      const fresh = rows(this.sql.exec('SELECT * FROM requests WHERE request_id = ?', requestId))[0];
+      if (!fresh || fresh.poll_hash !== body.pollHash || fresh.consumed_at) {
+        return json(404, { ok: false, code: 'request-unavailable' });
+      }
+      if (Date.parse(fresh.expires_at) <= Date.parse(consumeAt)) {
+        return json(410, { ok: false, code: 'request-expired' });
+      }
+      if (fresh.state !== 'ready' || !fresh.response_envelope_json) {
         return json(202, { ok: true, state: 'pending' });
       }
       // The read and the one-time consume happen in one synchronous DO event, with no await between
       // them. A replay of the poll token cannot fetch the same response twice.
       this.sql.exec(`UPDATE requests SET state = 'done', consumed_at = ?, response_envelope_json = NULL,
-        header_json = '', envelope_json = '' WHERE request_id = ? AND consumed_at IS NULL`, at, requestId);
+        header_json = '', envelope_json = '' WHERE request_id = ? AND consumed_at IS NULL`, consumeAt, requestId);
       return json(200, {
         ok: true, state: 'ready',
-        header: JSON.parse(row.response_header_json), envelope: JSON.parse(row.response_envelope_json),
+        header: JSON.parse(fresh.response_header_json), envelope: JSON.parse(fresh.response_envelope_json),
       });
     }
 
