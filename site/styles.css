@@ -311,6 +311,7 @@ details p, .home details p { font-size: 16px; }
   display: inline-flex; align-items: center; min-height: 44px; padding: 8px 2px;
 }
 .home .notice-inline,
+.home .safety,
 .entrances a > span:not(.entrance-arrow),
 .flow-step p,
 .tool-card p,

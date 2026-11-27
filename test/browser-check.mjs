@@ -83,6 +83,15 @@ for (const width of [1440, 390, 320]) {
   }
 }
 
+for (const width of [320, 390, 768, 1024, 1440]) {
+  const { context, page } = await pageAt(width, 900, '/patient.html');
+  const contact = page.getByRole('region', { name: 'Joindre votre pharmacie' });
+  const bounds = await contact.getByText(/Appelez votre pharmacie/).boundingBox();
+  check(`patient ${width}px pharmacy phone guidance visible and fits`,
+    bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
+  await context.close();
+}
+
 // Each audience page carries the same navigation and the landing page carries no inventory.
 {
   const { context, page } = await pageAt(1440, 900, '/');
