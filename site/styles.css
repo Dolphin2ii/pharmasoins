@@ -95,3 +95,217 @@
 .mcp-snippet-head .small-button{margin:0;min-height:36px}
 .mcp-snippet pre{margin:0;padding:14px;border-radius:0;background:transparent;font-size:12px;line-height:1.55}
 @media(max-width:760px){.flow-steps,.tool-grid{grid-template-columns:1fr}}
+
+/* W2-01b public and patient theme. Tokens follow W2-01a naming where the surface has one; the
+   existing --teal/--blue names stay as aliases. The choice is local to this browser only. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e6eef6; --muted: #aebccb; --teal: #7fc7c1; --teal-light: #16302f;
+  --blue: #8fbcf2; --line: #2b3a49; --paper: #111b24; --canvas: #0b141b;
+  --pending: #f0c978; --pending-bg: #3a3219;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+    --ink: #e6eef6; --muted: #aebccb; --teal: #7fc7c1; --teal-light: #16302f;
+    --blue: #8fbcf2; --line: #2b3a49; --paper: #111b24; --canvas: #0b141b;
+    --pending: #f0c978; --pending-bg: #3a3219;
+  }
+}
+:root[data-theme="dark"] .home {
+  --ink: #e6eef6; --muted: #aebccb; --teal: #7fc7c1; --blue: #8fbcf2; --line: #2b3a49;
+  background: #0b141b;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .home {
+    --ink: #e6eef6; --muted: #aebccb; --teal: #7fc7c1; --blue: #8fbcf2; --line: #2b3a49;
+    background: #0b141b;
+  }
+}
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.theme-control { display: inline-flex; align-items: center; }
+.theme-control select {
+  width: auto; max-width: 9.5rem; min-height: 38px; padding: 6px 9px;
+  border: 1px solid var(--line); border-radius: 6px;
+  background: var(--paper); color: var(--ink); font-size: 12px;
+}
+.theme-control select:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+:root[data-theme="dark"] .secondary,
+:root[data-theme="dark"] .small-button { background: var(--paper); color: var(--teal); border-color: var(--line); }
+:root[data-theme="dark"] .dossier-strip { background: #16222c; }
+:root[data-theme="dark"] pre { background: #16222c; }
+:root[data-theme="dark"] .path { background: #16222c; border-color: #2f4a47; }
+:root[data-theme="dark"] .rail nav a:first-child,
+:root[data-theme="dark"] .rail nav a:hover { background: #1a2833; }
+:root[data-theme="dark"] .badge { border-color: #2f4a47; background: var(--teal-light); color: var(--teal); }
+:root[data-theme="dark"] .pending { border-color: #6b5a2b; }
+:root[data-theme="dark"] .drop-zone { background: #121d26; border-color: #3b524f; }
+:root[data-theme="dark"] .drop-zone.dragging { background: #1c3330; }
+:root[data-theme="dark"] .error { background: #3a1f1c; color: #ffb4a2; border-color: #7a3a33; }
+:root[data-theme="dark"] .success { background: #16302f; }
+:root[data-theme="dark"] .skip { background: var(--paper); }
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] select { background: var(--paper); color: var(--ink); border-color: #43525f; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .secondary,
+  :root[data-theme="system"] .small-button { background: var(--paper); color: var(--teal); border-color: var(--line); }
+  :root[data-theme="system"] .dossier-strip { background: #16222c; }
+  :root[data-theme="system"] pre { background: #16222c; }
+  :root[data-theme="system"] .path { background: #16222c; border-color: #2f4a47; }
+  :root[data-theme="system"] .rail nav a:first-child,
+  :root[data-theme="system"] .rail nav a:hover { background: #1a2833; }
+  :root[data-theme="system"] .badge { border-color: #2f4a47; background: var(--teal-light); color: var(--teal); }
+  :root[data-theme="system"] .pending { border-color: #6b5a2b; }
+  :root[data-theme="system"] .drop-zone { background: #121d26; border-color: #3b524f; }
+  :root[data-theme="system"] .drop-zone.dragging { background: #1c3330; }
+  :root[data-theme="system"] .error { background: #3a1f1c; color: #ffb4a2; border-color: #7a3a33; }
+  :root[data-theme="system"] .success { background: #16302f; }
+  :root[data-theme="system"] .skip { background: var(--paper); }
+  :root[data-theme="system"] input,
+  :root[data-theme="system"] textarea,
+  :root[data-theme="system"] select { background: var(--paper); color: var(--ink); border-color: #43525f; }
+}
+@media print {
+  :root, :root[data-theme] {
+    color-scheme: light;
+    --ink: #192f40; --muted: #526575; --teal: #086b65; --teal-light: #e9f4f2;
+    --blue: #355f8c; --line: #d8e2e8; --paper: #fff; --canvas: #f3f6f8;
+    --pending: #735517; --pending-bg: #f8f2e5;
+  }
+  :root[data-theme] .home { background: #fff; }
+}
+/* Dark surfaces that the page shell sets explicitly rather than through tokens. */
+:root[data-theme="dark"] .bar,
+:root[data-theme="dark"] .home .bar { background: var(--paper); border-color: var(--line); }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .bar,
+  :root[data-theme="system"] .home .bar { background: var(--paper); border-color: var(--line); }
+}
+/* Print pages start on white regardless of the screen choice. */
+@media print {
+  :root, :root[data-theme] { background: #fff; }
+}
+
+:root { --teal-ink: #ffffff; }
+:root[data-theme="dark"] { --teal-ink: #0b1524; }
+@media (prefers-color-scheme: dark) { :root[data-theme="system"] { --teal-ink: #0b1524; } }
+.button, button { color: var(--teal-ink); }
+:root[data-theme="dark"] .theme-control select { border-color: #8ea1bb; }
+@media (prefers-color-scheme: dark) { :root[data-theme="system"] .theme-control select { border-color: #8ea1bb; } }
+:root[data-theme="dark"] .notice-inline,
+:root[data-theme="dark"] .billing,
+:root[data-theme="dark"] .step-badge { background: var(--paper); color: var(--ink); border-color: var(--line); }
+:root[data-theme="dark"] .notice-inline { background: var(--paper); }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .notice-inline,
+  :root[data-theme="system"] .billing,
+  :root[data-theme="system"] .step-badge { background: var(--paper); color: var(--ink); border-color: var(--line); }
+  :root[data-theme="system"] .notice-inline { background: var(--paper); }
+}
+
+:root[data-theme="dark"] .flow-step,
+:root[data-theme="dark"] .step-badge,
+:root[data-theme="dark"] .home .small-button,
+:root[data-theme="dark"] .home textarea { background: var(--paper); color: var(--ink); border-color: var(--line); }
+:root[data-theme="dark"] .entrances a:hover,
+:root[data-theme="dark"] .tool-card { background: var(--accent-soft); color: var(--ink); }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .flow-step,
+  :root[data-theme="system"] .step-badge,
+  :root[data-theme="system"] .home .small-button,
+  :root[data-theme="system"] .home textarea { background: var(--paper); color: var(--ink); border-color: var(--line); }
+  :root[data-theme="system"] .entrances a:hover,
+  :root[data-theme="system"] .tool-card { background: var(--accent-soft); color: var(--ink); }
+}
+
+/* documents.html is script-free by its privacy guardrail: it follows the OS preference only. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .comment {
+    color-scheme: dark;
+    --ink: #e6eef6; --muted: #aebccb; --teal: #7fc7c1; --teal-ink: #0b1524;
+    --teal-light: #16302f; --blue: #8fbcf2; --line: #2b3a49; --paper: #111b24;
+    --canvas: #0b141b; --pending: #f0c978; --pending-bg: #3a3219;
+    color: var(--ink); background: #0b141b;
+  }
+  :root:not([data-theme]) .home.comment { color: var(--ink); background: #0b141b; }
+  :root:not([data-theme]) .comment .bar { background: var(--paper); border-color: var(--line); }
+  :root:not([data-theme]) .comment .button,
+  :root:not([data-theme]) .comment button { color: var(--teal-ink); }
+  :root:not([data-theme]) .comment .flow-step,
+  :root:not([data-theme]) .comment .step-badge,
+  :root:not([data-theme]) .comment .home .small-button,
+  :root:not([data-theme]) .comment .home textarea { background: var(--paper); color: var(--ink); border-color: var(--line); }
+  :root:not([data-theme]) .comment pre { background: #16222c; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .home.comment {
+    --ink: #e6eef6; --muted: #aebccb; --teal: #7fc7c1; --blue: #8fbcf2; --line: #2b3a49;
+    background: #0b141b;
+  }
+}
+@media print {
+  :root:not([data-theme]), :root:not([data-theme]) .home.comment {
+    color-scheme: light;
+    --ink: #192f40; --muted: #526575; --teal: #086b65; --teal-ink: #ffffff;
+    --teal-light: #e9f4f2; --blue: #355f8c; --line: #d8e2e8; --paper: #fff;
+    --canvas: #f3f6f8; --pending: #735517; --pending-bg: #f8f2e5;
+    background: #fff;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .comment .skip { background: var(--paper); color: var(--teal); }
+}
+
+.theme-control select { border-color: #6f7f95; }
+@media print {
+  :root[data-theme] .home,
+  :root[data-theme] .home .bar {
+    color-scheme: light;
+    --ink: #192f40; --muted: #526575; --teal: #086b65; --teal-ink: #ffffff;
+    --teal-light: #e9f4f2; --blue: #355f8c; --line: #d8e2e8; --paper: #fff;
+    --canvas: #f3f6f8; --pending: #735517; --pending-bg: #f8f2e5;
+    background: #fff; color: #192f40;
+  }
+}
+
+:root { --accent-soft: #eaf1fa; }
+:root[data-theme="dark"] { --accent-soft: #1d2c42; }
+@media (prefers-color-scheme: dark) { :root[data-theme="system"] { --accent-soft: #1d2c42; } }
+:root[data-theme="dark"] .button:hover,
+:root[data-theme="dark"] button:hover { background: #0f6b62; border-color: #0f6b62; color: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .button:hover,
+  :root[data-theme="system"] button:hover { background: #0f6b62; border-color: #0f6b62; color: #fff; }
+}
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] select { border-color: #8ea1bb; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] input,
+  :root[data-theme="system"] textarea,
+  :root[data-theme="system"] select { border-color: #8ea1bb; }
+}
+@media print {
+  :root, :root[data-theme], :root:not([data-theme]),
+  :root[data-theme] .home, :root:not([data-theme]) .home, :root[data-theme] .home .bar {
+    color-scheme: light;
+    --ink: #192f40; --muted: #526575; --teal: #086b65; --teal-ink: #ffffff;
+    --teal-light: #e9f4f2; --blue: #355f8c; --line: #d8e2e8; --paper: #fff;
+    --canvas: #fff; --accent-soft: #eaf1fa; --pending: #735517; --pending-bg: #f8f2e5;
+    background: #fff; color: #192f40;
+  }
+  .button, button { color: #ffffff; }
+}
+
+@media print {
+  :root:not([data-theme]) .comment pre,
+  :root[data-theme] .home pre { background: #fff; color: #192f40; }
+}
+
+.button.secondary, button.secondary { color: var(--teal); }

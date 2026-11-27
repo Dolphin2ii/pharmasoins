@@ -1,6 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { auditRenderedContrast, focusRingContrast } from './theme-contrast.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 
 const ROOT = path.resolve(import.meta.dirname, '../site');
@@ -183,6 +184,109 @@ statusMode = 'ok';
 {
   const { context, page } = await pageAt(390, 900, '/documents.html', { javaScriptEnabled: false });
   check('comment page readable without JavaScript', (await page.locator('body').textContent()).includes('Confidentialité et droits'));
+  await context.close();
+}
+
+// W2-01b: public theme matrix. The choice is local to the browser, so a reload is the only input.
+for (const width of [1440, 390, 320]) {
+  for (const route of ['/', '/patient.html', '/professionnel.html', '/register.html']) {
+    const { context, page, errors } = await pageAt(width, 900, route);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const lightContrast = await auditRenderedContrast(page);
+    check(`${route} ${width}px light contrast`, lightContrast.failures.length === 0,
+      JSON.stringify(lightContrast.failures.slice(0, 3)));
+    const lightRing = await focusRingContrast(page, '#theme-select');
+    check(`${route} ${width}px light theme focus ring`, lightRing.ok, JSON.stringify(lightRing));
+    await page.selectOption('#theme-select', 'dark');
+    await page.waitForTimeout(100);
+    const dark = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      stored: localStorage.getItem('pharmasoins:theme'),
+      background: getComputedStyle(document.documentElement).backgroundColor,
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      label: document.querySelector('label.theme-control .visually-hidden')?.textContent?.trim(),
+      options: Array.from(document.querySelectorAll('#theme-select option')).map((option) => option.textContent.trim()),
+    }));
+    check(`${route} ${width}px dark theme applies`, dark.theme === 'dark' && dark.stored === 'dark', JSON.stringify(dark));
+    check(`${route} ${width}px dark has no overflow`, dark.overflow <= 1, String(dark.overflow));
+    check(`${route} ${width}px theme control is named in French`,
+      dark.label === 'Thème' && dark.options.join(',') === 'Système,Clair,Sombre', JSON.stringify(dark));
+    const contrast = await auditRenderedContrast(page);
+    check(`${route} ${width}px dark contrast`, contrast.failures.length === 0, JSON.stringify(contrast.failures.slice(0, 3)));
+    const ring = await focusRingContrast(page, '#theme-select');
+    check(`${route} ${width}px theme focus ring`, ring.ok, JSON.stringify(ring));
+    await page.reload({ waitUntil: 'networkidle' });
+    check(`${route} ${width}px theme survives reload`,
+      await page.evaluate(() => document.documentElement.dataset.theme) === 'dark');
+    await page.emulateMedia({ media: 'print', colorScheme: 'dark', reducedMotion: 'reduce' });
+    const print = await page.evaluate(() => ({
+      ink: getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(),
+      paper: getComputedStyle(document.documentElement).getPropertyValue('--paper').trim(),
+      background: getComputedStyle(document.documentElement).backgroundColor,
+      home: (() => {
+        const node = document.querySelector('.home');
+        if (!node) return null;
+        const style = getComputedStyle(node);
+        return { ink: style.color, background: style.backgroundColor };
+      })(),
+    }));
+    check(`${route} ${width}px print stays light`,
+      ['#192f40', '#182c46'].includes(print.ink) && /fff/i.test(print.paper)
+        && /255, 255, 255/.test(print.background)
+        && (!print.home || (print.home.ink === 'rgb(25, 47, 64)' && /255, 255, 255/.test(print.home.background))),
+      JSON.stringify(print));
+    await page.emulateMedia({ media: 'screen', colorScheme: 'light', reducedMotion: 'reduce' });
+    await page.selectOption('#theme-select', 'system');
+    const reset = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      value: document.getElementById('theme-select')?.value,
+      background: getComputedStyle(document.body).backgroundColor,
+    }));
+    check(`${route} ${width}px theme control resets to system`,
+      reset.theme === 'system' && reset.value === 'system'
+        && ['rgb(255, 255, 255)', 'rgb(243, 246, 248)'].includes(reset.background)
+        && errors.length === 0,
+      JSON.stringify({ reset, errors }));
+    await context.close();
+  }
+}
+
+// documents.html is intentionally script-free; it follows the OS preference without a control.
+for (const width of [1440, 390, 320]) {
+  const { context, page, errors } = await pageAt(width, 900, '/documents.html');
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.waitForTimeout(100);
+  const dark = await page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme ?? null,
+    scripts: document.querySelectorAll('script').length,
+    select: document.querySelectorAll('select').length,
+    background: getComputedStyle(document.body).backgroundColor,
+    color: getComputedStyle(document.body).color,
+    overflow: document.documentElement.scrollWidth - innerWidth,
+  }));
+  check(`/documents.html ${width}px system dark without script`,
+    dark.theme === null && dark.scripts === 0 && dark.select === 0
+      && dark.background === 'rgb(11, 20, 27)' && dark.color === 'rgb(230, 238, 246)'
+      && dark.overflow <= 1, JSON.stringify(dark));
+  const contrast = await auditRenderedContrast(page);
+  check(`/documents.html ${width}px system dark contrast`, contrast.failures.length === 0,
+    JSON.stringify(contrast.failures.slice(0, 3)));
+  check(`/documents.html ${width}px no runtime errors`, errors.length === 0, errors.join(' | '));
+  await page.emulateMedia({ media: 'print', colorScheme: 'dark', reducedMotion: 'reduce' });
+  const print = await page.evaluate(() => ({
+    ink: getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(),
+    background: getComputedStyle(document.documentElement).backgroundColor,
+  }));
+  check(`/documents.html ${width}px print stays light`,
+    ['#192f40', '#182c46'].includes(print.ink) && /255, 255, 255/.test(print.background), JSON.stringify(print));
+  await page.emulateMedia({ media: 'screen', colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.waitForTimeout(100);
+  const light = await page.evaluate(() => ({
+    background: getComputedStyle(document.body).backgroundColor,
+    color: getComputedStyle(document.body).color,
+  }));
+  check(`/documents.html ${width}px OS light stays light`,
+    light.background === 'rgb(255, 255, 255)' && light.color === 'rgb(25, 47, 64)', JSON.stringify(light));
   await context.close();
 }
 

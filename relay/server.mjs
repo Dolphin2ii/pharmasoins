@@ -660,6 +660,7 @@ export function createRelayApp({ config, store = null, now = () => Date.now(), l
   app.get('/intake.html', (_req, res) => page(res, `${PUBLIC_DIR}intake.html`));
   app.get('/intake.js', (_req, res) => page(res, `${PUBLIC_DIR}intake.js`, 'text/javascript'));
   app.get('/intake.css', (_req, res) => page(res, `${PUBLIC_DIR}intake.css`, 'text/css'));
+  app.get('/theme.js', (_req, res) => page(res, `${PUBLIC_DIR}theme.js`, 'text/javascript'));
   app.get('/register.html', (_req, res) => page(res, `${PUBLIC_DIR}register.html`));
   app.get('/register.js', (_req, res) => page(res, `${PUBLIC_DIR}register.js`, 'text/javascript'));
   app.get('/staff.html', (_req, res) => page(res, STAFF_PAGE));
