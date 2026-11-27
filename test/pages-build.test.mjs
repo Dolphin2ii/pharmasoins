@@ -74,8 +74,8 @@ test('_routes.json keeps the CDN modules out of the API proxy function', () => {
   assert.equal(exists('relay/v1/central/definition.js'), true);
 });
 
-test('the relay proxy uses a service binding, preserves Origin and fails closed without one', async () => {
-  const { onRequest } = await import(pathToFileURL(path.join(new URL('..', import.meta.url).pathname, 'functions/relay/v1/[[path]].js')).href);
+test('the relay proxy scopes forwarded credentials by route, preserves Origin and fails closed without one', async () => {
+  const { onRequest } = await import('../functions/relay/v1/[[path]].js');
   let captured = null;
   const binding = {
     fetch: async (request) => {
@@ -83,11 +83,43 @@ test('the relay proxy uses a service binding, preserves Origin and fails closed 
       return new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } });
     },
   };
+
+  // POST /demo/session forwards the bootstrap Authorization header and strips cookies/demo/poll headers.
+  const sessionCreate = new Request('https://pharmasoins.ca/relay/v1/demo/session', {
+    method: 'POST',
+    headers: {
+      authorization: 'Bearer demo-bootstrap-secret', 'x-demo-access': 'demo-scope-token',
+      'x-relay-poll': 'poll', 'content-type': 'application/json',
+      cookie: 'ps_demo=stale; other=strip-me', origin: 'https://pharmasoins.ca', 'cf-connecting-ip': '203.0.113.9',
+    },
+    body: '{}',
+  });
+  assert.equal((await onRequest({ request: sessionCreate, env: { RELAY: binding }, params: {} })).status, 200);
+  assert.equal(captured.headers.get('authorization'), 'Bearer demo-bootstrap-secret');
+  assert.equal(captured.headers.get('cookie'), null);
+  assert.equal(captured.headers.get('x-demo-access'), null);
+  assert.equal(captured.headers.get('x-relay-poll'), null);
+
+  // DELETE /demo/session forwards only ps_demo and strips authorization, x-demo-access and other cookies.
+  const sessionDelete = new Request('https://pharmasoins.ca/relay/v1/demo/session', {
+    method: 'DELETE',
+    headers: {
+      authorization: 'Bearer connector.secret', 'x-demo-access': 'demo-scope-token',
+      cookie: 'other=strip-me; ps_demo=demo-session-cookie; second=drop',
+      origin: 'https://pharmasoins.ca', 'cf-connecting-ip': '203.0.113.9',
+    },
+  });
+  assert.equal((await onRequest({ request: sessionDelete, env: { RELAY: binding }, params: {} })).status, 200);
+  assert.equal(captured.headers.get('cookie'), 'ps_demo=demo-session-cookie');
+  assert.equal(captured.headers.get('authorization'), null);
+  assert.equal(captured.headers.get('x-demo-access'), null);
+
+  // Browser submission forwards ps_demo only and drops authorization, x-demo-access, x-relay-poll and non-demo cookies.
   const request = new Request('https://pharmasoins.ca/relay/v1/requests?x=1', {
     method: 'POST',
     headers: {
-      authorization: 'Bearer connector.secret', 'x-relay-poll': 'poll',
-      'content-type': 'application/json', cookie: 'must-not-forward',
+      authorization: 'Bearer connector.secret', 'x-relay-poll': 'poll', 'x-demo-access': 'demo-scope-token',
+      'content-type': 'application/json', cookie: 'ps_demo=demo-scope-token; other=strip-me',
       origin: 'https://pharmasoins.ca', 'cf-connecting-ip': '203.0.113.9',
     },
     body: '{"a":1}',
@@ -95,20 +127,59 @@ test('the relay proxy uses a service binding, preserves Origin and fails closed 
   const response = await onRequest({ request, env: { RELAY: binding }, params: { path: ['requests'] } });
   assert.equal(response.status, 200);
   assert.equal(captured.url, 'https://pharmasoins.ca/relay/v1/requests?x=1');
-  assert.equal(captured.headers.get('authorization'), 'Bearer connector.secret');
-  assert.equal(captured.headers.get('x-relay-poll'), 'poll');
+  assert.equal(captured.headers.get('authorization'), null);
+  assert.equal(captured.headers.get('x-demo-access'), null);
+  assert.equal(captured.headers.get('x-relay-poll'), null);
   assert.equal(captured.headers.get('origin'), 'https://pharmasoins.ca');
   assert.equal(captured.headers.get('cf-connecting-ip'), '203.0.113.9');
+  assert.equal(captured.headers.get('cookie'), 'ps_demo=demo-scope-token');
+
+  // A request carrying only unrelated cookies forwards no Cookie header at all.
+  const noDemoCookie = new Request('https://pharmasoins.ca/relay/v1/requests', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie: 'must-not-forward', origin: 'https://pharmasoins.ca' },
+    body: '{"a":1}',
+  });
+  assert.equal((await onRequest({ request: noDemoCookie, env: { RELAY: binding }, params: {} })).status, 200);
   assert.equal(captured.headers.get('cookie'), null);
+
+  // Polling forwards only ps_demo and x-relay-poll, stripping authorization and x-demo-access.
+  const poll = new Request('https://pharmasoins.ca/relay/v1/responses/req_12345678', {
+    method: 'GET',
+    headers: {
+      authorization: 'Bearer connector.secret', 'x-relay-poll': 'poll-cap', 'x-demo-access': 'demo-scope-token',
+      cookie: 'ps_demo=demo-scope-token; other=strip-me', 'cf-connecting-ip': '203.0.113.9',
+    },
+  });
+  assert.equal((await onRequest({ request: poll, env: { RELAY: binding }, params: {} })).status, 200);
+  assert.equal(captured.headers.get('cookie'), 'ps_demo=demo-scope-token');
+  assert.equal(captured.headers.get('x-relay-poll'), 'poll-cap');
+  assert.equal(captured.headers.get('authorization'), null);
+  assert.equal(captured.headers.get('x-demo-access'), null);
+
+  // Connector routes forward Authorization only and strip all cookies including ps_demo.
+  const connector = new Request('https://pharmasoins.ca/relay/v1/connector/inbox', {
+    method: 'GET',
+    headers: {
+      authorization: 'Bearer connector.secret', 'x-demo-access': 'demo-scope-token',
+      cookie: 'ps_demo=demo-scope-token; other=strip-me',
+    },
+  });
+  assert.equal((await onRequest({ request: connector, env: { RELAY: binding }, params: {} })).status, 200);
+  assert.equal(captured.headers.get('authorization'), 'Bearer connector.secret');
+  assert.equal(captured.headers.get('cookie'), null);
+  assert.equal(captured.headers.get('x-demo-access'), null);
 
   // A forbidden write origin is refused before the binding; the function never stamps the canonical
   // origin onto an untrusted caller.
-  const evil = new Request('https://pharmasoins.ca/relay/v1/requests', {
-    method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://evil.example' }, body: '{}',
-  });
-  const refused = await onRequest({ request: evil, env: { RELAY: binding }, params: {} });
-  assert.equal(refused.status, 403);
-  assert.equal((await refused.json()).code, 'origin-refused');
+  for (const [method, targetPath] of [['POST', '/relay/v1/requests'], ['DELETE', '/relay/v1/demo/session']]) {
+    const evil = new Request(`https://pharmasoins.ca${targetPath}`, {
+      method, headers: { 'content-type': 'application/json', origin: 'https://evil.example' }, body: method === 'POST' ? '{}' : undefined,
+    });
+    const refused = await onRequest({ request: evil, env: { RELAY: binding }, params: {} });
+    assert.equal(refused.status, 403);
+    assert.equal((await refused.json()).code, 'origin-refused');
+  }
 
   const missing = await onRequest({ request, env: {}, params: {} });
   assert.equal(missing.status, 503);
@@ -123,7 +194,7 @@ test('the relay proxy uses a service binding, preserves Origin and fails closed 
 
 test('the CI workflow is least-privilege and runs the documented checks without secrets', () => {
   const ci = fs.readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
-  assert.match(ci, /^permissions:\n {2}contents: read$/m);
+  assert.match(ci, /^permissions:\r?\n {2}contents: read$/m);
   for (const command of [
     'npm ci', 'npm run test:ci', 'npm run check', 'npm run build:pages',
     'git diff --check', 'npm audit --omit=dev --audit-level=high',
@@ -135,19 +206,17 @@ test('the CI workflow is least-privilege and runs the documented checks without 
 });
 
 test('the public pages are copied byte-for-byte into the static build', () => {
-  const siteDir = path.join(new URL('..', import.meta.url).pathname, 'site');
   for (const file of [
     'intake.html', 'intake.js', 'patient.html', 'register.html', 'register.js',
     'documents.html', 'staff.html', 'invite.html',
   ]) {
-    assert.equal(read(file), fs.readFileSync(path.join(siteDir, file), 'utf8'), file);
+    assert.equal(read(file), fs.readFileSync(new URL(`../site/${file}`, import.meta.url), 'utf8'), file);
   }
 });
 
 test('the MCP and status proxies answer 503 without an origin and stream through when configured', async () => {
-  const base = new URL('..', import.meta.url).pathname;
-  const mcp = await import(pathToFileURL(path.join(base, 'functions/mcp.js')).href);
-  const status = await import(pathToFileURL(path.join(base, 'functions/status.js')).href);
+  const mcp = await import('../functions/mcp.js');
+  const status = await import('../functions/status.js');
   const request = new Request('https://pharmasoins.ca/mcp', { method: 'POST', headers: { authorization: 'Bearer t', accept: 'application/json, text/event-stream' }, body: '{}' });
   for (const response of [
     await mcp.onRequest({ request, env: {} }),
@@ -175,7 +244,7 @@ test('the MCP and status proxies answer 503 without an origin and stream through
 });
 
 test('the MCP proxy forwards the session and protocol-version response headers', async () => {
-  const mcp = await import(pathToFileURL(path.join(new URL('..', import.meta.url).pathname, 'functions/mcp.js')).href);
+  const mcp = await import('../functions/mcp.js');
   const realFetch = globalThis.fetch;
   const request = new Request('https://pharmasoins.ca/mcp', {
     method: 'POST', headers: { authorization: 'Bearer t', 'content-type': 'application/json' }, body: '{}',
