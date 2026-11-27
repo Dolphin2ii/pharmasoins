@@ -577,6 +577,48 @@ try {
   const copiedSession2 = await page1.evaluate(() => window.__copiedPreviews.slice());
   ok(copiedSession2.length === 1 && !copiedSession2[0].includes('STALE_PREVIEW_SESSION_1'), 'copy after session change never uses stale preview');
 
+  // 4g & 4h. Delayed clipboard completion (resolve or reject) must suppress stale #preview-message after case/session change.
+  await page1.evaluate(() => {
+    window.__delayedClipboard = null;
+    Object.defineProperty(Navigator.prototype, 'clipboard', {
+      configurable: true,
+      get: () => ({
+        writeText: (value) => new Promise((resolve, reject) => {
+          window.__delayedClipboard = { value, resolve, reject };
+        }),
+      }),
+    });
+  });
+
+  // 4g. Delayed clipboard resolve after switching Case A -> Case B must not show "Copied" on Case B.
+  await openQueueCase(page1, 'Patient Fictif LateSaveA');
+  await page1.waitForFunction(() => (document.querySelector('#preview-text')?.textContent ?? '').includes('LateSaveA'));
+  await page1.click('#preview-copy');
+  await page1.waitForFunction(() => Boolean(window.__delayedClipboard));
+  await openQueueCase(page1, 'Patient Fictif LateB');
+  await page1.waitForFunction(() => (document.querySelector('#preview-text')?.textContent ?? '').includes('LateB'));
+  await page1.evaluate(() => window.__delayedClipboard.resolve());
+  await page1.waitForTimeout(150);
+  ok((await page1.textContent('#preview-message')) === '', 'delayed clipboard resolve after case switch suppresses stale preview-message');
+
+  // 4h. Delayed clipboard rejection across logout + re-login on same case ID must not show error on reopened dossier.
+  await openQueueCase(page1, 'Patient Fictif SessionLate');
+  await page1.waitForFunction(() => (document.querySelector('#preview-text')?.textContent ?? '').includes('SessionLate'));
+  await page1.evaluate(() => { window.__delayedClipboard = null; });
+  await page1.click('#preview-copy-ai');
+  await page1.waitForFunction(() => Boolean(window.__delayedClipboard));
+  await page1.click('#logout');
+  await page1.waitForSelector('#login-panel:not(.hidden)', { timeout: 10000 });
+  await page1.fill('#username', 'pharm-ui');
+  await page1.fill('#password', 'synthetic-ui-pass-1');
+  await page1.click('#login-submit');
+  await page1.waitForSelector('#workspace:not(.hidden)', { timeout: 15000 });
+  await openQueueCase(page1, 'Patient Fictif SessionLate');
+  await page1.waitForFunction(() => (document.querySelector('#preview-text')?.textContent ?? '').includes('SessionLate'));
+  await page1.evaluate(() => window.__delayedClipboard.reject(new Error('delayed-denied')));
+  await page1.waitForTimeout(150);
+  ok((await page1.textContent('#preview-message')) === '', 'delayed clipboard failure across session change suppresses stale preview-message');
+
   await ctx1.close();
   await ctx2.close();
 } finally {

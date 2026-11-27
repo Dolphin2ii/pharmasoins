@@ -2170,12 +2170,17 @@ function displayedAnswersText() {
 
 async function copyDisplayedAnswers() {
   if (!current) return;
+  const originCaseId = current.consultation.id;
+  const originCaseToken = caseToken;
+  const originSessionToken = sessionToken;
   const value = displayedAnswersText();
   if (!value) return setState('case-message', d().dossier.noAnswer, 'error');
   try {
     await navigator.clipboard.writeText(value);
+    if (!isActiveCaseSession(originCaseId, originCaseToken, originSessionToken)) return;
     setState('case-message', d().dossier.copyAnswersDone, 'ok');
   } catch {
+    if (!isActiveCaseSession(originCaseId, originCaseToken, originSessionToken)) return;
     setState('case-message', d().dossier.copyAnswersFailed, 'error');
   }
 }
@@ -4191,11 +4196,20 @@ async function copyPreview(deidentified) {
     clearPreviewState();
     return;
   }
-  const value = deidentified ? previewState.deidentifiedPreview : previewState.preview;
+  const {
+    caseId: originCaseId,
+    caseToken: originCaseToken,
+    sessionToken: originSessionToken,
+    preview,
+    deidentifiedPreview,
+  } = previewState;
+  const value = deidentified ? deidentifiedPreview : preview;
   try {
     await navigator.clipboard.writeText(value);
+    if (!isActiveCaseSession(originCaseId, originCaseToken, originSessionToken)) return;
     setState('preview-message', d().preview.copied, 'ok');
   } catch {
+    if (!isActiveCaseSession(originCaseId, originCaseToken, originSessionToken)) return;
     setState('preview-message', d().preview.copyFailed, 'error');
   }
 }
