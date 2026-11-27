@@ -309,3 +309,19 @@
 }
 
 .button.secondary, button.secondary { color: var(--teal); }
+
+.home .safety {
+  margin: 0 0 20px; padding: 12px 14px; border: 1px solid #ead8ad;
+  border-left: 3px solid #d8b56c; border-radius: 0 8px 8px 0;
+  background: #fbf6eb; color: var(--ink); font-size: 14px; line-height: 1.55;
+}
+:root[data-theme="dark"] .home .safety { background: #332b16; border-color: #6b5a2b; color: var(--ink); }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .home .safety { background: #332b16; border-color: #6b5a2b; color: var(--ink); }
+  :root:not([data-theme]) .comment .notice-inline {
+    background: var(--paper); color: var(--ink); border-color: var(--line); border-left-color: var(--blue);
+  }
+}
+@media print {
+  :root[data-theme] .home .safety, .home .safety { background: #fbf6eb; color: #192f40; border-color: #d8b56c; }
+}

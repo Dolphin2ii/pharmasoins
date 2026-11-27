@@ -112,7 +112,7 @@ test('public copy keeps clinical limits honest without the retired writer or Rec
   const [patient, documents, professionnel] = await Promise.all([read('patient'), read('documents'), read('professionnel')]);
   assert.match(documents, /Ce site ne fournit pas de conseil clinique personnalisé/);
   assert.doesNotMatch(patient, /conseil/i);
-  assert.match(patient, /PharmaSoins prépare votre demande; il ne remplace pas le jugement du pharmacien et ne fournit aucun avis clinique personnalisé/);
+  assert.match(patient, /PharmaSoins prépare une demande d’essai; il ne remplace pas le jugement du pharmacien et ne fournit aucun avis clinique personnalisé/);
   assert.match(patient, /Pharmacie PharmaSoins/);
   assert.doesNotMatch(patient, /Familiprix|727-8967|view=signin/);
   assert.match(professionnel, /acte permis[\s\S]*remboursement[\s\S]*transmise ou payée sont distincts/);
@@ -214,11 +214,17 @@ test('home offers exactly three audience choices and keeps the status inventory 
       assert.match(html, new RegExp(`href="/${target.replace('.', '\\.')}"`), `${name} → ${target}`);
     }
   }
-  // The patient page is a consultation entry point with one primary request link. The eight
-  // languages are chosen inside the form, so the page does not repeat them as dead links.
-  assert.doesNotMatch(patient, /consultation\/\?lang=/);
-  // The primary public entry is the accountless intake; no old login-required patient CTA remains.
-  assert.match(patient, /<a class="button" href="\/intake\.html">Demander une consultation<\/a>/);
+  assert.match(patient, /<a class="button" href="#joindre">Comment joindre ma pharmacie<\/a>/);
+  assert.match(patient, /href="\/intake\.html">Voir le formulaire d’essai/);
+  const mainStart = patient.indexOf('<main');
+  const ctaPos = patient.indexOf('class="cta-row"');
+  assert.ok(patient.indexOf('Le formulaire en ligne sert aux essais.', mainStart) < ctaPos);
+  assert.ok(patient.indexOf('href="tel:911"', mainStart) < ctaPos);
+  assert.ok(patient.indexOf('href="tel:811"', mainStart) < ctaPos);
+  assert.ok(patient.indexOf('option 1', mainStart) < ctaPos);
+  const documents = await read('documents');
+  assert.ok(documents.indexOf('class="notice-inline"') > 0 && documents.indexOf('class="notice-inline"') < documents.indexOf('<h1 id="title"'));
+  assert.ok(documents.indexOf('mailto:info@pharmasoins.ca') < documents.indexOf('<h1 id="title"'));
   assert.doesNotMatch(patient, /view=signin|Se connecter à un ancien compte patient/);
   assert.match(patient, /Aucun compte n’est requis/);
   assert.doesNotMatch(patient, /patient-demo\.html|Essayer le parcours fictif/);

@@ -5,6 +5,12 @@ import { auditRenderedContrast, focusRingContrast } from './theme-contrast.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 
 const ROOT = path.resolve(import.meta.dirname, '../site');
+const SHARED = {
+  '/relay/v1/envelope.js': '../clinical/shared/envelope.mjs',
+  '/relay/v1/ics.js': '../clinical/shared/ics.mjs',
+  '/relay/v1/relay-browser.js': '../clinical/shared/relay-browser.mjs',
+  '/relay/v1/ramq.js': '../clinical/shared/ramq.mjs',
+};
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
 let statusMode = 'ok';
 const status = (overrides = {}) => ({ officialDocuments: 42, sourceSegments: 221, candidateCount: 42, proposals: 5, sharedClinicalReady: false, updatedAt: '2026-11-07T12:00:00.000Z', sourceVersion: 12, pipeline: { status: 'failed', lastCompletedAt: '2026-11-07T11:00:00.000Z', criticalStages: 2, degradedStages: 1, totalStages: 6 }, reviewedCoverage: { status: 'reported', total: 31, unknown: 31, reviewed: 0 }, independentSourceNeeds: 1, ...overrides });
@@ -16,6 +22,14 @@ const server = http.createServer(async (req, res) => {
       if (statusMode === 'unavailable') { res.writeHead(503); return res.end('unavailable'); }
       if (statusMode === 'bad') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"officialDocuments":"many"}'); }
       res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(status()));
+    }
+    if (url.pathname === '/relay/v1/client-config') {
+      res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: true, synthetic: false }));
+    }
+    if (SHARED[url.pathname]) {
+      const data = await fs.readFile(path.resolve(ROOT, SHARED[url.pathname]));
+      res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' });
+      return res.end(data);
     }
     if (url.pathname === '/refused.js') return req.socket.destroy();
     let name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
@@ -48,7 +62,7 @@ async function pageAt(width, height, route, { javaScriptEnabled = true } = {}) {
   return { context, page, errors, requests, expected };
 }
 
-for (const width of [1440, 390, 320]) {
+for (const width of [320, 390, 768, 1024, 1440]) {
   for (const route of ['/', '/patient.html', '/professionnel.html', '/agent.html', '/documents.html', '/patient-demo.html']) {
     const { context, page, errors, requests } = await pageAt(width, 900, route);
     const metrics = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - innerWidth, h1: document.querySelectorAll('h1').length, skip: Boolean(document.querySelector('a.skip')), storage: localStorage.length + sessionStorage.length }));
@@ -88,7 +102,8 @@ for (const width of [1440, 390, 320]) {
     check(`${route} header nav reaches the three pages and /documents.html`,
       ['/patient.html', '/professionnel.html', '/agent.html', '/documents.html'].every((href) => nav.includes(href)), nav.join(','));
     if (route === '/patient.html') {
-      check('patient primary call to action opens the accountless intake', await audiencePage.locator('main a.button').getAttribute('href') === '/intake.html');
+      check('patient primary action points to pharmacy phone guidance', await audiencePage.locator('main a.button').first().getAttribute('href') === '#joindre');
+      check('patient secondary action opens the trial intake', await audiencePage.locator('main a.button.secondary').getAttribute('href') === '/intake.html');
       check('patient page does not repeat dead language links', await audiencePage.locator('.lang-switch a').count() === 0);
       const text = await audiencePage.locator('body').textContent();
       check('patient page never says conseil', !/conseil/i.test(text), (text.match(/.{0,40}conseil.{0,40}/i) || [''])[0]);
@@ -177,6 +192,137 @@ statusMode = 'ok';
   check('demo makes no external requests', requests.every((value) => value.startsWith(base) || value.startsWith('data:')));
   await page.reload({ waitUntil: 'networkidle' });
   check('demo reload resets', await page.getByText('Étape 1 sur').count() > 0);
+  await context.close();
+}
+
+// Above-fold trial notice, emergency/811 callable links and top privacy box across all 5 widths.
+for (const width of [320, 390, 768, 1024, 1440]) {
+  {
+    const { context, page } = await pageAt(width, 900, '/');
+    const homePos = await page.evaluate(() => ({
+      ledeY: document.querySelector('.home-lede')?.getBoundingClientRect().top ?? 9999,
+      navY: document.querySelector('.entrances')?.getBoundingClientRect().top ?? -1,
+      text: document.querySelector('.home-lede')?.textContent ?? '',
+    }));
+    check(`home ${width}px trial notice appears above entrance cards`,
+      homePos.ledeY < homePos.navY && homePos.text.includes('Le formulaire en ligne sert aux essais'));
+    await context.close();
+  }
+  {
+    const { context, page } = await pageAt(width, 900, '/patient.html');
+    const patientPos = await page.evaluate(() => {
+      const cta = document.querySelector('.cta-row')?.getBoundingClientRect().top ?? -1;
+      const notice = document.querySelector('.notice-inline')?.getBoundingClientRect().top ?? 9999;
+      const safety = document.querySelector('.safety');
+      const tel911 = safety?.querySelector('a[href="tel:911"]');
+      const tel811 = safety?.querySelector('a[href="tel:811"]');
+      return {
+        noticeBeforeCta: notice < cta,
+        safetyBeforeCta: (safety?.getBoundingClientRect().top ?? 9999) < cta,
+        has911: Boolean(tel911 && tel911.getBoundingClientRect().height > 0),
+        has811: Boolean(tel811 && tel811.getBoundingClientRect().height > 0),
+        hasOption1: (safety?.textContent ?? '').includes('option 1'),
+      };
+    });
+    check(`patient ${width}px open trial notice and callable 911/811 option 1 above CTA`,
+      patientPos.noticeBeforeCta && patientPos.safetyBeforeCta && patientPos.has911 && patientPos.has811 && patientPos.hasOption1,
+      JSON.stringify(patientPos));
+    await context.close();
+  }
+  {
+    const { context, page } = await pageAt(width, 900, '/documents.html');
+    const docsTop = await page.evaluate(() => {
+      const box = document.querySelector('.comment-intro .notice-inline');
+      const mail = box?.querySelector('a[href="mailto:info@pharmasoins.ca"]');
+      const h1 = document.querySelector('#title');
+      return {
+        visible: Boolean(box && box.getBoundingClientRect().height > 0),
+        beforeH1: (box?.getBoundingClientRect().top ?? 9999) < (h1?.getBoundingClientRect().top ?? -1),
+        hasMail: Boolean(mail),
+        noHealthWarning: (box?.textContent ?? '').includes('N’envoyez aucun renseignement de santé par courriel'),
+      };
+    });
+    check(`documents ${width}px top privacy contact box visible`,
+      docsTop.visible && docsTop.beforeH1 && docsTop.hasMail && docsTop.noHealthWarning,
+      JSON.stringify(docsTop));
+    await context.close();
+  }
+}
+
+// /intake.html pre-form entry: 5 widths, 8 locales, callable 911/811, contrast, and 3 distinct lookup states.
+{
+  const { context, page, errors } = await pageAt(1440, 900, '/intake.html?lang=fr');
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const metrics = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      valTop: document.getElementById('validation-notice')?.getBoundingClientRect().top ?? 9999,
+      safeTop: document.getElementById('non-urgent-notice')?.getBoundingClientRect().top ?? 9999,
+      formTop: document.getElementById('lookup-form')?.getBoundingClientRect().top ?? -1,
+      hintVisible: Boolean(document.getElementById('search-hint')?.getBoundingClientRect().height > 0),
+      has911: Boolean(document.querySelector('#non-urgent-notice a[href="tel:911"]')),
+      has811: Boolean(document.querySelector('#non-urgent-notice a[href="tel:811"]')),
+      hasOption1: (document.getElementById('non-urgent-notice')?.textContent ?? '').includes('option 1'),
+    }));
+    check(`intake ${width}px no overflow`, metrics.overflow <= 1, String(metrics.overflow));
+    check(`intake ${width}px notices, hint and callable 911/811 above form`,
+      metrics.valTop < metrics.formTop && metrics.safeTop < metrics.formTop
+        && metrics.hintVisible && metrics.has911 && metrics.has811 && metrics.hasOption1,
+      JSON.stringify(metrics));
+  }
+  const lightAudit = await auditRenderedContrast(page);
+  check('intake light contrast', lightAudit.failures.length === 0, JSON.stringify(lightAudit.failures.slice(0, 3)));
+  await page.selectOption('#theme-select', 'dark');
+  await page.waitForTimeout(100);
+  const darkAudit = await auditRenderedContrast(page);
+  check('intake dark contrast', darkAudit.failures.length === 0, JSON.stringify(darkAudit.failures.slice(0, 3)));
+  await page.selectOption('#theme-select', 'system');
+  for (const locale of ['fr', 'en', 'vi', 'zh-Hans', 'zh-Hant', 'es', 'el', 'it']) {
+    await page.selectOption('#lang', locale);
+    check(`intake ${locale} sets html lang and tel:911/811`,
+      await page.getAttribute('html', 'lang') === locale
+        && await page.locator('#non-urgent-notice a[href="tel:911"]').count() === 1
+        && await page.locator('#non-urgent-notice a[href="tel:811"]').count() === 1);
+  }
+  await page.selectOption('#lang', 'fr');
+  check('intake local check has no runtime errors before simulated abort', errors.length === 0, errors.join(' | '));
+  let mode = 'empty';
+  await context.route('**/relay/v1/directory**', (route) => {
+    if (mode === 'abort') return route.abort().catch(() => {});
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ ok: true, pharmacies: [], hasMore: false }),
+    });
+  });
+  await page.fill('#search', '');
+  await page.click('#lookup-submit');
+  await page.waitForSelector('#lookup-error:not([hidden])');
+  const emptyText = (await page.locator('#lookup-error').textContent()).trim();
+  mode = 'nomatch';
+  await page.fill('#search', 'zzz-no-such-pharmacy');
+  await page.click('#lookup-submit');
+  await page.waitForFunction((prev) => {
+    const node = document.querySelector('#lookup-error');
+    return Boolean(node && !node.hidden && node.textContent.trim().length > 0 && node.textContent.trim() !== prev);
+  }, emptyText);
+  const noMatchText = (await page.locator('#lookup-error').textContent()).trim();
+  mode = 'abort';
+  await page.fill('#search', '');
+  await page.click('#lookup-submit');
+  await page.waitForFunction((prev) => {
+    const node = document.querySelector('#lookup-error');
+    return Boolean(node && !node.hidden && node.textContent.trim().length > 0 && node.textContent.trim() !== prev);
+  }, noMatchText);
+  const errorText = (await page.locator('#lookup-error').textContent()).trim();
+  check('intake empty, no-match and temporary-error states are distinct with phone fallback',
+    emptyText.includes('Aucune pharmacie n’est affichée pour le moment')
+      && noMatchText.includes('Aucune pharmacie trouvée')
+      && errorText.includes('La recherche est temporairement indisponible')
+      && [emptyText, noMatchText, errorText].every((text) => text.toLowerCase().endsWith('appelez votre pharmacie à son numéro habituel.'))
+      && new Set([emptyText, noMatchText, errorText]).size === 3,
+    JSON.stringify({ emptyText, noMatchText, errorText }));
+  check('intake simulated abort causes no uncaught runtime errors',
+    errors.every((entry) => entry.includes('/relay/v1/directory')), errors.join(' | '));
   await context.close();
 }
 

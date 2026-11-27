@@ -3888,3 +3888,9 @@ event, not two. Only the 522 window, the delete/re-add repair and the token note
   untested, and every legal/privacy/clinical gate (legal operator + RPRP, EFVP, processor contracts, LRSSS opinion,
   retention, rights procedure, incident response, independent review). `clinicalReady:false`,
   `realPatientData:false`.
+
+## Public patient guidance, 911/811 reachability, and intake lookup states (issues #45, #47, #50, 2026-11-27)
+
+- Updated `/`, `/patient.html`, `/intake.html`, `site/intake.js`, and `clinical/consultation/intake-copy.mjs` (all 8 patient locales) so open trial-only framing, pharmacy phone fallback, and callable `tel:911` / Info-Santé `tel:811` option 1 guidance sit visibly above primary actions, and `/documents.html` exposes a top privacy contact notice (`mailto:info@pharmasoins.ca`, no health info by email).
+- Updated `/intake` search labels/hints and separated empty directory, no-match, and temporary lookup failure states in all 8 locales with phone fallback.
+- `[CLIN]` and `[JUR]` wording review gates remain open pending qualified pharmacist and Québec legal counsel review (`clinicalReady:false`, `realPatientData:false`, no real-patient activation).

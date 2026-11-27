@@ -24,13 +24,13 @@ const VERIFY_PREFIX = 'aipharmagent.intake.verify.';
 const STATIC = {
   fr: {
     keyMismatch: 'La clé publiée ne correspond pas à son empreinte réelle. N’envoyez rien et appelez la pharmacie à son numéro habituel.', keyCodeLabel: 'Empreinte affichée par cette page', keyCompareSummary: 'Afficher l’empreinte pour la comparer', keyVerifyNote: 'Votre demande sera chiffrée avec la clé que cette plateforme publie pour la pharmacie. La plateforme centrale pourrait techniquement la remplacer : ne poursuivez pas si vous préférez appeler la pharmacie.', keyLoading: 'Chargement de la clé…', keyRequired: 'La clé de la pharmacie n’est pas chargée. Réessayez.', keySyntheticLabel: 'Mode de test local non sécurisé — ne pas utiliser pour de vraies données', keySyntheticNote: 'Option réservée aux tests sur boucle locale. Elle n’existe pas en production et n’offre aucune protection contre la plateforme centrale.', keyChangedVerified: 'La clé de cette pharmacie a changé depuis votre dernier passage. Si vous n’êtes pas à l’origine de ce changement, appelez la pharmacie avant d’envoyer des renseignements.',    formExpiry: 'Formulaire valide jusqu’à', languageLocked: 'La langue ne peut pas être changée pendant que ce formulaire est ouvert.',
-    language: 'Langue', title: 'Demander une consultation',
-    intro: 'Choisissez votre pharmacie dans la liste, puis remplissez le formulaire. Aucun compte n’est requis.',
-    validationNotice: 'Accès de validation — n’entrez aucun renseignement de santé réel.',
-    nonUrgentNotice: 'Service non urgent seulement. Aucun délai de transmission ou de réponse n’est garanti. Urgence : 911. Conseils non urgents : Info-Santé 811 ou la pharmacie. Si aucune confirmation n’apparaît, téléphonez à la pharmacie ; n’attendez pas indéfiniment.',
-    phoneLabel: 'Rechercher une pharmacie', lookup: 'Afficher les pharmacies', lookingUp: 'Chargement…',
-    noMatch: 'Aucune pharmacie participante ne correspond à ce nom, cette ville ou ce numéro. Vérifiez la recherche ou appelez directement votre pharmacie.',
-    directoryEmpty: 'Aucune pharmacie n’est inscrite pour le moment. Réessayez plus tard ou appelez directement votre pharmacie.',
+    language: 'Langue', title: 'Essayer le formulaire de consultation',
+    intro: 'Ce formulaire sert aux essais. Utilisez seulement des informations fictives. Aucun compte n’est requis.',
+    validationNotice: 'Le formulaire en ligne sert aux essais. Pour un service de pharmacie, appelez votre pharmacie à son numéro habituel. N’entrez aucun renseignement personnel ou de santé réel.',
+    nonUrgentNotice: 'Service non urgent seulement. Aucun délai de transmission ou de réponse n’est garanti. Urgence : 911. Situation non urgente : Info-Santé 811, option 1. Votre pharmacie : son numéro habituel. Si aucune confirmation n’apparaît, appelez votre pharmacie ; n’attendez pas indéfiniment.',
+    phoneLabel: 'Nom, ville ou numéro de téléphone (facultatif)', lookup: 'Chercher une pharmacie', lookingUp: 'Chargement…',
+    noMatch: 'Aucune pharmacie trouvée. Essayez un autre nom, une ville ou un numéro, ou appelez votre pharmacie à son numéro habituel.',
+    directoryEmpty: 'Aucune pharmacie n’est affichée pour le moment. Appelez votre pharmacie à son numéro habituel.',
     choose: 'Confirmez votre pharmacie', confirmPharmacy: 'Continuer avec cette pharmacie',
     changePharmacy: 'Changer de pharmacie', required: 'Ce champ est requis.',
     saveError: 'Enregistrement impossible. Réessayez.', offline: 'Connexion interrompue. Réessayez.',
@@ -44,13 +44,13 @@ const STATIC = {
   },
   en: {
     keyMismatch: 'The published key does not match its own fingerprint. Send nothing and call the pharmacy at its usual number.', keyCodeLabel: 'Fingerprint shown by this page', keyCompareSummary: 'Show the fingerprint to compare', keyVerifyNote: 'Your request is encrypted with the key this platform publishes for the pharmacy. The central platform could technically replace it; do not continue if you would rather call the pharmacy.', keyLoading: 'Loading the key…', keyRequired: 'The pharmacy key is not loaded. Try again.', keySyntheticLabel: 'Unsafe local test mode — do not use with real data', keySyntheticNote: 'Reserved for loopback tests. It does not exist in production and gives no protection against the central platform.', keyChangedVerified: 'This pharmacy’s key changed since your last visit. If you did not expect that, call the pharmacy before sending information.',    formExpiry: 'Form valid until', languageLocked: 'The language cannot be changed while this form is open.',
-    language: 'Language', title: 'Ask for a consultation',
-    intro: 'Choose your pharmacy from the list, then fill in the form. No account is required.',
-    validationNotice: 'Validation access — do not enter any real health information.',
-    nonUrgentNotice: 'Non-urgent service only. No transmission or response time is guaranteed. Emergency: 911. Non-urgent advice: Info-Santé 811 or the pharmacy. If no confirmation appears, call the pharmacy; do not wait indefinitely.',
-    phoneLabel: 'Search for a pharmacy', lookup: 'Show pharmacies', lookingUp: 'Loading…',
-    noMatch: 'No participating pharmacy matches this name, city or number. Check the search or call your pharmacy directly.',
-    directoryEmpty: 'No pharmacy is listed yet. Try again later or call your pharmacy directly.',
+    language: 'Language', title: 'Try the consultation form',
+    intro: 'This form is for testing. Use fictional information only. No account is required.',
+    validationNotice: 'This form is for testing. For pharmacy services, call your pharmacy at its usual number. Do not enter real personal or health information.',
+    nonUrgentNotice: 'Non-urgent service only. No transmission or response time is guaranteed. Emergency: 911. Non-urgent situation: Info-Santé 811, option 1. Your pharmacy: its usual number. If no confirmation appears, call your pharmacy; do not wait indefinitely.',
+    phoneLabel: 'Pharmacy name, city or telephone (optional)', lookup: 'Search for a pharmacy', lookingUp: 'Loading…',
+    noMatch: 'No pharmacy found. Try another name, city or number, or call your pharmacy at its usual number.',
+    directoryEmpty: 'No pharmacy is listed right now. Call your pharmacy at its usual number.',
     choose: 'Confirm your pharmacy', confirmPharmacy: 'Continue with this pharmacy',
     changePharmacy: 'Change pharmacy', required: 'This field is required.',
     saveError: 'Could not save. Try again.', offline: 'Connection interrupted. Try again.',
@@ -64,12 +64,12 @@ const STATIC = {
   },
   vi: {
     keyMismatch: 'Khóa đã công bố không khớp với dấu vân tay thực của nó. Không gửi gì và hãy gọi nhà thuốc theo số thường dùng.', keyCodeLabel: 'Dấu vân tay hiển thị trên trang này', keyCompareSummary: 'Hiện dấu vân tay để so sánh', keyVerifyNote: 'Yêu cầu của bạn được mã hóa bằng khóa mà nền tảng này công bố cho nhà thuốc. Nền tảng trung tâm có thể thay thế khóa đó về mặt kỹ thuật; đừng tiếp tục nếu bạn muốn gọi nhà thuốc.', keyLoading: 'Đang tải khóa…', keyRequired: 'Chưa tải được khóa của nhà thuốc. Hãy thử lại.', keySyntheticLabel: 'Chế độ kiểm thử cục bộ không an toàn — không dùng dữ liệu thật', keySyntheticNote: 'Chỉ dành cho kiểm thử loopback. Không tồn tại trong sản xuất và không bảo vệ trước nền tảng trung tâm.', keyChangedVerified: 'Khóa của nhà thuốc này đã thay đổi kể từ lần trước. Nếu bạn không biết về thay đổi này, hãy gọi nhà thuốc trước khi gửi thông tin.',    formExpiry: 'Biểu mẫu có hiệu lực đến', languageLocked: 'Không thể đổi ngôn ngữ khi biểu mẫu đang mở.',
-    language: 'Ngôn ngữ', title: 'Yêu cầu tư vấn', intro: 'Tìm nhà thuốc theo số điện thoại, sau đó điền biểu mẫu. Không cần tài khoản.',
-    validationNotice: 'Truy cập thử nghiệm — không nhập bất kỳ thông tin sức khỏe thật nào.',
-    nonUrgentNotice: 'Chỉ dành cho trường hợp không khẩn cấp. Không có thời gian truyền hoặc trả lời được bảo đảm. Khẩn cấp: 911. Tư vấn không khẩn cấp: Info-Santé 811 hoặc nhà thuốc. Nếu không thấy xác nhận, hãy gọi nhà thuốc; đừng chờ vô hạn.',
-    phoneLabel: 'Số điện thoại nhà thuốc', lookup: 'Tìm nhà thuốc', lookingUp: 'Đang tìm…',
-    noMatch: 'Không có nhà thuốc tham gia nào khớp tên, thành phố hoặc số này. Kiểm tra tìm kiếm hoặc gọi nhà thuốc.',
-    directoryEmpty: 'Chưa có nhà thuốc nào được đăng ký. Hãy thử lại sau hoặc gọi trực tiếp nhà thuốc.',
+    language: 'Ngôn ngữ', title: 'Thử biểu mẫu tư vấn', intro: 'Biểu mẫu này chỉ dùng để thử nghiệm. Chỉ sử dụng thông tin giả định. Không cần tài khoản.',
+    validationNotice: 'Biểu mẫu này chỉ dùng để thử nghiệm. Để được phục vụ, hãy gọi số điện thoại thường dùng của nhà thuốc. Không nhập thông tin cá nhân hoặc sức khỏe thật.',
+    nonUrgentNotice: 'Chỉ dành cho trường hợp không khẩn cấp. Không bảo đảm thời gian truyền hoặc trả lời. Khẩn cấp: 911. Trường hợp không khẩn cấp: Info-Santé 811, nhánh 1. Nhà thuốc của bạn: số thường dùng. Nếu không thấy xác nhận, hãy gọi nhà thuốc; đừng chờ vô hạn.',
+    phoneLabel: 'Tên, thành phố hoặc số điện thoại (không bắt buộc)', lookup: 'Tìm nhà thuốc', lookingUp: 'Đang tìm…',
+    noMatch: 'Không tìm thấy nhà thuốc nào. Hãy thử tên, thành phố hoặc số khác, hoặc gọi nhà thuốc theo số thường dùng.',
+    directoryEmpty: 'Hiện không có nhà thuốc nào được hiển thị. Hãy gọi nhà thuốc theo số thường dùng.',
     choose: 'Xác nhận nhà thuốc', confirmPharmacy: 'Tiếp tục với nhà thuốc này', changePharmacy: 'Đổi nhà thuốc',
     required: 'Trường này là bắt buộc.', saveError: 'Không lưu được. Thử lại.', offline: 'Mất kết nối. Thử lại.',
     keyChanged: 'Mã bảo mật của nhà thuốc đã thay đổi. Không gửi gì trước khi kiểm tra qua điện thoại.',
@@ -81,12 +81,12 @@ const STATIC = {
   },
   es: {
     keyMismatch: 'La clave publicada no coincide con su propia huella. No envíe nada y llame a la farmacia a su número habitual.', keyCodeLabel: 'Huella mostrada por esta página', keyCompareSummary: 'Mostrar la huella para compararla', keyVerifyNote: 'Su solicitud se cifra con la clave que esta plataforma publica para la farmacia. La plataforma central podría sustituirla técnicamente; no continúe si prefiere llamar a la farmacia.', keyLoading: 'Cargando la clave…', keyRequired: 'La clave de la farmacia no está cargada. Inténtelo de nuevo.', keySyntheticLabel: 'Modo de prueba local no seguro — no usar datos reales', keySyntheticNote: 'Reservado para pruebas en bucle local. No existe en producción y no protege frente a la plataforma central.', keyChangedVerified: 'La clave de esta farmacia cambió desde su última visita. Si no esperaba ese cambio, llame a la farmacia antes de enviar información.',    formExpiry: 'Formulario válido hasta', languageLocked: 'No se puede cambiar el idioma con el formulario abierto.',
-    language: 'Idioma', title: 'Solicitar una consulta', intro: 'Encuentre su farmacia por teléfono y complete el formulario. No se requiere cuenta.',
-    validationNotice: 'Acceso de validación — no introduzca ninguna información de salud real.',
-    nonUrgentNotice: 'Servicio solo para casos no urgentes. No se garantiza ningún plazo de transmisión ni de respuesta. Urgencia: 911. Consejos no urgentes: Info-Santé 811 o la farmacia. Si no aparece confirmación, llame a la farmacia; no espere indefinidamente.',
-    phoneLabel: 'Teléfono de la farmacia', lookup: 'Buscar la farmacia', lookingUp: 'Buscando…',
-    noMatch: 'Ninguna farmacia participante coincide con este nombre, ciudad o número. Revise la búsqueda o llame a su farmacia.',
-    directoryEmpty: 'Todavía no hay ninguna farmacia inscrita. Inténtelo más tarde o llame directamente a su farmacia.',
+    language: 'Idioma', title: 'Probar el formulario de consulta', intro: 'Este formulario es de prueba. Use solo información ficticia. No se requiere cuenta.',
+    validationNotice: 'Este formulario es de prueba. Para obtener un servicio, llame a su farmacia al número habitual. No introduzca datos personales ni de salud reales.',
+    nonUrgentNotice: 'Servicio solo para casos no urgentes. No se garantiza ningún plazo de transmisión ni de respuesta. Emergencia: 911. Situación no urgente: Info-Santé 811, opción 1. Su farmacia: su número habitual. Si no aparece confirmación, llame a su farmacia; no espere indefinidamente.',
+    phoneLabel: 'Nombre, ciudad o teléfono (facultativo)', lookup: 'Buscar una farmacia', lookingUp: 'Buscando…',
+    noMatch: 'No se encontró ninguna farmacia. Pruebe otro nombre, ciudad o número, o llame a su farmacia al número habitual.',
+    directoryEmpty: 'No hay ninguna farmacia visible por el momento. Llame a su farmacia a su número habitual.',
     choose: 'Confirme su farmacia', confirmPharmacy: 'Continuar con esta farmacia', changePharmacy: 'Cambiar de farmacia',
     required: 'Campo obligatorio.', saveError: 'No se pudo guardar. Inténtelo de nuevo.', offline: 'Conexión interrumpida. Inténtelo de nuevo.',
     keyChanged: 'El código de seguridad de la farmacia cambió. No envíe nada antes de verificarlo por teléfono.',
@@ -98,12 +98,12 @@ const STATIC = {
   },
   el: {
     keyMismatch: 'Το δημοσιευμένο κλειδί δεν ταιριάζει με το πραγματικό του αποτύπωμα. Μην στείλετε τίποτα και καλέστε το φαρμακείο στον συνήθη αριθμό.', keyCodeLabel: 'Αποτύπωμα που εμφανίζει αυτή η σελίδα', keyCompareSummary: 'Εμφάνιση αποτυπώματος για σύγκριση', keyVerifyNote: 'Το αίτημά σας κρυπτογραφείται με το κλειδί που δημοσιεύει αυτή η πλατφόρμα για το φαρμακείο. Η κεντρική πλατφόρμα θα μπορούσε τεχνικά να το αντικαταστήσει· μην συνεχίσετε αν προτιμάτε να καλέσετε το φαρμακείο.', keyLoading: 'Φόρτωση κλειδιού…', keyRequired: 'Το κλειδί του φαρμακείου δεν φορτώθηκε. Δοκιμάστε ξανά.', keySyntheticLabel: 'Μη ασφαλής τοπική λειτουργία δοκιμής — όχι πραγματικά δεδομένα', keySyntheticNote: 'Μόνο για δοκιμές loopback. Δεν υπάρχει σε παραγωγή και δεν προστατεύει από την κεντρική πλατφόρμα.', keyChangedVerified: 'Το κλειδί αυτού του φαρμακείου άλλαξε από την τελευταία σας επίσκεψη. Αν δεν περιμένατε αυτή την αλλαγή, καλέστε το φαρμακείο πριν στείλετε πληροφορίες.',    formExpiry: 'Η φόρμα ισχύει έως', languageLocked: 'Η γλώσσα δεν αλλάζει όσο η φόρμα είναι ανοιχτή.',
-    language: 'Γλώσσα', title: 'Αίτημα συμβουλευτικής', intro: 'Βρείτε το φαρμακείο με το τηλέφωνο και συμπληρώστε τη φόρμα. Δεν απαιτείται λογαριασμός.',
-    validationNotice: 'Πρόσβαση δοκιμής — μην εισάγετε πραγματικές πληροφορίες υγείας.',
-    nonUrgentNotice: 'Υπηρεσία μόνο για μη επείγοντα περιστατικά. Δεν εγγυάται χρόνος αποστολής ή απάντησης. Επείγον: 911. Μη επείγουσα συμβουλή: Info-Santé 811 ή το φαρμακείο. Αν δεν εμφανιστεί επιβεβαίωση, τηλεφωνήστε στο φαρμακείο· μην περιμένετε επ’ αόριστον.',
-    phoneLabel: 'Τηλέφωνο φαρμακείου', lookup: 'Εύρεση φαρμακείου', lookingUp: 'Αναζήτηση…',
-    noMatch: 'Κανένα φαρμακείο δεν αντιστοιχεί σε αυτό το όνομα, την πόλη ή τον αριθμό. Ελέγξτε την αναζήτηση ή καλέστε το φαρμακείο.',
-    directoryEmpty: 'Δεν έχει καταχωριστεί ακόμη κανένα φαρμακείο. Δοκιμάστε αργότερα ή καλέστε απευθείας το φαρμακείο.',
+    language: 'Γλώσσα', title: 'Δοκιμάστε τη φόρμα συμβουλευτικής', intro: 'Αυτή η φόρμα είναι δοκιμαστική. Χρησιμοποιήστε μόνο φανταστικά στοιχεία. Δεν απαιτείται λογαριασμός.',
+    validationNotice: 'Η φόρμα είναι δοκιμαστική. Για εξυπηρέτηση καλέστε το φαρμακείο σας στον συνηθισμένο αριθμό του. Μην εισάγετε πραγματικά προσωπικά δεδομένα ή στοιχεία υγείας.',
+    nonUrgentNotice: 'Υπηρεσία μόνο για μη επείγοντα περιστατικά. Δεν εγγυάται χρόνος αποστολής ή απάντησης. Επείγον: 911. Μη επείγουσα κατάσταση: Info-Santé 811, επιλογή 1. Το φαρμακείο σας: ο συνήθης αριθμός του. Αν δεν εμφανιστεί επιβεβαίωση, καλέστε το φαρμακείο· μην περιμένετε επ’ αόριστον.',
+    phoneLabel: 'Όνομα, πόλη ή τηλέφωνο (προαιρετικό)', lookup: 'Αναζήτηση φαρμακείου', lookingUp: 'Αναζήτηση…',
+    noMatch: 'Δεν βρέθηκε φαρμακείο. Δοκιμάστε άλλο όνομα, πόλη ή αριθμό ή καλέστε το φαρμακείο στον συνήθη αριθμό του.',
+    directoryEmpty: 'Δεν εμφανίζεται κανένα φαρμακείο αυτή τη στιγμή. Καλέστε το φαρμακείο στον συνήθη αριθμό του.',
     choose: 'Επιβεβαιώστε το φαρμακείο', confirmPharmacy: 'Συνέχεια με αυτό το φαρμακείο', changePharmacy: 'Αλλαγή φαρμακείου',
     required: 'Το πεδίο είναι υποχρεωτικό.', saveError: 'Η αποθήκευση απέτυχε. Δοκιμάστε ξανά.', offline: 'Η σύνδεση διακόπηκε. Δοκιμάστε ξανά.',
     keyChanged: 'Ο κωδικός ασφαλείας του φαρμακείου άλλαξε. Μην στείλετε τίποτα πριν τον ελέγξετε τηλεφωνικά.',
@@ -115,12 +115,12 @@ const STATIC = {
   },
   it: {
     keyMismatch: 'La chiave pubblicata non corrisponde alla sua impronta reale. Non inviare nulla e chiama la farmacia al suo numero abituale.', keyCodeLabel: 'Impronta mostrata da questa pagina', keyCompareSummary: 'Mostra l’impronta per confrontarla', keyVerifyNote: 'La tua richiesta è cifrata con la chiave che questa piattaforma pubblica per la farmacia. La piattaforma centrale potrebbe tecnicamente sostituirla; non continuare se preferisci chiamare la farmacia.', keyLoading: 'Caricamento della chiave…', keyRequired: 'La chiave della farmacia non è caricata. Riprova.', keySyntheticLabel: 'Modalità di test locale non sicura — non usare dati reali', keySyntheticNote: 'Riservata ai test in loopback. Non esiste in produzione e non protegge dalla piattaforma centrale.', keyChangedVerified: 'La chiave di questa farmacia è cambiata dalla tua ultima visita. Se non te lo aspettavi, chiama la farmacia prima di inviare informazioni.',    formExpiry: 'Modulo valido fino al', languageLocked: 'La lingua non può essere cambiata con il modulo aperto.',
-    language: 'Lingua', title: 'Richiedi una consulenza', intro: 'Trova la farmacia con il numero di telefono, poi compila il modulo. Nessun account richiesto.',
-    validationNotice: 'Accesso di validazione — non inserire informazioni sanitarie reali.',
-    nonUrgentNotice: 'Servizio solo per casi non urgenti. Nessun tempo di trasmissione o di risposta è garantito. Emergenza: 911. Consigli non urgenti: Info-Santé 811 o la farmacia. Se non appare una conferma, chiama la farmacia; non attendere all’infinito.',
-    phoneLabel: 'Telefono della farmacia', lookup: 'Trova la farmacia', lookingUp: 'Ricerca…',
-    noMatch: 'Nessuna farmacia partecipante corrisponde a questo nome, città o numero. Controlla la ricerca o chiama la farmacia.',
-    directoryEmpty: 'Nessuna farmacia è ancora registrata. Riprova più tardi o chiama direttamente la farmacia.',
+    language: 'Lingua', title: 'Prova il modulo di consulenza', intro: 'Questo modulo è di prova. Usa solo informazioni fittizie. Nessun account richiesto.',
+    validationNotice: 'Questo modulo è di prova. Per ricevere assistenza chiama la tua farmacia al numero abituale. Non inserire dati personali o sanitari reali.',
+    nonUrgentNotice: 'Servizio solo per casi non urgenti. Nessun tempo di trasmissione o di risposta è garantito. Emergenza: 911. Situazione non urgente: Info-Santé 811, opzione 1. La tua farmacia: il numero abituale. Se non appare una conferma, chiama la farmacia; non attendere all’infinito.',
+    phoneLabel: 'Nome, città o telefono (facoltativo)', lookup: 'Cerca una farmacia', lookingUp: 'Ricerca…',
+    noMatch: 'Nessuna farmacia trovata. Prova un altro nome, città o numero, oppure chiama la farmacia al suo numero abituale.',
+    directoryEmpty: 'Nessuna farmacia è mostrata al momento. Chiama la farmacia al suo numero abituale.',
     choose: 'Conferma la farmacia', confirmPharmacy: 'Continua con questa farmacia', changePharmacy: 'Cambia farmacia',
     required: 'Campo obbligatorio.', saveError: 'Salvataggio non riuscito. Riprova.', offline: 'Connessione interrotta. Riprova.',
     keyChanged: 'Il codice di sicurezza della farmacia è cambiato. Non inviare nulla prima di averlo verificato al telefono.',
@@ -132,12 +132,12 @@ const STATIC = {
   },
   'zh-Hans': {
     keyMismatch: '已发布的密钥与其真实指纹不符。请勿发送任何内容，并拨打药房常用电话。', keyCodeLabel: '本页显示的指纹', keyCompareSummary: '显示指纹以便核对', keyVerifyNote: '您的请求将使用本平台为该药房公布的密钥加密。中央平台在技术上可能替换该密钥；如果您更愿意致电药房，请不要继续。', keyLoading: '正在加载密钥…', keyRequired: '药房密钥未加载。请重试。', keySyntheticLabel: '不安全的本地测试模式 — 请勿用于真实数据', keySyntheticNote: '仅用于回环测试。生产环境不存在，且不能防护中央平台。', keyChangedVerified: '自您上次访问以来，该药房的密钥已更改。如果您没有预期此更改，请在发送信息前致电药房。',    formExpiry: '表格有效期至', languageLocked: '表格打开时无法更改语言。',
-    language: '语言', title: '申请咨询', intro: '通过电话号码找到药房，然后填写表格。无需账户。',
-    validationNotice: '验证访问 — 请勿输入任何真实健康信息。',
-    nonUrgentNotice: '仅限非紧急情况。不保证传输或回复时间。紧急情况：911。非紧急咨询：Info-Santé 811 或药房。如果没有出现确认，请致电药房；不要无限期等待。',
-    phoneLabel: '药房电话号码', lookup: '查找药房', lookingUp: '搜索中…',
-    noMatch: '没有参与药房符合此名称、城市或号码。请核对搜索或直接致电药房。',
-    directoryEmpty: '目前尚未登记任何药房。请稍后再试或直接致电药房。',
+    language: '语言', title: '试用咨询表单', intro: '本表单仅供测试。请仅使用虚构信息。无需账户。',
+    validationNotice: '本表单仅供测试。如需药房服务，请拨打您常用的药房电话。请勿输入真实的个人或健康信息。',
+    nonUrgentNotice: '仅限非紧急情况。不保证传输或回复时间。紧急情况：911。非紧急情况：Info-Santé 811，选项 1。您的药房：常用电话号码。如果没有出现确认，请致电药房；不要无限期等待。',
+    phoneLabel: '药房名称、城市或电话号码（可选）', lookup: '查找药房', lookingUp: '搜索中…',
+    noMatch: '未找到匹配的药房。请尝试其他名称、城市或号码，或拨打您常用的药房电话。',
+    directoryEmpty: '目前没有显示的药房。请拨打您常用的药房电话。',
     choose: '确认您的药房', confirmPharmacy: '使用此药房继续', changePharmacy: '更换药房',
     required: '此项必填。', saveError: '无法保存。请重试。', offline: '连接中断。请重试。',
     keyChanged: '药房安全码已更改。在电话核实前请不要发送任何内容。',
@@ -149,12 +149,12 @@ const STATIC = {
   },
   'zh-Hant': {
     keyMismatch: '已發佈的金鑰與其真實指紋不符。請勿傳送任何內容，並撥打藥局常用電話。', keyCodeLabel: '本頁顯示的指紋', keyCompareSummary: '顯示指紋以便核對', keyVerifyNote: '您的請求將使用本平台為該藥局公開的金鑰加密。中央平台在技術上可能替換該金鑰；如果您更願意致電藥局，請不要繼續。', keyLoading: '正在載入金鑰…', keyRequired: '藥局金鑰未載入。請重試。', keySyntheticLabel: '不安全的本機測試模式 — 請勿用於真實資料', keySyntheticNote: '僅用於回環測試。生產環境不存在，且不能防護中央平台。', keyChangedVerified: '自您上次造訪以來，該藥局的金鑰已變更。如果您沒有預期此變更，請在傳送資訊前致電藥局。',    formExpiry: '表格有效期至', languageLocked: '表格開啟時無法變更語言。',
-    language: '語言', title: '申請諮詢', intro: '透過電話號碼找到藥局，然後填寫表格。無需帳戶。',
-    validationNotice: '驗證存取 — 請勿輸入任何真實健康資訊。',
-    nonUrgentNotice: '僅限非緊急情況。不保證傳送或回覆時間。緊急情況：911。非緊急諮詢：Info-Santé 811 或藥局。如果沒有出現確認，請致電藥局；不要無限期等待。',
-    phoneLabel: '藥局電話號碼', lookup: '尋找藥局', lookingUp: '搜尋中…',
-    noMatch: '沒有參與藥局符合此名稱、城市或號碼。請核對搜尋或直接致電藥局。',
-    directoryEmpty: '目前尚未登記任何藥局。請稍後再試或直接致電藥局。',
+    language: '語言', title: '試用諮詢表單', intro: '本表單僅供測試。請僅使用虛構資訊。無需帳戶。',
+    validationNotice: '本表單僅供測試。如需藥局服務，請撥打您常用的藥局電話。請勿輸入真實的個人或健康資訊。',
+    nonUrgentNotice: '僅限非緊急情況。不保證傳送或回覆時間。緊急情況：911。非緊急情況：Info-Santé 811，選項 1。您的藥局：常用電話號碼。如果沒有出現確認，請致電藥局；不要無限期等待。',
+    phoneLabel: '藥局名稱、城市或電話號碼（選填）', lookup: '尋找藥局', lookingUp: '搜尋中…',
+    noMatch: '找不到符合的藥局。請嘗試其他名稱、城市或號碼，或撥打您常用的藥局電話。',
+    directoryEmpty: '目前沒有顯示的藥局。請撥打您常用的藥局電話。',
     choose: '確認您的藥局', confirmPharmacy: '使用此藥局繼續', changePharmacy: '更換藥局',
     required: '此欄必填。', saveError: '無法儲存。請重試。', offline: '連線中斷。請重試。',
     keyChanged: '藥局安全碼已變更。在電話核實前請勿傳送任何內容。',
@@ -256,7 +256,9 @@ for (const [locale, copy] of Object.entries(SLOT_COPY)) Object.assign(STATIC[loc
 // locales stay available; fr/en are authored and the other six are machine drafts like the rest.
 const EXTRA = {
   fr: {
-    searchPlaceholder: 'Nom, ville ou téléphone', priorTitle: 'Votre dossier à cette pharmacie',
+    searchPlaceholder: 'Nom, ville ou téléphone', searchHint: 'Laissez vide pour voir la liste.',
+    lookupError: 'La recherche est temporairement indisponible. Réessayez ou appelez votre pharmacie à son numéro habituel.',
+    priorTitle: 'Votre dossier à cette pharmacie',
     priorLegend: 'Avez-vous déjà un dossier à cette pharmacie?', priorYes: 'Oui, j’ai déjà un dossier',
     priorNo: 'Non, pas encore', priorUnsure: 'Je ne sais pas',
     priorRecommendation: 'Si vous n’avez pas encore de dossier, votre pharmacie actuelle connaît déjà vos médicaments et peut traiter votre demande plus rapidement. Vous pouvez tout de même continuer pour demander l’ouverture d’un dossier à la pharmacie choisie; elle vérifiera avant de répondre.',
@@ -269,7 +271,9 @@ const EXTRA = {
     notAccepting: 'Cette pharmacie ne prend pas de nouvelles demandes en ce moment. Appelez-la directement.',
   },
   en: {
-    searchPlaceholder: 'Name, city or telephone', priorTitle: 'Your file at this pharmacy',
+    searchPlaceholder: 'Name, city or telephone', searchHint: 'Leave blank to see the list.',
+    lookupError: 'Search is temporarily unavailable. Try again or call your pharmacy at its usual number.',
+    priorTitle: 'Your file at this pharmacy',
     priorLegend: 'Do you already have a file at this pharmacy?', priorYes: 'Yes, I already have a file',
     priorNo: 'No, not yet', priorUnsure: 'I don’t know',
     priorRecommendation: 'If you do not have a file yet, your current pharmacy already knows your medications and may handle your request faster. You can still continue to request that the chosen pharmacy open a file; it will verify before responding.',
@@ -282,7 +286,9 @@ const EXTRA = {
     notAccepting: 'This pharmacy is not accepting new requests right now. Please call it directly.',
   },
   vi: {
-    searchPlaceholder: 'Tên, thành phố hoặc điện thoại', priorTitle: 'Hồ sơ của bạn tại nhà thuốc này',
+    searchPlaceholder: 'Tên, thành phố hoặc điện thoại', searchHint: 'Để trống để xem danh sách.',
+    lookupError: 'Tìm kiếm tạm thời không khả dụng. Hãy thử lại hoặc gọi nhà thuốc theo số thường dùng.',
+    priorTitle: 'Hồ sơ của bạn tại nhà thuốc này',
     priorLegend: 'Bạn đã có hồ sơ tại nhà thuốc này chưa?', priorYes: 'Có, tôi đã có hồ sơ',
     priorNo: 'Chưa có', priorUnsure: 'Tôi không biết',
     priorRecommendation: 'Nếu chưa có hồ sơ, nhà thuốc hiện tại đã biết thuốc của bạn và có thể xử lý nhanh hơn. Bạn vẫn có thể tiếp tục với nhà thuốc đã chọn.',
@@ -294,7 +300,9 @@ const EXTRA = {
     notAccepting: 'Nhà thuốc này hiện không nhận yêu cầu mới. Vui lòng gọi trực tiếp.',
   },
   es: {
-    searchPlaceholder: 'Nombre, ciudad o teléfono', priorTitle: 'Su expediente en esta farmacia',
+    searchPlaceholder: 'Nombre, ciudad o teléfono', searchHint: 'Déjelo en blanco para ver la lista.',
+    lookupError: 'La búsqueda no está disponible temporalmente. Inténtelo de nuevo o llame a su farmacia al número habitual.',
+    priorTitle: 'Su expediente en esta farmacia',
     priorLegend: '¿Ya tiene un expediente en esta farmacia?', priorYes: 'Sí, ya tengo un expediente',
     priorNo: 'No, todavía no', priorUnsure: 'No lo sé',
     priorRecommendation: 'Si aún no tiene expediente, su farmacia actual ya conoce sus medicamentos y puede tramitar su solicitud más rápido. Aun así puede continuar con la farmacia elegida.',
@@ -306,7 +314,9 @@ const EXTRA = {
     notAccepting: 'Esta farmacia no acepta nuevas solicitudes en este momento. Llámela directamente.',
   },
   el: {
-    searchPlaceholder: 'Όνομα, πόλη ή τηλέφωνο', priorTitle: 'Ο φάκελός σας σε αυτό το φαρμακείο',
+    searchPlaceholder: 'Όνομα, πόλη ή τηλέφωνο', searchHint: 'Αφήστε το κενό για να δείτε τη λίστα.',
+    lookupError: 'Η αναζήτηση δεν είναι προσωρινά διαθέσιμη. Δοκιμάστε ξανά ή καλέστε το φαρμακείο στον συνήθη αριθμό του.',
+    priorTitle: 'Ο φάκελός σας σε αυτό το φαρμακείο',
     priorLegend: 'Έχετε ήδη φάκελο σε αυτό το φαρμακείο;', priorYes: 'Ναι, έχω ήδη φάκελο',
     priorNo: 'Όχι, όχι ακόμη', priorUnsure: 'Δεν ξέρω',
     priorRecommendation: 'Αν δεν έχετε φάκελο, το σημερινό σας φαρμακείο γνωρίζει ήδη τα φάρμακά σας και μπορεί να χειριστεί το αίτημα πιο γρήγορα. Μπορείτε παρόλα αυτά να συνεχίσετε με το φαρμακείο που επιλέξατε.',
@@ -318,7 +328,9 @@ const EXTRA = {
     notAccepting: 'Το φαρμακείο δεν δέχεται νέα αιτήματα αυτή τη στιγμή. Καλέστε το απευθείας.',
   },
   it: {
-    searchPlaceholder: 'Nome, città o telefono', priorTitle: 'La tua scheda presso questa farmacia',
+    searchPlaceholder: 'Nome, città o telefono', searchHint: 'Lascia vuoto per vedere l’elenco.',
+    lookupError: 'La ricerca non è temporaneamente disponibile. Riprova o chiama la farmacia al suo numero abituale.',
+    priorTitle: 'La tua scheda presso questa farmacia',
     priorLegend: 'Hai già una scheda presso questa farmacia?', priorYes: 'Sì, ho già una scheda',
     priorNo: 'No, non ancora', priorUnsure: 'Non lo so',
     priorRecommendation: 'Se non hai ancora una scheda, la tua farmacia attuale conosce già i tuoi farmaci e può gestire la richiesta più rapidamente. Puoi comunque continuare con la farmacia scelta.',
@@ -330,7 +342,9 @@ const EXTRA = {
     notAccepting: 'Questa farmacia non accetta nuove richieste in questo momento. Chiamala direttamente.',
   },
   'zh-Hans': {
-    searchPlaceholder: '名称、城市或电话', priorTitle: '您在该药房的档案',
+    searchPlaceholder: '名称、城市或电话', searchHint: '留空可查看列表。',
+    lookupError: '搜索暂时不可用。请重试或拨打您常用的药房电话。',
+    priorTitle: '您在该药房的档案',
     priorLegend: '您在该药房已有档案吗？', priorYes: '是，我已有档案',
     priorNo: '不，还没有', priorUnsure: '我不知道',
     priorRecommendation: '如果您还没有档案，您目前的药房已了解您的用药，可能更快处理您的请求。您仍可选择所选药房继续。',
@@ -342,7 +356,9 @@ const EXTRA = {
     notAccepting: '该药房目前不接受新的请求，请直接致电。',
   },
   'zh-Hant': {
-    searchPlaceholder: '名稱、城市或電話', priorTitle: '您在該藥局的檔案',
+    searchPlaceholder: '名稱、城市或電話', searchHint: '留空可查看列表。',
+    lookupError: '搜尋暫時無法使用。請重試或撥打您常用的藥局電話。',
+    priorTitle: '您在該藥局的檔案',
     priorLegend: '您在該藥局已有檔案嗎？', priorYes: '是，我已有檔案',
     priorNo: '不，還沒有', priorUnsure: '我不知道',
     priorRecommendation: '如果您還沒有檔案，您目前的藥局已了解您的用藥，可能更快處理您的請求。您仍可選擇所選藥局繼續。',
@@ -607,6 +623,17 @@ function setLocale(locale, { persist = true } = {}) {
   for (const node of document.querySelectorAll('[data-i18n]')) {
     node.textContent = t(node.dataset.i18n);
   }
+  // Keep the translated warning in reading order and make only the two public numbers callable.
+  const notice = $('non-urgent-notice');
+  const parts = notice.textContent.split(/(911|811)/);
+  notice.replaceChildren(...parts.map((part) => {
+    if (part !== '911' && part !== '811') return part;
+    const link = document.createElement('a');
+    link.href = 'tel:' + part;
+    link.textContent = part;
+    return link;
+  }));
+  document.title = 'PharmaSoins — ' + t('title');
   // The search placeholder and the home-link label follow the patient language too: they are visible
   // before any pharmacy is chosen and must never stay in the previous language.
   for (const node of document.querySelectorAll('[data-i18n-placeholder]')) {
@@ -824,7 +851,7 @@ async function loadMorePharmacies() {
     state.directoryHasMore = body.hasMore === true;
     button.hidden = !state.directoryHasMore;
   } catch {
-    showError($('lookup-error'), t('offline'));
+    showError($('lookup-error'), t('lookupError'));
   } finally {
     setBusy(button, false, null, t('showMore'));
   }
@@ -1069,7 +1096,7 @@ async function lookup(event) {
     view('confirm');
     if (body.pharmacies.length === 1) await selectPharmacy(body.pharmacies[0]);
   } catch (error) {
-    showError($('lookup-error'), t('offline'));
+    showError($('lookup-error'), t('lookupError'));
   } finally {
     setBusy(button, false, null, t('lookup'));
   }
