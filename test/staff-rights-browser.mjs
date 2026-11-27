@@ -243,21 +243,12 @@ try {
   ok(await pharmPage.isDisabled('#ws-add-question'), 'add-question button is disabled after confirm');
 
   // Assigned + attested case with a pending follow-up displays French responsibility copy instead of raw "follow-up".
-  const assignResp = await pharmPage.request.post(`${base}/consultation/api/staff/consultations/${pharmCaseId}/assign`, {
-    headers: { origin, 'x-consultation-csrf': pharmSession.csrf },
-  });
-  ok(assignResp.ok(), 'pharmacist assigns case for follow-up overview check');
-  const followResp = await pharmPage.request.post(`${base}/consultation/api/staff/consultations/${pharmCaseId}/follow-ups`, {
-    headers: { origin, 'x-consultation-csrf': pharmSession.csrf },
-    data: { dueOn: '2030-02-01', note: 'Suivi fictif' },
-  });
-  ok(followResp.ok(), 'pharmacist creates pending follow-up for overview check');
-  await pharmPage.click('#dossier-back');
-  await pharmPage.waitForSelector('#schedule-view:not(.hidden)', { timeout: 15000 });
-  await pharmPage.click('#waiting-open');
-  await pharmPage.waitForSelector('#queue-list li button', { timeout: 20000 });
-  await pharmPage.locator('#queue-list li').first().locator('button').last().click();
-  await pharmPage.waitForSelector('#dossier-view:not(.hidden)', { timeout: 20000 });
+  await pharmPage.click('#assign-me');
+  await pharmPage.waitForFunction(() => /pharm-ui/.test(document.querySelector('#care-assigned')?.textContent ?? ''), null, { timeout: 10000 });
+  await pharmPage.fill('#followup-due', '2030-02-01');
+  await pharmPage.fill('#followup-note', 'Suivi fictif');
+  await pharmPage.click('#followup-add');
+  await pharmPage.waitForFunction(() => /Suivi à traiter\./.test(document.querySelector('#overview-list')?.textContent ?? ''), null, { timeout: 10000 });
   const overviewText = await pharmPage.textContent('#overview-list');
   ok(overviewText.includes('Suivi à traiter.') && !overviewText.includes('follow-up'),
     `follow-up responsibility uses localized label (${overviewText})`);
