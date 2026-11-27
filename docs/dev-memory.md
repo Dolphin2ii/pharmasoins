@@ -3893,8 +3893,14 @@ event, not two. Only the 522 window, the delete/re-add repair and the token note
 
 The public patient page removed its fictional pharmacy and phone number. An expanded contact section directs patients to their usual pharmacy number. The directory in the intake application is still the source for published pharmacies. Post-deployment verification is pending.
 
+## Accessible tap targets, notice typography, and clean print CSS (issues #51, #52, #57, 2026-11-27)
+
+- Raised interactive targets (`.bar nav a`, `.lang a`, `#theme-select`, `#lang`, `summary`, `.small-button`, `.cards button`, ghost/link buttons) in `site/styles.css` and `site/intake.css` to a minimum of 44×44 px without horizontal overflow at 320 px.
+- Raised notices, card descriptions, and guidance copy to ≥16 px and fine print/nav/metadata to ≥14 px (`>=15px` for nav links) across `site/styles.css` and `site/intake.css`.
+- Updated `@media print` in `site/styles.css` and `site/intake.css` to hide `.skip`, `.theme-control`, `.lang`, `.lang-field`, `nav`, `button`, `select`, and `.button` while preserving brand, headings, notices, and phone/mail links on white paper.
+
 ## Professional trial framing and staff empty-state path (issues #48, #49, 2026-11-27)
 
 - Retitled `/professionnel.html` as `Espace d’essai pour les équipes en pharmacie` with explicit fictional-case framing (`Les cas présentés sont fictifs.`) and explicit four-state separation (clinical decision, professional authority, coverage conditions, claim status; no amount calculation and no RAMQ transmission).
-- Updated `/staff.html` and `site/staff-discovery.js` with clear empty-directory guidance, technician/pharmacist role guidance, one registration link (`Demander l’inscription au nom de ma pharmacie`), no premature password-reset copy, and a return link to `/professionnel.html`.
+- Updated `/staff.html` and `site/staff-discovery.js` with interim paginated directory guidance while more pages remain (`hasMore`), final empty-directory guidance only after all pages are exhausted, retry preserving the active page/offset, technician/pharmacist role guidance, one closed-status link (`Voir l’état des inscriptions`), no premature password-reset copy, and a return link to `/professionnel.html`.
 - `[CLIN]` and `[JUR]` wording review gates remain open pending qualified pharmacist and Québec legal counsel review (`clinicalReady:false`, `realPatientData:false`).

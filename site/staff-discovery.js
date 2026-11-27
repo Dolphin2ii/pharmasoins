@@ -10,6 +10,7 @@ const TIMEOUT_MS = 12_000;
 const PAGE = 50;
 let shownCount = 0;
 let hasMore = false;
+let lastRequest = { offset: 0, append: false };
 
 function acceptedOrigin(value) {
   try {
@@ -59,6 +60,7 @@ function renderPharmacy(pharmacy) {
 
 // Un délai borné : une requête qui ne répond pas affiche une reprise, jamais une page vide.
 async function load({ offset = 0, append = false } = {}) {
+  lastRequest = { offset, append };
   message.textContent = 'Chargement…';
   retry.hidden = true;
   if (more) more.hidden = true;
@@ -102,11 +104,15 @@ async function load({ offset = 0, append = false } = {}) {
   message.textContent = '';
   for (const pharmacy of usable) list.append(renderPharmacy(pharmacy));
   shownCount = offset + body.pharmacies.length;
-  hasMore = body.hasMore === true;
+  hasMore = body.hasMore === true && body.pharmacies.length > 0;
   if (more) more.hidden = !hasMore;
-  if (!list.children.length) message.textContent = 'Aucune pharmacie ne propose de lien de connexion pour le moment. Si votre pharmacie vous a donné un lien d’essai, utilisez-le. Sinon, demandez à la personne responsable.';
+  if (!list.children.length) {
+    message.textContent = hasMore
+      ? 'Aucun lien de connexion affiché sur cette page. Sélectionnez « Afficher plus » pour charger d’autres pharmacies.'
+      : 'Aucune pharmacie ne propose de lien de connexion pour le moment. Si votre pharmacie vous a donné un lien d’essai, utilisez-le. Sinon, demandez à la personne responsable.';
+  }
 }
 
-retry?.addEventListener('click', () => { void load(); });
+retry?.addEventListener('click', () => { void load(lastRequest); });
 more?.addEventListener('click', () => { void load({ offset: shownCount, append: true }); });
 await load();
