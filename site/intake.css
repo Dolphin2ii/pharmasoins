@@ -754,3 +754,34 @@ legend { font-size: 1.12rem; font-weight: 700; padding: 0; margin-bottom: 0.55re
 }
 
 input, select, textarea { border-color: #6f7f95; }
+
+:root[data-theme="dark"] .progress li[data-done="true"],
+:root[data-theme="dark"] .timeline li[data-done="true"],
+:root[data-theme="dark"] .timeline li[aria-current="step"] {
+  background: var(--accent-soft); color: var(--ink); border-color: var(--accent);
+}
+:root[data-theme="dark"] .timeline li.timeline-alert {
+  background: var(--danger-soft); color: var(--danger); border-color: var(--danger);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .progress li[data-done="true"],
+  :root[data-theme="system"] .timeline li[data-done="true"],
+  :root[data-theme="system"] .timeline li[aria-current="step"] {
+    background: var(--accent-soft); color: var(--ink); border-color: var(--accent);
+  }
+  :root[data-theme="system"] .timeline li.timeline-alert {
+    background: var(--danger-soft); color: var(--danger); border-color: var(--danger);
+  }
+}
+@media print {
+  :root[data-theme] .top,
+  :root[data-theme] .top .brand,
+  :root[data-theme] .top .home-link,
+  :root[data-theme] .top .lang span {
+    background: #fff; color: #182c46;
+    --ink: #182c46; --muted: #526176; --accent: #2459a2;
+  }
+  :root[data-theme] .top .theme-control select { background: #fff; color: #182c46; border-color: #6f7f95; }
+}
+
+.button.secondary, button.secondary { border-color: #6f7f95; }

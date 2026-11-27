@@ -791,7 +791,12 @@ try {
     check(lightRing.ok, `intake ${width}px light theme focus ring ${JSON.stringify(lightRing)}`);
     check(light.label === 'Thème', `intake ${width}px theme control named in French`);
 
-    await page.focus('#theme-select');
+    for (let step = 0; step < 10; step += 1) {
+      if (await page.evaluate(() => document.activeElement?.id) === 'theme-select') break;
+      await page.keyboard.press('Tab');
+    }
+    check(await page.evaluate(() => document.activeElement?.id) === 'theme-select',
+      `intake ${width}px theme control is reachable by Tab`);
     await page.keyboard.press('End');
     await page.waitForTimeout(150);
     const dark = await page.evaluate(() => ({

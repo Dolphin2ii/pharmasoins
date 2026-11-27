@@ -224,32 +224,32 @@
 
 /* documents.html is script-free by its privacy guardrail: it follows the OS preference only. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
+  :root:not([data-theme]) .comment {
     color-scheme: dark;
     --ink: #e6eef6; --muted: #aebccb; --teal: #7fc7c1; --teal-ink: #0b1524;
     --teal-light: #16302f; --blue: #8fbcf2; --line: #2b3a49; --paper: #111b24;
     --canvas: #0b141b; --pending: #f0c978; --pending-bg: #3a3219;
-    background: #0b141b;
+    color: var(--ink); background: #0b141b;
   }
-  :root:not([data-theme]) .home { background: #0b141b; }
-  :root:not([data-theme]) .bar { background: var(--paper); border-color: var(--line); }
-  :root:not([data-theme]) .button,
-  :root:not([data-theme]) button { color: var(--teal-ink); }
-  :root:not([data-theme]) .flow-step,
-  :root:not([data-theme]) .step-badge,
-  :root:not([data-theme]) .home .small-button,
-  :root:not([data-theme]) .home textarea { background: var(--paper); color: var(--ink); border-color: var(--line); }
-  :root:not([data-theme]) pre { background: #16222c; }
+  :root:not([data-theme]) .home.comment { color: var(--ink); background: #0b141b; }
+  :root:not([data-theme]) .comment .bar { background: var(--paper); border-color: var(--line); }
+  :root:not([data-theme]) .comment .button,
+  :root:not([data-theme]) .comment button { color: var(--teal-ink); }
+  :root:not([data-theme]) .comment .flow-step,
+  :root:not([data-theme]) .comment .step-badge,
+  :root:not([data-theme]) .comment .home .small-button,
+  :root:not([data-theme]) .comment .home textarea { background: var(--paper); color: var(--ink); border-color: var(--line); }
+  :root:not([data-theme]) .comment pre { background: #16222c; }
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .home {
+  :root:not([data-theme]) .home.comment {
     --ink: #e6eef6; --muted: #aebccb; --teal: #7fc7c1; --blue: #8fbcf2; --line: #2b3a49;
     background: #0b141b;
   }
 }
 @media print {
-  :root:not([data-theme]), :root:not([data-theme]) .home {
+  :root:not([data-theme]), :root:not([data-theme]) .home.comment {
     color-scheme: light;
     --ink: #192f40; --muted: #526575; --teal: #086b65; --teal-ink: #ffffff;
     --teal-light: #e9f4f2; --blue: #355f8c; --line: #d8e2e8; --paper: #fff;
@@ -259,7 +259,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .skip { background: var(--paper); color: var(--teal); }
+  :root:not([data-theme]) .comment .skip { background: var(--paper); color: var(--teal); }
 }
 
 .theme-control select { border-color: #6f7f95; }
@@ -302,3 +302,10 @@
   }
   .button, button { color: #ffffff; }
 }
+
+@media print {
+  :root:not([data-theme]) .comment pre,
+  :root[data-theme] .home pre { background: #fff; color: #192f40; }
+}
+
+.button.secondary, button.secondary { color: var(--teal); }

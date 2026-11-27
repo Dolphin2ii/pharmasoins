@@ -192,6 +192,11 @@ for (const width of [1440, 390, 320]) {
   for (const route of ['/', '/patient.html', '/professionnel.html', '/register.html']) {
     const { context, page, errors } = await pageAt(width, 900, route);
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    const lightContrast = await auditRenderedContrast(page);
+    check(`${route} ${width}px light contrast`, lightContrast.failures.length === 0,
+      JSON.stringify(lightContrast.failures.slice(0, 3)));
+    const lightRing = await focusRingContrast(page, '#theme-select');
+    check(`${route} ${width}px light theme focus ring`, lightRing.ok, JSON.stringify(lightRing));
     await page.selectOption('#theme-select', 'dark');
     await page.waitForTimeout(100);
     const dark = await page.evaluate(() => ({
@@ -213,7 +218,7 @@ for (const width of [1440, 390, 320]) {
     await page.reload({ waitUntil: 'networkidle' });
     check(`${route} ${width}px theme survives reload`,
       await page.evaluate(() => document.documentElement.dataset.theme) === 'dark');
-    await page.emulateMedia({ media: 'print', colorScheme: 'light', reducedMotion: 'reduce' });
+    await page.emulateMedia({ media: 'print', colorScheme: 'dark', reducedMotion: 'reduce' });
     const print = await page.evaluate(() => ({
       ink: getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(),
       paper: getComputedStyle(document.documentElement).getPropertyValue('--paper').trim(),
@@ -232,7 +237,13 @@ for (const width of [1440, 390, 320]) {
       JSON.stringify(print));
     await page.emulateMedia({ media: 'screen', colorScheme: 'light', reducedMotion: 'reduce' });
     await page.selectOption('#theme-select', 'system');
-    check(`${route} ${width}px theme control resets`, errors.length === 0, errors.join(' | '));
+    const reset = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      value: document.getElementById('theme-select')?.value,
+    }));
+    check(`${route} ${width}px theme control resets to system`,
+      reset.theme === 'system' && reset.value === 'system' && errors.length === 0,
+      JSON.stringify({ reset, errors }));
     await context.close();
   }
 }
@@ -246,12 +257,14 @@ for (const width of [1440, 390, 320]) {
     theme: document.documentElement.dataset.theme ?? null,
     scripts: document.querySelectorAll('script').length,
     select: document.querySelectorAll('select').length,
-    background: getComputedStyle(document.documentElement).backgroundColor,
+    background: getComputedStyle(document.body).backgroundColor,
+    color: getComputedStyle(document.body).color,
     overflow: document.documentElement.scrollWidth - innerWidth,
   }));
   check(`/documents.html ${width}px system dark without script`,
     dark.theme === null && dark.scripts === 0 && dark.select === 0
-      && dark.background === 'rgb(11, 20, 27)' && dark.overflow <= 1, JSON.stringify(dark));
+      && dark.background === 'rgb(11, 20, 27)' && dark.color === 'rgb(230, 238, 246)'
+      && dark.overflow <= 1, JSON.stringify(dark));
   const contrast = await auditRenderedContrast(page);
   check(`/documents.html ${width}px system dark contrast`, contrast.failures.length === 0,
     JSON.stringify(contrast.failures.slice(0, 3)));
