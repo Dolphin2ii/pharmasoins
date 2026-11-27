@@ -239,3 +239,5 @@ Patient pharmacy contact guidance (#46) is visible without opening a disclosure.
 - 2026-11-27 Accessible tap targets, notice typography, and print CSS (#51, #52, #57): ≥44×44 px nav/theme/language/disclosure/button targets, ≥16 px notices/guidance and ≥14 px fine print, and print rules hiding interactive controls on paper. Verified at 320, 390, 768, 1024, and 1440 px in local Playwright.
 
 Windows verification for the Pages build (issue #36, 2026-11-27) covers proxy imports, copied site assets and workflow permissions in a CRLF checkout. The Pages and site suites passed 33/33 locally.
+
+Patient print layout (#65) fits A4 and Letter in Chromium with help open or closed. Intake (#57) hides the search label and input on paper and keeps the 911 and 811 notice visible. Browser tests verify search is available on screen.
