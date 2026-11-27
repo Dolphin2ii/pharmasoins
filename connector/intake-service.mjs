@@ -17,6 +17,8 @@ const PL67_INTENTS = [
   'symptoms', 'prevention', 'chronic-followup', 'renewal', 'adverse-effect', 'administration', 'other', 'unknown',
 ];
 import { INTAKE_COPY } from '../clinical/consultation/intake-copy.mjs';
+import { emptyPl67 } from '../clinical/consultation/pl67.mjs';
+import { normalizeClinicalMetaInput } from '../clinical/consultation/service.mjs';
 import { buildPrivateMatchers, redactPrivate } from '../clinical/consultation/privacy.mjs';
 import { canonicalJson } from '../clinical/shared/envelope.mjs';
 import { SLOT_MS } from '../clinical/consultation/store.mjs';
@@ -525,9 +527,11 @@ export function createIntakeService({
       // The optional patient reason category is the patient's own evidence, stored separately from the
       // pharmacist's assessed activity in the local worksheet.
       if (payload.reportedIntent) {
+        const metaLayer = normalizeClinicalMetaInput({ pl67: emptyPl67(payload.reportedIntent) });
+        if (!metaLayer.ok) throw new Error('intake-commit-failed');
         store.updateConsultationMeta({
           id: consultationId, pharmacyId: pharmacy.id, at,
-          clinicalMetaJson: JSON.stringify({ pl67: { reportedIntent: payload.reportedIntent } }),
+          clinicalMetaJson: JSON.stringify(metaLayer.value),
         });
       }
       // The preferred window is claimed in the same transaction as the submission: it must still be
@@ -683,7 +687,7 @@ export function createIntakeService({
       // The form capability is revoked or expired. An accepted intent may still commit under its own
       // case, so it is never called unsent; a case that is still active may get a new capability from
       // staff, so only a terminal case can answer unsent.
-      if (intent) return fail('intake-reconcile-required');
+      if (priorIntent) return fail('intake-reconcile-required');
       return closedCaseOutcome({ caseRow, submissionId, submissionHash });
     }
 
