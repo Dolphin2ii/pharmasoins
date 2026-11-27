@@ -240,9 +240,12 @@ for (const width of [1440, 390, 320]) {
     const reset = await page.evaluate(() => ({
       theme: document.documentElement.dataset.theme,
       value: document.getElementById('theme-select')?.value,
+      background: getComputedStyle(document.body).backgroundColor,
     }));
     check(`${route} ${width}px theme control resets to system`,
-      reset.theme === 'system' && reset.value === 'system' && errors.length === 0,
+      reset.theme === 'system' && reset.value === 'system'
+        && ['rgb(255, 255, 255)', 'rgb(243, 246, 248)'].includes(reset.background)
+        && errors.length === 0,
       JSON.stringify({ reset, errors }));
     await context.close();
   }
@@ -276,6 +279,14 @@ for (const width of [1440, 390, 320]) {
   }));
   check(`/documents.html ${width}px print stays light`,
     ['#192f40', '#182c46'].includes(print.ink) && /255, 255, 255/.test(print.background), JSON.stringify(print));
+  await page.emulateMedia({ media: 'screen', colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.waitForTimeout(100);
+  const light = await page.evaluate(() => ({
+    background: getComputedStyle(document.body).backgroundColor,
+    color: getComputedStyle(document.body).color,
+  }));
+  check(`/documents.html ${width}px OS light stays light`,
+    light.background === 'rgb(255, 255, 255)' && light.color === 'rgb(25, 47, 64)', JSON.stringify(light));
   await context.close();
 }
 

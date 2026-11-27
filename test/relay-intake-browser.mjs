@@ -791,6 +791,7 @@ try {
     check(lightRing.ok, `intake ${width}px light theme focus ring ${JSON.stringify(lightRing)}`);
     check(light.label === 'Thème', `intake ${width}px theme control named in French`);
 
+    await page.evaluate(() => document.activeElement?.blur?.());
     for (let step = 0; step < 10; step += 1) {
       if (await page.evaluate(() => document.activeElement?.id) === 'theme-select') break;
       await page.keyboard.press('Tab');
@@ -825,17 +826,27 @@ try {
     const print = await page.evaluate(() => ({
       ink: getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(),
       background: getComputedStyle(document.documentElement).backgroundColor,
+      body: getComputedStyle(document.body).backgroundColor,
+      top: (() => {
+        const node = document.querySelector('.top');
+        if (!node) return null;
+        const style = getComputedStyle(node);
+        return { background: style.backgroundColor, color: style.color };
+      })(),
     }));
-    check(['#182c46', '#192f40'].includes(print.ink) && /255, 255, 255/.test(print.background),
+    check(['#182c46', '#192f40'].includes(print.ink) && /255, 255, 255/.test(print.background)
+      && /255, 255, 255/.test(print.body)
+      && (!print.top || (/255, 255, 255/.test(print.top.background) && print.top.color === 'rgb(24, 44, 70)')),
       `intake ${width}px print stays light ${JSON.stringify(print)}`);
     await page.emulateMedia({ media: 'screen', colorScheme: 'dark', reducedMotion: 'reduce' });
     await page.selectOption('#theme-select', 'system');
+    const resetValue = await page.evaluate(() => document.getElementById('theme-select').value);
     const systemDark = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     await page.emulateMedia({ media: 'screen', colorScheme: 'light', reducedMotion: 'reduce' });
     await page.waitForTimeout(100);
     const systemLight = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    check(systemDark === 'rgb(14, 22, 34)' && systemLight === 'rgb(243, 246, 248)',
-      `intake ${width}px system palette follows the OS ${JSON.stringify({ systemDark, systemLight })}`);
+    check(systemDark === 'rgb(14, 22, 34)' && systemLight === 'rgb(243, 246, 248)' && resetValue === 'system',
+      `intake ${width}px system palette follows the OS and resets ${JSON.stringify({ systemDark, systemLight, resetValue })}`);
     await context.close();
   }
 } finally {

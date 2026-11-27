@@ -8,7 +8,7 @@ Last updated: 2026-11-26 (W2-01a merged as `2218811`; W2-01b public theme on bra
 
 - Same system/light/dark choice on index, patient, professionnel, register and intake. `site/theme.js` is an external synchronous head script that applies the new `pharmasoins:theme` key before first paint; no inline script, no network, no dependency. The control is a labelled French select in each header; the choice survives reload. documents.html stays script-free and follows the OS preference only.
 - `site/styles.css` and `site/intake.css` gain dark tokens and surface overrides for the existing light-only colours (cards, flow steps, notices, consent rows, timeline, billing band, file picker); print resets to the light palette. Patient practice pages keep the W2-01a palette because they load the clinical stylesheet, not these files.
-- Verification on Windows: `browser-check` **263/263** (131 baseline plus light/dark/system checks at 1440/390/320 for five script-enabled surfaces plus documents by OS preference only: dark apply, reload persistence, French label, contrast, focus, print). `relay-intake-browser` theme matrix runs in Ubuntu CI; the Windows run needs the Linux relay helper. `npm run check` exit 0.
+- Verification on Windows: `browser-check` **266/266** (131 baseline plus light/dark/system checks at 1440/390/320 for five script-enabled surfaces plus documents by OS preference only: dark apply, reload persistence, French label, contrast, focus, print). `relay-intake-browser` theme matrix runs in Ubuntu CI; the Windows run needs the Linux relay helper. `npm run check` exit 0.
 
 ## Wave 2 W2-01a — staff theme tokens — 2026-11-26
 
