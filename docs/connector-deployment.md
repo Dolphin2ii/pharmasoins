@@ -123,15 +123,14 @@ and key-bound links then refuse the changed key with guidance to contact the pha
 ## Restore
 
 1. Stop the connector service. Do not restore over a live database.
-2. `node connector/cli.mjs restore --config config.json --snapshot <file> [--intake-snapshot <file>] --confirm`
-3. The command decrypts into a private temporary file, verifies SQLite integrity, the required schema,
-   the pharmacy row and the absence of foreign-tenant cases **before** touching the live file. A failed
-   verification leaves the original untouched. A successful restore moves the previous database aside
-   as `consultation.sqlite.pre-restore-<timestamp>`.
-4. The transport credential is moved aside (`*.revoked-<timestamp>`) so an old or revoked credential
-   is never reused. Re-enroll with a fresh one-time token, then start the service and check the local
-   health/status output.
-5. The configuration file itself is not a secret; restore your backed-up `config.json` separately and
+2. `node connector/cli.mjs restore --config config.json --snapshot <file> [--intake-snapshot <file>] --confirm --service-stopped`
+3. The command preflights both snapshots before modifying either store, writes and verifies `.restore-recovery-required` recovery holds across the database set **before** touching either live file, decrypts into private temporary files, verifies SQLite integrity, schema, tenant binding and ACLs, and moves the previous database sets (`.sqlite`, `-wal`, `-shm`) aside as `*.pre-restore-<timestamp>`.
+4. With `--intake-snapshot`, the shared recovery hold stays in place across clinical restore, intake restore and transport identity retirement (`*.revoked-<timestamp>`), and is cleared only after both stores are verified consistent and old transport credentials are retired. Re-enroll with a fresh one-time token, then start the service and check the local health/status output.
+5. **Operator recovery if a restore stops mid-handoff or fails rollback:**
+   - Do not delete `.restore-recovery-required` first: while any `*.restore-recovery-required` file or orphaned `-wal`/`-shm` sidecar exists, `ConsultationStore`, `IntakeStore`, `validateConnectorConfig`, `startConnector`, and `connector/cli.mjs` refuse to start or accept another restore.
+   - Keep the connector stopped and inspect the JSON inside `<dataDir>\consultation.sqlite.restore-recovery-required` and (when present) `<dataDir>\intake.sqlite.restore-recovery-required` (`failedStep`, `originalSetPrefix`, `clinicalOriginalPreservedAs`, `intakeOriginalPreservedAs`).
+   - Restore a **consistent pair** of complete sets (`.sqlite` together with matching `-wal`/`-shm` if present) from either the verified `*.pre-restore-<timestamp>` backups or a fresh `--confirm --service-stopped` restore once cleared, verify `relay-credentials.json` and `connector-identity.json` have been retired (`*.revoked-<timestamp>`), delete the `.restore-recovery-required` marker files only after the consistent pair is in place, start the connector, and re-enroll with a fresh one-time token.
+6. The configuration file itself is not a secret; restore your backed-up `config.json` separately and
    keep the key files under the same custody as the backup key.
 
 A restore does not restore active transient forms (they are not authoritative). Submitted cases are

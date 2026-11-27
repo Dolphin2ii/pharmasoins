@@ -8,7 +8,7 @@ import { loadConnectorConfig } from './config.mjs';
 import { loadOrCreateIdentity, rotateIdentity, publicIdentity } from './identity.mjs';
 import { enrollConnector, loadRelayCredentials, publishConnectorKey } from './enrollment.mjs';
 import { snapshotDatabase } from './snapshot.mjs';
-import { restoreDatabase, retireTransportIdentity, inspectRestoredCredential, preflightSnapshot } from './restore.mjs';
+import { inspectRestoredCredential, restoreConnector } from './restore.mjs';
 import { syncSnapshot } from './backup-sync.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
 import { ConsultationStore } from '../clinical/consultation/store.mjs';
@@ -94,47 +94,22 @@ try {
       : {};
     console.log(JSON.stringify({ ok: true, ...result, ...extra }, null, 2));
   } else if (command === 'restore') {
-    if (!flag('confirm')) throw new Error('--confirm is required');
-    // The connector must be stopped: this CLI cannot prove the service is down, so the operator states
-    // it explicitly and the restore route also refuses a live process when a caller supplies a check.
-    if (!flag('service-stopped')) throw new Error('stop-the-connector-and-pass---service-stopped');
-    const lockFile = path.join(path.dirname(config.databaseFile), 'connector.lock');
-    if (fs.existsSync(lockFile) && !flag('ignore-lock')) throw new Error('restore-connector-running');
     const snapshotFile = required('snapshot');
     const clinicalSnapshot = JSON.parse(fs.readFileSync(path.resolve(snapshotFile), 'utf8'));
     const intakeSnapshot = option('intake-snapshot')
       ? JSON.parse(fs.readFileSync(path.resolve(option('intake-snapshot')), 'utf8'))
       : null;
-    // Pre-validate BOTH stores before mutating either: a bad intake snapshot must not leave the clinical
-    // database already replaced by a half-completed restore.
-    const clinicalPre = preflightSnapshot({
-      snapshot: clinicalSnapshot, key: config.backupKey, pharmacyId: config.pharmacyId,
-      databaseFile: config.databaseFile, kind: 'clinical',
+    const restored = restoreConnector({
+      config,
+      clinicalSnapshot,
+      intakeSnapshot,
+      confirm: flag('confirm'),
+      serviceStopped: flag('service-stopped'),
+      ignoreLock: flag('ignore-lock'),
+      acceptNewer: flag('accept-newer'),
     });
-    const intakePre = intakeSnapshot
-      ? preflightSnapshot({
-        snapshot: intakeSnapshot, key: config.backupKey, pharmacyId: config.pharmacyId,
-        databaseFile: config.relay.intakeDatabaseFile, kind: 'intake',
-      })
-      : null;
-    const newerAccepted = clinicalPre.newerAccepted + (intakePre?.newerAccepted ?? 0);
-    if (newerAccepted > 0 && !flag('accept-newer')) {
-      throw new Error(`active-database-has-newer-accepted-rows:${newerAccepted}:pass---accept-newer-to-discard-them`);
-    }
-    const result = restoreDatabase({
-      snapshot: clinicalSnapshot, key: config.backupKey, pharmacyId: config.pharmacyId,
-      databaseFile: config.databaseFile, confirm: true,
-    });
-    const intakeResult = intakeSnapshot
-      ? restoreDatabase({
-        snapshot: intakeSnapshot, key: config.backupKey, pharmacyId: config.pharmacyId,
-        databaseFile: config.relay.intakeDatabaseFile, confirm: true, kind: 'intake',
-      })
-      : null;
-    const retired = retireTransportIdentity({ config });
     console.log(JSON.stringify({
-      ok: true, ...result, intake: intakeResult, transport: retired,
-      newerAcceptedBeforeRestore: newerAccepted,
+      ...restored,
       next: 'Start the connector normally, then re-enroll with a fresh one-time token from the relay operator.',
     }, null, 2));
   } else if (command === 'encrypt-at-rest') {

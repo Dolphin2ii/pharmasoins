@@ -109,7 +109,10 @@ export function preflightSnapshot({
  * Clears the indicator only after installation or complete rollback is verified; if rollback or
  * indicator clearing fails, keeps the recovery hold in place and throws a recovery-required error.
  */
-export function replaceDatabaseWithRollback({ targetDb, temporary, aside, verifyAfterReplace, fsOps = fs }) {
+export function replaceDatabaseWithRollback({
+  targetDb, temporary, aside, verifyAfterReplace, fsOps = fs,
+  holdToken = null, retainRecoveryMarker = false,
+}) {
   const markerFile = `${targetDb}${RECOVERY_MARKER_SUFFIX}`;
   const writeMarker = fsOps.writeMarker
     ?? ((file, content) => writePrivateFileAtomic(file, content, { field: 'restore-recovery' }));
@@ -117,6 +120,7 @@ export function replaceDatabaseWithRollback({ targetDb, temporary, aside, verify
   try {
     writeMarker(markerFile, `${JSON.stringify({
       status: 'restore-in-progress',
+      ...(holdToken ? { holdToken } : {}),
       originalSetPrefix: path.basename(aside),
       startedAt: new Date().toISOString(),
     }, null, 2)}\n`);
@@ -203,27 +207,31 @@ export function replaceDatabaseWithRollback({ targetDb, temporary, aside, verify
       }
     }
 
-    try {
-      if (fsOps.existsSync(markerFile)) fsOps.unlinkSync(markerFile);
-      if (fsOps.existsSync(markerFile)) throw new Error('restore-recovery-marker-still-present');
-    } catch (clearError) {
-      throw recordRecoveryRequired('clear-marker', clearError);
+    if (!retainRecoveryMarker) {
+      try {
+        if (fsOps.existsSync(markerFile)) fsOps.unlinkSync(markerFile);
+        if (fsOps.existsSync(markerFile)) throw new Error('restore-recovery-marker-still-present');
+      } catch (clearError) {
+        throw recordRecoveryRequired('clear-marker', clearError);
+      }
     }
 
     try { if (fsOps.existsSync(temporary)) fsOps.unlinkSync(temporary); } catch { /* best effort */ }
     throw error;
   }
 
-  try {
-    if (fsOps.existsSync(markerFile)) fsOps.unlinkSync(markerFile);
-    if (fsOps.existsSync(markerFile)) throw new Error('restore-recovery-marker-still-present');
-  } catch (clearError) {
-    const failure = new Error(`restore-recovery-marker-clear-failed: ${clearError?.message || 'unlink-failed'}`);
-    failure.code = 'restore-recovery-marker-clear-failed';
-    failure.recoveryRequired = true;
-    failure.recoveryMarker = markerFile;
-    failure.cause = clearError;
-    throw failure;
+  if (!retainRecoveryMarker) {
+    try {
+      if (fsOps.existsSync(markerFile)) fsOps.unlinkSync(markerFile);
+      if (fsOps.existsSync(markerFile)) throw new Error('restore-recovery-marker-still-present');
+    } catch (clearError) {
+      const failure = new Error(`restore-recovery-marker-clear-failed: ${clearError?.message || 'unlink-failed'}`);
+      failure.code = 'restore-recovery-marker-clear-failed';
+      failure.recoveryRequired = true;
+      failure.recoveryMarker = markerFile;
+      failure.cause = clearError;
+      throw failure;
+    }
   }
   return { moved: movedSuffixes.includes('') };
 }
@@ -234,13 +242,13 @@ export function replaceDatabaseWithRollback({ targetDb, temporary, aside, verify
  */
 export function restoreDatabase({
   snapshot, key, pharmacyId, databaseFile, confirm = false, isRunning = () => false, now = () => new Date(),
-  kind = 'clinical',
+  kind = 'clinical', holdToken = null, retainRecoveryMarker = false, fsOps = fs,
 }) {
   if (confirm !== true) throw new Error('restore-unconfirmed');
   if (isRunning()) throw new Error('restore-connector-running');
   if (typeof databaseFile !== 'string' || !path.isAbsolute(databaseFile)) throw new Error('restore-target-invalid');
   const normalizedDb = assertSafeRawPath(databaseFile, 'restore-target');
-  assertDatabaseSetIntact(normalizedDb, 'restore-target');
+  assertDatabaseSetIntact(normalizedDb, 'restore-target', { expectedHoldToken: holdToken });
   assertWindowsProtectedPaths([
     { target: path.dirname(normalizedDb), field: 'restore-dir', kind: 'dir', access: 'write', mustExist: false },
     { target: normalizedDb, field: 'restore-target', kind: 'file', access: 'write', mustExist: fs.existsSync(normalizedDb) },
@@ -265,6 +273,9 @@ export function restoreDatabase({
     targetDb: safeTargetDb,
     temporary,
     aside,
+    holdToken,
+    retainRecoveryMarker,
+    fsOps,
     verifyAfterReplace: (installed) => {
       if (!isWindows()) fs.chmodSync(installed, 0o600);
       assertPrivateFileAccess(installed, { field: 'restore-target', access: 'write' });
@@ -275,6 +286,202 @@ export function restoreDatabase({
     verified: { integrity: 'ok', bytes: bytes.length },
     originalPreservedAs: moved ? aside : null,
     restoredAt: now().toISOString(),
+  };
+}
+
+/**
+ * Run a coordinated connector restore across the clinical database, optional intake database, and
+ * transport identity retirement under a shared upfront recovery hold kept until all stores verify
+ * and credentials retire cleanly.
+ */
+export function restoreConnector({
+  config,
+  clinicalSnapshot,
+  intakeSnapshot = null,
+  confirm = false,
+  serviceStopped = false,
+  ignoreLock = false,
+  acceptNewer = false,
+  lockFile = null,
+  isRunning = () => false,
+  now = () => new Date(),
+  fsOps = fs,
+  restoreClinical = restoreDatabase,
+  restoreIntake = restoreDatabase,
+  retireIdentity = retireTransportIdentity,
+}) {
+  if (confirm !== true) throw new Error('--confirm is required');
+  if (!serviceStopped) throw new Error('stop-the-connector-and-pass---service-stopped');
+  if (isRunning()) throw new Error('restore-connector-running');
+  if (!config || typeof config.databaseFile !== 'string') throw new Error('restore-target-invalid');
+  const clinicalDb = assertSafeRawPath(config.databaseFile, 'restore-target');
+  const effectiveLockFile = lockFile ?? path.join(path.dirname(clinicalDb), 'connector.lock');
+  if (fsOps.existsSync(effectiveLockFile) && !ignoreLock) throw new Error('restore-connector-running');
+  if (intakeSnapshot && !config?.relay?.intakeDatabaseFile) throw new Error('relay-not-configured');
+  const intakeDb = config?.relay?.intakeDatabaseFile
+    ? assertSafeRawPath(config.relay.intakeDatabaseFile, 'restore-target')
+    : null;
+
+  assertDatabaseSetIntact(clinicalDb, 'restore-target');
+  if (intakeDb) assertDatabaseSetIntact(intakeDb, 'restore-target');
+
+  const clinicalPre = preflightSnapshot({
+    snapshot: clinicalSnapshot, key: config.backupKey, pharmacyId: config.pharmacyId,
+    databaseFile: clinicalDb, kind: 'clinical',
+  });
+  const intakePre = intakeSnapshot
+    ? preflightSnapshot({
+      snapshot: intakeSnapshot, key: config.backupKey, pharmacyId: config.pharmacyId,
+      databaseFile: intakeDb, kind: 'intake',
+    })
+    : null;
+  const newerAccepted = clinicalPre.newerAccepted + (intakePre?.newerAccepted ?? 0);
+  if (newerAccepted > 0 && !acceptNewer) {
+    throw new Error(`active-database-has-newer-accepted-rows:${newerAccepted}:pass---accept-newer-to-discard-them`);
+  }
+
+  const holdTargets = [
+    { kind: 'clinical', db: clinicalDb, markerFile: `${clinicalDb}${RECOVERY_MARKER_SUFFIX}` },
+    ...(intakeDb && (intakeSnapshot || fsOps.existsSync(intakeDb))
+      ? [{ kind: 'intake', db: intakeDb, markerFile: `${intakeDb}${RECOVERY_MARKER_SUFFIX}` }]
+      : []),
+  ];
+  const holdToken = randomBytes(16).toString('hex');
+  const writeMarker = fsOps.writeMarker
+    ?? ((file, content) => writePrivateFileAtomic(file, content, { field: 'restore-recovery' }));
+  const writtenMarkers = [];
+
+  try {
+    for (const target of holdTargets) {
+      writeMarker(target.markerFile, `${JSON.stringify({
+        status: 'restore-in-progress',
+        scope: intakeSnapshot ? 'two-store' : 'clinical-store',
+        holdToken,
+        pharmacyId: config.pharmacyId,
+        stores: holdTargets.map((entry) => entry.kind),
+        startedAt: now().toISOString(),
+      }, null, 2)}\n`);
+      writtenMarkers.push(target.markerFile);
+      if (!fsOps.existsSync(target.markerFile)) {
+        throw new Error(`restore-recovery-marker-unverifiable:${target.kind}`);
+      }
+    }
+  } catch (markerError) {
+    for (const file of [...writtenMarkers].reverse()) {
+      try { if (fsOps.existsSync(file)) fsOps.unlinkSync(file); } catch { /* best effort */ }
+    }
+    const failure = new Error(`restore-recovery-marker-unavailable: ${markerError?.message || 'marker-write-failed'}`);
+    failure.code = 'restore-recovery-marker-unavailable';
+    failure.cause = markerError;
+    throw failure;
+  }
+
+  let result = null;
+  let intakeResult = null;
+  let retired = null;
+  let clinicalChanged = false;
+  let intakeChanged = false;
+  let transportChanged = false;
+
+  try {
+    result = restoreClinical({
+      snapshot: clinicalSnapshot, key: config.backupKey, pharmacyId: config.pharmacyId,
+      databaseFile: clinicalDb, confirm: true, now, kind: 'clinical',
+      holdToken, retainRecoveryMarker: true, fsOps,
+    });
+    clinicalChanged = true;
+
+    if (intakeSnapshot) {
+      intakeResult = restoreIntake({
+        snapshot: intakeSnapshot, key: config.backupKey, pharmacyId: config.pharmacyId,
+        databaseFile: intakeDb, confirm: true, now, kind: 'intake',
+        holdToken, retainRecoveryMarker: true, fsOps,
+      });
+      intakeChanged = true;
+    }
+
+    retired = retireIdentity({ config, fsOps });
+    transportChanged = Boolean(retired?.retired?.length);
+
+    assertDatabaseSetIntact(clinicalDb, 'restore-target', { expectedHoldToken: holdToken });
+    if (intakeSnapshot) {
+      assertDatabaseSetIntact(intakeDb, 'restore-target', { expectedHoldToken: holdToken });
+    }
+    if (config?.relay && (fsOps.existsSync(config.relay.enrollmentFile) || fsOps.existsSync(config.relay.identityFile))) {
+      throw new Error('transport-retire-incomplete');
+    }
+  } catch (stepError) {
+    if (!clinicalChanged && !intakeChanged && !transportChanged && !stepError?.recoveryRequired) {
+      for (const target of [...holdTargets].reverse()) {
+        try {
+          if (fsOps.existsSync(target.markerFile)) fsOps.unlinkSync(target.markerFile);
+          if (fsOps.existsSync(target.markerFile)) throw new Error('restore-recovery-marker-still-present');
+        } catch (clearError) {
+          const failure = new Error(`restore-recovery-marker-clear-failed: ${clearError?.message || 'unlink-failed'}`);
+          failure.code = 'restore-recovery-marker-clear-failed';
+          failure.recoveryRequired = true;
+          failure.recoveryMarkers = holdTargets.map((entry) => entry.markerFile);
+          failure.cause = clearError;
+          throw failure;
+        }
+      }
+      throw stepError;
+    }
+
+    const failedStep = !clinicalChanged
+      ? 'clinical-restore'
+      : (intakeSnapshot && !intakeChanged ? 'intake-restore' : 'transport-retire');
+    const recoveryPayload = `${JSON.stringify({
+      status: 'recovery-required',
+      scope: intakeSnapshot ? 'two-store' : 'clinical-store',
+      failedStep,
+      initialError: stepError?.message || 'restore-failed',
+      clinicalChanged,
+      intakeChanged,
+      transportChanged,
+      clinicalOriginalPreservedAs: result?.originalPreservedAs ?? null,
+      intakeOriginalPreservedAs: intakeResult?.originalPreservedAs ?? null,
+      recordedAt: now().toISOString(),
+    }, null, 2)}\n`;
+    for (const target of holdTargets) {
+      try {
+        writeMarker(target.markerFile, recoveryPayload);
+      } catch { /* pre-established marker remains on disk to block startup */ }
+    }
+    const code = stepError?.code === 'restore-rollback-failed-recovery-required'
+      ? 'restore-rollback-failed-recovery-required'
+      : 'restore-recovery-required';
+    const failure = new Error(`${code}: ${stepError?.message || 'restore-failed'}`);
+    failure.code = code;
+    failure.recoveryRequired = true;
+    failure.failedStep = failedStep;
+    failure.recoveryMarkers = holdTargets.map((entry) => entry.markerFile);
+    failure.clinicalOriginalPreservedAs = result?.originalPreservedAs ?? null;
+    failure.intakeOriginalPreservedAs = intakeResult?.originalPreservedAs ?? null;
+    failure.cause = stepError;
+    throw failure;
+  }
+
+  try {
+    for (const target of [...holdTargets].reverse()) {
+      if (fsOps.existsSync(target.markerFile)) fsOps.unlinkSync(target.markerFile);
+      if (fsOps.existsSync(target.markerFile)) throw new Error('restore-recovery-marker-still-present');
+    }
+  } catch (clearError) {
+    const failure = new Error(`restore-recovery-marker-clear-failed: ${clearError?.message || 'unlink-failed'}`);
+    failure.code = 'restore-recovery-marker-clear-failed';
+    failure.recoveryRequired = true;
+    failure.recoveryMarkers = holdTargets.map((entry) => entry.markerFile);
+    failure.cause = clearError;
+    throw failure;
+  }
+
+  return {
+    ok: true,
+    ...result,
+    intake: intakeResult,
+    transport: retired,
+    newerAcceptedBeforeRestore: newerAccepted,
   };
 }
 
@@ -293,15 +500,18 @@ export function validateRestoredConfig(configFile, { pharmacyId, allowLocalOrigi
  * moved aside so the connector cannot reconnect with an old (possibly revoked) credential until the
  * operator enrolls again. The returned paths are for the operator's records, not secrets.
  */
-export function retireTransportIdentity({ config }) {
+export function retireTransportIdentity({ config, fsOps = fs }) {
   if (!config?.relay) return { retired: [] };
   const at = stamp();
   const retired = [];
   for (const file of [config.relay.enrollmentFile, config.relay.identityFile]) {
-    if (!fs.existsSync(file)) continue;
+    if (!fsOps.existsSync(file)) continue;
     const target = `${file}.revoked-${at}`;
-    fs.renameSync(file, target);
-    try { fs.chmodSync(target, 0o600); } catch { /* best effort */ }
+    fsOps.renameSync(file, target);
+    try { if (!isWindows()) fs.chmodSync(target, 0o600); } catch { /* best effort */ }
+    if (fsOps.existsSync(file) || !fsOps.existsSync(target)) {
+      throw new Error(`transport-retire-unverifiable:${path.basename(file)}`);
+    }
     retired.push(path.basename(target));
   }
   return { retired };

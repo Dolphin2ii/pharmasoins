@@ -674,10 +674,22 @@ export const RECOVERY_MARKER_SUFFIX = '.restore-recovery-required';
  * Refuse to open or configure a SQLite database when a failed restore rollback left recovery
  * required or when WAL/SHM sidecar files exist without their primary database file.
  */
-export function assertDatabaseSetIntact(databaseFile, field = 'database') {
+export function assertDatabaseSetIntact(databaseFile, field = 'database', { expectedHoldToken = null } = {}) {
   if (typeof databaseFile !== 'string' || !databaseFile || databaseFile === ':memory:') return;
-  if (fs.existsSync(`${databaseFile}${RECOVERY_MARKER_SUFFIX}`)) {
-    throw new Error(`${field}-restore-recovery-required`);
+  const markerFile = `${databaseFile}${RECOVERY_MARKER_SUFFIX}`;
+  if (fs.existsSync(markerFile)) {
+    let holdAllowed = false;
+    if (typeof expectedHoldToken === 'string' && expectedHoldToken.length > 0) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(markerFile, 'utf8'));
+        holdAllowed = parsed?.status === 'restore-in-progress' && parsed?.holdToken === expectedHoldToken;
+      } catch {
+        holdAllowed = false;
+      }
+    }
+    if (!holdAllowed) {
+      throw new Error(`${field}-restore-recovery-required`);
+    }
   }
   if (!fs.existsSync(databaseFile)
     && (fs.existsSync(`${databaseFile}-wal`) || fs.existsSync(`${databaseFile}-shm`))) {

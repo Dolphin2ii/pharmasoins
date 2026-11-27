@@ -56,6 +56,10 @@ async function setup() {
   }, { allowLocalOrigin: true });
   const relay = createRelayApp({ config: relayConfig });
   const relayServer = relay.app.listen(relayPort, '127.0.0.1');
+  // Synchronous PowerShell ACL checks in connector setup can outlast Node's 5s default keep-alive,
+  // racing pooled loopback fetch sockets; keep loopback keep-alive open across test setup.
+  relayServer.keepAliveTimeout = 60_000;
+  relayServer.headersTimeout = 65_000;
   await new Promise((resolve) => relayServer.once('listening', resolve));
   const relayOrigin = `http://127.0.0.1:${relayPort}`;
 
@@ -77,7 +81,7 @@ async function setup() {
       expiresAt: new Date(Date.now() + 600_000).toISOString(),
     });
     const enrolled = await (await fetch(`${relayOrigin}/relay/v1/enroll`, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
+      method: 'POST', headers: { 'content-type': 'application/json', connection: 'close' },
       body: JSON.stringify({ token, keyId: identity.keyId, publicJwk: identity.publicJwk }),
     })).json();
     assert.equal(enrolled.ok, true, JSON.stringify(enrolled));
