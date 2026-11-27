@@ -217,10 +217,14 @@ export class PharmacyRelay {
     }
 
     if (url.pathname === '/enqueue' && request.method === 'POST') {
-      const body = await request.json();
+      const body = await request.json().catch(() => null);
       if (!ID.test(String(body?.requestId ?? '')) || typeof body?.pollHash !== 'string'
-        || typeof body?.keyId !== 'string' || !body?.header || !body?.envelope) {
+        || typeof body?.keyId !== 'string' || !body?.header || !body?.envelope
+        || (body?.pharmacyId !== undefined && String(body.pharmacyId) !== this.pharmacyId)) {
         return json(400, { ok: false, code: 'request-invalid' });
+      }
+      if (!this.env?.DB) {
+        return json(503, { ok: false, code: 'relay-unavailable' });
       }
       const enqueueNow = Date.now();
       const enqueueAt = new Date(enqueueNow).toISOString();
@@ -231,47 +235,112 @@ export class PharmacyRelay {
       const isDemo = isDemoTenant(this.env, this.pharmacyId);
       const rawDemoHash = body?.demoTokenHash;
       const demoTokenHash = typeof rawDemoHash === 'string' && /^[a-f0-9]{64}$/.test(rawDemoHash) ? rawDemoHash : null;
-      if (isDemo || rawDemoHash !== undefined) {
-        if (!isDemo) return json(404, { ok: false, code: 'pharmacy-unavailable' });
-        if (!demoTokenHash || !demoWindowActive(this.env, enqueueNow)) {
-          return json(401, { ok: false, code: 'demo-session-invalid' });
-        }
+      const checkDemoSession = (nowMs) => {
+        if (!demoTokenHash || !demoWindowActive(this.env, nowMs)) return null;
         const sessionRow = rows(this.sql.exec(
           'SELECT expires_at FROM demo_sessions WHERE token_hash = ? AND expires_at > ?',
-          demoTokenHash, enqueueNow,
+          demoTokenHash, nowMs,
         ))[0];
-        if (!sessionRow) return json(401, { ok: false, code: 'demo-session-invalid' });
+        if (!sessionRow) return null;
         const hardDeadline = Math.min(Date.parse(String(this.env.DEMO_EXPIRES_AT ?? '')), Number(sessionRow.expires_at));
-        if (!Number.isFinite(hardDeadline) || hardDeadline <= enqueueNow) {
-          return json(401, { ok: false, code: 'demo-session-invalid' });
-        }
+        return Number.isFinite(hardDeadline) && hardDeadline > nowMs ? hardDeadline : null;
+      };
+      if (isDemo || rawDemoHash !== undefined) {
+        if (!isDemo) return json(404, { ok: false, code: 'pharmacy-unavailable' });
+        const hardDeadline = checkDemoSession(enqueueNow);
+        if (hardDeadline === null) return json(401, { ok: false, code: 'demo-session-invalid' });
         effectiveExpiresMs = Math.min(effectiveExpiresMs, hardDeadline);
       }
-      const effectiveExpiresAt = new Date(effectiveExpiresMs).toISOString();
-      const existing = rows(this.sql.exec('SELECT request_id, state, expires_at FROM requests WHERE request_id = ?', body.requestId))[0];
-      if (!existing) {
-        const limit = Math.max(1, Math.min(Number(body?.limit) || 32, 256));
-        const count = rows(this.sql.exec(`SELECT COUNT(*) AS count FROM requests
-          WHERE state IN ('pending', 'delivered') AND expires_at > ?`, enqueueAt))[0];
-        if (Number(count?.count ?? 0) >= limit) return json(429, { ok: false, code: 'pharmacy-busy' });
+      const existing = rows(this.sql.exec(
+        'SELECT request_id, state, expires_at, poll_hash FROM requests WHERE request_id = ?',
+        body.requestId,
+      ))[0];
+      if (existing) {
+        if (existing.state === 'staged' || existing.poll_hash !== body.pollHash) {
+          return json(409, { ok: false, code: 'request-replayed' });
+        }
+        return json(202, {
+          ok: true, requestId: existing.request_id, state: existing.state, expiresAt: existing.expires_at, created: false,
+        });
       }
-      this.sql.exec(`INSERT OR IGNORE INTO requests
+      const limit = Math.max(1, Math.min(Number(body?.limit) || 32, 256));
+      const count = rows(this.sql.exec(`SELECT COUNT(*) AS count FROM requests
+        WHERE state IN ('staged', 'pending', 'delivered') AND expires_at > ?`, enqueueAt))[0];
+      if (Number(count?.count ?? 0) >= limit) return json(429, { ok: false, code: 'pharmacy-busy' });
+
+      const effectiveExpiresAt = new Date(effectiveExpiresMs).toISOString();
+      // Stage locally in a non-deliverable state while persisting the D1 route so no connector
+      // can observe or reply to an item before durable browser routing exists.
+      const staged = rows(this.sql.exec(`INSERT OR IGNORE INTO requests
         (request_id, header_json, envelope_json, poll_hash, key_id, created_at, expires_at, state)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`,
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'staged')
+        RETURNING request_id`,
       body.requestId, JSON.stringify(body.header), JSON.stringify(body.envelope), body.pollHash,
-      body.keyId, enqueueAt, effectiveExpiresAt);
-      const row = rows(this.sql.exec('SELECT request_id, state, expires_at FROM requests WHERE request_id = ?', body.requestId))[0];
+      body.keyId, enqueueAt, effectiveExpiresAt));
+      if (staged.length !== 1) return json(409, { ok: false, code: 'request-replayed' });
+      this.#scheduleAlarm();
+
+      const rollbackStaged = async (deleteRoute) => {
+        try {
+          if (deleteRoute) {
+            await this.env.DB.prepare(
+              'DELETE FROM relay_request_index WHERE request_id = ? AND pharmacy_id = ? AND created_at = ?',
+            ).bind(body.requestId, this.pharmacyId, enqueueAt).run();
+          }
+        } catch {
+          // Best-effort cleanup of our routing row; staged DO row is never deliverable and is removed below.
+        } finally {
+          this.sql.exec(
+            "DELETE FROM requests WHERE request_id = ? AND state = 'staged' AND poll_hash = ?",
+            body.requestId, body.pollHash,
+          );
+        }
+      };
+
+      let inserted;
+      try {
+        inserted = await this.env.DB.prepare(`INSERT INTO relay_request_index
+          (request_id, pharmacy_id, created_at, expires_at) VALUES (?, ?, ?, ?)
+          ON CONFLICT(request_id) DO NOTHING`)
+          .bind(body.requestId, this.pharmacyId, enqueueAt, effectiveExpiresAt).run();
+      } catch {
+        await rollbackStaged(true);
+        return json(503, { ok: false, code: 'relay-unavailable' });
+      }
+      if (Number(inserted?.meta?.changes ?? 0) !== 1) {
+        await rollbackStaged(false);
+        return json(409, { ok: false, code: 'request-replayed' });
+      }
+
+      // Synchronously re-verify session and expiry with zero await before exposing to connectors.
+      const commitNow = Date.now();
+      let committedExpiresMs = effectiveExpiresMs;
+      if (isDemo) {
+        const hardDeadline = checkDemoSession(commitNow);
+        if (hardDeadline === null) {
+          await rollbackStaged(true);
+          return json(401, { ok: false, code: 'demo-session-invalid' });
+        }
+        committedExpiresMs = Math.min(committedExpiresMs, hardDeadline);
+      }
+      if (committedExpiresMs <= commitNow) {
+        await rollbackStaged(true);
+        return json(400, { ok: false, code: 'request-expired' });
+      }
+      const committedExpiresAt = new Date(committedExpiresMs).toISOString();
+      const row = rows(this.sql.exec(
+        `UPDATE requests SET state = 'pending', expires_at = ?
+         WHERE request_id = ? AND state = 'staged' AND poll_hash = ?
+         RETURNING request_id, state, expires_at`,
+        committedExpiresAt, body.requestId, body.pollHash,
+      ))[0];
+      if (!row) {
+        await rollbackStaged(true);
+        return json(503, { ok: false, code: 'relay-unavailable' });
+      }
       this.#scheduleAlarm();
       this.ctx.waitUntil(this.#broadcast().catch(() => {}));
-      return json(202, { ok: true, requestId: row.request_id, state: row.state, expiresAt: row.expires_at, created: !existing });
-    }
-
-    if (url.pathname === '/delete' && request.method === 'POST') {
-      const body = await request.json().catch(() => ({}));
-      if (typeof body?.requestId === 'string') {
-        this.sql.exec('DELETE FROM requests WHERE request_id = ? AND state = ?', body.requestId, 'pending');
-      }
-      return json(200, { ok: true });
+      return json(202, { ok: true, requestId: row.request_id, state: row.state, expiresAt: row.expires_at, created: true });
     }
 
     if (url.pathname === '/status' && request.method === 'GET') {
@@ -321,7 +390,7 @@ export class PharmacyRelay {
         return json(401, { ok: false, code: 'demo-session-invalid' });
       }
       const row = rows(this.sql.exec('SELECT * FROM requests WHERE request_id = ?', requestId))[0];
-      if (!row || row.poll_hash !== body.pollHash || row.consumed_at) {
+      if (!row || row.state === 'staged' || row.poll_hash !== body.pollHash || row.consumed_at) {
         return json(404, { ok: false, code: 'request-unavailable' });
       }
       if (Date.parse(row.expires_at) <= Date.parse(at)) {
@@ -339,7 +408,7 @@ export class PharmacyRelay {
         return json(401, { ok: false, code: 'demo-session-invalid' });
       }
       const fresh = rows(this.sql.exec('SELECT * FROM requests WHERE request_id = ?', requestId))[0];
-      if (!fresh || fresh.poll_hash !== body.pollHash || fresh.consumed_at) {
+      if (!fresh || fresh.state === 'staged' || fresh.poll_hash !== body.pollHash || fresh.consumed_at) {
         return json(404, { ok: false, code: 'request-unavailable' });
       }
       if (Date.parse(fresh.expires_at) <= consumeNow) {

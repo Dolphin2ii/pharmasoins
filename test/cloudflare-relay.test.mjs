@@ -1139,8 +1139,9 @@ test('HD2 expired window, mid-poll session expiry, rollback closure and schedule
         demoTokenHash: rbTokenHash,
       }),
     })).status, 202);
-    await (await rollback.mf.getD1Database('DB')).prepare('INSERT INTO relay_request_index (request_id, pharmacy_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
-      .bind(rbReqId, rbId, at, rbSealed.header.expiresAt).run();
+    const rbIndexed = await (await rollback.mf.getD1Database('DB')).prepare('SELECT pharmacy_id FROM relay_request_index WHERE request_id = ?')
+      .bind(rbReqId).first();
+    assert.equal(rbIndexed?.pharmacy_id, rbId);
     const rbOpened = await openRequest({
       pharmacyId: rbId, privateJwk: rbIdent.privateJwk, header: rbSealed.header, envelope: rbSealed.envelope,
     });
@@ -1272,7 +1273,10 @@ test('HD2 DO revocation completed during checkPollAuthority prevents consuming a
               }
               return null;
             },
-            async run() { return { meta: { changes: 0 } }; },
+            async run() {
+              if (sql.startsWith('INSERT INTO relay_request_index')) return { meta: { changes: 1 } };
+              return { meta: { changes: 0 } };
+            },
           };
         },
       };
@@ -1567,7 +1571,7 @@ test('HD2 revocation or expiry before /enqueue refuses acceptance without queuin
                   live_key_json: JSON.stringify({ keyId: ident.keyId, jwk: ident.publicJwk, publishedAt: at }),
                 };
               }
-              if (sql.includes('SELECT request_id, pharmacy_id FROM relay_request_index')) {
+              if (sql.includes('FROM relay_request_index')) {
                 return routingIndex.get(params[0]) ?? null;
               }
               if (sql.includes('FROM relay_connectors WHERE id = ?')) {
@@ -1580,7 +1584,9 @@ test('HD2 revocation or expiry before /enqueue refuses acceptance without queuin
             },
             async run() {
               if (sql.startsWith('DELETE FROM relay_request_index')) {
-                const deleted = routingIndex.delete(params[0]) ? 1 : 0;
+                const row = routingIndex.get(params[0]);
+                const matches = row && (params.length < 3 || (row.pharmacy_id === params[1] && row.created_at === params[2]));
+                const deleted = matches && routingIndex.delete(params[0]) ? 1 : 0;
                 return { meta: { changes: deleted } };
               }
               if (sql.startsWith('INSERT INTO relay_request_index')) {
@@ -1763,4 +1769,571 @@ test('HD2 revocation or expiry before /enqueue refuses acceptance without queuin
   assert.equal(clampedRes.status, 202);
   const clampedBody = await clampedRes.json();
   assert.equal(Date.parse(clampedBody.expiresAt), clampedSessionExpires);
+  assert.equal(Date.parse(routingIndex.get(clampedReqId)?.expires_at), clampedSessionExpires);
+});
+
+async function createFaultRelayHarness({ pharmacyId = 'pharmacie-fictive-route', demo = false } = {}) {
+  const sqlite = new DatabaseSync(':memory:');
+  const at = new Date().toISOString();
+  const ident = await generateIdentity();
+  const connectorId = demo ? 'conn-demo' : 'conn-fictive-route';
+  const connectorSecret = 'sec_fictive_' + 's'.repeat(32);
+  const credentialHash = await sha256(connectorSecret);
+  const authorization = `Bearer ${connectorId}.${connectorSecret}`;
+  const routingIndex = new Map();
+  const sentFrames = [];
+  const events = [];
+  const waitUntilPromises = [];
+  const hooks = {
+    onInsertRouting: null,
+    onDeleteRouting: null,
+    statusOverride: null,
+  };
+
+  const mockSocket = {
+    deserializeAttachment: () => ({ connectorId, credentialHash }),
+    send: (frame) => {
+      const parsed = JSON.parse(frame);
+      sentFrames.push(parsed);
+      events.push(`ws-frame-sent:${parsed?.request?.requestId ?? 'unknown'}`);
+    },
+    close: () => {},
+  };
+
+  const dbStub = {
+    prepare(sql) {
+      return {
+        bind(...params) {
+          return {
+            async first() {
+              if (sql.includes('INSERT INTO relay_rate_limits')) return { count: 1 };
+              if (sql.includes('FROM relay_pharmacies p WHERE p.id = ?')) {
+                if (params[0] !== pharmacyId) return null;
+                return {
+                  id: pharmacyId, name: 'Pharmacie Fictive Route', address: '10 rue Fictive', city: 'Montréal',
+                  postal_code: 'H0H 0H0', phone: '5145550188', timezone: 'America/Toronto', staff_origin: '',
+                  published: demo ? 0 : 1, demo_only: demo ? 1 : 0, active: 1, verified_at: at, updated_at: at,
+                  live_key_json: JSON.stringify({ keyId: ident.keyId, jwk: ident.publicJwk, publishedAt: at }),
+                };
+              }
+              if (sql.includes('FROM relay_pharmacies WHERE id = ?')) {
+                if (params[0] !== pharmacyId) return null;
+                return { active: 1, verified_at: at, published: demo ? 0 : 1, demo_only: demo ? 1 : 0 };
+              }
+              if (sql.includes('FROM relay_request_index')) {
+                return routingIndex.get(params[0]) ?? null;
+              }
+              if (sql.includes('FROM relay_connectors c JOIN relay_pharmacies p')) {
+                if (params[0] !== credentialHash) return null;
+                return {
+                  id: connectorId, pharmacy_id: pharmacyId, secret_hash: credentialHash,
+                  revoked_at: null, last_seen_at: at, published: demo ? 0 : 1,
+                };
+              }
+              if (sql.includes('FROM relay_connectors WHERE id = ?')) {
+                if (params[0] !== connectorId) return null;
+                return { id: connectorId, pharmacy_id: pharmacyId, secret_hash: credentialHash };
+              }
+              if (sql.includes('FROM relay_connector_keys')) {
+                if (sql.includes('WHERE connector_id = ? AND key_id = ?')) {
+                  return params[0] === connectorId && params[1] === ident.keyId ? { present: 1 } : null;
+                }
+                return { connector_id: connectorId, key_id: ident.keyId, public_jwk: JSON.stringify(ident.publicJwk) };
+              }
+              return null;
+            },
+            async run() {
+              if (sql.startsWith('DELETE FROM relay_request_index')) {
+                if (hooks.onDeleteRouting) return hooks.onDeleteRouting(params, routingIndex);
+                const row = routingIndex.get(params[0]);
+                const matches = row && (params.length < 3 || (row.pharmacy_id === params[1] && row.created_at === params[2]));
+                const deleted = matches && routingIndex.delete(params[0]) ? 1 : 0;
+                if (deleted) events.push(`d1-delete:${params[0]}`);
+                return { meta: { changes: deleted } };
+              }
+              if (sql.startsWith('INSERT INTO relay_request_index')) {
+                if (hooks.onInsertRouting) return hooks.onInsertRouting(params, routingIndex);
+                if (routingIndex.has(params[0])) return { meta: { changes: 0 } };
+                routingIndex.set(params[0], {
+                  request_id: params[0], pharmacy_id: params[1], created_at: params[2], expires_at: params[3],
+                });
+                events.push(`d1-insert-committed:${params[0]}`);
+                return { meta: { changes: 1 } };
+              }
+              return { meta: { changes: 0 } };
+            },
+          };
+        },
+      };
+    },
+  };
+
+  const env = {
+    DB: dbStub,
+    PUBLIC_ORIGIN: BASE,
+    ...(demo ? {
+      DEMO_TENANT: pharmacyId,
+      DEMO_ACCESS_TOKEN: DEMO_TOKEN,
+      DEMO_EXPIRES_AT: '2099-01-01T00:00:00.000Z',
+    } : {}),
+  };
+  const ctx = {
+    id: { name: pharmacyId },
+    storage: {
+      sql: {
+        exec(query, ...params) {
+          if (params.length === 0 && query.includes(';')) {
+            sqlite.exec(query);
+            return { toArray: () => [], rowsWritten: 0 };
+          }
+          const stmt = sqlite.prepare(query);
+          const upper = query.trimStart().toUpperCase();
+          if (upper.startsWith('SELECT') || /\bRETURNING\b/i.test(query)) {
+            return { toArray: () => stmt.all(...params), rowsWritten: 0 };
+          }
+          const info = stmt.run(...params);
+          return { toArray: () => [], rowsWritten: Number(info.changes ?? 0) };
+        },
+      },
+      setAlarm: async () => {},
+    },
+    getWebSockets: () => [mockSocket],
+    waitUntil: (promise) => {
+      const tracked = Promise.resolve(promise).catch(() => {});
+      waitUntilPromises.push(tracked);
+    },
+  };
+  const relay = new PharmacyRelay(ctx, env);
+  env.PHARMACY = {
+    idFromName: (name) => ({ name }),
+    get: (idObj) => ({
+      fetch: async (req, init) => {
+        const request = req instanceof Request ? req : new Request(req, init);
+        const url = new URL(request.url);
+        if (hooks.statusOverride && url.pathname === '/status') {
+          return hooks.statusOverride(idObj, request);
+        }
+        return relay.fetch(request);
+      },
+    }),
+  };
+
+  const flushWaitUntil = async () => {
+    while (waitUntilPromises.length) {
+      await Promise.all(waitUntilPromises.splice(0, waitUntilPromises.length));
+    }
+  };
+
+  const mintDemoSession = async (label = 'fault-session') => {
+    const rawToken = `${label}_${'x'.repeat(48)}`;
+    const tokenHash = await sha256(rawToken);
+    const created = await relay.fetch(new Request('https://do/demo-session/create', {
+      method: 'POST', body: JSON.stringify({ tokenHash, expiresAt: Date.now() + 60_000 }),
+    }));
+    assert.equal(created.status, 200);
+    return { rawToken, tokenHash };
+  };
+
+  return {
+    pharmacyId, ident, connectorId, credentialHash, authorization,
+    sqlite, routingIndex, sentFrames, events, hooks, env, relay,
+    flushWaitUntil, mintDemoSession,
+  };
+}
+
+test('ordinary request is hidden from connectors and pollers until D1 routing is durable, then delivers in order', async () => {
+  const h = await createFaultRelayHarness({ pharmacyId: 'pharmacie-fictive-route' });
+  const req1 = `req_ord_barrier_${Date.now()}`;
+  const req2 = `req_ord_other_${Date.now()}`;
+  const sealed1 = await sealRequest({
+    pharmacyId: h.pharmacyId, keyId: h.ident.keyId, recipientPublicJwk: h.ident.publicJwk,
+    operation: 'intake.submit', payload: { synthetic: 'ordinary-barrier' }, requestId: req1, ttlMs: 60_000,
+  });
+  const sealed2 = await sealRequest({
+    pharmacyId: h.pharmacyId, keyId: h.ident.keyId, recipientPublicJwk: h.ident.publicJwk,
+    operation: 'intake.verifyKey', payload: { synthetic: 'ordinary-other' }, requestId: req2, ttlMs: 60_000,
+  });
+
+  let enteredInsert;
+  let releaseInsert;
+  const insertEntered = new Promise((resolve) => { enteredInsert = resolve; });
+  const insertGate = new Promise((resolve) => { releaseInsert = resolve; });
+  h.hooks.onInsertRouting = async (params, routingIndex) => {
+    if (params[0] === req1) {
+      enteredInsert();
+      await insertGate;
+    }
+    if (routingIndex.has(params[0])) return { meta: { changes: 0 } };
+    routingIndex.set(params[0], {
+      request_id: params[0], pharmacy_id: params[1], created_at: params[2], expires_at: params[3],
+    });
+    h.events.push(`d1-insert-committed:${params[0]}`);
+    return { meta: { changes: 1 } };
+  };
+
+  const inflight = workerEntry.fetch(new Request(`${BASE}/relay/v1/requests`, {
+    method: 'POST', headers: JSON_HEADERS,
+    body: JSON.stringify({ pharmacyId: h.pharmacyId, header: sealed1.header, envelope: sealed1.envelope }),
+  }), h.env);
+  await insertEntered;
+
+  // While D1 routing is unpersisted, the DO row is staged and invisible to every connector/poller path.
+  const stagedStatus = await (await h.relay.fetch(new Request(`https://do/status?requestId=${encodeURIComponent(req1)}`))).json();
+  assert.deepEqual(stagedStatus, { ok: true, present: true, state: 'staged' });
+  assert.equal(h.routingIndex.has(req1), false);
+  assert.equal(h.sentFrames.length, 0);
+
+  const nextWhileStaged = await (await h.relay.fetch(new Request('https://do/next', {
+    method: 'POST', body: JSON.stringify({ connectorId: h.connectorId, limit: 16 }),
+  }))).json();
+  assert.deepEqual(nextWhileStaged.requests, []);
+
+  // Triggering a concurrent request on the same pharmacy broadcasts only req2, never staged req1.
+  const otherRes = await workerEntry.fetch(new Request(`${BASE}/relay/v1/requests`, {
+    method: 'POST', headers: JSON_HEADERS,
+    body: JSON.stringify({ pharmacyId: h.pharmacyId, header: sealed2.header, envelope: sealed2.envelope }),
+  }), h.env);
+  assert.equal(otherRes.status, 202);
+  await h.flushWaitUntil();
+  assert.deepEqual(h.sentFrames.map((f) => f.request.requestId), [req2]);
+
+  // Connector /response and browser /poll both refuse the staged row, and a duplicate submit gets 409.
+  const prematureReply = await h.relay.fetch(new Request('https://do/response', {
+    method: 'POST',
+    body: JSON.stringify({
+      requestId: req1, connectorId: h.connectorId, credentialHash: h.credentialHash,
+      header: { v: 1, requestId: req1, pharmacyId: h.pharmacyId, operation: 'response' },
+      envelope: { iv: 'iv', ct: 'ct' },
+    }),
+  }));
+  assert.equal(prematureReply.status, 409);
+  assert.equal((await prematureReply.json()).code, 'request-unavailable');
+
+  const stagedRow = h.sqlite.prepare('SELECT poll_hash FROM requests WHERE request_id = ?').get(req1);
+  const prematurePoll = await h.relay.fetch(new Request('https://do/poll', {
+    method: 'POST', body: JSON.stringify({ requestId: req1, pollHash: stagedRow.poll_hash }),
+  }));
+  assert.equal(prematurePoll.status, 404);
+  assert.equal((await prematurePoll.json()).code, 'request-unavailable');
+
+  const dupWhileStaged = await workerEntry.fetch(new Request(`${BASE}/relay/v1/requests`, {
+    method: 'POST', headers: JSON_HEADERS,
+    body: JSON.stringify({ pharmacyId: h.pharmacyId, header: sealed1.header, envelope: sealed1.envelope }),
+  }), h.env);
+  assert.equal(dupWhileStaged.status, 409);
+  assert.equal((await dupWhileStaged.json()).code, 'request-replayed');
+
+  // Releasing D1 insert commits routing first, then promotes and broadcasts req1.
+  releaseInsert();
+  const accepted = await inflight;
+  assert.equal(accepted.status, 202);
+  const acceptedBody = await accepted.json();
+  assert.equal(acceptedBody.ok, true);
+  assert.equal(acceptedBody.requestId, req1);
+  assert.equal(typeof acceptedBody.pollToken, 'string');
+  assert.equal(h.routingIndex.has(req1), true);
+
+  await h.flushWaitUntil();
+  const idxInsert = h.events.indexOf(`d1-insert-committed:${req1}`);
+  const idxBroadcast = h.events.indexOf(`ws-frame-sent:${req1}`);
+  assert.ok(idxInsert !== -1 && idxBroadcast !== -1 && idxInsert < idxBroadcast, JSON.stringify(h.events));
+
+  const frame1 = h.sentFrames.find((f) => f.request.requestId === req1);
+  assert.ok(frame1);
+  const opened = await openRequest({
+    pharmacyId: h.pharmacyId, privateJwk: h.ident.privateJwk,
+    header: frame1.request.header, envelope: frame1.request.envelope,
+  });
+  const reply = await opened.reply({ ok: true, synthetic: 'ordered-reply' });
+  const stored = await workerEntry.fetch(new Request(`${BASE}/relay/v1/connector/responses/${req1}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: h.authorization, origin: BASE },
+    body: JSON.stringify(reply),
+  }), h.env);
+  assert.equal(stored.status, 200);
+
+  const polled = await workerEntry.fetch(new Request(`${BASE}/relay/v1/responses/${req1}`, {
+    headers: { 'x-relay-poll': acceptedBody.pollToken },
+  }), h.env);
+  assert.equal(polled.status, 200);
+  const pollBody = await polled.json();
+  assert.equal(pollBody.state, 'ready');
+  const decrypted = await openResponse({ session: sealed1.session, header: pollBody.header, envelope: pollBody.envelope });
+  assert.deepEqual(decrypted.payload, { ok: true, synthetic: 'ordered-reply' });
+
+  const replay = await workerEntry.fetch(new Request(`${BASE}/relay/v1/responses/${req1}`, {
+    headers: { 'x-relay-poll': acceptedBody.pollToken },
+  }), h.env);
+  assert.equal(replay.status, 404);
+});
+
+test('D1 routing failures, ambiguous writes, uniqueness conflicts, and stale checks roll back cleanly and allow safe retry', async () => {
+  // 1. Ordinary path: clean D1 throw -> 503, 0 frames, 0 /next, 0 DO rows, 0 D1 rows, then retry succeeds.
+  const ord = await createFaultRelayHarness({ pharmacyId: 'pharmacie-fictive-route' });
+  const reqFail = `req_ord_fail_${Date.now()}`;
+  const sealedFail = await sealRequest({
+    pharmacyId: ord.pharmacyId, keyId: ord.ident.keyId, recipientPublicJwk: ord.ident.publicJwk,
+    operation: 'intake.submit', payload: { synthetic: 'fail-then-retry' }, requestId: reqFail, ttlMs: 60_000,
+  });
+  ord.hooks.onInsertRouting = async () => { throw new Error('d1-write-down'); };
+  const failRes = await workerEntry.fetch(new Request(`${BASE}/relay/v1/requests`, {
+    method: 'POST', headers: JSON_HEADERS,
+    body: JSON.stringify({ pharmacyId: ord.pharmacyId, header: sealedFail.header, envelope: sealedFail.envelope }),
+  }), ord.env);
+  assert.equal(failRes.status, 503);
+  assert.equal((await failRes.json()).code, 'relay-unavailable');
+  await ord.flushWaitUntil();
+  assert.equal(ord.sentFrames.length, 0);
+  assert.deepEqual((await (await ord.relay.fetch(new Request('https://do/next', {
+    method: 'POST', body: JSON.stringify({ connectorId: ord.connectorId, limit: 16 }),
+  }))).json()).requests, []);
+  assert.equal((await (await ord.relay.fetch(new Request(`https://do/status?requestId=${encodeURIComponent(reqFail)}`))).json()).present, false);
+  assert.equal(ord.routingIndex.has(reqFail), false);
+
+  ord.hooks.onInsertRouting = null;
+  const retryRes = await workerEntry.fetch(new Request(`${BASE}/relay/v1/requests`, {
+    method: 'POST', headers: JSON_HEADERS,
+    body: JSON.stringify({ pharmacyId: ord.pharmacyId, header: sealedFail.header, envelope: sealedFail.envelope }),
+  }), ord.env);
+  assert.equal(retryRes.status, 202);
+  await ord.flushWaitUntil();
+  assert.deepEqual(ord.sentFrames.map((f) => f.request.requestId), [reqFail]);
+  assert.equal(ord.routingIndex.has(reqFail), true);
+
+  // 2. Ordinary path: ambiguous write-then-throw -> 503, scoped rollback deletes D1 route + staged DO row, retry succeeds.
+  const reqAmb = `req_ord_ambiguous_${Date.now()}`;
+  const sealedAmb = await sealRequest({
+    pharmacyId: ord.pharmacyId, keyId: ord.ident.keyId, recipientPublicJwk: ord.ident.publicJwk,
+    operation: 'intake.submit', payload: { synthetic: 'ambiguous' }, requestId: reqAmb, ttlMs: 60_000,
+  });
+  ord.hooks.onInsertRouting = async (params, routingIndex) => {
+    routingIndex.set(params[0], {
+      request_id: params[0], pharmacy_id: params[1], created_at: params[2], expires_at: params[3],
+    });
+    throw new Error('d1-timeout-after-commit');
+  };
+  const ambRes = await workerEntry.fetch(new Request(`${BASE}/relay/v1/requests`, {
+    method: 'POST', headers: JSON_HEADERS,
+    body: JSON.stringify({ pharmacyId: ord.pharmacyId, header: sealedAmb.header, envelope: sealedAmb.envelope }),
+  }), ord.env);
+  assert.equal(ambRes.status, 503);
+  assert.equal((await ambRes.json()).code, 'relay-unavailable');
+  await ord.flushWaitUntil();
+  assert.equal(ord.routingIndex.has(reqAmb), false);
+  assert.equal((await (await ord.relay.fetch(new Request(`https://do/status?requestId=${encodeURIComponent(reqAmb)}`))).json()).present, false);
+  assert.deepEqual(ord.sentFrames.map((f) => f.request.requestId), [reqFail]);
+
+  ord.hooks.onInsertRouting = null;
+  const ambRetry = await workerEntry.fetch(new Request(`${BASE}/relay/v1/requests`, {
+    method: 'POST', headers: JSON_HEADERS,
+    body: JSON.stringify({ pharmacyId: ord.pharmacyId, header: sealedAmb.header, envelope: sealedAmb.envelope }),
+  }), ord.env);
+  assert.equal(ambRetry.status, 202);
+  assert.equal(ord.routingIndex.has(reqAmb), true);
+
+  // 3. Ordinary path: uniqueness conflict (changes: 0) -> 409 request-replayed, staged DO row deleted, conflicting D1 row intact.
+  const reqConflict = `req_ord_conflict_${Date.now()}`;
+  const conflictOwnerRow = {
+    request_id: reqConflict, pharmacy_id: 'pharmacie-autre', created_at: '2026-11-27T00:00:00.000Z', expires_at: '2099-01-01T00:00:00.000Z',
+  };
+  ord.hooks.onInsertRouting = async () => ({ meta: { changes: 0 } });
+  ord.routingIndex.set(reqConflict, conflictOwnerRow);
+  const sealedConflict = await sealRequest({
+    pharmacyId: ord.pharmacyId, keyId: ord.ident.keyId, recipientPublicJwk: ord.ident.publicJwk,
+    operation: 'intake.submit', payload: { synthetic: 'conflict' }, requestId: reqConflict, ttlMs: 60_000,
+  });
+  const conflictRes = await workerEntry.fetch(new Request(`${BASE}/relay/v1/requests`, {
+    method: 'POST', headers: JSON_HEADERS,
+    body: JSON.stringify({ pharmacyId: ord.pharmacyId, header: sealedConflict.header, envelope: sealedConflict.envelope }),
+  }), ord.env);
+  // Pre-check calls /status on pharmacie-autre; simulate missing in DO so D1 insert path hits conflict directly
+  // by inserting via a late-arriving conflict only during onInsertRouting:
+  assert.equal(conflictRes.status, 409);
+  assert.equal((await conflictRes.json()).code, 'request-replayed');
+  assert.equal(ord.routingIndex.has(reqConflict), false, 'pre-check cleared stale row on missing DO');
+
+  const reqLateConflict = `req_ord_late_conflict_${Date.now()}`;
+  const lateOwnerRow = {
+    request_id: reqLateConflict, pharmacy_id: 'pharmacie-autre', created_at: '2026-11-27T00:00:00.000Z', expires_at: '2099-01-01T00:00:00.000Z',
+  };
+  ord.hooks.onInsertRouting = async (params, routingIndex) => {
+    routingIndex.set(params[0], lateOwnerRow);
+    return { meta: { changes: 0 } };
+  };
+  const sealedLate = await sealRequest({
+    pharmacyId: ord.pharmacyId, keyId: ord.ident.keyId, recipientPublicJwk: ord.ident.publicJwk,
+    operation: 'intake.submit', payload: { synthetic: 'late-conflict' }, requestId: reqLateConflict, ttlMs: 60_000,
+  });
+  const lateRes = await workerEntry.fetch(new Request(`${BASE}/relay/v1/requests`, {
+    method: 'POST', headers: JSON_HEADERS,
+    body: JSON.stringify({ pharmacyId: ord.pharmacyId, header: sealedLate.header, envelope: sealedLate.envelope }),
+  }), ord.env);
+  assert.equal(lateRes.status, 409);
+  assert.equal((await lateRes.json()).code, 'request-replayed');
+  assert.deepEqual(ord.routingIndex.get(reqLateConflict), lateOwnerRow);
+  assert.equal((await (await ord.relay.fetch(new Request(`https://do/status?requestId=${encodeURIComponent(reqLateConflict)}`))).json()).present, false);
+
+  // 4. Stale-index /status failure fails closed (503) and does NOT delete the existing routing row.
+  const reqStaleErr = `req_ord_status_err_${Date.now()}`;
+  const preservedRow = {
+    request_id: reqStaleErr, pharmacy_id: 'pharmacie-down', created_at: '2026-11-27T00:00:00.000Z', expires_at: '2099-01-01T00:00:00.000Z',
+  };
+  ord.routingIndex.set(reqStaleErr, preservedRow);
+  ord.hooks.onInsertRouting = null;
+  ord.hooks.statusOverride = async (idObj, request) => (idObj.name === 'pharmacie-down' ? new Response('err', { status: 500 }) : ord.relay.fetch(request));
+  const sealedStaleErr = await sealRequest({
+    pharmacyId: ord.pharmacyId, keyId: ord.ident.keyId, recipientPublicJwk: ord.ident.publicJwk,
+    operation: 'intake.submit', payload: { synthetic: 'stale-err' }, requestId: reqStaleErr, ttlMs: 60_000,
+  });
+  const staleErrRes = await workerEntry.fetch(new Request(`${BASE}/relay/v1/requests`, {
+    method: 'POST', headers: JSON_HEADERS,
+    body: JSON.stringify({ pharmacyId: ord.pharmacyId, header: sealedStaleErr.header, envelope: sealedStaleErr.envelope }),
+  }), ord.env);
+  assert.equal(staleErrRes.status, 503);
+  assert.equal((await staleErrRes.json()).code, 'relay-unavailable');
+  assert.deepEqual(ord.routingIndex.get(reqStaleErr), preservedRow);
+  ord.hooks.statusOverride = async (idObj, request) => {
+    if (idObj.name === 'pharmacie-down') throw new Error('do-unreachable');
+    return ord.relay.fetch(request);
+  };
+  const staleThrowRes = await workerEntry.fetch(new Request(`${BASE}/relay/v1/requests`, {
+    method: 'POST', headers: JSON_HEADERS,
+    body: JSON.stringify({ pharmacyId: ord.pharmacyId, header: sealedStaleErr.header, envelope: sealedStaleErr.envelope }),
+  }), ord.env);
+  assert.equal(staleThrowRes.status, 503);
+  assert.equal((await staleThrowRes.json()).code, 'relay-unavailable');
+  assert.deepEqual(ord.routingIndex.get(reqStaleErr), preservedRow);
+  ord.hooks.statusOverride = null;
+
+  // 5. Demo path: D1 insert failure and late conflict clean up staged DO state and recover on retry.
+  const demo = await createFaultRelayHarness({ pharmacyId: 'demo-lac-mauve', demo: true });
+  const { rawToken } = await demo.mintDemoSession('demo-fault');
+  const demoReqFail = `req_demo_fail_${Date.now()}`;
+  const demoSealed = await sealRequest({
+    pharmacyId: demo.pharmacyId, keyId: demo.ident.keyId, recipientPublicJwk: demo.ident.publicJwk,
+    operation: 'intake.submit', payload: { synthetic: 'demo-fail' }, requestId: demoReqFail, ttlMs: 60_000,
+  });
+  demo.hooks.onInsertRouting = async () => { throw new Error('d1-demo-down'); };
+  const demoFailRes = await workerEntry.fetch(new Request(`${BASE}/relay/v1/requests`, {
+    method: 'POST', headers: { ...JSON_HEADERS, cookie: `ps_demo=${rawToken}` },
+    body: JSON.stringify({ pharmacyId: demo.pharmacyId, header: demoSealed.header, envelope: demoSealed.envelope }),
+  }), demo.env);
+  assert.equal(demoFailRes.status, 503);
+  assert.equal((await demoFailRes.json()).code, 'relay-unavailable');
+  await demo.flushWaitUntil();
+  assert.equal(demo.sentFrames.length, 0);
+  assert.equal((await (await demo.relay.fetch(new Request(`https://do/status?requestId=${encodeURIComponent(demoReqFail)}`))).json()).present, false);
+  assert.equal(demo.routingIndex.has(demoReqFail), false);
+
+  demo.hooks.onInsertRouting = null;
+  const demoRetryRes = await workerEntry.fetch(new Request(`${BASE}/relay/v1/requests`, {
+    method: 'POST', headers: { ...JSON_HEADERS, cookie: `ps_demo=${rawToken}` },
+    body: JSON.stringify({ pharmacyId: demo.pharmacyId, header: demoSealed.header, envelope: demoSealed.envelope }),
+  }), demo.env);
+  assert.equal(demoRetryRes.status, 202);
+  await demo.flushWaitUntil();
+  assert.deepEqual(demo.sentFrames.map((f) => f.request.requestId), [demoReqFail]);
+
+  const demoConflictId = `req_demo_conflict_${Date.now()}`;
+  const demoOwnerRow = {
+    request_id: demoConflictId, pharmacy_id: 'pharmacie-autre', created_at: '2026-11-27T00:00:00.000Z', expires_at: '2099-01-01T00:00:00.000Z',
+  };
+  demo.hooks.onInsertRouting = async (params, routingIndex) => {
+    routingIndex.set(params[0], demoOwnerRow);
+    return { meta: { changes: 0 } };
+  };
+  const demoConflictSealed = await sealRequest({
+    pharmacyId: demo.pharmacyId, keyId: demo.ident.keyId, recipientPublicJwk: demo.ident.publicJwk,
+    operation: 'intake.submit', payload: { synthetic: 'demo-conflict' }, requestId: demoConflictId, ttlMs: 60_000,
+  });
+  const demoConflictRes = await workerEntry.fetch(new Request(`${BASE}/relay/v1/requests`, {
+    method: 'POST', headers: { ...JSON_HEADERS, cookie: `ps_demo=${rawToken}` },
+    body: JSON.stringify({ pharmacyId: demo.pharmacyId, header: demoConflictSealed.header, envelope: demoConflictSealed.envelope }),
+  }), demo.env);
+  assert.equal(demoConflictRes.status, 409);
+  assert.equal((await demoConflictRes.json()).code, 'request-replayed');
+  assert.deepEqual(demo.routingIndex.get(demoConflictId), demoOwnerRow);
+  assert.equal((await (await demo.relay.fetch(new Request(`https://do/status?requestId=${encodeURIComponent(demoConflictId)}`))).json()).present, false);
+});
+
+test('HD2 demo session revoked or expired during in-flight D1 routing write rolls back both D1 route and staged DO state', async () => {
+  const h = await createFaultRelayHarness({ pharmacyId: 'demo-lac-mauve', demo: true });
+
+  const runMidWriteRevoke = async (label, triggerWhilePaused, { failDelete = false } = {}) => {
+    h.env.DEMO_EXPIRES_AT = '2099-01-01T00:00:00.000Z';
+    const { rawToken, tokenHash } = await h.mintDemoSession(`midwrite-${label}`);
+    const requestId = `req_midwrite_${label}_${Date.now()}`;
+    const sealed = await sealRequest({
+      pharmacyId: h.pharmacyId, keyId: h.ident.keyId, recipientPublicJwk: h.ident.publicJwk,
+      operation: 'intake.submit', payload: { synthetic: label }, requestId, ttlMs: 60_000,
+    });
+
+    let enteredInsert;
+    let releaseInsert;
+    const insertEntered = new Promise((resolve) => { enteredInsert = resolve; });
+    const insertGate = new Promise((resolve) => { releaseInsert = resolve; });
+    h.hooks.onInsertRouting = async (params, routingIndex) => {
+      enteredInsert();
+      await insertGate;
+      routingIndex.set(params[0], {
+        request_id: params[0], pharmacy_id: params[1], created_at: params[2], expires_at: params[3],
+      });
+      return { meta: { changes: 1 } };
+    };
+    h.hooks.onDeleteRouting = failDelete
+      ? async () => { throw new Error('d1-delete-failed'); }
+      : null;
+
+    const inflight = workerEntry.fetch(new Request(`${BASE}/relay/v1/requests`, {
+      method: 'POST', headers: { ...JSON_HEADERS, cookie: `ps_demo=${rawToken}` },
+      body: JSON.stringify({ pharmacyId: h.pharmacyId, header: sealed.header, envelope: sealed.envelope }),
+    }), h.env);
+    await insertEntered;
+
+    assert.equal(h.sentFrames.length, 0);
+    assert.deepEqual((await (await h.relay.fetch(new Request('https://do/next', {
+      method: 'POST', body: JSON.stringify({ connectorId: h.connectorId, limit: 16 }),
+    }))).json()).requests, []);
+
+    await triggerWhilePaused(tokenHash);
+    releaseInsert();
+
+    const response = await inflight;
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).code, 'demo-session-invalid');
+    await h.flushWaitUntil();
+    assert.equal(h.sentFrames.length, 0);
+    assert.deepEqual((await (await h.relay.fetch(new Request('https://do/next', {
+      method: 'POST', body: JSON.stringify({ connectorId: h.connectorId, limit: 16 }),
+    }))).json()).requests, []);
+    assert.equal((await (await h.relay.fetch(new Request(`https://do/status?requestId=${encodeURIComponent(requestId)}`))).json()).present, false);
+    if (!failDelete) {
+      assert.equal(h.routingIndex.has(requestId), false);
+    }
+  };
+
+  await runMidWriteRevoke('single', async (tokenHash) => {
+    const res = await h.relay.fetch(new Request('https://do/demo-session/revoke', {
+      method: 'POST', body: JSON.stringify({ tokenHash }),
+    }));
+    assert.equal(res.status, 200);
+  });
+
+  await runMidWriteRevoke('all', async () => {
+    const res = await h.relay.fetch(new Request('https://do/demo-session/revoke-all', {
+      method: 'POST', body: '{}',
+    }));
+    assert.equal(res.status, 200);
+  });
+
+  await runMidWriteRevoke('expired', async () => {
+    h.env.DEMO_EXPIRES_AT = '2020-01-01T00:00:00.000Z';
+  });
+
+  await runMidWriteRevoke('double_fault', async (tokenHash) => {
+    const res = await h.relay.fetch(new Request('https://do/demo-session/revoke', {
+      method: 'POST', body: JSON.stringify({ tokenHash }),
+    }));
+    assert.equal(res.status, 200);
+  }, { failDelete: true });
 });

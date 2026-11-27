@@ -513,17 +513,35 @@ async function route(request, env) {
       cappedMs = Math.min(cappedMs, demoExpiresMs);
     }
     const requestId = body.header.requestId;
-    const at = new Date(now).toISOString();
     const pollToken = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
     const expiresAt = new Date(cappedMs).toISOString();
     const stub = stubFor(env, pharmacyId);
-    const existing = await env.DB.prepare('SELECT request_id, pharmacy_id FROM relay_request_index WHERE request_id = ?').bind(requestId).first();
+    let existing;
+    try {
+      existing = await env.DB.prepare('SELECT request_id, pharmacy_id, created_at FROM relay_request_index WHERE request_id = ?')
+        .bind(requestId).first();
+    } catch {
+      return json(503, { ok: false, code: 'relay-unavailable' });
+    }
     if (existing) {
       const existingStub = stubFor(env, existing.pharmacy_id);
-      const status = await existingStub.fetch(`https://do/status?requestId=${encodeURIComponent(requestId)}`).then((r) => r.json()).catch(() => null);
-      if (status?.present) return json(409, { ok: false, code: 'request-replayed' });
-      // A stale routing row without an envelope is not authority; clear it and continue.
-      await env.DB.prepare('DELETE FROM relay_request_index WHERE request_id = ?').bind(requestId).run();
+      let statusRes = null;
+      try {
+        statusRes = await existingStub.fetch(`https://do/status?requestId=${encodeURIComponent(requestId)}`);
+      } catch {
+        statusRes = null;
+      }
+      if (!statusRes || !statusRes.ok) return json(503, { ok: false, code: 'relay-unavailable' });
+      const status = await statusRes.json().catch(() => null);
+      if (!status || status.ok !== true) return json(503, { ok: false, code: 'relay-unavailable' });
+      if (status.present) return json(409, { ok: false, code: 'request-replayed' });
+      // A stale routing row without an envelope is not authority; clear only that exact stale row and continue.
+      try {
+        await env.DB.prepare('DELETE FROM relay_request_index WHERE request_id = ? AND pharmacy_id = ? AND created_at = ?')
+          .bind(requestId, existing.pharmacy_id, existing.created_at).run();
+      } catch {
+        return json(503, { ok: false, code: 'relay-unavailable' });
+      }
     }
     let enqueued;
     try {
@@ -546,20 +564,6 @@ async function route(request, env) {
       return json(409, { ok: false, code: 'request-replayed' });
     }
     const acceptedExpiresAt = enqueued.body?.expiresAt ?? expiresAt;
-    const acceptedAt = new Date().toISOString();
-    let inserted;
-    try {
-      inserted = await env.DB.prepare(`INSERT INTO relay_request_index
-        (request_id, pharmacy_id, created_at, expires_at) VALUES (?, ?, ?, ?)
-        ON CONFLICT(request_id) DO NOTHING`).bind(requestId, pharmacyId, acceptedAt, acceptedExpiresAt).run();
-    } catch {
-      await doJson(stub, '/delete', { requestId }).catch(() => {});
-      return json(503, { ok: false, code: 'relay-unavailable' });
-    }
-    if (Number(inserted.meta?.changes ?? 0) !== 1) {
-      await doJson(stub, '/delete', { requestId }).catch(() => {});
-      return json(409, { ok: false, code: 'request-replayed' });
-    }
     return json(202, { ok: true, requestId, pollToken, expiresAt: acceptedExpiresAt });
   }
 
