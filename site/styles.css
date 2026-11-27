@@ -359,6 +359,35 @@ details p, .home details p { font-size: 16px; }
 @media print {
   :root:not([data-theme]) .comment pre,
   :root[data-theme] .home pre { background: #fff; color: #192f40; }
+  .patient-page .home-illustration,
+  .patient-page .cta-row,
+  .patient-page .footer { display: none; }
+  .patient-page .bar { min-height: 0; padding: 0; }
+  .patient-page .home-main { padding: 0; }
+  .patient-page .home-intro { display: block; }
+  .patient-page .home-intro h1 { font-size: 24pt; margin: 6pt 0; }
+  .patient-page .home-hero:has(+ .page-body) { padding: 12pt 0; }
+  .patient-page .page-body { max-width: none; padding-bottom: 0; }
+  .patient-page .flow-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 8pt 0; }
+  .patient-page .flow-step { padding: 8pt; }
+  .patient-page details { padding: 4pt 0; }
+  .patient-page summary { min-height: 0; padding: 2pt 0; }
 }
 
 .button.secondary, button.secondary { color: var(--teal); }
+
+.home .safety {
+  margin: 0 0 20px; padding: 12px 14px; border: 1px solid #ead8ad;
+  border-left: 3px solid #d8b56c; border-radius: 0 8px 8px 0;
+  background: #fbf6eb; color: var(--ink); font-size: 16px; line-height: 1.55;
+}
+:root[data-theme="dark"] .home .safety { background: #332b16; border-color: #6b5a2b; color: var(--ink); }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .home .safety { background: #332b16; border-color: #6b5a2b; color: var(--ink); }
+  :root:not([data-theme]) .comment .notice-inline {
+    background: var(--paper); color: var(--ink); border-color: var(--line); border-left-color: var(--blue);
+  }
+}
+@media print {
+  :root[data-theme] .home .safety, .home .safety { background: #fbf6eb; color: #192f40; border-color: #d8b56c; }
+}

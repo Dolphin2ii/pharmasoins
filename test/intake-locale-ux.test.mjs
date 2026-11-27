@@ -46,17 +46,28 @@ test('every data-i18n key used by the intake page exists in all eight patient lo
   // The prior/pending views and the stage buttons are the specific regression surface.
   for (const key of ['priorTitle', 'priorLegend', 'priorYes', 'priorNo', 'priorUnsure', 'priorContinue',
     'pendingTitle', 'pendingRetry', 'expiredRestart', 'pendingHoldNote', 'stageBack', 'stageNext',
-    'searchPlaceholder', 'homeLabel', 'pharmacistLink']) {
+    'searchPlaceholder', 'searchHint', 'homeLabel', 'pharmacistLink']) {
     assert.equal(keys.has(key), true, `intake.html is missing data-i18n="${key}"`);
   }
   for (const locale of LOCALES) {
     assert.ok(STATIC[locale], locale);
     assert.ok(INTAKE_COPY[locale], locale);
+    for (const extraKey of ['lookupError', 'directoryEmpty', 'noMatch']) {
+      assert.ok(STATIC[locale][extraKey], `${locale}:${extraKey}`);
+    }
+    assert.match(STATIC[locale].nonUrgentNotice, /911/);
+    assert.match(STATIC[locale].nonUrgentNotice, /811/);
     // A page label resolves either from the static pre-form copy or from the encrypted definition copy.
     for (const key of keys) {
       assert.ok(STATIC[locale][key] || INTAKE_COPY[locale][key], `${locale}:${key}`);
     }
   }
+  for (const stateKey of ['directoryEmpty', 'noMatch', 'lookupError']) {
+    assert.match(STATIC.fr[stateKey], /appelez votre pharmacie à son numéro habituel\.$/i, stateKey);
+  }
+  assert.notEqual(STATIC.fr.directoryEmpty, STATIC.fr.noMatch);
+  assert.notEqual(STATIC.fr.noMatch, STATIC.fr.lookupError);
+  assert.notEqual(STATIC.fr.directoryEmpty, STATIC.fr.lookupError);
 });
 
 test('the nonclinical validation notice is visible before any entry in all patient locales', async () => {
@@ -71,7 +82,7 @@ test('the nonclinical validation notice is visible before any entry in all patie
   const documents = await fs.readFile(new URL('../site/documents.html', import.meta.url), 'utf8');
   const patient = await fs.readFile(new URL('../site/patient.html', import.meta.url), 'utf8');
   assert.match(documents, /Projet PharmaSoins/);
-  assert.match(patient, /n’entrez aucun renseignement de santé réel\./);
+  assert.match(patient, /N’entrez aucun renseignement personnel ou de santé réel\./);
 });
 
 test('the final QR banner warns in all eight locales and never claims exclusive pharmacy access', () => {
