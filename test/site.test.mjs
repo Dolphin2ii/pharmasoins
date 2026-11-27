@@ -187,7 +187,7 @@ test('agent workflow keeps patient documents outside the knowledge service and b
     assert.match(text, /réglages sécurisés/);
   }
   assert.match(html, /site\.js\?v=20261116-ux-1/);
-  assert.match(html, /styles\.css\?v=20261116-ux-1/);
+  assert.match(html, /styles\.css\?v=20261126-theme-1/);
 });
 
 test('home offers exactly three audience choices and keeps the status inventory on the professional page', async () => {
@@ -266,7 +266,7 @@ test('audience pages share one asset version and no page repeats an element id',
     const script = html.match(/src="\/site\.js\?v=([^"]+)"/);
     if (script) scripts.add(script[1]);
   }
-  assert.deepEqual([...styles], ['20261116-ux-1']);
+  assert.deepEqual([...styles], ['20261126-theme-1']);
   assert.deepEqual([...scripts], ['20261116-ux-1']);
 });
 

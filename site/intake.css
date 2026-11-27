@@ -752,3 +752,5 @@ legend { font-size: 1.12rem; font-weight: 700; padding: 0; margin-bottom: 0.55re
     background: #fff; color: #182c46;
   }
 }
+
+input, select, textarea { border-color: #6f7f95; }
