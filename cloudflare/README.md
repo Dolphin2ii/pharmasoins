@@ -30,13 +30,14 @@ database, no pharmacy key and no DKG data is on Cloudflare.
 
 | State | Canonical place | Notes |
 |---|---|---|
-| Pharmacy identity, registration, approval | D1 | `relay_registrations`, `relay_pharmacies` |
+| Pharmacy identity, registration, approval | D1 | `relay_registrations`, `relay_pharmacies` (`demo_only` + `CHECK` keep demo tenants unpublished) |
 | Enrollment tokens, connector secrets | D1 | only SHA-256 hashes; the raw secret is returned once |
 | Published keys, approval and retirement | D1 | `relay_connector_keys`; conditional guarded writes |
 | Revocation/replacement | D1 | a revoked connector cannot publish, poll, answer or re-activate |
-| Encrypted envelope and response state | pharmacy Durable Object | `requests` table; D1 never stores ciphertext |
+| Encrypted envelope and response state | pharmacy Durable Object | `requests` table (`staged` → `pending` → `delivered` → `ready` → `done`); D1 never stores ciphertext |
 | One-time response consumption | pharmacy Durable Object | one synchronous DO event, single conditional update |
-| Request → pharmacy routing | D1 `relay_request_index` | routing only, never authorization; the poll token hash is in the DO |
+| Founder demo sessions (`ps_demo`) | demo pharmacy Durable Object | `demo_sessions` table; linearizable with one-time reply consumption |
+| Request → pharmacy routing | D1 `relay_request_index` | routing only, written inside DO `/enqueue` before promotion from `staged` to `pending`; never authorization; the poll token hash is in the DO |
 
 The DO re-reads D1 on socket connect, before every delivery batch and on every response write. If D1 is
 unavailable or the binding is ambiguous, delivery fails closed. A D1/Durable Object key change cannot
@@ -126,6 +127,17 @@ The relay sees ciphertext and identifying routing/registration metadata. It does
 answers, pharmacy private keys, staff passwords or clinical sessions. Cloudflare is a trusted hosting
 provider for the public plane and the relay metadata; this design does **not** move clinical records or
 DKG to Cloudflare.
+
+## Founder demo scope (HD2 / DEMO-01) — migration, cleanup and rollback
+
+- **Schema migration (`0002_demo_isolation.sql`):** Adds `relay_pharmacies.demo_only` (`0 | 1`) with `CHECK (demo_only IN (0, 1) AND (demo_only = 0 OR published = 0))` so a designated demo tenant stays unpublished server-side even after `DEMO_*` bindings are removed. Apply migrations in order (`0001_relay.sql`, then `0002_demo_isolation.sql`) via `npx wrangler@4 d1 migrations apply ... --remote` before setting `DEMO_TENANT`, `DEMO_ACCESS_TOKEN`, and `DEMO_EXPIRES_AT`.
+- **Session isolation, durable routing ordering & revocation/consumption ordering:** `POST /relay/v1/demo/session` validates the bootstrap secret (`DEMO_ACCESS_TOKEN`, never used on data routes), requires an active verified demo pharmacy, marks `demo_only = 1, published = 0`, and mints an `HttpOnly; SameSite=Strict; Path=/relay/v1` `ps_demo` cookie stored hashed in the demo `PharmacyRelay` Durable Object (`demo_sessions`). `DELETE /relay/v1/demo/session` revokes the cookie directly in that same DO. Invalid, expired, or revoked credentials fail closed with `401 demo-session-invalid` (never falling back to public listings), and the Pages Function strips all non-`ps_demo` cookies and route-disallowed credentials. `POST /relay/v1/requests` validates the request and fails closed (`503`) if a stale-index `/status` check fails, then delegates acceptance to DO `/enqueue`. Inside `PharmacyRelay` `/enqueue` (both ordinary and demo paths), the request is first inserted in non-deliverable `state = 'staged'` (invisible to `#broadcast()`, `/connect`, `/next`, `/response`, and `/poll`), `relay_request_index` is written in D1, demo session/expiry is synchronously re-verified with zero `await`, and only then is the row promoted `staged -> pending` and `#broadcast()` scheduled. On D1 error, conflict, or mid-write session revocation/expiry, the DO removes the `staged` row and issues a scoped rollback `DELETE` only for its own D1 row (never deleting a conflicting tenant's row).
+- **Unpublished demo enforcement & linearizable poll:** `upsertPharmacy`, `setPublished`, `activateVerified`, `deactivatePharmacy`, and `POST /relay/v1/connector/profile` clamp `published = 0` whenever `DEMO_TENANT` matches or `demo_only = 1` in D1. `GET /relay/v1/responses/:requestId` checks D1 `checkPollAuthority`, then `PharmacyRelay` `POST /poll` rechecks the DO `demo_sessions` row, request expiry, and ready reply synchronously with zero `await` between session check and one-time consumption, so any revocation completed before consumption leaves the reply ready and unconsumed.
+- **DO alarm & cron cleanup:** The DO `alarm()` and `POST /cleanup` delete expired `demo_sessions` and `requests`; `scheduled()` (`*/5` cron) prunes expired `relay_request_index` and `relay_rate_limits` rows in D1 and invokes DO `/cleanup` on `DEMO_TENANT` when bound.
+- **Ordered teardown & rollback:** To retire the hosted founder demo without losing isolation on in-flight requests:
+  1. Close session issuance first (rotate `DEMO_EXPIRES_AT` into the past or delete `DEMO_ACCESS_TOKEN` / `DEMO_EXPIRES_AT` while keeping `DEMO_TENANT` and `demo_only = 1, published = 0`). Existing `ps_demo` cookies fail closed with `401` without consuming ready replies.
+  2. Revoke the demo connector and deactivate the demo pharmacy (`relay/cloudflare-cli.mjs`) while `DEMO_TENANT` is still present (`deactivate` also preserves `demo_only = 1, published = 0` and calls DO `/demo-session/revoke-all` to clear all active demo sessions).
+  3. Remove `DEMO_TENANT` and any remaining `DEMO_*` bindings last. Because `demo_only = 1` and `published = 0` remain enforced in D1 across profile updates and lifecycle writes, the tenant stays invisible in `/relay/v1/directory` and `/relay/v1/directory/:id` and tracking stays closed without consuming pending DO replies.
 
 ## Verification
 
