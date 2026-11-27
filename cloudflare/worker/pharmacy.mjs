@@ -7,10 +7,12 @@
 // duration billing while idle. Durable messages, not in-memory waiter maps, are the authority. A
 // reconnect replays any non-expired pending/delivered rows, and a response is only cleared after the
 // browser has consumed it once.
-import { currentKeyBinding, connectorActive, checkPollAuthority } from './authority.mjs';
+import { currentKeyBinding, connectorActive, checkPollAuthority, demoWindowActive, isDemoTenant } from './authority.mjs';
 import { ID, bodyLimit, json } from './util.mjs';
 
 const SCHEMA = `
+CREATE TABLE IF NOT EXISTS demo_sessions (token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS demo_session_expiry ON demo_sessions(expires_at);
 CREATE TABLE IF NOT EXISTS requests (
   request_id TEXT PRIMARY KEY,
   header_json TEXT NOT NULL,
@@ -48,14 +50,16 @@ export class PharmacyRelay {
   }
 
   #scheduleAlarm() {
-    const rows = this.sql.exec('SELECT MIN(expires_at) AS next FROM requests').toArray();
-    const next = rows[0]?.next;
-    const when = next ? Date.parse(next) + 1_000 : Date.now() + 5 * 60_000;
+    const requestExpiry = this.sql.exec('SELECT MIN(expires_at) AS next FROM requests').toArray()[0]?.next;
+    const sessionExpiry = this.sql.exec('SELECT MIN(expires_at) AS next FROM demo_sessions').toArray()[0]?.next;
+    const next = Math.min(requestExpiry ? Date.parse(requestExpiry) : Infinity, sessionExpiry ?? Infinity);
+    const when = Number.isFinite(next) ? next + 1_000 : Date.now() + 5 * 60_000;
     this.ctx.storage.setAlarm(Math.max(Date.now() + 1_000, when)).catch(() => {});
   }
 
   async alarm() {
     const at = this.#at();
+    this.sql.exec('DELETE FROM demo_sessions WHERE expires_at <= ?', Date.now());
     this.sql.exec('DELETE FROM requests WHERE expires_at <= ?', at);
     try {
       await this.env.DB.prepare('DELETE FROM relay_request_index WHERE expires_at <= ?').bind(at).run();
@@ -152,9 +156,50 @@ export class PharmacyRelay {
     return { ok: true };
   }
 
+  #sessionActive(tokenHash, now) {
+    return demoWindowActive(this.env, now) && isDemoTenant(this.env, this.pharmacyId)
+      && this.sql.exec('SELECT 1 FROM demo_sessions WHERE token_hash = ? AND expires_at > ?', tokenHash, now).toArray().length === 1;
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
     const at = this.#at();
+    if (url.pathname.startsWith('/demo-session/') && request.method === 'POST') {
+      if (url.pathname === '/demo-session/revoke-all') {
+        this.sql.exec('DELETE FROM demo_sessions');
+        return json(200, { ok: true });
+      }
+      if (url.pathname === '/demo-session/revoke') {
+        const body = await request.json().catch(() => null);
+        const tokenHash = body?.tokenHash;
+        if (typeof tokenHash !== 'string' || !/^[a-f0-9]{64}$/.test(tokenHash)) {
+          return json(400, { ok: false, code: 'request-invalid' });
+        }
+        this.sql.exec('DELETE FROM demo_sessions WHERE token_hash = ?', tokenHash);
+        return json(200, { ok: true });
+      }
+      if (!isDemoTenant(this.env, this.pharmacyId)) return json(404, { ok: false, code: 'demo-unavailable' });
+      const body = await request.json().catch(() => null);
+      const tokenHash = body?.tokenHash;
+      const expiresAt = body?.expiresAt;
+      if (typeof tokenHash !== 'string' || !/^[a-f0-9]{64}$/.test(tokenHash)) {
+        return json(400, { ok: false, code: 'request-invalid' });
+      }
+      const now = Date.now();
+      if (url.pathname === '/demo-session/create') {
+        if (!demoWindowActive(this.env, now) || !Number.isSafeInteger(expiresAt)
+          || expiresAt <= now || expiresAt > Date.parse(this.env.DEMO_EXPIRES_AT)) {
+          return json(403, { ok: false, code: 'demo-expired' });
+        }
+        this.sql.exec('INSERT OR REPLACE INTO demo_sessions (token_hash, expires_at) VALUES (?, ?)', tokenHash, expiresAt);
+        this.#scheduleAlarm();
+        return json(200, { ok: true });
+      }
+      if (url.pathname === '/demo-session/check') {
+        return this.#sessionActive(tokenHash, now) ? json(200, { ok: true }) : json(401, { ok: false, code: 'demo-session-invalid' });
+      }
+    }
+
     if (url.pathname === '/connect') {
       if (request.headers.get('upgrade') !== 'websocket') return json(426, { ok: false, code: 'upgrade-required' });
       const connectorId = String(request.headers.get('x-relay-connector-id') ?? '');
@@ -245,6 +290,10 @@ export class PharmacyRelay {
       if (!ID.test(requestId) || typeof body?.pollHash !== 'string') {
         return json(400, { ok: false, code: 'request-invalid' });
       }
+      const demoTokenHash = typeof body?.demoTokenHash === 'string' && body.demoTokenHash ? body.demoTokenHash : null;
+      if (demoTokenHash && isDemoTenant(this.env, this.pharmacyId) && !this.#sessionActive(demoTokenHash, Date.now())) {
+        return json(401, { ok: false, code: 'demo-session-invalid' });
+      }
       const row = rows(this.sql.exec('SELECT * FROM requests WHERE request_id = ?', requestId))[0];
       if (!row || row.poll_hash !== body.pollHash || row.consumed_at) {
         return json(404, { ok: false, code: 'request-unavailable' });
@@ -253,17 +302,21 @@ export class PharmacyRelay {
         return json(410, { ok: false, code: 'request-expired' });
       }
       // Enforce current pharmacy and demo-session authority before returning pending state or consuming a reply.
-      const demoTokenHash = typeof body?.demoTokenHash === 'string' && body.demoTokenHash ? body.demoTokenHash : null;
       const auth = await checkPollAuthority(this.env, this.pharmacyId, demoTokenHash);
       if (!auth.ok) {
         return json(auth.status, { ok: false, code: auth.code });
       }
-      const consumeAt = this.#at();
+      const consumeNow = Date.now();
+      const consumeAt = new Date(consumeNow).toISOString();
+      // Revocation deletes from this same object. No await separates this check from consumption.
+      if (demoTokenHash && !this.#sessionActive(demoTokenHash, consumeNow)) {
+        return json(401, { ok: false, code: 'demo-session-invalid' });
+      }
       const fresh = rows(this.sql.exec('SELECT * FROM requests WHERE request_id = ?', requestId))[0];
       if (!fresh || fresh.poll_hash !== body.pollHash || fresh.consumed_at) {
         return json(404, { ok: false, code: 'request-unavailable' });
       }
-      if (Date.parse(fresh.expires_at) <= Date.parse(consumeAt)) {
+      if (Date.parse(fresh.expires_at) <= consumeNow) {
         return json(410, { ok: false, code: 'request-expired' });
       }
       if (fresh.state !== 'ready' || !fresh.response_envelope_json) {
@@ -281,8 +334,9 @@ export class PharmacyRelay {
 
     if (url.pathname === '/cleanup' && request.method === 'POST') {
       const deleted = this.sql.exec('DELETE FROM requests WHERE expires_at <= ?', at).rowsWritten ?? 0;
+      const deletedSessions = this.sql.exec('DELETE FROM demo_sessions WHERE expires_at <= ?', Date.now()).rowsWritten ?? 0;
       this.#scheduleAlarm();
-      return json(200, { ok: true, deleted });
+      return json(200, { ok: true, deleted, deletedSessions });
     }
 
     return json(404, { ok: false, code: 'not-found' });

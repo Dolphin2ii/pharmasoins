@@ -41,6 +41,7 @@ function pharmacyView(row) {
     timezone: row.timezone,
     staffOrigin: row.staff_origin || '',
     published: row.published !== 0,
+    demoOnly: row.demo_only === 1,
     active: row.active === 1,
     verifiedAt: row.verified_at,
     updatedAt: row.updated_at,
@@ -135,7 +136,7 @@ export async function verifyOperator(env, request) {
 }
 
 export async function upsertPharmacy(db, {
-  id, name, address = '', city = '', postalCode = '', phone, timezone = 'America/Toronto', at = new Date().toISOString(),
+  id, name, demoOnly = false, address = '', city = '', postalCode = '', phone, timezone = 'America/Toronto', at = new Date().toISOString(),
 }) {
   const existing = await getPharmacy(db, id);
   if (existing?.verifiedAt && (
@@ -146,12 +147,14 @@ export async function upsertPharmacy(db, {
     || normalizePhone(existing.phone) !== normalizePhone(phone)
   )) throw new Error('pharmacy-identity-review-required');
   await db.prepare(`
-    INSERT INTO relay_pharmacies (id, name, address, city, postal_code, phone, timezone, active, verified_at, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)
+    INSERT INTO relay_pharmacies (id, name, address, city, postal_code, phone, timezone, active, verified_at, created_at, updated_at, demo_only, published)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET name = excluded.name, address = excluded.address, city = excluded.city,
       postal_code = excluded.postal_code, phone = excluded.phone, timezone = excluded.timezone,
+      demo_only = MAX(relay_pharmacies.demo_only, excluded.demo_only),
+      published = CASE WHEN relay_pharmacies.demo_only = 1 OR excluded.demo_only = 1 THEN 0 ELSE relay_pharmacies.published END,
       updated_at = excluded.updated_at
-  `).bind(id, name, address, city, postalCode, phone, timezone, at, at).run();
+  `).bind(id, name, address, city, postalCode, phone, timezone, at, at, demoOnly ? 1 : 0, demoOnly ? 0 : 1).run();
   return getPharmacy(db, id);
 }
 
@@ -182,10 +185,23 @@ export async function updatePublicProfile(db, { pharmacyId, name, address, city,
   return Number(result.meta?.changes ?? 0) === 1 ? { ok: true } : { ok: false, code: 'profile-identity-review-required' };
 }
 
-export async function setPublished(db, { pharmacyId, published, at = new Date().toISOString() }) {
-  const result = await db.prepare('UPDATE relay_pharmacies SET published = ?, updated_at = ? WHERE id = ?')
-    .bind(published ? 1 : 0, at, pharmacyId).run();
-  return Number(result.meta?.changes ?? 0) === 1 ? { ok: true, published: Boolean(published) } : { ok: false, code: 'pharmacy-unavailable' };
+export async function setPublished(db, { pharmacyId, published, demoOnly = false, at = new Date().toISOString() }) {
+  const result = await db.prepare(`UPDATE relay_pharmacies
+    SET demo_only = MAX(demo_only, ?),
+        published = CASE WHEN demo_only = 1 OR ? = 1 THEN 0 ELSE ? END,
+        updated_at = ?
+    WHERE id = ?
+    RETURNING published, demo_only, active, verified_at`)
+    .bind(demoOnly ? 1 : 0, demoOnly ? 1 : 0, published ? 1 : 0, at, pharmacyId).first();
+  return result
+    ? {
+      ok: true,
+      published: result.published === 1,
+      demoOnly: result.demo_only === 1,
+      active: result.active === 1,
+      verifiedAt: result.verified_at,
+    }
+    : { ok: false, code: 'pharmacy-unavailable' };
 }
 
 export async function setStaffOrigin(db, { pharmacyId, origin, at = new Date().toISOString() }) {
@@ -342,7 +358,7 @@ export async function activationBinding(db, { pharmacyId, reference }) {
   return { ok: blockers.length === 0, blockers, binding: blockers.length === 0 ? live : null };
 }
 
-export async function activateVerified(db, { pharmacyId, reference, expected, at = new Date().toISOString() }) {
+export async function activateVerified(db, { pharmacyId, reference, expected, demoOnly = false, at = new Date().toISOString() }) {
   const registration = reference ? await getRegistration(db, reference) : null;
   const pharmacy = await getPharmacy(db, pharmacyId);
   if (!registration || !pharmacy) return { ok: false, blockers: ['registration-approval-required'] };
@@ -355,7 +371,10 @@ export async function activateVerified(db, { pharmacyId, reference, expected, at
   }
   const evidence = registration.evidence?.establishment ?? {};
   const results = await db.batch([
-    db.prepare(`UPDATE relay_pharmacies SET active = 1, verified_at = ?, updated_at = ?
+    db.prepare(`UPDATE relay_pharmacies SET active = 1, verified_at = ?,
+      demo_only = MAX(demo_only, ?),
+      published = CASE WHEN demo_only = 1 OR ? = 1 THEN 0 ELSE published END,
+      updated_at = ?
       WHERE id = ? AND name = ? AND address = ? AND city = ? AND postal_code = ? AND phone = ?
         AND EXISTS (SELECT 1 FROM relay_registrations WHERE reference = ? AND status = 'approved'
           AND pharmacy_id = ? AND json_extract(decision_json, '$.consumedConnectorId') = ?
@@ -363,7 +382,7 @@ export async function activateVerified(db, { pharmacyId, reference, expected, at
         AND EXISTS (SELECT 1 FROM relay_connectors c JOIN relay_connector_keys k ON k.connector_id = c.id
           WHERE c.id = ? AND c.pharmacy_id = ? AND c.revoked_at IS NULL
             AND k.key_id = ? AND k.retired_at IS NULL AND k.approved_at IS NOT NULL)`)
-      .bind(at, at, pharmacyId, evidence.name, evidence.address, evidence.city, evidence.postalCode ?? '', evidence.phone,
+      .bind(at, demoOnly ? 1 : 0, demoOnly ? 1 : 0, at, pharmacyId, evidence.name, evidence.address, evidence.city, evidence.postalCode ?? '', evidence.phone,
         reference, pharmacyId, preflight.binding.connectorId, preflight.binding.keyId,
         preflight.binding.connectorId, pharmacyId, preflight.binding.keyId),
   ]);
@@ -375,10 +394,16 @@ export async function activateVerified(db, { pharmacyId, reference, expected, at
   return { ok: true, blockers: [], pharmacy: await getPharmacy(db, pharmacyId) };
 }
 
-export async function deactivatePharmacy(db, { pharmacyId, at = new Date().toISOString() }) {
-  const result = await db.prepare('UPDATE relay_pharmacies SET active = 0, verified_at = NULL, updated_at = ? WHERE id = ?')
-    .bind(at, pharmacyId).run();
-  return Number(result.meta?.changes ?? 0) === 1;
+export async function deactivatePharmacy(db, { pharmacyId, demoOnly = false, at = new Date().toISOString() }) {
+  const result = await db.prepare(`UPDATE relay_pharmacies
+    SET active = 0, verified_at = NULL,
+        demo_only = MAX(demo_only, ?),
+        published = CASE WHEN demo_only = 1 OR ? = 1 THEN 0 ELSE published END,
+        updated_at = ?
+    WHERE id = ?
+    RETURNING demo_only`)
+    .bind(demoOnly ? 1 : 0, demoOnly ? 1 : 0, at, pharmacyId).first();
+  return result ? { ok: true, demoOnly: result.demo_only === 1 } : { ok: false };
 }
 
 export async function getRegistration(db, reference) {
@@ -534,7 +559,7 @@ export function demoWindowActive(env, now = Date.now()) {
   const expected = String(env?.DEMO_ACCESS_TOKEN ?? '');
   const tenant = demoTenant(env);
   const expiresAt = Date.parse(String(env?.DEMO_EXPIRES_AT ?? ''));
-  return Boolean(tenant) && expected.length >= 32 && Number.isFinite(expiresAt) && now <= expiresAt;
+  return Boolean(tenant) && expected.length >= 32 && Number.isFinite(expiresAt) && now < expiresAt;
 }
 
 export function demoCookieEntry(request) {
@@ -547,41 +572,11 @@ export function demoCookieEntry(request) {
   return { present: true, token: parts[0].slice('ps_demo='.length).trim() };
 }
 
-export async function resolveDemoScope(request, env, now = Date.now()) {
-  const cookie = demoCookieEntry(request);
-  const hasDemoHeader = request.headers.has('x-demo-access');
-  const expected = String(env?.DEMO_ACCESS_TOKEN ?? '');
-  const header = String(request.headers.get('authorization') ?? '');
-  const bearer = header.startsWith('Bearer ') ? header.slice(7) : '';
-  const suppliedBootstrap = expected.length >= 32 && bearer.length >= 32 && constantTimeEqual(bearer, expected);
-  if (!cookie.present && !hasDemoHeader && !suppliedBootstrap) {
-    return { status: 'none', tenant: null, tokenHash: null };
-  }
-  // Bootstrap secrets and custom demo headers never authorize data routes or fall back to public traffic.
-  if (hasDemoHeader || suppliedBootstrap || !cookie.present || cookie.token.length < 32) {
-    return { status: 'invalid', tenant: null, tokenHash: null };
-  }
-  if (!demoWindowActive(env, now)) {
-    return { status: 'invalid', tenant: null, tokenHash: null };
-  }
-  const tenant = demoTenant(env);
-  const tokenHash = await sha256(cookie.token);
-  try {
-    const row = await env.DB.prepare(`SELECT tenant FROM relay_demo_sessions
-      WHERE token_hash = ? AND tenant = ? AND revoked_at IS NULL AND expires_at > ?`)
-      .bind(tokenHash, tenant, new Date(now).toISOString()).first();
-    if (!row) return { status: 'invalid', tenant: null, tokenHash: null };
-    return { status: 'valid', tenant, tokenHash };
-  } catch {
-    return { status: 'invalid', tenant: null, tokenHash: null };
-  }
-}
-
 export async function checkPollAuthority(env, pharmacyId, demoTokenHash = null, now = Date.now()) {
   if (!env?.DB) return { ok: false, status: 503, code: 'relay-unavailable' };
   let pharmacy;
   try {
-    pharmacy = await env.DB.prepare('SELECT active, verified_at, published FROM relay_pharmacies WHERE id = ?')
+    pharmacy = await env.DB.prepare('SELECT active, verified_at, published, demo_only FROM relay_pharmacies WHERE id = ?')
       .bind(String(pharmacyId)).first();
   } catch {
     return { ok: false, status: 503, code: 'relay-unavailable' };
@@ -590,21 +585,14 @@ export async function checkPollAuthority(env, pharmacyId, demoTokenHash = null, 
     return { ok: false, status: 404, code: 'request-unavailable' };
   }
   const published = pharmacy.published !== 0;
+  const demoOnly = pharmacy.demo_only === 1;
   const targetIsDemo = isDemoTenant(env, pharmacyId);
   if (demoTokenHash) {
     if (!targetIsDemo) return { ok: false, status: 404, code: 'request-unavailable' };
     if (!demoWindowActive(env, now)) return { ok: false, status: 401, code: 'demo-session-invalid' };
-    try {
-      const row = await env.DB.prepare(`SELECT tenant FROM relay_demo_sessions
-        WHERE token_hash = ? AND tenant = ? AND revoked_at IS NULL AND expires_at > ?`)
-        .bind(demoTokenHash, String(pharmacyId), new Date(now).toISOString()).first();
-      if (!row) return { ok: false, status: 401, code: 'demo-session-invalid' };
-      return { ok: true };
-    } catch {
-      return { ok: false, status: 503, code: 'relay-unavailable' };
-    }
+    return { ok: true };
   }
-  if (!published || targetIsDemo) return { ok: false, status: 404, code: 'request-unavailable' };
+  if (!published || demoOnly || targetIsDemo) return { ok: false, status: 404, code: 'request-unavailable' };
   return { ok: true };
 }
 

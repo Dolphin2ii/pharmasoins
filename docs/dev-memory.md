@@ -1,15 +1,16 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-27 (DEMO-01 HD2 founder demo scope rebased onto main `7dc76d3c`).
+Last updated: 2026-11-27 (DEMO-01 HD2 founder demo scope remediation on branch `demo-01-hd2-scope`).
 
 ## DEMO-01 — HD2 founder demo scope — 2026-11-27
 
-**Status: branch `demo-01-hd2-scope` rebased onto `main` (`7dc76d3c`); PR #44 pending Code Review and Assurance. No deploy.**
+**Status: branch `demo-01-hd2-scope` rebased onto `main` (`7dc76d3c`); PR #44 updated for Code Review and Assurance re-review. No deploy.**
 
-- `cloudflare/migrations/0002_demo_sessions.sql` adds `relay_demo_sessions` (hashed tokens, expiry, revocation). `POST /relay/v1/demo/session` exchanges the bootstrap secret (`DEMO_ACCESS_TOKEN`, refused on all data routes) for a revocable `ps_demo` `HttpOnly; SameSite=Strict; Path=/relay/v1` cookie; `DELETE /relay/v1/demo/session` revokes it immediately.
-- `resolveDemoScope` and `checkPollAuthority` distinguish absent demo credentials (`none`) from invalid, expired, revoked, or header-misused credentials (`401 demo-session-invalid`) with zero fallback to public routes. `PharmacyRelay` `/poll` checks authority before returning pending state or consuming a one-time reply, and `scheduled()` prunes expired/revoked demo sessions.
-- `functions/relay/v1/[[path]].js` scopes forwarded credentials by route, forwards only `ps_demo` cookies, and never forwards `x-demo-access`. `staffOrigin` is masked to `null` for `DEMO_TENANT`.
-- Tests in `test/cloudflare-relay.test.mjs`, `test/pages-build.test.mjs`, and `test/helpers/cloudflare-relay.mjs` cover Pages-to-Worker fictional encrypted delivery, `staffOrigin` masking, foreign/unpublished/invalid/expired/revoked refusals (including mid-poll revocation and expiry without consuming DO replies), rollback closure, and `scheduled()` pruning alongside the Issue #34 registration gate.
+- `cloudflare/migrations/0002_demo_isolation.sql` adds `relay_pharmacies.demo_only` (`0 | 1`) with `CHECK (demo_only IN (0, 1) AND (demo_only = 0 OR published = 0))`. `upsertPharmacy`, `setPublished`, `activateVerified`, `deactivatePharmacy`, and `POST /relay/v1/connector/profile` keep `published = 0` for `DEMO_TENANT` and any `demo_only = 1` row, so the demo tenant stays unpublished server-side even if `DEMO_*` bindings are absent or removed out of order.
+- Founder demo sessions (`ps_demo` `HttpOnly; SameSite=Strict; Path=/relay/v1` cookies, stored as SHA-256 hashes) live in the demo pharmacy's `PharmacyRelay` Durable Object (`demo_sessions` table). `POST /relay/v1/demo/session` requires an active verified demo pharmacy, sets `demo_only = 1, published = 0`, and mints a cookie in DO `demo_sessions`; `DELETE /relay/v1/demo/session` revokes it in that same DO. `PharmacyRelay` `POST /poll` awaits D1 `checkPollAuthority`, then synchronously rechecks `demo_sessions`, expiry, and ready state with zero `await` before one-time consumption, so revocation completed before consumption leaves the reply ready. DO `alarm()` and `scheduled()` (`/cleanup`) prune expired sessions.
+- `resolveDemoScope` and `checkPollAuthority` distinguish absent demo credentials (`none`) from invalid, expired, revoked, or header-misused credentials (`401 demo-session-invalid`) with zero fallback to public routes. `functions/relay/v1/[[path]].js` scopes forwarded credentials by route, forwards only `ps_demo` cookies, and never forwards `x-demo-access`. `staffOrigin` is masked to `null` for `DEMO_TENANT` and `demo_only` rows.
+- Ordered teardown in `cloudflare/README.md`: close issuance (`DEMO_EXPIRES_AT` / remove `DEMO_ACCESS_TOKEN`), revoke connector and deactivate pharmacy (calling DO `/demo-session/revoke-all`), then remove `DEMO_TENANT` and remaining `DEMO_*` bindings.
+- Tests in `test/cloudflare-relay.test.mjs` (**24/24 pass**), `test/pages-build.test.mjs`, and `test/helpers/cloudflare-relay.mjs` cover Pages-to-Worker encrypted delivery, `staffOrigin` masking, foreign/unpublished/invalid/expired/revoked refusals, deterministic mid-authority revocation ordering and concurrent poll vs `DELETE`, `connector/profile` publish clamping with and without `DEMO_*` bindings, ordered teardown, and `alarm()`/`scheduled()` pruning alongside the Issue #34 registration gate.
 
 ## Issue #34 — registration gate — 2026-11-27
 

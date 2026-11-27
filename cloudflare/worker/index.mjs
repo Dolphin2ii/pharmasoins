@@ -17,7 +17,7 @@ import {
   activationBinding, activateVerified, deactivatePharmacy, getRegistration, listRegistrations,
   findPendingRegistrationByPhone, createRegistration, reviewRegistration, approveRegistration,
   denyRegistration, listEvents, listTermsAcceptances, addEvent, getPendingKey, listConnectors,
-  demoTenant, isDemoTenant, demoCookieEntry, resolveDemoScope, checkPollAuthority,
+  demoTenant, isDemoTenant, demoCookieEntry, demoWindowActive, checkPollAuthority,
 } from './authority.mjs';
 import { readiness } from './readiness.mjs';
 import { currentTerms, validateAcceptance, termsVersion } from './terms.mjs';
@@ -47,6 +47,34 @@ async function doJson(stub, path, body) {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
   });
   return { status: response.status, body: await response.json().catch(() => null) };
+}
+
+async function resolveDemoScope(request, env, now = Date.now()) {
+  const cookie = demoCookieEntry(request);
+  const hasDemoHeader = request.headers.has('x-demo-access');
+  const expected = String(env?.DEMO_ACCESS_TOKEN ?? '');
+  const header = String(request.headers.get('authorization') ?? '');
+  const bearer = header.startsWith('Bearer ') ? header.slice(7) : '';
+  const suppliedBootstrap = expected.length >= 32 && bearer.length >= 32 && constantTimeEqual(bearer, expected);
+  if (!cookie.present && !hasDemoHeader && !suppliedBootstrap) {
+    return { status: 'none', tenant: null, tokenHash: null };
+  }
+  // Bootstrap secrets and custom demo headers never authorize data routes or fall back to public traffic.
+  if (hasDemoHeader || suppliedBootstrap || !cookie.present || cookie.token.length < 32) {
+    return { status: 'invalid', tenant: null, tokenHash: null };
+  }
+  if (!demoWindowActive(env, now)) {
+    return { status: 'invalid', tenant: null, tokenHash: null };
+  }
+  const tenant = demoTenant(env);
+  const tokenHash = await sha256(cookie.token);
+  try {
+    const session = await doJson(stubFor(env, tenant), '/demo-session/check', { tokenHash });
+    if (session.status !== 200) return { status: 'invalid', tenant: null, tokenHash: null };
+    return { status: 'valid', tenant, tokenHash };
+  } catch {
+    return { status: 'invalid', tenant: null, tokenHash: null };
+  }
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -138,7 +166,7 @@ async function route(request, env) {
     if (!tenant || expected.length < 32 || !Number.isFinite(expiresAt)) {
       return json(404, { ok: false, code: 'demo-unavailable' });
     }
-    if (Date.now() > expiresAt) return json(403, { ok: false, code: 'demo-expired' });
+    if (Date.now() >= expiresAt) return json(403, { ok: false, code: 'demo-expired' });
     const header = String(request.headers.get('authorization') ?? '');
     const supplied = header.startsWith('Bearer ') ? header.slice(7) : '';
     if (supplied.length < 32 || !constantTimeEqual(supplied, expected)) {
@@ -147,10 +175,15 @@ async function route(request, env) {
     const maxAge = Math.max(1, Math.floor((expiresAt - Date.now()) / 1000));
     const secure = publicOrigin(env).startsWith('https://') ? '; Secure' : '';
     const token = `${crypto.randomUUID()}${crypto.randomUUID()}`.replace(/-/g, '');
-    const at = new Date().toISOString();
-    await env.DB.prepare(`INSERT INTO relay_demo_sessions
-      (token_hash, tenant, created_at, expires_at, revoked_at) VALUES (?, ?, ?, ?, NULL)`)
-      .bind(await sha256(token), tenant, at, new Date(expiresAt).toISOString()).run();
+    // Also adopt existing pharmacy rows created before the demo binding was configured.
+    const isolated = await setPublished(env.DB, { pharmacyId: tenant, published: false, demoOnly: true });
+    if (!isolated.ok || !isolated.active || !isolated.verifiedAt) {
+      return json(404, { ok: false, code: 'demo-unavailable' });
+    }
+    const session = await doJson(stubFor(env, tenant), '/demo-session/create', {
+      tokenHash: await sha256(token), expiresAt,
+    });
+    if (session.status !== 200) return json(session.status, session.body);
     return new Response(JSON.stringify({ ok: true, tenant, expiresAt: new Date(expiresAt).toISOString() }), {
       status: 200,
       headers: {
@@ -164,9 +197,10 @@ async function route(request, env) {
     if (!originAllowed(request, publicOrigin(env))) return json(403, { ok: false, code: 'origin-refused' });
     const secure = publicOrigin(env).startsWith('https://') ? '; Secure' : '';
     const cookie = demoCookieEntry(request);
-    if (cookie.token.length >= 32) {
-      await env.DB.prepare('UPDATE relay_demo_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL')
-        .bind(new Date().toISOString(), await sha256(cookie.token)).run();
+    const tenant = demoTenant(env);
+    if (tenant && cookie.token.length >= 32) {
+      const result = await doJson(stubFor(env, tenant), '/demo-session/revoke', { tokenHash: await sha256(cookie.token) });
+      if (result.status !== 200) return json(result.status, result.body);
     }
     return new Response(JSON.stringify({ ok: true }), {
       status: 200,
@@ -192,7 +226,7 @@ async function route(request, env) {
     const all = phoneParam ? await findPharmaciesByPhone(env.DB, phoneQuery) : await listPharmacies(env.DB);
     const matches = all
       .filter((pharmacy) => pharmacy.active && pharmacy.verifiedAt && pharmacy.key
-        && (demoAllowed ? isDemoTenant(env, pharmacy.id) : (pharmacy.published && !isDemoTenant(env, pharmacy.id))))
+        && (demoAllowed ? isDemoTenant(env, pharmacy.id) : (pharmacy.published && !pharmacy.demoOnly && !isDemoTenant(env, pharmacy.id))))
       .filter((pharmacy) => {
         if (!query) return true;
         if (phoneQuery && pharmacy.phone === phoneQuery) return true;
@@ -202,7 +236,7 @@ async function route(request, env) {
     const pharmacies = matches.slice(offset, offset + limit).map((pharmacy) => ({
       id: pharmacy.id, name: pharmacy.name, address: pharmacy.address, city: pharmacy.city,
       postalCode: pharmacy.postalCode, phone: pharmacy.phone, timezone: pharmacy.timezone,
-      key: pharmacy.key, staffOrigin: isDemoTenant(env, pharmacy.id) ? null : (pharmacy.staffOrigin || null),
+      key: pharmacy.key, staffOrigin: (isDemoTenant(env, pharmacy.id) || pharmacy.demoOnly) ? null : (pharmacy.staffOrigin || null),
     }));
     return json(200, { ok: true, pharmacies, total, hasMore: offset + pharmacies.length < total });
   }
@@ -218,7 +252,7 @@ async function route(request, env) {
     }
     const pharmacy = await getPharmacy(env.DB, directoryId[1]);
     if (!pharmacy || !pharmacy.active || !pharmacy.verifiedAt || !pharmacy.key
-      || (!pharmacy.published && !demoAllowed)) {
+      || (!demoAllowed && (!pharmacy.published || pharmacy.demoOnly))) {
       return json(404, { ok: false, code: 'pharmacy-unavailable' });
     }
     return json(200, {
@@ -226,7 +260,7 @@ async function route(request, env) {
       pharmacy: {
         id: pharmacy.id, name: pharmacy.name, address: pharmacy.address, city: pharmacy.city,
         postalCode: pharmacy.postalCode, phone: pharmacy.phone, timezone: pharmacy.timezone,
-        key: pharmacy.key, staffOrigin: targetIsDemo ? null : (pharmacy.staffOrigin || null),
+        key: pharmacy.key, staffOrigin: (targetIsDemo || pharmacy.demoOnly) ? null : (pharmacy.staffOrigin || null),
       },
     });
   }
@@ -330,8 +364,9 @@ async function route(request, env) {
     try { body = await readJson(request, 8 * 1024); } catch (error) {
       return json(error.message === 'body-too-large' ? 413 : 400, { ok: false, code: error.message });
     }
+    const demoOnly = isDemoTenant(env, connector.pharmacyId);
     if (body?.publish === false) {
-      const withdrawn = await setPublished(env.DB, { pharmacyId: connector.pharmacyId, published: false });
+      const withdrawn = await setPublished(env.DB, { pharmacyId: connector.pharmacyId, demoOnly, published: false });
       if (!withdrawn.ok) return json(404, withdrawn);
       await addEvent(env.DB, { kind: 'connector-profile-withdrawn', pharmacyId: connector.pharmacyId, meta: { connectorId: connector.id } });
       return json(200, { ok: true, published: false });
@@ -349,7 +384,15 @@ async function route(request, env) {
       phone, timezone,
     });
     if (!updated.ok) return json(updated.code === 'profile-identity-review-required' ? 409 : 404, updated);
-    await setPublished(env.DB, { pharmacyId: connector.pharmacyId, published: true });
+    const publication = await setPublished(env.DB, { pharmacyId: connector.pharmacyId, demoOnly, published: true });
+    if (!publication.ok) return json(404, publication);
+    if (!publication.published) {
+      await addEvent(env.DB, {
+        kind: 'connector-profile-updated', pharmacyId: connector.pharmacyId,
+        meta: { connectorId: connector.id, published: false },
+      });
+      return json(200, { ok: true, published: false });
+    }
     await addEvent(env.DB, { kind: 'connector-profile-published', pharmacyId: connector.pharmacyId, meta: { connectorId: connector.id } });
     return json(200, { ok: true });
   }
@@ -449,7 +492,7 @@ async function route(request, env) {
     }
     const pharmacy = await getPharmacy(env.DB, pharmacyId);
     if (!pharmacy || !pharmacy.active || !pharmacy.verifiedAt || !pharmacy.key
-      || (!pharmacy.published && !demoAllowed)) {
+      || (!demoAllowed && (!pharmacy.published || pharmacy.demoOnly))) {
       return json(404, { ok: false, code: 'pharmacy-unavailable' });
     }
     const now = Date.now();
@@ -572,7 +615,7 @@ async function adminRoute(request, env, path) {
     }
     try {
       const pharmacy = await upsertPharmacy(env.DB, {
-        id: body.id, name: String(body.name ?? ''), address: String(body.address ?? ''),
+        id: body.id, demoOnly: isDemoTenant(env, body.id), name: String(body.name ?? ''), address: String(body.address ?? ''),
         city: String(body.city ?? ''), postalCode: String(body.postalCode ?? ''),
         phone: normalizePhone(String(body.phone)), timezone: String(body.timezone ?? 'America/Toronto'),
       });
@@ -603,7 +646,7 @@ async function adminRoute(request, env, path) {
       // Demonstration activation is allowed so synthetic checks can run; real-patient readiness stays
       // false and is reported separately. No flag can promote it.
       const result = await activateVerified(env.DB, {
-        pharmacyId, reference,
+        pharmacyId, reference, demoOnly: isDemoTenant(env, pharmacyId),
         expected: {
           connectorId: binding.binding.connectorId, keyId: binding.binding.keyId,
           publicJwk: binding.binding.publicJwk,
@@ -613,8 +656,13 @@ async function adminRoute(request, env, path) {
       return json(200, { ok: true, pharmacy: result.pharmacy, activation: 'synthetic-demo', realPatientReady: false });
     }
     if (action === 'deactivate') {
-      const ok = await deactivatePharmacy(env.DB, { pharmacyId });
-      return ok ? json(200, { ok: true }) : json(404, { ok: false, code: 'pharmacy-unavailable' });
+      const deactivated = await deactivatePharmacy(env.DB, { pharmacyId, demoOnly: isDemoTenant(env, pharmacyId) });
+      if (!deactivated.ok) return json(404, { ok: false, code: 'pharmacy-unavailable' });
+      if (isDemoTenant(env, pharmacyId) || deactivated.demoOnly) {
+        const result = await doJson(stubFor(env, pharmacyId), '/demo-session/revoke-all', {});
+        if (result.status !== 200) return json(result.status, result.body);
+      }
+      return json(200, { ok: true });
     }
     if (action === 'staff-origin') {
       let origin;
@@ -768,7 +816,9 @@ export default {
     ctx.waitUntil(env.DB.prepare('DELETE FROM relay_request_index WHERE expires_at <= ?').bind(at).run().catch(() => {}));
     ctx.waitUntil(env.DB.prepare('DELETE FROM relay_rate_limits WHERE window_start < ?')
       .bind(Date.now() - 24 * 60 * 60_000).run().catch(() => {}));
-    ctx.waitUntil(env.DB.prepare('DELETE FROM relay_demo_sessions WHERE expires_at <= ? OR revoked_at IS NOT NULL')
-      .bind(at).run().catch(() => {}));
+    const tenant = demoTenant(env);
+    if (tenant && env.PHARMACY) {
+      ctx.waitUntil(doJson(stubFor(env, tenant), '/cleanup', {}).catch(() => {}));
+    }
   },
 };

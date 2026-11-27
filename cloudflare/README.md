@@ -30,12 +30,13 @@ database, no pharmacy key and no DKG data is on Cloudflare.
 
 | State | Canonical place | Notes |
 |---|---|---|
-| Pharmacy identity, registration, approval | D1 | `relay_registrations`, `relay_pharmacies` |
+| Pharmacy identity, registration, approval | D1 | `relay_registrations`, `relay_pharmacies` (`demo_only` + `CHECK` keep demo tenants unpublished) |
 | Enrollment tokens, connector secrets | D1 | only SHA-256 hashes; the raw secret is returned once |
 | Published keys, approval and retirement | D1 | `relay_connector_keys`; conditional guarded writes |
 | Revocation/replacement | D1 | a revoked connector cannot publish, poll, answer or re-activate |
 | Encrypted envelope and response state | pharmacy Durable Object | `requests` table; D1 never stores ciphertext |
 | One-time response consumption | pharmacy Durable Object | one synchronous DO event, single conditional update |
+| Founder demo sessions (`ps_demo`) | demo pharmacy Durable Object | `demo_sessions` table; linearizable with one-time reply consumption |
 | Request → pharmacy routing | D1 `relay_request_index` | routing only, never authorization; the poll token hash is in the DO |
 
 The DO re-reads D1 on socket connect, before every delivery batch and on every response write. If D1 is
@@ -129,13 +130,14 @@ DKG to Cloudflare.
 
 ## Founder demo scope (HD2 / DEMO-01) — migration, cleanup and rollback
 
-- **Schema migration (`0002_demo_sessions.sql`):** Adds `relay_demo_sessions` (SHA-256 `token_hash`, `tenant`, `created_at`, `expires_at`, `revoked_at`) with expiry and tenant lookup indexes. Apply migrations in order (`0001_relay.sql`, then `0002_demo_sessions.sql`) via `npx wrangler@4 d1 migrations apply ... --remote` before setting `DEMO_TENANT`, `DEMO_ACCESS_TOKEN`, and `DEMO_EXPIRES_AT`.
-- **Session isolation & lifecycle:** `POST /relay/v1/demo/session` validates the bootstrap secret (`DEMO_ACCESS_TOKEN`, never used on data routes) and mints an `HttpOnly; SameSite=Strict; Path=/relay/v1` `ps_demo` cookie stored hashed in D1. `DELETE /relay/v1/demo/session` revokes the cookie immediately. Invalid, expired, or revoked demo credentials fail closed with `401 demo-session-invalid` (never falling back to public listings), and the Pages Function strips all non-`ps_demo` cookies and route-disallowed credentials.
-- **Polling & cron cleanup:** `GET /relay/v1/responses/:requestId` and `PharmacyRelay` `POST /poll` verify pharmacy publication and live demo-session authority before returning pending state or consuming a one-time reply. `scheduled()` (`*/5` cron) prunes expired and revoked `relay_demo_sessions` rows alongside expired routing rows and rate-limit buckets.
-- **Rollback & teardown:** To close the hosted founder demo without losing isolation on in-flight requests:
-  1. Remove `DEMO_TENANT`, `DEMO_ACCESS_TOKEN`, and `DEMO_EXPIRES_AT` (or rotate `DEMO_EXPIRES_AT` into the past) and keep `demo-lac-mauve` unpublished (`published = 0`).
-  2. Revoke remaining sessions (`DELETE FROM relay_demo_sessions WHERE revoked_at IS NULL;` or let `0002_demo_sessions.sql` stay in place while `DEMO_*` secrets are absent). Because `checkPollAuthority` rejects unpublished non-demo tenants with `404` and `resolveDemoScope` rejects any remaining `ps_demo` cookie with `401` once `DEMO_*` bindings are gone, outstanding demo tracking stays closed immediately without consuming pending DO replies.
-  3. Deactivate the demo pharmacy (`relay/cloudflare-cli.mjs`) and revoke its connector when retiring the environment.
+- **Schema migration (`0002_demo_isolation.sql`):** Adds `relay_pharmacies.demo_only` (`0 | 1`) with `CHECK (demo_only IN (0, 1) AND (demo_only = 0 OR published = 0))` so a designated demo tenant stays unpublished server-side even after `DEMO_*` bindings are removed. Apply migrations in order (`0001_relay.sql`, then `0002_demo_isolation.sql`) via `npx wrangler@4 d1 migrations apply ... --remote` before setting `DEMO_TENANT`, `DEMO_ACCESS_TOKEN`, and `DEMO_EXPIRES_AT`.
+- **Session isolation & revocation/consumption ordering:** `POST /relay/v1/demo/session` validates the bootstrap secret (`DEMO_ACCESS_TOKEN`, never used on data routes), requires an active verified demo pharmacy, marks `demo_only = 1, published = 0`, and mints an `HttpOnly; SameSite=Strict; Path=/relay/v1` `ps_demo` cookie stored hashed in the demo `PharmacyRelay` Durable Object (`demo_sessions`). `DELETE /relay/v1/demo/session` revokes the cookie directly in that same DO. Invalid, expired, or revoked credentials fail closed with `401 demo-session-invalid` (never falling back to public listings), and the Pages Function strips all non-`ps_demo` cookies and route-disallowed credentials.
+- **Unpublished demo enforcement & linearizable poll:** `upsertPharmacy`, `setPublished`, `activateVerified`, `deactivatePharmacy`, and `POST /relay/v1/connector/profile` clamp `published = 0` whenever `DEMO_TENANT` matches or `demo_only = 1` in D1. `GET /relay/v1/responses/:requestId` checks D1 `checkPollAuthority`, then `PharmacyRelay` `POST /poll` rechecks the DO `demo_sessions` row, request expiry, and ready reply synchronously with zero `await` between session check and one-time consumption, so any revocation completed before consumption leaves the reply ready and unconsumed.
+- **DO alarm & cron cleanup:** The DO `alarm()` and `POST /cleanup` delete expired `demo_sessions` and `requests`; `scheduled()` (`*/5` cron) prunes expired `relay_request_index` and `relay_rate_limits` rows in D1 and invokes DO `/cleanup` on `DEMO_TENANT` when bound.
+- **Ordered teardown & rollback:** To retire the hosted founder demo without losing isolation on in-flight requests:
+  1. Close session issuance first (rotate `DEMO_EXPIRES_AT` into the past or delete `DEMO_ACCESS_TOKEN` / `DEMO_EXPIRES_AT` while keeping `DEMO_TENANT` and `demo_only = 1, published = 0`). Existing `ps_demo` cookies fail closed with `401` without consuming ready replies.
+  2. Revoke the demo connector and deactivate the demo pharmacy (`relay/cloudflare-cli.mjs`) while `DEMO_TENANT` is still present (`deactivate` also preserves `demo_only = 1, published = 0` and calls DO `/demo-session/revoke-all` to clear all active demo sessions).
+  3. Remove `DEMO_TENANT` and any remaining `DEMO_*` bindings last. Because `demo_only = 1` and `published = 0` remain enforced in D1 across profile updates and lifecycle writes, the tenant stays invisible in `/relay/v1/directory` and `/relay/v1/directory/:id` and tracking stays closed without consuming pending DO replies.
 
 ## Verification
 

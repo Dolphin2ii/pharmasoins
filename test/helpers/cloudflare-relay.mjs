@@ -32,7 +32,7 @@ export async function startRelay(overrides = {}) {
     if (value === null) delete bindings[key];
     else bindings[key] = value;
   }
-  const mf = new Miniflare({
+  const options = {
     modules: true,
     scriptPath: path.join(ROOT, 'cloudflare/worker/index.mjs'),
     compatibilityDate: '2026-08-06',
@@ -40,10 +40,14 @@ export async function startRelay(overrides = {}) {
     d1Databases: { DB: 'pharmasoins-relay-test' },
     durableObjects: { PHARMACY: { className: 'PharmacyRelay', useSQLite: true } },
     bindings,
-  });
+  };
+  const mf = new Miniflare(options);
   const db = await mf.getD1Database('DB');
   for (const statement of migrationStatements()) await db.prepare(statement).run();
-  return { mf, db, dispatcher: mf };
+  return {
+    mf, db, dispatcher: mf,
+    setBindings: (changes) => mf.setOptions({ ...options, bindings: { ...bindings, ...changes } }),
+  };
 }
 
 export function migrationStatements() {
