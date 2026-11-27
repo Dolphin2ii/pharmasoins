@@ -31,6 +31,7 @@ function workspace() {
 }
 
 const connectorBase = (w, overrides = {}) => ({
+  protectedRoot: w.root,
   pharmacyId: 'pharmacie-locale', pharmacyName: 'Pharmacie locale',
   dataDir: w.dataDir, backupDir: path.join(path.dirname(w.dataDir), 'backups'),
   publicOrigin: 'https://pharmacie.example',

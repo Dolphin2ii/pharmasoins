@@ -118,6 +118,7 @@ for (const entry of DEFINITIONS) {
     current: { ...identity, createdAt: new Date().toISOString() }, previous: [],
   }), { mode: 0o600 });
   const config = validateConnectorConfig({
+    protectedRoot: root,
     pharmacyId: entry.id, pharmacyName: entry.name, dataDir,
     backupDir: path.join(root, `${entry.id}-backups`), publicOrigin: `http://127.0.0.1:${connectorPort}`,
     port: connectorPort, sessionKeyFile: writeKey(`${entry.id}-session.key`),

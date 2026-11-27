@@ -12,7 +12,7 @@ import { decryptSnapshot } from './snapshot.mjs';
 import { loadConnectorConfig } from './config.mjs';
 import { loadRelayCredentials } from './enrollment.mjs';
 import {
-  assertPrivateFileAccess, assertSafeRawPath, ensureProtectedDirectory, isWindows,
+  assertPrivateFileAccess, assertSafeRawPath, assertWindowsProtectedPaths, ensureProtectedDirectory, isWindows,
 } from './win-security.mjs';
 
 const REQUIRED_TABLES = ['patient_accounts', 'consultations', 'calendar_blocks', 'pharmacies'];
@@ -81,16 +81,59 @@ export function preflightSnapshot({
 }) {
   if (typeof databaseFile !== 'string' || !path.isAbsolute(databaseFile)) throw new Error('restore-target-invalid');
   const normalizedDb = assertSafeRawPath(databaseFile, 'restore-target');
+  assertWindowsProtectedPaths([
+    { target: path.dirname(normalizedDb), field: 'restore-dir', kind: 'dir', access: 'write', mustExist: false },
+    { target: normalizedDb, field: 'restore-target', kind: 'file', access: 'write', mustExist: fs.existsSync(normalizedDb) },
+  ]);
   const bytes = decryptSnapshot(key, pharmacyId, snapshot);
   const targetDir = ensureProtectedDirectory(path.dirname(normalizedDb), 'restore-dir');
   const temporary = path.join(targetDir, `.restore-check-${process.pid}-${randomBytes(6).toString('hex')}.sqlite`);
   fs.writeFileSync(temporary, bytes, { flag: 'wx', mode: 0o600 });
   try {
+    if (!isWindows()) fs.chmodSync(temporary, 0o600);
+    assertPrivateFileAccess(temporary, { field: 'restore-target', access: 'write' });
     const verified = verifyDatabase(temporary, pharmacyId, kind);
     const newerAccepted = countNewerAcceptedRows(normalizedDb, pharmacyId, snapshot.createdAt, kind);
     return { ok: true, verified, bytes: bytes.length, newerAccepted, kind };
   } finally {
     try { fs.unlinkSync(temporary); } catch { /* already gone */ }
+  }
+}
+
+/**
+ * Atomically move the target database and its WAL/SHM sidecars aside, install `temporary`, and
+ * run post-install verification. Any failure unlinks the unverified replacement and restores every
+ * moved original file and sidecar before rethrowing.
+ */
+export function replaceDatabaseWithRollback({ targetDb, temporary, aside, verifyAfterReplace }) {
+  const movedSuffixes = [];
+  let replaced = false;
+  try {
+    for (const suffix of ['', '-wal', '-shm']) {
+      const source = `${targetDb}${suffix}`;
+      if (fs.existsSync(source)) {
+        fs.renameSync(source, `${aside}${suffix}`);
+        movedSuffixes.push(suffix);
+      }
+    }
+    fs.renameSync(temporary, targetDb);
+    replaced = true;
+    verifyAfterReplace(targetDb);
+    return { moved: movedSuffixes.includes('') };
+  } catch (error) {
+    // Never leave an unverified replacement active; restore the original database and sidecars.
+    if (replaced) {
+      try { if (fs.existsSync(targetDb)) fs.unlinkSync(targetDb); } catch { /* reported below */ }
+    }
+    for (const suffix of movedSuffixes) {
+      const source = `${aside}${suffix}`;
+      const dest = `${targetDb}${suffix}`;
+      try {
+        if (fs.existsSync(source) && !fs.existsSync(dest)) fs.renameSync(source, dest);
+      } catch { /* reported below */ }
+    }
+    try { if (fs.existsSync(temporary)) fs.unlinkSync(temporary); } catch { /* best effort */ }
+    throw error;
   }
 }
 
@@ -106,12 +149,18 @@ export function restoreDatabase({
   if (isRunning()) throw new Error('restore-connector-running');
   if (typeof databaseFile !== 'string' || !path.isAbsolute(databaseFile)) throw new Error('restore-target-invalid');
   const normalizedDb = assertSafeRawPath(databaseFile, 'restore-target');
+  assertWindowsProtectedPaths([
+    { target: path.dirname(normalizedDb), field: 'restore-dir', kind: 'dir', access: 'write', mustExist: false },
+    { target: normalizedDb, field: 'restore-target', kind: 'file', access: 'write', mustExist: fs.existsSync(normalizedDb) },
+  ]);
   const bytes = decryptSnapshot(key, pharmacyId, snapshot);
   const targetDir = ensureProtectedDirectory(path.dirname(normalizedDb), 'restore-dir');
   const safeTargetDb = path.join(targetDir, path.basename(normalizedDb));
   const temporary = path.join(targetDir, `.restore-${process.pid}-${randomBytes(6).toString('hex')}.sqlite`);
   fs.writeFileSync(temporary, bytes, { flag: 'wx', mode: 0o600 });
   try {
+    if (!isWindows()) fs.chmodSync(temporary, 0o600);
+    assertPrivateFileAccess(temporary, { field: 'restore-target', access: 'write' });
     verifyDatabase(temporary, pharmacyId, kind);
   } catch (error) {
     try { fs.unlinkSync(temporary); } catch { /* already gone */ }
@@ -120,30 +169,21 @@ export function restoreDatabase({
 
   const at = stamp();
   const aside = `${safeTargetDb}.pre-restore-${at}`;
-  let moved = false;
-  try {
-    for (const suffix of ['', '-wal', '-shm']) {
-      const source = `${safeTargetDb}${suffix}`;
-      if (fs.existsSync(source)) {
-        fs.renameSync(source, `${aside}${suffix}`);
-        if (suffix === '') moved = true;
-      }
-    }
-    fs.renameSync(temporary, safeTargetDb);
-    if (!isWindows()) fs.chmodSync(safeTargetDb, 0o600);
-    assertPrivateFileAccess(safeTargetDb, { field: 'restore-target', access: 'write' });
-    return {
-      ok: true,
-      verified: { integrity: 'ok', bytes: bytes.length },
-      originalPreservedAs: moved ? aside : null,
-      restoredAt: now().toISOString(),
-    };
-  } catch (error) {
-    // Put the original back rather than leaving a half-restored connector.
-    try { if (moved && !fs.existsSync(safeTargetDb)) fs.renameSync(aside, safeTargetDb); } catch { /* reported below */ }
-    try { if (fs.existsSync(temporary)) fs.unlinkSync(temporary); } catch { /* best effort */ }
-    throw error;
-  }
+  const { moved } = replaceDatabaseWithRollback({
+    targetDb: safeTargetDb,
+    temporary,
+    aside,
+    verifyAfterReplace: (installed) => {
+      if (!isWindows()) fs.chmodSync(installed, 0o600);
+      assertPrivateFileAccess(installed, { field: 'restore-target', access: 'write' });
+    },
+  });
+  return {
+    ok: true,
+    verified: { integrity: 'ok', bytes: bytes.length },
+    originalPreservedAs: moved ? aside : null,
+    restoredAt: now().toISOString(),
+  };
 }
 
 /**

@@ -96,6 +96,7 @@ async function setup() {
       current: { ...identity, createdAt: new Date().toISOString() }, previous: [],
     }), { mode: 0o600 });
     const config = validateConnectorConfig({
+      protectedRoot: root,
       pharmacyId: pharmacy.id, pharmacyName: pharmacy.name,
       dataDir, backupDir: path.join(root, `${pharmacy.id}-backups`),
       publicOrigin: `http://127.0.0.1:${connectorPort}`,

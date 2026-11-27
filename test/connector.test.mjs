@@ -28,6 +28,7 @@ function workspace() {
 }
 
 const baseConfig = (w, overrides = {}) => ({
+  protectedRoot: w.root,
   pharmacyId: 'pharmacie-locale', pharmacyName: 'Pharmacie locale',
   dataDir: w.dataDir, backupDir: w.backupDir, publicOrigin: 'https://pharmacie.example',
   sessionKeyFile: w.sessionKeyFile, backupKeyFile: w.backupKeyFile, staffAccountsFile: w.staffAccountsFile,

@@ -786,6 +786,7 @@ input, select, textarea { border-color: #6f7f95; }
   .theme-control,
   .lang,
   .lang-field,
+  #lookup-form .field,
   nav,
   button,
   select,

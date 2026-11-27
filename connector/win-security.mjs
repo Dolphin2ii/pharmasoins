@@ -63,17 +63,18 @@ export function assertSafeRawPath(rawPath, field = 'path', { allowSyncedName = f
 }
 
 function runPowerShellJson(script, payload) {
-  const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64');
   const fullScript = `
 $ErrorActionPreference = 'Stop'
-$payload = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('${payloadB64}')) | ConvertFrom-Json
+[Console]::InputEncoding = [System.Text.Encoding]::UTF8
+$rawInput = [Console]::In.ReadToEnd()
+$payload = if ([string]::IsNullOrWhiteSpace($rawInput)) { $null } else { $rawInput | ConvertFrom-Json }
 ${script}
 `;
   const encoded = Buffer.from(fullScript, 'utf16le').toString('base64');
   const stdout = execFileSync(
     'powershell.exe',
     ['-NoProfile', '-NonInteractive', '-OutputFormat', 'Text', '-EncodedCommand', encoded],
-    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    { encoding: 'utf8', input: JSON.stringify(payload), stdio: ['pipe', 'pipe', 'pipe'] },
   );
   const trimmed = stdout.trim();
   return trimmed ? JSON.parse(trimmed) : null;

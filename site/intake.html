@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:,">
   <meta name="referrer" content="no-referrer">
-  <title>PharmaSoins — Demander une consultation</title>
-  <link rel="stylesheet" href="/intake.css?v=20261126-theme-1">
+  <title>PharmaSoins — Essayer le formulaire de consultation</title>
+  <link rel="stylesheet" href="/intake.css?v=20261127-print-2">
   <script src="/theme.js?v=20261126w1"></script>
 </head>
 <body>
@@ -21,20 +21,21 @@
   <main id="main" class="wrap">
     <div id="banner" class="banner" hidden></div>
     <p id="live" class="sr-only" role="status" aria-live="polite"></p>
-    <p class="note" id="validation-notice" role="note" data-i18n="validationNotice"></p>
-    <p class="safety" id="non-urgent-notice" role="note" data-i18n="nonUrgentNotice"></p>
+    <p class="note" id="validation-notice" role="note" data-i18n="validationNotice">Le formulaire en ligne sert aux essais. Pour un service de pharmacie, appelez votre pharmacie à son numéro habituel. N’entrez aucun renseignement personnel ou de santé réel.</p>
+    <p class="safety" id="non-urgent-notice" role="note" data-i18n="nonUrgentNotice">Service non urgent seulement. Urgence : <a href="tel:911">911</a>. Situation non urgente : Info-Santé <a href="tel:811">811</a>, option 1. Votre pharmacie : son numéro habituel.</p>
 
     <section id="view-lookup" class="step-card" aria-labelledby="lookup-title">
-      <h1 id="lookup-title" tabindex="-1" data-i18n="title">Demander une consultation</h1>
-      <p class="lead" data-i18n="intro"></p>
+      <h1 id="lookup-title" tabindex="-1" data-i18n="title">Essayer le formulaire de consultation</h1>
+      <p class="lead" data-i18n="intro">Ce formulaire sert aux essais. Utilisez seulement des informations fictives. Aucun compte n’est requis.</p>
       <form id="lookup-form" novalidate>
         <div class="field">
-          <label for="search" data-i18n="phoneLabel">Rechercher une pharmacie</label>
-          <input id="search" name="search" type="search" autocomplete="off" placeholder="Nom, ville ou téléphone" data-i18n-placeholder="searchPlaceholder">
+          <label for="search" data-i18n="phoneLabel">Nom, ville ou numéro de téléphone (facultatif)</label>
+          <input id="search" name="search" type="search" autocomplete="off" placeholder="Nom, ville ou téléphone" data-i18n-placeholder="searchPlaceholder" aria-describedby="search-hint">
+          <p class="hint" id="search-hint" data-i18n="searchHint">Laissez vide pour voir la liste.</p>
         </div>
         <p class="error" id="lookup-error" role="alert" hidden></p>
         <div class="actions">
-          <button id="lookup-submit" type="submit" class="primary" data-i18n="lookup">Afficher les pharmacies</button>
+          <button id="lookup-submit" type="submit" class="primary" data-i18n="lookup">Chercher une pharmacie</button>
         </div>
       </form>
     </section>
@@ -43,6 +44,7 @@
       <h1 id="confirm-title" tabindex="-1" data-i18n="choose">Confirmez votre pharmacie</h1>
       <ul id="pharmacy-list" class="cards"></ul>
       <button id="more-pharmacies" type="button" class="link" data-i18n="showMore" hidden></button>
+      <p class="error" id="more-error" role="alert" hidden></p>
       <div id="fingerprint" class="note" hidden></div>
       <p class="error" id="key-error" role="alert" hidden></p>
       <div class="actions">
@@ -176,6 +178,6 @@
       <p class="safety" id="tracking-safety"></p>
     </section>
   </main>
-  <script type="module" src="/intake.js?v=20261118-brand-1"></script>
+  <script type="module" src="/intake.js?v=20261127-p0-2"></script>
 </body>
 </html>

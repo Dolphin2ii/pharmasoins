@@ -1040,3 +1040,63 @@ test('the receipt tracking link and a #t= fragment both open the read-only track
   assert.equal(prevented, true);
   assert.ok(h.requests.filter((entry) => entry.url === '/relay/v1/directory/a').length > firstDirectoryCalls);
 });
+
+test('a missing pharmacy verification key blocks continuation without overwriting the key warning with noMatch', async () => {
+  const missingKey = pharmacy('missing', null);
+  const h = harness({ directory: { missing: missingKey } });
+  h.context.renderPharmacy([missingKey]);
+  await h.context.selectPharmacy(missingKey);
+
+  assert.equal(h.sealed.length, 0);
+  assert.equal(h.requests.length, 0);
+  assert.equal(h.nodes.get('confirm-submit').disabled, true);
+  assert.equal(h.nodes.get('key-error').hidden, false);
+  assert.match(h.nodes.get('key-error').textContent, /empreinte réelle/);
+  assert.doesNotMatch(h.nodes.get('key-error').textContent, /Aucune pharmacie trouvée/);
+
+  await h.context.startCase();
+  assert.equal(h.sealed.length, 0, 'no envelope is sealed when continuing after missing key');
+  assert.equal(h.requests.length, 0);
+  assert.match(h.nodes.get('key-error').textContent, /empreinte réelle/);
+  assert.doesNotMatch(h.nodes.get('key-error').textContent, /Aucune pharmacie trouvée/);
+});
+
+test('loadMorePharmacies writes errors to visible #more-error, preserves choices, and clears on retry', async () => {
+  let offsetCalls = 0;
+  const pageOne = [pharmacy('a'), pharmacy('b')];
+  const pageTwo = [pharmacy('c')];
+  const h = harness({ directory: { a: pageOne[0], b: pageOne[1], c: pageTwo[0] } });
+  const baseFetch = h.context.fetch;
+  h.context.fetch = async (url, options) => {
+    const target = String(url);
+    if (target.startsWith('/relay/v1/directory?')) {
+      const parsed = new URL(`https://relay.example${target}`);
+      const offset = Number(parsed.searchParams.get('offset') ?? '0');
+      if (offset === 0) {
+        return { ok: true, status: 200, json: async () => ({ ok: true, pharmacies: pageOne, hasMore: true }) };
+      }
+      offsetCalls += 1;
+      if (offsetCalls === 1) {
+        return { ok: false, status: 503, json: async () => ({ ok: false, code: 'relay-unavailable' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true, pharmacies: pageTwo, hasMore: false }) };
+    }
+    return baseFetch(url, options);
+  };
+  await h.context.lookup();
+  assert.equal(vm.runInContext('state.choices.length', h.context), 2);
+  assert.equal(h.nodes.get('more-pharmacies').hidden, false);
+
+  await h.context.loadMorePharmacies();
+  assert.equal(vm.runInContext('state.choices.length', h.context), 2, 'existing results remain visible');
+  assert.equal(h.nodes.get('more-pharmacies').hidden, false, 'retry button stays visible');
+  assert.equal(h.nodes.get('more-error').hidden, false);
+  assert.match(h.nodes.get('more-error').textContent, /temporairement indisponible/);
+  assert.equal(h.nodes.get('lookup-error').hidden, true, 'hidden lookup alert stays empty/hidden');
+
+  await h.context.loadMorePharmacies();
+  assert.equal(vm.runInContext('state.choices.length', h.context), 3);
+  assert.equal(h.nodes.get('more-error').hidden, true);
+  assert.equal(h.nodes.get('more-error').textContent, '');
+  assert.equal(h.nodes.get('more-pharmacies').hidden, true);
+});

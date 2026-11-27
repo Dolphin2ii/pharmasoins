@@ -55,6 +55,7 @@ function connectorFixture() {
   const staff = path.join(root, 'staff.json');
   fs.writeFileSync(staff, JSON.stringify({ format: 'aipharmagent-staff-accounts', version: 1, accounts: [] }), { mode: 0o600 });
   const base = {
+    protectedRoot: root,
     pharmacyId: 'pharmacie-socket', pharmacyName: 'Pharmacie Socket',
     dataDir, backupDir, publicOrigin: 'https://pharmacie.example',
     sessionKeyFile: key, backupKeyFile: key, staffAccountsFile: staff,

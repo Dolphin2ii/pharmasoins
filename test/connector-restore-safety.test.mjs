@@ -10,7 +10,7 @@ import { ConsultationStore } from '../clinical/consultation/store.mjs';
 import { IntakeStore } from '../connector/intake-store.mjs';
 import { snapshotDatabase } from '../connector/snapshot.mjs';
 import { protectTestDirectory } from '../connector/win-security.mjs';
-import { preflightSnapshot, restoreDatabase } from '../connector/restore.mjs';
+import { preflightSnapshot, replaceDatabaseWithRollback, restoreDatabase } from '../connector/restore.mjs';
 
 const PHARMACY = 'pharmacie-restauration';
 
@@ -126,6 +126,58 @@ test('a preflight reports accepted rows newer than the snapshot before any resto
       snapshot: snap.envelope, key, pharmacyId: PHARMACY, databaseFile: clinicalFile, confirm: false,
     }), /restore-unconfirmed/);
     assert.ok(id);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('atomic restore rollback restores original database and WAL/SHM sidecars on post-install verification failure', () => {
+  const dir = tempDir();
+  try {
+    const dataDir = protectTestDirectory(path.join(dir, 'data'));
+    const targetDb = path.join(dataDir, 'consultation.sqlite');
+    const originalDb = Buffer.from('original-db-bytes');
+    const originalWal = Buffer.from('original-wal-bytes');
+    const originalShm = Buffer.from('original-shm-bytes');
+    const stagedBytes = Buffer.from('staged-replacement-bytes');
+    fs.writeFileSync(targetDb, originalDb, { mode: 0o600 });
+    fs.writeFileSync(`${targetDb}-wal`, originalWal, { mode: 0o600 });
+    fs.writeFileSync(`${targetDb}-shm`, originalShm, { mode: 0o600 });
+
+    const temporary = path.join(dataDir, '.restore-staged.sqlite');
+    const aside = `${targetDb}.pre-restore-test`;
+    fs.writeFileSync(temporary, stagedBytes, { mode: 0o600 });
+
+    assert.throws(() => replaceDatabaseWithRollback({
+      targetDb,
+      temporary,
+      aside,
+      verifyAfterReplace: (installed) => {
+        assert.deepEqual(fs.readFileSync(installed), stagedBytes);
+        throw new Error('restore-target-acl-too-open');
+      },
+    }), /restore-target-acl-too-open/);
+
+    assert.deepEqual(fs.readFileSync(targetDb), originalDb);
+    assert.deepEqual(fs.readFileSync(`${targetDb}-wal`), originalWal);
+    assert.deepEqual(fs.readFileSync(`${targetDb}-shm`), originalShm);
+    assert.equal(fs.existsSync(aside), false);
+    assert.equal(fs.existsSync(`${aside}-wal`), false);
+    assert.equal(fs.existsSync(`${aside}-shm`), false);
+    assert.equal(fs.existsSync(temporary), false);
+
+    // When no prior database existed, a failed post-install check leaves no active replacement file.
+    const emptyTarget = path.join(dataDir, 'fresh.sqlite');
+    const emptyTemp = path.join(dataDir, '.restore-empty.sqlite');
+    fs.writeFileSync(emptyTemp, stagedBytes, { mode: 0o600 });
+    assert.throws(() => replaceDatabaseWithRollback({
+      targetDb: emptyTarget,
+      temporary: emptyTemp,
+      aside: `${emptyTarget}.pre-restore-test`,
+      verifyAfterReplace: () => { throw new Error('restore-target-acl-too-open'); },
+    }), /restore-target-acl-too-open/);
+    assert.equal(fs.existsSync(emptyTarget), false);
+    assert.equal(fs.existsSync(emptyTemp), false);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

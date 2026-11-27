@@ -476,6 +476,10 @@ if (IS_WIN) {
       );
       assert.throws(
         () => validateConnectorConfig(baseInput(fixture, port, { protectedRoot: undefined, backupDir: junctionPath }), { allowLocalOrigin: true }),
+        /protected-root-required/,
+      );
+      assert.throws(
+        () => assertWindowsProtectedPaths([{ target: junctionPath, field: 'backup-dir', kind: 'dir', access: 'write' }]),
         /backup-dir-reparse-point-refused/,
       );
       assert.equal(fs.readdirSync(outsideTarget).length, 0);
@@ -499,6 +503,116 @@ if (IS_WIN) {
       fs.rmSync(fixture.root, { recursive: true, force: true });
       fs.rmSync(outsideTarget, { recursive: true, force: true });
       fs.rmSync(parentRoot, { recursive: true, force: true });
+    }
+  });
+
+  test('Windows preflight refuses weak relay, WAL, and config paths before first write and requires protectedRoot', () => {
+    const fixture = setupFixture('win-preflight-');
+    const outsideConfigDir = protectTestDirectory(fs.mkdtempSync(path.join(os.tmpdir(), 'outside-cfg-')));
+    try {
+      const freshData = path.join(fixture.root, 'fresh-data');
+      const freshBackup = path.join(fixture.root, 'fresh-backups');
+      const freshStaging = path.join(fixture.root, 'fresh-staging');
+      const relayDir = protectTestDirectory(path.join(fixture.root, 'relay-files'));
+      const identityFile = path.join(relayDir, 'identity.json');
+      const enrollmentFile = path.join(relayDir, 'enrollment.json');
+      fs.writeFileSync(identityFile, '{}', { mode: 0o600 });
+      fs.writeFileSync(enrollmentFile, '{}', { mode: 0o600 });
+
+      const freshInput = {
+        ...baseInput(fixture, 27491, {
+          protectedRoot: undefined,
+          dataDir: freshData,
+          backupDir: freshBackup,
+          stagingDir: freshStaging,
+        }),
+      };
+      assert.throws(
+        () => validateConnectorConfig(freshInput, { allowLocalOrigin: true }),
+        /protected-root-required/,
+      );
+      assert.equal(fs.existsSync(freshData), false);
+      assert.equal(fs.existsSync(freshBackup), false);
+      assert.equal(fs.existsSync(freshStaging), false);
+
+      // Weak relay identity ACL must reject BEFORE creating or probing freshData/freshBackup/freshStaging.
+      icacls([identityFile, '/grant', '*S-1-5-32-545:R']);
+      assert.throws(
+        () => validateConnectorConfig(baseInput(fixture, 27491, {
+          dataDir: freshData,
+          backupDir: freshBackup,
+          stagingDir: freshStaging,
+          relay: {
+            origin: 'https://pharmasoins.ca',
+            identityFile,
+            enrollmentFile,
+            intakeDatabaseFile: path.join(freshData, 'intake.sqlite'),
+            trackingTtlMs: 86_400_000,
+          },
+        }), { allowLocalOrigin: true }),
+        /identity-file-acl-too-open/,
+      );
+      assert.equal(fs.existsSync(freshData), false);
+      assert.equal(fs.existsSync(freshBackup), false);
+      assert.equal(fs.existsSync(freshStaging), false);
+      icacls([identityFile, '/remove', '*S-1-5-32-545']);
+
+      // Weak existing SQLite WAL ACL rejects before creating freshBackup or freshStaging.
+      protectTestDirectory(freshData);
+      const dbFile = path.join(freshData, 'consultation.sqlite');
+      const walFile = `${dbFile}-wal`;
+      fs.writeFileSync(dbFile, '', { mode: 0o600 });
+      fs.writeFileSync(walFile, '', { mode: 0o600 });
+      icacls([walFile, '/grant', '*S-1-5-32-545:R']);
+      assert.throws(
+        () => validateConnectorConfig(baseInput(fixture, 27491, {
+          dataDir: freshData,
+          backupDir: freshBackup,
+          stagingDir: freshStaging,
+        }), { allowLocalOrigin: true }),
+        /database-file-acl-too-open/,
+      );
+      assert.equal(fs.existsSync(freshBackup), false);
+      assert.equal(fs.existsSync(freshStaging), false);
+      icacls([walFile, '/remove', '*S-1-5-32-545']);
+
+      // Config file outside protectedRoot is refused before creating backup/staging directories.
+      const cfgPayload = baseInput(fixture, 27491, {
+        dataDir: freshData,
+        backupDir: freshBackup,
+        stagingDir: freshStaging,
+      });
+      const outsideCfg = path.join(outsideConfigDir, 'connector.json');
+      fs.writeFileSync(outsideCfg, JSON.stringify(cfgPayload), { mode: 0o600 });
+      assert.throws(
+        () => loadConnectorConfig(outsideCfg, { allowLocalOrigin: true }),
+        /config-file-outside-protected-root/,
+      );
+      assert.equal(fs.existsSync(freshBackup), false);
+      assert.equal(fs.existsSync(freshStaging), false);
+
+      // Valid config file inside protectedRoot succeeds and reports redacted effective paths via CLI status.
+      const insideCfg = path.join(fixture.root, 'connector.json');
+      fs.writeFileSync(insideCfg, JSON.stringify(cfgPayload), { mode: 0o600 });
+      const loaded = loadConnectorConfig(insideCfg, { allowLocalOrigin: true });
+      assert.equal(loaded.protectedRoot, fs.realpathSync(fixture.root));
+      assert.equal(loaded.configFile, fs.realpathSync(insideCfg));
+
+      const cliPath = path.join(process.cwd(), 'connector', 'cli.mjs');
+      const statusOut = execFileSync(process.execPath, [cliPath, 'status', '--config', insideCfg], {
+        env: { ...process.env, AIPHARM_CONNECTOR_ALLOW_LOCAL: '1' },
+        encoding: 'utf8',
+      });
+      const status = JSON.parse(statusOut);
+      assert.equal(status.ok, true);
+      assert.equal(status.protectedRoot, fs.realpathSync(fixture.root));
+      assert.equal(status.configFile, fs.realpathSync(insideCfg));
+      assert.equal(status.environment, 'demonstration');
+      assert.equal(status.dbEncryptionConfigured, false);
+    } finally {
+      try { protectTestDirectory(fixture.root); } catch { /* best effort */ }
+      fs.rmSync(fixture.root, { recursive: true, force: true });
+      fs.rmSync(outsideConfigDir, { recursive: true, force: true });
     }
   });
 }
