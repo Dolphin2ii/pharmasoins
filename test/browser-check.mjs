@@ -62,7 +62,7 @@ async function pageAt(width, height, route, { javaScriptEnabled = true } = {}) {
   return { context, page, errors, requests, expected };
 }
 
-for (const width of [1440, 390, 320]) {
+for (const width of [320, 390, 768, 1024, 1440]) {
   for (const route of ['/', '/patient.html', '/professionnel.html', '/agent.html', '/documents.html', '/patient-demo.html']) {
     const { context, page, errors, requests } = await pageAt(width, 900, route);
     const metrics = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - innerWidth, h1: document.querySelectorAll('h1').length, skip: Boolean(document.querySelector('a.skip')), storage: localStorage.length + sessionStorage.length }));
@@ -85,7 +85,15 @@ for (const width of [1440, 390, 320]) {
 
 for (const width of [320, 390, 768, 1024, 1440]) {
   const { context, page } = await pageAt(width, 900, '/patient.html');
-  const contact = page.getByRole('region', { name: 'Joindre votre pharmacie' });
+  const contact = page.getByRole('region', { name: 'Joindre votre pharmacie', exact: true });
+  const bodyText = await page.locator('body').textContent();
+  check(`patient ${width}px primary action targets the single open contact section`,
+    await contact.count() === 1 && await contact.isVisible()
+      && await contact.locator('h2#joindre-pharmacie').count() === 1
+      && await page.locator('#joindre').count() === 0
+      && await contact.locator('a[href="/documents.html#pour-qui"]').count() === 1
+      && !/Pharmacies disponibles|Pharmacie PharmaSoins|514-555-0142/.test(bodyText ?? '')
+      && await page.locator('main a.button').first().getAttribute('href') === '#joindre-pharmacie');
   const bounds = await contact.getByText(/Appelez votre pharmacie/).boundingBox();
   check(`patient ${width}px pharmacy phone guidance visible and fits`,
     bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
@@ -111,7 +119,8 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     check(`${route} header nav reaches the three pages and /documents.html`,
       ['/patient.html', '/professionnel.html', '/agent.html', '/documents.html'].every((href) => nav.includes(href)), nav.join(','));
     if (route === '/patient.html') {
-      check('patient primary call to action opens the accountless intake', await audiencePage.locator('main a.button').getAttribute('href') === '/intake.html');
+      check('patient primary action points to pharmacy phone guidance', await audiencePage.locator('main a.button').first().getAttribute('href') === '#joindre-pharmacie');
+      check('patient secondary action opens the trial intake', await audiencePage.locator('main a.button.secondary').getAttribute('href') === '/intake.html');
       check('patient page does not repeat dead language links', await audiencePage.locator('.lang-switch a').count() === 0);
       const text = await audiencePage.locator('body').textContent();
       check('patient page never says conseil', !/conseil/i.test(text), (text.match(/.{0,40}conseil.{0,40}/i) || [''])[0]);
@@ -203,6 +212,61 @@ statusMode = 'ok';
   await context.close();
 }
 
+// Above-fold trial notice, emergency/811 callable links and top privacy box across all 5 widths.
+for (const width of [320, 390, 768, 1024, 1440]) {
+  {
+    const { context, page } = await pageAt(width, 900, '/');
+    const homePos = await page.evaluate(() => ({
+      ledeY: document.querySelector('.home-lede')?.getBoundingClientRect().top ?? 9999,
+      navY: document.querySelector('.entrances')?.getBoundingClientRect().top ?? -1,
+      text: document.querySelector('.home-lede')?.textContent ?? '',
+    }));
+    check(`home ${width}px trial notice appears above entrance cards`,
+      homePos.ledeY < homePos.navY && homePos.text.includes('Le formulaire en ligne sert aux essais'));
+    await context.close();
+  }
+  {
+    const { context, page } = await pageAt(width, 900, '/patient.html');
+    const patientPos = await page.evaluate(() => {
+      const cta = document.querySelector('.cta-row')?.getBoundingClientRect().top ?? -1;
+      const notice = document.querySelector('.notice-inline')?.getBoundingClientRect().top ?? 9999;
+      const safety = document.querySelector('.safety');
+      const tel911 = safety?.querySelector('a[href="tel:911"]');
+      const tel811 = safety?.querySelector('a[href="tel:811"]');
+      return {
+        noticeBeforeCta: notice < cta,
+        safetyBeforeCta: (safety?.getBoundingClientRect().top ?? 9999) < cta,
+        safetyPx: safety ? parseFloat(getComputedStyle(safety).fontSize) : 0,
+        has911: Boolean(tel911 && tel911.getBoundingClientRect().height > 0),
+        has811: Boolean(tel811 && tel811.getBoundingClientRect().height > 0),
+        hasOption1: (safety?.textContent ?? '').includes('option 1'),
+      };
+    });
+    check(`patient ${width}px open trial notice and callable 911/811 option 1 above CTA`,
+      patientPos.noticeBeforeCta && patientPos.safetyBeforeCta && patientPos.safetyPx >= 16 && patientPos.has911 && patientPos.has811 && patientPos.hasOption1,
+      JSON.stringify(patientPos));
+    await context.close();
+  }
+  {
+    const { context, page } = await pageAt(width, 900, '/documents.html');
+    const docsTop = await page.evaluate(() => {
+      const box = document.querySelector('.comment-intro .notice-inline');
+      const mail = box?.querySelector('a[href="mailto:info@pharmasoins.ca"]');
+      const h1 = document.querySelector('#title');
+      return {
+        visible: Boolean(box && box.getBoundingClientRect().height > 0),
+        beforeH1: (box?.getBoundingClientRect().top ?? 9999) < (h1?.getBoundingClientRect().top ?? -1),
+        hasMail: Boolean(mail),
+        noHealthWarning: (box?.textContent ?? '').includes('N’envoyez aucun renseignement de santé par courriel'),
+      };
+    });
+    check(`documents ${width}px top privacy contact box visible`,
+      docsTop.visible && docsTop.beforeH1 && docsTop.hasMail && docsTop.noHealthWarning,
+      JSON.stringify(docsTop));
+    await context.close();
+  }
+}
+
 // #51, #52, #57: accessible >=44x44 tap targets, >=16px notices / >=14px fine print, and clean print chrome across 5 widths.
 for (const width of [320, 390, 768, 1024, 1440]) {
   for (const route of ['/', '/patient.html', '/professionnel.html', '/agent.html', '/documents.html', '/staff.html', '/register.html', '/intake.html?lang=fr']) {
@@ -238,6 +302,217 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       JSON.stringify({ ux, contrast: lightAudit.failures.slice(0, 2), errors }));
     await context.close();
   }
+}
+
+// /intake.html pre-form entry: 5 widths, 8 locales, callable 911/811, contrast, and 3 distinct lookup states.
+{
+  const { context, page, errors } = await pageAt(1440, 900, '/intake.html?lang=fr');
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const metrics = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      valTop: document.getElementById('validation-notice')?.getBoundingClientRect().top ?? 9999,
+      safeTop: document.getElementById('non-urgent-notice')?.getBoundingClientRect().top ?? 9999,
+      formTop: document.getElementById('lookup-form')?.getBoundingClientRect().top ?? -1,
+      hintVisible: Boolean(document.getElementById('search-hint')?.getBoundingClientRect().height > 0),
+      has911: Boolean(document.querySelector('#non-urgent-notice a[href="tel:911"]')),
+      has811: Boolean(document.querySelector('#non-urgent-notice a[href="tel:811"]')),
+      hasOption1: (document.getElementById('non-urgent-notice')?.textContent ?? '').includes('option 1'),
+    }));
+    check(`intake ${width}px no overflow`, metrics.overflow <= 1, String(metrics.overflow));
+    check(`intake ${width}px notices, hint and callable 911/811 above form`,
+      metrics.valTop < metrics.formTop && metrics.safeTop < metrics.formTop
+        && metrics.hintVisible && metrics.has911 && metrics.has811 && metrics.hasOption1,
+      JSON.stringify(metrics));
+  }
+  const lightAudit = await auditRenderedContrast(page);
+  check('intake light contrast', lightAudit.failures.length === 0, JSON.stringify(lightAudit.failures.slice(0, 3)));
+  await page.selectOption('#theme-select', 'dark');
+  await page.waitForTimeout(100);
+  const darkAudit = await auditRenderedContrast(page);
+  check('intake dark contrast', darkAudit.failures.length === 0, JSON.stringify(darkAudit.failures.slice(0, 3)));
+  await page.selectOption('#theme-select', 'system');
+  for (const locale of ['fr', 'en', 'vi', 'zh-Hans', 'zh-Hant', 'es', 'el', 'it']) {
+    await page.selectOption('#lang', locale);
+    check(`intake ${locale} sets html lang and tel:911/811`,
+      await page.getAttribute('html', 'lang') === locale
+        && await page.locator('#non-urgent-notice a[href="tel:911"]').count() === 1
+        && await page.locator('#non-urgent-notice a[href="tel:811"]').count() === 1);
+  }
+  await page.selectOption('#lang', 'fr');
+  check('intake local check has no runtime errors before simulated abort', errors.length === 0, errors.join(' | '));
+  let mode = 'empty';
+  await context.route('**/relay/v1/directory**', (route) => {
+    if (mode === 'abort') return route.abort().catch(() => {});
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ ok: true, pharmacies: [], hasMore: false }),
+    });
+  });
+  await page.fill('#search', '');
+  await page.click('#lookup-submit');
+  await page.waitForSelector('#lookup-error:not([hidden])');
+  const emptyText = (await page.locator('#lookup-error').textContent()).trim();
+  mode = 'nomatch';
+  await page.fill('#search', 'zzz-no-such-pharmacy');
+  await page.click('#lookup-submit');
+  await page.waitForFunction((prev) => {
+    const node = document.querySelector('#lookup-error');
+    return Boolean(node && !node.hidden && node.textContent.trim().length > 0 && node.textContent.trim() !== prev);
+  }, emptyText);
+  const noMatchText = (await page.locator('#lookup-error').textContent()).trim();
+  mode = 'abort';
+  await page.fill('#search', '');
+  await page.click('#lookup-submit');
+  await page.waitForFunction((prev) => {
+    const node = document.querySelector('#lookup-error');
+    return Boolean(node && !node.hidden && node.textContent.trim().length > 0 && node.textContent.trim() !== prev);
+  }, noMatchText);
+  const errorText = (await page.locator('#lookup-error').textContent()).trim();
+  check('intake empty, no-match and temporary-error states are distinct with phone fallback',
+    emptyText.includes('Aucune pharmacie n’est affichée pour le moment')
+      && noMatchText.includes('Aucune pharmacie trouvée')
+      && errorText.includes('La recherche est temporairement indisponible')
+      && [emptyText, noMatchText, errorText].every((text) => text.toLowerCase().endsWith('appelez votre pharmacie à son numéro habituel.'))
+      && new Set([emptyText, noMatchText, errorText]).size === 3,
+    JSON.stringify({ emptyText, noMatchText, errorText }));
+  check('intake simulated abort causes no uncaught runtime errors',
+    errors.every((entry) => entry.includes('/relay/v1/directory')), errors.join(' | '));
+  await context.close();
+}
+
+// Fictional browser regression for #50 pagination 503 failure, visible #more-error alert, localization, and retry clearing.
+{
+  const { context, page } = await pageAt(390, 900, '/intake.html?lang=fr');
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  let offsetTwoCalls = 0;
+  const pageOne = [
+    { id: 'fictive-1', name: 'Pharmacie Fictive Un', address: '1 rue Test', city: 'Montréal', phone: '5145550101', timezone: 'America/Toronto', key: null },
+    { id: 'fictive-2', name: 'Pharmacie Fictive Deux', address: '2 rue Test', city: 'Laval', phone: '4505550102', timezone: 'America/Toronto', key: null },
+  ];
+  const pageTwo = [
+    { id: 'fictive-3', name: 'Pharmacie Fictive Trois', address: '3 rue Test', city: 'Québec', phone: '4185550103', timezone: 'America/Toronto', key: null },
+  ];
+  await context.route('**/relay/v1/directory**', (route) => {
+    const reqUrl = new URL(route.request().url());
+    const offset = Number(reqUrl.searchParams.get('offset') ?? '0');
+    if (offset === 0) {
+      return route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ ok: true, pharmacies: pageOne, hasMore: true }),
+      });
+    }
+    offsetTwoCalls += 1;
+    if (offsetTwoCalls === 1) {
+      return route.fulfill({
+        status: 503, contentType: 'application/json',
+        body: JSON.stringify({ ok: false, code: 'relay-unavailable' }),
+      });
+    }
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ ok: true, pharmacies: pageTwo, hasMore: false }),
+    });
+  });
+  await page.click('#lookup-submit');
+  await page.waitForSelector('#view-confirm:not([hidden])');
+  check('intake pagination starts with 2 cards and visible show-more button',
+    (await page.locator('#pharmacy-list li').count()) === 2
+      && (await page.locator('#more-pharmacies').isVisible()));
+  await page.click('#more-pharmacies');
+  await page.waitForSelector('#more-error:not([hidden])');
+  const failState = await page.evaluate(() => {
+    const alert = document.getElementById('more-error');
+    const lookupAlert = document.getElementById('lookup-error');
+    return {
+      confirmVisible: !document.getElementById('view-confirm')?.hidden,
+      cardCount: document.querySelectorAll('#pharmacy-list li').length,
+      moreVisible: !document.getElementById('more-pharmacies')?.hidden,
+      moreErrorVisible: Boolean(alert && !alert.hidden && alert.getBoundingClientRect().height > 0),
+      moreRole: alert?.getAttribute('role') ?? '',
+      moreText: alert?.textContent?.trim() ?? '',
+      lookupHidden: Boolean(lookupAlert?.hidden),
+    };
+  });
+  check('intake pagination 503 keeps results visible and shows #more-error alert with phone fallback',
+    failState.confirmVisible && failState.cardCount === 2 && failState.moreVisible
+      && failState.moreErrorVisible && failState.moreRole === 'alert'
+      && failState.moreText.includes('La recherche est temporairement indisponible')
+      && failState.moreText.toLowerCase().endsWith('appelez votre pharmacie à son numéro habituel.')
+      && failState.lookupHidden,
+    JSON.stringify(failState));
+  await page.selectOption('#lang', 'en');
+  const enMoreError = (await page.locator('#more-error').textContent()).trim();
+  await page.selectOption('#lang', 'fr');
+  const frMoreError = (await page.locator('#more-error').textContent()).trim();
+  check('intake pagination alert re-localizes cleanly across language switches',
+    enMoreError.includes('Search is temporarily unavailable')
+      && enMoreError.toLowerCase().endsWith('call your pharmacy at its usual number.')
+      && frMoreError.includes('La recherche est temporairement indisponible'),
+    JSON.stringify({ enMoreError, frMoreError }));
+  await page.click('#more-pharmacies');
+  await page.waitForFunction(() => document.querySelectorAll('#pharmacy-list li').length === 3);
+  const retryState = await page.evaluate(() => ({
+    cardCount: document.querySelectorAll('#pharmacy-list li').length,
+    moreHidden: Boolean(document.getElementById('more-pharmacies')?.hidden),
+    moreErrorHidden: Boolean(document.getElementById('more-error')?.hidden),
+    moreErrorText: document.getElementById('more-error')?.textContent ?? '',
+  }));
+  check('intake pagination retry appends results, clears #more-error and hides show-more',
+    retryState.cardCount === 3 && retryState.moreHidden && retryState.moreErrorHidden && retryState.moreErrorText === '',
+    JSON.stringify(retryState));
+  check('intake pagination test had no uncaught page errors', pageErrors.length === 0, pageErrors.join(' | '));
+  await context.close();
+}
+
+// Fictional browser regression for #50 missing verification key: warning preserved, continuation blocked.
+{
+  const { context, page, errors } = await pageAt(390, 900, '/intake.html?lang=fr');
+  await context.route('**/relay/v1/directory**', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({
+      ok: true,
+      pharmacies: [{
+        id: 'fictive-nokey', name: 'Pharmacie Fictive Sans Clé', address: '10 rue Test',
+        city: 'Montréal', phone: '5145550199', timezone: 'America/Toronto', key: null,
+      }],
+      hasMore: false,
+    }),
+  }));
+  await page.click('#lookup-submit');
+  await page.waitForSelector('#key-error:not([hidden])');
+  const beforeForce = await page.evaluate(() => ({
+    confirmVisible: !document.getElementById('view-confirm')?.hidden,
+    cardCount: document.querySelectorAll('#pharmacy-list li').length,
+    keyText: document.getElementById('key-error')?.textContent?.trim() ?? '',
+    submitDisabled: Boolean(document.getElementById('confirm-submit')?.disabled),
+    backDisabled: Boolean(document.getElementById('confirm-back')?.disabled),
+    priorHidden: Boolean(document.getElementById('view-prior')?.hidden),
+    formHidden: Boolean(document.getElementById('view-form')?.hidden),
+  }));
+  // Even if the disabled button is force-enabled and clicked in DOM, startCase must preserve keyMismatch.
+  await page.evaluate(() => {
+    const btn = document.getElementById('confirm-submit');
+    if (btn) { btn.disabled = false; btn.click(); }
+  });
+  await page.waitForTimeout(50);
+  const afterForce = await page.evaluate(() => ({
+    keyText: document.getElementById('key-error')?.textContent?.trim() ?? '',
+    priorHidden: Boolean(document.getElementById('view-prior')?.hidden),
+    formHidden: Boolean(document.getElementById('view-form')?.hidden),
+  }));
+  check('intake missing key displays key warning, disables continue, and never falls back to false no-match',
+    beforeForce.confirmVisible && beforeForce.cardCount === 1
+      && beforeForce.keyText.includes('empreinte réelle')
+      && beforeForce.keyText.toLowerCase().endsWith('appelez la pharmacie à son numéro habituel.')
+      && !beforeForce.keyText.includes('Aucune pharmacie trouvée')
+      && beforeForce.submitDisabled && !beforeForce.backDisabled
+      && beforeForce.priorHidden && beforeForce.formHidden
+      && afterForce.keyText === beforeForce.keyText && afterForce.priorHidden && afterForce.formHidden
+      && errors.length === 0,
+    JSON.stringify({ beforeForce, afterForce, errors }));
+  await context.close();
 }
 
 for (const route of ['/patient.html', '/professionnel.html', '/documents.html', '/intake.html?lang=fr']) {
@@ -276,14 +551,15 @@ for (const route of ['/patient.html', '/professionnel.html', '/documents.html', 
     check('intake search is available on screen', await field.isVisible() && await label.isVisible());
   }
   if (route === '/patient.html') {
-    for (const open of [false, true]) {
-      await page.locator('details').evaluate((details, expanded) => { details.open = expanded; }, open);
-      for (const format of ['A4', 'Letter']) {
-        const pdf = await page.pdf({ format, margin: { top: '12mm', bottom: '12mm', left: '12mm', right: '12mm' } });
-        // Chromium emits one uncompressed page dictionary per printed sheet.
-        const sheets = pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length;
-        check(`patient prints on one ${format} sheet with help ${open ? 'open' : 'closed'}`, sheets === 1, String(sheets));
-      }
+    const safety = page.locator('.safety');
+    check('printed patient retains visible 911, 811 and pharmacy guidance without a disclosure',
+      await safety.isVisible() && (await page.locator('details').count()) === 0
+        && /911/.test(await safety.innerText()) && /811/.test(await safety.innerText()));
+    for (const format of ['A4', 'Letter']) {
+      const pdf = await page.pdf({ format, margin: { top: '12mm', bottom: '12mm', left: '12mm', right: '12mm' } });
+      // Chromium emits one uncompressed page dictionary per printed sheet.
+      const sheets = pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length;
+      check(`patient prints on one ${format} sheet`, sheets === 1, String(sheets));
     }
   }
   await context.close();

@@ -137,10 +137,24 @@ try {
   const { context, page } = await newPage(1440, 1000);
   const pageOps = recordOperations(page);
   await page.goto(`${origin}/intake.html?lang=fr`, { waitUntil: 'networkidle' });
-  eq(await page.locator('#lookup-title').textContent(), 'Demander une consultation', 'French title');
+  eq(await page.locator('#lookup-title').textContent(), 'Essayer le formulaire de consultation', 'French title');
   check(await page.locator('#search').isVisible(), 'pharmacy search is visible');
+  check(await page.locator('#search-hint').isVisible(), 'search hint is visible');
   check((await page.locator('#lang option').count()) === 8, 'eight language options');
-  await noOverflow(page, 'lookup 1440');
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await noOverflow(page, `lookup ${width} fr`);
+    const layout = await page.evaluate(() => ({
+      valTop: document.getElementById('validation-notice')?.getBoundingClientRect().top ?? 9999,
+      safeTop: document.getElementById('non-urgent-notice')?.getBoundingClientRect().top ?? 9999,
+      formTop: document.getElementById('lookup-form')?.getBoundingClientRect().top ?? -1,
+      has911: Boolean(document.querySelector('#non-urgent-notice a[href="tel:911"]')),
+      has811: Boolean(document.querySelector('#non-urgent-notice a[href="tel:811"]')),
+    }));
+    check(layout.valTop < layout.formTop && layout.safeTop < layout.formTop && layout.has911 && layout.has811,
+      `intake ${width}px notices and callable 911/811 above lookup form`);
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: path.join(SHOT_DIR, 'intake-lookup-1440.png'), fullPage: true });
 
   // Eight locales render before any pharmacy is chosen, at a narrow width.
@@ -148,11 +162,52 @@ try {
     await page.selectOption('#lang', locale);
     eq(await page.getAttribute('html', 'lang'), locale, `${locale}: html lang`);
     check((await page.locator('#lookup-title').textContent()).length > 3, `${locale}: title rendered`);
+    check(await page.locator('#non-urgent-notice a[href="tel:911"]').count() === 1, `${locale}: tel:911 link`);
+    check(await page.locator('#non-urgent-notice a[href="tel:811"]').count() === 1, `${locale}: tel:811 link`);
     await page.setViewportSize({ width: 320, height: 900 });
     await noOverflow(page, `lookup 320 ${locale}`);
     await page.setViewportSize({ width: 1440, height: 1000 });
   }
   await page.selectOption('#lang', 'fr');
+
+  // Empty directory, no-match search, and temporary failure show distinct messages with phone fallback.
+  {
+    const stateCheck = await newPage(390, 900);
+    let mode = 'empty';
+    await stateCheck.context.route('**/relay/v1/directory**', (route) => {
+      if (mode === 'abort') return route.abort().catch(() => {});
+      return route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ ok: true, pharmacies: [], hasMore: false }),
+      });
+    });
+    await stateCheck.page.goto(`${origin}/intake.html?lang=fr`, { waitUntil: 'domcontentloaded' });
+    await stateCheck.page.fill('#search', '');
+    await stateCheck.page.click('#lookup-submit');
+    await stateCheck.page.waitForSelector('#lookup-error:not([hidden])');
+    const emptyText = (await stateCheck.page.locator('#lookup-error').textContent()).trim();
+    mode = 'nomatch';
+    await stateCheck.page.fill('#search', 'zzz-no-such-pharmacy');
+    await stateCheck.page.click('#lookup-submit');
+    await stateCheck.page.waitForFunction((prev) => {
+      const node = document.querySelector('#lookup-error');
+      return Boolean(node && !node.hidden && node.textContent.trim().length > 0 && node.textContent.trim() !== prev);
+    }, emptyText);
+    const noMatchText = (await stateCheck.page.locator('#lookup-error').textContent()).trim();
+    mode = 'abort';
+    await stateCheck.page.fill('#search', '');
+    await stateCheck.page.click('#lookup-submit');
+    await stateCheck.page.waitForFunction((prev) => {
+      const node = document.querySelector('#lookup-error');
+      return Boolean(node && !node.hidden && node.textContent.trim().length > 0 && node.textContent.trim() !== prev);
+    }, noMatchText);
+    const errorText = (await stateCheck.page.locator('#lookup-error').textContent()).trim();
+    check(emptyText.includes('Aucune pharmacie n’est affichée pour le moment') && emptyText.toLowerCase().endsWith('appelez votre pharmacie à son numéro habituel.'), `empty state: ${emptyText}`);
+    check(noMatchText.includes('Aucune pharmacie trouvée') && noMatchText.toLowerCase().endsWith('appelez votre pharmacie à son numéro habituel.'), `no-match state: ${noMatchText}`);
+    check(errorText.includes('La recherche est temporairement indisponible') && errorText.toLowerCase().endsWith('appelez votre pharmacie à son numéro habituel.'), `error state: ${errorText}`);
+    check(emptyText !== noMatchText && noMatchText !== errorText && emptyText !== errorText, 'the three lookup states are distinct');
+    await stateCheck.context.close();
+  }
 
   // A nonmatching query returns no pharmacy and no clinical claim.
   await page.fill('#search', 'zzz-no-such-pharmacy');

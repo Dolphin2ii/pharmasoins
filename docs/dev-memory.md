@@ -3917,3 +3917,10 @@ The Pages tests now import proxy modules relative to the test file and read site
 ## Patient and intake print follow-up (issues #57 and #65)
 
 Print styles remove decorative patient content and compact the layout while retaining the help disclosure's screen state. The intake search label and field are hidden on paper, with the safety notice retained. Chromium print checks passed on all four public routes, including patient A4 and Letter with help open and closed. The Pages and site suites passed 33/33 locally. Firefox preview and post-deploy verification are tracked separately.
+
+## Public patient guidance, 911/811 reachability, and intake lookup states (issues #45, #47, #50, 2026-11-27)
+
+- Updated `/`, `/patient.html`, `/intake.html`, `site/intake.js`, and `clinical/consultation/intake-copy.mjs` (all 8 patient locales) so open trial-only framing, pharmacy phone fallback, and callable `tel:911` / Info-Santé `tel:811` option 1 guidance sit visibly above primary actions, and `/documents.html` exposes a top privacy contact notice (`mailto:info@pharmasoins.ca`, no health info by email).
+- Updated `/intake` search labels/hints and separated empty directory, no-match, and temporary lookup failure states in all 8 locales with phone fallback.
+- Added a visible `#more-error` alert inside `#view-confirm` for paginated directory failures (clearing on retry and re-localizing on language switch) and blocked continuation when a pharmacy key is missing or invalid without overwriting the key warning with a false no-match message.
+- `[CLIN]` and `[JUR]` wording review gates remain open pending qualified pharmacist and Québec legal counsel review (`clinicalReady:false`, `realPatientData:false`, no real-patient activation).
