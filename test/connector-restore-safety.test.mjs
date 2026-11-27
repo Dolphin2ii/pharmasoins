@@ -13,12 +13,18 @@ import { validateConnectorConfig } from '../connector/config.mjs';
 import { startConnector } from '../connector/server.mjs';
 import { snapshotDatabase } from '../connector/snapshot.mjs';
 import { protectTestDirectory } from '../connector/win-security.mjs';
-import { preflightSnapshot, replaceDatabaseWithRollback, restoreConnector, restoreDatabase } from '../connector/restore.mjs';
+import {
+  preflightSnapshot, replaceDatabaseWithRollback, restoreConnector, restoreDatabase, verifyDatabasePair,
+} from '../connector/restore.mjs';
 
 const PHARMACY = 'pharmacie-restauration';
 
 function tempDir() {
   return protectTestDirectory(fs.mkdtempSync(path.join(os.tmpdir(), 'restore-safety-')));
+}
+
+function removeDir(dir) {
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
 }
 
 function buildClinical(file) {
@@ -552,5 +558,294 @@ test('two-store restore holds shared recovery markers across clinical, intake an
     assert.equal(postConfig.pharmacyId, PHARMACY);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('two-store restore refuses mismatched same-pharmacy snapshot pairs and holds lock through pair check', async () => {
+  const dir = tempDir();
+  try {
+    const dataDir = path.join(dir, 'data');
+    const backupDir = path.join(dir, 'backups');
+    const stagingDir = path.join(dataDir, '.snapshot-staging');
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.mkdirSync(backupDir, { recursive: true });
+    const sessionKeyFile = path.join(dir, 'session.key');
+    const backupKeyFile = path.join(dir, 'backup.key');
+    const staffAccountsFile = path.join(dir, 'staff.json');
+    const identityFile = path.join(dataDir, 'connector-identity.json');
+    const enrollmentFile = path.join(dataDir, 'relay-credentials.json');
+    fs.writeFileSync(sessionKeyFile, randomBytes(32).toString('base64'), { mode: 0o600 });
+    fs.writeFileSync(backupKeyFile, randomBytes(32).toString('base64'), { mode: 0o600 });
+    fs.writeFileSync(staffAccountsFile, JSON.stringify({
+      format: 'aipharmagent-staff-accounts', version: 1, accounts: [],
+    }), { mode: 0o600 });
+    fs.writeFileSync(identityFile, JSON.stringify({ current: { keyId: 'pair123' } }), { mode: 0o600 });
+    fs.writeFileSync(enrollmentFile, JSON.stringify({ connectorId: 'conn-pair', secret: 'sec-pair' }), { mode: 0o600 });
+
+    const clinicalFile = path.join(dataDir, 'consultation.sqlite');
+    const intakeFile = path.join(dataDir, 'intake.sqlite');
+    const { accountId } = buildClinical(clinicalFile);
+    const intakeStore1 = new IntakeStore(intakeFile);
+    intakeStore1.close();
+
+    const cfgPayload = {
+      protectedRoot: dir,
+      pharmacyId: PHARMACY,
+      pharmacyName: 'Pharmacie restauration',
+      dataDir,
+      backupDir,
+      stagingDir,
+      publicOrigin: 'https://127.0.0.1:27135',
+      port: 27135,
+      sessionKeyFile,
+      backupKeyFile,
+      staffAccountsFile,
+      relay: {
+        origin: 'https://relay.pharmasoins.example',
+        identityFile,
+        enrollmentFile,
+        intakeDatabaseFile: intakeFile,
+        trackingTtlMs: 86_400_000,
+      },
+    };
+    const config = validateConnectorConfig(cfgPayload);
+    const snapClinicalT1 = snapshot(clinicalFile, path.join(dir, 'snap-c1'), config.backupKey);
+    const snapIntakeT1 = snapshot(intakeFile, path.join(dir, 'snap-i1'), config.backupKey);
+
+    // Advance BOTH stores together to T2: committed intake submission + active tracking link -> consultation C2.
+    const c2Id = randomUUID();
+    const case2Id = randomUUID();
+    const sub2Id = `sub_pair_${randomBytes(6).toString('hex')}`;
+    const cStore = new ConsultationStore(clinicalFile);
+    try {
+      cStore.insertConsultation({
+        id: c2Id, accountId, locale: 'fr', publicAnswers: { reason: 'Suivi paire' },
+        privateAnswers: { fullName: 'Patient Paire' }, kind: 'consultation', channel: 'web',
+        createdAt: '2026-01-02T00:00:00.000Z',
+      });
+      cStore.db.prepare('UPDATE consultations SET pharmacy_id = ?, submission_id = ?, intake_case_id = ? WHERE id = ?')
+        .run(PHARMACY, sub2Id, case2Id, c2Id);
+    } finally {
+      cStore.close();
+    }
+
+    const iStore = new IntakeStore(intakeFile);
+    try {
+      iStore.insertCase({
+        id: case2Id, pharmacyId: PHARMACY, locale: 'fr', formVersion: 'consultation-v1',
+        createdAt: '2026-01-02T00:00:00.000Z', expiresAt: '2026-01-03T00:00:00.000Z',
+      });
+      iStore.insertSubmission({
+        caseId: case2Id, pharmacyId: PHARMACY, submissionId: sub2Id, payloadHash: 'a'.repeat(64),
+        at: '2026-01-02T00:00:00.000Z',
+      });
+      iStore.setSubmissionState({
+        caseId: case2Id, state: 'committed', consultationId: c2Id, at: '2026-01-02T00:00:00.000Z',
+      });
+      iStore.markCaseSubmitted({ caseId: case2Id, at: '2026-01-02T00:00:00.000Z' });
+      iStore.insertTracking({
+        id: randomUUID(), caseId: case2Id, pharmacyId: PHARMACY,
+        tokenHash: 'b'.repeat(64), createdAt: '2026-01-02T00:00:00.000Z', expiresAt: '2026-01-09T00:00:00.000Z',
+      });
+    } finally {
+      iStore.close();
+    }
+    const snapIntakeT2 = snapshot(intakeFile, path.join(dir, 'snap-i2'), config.backupKey);
+
+    const clinicalBytesBefore = fs.readFileSync(clinicalFile);
+    const intakeBytesBefore = fs.readFileSync(intakeFile);
+    const clinicalMarker = `${clinicalFile}${RECOVERY_MARKER_SUFFIX}`;
+    const intakeMarker = `${intakeFile}${RECOVERY_MARKER_SUFFIX}`;
+
+    // Mismatched valid same-pharmacy pair (T1 clinical + T2 intake) is refused before moving either file.
+    assert.throws(() => restoreConnector({
+      config,
+      clinicalSnapshot: snapClinicalT1.envelope,
+      intakeSnapshot: snapIntakeT2.envelope,
+      confirm: true,
+      serviceStopped: true,
+      acceptNewer: true,
+    }), (err) => err.code === 'restore-pair-mismatch');
+    assert.equal(fs.existsSync(clinicalMarker), false);
+    assert.equal(fs.existsSync(intakeMarker), false);
+    assert.deepEqual(fs.readFileSync(clinicalFile), clinicalBytesBefore);
+    assert.deepEqual(fs.readFileSync(intakeFile), intakeBytesBefore);
+    assert.equal(fs.existsSync(identityFile), true);
+    assert.equal(fs.existsSync(enrollmentFile), true);
+
+    // Clinical-only restore of T1 over live T2 intake DB is also refused as a mismatched pair.
+    assert.throws(() => restoreConnector({
+      config,
+      clinicalSnapshot: snapClinicalT1.envelope,
+      confirm: true,
+      serviceStopped: true,
+      acceptNewer: true,
+    }), (err) => err.code === 'restore-pair-mismatch');
+    assert.deepEqual(fs.readFileSync(clinicalFile), clinicalBytesBefore);
+
+    // If post-install pair verification runs and fails while the hold is held, both markers stay locked.
+    assert.throws(() => restoreConnector({
+      config,
+      clinicalSnapshot: snapClinicalT1.envelope,
+      intakeSnapshot: snapIntakeT1.envelope,
+      confirm: true,
+      serviceStopped: true,
+      acceptNewer: true,
+      verifyPair: (args) => {
+        assert.equal(fs.existsSync(clinicalMarker), true);
+        assert.equal(fs.existsSync(intakeMarker), true);
+        assert.throws(() => new ConsultationStore(clinicalFile), /store-restore-recovery-required/);
+        assert.throws(() => new IntakeStore(intakeFile), /intake-database-restore-recovery-required/);
+        const verified = verifyDatabasePair(args);
+        assert.equal(verified.ok, true);
+        throw new Error('restore-pair-mismatch:injected-post-install-check');
+      },
+    }), (err) => err.code === 'restore-recovery-required' && err.failedStep === 'pair-verification');
+    assert.equal(fs.existsSync(clinicalMarker), true);
+    assert.equal(fs.existsSync(intakeMarker), true);
+    assert.equal(fs.existsSync(identityFile), true, 'credentials are not retired if pair verification fails');
+    assert.throws(() => validateConnectorConfig(cfgPayload), /database-file-restore-recovery-required/);
+  } finally {
+    removeDir(dir);
+  }
+});
+
+test('two-store partial rollback with companion WAL/SHM preserves per-store prefix and movedSuffixes in markers', async () => {
+  const dir = tempDir();
+  try {
+    const dataDir = path.join(dir, 'data');
+    const backupDir = path.join(dir, 'backups');
+    const stagingDir = path.join(dataDir, '.snapshot-staging');
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.mkdirSync(backupDir, { recursive: true });
+    const sessionKeyFile = path.join(dir, 'session.key');
+    const backupKeyFile = path.join(dir, 'backup.key');
+    const staffAccountsFile = path.join(dir, 'staff.json');
+    const identityFile = path.join(dataDir, 'connector-identity.json');
+    const enrollmentFile = path.join(dataDir, 'relay-credentials.json');
+    fs.writeFileSync(sessionKeyFile, randomBytes(32).toString('base64'), { mode: 0o600 });
+    fs.writeFileSync(backupKeyFile, randomBytes(32).toString('base64'), { mode: 0o600 });
+    fs.writeFileSync(staffAccountsFile, JSON.stringify({
+      format: 'aipharmagent-staff-accounts', version: 1, accounts: [],
+    }), { mode: 0o600 });
+    fs.writeFileSync(identityFile, JSON.stringify({ current: { keyId: 'wal123' } }), { mode: 0o600 });
+    fs.writeFileSync(enrollmentFile, JSON.stringify({ connectorId: 'conn-wal', secret: 'sec-wal' }), { mode: 0o600 });
+
+    const clinicalFile = path.join(dataDir, 'consultation.sqlite');
+    const intakeFile = path.join(dataDir, 'intake.sqlite');
+    buildClinical(clinicalFile);
+    const intakeStore = new IntakeStore(intakeFile);
+    intakeStore.insertCase({
+      id: randomUUID(), pharmacyId: PHARMACY, locale: 'fr', formVersion: 'consultation-v1',
+      createdAt: '2026-01-01T00:00:00.000Z', expiresAt: '2026-01-02T00:00:00.000Z',
+    });
+    intakeStore.close();
+
+    const cfgPayload = {
+      protectedRoot: dir,
+      pharmacyId: PHARMACY,
+      pharmacyName: 'Pharmacie restauration',
+      dataDir,
+      backupDir,
+      stagingDir,
+      publicOrigin: 'https://127.0.0.1:27135',
+      port: 27135,
+      sessionKeyFile,
+      backupKeyFile,
+      staffAccountsFile,
+      relay: {
+        origin: 'https://relay.pharmasoins.example',
+        identityFile,
+        enrollmentFile,
+        intakeDatabaseFile: intakeFile,
+        trackingTtlMs: 86_400_000,
+      },
+    };
+    const config = validateConnectorConfig(cfgPayload);
+    const clinicalSnap = snapshot(clinicalFile, path.join(dir, 'snap-c'), config.backupKey);
+    const intakeSnap = snapshot(intakeFile, path.join(dir, 'snap-i'), config.backupKey);
+
+    const intakeOrigWal = Buffer.from('companion-wal');
+    const intakeOrigShm = Buffer.from('companion-shm');
+
+    let errThrown = null;
+    try {
+      restoreConnector({
+        config,
+        clinicalSnapshot: clinicalSnap.envelope,
+        intakeSnapshot: intakeSnap.envelope,
+        confirm: true,
+        serviceStopped: true,
+        restoreClinical: (opts) => {
+          fs.writeFileSync(`${clinicalFile}-wal`, Buffer.from('clinical-wal'), { mode: 0o600 });
+          fs.writeFileSync(`${clinicalFile}-shm`, Buffer.from('clinical-shm'), { mode: 0o600 });
+          return restoreDatabase(opts);
+        },
+        restoreIntake: (opts) => {
+          fs.writeFileSync(`${intakeFile}-wal`, intakeOrigWal, { mode: 0o600 });
+          fs.writeFileSync(`${intakeFile}-shm`, intakeOrigShm, { mode: 0o600 });
+          const staged = path.join(dataDir, '.intake-staged.sqlite');
+          fs.copyFileSync(intakeFile, staged);
+          const asideIntake = `${intakeFile}.pre-restore-intake-fixture`;
+          return replaceDatabaseWithRollback({
+            targetDb: intakeFile,
+            temporary: staged,
+            aside: asideIntake,
+            holdToken: opts.holdToken,
+            retainRecoveryMarker: true,
+            verifyAfterReplace: () => { throw new Error('restore-target-acl-too-open'); },
+            fsOps: {
+              existsSync: (p) => fs.existsSync(p),
+              unlinkSync: (p) => fs.unlinkSync(p),
+              renameSync: (a, b) => {
+                if (a === `${asideIntake}-wal` && b === `${intakeFile}-wal`) {
+                  throw new Error('EIO: intake-wal-rollback-blocked');
+                }
+                return fs.renameSync(a, b);
+              },
+            },
+          });
+        },
+      });
+    } catch (err) {
+      errThrown = err;
+    }
+
+    assert.ok(errThrown, 'expected partial rollback error');
+    assert.equal(errThrown.code, 'restore-rollback-failed-recovery-required');
+    assert.equal(errThrown.recoveryRequired, true);
+
+    const clinicalMarker = JSON.parse(fs.readFileSync(`${clinicalFile}${RECOVERY_MARKER_SUFFIX}`, 'utf8'));
+    const intakeMarker = JSON.parse(fs.readFileSync(`${intakeFile}${RECOVERY_MARKER_SUFFIX}`, 'utf8'));
+
+    // Clinical marker preserves its backup prefix and full companion suffix list.
+    assert.equal(clinicalMarker.status, 'recovery-required');
+    assert.match(clinicalMarker.originalSetPrefix, /^consultation\.sqlite\.pre-restore-/);
+    assert.deepEqual(clinicalMarker.movedSuffixes, ['', '-wal', '-shm']);
+    assert.ok(clinicalMarker.originalPreservedAs);
+
+    // Intake marker keeps the inner failedStep, rollbackError, originalSetPrefix, and movedSuffixes.
+    assert.equal(intakeMarker.status, 'recovery-required');
+    assert.equal(intakeMarker.failedStep, 'restore-original-wal');
+    assert.match(intakeMarker.rollbackError, /intake-wal-rollback-blocked/);
+    assert.equal(intakeMarker.originalSetPrefix, 'intake.sqlite.pre-restore-intake-fixture');
+    assert.deepEqual(intakeMarker.movedSuffixes, ['', '-wal', '-shm']);
+    assert.ok(intakeMarker.originalPreservedAs);
+
+    // Re-parked intake original set stays intact with companions; no orphaned companion left behind.
+    const parkedPrefix = path.join(dataDir, intakeMarker.originalSetPrefix);
+    assert.equal(fs.existsSync(intakeFile), false);
+    assert.equal(fs.existsSync(`${intakeFile}-wal`), false);
+    assert.equal(fs.existsSync(`${intakeFile}-shm`), false);
+    assert.equal(fs.existsSync(parkedPrefix), true);
+    assert.deepEqual(fs.readFileSync(`${parkedPrefix}-wal`), intakeOrigWal);
+    assert.deepEqual(fs.readFileSync(`${parkedPrefix}-shm`), intakeOrigShm);
+
+    assert.throws(() => new ConsultationStore(clinicalFile), /store-restore-recovery-required/);
+    assert.throws(() => new IntakeStore(intakeFile), /intake-database-restore-recovery-required/);
+    assert.throws(() => validateConnectorConfig(cfgPayload), /database-file-restore-recovery-required/);
+    await assert.rejects(() => startConnector(config), /database-file-restore-recovery-required/);
+  } finally {
+    removeDir(dir);
   }
 });

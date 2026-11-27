@@ -74,6 +74,119 @@ export function countNewerAcceptedRows(databaseFile, pharmacyId, sinceIso, kind 
   }
 }
 
+function pairMismatch(reason) {
+  const error = new Error(`restore-pair-mismatch:${reason}`);
+  error.code = 'restore-pair-mismatch';
+  return error;
+}
+
+/**
+ * Verify a clinical and intake SQLite pair belong to the same pharmacy and have no committed intake
+ * receipt, submitted intake case, active tracking link, or live case provenance pointing to a
+ * missing or mismatched record across the pair.
+ */
+export function verifyDatabasePair({ clinicalDb, intakeDb, pharmacyId }) {
+  if (!clinicalDb || !intakeDb) return { ok: true, checkedLinks: 0 };
+  if (!fs.existsSync(clinicalDb)) throw pairMismatch('clinical-missing');
+  if (!fs.existsSync(intakeDb)) throw pairMismatch('intake-missing');
+  verifyDatabase(clinicalDb, pharmacyId, 'clinical');
+  verifyDatabase(intakeDb, pharmacyId, 'intake');
+
+  let clinical = null;
+  let intake = null;
+  try {
+    clinical = new DatabaseSync(clinicalDb);
+    intake = new DatabaseSync(intakeDb);
+    clinical.exec('PRAGMA busy_timeout = 5000');
+    intake.exec('PRAGMA busy_timeout = 5000');
+    const getConsultation = clinical.prepare(
+      'SELECT id, pharmacy_id, submission_id, intake_case_id FROM consultations WHERE id = ?',
+    );
+    const submissions = intake.prepare(
+      'SELECT case_id, pharmacy_id, submission_id, state, consultation_id FROM intake_submissions',
+    ).all();
+    const submissionByCase = new Map();
+    const submissionById = new Map();
+    let checkedLinks = 0;
+
+    for (const sub of submissions) {
+      submissionByCase.set(sub.case_id, sub);
+      if (sub.submission_id) submissionById.set(sub.submission_id, sub);
+      if (sub.pharmacy_id !== pharmacyId) throw pairMismatch('submission-pharmacy-mismatch');
+      if (sub.state === 'committed' || sub.consultation_id) {
+        if (!sub.consultation_id) throw pairMismatch(`missing-consultation-id:${sub.case_id}`);
+        const row = getConsultation.get(sub.consultation_id);
+        if (!row || row.pharmacy_id !== pharmacyId) {
+          throw pairMismatch(`missing-consultation:${sub.case_id}`);
+        }
+        if (row.submission_id && sub.submission_id && row.submission_id !== sub.submission_id) {
+          throw pairMismatch(`submission-id-mismatch:${sub.case_id}`);
+        }
+        if (row.intake_case_id && row.intake_case_id !== sub.case_id) {
+          throw pairMismatch(`case-id-mismatch:${sub.case_id}`);
+        }
+        checkedLinks += 1;
+      }
+    }
+
+    const submittedCases = intake.prepare(
+      "SELECT id, pharmacy_id FROM intake_cases WHERE status = 'submitted'",
+    ).all();
+    for (const c of submittedCases) {
+      if (c.pharmacy_id !== pharmacyId) throw pairMismatch('case-pharmacy-mismatch');
+      const sub = submissionByCase.get(c.id);
+      if (!sub || sub.state !== 'committed' || !sub.consultation_id) {
+        throw pairMismatch(`submitted-case-missing-receipt:${c.id}`);
+      }
+      const row = getConsultation.get(sub.consultation_id);
+      if (!row || row.pharmacy_id !== pharmacyId) {
+        throw pairMismatch(`submitted-case-missing-consultation:${c.id}`);
+      }
+    }
+
+    const activeTracking = intake.prepare(
+      'SELECT id, case_id, pharmacy_id FROM intake_tracking WHERE revoked_at IS NULL',
+    ).all();
+    const getIntakeCase = intake.prepare('SELECT id, pharmacy_id, status FROM intake_cases WHERE id = ?');
+    for (const link of activeTracking) {
+      if (link.pharmacy_id !== pharmacyId) throw pairMismatch('tracking-pharmacy-mismatch');
+      const c = getIntakeCase.get(link.case_id);
+      const sub = submissionByCase.get(link.case_id);
+      if (!c || c.pharmacy_id !== pharmacyId || !sub || sub.state !== 'committed' || !sub.consultation_id) {
+        throw pairMismatch(`tracking-missing-submission:${link.id}`);
+      }
+      const row = getConsultation.get(sub.consultation_id);
+      if (!row || row.pharmacy_id !== pharmacyId) {
+        throw pairMismatch(`tracking-missing-consultation:${link.id}`);
+      }
+      checkedLinks += 1;
+    }
+
+    const clinicalLinked = clinical.prepare(
+      'SELECT id, submission_id, intake_case_id FROM consultations WHERE pharmacy_id = ? AND (intake_case_id IS NOT NULL OR submission_id IS NOT NULL)',
+    ).all(pharmacyId);
+    for (const row of clinicalLinked) {
+      if (row.intake_case_id && getIntakeCase.get(row.intake_case_id)) {
+        const sub = submissionByCase.get(row.intake_case_id);
+        if (sub && sub.state === 'committed' && sub.consultation_id !== row.id) {
+          throw pairMismatch(`clinical-intake-diverged:${row.id}`);
+        }
+      }
+      if (row.submission_id && submissionById.has(row.submission_id)) {
+        const sub = submissionById.get(row.submission_id);
+        if (sub.consultation_id && sub.consultation_id !== row.id) {
+          throw pairMismatch(`submission-target-mismatch:${row.id}`);
+        }
+      }
+    }
+
+    return { ok: true, checkedLinks };
+  } finally {
+    try { intake?.close(); } catch { /* already closed */ }
+    try { clinical?.close(); } catch { /* already closed */ }
+  }
+}
+
 /**
  * Decrypt, integrity-check and tenant-check one snapshot without touching the live database. Both the
  * clinical and the intake snapshot must pass this before either is restored.
@@ -100,6 +213,34 @@ export function preflightSnapshot({
     return { ok: true, verified, bytes: bytes.length, newerAccepted, kind };
   } finally {
     try { fs.unlinkSync(temporary); } catch { /* already gone */ }
+  }
+}
+
+function preflightRestoredPair({
+  clinicalSnapshot, intakeSnapshot = null, key, pharmacyId, clinicalDb, intakeDb,
+}) {
+  if (!intakeDb) return { ok: true, checkedLinks: 0 };
+  if (!intakeSnapshot && !fs.existsSync(intakeDb)) return { ok: true, checkedLinks: 0 };
+  const tempFiles = [];
+  const stageCandidate = (snapshot, targetDb, kind) => {
+    const bytes = decryptSnapshot(key, pharmacyId, snapshot);
+    const targetDir = ensureProtectedDirectory(path.dirname(targetDb), 'restore-dir');
+    const temp = path.join(targetDir, `.restore-pair-${process.pid}-${randomBytes(6).toString('hex')}.sqlite`);
+    fs.writeFileSync(temp, bytes, { flag: 'wx', mode: 0o600 });
+    tempFiles.push(temp);
+    if (!isWindows()) fs.chmodSync(temp, 0o600);
+    assertPrivateFileAccess(temp, { field: 'restore-target', access: 'write' });
+    verifyDatabase(temp, pharmacyId, kind);
+    return temp;
+  };
+  try {
+    const stagedClinical = stageCandidate(clinicalSnapshot, clinicalDb, 'clinical');
+    const candidateIntake = intakeSnapshot ? stageCandidate(intakeSnapshot, intakeDb, 'intake') : intakeDb;
+    return verifyDatabasePair({ clinicalDb: stagedClinical, intakeDb: candidateIntake, pharmacyId });
+  } finally {
+    for (const file of tempFiles) {
+      try { fs.unlinkSync(file); } catch { /* already gone */ }
+    }
   }
 }
 
@@ -166,8 +307,11 @@ export function replaceDatabaseWithRollback({
       const failure = new Error(`restore-rollback-failed-recovery-required: ${error?.message || 'restore-failed'}`);
       failure.code = 'restore-rollback-failed-recovery-required';
       failure.recoveryRequired = true;
+      failure.failedStep = failedStep;
       failure.recoveryMarker = markerFile;
       failure.originalPreservedAs = movedSuffixes.length ? aside : null;
+      failure.originalSetPrefix = path.basename(aside);
+      failure.movedSuffixes = [...movedSuffixes];
       failure.initialError = error;
       failure.cause = rollbackError;
       return failure;
@@ -233,7 +377,11 @@ export function replaceDatabaseWithRollback({
       throw failure;
     }
   }
-  return { moved: movedSuffixes.includes('') };
+  return {
+    moved: movedSuffixes.includes(''),
+    movedSuffixes: [...movedSuffixes],
+    originalSetPrefix: path.basename(aside),
+  };
 }
 
 /**
@@ -269,7 +417,7 @@ export function restoreDatabase({
 
   const at = stamp();
   const aside = `${safeTargetDb}.pre-restore-${at}`;
-  const { moved } = replaceDatabaseWithRollback({
+  const { moved, movedSuffixes, originalSetPrefix } = replaceDatabaseWithRollback({
     targetDb: safeTargetDb,
     temporary,
     aside,
@@ -285,14 +433,27 @@ export function restoreDatabase({
     ok: true,
     verified: { integrity: 'ok', bytes: bytes.length },
     originalPreservedAs: moved ? aside : null,
+    originalSetPrefix: movedSuffixes.length ? originalSetPrefix : null,
+    movedSuffixes,
     restoredAt: now().toISOString(),
   };
+}
+
+function readExistingMarker(markerFile, fsOps) {
+  try {
+    if (!fsOps.existsSync(markerFile)) return null;
+    const raw = fsOps.readFileSync ? fsOps.readFileSync(markerFile, 'utf8') : fs.readFileSync(markerFile, 'utf8');
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
  * Run a coordinated connector restore across the clinical database, optional intake database, and
  * transport identity retirement under a shared upfront recovery hold kept until all stores verify
- * and credentials retire cleanly.
+ * cleanly as a compatible pair and credentials retire cleanly.
  */
 export function restoreConnector({
   config,
@@ -309,6 +470,7 @@ export function restoreConnector({
   restoreClinical = restoreDatabase,
   restoreIntake = restoreDatabase,
   retireIdentity = retireTransportIdentity,
+  verifyPair = verifyDatabasePair,
 }) {
   if (confirm !== true) throw new Error('--confirm is required');
   if (!serviceStopped) throw new Error('stop-the-connector-and-pass---service-stopped');
@@ -335,6 +497,14 @@ export function restoreConnector({
       databaseFile: intakeDb, kind: 'intake',
     })
     : null;
+  preflightRestoredPair({
+    clinicalSnapshot,
+    intakeSnapshot,
+    key: config.backupKey,
+    pharmacyId: config.pharmacyId,
+    clinicalDb,
+    intakeDb,
+  });
   const newerAccepted = clinicalPre.newerAccepted + (intakePre?.newerAccepted ?? 0);
   if (newerAccepted > 0 && !acceptNewer) {
     throw new Error(`active-database-has-newer-accepted-rows:${newerAccepted}:pass---accept-newer-to-discard-them`);
@@ -379,6 +549,7 @@ export function restoreConnector({
   let result = null;
   let intakeResult = null;
   let retired = null;
+  let pairVerified = null;
   let clinicalChanged = false;
   let intakeChanged = false;
   let transportChanged = false;
@@ -400,13 +571,16 @@ export function restoreConnector({
       intakeChanged = true;
     }
 
-    retired = retireIdentity({ config, fsOps });
-    transportChanged = Boolean(retired?.retired?.length);
-
     assertDatabaseSetIntact(clinicalDb, 'restore-target', { expectedHoldToken: holdToken });
-    if (intakeSnapshot) {
+    if (intakeDb && (intakeSnapshot || fsOps.existsSync(intakeDb))) {
       assertDatabaseSetIntact(intakeDb, 'restore-target', { expectedHoldToken: holdToken });
     }
+    if (intakeDb && (intakeSnapshot || fsOps.existsSync(intakeDb))) {
+      pairVerified = verifyPair({ clinicalDb, intakeDb, pharmacyId: config.pharmacyId });
+    }
+
+    retired = retireIdentity({ config, fsOps });
+    transportChanged = Boolean(retired?.retired?.length);
     if (config?.relay && (fsOps.existsSync(config.relay.enrollmentFile) || fsOps.existsSync(config.relay.identityFile))) {
       throw new Error('transport-retire-incomplete');
     }
@@ -430,24 +604,60 @@ export function restoreConnector({
 
     const failedStep = !clinicalChanged
       ? 'clinical-restore'
-      : (intakeSnapshot && !intakeChanged ? 'intake-restore' : 'transport-retire');
-    const recoveryPayload = `${JSON.stringify({
-      status: 'recovery-required',
-      scope: intakeSnapshot ? 'two-store' : 'clinical-store',
-      failedStep,
-      initialError: stepError?.message || 'restore-failed',
-      clinicalChanged,
-      intakeChanged,
-      transportChanged,
-      clinicalOriginalPreservedAs: result?.originalPreservedAs ?? null,
-      intakeOriginalPreservedAs: intakeResult?.originalPreservedAs ?? null,
-      recordedAt: now().toISOString(),
-    }, null, 2)}\n`;
+      : (intakeSnapshot && !intakeChanged
+        ? 'intake-restore'
+        : (!pairVerified && intakeDb && (intakeSnapshot || fsOps.existsSync(intakeDb)) ? 'pair-verification' : 'transport-retire'));
+
+    const perStoreRecords = {};
     for (const target of holdTargets) {
+      const existing = readExistingMarker(target.markerFile, fsOps);
+      const storeResult = target.kind === 'clinical' ? result : intakeResult;
+      const isFailingStore = (target.kind === 'clinical' && failedStep === 'clinical-restore')
+        || (target.kind === 'intake' && failedStep === 'intake-restore');
+      const existingPrefix = typeof existing?.originalSetPrefix === 'string' && existing.originalSetPrefix
+        ? existing.originalSetPrefix
+        : null;
+      const existingSuffixes = Array.isArray(existing?.movedSuffixes) ? existing.movedSuffixes : null;
+      const originalSetPrefix = existingPrefix
+        ?? storeResult?.originalSetPrefix
+        ?? (isFailingStore ? stepError?.originalSetPrefix ?? null : null);
+      const movedSuffixes = existingSuffixes
+        ?? (Array.isArray(storeResult?.movedSuffixes)
+          ? storeResult.movedSuffixes
+          : (isFailingStore && Array.isArray(stepError?.movedSuffixes) ? stepError.movedSuffixes : []));
+      const originalPreservedAs = storeResult?.originalPreservedAs
+        ?? (isFailingStore ? stepError?.originalPreservedAs ?? null : null)
+        ?? (originalSetPrefix && movedSuffixes.includes('')
+          ? path.join(path.dirname(target.db), originalSetPrefix)
+          : null);
+      const payloadObj = {
+        status: 'recovery-required',
+        store: target.kind,
+        scope: intakeSnapshot ? 'two-store' : 'clinical-store',
+        failedStep: existing?.status === 'recovery-required' && existing?.failedStep
+          ? existing.failedStep
+          : failedStep,
+        outerFailedStep: failedStep,
+        initialError: existing?.initialError || stepError?.message || 'restore-failed',
+        ...(existing?.rollbackError ? { rollbackError: existing.rollbackError } : {}),
+        ...(originalSetPrefix ? { originalSetPrefix } : {}),
+        ...(movedSuffixes.length ? { movedSuffixes: [...movedSuffixes] } : {}),
+        ...(originalPreservedAs ? { originalPreservedAs } : {}),
+        clinicalChanged,
+        intakeChanged,
+        transportChanged,
+        clinicalOriginalPreservedAs: result?.originalPreservedAs
+          ?? (failedStep === 'clinical-restore' ? (stepError?.originalPreservedAs ?? null) : null),
+        intakeOriginalPreservedAs: intakeResult?.originalPreservedAs
+          ?? (failedStep === 'intake-restore' ? (stepError?.originalPreservedAs ?? null) : null),
+        recordedAt: now().toISOString(),
+      };
+      perStoreRecords[target.kind] = payloadObj;
       try {
-        writeMarker(target.markerFile, recoveryPayload);
-      } catch { /* pre-established marker remains on disk to block startup */ }
+        writeMarker(target.markerFile, `${JSON.stringify(payloadObj, null, 2)}\n`);
+      } catch { /* existing marker on disk remains in place to block startup */ }
     }
+
     const code = stepError?.code === 'restore-rollback-failed-recovery-required'
       ? 'restore-rollback-failed-recovery-required'
       : 'restore-recovery-required';
@@ -456,8 +666,9 @@ export function restoreConnector({
     failure.recoveryRequired = true;
     failure.failedStep = failedStep;
     failure.recoveryMarkers = holdTargets.map((entry) => entry.markerFile);
-    failure.clinicalOriginalPreservedAs = result?.originalPreservedAs ?? null;
-    failure.intakeOriginalPreservedAs = intakeResult?.originalPreservedAs ?? null;
+    failure.perStoreRecords = perStoreRecords;
+    failure.clinicalOriginalPreservedAs = perStoreRecords.clinical?.originalPreservedAs ?? null;
+    failure.intakeOriginalPreservedAs = perStoreRecords.intake?.originalPreservedAs ?? null;
     failure.cause = stepError;
     throw failure;
   }
