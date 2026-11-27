@@ -1,4 +1,4 @@
-﻿// Browser check for the C3/C4 staff surfaces: settings sections, MFA enrollment and the dedicated
+// Browser check for the C3/C4 staff surfaces: settings sections, MFA enrollment and the dedicated
 // disable form, the dossier rights rail, and horizontal overflow at desktop and phone widths.
 import express from 'express';
 import fs from 'node:fs';
@@ -15,6 +15,8 @@ import { auditRenderedContrast } from './theme-contrast.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-review-'));
+const shotDir = process.env.SHOT_DIR || dir;
+fs.mkdirSync(shotDir, { recursive: true });
 const store = new ConsultationStore(path.join(dir, 'db.sqlite'));
 store.ensurePharmacy('pharmacie-ui', 'Pharmacie UI');
 const passwordHash = hashPassword('synthetic-ui-pass-1');
@@ -86,7 +88,7 @@ try {
     ok(await page.isVisible('#mfa-disable-code'), `dedicated disable code at ${width}`);
     const settingsScroll = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, win: window.innerWidth }));
     ok(settingsScroll.doc <= settingsScroll.win + 1, `settings overflow at ${width} (${settingsScroll.doc}/${settingsScroll.win})`);
-    await page.screenshot({ path: `/tmp/opencode/settings-review-${width}.png` });
+    await page.screenshot({ path: path.join(shotDir, `settings-review-${width}.png`) });
     await page.click('#settings-close');
 
     // Dossier rail: the waiting-list row opens the case, and the rights card must fit.
@@ -102,7 +104,7 @@ try {
     ok(await page.isVisible('#patient-export'), `export control at ${width}`);
     const dossierScroll = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, win: window.innerWidth }));
     ok(dossierScroll.doc <= dossierScroll.win + 1, `dossier overflow at ${width} (${dossierScroll.doc}/${dossierScroll.win})`);
-    await page.screenshot({ path: `/tmp/opencode/dossier-review-${width}.png` });
+    await page.screenshot({ path: path.join(shotDir, `dossier-review-${width}.png`) });
 
     // Theme matrix: the same dossier must meet rendered contrast in dark, not only in light.
     await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
@@ -129,6 +131,9 @@ try {
   ok(await techPage.isVisible('#worksheet-panel'), 'technician sees the worksheet panel');
   ok(await techPage.isDisabled('#ws-save'), 'technician cannot save the worksheet');
   ok(await techPage.isDisabled('#ws-confirm'), 'technician cannot confirm the worksheet');
+  ok(await techPage.isDisabled('#ws-add-citation'), 'technician cannot add a worksheet citation');
+  ok(await techPage.isDisabled('#ws-question'), 'technician cannot enter an unresolved worksheet question');
+  ok(await techPage.isDisabled('#ws-add-question'), 'technician cannot submit an unresolved worksheet question');
   ok(!(await techPage.isDisabled('#ws-clarification')), 'technician can write a clarification');
   ok((await techPage.locator('select[id$="-missing"]').count()) === 4, 'technician sees four linked-item selects');
   await techPage.emulateMedia({ reducedMotion: 'reduce' });
@@ -164,6 +169,38 @@ try {
   ok((await pharmPage.locator('select[id$="-missing"]').count()) === 4, 'four linked-item selects at 390');
   await pharmPage.focus('#ws-rationale');
   ok(await pharmPage.evaluate(() => document.activeElement?.id === 'ws-rationale'), 'rationale receives keyboard focus at 390');
+
+  // Adding a citation and an unresolved question on a fresh case keeps unsaved worksheet edits intact.
+  await pharmPage.selectOption('#ws-activity', 'renewal');
+  await pharmPage.fill('#ws-rationale', 'Justification fictive mobile.');
+  await pharmPage.click('#ws-add-citation');
+  ok(await pharmPage.isVisible('#ws-citation-0-source'), 'citation row renders immediately on fresh case');
+  ok((await pharmPage.inputValue('#ws-rationale')) === 'Justification fictive mobile.', 'adding citation keeps unsaved rationale');
+  ok((await pharmPage.inputValue('#ws-activity')) === 'renewal', 'adding citation keeps unsaved activity');
+  await pharmPage.fill('#ws-question', 'Question fictive mobile');
+  await pharmPage.click('#ws-add-question');
+  const unresolvedText = await pharmPage.textContent('#ws-unresolved');
+  ok(unresolvedText.includes('Question fictive mobile') && unresolvedText.includes('·') && !unresolvedText.includes('┬╖'),
+    `unresolved question renders with clean separator (${unresolvedText})`);
+  ok((await pharmPage.inputValue('#ws-rationale')) === 'Justification fictive mobile.', 'adding question keeps unsaved rationale');
+  const defaultMissingLabel = await pharmPage.textContent('#ws-dim-reimbursementEligibility-missing option[value=""]');
+  ok(Boolean(defaultMissingLabel && defaultMissingLabel.trim().length > 0), `default missing-item option is labelled (${defaultMissingLabel})`);
+  ok((await pharmPage.locator('#ws-dim-reimbursementEligibility-missing option[value="question:0"]').count()) === 1,
+    'adding question refreshes linked missing-item selector');
+
+  // Marking a checklist item missing refreshes linked-item options immediately without saving first.
+  await pharmPage.selectOption('#ws-requiredConditions-documentation-state', 'missing');
+  ok((await pharmPage.locator('#ws-dim-reimbursementEligibility-missing option[value="documentation"]').count()) === 1,
+    'marking documentation missing refreshes linked-item options immediately');
+
+  // Basis error codes match backend codes and move focus to the basis textarea.
+  await pharmPage.fill('#ws-service-date', '2029-12-20');
+  await pharmPage.selectOption('#ws-dim-professionalAuthority-state', 'pharmacist-confirmed');
+  await pharmPage.click('#ws-save');
+  await pharmPage.waitForFunction(() => /Fondement/.test(document.querySelector('#ws-message')?.textContent ?? ''), null, { timeout: 10000 });
+  ok(await pharmPage.evaluate(() => document.activeElement?.id === 'ws-authority'),
+    'professionalAuthority-basis-required focuses #ws-authority');
+
   await pharmPage.evaluate(() => {
     const set = (id, value, event = 'change') => {
       const node = document.getElementById(id);
@@ -171,18 +208,21 @@ try {
       node.value = value;
       node.dispatchEvent(new Event(event, { bubbles: true }));
     };
+    set('ws-service-date', '', 'input');
     set('ws-activity', 'renewal');
     const rationale = document.getElementById('ws-rationale');
     rationale.value = 'Justification fictive mobile.';
     rationale.dispatchEvent(new Event('input', { bubbles: true }));
     for (const list of ['requiredConditions', 'exclusions', 'documentationPresent']) {
-      for (const select of document.querySelectorAll(`[id^="ws-${list}-"][id$="-state"]`)) set(select.id, 'confirmed');
+      for (const select of document.querySelectorAll(`[id^="ws-${list}-"][id$="-state"]`)) {
+        set(select.id, select.id === 'ws-requiredConditions-documentation-state' ? 'missing' : 'confirmed');
+      }
     }
     set('ws-dim-clinicalJudgment-state', 'pharmacist-confirmed');
     set('ws-dim-professionalAuthority-state', 'not-applicable');
     set('ws-dim-professionalAuthority-reason', 'Fictif', 'input');
-    set('ws-dim-reimbursementEligibility-state', 'not-applicable');
-    set('ws-dim-reimbursementEligibility-reason', 'Fictif', 'input');
+    set('ws-dim-reimbursementEligibility-state', 'needs-information');
+    set('ws-dim-reimbursementEligibility-missing', 'documentation');
     set('ws-dim-claimSubmissionPayment-state', 'not-applicable');
     set('ws-dim-claimSubmissionPayment-reason', 'Fictif', 'input');
   });
@@ -190,12 +230,37 @@ try {
   await pharmPage.waitForTimeout(1500);
   const savedMessage = await pharmPage.textContent('#ws-message');
   ok(/Brouillon enregistré/.test(savedMessage ?? ''), `worksheet draft saved at 390 (${savedMessage})`);
+  ok((await pharmPage.inputValue('#ws-dim-reimbursementEligibility-missing')) === 'documentation',
+    'saved linked missing item persists across refresh');
   await pharmPage.click('#ws-confirm');
   await pharmPage.waitForTimeout(1500);
   const confirmedMessage = await pharmPage.textContent('#ws-message');
   ok(/Aucune demande n’a été transmise/.test(confirmedMessage ?? ''), `worksheet confirmed at 390 (${confirmedMessage}) ${confirmError}`);
   ok(await pharmPage.isDisabled('#ws-save'), 'pharmacist worksheet is read-only after confirm at 390');
   ok(await pharmPage.isDisabled('#ws-confirm'), 'confirm control is disabled after confirm at 390');
+  ok(await pharmPage.isDisabled('#ws-add-citation'), 'add-citation control is disabled after confirm');
+  ok(await pharmPage.isDisabled('#ws-question'), 'question input is disabled after confirm');
+  ok(await pharmPage.isDisabled('#ws-add-question'), 'add-question button is disabled after confirm');
+
+  // Assigned + attested case with a pending follow-up displays French responsibility copy instead of raw "follow-up".
+  const assignResp = await pharmPage.request.post(`${base}/consultation/api/staff/consultations/${pharmCaseId}/assign`, {
+    headers: { origin, 'x-consultation-csrf': pharmSession.csrf },
+  });
+  ok(assignResp.ok(), 'pharmacist assigns case for follow-up overview check');
+  const followResp = await pharmPage.request.post(`${base}/consultation/api/staff/consultations/${pharmCaseId}/follow-ups`, {
+    headers: { origin, 'x-consultation-csrf': pharmSession.csrf },
+    data: { dueOn: '2030-02-01', note: 'Suivi fictif' },
+  });
+  ok(followResp.ok(), 'pharmacist creates pending follow-up for overview check');
+  await pharmPage.click('#dossier-back');
+  await pharmPage.waitForSelector('#schedule-view:not(.hidden)', { timeout: 15000 });
+  await pharmPage.click('#waiting-open');
+  await pharmPage.waitForSelector('#queue-list li button', { timeout: 20000 });
+  await pharmPage.locator('#queue-list li').first().locator('button').last().click();
+  await pharmPage.waitForSelector('#dossier-view:not(.hidden)', { timeout: 20000 });
+  const overviewText = await pharmPage.textContent('#overview-list');
+  ok(overviewText.includes('Suivi à traiter.') && !overviewText.includes('follow-up'),
+    `follow-up responsibility uses localized label (${overviewText})`);
   await pharmPage.close();
 } finally {
   await browser.close();

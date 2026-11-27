@@ -3892,3 +3892,9 @@ event, not two. Only the 522 window, the delete/re-add repair and the token note
 ## Patient pharmacy listing (issue #46, 2026-11-27)
 
 The public patient page removed its fictional pharmacy and phone number. An expanded contact section directs patients to their usual pharmacy number. The directory in the intake application is still the source for published pharmacies. Post-deployment verification is pending.
+
+## Staff Bill 67 worksheet UI fixes (issue #40, 2026-11-27)
+
+- Flushed live DOM edits before citation/question additions or citation removals, rendered from in-memory `worksheetState` with `worksheetDirty` preserved, and disabled citation/question controls when `!canEdit`.
+- Refreshed `ws-dim-*-missing` `<select>` options live when checklist items change to `missing` or unresolved questions are added, and added localized `missingNone` labels in `clinical/consultation/staff-pl67.mjs`.
+- Fixed the `follow-up` overview responsibility lookup (`codeFollowUp`), `professionalAuthority-basis-required` / `reimbursementEligibility-basis-required` error-code and focus mappings, and UTF-8 mojibake in `staff.js` and `consultation.css` comments, with browser assertions in `test/staff-rights-browser.mjs`.

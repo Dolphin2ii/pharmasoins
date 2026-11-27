@@ -1027,7 +1027,14 @@ function renderOverview(payload) {
   add(copy.patientReason, workflow.reportedIntent
     ? (copy.intents?.[workflow.reportedIntent] ?? workflow.reportedIntent)
     : copy.patientReasonUnspecified);
-  const codeLabel = copy[`code${responsibility[0].toUpperCase()}${responsibility.slice(1)}`] ?? responsibility;
+  const codeLabels = {
+    unassigned: copy.codeUnassigned,
+    review: copy.codeReview,
+    'follow-up': copy.codeFollowUp,
+    monitor: copy.codeMonitor,
+    closed: copy.codeClosed,
+  };
+  const codeLabel = codeLabels[responsibility] ?? responsibility ?? '';
   const responsibilityText = ['unassigned', 'none'].includes(owner)
     ? codeLabel : `${ownerLabels[owner] ?? copy.ownerUnknown} — ${codeLabel}`;
   add(copy.responsibility, responsibilityText);
@@ -1091,7 +1098,7 @@ function emptyWorksheet() {
       id, items.map((itemId) => ({ id: itemId, state: 'unverified', note: '' })),
     ])),
     unresolvedQuestions: [],
-    dimensions: Object.fromEntries(WS_DIMENSIONS.map((id) => [id, { state: 'unknown', reason: '' }])),
+    dimensions: Object.fromEntries(WS_DIMENSIONS.map((id) => [id, { state: 'unknown', reason: '', missingItem: '' }])),
     confirmed: false,
   };
 }
@@ -1100,17 +1107,68 @@ function worksheetLabel() { return p().worksheet; }
 
 function markWorksheetDirty() { worksheetDirty = true; }
 
-function renderWorksheet(payload) {
+function cloneWorksheet(value) {
+  return structuredClone(value ?? emptyWorksheet());
+}
+
+function worksheetMissingOptions(state, copy) {
+  const missingOptions = [];
+  for (const [listId, entries] of Object.entries(WS_LISTS)) {
+    for (const itemId of entries) {
+      const item = (state?.lists?.[listId] ?? []).find((entry) => entry.id === itemId);
+      if (item?.state === 'missing') missingOptions.push({ value: itemId, label: copy.items[itemId] ?? itemId });
+    }
+  }
+  (state?.unresolvedQuestions ?? []).forEach((_question, index) => {
+    missingOptions.push({ value: `question:${index}`, label: `${copy.question} ${index + 1}` });
+  });
+  return missingOptions;
+}
+
+function populateMissingSelect(select, missingOptions, selectedValue, copy) {
+  select.replaceChildren();
+  const none = document.createElement('option');
+  none.value = '';
+  none.textContent = copy.missingNone;
+  select.append(none);
+  for (const option of missingOptions) {
+    const node = document.createElement('option');
+    node.value = option.value;
+    node.textContent = option.label;
+    select.append(node);
+  }
+  select.value = missingOptions.some((option) => option.value === selectedValue) ? selectedValue : '';
+}
+
+function refreshWorksheetMissingSelects() {
+  if (!worksheetState) return;
+  const copy = worksheetLabel();
+  const live = collectWorksheet({ keepEmptyCitations: true });
+  worksheetState = { ...worksheetState, lists: live.lists, dimensions: live.dimensions };
+  const missingOptions = worksheetMissingOptions(worksheetState, copy);
+  for (const dimension of WS_DIMENSIONS) {
+    const select = byId(`ws-dim-${dimension}-missing`);
+    if (!select) continue;
+    const currentValue = select.value || worksheetState.dimensions?.[dimension]?.missingItem || '';
+    populateMissingSelect(select, missingOptions, currentValue, copy);
+    if (worksheetState.dimensions?.[dimension]) {
+      worksheetState.dimensions[dimension].missingItem = select.value;
+    }
+  }
+}
+
+function renderWorksheet(payload, { preserveLocal = false } = {}) {
   const copy = worksheetLabel();
   const id = payload.consultation.id;
   if (worksheetCaseId !== id) {
     worksheetCaseId = id;
-    worksheetState = payload.consultation.clinicalMeta?.pl67 ?? emptyWorksheet();
+    worksheetState = cloneWorksheet(payload.consultation.clinicalMeta?.pl67);
     worksheetDirty = false;
+  } else if (!preserveLocal) {
+    // A poll must not overwrite text the pharmacist is still entering.
+    if (worksheetDirty) return;
+    worksheetState = cloneWorksheet(payload.consultation.clinicalMeta?.pl67);
   }
-  // A poll must not overwrite text the pharmacist is still entering.
-  if (worksheetDirty) return;
-  worksheetState = payload.consultation.clinicalMeta?.pl67 ?? emptyWorksheet();
   text('worksheet-title', copy.title);
   text('worksheet-banner', copy.banner);
   text('worksheet-provisional', copy.provisional);
@@ -1158,6 +1216,9 @@ function renderWorksheet(payload) {
   byId('ws-clarification-save').disabled = worksheetState.confirmed === true || isPharmacist();
   byId('ws-save').disabled = !canEdit;
   byId('ws-confirm').disabled = !canEdit;
+  byId('ws-add-citation').disabled = !canEdit;
+  byId('ws-question').disabled = !canEdit;
+  byId('ws-add-question').disabled = !canEdit;
 
   const activity = byId('ws-activity');
   activity.replaceChildren();
@@ -1206,9 +1267,11 @@ function renderWorksheet(payload) {
     remove.textContent = copy.removeCitation;
     remove.disabled = !canEdit;
     remove.addEventListener('click', () => {
+      if (!current || !isPharmacist() || worksheetState?.confirmed === true) return;
+      worksheetState = collectWorksheet({ keepEmptyCitations: true });
       worksheetState.citations.splice(index, 1);
-      worksheetDirty = false;
-      renderWorksheet(current);
+      markWorksheetDirty();
+      renderWorksheet(current, { preserveLocal: true });
     });
     row.append(grid, remove);
     citations.append(row);
@@ -1239,7 +1302,11 @@ function renderWorksheet(payload) {
       }
       state.value = entry.state;
       state.disabled = !canEdit;
-      state.addEventListener('change', () => { entry.state = state.value; markWorksheetDirty(); });
+      state.addEventListener('change', () => {
+        entry.state = state.value;
+        markWorksheetDirty();
+        refreshWorksheetMissingSelects();
+      });
       const note = document.createElement('input');
       note.type = 'text';
       note.maxLength = 300;
@@ -1262,13 +1329,14 @@ function renderWorksheet(payload) {
     body.textContent = question.text;
     const meta = document.createElement('span');
     meta.className = 'muted small';
-    meta.textContent = ` ┬╖ ${question.by ?? ''} ${question.at ?? ''}`.trim();
+    meta.textContent = ` · ${question.by ?? ''} ${question.at ?? ''}`.trim();
     row.append(body, meta);
     unresolved.append(row);
   }
 
   const dimensions = byId('ws-dimensions');
   dimensions.replaceChildren();
+  const missingOptions = worksheetMissingOptions(worksheetState, copy);
   for (const dimension of WS_DIMENSIONS) {
     const entry = worksheetState.dimensions?.[dimension] ?? { state: 'unknown', reason: '' };
     const row = document.createElement('div');
@@ -1294,16 +1362,6 @@ function renderWorksheet(payload) {
     state.disabled = !canEdit;
     state.addEventListener('change', () => { entry.state = state.value; markWorksheetDirty(); });
     stateWrap.append(stateLabel, state);
-    const missingOptions = [];
-    for (const [listId, entries] of Object.entries(WS_LISTS)) {
-      for (const itemId of entries) {
-        const item = (worksheetState.lists?.[listId] ?? []).find((entry) => entry.id === itemId);
-        if (item?.state === 'missing') missingOptions.push({ value: itemId, label: copy.items[itemId] ?? itemId });
-      }
-    }
-    (worksheetState.unresolvedQuestions ?? []).forEach((question, index) => {
-      missingOptions.push({ value: `question:${index}`, label: `${copy.question} ${index + 1}` });
-    });
     const missingWrap = document.createElement('div');
     missingWrap.className = 'field';
     const missingLabel = document.createElement('label');
@@ -1311,17 +1369,7 @@ function renderWorksheet(payload) {
     missingLabel.textContent = copy.linkedItem;
     const missing = document.createElement('select');
     missing.id = `ws-dim-${dimension}-missing`;
-    const none = document.createElement('option');
-    none.value = '';
-    none.textContent = copy.missingNone;
-    missing.append(none);
-    for (const option of missingOptions) {
-      const node = document.createElement('option');
-      node.value = option.value;
-      node.textContent = option.label;
-      missing.append(node);
-    }
-    missing.value = entry.missingItem ?? '';
+    populateMissingSelect(missing, missingOptions, entry.missingItem ?? '', copy);
     missing.disabled = !canEdit;
     missing.addEventListener('change', () => { entry.missingItem = missing.value; markWorksheetDirty(); });
     missingWrap.append(missingLabel, missing);
@@ -1345,7 +1393,7 @@ function renderWorksheet(payload) {
   if (worksheetState.confirmed) setState('ws-message', `${copy.confirmed} ${copy.noSubmission}`, 'ok');
 }
 
-function collectWorksheet() {
+function collectWorksheet({ keepEmptyCitations = false } = {}) {
   const value = {
     ...(worksheetState ?? emptyWorksheet()),
     serviceDate: byId('ws-service-date').value,
@@ -1356,7 +1404,9 @@ function collectWorksheet() {
     activityRationale: byId('ws-rationale').value,
     clarification: byId('ws-clarification').value,
   };
-  value.citations = (value.citations ?? []).filter((entry) => entry.source || entry.edition || entry.locator || entry.consultedOn);
+  value.citations = keepEmptyCitations
+    ? (value.citations ?? []).map((entry) => ({ ...entry }))
+    : (value.citations ?? []).filter((entry) => entry.source || entry.edition || entry.locator || entry.consultedOn);
   value.dimensions = {};
   for (const dimension of WS_DIMENSIONS) {
     value.dimensions[dimension] = {
@@ -1388,13 +1438,22 @@ async function saveWorksheet({ confirm = false } = {}) {
       'service-date-required': p().worksheet.serviceDate,
       'activity-required': p().worksheet.activity,
       'rationale-required': p().worksheet.rationale,
-      'authority-basis-required': p().worksheet.authorityBasis,
-      'coverage-basis-required': p().worksheet.coverageBasis,
-      'clinicalJudgment-required': `${p().worksheet.dimension.clinicalJudgment} ΓÇö ${p().worksheet.state.unknown}`,
+      'professionalAuthority-basis-required': p().worksheet.authorityBasis,
+      'reimbursementEligibility-basis-required': p().worksheet.coverageBasis,
+      'clinicalJudgment-required': `${p().worksheet.dimension.clinicalJudgment} — ${p().worksheet.state.unknown}`,
+      'professionalAuthority-required': `${p().worksheet.dimension.professionalAuthority} — ${p().worksheet.state.unknown}`,
     };
-    const field = result.code === 'rationale-required' ? 'ws-rationale'
-      : result.code === 'service-date-required' || result.code === 'service-date-future' ? 'ws-service-date'
-        : result.code === 'activity-required' ? 'ws-activity' : null;
+    const focusTargets = {
+      'rationale-required': 'ws-rationale',
+      'service-date-required': 'ws-service-date',
+      'service-date-future': 'ws-service-date',
+      'activity-required': 'ws-activity',
+      'professionalAuthority-basis-required': 'ws-authority',
+      'reimbursementEligibility-basis-required': 'ws-coverage',
+      'clinicalJudgment-required': 'ws-dim-clinicalJudgment-state',
+      'professionalAuthority-required': 'ws-dim-professionalAuthority-state',
+    };
+    const field = focusTargets[result.code] ?? null;
     setState('ws-message', messages[result.code] ?? (confirm ? p().worksheet.confirmFailed : p().worksheet.saveFailed), 'error');
     if (field) byId(field)?.focus();
     return;
@@ -1417,20 +1476,24 @@ async function saveClarification() {
 }
 
 function addCitation() {
+  if (!current || !isPharmacist() || worksheetState?.confirmed === true) return;
+  worksheetState = collectWorksheet({ keepEmptyCitations: true });
   worksheetState.citations = [...(worksheetState.citations ?? []), { source: '', edition: '', locator: '', consultedOn: '' }];
-  worksheetDirty = false;
-  renderWorksheet(current);
+  markWorksheetDirty();
+  renderWorksheet(current, { preserveLocal: true });
 }
 
 function addUnresolvedQuestion() {
+  if (!current || !isPharmacist() || worksheetState?.confirmed === true) return;
   const input = byId('ws-question');
   const body = input.value.trim();
   if (!body) return setState('ws-message', p().worksheet.questionRequired, 'error');
+  worksheetState = collectWorksheet({ keepEmptyCitations: true });
   worksheetState.unresolvedQuestions = [...(worksheetState.unresolvedQuestions ?? []),
     { id: crypto.randomUUID(), text: body, by: session?.username ?? '', at: new Date().toISOString() }];
   input.value = '';
-  worksheetDirty = false;
-  renderWorksheet(current);
+  markWorksheetDirty();
+  renderWorksheet(current, { preserveLocal: true });
 }
 
 function renderCaseExtras(payload) {

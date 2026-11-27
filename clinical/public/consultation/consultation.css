@@ -1,4 +1,4 @@
-/* AI PharmAgent consultation workspace â€” one visual system shared by the public site (blue/ink on a
+/* AI PharmAgent consultation workspace — one visual system shared by the public site (blue/ink on a
    cool paper canvas, Segoe UI stack, 10px radius). No external font or network asset.
 
    The semantic tokens are the source of truth. Legacy names (--ink, --line, --panel, --warn, --ok,
@@ -575,8 +575,8 @@ details.open-form summary { font-weight: 700; cursor: pointer; min-height: 2.4re
 .home-link:hover{color:var(--accent);background:var(--accent-soft)}
 
 /* ============================================================================
-   Wave 2 â€” schedule-first dashboard and full-width dossier.
-   Bright QuÃ©bec-French paper surface by default (RÃ©clamacie-style cards on a
+   Wave 2 — schedule-first dashboard and full-width dossier.
+   Bright Québec-French paper surface by default (Réclamacie-style cards on a
    warm paper tint), with the optional dark theme kept in Settings.
    ========================================================================== */
 
