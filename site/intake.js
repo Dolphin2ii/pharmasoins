@@ -564,6 +564,9 @@ const state = {
   selectionGeneration: 0,
   creating: false,
   selectionBlocked: false,
+  selectionErrorKey: null,
+  selectionErrorPharmacy: null,
+  moreErrorKey: null,
   pendingSubmit: null,
   reconciling: false,
   restarting: false,
@@ -641,6 +644,15 @@ function setLocale(locale, { persist = true } = {}) {
   }
   for (const node of document.querySelectorAll('[data-i18n-aria-label]')) {
     node.setAttribute('aria-label', t(node.dataset.i18nAriaLabel));
+  }
+  if (state.moreErrorKey && $('more-error') && !$('more-error').hidden) {
+    showError($('more-error'), t(state.moreErrorKey));
+  }
+  if (state.selectionErrorKey && $('key-error') && !$('key-error').hidden) {
+    const message = state.selectionErrorKey === 'keyChangedVerified' && state.selectionErrorPharmacy
+      ? `${state.selectionErrorPharmacy} · ${t(state.selectionErrorKey)}`
+      : t(state.selectionErrorKey);
+    showError($('key-error'), message);
   }
   if (state.definition) renderFormLabels();
   if (state.definition) renderRecipient();
@@ -842,6 +854,8 @@ function renderPharmacy(pharmacies) {
 // reachable instead of disappearing behind a fixed cap.
 async function loadMorePharmacies() {
   const button = $('more-pharmacies');
+  state.moreErrorKey = null;
+  showError($('more-error'), '');
   setBusy(button, true, null, t('showMore'));
   try {
     const response = await fetch(`/relay/v1/directory?q=${encodeURIComponent(state.directoryQuery)}&offset=${state.choices.length}`, { cache: 'no-store' });
@@ -851,7 +865,8 @@ async function loadMorePharmacies() {
     state.directoryHasMore = body.hasMore === true;
     button.hidden = !state.directoryHasMore;
   } catch {
-    showError($('lookup-error'), t('lookupError'));
+    state.moreErrorKey = 'lookupError';
+    showError($('more-error'), t('lookupError'));
   } finally {
     setBusy(button, false, null, t('showMore'));
   }
@@ -902,6 +917,10 @@ async function selectPharmacy(pharmacy) {
   box.replaceChildren();
   box.hidden = false;
   showError($('key-error'), '');
+  state.selectionBlocked = false;
+  state.selectionErrorKey = null;
+  state.selectionErrorPharmacy = null;
+  if ($('confirm-submit')) $('confirm-submit').disabled = false;
   state.pharmacy = null;
   state.verification = null;
   state.priorFile = null;
@@ -927,7 +946,12 @@ async function selectPharmacy(pharmacy) {
     actual = null;
   }
   if (generation !== state.selectionGeneration) return;
-  if (!actual || normalizeKeyId(pharmacy.key.keyId) !== actual) {
+  if (!actual || normalizeKeyId(pharmacy.key?.keyId) !== actual) {
+    box.hidden = true;
+    state.selectionBlocked = true;
+    state.selectionErrorKey = 'keyMismatch';
+    state.selectionErrorPharmacy = pharmacy.name ?? null;
+    if ($('confirm-submit')) $('confirm-submit').disabled = true;
     showError($('key-error'), t('keyMismatch'));
     return;
   }
@@ -937,15 +961,18 @@ async function selectPharmacy(pharmacy) {
   // selection is left uninstalled (no continue button target, no cached token, no later case) and the
   // patient is told to contact the pharmacy.
   if (pin?.v === PIN_VERSION && pin.provenance === 'independent' && pin.keyId !== actual) {
+    box.hidden = true;
     state.selectionBlocked = true;
-    state.pharmacy = null;
-    state.verification = null;
-    state.priorFile = null;
-    state.priorAcknowledged = false;
+    state.selectionErrorKey = 'keyChangedVerified';
+    state.selectionErrorPharmacy = pharmacy.name ?? null;
+    if ($('confirm-submit')) $('confirm-submit').disabled = true;
     showError($('key-error'), `${pharmacy.name} · ${t('keyChangedVerified')}`);
     return;
   }
   state.selectionBlocked = false;
+  state.selectionErrorKey = null;
+  state.selectionErrorPharmacy = null;
+  if ($('confirm-submit')) $('confirm-submit').disabled = false;
   state.pharmacy = { ...pharmacy, key: { ...pharmacy.key, keyId: actual } };
   for (const item of document.querySelectorAll('#pharmacy-list li')) item.classList.remove('selected');
   const index = state.choices.indexOf(pharmacy);
@@ -1077,6 +1104,13 @@ async function lookup(event) {
   const button = $('lookup-submit');
   const query = $('search').value.trim();
   showError($('lookup-error'), '');
+  state.moreErrorKey = null;
+  showError($('more-error'), '');
+  state.selectionBlocked = false;
+  state.selectionErrorKey = null;
+  state.selectionErrorPharmacy = null;
+  showError($('key-error'), '');
+  if ($('confirm-submit')) $('confirm-submit').disabled = false;
   setBusy(button, true, t('lookingUp'));
   try {
     // The public list only contains verified, active pharmacies with a published key. A phone is an
@@ -1135,7 +1169,11 @@ function priorContinue() {
 
 async function startCase() {
   if (!state.pharmacy) {
-    showError($('key-error'), state.selectionBlocked ? t('keyChangedVerified') : t('noMatch'));
+    const key = state.selectionErrorKey || (state.selectionBlocked ? 'keyChangedVerified' : 'choose');
+    const message = key === 'keyChangedVerified' && state.selectionErrorPharmacy
+      ? `${state.selectionErrorPharmacy} · ${t(key)}`
+      : t(key);
+    showError($('key-error'), message);
     return;
   }
   // The strongest local anchor is re-checked at every sensitive boundary, so a cached directory token
@@ -2546,6 +2584,13 @@ function init() {
     state.priorFile = null;
     state.priorAcknowledged = false;
     state.casePharmacyId = null;
+    state.moreErrorKey = null;
+    showError($('more-error'), '');
+    state.selectionBlocked = false;
+    state.selectionErrorKey = null;
+    state.selectionErrorPharmacy = null;
+    showError($('key-error'), '');
+    if ($('confirm-submit')) $('confirm-submit').disabled = false;
     view('lookup');
     $('search').focus();
   });
@@ -2569,6 +2614,13 @@ function init() {
     state.casePharmacyId = null;
     state.pharmacy = null;
     state.priorFile = null;
+    state.moreErrorKey = null;
+    showError($('more-error'), '');
+    state.selectionBlocked = false;
+    state.selectionErrorKey = null;
+    state.selectionErrorPharmacy = null;
+    showError($('key-error'), '');
+    if ($('confirm-submit')) $('confirm-submit').disabled = false;
     view('lookup');
     $('search').focus();
   });

@@ -877,11 +877,33 @@ try {
     await page.reload({ waitUntil: 'domcontentloaded' });
     check(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark',
       `intake ${width}px dark theme survives reload`);
+    for (const width of [320, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await noOverflow(page, `intake targets ${width}px`);
+      const ux = await page.evaluate(() => {
+        const targets = ['#lang', '#theme-select', '#lookup-submit', '.home-link']
+          .map((sel) => {
+            const el = document.querySelector(sel);
+            const r = el?.getBoundingClientRect();
+            return { sel, w: r?.width ?? 0, h: r?.height ?? 0 };
+          });
+        const notices = ['#validation-notice', '#non-urgent-notice']
+          .map((sel) => ({ sel, px: parseFloat(getComputedStyle(document.querySelector(sel)).fontSize) }));
+        return { targets, notices };
+      });
+      check(ux.targets.every((t) => t.w >= 44 && t.h >= 44), `intake ${width}px >=44px targets ${JSON.stringify(ux.targets)}`);
+      check(ux.notices.every((n) => n.px >= 16), `intake ${width}px >=16px notices ${JSON.stringify(ux.notices)}`);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ media: 'print', colorScheme: 'dark', reducedMotion: 'reduce' });
     const print = await page.evaluate(() => ({
       ink: getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(),
       background: getComputedStyle(document.documentElement).backgroundColor,
       body: getComputedStyle(document.body).backgroundColor,
+      chromeHidden: [...document.querySelectorAll('.theme-control, .lang, nav, button, select, .button')]
+        .every((el) => getComputedStyle(el).display === 'none'),
+      brandVisible: getComputedStyle(document.querySelector('.brand')).display !== 'none',
+      titleVisible: getComputedStyle(document.querySelector('#lookup-title')).display !== 'none',
       top: (() => {
         const node = document.querySelector('.top');
         if (!node) return null;
@@ -891,8 +913,9 @@ try {
     }));
     check(['#182c46', '#192f40'].includes(print.ink) && /255, 255, 255/.test(print.background)
       && /255, 255, 255/.test(print.body)
+      && print.chromeHidden && print.brandVisible && print.titleVisible
       && (!print.top || (/255, 255, 255/.test(print.top.background) && print.top.color === 'rgb(24, 44, 70)')),
-      `intake ${width}px print stays light ${JSON.stringify(print)}`);
+      `intake ${width}px print stays light and hides chrome ${JSON.stringify(print)}`);
     await page.emulateMedia({ media: 'screen', colorScheme: 'dark', reducedMotion: 'reduce' });
     await page.selectOption('#theme-select', 'system');
     const resetValue = await page.evaluate(() => document.getElementById('theme-select').value);

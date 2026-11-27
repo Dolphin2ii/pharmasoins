@@ -267,6 +267,43 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   }
 }
 
+// #51, #52, #57: accessible >=44x44 tap targets, >=16px notices / >=14px fine print, and clean print chrome across 5 widths.
+for (const width of [320, 390, 768, 1024, 1440]) {
+  for (const route of ['/', '/patient.html', '/professionnel.html', '/agent.html', '/documents.html', '/staff.html', '/register.html', '/intake.html?lang=fr']) {
+    const { context, page, errors } = await pageAt(width, 900, route);
+    const ux = await page.evaluate(() => {
+      const overflow = document.documentElement.scrollWidth - innerWidth;
+      const targets = [...document.querySelectorAll('header nav a, header .lang a, #theme-select, #lang, summary, .mcp-snippet-head .small-button')]
+        .filter((el) => {
+          const s = getComputedStyle(el);
+          return s.display !== 'none' && s.visibility !== 'hidden' && el.getBoundingClientRect().width > 0;
+        })
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return { tag: el.tagName, id: el.id || el.textContent.trim().slice(0, 20), w: Math.round(r.width), h: Math.round(r.height) };
+        });
+      const smallTargets = targets.filter((t) => t.w < 44 || t.h < 44);
+      const noticeNodes = [...document.querySelectorAll('.notice-inline, #validation-notice, #non-urgent-notice, .safety, .entrances a > span:not(.entrance-arrow), .flow-step p')]
+        .filter((el) => getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0);
+      const smallNotices = noticeNodes
+        .map((el) => ({ cls: el.id || el.className, px: parseFloat(getComputedStyle(el).fontSize) }))
+        .filter((entry) => entry.px < 16);
+      const fineNodes = [...document.querySelectorAll('.fine, .footer, .eyebrow, .lang a')]
+        .filter((el) => getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0);
+      const smallFine = fineNodes
+        .map((el) => ({ cls: el.className || el.tagName, px: parseFloat(getComputedStyle(el).fontSize) }))
+        .filter((entry) => entry.px < 14);
+      return { overflow, smallTargets, smallNotices, smallFine };
+    });
+    const lightAudit = route === '/agent.html' ? { failures: [] } : await auditRenderedContrast(page);
+    check(`${route} ${width}px no overflow, >=44px targets, >=16px notices, >=14px fine print and contrast`,
+      ux.overflow <= 1 && ux.smallTargets.length === 0 && ux.smallNotices.length === 0 && ux.smallFine.length === 0
+        && lightAudit.failures.length === 0 && errors.length === 0,
+      JSON.stringify({ ux, contrast: lightAudit.failures.slice(0, 2), errors }));
+    await context.close();
+  }
+}
+
 // /intake.html pre-form entry: 5 widths, 8 locales, callable 911/811, contrast, and 3 distinct lookup states.
 {
   const { context, page, errors } = await pageAt(1440, 900, '/intake.html?lang=fr');
@@ -341,6 +378,168 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     JSON.stringify({ emptyText, noMatchText, errorText }));
   check('intake simulated abort causes no uncaught runtime errors',
     errors.every((entry) => entry.includes('/relay/v1/directory')), errors.join(' | '));
+  await context.close();
+}
+
+// Fictional browser regression for #50 pagination 503 failure, visible #more-error alert, localization, and retry clearing.
+{
+  const { context, page } = await pageAt(390, 900, '/intake.html?lang=fr');
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  let offsetTwoCalls = 0;
+  const pageOne = [
+    { id: 'fictive-1', name: 'Pharmacie Fictive Un', address: '1 rue Test', city: 'Montréal', phone: '5145550101', timezone: 'America/Toronto', key: null },
+    { id: 'fictive-2', name: 'Pharmacie Fictive Deux', address: '2 rue Test', city: 'Laval', phone: '4505550102', timezone: 'America/Toronto', key: null },
+  ];
+  const pageTwo = [
+    { id: 'fictive-3', name: 'Pharmacie Fictive Trois', address: '3 rue Test', city: 'Québec', phone: '4185550103', timezone: 'America/Toronto', key: null },
+  ];
+  await context.route('**/relay/v1/directory**', (route) => {
+    const reqUrl = new URL(route.request().url());
+    const offset = Number(reqUrl.searchParams.get('offset') ?? '0');
+    if (offset === 0) {
+      return route.fulfill({
+        status: 200, contentType: 'application/json',
+        body: JSON.stringify({ ok: true, pharmacies: pageOne, hasMore: true }),
+      });
+    }
+    offsetTwoCalls += 1;
+    if (offsetTwoCalls === 1) {
+      return route.fulfill({
+        status: 503, contentType: 'application/json',
+        body: JSON.stringify({ ok: false, code: 'relay-unavailable' }),
+      });
+    }
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ ok: true, pharmacies: pageTwo, hasMore: false }),
+    });
+  });
+  await page.click('#lookup-submit');
+  await page.waitForSelector('#view-confirm:not([hidden])');
+  check('intake pagination starts with 2 cards and visible show-more button',
+    (await page.locator('#pharmacy-list li').count()) === 2
+      && (await page.locator('#more-pharmacies').isVisible()));
+  await page.click('#more-pharmacies');
+  await page.waitForSelector('#more-error:not([hidden])');
+  const failState = await page.evaluate(() => {
+    const alert = document.getElementById('more-error');
+    const lookupAlert = document.getElementById('lookup-error');
+    return {
+      confirmVisible: !document.getElementById('view-confirm')?.hidden,
+      cardCount: document.querySelectorAll('#pharmacy-list li').length,
+      moreVisible: !document.getElementById('more-pharmacies')?.hidden,
+      moreErrorVisible: Boolean(alert && !alert.hidden && alert.getBoundingClientRect().height > 0),
+      moreRole: alert?.getAttribute('role') ?? '',
+      moreText: alert?.textContent?.trim() ?? '',
+      lookupHidden: Boolean(lookupAlert?.hidden),
+    };
+  });
+  check('intake pagination 503 keeps results visible and shows #more-error alert with phone fallback',
+    failState.confirmVisible && failState.cardCount === 2 && failState.moreVisible
+      && failState.moreErrorVisible && failState.moreRole === 'alert'
+      && failState.moreText.includes('La recherche est temporairement indisponible')
+      && failState.moreText.toLowerCase().endsWith('appelez votre pharmacie à son numéro habituel.')
+      && failState.lookupHidden,
+    JSON.stringify(failState));
+  await page.selectOption('#lang', 'en');
+  const enMoreError = (await page.locator('#more-error').textContent()).trim();
+  await page.selectOption('#lang', 'fr');
+  const frMoreError = (await page.locator('#more-error').textContent()).trim();
+  check('intake pagination alert re-localizes cleanly across language switches',
+    enMoreError.includes('Search is temporarily unavailable')
+      && enMoreError.toLowerCase().endsWith('call your pharmacy at its usual number.')
+      && frMoreError.includes('La recherche est temporairement indisponible'),
+    JSON.stringify({ enMoreError, frMoreError }));
+  await page.click('#more-pharmacies');
+  await page.waitForFunction(() => document.querySelectorAll('#pharmacy-list li').length === 3);
+  const retryState = await page.evaluate(() => ({
+    cardCount: document.querySelectorAll('#pharmacy-list li').length,
+    moreHidden: Boolean(document.getElementById('more-pharmacies')?.hidden),
+    moreErrorHidden: Boolean(document.getElementById('more-error')?.hidden),
+    moreErrorText: document.getElementById('more-error')?.textContent ?? '',
+  }));
+  check('intake pagination retry appends results, clears #more-error and hides show-more',
+    retryState.cardCount === 3 && retryState.moreHidden && retryState.moreErrorHidden && retryState.moreErrorText === '',
+    JSON.stringify(retryState));
+  check('intake pagination test had no uncaught page errors', pageErrors.length === 0, pageErrors.join(' | '));
+  await context.close();
+}
+
+// Fictional browser regression for #50 missing verification key: warning preserved, continuation blocked.
+{
+  const { context, page, errors } = await pageAt(390, 900, '/intake.html?lang=fr');
+  await context.route('**/relay/v1/directory**', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({
+      ok: true,
+      pharmacies: [{
+        id: 'fictive-nokey', name: 'Pharmacie Fictive Sans Clé', address: '10 rue Test',
+        city: 'Montréal', phone: '5145550199', timezone: 'America/Toronto', key: null,
+      }],
+      hasMore: false,
+    }),
+  }));
+  await page.click('#lookup-submit');
+  await page.waitForSelector('#key-error:not([hidden])');
+  const beforeForce = await page.evaluate(() => ({
+    confirmVisible: !document.getElementById('view-confirm')?.hidden,
+    cardCount: document.querySelectorAll('#pharmacy-list li').length,
+    keyText: document.getElementById('key-error')?.textContent?.trim() ?? '',
+    submitDisabled: Boolean(document.getElementById('confirm-submit')?.disabled),
+    backDisabled: Boolean(document.getElementById('confirm-back')?.disabled),
+    priorHidden: Boolean(document.getElementById('view-prior')?.hidden),
+    formHidden: Boolean(document.getElementById('view-form')?.hidden),
+  }));
+  // Even if the disabled button is force-enabled and clicked in DOM, startCase must preserve keyMismatch.
+  await page.evaluate(() => {
+    const btn = document.getElementById('confirm-submit');
+    if (btn) { btn.disabled = false; btn.click(); }
+  });
+  await page.waitForTimeout(50);
+  const afterForce = await page.evaluate(() => ({
+    keyText: document.getElementById('key-error')?.textContent?.trim() ?? '',
+    priorHidden: Boolean(document.getElementById('view-prior')?.hidden),
+    formHidden: Boolean(document.getElementById('view-form')?.hidden),
+  }));
+  check('intake missing key displays key warning, disables continue, and never falls back to false no-match',
+    beforeForce.confirmVisible && beforeForce.cardCount === 1
+      && beforeForce.keyText.includes('empreinte réelle')
+      && beforeForce.keyText.toLowerCase().endsWith('appelez la pharmacie à son numéro habituel.')
+      && !beforeForce.keyText.includes('Aucune pharmacie trouvée')
+      && beforeForce.submitDisabled && !beforeForce.backDisabled
+      && beforeForce.priorHidden && beforeForce.formHidden
+      && afterForce.keyText === beforeForce.keyText && afterForce.priorHidden && afterForce.formHidden
+      && errors.length === 0,
+    JSON.stringify({ beforeForce, afterForce, errors }));
+  await context.close();
+}
+
+for (const route of ['/patient.html', '/professionnel.html', '/documents.html', '/intake.html?lang=fr']) {
+  const { context, page } = await pageAt(390, 900, route);
+  if (await page.locator('#theme-select').count()) {
+    await page.selectOption('#theme-select', 'dark');
+    await page.waitForTimeout(100);
+    const darkAudit = await auditRenderedContrast(page);
+    check(`${route} 390px dark contrast passes`, darkAudit.failures.length === 0, JSON.stringify(darkAudit.failures.slice(0, 2)));
+  }
+  await page.emulateMedia({ media: 'print', colorScheme: 'dark', reducedMotion: 'reduce' });
+  const printChrome = await page.evaluate(() => {
+    const hidden = [...document.querySelectorAll('.theme-control, .lang, nav, button, select, .button')]
+      .map((el) => ({ sel: el.className || el.tagName, display: getComputedStyle(el).display }));
+    const visibleBrand = document.querySelector('.mark, .brand');
+    const visibleH1 = document.querySelector('h1');
+    return {
+      allChromeHidden: hidden.every((item) => item.display === 'none'),
+      badChrome: hidden.filter((item) => item.display !== 'none'),
+      brandVisible: Boolean(visibleBrand && getComputedStyle(visibleBrand).display !== 'none'),
+      h1Visible: Boolean(visibleH1 && getComputedStyle(visibleH1).display !== 'none'),
+      bg: getComputedStyle(document.documentElement).backgroundColor,
+    };
+  });
+  check(`${route} 390px print hides interactive chrome and keeps brand/heading on white`,
+    printChrome.allChromeHidden && printChrome.brandVisible && printChrome.h1Visible && /255, 255, 255/.test(printChrome.bg),
+    JSON.stringify(printChrome));
   await context.close();
 }
 
