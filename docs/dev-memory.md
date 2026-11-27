@@ -3893,8 +3893,18 @@ event, not two. Only the 522 window, the delete/re-add repair and the token note
 
 The public patient page removed its fictional pharmacy and phone number. An expanded contact section directs patients to their usual pharmacy number. The directory in the intake application is still the source for published pharmacies. Post-deployment verification is pending.
 
+## Accessible tap targets, notice typography, and clean print CSS (issues #51, #52, #57, 2026-11-27)
+
+- Raised interactive targets (`.bar nav a`, `.lang a`, `#theme-select`, `#lang`, `summary`, `.small-button`, `.cards button`, ghost/link buttons) in `site/styles.css` and `site/intake.css` to a minimum of 44×44 px without horizontal overflow at 320 px.
+- Raised notices, card descriptions, and guidance copy to ≥16 px and fine print/nav/metadata to ≥14 px (`>=15px` for nav links) across `site/styles.css` and `site/intake.css`.
+- Updated `@media print` in `site/styles.css` and `site/intake.css` to hide `.skip`, `.theme-control`, `.lang`, `.lang-field`, `nav`, `button`, `select`, and `.button` while preserving brand, headings, notices, and phone/mail links on white paper.
+
+## Windows Pages checks (issue #36, 2026-11-27)
+
+The Pages tests now import proxy modules relative to the test file and read site assets by file URL. The workflow assertion accepts Windows and Unix line endings. On Windows, the Pages and site tests passed 33/33 after five Pages checks failed on main at 7dc76d3. Connector validation remains open under issue #36.
+
 ## Intake recovery, backup normalization, and worksheet finalization (issues #37, #38, #39, 2026-11-27)
 
 - **Expired/revoked intake recovery (`#37`):** `connector/intake-service.mjs` checks durable `priorIntent` (not the optional reason-for-visit `intent` parameter) when a capability is expired or revoked, returning `intake-unsent` when no durable submission intent exists.
-- **Backup round-trip and digest parity (`#38`):** Public intake stores the canonical `normalizeClinicalMetaInput({ pl67: emptyPl67(reportedIntent) })` payload at commit, `validateBackupRows` raises `clinical_meta_json` validation to `65536` bytes for maximum-size Bill 67 worksheets, and `caseDigest` canonicalizes `clinicalMeta` through `normalizeClinicalMetaInput` so legacy partial rows also preserve digest parity on restore.
+- **Backup round-trip and cross-version digest verification (`#38`):** Public intake stores the canonical `normalizeClinicalMetaInput({ pl67: emptyPl67(reportedIntent) })` payload at commit, `validateBackupRows` raises `clinical_meta_json` validation to `65536` bytes for maximum-size Bill 67 worksheets while preserving the validated pre-expansion raw `clinicalMeta` in memory, `caseDigest` hashes the exact stored `consultation.clinicalMeta ?? null`, and `verifyRestoredProvenance` verifies v2 attestations against canonical first and then against the preserved legacy partial `rawMeta` (keeping that exact signed JSON on restore without re-signing, and failing closed with zero writes on any tampering).
 - **Worksheet confirmation attribution and coverage rules (`#39`):** `confirmWorksheet` runs shared `stampUnresolvedQuestions` server attribution (matching `saveWorksheet`) and `pl67Issues` requires `clinicalJudgment` and `professionalAuthority` at finalization while allowing `reimbursementEligibility` and `claimSubmissionPayment` to stay `unknown`.

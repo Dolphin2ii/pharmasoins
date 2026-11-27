@@ -345,7 +345,7 @@ function normalizeFilename(value) {
   return text;
 }
 
-function validateBackupRows(data, pharmacyId) {
+function validateBackupRows(data, pharmacyId, rawClinicalMetaById = null) {
   const refuse = () => { throw new Error('backup-invalid'); };
   if (!data || typeof data !== 'object' || Array.isArray(data)) refuse();
   const { consultations, messages, notes, notifications, blocks } = data;
@@ -449,8 +449,12 @@ function validateBackupRows(data, pharmacyId) {
     if (row.clinical_meta_json !== null && row.clinical_meta_json !== undefined) {
       const parsed = asJsonObject(row.clinical_meta_json, 65536);
       if (!parsed) refuse();
-      const meta = normalizeClinicalMetaInput(JSON.parse(parsed));
+      const rawMeta = JSON.parse(parsed);
+      const meta = normalizeClinicalMetaInput(rawMeta);
       if (!meta.ok) refuse();
+      if (rawClinicalMetaById && canonicalJson(rawMeta) !== canonicalJson(meta.value)) {
+        rawClinicalMetaById.set(id, rawMeta);
+      }
       clinicalMetaJson = JSON.stringify(meta.value);
     }
     const patientId = row.patient_id === null || row.patient_id === undefined
@@ -1660,12 +1664,6 @@ export function createConsultationService({
     submittedPrivate: consultation.submittedPrivateAnswers,
   });
 
-  function canonicalClinicalMetaForDigest(raw) {
-    if (raw === null || raw === undefined) return null;
-    const normalized = normalizeClinicalMetaInput(raw);
-    return normalized.ok ? normalized.value : raw;
-  }
-
   function caseDigest(consultation) {
     const messages = store.listMessages(consultation.id)
       .filter((entry) => entry.role === 'patient').map((entry) => entry.content);
@@ -1678,14 +1676,14 @@ export function createConsultationService({
       labs: store.listLabs(consultation.id).slice().sort(byId).map(labDigestRow),
       vitals: store.listVitals(consultation.id).slice().sort(byId).map(vitalDigestRow),
       documents: store.documentsForDigest(consultation.id).slice().sort(byId).map(documentDigestRow),
-      clinicalMeta: canonicalClinicalMetaForDigest(consultation.clinicalMeta),
+      clinicalMeta: consultation.clinicalMeta ?? null,
       provenance: provenanceOf(consultation),
     }));
   }
 
   // Recompute the exact review digest from a restored backup payload before it can be trusted as a
   // CURRENT human attestation. The digest contract is the same one the live review uses.
-  function restoredCaseDigest(row, data, version = CASE_DIGEST_VERSION) {
+  function restoredCaseDigest(row, data, version = CASE_DIGEST_VERSION, clinicalMetaOverride = undefined) {
     const publicAnswers = JSON.parse(row.public_answers);
     const privateAnswers = JSON.parse(row.private_answers);
     const patientMessages = data.messages
@@ -1734,7 +1732,7 @@ export function createConsultationService({
       revision: row.revision, locale: row.locale, publicAnswers, privateAnswers,
       finalComment: row.final_comment ?? '', patientMessages, labs: caseLabs,
       vitals: caseVitals, documents: caseDocuments,
-      clinicalMeta: snapshot(row.clinical_meta_json),
+      clinicalMeta: clinicalMetaOverride !== undefined ? clinicalMetaOverride : snapshot(row.clinical_meta_json),
       provenance,
     }));
   }
@@ -1793,7 +1791,7 @@ export function createConsultationService({
     return true;
   }
 
-  function verifyRestoredProvenance(data, pharmacyId) {
+  function verifyRestoredProvenance(data, pharmacyId, rawClinicalMetaById = new Map()) {
     const byId = new Map(data.consultations.map((row) => [row.id, row]));
     for (const row of data.consultations) {
       if (!provenanceIsConsistent(row)) return { ok: false };
@@ -1831,7 +1829,15 @@ export function createConsultationService({
       // A current attestation needs a declared, verifiable evidence source; an unknown legacy origin
       // cannot become a current human review.
       if ((caseRow.original_source ?? null) === null || caseRow.submitted_public_answers == null) return { ok: false };
-      if (restoredCaseDigest(caseRow, data, version) !== review.digest) return { ok: false };
+      if (restoredCaseDigest(caseRow, data, version) !== review.digest) {
+        const rawMeta = rawClinicalMetaById.get(caseId);
+        if (rawMeta === undefined || restoredCaseDigest(caseRow, data, version, rawMeta) !== review.digest) {
+          return { ok: false };
+        }
+        // Preserve the exact signed legacy clinicalMeta JSON so idempotent attestation and subsequent
+        // backup/restore round-trips keep matching without forging or re-signing the review digest.
+        caseRow.clinical_meta_json = JSON.stringify(rawMeta);
+      }
     }
     // A historical row can only claim history if its actor is still a trusted pharmacist of the same
     // tenant; it is never used as current verification.
@@ -3686,9 +3692,10 @@ export function createConsultationService({
     if (payload.kind !== 'pharmacy-data' || ![1, 2, 3, 4].includes(payload.version) || payload.pharmacyId !== pharmacy.id) {
       return fail('backup-invalid');
     }
+    const rawClinicalMetaById = new Map();
     let data;
     try {
-      data = validateBackupRows(payload.data, pharmacy.id);
+      data = validateBackupRows(payload.data, pharmacy.id, rawClinicalMetaById);
     } catch { return fail('backup-invalid'); }
     // The access log travels with the encrypted backup; a broken chain is refused before any mutation.
     if (payload.data.clinicalAudit !== undefined) {
@@ -3699,7 +3706,7 @@ export function createConsultationService({
       data.clinicalAudit = payload.data.clinicalAudit;
     }
     // Provenance/trust verification happens before preview or any mutation.
-    const verified = verifyRestoredProvenance(data, pharmacy.id);
+    const verified = verifyRestoredProvenance(data, pharmacy.id, rawClinicalMetaById);
     if (!verified.ok) return fail('backup-invalid');
     // Demoted legacy attestations are written as history in the same restore, never as current proof.
     if (verified.demote.length) {

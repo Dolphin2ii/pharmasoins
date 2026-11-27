@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { ConsultationStore } from '../clinical/consultation/store.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
+import { decryptBackup, encryptBackup } from '../clinical/consultation/backup.mjs';
 import { PL67_LISTS } from '../clinical/consultation/pl67.mjs';
 import { IntakeStore } from '../connector/intake-store.mjs';
 import { createIntakeService } from '../connector/intake-service.mjs';
@@ -680,4 +681,187 @@ test('confirmWorksheet stamps unresolved questions server-side and permits unkno
   assert.equal(storedQuestion.by, 'real-pharm');
   assert.notEqual(storedQuestion.at, '1999-01-01T00:00:00.000Z');
   assert.equal(storedQuestion.at, confirmed.pl67.confirmedAt);
+});
+
+test('previous-version (9670d09) attested intake backup restores, round-trips again, and fails closed on tampering', () => {
+  const legacyCanonicalJson = (value) => {
+    if (Array.isArray(value)) return `[${value.map(legacyCanonicalJson).join(',')}]`;
+    if (value && typeof value === 'object') {
+      const keys = Object.keys(value).sort();
+      return `{${keys.map((k) => `${JSON.stringify(k)}:${legacyCanonicalJson(value[k])}`).join(',')}}`;
+    }
+    return JSON.stringify(value ?? null);
+  };
+  const legacySha256 = (value) => createHash('sha256').update(value).digest('hex');
+
+  const key = randomBytes(32);
+  const alphaDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pl67-9670d09-a-'));
+  const betaDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pl67-9670d09-b-'));
+  const gammaDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pl67-9670d09-c-'));
+  const alphaStore = new ConsultationStore(':memory:');
+  const intakeStore = new IntakeStore(':memory:');
+  alphaStore.ensurePharmacy(PHARMACY, 'Pharmacie Fictive');
+  const now = new Date('2030-01-01T12:00:00.000Z');
+  const alpha = createConsultationService({
+    store: alphaStore, backupKey: key, backupDir: alphaDir, staffRoleResolver: () => 'pharmacist',
+    now: () => now,
+  });
+  const intake = createIntakeService({
+    intakeStore, store: alphaStore,
+    pharmacy: { id: PHARMACY, name: 'Pharmacie Fictive', timezone: 'America/Toronto', weeklyHours: Array(7).fill(null), closedDays: [] },
+    now: () => now, settings: { trackingTtlMs: 7 * 24 * 60 * 60 * 1000, keyId: '0123456789abcdef0123456789abcdef' },
+  });
+  try {
+    const verified = intake.verifyKey({ code: '0123456789abcdef0123456789abcdef' });
+    assert.equal(verified.ok, true);
+    const created = intake.createIntake({ locale: 'fr', keyVerification: verified.keyVerification });
+    assert.equal(created.ok, true);
+    const saved = intake.save({
+      capability: created.capability, revision: 0, publicAnswers: PUBLIC, privateAnswers: PRIVATE,
+      intent: 'renewal', operationId: 'op_9670d09_fixture_1',
+    });
+    assert.equal(saved.ok, true);
+    const submitted = intake.submit({
+      capability: created.capability, revision: saved.revision, publicAnswers: PUBLIC, privateAnswers: PRIVATE,
+      submissionId: 'eeeeeeee-dddd-4eee-8fff-000000000024', intent: 'renewal', consent: true,
+    });
+    assert.equal(submitted.ok, true, JSON.stringify(submitted));
+
+    const caseId = alphaStore.db.prepare('SELECT id FROM consultations WHERE submission_id = ?')
+      .get('eeeeeeee-dddd-4eee-8fff-000000000024').id;
+    const baseExport = alpha.createBackup({ pharmacyId: PHARMACY });
+    assert.equal(baseExport.ok, true);
+    const legacyPayload = decryptBackup(key, PHARMACY, baseExport.envelope);
+    const row = legacyPayload.data.consultations.find((entry) => entry.id === caseId);
+    assert.ok(row);
+
+    // Model exact 9670d09 storage & v2 attestation digest computed over unexpanded { pl67: { reportedIntent: 'renewal' } }.
+    const rawLegacyMeta = { pl67: { reportedIntent: 'renewal' } };
+    row.clinical_meta_json = JSON.stringify(rawLegacyMeta);
+    const legacyDigest = legacySha256(legacyCanonicalJson({
+      version: 2,
+      id: row.id,
+      kind: row.kind ?? 'consultation',
+      formVersion: row.form_version ?? 'consultation-v1',
+      revision: row.revision,
+      locale: row.locale,
+      publicAnswers: JSON.parse(row.public_answers),
+      privateAnswers: JSON.parse(row.private_answers),
+      finalComment: row.final_comment ?? '',
+      patientMessages: [],
+      labs: [],
+      vitals: [],
+      documents: [],
+      clinicalMeta: rawLegacyMeta,
+      provenance: {
+        source: row.original_source,
+        originalPublic: JSON.parse(row.original_public_answers),
+        originalPrivate: JSON.parse(row.original_private_answers),
+        baselinePublic: null,
+        baselinePrivate: null,
+        submittedPublic: JSON.parse(row.submitted_public_answers),
+        submittedPrivate: JSON.parse(row.submitted_private_answers),
+      },
+    }));
+    legacyPayload.data.reviews = [{
+      id: 'rev-legacy-9670d09-1',
+      consultation_id: row.id,
+      pharmacy_id: PHARMACY,
+      reviewer: 'pharm',
+      role: 'pharmacist',
+      digest: legacyDigest,
+      digest_version: 2,
+      revision: row.revision,
+      created_at: now.toISOString(),
+      superseded_at: null,
+      superseded_reason: null,
+    }];
+    const legacyEnvelope = encryptBackup(key, PHARMACY, legacyPayload);
+
+    // 1. Restoring the true 9670d09 backup succeeds and preserves reportedIntent & verified currentReview.
+    const betaStore = new ConsultationStore(':memory:');
+    const beta = createConsultationService({
+      store: betaStore, backupKey: key, backupDir: betaDir, staffRoleResolver: () => 'pharmacist',
+      now: () => now,
+    });
+    let secondEnvelope;
+    try {
+      const restored = beta.restoreBackup({ pharmacyId: PHARMACY, envelope: legacyEnvelope, confirm: true });
+      assert.equal(restored.ok, true, JSON.stringify(restored));
+      const view = beta.staffCase({ pharmacyId: PHARMACY, consultationId: caseId });
+      assert.equal(view.consultation.clinicalMeta.pl67.reportedIntent, 'renewal');
+      assert.equal(view.currentReview?.digest, legacyDigest);
+      const idempotent = beta.staffAttestReview({
+        pharmacyId: PHARMACY, consultationId: caseId, staffUser: 'pharm', role: 'pharmacist',
+      });
+      assert.equal(idempotent.ok, true);
+      assert.equal(idempotent.idempotent, true);
+
+      // 2. A second createBackup() -> restoreBackup() round-trip from the restored store also succeeds.
+      const second = beta.createBackup({ pharmacyId: PHARMACY });
+      assert.equal(second.ok, true, JSON.stringify(second));
+      secondEnvelope = second.envelope;
+    } finally {
+      betaStore.close();
+      fs.rmSync(betaDir, { recursive: true, force: true });
+    }
+
+    const gammaStore = new ConsultationStore(':memory:');
+    const gamma = createConsultationService({
+      store: gammaStore, backupKey: key, backupDir: gammaDir, staffRoleResolver: () => 'pharmacist',
+      now: () => now,
+    });
+    try {
+      const restoredAgain = gamma.restoreBackup({ pharmacyId: PHARMACY, envelope: secondEnvelope, confirm: true });
+      assert.equal(restoredAgain.ok, true, JSON.stringify(restoredAgain));
+      const viewAgain = gamma.staffCase({ pharmacyId: PHARMACY, consultationId: caseId });
+      assert.equal(viewAgain.consultation.clinicalMeta.pl67.reportedIntent, 'renewal');
+      assert.equal(viewAgain.currentReview?.digest, legacyDigest);
+    } finally {
+      gammaStore.close();
+      fs.rmSync(gammaDir, { recursive: true, force: true });
+    }
+
+    // 3. Tampering with reportedIntent, adding metadata fields, or altering answers/provenance fails closed with zero DB writes.
+    const tamperMutations = [
+      ['reportedIntent', (target) => { target.clinical_meta_json = JSON.stringify({ pl67: { reportedIntent: 'other' } }); }],
+      ['added-meta-top', (target) => { target.clinical_meta_json = JSON.stringify({ pl67: { reportedIntent: 'renewal' }, meds: 'Tampered' }); }],
+      ['added-meta-pl67', (target) => { target.clinical_meta_json = JSON.stringify({ pl67: { reportedIntent: 'renewal', clarification: 'Tampered' } }); }],
+      ['altered-answers', (target) => {
+        const pub = { ...JSON.parse(target.public_answers), reason: 'Tampered reason' };
+        target.public_answers = JSON.stringify(pub);
+      }],
+      ['altered-provenance', (target) => {
+        const pub = { ...JSON.parse(target.original_public_answers), reason: 'Tampered provenance' };
+        target.public_answers = JSON.stringify(pub);
+        target.original_public_answers = JSON.stringify(pub);
+        target.submitted_public_answers = JSON.stringify(pub);
+      }],
+    ];
+    for (const [label, mutate] of tamperMutations) {
+      const tamperedPayload = structuredClone(legacyPayload);
+      mutate(tamperedPayload.data.consultations.find((entry) => entry.id === caseId));
+      const tamperedEnvelope = encryptBackup(key, PHARMACY, tamperedPayload);
+      const tDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pl67-tamper-'));
+      const tStore = new ConsultationStore(':memory:');
+      const tService = createConsultationService({
+        store: tStore, backupKey: key, backupDir: tDir, staffRoleResolver: () => 'pharmacist',
+        now: () => now,
+      });
+      try {
+        const res = tService.restoreBackup({ pharmacyId: PHARMACY, envelope: tamperedEnvelope, confirm: true });
+        assert.equal(res.ok, false, `tamper ${label} must fail`);
+        assert.equal(res.code, 'backup-invalid', `tamper ${label} code`);
+        assert.equal(tStore.db.prepare('SELECT COUNT(*) AS n FROM consultations').get().n, 0, `tamper ${label} zero consultations`);
+        assert.equal(tStore.db.prepare('SELECT COUNT(*) AS n FROM consultation_reviews').get().n, 0, `tamper ${label} zero reviews`);
+      } finally {
+        tStore.close();
+        fs.rmSync(tDir, { recursive: true, force: true });
+      }
+    }
+  } finally {
+    alphaStore.close();
+    intakeStore.close?.();
+    fs.rmSync(alphaDir, { recursive: true, force: true });
+  }
 });
