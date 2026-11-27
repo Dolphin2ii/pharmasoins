@@ -636,6 +636,7 @@ function renderSearchContract() {
 // over the same tenant. The dossier replaces the view in place, never a second window.
 function setView(next) {
   view = ['schedule', 'patients', 'history', 'dossier'].includes(next) ? next : 'schedule';
+  document.body.classList.toggle('case-open', view === 'dossier');
   show('schedule-view', view === 'schedule');
   show('patients-view', view === 'patients');
   show('history-view', view === 'history');
@@ -1107,6 +1108,16 @@ function worksheetLabel() { return p().worksheet; }
 
 function markWorksheetDirty() { worksheetDirty = true; }
 
+function resetWorksheetView() {
+  worksheetState = null;
+  worksheetDirty = false;
+  worksheetCaseId = null;
+  const question = byId('ws-question');
+  if (question) question.value = '';
+  setState('ws-message', '');
+  assistDrafts.clear();
+}
+
 function cloneWorksheet(value) {
   return structuredClone(value ?? emptyWorksheet());
 }
@@ -1160,14 +1171,25 @@ function refreshWorksheetMissingSelects() {
 function renderWorksheet(payload, { preserveLocal = false } = {}) {
   const copy = worksheetLabel();
   const id = payload.consultation.id;
+  const serverPl67 = payload.consultation.clinicalMeta?.pl67;
   if (worksheetCaseId !== id) {
     worksheetCaseId = id;
-    worksheetState = cloneWorksheet(payload.consultation.clinicalMeta?.pl67);
+    worksheetState = cloneWorksheet(serverPl67);
     worksheetDirty = false;
+    const question = byId('ws-question');
+    if (question) question.value = '';
+    setState('ws-message', '');
   } else if (!preserveLocal) {
-    // A poll must not overwrite text the pharmacist is still entering.
-    if (worksheetDirty) return;
-    worksheetState = cloneWorksheet(payload.consultation.clinicalMeta?.pl67);
+    if (serverPl67?.confirmed === true) {
+      worksheetState = cloneWorksheet(serverPl67);
+      worksheetDirty = false;
+      const question = byId('ws-question');
+      if (question) question.value = '';
+    } else {
+      // A poll must not overwrite text the pharmacist is still entering.
+      if (worksheetDirty) return;
+      worksheetState = cloneWorksheet(serverPl67);
+    }
   }
   text('worksheet-title', copy.title);
   text('worksheet-banner', copy.banner);
@@ -1213,6 +1235,7 @@ function renderWorksheet(payload, { preserveLocal = false } = {}) {
   byId('ws-rationale').value = worksheetState.activityRationale ?? '';
   byId('ws-rationale').disabled = !canEdit;
   byId('ws-clarification').value = worksheetState.clarification ?? '';
+  byId('ws-clarification').disabled = worksheetState.confirmed === true;
   byId('ws-clarification-save').disabled = worksheetState.confirmed === true || isPharmacist();
   byId('ws-save').disabled = !canEdit;
   byId('ws-confirm').disabled = !canEdit;
@@ -1433,6 +1456,11 @@ async function saveWorksheet({ confirm = false } = {}) {
     method: 'POST', body,
   });
   if (!result.ok) {
+    if (result.code === 'worksheet-confirmed') {
+      worksheetDirty = false;
+      await refreshCase();
+      return;
+    }
     const messages = {
       'service-date-future': p().worksheet.serviceDateHint,
       'service-date-required': p().worksheet.serviceDate,
@@ -1469,7 +1497,14 @@ async function saveClarification() {
   const result = await api(`/api/staff/consultations/${current.consultation.id}/worksheet`, {
     method: 'POST', body: { clarification: byId('ws-clarification').value },
   });
-  if (!result.ok) return setState('ws-message', writeFailed(result, p().worksheet.saveFailed), 'error');
+  if (!result.ok) {
+    if (result.code === 'worksheet-confirmed') {
+      worksheetDirty = false;
+      await refreshCase();
+      return;
+    }
+    return setState('ws-message', writeFailed(result, p().worksheet.saveFailed), 'error');
+  }
   worksheetDirty = false;
   setState('ws-message', p().worksheet.saved, 'ok');
   await refreshCase();
@@ -2966,6 +3001,8 @@ function leaveWorkspace() {
   badgeReady = false;
   caseToken += 1;
   caseDrafts.clear();
+  resetWorksheetView();
+  document.body.classList.remove('case-open');
   byId('complete-panel').dataset.id = '';
   byId('note-body').value = '';
   byId('complete-note').value = '';
@@ -2980,6 +3017,7 @@ function leaveWorkspace() {
 }
 
 async function enterWorkspace(result) {
+  resetWorksheetView();
   csrf = result.csrf;
   session = {
     pharmacyId: result.pharmacyId,

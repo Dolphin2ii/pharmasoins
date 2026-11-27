@@ -3893,8 +3893,19 @@ event, not two. Only the 522 window, the delete/re-add repair and the token note
 
 The public patient page removed its fictional pharmacy and phone number. An expanded contact section directs patients to their usual pharmacy number. The directory in the intake application is still the source for published pharmacies. Post-deployment verification is pending.
 
+## Accessible tap targets, notice typography, and clean print CSS (issues #51, #52, #57, 2026-11-27)
+
+- Raised interactive targets (`.bar nav a`, `.lang a`, `#theme-select`, `#lang`, `summary`, `.small-button`, `.cards button`, ghost/link buttons) in `site/styles.css` and `site/intake.css` to a minimum of 44×44 px without horizontal overflow at 320 px.
+- Raised notices, card descriptions, and guidance copy to ≥16 px and fine print/nav/metadata to ≥14 px (`>=15px` for nav links) across `site/styles.css` and `site/intake.css`.
+- Updated `@media print` in `site/styles.css` and `site/intake.css` to hide `.skip`, `.theme-control`, `.lang`, `.lang-field`, `nav`, `button`, `select`, and `.button` while preserving brand, headings, notices, and phone/mail links on white paper.
+
+## Windows Pages checks (issue #36, 2026-11-27)
+
+The Pages tests now import proxy modules relative to the test file and read site assets by file URL. The workflow assertion accepts Windows and Unix line endings. On Windows, the Pages and site tests passed 33/33 after five Pages checks failed on main at 7dc76d3. Connector validation remains open under issue #36.
+
 ## Staff Bill 67 worksheet UI fixes (issue #40, 2026-11-27)
 
 - Flushed live DOM edits before citation/question additions or citation removals, rendered from in-memory `worksheetState` with `worksheetDirty` preserved, and disabled citation/question controls when `!canEdit`.
 - Refreshed `ws-dim-*-missing` `<select>` options live when checklist items change to `missing` or unresolved questions are added, and added localized `missingNone` labels in `clinical/consultation/staff-pl67.mjs`.
 - Fixed the `follow-up` overview responsibility lookup (`codeFollowUp`), `professionalAuthority-basis-required` / `reimbursementEligibility-basis-required` error-code and focus mappings, and UTF-8 mojibake in `staff.js` and `consultation.css` comments, with browser assertions in `test/staff-rights-browser.mjs`.
+- Enforced authoritative server `confirmed === true` lock over dirty local drafts on same-case poll refreshes and `worksheet-confirmed` save responses (including disabling `#ws-clarification`), cleared `#ws-question` and `#ws-message` on case switches, and added `resetWorksheetView()` on `leaveWorkspace()`/`enterWorkspace()`, with two-session, case-switch, and logout/re-login browser regressions in `test/staff-rights-browser.mjs`.

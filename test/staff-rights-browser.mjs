@@ -27,6 +27,7 @@ for (const username of Object.values(USERS)) {
 }
 store.setStaffPassword({ pharmacyId: 'pharmacie-ui', username: 'tech-ui', role: 'technician', passwordHash, at: new Date().toISOString() });
 store.setStaffPassword({ pharmacyId: 'pharmacie-ui', username: 'pharm-ui', role: 'pharmacist', passwordHash, at: new Date().toISOString() });
+store.setStaffPassword({ pharmacyId: 'pharmacie-ui', username: 'pharm-ui-2', role: 'pharmacist', passwordHash, at: new Date().toISOString() });
 const staffAuth = createStaffAuth({ store, accounts: {} });
 const freePort = await new Promise((resolve) => {
   const probe = net.createServer();
@@ -39,7 +40,8 @@ app.use('/consultation', createConsultationApp({
   staffAccounts: Object.fromEntries([...Object.values(USERS).map((username) => [
     username, { pharmacyId: 'pharmacie-ui', hash: passwordHash, role: 'pharmacist' },
   ]), ['tech-ui', { pharmacyId: 'pharmacie-ui', hash: passwordHash, role: 'technician' }],
-  ['pharm-ui', { pharmacyId: 'pharmacie-ui', hash: passwordHash, role: 'pharmacist' }]]), staffAuth,
+  ['pharm-ui', { pharmacyId: 'pharmacie-ui', hash: passwordHash, role: 'pharmacist' }],
+  ['pharm-ui-2', { pharmacyId: 'pharmacie-ui', hash: passwordHash, role: 'pharmacist' }]]), staffAuth,
   sessionKey: randomBytes(32), origin, secureCookies: false,
 }));
 const server = app.listen(freePort, '127.0.0.1');
@@ -253,6 +255,144 @@ try {
   ok(overviewText.includes('Suivi à traiter.') && !overviewText.includes('follow-up'),
     `follow-up responsibility uses localized label (${overviewText})`);
   await pharmPage.close();
+
+  // Regression: two-session confirmation locks dirty local drafts, and case/session switches clear #ws-question.
+  const makeSubmittedCase = async (page, csrfToken, fullName) => {
+    const res = await (await page.request.post(`${base}/consultation/api/staff/cases`, {
+      headers: { origin, 'x-consultation-csrf': csrfToken },
+      data: { locale: 'fr' },
+    })).json();
+    ok(res.ok === true, `created case ${fullName}`);
+    const id = res.consultation.id;
+    const nowIso = new Date().toISOString();
+    store.setConsultationStatus(id, 'submitted', nowIso);
+    const priv = JSON.stringify({ fullName, phone: '514 555 0101', priorFile: 'no' });
+    const pub = JSON.stringify({ reason: `Motif fictif ${fullName}`, forSelf: 'self' });
+    store.db.prepare(`UPDATE consultations SET original_source = 'patient-submission',
+      public_answers = ?, private_answers = ?,
+      original_public_answers = ?, original_private_answers = ?,
+      submitted_public_answers = ?, submitted_private_answers = ? WHERE id = ?`)
+      .run(pub, priv, pub, priv, pub, priv, id);
+    return id;
+  };
+  const openQueueCase = async (page, fullName) => {
+    if (await page.isVisible('#dossier-back')) await page.click('#dossier-back');
+    await page.click('#waiting-open');
+    await page.waitForSelector('#queue-list li button', { timeout: 20000 });
+    const row = page.locator('#queue-list li', { hasText: fullName }).first();
+    await row.locator('button').last().click();
+    await page.waitForSelector('#dossier-view:not(.hidden)', { timeout: 20000 });
+    await page.waitForSelector('#worksheet-panel:not(.hidden)', { timeout: 20000 });
+  };
+
+  const ctx1 = await browser.newContext({ viewport: { width: 390, height: 900 } });
+  await ctx1.addInitScript(() => {
+    const origSetInterval = window.setInterval;
+    window.setInterval = (fn, ms, ...rest) => {
+      if (ms === 20000) window.__pollStaff = fn;
+      return origSetInterval(fn, ms, ...rest);
+    };
+  });
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 900 } });
+  const page1 = await ctx1.newPage();
+  const page2 = await ctx2.newPage();
+  await page1.goto(`${base}/consultation/staff`, { waitUntil: 'domcontentloaded' });
+  await page1.fill('#username', 'pharm-ui');
+  await page1.fill('#password', 'synthetic-ui-pass-1');
+  await page1.click('#login-submit');
+  await page1.waitForSelector('#workspace:not(.hidden)', { timeout: 15000 });
+
+  await page2.goto(`${base}/consultation/staff`, { waitUntil: 'domcontentloaded' });
+  await page2.fill('#username', 'pharm-ui-2');
+  await page2.fill('#password', 'synthetic-ui-pass-1');
+  await page2.click('#login-submit');
+  await page2.waitForSelector('#workspace:not(.hidden)', { timeout: 15000 });
+
+  const s1 = await (await page1.request.get(`${base}/consultation/api/staff/session`)).json();
+  const s2 = await (await page2.request.get(`${base}/consultation/api/staff/session`)).json();
+  const caseTwoPoll = await makeSubmittedCase(page1, s1.csrf, 'Patient Fictif TwoPoll');
+  const caseTwoSave = await makeSubmittedCase(page1, s1.csrf, 'Patient Fictif TwoSave');
+  const caseSwitchA = await makeSubmittedCase(page1, s1.csrf, 'Patient Fictif SwitchA');
+  const caseSwitchB = await makeSubmittedCase(page1, s1.csrf, 'Patient Fictif SwitchB');
+
+  const confirmPayload = (rationale) => ({
+    serviceDate: '',
+    activityCategory: 'renewal',
+    activityRationale: rationale,
+    lists: {
+      requiredConditions: ['service-date', 'activity-qualifies', 'product-and-indication', 'documentation']
+        .map((id) => ({ id, state: 'confirmed', note: '' })),
+      exclusions: ['product-exclusion', 'indication-exclusion', 'qualifier-exclusion']
+        .map((id) => ({ id, state: 'confirmed', note: '' })),
+      documentationPresent: ['assessment-note', 'activity-rationale', 'duration', 'follow-up-plan']
+        .map((id) => ({ id, state: 'confirmed', note: '' })),
+    },
+    dimensions: {
+      clinicalJudgment: { state: 'pharmacist-confirmed', reason: '', missingItem: '' },
+      professionalAuthority: { state: 'not-applicable', reason: 'Fictif', missingItem: '' },
+      reimbursementEligibility: { state: 'not-applicable', reason: 'Fictif', missingItem: '' },
+      claimSubmissionPayment: { state: 'not-applicable', reason: 'Fictif', missingItem: '' },
+    },
+  });
+
+  // 1a. Two-session confirmation via same-case poll refresh while Session 1 has a dirty draft.
+  await openQueueCase(page1, 'Patient Fictif TwoPoll');
+  await page1.selectOption('#ws-activity', 'other');
+  await page1.fill('#ws-rationale', 'Brouillon sale session 1');
+  await page1.fill('#ws-question', 'Question non soumise session 1');
+  const confirmPollRes = await (await page2.request.post(`${base}/consultation/api/staff/consultations/${caseTwoPoll}/worksheet/confirm`, {
+    headers: { origin, 'x-consultation-csrf': s2.csrf },
+    data: confirmPayload('Confirmé par session 2.'),
+  })).json();
+  ok(confirmPollRes.ok === true, `session 2 confirmed caseTwoPoll (${JSON.stringify(confirmPollRes)})`);
+  await page1.evaluate(() => window.__pollStaff?.());
+  await page1.waitForFunction(() => document.querySelector('#ws-save')?.disabled === true, null, { timeout: 10000 });
+  ok((await page1.inputValue('#ws-rationale')) === 'Confirmé par session 2.', 'two-session poll replaces dirty rationale with confirmed server state');
+  ok((await page1.inputValue('#ws-question')) === '', 'two-session poll clears unsubmitted #ws-question');
+  for (const sel of ['#ws-save', '#ws-confirm', '#ws-add-citation', '#ws-question', '#ws-add-question', '#ws-clarification', '#ws-clarification-save', '#ws-rationale', '#ws-activity']) {
+    ok(await page1.isDisabled(sel), `two-session poll locks ${sel}`);
+  }
+  ok(/Aucune demande n’a été transmise/.test((await page1.textContent('#ws-message')) ?? ''), 'two-session poll shows confirmed notice');
+
+  // 1b. Two-session confirmation when Session 1 clicks Save before the next poll fires.
+  await openQueueCase(page1, 'Patient Fictif TwoSave');
+  await page1.fill('#ws-rationale', 'Brouillon avant save');
+  const confirmSaveRes = await (await page2.request.post(`${base}/consultation/api/staff/consultations/${caseTwoSave}/worksheet/confirm`, {
+    headers: { origin, 'x-consultation-csrf': s2.csrf },
+    data: confirmPayload('Confirmé avant save.'),
+  })).json();
+  ok(confirmSaveRes.ok === true, `session 2 confirmed caseTwoSave (${JSON.stringify(confirmSaveRes)})`);
+  await page1.click('#ws-save');
+  await page1.waitForFunction(() => document.querySelector('#ws-save')?.disabled === true, null, { timeout: 10000 });
+  ok((await page1.inputValue('#ws-rationale')) === 'Confirmé avant save.', 'saveWorksheet on confirmed case refreshes to server rationale');
+  ok(await page1.isDisabled('#ws-clarification'), 'saveWorksheet on confirmed case locks #ws-clarification');
+
+  // 2. Case switching clears #ws-question and stale #ws-message so unsubmitted text cannot bleed across dossiers.
+  await openQueueCase(page1, 'Patient Fictif SwitchA');
+  ok((await page1.textContent('#ws-message')) === '', 'opening unconfirmed caseSwitchA clears stale confirmed #ws-message');
+  await page1.fill('#ws-question', 'FICTIONAL-QUESTION-MARKER-A');
+  await openQueueCase(page1, 'Patient Fictif SwitchB');
+  ok((await page1.inputValue('#ws-question')) === '', 'switching to caseSwitchB clears #ws-question');
+  await page1.click('#ws-add-question');
+  const switchUnresolved = (await page1.textContent('#ws-unresolved')) ?? '';
+  ok(!switchUnresolved.includes('FICTIONAL-QUESTION-MARKER-A'), 'caseSwitchA question marker cannot be added to caseSwitchB');
+
+  // 3. Logout/re-login session switching (including reopening the same case ID) clears #ws-question and dirty state.
+  await page1.fill('#ws-rationale', 'DIRTY-SESSION-RATIONALE');
+  await page1.fill('#ws-question', 'FICTIONAL-QUESTION-SESSION-MARKER');
+  await page1.click('#logout');
+  await page1.waitForSelector('#login-panel:not(.hidden)', { timeout: 10000 });
+  await page1.fill('#username', 'pharm-ui');
+  await page1.fill('#password', 'synthetic-ui-pass-1');
+  await page1.click('#login-submit');
+  await page1.waitForSelector('#workspace:not(.hidden)', { timeout: 15000 });
+  await openQueueCase(page1, 'Patient Fictif SwitchB');
+  ok((await page1.inputValue('#ws-question')) === '', 're-login and reopening same case clears #ws-question');
+  ok((await page1.inputValue('#ws-rationale')) === '', 're-login and reopening same case clears dirty rationale');
+  ok((await page1.textContent('#ws-message')) === '', 're-login and reopening same case clears stale #ws-message');
+
+  await ctx1.close();
+  await ctx2.close();
 } finally {
   await browser.close();
   server.close();
