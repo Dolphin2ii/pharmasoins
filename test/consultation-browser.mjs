@@ -751,7 +751,7 @@ try {
 
   // ---- 10. grouped pharmacist workspace ----
   const publicProfessional = fs.readFileSync(new URL('../site/professionnel.html', import.meta.url), 'utf8');
-  const professionalCta = publicProfessional.match(/<a class="button" href="(\/staff\.html)">Ouvrir l’espace pharmacien<\/a>/);
+  const professionalCta = publicProfessional.match(/<a class="button" href="(\/staff\.html)">Chercher l’accès de ma pharmacie<\/a>/);
   check('the public professional page carries the centralized staff CTA', Boolean(professionalCta), professionalCta?.[1] ?? '');
   // The central page must not advertise a route only the pharmacy's own connector serves.
   check('the central professional page does not link the pharmacy-local staff route', !/href="\/consultation\/staff"/.test(publicProfessional));

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:,">
   <meta name="robots" content="noindex">
-  <title>Espace pharmacien — PharmaSoins</title>
+  <title>Connexion de l’équipe de pharmacie — PharmaSoins</title>
   <link rel="stylesheet" href="/intake.css?v=20261127-print-2">
 </head>
 <body class="discovery">
@@ -20,27 +20,32 @@
   </header>
   <main id="main" class="wrap">
     <p class="eyebrow">Espace professionnel</p>
-    <h1 id="staff-title" tabindex="-1">Ouvrir l’espace pharmacien</h1>
+    <h1 id="staff-title" tabindex="-1">Connexion de l’équipe de pharmacie</h1>
     <p class="lead">
-      Sélectionnez votre pharmacie pour vous connecter directement à son serveur local (espace de validation sans renseignements de santé réels).
+      Accès d’essai pour les équipes en pharmacie, sans renseignements de santé réels. Le technicien peut ajouter une précision; le pharmacien confirme et indique la prochaine action.
     </p>
 
     <section aria-labelledby="staff-origins-title">
-      <h2 id="staff-origins-title" class="section-title">Pharmacies inscrites</h2>
+      <h2 id="staff-origins-title" class="section-title">Pharmacies proposant un accès d’essai</h2>
       <ul class="pharmacy-cards" id="staff-origins"></ul>
       <p class="status" id="staff-message" role="status" aria-live="polite">Chargement…</p>
       <p class="actions"><button type="button" class="secondary" id="staff-retry" hidden>Réessayer</button> <button type="button" class="link" id="staff-more" hidden>Afficher plus</button></p>
     </section>
 
     <section class="panel onboarding" aria-labelledby="staff-help-title">
-      <h2 id="staff-help-title">Inscrire une pharmacie</h2>
+      <h2 id="staff-help-title">Inscription et accès</h2>
       <p class="muted">
-        Mot de passe oublié : contactez l’administrateur de votre pharmacie. Cette page ne reçoit aucun
-        mot de passe, aucune réponse de patient et ne crée aucune session.
+        Les demandes d’inscription sont examinées manuellement avant toute activation; les conditions de
+        participation sont en révision et les inscriptions publiques sont fermées dans cette version d’essai.
+        Cette page ne reçoit aucun mot de passe ni renseignement patient. Pour rétablir un accès déjà créé,
+        communiquez avec la personne responsable dans votre pharmacie.
       </p>
-      <p class="actions"><a class="button secondary" id="register-link" href="/register.html">Inscrire une pharmacie</a></p>
+      <p class="actions">
+        <a class="button secondary" id="register-link" href="/register.html">Voir l’état des inscriptions</a>
+        <a class="button secondary" href="/professionnel.html">Retour à la présentation de l’espace d’essai</a>
+      </p>
     </section>
   </main>
-  <script type="module" src="/staff-discovery.js?v=20261118w10"></script>
+  <script type="module" src="/staff-discovery.js?v=20261127-p0-2"></script>
 </body>
 </html>
