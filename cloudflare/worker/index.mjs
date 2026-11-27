@@ -517,36 +517,50 @@ async function route(request, env) {
     const pollToken = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
     const expiresAt = new Date(cappedMs).toISOString();
     const stub = stubFor(env, pharmacyId);
-    const existing = await env.DB.prepare('SELECT request_id FROM relay_request_index WHERE request_id = ?').bind(requestId).first();
+    const existing = await env.DB.prepare('SELECT request_id, pharmacy_id FROM relay_request_index WHERE request_id = ?').bind(requestId).first();
     if (existing) {
-      const status = await stub.fetch(`https://do/status?requestId=${encodeURIComponent(requestId)}`).then((r) => r.json()).catch(() => null);
+      const existingStub = stubFor(env, existing.pharmacy_id);
+      const status = await existingStub.fetch(`https://do/status?requestId=${encodeURIComponent(requestId)}`).then((r) => r.json()).catch(() => null);
       if (status?.present) return json(409, { ok: false, code: 'request-replayed' });
       // A stale routing row without an envelope is not authority; clear it and continue.
       await env.DB.prepare('DELETE FROM relay_request_index WHERE request_id = ?').bind(requestId).run();
     }
-    const inserted = await env.DB.prepare(`INSERT INTO relay_request_index
-      (request_id, pharmacy_id, created_at, expires_at) VALUES (?, ?, ?, ?)
-      ON CONFLICT(request_id) DO NOTHING`).bind(requestId, pharmacyId, at, expiresAt).run();
-    if (Number(inserted.meta?.changes ?? 0) !== 1) return json(409, { ok: false, code: 'request-replayed' });
     let enqueued;
     try {
       enqueued = await doJson(stub, '/enqueue', {
         requestId, pharmacyId, header: body.header, envelope: body.envelope,
         pollHash: await sha256(pollToken), keyId: body.header.keyId, expiresAt,
         limit: Number(env.INFLIGHT_PER_PHARMACY ?? 32),
+        ...(demoAllowed ? { demoTokenHash: scope.tokenHash } : {}),
       });
     } catch {
       enqueued = { status: 503, body: null };
     }
     if (enqueued.status >= 500 || enqueued.status === 404) {
-      await env.DB.prepare('DELETE FROM relay_request_index WHERE request_id = ?').bind(requestId).run().catch(() => {});
       return json(503, { ok: false, code: 'relay-unavailable' });
     }
     if (enqueued.status !== 202) {
-      await env.DB.prepare('DELETE FROM relay_request_index WHERE request_id = ?').bind(requestId).run().catch(() => {});
       return json(enqueued.status, enqueued.body ?? { ok: false, code: 'request-refused' });
     }
-    return json(202, { ok: true, requestId, pollToken, expiresAt });
+    if (enqueued.body?.created === false) {
+      return json(409, { ok: false, code: 'request-replayed' });
+    }
+    const acceptedExpiresAt = enqueued.body?.expiresAt ?? expiresAt;
+    const acceptedAt = new Date().toISOString();
+    let inserted;
+    try {
+      inserted = await env.DB.prepare(`INSERT INTO relay_request_index
+        (request_id, pharmacy_id, created_at, expires_at) VALUES (?, ?, ?, ?)
+        ON CONFLICT(request_id) DO NOTHING`).bind(requestId, pharmacyId, acceptedAt, acceptedExpiresAt).run();
+    } catch {
+      await doJson(stub, '/delete', { requestId }).catch(() => {});
+      return json(503, { ok: false, code: 'relay-unavailable' });
+    }
+    if (Number(inserted.meta?.changes ?? 0) !== 1) {
+      await doJson(stub, '/delete', { requestId }).catch(() => {});
+      return json(409, { ok: false, code: 'request-replayed' });
+    }
+    return json(202, { ok: true, requestId, pollToken, expiresAt: acceptedExpiresAt });
   }
 
   const browserResponse = /^\/relay\/v1\/responses\/([A-Za-z0-9_-]{8,128})$/.exec(path);

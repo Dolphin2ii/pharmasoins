@@ -1136,6 +1136,7 @@ test('HD2 expired window, mid-poll session expiry, rollback closure and schedule
       body: JSON.stringify({
         requestId: rbReqId, pollHash: await sha256(rbPollToken), keyId: rbIdent.keyId,
         header: rbSealed.header, envelope: rbSealed.envelope, expiresAt: rbSealed.header.expiresAt, limit: 32,
+        demoTokenHash: rbTokenHash,
       }),
     })).status, 202);
     await (await rollback.mf.getD1Database('DB')).prepare('INSERT INTO relay_request_index (request_id, pharmacy_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
@@ -1309,19 +1310,6 @@ test('HD2 DO revocation completed during checkPollAuthority prevents consuming a
     DEMO_EXPIRES_AT: futureIso,
   });
 
-  const enqueueRes = await relay.fetch(new Request('https://do/enqueue', {
-    method: 'POST',
-    body: JSON.stringify({
-      requestId, pollHash, keyId: 'key-1',
-      header: { v: 1, pharmacyId: tenant, requestId, operation: 'intake.submit' },
-      envelope: { iv: 'iv', ct: 'ct' },
-      expiresAt: futureIso, limit: 32,
-    }),
-  }));
-  assert.equal(enqueueRes.status, 202);
-  sqlite.prepare("UPDATE requests SET state = 'ready', response_header_json = ?, response_envelope_json = ?, responded_at = ? WHERE request_id = ?")
-    .run(JSON.stringify({ v: 1, requestId, operation: 'response' }), JSON.stringify({ iv: 'r-iv', ct: 'r-ct' }), at, requestId);
-
   const mintSession = async (label) => {
     const hash = await sha256(label);
     const res = await relay.fetch(new Request('https://do/demo-session/create', {
@@ -1330,6 +1318,20 @@ test('HD2 DO revocation completed during checkPollAuthority prevents consuming a
     assert.equal(res.status, 200);
     return hash;
   };
+
+  const enqueueHash = await mintSession('ordering-enqueue-token-0123456789');
+  const enqueueRes = await relay.fetch(new Request('https://do/enqueue', {
+    method: 'POST',
+    body: JSON.stringify({
+      requestId, pollHash, keyId: 'key-1',
+      header: { v: 1, pharmacyId: tenant, requestId, operation: 'intake.submit' },
+      envelope: { iv: 'iv', ct: 'ct' },
+      expiresAt: futureIso, limit: 32, demoTokenHash: enqueueHash,
+    }),
+  }));
+  assert.equal(enqueueRes.status, 202);
+  sqlite.prepare("UPDATE requests SET state = 'ready', response_header_json = ?, response_envelope_json = ?, responded_at = ? WHERE request_id = ?")
+    .run(JSON.stringify({ v: 1, requestId, operation: 'response' }), JSON.stringify({ iv: 'r-iv', ct: 'r-ct' }), at, requestId);
 
   const runPausedPollAndRevoke = async (revokePath, tokenHash) => {
     let resolveAuth;
@@ -1530,4 +1532,235 @@ test('HEAD mirrors GET on the public read routes with headers and no body', asyn
   // HEAD is still not a write route.
   const write = await mf.dispatchFetch(`${BASE}/relay/v1/requests`, { method: 'HEAD' });
   assert.equal(write.status, 404);
+});
+
+test('HD2 revocation or expiry before /enqueue refuses acceptance without queuing, broadcasting, or writing a routing row', async () => {
+  const sqlite = new DatabaseSync(':memory:');
+  const at = new Date().toISOString();
+  const tenant = 'demo-lac-mauve';
+  const ident = await generateIdentity();
+  const routingIndex = new Map();
+  const sentFrames = [];
+  const credentialHash = 'c'.repeat(64);
+  const mockSocket = {
+    deserializeAttachment: () => ({ connectorId: 'conn-demo', credentialHash }),
+    send: (frame) => { sentFrames.push(JSON.parse(frame)); },
+    close: () => {},
+  };
+
+  let pharmacyGate = null;
+  let notifyPharmacyEntered = null;
+  const dbStub = {
+    prepare(sql) {
+      return {
+        bind(...params) {
+          return {
+            async first() {
+              if (sql.includes('INSERT INTO relay_rate_limits')) return { count: 1 };
+              if (sql.includes('FROM relay_pharmacies p WHERE p.id = ?')) {
+                notifyPharmacyEntered?.();
+                if (pharmacyGate) await pharmacyGate;
+                return {
+                  id: tenant, name: 'Pharmacie du Lac Mauve', address: '1 rue Fictive', city: 'Montréal',
+                  postal_code: 'H0H 0H0', phone: '5145550177', timezone: 'America/Toronto', staff_origin: '',
+                  published: 0, demo_only: 1, active: 1, verified_at: at, updated_at: at,
+                  live_key_json: JSON.stringify({ keyId: ident.keyId, jwk: ident.publicJwk, publishedAt: at }),
+                };
+              }
+              if (sql.includes('SELECT request_id, pharmacy_id FROM relay_request_index')) {
+                return routingIndex.get(params[0]) ?? null;
+              }
+              if (sql.includes('FROM relay_connectors WHERE id = ?')) {
+                return { id: 'conn-demo', pharmacy_id: tenant, secret_hash: credentialHash };
+              }
+              if (sql.includes('FROM relay_connector_keys')) {
+                return { connector_id: 'conn-demo', key_id: ident.keyId, public_jwk: JSON.stringify(ident.publicJwk) };
+              }
+              return null;
+            },
+            async run() {
+              if (sql.startsWith('DELETE FROM relay_request_index')) {
+                const deleted = routingIndex.delete(params[0]) ? 1 : 0;
+                return { meta: { changes: deleted } };
+              }
+              if (sql.startsWith('INSERT INTO relay_request_index')) {
+                if (routingIndex.has(params[0])) return { meta: { changes: 0 } };
+                routingIndex.set(params[0], {
+                  request_id: params[0], pharmacy_id: params[1], created_at: params[2], expires_at: params[3],
+                });
+                return { meta: { changes: 1 } };
+              }
+              return { meta: { changes: 0 } };
+            },
+          };
+        },
+      };
+    },
+  };
+
+  const env = {
+    DB: dbStub,
+    PUBLIC_ORIGIN: BASE,
+    DEMO_TENANT: tenant,
+    DEMO_ACCESS_TOKEN: DEMO_TOKEN,
+    DEMO_EXPIRES_AT: '2099-01-01T00:00:00.000Z',
+  };
+  const ctx = {
+    id: { name: tenant },
+    storage: {
+      sql: {
+        exec(query, ...params) {
+          if (params.length === 0 && query.includes(';')) {
+            sqlite.exec(query);
+            return { toArray: () => [], rowsWritten: 0 };
+          }
+          const stmt = sqlite.prepare(query);
+          const upper = query.trimStart().toUpperCase();
+          if (upper.startsWith('SELECT') || /\bRETURNING\b/i.test(query)) {
+            return { toArray: () => stmt.all(...params), rowsWritten: 0 };
+          }
+          const info = stmt.run(...params);
+          return { toArray: () => [], rowsWritten: Number(info.changes ?? 0) };
+        },
+      },
+      setAlarm: async () => {},
+    },
+    getWebSockets: () => [mockSocket],
+    waitUntil: (promise) => { void Promise.resolve(promise).catch(() => {}); },
+  };
+  const relay = new PharmacyRelay(ctx, env);
+  env.PHARMACY = {
+    idFromName: (name) => ({ name }),
+    get: () => ({ fetch: (req, init) => relay.fetch(req instanceof Request ? req : new Request(req, init)) }),
+  };
+
+  const runRevokedSubmit = async (label, triggerWhilePaused) => {
+    const rawToken = `${label}_${'x'.repeat(48)}`;
+    const tokenHash = await sha256(rawToken);
+    const createRes = await relay.fetch(new Request('https://do/demo-session/create', {
+      method: 'POST', body: JSON.stringify({ tokenHash, expiresAt: Date.now() + 60_000 }),
+    }));
+    assert.equal(createRes.status, 200);
+
+    const requestId = `req_${label}_${Date.now()}`;
+    const sealed = await sealRequest({
+      pharmacyId: tenant, keyId: ident.keyId, recipientPublicJwk: ident.publicJwk,
+      operation: 'intake.submit', payload: { synthetic: label }, requestId, ttlMs: 60_000,
+    });
+
+    let releaseGate;
+    let resolveEntered;
+    const entered = new Promise((resolve) => { resolveEntered = resolve; });
+    pharmacyGate = new Promise((resolve) => { releaseGate = resolve; });
+    notifyPharmacyEntered = resolveEntered;
+
+    const inflight = workerEntry.fetch(new Request(`${BASE}/relay/v1/requests`, {
+      method: 'POST',
+      headers: { ...JSON_HEADERS, cookie: `ps_demo=${rawToken}` },
+      body: JSON.stringify({ pharmacyId: tenant, header: sealed.header, envelope: sealed.envelope }),
+    }), env);
+    await entered;
+
+    await triggerWhilePaused(tokenHash);
+    releaseGate();
+    pharmacyGate = null;
+    notifyPharmacyEntered = null;
+
+    const response = await inflight;
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).code, 'demo-session-invalid');
+    assert.equal(routingIndex.has(requestId), false, 'refusal writes no D1 routing row');
+    const status = await (await relay.fetch(new Request(`https://do/status?requestId=${encodeURIComponent(requestId)}`))).json();
+    assert.equal(status.present, false, 'refusal queues no DO envelope');
+    assert.equal(sentFrames.length, 0, 'refusal broadcasts no frame');
+  };
+
+  await runRevokedSubmit('single', async (tokenHash) => {
+    const res = await relay.fetch(new Request('https://do/demo-session/revoke', {
+      method: 'POST', body: JSON.stringify({ tokenHash }),
+    }));
+    assert.equal(res.status, 200);
+  });
+
+  await runRevokedSubmit('all', async () => {
+    const res = await relay.fetch(new Request('https://do/demo-session/revoke-all', {
+      method: 'POST', body: '{}',
+    }));
+    assert.equal(res.status, 200);
+  });
+
+  await runRevokedSubmit('expired_window', async () => {
+    env.DEMO_EXPIRES_AT = '2020-01-01T00:00:00.000Z';
+  });
+  env.DEMO_EXPIRES_AT = '2099-01-01T00:00:00.000Z';
+
+  // Session expiry between resolveDemoScope and /enqueue also fails closed with zero rows or frames.
+  const shortToken = `short_${'y'.repeat(48)}`;
+  const shortHash = await sha256(shortToken);
+  assert.equal((await relay.fetch(new Request('https://do/demo-session/create', {
+    method: 'POST', body: JSON.stringify({ tokenHash: shortHash, expiresAt: Date.now() + 80 }),
+  }))).status, 200);
+  const shortReqId = `req_short_${Date.now()}`;
+  const shortSealed = await sealRequest({
+    pharmacyId: tenant, keyId: ident.keyId, recipientPublicJwk: ident.publicJwk,
+    operation: 'intake.submit', payload: { synthetic: 'short' }, requestId: shortReqId, ttlMs: 60_000,
+  });
+  let releaseShort;
+  let enteredShort;
+  const shortEntered = new Promise((resolve) => { enteredShort = resolve; });
+  pharmacyGate = new Promise((resolve) => { releaseShort = resolve; });
+  notifyPharmacyEntered = enteredShort;
+  const shortInflight = workerEntry.fetch(new Request(`${BASE}/relay/v1/requests`, {
+    method: 'POST',
+    headers: { ...JSON_HEADERS, cookie: `ps_demo=${shortToken}` },
+    body: JSON.stringify({ pharmacyId: tenant, header: shortSealed.header, envelope: shortSealed.envelope }),
+  }), env);
+  await shortEntered;
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  releaseShort();
+  pharmacyGate = null;
+  notifyPharmacyEntered = null;
+  const shortRes = await shortInflight;
+  assert.equal(shortRes.status, 401);
+  assert.equal((await shortRes.json()).code, 'demo-session-invalid');
+  assert.equal(routingIndex.has(shortReqId), false);
+  assert.equal((await (await relay.fetch(new Request(`https://do/status?requestId=${encodeURIComponent(shortReqId)}`))).json()).present, false);
+  assert.equal(sentFrames.length, 0);
+
+  // Direct DO /enqueue without demoTokenHash is refused on the demo tenant.
+  const directNoTokenId = `req_direct_notok_${Date.now()}`;
+  const directRefused = await relay.fetch(new Request('https://do/enqueue', {
+    method: 'POST',
+    body: JSON.stringify({
+      requestId: directNoTokenId, pollHash: 'p'.repeat(64), keyId: ident.keyId,
+      header: { v: 1, pharmacyId: tenant, requestId: directNoTokenId, operation: 'intake.submit' },
+      envelope: { iv: 'iv', ct: 'ct' }, expiresAt: new Date(Date.now() + 60_000).toISOString(), limit: 32,
+    }),
+  }));
+  assert.equal(directRefused.status, 401);
+  assert.equal((await directRefused.json()).code, 'demo-session-invalid');
+  assert.equal((await (await relay.fetch(new Request(`https://do/status?requestId=${encodeURIComponent(directNoTokenId)}`))).json()).present, false);
+  assert.equal(sentFrames.length, 0);
+
+  // Active demo session /enqueue clamps expiresAt to min(body.expiresAt, DEMO_EXPIRES_AT, session.expires_at).
+  const clampedSessionExpires = Date.now() + 20_000;
+  const clampedHash = await sha256(`clamp_${'z'.repeat(48)}`);
+  env.DEMO_EXPIRES_AT = new Date(Date.now() + 40_000).toISOString();
+  assert.equal((await relay.fetch(new Request('https://do/demo-session/create', {
+    method: 'POST', body: JSON.stringify({ tokenHash: clampedHash, expiresAt: clampedSessionExpires }),
+  }))).status, 200);
+  const clampedReqId = `req_clamped_${Date.now()}`;
+  const clampedRes = await relay.fetch(new Request('https://do/enqueue', {
+    method: 'POST',
+    body: JSON.stringify({
+      requestId: clampedReqId, pollHash: 'q'.repeat(64), keyId: ident.keyId,
+      header: { v: 1, pharmacyId: tenant, requestId: clampedReqId, operation: 'intake.submit' },
+      envelope: { iv: 'iv', ct: 'ct' },
+      expiresAt: new Date(Date.now() + 90_000).toISOString(),
+      limit: 32, demoTokenHash: clampedHash,
+    }),
+  }));
+  assert.equal(clampedRes.status, 202);
+  const clampedBody = await clampedRes.json();
+  assert.equal(Date.parse(clampedBody.expiresAt), clampedSessionExpires);
 });
