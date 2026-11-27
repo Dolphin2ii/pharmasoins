@@ -2069,6 +2069,7 @@ function showDay(offsetDays) {
 
 async function openCase(id) {
   const token = ++caseToken;
+  clearPreviewState();
   const result = await api(`/api/staff/consultations/${id}`);
   // Two quick clicks must open the case the pharmacist chose last.
   if (token !== caseToken) return;
@@ -2181,6 +2182,13 @@ async function copyDisplayedAnswers() {
 
 function renderCase(payload) {
   const consultation = payload.consultation;
+  if (previewState && (
+    previewState.caseId !== consultation.id
+    || previewState.caseToken !== caseToken
+    || previewState.sessionToken !== sessionToken
+  )) {
+    clearPreviewState();
+  }
   text('case-title', `${c().staff.case} ${consultation.id.slice(0, 8)} — ${statusLabel(consultation.status)}`);
   text('dossier-subtitle', [
     payload.consultation.privateAnswers?.fullName,
@@ -3021,6 +3029,7 @@ function leaveWorkspace() {
   badgeReady = false;
   caseToken += 1;
   sessionToken += 1;
+  clearPreviewState();
   caseDrafts.clear();
   resetWorksheetView();
   document.body.classList.remove('case-open');
@@ -3039,6 +3048,7 @@ function leaveWorkspace() {
 
 async function enterWorkspace(result) {
   sessionToken += 1;
+  clearPreviewState();
   resetWorksheetView();
   csrf = result.csrf;
   session = {
@@ -4145,24 +4155,42 @@ function renderClinical(payload) {
   }
 }
 
+function clearPreviewState() {
+  previewState = null;
+  if (byId('preview-text')) text('preview-text', d().preview.unavailable);
+  setState('preview-message', '');
+}
+
 async function loadPreview() {
   if (!current) return;
-  const id = current.consultation.id;
-  const result = await api(`/api/staff/consultations/${id}/preview`);
-  if (!current || current.consultation.id !== id) return;
+  const originCaseId = current.consultation.id;
+  const originCaseToken = caseToken;
+  const originSessionToken = sessionToken;
+  const result = await api(`/api/staff/consultations/${originCaseId}/preview`);
+  if (!isActiveCaseSession(originCaseId, originCaseToken, originSessionToken)) return;
   if (!result.ok) {
-    previewState = null;
-    text('preview-text', d().preview.unavailable);
+    clearPreviewState();
     return;
   }
-  previewState = result;
+  previewState = {
+    caseId: originCaseId,
+    caseToken: originCaseToken,
+    sessionToken: originSessionToken,
+    preview: result.preview,
+    deidentifiedPreview: result.deidentifiedPreview,
+  };
   text('preview-text', result.preview);
   text('dkg-text', d().preview.dkgDisabled);
   setState('preview-message', '');
 }
 
 async function copyPreview(deidentified) {
-  if (!previewState) return;
+  if (!previewState || !isActiveCaseSession(
+    previewState.caseId, previewState.caseToken, previewState.sessionToken,
+  )) {
+    clearPreviewState();
+    return;
+  }
   const value = deidentified ? previewState.deidentifiedPreview : previewState.preview;
   try {
     await navigator.clipboard.writeText(value);
@@ -4398,7 +4426,7 @@ async function boot() {
   byId('complete-button').addEventListener('click', completeCase);
   byId('block-create').addEventListener('click', () => { void createBlocks(); });
   byId('notify-enable').addEventListener('click', () => { void toggleNotifications(); });
-  byId('dossier-back').addEventListener('click', () => { caseToken += 1; current = null; setView('schedule'); void loadQueue(); });
+  byId('dossier-back').addEventListener('click', () => { caseToken += 1; current = null; clearPreviewState(); setView('schedule'); void loadQueue(); });
   // Entering a view re-reads its data, so a booking or a new request appears without a reload.
   byId('nav-horaire').addEventListener('click', () => { setView('schedule'); void loadQueue(); });
   byId('nav-patients').addEventListener('click', () => { setView('patients'); void loadPatients(); });

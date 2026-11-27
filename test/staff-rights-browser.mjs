@@ -493,6 +493,90 @@ try {
   ok((await page1.inputValue('#ws-rationale')) === 'Brouillon session 2 neuf', 'late save from prior session cannot clobber reopened case in new session');
   ok((await page1.textContent('#ws-message')) === '', 'late save from prior session cannot set #ws-message in new session');
 
+  // 4e & 4f. Post-save delayed /preview response and copy state stay scoped to active case and session.
+  const holdNextPreviewGet = async (page, caseId, stalePreviewText) => {
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    let captured;
+    const capturedPromise = new Promise((resolve) => { captured = resolve; });
+    const pattern = `**/consultation/api/staff/consultations/${caseId}/preview`;
+    await page.route(pattern, async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      await page.unroute(pattern);
+      captured();
+      await gate;
+      try {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            ok: true,
+            preview: stalePreviewText,
+            deidentifiedPreview: `${stalePreviewText}-AI`,
+          }),
+        });
+      } catch {
+        try { await route.abort(); } catch { /* page/session closed */ }
+      }
+    });
+    return { capturedPromise, release };
+  };
+
+  await page1.evaluate(() => {
+    window.__copiedPreviews = [];
+    Object.defineProperty(Navigator.prototype, 'clipboard', {
+      configurable: true,
+      get: () => ({ writeText: async (value) => { window.__copiedPreviews.push(value); } }),
+    });
+  });
+
+  // 4e. Case switch after post-save /preview launch discards delayed preview and keeps Case B preview & copy isolated.
+  await openQueueCase(page1, 'Patient Fictif LateSaveA');
+  await page1.waitForFunction(() => (document.querySelector('#preview-text')?.textContent ?? '').includes('LateSaveA'));
+  const delayedPreviewA = await holdNextPreviewGet(page1, caseLateSaveA, 'STALE_PREVIEW_CASE_A');
+  await page1.fill('#ws-rationale', 'Rationale avant apercu tardif A');
+  await page1.click('#ws-save');
+  await delayedPreviewA.capturedPromise;
+  await openQueueCase(page1, 'Patient Fictif LateB');
+  await page1.waitForFunction(() => (document.querySelector('#preview-text')?.textContent ?? '').includes('LateB'));
+  delayedPreviewA.release();
+  await page1.waitForTimeout(200);
+  const previewTextB = (await page1.textContent('#preview-text')) ?? '';
+  ok(!previewTextB.includes('STALE_PREVIEW_CASE_A'), 'delayed post-save preview from Case A cannot overwrite Case B display');
+  ok(previewTextB.includes('LateB'), 'Case B retains its own dossier preview after delayed Case A response');
+  await page1.click('#preview-copy');
+  await page1.click('#preview-copy-ai');
+  const copiedAfterSwitch = await page1.evaluate(() => window.__copiedPreviews.slice());
+  ok(copiedAfterSwitch.length === 2, 'copy buttons record Case B full and deidentified previews');
+  ok(copiedAfterSwitch.every((entry) => !entry.includes('STALE_PREVIEW_CASE_A') && !entry.includes('LateSaveA')), 'copy buttons never copy stale Case A preview');
+
+  // 4f. Logout + re-login on the same case ID clears preview/copy state and rejects prior session post-save preview.
+  await openQueueCase(page1, 'Patient Fictif SessionLate');
+  await page1.waitForFunction(() => (document.querySelector('#preview-text')?.textContent ?? '').includes('SessionLate'));
+  const delayedSessionPreview = await holdNextPreviewGet(page1, caseSessionLate, 'STALE_PREVIEW_SESSION_1');
+  await page1.fill('#ws-rationale', 'Rationale avant logout preview');
+  await page1.click('#ws-save');
+  await delayedSessionPreview.capturedPromise;
+  await page1.click('#logout');
+  await page1.waitForSelector('#login-panel:not(.hidden)', { timeout: 10000 });
+  const previewAfterLogout = (await page1.textContent('#preview-text')) ?? '';
+  ok(!previewAfterLogout.includes('SessionLate'), 'logout clears identifiable dossier preview text');
+  await page1.fill('#username', 'pharm-ui');
+  await page1.fill('#password', 'synthetic-ui-pass-1');
+  await page1.click('#login-submit');
+  await page1.waitForSelector('#workspace:not(.hidden)', { timeout: 15000 });
+  await openQueueCase(page1, 'Patient Fictif SessionLate');
+  await page1.waitForFunction(() => (document.querySelector('#preview-text')?.textContent ?? '').includes('SessionLate'));
+  delayedSessionPreview.release();
+  await page1.waitForTimeout(200);
+  const previewSession2 = (await page1.textContent('#preview-text')) ?? '';
+  ok(!previewSession2.includes('STALE_PREVIEW_SESSION_1'), 'delayed post-save preview from prior session cannot overwrite reopened dossier');
+  await page1.evaluate(() => { window.__copiedPreviews.length = 0; });
+  await page1.click('#preview-copy');
+  await page1.waitForFunction(() => window.__copiedPreviews.length >= 1);
+  const copiedSession2 = await page1.evaluate(() => window.__copiedPreviews.slice());
+  ok(copiedSession2.length === 1 && !copiedSession2[0].includes('STALE_PREVIEW_SESSION_1'), 'copy after session change never uses stale preview');
+
   await ctx1.close();
   await ctx2.close();
 } finally {
