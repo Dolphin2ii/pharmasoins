@@ -3925,6 +3925,14 @@ Print styles remove decorative patient content and compact the layout while reta
 - Added a visible `#more-error` alert inside `#view-confirm` for paginated directory failures (clearing on retry and re-localizing on language switch) and blocked continuation when a pharmacy key is missing or invalid without overwriting the key warning with a false no-match message.
 - `[CLIN]` and `[JUR]` wording review gates remain open pending qualified pharmacist and Québec legal counsel review (`clinicalReady:false`, `realPatientData:false`, no real-patient activation).
 
+## Staff Bill 67 worksheet UI fixes (issue #40, 2026-11-27)
+
+- Flushed live DOM edits before citation/question additions or citation removals, rendered from in-memory `worksheetState` with `worksheetDirty` preserved, and disabled citation/question controls when `!canEdit`.
+- Refreshed `ws-dim-*-missing` `<select>` options live when checklist items change to `missing` or unresolved questions are added, and added localized `missingNone` labels in `clinical/consultation/staff-pl67.mjs`.
+- Fixed the `follow-up` overview responsibility lookup (`codeFollowUp`), `professionalAuthority-basis-required` / `reimbursementEligibility-basis-required` error-code and focus mappings, and UTF-8 mojibake in `staff.js` and `consultation.css` comments, with browser assertions in `test/staff-rights-browser.mjs`.
+- Enforced authoritative server `confirmed === true` lock over dirty local drafts on same-case poll refreshes and `worksheet-confirmed` save responses (including disabling `#ws-clarification`), cleared `#ws-question` and `#ws-message` on case switches, and added `resetWorksheetView()` on `leaveWorkspace()`/`enterWorkspace()`, with two-session, case-switch, and logout/re-login browser regressions in `test/staff-rights-browser.mjs`.
+- Guarded `saveWorksheet`, `saveClarification`, `refreshCase`, `loadPreview`, `copyPreview`, and `copyDisplayedAnswers` in `clinical/public/consultation/staff.js` (plus `openCase`, `renderCase`, `#dossier-back`, `leaveWorkspace`, and `enterWorkspace`) with `isActiveCaseSession(...)` and `clearPreviewState()`, so delayed `200`/`409` responses, delayed post-save `/preview` responses, and delayed clipboard completions or failures cannot mutate state, show stale status messages, or leak preview/copy data across dossiers or sessions, covered by delayed-response, post-save preview, and delayed-clipboard regression checks in `test/staff-rights-browser.mjs`.
+
 ## Professional trial framing and staff empty-state path (issues #48, #49, 2026-11-27)
 
 - Retitled `/professionnel.html` as `Espace d’essai pour les équipes en pharmacie` with explicit fictional-case framing (`Les cas présentés sont fictifs.`) and explicit four-state separation (clinical decision, professional authority, coverage conditions, claim status; no amount calculation and no RAMQ transmission).
