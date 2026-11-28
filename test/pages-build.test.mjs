@@ -16,7 +16,7 @@ test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 test('the static build produces every public page and generated module', () => {
   for (const file of [
-    'index.html', 'intake.html', 'intake.js', 'intake.css', 'staff.html', 'staff-discovery.js',
+    'index.html', 'intake.html', 'intake.js', 'intake.css', 'connexion.html', 'staff.html', 'staff-discovery.js',
     'register.html', 'register.js', 'invite.html', 'invite-central.js', 'documents.html', 'llms.txt',
     'demo-origin.html', 'demo-origin.css',
   ]) assert.ok(exists(file), file);
@@ -56,7 +56,7 @@ test('_headers carries the strict policy and never caches a page', () => {
   for (const line of ['X-Frame-Options: DENY', 'X-Content-Type-Options: nosniff', 'Referrer-Policy: no-referrer']) {
     assert.ok(headers.includes(line), line);
   }
-  for (const page of ['/intake.html', '/staff.html', '/register.html', '/invite.html', '/', '/intake']) {
+  for (const page of ['/intake.html', '/connexion.html', '/staff.html', '/register.html', '/invite.html', '/', '/intake']) {
     const block = headers.slice(headers.indexOf(`\n${page}\n`));
     assert.match(block.split('\n\n')[0], /Cache-Control: no-store/, page);
   }

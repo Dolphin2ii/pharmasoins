@@ -261,10 +261,11 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       title: document.querySelector('#title')?.textContent?.trim() ?? '',
       body: document.querySelector('main')?.textContent ?? '',
     }));
-    check(`professionnel ${width}px trial framing and four-state separation`,
+    check(`professionnel ${width}px production entry and four-state separation`,
       pro.overflow <= 1
-        && pro.title === 'Espace d’essai pour les équipes en pharmacie'
-        && pro.body.includes('Les cas présentés sont fictifs.')
+        && pro.title === 'Espace pharmacie'
+        && pro.body.includes('L’inscription en ligne n’est pas disponible.')
+        && !/essai|fictif|démonstration|synthétique/i.test(pro.body)
         && pro.body.includes('ne transmet aucune demande à la Régie de l’assurance maladie du Québec (RAMQ)')
         && errors.length === 0,
       JSON.stringify({ pro: { overflow: pro.overflow, title: pro.title }, errors }));
@@ -294,8 +295,8 @@ for (const width of [320, 390, 768, 1024, 1440]) {
         && staff.message.includes('Aucune pharmacie ne propose de lien de connexion pour le moment')
         && staff.lead.includes('Le technicien peut ajouter une précision; le pharmacien confirme et indique la prochaine action.')
         && staff.regCount === 1
-        && staff.regText === 'Voir l’état des inscriptions'
-        && staff.returnText === 'Retour à la présentation de l’espace d’essai'
+        && staff.regText === 'Inscrire ma pharmacie'
+        && staff.returnText === 'Retour à l’espace pharmacie'
         && contrast.failures.length === 0 && errors.length === 0,
       JSON.stringify({ staff, contrast: contrast.failures.slice(0, 2), errors }));
     await context.close();
@@ -486,14 +487,14 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     formHidden: Boolean(document.getElementById('register-form')?.hidden),
   }));
   check('staff register link opens closed registration status page with hidden form',
-    regState.closedVisible && regState.closedText.includes('Inscriptions fermées')
+    regState.closedVisible && regState.closedText.includes('L’inscription en ligne n’est pas disponible.')
       && regState.formHidden && errors.length === 0,
     JSON.stringify({ regState, errors }));
   await context.close();
 }
 // #51, #52, #57: accessible >=44x44 tap targets, >=16px notices / >=14px fine print, and clean print chrome across 5 widths.
 for (const width of [320, 390, 768, 1024, 1440]) {
-  for (const route of ['/', '/patient.html', '/professionnel.html', '/agent.html', '/documents.html', '/staff.html', '/register.html', '/intake.html?lang=fr']) {
+  for (const route of ['/', '/patient.html', '/professionnel.html', '/agent.html', '/documents.html', '/connexion.html', '/staff.html', '/register.html', '/intake.html?lang=fr']) {
     const { context, page, errors } = await pageAt(width, 900, route);
     const ux = await page.evaluate(() => {
       const overflow = document.documentElement.scrollWidth - innerWidth;

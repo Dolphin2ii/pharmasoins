@@ -109,7 +109,7 @@ async function load({ offset = 0, append = false } = {}) {
   if (!list.children.length) {
     message.textContent = hasMore
       ? 'Aucun lien de connexion affiché sur cette page. Sélectionnez « Afficher plus » pour charger d’autres pharmacies.'
-      : 'Aucune pharmacie ne propose de lien de connexion pour le moment. Si votre pharmacie vous a donné un lien d’essai, utilisez-le. Sinon, demandez à la personne responsable.';
+      : 'Aucune pharmacie ne propose de lien de connexion pour le moment. Demandez le lien à la personne responsable de votre pharmacie.';
   }
 }
 

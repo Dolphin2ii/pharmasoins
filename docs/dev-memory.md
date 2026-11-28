@@ -1,6 +1,14 @@
 # AI PharmAgent development memory
 
-Last updated: 2026-11-27 (DEMO-01 HD2 founder demo scope remediation & durable routing ordering on branch `demo-01-hd2-scope`).
+Last updated: 2026-11-28 (intake and pharmacy entry copy on `ux/intake-professional-copy`).
+
+## Production consultation — intake and pharmacy entry copy — 2026-11-28
+
+**Status: branch `ux/intake-professional-copy` from `main` `990abd2`. Open for Code Review and Assurance. Not merged. No deploy. The intake form can still submit, so the real-data notice stays.**
+
+- Direct intake in all eight locales uses « Préparer ma consultation » and « Remplissez le formulaire. Vous pourrez le remettre à votre pharmacie. » The visible notice still forbids real personal or health information, because `submit()` still calls `intake.submit`. Trial and fictional-data wording is removed. The page does not say that online sending is unavailable. Emergency 911 and Info-Santé 811 wording is unchanged. The same title, introduction and notice are in the encrypted intake catalog.
+- `/professionnel.html` uses « Se connecter » and « Inscrire ma pharmacie ». `/connexion.html` shows one pharmacy phone field and « La connexion par téléphone n’est pas encore disponible. » It has no form and does not send the number. A plain link, « J’ai déjà un lien d’accès », opens `/staff.html`. `/register.html` keeps the form hidden unless the server reports fixture mode, and says that online signup is unavailable.
+- Home and patient pages stay in the separate copy pull request. QR handoff, pharmacy claim, dashboard, patient history, live one-time codes and the private founder number are not in this change.
 
 ## DEMO-01 — HD2 founder demo scope — 2026-11-27
 

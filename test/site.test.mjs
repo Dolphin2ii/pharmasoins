@@ -246,12 +246,15 @@ test('home offers exactly three audience choices and keeps the status inventory 
   assert.doesNotMatch(demoHtml, /<(?:form|input)\b|contenteditable/i);
   assert.doesNotMatch(demoJs, /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|sendBeacon)\b/);
   // The professional entry point opens the centralized staff path; the local workspace is pharmacy-hosted.
-  assert.match(professionnel, /class="button" href="\/staff\.html"/);
+  assert.match(professionnel, /class="button" href="\/connexion\.html">Se connecter</);
+  assert.match(professionnel, /id="register-link" href="\/register\.html">Inscrire ma pharmacie</);
+  assert.match(professionnel, /L’inscription en ligne n’est pas disponible/);
+  assert.doesNotMatch(professionnel, /href="\/staff\.html"/);
   assert.doesNotMatch(professionnel, /href="\/consultation\/staff"/);
   assert.doesNotMatch(professionnel, /reclamacie\.com|Réclamacie/i);
+  assert.doesNotMatch(professionnel, /essai|fictif|démonstration|synthétique/i);
   // The page's above-fold purpose is the pharmacist workspace, not the source inventory.
-  assert.match(professionnel, /<h1 id="title">Espace d’essai pour les équipes en pharmacie<\/h1>/);
-  assert.match(professionnel, /Les cas présentés sont fictifs\./);
+  assert.match(professionnel, /<h1 id="title">Espace pharmacie<\/h1>/);
   assert.match(professionnel, /décision clinique[\s\S]*autorisation professionnelle[\s\S]*conditions de remboursement[\s\S]*état d’une éventuelle réclamation/);
   assert.match(professionnel, /ne calcule aucun montant et ne transmet aucune demande à la Régie de l’assurance maladie du Québec \(RAMQ\)/);
   assert.doesNotMatch(professionnel, /Votre espace de travail pharmacien|appuyez vos décisions cliniques et vos réclamations/);
