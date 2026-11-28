@@ -417,8 +417,9 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.route('**/relay/v1/directory**', (route) => {
+  await page.route('**/relay/v1/directory**', async (route) => {
     const offset = Number(new URL(route.request().url()).searchParams.get('offset') ?? '0');
+    if (offset > 0) await new Promise((resolve) => setTimeout(resolve, 150));
     return route.fulfill({
       status: 200, contentType: 'application/json',
       body: JSON.stringify({
@@ -433,8 +434,18 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     moreVisible: !document.getElementById('staff-more')?.hidden,
     message: document.getElementById('staff-message')?.textContent?.trim() ?? '',
   }));
-  await page.click('#staff-more');
-  await page.waitForFunction(() => document.getElementById('staff-more')?.hidden === true);
+  await Promise.all([
+    page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return url.pathname === '/relay/v1/directory' && url.searchParams.get('offset') === '1';
+    }),
+    page.click('#staff-more'),
+  ]);
+  await page.waitForFunction(() => {
+    const more = document.getElementById('staff-more');
+    const message = document.getElementById('staff-message')?.textContent?.trim() ?? '';
+    return more?.hidden === true && message !== '' && message !== 'Chargement…';
+  });
   const exhausted = await page.evaluate(() => ({
     cardCount: document.querySelectorAll('#staff-origins li').length,
     moreHidden: Boolean(document.getElementById('staff-more')?.hidden),
