@@ -249,7 +249,8 @@ test('home offers exactly three audience choices and keeps the status inventory 
   assert.match(professionnel, /class="button" href="\/connexion\.html">Se connecter</);
   assert.match(professionnel, /id="register-link" href="\/register\.html">Inscrire ma pharmacie</);
   assert.match(professionnel, /L’inscription en ligne n’est pas disponible/);
-  assert.doesNotMatch(professionnel, /href="\/staff\.html"/);
+  assert.match(professionnel, /<a href="\/staff\.html">J’ai déjà un lien d’accès<\/a>/);
+  assert.doesNotMatch(professionnel, /class="button[^"]*" href="\/staff\.html"/);
   assert.doesNotMatch(professionnel, /href="\/consultation\/staff"/);
   assert.doesNotMatch(professionnel, /reclamacie\.com|Réclamacie/i);
   assert.doesNotMatch(professionnel, /essai|fictif|démonstration|synthétique/i);
