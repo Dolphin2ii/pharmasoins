@@ -137,7 +137,7 @@ try {
   const { context, page } = await newPage(1440, 1000);
   const pageOps = recordOperations(page);
   await page.goto(`${origin}/intake.html?lang=fr`, { waitUntil: 'networkidle' });
-  eq(await page.locator('#lookup-title').textContent(), 'Préparer ma consultation', 'French title');
+  eq(await page.locator('#lookup-title').textContent(), 'Formulaire', 'French title');
   check(await page.locator('#search').isVisible(), 'pharmacy search is visible');
   check(await page.locator('#search-hint').isVisible(), 'search hint is visible');
   check((await page.locator('#lang option').count()) === 8, 'eight language options');

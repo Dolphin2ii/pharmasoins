@@ -7,8 +7,8 @@
 export const INTAKE_COPY = {
   fr: {
     translation: 'authored',
-    title: 'Préparer ma consultation',
-    intro: 'Remplissez le formulaire. Vous pourrez le remettre à votre pharmacie.',
+    title: 'Formulaire',
+    intro: 'Aucun compte n’est requis. Pour un service de pharmacie, appelez votre pharmacie à son numéro habituel.',
     validationNotice: 'N’entrez aucun renseignement personnel ou de santé réel. Pour un service de pharmacie, appelez votre pharmacie à son numéro habituel.',
     phoneLabel: 'Nom, ville ou numéro de téléphone (facultatif)',
     lookup: 'Chercher une pharmacie',
@@ -94,8 +94,8 @@ export const INTAKE_COPY = {
   },
   en: {
     translation: 'authored',
-    title: 'Prepare my consultation',
-    intro: 'Fill in the form. You can give it to your pharmacy.',
+    title: 'Form',
+    intro: 'No account is required. For pharmacy services, call your pharmacy at its usual number.',
     validationNotice: 'Do not enter real personal or health information. For pharmacy services, call your pharmacy at its usual number.',
     phoneLabel: 'Pharmacy name, city or telephone (optional)',
     lookup: 'Search for a pharmacy',
@@ -184,7 +184,7 @@ export const INTAKE_COPY = {
 // Machine drafts. They are complete enough to test layout, not a translation review claim.
 const drafts = {
   vi: {
-    title: 'Chuẩn bị buổi tư vấn của tôi', intro: 'Điền biểu mẫu. Bạn có thể đưa nó cho nhà thuốc.',
+    title: 'Biểu mẫu', intro: 'Không cần tài khoản. Để được phục vụ, hãy gọi số điện thoại thường dùng của nhà thuốc.',
     validationNotice: 'Không nhập thông tin cá nhân hoặc sức khỏe thật. Để được phục vụ, hãy gọi số điện thoại thường dùng của nhà thuốc.',
     phoneLabel: 'Tên, thành phố hoặc số điện thoại (không bắt buộc)', lookup: 'Tìm nhà thuốc', lookingUp: 'Đang tìm…',
     noMatch: 'Không tìm thấy nhà thuốc nào. Hãy thử tên, thành phố hoặc số khác, hoặc gọi nhà thuốc theo số thường dùng.',
@@ -221,7 +221,7 @@ const drafts = {
     draftMachine: 'Bản dịch máy chưa được duyệt.', trackingRetention: 'Liên kết theo dõi có hiệu lực đến', extension: 'Nhà thuốc đã gia hạn biểu mẫu này.',
   },
   es: {
-    title: 'Preparar mi consulta', intro: 'Complete el formulario. Podrá entregarlo a su farmacia.',
+    title: 'Formulario', intro: 'No se requiere cuenta. Para un servicio, llame a su farmacia al número habitual.',
     validationNotice: 'No introduzca datos personales ni de salud reales. Para un servicio, llame a su farmacia al número habitual.',
     phoneLabel: 'Nombre, ciudad o teléfono (facultativo)', lookup: 'Buscar una farmacia', lookingUp: 'Buscando…',
     noMatch: 'No se encontró ninguna farmacia. Pruebe otro nombre, ciudad o número, o llame a su farmacia al número habitual.',
@@ -258,7 +258,7 @@ const drafts = {
     draftMachine: 'Traducción automática no revisada.', trackingRetention: 'Enlace de seguimiento válido hasta', extension: 'La farmacia amplió este formulario.',
   },
   el: {
-    title: 'Προετοιμασία της συμβουλευτικής μου', intro: 'Συμπληρώστε τη φόρμα. Μπορείτε να την παραδώσετε στο φαρμακείο σας.',
+    title: 'Φόρμα', intro: 'Δεν απαιτείται λογαριασμός. Για εξυπηρέτηση καλέστε το φαρμακείο σας στον συνηθισμένο αριθμό του.',
     validationNotice: 'Μην εισάγετε πραγματικά προσωπικά δεδομένα ή στοιχεία υγείας. Για εξυπηρέτηση καλέστε το φαρμακείο σας στον συνηθισμένο αριθμό του.',
     phoneLabel: 'Όνομα, πόλη ή τηλέφωνο (προαιρετικό)', lookup: 'Αναζήτηση φαρμακείου', lookingUp: 'Αναζήτηση…',
     noMatch: 'Δεν βρέθηκε φαρμακείο. Δοκιμάστε άλλο όνομα, πόλη ή αριθμό ή καλέστε το φαρμακείο στον συνήθη αριθμό του.',
@@ -295,7 +295,7 @@ const drafts = {
     draftMachine: 'Μηχανική μετάφραση χωρίς έλεγχο.', trackingRetention: 'Ο σύνδεσμος ισχύει έως', extension: 'Το φαρμακείο παρέτεινε τη φόρμα.',
   },
   it: {
-    title: 'Preparare la mia consulenza', intro: 'Compila il modulo. Potrai consegnarlo alla farmacia.',
+    title: 'Modulo', intro: 'Nessun account richiesto. Per assistenza chiama la tua farmacia al numero abituale.',
     validationNotice: 'Non inserire dati personali o sanitari reali. Per assistenza chiama la tua farmacia al numero abituale.',
     phoneLabel: 'Nome, città o telefono (facoltativo)', lookup: 'Cerca una farmacia', lookingUp: 'Ricerca…',
     noMatch: 'Nessuna farmacia trovata. Prova un altro nome, città o numero, oppure chiama la farmacia al suo numero abituale.',
@@ -332,7 +332,7 @@ const drafts = {
     draftMachine: 'Traduzione automatica non revisionata.', trackingRetention: 'Link valido fino al', extension: 'La farmacia ha prorogato il modulo.',
   },
   'zh-Hans': {
-    title: '准备我的咨询', intro: '填写表格。您可以把它交给药房。',
+    title: '表格', intro: '无需账户。如需药房服务，请拨打您常用的药房电话。',
     validationNotice: '请勿输入真实的个人或健康信息。如需药房服务，请拨打您常用的药房电话。',
     phoneLabel: '药房名称、城市或电话号码（可选）', lookup: '查找药房', lookingUp: '搜索中…',
     noMatch: '未找到匹配的药房。请尝试其他名称、城市或号码，或拨打您常用的药房电话。',
@@ -369,7 +369,7 @@ const drafts = {
     draftMachine: '机器翻译，未经审校。', trackingRetention: '跟踪链接有效期至', extension: '药房已延长此表格。',
   },
   'zh-Hant': {
-    title: '準備我的諮詢', intro: '填寫表格。您可以把它交給藥局。',
+    title: '表格', intro: '無需帳戶。如需藥局服務，請撥打您常用的藥局電話。',
     validationNotice: '請勿輸入真實的個人或健康資訊。如需藥局服務，請撥打您常用的藥局電話。',
     phoneLabel: '藥局名稱、城市或電話號碼（選填）', lookup: '尋找藥局', lookingUp: '搜尋中…',
     noMatch: '找不到符合的藥局。請嘗試其他名稱、城市或號碼，或撥打您常用的藥局電話。',
