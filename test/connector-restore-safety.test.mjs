@@ -1453,9 +1453,75 @@ test('newer-clinical/older-intake mismatch and recent missing receipts are refus
       acceptNewer: true,
     }).ok, true);
 
-    // 6) Verified v2 intake snapshot + aged legitimately purged clinical row (>30d before capture) -> passes cleanly!
-    const okRes = restoreConnector({
+    // 6) Delayed receipt finalization (old clinical submission, recent receipt update) without purge evidence -> refused!
+    const delayedCaseId = randomUUID();
+    const delayedConsultId = randomUUID();
+    const delayedSubId = 'sub-delayed-5';
+    const clinicalDelayedDb = path.join(cpDir, 'cdel.sqlite');
+    fs.copyFileSync(clinicalPurgedAllowedDb, clinicalDelayedDb);
+    const storeDelayed = new ConsultationStore(clinicalDelayedDb);
+    try {
+      storeDelayed.insertConsultation({
+        id: delayedConsultId, accountId, locale: 'fr', publicAnswers: { reason: 'Finalisation tardive' },
+        privateAnswers: { fullName: 'Patient Delayed' }, kind: 'consultation', channel: 'web',
+        createdAt: '2026-08-01T08:06:00.000Z',
+      });
+      storeDelayed.db.prepare(
+        'UPDATE consultations SET pharmacy_id = ?, submission_id = ?, submission_hash = ?, intake_case_id = ?, submitted_at = ? WHERE id = ?',
+      ).run(PHARMACY, delayedSubId, '5'.repeat(64), delayedCaseId, '2026-08-01T08:06:00.000Z', delayedConsultId);
+    } finally {
+      storeDelayed.close();
+    }
+    const snapClinDelayed = snapshot(clinicalDelayedDb, path.join(dir, 's-del'), config.backupKey, PHARMACY, t1Capture);
+    assert.throws(() => restoreConnector({
       config,
+      clinicalSnapshot: snapClinDelayed.envelope,
+      intakeSnapshot: snapIntakeT1PurgedOnly.envelope,
+      confirm: true,
+      serviceStopped: true,
+      acceptNewer: true,
+    }), (err) => err.code === 'restore-pair-mismatch' && err.message === 'restore-pair-mismatch:intake-missing-purge-evidence');
+
+    // Spoofed/ineligible purge event where receipt was finalized only 6 days before purge under 30d retention -> refused!
+    const badPurgeIntakeDb = path.join(cpDir, 'ibp.sqlite');
+    fs.copyFileSync(t1CleanDb, badPurgeIntakeDb);
+    const iBadPurge = new IntakeStore(badPurgeIntakeDb);
+    try {
+      iBadPurge.addEvent({
+        id: `purge-${delayedCaseId}`,
+        kind: 'intake-purged-committed',
+        caseId: delayedCaseId,
+        pharmacyId: PHARMACY,
+        meta: {
+          submissionId: delayedSubId,
+          consultationId: delayedConsultId,
+          receiptUpdatedAt: '2026-09-25T08:06:00.000Z',
+          receiptRetentionMs: 30 * 86_400_000,
+          purgedAt: '2026-10-01T09:30:00.000Z',
+        },
+        at: '2026-10-01T09:30:00.000Z',
+      });
+    } finally {
+      iBadPurge.close();
+    }
+    const snapIntakeBadPurge = snapshot(badPurgeIntakeDb, path.join(dir, 's-ibp'), config.backupKey, PHARMACY, t1Capture);
+    assert.throws(() => restoreConnector({
+      config,
+      clinicalSnapshot: snapClinDelayed.envelope,
+      intakeSnapshot: snapIntakeBadPurge.envelope,
+      confirm: true,
+      serviceStopped: true,
+      acceptNewer: true,
+    }), (err) => err.code === 'restore-pair-mismatch' && err.message === 'restore-pair-mismatch:intake-invalid-purge-evidence');
+
+    // 7) Verified v2 intake snapshot + aged legitimately purged clinical row (using capture-period purge evidence)
+    // still passes even when restore-time receiptRetentionDays has later changed to 365 days!
+    const raisedRetentionConfig = {
+      ...config,
+      relay: { ...config.relay, receiptRetentionDays: 365 },
+    };
+    const okRes = restoreConnector({
+      config: raisedRetentionConfig,
       clinicalSnapshot: snapClinicalPurgedOnly.envelope,
       intakeSnapshot: snapIntakeT1PurgedOnly.envelope,
       confirm: true,
@@ -1759,6 +1825,73 @@ test('retryRecovery preserves prior recovery paths on interrupted retry and refu
     assert.equal(fullOk.ok, true);
     assert.equal(fs.existsSync(clinMarker), false);
     assert.equal(fs.existsSync(intMarker), false);
+
+    // 4) Process interrupted mid-restore (actual `restore-in-progress` marker left with parked .pre-restore-* files on disk):
+    // retrying must preserve the parked backup prefix across both repeated retry holds and failures until completion.
+    const crashedPrefix = 'consultation.sqlite.pre-restore-CRASHED1';
+    const crashedDb = path.join(dataDir, crashedPrefix);
+    const crashedWal = `${crashedDb}-wal`;
+    fs.copyFileSync(clinicalFile, crashedDb);
+    fs.writeFileSync(crashedWal, Buffer.from('parked-wal-bytes'), { mode: 0o600 });
+    fs.writeFileSync(clinMarker, `${JSON.stringify({
+      status: 'restore-in-progress',
+      holdToken: 'crashed-hold-token',
+      originalSetPrefix: crashedPrefix,
+      startedAt: '2026-10-01T11:00:00.000Z',
+    }, null, 2)}\n`, { mode: 0o600 });
+    fs.writeFileSync(intMarker, `${JSON.stringify({
+      status: 'restore-in-progress',
+      holdToken: 'crashed-hold-token',
+      startedAt: '2026-10-01T11:00:00.000Z',
+    }, null, 2)}\n`, { mode: 0o600 });
+
+    // Interrupted retry #1 installs clinical (moving live clinical to retry1 prefix) and fails at intake.
+    assert.throws(() => restoreConnector({
+      config,
+      clinicalSnapshot: snapC.envelope,
+      intakeSnapshot: snapI.envelope,
+      confirm: true,
+      serviceStopped: true,
+      acceptNewer: true,
+      retryRecovery: true,
+      restoreIntake: () => { throw new Error('intake-retry1-abort'); },
+    }), (err) => err.code === 'restore-recovery-required');
+
+    const clinAfterCrashedRetry1 = JSON.parse(fs.readFileSync(clinMarker, 'utf8'));
+    assert.equal(clinAfterCrashedRetry1.status, 'recovery-required');
+    const keptPrefixes1 = (clinAfterCrashedRetry1.preservedSets ?? []).map((s) => s.originalSetPrefix);
+    assert.equal(keptPrefixes1.includes(crashedPrefix), true, 'must keep interrupted restore-in-progress backup prefix');
+    assert.equal(clinAfterCrashedRetry1.priorRecovery?.originalSetPrefix, crashedPrefix);
+    assert.deepEqual(clinAfterCrashedRetry1.priorRecovery?.movedSuffixes, ['', '-wal']);
+
+    // Repeated retry #2 aborted in step 1 still retains crashedPrefix and retry #1 prefix in preservedSets.
+    assert.throws(() => restoreConnector({
+      config,
+      clinicalSnapshot: snapC.envelope,
+      intakeSnapshot: snapI.envelope,
+      confirm: true,
+      serviceStopped: true,
+      acceptNewer: true,
+      retryRecovery: true,
+      restoreClinical: () => { throw new Error('retry2-abort'); },
+    }), (err) => err.code === 'restore-recovery-required');
+    const clinAfterCrashedRetry2 = JSON.parse(fs.readFileSync(clinMarker, 'utf8'));
+    const keptPrefixes2 = (clinAfterCrashedRetry2.preservedSets ?? []).map((s) => s.originalSetPrefix);
+    assert.equal(keptPrefixes2.includes(crashedPrefix), true);
+    assert.equal(keptPrefixes2.length >= 2, true);
+
+    // Final retry succeeds cleanly and removes both markers.
+    assert.equal(restoreConnector({
+      config,
+      clinicalSnapshot: snapC.envelope,
+      intakeSnapshot: snapI.envelope,
+      confirm: true,
+      serviceStopped: true,
+      acceptNewer: true,
+      retryRecovery: true,
+    }).ok, true);
+    assert.equal(fs.existsSync(clinMarker), false);
+    assert.equal(fs.existsSync(intMarker), false);
   } finally {
     removeDir(dir);
   }
@@ -1812,6 +1945,53 @@ test('countNewerAcceptedRows fails closed when existing live database cannot be 
     });
     assert.equal(firstRestore.ok, true);
     assert.equal(firstRestore.newerAcceptedBeforeRestore, 0);
+
+    // Noncanonical date strings compare cleanly via normalized epoch milliseconds (not lexicographical text).
+    assert.equal(countNewerAcceptedRows(clinicalFile, PHARMACY, '2026-01-01 00:00:00Z', 'clinical'), 0);
+    assert.equal(countNewerAcceptedRows(clinicalFile, PHARMACY, 'Jan 1, 2026 00:00:00 GMT', 'clinical'), 0);
+    assert.equal(countNewerAcceptedRows(clinicalFile, PHARMACY, '2025-12-31T23:59:59Z', 'clinical'), 1);
+
+    // Unverified legacy v1 snapshot with a forged future createdAt cannot bypass --accept-newer when overwriting existing DB,
+    // while still working without --accept-newer on empty storage (tested above) and working with --accept-newer.
+    const snapCBytes = decryptSnapshot(config.backupKey, PHARMACY, snapC.envelope);
+    const legacyFutureSnap = encryptSnapshot(config.backupKey, PHARMACY, snapCBytes, {
+      version: 1,
+      createdAt: '2099-01-01T00:00:00.000Z',
+    });
+    assert.throws(() => restoreConnector({
+      config,
+      clinicalSnapshot: legacyFutureSnap,
+      confirm: true,
+      serviceStopped: true,
+    }), /snapshot-capture-time-unverified/);
+    assert.equal(restoreConnector({
+      config,
+      clinicalSnapshot: legacyFutureSnap,
+      confirm: true,
+      serviceStopped: true,
+      acceptNewer: true,
+    }).ok, true);
+
+    // Non-ENOENT / inaccessible paths at initial check and while copying MUST fail closed instead of returning 0.
+    assert.throws(
+      () => countNewerAcceptedRows(path.join(clinicalFile, 'impossible-child.sqlite'), PHARMACY, snapC.envelope.createdAt, 'clinical'),
+      /restore-newer-row-check-unavailable/,
+    );
+    assert.throws(
+      () => countNewerAcceptedRows(clinicalFile, PHARMACY, snapC.envelope.createdAt, 'clinical', {
+        fsOps: { lstatSync: () => { throw Object.assign(new Error('denied'), { code: 'EACCES' }); } },
+      }),
+      /restore-newer-row-check-unavailable/,
+    );
+    assert.throws(
+      () => countNewerAcceptedRows(clinicalFile, PHARMACY, snapC.envelope.createdAt, 'clinical', {
+        fsOps: {
+          lstatSync: (...a) => fs.lstatSync(...a),
+          copyFileSync: () => { throw Object.assign(new Error('ebusy'), { code: 'EBUSY' }); },
+        },
+      }),
+      /restore-newer-row-check-failed/,
+    );
 
     // Existing live DB that cannot be inspected (corrupt main bytes / invalid snapshot time) MUST fail closed.
     fs.writeFileSync(clinicalFile, Buffer.from('corrupted-live-sqlite-bytes'), { mode: 0o600 });

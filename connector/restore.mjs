@@ -50,17 +50,60 @@ function verifyDatabase(file, pharmacyId, kind = 'clinical') {
   }
 }
 
-function copyDatabaseSetToTemp(sourceDb, prefixLabel = '.restore-copy') {
-  if (!sourceDb || !fs.existsSync(sourceDb)) return null;
+function probePathPresence(targetPath, label = 'restore-target', fsOps = fs) {
+  const unavailable = (code, cause = null) => {
+    const failure = new Error(`${label}-unavailable:${code}`);
+    failure.code = `${label}-unavailable`;
+    if (cause) failure.cause = cause;
+    throw failure;
+  };
+  try {
+    if (typeof fsOps.lstatSync === 'function') {
+      fsOps.lstatSync(targetPath);
+      return true;
+    }
+    return fsOps.existsSync(targetPath);
+  } catch (error) {
+    if (error?.code === 'ENOENT') {
+      const parent = path.dirname(targetPath);
+      if (parent && parent !== targetPath && typeof fsOps.lstatSync === 'function') {
+        try {
+          const parentStat = fsOps.lstatSync(parent);
+          if (!parentStat.isDirectory()) unavailable('ENOTDIR', error);
+        } catch (parentError) {
+          if (parentError?.code !== 'ENOENT') {
+            unavailable(parentError?.code || 'stat-failed', parentError);
+          }
+        }
+      }
+      return false;
+    }
+    unavailable(error?.code || 'stat-failed', error);
+  }
+}
+
+function copyDatabaseSetToTemp(sourceDb, prefixLabel = '.restore-copy', { allowMissing = false, fsOps = fs } = {}) {
+  if (!sourceDb) {
+    if (allowMissing) return null;
+    throw new Error('restore-target-unavailable:missing');
+  }
+  if (!probePathPresence(sourceDb, 'restore-target', fsOps)) {
+    if (allowMissing) return null;
+    throw new Error('restore-target-unavailable:missing');
+  }
   const targetDir = ensureProtectedDirectory(path.dirname(sourceDb), 'restore-dir');
   const tempBase = path.join(targetDir, `${prefixLabel}-${process.pid}-${randomBytes(6).toString('hex')}.sqlite`);
   const copied = [];
+  const copyFn = fsOps.copyFileSync ?? fs.copyFileSync;
   try {
     for (const suffix of ['', '-wal', '-shm']) {
       const src = `${sourceDb}${suffix}`;
-      if (!fs.existsSync(src)) continue;
+      if (!probePathPresence(src, 'restore-target', fsOps)) {
+        if (suffix === '') throw new Error('restore-target-unavailable:missing');
+        continue;
+      }
       const dst = `${tempBase}${suffix}`;
-      fs.copyFileSync(src, dst);
+      copyFn(src, dst);
       copied.push(dst);
       if (!isWindows()) fs.chmodSync(dst, 0o600);
       assertPrivateFileAccess(dst, { field: 'restore-target', access: 'write' });
@@ -83,29 +126,33 @@ function copyDatabaseSetToTemp(sourceDb, prefixLabel = '.restore-copy') {
 
 // Accepted (submitted or updated) rows written after the snapshot was taken. A restore is destructive,
 // so a non-zero count must be acknowledged explicitly instead of silently discarding newer work.
-// When an existing database cannot be inspected, fail closed rather than treating it as zero newer rows.
-export function countNewerAcceptedRows(databaseFile, pharmacyId, sinceIso, kind = 'clinical') {
-  if (!fs.existsSync(databaseFile)) return 0;
-  if (typeof sinceIso !== 'string' || !Number.isFinite(Date.parse(sinceIso))) {
+// Distinguishes confirmed ENOENT absence from unavailable/unreadable files and compares epoch milliseconds.
+export function countNewerAcceptedRows(databaseFile, pharmacyId, sinceIso, kind = 'clinical', { fsOps = fs } = {}) {
+  if (typeof databaseFile !== 'string' || !databaseFile) throw new Error('restore-target-invalid');
+  if (!probePathPresence(databaseFile, 'restore-newer-row-check', fsOps)) return 0;
+  const sinceMs = typeof sinceIso === 'string' ? Date.parse(sinceIso) : NaN;
+  if (!Number.isFinite(sinceMs)) {
     throw new Error('restore-snapshot-timestamp-invalid');
   }
   let tempCopy = null;
   let db = null;
   try {
-    tempCopy = copyDatabaseSetToTemp(databaseFile, '.restore-count');
-    if (!tempCopy) return 0;
+    tempCopy = copyDatabaseSetToTemp(databaseFile, '.restore-count', { allowMissing: false, fsOps });
     db = new DatabaseSync(tempCopy.tempDb);
     db.exec('PRAGMA busy_timeout = 5000');
-    if (kind === 'intake') {
-      const table = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'intake_cases'").get();
-      if (!table) throw new Error('restore-schema-incompatible');
-      return Number(db.prepare('SELECT COUNT(*) AS count FROM intake_cases WHERE pharmacy_id = ? AND updated_at > ?')
-        .get(pharmacyId, sinceIso).count);
-    }
-    const table = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'consultations'").get();
+    const tableName = kind === 'intake' ? 'intake_cases' : 'consultations';
+    const table = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(tableName);
     if (!table) throw new Error('restore-schema-incompatible');
-    return Number(db.prepare(`SELECT COUNT(*) AS count FROM consultations
-      WHERE pharmacy_id = ? AND COALESCE(submitted_at, updated_at) > ?`).get(pharmacyId, sinceIso).count);
+    const rows = kind === 'intake'
+      ? db.prepare('SELECT updated_at AS ts FROM intake_cases WHERE pharmacy_id = ?').all(pharmacyId)
+      : db.prepare('SELECT COALESCE(submitted_at, updated_at) AS ts FROM consultations WHERE pharmacy_id = ?').all(pharmacyId);
+    let newer = 0;
+    for (const row of rows) {
+      const rowMs = typeof row.ts === 'string' ? Date.parse(row.ts) : NaN;
+      if (!Number.isFinite(rowMs)) throw new Error('restore-database-timestamp-invalid');
+      if (rowMs > sinceMs) newer += 1;
+    }
+    return newer;
   } catch (error) {
     const failure = new Error(`restore-newer-row-check-failed: ${error?.message || 'inspection-failed'}`);
     failure.code = 'restore-newer-row-check-failed';
@@ -233,14 +280,13 @@ export function verifyDatabasePair({
       checkedLinks += 1;
     }
 
+    const getPurgeEvent = intake.prepare(
+      "SELECT id, at, pharmacy_id, meta_json FROM intake_events WHERE kind = 'intake-purged-committed' AND case_id = ?",
+    );
     const clinicalLinked = clinical.prepare(
       'SELECT id, submission_id, submission_hash, intake_case_id, COALESCE(submitted_at, created_at) AS event_at FROM consultations WHERE pharmacy_id = ? AND (intake_case_id IS NOT NULL OR submission_id IS NOT NULL)',
     ).all(pharmacyId);
     const intakeCreatedMs = typeof intakeCreatedAt === 'string' ? Date.parse(intakeCreatedAt) : NaN;
-    const effectiveRetentionMs = Math.max(
-      MIN_RECEIPT_RETENTION_MS,
-      Number.isFinite(Number(receiptRetentionMs)) ? Number(receiptRetentionMs) : MIN_RECEIPT_RETENTION_MS,
-    );
     for (const row of clinicalLinked) {
       if (row.intake_case_id) {
         const intakeCase = getIntakeCase.get(row.intake_case_id);
@@ -270,8 +316,44 @@ export function verifyDatabasePair({
           if (eventMs > intakeCreatedMs) {
             throw pairMismatch('clinical-ahead-of-intake-snapshot');
           }
-          if (intakeCreatedMs - eventMs < effectiveRetentionMs) {
-            throw pairMismatch('intake-missing-recent-receipt');
+          const purgeEvent = getPurgeEvent.get(row.intake_case_id);
+          if (!purgeEvent) {
+            if (intakeCreatedMs - eventMs < MIN_RECEIPT_RETENTION_MS) {
+              throw pairMismatch('intake-missing-recent-receipt');
+            }
+            throw pairMismatch('intake-missing-purge-evidence');
+          }
+          if (purgeEvent.pharmacy_id !== pharmacyId) {
+            throw pairMismatch('intake-invalid-purge-evidence');
+          }
+          let purgeMeta = null;
+          try {
+            purgeMeta = JSON.parse(String(purgeEvent.meta_json ?? '{}'));
+          } catch {
+            purgeMeta = null;
+          }
+          if (!purgeMeta || purgeMeta.consultationId !== row.id) {
+            throw pairMismatch('intake-invalid-purge-evidence');
+          }
+          if (row.submission_id && purgeMeta.submissionId && purgeMeta.submissionId !== row.submission_id) {
+            throw pairMismatch('intake-invalid-purge-evidence');
+          }
+          const purgedMs = typeof (purgeMeta.purgedAt ?? purgeEvent.at) === 'string'
+            ? Date.parse(purgeMeta.purgedAt ?? purgeEvent.at)
+            : NaN;
+          const receiptUpdatedMs = typeof purgeMeta.receiptUpdatedAt === 'string'
+            ? Date.parse(purgeMeta.receiptUpdatedAt)
+            : NaN;
+          const purgeRetentionMs = Number(purgeMeta.receiptRetentionMs);
+          if (!Number.isFinite(purgedMs)
+            || purgedMs > intakeCreatedMs
+            || !Number.isFinite(receiptUpdatedMs)
+            || receiptUpdatedMs < eventMs
+            || receiptUpdatedMs > purgedMs
+            || !Number.isFinite(purgeRetentionMs)
+            || purgeRetentionMs < MIN_RECEIPT_RETENTION_MS
+            || (purgedMs - receiptUpdatedMs) < purgeRetentionMs) {
+            throw pairMismatch('intake-invalid-purge-evidence');
           }
         }
       }
@@ -303,9 +385,10 @@ export function preflightSnapshot({
   if (typeof databaseFile !== 'string' || !path.isAbsolute(databaseFile)) throw new Error('restore-target-invalid');
   const normalizedDb = assertSafeRawPath(databaseFile, 'restore-target');
   assertDatabaseSetIntact(normalizedDb, 'restore-target', { allowRecoveryRetry });
+  const databaseExists = probePathPresence(normalizedDb, 'restore-target');
   assertWindowsProtectedPaths([
     { target: path.dirname(normalizedDb), field: 'restore-dir', kind: 'dir', access: 'write', mustExist: false },
-    { target: normalizedDb, field: 'restore-target', kind: 'file', access: 'write', mustExist: fs.existsSync(normalizedDb) },
+    { target: normalizedDb, field: 'restore-target', kind: 'file', access: 'write', mustExist: databaseExists },
   ]);
   const bytes = decryptSnapshot(key, pharmacyId, snapshot);
   const targetDir = ensureProtectedDirectory(path.dirname(normalizedDb), 'restore-dir');
@@ -315,8 +398,23 @@ export function preflightSnapshot({
     if (!isWindows()) fs.chmodSync(temporary, 0o600);
     assertPrivateFileAccess(temporary, { field: 'restore-target', access: 'write' });
     const verified = verifyDatabase(temporary, pharmacyId, kind);
-    const newerAccepted = countNewerAcceptedRows(normalizedDb, pharmacyId, snapshot.createdAt, kind);
-    return { ok: true, verified, bytes: bytes.length, newerAccepted, kind };
+    const captureVerified = isSnapshotCaptureVerified(snapshot);
+    const captureUnverified = !captureVerified && databaseExists;
+    const newerAccepted = !databaseExists
+      ? 0
+      : (captureVerified
+        ? countNewerAcceptedRows(normalizedDb, pharmacyId, snapshot.createdAt, kind)
+        : countNewerAcceptedRows(normalizedDb, pharmacyId, '1970-01-01T00:00:00.000Z', kind));
+    return {
+      ok: true,
+      verified,
+      bytes: bytes.length,
+      newerAccepted,
+      captureVerified,
+      captureUnverified,
+      databaseExists,
+      kind,
+    };
   } finally {
     try { fs.unlinkSync(temporary); } catch { /* already gone */ }
   }
@@ -380,6 +478,73 @@ function preflightRestoredPair({
   }
 }
 
+function probeDiskSuffixes(targetDb, prefix, fsOps = fs) {
+  if (!prefix) return [];
+  const base = path.join(path.dirname(targetDb), prefix);
+  return ['', '-wal', '-shm'].filter((suffix) => fsOps.existsSync(`${base}${suffix}`));
+}
+
+function collectPreservedSets(targetDb, fsOps, ...candidates) {
+  const byPrefix = new Map();
+  const addEntry = (prefix, declaredSuffixes = [], requireDiskPresence = false) => {
+    if (typeof prefix !== 'string' || !prefix) return;
+    const diskSuffixes = probeDiskSuffixes(targetDb, prefix, fsOps);
+    const normalizedDeclared = Array.isArray(declaredSuffixes) ? declaredSuffixes : [];
+    const suffixes = diskSuffixes.length > 0
+      ? diskSuffixes
+      : (requireDiskPresence ? [] : normalizedDeclared);
+    if (suffixes.length === 0) return;
+    const prev = byPrefix.get(prefix);
+    const mergedSuffixes = [...new Set([...(prev?.movedSuffixes ?? []), ...suffixes])];
+    byPrefix.set(prefix, {
+      originalSetPrefix: prefix,
+      movedSuffixes: mergedSuffixes,
+      ...(mergedSuffixes.includes('')
+        ? { originalPreservedAs: path.join(path.dirname(targetDb), prefix) }
+        : {}),
+    });
+  };
+
+  for (const item of candidates) {
+    if (!item || typeof item !== 'object') continue;
+    const fromRecoveryRequired = item.status === 'recovery-required';
+    if (Array.isArray(item.preservedSets)) {
+      for (const entry of item.preservedSets) {
+        addEntry(entry?.originalSetPrefix, entry?.movedSuffixes, false);
+      }
+    }
+    if (item.priorRecovery) {
+      addEntry(item.priorRecovery.originalSetPrefix, item.priorRecovery.movedSuffixes, !fromRecoveryRequired);
+    }
+    addEntry(item.originalSetPrefix, item.movedSuffixes, !fromRecoveryRequired);
+    addEntry(item.pendingOriginalSetPrefix, [], true);
+  }
+  return [...byPrefix.values()];
+}
+
+function normalizePriorRecoveryMarker(targetDb, parsed, fsOps = fs) {
+  if (!parsed || typeof parsed !== 'object') return null;
+  if (parsed.status !== 'recovery-required' && parsed.status !== 'restore-in-progress') return null;
+  const sets = collectPreservedSets(targetDb, fsOps, parsed);
+  if (parsed.status === 'restore-in-progress' && sets.length === 0) {
+    // Interrupted before moving files aside or cleanly self-rolled-back with no backup files on disk.
+    return null;
+  }
+  const primary = sets.at(-1) ?? null;
+  return {
+    status: 'recovery-required',
+    failedStep: parsed.failedStep || (parsed.status === 'restore-in-progress' ? 'interrupted-restore' : 'restore-failed'),
+    initialError: parsed.initialError || (parsed.status === 'restore-in-progress' ? 'restore-interrupted-before-completion' : 'restore-failed'),
+    ...(parsed.rollbackError ? { rollbackError: parsed.rollbackError } : {}),
+    ...(primary ? {
+      originalSetPrefix: primary.originalSetPrefix,
+      movedSuffixes: [...primary.movedSuffixes],
+      ...(primary.originalPreservedAs ? { originalPreservedAs: primary.originalPreservedAs } : {}),
+    } : {}),
+    ...(sets.length ? { preservedSets: sets } : {}),
+  };
+}
+
 /**
  * Atomically establish and verify the recovery indicator before moving any file, move the target
  * database and its WAL/SHM sidecars aside, install `temporary`, and run post-install verification.
@@ -393,15 +558,17 @@ export function replaceDatabaseWithRollback({
   const markerFile = `${targetDb}${RECOVERY_MARKER_SUFFIX}`;
   const writeMarker = fsOps.writeMarker
     ?? ((file, content) => writePrivateFileAtomic(file, content, { field: 'restore-recovery' }));
-  const hasPriorRecovery = priorRecovery?.status === 'recovery-required';
+  const normalizedPrior = normalizePriorRecoveryMarker(targetDb, priorRecovery, fsOps);
+  const priorSets = normalizedPrior?.preservedSets ?? [];
 
   try {
-    const preMovePayload = hasPriorRecovery
+    const preMovePayload = normalizedPrior
       ? {
-        ...priorRecovery,
+        ...normalizedPrior,
         retryInProgress: true,
         ...(holdToken ? { holdToken } : {}),
         pendingOriginalSetPrefix: path.basename(aside),
+        ...(priorSets.length ? { preservedSets: priorSets } : {}),
         retryStartedAt: new Date().toISOString(),
       }
       : {
@@ -437,28 +604,34 @@ export function replaceDatabaseWithRollback({
     verifyAfterReplace(targetDb);
   } catch (error) {
     const recordRecoveryRequired = (failedStep, rollbackError) => {
-      const movedPrefix = movedSuffixes.length ? path.basename(aside) : null;
-      const priorPrefix = hasPriorRecovery && typeof priorRecovery.originalSetPrefix === 'string' && priorRecovery.originalSetPrefix
-        ? priorRecovery.originalSetPrefix
+      const currentMove = movedSuffixes.length
+        ? {
+          status: 'recovery-required',
+          originalSetPrefix: path.basename(aside),
+          movedSuffixes: [...movedSuffixes],
+          ...(movedSuffixes.includes('') ? { originalPreservedAs: aside } : {}),
+        }
         : null;
-      const priorSuffixes = hasPriorRecovery && Array.isArray(priorRecovery.movedSuffixes)
-        ? priorRecovery.movedSuffixes
-        : [];
-      const preservedPrefix = movedPrefix ?? priorPrefix;
-      const preservedSuffixes = movedSuffixes.length ? [...movedSuffixes] : [...priorSuffixes];
+      const mergedSets = collectPreservedSets(targetDb, fsOps, normalizedPrior, currentMove);
+      const primary = mergedSets.at(-1) ?? null;
+      const preservedPrefix = primary?.originalSetPrefix ?? null;
+      const preservedSuffixes = primary?.movedSuffixes ? [...primary.movedSuffixes] : [];
+      const preservedAs = primary?.originalPreservedAs ?? null;
       const payloadObj = {
         status: 'recovery-required',
         failedStep,
         initialError: error?.message || 'restore-failed',
         rollbackError: rollbackError?.message || 'rollback-failed',
         ...(preservedPrefix ? { originalSetPrefix: preservedPrefix } : {}),
-        ...(preservedSuffixes.length ? { movedSuffixes: preservedSuffixes } : { movedSuffixes: [] }),
-        ...(hasPriorRecovery && movedPrefix && priorPrefix && movedPrefix !== priorPrefix
+        movedSuffixes: preservedSuffixes,
+        ...(preservedAs ? { originalPreservedAs: preservedAs } : {}),
+        ...(mergedSets.length ? { preservedSets: mergedSets } : {}),
+        ...(normalizedPrior && currentMove && normalizedPrior.originalSetPrefix && normalizedPrior.originalSetPrefix !== currentMove.originalSetPrefix
           ? {
             priorRecovery: {
-              originalSetPrefix: priorPrefix,
-              movedSuffixes: [...priorSuffixes],
-              ...(priorRecovery.originalPreservedAs ? { originalPreservedAs: priorRecovery.originalPreservedAs } : {}),
+              originalSetPrefix: normalizedPrior.originalSetPrefix,
+              movedSuffixes: [...(normalizedPrior.movedSuffixes ?? [])],
+              ...(normalizedPrior.originalPreservedAs ? { originalPreservedAs: normalizedPrior.originalPreservedAs } : {}),
             },
           }
           : {}),
@@ -474,11 +647,10 @@ export function replaceDatabaseWithRollback({
       failure.recoveryRequired = true;
       failure.failedStep = failedStep;
       failure.recoveryMarker = markerFile;
-      failure.originalPreservedAs = movedSuffixes.length
-        ? aside
-        : (hasPriorRecovery ? (priorRecovery.originalPreservedAs ?? null) : null);
+      failure.originalPreservedAs = preservedAs;
       failure.originalSetPrefix = preservedPrefix;
       failure.movedSuffixes = preservedSuffixes;
+      failure.preservedSets = mergedSets;
       failure.initialError = error;
       failure.cause = rollbackError;
       return failure;
@@ -687,6 +859,9 @@ export function restoreConnector({
     receiptRetentionMs,
   });
   const newerAccepted = clinicalPre.newerAccepted + (intakePre?.newerAccepted ?? 0);
+  if ((clinicalPre.captureUnverified || intakePre?.captureUnverified) && !acceptNewer) {
+    throw new Error('snapshot-capture-time-unverified:pass---accept-newer-to-overwrite-existing-database');
+  }
   if (newerAccepted > 0 && !acceptNewer) {
     throw new Error(`active-database-has-newer-accepted-rows:${newerAccepted}:pass---accept-newer-to-discard-them`);
   }
@@ -710,7 +885,8 @@ export function restoreConnector({
         const candidate = JSON.parse(raw);
         if (candidate && typeof candidate === 'object') parsed = candidate;
       } catch { /* retain raw text even if malformed JSON */ }
-      preExistingRecovery.set(target.markerFile, { raw, parsed });
+      const normalized = normalizePriorRecoveryMarker(target.db, parsed, fsOps);
+      preExistingRecovery.set(target.markerFile, { raw, parsed, normalized });
     } catch { /* best effort; preExistingMarkers still tracks presence */ }
   }
   const holdToken = randomBytes(16).toString('hex');
@@ -720,10 +896,10 @@ export function restoreConnector({
 
   try {
     for (const target of holdTargets) {
-      const priorParsed = preExistingRecovery.get(target.markerFile)?.parsed;
-      const holdPayload = priorParsed?.status === 'recovery-required'
+      const priorNormalized = preExistingRecovery.get(target.markerFile)?.normalized;
+      const holdPayload = priorNormalized
         ? {
-          ...priorParsed,
+          ...priorNormalized,
           retryInProgress: true,
           scope: intakeSnapshot ? 'two-store' : 'clinical-store',
           holdToken,
@@ -774,7 +950,7 @@ export function restoreConnector({
       snapshot: clinicalSnapshot, key: config.backupKey, pharmacyId: config.pharmacyId,
       databaseFile: clinicalDb, confirm: true, now, kind: 'clinical',
       holdToken, retainRecoveryMarker: true, allowRecoveryRetry: retryRecovery,
-      priorRecovery: preExistingRecovery.get(`${clinicalDb}${RECOVERY_MARKER_SUFFIX}`)?.parsed ?? null,
+      priorRecovery: preExistingRecovery.get(`${clinicalDb}${RECOVERY_MARKER_SUFFIX}`)?.normalized ?? null,
       fsOps,
     });
     clinicalChanged = true;
@@ -784,7 +960,7 @@ export function restoreConnector({
         snapshot: intakeSnapshot, key: config.backupKey, pharmacyId: config.pharmacyId,
         databaseFile: intakeDb, confirm: true, now, kind: 'intake',
         holdToken, retainRecoveryMarker: true, allowRecoveryRetry: retryRecovery,
-        priorRecovery: preExistingRecovery.get(`${intakeDb}${RECOVERY_MARKER_SUFFIX}`)?.parsed ?? null,
+        priorRecovery: preExistingRecovery.get(`${intakeDb}${RECOVERY_MARKER_SUFFIX}`)?.normalized ?? null,
         fsOps,
       });
       intakeChanged = true;
@@ -848,41 +1024,39 @@ export function restoreConnector({
     for (const target of holdTargets) {
       const existing = readExistingMarker(target.markerFile, fsOps);
       const priorEntry = preExistingRecovery.get(target.markerFile);
-      const prior = priorEntry?.parsed?.status === 'recovery-required' ? priorEntry.parsed : null;
+      const priorNormalized = priorEntry?.normalized ?? null;
       const storeResult = target.kind === 'clinical' ? result : intakeResult;
       const isFailingStore = (target.kind === 'clinical' && failedStep === 'clinical-restore')
         || (target.kind === 'intake' && failedStep === 'intake-restore');
-      const existingRecovery = existing?.status === 'recovery-required' ? existing : prior;
-      const stepSuffixes = Array.isArray(storeResult?.movedSuffixes)
-        ? storeResult.movedSuffixes
-        : (isFailingStore && Array.isArray(stepError?.movedSuffixes) ? stepError.movedSuffixes : []);
-      const stepPrefix = storeResult?.originalSetPrefix
-        ?? (isFailingStore ? stepError?.originalSetPrefix ?? null : null);
-      const priorSuffixes = Array.isArray(existingRecovery?.movedSuffixes) ? existingRecovery.movedSuffixes : [];
-      const priorPrefix = typeof existingRecovery?.originalSetPrefix === 'string' && existingRecovery.originalSetPrefix
-        ? existingRecovery.originalSetPrefix
-        : null;
-      const movedSuffixes = stepSuffixes.length > 0 ? stepSuffixes : priorSuffixes;
-      const originalSetPrefix = stepSuffixes.length > 0
-        ? (stepPrefix ?? priorPrefix)
-        : (priorSuffixes.length > 0 || existingRecovery ? priorPrefix : null);
-      const originalPreservedAs = stepSuffixes.length > 0
-        ? (storeResult?.originalPreservedAs
-          ?? (isFailingStore ? stepError?.originalPreservedAs ?? null : null)
-          ?? (originalSetPrefix && movedSuffixes.includes('')
-            ? path.join(path.dirname(target.db), originalSetPrefix)
-            : null))
-        : (existingRecovery?.originalPreservedAs
-          ?? (originalSetPrefix && movedSuffixes.includes('')
-            ? path.join(path.dirname(target.db), originalSetPrefix)
-            : null));
-      const priorRecoveryMeta = stepSuffixes.length > 0 && priorPrefix && stepPrefix && priorPrefix !== stepPrefix
+      const existingNormalized = normalizePriorRecoveryMarker(target.db, existing, fsOps);
+      const stepMove = (Array.isArray(storeResult?.movedSuffixes) && storeResult.movedSuffixes.length > 0)
         ? {
-          originalSetPrefix: priorPrefix,
-          movedSuffixes: [...priorSuffixes],
-          ...(existingRecovery?.originalPreservedAs ? { originalPreservedAs: existingRecovery.originalPreservedAs } : {}),
+          status: 'recovery-required',
+          originalSetPrefix: storeResult.originalSetPrefix,
+          movedSuffixes: storeResult.movedSuffixes,
+          ...(storeResult.originalPreservedAs ? { originalPreservedAs: storeResult.originalPreservedAs } : {}),
         }
-        : (existingRecovery?.priorRecovery ?? null);
+        : (isFailingStore && Array.isArray(stepError?.movedSuffixes) && stepError.movedSuffixes.length > 0
+          ? {
+            status: 'recovery-required',
+            originalSetPrefix: stepError.originalSetPrefix,
+            movedSuffixes: stepError.movedSuffixes,
+            ...(stepError.originalPreservedAs ? { originalPreservedAs: stepError.originalPreservedAs } : {}),
+          }
+          : null);
+      const mergedSets = collectPreservedSets(target.db, fsOps, priorNormalized, existingNormalized, stepMove);
+      const primarySet = mergedSets.at(-1) ?? null;
+      const existingRecovery = existingNormalized ?? priorNormalized;
+      const movedSuffixes = primarySet?.movedSuffixes ? [...primarySet.movedSuffixes] : [];
+      const originalSetPrefix = primarySet?.originalSetPrefix ?? null;
+      const originalPreservedAs = primarySet?.originalPreservedAs ?? null;
+      const priorRecoveryMeta = (priorNormalized?.originalSetPrefix && originalSetPrefix && priorNormalized.originalSetPrefix !== originalSetPrefix)
+        ? {
+          originalSetPrefix: priorNormalized.originalSetPrefix,
+          movedSuffixes: [...(priorNormalized.movedSuffixes ?? [])],
+          ...(priorNormalized.originalPreservedAs ? { originalPreservedAs: priorNormalized.originalPreservedAs } : {}),
+        }
+        : (existing?.priorRecovery ?? priorNormalized?.priorRecovery ?? null);
       const payloadObj = {
         status: 'recovery-required',
         store: target.kind,
@@ -892,8 +1066,9 @@ export function restoreConnector({
         initialError: existingRecovery?.initialError || stepError?.message || 'restore-failed',
         ...(existingRecovery?.rollbackError ? { rollbackError: existingRecovery.rollbackError } : {}),
         ...(originalSetPrefix ? { originalSetPrefix } : {}),
-        ...(movedSuffixes.length ? { movedSuffixes: [...movedSuffixes] } : {}),
+        ...(movedSuffixes.length ? { movedSuffixes } : {}),
         ...(originalPreservedAs ? { originalPreservedAs } : {}),
+        ...(mergedSets.length ? { preservedSets: mergedSets } : {}),
         ...(priorRecoveryMeta ? { priorRecovery: priorRecoveryMeta } : {}),
         ...(retryRecovery ? { lastRetryError: stepError?.message || 'restore-failed' } : {}),
         clinicalChanged,
