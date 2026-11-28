@@ -302,7 +302,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   }
 }
 
-// Above-fold availability notice, callable emergency links and privacy box across five widths.
+// Above-fold pharmacy contact guidance, callable emergency links and privacy box across five widths.
 for (const width of [320, 390, 768, 1024, 1440]) {
   {
     const { context, page } = await pageAt(width, 900, '/');
@@ -324,8 +324,8 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       const tel911 = safety?.querySelector('a[href="tel:911"]');
       const tel811 = safety?.querySelector('a[href="tel:811"]');
       return {
-        availabilityBeforeCta: (notice?.getBoundingClientRect().top ?? 9999) < cta
-          && notice?.textContent.includes('L’envoi en ligne n’est pas disponible.'),
+        pharmacyContactBeforeCta: (notice?.getBoundingClientRect().top ?? 9999) < cta
+          && notice?.textContent.includes('Pour demander une consultation, appelez votre pharmacie.'),
         safetyBeforeCta: (safety?.getBoundingClientRect().top ?? 9999) < cta,
         safetyPx: safety ? parseFloat(getComputedStyle(safety).fontSize) : 0,
         has911: Boolean(tel911 && tel911.getBoundingClientRect().height > 0),
@@ -333,8 +333,8 @@ for (const width of [320, 390, 768, 1024, 1440]) {
         hasOption1: (safety?.textContent ?? '').includes('option 1'),
       };
     });
-    check(`patient ${width}px availability notice and callable 911/811 option 1 above CTA`,
-      patientPos.availabilityBeforeCta && patientPos.safetyBeforeCta && patientPos.safetyPx >= 16 && patientPos.has911 && patientPos.has811 && patientPos.hasOption1,
+    check(`patient ${width}px pharmacy contact guidance and callable 911/811 option 1 above CTA`,
+      patientPos.pharmacyContactBeforeCta && patientPos.safetyBeforeCta && patientPos.safetyPx >= 16 && patientPos.has911 && patientPos.has811 && patientPos.hasOption1,
       JSON.stringify(patientPos));
     await context.close();
   }

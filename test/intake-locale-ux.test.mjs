@@ -83,7 +83,7 @@ test('the nonclinical validation notice is visible before any entry in all patie
   const patient = await fs.readFile(new URL('../site/patient.html', import.meta.url), 'utf8');
   assert.match(documents, /Projet PharmaSoins/);
   assert.match(html, /N’entrez aucun renseignement personnel ou de santé réel\./);
-  assert.match(patient, /L’envoi en ligne n’est pas disponible\.[\s\S]*href="\/intake\.html\?lang=fr"/);
+  assert.match(patient, /Pour demander une consultation, appelez votre pharmacie\.[\s\S]*href="\/intake\.html\?lang=fr"/);
 });
 
 test('the final QR banner warns in all eight locales and never claims exclusive pharmacy access', () => {

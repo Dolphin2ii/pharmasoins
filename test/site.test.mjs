@@ -112,7 +112,7 @@ test('public copy keeps clinical limits honest without the retired writer or Rec
   const [patient, documents, professionnel] = await Promise.all([read('patient'), read('documents'), read('professionnel')]);
   assert.match(documents, /Ce site ne fournit pas de conseil clinique personnalisé/);
   assert.doesNotMatch(patient, /conseil/i);
-  assert.match(patient, /L’envoi en ligne n’est pas disponible/);
+  assert.match(patient, /Pour demander une consultation, appelez votre pharmacie/);
   assert.doesNotMatch(patient, /Familiprix|727-8967|view=signin/);
   assert.match(professionnel, /acte permis[\s\S]*remboursement[\s\S]*transmise ou payée sont distincts/);
   for (const html of [patient, documents, professionnel]) {
@@ -199,6 +199,7 @@ test('home offers exactly three audience choices and keeps the status inventory 
   assert.deepEqual(choices, ['patient:patient', 'professionnel:professionnel', 'agent:agent']);
   assert.match(entrances, /id="patient"[\s\S]*<h2>Pour les équipes<\/h2>[\s\S]*id="professionnel"[\s\S]*Outils techniques/);
   assert.doesNotMatch(entrances, /\bMCP\b|graphe/i);
+  assert.match(entrances, /href="\/professionnel\.html"><strong>Professionnel<\/strong><span>Voir l’espace professionnel<\/span>/);
   // The landing page carries no inventory, form or prose block; every counter id now lives once, on professionnel.html.
   assert.doesNotMatch(index, /<details|<table|<textarea|<form|Notre objectif :/);
   for (const id of ['status-date', 'status-message', 'count-documents', 'count-segments', 'count-candidates',

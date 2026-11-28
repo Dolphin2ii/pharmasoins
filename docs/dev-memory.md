@@ -4,7 +4,7 @@ Last updated: 2026-11-27 (DEMO-01 HD2 founder demo scope remediation & durable r
 
 ## Patient-facing copy — 2026-11-28
 
-Home and Patient use direct consultation and pharmacy-contact labels. Patient states that sending online is unavailable and links to the existing form. The project audience section is reached through Documents. Intake release controls stay in place while the patient-to-pharmacy workflow is built.
+Home and Patient use direct consultation and pharmacy-contact labels. Patient directs consultation requests to the pharmacy phone route and links to the existing form for viewing. The project audience section is reached through Documents. Intake release controls stay in place while the patient-to-pharmacy workflow is built.
 
 ## DEMO-01 — HD2 founder demo scope — 2026-11-27
 
