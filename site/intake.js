@@ -133,7 +133,7 @@ const STATIC = {
   },
   'zh-Hans': {
     keyMismatch: '已发布的密钥与其真实指纹不符。请勿发送任何内容，并拨打药房常用电话。', keyCodeLabel: '本页显示的指纹', keyCompareSummary: '显示指纹以便核对', keyVerifyNote: '您的请求将使用本平台为该药房公布的密钥加密。中央平台在技术上可能替换该密钥；如果您更愿意致电药房，请不要继续。', keyLoading: '正在加载密钥…', keyRequired: '药房密钥未加载。请重试。', keySyntheticLabel: '不安全的本地测试模式 — 请勿用于真实数据', keySyntheticNote: '仅用于回环测试。生产环境不存在，且不能防护中央平台。', keyChangedVerified: '自您上次访问以来，该药房的密钥已更改。如果您没有预期此更改，请在发送信息前致电药房。',    formExpiry: '表格有效期至', languageLocked: '表格打开时无法更改语言。',
-    language: '语言', title: '表格', intro: '无需账户。如需药房服务，请拨打您常用的药房电话。',
+    language: '语言', title: '在线表格', intro: '无需账户。如需药房服务，请拨打您常用的药房电话。',
     validationNotice: '请勿输入真实的个人或健康信息。如需药房服务，请拨打您常用的药房电话。',
     nonUrgentNotice: '仅限非紧急情况。不保证传输或回复时间。紧急情况：911。非紧急情况：Info-Santé 811，选项 1。您的药房：常用电话号码。如果没有出现确认，请致电药房；不要无限期等待。',
     phoneLabel: '药房名称、城市或电话号码（可选）', lookup: '查找药房', lookingUp: '搜索中…',
@@ -150,7 +150,7 @@ const STATIC = {
   },
   'zh-Hant': {
     keyMismatch: '已發佈的金鑰與其真實指紋不符。請勿傳送任何內容，並撥打藥局常用電話。', keyCodeLabel: '本頁顯示的指紋', keyCompareSummary: '顯示指紋以便核對', keyVerifyNote: '您的請求將使用本平台為該藥局公開的金鑰加密。中央平台在技術上可能替換該金鑰；如果您更願意致電藥局，請不要繼續。', keyLoading: '正在載入金鑰…', keyRequired: '藥局金鑰未載入。請重試。', keySyntheticLabel: '不安全的本機測試模式 — 請勿用於真實資料', keySyntheticNote: '僅用於回環測試。生產環境不存在，且不能防護中央平台。', keyChangedVerified: '自您上次造訪以來，該藥局的金鑰已變更。如果您沒有預期此變更，請在傳送資訊前致電藥局。',    formExpiry: '表格有效期至', languageLocked: '表格開啟時無法變更語言。',
-    language: '語言', title: '表格', intro: '無需帳戶。如需藥局服務，請撥打您常用的藥局電話。',
+    language: '語言', title: '線上表格', intro: '無需帳戶。如需藥局服務，請撥打您常用的藥局電話。',
     validationNotice: '請勿輸入真實的個人或健康資訊。如需藥局服務，請撥打您常用的藥局電話。',
     nonUrgentNotice: '僅限非緊急情況。不保證傳送或回覆時間。緊急情況：911。非緊急情況：Info-Santé 811，選項 1。您的藥局：常用電話號碼。如果沒有出現確認，請致電藥局；不要無限期等待。',
     phoneLabel: '藥局名稱、城市或電話號碼（選填）', lookup: '尋找藥局', lookingUp: '搜尋中…',

@@ -332,7 +332,7 @@ const drafts = {
     draftMachine: 'Traduzione automatica non revisionata.', trackingRetention: 'Link valido fino al', extension: 'La farmacia ha prorogato il modulo.',
   },
   'zh-Hans': {
-    title: '表格', intro: '无需账户。如需药房服务，请拨打您常用的药房电话。',
+    title: '在线表格', intro: '无需账户。如需药房服务，请拨打您常用的药房电话。',
     validationNotice: '请勿输入真实的个人或健康信息。如需药房服务，请拨打您常用的药房电话。',
     phoneLabel: '药房名称、城市或电话号码（可选）', lookup: '查找药房', lookingUp: '搜索中…',
     noMatch: '未找到匹配的药房。请尝试其他名称、城市或号码，或拨打您常用的药房电话。',
@@ -369,7 +369,7 @@ const drafts = {
     draftMachine: '机器翻译，未经审校。', trackingRetention: '跟踪链接有效期至', extension: '药房已延长此表格。',
   },
   'zh-Hant': {
-    title: '表格', intro: '無需帳戶。如需藥局服務，請撥打您常用的藥局電話。',
+    title: '線上表格', intro: '無需帳戶。如需藥局服務，請撥打您常用的藥局電話。',
     validationNotice: '請勿輸入真實的個人或健康資訊。如需藥局服務，請撥打您常用的藥局電話。',
     phoneLabel: '藥局名稱、城市或電話號碼（選填）', lookup: '尋找藥局', lookingUp: '搜尋中…',
     noMatch: '找不到符合的藥局。請嘗試其他名稱、城市或號碼，或撥打您常用的藥局電話。',
