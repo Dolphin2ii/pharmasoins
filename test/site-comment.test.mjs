@@ -97,7 +97,7 @@ test('licence MIT locale, intention de partage et droits de tiers', () => {
   assert.match(license, /Permission is hereby granted, free of charge/);
   assert.match(license, /THE SOFTWARE IS PROVIDED "AS IS"/);
   assert.match(license, /Third-party documents,\s+excerpts and other content retain their own terms/);
-  assert.match(page, /licence MIT locale/);
+  assert.match(page, /licence du Massachusetts Institute of Technology \(MIT\) locale/);
   assert.match(page, /Aucun dépôt public de code n’est annoncé/);
   assert.match(page, /ne s’applique pas automatiquement aux documents et extraits de tiers/);
   assert.match(llms, /licence MIT locale/);
@@ -114,7 +114,7 @@ test('sources classées : extraits publiés, cibles de collecte et références 
   assert.match(page, /Ressources externes de référence seulement/);
   assert.match(page, /non intégrée/);
   assert.match(page, /Un lien accessible ne prouve ni une affiliation, ni une approbation, ni que la source a été intégrée, ni un droit de réutilisation clinique/);
-  for (const name of ['INSPQ', 'APES', 'RUSHGQ', 'Santé Canada', 'PubMed']) assert.ok(page.includes(name), name);
+  for (const name of ['INSPQ', 'A.P.E.S.', 'RUSHGQ', 'Santé Canada', 'PubMed']) assert.ok(page.includes(name), name);
   assert.match(page, /il n’émet pas de lignes directrices québécoises/);
   for (const html of [home, page]) {
     assert.doesNotMatch(html, /remboursement garanti|réclamation garantie|gains de temps mesurés/i);
@@ -157,8 +157,16 @@ test('avis de confidentialité : droits, cadres applicables et non-garanties', (
   assert.doesNotMatch(page, /réponse dans les 30 jours/);
   assert.match(page, /ne se déclare pas conforme à la Loi 25 ou à la LRSSS/);
   assert.match(page, /ni hébergé au Québec, ni chiffré de bout en bout/);
-  assert.match(page, /TLS et le chiffrement au repos ne sont pas du chiffrement de bout en bout/);
+  assert.match(page, /TLS\) et le chiffrement au repos ne sont pas du chiffrement de bout en bout/);
   assert.doesNotMatch(page, /certification (?:Loi 25|LRSSS|HIPAA|RGPD)|chiffrement de bout en bout garanti|garantie de non-entraînement/i);
+});
+
+test('les pages publiques expliquent les sigles et identifient les détails techniques', () => {
+  for (const html of [page, professional, agent]) assert.match(html, />Pour les équipes techniques<\/h2>/);
+  for (const html of [page, professional]) assert.ok(html.includes('Ordre des pharmaciens du Québec (OPQ)'));
+  assert.ok(page.includes('Loi sur les renseignements de santé et de services sociaux (LRSSS)'));
+  assert.ok(page.includes('évaluation des facteurs relatifs à la vie privée (EFVP)'));
+  assert.ok(agent.includes('Model Context Protocol (MCP)'));
 });
 
 test('page sans script, formulaire ni ressource tierce', () => {
@@ -167,6 +175,6 @@ test('page sans script, formulaire ni ressource tierce', () => {
   assert.doesNotMatch(page, /<form|<input|<textarea|<select/i);
   assert.doesNotMatch(page, /patient-demo\.html|\.zip|releases/i);
   assert.doesNotMatch(page, /@import|fonts\.googleapis|cdn\./i);
-  assert.match(page, /<link rel="stylesheet" href="\/styles\.css\?v=20261127-print-2">/);
+  assert.match(page, /<link rel="stylesheet" href="\/styles\.css\?v=20261128-public-ux">/);
   assert.match(styles, /\.comment \.comment-intro/);
 });

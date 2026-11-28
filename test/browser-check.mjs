@@ -71,10 +71,28 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     check(`${route} ${width}px skip link`, metrics.skip);
     check(`${route} ${width}px no runtime errors`, errors.length === 0, errors.join(' | '));
     check(`${route} ${width}px same-origin only`, requests.every((value) => value.startsWith(base) || value.startsWith('data:')), requests.filter((value) => !value.startsWith(base)).join(','));
-    // The status inventory moved from the one-page landing to the professional page.
+    if (route === '/') {
+      const patient = await page.locator('#patient').boundingBox();
+      const teams = await page.getByRole('heading', { name: 'Pour les équipes' }).boundingBox();
+      const secondary = await Promise.all(['#professionnel', '#agent'].map(id => page.locator(id).boundingBox()));
+      check(`home ${width}px patient card leads the secondary paths`,
+        patient.y + patient.height <= teams.y && secondary.every(card => card.y >= teams.y + teams.height
+          && patient.width * patient.height > card.width * card.height && card.height >= 44 && card.width >= 44));
+      check(`home ${width}px plain language`, !/\b(?:MCP|graphe)\b/i.test(await page.locator('body').innerText()));
+    }
+    if (['/professionnel.html', '/agent.html', '/documents.html'].includes(route)) {
+      check(`${route} ${width}px technical heading`, await page.getByRole('heading', { name: 'Pour les équipes techniques' }).isVisible());
+    }
+    if (route === '/agent.html') {
+      check(`agent ${width}px technical region has its visible name`,
+        await page.getByRole('region', { name: 'Pour les équipes techniques', exact: true }).isVisible());
+      check(`agent ${width}px accessible names and search description use plain language`,
+        await page.getByRole('region', { name: /MCP/ }).count() === 0
+        && (await page.locator('meta[name="description"]').getAttribute('content')).includes('intelligence artificielle'));
+    }
     if (route === '/professionnel.html') {
       check(`professionnel ${width}px status displayed`, (await page.locator('#count-documents').textContent()) === '42');
-      check(`professionnel ${width}px pipeline critical/degraded aggregate`, (await page.locator('#pipeline-stages').textContent()) === '2 échecs · 1 dégradées / 6');
+      check(`professionnel ${width}px pipeline critical/degraded aggregate`, (await page.locator('#pipeline-stages').textContent()) === '2 étapes en échec sur 6 · 1 étape dégradée');
       check(`professionnel ${width}px pipeline failed status`, (await page.locator('#pipeline-date').textContent()).includes('Cycle en échec'));
       check(`professionnel ${width}px clinical non-claim`, (await page.locator('#status-message').textContent()).includes('ne démontre pas'));
     }
@@ -97,6 +115,28 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   const bounds = await contact.getByText(/Appelez votre pharmacie/).boundingBox();
   check(`patient ${width}px pharmacy phone guidance visible and fits`,
     bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
+  await page.evaluate(() => localStorage.setItem('aipharmagent.intake.lang', 'it'));
+  await page.getByRole('link', { name: 'Voir le formulaire d’essai' }).click();
+  const language = page.locator('#lang');
+  await language.locator('option[value="it"]').waitFor({ state: 'attached' });
+  check(`intake ${width}px French entry overrides saved Italian`, await language.inputValue() === 'fr'
+    && await page.locator('main select, main input').first().getAttribute('id') === 'lang');
+  check(`intake ${width}px native language names`, (await language.locator('option').allTextContents()).join('|')
+    === 'Français|English|Tiếng Việt|简体中文|繁體中文|Español|Ελληνικά|Italiano');
+  for (let tab = 0; tab < 3; tab++) await page.keyboard.press('Tab');
+  check(`intake ${width}px keyboard reaches language before search`, await language.evaluate(el => el === document.activeElement));
+  await page.evaluate(() => history.replaceState(null, '', location.pathname + '?lang=fr&source=essai#main'));
+  await language.selectOption('el');
+  check(`intake ${width}px manual switch`, await page.locator('html').getAttribute('lang') === 'el'
+    && await page.locator('#theme-select option:checked').textContent() === 'Comme mon appareil');
+  await page.reload();
+  check(`intake ${width}px refresh keeps manual selection`, await language.inputValue() === 'el'
+    && new URL(page.url()).searchParams.get('lang') === 'el'
+    && new URL(page.url()).searchParams.get('source') === 'essai' && new URL(page.url()).hash === '#main');
+  await page.goto(base + '/patient.html');
+  await page.getByRole('link', { name: 'Voir le formulaire d’essai' }).click();
+  await language.locator('option[value="fr"]').waitFor({ state: 'attached' });
+  check(`intake ${width}px fresh French entry resets language`, await language.inputValue() === 'fr');
   await context.close();
 }
 
@@ -120,7 +160,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       ['/patient.html', '/professionnel.html', '/agent.html', '/documents.html'].every((href) => nav.includes(href)), nav.join(','));
     if (route === '/patient.html') {
       check('patient primary action points to pharmacy phone guidance', await audiencePage.locator('main a.button').first().getAttribute('href') === '#joindre-pharmacie');
-      check('patient secondary action opens the trial intake', await audiencePage.locator('main a.button.secondary').getAttribute('href') === '/intake.html');
+      check('patient secondary action opens the trial intake', await audiencePage.locator('main a.button.secondary').getAttribute('href') === '/intake.html?lang=fr');
       check('patient page does not repeat dead language links', await audiencePage.locator('.lang-switch a').count() === 0);
       const text = await audiencePage.locator('body').textContent();
       check('patient page never says conseil', !/conseil/i.test(text), (text.match(/.{0,40}conseil.{0,40}/i) || [''])[0]);
@@ -225,7 +265,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       pro.overflow <= 1
         && pro.title === 'Espace d’essai pour les équipes en pharmacie'
         && pro.body.includes('Les cas présentés sont fictifs.')
-        && pro.body.includes('ne transmet aucune demande à la RAMQ')
+        && pro.body.includes('ne transmet aucune demande à la Régie de l’assurance maladie du Québec (RAMQ)')
         && errors.length === 0,
       JSON.stringify({ pro: { overflow: pro.overflow, title: pro.title }, errors }));
     await context.close();
@@ -728,11 +768,14 @@ for (const route of ['/patient.html', '/professionnel.html', '/documents.html', 
     check('printed patient retains visible 911, 811 and pharmacy guidance without a disclosure',
       await safety.isVisible() && (await page.locator('details').count()) === 0
         && /911/.test(await safety.innerText()) && /811/.test(await safety.innerText()));
+  }
+  if (route === '/patient.html' || route.startsWith('/intake')) {
+    await page.emulateMedia({ media: 'print' });
     for (const format of ['A4', 'Letter']) {
       const pdf = await page.pdf({ format, margin: { top: '12mm', bottom: '12mm', left: '12mm', right: '12mm' } });
       // Chromium emits one uncompressed page dictionary per printed sheet.
       const sheets = pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length;
-      check(`patient prints on one ${format} sheet`, sheets === 1, String(sheets));
+      check(`${route} prints on one ${format} sheet`, sheets === 1, String(sheets));
     }
   }
   await context.close();
@@ -767,7 +810,7 @@ for (const width of [1440, 390, 320]) {
     check(`${route} ${width}px dark theme applies`, dark.theme === 'dark' && dark.stored === 'dark', JSON.stringify(dark));
     check(`${route} ${width}px dark has no overflow`, dark.overflow <= 1, String(dark.overflow));
     check(`${route} ${width}px theme control is named in French`,
-      dark.label === 'Thème' && dark.options.join(',') === 'Système,Clair,Sombre', JSON.stringify(dark));
+      dark.label === 'Thème' && dark.options.join(',') === 'Comme mon appareil,Clair,Sombre', JSON.stringify(dark));
     const contrast = await auditRenderedContrast(page);
     check(`${route} ${width}px dark contrast`, contrast.failures.length === 0, JSON.stringify(contrast.failures.slice(0, 3)));
     const ring = await focusRingContrast(page, '#theme-select');

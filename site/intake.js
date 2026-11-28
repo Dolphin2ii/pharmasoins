@@ -13,7 +13,8 @@ import { deriveRamq, formatRamq } from '/relay/v1/ramq.js';
 
 const $ = (id) => document.getElementById(id);
 const PUBLIC_OPERATIONS = new Set(['intake.verifyKey', 'intake.create', 'intake.load', 'intake.save', 'intake.submit', 'intake.slots', 'tracking.status']);
-const LOCALES = ['fr', 'en', 'vi', 'zh-Hans', 'zh-Hant', 'es', 'el', 'it'];
+const LANGUAGE_NAMES = { fr: 'Français', en: 'English', vi: 'Tiếng Việt', 'zh-Hans': '简体中文', 'zh-Hant': '繁體中文', es: 'Español', el: 'Ελληνικά', it: 'Italiano' };
+const LOCALES = Object.keys(LANGUAGE_NAMES);
 const TRACKING_KEY = 'aipharmagent.tracking';
 const PENDING_KEY = 'aipharmagent.pending-submit';
 const PIN_PREFIX = 'aipharmagent.key.';
@@ -621,7 +622,12 @@ function setLocale(locale, { persist = true } = {}) {
   state.locale = LOCALES.includes(locale) ? locale : 'fr';
   state.copy = state.copyOverride ?? state.definition?.copy ?? STATIC[state.locale] ?? STATIC.fr;
   document.documentElement.lang = state.locale;
-  if (persist) storageSet('aipharmagent.intake.lang', state.locale);
+  if (persist) {
+    storageSet('aipharmagent.intake.lang', state.locale);
+    const url = new URL(location.href);
+    url.searchParams.set('lang', state.locale);
+    history.replaceState(history.state, '', url);
+  }
   $('lang').value = state.locale;
   for (const node of document.querySelectorAll('[data-i18n]')) {
     node.textContent = t(node.dataset.i18n);
@@ -713,7 +719,7 @@ function showError(node, message) {
   node.hidden = !message;
 }
 
-function view(name) {
+function view(name, { focusHeading = true } = {}) {
   for (const id of ['lookup', 'confirm', 'prior', 'form', 'receipt', 'tracking', 'pending']) {
     $(`view-${id}`).hidden = id !== name;
   }
@@ -721,7 +727,7 @@ function view(name) {
   const notice = $('main')?.querySelector('[data-demo-notice="true"]');
   if (notice) notice.hidden = name !== 'lookup';
   const heading = $(`${name === 'lookup' ? 'lookup' : name}-title`);
-  heading?.focus?.();
+  if (focusHeading) heading?.focus();
 }
 
 function setBusy(button, busy, label, restore) {
@@ -2548,7 +2554,8 @@ function init() {
   for (const locale of LOCALES) {
     const option = document.createElement('option');
     option.value = locale;
-    option.textContent = new Intl.DisplayNames([locale], { type: 'language' }).of(locale) ?? locale;
+    option.lang = locale;
+    option.textContent = LANGUAGE_NAMES[locale];
     select.append(option);
   }
   state.locale = preferredLocale();
@@ -2683,7 +2690,7 @@ function init() {
     setLocale(state.locale, { persist: false });
     openTracking(activeTracking);
   } else {
-    view('lookup');
+    view('lookup', { focusHeading: false });
   }
 }
 
