@@ -10,6 +10,7 @@ import { randomBytes, createHash, scryptSync } from 'node:crypto';
 import { validateRelayConfig } from '../../relay/config.mjs';
 import { createRelayApp } from '../../relay/server.mjs';
 import { validateConnectorConfig } from '../../connector/config.mjs';
+import { protectTestDirectory } from '../../connector/win-security.mjs';
 import { startConnector } from '../../connector/server.mjs';
 import { generateIdentity } from '../../clinical/shared/envelope.mjs';
 import { approveKeyWithRegistration } from './relay-registration-fixture.mjs';
@@ -30,7 +31,7 @@ IntakeStore.prototype.setSubmissionState = function (args) {
 const consultationFiles = new Map();
 const intakeFiles = new Map();
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'relay-browser-'));
+const root = protectTestDirectory(fs.mkdtempSync(path.join(os.tmpdir(), 'relay-browser-')));
 const freePort = async () => {
   const server = net.createServer();
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -117,6 +118,7 @@ for (const entry of DEFINITIONS) {
     current: { ...identity, createdAt: new Date().toISOString() }, previous: [],
   }), { mode: 0o600 });
   const config = validateConnectorConfig({
+    protectedRoot: root,
     pharmacyId: entry.id, pharmacyName: entry.name, dataDir,
     backupDir: path.join(root, `${entry.id}-backups`), publicOrigin: `http://127.0.0.1:${connectorPort}`,
     port: connectorPort, sessionKeyFile: writeKey(`${entry.id}-session.key`),

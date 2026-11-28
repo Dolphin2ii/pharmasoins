@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { createFieldCodec } from '../clinical/consultation/store.mjs';
+import { assertDatabaseSetIntact, createFieldCodec } from '../clinical/consultation/store.mjs';
 
 // Columns that hold an answer payload use the same self-describing AES-256-GCM envelope as the
 // clinical store, so legacy plaintext rows stay readable and are migrated by the explicit helper.
@@ -125,23 +125,29 @@ const iso = (value = new Date()) => value.toISOString();
 export class IntakeStore {
   constructor(filename, { dbEncryptionKey = null } = {}) {
     if (typeof filename !== 'string' || !filename) throw new Error('intake database path required');
+    assertDatabaseSetIntact(filename, 'intake-database');
     this.codec = dbEncryptionKey === null || dbEncryptionKey === undefined ? null : createFieldCodec(dbEncryptionKey);
-    fs.mkdirSync(path.dirname(filename), { recursive: true, mode: 0o700 });
+    if (filename !== ':memory:') fs.mkdirSync(path.dirname(filename), { recursive: true, mode: 0o700 });
     this.db = new DatabaseSync(filename);
-    this.db.exec('PRAGMA journal_mode = WAL');
-    this.db.exec('PRAGMA synchronous = FULL');
-    this.db.exec('PRAGMA foreign_keys = ON');
-    this.db.exec('PRAGMA busy_timeout = 5000');
-    this.db.exec(SCHEMA);
-    const caseColumns = new Set(this.db.prepare('PRAGMA table_info(intake_cases)').all().map((row) => row.name));
-    if (!caseColumns.has('reported_intent')) {
-      this.db.exec('ALTER TABLE intake_cases ADD COLUMN reported_intent TEXT');
+    try {
+      this.db.exec('PRAGMA journal_mode = WAL');
+      this.db.exec('PRAGMA synchronous = FULL');
+      this.db.exec('PRAGMA foreign_keys = ON');
+      this.db.exec('PRAGMA busy_timeout = 5000');
+      this.db.exec(SCHEMA);
+      const caseColumns = new Set(this.db.prepare('PRAGMA table_info(intake_cases)').all().map((row) => row.name));
+      if (!caseColumns.has('reported_intent')) {
+        this.db.exec('ALTER TABLE intake_cases ADD COLUMN reported_intent TEXT');
+      }
+      // Fail closed: opening an encrypted intake database without its key would hand ciphertext to a
+      // JSON.parse path. The caller must supply the configured key instead of reading it as plaintext.
+      if (!this.codec && this.#hasCiphertext()) throw new Error('db-encryption-key-required');
+      const version = Number(this.db.prepare('PRAGMA user_version').get().user_version);
+      if (version < INTAKE_SCHEMA_VERSION) this.db.exec(`PRAGMA user_version = ${INTAKE_SCHEMA_VERSION}`);
+    } catch (error) {
+      try { this.db.close(); } catch { /* already closed */ }
+      throw error;
     }
-    // Fail closed: opening an encrypted intake database without its key would hand ciphertext to a
-    // JSON.parse path. The caller must supply the configured key instead of reading it as plaintext.
-    if (!this.codec && this.#hasCiphertext()) throw new Error('db-encryption-key-required');
-    const version = Number(this.db.prepare('PRAGMA user_version').get().user_version);
-    if (version < INTAKE_SCHEMA_VERSION) this.db.exec(`PRAGMA user_version = ${INTAKE_SCHEMA_VERSION}`);
   }
 
   #hasCiphertext() {
@@ -451,7 +457,8 @@ export class IntakeStore {
       // prepared/committing/failed is never deleted, so no acknowledged or unacknowledged handoff can
       // silently disappear before reconciliation.
       const stale = this.db.prepare(`
-        SELECT c.id FROM intake_cases c
+        SELECT c.id, c.pharmacy_id, s.submission_id, s.consultation_id, s.updated_at AS receipt_updated_at
+        FROM intake_cases c
         LEFT JOIN intake_submissions s ON s.case_id = c.id
         WHERE c.status IN ('expired','revoked') AND c.updated_at <= ?
           AND (s.case_id IS NULL OR (s.state = 'committed' AND s.updated_at <= ?))
@@ -460,7 +467,8 @@ export class IntakeStore {
       // retention AND no still-valid tracking link needs the case row. The authoritative clinical record
       // and its exact id/hash/origin are never touched.
       const submitted = this.db.prepare(`
-        SELECT c.id FROM intake_cases c
+        SELECT c.id, c.pharmacy_id, s.submission_id, s.consultation_id, s.updated_at AS receipt_updated_at
+        FROM intake_cases c
         JOIN intake_submissions s ON s.case_id = c.id
         WHERE c.status = 'submitted' AND s.state = 'committed' AND s.updated_at <= ?
           AND NOT EXISTS (
@@ -477,7 +485,28 @@ export class IntakeStore {
         WHERE c.status = 'active' AND c.expires_at <= ?
           AND NOT EXISTS (SELECT 1 FROM intake_submissions s WHERE s.case_id = c.id)
       `).all(cutoff);
+      const purgedAtIso = new Date(Date.parse(at)).toISOString();
+      const recordPurged = this.db.prepare(
+        'INSERT OR IGNORE INTO intake_events (id, at, kind, case_id, pharmacy_id, meta_json) VALUES (?, ?, ?, ?, ?, ?)',
+      );
       for (const row of [...stale, ...submitted, ...abandoned]) {
+        if (row.submission_id && row.consultation_id && row.pharmacy_id) {
+          const updatedMs = typeof row.receipt_updated_at === 'string' ? Date.parse(row.receipt_updated_at) : NaN;
+          recordPurged.run(
+            `purge-${row.id}`,
+            purgedAtIso,
+            'intake-purged-committed',
+            row.id,
+            row.pharmacy_id,
+            JSON.stringify({
+              submissionId: row.submission_id,
+              consultationId: row.consultation_id,
+              receiptUpdatedAt: Number.isFinite(updatedMs) ? new Date(updatedMs).toISOString() : row.receipt_updated_at,
+              receiptRetentionMs,
+              purgedAt: purgedAtIso,
+            }),
+          );
+        }
         this.db.prepare('DELETE FROM intake_submissions WHERE case_id = ?').run(row.id);
         this.db.prepare('DELETE FROM intake_operations WHERE case_id = ?').run(row.id);
         this.db.prepare('DELETE FROM intake_capabilities WHERE case_id = ?').run(row.id);

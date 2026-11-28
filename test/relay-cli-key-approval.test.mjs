@@ -9,13 +9,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
 import { RelayStore } from '../relay/store.mjs';
 import { validateRegistration } from '../relay/registration.mjs';
 import { generateIdentity } from '../clinical/shared/envelope.mjs';
 import { TERMS_VERSION } from '../cloudflare/worker/terms.mjs';
 
 const run = promisify(execFile);
-const cli = new URL('../relay/cli.mjs', import.meta.url).pathname;
+const cli = fileURLToPath(new URL('../relay/cli.mjs', import.meta.url));
 const PHARMACY = {
   id: 'pharmacie-cli', name: 'Pharmacie CLI', address: '1 rue Test', city: 'Montréal',
   postalCode: 'H0H 0H0', phone: '5145550100',
@@ -269,6 +270,7 @@ test('a public replacement request is reviewed and published through the real CL
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
     app?.stop?.();
+    app?.store?.close?.();
     fs.rmSync(root, { recursive: true, force: true });
   }
 });

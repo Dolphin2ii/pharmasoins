@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { once } from 'node:events';
 import { randomBytes, scryptSync } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { ConsultationStore } from '../clinical/consultation/store.mjs';
 import { createConsultationService } from '../clinical/consultation/service.mjs';
@@ -235,7 +236,13 @@ test('bootstrap sets a local password only for an imported account of the same p
 
 test('an encrypted pharmacy backup restores local staff authentication without central help', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aipharmagent-auth-backup-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let source;
+  let targetStore;
+  t.after(() => {
+    try { source?.store?.close(); } catch { /* already closed */ }
+    try { targetStore?.store?.close(); } catch { /* already closed */ }
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
   const file = path.join(dir, 'staff.json');
   fs.writeFileSync(file, JSON.stringify({
     format: STAFF_FILE_FORMAT, version: STAFF_FILE_VERSION,
@@ -251,8 +258,7 @@ test('an encrypted pharmacy backup restores local staff authentication without c
     const staffAuth = createStaffAuth({ store, accounts: loaded.accounts, verifyMiss: loaded.verifyMiss });
     return { store, service, staffAuth };
   };
-  const source = open();
-  t.after(() => source.store.close());
+  source = open();
   assert.equal(source.staffAuth.bootstrapPassword({ pharmacyId: PHARMACY, username: 'tech-a', password: 'backup-local-pass' }).ok, true);
   const exported = source.service.createBackup({ pharmacyId: PHARMACY });
   assert.equal(exported.ok, true, JSON.stringify(exported));
@@ -260,8 +266,7 @@ test('an encrypted pharmacy backup restores local staff authentication without c
   assert.equal(raw.includes('backup-local-pass'), false);
   assert.equal(raw.includes('local-pass'), false, 'no password or hash marker is visible in the encrypted envelope');
 
-  const targetStore = open();
-  t.after(() => targetStore.store.close());
+  targetStore = open();
   assert.equal(targetStore.staffAuth.bootstrapPassword({ pharmacyId: PHARMACY, username: 'tech-a', password: 'other-local-pass' }).ok, true);
   const restored = targetStore.service.restoreBackup({ pharmacyId: PHARMACY, envelope: exported.envelope, confirm: true });
   assert.equal(restored.ok, true, JSON.stringify(restored));
@@ -332,7 +337,7 @@ test('the local operator CLI bootstraps and recovers without putting a secret in
     format: STAFF_FILE_FORMAT, version: STAFF_FILE_VERSION, source: 'reclamacie-clinical-auth',
     accounts: [account('tech-a', PHARMACY), account('pharmacist-a', PHARMACY, 'pharmacist')],
   }), { mode: 0o600 });
-  const cli = new URL('../clinical/consultation/staff-cli.mjs', import.meta.url).pathname;
+  const cli = fileURLToPath(new URL('../clinical/consultation/staff-cli.mjs', import.meta.url));
   const run = (args, input) => execFileSync(process.execPath, [cli, ...args], { input, encoding: 'utf8' });
   // The imported snapshot is accepted as a bootstrap mapping (its source label must not be mistaken
   // for a format check), and the password arrives on stdin.
@@ -486,7 +491,7 @@ test('the local operator CLI opens an encrypted-at-rest database only with its k
   });
   store.reencryptAtRest();
   store.close();
-  const cli = new URL('../clinical/consultation/staff-cli.mjs', import.meta.url).pathname;
+  const cli = fileURLToPath(new URL('../clinical/consultation/staff-cli.mjs', import.meta.url));
   const run = (args) => execFileSync(process.execPath, [cli, ...args], { input: '', encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
   assert.throws(
     () => run(['issue-recovery', '--db', db, '--accounts', file, '--pharmacy', PHARMACY]),

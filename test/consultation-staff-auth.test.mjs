@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -125,7 +126,7 @@ test('the import script copies only auth identifiers and hashes, is idempotent a
     db.prepare('INSERT INTO patients VALUES (1, ?)').run('SENTINEL-PATIENT-NAME');
     db.close();
 
-    const script = new URL('../scripts/import-staff-accounts.mjs', import.meta.url).pathname;
+    const script = fileURLToPath(new URL('../scripts/import-staff-accounts.mjs', import.meta.url));
     const before = fs.readFileSync(source);
     const names = path.join(dir, 'names.json');
     fs.writeFileSync(names, JSON.stringify({ 'pharmacie-alpha': 'Pharmacie Alpha confirmée' }));

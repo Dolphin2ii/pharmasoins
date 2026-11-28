@@ -668,127 +668,170 @@ const markBusy = (error) => {
   return error;
 };
 
+export const RECOVERY_MARKER_SUFFIX = '.restore-recovery-required';
+
+/**
+ * Refuse to open or configure a SQLite database when a failed restore rollback left recovery
+ * required or when WAL/SHM sidecar files exist without their primary database file.
+ */
+export function assertDatabaseSetIntact(
+  databaseFile,
+  field = 'database',
+  { expectedHoldToken = null, allowRecoveryRetry = false } = {},
+) {
+  if (typeof databaseFile !== 'string' || !databaseFile || databaseFile === ':memory:') return;
+  const markerFile = `${databaseFile}${RECOVERY_MARKER_SUFFIX}`;
+  if (fs.existsSync(markerFile)) {
+    let holdAllowed = allowRecoveryRetry === true;
+    if (!holdAllowed && typeof expectedHoldToken === 'string' && expectedHoldToken.length > 0) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(markerFile, 'utf8'));
+        holdAllowed = (parsed?.status === 'restore-in-progress'
+          || (parsed?.status === 'recovery-required' && parsed?.retryInProgress === true))
+          && parsed?.holdToken === expectedHoldToken;
+      } catch {
+        holdAllowed = false;
+      }
+    }
+    if (!holdAllowed) {
+      throw new Error(`${field}-restore-recovery-required`);
+    }
+  }
+  if (!fs.existsSync(databaseFile)
+    && (fs.existsSync(`${databaseFile}-wal`) || fs.existsSync(`${databaseFile}-shm`))) {
+    if (!(allowRecoveryRetry === true && fs.existsSync(markerFile))) {
+      throw new Error(`${field}-incomplete-sidecar-set`);
+    }
+  }
+}
+
 export class ConsultationStore {
   constructor(filename, { dbEncryptionKey = null } = {}) {
     if (typeof filename !== 'string' || !filename) throw new Error('Store path required');
+    assertDatabaseSetIntact(filename, 'store');
     this.codec = dbEncryptionKey === null || dbEncryptionKey === undefined ? null : createFieldCodec(dbEncryptionKey);
     // Kept only for the keyed lookup tag; it is never written to a column or a log.
     this.key = this.codec ? Buffer.from(dbEncryptionKey) : null;
     if (filename !== ':memory:') fs.mkdirSync(path.dirname(filename), { recursive: true, mode: 0o700 });
     this.db = new DatabaseSync(filename);
-    this.db.exec('PRAGMA busy_timeout = 5000');
-    this.db.exec('PRAGMA synchronous = FULL');
-    for (let attempt = 0; ; attempt += 1) {
-      try { this.db.exec('PRAGMA journal_mode = WAL'); break; } catch (error) {
-        if (attempt >= 7 || !/locked|busy/i.test(String(error?.message || ''))) throw error;
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25 * (attempt + 1));
+    try {
+      this.db.exec('PRAGMA busy_timeout = 5000');
+      this.db.exec('PRAGMA synchronous = FULL');
+      for (let attempt = 0; ; attempt += 1) {
+        try { this.db.exec('PRAGMA journal_mode = WAL'); break; } catch (error) {
+          if (attempt >= 7 || !/locked|busy/i.test(String(error?.message || ''))) throw error;
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25 * (attempt + 1));
+        }
       }
+      this.db.exec('PRAGMA foreign_keys = ON');
+      this.db.exec(SCHEMA);
+      // Opening an encrypted database without its key would silently fail on every JSON column. Refuse
+      // immediately instead, so no caller can read or overwrite ciphertext as if it were plaintext.
+      if (!this.codec) {
+        const encrypted = this.db.prepare(`
+          SELECT 1 FROM consultations WHERE public_answers LIKE 'enc:v1:%' OR private_answers LIKE 'enc:v1:%'
+          LIMIT 1
+        `).get() ?? (new Set(this.db.prepare('PRAGMA table_info(staff_credentials)').all().map((row) => row.name))
+          .has('mfa_secret')
+          ? this.db.prepare(`SELECT 1 FROM staff_credentials
+              WHERE mfa_secret LIKE 'enc:v1:%' OR mfa_backup_hashes_json LIKE 'enc:v1:%' LIMIT 1`).get()
+          : null);
+        if (encrypted) throw new Error('db-encryption-key-required');
+      }
+      // Additive columns for databases created by an older version. `PRAGMA user_version` is only
+      // raised, never lowered, and an old file keeps working with the same interpretation.
+      const columns = (table) => new Set(this.db.prepare(`PRAGMA table_info(${table})`).all().map((row) => row.name));
+      const addColumn = (table, column, definition) => {
+        if (!columns(table).has(column)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+      };
+      addColumn('consultations', 'kind', "TEXT NOT NULL DEFAULT 'consultation'");
+      addColumn('consultations', 'form_version', "TEXT NOT NULL DEFAULT 'consultation-v1'");
+      addColumn('consultations', 'final_comment', 'TEXT');
+      addColumn('consultations', 'hidden_at', 'TEXT');
+      // The patient's original submission is preserved separately from the current effective answers a
+      // technician may assist or correct. Both columns are additive; old rows read as "no original".
+      addColumn('consultations', 'original_public_answers', 'TEXT');
+      addColumn('consultations', 'original_private_answers', 'TEXT');
+      // Provenance: the pre-first-assist baseline (which may be empty and is NOT a patient submission),
+      // the exact payload the patient submitted, and which one is the patient-evidence source.
+      addColumn('consultations', 'baseline_public_answers', 'TEXT');
+      addColumn('consultations', 'baseline_private_answers', 'TEXT');
+      addColumn('consultations', 'baseline_captured_at', 'TEXT');
+      addColumn('consultations', 'submitted_public_answers', 'TEXT');
+      addColumn('consultations', 'submitted_private_answers', 'TEXT');
+      addColumn('consultations', 'original_source', 'TEXT');
+      addColumn('consultations', 'intake_case_id', 'TEXT');
+      addColumn('consultations', 'channel', "TEXT NOT NULL DEFAULT 'web'");
+      addColumn('consultations', 'consent_json', 'TEXT');
+      addColumn('consultations', 'clinical_meta_json', 'TEXT');
+      addColumn('calendar_blocks', 'follow_up_id', 'TEXT');
+      addColumn('consultation_amendments', 'comment', 'TEXT');
+      addColumn('patient_accounts', 'notify_email', 'TEXT');
+      // Explicit tenant-local patient association. An unassociated case gets its own opaque id and is
+      // never merged with another case by a name or date-of-birth guess.
+      addColumn('consultations', 'patient_id', 'TEXT');
+      this.db.exec(`UPDATE consultations SET patient_id = 'p_' || id WHERE patient_id IS NULL OR patient_id = ''`);
+      addColumn('consultation_reviews', 'digest_version', 'INTEGER NOT NULL DEFAULT 1');
+      // One-time interpretation of pre-version-9 attestations: a version-1 digest signed answers, labs
+      // and provenance only. It stays in history but is never "current" again, so it cannot vouch for
+      // vitals, documents or the clinical assessment it never covered.
+      this.db.prepare(`UPDATE consultation_reviews
+        SET superseded_at = COALESCE(superseded_at, ?), superseded_reason = COALESCE(superseded_reason, 'legacy-digest-version')
+        WHERE digest_version IS NULL OR digest_version < 2`).run(new Date().toISOString());
+      // A staff-assisted counter/phone submission is attributable to a named staff member; the patient
+      // may be unable to fill the QR form, and that must never be relabelled as patient-entered text.
+      addColumn('consultations', 'assisted_by', 'TEXT');
+      addColumn('consultations', 'assisted_at', 'TEXT');
+      // One normalized RAMQ per case (four letters + eight digits). Used inside one tenant only, to put
+      // a patient's own cases in the same dossier; it is never sent to the assistant, the queue or a
+      // summary and it never crosses a pharmacy boundary.
+      addColumn('consultations', 'ramq_normalized', 'TEXT');
+      this.db.exec('CREATE INDEX IF NOT EXISTS consultations_pharmacy_ramq ON consultations(pharmacy_id, ramq_normalized)');
+      // Version 12: a deterministic keyed tag replaces the indexed plaintext value whenever the store is
+      // encrypted at rest. The tenant-scoped index stays usable for same-pharmacy dossier linking.
+      addColumn('consultations', 'ramq_lookup_tag', 'TEXT');
+      this.db.exec('CREATE INDEX IF NOT EXISTS consultations_pharmacy_ramq_tag ON consultations(pharmacy_id, ramq_lookup_tag)');
+      // Version 11: care responsibility is an explicit staff acknowledgement, not a read timestamp.
+      // `closure_kind` separates a clinical closure from a purely administrative one, and the bounded
+      // contact log keeps the recorded outcome of each attempt (never shown to the patient).
+      addColumn('consultations', 'assigned_to', 'TEXT');
+      addColumn('consultations', 'assigned_at', 'TEXT');
+      addColumn('consultations', 'closure_kind', 'TEXT');
+      addColumn('consultations', 'contact_attempts_json', 'TEXT');
+      addColumn('patient_accounts', 'notify_email_verified_at', 'TEXT');
+      // Version 15: an erasure tombstone. A dossier whose rows were scrubbed keeps its id and this
+      // timestamp, is never a retention candidate again, and never claims to hold patient data.
+      addColumn('consultations', 'erased_at', 'TEXT');
+      // Version 13: staff TOTP two-factor state. The secret is stored with the same at-rest envelope as
+      // the clinical fields when a dbEncryptionKey is configured; only one-way backup-code hashes are kept.
+      addColumn('staff_credentials', 'mfa_secret', 'TEXT');
+      addColumn('staff_credentials', 'mfa_enabled', 'INTEGER NOT NULL DEFAULT 0');
+      addColumn('staff_credentials', 'mfa_backup_hashes_json', 'TEXT');
+      addColumn('staff_credentials', 'mfa_last_step', 'INTEGER');
+      addColumn('staff_credentials', 'mfa_updated_at', 'TEXT');
+      this.db.exec('CREATE UNIQUE INDEX IF NOT EXISTS calendar_blocks_follow_up_booking ON calendar_blocks(follow_up_id) WHERE state = \'booked\' AND follow_up_id IS NOT NULL');
+      const at = new Date().toISOString();
+      for (const pharmacy of SYNTHETIC_PHARMACIES) {
+        this.db.prepare('INSERT OR IGNORE INTO pharmacies (id, name, connected, synthetic, created_at) VALUES (?, ?, 1, 1, ?)')
+          .run(pharmacy.id, pharmacy.name, at);
+      }
+      // Monotonic: only raise the version, never downgrade a database opened by a newer module.
+      const currentVersion = Number(this.db.prepare('PRAGMA user_version').get().user_version);
+      // One-time, idempotent backfill for databases created before version 10. It runs only while the
+      // recorded version is older, so a later explicit "Dissocier" is never silently undone on restart.
+      if (currentVersion < 10) this.#backfillRamq();
+      // Version 12 migrates the plaintext lookup value to the keyed tag (and scrubs it) on the first open
+      // with a configured key. Without a key the column stays as the documented development fallback.
+      if (currentVersion < 12) this.#backfillRamqTag();
+      if (currentVersion < SCHEMA_VERSION) {
+        this.db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+      }
+      if (filename !== ':memory:') fs.chmodSync(filename, 0o600);
+      this.inTransaction = false;
+    } catch (error) {
+      try { this.db.close(); } catch { /* already closed */ }
+      throw error;
     }
-    this.db.exec('PRAGMA foreign_keys = ON');
-    this.db.exec(SCHEMA);
-    // Opening an encrypted database without its key would silently fail on every JSON column. Refuse
-    // immediately instead, so no caller can read or overwrite ciphertext as if it were plaintext.
-    if (!this.codec) {
-      const encrypted = this.db.prepare(`
-        SELECT 1 FROM consultations WHERE public_answers LIKE 'enc:v1:%' OR private_answers LIKE 'enc:v1:%'
-        LIMIT 1
-      `).get() ?? (new Set(this.db.prepare('PRAGMA table_info(staff_credentials)').all().map((row) => row.name))
-        .has('mfa_secret')
-        ? this.db.prepare(`SELECT 1 FROM staff_credentials
-            WHERE mfa_secret LIKE 'enc:v1:%' OR mfa_backup_hashes_json LIKE 'enc:v1:%' LIMIT 1`).get()
-        : null);
-      if (encrypted) throw new Error('db-encryption-key-required');
-    }
-    // Additive columns for databases created by an older version. `PRAGMA user_version` is only
-    // raised, never lowered, and an old file keeps working with the same interpretation.
-    const columns = (table) => new Set(this.db.prepare(`PRAGMA table_info(${table})`).all().map((row) => row.name));
-    const addColumn = (table, column, definition) => {
-      if (!columns(table).has(column)) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
-    };
-    addColumn('consultations', 'kind', "TEXT NOT NULL DEFAULT 'consultation'");
-    addColumn('consultations', 'form_version', "TEXT NOT NULL DEFAULT 'consultation-v1'");
-    addColumn('consultations', 'final_comment', 'TEXT');
-    addColumn('consultations', 'hidden_at', 'TEXT');
-    // The patient's original submission is preserved separately from the current effective answers a
-    // technician may assist or correct. Both columns are additive; old rows read as "no original".
-    addColumn('consultations', 'original_public_answers', 'TEXT');
-    addColumn('consultations', 'original_private_answers', 'TEXT');
-    // Provenance: the pre-first-assist baseline (which may be empty and is NOT a patient submission),
-    // the exact payload the patient submitted, and which one is the patient-evidence source.
-    addColumn('consultations', 'baseline_public_answers', 'TEXT');
-    addColumn('consultations', 'baseline_private_answers', 'TEXT');
-    addColumn('consultations', 'baseline_captured_at', 'TEXT');
-    addColumn('consultations', 'submitted_public_answers', 'TEXT');
-    addColumn('consultations', 'submitted_private_answers', 'TEXT');
-    addColumn('consultations', 'original_source', 'TEXT');
-    addColumn('consultations', 'intake_case_id', 'TEXT');
-    addColumn('consultations', 'channel', "TEXT NOT NULL DEFAULT 'web'");
-    addColumn('consultations', 'consent_json', 'TEXT');
-    addColumn('consultations', 'clinical_meta_json', 'TEXT');
-    addColumn('calendar_blocks', 'follow_up_id', 'TEXT');
-    addColumn('consultation_amendments', 'comment', 'TEXT');
-    addColumn('patient_accounts', 'notify_email', 'TEXT');
-    // Explicit tenant-local patient association. An unassociated case gets its own opaque id and is
-    // never merged with another case by a name or date-of-birth guess.
-    addColumn('consultations', 'patient_id', 'TEXT');
-    this.db.exec(`UPDATE consultations SET patient_id = 'p_' || id WHERE patient_id IS NULL OR patient_id = ''`);
-    addColumn('consultation_reviews', 'digest_version', 'INTEGER NOT NULL DEFAULT 1');
-    // One-time interpretation of pre-version-9 attestations: a version-1 digest signed answers, labs
-    // and provenance only. It stays in history but is never "current" again, so it cannot vouch for
-    // vitals, documents or the clinical assessment it never covered.
-    this.db.prepare(`UPDATE consultation_reviews
-      SET superseded_at = COALESCE(superseded_at, ?), superseded_reason = COALESCE(superseded_reason, 'legacy-digest-version')
-      WHERE digest_version IS NULL OR digest_version < 2`).run(new Date().toISOString());
-    // A staff-assisted counter/phone submission is attributable to a named staff member; the patient
-    // may be unable to fill the QR form, and that must never be relabelled as patient-entered text.
-    addColumn('consultations', 'assisted_by', 'TEXT');
-    addColumn('consultations', 'assisted_at', 'TEXT');
-    // One normalized RAMQ per case (four letters + eight digits). Used inside one tenant only, to put
-    // a patient's own cases in the same dossier; it is never sent to the assistant, the queue or a
-    // summary and it never crosses a pharmacy boundary.
-    addColumn('consultations', 'ramq_normalized', 'TEXT');
-    this.db.exec('CREATE INDEX IF NOT EXISTS consultations_pharmacy_ramq ON consultations(pharmacy_id, ramq_normalized)');
-    // Version 12: a deterministic keyed tag replaces the indexed plaintext value whenever the store is
-    // encrypted at rest. The tenant-scoped index stays usable for same-pharmacy dossier linking.
-    addColumn('consultations', 'ramq_lookup_tag', 'TEXT');
-    this.db.exec('CREATE INDEX IF NOT EXISTS consultations_pharmacy_ramq_tag ON consultations(pharmacy_id, ramq_lookup_tag)');
-    // Version 11: care responsibility is an explicit staff acknowledgement, not a read timestamp.
-    // `closure_kind` separates a clinical closure from a purely administrative one, and the bounded
-    // contact log keeps the recorded outcome of each attempt (never shown to the patient).
-    addColumn('consultations', 'assigned_to', 'TEXT');
-    addColumn('consultations', 'assigned_at', 'TEXT');
-    addColumn('consultations', 'closure_kind', 'TEXT');
-    addColumn('consultations', 'contact_attempts_json', 'TEXT');
-    addColumn('patient_accounts', 'notify_email_verified_at', 'TEXT');
-    // Version 15: an erasure tombstone. A dossier whose rows were scrubbed keeps its id and this
-    // timestamp, is never a retention candidate again, and never claims to hold patient data.
-    addColumn('consultations', 'erased_at', 'TEXT');
-    // Version 13: staff TOTP two-factor state. The secret is stored with the same at-rest envelope as
-    // the clinical fields when a dbEncryptionKey is configured; only one-way backup-code hashes are kept.
-    addColumn('staff_credentials', 'mfa_secret', 'TEXT');
-    addColumn('staff_credentials', 'mfa_enabled', 'INTEGER NOT NULL DEFAULT 0');
-    addColumn('staff_credentials', 'mfa_backup_hashes_json', 'TEXT');
-    addColumn('staff_credentials', 'mfa_last_step', 'INTEGER');
-    addColumn('staff_credentials', 'mfa_updated_at', 'TEXT');
-    this.db.exec('CREATE UNIQUE INDEX IF NOT EXISTS calendar_blocks_follow_up_booking ON calendar_blocks(follow_up_id) WHERE state = \'booked\' AND follow_up_id IS NOT NULL');
-    const at = new Date().toISOString();
-    for (const pharmacy of SYNTHETIC_PHARMACIES) {
-      this.db.prepare('INSERT OR IGNORE INTO pharmacies (id, name, connected, synthetic, created_at) VALUES (?, ?, 1, 1, ?)')
-        .run(pharmacy.id, pharmacy.name, at);
-    }
-    // Monotonic: only raise the version, never downgrade a database opened by a newer module.
-    const currentVersion = Number(this.db.prepare('PRAGMA user_version').get().user_version);
-    // One-time, idempotent backfill for databases created before version 10. It runs only while the
-    // recorded version is older, so a later explicit "Dissocier" is never silently undone on restart.
-    if (currentVersion < 10) this.#backfillRamq();
-    // Version 12 migrates the plaintext lookup value to the keyed tag (and scrubs it) on the first open
-    // with a configured key. Without a key the column stays as the documented development fallback.
-    if (currentVersion < 12) this.#backfillRamqTag();
-    if (currentVersion < SCHEMA_VERSION) {
-      this.db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
-    }
-    if (filename !== ':memory:') fs.chmodSync(filename, 0o600);
-    this.inTransaction = false;
   }
 
   // Version 10 backfill: normalize the RAMQ already present in a case's private layer and group cases

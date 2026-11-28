@@ -4,7 +4,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { ingest } from "./intake.mjs";
 import { INTAKE_PHI } from "./curate.mjs";
 import { phiCategories } from "./extract-pl67.mjs";
@@ -16,7 +16,7 @@ export const SOURCES = {
   exercise: "https://www.opq.org/wp-content/uploads/2020/12/Guide_exercice_nouv_act_fev_2022.pdf",
   prescription: "https://www.opq.org/wp-content/uploads/2026/10/Guide_prescription_ph_avant_9_dec.pdf",
 };
-const dir = new URL("../data/opq-excerpts/", import.meta.url).pathname;
+const dir = fileURLToPath(new URL("../data/opq-excerpts/", import.meta.url));
 const MAX_BYTES = 8 * 1024 * 1024;
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const exec = promisify(execFile);

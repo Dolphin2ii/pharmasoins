@@ -5,12 +5,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { validateConnectorConfig } from '../connector/config.mjs';
+import { protectTestDirectory } from '../connector/win-security.mjs';
 import { snapshotDatabase, decryptSnapshot, SNAPSHOT_FORMAT } from '../connector/snapshot.mjs';
 import { ConsultationStore } from '../clinical/consultation/store.mjs';
 import { createConnectorServer } from '../connector/server.mjs';
 
 function workspace() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'connector-'));
+  const root = protectTestDirectory(fs.mkdtempSync(path.join(os.tmpdir(), 'connector-')));
   const dataDir = path.join(root, 'data');
   const backupDir = path.join(root, 'backups');
   const sessionKeyFile = path.join(root, 'session.key');
@@ -27,6 +28,7 @@ function workspace() {
 }
 
 const baseConfig = (w, overrides = {}) => ({
+  protectedRoot: w.root,
   pharmacyId: 'pharmacie-locale', pharmacyName: 'Pharmacie locale',
   dataDir: w.dataDir, backupDir: w.backupDir, publicOrigin: 'https://pharmacie.example',
   sessionKeyFile: w.sessionKeyFile, backupKeyFile: w.backupKeyFile, staffAccountsFile: w.staffAccountsFile,
@@ -229,7 +231,7 @@ test('snapshot layout rejects nesting, symlinked staging and runtime bypass befo
     // A symlink that resolves inside the backup tree is refused for staging.
     const link = path.join(w.root, 'staging-link');
     fs.symlinkSync(w.backupDir, link, 'dir');
-    assert.throws(() => validateConnectorConfig({ ...base, stagingDir: link }), /snapshot-path-overlap/);
+    assert.throws(() => validateConnectorConfig({ ...base, stagingDir: link }), /snapshot-path-overlap|staging-dir-reparse-point-refused/);
     // Sibling names sharing a prefix are not "inside" each other.
     const sibling = path.join(w.root, 'backups-other');
     assert.doesNotThrow(() => validateConnectorConfig({ ...base, backupDir: sibling }));

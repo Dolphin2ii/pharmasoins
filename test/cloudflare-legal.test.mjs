@@ -3,10 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { currentTerms, TERMS_VERSION, TERMS_STATUS } from '../cloudflare/worker/terms.mjs';
 import { readiness } from '../cloudflare/worker/readiness.mjs';
 
-const root = path.resolve(new URL('..', import.meta.url).pathname);
+const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 test('the participation conditions are labelled a draft and never claim legal validation', async () => {

@@ -8,6 +8,7 @@ import { randomBytes, createHash, scryptSync } from 'node:crypto';
 import { validateRelayConfig } from '../relay/config.mjs';
 import { createRelayApp } from '../relay/server.mjs';
 import { validateConnectorConfig } from '../connector/config.mjs';
+import { protectTestDirectory } from '../connector/win-security.mjs';
 import { startConnector } from '../connector/server.mjs';
 import { generateIdentity, sealRequest, openResponse } from '../clinical/shared/envelope.mjs';
 import { approveKeyWithRegistration, seedApprovedRegistration } from './helpers/relay-registration-fixture.mjs';
@@ -47,7 +48,7 @@ function staffFile(root, pharmacyId, password, role = null) {
 }
 
 async function setup() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'relay-e2e-'));
+  const root = protectTestDirectory(fs.mkdtempSync(path.join(os.tmpdir(), 'relay-e2e-')));
   const relayPort = await freePort();
   const relayConfig = validateRelayConfig({
     stateDir: path.join(root, 'relay'), publicOrigin: `http://127.0.0.1:${relayPort}`,
@@ -55,6 +56,10 @@ async function setup() {
   }, { allowLocalOrigin: true });
   const relay = createRelayApp({ config: relayConfig });
   const relayServer = relay.app.listen(relayPort, '127.0.0.1');
+  // Synchronous PowerShell ACL checks in connector setup can outlast Node's 5s default keep-alive,
+  // racing pooled loopback fetch sockets; keep loopback keep-alive open across test setup.
+  relayServer.keepAliveTimeout = 60_000;
+  relayServer.headersTimeout = 65_000;
   await new Promise((resolve) => relayServer.once('listening', resolve));
   const relayOrigin = `http://127.0.0.1:${relayPort}`;
 
@@ -76,7 +81,7 @@ async function setup() {
       expiresAt: new Date(Date.now() + 600_000).toISOString(),
     });
     const enrolled = await (await fetch(`${relayOrigin}/relay/v1/enroll`, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
+      method: 'POST', headers: { 'content-type': 'application/json', connection: 'close' },
       body: JSON.stringify({ token, keyId: identity.keyId, publicJwk: identity.publicJwk }),
     })).json();
     assert.equal(enrolled.ok, true, JSON.stringify(enrolled));
@@ -95,6 +100,7 @@ async function setup() {
       current: { ...identity, createdAt: new Date().toISOString() }, previous: [],
     }), { mode: 0o600 });
     const config = validateConnectorConfig({
+      protectedRoot: root,
       pharmacyId: pharmacy.id, pharmacyName: pharmacy.name,
       dataDir, backupDir: path.join(root, `${pharmacy.id}-backups`),
       publicOrigin: `http://127.0.0.1:${connectorPort}`,
@@ -704,6 +710,7 @@ test('a waiting connector poll loses authority when its transport is replaced or
   } finally {
     await new Promise((resolve) => server.close(resolve));
     relay.stop?.();
+    relay.store?.close?.();
     fs.rmSync(root, { recursive: true, force: true });
   }
 });

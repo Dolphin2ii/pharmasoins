@@ -3,35 +3,14 @@
 // directory publication. Rotation keeps the previous public keys as history (a browser that pinned
 // them sees a key change and refuses instead of silently trusting a new key).
 import fs from 'node:fs';
-import path from 'node:path';
 import { generateIdentity, keyIdFor, publicJwk } from '../clinical/shared/envelope.mjs';
+import { assertPrivateFileAccess, assertSafeRawPath, writePrivateFileAtomic } from './win-security.mjs';
 
 export const IDENTITY_FORMAT = 'aipharmagent-connector-identity';
 const MAX_HISTORY = 3;
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
-}
-
-function privateDir(file) {
-  const dir = path.dirname(file);
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  return dir;
-}
-
-function assertMode(file) {
-  const stat = fs.statSync(file);
-  if ((stat.mode & 0o077) !== 0) throw new Error('identity-permissions-too-open');
-  if (!stat.isFile()) throw new Error('identity-invalid');
-}
-
-function writeAtomic(file, value) {
-  privateDir(file);
-  const temporary = `${file}.tmp-${process.pid}`;
-  fs.writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
-  fs.chmodSync(temporary, 0o600);
-  fs.renameSync(temporary, file);
-  fs.chmodSync(file, 0o600);
 }
 
 async function validate(identity, pharmacyId) {
@@ -45,10 +24,10 @@ async function validate(identity, pharmacyId) {
 }
 
 export async function loadOrCreateIdentity(file, { pharmacyId } = {}) {
-  if (typeof file !== 'string' || !file) throw new Error('identity-file-required');
-  if (fs.existsSync(file)) {
-    assertMode(file);
-    return validate(readJson(file), pharmacyId);
+  const normalized = assertSafeRawPath(file, 'identity');
+  if (fs.existsSync(normalized)) {
+    assertPrivateFileAccess(normalized, { field: 'identity', access: 'read' });
+    return validate(readJson(normalized), pharmacyId);
   }
   const fresh = await generateIdentity();
   const identity = {
@@ -56,12 +35,14 @@ export async function loadOrCreateIdentity(file, { pharmacyId } = {}) {
     current: { ...fresh, createdAt: new Date().toISOString() },
     previous: [],
   };
-  writeAtomic(file, identity);
+  writePrivateFileAtomic(normalized, `${JSON.stringify(identity, null, 2)}\n`, { field: 'identity' });
   return identity;
 }
 
 export async function rotateIdentity(file, { pharmacyId } = {}) {
-  const existing = await loadOrCreateIdentity(file, { pharmacyId });
+  const normalized = assertSafeRawPath(file, 'identity');
+  const existing = await loadOrCreateIdentity(normalized, { pharmacyId });
+  assertPrivateFileAccess(normalized, { field: 'identity', access: 'write' });
   const fresh = await generateIdentity();
   const previous = [...(existing.previous ?? []), existing.current].slice(-MAX_HISTORY);
   const identity = {
@@ -69,7 +50,7 @@ export async function rotateIdentity(file, { pharmacyId } = {}) {
     current: { ...fresh, createdAt: new Date().toISOString() },
     previous,
   };
-  writeAtomic(file, identity);
+  writePrivateFileAtomic(normalized, `${JSON.stringify(identity, null, 2)}\n`, { field: 'identity' });
   return identity;
 }
 

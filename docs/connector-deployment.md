@@ -123,15 +123,17 @@ and key-bound links then refuse the changed key with guidance to contact the pha
 ## Restore
 
 1. Stop the connector service. Do not restore over a live database.
-2. `node connector/cli.mjs restore --config config.json --snapshot <file> [--intake-snapshot <file>] --confirm`
-3. The command decrypts into a private temporary file, verifies SQLite integrity, the required schema,
-   the pharmacy row and the absence of foreign-tenant cases **before** touching the live file. A failed
-   verification leaves the original untouched. A successful restore moves the previous database aside
-   as `consultation.sqlite.pre-restore-<timestamp>`.
-4. The transport credential is moved aside (`*.revoked-<timestamp>`) so an old or revoked credential
-   is never reused. Re-enroll with a fresh one-time token, then start the service and check the local
-   health/status output.
-5. The configuration file itself is not a secret; restore your backed-up `config.json` separately and
+2. `node connector/cli.mjs restore --config config.json --snapshot <file> [--intake-snapshot <file>] --confirm --service-stopped`
+3. Before touching either live database, the command validates both snapshots individually **and** as a compatible pair (`verifyDatabasePair`: same pharmacy and every committed intake receipt, submitted intake case, and active tracking link resolves to an existing clinical consultation), writes and verifies `.restore-recovery-required` holds on each store in scope, decrypts into private temporary files, verifies SQLite integrity, schema, tenant binding and ACLs, and moves the previous database sets (`.sqlite`, `-wal`, `-shm`) aside as `*.pre-restore-<timestamp>`.
+4. With `--intake-snapshot` (or an existing `intake.sqlite`), the shared recovery hold remains in place through clinical restore, intake restore, live cross-store pair verification, and transport identity retirement (`*.revoked-<timestamp>`), and is cleared only after both stores are verified consistent and old transport credentials are retired. Re-enroll with a fresh one-time token, then start the service and check the local health/status output.
+5. **Operator recovery if a restore stops mid-handoff or fails rollback:**
+   - **Keep the connector stopped** and do not delete `.restore-recovery-required` first. While any `*.restore-recovery-required` marker or orphaned `-wal`/`-shm` sidecar exists, `ConsultationStore`, `IntakeStore`, `validateConnectorConfig`, `startConnector`, and ordinary `connector/cli.mjs restore` all fail closed.
+   - **Verify configured paths and inspect per-store markers:** Check the configured paths in `config.json` (`dataDir`, `protectedRoot`, `databaseFile`, `relay.intakeDatabaseFile`, `relay.enrollmentFile`, `relay.identityFile`) and read `<dataDir>\consultation.sqlite.restore-recovery-required` and (when present) `<dataDir>\intake.sqlite.restore-recovery-required`. Each marker records that store's `failedStep`, `originalSetPrefix`, `movedSuffixes` (e.g. `["", "-wal", "-shm"]`), `originalPreservedAs`, and `outerFailedStep`.
+   - **Option A — Restore matching `*.pre-restore-<timestamp>` sets manually:** Never mix a `.sqlite` file with `-wal`/`-shm` companion files from a different point in time. Move any failed live file set aside and move each store's complete `{.sqlite, -wal, -shm}` backup set (named by `originalSetPrefix` and `movedSuffixes`) back together for both clinical and intake stores from the same point in time, reconciling committed `intake_submissions` and active `intake_tracking` rows against `consultation.sqlite`; verify `relay-credentials.json` and `connector-identity.json` are retired (`*.revoked-<timestamp>`), and delete `.restore-recovery-required` **only after** those verified files and retired credentials are in place.
+   - **Option B — Retry from encrypted snapshots without dropping startup holds:** Run `node connector/cli.mjs restore --config config.json --snapshot <clinical.enc> [--intake-snapshot <intake.enc>] --confirm --service-stopped --retry-recovery`. If `intake.sqlite.restore-recovery-required` exists and the primary `intake.sqlite` file is missing, you must include `--intake-snapshot <intake.enc>` (clinical-only retry refuses so `intake` cannot be left blocked). Retry retains existing `.restore-recovery-required` startup holds and previously recorded backup paths across decrypt, snapshot/pair/capture/retention preflight, both file installs, live cross-store verification, and transport credential retirement (`*.revoked-<timestamp>`), clearing all markers **only after** all checks verify (if any retry step fails, startup remains blocked with preserved recovery details).
+   - **Verify & start:** Run `node connector/cli.mjs status --config config.json` to confirm config/ACL checks pass and `.restore-recovery-required` is cleared, start the connector, and re-enroll with a fresh one-time token.
+   - **Snapshot format rollback & sound legacy backup recovery:** Current tools produce `version: 2` snapshots (authenticating pre-capture `createdAt` in AES-GCM AAD) and sync/read both `version: 1` and `version: 2`, whereas legacy `version: 1` tools on older releases (`main`) reject `version: 2` (`snapshot-format-refused`). Do not downgrade connector binaries if you must restore or sync `version: 2` backups. Because legacy `version: 1` (or pre-ledger) intake backups lack authenticated capture bounds and per-case purge records (`intake-purged-committed`), automated `restore` refuses a v1 pair when clinical rows point to purged intake cases (`intake-capture-time-unverified` / `intake-missing-purge-evidence`), and requires explicit `--accept-newer` before overwriting an existing live DB from any `version: 1` snapshot. To recover from a sound legacy backup with legitimately purged intake records: keep the connector stopped, take a fresh `version: 2` baseline snapshot before decommissioning a healthy upgraded store, or extract and verify the offline `.sqlite` sets against clinical audit records (confirming missing intake rows are aged committed cases with no active draft, pending receipt, or valid tracking link), install the verified SQLite sets with Option A's sidecar/permission rules, retire transport credentials (`*.revoked-<timestamp>`), remove recovery markers only after verification, and take a fresh `version: 2` snapshot after restart.
+6. The configuration file itself is not a secret; restore your backed-up `config.json` separately and
    keep the key files under the same custody as the backup key.
 
 A restore does not restore active transient forms (they are not authoritative). Submitted cases are
@@ -175,21 +177,33 @@ runtime cannot measure it.
 
 ## Testing on Windows (required before production)
 
-- Install the runtime and service, set ACLs so only the service account reads the data directory and
-  keys, and confirm no share exposes it.
+- Install the runtime and service under an unsynced local fixed NTFS `protectedRoot` (UNC, device/extended, rooted-without-drive, drive-relative, mapped network drives, synced OneDrive/Dropbox/Google Drive/iCloud folders, and reparse points are refused before any directory creation or write).
+- Enforce blocked inheritance (`AreAccessRulesProtected`), trusted owner, and numeric-SID DACLs limited to the runtime identity, `NT AUTHORITY\SYSTEM` (`S-1-5-18`), and `BUILTIN\Administrators` (`S-1-5-32-544`), plus non-permissive parent directories up to a trusted OS boundary, across `dataDir`, `backupDir`, `stagingDir`, key files, config/staff/identity/enrollment files, and SQLite `.sqlite`/`-wal`/`-shm` sidecars.
+- Confirm no SMB/network share exposes the protected tree.
 - Verify a physical restore from the backup destination, including a failed/wrong-key attempt.
-- Verify outbound connectivity through the pharmacy firewall and behaviour when it is cut: the public
-  flow must be unavailable, never silently accepted. Repeat for the staff tunnel: loss of the tunnel must
-  leave local access working and the remote page must show an offline/retry error.
-- Verify the per-pharmacy tunnel route cannot be claimed by another client or a shared token, and that a
-  replacement/revocation takes effect. This is external to this repository and must be tested for the
-  chosen component/version.
-- Verify the OS volume encryption covers the database, WAL, journals and temporary files, and that the
-  pharmacy-held recovery key is stored offline (never with the platform).
-- Confirm a Windows restart, a full disk and a killed process do not lose an acknowledged submission
-  (use synthetic data).
+- Verify outbound connectivity through the pharmacy firewall and behaviour when it is cut: the public flow must be unavailable, never silently accepted. Repeat for the staff tunnel: loss of the tunnel must leave local access working and the remote page must show an offline/retry error.
+- Verify the per-pharmacy tunnel route cannot be claimed by another client or a shared token, and that a replacement/revocation takes effect. This is external to this repository and must be tested for the chosen component/version.
+- Verify the OS volume encryption (BitLocker or equivalent hardware-backed TPM encryption) covers the database, WAL, journals, staging, and temporary files, and that the pharmacy-held recovery key is stored offline (never with the platform).
+- Confirm a Windows restart, a full disk and a killed process do not lose an acknowledged submission (use synthetic data).
 
-None of these are proven by the Linux test suite.
+None of these are proven by the Linux test suite. Interactive second-account Windows OS isolation must also be tested against a dedicated unprivileged standard account on the target Windows host when running multi-user verification.
+
+## Stage 1 Windows demo exceptions vs gated production requirements
+
+The Stage 1 Windows demo profile (`demo-lac-mauve` on a developer Windows 11 host) uses documented **demo-only** exceptions under strict guardrails:
+
+- **Demo-only exceptions:**
+  - Runs under an approved non-elevated interactive Windows demo account with **disposable synthetic credentials** and **synthetic fixtures only** (`clinicalReady: false`, `realPatientData: false`).
+  - Serves the local staff console over plain loopback HTTP (`http://127.0.0.1:<port>/consultation/staff`) without setting the `Secure` attribute on the loopback session cookie.
+- **Unchanged even in demo mode:**
+  - All Windows file-protection and path-guard checks remain enforced: mandatory fixed local NTFS `protectedRoot` (including the connector config file itself), raw UNC/device/drive-relative/network/synced/reparse rejection prior to normalization, read-only Windows preflight across all configured secret/relay/database paths before first write, numeric-SID DACL + parent-chain enforcement, private first-write creation, and atomic restore verification/rollback.
+  - **Application-level encryption and access controls (active in Stage 1 demo):** application-level column encryption (`dbEncryptionKeyFile`, protecting sensitive answer/note/document columns in SQLite before write), NTFS DACL + owner + `protectedRoot` boundary enforcement across keys, config, stores, staging, and backups, independently keyed encrypted backup snapshots (`backupKeyFile`), and TOTP MFA + scrypt staff auth with isolated demo credentials.
+  - **Separate from full-volume OS encryption:** application-level field encryption and NTFS access controls do **not** replace full-volume OS encryption (`BitLocker` or equivalent hardware-backed TPM encryption), because SQLite database headers/indexes/metadata, WAL frames before checkpoint, OS pagefile/temp buffers, and filesystem metadata still depend on verified volume-level encryption before clinical or production use.
+- **Gated production requirements (mandatory before any real pharmacy or clinical use):**
+  - Dedicated least-privilege Windows service identity (separate from interactive human administrator/user sessions) owning the service and `protectedRoot`.
+  - Verified OS full-volume encryption covering the entire storage volume hosting secret, database, WAL, staging, and temp locations.
+  - Independently keyed encrypted backups with tested physical restore and wrong-key refusal.
+  - Pharmacy-controlled HTTPS termination with `Secure` session cookies and verified firewall/tunnel route isolation.
 
 ## Hosted synthetic staff-origin demo (2026-11-17)
 

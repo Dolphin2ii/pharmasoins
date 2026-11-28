@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createRelaySocketTransport } from '../connector/relay-client.mjs';
 import { generateIdentity, sealRequest } from '../clinical/shared/envelope.mjs';
 import { validateConnectorConfig } from '../connector/config.mjs';
+import { protectTestDirectory } from '../connector/win-security.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -44,7 +45,7 @@ class FakeSocket {
 }
 
 function connectorFixture() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'connector-socket-'));
+  const root = protectTestDirectory(fs.mkdtempSync(path.join(os.tmpdir(), 'connector-socket-')));
   const dataDir = path.join(root, 'data');
   const backupDir = path.join(root, 'backup');
   fs.mkdirSync(dataDir, { recursive: true });
@@ -54,6 +55,7 @@ function connectorFixture() {
   const staff = path.join(root, 'staff.json');
   fs.writeFileSync(staff, JSON.stringify({ format: 'aipharmagent-staff-accounts', version: 1, accounts: [] }), { mode: 0o600 });
   const base = {
+    protectedRoot: root,
     pharmacyId: 'pharmacie-socket', pharmacyName: 'Pharmacie Socket',
     dataDir, backupDir, publicOrigin: 'https://pharmacie.example',
     sessionKeyFile: key, backupKeyFile: key, staffAccountsFile: staff,
