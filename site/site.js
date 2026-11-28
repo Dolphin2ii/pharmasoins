@@ -54,7 +54,8 @@ async function loadStatus() {
       && pipeline.criticalStages + pipeline.degradedStages <= pipeline.totalStages) {
       const label = pipeline.status === 'failed' ? 'Cycle en échec' : pipeline.status === 'degraded' ? 'Cycle dégradé' : 'Cycle terminé';
       document.getElementById('pipeline-date').textContent = `${label} · ${dateText(pipeline.lastCompletedAt)} · heure du Québec`;
-      document.getElementById('pipeline-stages').textContent = `${format(pipeline.criticalStages)} échecs · ${format(pipeline.degradedStages)} dégradées / ${format(pipeline.totalStages)}`;
+      const stages = (count) => `${format(count)} étape${count > 1 ? 's' : ''}`;
+      document.getElementById('pipeline-stages').textContent = `${stages(pipeline.criticalStages)} en échec sur ${format(pipeline.totalStages)} · ${stages(pipeline.degradedStages)} dégradée${pipeline.degradedStages > 1 ? 's' : ''}`;
     }
     const coverage = data.reviewedCoverage;
     if (coverage?.status === 'reported' && number(coverage.total) && number(coverage.unknown) && coverage.unknown <= coverage.total) {

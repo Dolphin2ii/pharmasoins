@@ -24,11 +24,11 @@ test('base facts render aggregates without echoing operational content or claimi
   vm.runInNewContext(site, { document, navigator: {}, Intl, Date, AbortSignal,
     fetch: async () => ({ ok: true, json: async () => ({ officialDocuments: 3, sourceSegments: 9, candidateCount: 2, proposals: 1,
       sharedClinicalReady: true, sourceVersion: 2, updatedAt: '2026-10-29T12:00:00Z',
-      pipeline: { status: 'failed', lastCompletedAt: '2026-10-29T12:00:00Z', criticalStages: 2, degradedStages: 1, totalStages: 6, error: 'PRIVATE patient.pdf' },
+      pipeline: { status: 'failed', lastCompletedAt: '2026-10-29T12:00:00Z', criticalStages: 1, degradedStages: 1, totalStages: 5, error: 'PRIVATE patient.pdf' },
       reviewedCoverage: { status: 'reported', total: 10, unknown: 8, reviewed: 2 }, independentSourceNeeds: 1 }) }) });
   await new Promise(setImmediate);
   assert.equal(get('base-version').textContent, 'Version 2');
-  assert.equal(get('pipeline-stages').textContent, '2 échecs · 1 dégradées / 6');
+  assert.equal(get('pipeline-stages').textContent, '1 étape en échec sur 5 · 1 étape dégradée');
   assert.match(get('pipeline-date').textContent, /Cycle en échec/);
   assert.equal(get('coverage-unknown').textContent, '8 / 10');
   assert.equal(get('independent-needs').textContent, '1');
@@ -49,7 +49,7 @@ test('pipeline aggregates distinguish critical from degraded and do not render a
       sharedClinicalReady: false, updatedAt: '2026-10-29T12:00:00Z',
       pipeline: { status: 'degraded', lastCompletedAt: '2026-10-29T12:00:00Z', criticalStages: 0, degradedStages: 2, totalStages: 6 } }) }) });
   await new Promise(setImmediate);
-  assert.equal(get('pipeline-stages').textContent, '0 échecs · 2 dégradées / 6');
+  assert.equal(get('pipeline-stages').textContent, '0 étape en échec sur 6 · 2 étapes dégradées');
   assert.match(get('pipeline-date').textContent, /Cycle dégradé/);
   const legacy = fixture();
   vm.runInNewContext(site, { document: legacy.document, navigator: {}, Intl, Date, AbortSignal,
@@ -171,7 +171,7 @@ test('agent workflow keeps patient documents outside the knowledge service and b
   assert.match(prompt, /contextGraphId vaut exactement aipharmagent; sinon, arrête/);
   assert.match(prompt, /N’écris ni dans le graphe ni dans un dossier/);
   assert.match(prompt, /validation du pharmacien/);
-  assert.match(html, /OCR relèvent d’une plateforme séparément autorisée/);
+  assert.match(html, /\(OCR\) relèvent d’une plateforme séparément autorisée/);
   assert.match(html, /aucun accès ne doit être présumé/);
   for (const text of [instructions]) {
     assert.match(text, /plateforme autorisée/);
@@ -185,8 +185,8 @@ test('agent workflow keeps patient documents outside the knowledge service and b
     assert.match(text, /Jamais au graphe/);
     assert.match(text, /réglages sécurisés/);
   }
-  assert.match(html, /site\.js\?v=20261116-ux-1/);
-  assert.match(html, /styles\.css\?v=20261127-print-2/);
+  assert.match(html, /site\.js\?v=20261128-public-ux/);
+  assert.match(html, /styles\.css\?v=20261128-public-ux/);
 });
 
 test('home offers exactly three audience choices and keeps the status inventory on the professional page', async () => {
@@ -197,6 +197,8 @@ test('home offers exactly three audience choices and keeps the status inventory 
   const entrances = index.match(/<nav class="entrances"[\s\S]*?<\/nav>/)[0];
   const choices = [...entrances.matchAll(/<a id="([a-z]+)" href="\/([a-z]+)\.html">/g)].map(([, id, page]) => `${id}:${page}`);
   assert.deepEqual(choices, ['patient:patient', 'professionnel:professionnel', 'agent:agent']);
+  assert.match(entrances, /id="patient"[\s\S]*<h2>Pour les équipes<\/h2>[\s\S]*id="professionnel"[\s\S]*Outils techniques/);
+  assert.doesNotMatch(entrances, /\bMCP\b|graphe/i);
   // The landing page carries no inventory, form or prose block; every counter id now lives once, on professionnel.html.
   assert.doesNotMatch(index, /<details|<table|<textarea|<form|Notre objectif :/);
   for (const id of ['status-date', 'status-message', 'count-documents', 'count-segments', 'count-candidates',
@@ -216,7 +218,7 @@ test('home offers exactly three audience choices and keeps the status inventory 
   assert.match(patient, /<a class="button" href="#joindre-pharmacie">Comment joindre ma pharmacie<\/a>/);
   assert.match(patient, /<h2 id="joindre-pharmacie" tabindex="-1">Joindre votre pharmacie<\/h2>/);
   assert.doesNotMatch(patient, /id="joindre"/);
-  assert.match(patient, /href="\/intake\.html">Voir le formulaire d’essai/);
+  assert.match(patient, /href="\/intake\.html\?lang=fr">Voir le formulaire d’essai/);
   const mainStart = patient.indexOf('<main');
   const ctaPos = patient.indexOf('class="cta-row"');
   assert.ok(patient.indexOf('Le formulaire en ligne sert aux essais.', mainStart) < ctaPos);
@@ -251,7 +253,7 @@ test('home offers exactly three audience choices and keeps the status inventory 
   assert.match(professionnel, /<h1 id="title">Espace d’essai pour les équipes en pharmacie<\/h1>/);
   assert.match(professionnel, /Les cas présentés sont fictifs\./);
   assert.match(professionnel, /décision clinique[\s\S]*autorisation professionnelle[\s\S]*conditions de remboursement[\s\S]*état d’une éventuelle réclamation/);
-  assert.match(professionnel, /ne calcule aucun montant et ne transmet aucune demande à la RAMQ/);
+  assert.match(professionnel, /ne calcule aucun montant et ne transmet aucune demande à la Régie de l’assurance maladie du Québec \(RAMQ\)/);
   assert.doesNotMatch(professionnel, /Votre espace de travail pharmacien|appuyez vos décisions cliniques et vos réclamations/);
   assert.doesNotMatch(professionnel, /<h1[^>]*>Les sources professionnelles/);
   assert.doesNotMatch(professionnel, /Groupes de travail/);
@@ -276,8 +278,8 @@ test('audience pages share one asset version and no page repeats an element id',
     const script = html.match(/src="\/site\.js\?v=([^"]+)"/);
     if (script) scripts.add(script[1]);
   }
-  assert.deepEqual([...styles], ['20261127-print-2']);
-  assert.deepEqual([...scripts], ['20261116-ux-1']);
+  assert.deepEqual([...styles], ['20261128-public-ux']);
+  assert.deepEqual([...scripts], ['20261128-public-ux']);
 });
 
 test('site script degrades silently on pages without the copy button or the status block', () => {

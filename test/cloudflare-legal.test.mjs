@@ -22,7 +22,7 @@ test('the participation conditions are labelled a draft and never claim legal va
     assert.doesNotMatch(text, /renonciation totale|waive all liability|libère de toute responsabilité/i);
   }
   assert.match(page, /href="\/register\.html"/);
-  assert.match(page, /href="\/intake\.html"/);
+  assert.match(page, /href="\/intake\.html\?lang=fr"/);
 });
 
 test('the patient notice appears before the intake form in every offered locale', () => {

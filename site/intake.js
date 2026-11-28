@@ -13,7 +13,8 @@ import { deriveRamq, formatRamq } from '/relay/v1/ramq.js';
 
 const $ = (id) => document.getElementById(id);
 const PUBLIC_OPERATIONS = new Set(['intake.verifyKey', 'intake.create', 'intake.load', 'intake.save', 'intake.submit', 'intake.slots', 'tracking.status']);
-const LOCALES = ['fr', 'en', 'vi', 'zh-Hans', 'zh-Hant', 'es', 'el', 'it'];
+const LANGUAGE_NAMES = { fr: 'Français', en: 'English', vi: 'Tiếng Việt', 'zh-Hans': '简体中文', 'zh-Hant': '繁體中文', es: 'Español', el: 'Ελληνικά', it: 'Italiano' };
+const LOCALES = Object.keys(LANGUAGE_NAMES);
 const TRACKING_KEY = 'aipharmagent.tracking';
 const PENDING_KEY = 'aipharmagent.pending-submit';
 const PIN_PREFIX = 'aipharmagent.key.';
@@ -2548,7 +2549,8 @@ function init() {
   for (const locale of LOCALES) {
     const option = document.createElement('option');
     option.value = locale;
-    option.textContent = new Intl.DisplayNames([locale], { type: 'language' }).of(locale) ?? locale;
+    option.lang = locale;
+    option.textContent = LANGUAGE_NAMES[locale];
     select.append(option);
   }
   state.locale = preferredLocale();

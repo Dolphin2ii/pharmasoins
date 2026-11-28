@@ -90,6 +90,7 @@ a:hover { color: var(--accent-hover); }
   flex: none;
 }
 
+.intake-preferences { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .lang {
   display: inline-flex;
   flex-wrap: wrap;
