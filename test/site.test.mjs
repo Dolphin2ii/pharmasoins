@@ -112,7 +112,7 @@ test('public copy keeps clinical limits honest without the retired writer or Rec
   const [patient, documents, professionnel] = await Promise.all([read('patient'), read('documents'), read('professionnel')]);
   assert.match(documents, /Ce site ne fournit pas de conseil clinique personnalisé/);
   assert.doesNotMatch(patient, /conseil/i);
-  assert.match(patient, /PharmaSoins prépare une demande d’essai; il ne remplace pas le jugement du pharmacien et ne fournit aucun avis clinique personnalisé/);
+  assert.match(patient, /L’envoi en ligne n’est pas disponible/);
   assert.doesNotMatch(patient, /Familiprix|727-8967|view=signin/);
   assert.match(professionnel, /acte permis[\s\S]*remboursement[\s\S]*transmise ou payée sont distincts/);
   for (const html of [patient, documents, professionnel]) {
@@ -218,10 +218,10 @@ test('home offers exactly three audience choices and keeps the status inventory 
   assert.match(patient, /<a class="button" href="#joindre-pharmacie">Comment joindre ma pharmacie<\/a>/);
   assert.match(patient, /<h2 id="joindre-pharmacie" tabindex="-1">Joindre votre pharmacie<\/h2>/);
   assert.doesNotMatch(patient, /id="joindre"/);
-  assert.match(patient, /href="\/intake\.html\?lang=fr">Voir le formulaire d’essai/);
+  assert.match(patient, /href="\/intake\.html\?lang=fr">Voir le formulaire/);
   const mainStart = patient.indexOf('<main');
   const ctaPos = patient.indexOf('class="cta-row"');
-  assert.ok(patient.indexOf('Le formulaire en ligne sert aux essais.', mainStart) < ctaPos);
+  assert.doesNotMatch(index + patient, /\b(?:essai|essais|fictif|fictifs|démonstration)\b/i);
   assert.ok(patient.indexOf('href="tel:911"', mainStart) < ctaPos);
   assert.ok(patient.indexOf('href="tel:811"', mainStart) < ctaPos);
   assert.ok(patient.indexOf('option 1', mainStart) < ctaPos);
@@ -229,7 +229,6 @@ test('home offers exactly three audience choices and keeps the status inventory 
   assert.ok(documents.indexOf('class="notice-inline"') > 0 && documents.indexOf('class="notice-inline"') < documents.indexOf('<h1 id="title"'));
   assert.ok(documents.indexOf('mailto:info@pharmasoins.ca') < documents.indexOf('<h1 id="title"'));
   assert.doesNotMatch(patient, /view=signin|Se connecter à un ancien compte patient/);
-  assert.match(patient, /Aucun compte n’est requis/);
   assert.doesNotMatch(patient, /patient-demo\.html|Essayer le parcours fictif/);
   assert.match(patient, /Appelez votre pharmacie au numéro que vous utilisez d’habitude/);
   assert.doesNotMatch(patient, /Pharmacies disponibles|Pharmacie PharmaSoins|514-555-0142/);

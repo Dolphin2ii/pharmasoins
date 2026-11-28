@@ -109,14 +109,14 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     await contact.count() === 1 && await contact.isVisible()
       && await contact.locator('h2#joindre-pharmacie').count() === 1
       && await page.locator('#joindre').count() === 0
-      && await contact.locator('a[href="/documents.html#pour-qui"]').count() === 1
+      && await page.locator('a[href="/documents.html#pour-qui"]').count() === 0
       && !/Pharmacies disponibles|Pharmacie PharmaSoins|514-555-0142/.test(bodyText ?? '')
       && await page.locator('main a.button').first().getAttribute('href') === '#joindre-pharmacie');
   const bounds = await contact.getByText(/Appelez votre pharmacie/).boundingBox();
   check(`patient ${width}px pharmacy phone guidance visible and fits`,
     bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
   await page.evaluate(() => localStorage.setItem('aipharmagent.intake.lang', 'it'));
-  await page.getByRole('link', { name: 'Voir le formulaire d’essai' }).click();
+  await page.getByRole('link', { name: 'Voir le formulaire' }).click();
   const language = page.locator('#lang');
   await language.locator('option[value="it"]').waitFor({ state: 'attached' });
   check(`intake ${width}px French entry overrides saved Italian`, await language.inputValue() === 'fr'
@@ -134,7 +134,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     && new URL(page.url()).searchParams.get('lang') === 'el'
     && new URL(page.url()).searchParams.get('source') === 'essai' && new URL(page.url()).hash === '#main');
   await page.goto(base + '/patient.html');
-  await page.getByRole('link', { name: 'Voir le formulaire d’essai' }).click();
+  await page.getByRole('link', { name: 'Voir le formulaire' }).click();
   await language.locator('option[value="fr"]').waitFor({ state: 'attached' });
   check(`intake ${width}px fresh French entry resets language`, await language.inputValue() === 'fr');
   await context.close();
@@ -160,7 +160,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       ['/patient.html', '/professionnel.html', '/agent.html', '/documents.html'].every((href) => nav.includes(href)), nav.join(','));
     if (route === '/patient.html') {
       check('patient primary action points to pharmacy phone guidance', await audiencePage.locator('main a.button').first().getAttribute('href') === '#joindre-pharmacie');
-      check('patient secondary action opens the trial intake', await audiencePage.locator('main a.button.secondary').getAttribute('href') === '/intake.html?lang=fr');
+      check('patient secondary action opens intake', await audiencePage.locator('main a.button.secondary').getAttribute('href') === '/intake.html?lang=fr');
       check('patient page does not repeat dead language links', await audiencePage.locator('.lang-switch a').count() === 0);
       const text = await audiencePage.locator('body').textContent();
       check('patient page never says conseil', !/conseil/i.test(text), (text.match(/.{0,40}conseil.{0,40}/i) || [''])[0]);
@@ -302,7 +302,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   }
 }
 
-// Above-fold trial notice, emergency/811 callable links and top privacy box across all 5 widths.
+// Above-fold availability notice, callable emergency links and privacy box across five widths.
 for (const width of [320, 390, 768, 1024, 1440]) {
   {
     const { context, page } = await pageAt(width, 900, '/');
@@ -311,20 +311,21 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       navY: document.querySelector('.entrances')?.getBoundingClientRect().top ?? -1,
       text: document.querySelector('.home-lede')?.textContent ?? '',
     }));
-    check(`home ${width}px trial notice appears above entrance cards`,
-      homePos.ledeY < homePos.navY && homePos.text.includes('Le formulaire en ligne sert aux essais'));
+    check(`home ${width}px pharmacy guidance appears above entrance cards`,
+      homePos.ledeY < homePos.navY && homePos.text.includes('Trouvez comment joindre votre pharmacie'));
     await context.close();
   }
   {
     const { context, page } = await pageAt(width, 900, '/patient.html');
     const patientPos = await page.evaluate(() => {
       const cta = document.querySelector('.cta-row')?.getBoundingClientRect().top ?? -1;
-      const notice = document.querySelector('.notice-inline')?.getBoundingClientRect().top ?? 9999;
+      const notice = document.querySelector('.notice-inline');
       const safety = document.querySelector('.safety');
       const tel911 = safety?.querySelector('a[href="tel:911"]');
       const tel811 = safety?.querySelector('a[href="tel:811"]');
       return {
-        noticeBeforeCta: notice < cta,
+        availabilityBeforeCta: (notice?.getBoundingClientRect().top ?? 9999) < cta
+          && notice?.textContent.includes('L’envoi en ligne n’est pas disponible.'),
         safetyBeforeCta: (safety?.getBoundingClientRect().top ?? 9999) < cta,
         safetyPx: safety ? parseFloat(getComputedStyle(safety).fontSize) : 0,
         has911: Boolean(tel911 && tel911.getBoundingClientRect().height > 0),
@@ -332,8 +333,8 @@ for (const width of [320, 390, 768, 1024, 1440]) {
         hasOption1: (safety?.textContent ?? '').includes('option 1'),
       };
     });
-    check(`patient ${width}px open trial notice and callable 911/811 option 1 above CTA`,
-      patientPos.noticeBeforeCta && patientPos.safetyBeforeCta && patientPos.safetyPx >= 16 && patientPos.has911 && patientPos.has811 && patientPos.hasOption1,
+    check(`patient ${width}px availability notice and callable 911/811 option 1 above CTA`,
+      patientPos.availabilityBeforeCta && patientPos.safetyBeforeCta && patientPos.safetyPx >= 16 && patientPos.has911 && patientPos.has811 && patientPos.hasOption1,
       JSON.stringify(patientPos));
     await context.close();
   }
