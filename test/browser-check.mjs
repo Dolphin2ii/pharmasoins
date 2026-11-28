@@ -83,6 +83,13 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     if (['/professionnel.html', '/agent.html', '/documents.html'].includes(route)) {
       check(`${route} ${width}px technical heading`, await page.getByRole('heading', { name: 'Pour les équipes techniques' }).isVisible());
     }
+    if (route === '/agent.html') {
+      check(`agent ${width}px technical region has its visible name`,
+        await page.getByRole('region', { name: 'Pour les équipes techniques', exact: true }).isVisible());
+      check(`agent ${width}px accessible names and search description use plain language`,
+        await page.getByRole('region', { name: /MCP/ }).count() === 0
+        && (await page.locator('meta[name="description"]').getAttribute('content')).includes('intelligence artificielle'));
+    }
     if (route === '/professionnel.html') {
       check(`professionnel ${width}px status displayed`, (await page.locator('#count-documents').textContent()) === '42');
       check(`professionnel ${width}px pipeline critical/degraded aggregate`, (await page.locator('#pipeline-stages').textContent()) === '2 étapes en échec sur 6 · 1 étape dégradée');
@@ -116,9 +123,20 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     && await page.locator('main select, main input').first().getAttribute('id') === 'lang');
   check(`intake ${width}px native language names`, (await language.locator('option').allTextContents()).join('|')
     === 'Français|English|Tiếng Việt|简体中文|繁體中文|Español|Ελληνικά|Italiano');
-  await language.selectOption('it');
-  check(`intake ${width}px manual switch`, await page.locator('html').getAttribute('lang') === 'it'
+  for (let tab = 0; tab < 3; tab++) await page.keyboard.press('Tab');
+  check(`intake ${width}px keyboard reaches language before search`, await language.evaluate(el => el === document.activeElement));
+  await page.evaluate(() => history.replaceState(null, '', location.pathname + '?lang=fr&source=essai#main'));
+  await language.selectOption('el');
+  check(`intake ${width}px manual switch`, await page.locator('html').getAttribute('lang') === 'el'
     && await page.locator('#theme-select option:checked').textContent() === 'Comme mon appareil');
+  await page.reload();
+  check(`intake ${width}px refresh keeps manual selection`, await language.inputValue() === 'el'
+    && new URL(page.url()).searchParams.get('lang') === 'el'
+    && new URL(page.url()).searchParams.get('source') === 'essai' && new URL(page.url()).hash === '#main');
+  await page.goto(base + '/patient.html');
+  await page.getByRole('link', { name: 'Voir le formulaire d’essai' }).click();
+  await language.locator('option[value="fr"]').waitFor({ state: 'attached' });
+  check(`intake ${width}px fresh French entry resets language`, await language.inputValue() === 'fr');
   await context.close();
 }
 

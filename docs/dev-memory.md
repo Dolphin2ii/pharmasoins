@@ -3955,4 +3955,4 @@ Print styles remove decorative patient content and compact the layout while reta
 
 ### Wave 2 public UX · 2026-11-27
 
-Issues #53–55 cover French intake entry, patient-first navigation and plain-language public references. Browser regressions exercise the five audited widths and one-sheet patient and intake printing on Letter and A4. Independent review, clinical and legal wording review, Stage 1 and production authorization are pending.
+Keyboard users reach language selection before lookup. An explicit language URL follows successful manual changes across refresh. The agent page uses its visible technical heading as the region name. Issues #53–55 cover French intake entry, patient-first navigation and plain-language public references. Browser regressions exercise the five audited widths and one-sheet patient and intake printing on Letter and A4. Independent review, clinical and legal wording review, Stage 1 and production authorization are pending.

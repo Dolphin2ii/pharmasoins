@@ -622,7 +622,12 @@ function setLocale(locale, { persist = true } = {}) {
   state.locale = LOCALES.includes(locale) ? locale : 'fr';
   state.copy = state.copyOverride ?? state.definition?.copy ?? STATIC[state.locale] ?? STATIC.fr;
   document.documentElement.lang = state.locale;
-  if (persist) storageSet('aipharmagent.intake.lang', state.locale);
+  if (persist) {
+    storageSet('aipharmagent.intake.lang', state.locale);
+    const url = new URL(location.href);
+    url.searchParams.set('lang', state.locale);
+    history.replaceState(history.state, '', url);
+  }
   $('lang').value = state.locale;
   for (const node of document.querySelectorAll('[data-i18n]')) {
     node.textContent = t(node.dataset.i18n);
@@ -714,7 +719,7 @@ function showError(node, message) {
   node.hidden = !message;
 }
 
-function view(name) {
+function view(name, { focusHeading = true } = {}) {
   for (const id of ['lookup', 'confirm', 'prior', 'form', 'receipt', 'tracking', 'pending']) {
     $(`view-${id}`).hidden = id !== name;
   }
@@ -722,7 +727,7 @@ function view(name) {
   const notice = $('main')?.querySelector('[data-demo-notice="true"]');
   if (notice) notice.hidden = name !== 'lookup';
   const heading = $(`${name === 'lookup' ? 'lookup' : name}-title`);
-  heading?.focus?.();
+  if (focusHeading) heading?.focus();
 }
 
 function setBusy(button, busy, label, restore) {
@@ -2685,7 +2690,7 @@ function init() {
     setLocale(state.locale, { persist: false });
     openTracking(activeTracking);
   } else {
-    view('lookup');
+    view('lookup', { focusHeading: false });
   }
 }
 
