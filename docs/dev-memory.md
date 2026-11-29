@@ -1,5 +1,10 @@
 # AI PharmAgent development memory
 
+## 2026-11-29: Standalone consultation draft
+
+The founder's addendum makes /intake independent of pharmacy selection. The draft reuses the existing eight-locale questionnaire and the QR/session model from #76 and #78, adds separate storage and sharing consent, and offers the QR immediately if the callback directory is empty. It preserves the invite path. Production stays closed. See [verification and release gates](standalone-consultation.md).
+
+
 Last updated: 2026-11-28 (intake and pharmacy entry copy on `ux/intake-professional-copy`).
 
 ## Production consultation — intake and pharmacy entry copy — 2026-11-28

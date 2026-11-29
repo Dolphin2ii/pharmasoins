@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { randomBytes } from 'node:crypto';
+import { onRequest } from '../functions/relay/v1/[[path]].js';
+import { purgeConsultations } from '../cloudflare/worker/consultation-handoff.mjs';
+import { consultationWorker, origin, prefix } from './helpers/consultation-handoff.mjs';
+
+let runner;
+before(async () => { runner = await consultationWorker(); });
+after(async () => { await runner?.mf.dispose(); });
+
+const makeForm = () => ({
+  attempt: randomBytes(32).toString('hex'),
+  locale: 'zh-Hant', intent: null, storageConsent: true, shareConsent: true,
+  identity: { fullName: 'Fictional Name' }, answers: { reason: 'Fictional question', intensity: 0 },
+});
+
+function send(action, body, headers = {}, host = origin) {
+  return runner.proxy(new Request(host + prefix + action, {
+    method: body ? 'POST' : 'GET',
+    headers: body ? { origin, 'content-type': 'application/json', ...headers } : headers,
+    body: body ? JSON.stringify(body) : undefined,
+  }));
+}
+
+async function count() {
+  return (await runner.db.prepare('SELECT count(*) AS n FROM consultation_handoffs').first()).n;
+}
+const cookieFrom = (response) => response.headers.get('set-cookie').split(';')[0];
+
+test('disabled Worker, closed cutoff, malformed config, missing binding and aliases fail closed', async () => {
+  for (const overrides of [{ CONSULTATION_MODE: 'off' }, { CONSULTATION_EXPIRES_AT: 'invalid' },
+    { CONSULTATION_EXPIRES_AT: '2020-01-01T00:00:00Z' }, { CONSULTATION_ENCRYPTION_KEY: 'invalid' }]) {
+    await runner.set(overrides);
+    assert.equal((await send('config')).status, 404);
+    assert.equal((await send('requests', makeForm())).status, 404);
+  }
+  await runner.set({});
+  assert.equal((await send('config', null, {}, 'https://preview.pharmasoins.ca')).status, 404);
+  assert.equal((await runner.mf.dispatchFetch('https://example.invalid' + prefix + 'config')).status, 404);
+  const absent = await onRequest({ request: new Request(origin + prefix + 'config'), env: {} });
+  assert.equal(absent.status, 404);
+  assert.equal(await count(), 0);
+});
+
+test('eight locales share the questionnaire, and the scoped callback directory is empty', async () => {
+  for (const lang of ['fr', 'en', 'vi', 'zh-Hans', 'zh-Hant', 'es', 'el', 'it']) {
+    const response = await send('config?lang=' + lang);
+    assert.equal(response.status, 200);
+    const { definition } = await response.json();
+    assert.equal(definition.identity.filter((field) => field.required).length, 1);
+    assert.ok(definition.questions.find((field) => field.id === 'reason' && field.required));
+    for (const field of [...definition.identity, ...definition.questions]) assert.ok(field.label, field.id);
+  }
+  assert.deepEqual(await (await send('directory')).json(), { ok: true, pharmacies: [] });
+  assert.equal(await count(), 0);
+});
+
+test('refuses unsupported values, missing consent, oversized requests and foreign or missing origin before storage', async () => {
+  for (const invalid of [
+    { locale: 'unsupported' }, { shareConsent: false }, { storageConsent: false },
+    { answers: { reason: 'Fictional', intensity: 12 } }, { answers: { reason: '  ' } }, { identity: {} },
+    { identity: { fullName: 'Fictional Name', email: 'not-an-address' } }, { callback: 'anything' },
+  ]) {
+    assert.equal((await send('requests', { ...makeForm(), ...invalid })).status, 400);
+  }
+  assert.equal((await send('requests', makeForm(), { origin: 'https://example.invalid' })).status, 403);
+  assert.equal((await send('requests', makeForm(), { origin: '' })).status, 403);
+  assert.equal((await send('requests', makeForm(), { 'sec-fetch-site': 'same-site' })).status, 403);
+  assert.equal((await send('requests', { ...makeForm(), overflow: 'X'.repeat(33_000) })).status, 413);
+  assert.equal(await count(), 0);
+});
+
+test('idempotent QR creates an encrypted row, with private cookie ownership and no read via the code alone', async () => {
+  const form = makeForm();
+  const responses = await Promise.all([send('requests', form), send('requests', form)]);
+  assert.deepEqual(responses.map((r) => r.status).sort(), [200, 201]);
+  const [first, second] = await Promise.all(responses.map((r) => r.json()));
+  assert.equal(first.ref, second.ref);
+  assert.equal(first.url, origin + '/remise#r=' + first.ref);
+  assert.match(first.ref, /^[a-f0-9]{64}$/);
+  assert.equal(first.matrix.length, 57);
+  assert.equal(new URL(first.url).search, '');
+  assert.equal(responses[0].headers.get('cache-control'), 'no-store');
+  assert.equal(responses[0].headers.get('referrer-policy'), 'no-referrer');
+  assert.match(responses[0].headers.get('set-cookie'), /^__Host-.*Path=\/; Secure; HttpOnly; SameSite=Strict/);
+  assert.equal(await count(), 1);
+  assert.equal((await send('requests', { ...form, locale: 'en' })).status, 409);
+  const cookie = cookieFrom(responses[0]);
+  const row = JSON.stringify(await runner.db.prepare('SELECT * FROM consultation_handoffs').first());
+  for (const value of ['Fictional', first.ref, cookie.split('=')[1], form.attempt]) assert.ok(!row.includes(value));
+  assert.equal((await send('patient', { ref: first.ref })).status, 403);
+  const other = await send('requests', makeForm());
+  const anotherCode = await other.json();
+  assert.notEqual(anotherCode.ref, first.ref);
+  assert.equal((await send('patient', { ref: first.ref }, { cookie: cookieFrom(other) })).status, 403);
+  assert.equal((await send('patient', { ref: first.ref }, { cookie: cookie + '; ' + cookie })).status, 403);
+  assert.equal((await send('professional', { ref: first.ref }, { cookie })).status, 404);
+  const reopened = await (await send('patient', { ref: first.ref }, { cookie: cookie + '; ps_demo=ignored' })).json();
+  assert.equal(reopened.form.identity.fullName, form.identity.fullName);
+  assert.equal(reopened.form.locale, 'zh-Hant');
+  assert.equal(reopened.form.answers.intensity, 0);
+  assert.equal(reopened.status.state, 'prepared');
+  assert.ok(Number.isSafeInteger(reopened.status.updatedAt));
+
+  const rotations = await Promise.all([send('replace', { ref: first.ref }, { cookie }), send('replace', { ref: first.ref }, { cookie })]);
+  assert.equal(rotations.filter((r) => r.status === 201).length, 1);
+  const replacement = await rotations.find((r) => r.status === 201).json();
+  assert.equal((await send('patient', { ref: first.ref }, { cookie })).status, 403);
+  assert.equal((await send('patient', { ref: replacement.ref }, { cookie })).status, 200);
+  assert.equal((await send('revoke', { ref: replacement.ref }, { cookie })).status, 200);
+  assert.equal((await send('patient', { ref: replacement.ref }, { cookie })).status, 410);
+  const ciphertext = await runner.db.prepare('SELECT ciphertext FROM consultation_handoffs WHERE revoked = 1').first();
+  assert.equal(ciphertext.ciphertext, null);
+});
+
+test('expiry denies reads before automatic purge', async () => {
+  const form = makeForm();
+  const response = await send('requests', form);
+  const { ref, expiresAt } = await response.json();
+  const owner = cookieFrom(response);
+  assert.ok(expiresAt > Date.now() && expiresAt <= Date.now() + 30 * 60_000);
+  await runner.db.prepare('UPDATE consultation_handoffs SET expires_at = 1').run();
+  assert.equal((await send('patient', { ref }, { cookie: owner })).status, 410);
+  await purgeConsultations({ CONSULTATION_DB: runner.db });
+  assert.equal(await count(), 0);
+  assert.equal((await send('patient', { ref }, { cookie: owner })).status, 403);
+});

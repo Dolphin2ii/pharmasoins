@@ -8,6 +8,7 @@
 // trusted write.
 const DEFAULT_PUBLIC_ORIGIN = 'https://pharmasoins.ca';
 const COMMON_HEADERS = ['content-type', 'origin', 'cf-connecting-ip'];
+const closedHeaders = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' };
 
 function allowedHeadersFor(path, method) {
   const headers = [...COMMON_HEADERS];
@@ -46,34 +47,52 @@ export const onRequest = async ({ request, env }) => {
   const origin = request.headers.get('origin');
   const write = request.method !== 'GET' && request.method !== 'HEAD';
   if (write && origin && origin !== publicOrigin) {
-    return Response.json({ ok: false, code: 'origin-refused' }, { status: 403 });
+    return Response.json({ ok: false, code: 'origin-refused' }, { status: 403, headers: closedHeaders });
   }
-  const relay = env?.RELAY;
-  if (!relay || typeof relay.fetch !== 'function') {
-    return Response.json({ ok: false, code: 'relay-binding-missing' }, {
-      status: 503, headers: { 'cache-control': 'no-store' },
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+  const directory = path === '/relay/v1/handoff/directory'
+    || (path === '/relay/v1/directory' && url.searchParams.get('purpose') === 'consultation-callback');
+  const consultation = directory || path.startsWith('/relay/v1/handoff/');
+  if (consultation && (url.origin !== DEFAULT_PUBLIC_ORIGIN || !env?.CONSULTATION)) {
+    return Response.json({ ok: false, code: 'handoff-disabled' }, {
+      status: 404, headers: closedHeaders,
     });
   }
-  const path = new URL(request.url).pathname.replace(/\/+$/, '') || '/';
+  const relay = consultation ? env.CONSULTATION : env?.RELAY;
+  if (!relay || typeof relay.fetch !== 'function') {
+    return Response.json({ ok: false, code: 'relay-binding-missing' }, {
+      status: 503, headers: closedHeaders,
+    });
+  }
   const headers = new Headers();
-  for (const name of allowedHeadersFor(path, request.method)) {
+  const permitted = consultation
+    ? ['content-type', 'origin', 'sec-fetch-site', 'cookie']
+    : allowedHeadersFor(path, request.method);
+  for (const name of permitted) {
     const value = request.headers.get(name);
     if (!value) continue;
     if (name === 'cookie') {
-      // Forward only ps_demo cookies so unrelated site cookies never cross into the Worker, while
-      // empty or duplicate ps_demo cookies still reach the Worker to fail closed.
-      const demo = value.split(';').map((part) => part.trim()).filter((part) => part.startsWith('ps_demo='));
-      if (demo.length) headers.set('cookie', demo.join('; '));
+      // Keep the two services' cookies separate and preserve duplicates for upstream rejection.
+      const cookieName = consultation ? '__Host-ps_consultation_owner=' : 'ps_demo=';
+      const scoped = value.split(';').map((part) => part.trim()).filter((part) => part.startsWith(cookieName));
+      if (scoped.length) headers.set('cookie', scoped.join('; '));
       continue;
     }
     headers.set(name, value);
   }
   let upstream;
   try {
-    upstream = await relay.fetch(new Request(request, { headers }));
+    if (directory) {
+      url.pathname = '/relay/v1/directory';
+      url.search = '?purpose=consultation-callback';
+      upstream = await relay.fetch(new Request(url, { method: request.method, headers }));
+    } else {
+      upstream = await relay.fetch(new Request(request, { headers }));
+    }
   } catch {
     return Response.json({ ok: false, code: 'relay-unavailable' }, {
-      status: 502, headers: { 'cache-control': 'no-store' },
+      status: 502, headers: closedHeaders,
     });
   }
   // Pass the upstream body through, including a WebSocket upgrade response when the platform supports

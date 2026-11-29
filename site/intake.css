@@ -818,3 +818,7 @@ button.ghost, button.link, .inline-tools button, .edit-answer, .cards button { m
 .timeline li::before { width: 1.55rem; height: 1.55rem; font-size: 0.875rem; }
 
 .button.secondary, button.secondary { border-color: #6f7f95; }
+
+.handoff-qr { display: block; max-width: 100%; height: auto; }
+.handoff-link { overflow-wrap: anywhere; }
+#handoff-choices, #qr-choice { margin-block: 1rem; }

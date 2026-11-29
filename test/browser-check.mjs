@@ -24,7 +24,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(status()));
     }
     if (url.pathname === '/relay/v1/client-config') {
-      res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: true, synthetic: false }));
+      res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: true, pharmacyIntake: true, synthetic: false }));
     }
     if (SHARED[url.pathname]) {
       const data = await fs.readFile(path.resolve(ROOT, SHARED[url.pathname]));

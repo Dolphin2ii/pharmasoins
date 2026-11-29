@@ -221,6 +221,7 @@ export function createRelayApp({ config, store = null, now = () => Date.now(), l
   router.get('/client-config', (_req, res) => {
     json(res, 200, {
       ok: true,
+      pharmacyIntake: true,
       intake: config.allowSyntheticUnverifiedIntake ? 'synthetic-unverified' : 'verified-required',
       synthetic: config.allowSyntheticUnverifiedIntake === true,
       // Operator-supplied fiction label. It is not a security control and not a capability.
@@ -659,8 +660,11 @@ export function createRelayApp({ config, store = null, now = () => Date.now(), l
   const page = (res, file, type) => {
     res.set({ ...HEADERS, 'content-security-policy': CSP, ...(type ? { 'content-type': type } : {}) }).sendFile(file);
   };
-  app.get('/intake.html', (_req, res) => page(res, `${PUBLIC_DIR}intake.html`));
+  app.get(['/intake.html', '/intake'], (_req, res) => page(res, `${PUBLIC_DIR}intake.html`));
   app.get('/intake.js', (_req, res) => page(res, `${PUBLIC_DIR}intake.js`, 'text/javascript'));
+  for (const asset of ['handoff-copy.js', 'consultation-handoff.js', 'consultation-handoff-copy.js']) {
+    app.get('/' + asset, (_req, res) => page(res, PUBLIC_DIR + asset, 'text/javascript'));
+  }
   app.get('/intake.css', (_req, res) => page(res, `${PUBLIC_DIR}intake.css`, 'text/css'));
   app.get('/theme.js', (_req, res) => page(res, `${PUBLIC_DIR}theme.js`, 'text/javascript'));
   app.get('/register.html', (_req, res) => page(res, `${PUBLIC_DIR}register.html`));

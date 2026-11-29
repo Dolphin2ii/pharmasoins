@@ -10,6 +10,8 @@ import { sealRequest, openResponse } from '/relay/v1/envelope.js';
 import { actualKeyId, normalizeKeyId } from '/relay/v1/relay-browser.js';
 import { buildCallbackIcs, googleCalendarUrl } from '/relay/v1/ics.js';
 import { deriveRamq, formatRamq } from '/relay/v1/ramq.js';
+import { handoffCopy } from '/consultation-handoff-copy.js';
+import { bindHandoff, closedHandoff, handoffFetch } from '/consultation-handoff.js';
 
 const $ = (id) => document.getElementById(id);
 const PUBLIC_OPERATIONS = new Set(['intake.verifyKey', 'intake.create', 'intake.load', 'intake.save', 'intake.submit', 'intake.slots', 'tracking.status']);
@@ -542,6 +544,7 @@ const state = {
   locale: 'fr',
   copy: STATIC.fr,
   copyOverride: null,
+  standalone: false,
   pharmacy: null,
   definition: null,
   capability: null,
@@ -662,6 +665,8 @@ function setLocale(locale, { persist = true } = {}) {
   }
   if (state.definition) renderFormLabels();
   if (state.definition) renderRecipient();
+  if (state.standalone) paintStandalone();
+  else if (!$('view-closed').hidden) closedHandoff();
 }
 
 // A language switch while the form is open is a normal patient action. The connector stores the new
@@ -669,6 +674,20 @@ function setLocale(locale, { persist = true } = {}) {
 // exactly where they are, and the final submit uses the newest locale.
 async function switchLocale(locale) {
   if (!LOCALES.includes(locale)) return;
+  if (state.standalone) {
+    const version = ++state.selectionGeneration;
+    const result = await handoffFetch('config?lang=' + encodeURIComponent(locale));
+    if (version !== state.selectionGeneration) return;
+    if (result.ok) {
+      state.definition = result.definition;
+      setLocale(locale);
+      if ($('view-handoff').hidden) renderStage();
+    } else {
+      $('lang').value = state.locale;
+      showLive(handoffCopy(state.locale).closed);
+    }
+    return;
+  }
   if (!state.capability || !state.pharmacy) {
     setLocale(locale);
     return;
@@ -720,13 +739,13 @@ function showError(node, message) {
 }
 
 function view(name, { focusHeading = true } = {}) {
-  for (const id of ['lookup', 'confirm', 'prior', 'form', 'receipt', 'tracking', 'pending']) {
+  for (const id of ['closed', 'lookup', 'confirm', 'prior', 'form', 'receipt', 'tracking', 'pending', 'handoff']) {
     $(`view-${id}`).hidden = id !== name;
   }
   // One notice at the public entry only; it is not repeated while filling or tracking.
   const notice = $('main')?.querySelector('[data-demo-notice="true"]');
   if (notice) notice.hidden = name !== 'lookup';
-  const heading = $(`${name === 'lookup' ? 'lookup' : name}-title`);
+  const heading = $(name === 'handoff' ? 'handoff-heading' : name + '-title');
   if (focusHeading) heading?.focus();
 }
 
@@ -1099,8 +1118,10 @@ async function loadClientConfig() {
       notice.hidden = Boolean($('view-lookup')?.hidden);
       $('main')?.prepend(notice);
     }
+    return body;
   } catch {
     state.synthetic = false;
+    return null;
   }
 }
 
@@ -1283,14 +1304,14 @@ function buildControl({ field, value, onInput, idPrefix }) {
     if (field.min !== undefined) control.min = String(field.min);
     if (field.max !== undefined) control.max = String(field.max);
     if (value !== undefined && value !== null) control.value = String(value);
-  } else if ((field.max ?? 0) > 240) {
+  } else if ((field.max ?? 0) > 240 && field.id !== 'email') {
     control = document.createElement('textarea');
     control.rows = 3;
     if (field.max) control.maxLength = field.max;
     if (value !== undefined) control.value = String(value);
   } else {
     control = document.createElement('input');
-    control.type = 'text';
+    control.type = field.id === 'email' ? 'email' : field.id === 'phone' ? 'tel' : 'text';
     if (field.max) control.maxLength = field.max;
     if (value !== undefined) control.value = String(value);
   }
@@ -1424,7 +1445,11 @@ function renderIntent() {
 function renderFormLabels() {
   if (!state.definition) return;
   renderIntent();
-  renderInto('identity-fields', state.definition.identity, state.privateAnswers, 'private', true);
+  const identity = state.standalone
+    ? state.definition.identity.map((field) => field.id === 'fullName'
+      ? { ...field, label: handoffCopy(state.locale).yourName } : field)
+    : state.definition.identity;
+  renderInto('identity-fields', identity, state.privateAnswers, 'private', true);
   attachIntakeRamqAssist();
   const buckets = [null, [], [], [], []];
   for (const field of state.definition.questions) buckets[stageForQuestion(field.id)]?.push(field);
@@ -1434,7 +1459,9 @@ function renderFormLabels() {
     container.replaceChildren();
     for (const field of fields) {
       container.append(fieldNode({
-        field, value: state.answers[field.id], idPrefix: 'public', required: Boolean(field.required),
+        field: state.standalone && field.id === 'reason'
+          ? { ...field, label: handoffCopy(state.locale).consultationReason } : field,
+        value: state.answers[field.id], idPrefix: 'public', required: Boolean(field.required),
         onInput: (control) => {
           const value = control.value === '' ? undefined : (field.kind === 'number' ? Number(control.value) : control.value);
           if (value === undefined || (field.kind === 'number' && !Number.isFinite(value))) delete state.answers[field.id];
@@ -1448,6 +1475,44 @@ function renderFormLabels() {
       }));
     }
   }
+}
+
+let handoff;
+function paintStandalone() {
+  const copy = handoffCopy(state.locale);
+  const notice = $('non-urgent-notice');
+  notice.replaceChildren(...copy.emergency.split(/(911|811)/).map((part) => {
+    if (!/^(911|811)$/.test(part)) return part;
+    const link = document.createElement('a');
+    link.href = 'tel:' + part;
+    link.textContent = part;
+    return link;
+  }));
+  document.title = 'PharmaSoins — ' + copy.title;
+  handoff.paint();
+}
+
+function startStandalone(definition) {
+  state.standalone = true;
+  state.definition = definition;
+  handoff = bindHandoff({
+    getForm: () => ({ locale: state.locale, intent: state.intent, answers: state.answers, identity: state.privateAnswers }),
+    showReceipt: () => {
+      state.answers = {};
+      state.privateAnswers = {};
+      state.intent = null;
+      renderFormLabels();
+      $('review-summary').replaceChildren();
+      view('handoff');
+    },
+    edit: () => { state.stage = 0; renderStage(); },
+  });
+  for (const id of ['standalone-intro', 'handoff-review']) $(id).hidden = false;
+  for (const id of ['review-draft-notice', 'legacy-consent']) $(id).hidden = true;
+  for (const node of document.querySelectorAll('[data-legacy-form]')) node.hidden = true;
+  setLocale(state.locale, { persist: false });
+  view('form', { focusHeading: false });
+  renderStage();
 }
 
 function stageSummary() {
@@ -1632,9 +1697,12 @@ function renderStage() {
   }
   $('stage-back').hidden = state.stage === 0;
   $('stage-next').hidden = state.stage === last;
-  $('save').hidden = state.stage === last;
-  $('submit').hidden = state.stage !== last;
-  if (state.stage === last) { stageSummary(); renderRecipient(); void loadSlots(); }
+  $('save').hidden = state.standalone || state.stage === last;
+  $('submit').hidden = state.standalone || state.stage !== last;
+  if (state.stage === last) {
+    stageSummary();
+    if (!state.standalone) { renderRecipient(); void loadSlots(); }
+  }
   // Leaving a review edit returns focus to the edited item on desktop; on a phone the step heading is
   // the reliable landmark because the review list is no longer on screen.
   const edited = state.stage === last ? state.lastEdited : null;
@@ -1663,8 +1731,11 @@ function validateStage() {
     const panel = entry.control.closest('.stage');
     if (panel && panel.hidden) continue;
     const value = entry.layer === 'private' ? state.privateAnswers[entry.field.id] : state.answers[entry.field.id];
-    const empty = value === undefined || value === null || value === '';
-    entry.error.textContent = empty ? t('required') : '';
+    const empty = value == null || value === '' || (state.standalone && typeof value === 'string' && !value.trim());
+    const copy = state.standalone ? handoffCopy(state.locale) : null;
+    const message = entry.field.id === 'reason' ? copy?.reasonRequired
+      : entry.field.id === 'fullName' ? copy?.nameRequired : null;
+    entry.error.textContent = empty ? (message || t('required')) : '';
     entry.error.hidden = !empty;
     if (empty) {
       entry.control.setAttribute('aria-invalid', 'true');
@@ -1716,6 +1787,7 @@ function updateExpiry() {
 }
 
 function scheduleSave() {
+  if (state.standalone) return;
   clearTimeout(state.saveTimer);
   state.saveTimer = setTimeout(() => { save({ silent: true }); }, 1200);
 }
@@ -2549,7 +2621,7 @@ function requestNotifications() {
 }
 
 // ---- wiring ----
-function init() {
+async function init() {
   const select = $('lang');
   for (const locale of LOCALES) {
     const option = document.createElement('option');
@@ -2567,7 +2639,25 @@ function init() {
   setLocale(state.locale, { persist: false });
   // Safe to run in the background: it only reports the relay's synthetic flag and fiction label, and
   // an HTTPS relay keeps both the unverified path and any fiction label off by configuration.
-  void loadClientConfig();
+  $('stage-next').addEventListener('click', () => { if (validateStage()) goStage(1); });
+  $('stage-back').addEventListener('click', () => goStage(-1));
+  const intakeForm = $('intake-form');
+  intakeForm.addEventListener('submit', (event) => event.preventDefault());
+  const config = await loadClientConfig();
+  const activeTracking = takeTrackingFromHash() ?? takeActiveTracking();
+  const pending = readPendingSubmit();
+  if (config?.pharmacyIntake !== true && !activeTracking && !pending) {
+    const locale = state.locale;
+    $('lang').disabled = true;
+    const result = await handoffFetch('config?lang=' + encodeURIComponent(locale));
+    $('lang').disabled = false;
+    if (result.ok) startStandalone(result.definition);
+    else {
+      closedHandoff();
+    }
+    return;
+  }
+  $('validation-notice').hidden = config?.pharmacyIntake !== true;
   $('lookup-form').addEventListener('submit', lookup);
   $('more-pharmacies')?.addEventListener('click', () => { void loadMorePharmacies(); });
   $('prior-continue').addEventListener('click', priorContinue);
@@ -2581,8 +2671,6 @@ function init() {
       showError($('prior-error'), '');
     });
   }
-  $('stage-next').addEventListener('click', () => { if (validateStage()) goStage(1); });
-  $('stage-back').addEventListener('click', () => goStage(-1));
   $('confirm-submit').addEventListener('click', startCase);
   $('confirm-back').addEventListener('click', () => {
     invalidateSelection();
@@ -2676,9 +2764,6 @@ function init() {
   window.addEventListener('pagehide', () => {
     if (state.dirty && state.capability) save({ silent: true });
   });
-  const fromHash = takeTrackingFromHash();
-  const activeTracking = fromHash ?? takeActiveTracking();
-  const pending = readPendingSubmit();
   if (pending) {
     // A send whose receipt was never confirmed outranks every other view: reconcile the exact submission
     // before anything else can autosave, edit or create a replacement case.
@@ -2690,7 +2775,7 @@ function init() {
     setLocale(state.locale, { persist: false });
     openTracking(activeTracking);
   } else {
-    view('lookup', { focusHeading: false });
+    view(config?.pharmacyIntake === true ? 'lookup' : 'closed', { focusHeading: false });
   }
 }
 

@@ -1,0 +1,47 @@
+import fs from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { Miniflare } from 'miniflare';
+import { onRequest } from '../../functions/relay/v1/[[path]].js';
+
+export const origin = 'https://pharmasoins.ca';
+export const prefix = '/relay/v1/handoff/';
+export const expires = new Date(Date.now() + 3_600_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+
+export async function consultationWorker() {
+  const bindings = {
+    CONSULTATION_MODE: 'open',
+    CONSULTATION_EXPIRES_AT: expires,
+    CONSULTATION_DERIVATION_KEY: 'a'.repeat(64),
+    CONSULTATION_ENCRYPTION_KEY: 'b'.repeat(64),
+  };
+  const options = {
+    modules: true,
+    scriptPath: fileURLToPath(new URL('../../cloudflare/worker/consultation.mjs', import.meta.url)),
+    compatibilityDate: '2026-08-06',
+    d1Databases: { CONSULTATION_DB: 'isolated-consultation-test' },
+    bindings,
+  };
+  const mf = new Miniflare(options);
+  let db = await mf.getD1Database('CONSULTATION_DB');
+  const sql = await fs.readFile(new URL('../../cloudflare/consultation-migrations/0001_handoffs.sql', import.meta.url), 'utf8');
+  for (const statement of sql.split(';').map((part) => part.trim()).filter(Boolean)) {
+    await db.prepare(statement).run();
+  }
+  const proxy = (request) => onRequest({
+    request,
+    env: {
+      CONSULTATION: { fetch: async (req) => mf.dispatchFetch(req.url, {
+        method: req.method, headers: Object.fromEntries(req.headers),
+        body: req.body ? await req.text() : undefined,
+      }) },
+      RELAY: { fetch: () => Response.json({ ok: true }) },
+    },
+  });
+  return {
+    mf, get db() { return db; }, proxy,
+    async set(overrides) {
+      await mf.setOptions({ ...options, bindings: { ...bindings, ...overrides } });
+      db = await mf.getD1Database('CONSULTATION_DB');
+    },
+  };
+}

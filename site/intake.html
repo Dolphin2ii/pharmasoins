@@ -6,7 +6,7 @@
   <link rel="icon" href="data:,">
   <meta name="referrer" content="no-referrer">
   <title>PharmaSoins — Formulaire</title>
-  <link rel="stylesheet" href="/intake.css?v=20261128-public-ux">
+  <link rel="stylesheet" href="/intake.css?v=20261129-handoff">
   <script src="/theme.js?v=20261126w1"></script>
 </head>
 <body>
@@ -23,10 +23,15 @@
     </div>
     <div id="banner" class="banner" hidden></div>
     <p id="live" class="sr-only" role="status" aria-live="polite"></p>
-    <p class="note" id="validation-notice" role="note" data-i18n="validationNotice">N’entrez aucun renseignement personnel ou de santé réel. Pour un service de pharmacie, appelez votre pharmacie à son numéro habituel.</p>
+    <p class="note" id="validation-notice" hidden role="note" data-i18n="validationNotice">N’entrez aucun renseignement personnel ou de santé réel. Pour un service de pharmacie, appelez votre pharmacie à son numéro habituel.</p>
     <p class="safety" id="non-urgent-notice" role="note" data-i18n="nonUrgentNotice">Service non urgent seulement. Urgence : <a href="tel:911">911</a>. Situation non urgente : Info-Santé <a href="tel:811">811</a>, option 1. Votre pharmacie : son numéro habituel.</p>
 
-    <section id="view-lookup" class="step-card" aria-labelledby="lookup-title">
+    <section id="view-closed" class="step-card" aria-labelledby="closed-title">
+      <h1 id="closed-title" tabindex="-1">Préparer ma consultation</h1>
+      <p id="closed-message">L’envoi en ligne n’est pas disponible.</p>
+    </section>
+
+    <section id="view-lookup" class="step-card" aria-labelledby="lookup-title" hidden>
       <h1 id="lookup-title" tabindex="-1" data-i18n="title">Formulaire</h1>
       <p class="lead" data-i18n="intro">Aucun compte n’est requis. Pour un service de pharmacie, appelez votre pharmacie à son numéro habituel.</p>
       <form id="lookup-form" novalidate>
@@ -76,6 +81,9 @@
 
     <section id="view-form" class="step-card" aria-labelledby="form-title" hidden>
       <h1 id="form-title" tabindex="-1" data-i18n="formTitle">Formulaire de consultation</h1>
+      <div id="standalone-intro" hidden>
+        <p id="consultation-intro" class="lead"></p>
+      </div>
       <p id="form-pharmacy" class="pharmacy"></p>
       <div id="form-expiry" class="note"></div>
       <ol class="progress" id="form-progress" aria-label="Étapes du formulaire"></ol>
@@ -84,10 +92,10 @@
         <button id="conflict-reload" type="button" data-i18n="reload"></button>
         <button id="conflict-reapply" type="button" data-i18n="keepMine"></button>
       </div>
-      <form id="intake-form" novalidate>
+      <form id="intake-form" autocomplete="off" novalidate>
         <section class="stage" id="stage-0" aria-labelledby="stage-0-title">
           <h2 id="stage-0-title" tabindex="-1" data-i18n="identityTitle">Vos coordonnées</h2>
-          <p class="note" data-i18n="identityNote"></p>
+          <p class="note" data-legacy-form data-i18n="identityNote"></p>
           <div id="identity-fields"></div>
         </section>
         <section class="stage" id="stage-1" aria-labelledby="stage-1-title" hidden>
@@ -115,7 +123,23 @@
             <div id="slot-options" class="slot-options"></div>
             <p class="note" id="slot-status" role="status" aria-live="polite"></p>
           </div>
-          <label class="consent"><input type="checkbox" id="consent"> <span data-i18n="consent"></span></label>
+          <label id="legacy-consent" class="consent"><input type="checkbox" id="consent"> <span data-i18n="consent"></span></label>
+          <div id="handoff-review" hidden>
+            <button type="button" class="ghost" id="edit-handoff"></button>
+            <label class="consent"><input id="storage-consent" type="checkbox"><span id="storage-label"></span></label>
+            <a href="/conditions.html#privacy" id="privacy-link"></a>
+            <div id="handoff-choices" hidden>
+              <label class="consent"><input id="callback-toggle" type="checkbox"><span id="callback-toggle-label"></span></label>
+              <div id="callback-picker" hidden>
+                <p id="callback-message" role="status"></p>
+              </div>
+              <div id="qr-choice">
+                <h3 id="visit-title"></h3>
+                <label class="consent"><input id="share-consent" type="checkbox"><span id="share-label"></span></label>
+                <button type="button" class="primary" id="handoff-submit"></button>
+              </div>
+            </div>
+          </div>
         </section>
         <p class="error" id="form-error" role="alert" hidden></p>
         <div class="actions stage-actions">
@@ -124,10 +148,20 @@
           <button id="save" type="button" class="ghost" data-i18n="save">Enregistrer le brouillon</button>
           <button id="submit" type="button" class="primary" data-i18n="submit">Envoyer à la pharmacie</button>
         </div>
-        <p class="note" data-i18n="submitNote"></p>
+        <p class="note" data-legacy-form data-i18n="submitNote"></p>
         <p class="safety"><strong data-i18n="safetyTitle"></strong> <span data-i18n="safety"></span></p>
-        <p class="note" data-i18n="privacy"></p>
+        <p class="note" data-legacy-form data-i18n="privacy"></p>
       </form>
+    </section>
+
+    <section id="view-handoff" class="step-card" aria-labelledby="handoff-heading" hidden>
+      <h1 id="handoff-heading" tabindex="-1"></h1>
+      <div id="qr-result" hidden>
+        <canvas id="handoff-qr" class="handoff-qr" role="img"></canvas>
+        <p><a id="handoff-link" class="handoff-link"></a></p>
+        <button type="button" class="secondary" id="handoff-copy"></button>
+        <p id="handoff-copy-result" role="status"></p>
+      </div>
     </section>
 
     <section id="view-pending" class="step-card" aria-labelledby="pending-title" hidden>
@@ -180,6 +214,6 @@
       <p class="safety" id="tracking-safety"></p>
     </section>
   </main>
-  <script type="module" src="/intake.js?v=20261128-public-ux"></script>
+  <script type="module" src="/intake.js?v=20261129-handoff"></script>
 </body>
 </html>

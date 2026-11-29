@@ -40,6 +40,8 @@ jobs:
         run: node test/relay-intake-browser.mjs
         env:
           SHOT_DIR: ${{ runner.temp }}/shots
+      - name: Standalone consultation browser checks
+        run: node test/consultation-handoff-browser.mjs
       - name: Consultation and staff browser checks
         run: |
           node test/consultation-browser.mjs

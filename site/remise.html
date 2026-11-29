@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:,">
+  <title>PharmaSoins</title>
+  <link rel="stylesheet" href="/intake.css?v=20261129-handoff">
+  <script src="/theme.js?v=20261126w1"></script>
+</head>
+<body>
+  <header class="top"><a class="home-link brand" href="/">PharmaSoins</a></header>
+  <main class="wrap">
+    <section class="step-card" aria-labelledby="handoff-title">
+      <h1 id="handoff-title">Demande de consultation</h1>
+      <div id="choices" class="actions" hidden>
+        <button type="button" id="patient" class="primary"></button>
+        <button type="button" id="professional" class="secondary"></button>
+      </div>
+      <p id="message" role="status"></p>
+      <section id="patient-details" hidden>
+        <p id="prepared-status"></p>
+        <dl class="review" id="answers"></dl>
+        <div class="actions">
+          <button type="button" id="replace" class="secondary"></button>
+          <button type="button" id="revoke" class="secondary"></button>
+        </div>
+      </section>
+      <div id="replacement" hidden>
+        <p id="show-code"></p>
+        <canvas id="replacement-qr" class="handoff-qr" role="img"></canvas>
+        <p><a id="replacement-link" class="handoff-link"></a></p>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/remise.js"></script>
+</body>
+</html>
