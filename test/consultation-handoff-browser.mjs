@@ -64,7 +64,7 @@ try {
     const page = await owner.newPage();
     await page.goto(origin + '/patient.html');
     await page.evaluate(() => localStorage.setItem('aipharmagent.intake.lang', 'it'));
-    await page.getByRole('link', { name: 'Voir le formulaire' }).click();
+    await page.getByRole('link', { name: 'Remplir le formulaire' }).click();
     await page.locator('#private-fullName').waitFor();
     assert.equal(await page.locator('#lang').inputValue(), 'fr');
     assert.equal(await page.locator('#lang option').count(), 8);
@@ -142,7 +142,7 @@ try {
     await page.locator('#patient-details').waitFor();
     assert.match(await page.locator('#answers').innerText(), /Fictional example/);
     assert.match(await page.locator('#answers').innerText(), /Pr\u00e9vention/);
-    assert.match(await page.locator('#prepared-status').innerText(), /Demande préparée/);
+    assert.match(await page.locator('#prepared-status').innerText(), /Préparée/);
     dropReplacement = true;
     await page.locator('#replace').click();
     await page.waitForFunction(() => document.querySelector('#message').textContent.length > 0);

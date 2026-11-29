@@ -6,27 +6,26 @@
   <link rel="icon" href="data:,">
   <meta name="referrer" content="no-referrer">
   <title>PharmaSoins — Formulaire</title>
-  <link rel="stylesheet" href="/intake.css?v=20261129-handoff">
-  <script src="/theme.js?v=20261126w1"></script>
+  <link rel="stylesheet" href="/intake.css?v=20261129-redesign">
+  <script src="/theme.js?v=20261129-redesign"></script>
 </head>
 <body>
   <a class="skip" href="#main">Aller au contenu</a>
   <header class="top">
     <a class="home-link brand" href="/" aria-label="Accueil PharmaSoins" data-i18n-aria-label="homeLabel"><span class="brand-mark" aria-hidden="true">+</span><span>← PharmaSoins</span></a>
+    <label class="theme-control"><span class="visually-hidden">Thème</span><select id="theme-select" aria-label="Thème"><option value="system">Comme mon appareil</option><option value="light">Clair</option><option value="dark">Sombre</option></select></label>
   </header>
   <main id="main" class="wrap">
     <div class="intake-preferences">
       <label class="lang"><span data-i18n="language">Langue</span>
         <select id="lang" autocomplete="off"></select>
       </label>
-      <label class="theme-control"><span class="visually-hidden">Thème</span><select id="theme-select" aria-label="Thème"><option value="system">Comme mon appareil</option><option value="light">Clair</option><option value="dark">Sombre</option></select></label>
     </div>
     <div id="banner" class="banner" hidden></div>
     <p id="live" class="sr-only" role="status" aria-live="polite"></p>
-    <p class="note" id="validation-notice" hidden role="note" data-i18n="validationNotice">N’entrez aucun renseignement personnel ou de santé réel. Pour un service de pharmacie, appelez votre pharmacie à son numéro habituel.</p>
-    <p class="safety" id="non-urgent-notice" role="note" data-i18n="nonUrgentNotice">Service non urgent seulement. Urgence : <a href="tel:911">911</a>. Situation non urgente : Info-Santé <a href="tel:811">811</a>, option 1. Votre pharmacie : son numéro habituel.</p>
+    <p class="safety" id="non-urgent-notice" role="note" data-i18n="nonUrgentNotice">Urgence : <a href="tel:911">911</a>. Situation non urgente : Info-Santé <a href="tel:811">811</a>, option 1.</p>
 
-    <section id="view-closed" class="step-card" aria-labelledby="closed-title">
+    <section id="view-closed" class="step-card" aria-labelledby="closed-title" hidden>
       <h1 id="closed-title" tabindex="-1">Préparer ma consultation</h1>
       <p id="closed-message">L’envoi en ligne n’est pas disponible.</p>
     </section>
@@ -80,12 +79,13 @@
     </section>
 
     <section id="view-form" class="step-card" aria-labelledby="form-title" hidden>
-      <h1 id="form-title" tabindex="-1" data-i18n="formTitle">Formulaire de consultation</h1>
+      <h1 id="form-title" tabindex="-1" data-i18n="formTitle">Demande de consultation</h1>
       <div id="standalone-intro" hidden>
         <p id="consultation-intro" class="lead"></p>
       </div>
       <p id="form-pharmacy" class="pharmacy"></p>
       <div id="form-expiry" class="note"></div>
+      <p class="step-progress-text" id="step-count" role="progressbar" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1" aria-valuetext="Étape 1 sur 5">Étape 1 sur 5</p>
       <ol class="progress" id="form-progress" aria-label="Étapes du formulaire"></ol>
       <div id="conflict" class="conflict" role="alertdialog" aria-labelledby="conflict-title" hidden>
         <h2 id="conflict-title" data-i18n="conflict"></h2>
@@ -112,7 +112,7 @@
           <div id="question-fields-3"></div>
         </section>
         <section class="stage" id="stage-review" aria-labelledby="stage-review-title" hidden>
-          <h2 id="stage-review-title" tabindex="-1" data-i18n="review">Vérifier et envoyer</h2>
+          <h2 id="stage-review-title" tabindex="-1" data-i18n="review">Relire mes réponses</h2>
           <p id="review-recipient" class="pharmacy"></p>
           <p class="note" id="review-draft-notice" data-i18n="reviewDraftNotice"></p>
           <dl class="review" id="review-summary"></dl>
@@ -155,7 +155,6 @@
           <button id="submit" type="button" class="primary" data-i18n="submit">Envoyer à la pharmacie</button>
         </div>
         <p class="note" data-legacy-form data-i18n="submitNote"></p>
-        <p class="safety" id="form-safety"><strong data-i18n="safetyTitle"></strong> <span id="form-safety-text" data-i18n="safety"></span></p>
         <p class="note" data-legacy-form data-i18n="privacy"></p>
       </form>
     </section>

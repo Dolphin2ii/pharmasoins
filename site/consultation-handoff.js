@@ -39,6 +39,8 @@ export function drawHandoff(canvas, rows) {
 export function closedHandoff() {
   $('closed-title').textContent = text().title;
   $('closed-message').textContent = text().closed;
+  for (const section of document.querySelectorAll('main .step-card')) section.hidden = section.id !== 'view-closed';
+  $('view-closed').hidden = false;
   document.title = 'PharmaSoins - ' + text().title;
 }
 
@@ -92,7 +94,7 @@ export function bindHandoff({ getForm, showReceipt, edit }) {
       $('open-receipt-followup').textContent = followup.saved;
       $('open-receipt-followup').href = followupUrl('/demandes', locale);
       $('qr-result').hidden = false;
-      $('handoff-qr').setAttribute('aria-label', copy.create);
+      $('handoff-qr').setAttribute('aria-label', copy.show);
       $('handoff-link').href = receipt.url;
       $('handoff-link').textContent = receipt.url;
       $('handoff-copy').textContent = copy.copyLink;

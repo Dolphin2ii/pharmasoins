@@ -48,7 +48,7 @@ for (const [name, engine, options, width] of engines) {
     });
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(origin + '/patient');
-    await page.getByRole('link', { name: 'Voir le formulaire' }).click();
+    await page.getByRole('link', { name: 'Remplir le formulaire' }).click();
     await page.locator('#private-fullName').waitFor();
     assert.equal(await page.evaluate(() => isSecureContext && Boolean(navigator.locks)), true);
     const locale = page.locator('#lang');

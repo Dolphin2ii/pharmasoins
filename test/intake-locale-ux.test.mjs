@@ -70,20 +70,20 @@ test('every data-i18n key used by the intake page exists in all eight patient lo
   assert.notEqual(STATIC.fr.directoryEmpty, STATIC.fr.lookupError);
 });
 
-test('the nonclinical validation notice is visible before any entry in all patient locales', async () => {
+test('intake no longer carries the pre-entry validation banner; the no-real-data notice stays in Documents', async () => {
   const html = await fs.readFile(new URL('../site/intake.html', import.meta.url), 'utf8');
-  const notice = html.indexOf('data-i18n="validationNotice"');
-  assert.ok(notice > 0, 'intake.html carries the notice');
-  assert.ok(notice < html.indexOf('id="view-lookup"'), 'the notice is rendered before the lookup view');
+  assert.doesNotMatch(html, /validationNotice|validation-notice/);
   for (const locale of LOCALES) {
-    assert.equal(typeof INTAKE_COPY[locale].validationNotice, 'string', locale);
-    assert.ok(INTAKE_COPY[locale].validationNotice.length > 10, locale);
+    assert.equal(INTAKE_COPY[locale].validationNotice, undefined, locale);
+    assert.equal(typeof INTAKE_COPY[locale].formTitle, 'string', locale);
   }
   const documents = await fs.readFile(new URL('../site/documents.html', import.meta.url), 'utf8');
   const patient = await fs.readFile(new URL('../site/patient.html', import.meta.url), 'utf8');
   assert.match(documents, /Projet PharmaSoins/);
-  assert.match(html, /N’entrez aucun renseignement personnel ou de santé réel\./);
-  assert.match(patient, /Pour demander une consultation, appelez votre pharmacie\.[\s\S]*href="\/intake\.html\?lang=fr"/);
+  assert.match(documents, /Aucune donnée réelle/);
+  assert.ok(documents.indexOf('Aucune donnée réelle') > documents.indexOf('id="confidentialite"'),
+    'the no-real-data notice lives only inside the privacy section');
+  assert.match(patient, /Remplissez le formulaire en quelques minutes[\s\S]*href="\/intake\.html\?lang=fr"/);
 });
 
 test('the final QR banner warns in all eight locales and never claims exclusive pharmacy access', () => {

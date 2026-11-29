@@ -112,7 +112,8 @@ test('public copy keeps clinical limits honest without the retired writer or Rec
   const [patient, documents, professionnel] = await Promise.all([read('patient'), read('documents'), read('professionnel')]);
   assert.match(documents, /Ce site ne fournit pas de conseil clinique personnalisé/);
   assert.doesNotMatch(patient, /conseil/i);
-  assert.match(patient, /Pour demander une consultation, appelez votre pharmacie/);
+  assert.match(patient, /Remplissez le formulaire en quelques minutes/);
+  assert.match(patient, /Préparez votre consultation/);
   assert.doesNotMatch(patient, /Familiprix|727-8967|view=signin/);
   assert.match(professionnel, /acte permis[\s\S]*remboursement[\s\S]*transmise ou payée sont distincts/);
   for (const html of [patient, documents, professionnel]) {
@@ -187,7 +188,7 @@ test('agent workflow keeps patient documents outside the knowledge service and b
     assert.match(text, /réglages sécurisés/);
   }
   assert.match(html, /site\.js\?v=20261128-public-ux/);
-  assert.match(html, /styles\.css\?v=20261128-public-ux/);
+  assert.match(html, /styles\.css\?v=20261129-redesign/);
 });
 
 test('home offers exactly three audience choices and keeps the status inventory on the professional page', async () => {
@@ -217,22 +218,28 @@ test('home offers exactly three audience choices and keeps the status inventory 
       assert.match(html, new RegExp(`href="/${target.replace('.', '\\.')}"`), `${name} → ${target}`);
     }
   }
-  assert.match(patient, /<a class="button" href="#joindre-pharmacie">Comment joindre ma pharmacie<\/a>/);
-  assert.match(patient, /<h2 id="joindre-pharmacie" tabindex="-1">Joindre votre pharmacie<\/h2>/);
-  assert.doesNotMatch(patient, /id="joindre"/);
-  assert.match(patient, /href="\/intake\.html\?lang=fr">Voir le formulaire/);
+  assert.match(patient, /<h1 id="title">Préparez votre consultation\.<\/h1>/);
+  assert.doesNotMatch(patient, /joindre votre pharmacie|Comment joindre|joindre-pharmacie|annuaire/i);
+  assert.match(patient, /href="\/intake\.html\?lang=fr">Remplir le formulaire/);
+  assert.match(patient, /href="\/demandes">Mes demandes/);
   const mainStart = patient.indexOf('<main');
   const ctaPos = patient.indexOf('class="cta-row"');
+  const stepsPos = patient.indexOf('class="flow-steps"');
   assert.doesNotMatch(index + patient, /\b(?:essai|essais|fictif|fictifs|démonstration)\b/i);
-  assert.ok(patient.indexOf('href="tel:911"', mainStart) < ctaPos);
-  assert.ok(patient.indexOf('href="tel:811"', mainStart) < ctaPos);
-  assert.ok(patient.indexOf('option 1', mainStart) < ctaPos);
+  const safetyPos = patient.indexOf('class="safety"');
+  assert.ok(safetyPos > ctaPos && safetyPos < stepsPos, 'the 911/811 line sits below the buttons and before the steps');
+  for (const marker of ['href="tel:911"', 'href="tel:811"', 'option 1']) {
+    const at = patient.indexOf(marker, mainStart);
+    assert.ok(at > ctaPos && at < stepsPos, marker);
+  }
+  assert.match(patient, /Pas d’accès au formulaire\? Appelez votre pharmacie à son numéro habituel\./);
   const documents = await read('documents');
-  assert.ok(documents.indexOf('class="notice-inline"') > 0 && documents.indexOf('class="notice-inline"') < documents.indexOf('<h1 id="title"'));
-  assert.ok(documents.indexOf('mailto:info@pharmasoins.ca') < documents.indexOf('<h1 id="title"'));
+  assert.match(documents, /<h1 id="title">Préparer sa consultation\. Comprendre ses références\.<\/h1>/);
+  assert.equal((documents.match(/class="doc-card"/g) ?? []).length, 3);
+  assert.match(documents, /href="#confidentialite"/);
+  assert.match(documents, /id="inscription-telephone"/);
   assert.doesNotMatch(patient, /view=signin|Se connecter à un ancien compte patient/);
   assert.doesNotMatch(patient, /patient-demo\.html|Essayer le parcours fictif/);
-  assert.match(patient, /Appelez votre pharmacie au numéro que vous utilisez d’habitude/);
   assert.doesNotMatch(patient, /Pharmacies disponibles|Pharmacie PharmaSoins|514-555-0142/);
   assert.doesNotMatch(patient, /Familiprix|727-8967/);
   assert.match(patient, /<svg[^>]*class="home-illustration"[^>]*aria-hidden="true"/);
@@ -283,7 +290,7 @@ test('audience pages share one asset version and no page repeats an element id',
     const script = html.match(/src="\/site\.js\?v=([^"]+)"/);
     if (script) scripts.add(script[1]);
   }
-  assert.deepEqual([...styles], ['20261128-public-ux']);
+  assert.deepEqual([...styles], ['20261129-redesign']);
   assert.deepEqual([...scripts], ['20261128-public-ux']);
 });
 

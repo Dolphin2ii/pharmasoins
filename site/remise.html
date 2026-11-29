@@ -6,11 +6,11 @@
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="data:,">
   <title>PharmaSoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261129-handoff">
-  <script src="/theme.js?v=20261126w1"></script>
+  <link rel="stylesheet" href="/intake.css?v=20261129-redesign">
+  <script src="/theme.js?v=20261129-redesign"></script>
 </head>
 <body>
-  <header class="top"><a class="home-link brand" href="/">PharmaSoins</a></header>
+  <header class="top"><a class="home-link brand" href="/">PharmaSoins</a><label class="theme-control"><span class="visually-hidden">Thème</span><select id="theme-select" aria-label="Thème"><option value="system">Comme mon appareil</option><option value="light">Clair</option><option value="dark">Sombre</option></select></label></header>
   <main class="wrap">
     <section class="step-card" aria-labelledby="handoff-title">
       <h1 id="handoff-title">Demande de consultation</h1>
@@ -19,6 +19,7 @@
         <button type="button" id="professional" class="secondary"></button>
       </div>
       <p id="message" role="status" tabindex="-1"></p>
+      <p class="safety" role="note">Urgence : <a href="tel:911">911</a>. Situation non urgente : Info-Santé <a href="tel:811">811</a>, option 1.</p>
       <section id="patient-details" hidden>
         <h2 id="prepared-status" tabindex="-1"></h2>
         <p id="receiving-pharmacy" hidden></p>

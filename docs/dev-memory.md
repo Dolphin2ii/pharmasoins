@@ -1,5 +1,18 @@
 # AI PharmAgent development memory
 
+## 2026-11-29: Founder UX/visual redesign — S1 + S2
+
+**Status: local branch `ux/founder-redesign-s1-s2` from `e67e34f`; local preview only. No push, PR, deploy or DKG write.**
+
+- Shared blue/teal tokens in `site/styles.css` and `site/intake.css`: `--ps-blue-600 #2459A2`, `--ps-blue-700 #1B4C8C`, teal only for success/completed steps, 40/34/24/18/17 type scale, 64 px header, 48 px controls, 44 px touch targets, white QR card in dark mode.
+- `theme.js` and one `#theme-select` load before paint on all 14 public routes, including Documents, Agent, Conditions, Comment and Staff. The header scrolls its links on phones; the theme control stays visible.
+- `/patient` is consultation-first: new H1, one-sentence lede, primary "Remplir le formulaire", discreet "Mes demandes", the 911/811 line below the buttons and inside the first viewport at 390 px and at 200 % zoom, three short steps, bottom phone fallback. The directory block and "joindre votre pharmacie" copy are gone.
+- `/documents` uses the exact H1, three entry cards and "Pour aller plus loin" sections, with ten numbered Law 25 items plus the preserved `#confidentialite`, `#inscription-telephone`, autonomous-form, legacy-registration and encrypted-relay subsections. The no-real-data sentence stays only inside the privacy section.
+- `/intake` has one language control and one theme control in the global header, the exact H1/intro, one persistent compact 911/811 line (not `aria-live`), a `role="progressbar"` "Étape n sur 5", and completed step buttons that jump back without validating or losing answers. The duplicate `#form-safety`, `#validation-notice`, `validationNotice` and synthetic-key labels are removed; the closed view appears only after a real service failure.
+- Step 5 uses "Relire mes réponses" and two separate unchecked consents with Assurance's wording (48-hour encrypted storage with deletion right; sharing with the pharmacy where the code is presented). Unchecking storage clears sharing; the default choice is "Présenter ce formulaire au pharmacien" and the CTA is "Finaliser mon formulaire". The QR confirmation shows the safety line again.
+- "Allergies (texte)" became "Allergies" and "Vos mots, sans nom ni coordonnées." was removed in all eight catalogues.
+- Not done in this pass: RAMQ/phone mandatory rules (S3), 48 h lifecycle, drafts and saved-coordinate storage (S4), pharmacy registration/auth (S5).
+
 ## 2026-11-29: Dashboard feedback for an unconfirmed QR claim
 
 The pharmacy dashboard offers a retry when it cannot confirm a claim and retains the current QR. A confirmed refusal still shows the existing refusal. Chromium tests cover a real refusal at both viewport sizes, a dropped success response on desktop, and a gateway error after a committed claim on mobile. Both retries open the same case and leave one receipt in the patient timeline. The Pages build and 53 focused tests passed, including the preceding intake tracking follow-up.

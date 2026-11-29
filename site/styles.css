@@ -398,3 +398,241 @@ details p, .home details p { font-size: 16px; }
 @media print {
   :root[data-theme] .home .safety, .home .safety { background: #fbf6eb; color: #192f40; border-color: #d8b56c; }
 }
+
+/* Founder UX redesign 2026-11-29 (S1). One shared blue/teal system for every public page.
+   The existing --teal/--blue aliases stay for compatibility; actions now use the blue scale
+   and teal is reserved for success and completed steps. */
+:root {
+  --ps-blue-600: #2459A2;
+  --ps-blue-700: #1B4C8C;
+  --ps-blue-050: #EAF1FA;
+  --ps-teal-600: #0E7C6B;
+  --ps-teal-050: #E6F4F1;
+  --ps-ink: #14243A;
+  --ps-body: #3D5063;
+  --ps-muted: #5C6E80;
+  --ps-line: #DCE4EE;
+  --ps-canvas: #F6F8FB;
+  --ps-surface: #FFFFFF;
+  --ps-warn: #8A5A00;
+  --ps-warn-bg: #FFF6E5;
+  --ps-danger: #A1291B;
+  --ps-danger-bg: #FDEEEA;
+  --ps-radius: 12px;
+  --ps-radius-field: 10px;
+  --ps-shadow: 0 1px 2px rgba(20, 36, 58, .06), 0 8px 24px rgba(20, 36, 58, .06);
+  --ink: var(--ps-ink);
+  --muted: var(--ps-muted);
+  --teal: var(--ps-blue-600);
+  --blue: var(--ps-blue-600);
+  --line: var(--ps-line);
+  --paper: var(--ps-surface);
+  --canvas: var(--ps-canvas);
+  --teal-light: var(--ps-blue-050);
+  --pending: var(--ps-warn);
+  --pending-bg: var(--ps-warn-bg);
+  --radius: var(--ps-radius);
+  font-size: 17px;
+}
+:root[data-theme="dark"] {
+  --ps-blue-600: #8FBCF2;
+  --ps-blue-700: #B3D2F7;
+  --ps-blue-050: #16222C;
+  --ps-teal-600: #7FC7C1;
+  --ps-teal-050: #16302F;
+  --ps-ink: #E6EEF6;
+  --ps-body: #C7D4E1;
+  --ps-muted: #AEbccb;
+  --ps-line: #2B3A49;
+  --ps-canvas: #0B141B;
+  --ps-surface: #111B24;
+  --ps-warn: #F0C978;
+  --ps-warn-bg: #3A3219;
+  --ps-danger: #FFB4A2;
+  --ps-danger-bg: #3A1F1C;
+  --ink: var(--ps-ink);
+  --muted: var(--ps-muted);
+  --teal: var(--ps-blue-600);
+  --blue: var(--ps-blue-600);
+  --line: var(--ps-line);
+  --paper: var(--ps-surface);
+  --canvas: var(--ps-canvas);
+  --teal-light: var(--ps-blue-050);
+  --pending: var(--ps-warn);
+  --pending-bg: var(--ps-warn-bg);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    --ps-blue-600: #8FBCF2;
+    --ps-blue-700: #B3D2F7;
+    --ps-blue-050: #16222C;
+    --ps-teal-600: #7FC7C1;
+    --ps-teal-050: #16302F;
+    --ps-ink: #E6EEF6;
+    --ps-body: #C7D4E1;
+    --ps-muted: #AEbccb;
+    --ps-line: #2B3A49;
+    --ps-canvas: #0B141B;
+    --ps-surface: #111B24;
+    --ps-warn: #F0C978;
+    --ps-warn-bg: #3A3219;
+    --ps-danger: #FFB4A2;
+    --ps-danger-bg: #3A1F1C;
+    --ink: var(--ps-ink);
+    --muted: var(--ps-muted);
+    --teal: var(--ps-blue-600);
+    --blue: var(--ps-blue-600);
+    --line: var(--ps-line);
+    --paper: var(--ps-surface);
+    --canvas: var(--ps-canvas);
+    --teal-light: var(--ps-blue-050);
+    --pending: var(--ps-warn);
+    --pending-bg: var(--ps-warn-bg);
+  }
+}
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--ps-body);
+  background: var(--ps-canvas);
+}
+h1 { font-size: clamp(28px, 4.4vw, 34px); line-height: 1.2; font-weight: 600; letter-spacing: -.02em; }
+.home h1, .home .home-intro h1 { font-size: clamp(30px, 4.6vw, 40px); line-height: 1.15; font-weight: 600; letter-spacing: -.02em; }
+h2 { font-size: clamp(21px, 2.6vw, 24px); line-height: 1.3; font-weight: 600; letter-spacing: -.015em; }
+h3 { font-size: 18px; line-height: 1.4; font-weight: 600; }
+p, li { max-width: 68ch; }
+.lede, .home-lede { font-size: 17px; line-height: 1.6; }
+.bar, .home .bar {
+  position: sticky;
+  top: 0;
+  min-height: 64px;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+  background: var(--ps-surface);
+  border-bottom: 1px solid var(--ps-line);
+  z-index: 5;
+}
+.bar nav a, .home .bar nav a { min-height: 44px; display: inline-flex; align-items: center; }
+.theme-control select { min-height: 44px; border-radius: var(--ps-radius-field); background: var(--ps-surface); color: var(--ps-ink); }
+:focus-visible { outline: 3px solid var(--ps-blue-600); outline-offset: 2px; }
+.button, button {
+  min-height: 48px;
+  border-radius: var(--ps-radius-field);
+  border: 1px solid var(--ps-blue-600);
+  background: var(--ps-blue-600);
+  color: var(--teal-ink, #fff);
+  font-size: 15px;
+  font-weight: 600;
+  padding: 0 18px;
+}
+.button:hover, button:hover { background: var(--ps-blue-700); border-color: var(--ps-blue-700); }
+.button.secondary, button.secondary, .secondary, .small-button {
+  background: var(--ps-surface);
+  color: var(--ps-blue-600);
+  border-color: var(--ps-line);
+}
+.button.secondary:hover, button.secondary:hover, .secondary:hover, .small-button:hover {
+  background: var(--ps-blue-050);
+  border-color: var(--ps-blue-600);
+}
+.small-button, a.small-button { min-height: 44px; }
+input, select, textarea { min-height: 48px; font-size: 16px; border-radius: var(--ps-radius-field); }
+textarea { min-height: 120px; }
+.safety {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ps-ink);
+  background: var(--ps-blue-050);
+  border-left: 3px solid var(--ps-blue-600);
+  border-radius: 0 8px 8px 0;
+  padding: 10px 14px;
+  margin: 16px 0;
+}
+.safety a { font-weight: 600; }
+.flow-step, .source-card, .coverage-list, .inventory, .connection-card, .form-section {
+  border-radius: var(--ps-radius);
+  box-shadow: var(--ps-shadow);
+}
+.success { border-color: var(--ps-teal-600); background: var(--ps-teal-050); }
+.badge { border-color: var(--ps-line); color: var(--ps-blue-700); background: var(--ps-blue-050); }
+@media (max-width: 640px) {
+  .bar, .home .bar { position: static; }
+}
+@media (max-width: 640px) {
+  .bar, .home .bar { flex-wrap: nowrap; gap: 8px; padding: 6px 12px; min-height: 64px; overflow: hidden; }
+  .bar .mark { flex: none; font-size: 16px; }
+  .bar .mark small { display: none; }
+  .bar nav, .home .bar nav {
+    width: auto; flex: 1 1 auto; min-width: 0; max-width: 100%; flex-wrap: nowrap; justify-content: flex-start;
+    gap: 14px; overflow-x: auto; scrollbar-width: none;
+  }
+  .bar nav::-webkit-scrollbar { display: none; }
+  .bar nav a, .home .bar nav a { font-size: 13px; white-space: nowrap; }
+  .theme-control { flex: none; order: -1; }
+  .theme-control select { max-width: 7.5rem; padding: 4px 6px; }
+}
+@media (max-width: 380px) {
+  .bar nav a:not(.nav-action) { display: none; }
+  .bar nav { justify-content: flex-end; gap: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+@media print {
+  :root, :root[data-theme] {
+    --ps-ink: #192f40; --ps-body: #3D5063; --ps-muted: #526575;
+    --ps-line: #d8e2e8; --ps-canvas: #f3f6f8; --ps-surface: #fff;
+    --ps-blue-600: #2459A2; --ps-blue-700: #1B4C8C; --ps-blue-050: #EAF1FA;
+    --ps-teal-600: #0E7C6B; --ps-teal-050: #E6F4F1;
+    --teal: #2459A2; --blue: #2459A2;
+  }
+}
+
+/* Three entry cards on Documents and the compact 911/811 first viewport on Patient. */
+.doc-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 28px 0 8px;
+}
+.doc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 44px;
+  padding: 22px;
+  border: 1px solid var(--ps-line);
+  border-radius: var(--ps-radius);
+  background: var(--ps-surface);
+  box-shadow: var(--ps-shadow);
+  color: var(--ps-ink);
+  text-decoration: none;
+}
+.doc-card:hover { border-color: var(--ps-blue-600); }
+.doc-card .eyebrow { margin: 0; color: var(--ps-muted); }
+.doc-card strong { font-size: 19px; font-weight: 600; color: var(--ps-blue-700); }
+.doc-card span:last-child { font-size: 14px; line-height: 1.5; color: var(--ps-body); }
+.privacy-list h3 { margin-top: 22px; color: var(--ps-blue-700); }
+.privacy-list h3:first-child { margin-top: 0; }
+.privacy-list p { margin-bottom: 10px; }
+@media (max-width: 760px) {
+  .doc-cards { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .patient-page .home-hero { padding: 24px 0 12px; }
+  .patient-page .home-illustration { display: none; }
+  .patient-page .home-lede { max-width: 100%; }
+}
+@media (max-width: 380px) {
+  .patient-page .home-hero { padding: 6px 0 6px; }
+  .patient-page .home-hero .eyebrow { display: none; }
+  .patient-page .home-intro h1 { font-size: 22px; line-height: 1.15; }
+  .patient-page .home-lede { font-size: 13px; line-height: 1.35; margin: 4px 0 6px; }
+  .patient-page .cta-row { margin: 6px 0; gap: 4px; flex-direction: column; align-items: stretch; }
+  .patient-page .cta-row .text-link { min-height: 32px; display: inline-flex; align-items: center; }
+  .patient-page .safety { font-size: 12.5px; line-height: 1.35; padding: 6px 9px; margin: 6px 0; }
+  .patient-page .bar { min-height: 56px; padding: 4px 10px; }
+  .patient-page .home-main { padding: 0 12px; }
+}
