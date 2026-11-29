@@ -52,6 +52,12 @@ test('eight locales share the questionnaire, and the scoped callback directory i
     assert.equal(definition.identity.filter((field) => field.required).length, 1);
     assert.ok(definition.questions.find((field) => field.id === 'reason' && field.required));
     for (const field of [...definition.identity, ...definition.questions]) assert.ok(field.label, field.id);
+    const priorFile = definition.identity.find((field) => field.id === 'priorFile');
+    const alreadyConsulted = definition.questions.find((field) => field.id === 'alreadyConsulted');
+    assert.equal(priorFile.required, false);
+    assert.deepEqual(priorFile.values, alreadyConsulted.values.map(({ value, label }) => ({
+      value: value === 'unknown' ? 'unsure' : value, label,
+    })));
   }
   assert.deepEqual(await (await send('directory')).json(), { ok: true, pharmacies: [] });
   assert.equal(await count(), 0);

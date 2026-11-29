@@ -14,9 +14,13 @@ const IDENTITY = [
 export function standaloneDefinition(locale) {
   const copy = INTAKE_COPY[locale];
   const catalog = CATALOG[locale];
+  const { yes, no, unknown } = catalog.enum.alreadyConsulted;
+  const priorFileLabels = { yes, no, unsure: unknown };
   const localize = (field, label, hint) => ({
     ...field, label, hint,
-    values: field.values?.map((value) => ({ value, label: catalog.enum?.[field.id]?.[value] ?? value })),
+    values: field.values?.map((value) => ({
+      value, label: (field.id === 'priorFile' ? priorFileLabels : catalog.enum?.[field.id])?.[value] ?? value,
+    })),
   });
   return {
     copy,

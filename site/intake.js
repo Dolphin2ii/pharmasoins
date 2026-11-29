@@ -1446,8 +1446,8 @@ function renderFormLabels() {
   if (!state.definition) return;
   renderIntent();
   const identity = state.standalone
-    ? state.definition.identity.map((field) => field.id === 'fullName'
-      ? { ...field, label: handoffCopy(state.locale).yourName } : field)
+    ? state.definition.identity.filter((field) => field.id !== 'priorFile')
+      .map((field) => field.id === 'fullName' ? { ...field, label: handoffCopy(state.locale).yourName } : field)
     : state.definition.identity;
   renderInto('identity-fields', identity, state.privateAnswers, 'private', true);
   attachIntakeRamqAssist();
