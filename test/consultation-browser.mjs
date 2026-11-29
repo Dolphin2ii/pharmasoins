@@ -751,8 +751,16 @@ try {
 
   // ---- 10. grouped pharmacist workspace ----
   const publicProfessional = fs.readFileSync(new URL('../site/professionnel.html', import.meta.url), 'utf8');
-  const professionalCta = publicProfessional.match(/<a class="button" href="(\/staff\.html)">Chercher l’accès de ma pharmacie<\/a>/);
-  check('the public professional page carries the centralized staff CTA', Boolean(professionalCta), professionalCta?.[1] ?? '');
+  const professionalCta = publicProfessional.match(/<a class="button" href="(\/connexion\.html)">Se connecter<\/a>/);
+  const connexionPage = fs.readFileSync(new URL('../site/connexion.html', import.meta.url), 'utf8');
+  const existingLink = connexionPage.match(/<a href="(\/staff\.html)">J’ai déjà un lien d’accès<\/a>/);
+  check('the public professional page opens phone sign-in, not the directory', Boolean(professionalCta), professionalCta?.[1] ?? '');
+  check('phone sign-in keeps one field and a plain link to an existing access link',
+    connexionPage.includes('Numéro de téléphone de la pharmacie')
+      && connexionPage.includes('La connexion par téléphone n’est pas encore disponible.')
+      && Boolean(existingLink)
+      && !/<form\b/.test(connexionPage),
+    existingLink?.[1] ?? '');
   // The central page must not advertise a route only the pharmacy's own connector serves.
   check('the central professional page does not link the pharmacy-local staff route', !/href="\/consultation\/staff"/.test(publicProfessional));
   const professionalEntry = await newPage({ width: 1440, height: 900 });

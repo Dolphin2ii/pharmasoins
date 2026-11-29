@@ -665,6 +665,7 @@ export function createRelayApp({ config, store = null, now = () => Date.now(), l
   app.get('/theme.js', (_req, res) => page(res, `${PUBLIC_DIR}theme.js`, 'text/javascript'));
   app.get('/register.html', (_req, res) => page(res, `${PUBLIC_DIR}register.html`));
   app.get('/register.js', (_req, res) => page(res, `${PUBLIC_DIR}register.js`, 'text/javascript'));
+  app.get('/connexion.html', (_req, res) => page(res, `${PUBLIC_DIR}connexion.html`));
   app.get('/staff.html', (_req, res) => page(res, STAFF_PAGE));
   app.get('/staff-discovery.js', (_req, res) => page(res, STAFF_DISCOVERY, 'text/javascript'));
   app.get('/invite.html', (_req, res) => page(res, INVITE_PAGE));

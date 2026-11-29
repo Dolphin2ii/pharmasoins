@@ -118,9 +118,11 @@ test('the central staff discovery page is a clean Québec-French document with r
   assert.match(script, /Aucun lien de connexion affiché sur cette page/);
   assert.match(script, /Aucune pharmacie ne propose de lien de connexion pour le moment/);
   assert.match(html, /Le technicien peut ajouter une précision; le pharmacien confirme et indique la prochaine action/);
-  assert.match(html, /Voir l’état des inscriptions/);
+  assert.match(html, /Inscrire ma pharmacie/);
+  assert.match(html, /L’inscription en ligne n’est pas disponible/);
   assert.doesNotMatch(html, /Demander l’inscription au nom de ma pharmacie/);
-  assert.match(html, /href="\/professionnel\.html">Retour à la présentation de l’espace d’essai<\/a>/);
+  assert.doesNotMatch(html, /d’essai|fictif|démonstration|synthétique|Inscriptions fermées/i);
+  assert.match(html, /href="\/professionnel\.html">Retour à l’espace pharmacie<\/a>/);
   assert.doesNotMatch(html, /Mot de passe oublié/);
   // Each card carries a real primary action, never a tiny underlined URL.
   assert.match(script, /link\.className = 'button primary'|action\.className = 'button primary'/);
