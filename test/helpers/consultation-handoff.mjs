@@ -10,6 +10,9 @@ export const expires = new Date(Date.now() + 3_600_000).toISOString().replace(/\
 export async function consultationWorker() {
   const bindings = {
     CONSULTATION_MODE: 'open',
+    CONSULTATION_FIXTURE_DRAFT_MINUTES: '45',
+    CONSULTATION_FIXTURE_CASE_MINUTES: '60',
+    CONSULTATION_FIXTURE_RECOVERY_MINUTES: '15',
     CONSULTATION_EXPIRES_AT: expires,
     CONSULTATION_DERIVATION_KEY: 'a'.repeat(64),
     CONSULTATION_ENCRYPTION_KEY: 'b'.repeat(64),
@@ -26,7 +29,7 @@ export async function consultationWorker() {
   const migrations = new URL('../../cloudflare/consultation-migrations/', import.meta.url);
   for (const file of (await fs.readdir(migrations)).filter((name) => name.endsWith('.sql')).sort()) {
     const sql = await fs.readFile(new URL(file, migrations), 'utf8');
-    const statements = sql.split(/;\s*(?=(?:CREATE|ALTER|INSERT|DROP|UPDATE|DELETE|PRAGMA)\b)|;\s*$/);
+    const statements = sql.split(/;\r?\n(?:\r?\n)*(?=(?:CREATE|ALTER|INSERT|DROP|UPDATE|DELETE|PRAGMA)\b)|;\s*$/);
     for (const statement of statements.map((part) => part.trim()).filter(Boolean)) {
       await db.prepare(statement).run();
     }

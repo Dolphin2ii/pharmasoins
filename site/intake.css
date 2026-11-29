@@ -561,6 +561,9 @@ legend { font-size: 1.12rem; font-weight: 700; padding: 0; margin-bottom: 0.55re
   color-scheme: light;
 }
 .discovery .top { background: rgba(255, 255, 255, 0.96); }
+@media (max-width: 600px) {
+  .consultation-dashboard .top { position: static; }
+}
 .discovery .wrap { max-width: 56rem; padding-top: 1.8rem; }
 .discovery h1 { font-size: clamp(1.6rem, 1.2rem + 1.5vw, 2.25rem); letter-spacing: -0.015em; }
 .discovery .lead { max-width: 44rem; font-size: 1.03rem; }

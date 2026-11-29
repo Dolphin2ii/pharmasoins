@@ -162,12 +162,17 @@
 
     <section id="view-handoff" class="step-card" aria-labelledby="handoff-heading" hidden>
       <h1 id="handoff-heading" tabindex="-1"></h1>
+      <p id="callback-receipt" hidden></p>
+      <p id="callback-unscheduled" hidden></p>
       <div id="qr-result" hidden>
+        <p id="receipt-fallback" hidden></p>
+        <p id="receipt-qr-expiry"></p>
         <canvas id="handoff-qr" class="handoff-qr" role="img"></canvas>
         <p><a id="handoff-link" class="handoff-link"></a></p>
         <button type="button" class="secondary" id="handoff-copy"></button>
         <p id="handoff-copy-result" role="status"></p>
       </div>
+      <p><a id="open-receipt-followup"></a></p>
     </section>
 
     <section id="view-pending" class="step-card" aria-labelledby="pending-title" hidden>

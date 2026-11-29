@@ -200,8 +200,8 @@ test('idempotent QR creates an encrypted row, with private cookie ownership and 
   assert.equal((await send('patient', { ref: replacement.ref }, { cookie })).status, 200);
   assert.equal((await send('revoke', { ref: replacement.ref }, { cookie })).status, 200);
   assert.equal((await send('patient', { ref: replacement.ref }, { cookie })).status, 410);
-  const ciphertext = await runner.db.prepare('SELECT ciphertext FROM consultation_handoffs WHERE revoked = 1').first();
-  assert.equal(ciphertext.ciphertext, null);
+  const ciphertext = await runner.db.prepare('SELECT ref_ciphertext FROM consultation_handoffs WHERE revoked = 1').first();
+  assert.equal(ciphertext.ref_ciphertext, null);
   assert.equal((await send('replace', { ref: first.ref }, { cookie })).status, 403);
 });
 
@@ -211,7 +211,7 @@ test('expiry denies reads before automatic purge', async () => {
   const response = await send('requests', form, { cookie: owner });
   const { ref, expiresAt } = await response.json();
   assert.ok(expiresAt > Date.now() && expiresAt <= Date.now() + 30 * 60_000);
-  await runner.db.prepare('UPDATE consultation_handoffs SET expires_at = 1').run();
+  await runner.db.prepare('UPDATE consultation_handoffs SET expires_at = 1, draft_expires_at = 1').run();
   assert.equal((await send('patient', { ref }, { cookie: owner })).status, 410);
   await purgeConsultations({ CONSULTATION_DB: runner.db });
   assert.equal(await count(), 0);

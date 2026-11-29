@@ -9,7 +9,10 @@ let terms;
 let selected;
 let busy = false;
 
-function result(text) { $('result').textContent = text; }
+function result(text, focus = false) {
+  $('result').textContent = text;
+  if (focus) $('result').focus();
+}
 
 function panel(name) {
   for (const id of ['cases', 'claim', 'settings']) $(id + '-panel').hidden = id !== name;
@@ -108,15 +111,14 @@ async function init() {
     panel('cases');
     await listCases();
     await openCase(reply.id);
-    result('Demande ajoutée.');
+    result('Demande ajoutée.', true);
   });
   onClick('save-settings', async () => {
     const saved = await saveSettings($('settings-terms').checked, $('callbacks').checked);
-    result(saved ? 'Paramètres enregistrés.' : 'Acceptez les conditions de participation.');
+    result(saved ? 'Paramètres enregistrés.' : 'Acceptez les conditions de participation.', true);
   });
   onClick('save-state', async () => {
     const reply = await handoffFetch('pharmacy-state', { id: selected, status: $('case-state').value });
-    result(reply.ok ? 'État enregistré.' : 'Impossible d’enregistrer l’état.');
     if (reply.ok) {
       if (closed.has($('case-state').value) !== ($('case-group').value === 'closed')) {
         $('case-detail').hidden = true;
@@ -125,6 +127,7 @@ async function init() {
       }
       await listCases();
     }
+    result(reply.ok ? 'État enregistré.' : 'Impossible d’enregistrer l’état.', true);
   });
   onClick('signout', async () => {
     if ((await handoffFetch('pharmacy-signout', {})).ok) location.assign('/connexion');

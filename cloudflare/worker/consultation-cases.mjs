@@ -10,15 +10,23 @@ export const CASE_ACTIONS = [
   'pharmacy-cases', 'pharmacy-case', 'pharmacy-claim', 'pharmacy-state', 'pharmacy-settings', 'pharmacy-terms',
 ];
 
+export function pharmacyName(id) {
+  return {
+    'fx-qc-founder': 'Pharmacie du Centre',
+    'fx-qc-nord': 'Pharmacie du Nord',
+    'fx-qc-sud': 'Pharmacie du Sud',
+  }[id] ?? 'Pharmacie';
+}
+
 export async function callbackDirectory(db) {
   const terms = await currentTerms();
   const rows = await db.prepare(`
-    SELECT id, address FROM consultation_pharmacies WHERE callbacks = 1 AND terms_hash = ? ORDER BY address, id
+    SELECT id, address FROM consultation_pharmacies WHERE callbacks = 1 AND eligible = 1 AND terms_hash = ? ORDER BY address, id
   `).bind(terms.hash).all();
-  return rows.results;
+  return rows.results.map((row) => ({ ...row, name: pharmacyName(row.id) }));
 }
 
-export async function pharmacyCaseAction(action, env, request, body, now, openForm) {
+export async function pharmacyCaseAction(action, env, request, body, now, caseExpiresAt, openForm) {
   const db = env.CONSULTATION_DB;
   const pharmacy = await pharmacySession(request, db, now);
   if (!pharmacy) return refuse(401, 'pharmacy-signin-required');
@@ -41,16 +49,18 @@ export async function pharmacyCaseAction(action, env, request, body, now, openFo
     if (typeof body?.ref !== 'string' || !TOKEN.test(body.ref) || body.confirm !== true) return refuse(400, 'request-invalid');
     if (settings.terms_hash !== terms.hash) return refuse(409, 'terms-required');
     const changed = await db.prepare(`
-      UPDATE consultation_handoffs SET pharmacy_id = ?, status = 'received', updated_at = ?
-      WHERE ref_hash = ? AND pharmacy_id IS NULL AND revoked = 0 AND expires_at > ?
+      UPDATE consultation_handoffs SET pharmacy_id = ?, status = 'received', updated_at = ?, case_expires_at = ?
+      WHERE ref_hash = ? AND pharmacy_id IS NULL AND revoked = 0 AND expires_at > ? AND draft_expires_at > ?
+        AND shared_at IS NOT NULL
+        AND EXISTS (SELECT 1 FROM consultation_pharmacies WHERE id = ? AND eligible = 1 AND terms_hash = ?)
       RETURNING creation_hash
-    `).bind(pharmacy.id, now, await sha256(body.ref), now).first();
+    `).bind(pharmacy.id, now, caseExpiresAt, await sha256(body.ref), now, now, pharmacy.id, terms.hash).first();
     return changed ? json(200, { ok: true, id: changed.creation_hash }) : refuse(409, 'request-closed');
   }
   if (action === 'pharmacy-cases') {
     const rows = await db.prepare(`
       SELECT creation_hash AS id, status, updated_at AS updatedAt, callback_requested AS callback
-      FROM consultation_handoffs WHERE pharmacy_id = ? AND revoked = 0 AND expires_at > ?
+      FROM consultation_handoffs WHERE pharmacy_id = ? AND case_expires_at > ?
       ORDER BY updated_at DESC, creation_hash LIMIT 100
     `).bind(pharmacy.id, now).all();
     return json(200, { ok: true, cases: rows.results });
@@ -60,12 +70,12 @@ export async function pharmacyCaseAction(action, env, request, body, now, openFo
     if (!STATES.includes(body.status)) return refuse(400, 'request-invalid');
     const updated = await db.prepare(`
       UPDATE consultation_handoffs SET status = ?, updated_at = CASE WHEN status <> ? THEN ? ELSE updated_at END
-      WHERE creation_hash = ? AND pharmacy_id = ? AND revoked = 0 AND expires_at > ?
+      WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
     `).bind(body.status, body.status, now, body.id, pharmacy.id, now).run();
     return updated.meta.changes ? json(200, { ok: true }) : refuse(404, 'request-unavailable');
   }
   const row = await db.prepare(`
-    SELECT * FROM consultation_handoffs WHERE creation_hash = ? AND pharmacy_id = ? AND revoked = 0 AND expires_at > ?
+    SELECT * FROM consultation_handoffs WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
   `).bind(body.id, pharmacy.id, now).first();
   return row ? json(200, { ok: true, form: await openForm(row), status: row.status, callback: Boolean(row.callback_requested) })
     : refuse(404, 'request-unavailable');

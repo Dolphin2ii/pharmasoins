@@ -15,9 +15,11 @@ import { onRequest as pagesProxy } from '../functions/relay/v1/[[path]].js';
 import { onRequest as pagesStatus } from '../functions/status.js';
 import { onRequest as pagesMcp } from '../functions/mcp.js';
 import { qrMatrix } from '../clinical/qr.mjs';
+import { purgeConsultations } from '../cloudflare/worker/consultation-handoff.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.LOCAL_PREVIEW_PORT || 8788);
+const LAN_PORT = Number(process.env.LOCAL_PREVIEW_LAN_PORT || 8789);
 const ORIGIN = `http://${HOST}:${PORT}`;
 const root = path.resolve(import.meta.dirname, '..');
 const data = path.join(root, 'data');
@@ -94,13 +96,14 @@ function lanOptions(host) {
     throw new Error('--lan-host must be a private IPv4 address assigned to this computer.');
   }
   const name = 'preview-lan-' + host;
+  const instance = LAN_PORT === 8789 ? name : name + '-' + LAN_PORT;
   const runtime = path.resolve(process.env.LOCAL_PREVIEW_TLS_DIR || data);
   return {
-    origin: 'https://' + host + ':8789',
+    origin: 'https://' + host + ':' + LAN_PORT,
     cert: path.join(runtime, name + '.crt'),
     key: path.join(runtime, name + '.key'),
-    control: path.join(runtime, name + '.json'),
-    log: path.join(runtime, name + '.log'),
+    control: path.join(runtime, instance + '.json'),
+    log: path.join(runtime, instance + '.log'),
   };
 }
 
@@ -181,7 +184,7 @@ async function serveLan(host) {
   });
   await new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(8789, host, resolve);
+    server.listen(LAN_PORT, host, resolve);
   });
   fs.writeFileSync(lan.control, JSON.stringify({ token }));
   console.log('Serving the local Pages build at ' + lan.origin + '/');
@@ -201,8 +204,17 @@ async function serve() {
   await consultation.set({
     CONSULTATION_DERIVATION_KEY: secret(), CONSULTATION_ENCRYPTION_KEY: secret(),
     CONSULTATION_PHARMACY_MODE: 'isolated-fixtures',
+    CONSULTATION_FIXTURE_DRAFT_MINUTES: process.env.LOCAL_PREVIEW_DRAFT_MINUTES || '60',
+    CONSULTATION_FIXTURE_CASE_MINUTES: process.env.LOCAL_PREVIEW_CASE_MINUTES || '1440',
+    CONSULTATION_FIXTURE_RECOVERY_MINUTES: process.env.LOCAL_PREVIEW_RECOVERY_MINUTES || '15',
     CONSULTATION_EXPIRES_AT: new Date(Date.now() + 2 * 24 * 3600_000).toISOString().replace(/\.\d{3}Z$/, 'Z'),
   });
+  const cleanup = setInterval(() => {
+    void purgeConsultations({
+      CONSULTATION_DB: consultation.db, CONSULTATION_PHARMACY_MODE: 'isolated-fixtures',
+    }).catch(() => console.error('Local consultation cleanup could not run.'));
+  }, 5 * 60_000);
+  cleanup.unref();
   const env = { CONSULTATION: relayBinding(consultation.mf), RELAY: relayBinding(relay.mf) };
   const token = secret();
   const server = http.createServer(async (request, response) => {
@@ -222,6 +234,7 @@ async function serve() {
         if (action === 'stop') {
           response.writeHead(200, { ...security, connection: 'close' }).end('stopped');
           server.close();
+          clearInterval(cleanup);
           fs.rmSync(controlFile, { force: true });
           await Promise.all([consultation.mf.dispose(), relay.mf.dispose()]);
           return;

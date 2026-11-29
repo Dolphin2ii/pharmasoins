@@ -21,12 +21,14 @@
       <p id="message" role="status" tabindex="-1"></p>
       <section id="patient-details" hidden>
         <h2 id="prepared-status" tabindex="-1"></h2>
+        <p id="receiving-pharmacy" hidden></p>
+        <p id="followup-expiry"></p>
         <ol id="status-history" hidden></ol>
-        <p><a href="/demandes">Mes demandes</a></p>
+        <p><a id="saved-link" href="/demandes">Mes demandes</a></p>
         <p><button id="recover-request" type="button" hidden>Préparer un lien de récupération</button></p>
         <p id="recovery-output" tabindex="-1"></p>
         <dl class="review" id="answers"></dl>
-        <div class="actions">
+        <div class="actions" id="qr-actions">
           <button type="button" id="replace" class="secondary"></button>
           <button type="button" id="revoke" class="secondary"></button>
         </div>

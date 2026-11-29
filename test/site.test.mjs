@@ -155,7 +155,8 @@ test('the privacy notice names PharmaSoins and its privacy contact without attri
   assert.doesNotMatch(documents, /Familiprix Florence Le Inc\., 2500 Rue Jean-Talon E/);
   assert.doesNotMatch(documents, /514-727-8967/);
   // Registration personal information is disclosed instead of a blanket "no personal information".
-  assert.match(documents, /Demandes d’inscription d’une pharmacie \(traitées par PharmaSoins\)/);
+  assert.match(documents, /Accès à la pharmacie par téléphone/);
+  assert.match(documents, /Ancien formulaire de demande d’inscription manuelle/);
   assert.match(documents, /référence OPQ facultative/);
   assert.match(documents, /durée de conservation n’est pas encore fixée/);
   assert.match(documents, /trois décimales/);

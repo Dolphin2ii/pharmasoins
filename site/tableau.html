@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/intake.css">
   <script src="/theme.js"></script>
 </head>
-<body>
+<body class="consultation-dashboard">
   <a class="skip" href="#main">Aller au contenu</a>
   <header class="top"><a class="brand" href="/">PharmaSoins</a></header>
   <main id="main" class="wrap">
@@ -54,7 +54,7 @@
         <p><label><input type="checkbox" id="callbacks"> Accepter les demandes de rappel</label></p>
         <button type="button" id="save-settings">Enregistrer les paramètres</button>
       </section>
-      <p id="result" role="status"></p>
+      <p id="result" role="status" tabindex="-1"></p>
     </div>
   </main>
   <script type="module" src="/tableau.js"></script>

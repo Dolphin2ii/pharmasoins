@@ -86,8 +86,8 @@ test('mémoire privée, mémoire partagée et absence de brouillons', () => {
   assert.match(agent, /<textarea id="prompt" readonly/);
   assert.match(agent, /ni agenda, ni écriture au dossier, ni facturation/);
   assert.match(page, /les données patient y sont interdites/);
-  assert.match(page, /Demandes d’inscription d’une pharmacie \(traitées par PharmaSoins\)/);
-  assert.match(page, /Dossiers cliniques et relais chiffré/);
+  assert.match(page, /Ancien formulaire de demande d’inscription manuelle/);
+  assert.match(page, /Relais chiffré pour les invitations/);
   assert.match(page, /ne transmet aucune réclamation/);
 });
 
@@ -129,7 +129,7 @@ test('mission et parcours patient restent des visées, sans transmission', () =>
   assert.match(page, /pas d’un résultat mesuré/);
   assert.match(page, /préparer une demande structurée pour la pharmacie de leur choix/);
   assert.match(page, /n’utilisez aucun renseignement de santé réel ni renseignement personnel pour le moment/);
-  assert.match(page, /Dossiers cliniques et relais chiffré/);
+  assert.match(page, /Relais chiffré pour les invitations/);
 });
 
 test('références externes présentées comme des références', () => {

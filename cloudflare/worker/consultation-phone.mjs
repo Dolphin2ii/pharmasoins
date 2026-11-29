@@ -28,7 +28,7 @@ export async function pharmacySession(request, db, now) {
     SELECT p.id, p.phone, p.address, s.token_hash
     FROM consultation_staff_sessions AS s
     JOIN consultation_pharmacies AS p ON p.id = s.pharmacy_id
-    WHERE s.token_hash = ? AND s.expires_at > ?
+    WHERE s.token_hash = ? AND s.expires_at > ? AND p.eligible = 1
   `).bind(await sha256(raw), now).first();
 }
 
@@ -52,7 +52,8 @@ async function begin(db, body, now, end) {
   const known = PHONE_FIXTURES.find((entry) => entry.phone === phone);
   const match = matchPharmacyPhone({ phone, branchId: known?.branchId, address: known?.address }, { now });
   if (match.outcome !== 'match') return refuse(422, 'manual-review');
-  const account = await db.prepare('SELECT id FROM consultation_pharmacies WHERE phone = ?').bind(phone).first();
+  const account = await db.prepare('SELECT id, eligible FROM consultation_pharmacies WHERE phone = ?').bind(phone).first();
+  if (account && !account.eligible) return refuse(403, 'pharmacy-signin-required');
   if (Boolean(account) !== (body.flow === 'signin')) return refuse(409, account ? 'pharmacy-exists' : 'signup-required');
   const challenge = token();
   const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
@@ -96,7 +97,7 @@ async function verify(db, body, now, end) {
     db.prepare(`
       INSERT INTO consultation_staff_sessions (token_hash, pharmacy_id, expires_at)
       SELECT ?, p.id, ? FROM consultation_phone_challenges AS c
-      JOIN consultation_pharmacies AS p ON p.id = c.branch_id AND p.phone = c.phone
+      JOIN consultation_pharmacies AS p ON p.id = c.branch_id AND p.phone = c.phone AND p.eligible = 1
       WHERE c.challenge_hash = ? AND c.confirmed_by = ?
     `).bind(sessionHash, expires, challengeHash, sessionHash),
   ]);

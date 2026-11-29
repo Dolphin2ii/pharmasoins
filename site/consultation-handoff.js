@@ -1,4 +1,5 @@
 import { handoffCopy } from '/consultation-handoff-copy.js';
+import { followupCopy, followupDate, followupUrl } from '/consultation-followup-copy.js';
 
 const $ = (id) => document.getElementById(id);
 const root = '/relay/v1/handoff/';
@@ -57,6 +58,8 @@ export function bindHandoff({ getForm, showReceipt, edit }) {
 
   function paint() {
     const copy = text();
+    const locale = document.documentElement.lang;
+    const followup = followupCopy(locale);
     const labels = {
       'form-title': 'title', 'consultation-intro': 'intro', 'stage-review-title': 'review',
       'storage-label': 'storage', 'privacy-link': 'privacy', 'callback-toggle-label': 'callback',
@@ -70,15 +73,24 @@ export function bindHandoff({ getForm, showReceipt, edit }) {
     $('callback-picker').setAttribute('aria-busy', String(loading));
     $('callback-message').textContent = listed && pharmacies.length === 0 ? copy.empty : '';
     $('callback-select-field').hidden = pharmacies.length === 0;
-    $('callback-select-label').textContent = copy.callback;
-    if (selection.options.length) selection.options[0].textContent = copy.create;
+    $('callback-select-label').textContent = followup.pickPharmacy;
+    if (selection.options.length) selection.options[0].textContent = followup.pickPrompt;
     if (chosen()) {
       $('share-label').textContent = copy.callbackConsent;
       $('handoff-submit').textContent = copy.callback;
     }
-    $('handoff-submit').disabled = busy || !$('share-consent').checked;
+    $('handoff-submit').disabled = busy || !$('share-consent').checked
+      || ($('callback-toggle').checked && (loading || (pharmacies.length > 0 && !chosen())));
     if (receipt) {
-      $('handoff-heading').textContent = copy.show;
+      const callback = receipt.callback;
+      $('handoff-heading').textContent = callback ? followup.callbackRequested : copy.show;
+      $('callback-receipt').hidden = $('callback-unscheduled').hidden = $('receipt-fallback').hidden = !callback;
+      if (callback) $('callback-receipt').textContent = followup.callbackReceipt.replace('{pharmacy}', callback.name + ' · ' + callback.address);
+      $('callback-unscheduled').textContent = followup.notScheduled;
+      $('receipt-fallback').textContent = followup.qrFallback;
+      $('receipt-qr-expiry').textContent = followup.qrUntil + ' ' + followupDate(receipt.expiresAt, locale);
+      $('open-receipt-followup').textContent = followup.saved;
+      $('open-receipt-followup').href = followupUrl('/demandes', locale);
       $('qr-result').hidden = false;
       $('handoff-qr').setAttribute('aria-label', copy.create);
       $('handoff-link').href = receipt.url;
@@ -94,7 +106,7 @@ export function bindHandoff({ getForm, showReceipt, edit }) {
     paint();
     const result = await handoffFetch('directory');
     pharmacies = result.ok ? result.pharmacies : [];
-    selection.replaceChildren(new Option('', ''), ...pharmacies.map(({ id, address }) => new Option(address, id)));
+    selection.replaceChildren(new Option('', ''), ...pharmacies.map(({ id, name, address }) => new Option(name + ' · ' + address, id)));
     listed = true;
     loading = false;
     paint();

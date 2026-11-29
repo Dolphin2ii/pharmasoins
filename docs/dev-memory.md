@@ -1,5 +1,9 @@
 # AI PharmAgent development memory
 
+## 2026-11-29: Connected consultation QA follow-up
+
+`ux/connected-consultation-qa` separates the 30-minute QR claim clock from the retained draft, received case, and single-use recovery clocks. QR replacement and revocation preserve the consultation and dated status history. The affected privacy copy is a draft for Assurance. See [local QA criteria and setup](local-consultation-preview.md).
+
 ## 2026-11-29: Connected consultation on a local branch
 
 The branch `ux/connected-consultation` stacks on Step 1 revision `60866d04`. The consultation Worker and its D1 migrations implement isolated fixture phone signup and sign-in, one-time simulated codes, pharmacy terms and atomic QR claim, callback opt-in and attachment, scoped form and state access, patient history and a one-use recovery link. The production Worker configuration remains off. No providers are configured.

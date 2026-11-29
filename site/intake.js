@@ -1513,7 +1513,7 @@ function startStandalone(definition) {
   for (const id of ['standalone-intro', 'handoff-review']) $(id).hidden = false;
   for (const id of ['review-draft-notice', 'legacy-consent']) $(id).hidden = true;
   for (const node of document.querySelectorAll('[data-legacy-form]')) node.hidden = true;
-  setLocale(state.locale, { persist: false });
+  setLocale(state.locale);
   view('form', { focusHeading: false });
   renderStage();
 }
