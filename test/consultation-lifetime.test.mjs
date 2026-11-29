@@ -5,6 +5,7 @@ import { handleConsultation, purgeConsultations } from '../cloudflare/worker/con
 import { consultationWorker, origin, prefix, expires } from './helpers/consultation-handoff.mjs';
 
 let runner;
+let staff;
 const request = (action, body, cookie) => new Request(origin + prefix + action, {
   method: body ? 'POST' : 'GET',
   headers: { ...(body && { origin, 'content-type': 'application/json' }), ...(cookie && { cookie }) },
@@ -16,6 +17,7 @@ const cookieFrom = (response) => response.headers.get('set-cookie').split(';')[0
 before(async () => {
   runner = await consultationWorker();
   await runner.set({ CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' });
+  staff = await pharmacy('5141111111');
 });
 after(async () => { await runner?.mf.dispose(); });
 
@@ -40,9 +42,7 @@ async function pharmacy(phone) {
   return cookie;
 }
 
-let staff;
 test('received QR case survives the end of the QR window', async () => {
-  staff = await pharmacy('5141111111');
   const otherStaff = await pharmacy('5145550102');
   const otherPatient = cookieFrom(await send('session', {}));
   const start = Date.now();
@@ -69,6 +69,7 @@ test('received QR case survives the end of the QR window', async () => {
   const expiredQr = at(expiresAt);
   assert.equal((await expiredQr('patient', { ref }, owner)).status, 410);
   assert.equal((await expiredQr('pharmacy-claim', { ref: detached.ref, confirm: true }, staff)).status, 409);
+  assert.equal((await expiredQr('pharmacy-claim', { ref, confirm: true }, staff)).status, 409);
   assert.equal((await expiredQr('pharmacy-case', { id }, staff)).status, 200);
   assert.equal((await expiredQr('pharmacy-case', { id: callback.caseId }, staff)).status, 200);
   assert.equal((await expiredQr('pharmacy-case', { id }, otherStaff)).status, 404);

@@ -7,7 +7,7 @@ export const origin = 'https://pharmasoins.ca';
 export const prefix = '/relay/v1/handoff/';
 export const expires = new Date(Date.now() + 3_600_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
 
-export async function consultationWorker() {
+export async function consultationWorker({ beforeMigration } = {}) {
   const bindings = {
     CONSULTATION_MODE: 'open',
     CONSULTATION_FIXTURE_DRAFT_MINUTES: '45',
@@ -28,6 +28,7 @@ export async function consultationWorker() {
   let db = await mf.getD1Database('CONSULTATION_DB');
   const migrations = new URL('../../cloudflare/consultation-migrations/', import.meta.url);
   for (const file of (await fs.readdir(migrations)).filter((name) => name.endsWith('.sql')).sort()) {
+    await beforeMigration?.(file, db);
     const sql = await fs.readFile(new URL(file, migrations), 'utf8');
     const statements = sql.split(/;\r?\n(?:\r?\n)*(?=(?:CREATE|ALTER|INSERT|DROP|UPDATE|DELETE|PRAGMA)\b)|;\s*$/);
     for (const statement of statements.map((part) => part.trim()).filter(Boolean)) {

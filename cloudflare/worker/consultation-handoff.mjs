@@ -121,7 +121,7 @@ async function create(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseEx
     callbackPharmacy ?? null, callbackPharmacy ?? null, termsHash).run();
   const saved = await db.prepare('SELECT * FROM consultation_handoffs WHERE creation_hash = ?').bind(creationHash).first();
   if (!saved) return callbackPharmacy ? fail(409, 'callback-unavailable') : fail(429, 'rate-limited');
-  if (!constantTimeEqual(saved.owner_hash, ownerHash) || saved.ref_hash !== refHash || !constantTimeEqual(saved.payload_mac, payloadMac)
+  if (!saved.ciphertext || !constantTimeEqual(saved.owner_hash, ownerHash) || saved.ref_hash !== refHash || !constantTimeEqual(saved.payload_mac, payloadMac)
       || saved.revoked || saved.expires_at <= now) return fail(409, 'request-closed');
   return json(written.meta.changes ? 201 : 200, {
     ok: true, ref, caseId: saved.creation_hash, expiresAt: saved.expires_at, ...receipt,
@@ -136,7 +136,7 @@ async function replace(db, env, previous, previousHash, ownerHash, now) {
   const receipt = draw(ref);
   const current = await db.prepare(`
     SELECT creation_hash FROM consultation_handoffs WHERE ref_hash = ? AND owner_hash = ?
-      AND revoked = 0 AND expires_at > ?
+      AND revoked = 0 AND expires_at > ? AND ciphertext IS NOT NULL
   `).bind(previousHash, ownerHash, now).first();
   const refCiphertext = current
     ? await crypt(env.CONSULTATION_ENCRYPTION_KEY, current.creation_hash + ':ref', ref)
@@ -144,13 +144,14 @@ async function replace(db, env, previous, previousHash, ownerHash, now) {
   const changed = await db.prepare(`
     UPDATE consultation_handoffs SET ref_hash = ?, prior_ref_hash = ref_hash,
       ref_ciphertext = ?
-    WHERE ref_hash = ? AND owner_hash = ? AND revoked = 0 AND expires_at > ?
+    WHERE ref_hash = ? AND owner_hash = ? AND revoked = 0 AND expires_at > ? AND ciphertext IS NOT NULL
   `).bind(nextHash, refCiphertext, previousHash, ownerHash, now).run();
   if (changed.meta.changes) return json(201, { ok: true, ref, ...receipt });
   // A lost response leaves the old code unreadable. Only the same owner can repeat the last change.
   const previousChange = await db.prepare(`
     SELECT 1 FROM consultation_handoffs
     WHERE ref_hash = ? AND prior_ref_hash = ? AND owner_hash = ? AND revoked = 0 AND expires_at > ?
+      AND ciphertext IS NOT NULL
   `).bind(nextHash, previousHash, ownerHash, now).first();
   return previousChange ? json(200, { ok: true, ref, ...receipt }) : fail(403, 'patient-access-required');
 }
@@ -160,7 +161,8 @@ async function saved(db, env, ownerHash, now) {
     SELECT creation_hash, status, created_at, updated_at, expires_at, ref_ciphertext, revoked,
       case_expires_at, draft_expires_at, pharmacy_id
     FROM consultation_handoffs
-    WHERE owner_hash = ? AND COALESCE(case_expires_at, draft_expires_at) > ? ORDER BY created_at DESC, creation_hash
+    WHERE owner_hash = ? AND COALESCE(case_expires_at, draft_expires_at) > ? AND ciphertext IS NOT NULL
+    ORDER BY created_at DESC, creation_hash
   `).bind(ownerHash, now).all();
   const requests = await Promise.all(rows.results.map(async (row) => ({
     caseId: row.creation_hash,
@@ -179,6 +181,7 @@ async function redeem(db, body, ownerHash, now) {
   const changed = await db.prepare(`
     UPDATE consultation_handoffs SET owner_hash = ?, recovery_hash = NULL, recovery_until = NULL
     WHERE recovery_hash = ? AND recovery_until > ? AND COALESCE(case_expires_at, draft_expires_at) > ?
+      AND ciphertext IS NOT NULL
     RETURNING creation_hash
   `).bind(ownerHash, await sha256(body.proof), now, now).first();
   return changed ? json(200, { ok: true }) : fail(410, 'recovery-unavailable');
@@ -192,6 +195,7 @@ async function recover(db, row, form, ownerHash, now, recoveryMinutes) {
   const changed = await db.prepare(`
     UPDATE consultation_handoffs SET recovery_hash = ?, recovery_until = ?
     WHERE creation_hash = ? AND owner_hash = ? AND COALESCE(case_expires_at, draft_expires_at) > ?
+      AND ciphertext IS NOT NULL
   `).bind(await sha256(proof), Math.min(row.case_expires_at ?? row.draft_expires_at, now + recoveryMinutes * 60_000),
     row.creation_hash, ownerHash, now).run();
   return changed.meta.changes ? json(200, { ok: true, proof }) : fail(409, 'recovery-unavailable');
@@ -274,7 +278,7 @@ export async function handleConsultation(request, env, url, path, now = Date.now
     ? 'SELECT * FROM consultation_handoffs WHERE creation_hash = ?'
     : 'SELECT * FROM consultation_handoffs WHERE ref_hash = ?').bind(hash).first();
   // Even cases that have expired or been revoked disclose their state only to the owner.
-  if (!row || !constantTimeEqual(row.owner_hash, ownerHash)) return fail(403, 'patient-access-required');
+  if (!row?.ciphertext || !constantTimeEqual(row.owner_hash, ownerHash)) return fail(403, 'patient-access-required');
   if ((row.case_expires_at ?? row.draft_expires_at) <= now) return fail(410, 'expired');
   if (!byCase && (row.expires_at <= now || row.revoked)) return fail(410, row.revoked ? 'revoked' : 'expired');
   if (action === 'recover') return recover(db, row, await openForm(row), ownerHash, now, recoveryMinutes);

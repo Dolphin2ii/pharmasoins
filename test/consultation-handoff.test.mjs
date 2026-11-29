@@ -70,6 +70,20 @@ test('connects fixture signup, exclusive claim, callback, dated history and one-
     assert.equal(attached.form.answers.intensity, 0);
     assert.equal((await send('pharmacy-state', { id, status: 'callback' }, other)).status, 404);
     assert.equal((await send('pharmacy-state', { id, status: 'callback' }, owning)).status, 200);
+    const retry = await send('pharmacy-claim', { ref, confirm: true }, owning);
+    assert.equal(retry.status, 200);
+    assert.deepEqual(await retry.json(), { ok: true, id });
+    assert.equal((await send('pharmacy-claim', { ref, confirm: true }, other)).status, 409);
+    assert.equal((await send('pharmacy-claim', { ref, confirm: true })).status, 401);
+    const owningId = winner === 0 ? 'fx-qc-founder' : 'fx-qc-sud';
+    await runner.db.prepare('UPDATE consultation_pharmacies SET terms_hash = NULL WHERE id = ?').bind(owningId).run();
+    const staleTerms = await send('pharmacy-claim', { ref, confirm: true }, owning);
+    assert.equal(staleTerms.status, 409);
+    assert.equal((await staleTerms.json()).code, 'terms-required');
+    await runner.db.prepare('UPDATE consultation_pharmacies SET terms_hash = ?, eligible = 0 WHERE id = ?')
+      .bind(terms.hash, owningId).run();
+    assert.equal((await send('pharmacy-claim', { ref, confirm: true }, owning)).status, 401);
+    await runner.db.prepare('UPDATE consultation_pharmacies SET eligible = 1 WHERE id = ?').bind(owningId).run();
     const status = await (await send('patient', { ref }, owner)).json();
     assert.deepEqual(status.history.map((entry) => entry.state), ['received', 'callback']);
     assert.deepEqual(Object.keys(status.history[0]), ['state', 'updatedAt']);
@@ -77,7 +91,10 @@ test('connects fixture signup, exclusive claim, callback, dated history and one-
     const directory = await (await send('directory')).json();
     assert.equal(directory.pharmacies.length, 1);
     const callback = { ...makeForm(), callbackPharmacy: directory.pharmacies[0].id };
-    assert.equal((await send('requests', callback, owner)).status, 201);
+    const callbackResponse = await send('requests', callback, owner);
+    assert.equal(callbackResponse.status, 201);
+    const callbackReceipt = await callbackResponse.json();
+    assert.equal((await send('pharmacy-claim', { ref: callbackReceipt.ref, confirm: true }, first)).status, 409);
     const items = await (await send('pharmacy-cases', null, first)).json();
     assert.ok(items.cases.some((entry) => entry.callback === 1 && entry.status === 'received'));
     assert.equal((await send('recover', { ref })).status, 403);
@@ -92,6 +109,13 @@ test('connects fixture signup, exclusive claim, callback, dated history and one-
     assert.deepEqual(saved.requests.map((entry) => entry.ref), [ref]);
     const oldSaved = await (await send('saved', {}, owner)).json();
     assert.equal(oldSaved.requests.length, 1);
+    const replacement = await (await send('replace', { ref }, destination)).json();
+    assert.equal((await send('pharmacy-claim', { ref, confirm: true }, owning)).status, 409);
+    assert.equal((await send('pharmacy-claim', { ref: replacement.ref, confirm: true }, owning)).status, 409);
+    const revoked = await (await send('requests', makeForm(), owner)).json();
+    assert.equal((await send('pharmacy-claim', { ref: revoked.ref, confirm: true }, owning)).status, 200);
+    assert.equal((await send('revoke', { ref: revoked.ref }, owner)).status, 200);
+    assert.equal((await send('pharmacy-claim', { ref: revoked.ref, confirm: true }, owning)).status, 409);
   } finally {
     await runner.db.batch([
       runner.db.prepare('DELETE FROM consultation_handoffs'),

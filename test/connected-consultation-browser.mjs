@@ -143,6 +143,14 @@ try {
     await authenticate(pharmacy, phone);
     assert.equal(await pharmacy.locator('#claim-ref').inputValue(), new URL(replacement).hash.slice(3));
     await pharmacy.locator('#claim-terms').check();
+    let firstClaim;
+    await pharmacy.route('**/relay/v1/handoff/pharmacy-claim', async (route) => {
+      firstClaim = await route.fetch();
+      await route.abort();
+    }, { times: 1 });
+    await pharmacy.locator('#claim-confirm').click();
+    await pharmacy.getByText('Cette demande ne peut pas être ajoutée.').waitFor();
+    assert.equal(firstClaim.status(), 200);
     await pharmacy.locator('#claim-confirm').click();
     await pharmacy.locator('#case-detail').waitFor();
     assert.equal(await pharmacy.locator(':focus').getAttribute('id'), 'result');

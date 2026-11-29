@@ -48,14 +48,23 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
   if (action === 'pharmacy-claim') {
     if (typeof body?.ref !== 'string' || !TOKEN.test(body.ref) || body.confirm !== true) return refuse(400, 'request-invalid');
     if (settings.terms_hash !== terms.hash) return refuse(409, 'terms-required');
+    const liveSharedRef = `
+      ref_hash = ? AND revoked = 0 AND expires_at > ? AND shared_at IS NOT NULL AND ciphertext IS NOT NULL
+      AND EXISTS (SELECT 1 FROM consultation_pharmacies WHERE id = ? AND eligible = 1 AND terms_hash = ?)
+    `;
+    const refAccess = [await sha256(body.ref), now, pharmacy.id, terms.hash];
     const changed = await db.prepare(`
-      UPDATE consultation_handoffs SET pharmacy_id = ?, status = 'received', updated_at = ?, case_expires_at = ?
-      WHERE ref_hash = ? AND pharmacy_id IS NULL AND revoked = 0 AND expires_at > ? AND draft_expires_at > ?
-        AND shared_at IS NOT NULL
-        AND EXISTS (SELECT 1 FROM consultation_pharmacies WHERE id = ? AND eligible = 1 AND terms_hash = ?)
+      UPDATE consultation_handoffs SET pharmacy_id = ?, status = 'received', updated_at = ?, case_expires_at = ?,
+        claimed_ref_hash = ref_hash
+      WHERE ${liveSharedRef} AND pharmacy_id IS NULL AND draft_expires_at > ?
       RETURNING creation_hash
-    `).bind(pharmacy.id, now, caseExpiresAt, await sha256(body.ref), now, now, pharmacy.id, terms.hash).first();
-    return changed ? json(200, { ok: true, id: changed.creation_hash }) : refuse(409, 'request-closed');
+    `).bind(pharmacy.id, now, caseExpiresAt, ...refAccess, now).first();
+    // A lost response can be retried on the same active code without writing another status event.
+    const claimed = changed ?? await db.prepare(`
+      SELECT creation_hash FROM consultation_handoffs
+      WHERE ${liveSharedRef} AND pharmacy_id = ? AND claimed_ref_hash = ref_hash AND case_expires_at > ?
+    `).bind(...refAccess, pharmacy.id, now).first();
+    return claimed ? json(200, { ok: true, id: claimed.creation_hash }) : refuse(409, 'request-closed');
   }
   if (action === 'pharmacy-cases') {
     const rows = await db.prepare(`

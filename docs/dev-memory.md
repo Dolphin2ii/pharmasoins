@@ -4,6 +4,10 @@
 
 `ux/connected-consultation-qa` separates the 30-minute QR claim clock from the retained draft, received case, and single-use recovery clocks. QR replacement and revocation preserve the consultation and dated status history. The affected privacy copy is a draft for Assurance. See [local QA criteria and setup](local-consultation-preview.md).
 
+The local review repair dates legacy callback requests from the first recorded receipt and keeps the legacy expiry. Erased legacy rows stay hidden from saved requests, follow-up and recovery. An eligible pharmacy with current terms can retry a committed claim using the same active reference without creating another receipt event or resetting the case. The populated D1 upgrade test starts before migration 0005. An environment that already applied the draft 0005 needs a forward migration before running this Worker. Independent review and production authorization are pending.
+
+Verification on 2026-11-29 passed 85 focused checks, the independently filtered revocation test, `npm run check` including the Pages build, and the Chromium flow at 1440 and 390 px. Both browser runs discarded the first successful claim response and retried from the dashboard. The full Windows suite exceeded 50 seconds and reported collector and connector failures. The repaired preview runs on loopback port 8793 and LAN HTTPS port 8794 with fresh fictional fixtures. The prior QA preview on ports 8791 and 8792 keeps its existing database.
+
 ## 2026-11-29: Connected consultation on a local branch
 
 The branch `ux/connected-consultation` stacks on Step 1 revision `60866d04`. The consultation Worker and its D1 migrations implement isolated fixture phone signup and sign-in, one-time simulated codes, pharmacy terms and atomic QR claim, callback opt-in and attachment, scoped form and state access, patient history and a one-use recovery link. The production Worker configuration remains off. No providers are configured.
