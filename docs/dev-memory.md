@@ -1,5 +1,9 @@
 # AI PharmAgent development memory
 
+## 2026-11-29: Intake tracking test follow-up
+
+The tracking VM now models a relay with pharmacy intake enabled, stubs the closed view's initial copy, and awaits page startup before exercising the fragment and receipt link. All 43 tracking tests and `npm run check` passed. Chromium on the running review preview opened tracking from a receipt-link fixture, a same-tab fragment, and a direct URL. An isolated fictional relay returned encrypted replies for the browser check. The full connector browser run stopped at the Windows protected-parent permissions check. An earlier Windows checkout (`a8f22a0`) reproduced 19 collector failures from missing `/usr/bin/flock` and two connector tests from the protected-parent permissions check. The full Windows suite timed out after 50 seconds. The review preview stayed running.
+
 ## 2026-11-29: Connected consultation QA follow-up
 
 `ux/connected-consultation-qa` separates the 30-minute QR claim clock from the retained draft, received case, and single-use recovery clocks. QR replacement and revocation preserve the consultation and dated status history. The affected privacy copy is a draft for Assurance. See [local QA criteria and setup](local-consultation-preview.md).

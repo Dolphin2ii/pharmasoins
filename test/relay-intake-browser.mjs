@@ -264,6 +264,9 @@ try {
   check(trackingHref.includes(`#t=pharmacie-fictive:${primaryStatus.identity.keyCode.replace(/-/g, '').toLowerCase()}:`), 'tracking link carries the key the intake session authenticated');
   check((await page.locator('#view-receipt').textContent()).includes('911'), 'safety text is visible on the receipt');
   await page.screenshot({ path: path.join(SHOT_DIR, 'intake-receipt-1440.png'), fullPage: true });
+  await page.click('#tracking-link');
+  await page.waitForFunction(() => document.querySelector('#tracking-status').textContent.trim() === 'Reçue par la pharmacie');
+  check(!page.url().includes('#t='), 'the receipt link opens read-only tracking and removes the fragment');
 
   // Tracking is read-only and minimal.
   const tracking = await context.newPage();
@@ -295,6 +298,16 @@ try {
     await freshTracking.waitForFunction(() => document.querySelector('#tracking-status').textContent.trim() === 'Reçue par la pharmacie', null, { timeout: 20_000 });
     check(!(await freshTracking.locator('#tracking-error').isVisible()), 'fresh device with a key-bound link opens tracking');
     await fresh.close();
+  }
+  {
+    const samePage = await context.newPage();
+    samePage.on('pageerror', (error) => failures.push(`fragment tracking pageerror: ${error.message}`));
+    await samePage.goto(trackingHref.split('#')[0]);
+    await samePage.waitForSelector('#view-lookup:not([hidden])');
+    await samePage.evaluate((hash) => { location.hash = hash; }, new URL(trackingHref).hash);
+    await samePage.waitForFunction(() => document.querySelector('#tracking-status').textContent.trim() === 'Reçue par la pharmacie');
+    check(!samePage.url().includes('#t='), 'setting a tracking fragment in the current tab opens tracking and removes the fragment');
+    await samePage.close();
   }
 
   // Mobile form layout and dark mode.

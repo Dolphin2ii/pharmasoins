@@ -3,8 +3,8 @@
 // returns a coherent attacker JWK+label must not receive the tracking token, and no flow may write a
 // "verified" key pin from a directory-discovered key. The module is evaluated with the real intake
 // source in a vm sandbox: only the DOM, storage, network and the envelope primitives are stubbed, so
-// the state machine, parsing and guards are the production code. The `init()` bootstrap is removed
-// because it only wires DOM listeners.
+// the state machine, parsing and guards are the production code. Remove the automatic `init()`
+// call so tests can exercise individual operations or await startup when checking event wiring.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -114,6 +114,9 @@ function harness({
   const fetch = async (url, options = {}) => {
     const target = String(url);
     requests.push({ url: target, method: options.method ?? 'GET' });
+    if (target === '/relay/v1/client-config') {
+      return { ok: true, status: 200, json: async () => ({ ok: true, pharmacyIntake: true }) };
+    }
     if (target.startsWith('/relay/v1/directory/')) {
       const id = decodeURIComponent(target.split('/').pop());
       const found = directory[id];
@@ -158,6 +161,8 @@ function harness({
     setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {},
     document, location, history, fetch, window: windowStub,
     localStorage: local.api, sessionStorage: sessionApi,
+    // The closed view starts visible and paints its copy before the client config selects a flow.
+    closedHandoff: () => {},
     actualKeyId: async (key) => {
       if (!key?.jwk) throw { code: 'pharmacy-unavailable' };
       return keyIdFor(key.jwk);
@@ -1019,13 +1024,15 @@ test('a conflicting independent pin blocks a pending replay before any envelope'
 
 test('the receipt tracking link and a #t= fragment both open the read-only tracking view', async () => {
   const h = harness({ directory: { a: pharmacy('a') } });
-  h.context.init();
+  await h.context.init();
   assert.equal(typeof h.window.listeners.get('hashchange'), 'function', 'a hashchange handler is wired');
 
   // A pasted or bookmarked fragment: the click navigation never reloads the page, so the handler must act.
   h.context.location.hash = `#t=a:${genuine.keyId}:${token}`;
   h.window.listeners.get('hashchange')();
-  await new Promise((resolve) => setImmediate(resolve));
+  await waitFor(() => h.nodes.get('tracking-status')?.textContent === 'Reçue', 'fragment tracking status');
+  assert.equal(h.nodes.get('view-tracking').hidden, false);
+  assert.equal(h.context.location.hash, '');
   const firstDirectoryCalls = h.requests.filter((entry) => entry.url === '/relay/v1/directory/a').length;
   assert.ok(firstDirectoryCalls >= 1, 'the fragment opened tracking instead of only changing the address bar');
 
@@ -1036,7 +1043,7 @@ test('the receipt tracking link and a #t= fragment both open the read-only track
     currentTarget: { getAttribute: () => href },
     preventDefault: () => { prevented = true; },
   });
-  await new Promise((resolve) => setImmediate(resolve));
+  await waitFor(() => h.nodes.get('tracking-status')?.textContent === 'Reçue', 'receipt tracking status');
   assert.equal(prevented, true);
   assert.ok(h.requests.filter((entry) => entry.url === '/relay/v1/directory/a').length > firstDirectoryCalls);
 });
