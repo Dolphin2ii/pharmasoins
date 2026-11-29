@@ -50,7 +50,7 @@ test('accueil : entrées d’audience et liens d’explication résolus', () => 
   // The five explanation links left the landing page; their sections all remain, and the audience pages carry the live ones.
   for (const id of ['fonctionnement', 'pour-qui', 'pourquoi', 'enjeux', 'collaboration']) assert.ok(pageIds.includes(id), `missing /documents.html#${id}`);
   assert.match(professional, /href="\/documents\.html#fonctionnement"/);
-  assert.match(patient, /href="\/documents\.html#pour-qui"/);
+  assert.doesNotMatch(patient, /#pour-qui|À qui s’adresse le projet/);
   for (const id of ['patient', 'professionnel', 'agent']) assert.ok(homeIds.includes(id), `missing home #${id}`);
   assert.ok(!professionalIds.includes('obsidian'), 'retired professionnel #obsidian must not return');
   assert.match(agent, /https:\/\/pharmasoins\.ca\/mcp/);

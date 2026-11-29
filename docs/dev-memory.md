@@ -2,6 +2,10 @@
 
 Last updated: 2026-11-27 (DEMO-01 HD2 founder demo scope remediation & durable routing ordering on branch `demo-01-hd2-scope`).
 
+## Patient-facing copy — 2026-11-28
+
+Home and Patient use direct consultation and pharmacy-contact labels. Patient directs consultation requests to the pharmacy phone route and links to the existing form for viewing. The project audience section is reached through Documents. Intake release controls stay in place while the patient-to-pharmacy workflow is built.
+
 ## DEMO-01 — HD2 founder demo scope — 2026-11-27
 
 **Status: branch `demo-01-hd2-scope` merged with `main` (`a5e1d706` after #58 Windows Pages fixes); PR #44 remediated for Code Review and Assurance re-review. HD2 and Stage 1 remain on hold; no deploy.**
