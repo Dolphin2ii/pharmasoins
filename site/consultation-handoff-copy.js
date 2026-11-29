@@ -32,11 +32,23 @@ export const openStandalone = {
   el: 'Άνοιγμα φόρμας', it: 'Apri il modulo', 'zh-Hans': '打开表格', 'zh-Hant': '開啟表格',
 };
 
+const callbackConsent = {
+  fr: 'J’accepte de partager ce formulaire avec la pharmacie sélectionnée.',
+  en: 'I agree to share this form with the selected pharmacy.',
+  vi: 'Tôi đồng ý chia sẻ biểu mẫu này với nhà thuốc đã chọn.',
+  es: 'Acepto compartir este formulario con la farmacia seleccionada.',
+  el: 'Συμφωνώ να κοινοποιήσω τη φόρμα στο επιλεγμένο φαρμακείο.',
+  it: 'Acconsento a condividere il modulo con la farmacia selezionata.',
+  'zh-Hans': '我同意与所选药房共享此表单。',
+  'zh-Hant': '我同意與所選藥局分享此表單。',
+};
+
 export function handoffCopy(locale) {
   const [title, intro, closed, review, callback, empty] = supplemental[locale] ?? supplemental.fr;
   const [yourName, consultationReason, reasonRequired, details, edit, storage, privacy, visit, share,
     createFailed, copyLink, copied, professionalClosed, emergency] = consentCopy[locale] ?? consentCopy.fr;
   return { ...(HANDOFF_COPY[locale] ?? HANDOFF_COPY.fr), title, intro, closed, review, callback, empty,
     yourName, consultationReason, reasonRequired, details, edit, storage, privacy, visit, share,
-    createFailed, copyLink, copied, professionalClosed, emergency, nameRequired: nameRequired[locale] ?? nameRequired.fr };
+    createFailed, copyLink, copied, professionalClosed, emergency, nameRequired: nameRequired[locale] ?? nameRequired.fr,
+    callbackConsent: callbackConsent[locale] ?? callbackConsent.fr };
 }

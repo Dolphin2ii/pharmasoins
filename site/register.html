@@ -21,11 +21,28 @@
   <main id="main" class="wrap">
     <p class="eyebrow">Espace professionnel</p>
     <h1 id="register-title" tabindex="-1">Inscrire ma pharmacie</h1>
-    <p class="lead">
-      L’inscription commence par le numéro de téléphone de la pharmacie. Aucun code n’est envoyé automatiquement.
-    </p>
+
+    <section id="pharmacy-access" data-flow="signup" hidden>
+      <div class="field">
+        <label for="access-phone">Numéro de téléphone de la pharmacie</label>
+        <input id="access-phone" type="tel" inputmode="tel" autocomplete="tel">
+      </div>
+      <p><button id="access-begin" class="primary" type="button">Continuer</button></p>
+      <div id="access-verify" hidden>
+        <p id="access-location"></p>
+        <p id="access-code-display"></p>
+        <div class="field">
+          <label for="access-code">Code de vérification</label>
+          <input id="access-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+        </div>
+        <p><label><input id="access-authorized" type="checkbox"> Je suis autorisé à agir pour cette pharmacie.</label></p>
+        <p><button id="access-confirm" class="primary" type="button">Confirmer</button></p>
+      </div>
+      <p id="access-result" role="status"></p>
+      <p><a id="access-switch" href="/connexion">Se connecter</a></p>
+    </section>
     <p class="notice" id="registration-closed" role="note"><strong>L’inscription en ligne n’est pas disponible.</strong> Aucune demande n’est transmise.</p>
-    <details class="note details-card">
+    <details class="note details-card" id="legacy-registration-terms">
       <summary><strong>Confidentialité et conditions de participation (brouillon)</strong> — version <code id="terms-version">2026-11-20-draft-1</code></summary>
       <section aria-labelledby="register-privacy-title">
         <h2 id="register-privacy-title">Renseignements recueillis et confidentialité</h2>
@@ -148,5 +165,6 @@
     </section>
   </main>
   <script type="module" src="/register.js?v=20261127-5"></script>
+  <script type="module" src="/pharmacy-access.js"></script>
 </body>
 </html>

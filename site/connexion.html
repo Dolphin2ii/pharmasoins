@@ -22,12 +22,33 @@
   <main id="main" class="wrap">
     <p class="eyebrow">Espace professionnel</p>
     <h1 id="title" tabindex="-1">Se connecter</h1>
+
+    <section id="pharmacy-access" data-flow="signin" hidden>
+      <div class="field">
+        <label for="access-phone">Numéro de téléphone de la pharmacie</label>
+        <input id="access-phone" type="tel" inputmode="tel" autocomplete="tel">
+      </div>
+      <p><button id="access-begin" class="primary" type="button">Continuer</button></p>
+      <div id="access-verify" hidden>
+        <p id="access-location"></p>
+        <p id="access-code-display"></p>
+        <div class="field">
+          <label for="access-code">Code de vérification</label>
+          <input id="access-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+        </div>
+        <p><label><input id="access-authorized" type="checkbox"> Je suis autorisé à agir pour cette pharmacie.</label></p>
+        <p><button id="access-confirm" class="primary" type="button">Confirmer</button></p>
+      </div>
+      <p id="access-result" role="status"></p>
+      <p><a id="access-switch" href="/register">Inscrire ma pharmacie</a></p>
+    </section>
     <p id="phone-unavailable" class="notice" role="note">La connexion par téléphone n’est pas encore disponible.</p>
-    <div class="field">
+    <div id="phone-closed-field" class="field">
       <label for="pharmacy-phone">Numéro de téléphone de la pharmacie</label>
       <input id="pharmacy-phone" type="tel" inputmode="tel" autocomplete="tel" aria-describedby="phone-unavailable">
     </div>
     <p><a href="/staff.html">J’ai déjà un lien d’accès</a></p>
   </main>
+  <script type="module" src="/pharmacy-access.js"></script>
 </body>
 </html>

@@ -49,6 +49,11 @@ export function bindHandoff({ getForm, showReceipt, edit }) {
   let attempt;
   let receipt;
   let failed = false;
+  let pharmacies = [];
+  const selection = $('callback-pharmacy');
+  const chosen = () => $('callback-toggle').checked ? selection.value : '';
+  const duringSubmit = ['lang', 'stage-back', 'edit-handoff', 'storage-consent', 'share-consent',
+    'visit-toggle', 'callback-toggle', 'callback-pharmacy'];
 
   function paint() {
     const copy = text();
@@ -63,7 +68,14 @@ export function bindHandoff({ getForm, showReceipt, edit }) {
     $('handoff-choices').hidden = !$('storage-consent').checked;
     $('callback-picker').hidden = !$('callback-toggle').checked;
     $('callback-picker').setAttribute('aria-busy', String(loading));
-    $('callback-message').textContent = !listed ? '' : copy.empty;
+    $('callback-message').textContent = listed && pharmacies.length === 0 ? copy.empty : '';
+    $('callback-select-field').hidden = pharmacies.length === 0;
+    $('callback-select-label').textContent = copy.callback;
+    if (selection.options.length) selection.options[0].textContent = copy.create;
+    if (chosen()) {
+      $('share-label').textContent = copy.callbackConsent;
+      $('handoff-submit').textContent = copy.callback;
+    }
     $('handoff-submit').disabled = busy || !$('share-consent').checked;
     if (receipt) {
       $('handoff-heading').textContent = copy.show;
@@ -80,8 +92,9 @@ export function bindHandoff({ getForm, showReceipt, edit }) {
     if (!$('storage-consent').checked || !$('callback-toggle').checked || listed || loading) return;
     loading = true;
     paint();
-    // The scoped directory has no eligible branches until callback registration ships.
-    await handoffFetch('directory');
+    const result = await handoffFetch('directory');
+    pharmacies = result.ok ? result.pharmacies : [];
+    selection.replaceChildren(new Option('', ''), ...pharmacies.map(({ id, address }) => new Option(address, id)));
     listed = true;
     loading = false;
     paint();
@@ -90,6 +103,7 @@ export function bindHandoff({ getForm, showReceipt, edit }) {
   async function submit() {
     if (busy || receipt || !$('storage-consent').checked || !$('share-consent').checked) return;
     const form = { ...getForm(), storageConsent: true, shareConsent: true };
+    if (chosen()) form.callbackPharmacy = chosen();
     const snapshot = JSON.stringify(form);
     if (snapshot !== previousPayload) {
       attempt = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => n.toString(16).padStart(2, '0')).join('');
@@ -98,7 +112,7 @@ export function bindHandoff({ getForm, showReceipt, edit }) {
     busy = true;
     failed = false;
     $('form-error').hidden = true;
-    for (const id of ['lang', 'stage-back', 'edit-handoff', 'storage-consent', 'share-consent']) $(id).disabled = true;
+    for (const id of duringSubmit) $(id).disabled = true;
     paint();
     // Different tabs share the owner cookie. Serialize its first issuance before either tab creates.
     const result = navigator.locks ? await navigator.locks.request('pharmasoins-consultation-owner', async () => {
@@ -106,7 +120,7 @@ export function bindHandoff({ getForm, showReceipt, edit }) {
       return session.ok ? handoffFetch('requests', { ...form, attempt }) : session;
     }).catch(() => ({ ok: false })) : { ok: false };
     busy = false;
-    for (const id of ['lang', 'stage-back', 'edit-handoff', 'storage-consent', 'share-consent']) $(id).disabled = false;
+    for (const id of duringSubmit) $(id).disabled = false;
     if (result.ok) {
       receipt = result;
       previousPayload = undefined;
@@ -121,8 +135,17 @@ export function bindHandoff({ getForm, showReceipt, edit }) {
     paint();
   }
 
-  $('storage-consent').addEventListener('change', () => { paint(); void loadDirectory(); });
-  $('callback-toggle').addEventListener('change', () => { paint(); void loadDirectory(); });
+  $('storage-consent').addEventListener('change', () => {
+    if (!$('storage-consent').checked) $('share-consent').checked = false;
+    paint();
+    void loadDirectory();
+  });
+  for (const name of ['visit-toggle', 'callback-toggle']) $(name).addEventListener('change', () => {
+    $('share-consent').checked = false;
+    paint();
+    void loadDirectory();
+  });
+  selection.addEventListener('change', () => { $('share-consent').checked = false; paint(); });
   $('share-consent').addEventListener('change', paint);
   $('edit-handoff').addEventListener('click', edit);
   $('handoff-submit').addEventListener('click', () => void submit());

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Mes demandes — PharmaSoins</title>
+  <link rel="stylesheet" href="/intake.css">
+  <script src="/theme.js"></script>
+</head>
+<body>
+  <header class="top"><a class="brand" href="/patient">PharmaSoins</a></header>
+  <main class="wrap">
+    <h1>Mes demandes</h1>
+    <p id="message" role="status"></p>
+    <button type="button" id="recover" hidden>Récupérer ma demande</button>
+    <ul id="requests"></ul>
+    <p><a href="/intake">Préparer une demande</a></p>
+  </main>
+  <script type="module" src="/demandes.js"></script>
+</body>
+</html>

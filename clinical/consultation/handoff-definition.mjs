@@ -10,16 +10,20 @@ const IDENTITY = [
     .map((id) => ({ id, ...PRIVATE_FIELDS[id] })),
   { id: 'email', kind: 'text', max: 254 },
 ];
+const CATEGORY = {
+  fr: 'Catégorie de consultation (facultative)', en: 'Consultation category (optional)',
+  vi: 'Danh mục tư vấn (không bắt buộc)', es: 'Categoría de consulta (opcional)',
+  el: 'Κατηγορία συμβουλευτικής (προαιρετική)', it: 'Categoria della consulenza (facoltativa)',
+  'zh-Hans': '咨询类别（选填）', 'zh-Hant': '諮詢類別（選填）',
+};
 
 export function standaloneDefinition(locale) {
   const copy = INTAKE_COPY[locale];
   const catalog = CATALOG[locale];
-  const { yes, no, unknown } = catalog.enum.alreadyConsulted;
-  const priorFileLabels = { yes, no, unsure: unknown };
   const localize = (field, label, hint) => ({
     ...field, label, hint,
     values: field.values?.map((value) => ({
-      value, label: (field.id === 'priorFile' ? priorFileLabels : catalog.enum?.[field.id])?.[value] ?? value,
+      value, label: catalog.enum?.[field.id]?.[value] ?? value,
     })),
   });
   return {
@@ -29,7 +33,7 @@ export function standaloneDefinition(locale) {
     })),
     questions: CONSULTATION_QUESTIONS.map((field) => localize(field, catalog.questions[field.id].q, catalog.questions[field.id].hint)),
     intent: {
-      label: copy.intent.label,
+      label: CATEGORY[locale],
       values: PL67_INTENTS.map((value) => ({ value, label: copy.intent.values[value] })),
     },
   };

@@ -23,9 +23,13 @@ export async function consultationWorker() {
   };
   const mf = new Miniflare(options);
   let db = await mf.getD1Database('CONSULTATION_DB');
-  const sql = await fs.readFile(new URL('../../cloudflare/consultation-migrations/0001_handoffs.sql', import.meta.url), 'utf8');
-  for (const statement of sql.split(';').map((part) => part.trim()).filter(Boolean)) {
-    await db.prepare(statement).run();
+  const migrations = new URL('../../cloudflare/consultation-migrations/', import.meta.url);
+  for (const file of (await fs.readdir(migrations)).filter((name) => name.endsWith('.sql')).sort()) {
+    const sql = await fs.readFile(new URL(file, migrations), 'utf8');
+    const statements = sql.split(/;\s*(?=(?:CREATE|ALTER|INSERT|DROP|UPDATE|DELETE|PRAGMA)\b)|;\s*$/);
+    for (const statement of statements.map((part) => part.trim()).filter(Boolean)) {
+      await db.prepare(statement).run();
+    }
   }
   const proxy = (request) => onRequest({
     request,

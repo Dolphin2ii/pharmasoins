@@ -1329,7 +1329,8 @@ function fieldNode({ field, value, onInput, idPrefix, required }) {
   label.htmlFor = `${idPrefix}-${field.id}`;
   label.textContent = field.label + (required ? ' *' : '');
   const control = buildControl({ field, value, onInput, idPrefix });
-  if (required) control.required = true;
+  if (required && state.standalone) control.setAttribute('aria-required', 'true');
+  else if (required) control.required = true;
   const hint = document.createElement('p');
   hint.className = 'hint';
   hint.textContent = field.hint ?? '';
@@ -1480,14 +1481,16 @@ function renderFormLabels() {
 let handoff;
 function paintStandalone() {
   const copy = handoffCopy(state.locale);
-  const notice = $('non-urgent-notice');
-  notice.replaceChildren(...copy.emergency.split(/(911|811)/).map((part) => {
+  const emergency = () => copy.emergency.split(/(911|811)/).map((part) => {
     if (!/^(911|811)$/.test(part)) return part;
     const link = document.createElement('a');
     link.href = 'tel:' + part;
     link.textContent = part;
     return link;
-  }));
+  });
+  $('non-urgent-notice').replaceChildren(...emergency());
+  $('form-safety-text').replaceChildren(...emergency());
+  $('form-safety').querySelector('strong').hidden = true;
   document.title = 'PharmaSoins — ' + copy.title;
   handoff.paint();
 }
@@ -1528,7 +1531,9 @@ function stageSummary() {
     any = true;
     const fieldStage = isPrivate ? 0 : stageForQuestion(field.id);
     const dt = document.createElement('dt');
-    dt.textContent = field.label;
+    const copy = state.standalone ? handoffCopy(state.locale) : null;
+    dt.textContent = field.id === 'fullName' ? copy?.yourName ?? field.label
+      : field.id === 'reason' ? copy?.consultationReason ?? field.label : field.label;
     const dd = document.createElement('dd');
     const option = field.values?.find((entry) => entry.value === value);
     dd.textContent = option?.label ?? String(value);
@@ -1687,7 +1692,8 @@ function renderStage() {
   }
   const progress = $('form-progress');
   progress.replaceChildren();
-  const labels = [t('identityTitle'), t('reasonTitle'), t('symptomsTitle'), t('otherInfoTitle'), t('reviewTitle')];
+  const labels = [t('identityTitle'), t('reasonTitle'), t('symptomsTitle'), t('otherInfoTitle'),
+    state.standalone ? handoffCopy(state.locale).review : t('reviewTitle')];
   for (let index = 0; index < ALL_STAGES; index += 1) {
     const item = document.createElement('li');
     item.textContent = labels[index];

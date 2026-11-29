@@ -13,3 +13,4 @@ crons = ["*/5 * * * *"]
 
 [vars]
 CONSULTATION_MODE = "off"
+CONSULTATION_PHARMACY_MODE = "off"

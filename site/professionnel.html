@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:,">
   <title>Espace pharmacie | PharmaSoins</title>
-  <meta name="description" content="Consultez les demandes de votre pharmacie et préparez un rappel. La connexion et l’inscription en ligne ne sont pas disponibles.">
+  <meta name="description" content="Consultez les demandes de votre pharmacie et préparez un rappel.">
   <link rel="canonical" href="https://pharmasoins.ca/professionnel.html">
   <link rel="alternate" type="text/plain" href="/llms.txt" title="Instructions pour les agents">
   <link rel="stylesheet" href="/styles.css?v=20261128-public-ux">
@@ -25,7 +25,7 @@
           <h1 id="title">Espace pharmacie</h1>
           <p class="home-lede">Consultez les demandes, ajoutez une précision et préparez un rappel.</p>
           <p class="cta-row"><a class="button" href="/connexion.html">Se connecter</a> <a class="button secondary" id="register-link" href="/register.html">Inscrire ma pharmacie</a></p>
-          <p class="fine">L’inscription en ligne n’est pas disponible. <a href="/staff.html">J’ai déjà un lien d’accès</a></p>
+          <p class="fine"><span id="pharmacy-access-summary">L’inscription en ligne n’est pas disponible.</span> <a href="/staff.html">J’ai déjà un lien d’accès</a></p>
         </div>
       </div>
     </section>
@@ -33,7 +33,7 @@
       <div class="flow-steps">
         <article class="flow-step"><span class="step-badge">1</span><h2>Demandes et rappels</h2><p>Voir les demandes reçues et préparer un rappel.</p></article>
         <article class="flow-step"><span class="step-badge">2</span><h2>Feuille de travail</h2><p>Le pharmacien consigne séparément sa décision clinique, l’autorisation professionnelle à vérifier, les conditions de remboursement et l’état d’une éventuelle réclamation. L’outil ne calcule aucun montant et ne transmet aucune demande à la Régie de l’assurance maladie du Québec (RAMQ).</p></article>
-        <article class="flow-step"><span class="step-badge">3</span><h2>Renseignements et accès</h2><p>La connexion et l’inscription en ligne ne sont pas disponibles. Consultez la <a href="/documents.html#confidentialite">notice de confidentialité</a> pour savoir qui reçoit quels renseignements.</p></article>
+        <article class="flow-step"><span class="step-badge">3</span><h2>Renseignements et accès</h2><p>Consultez la <a href="/documents.html#confidentialite">notice de confidentialité</a> pour savoir qui reçoit quels renseignements.</p></article>
       </div>
     </section>
     <section class="page-body" aria-label="Références professionnelles" id="references">
@@ -48,5 +48,6 @@
     <footer class="footer"><span class="footer-brand">PharmaSoins <span>· Québec</span></span><a href="/">Accueil</a><a href="/documents.html">Documents</a><a href="/documents.html#confidentialite">Confidentialité</a><a href="/llms.txt">Pour les agents</a></footer>
   </main>
   <script src="/site.js?v=20261128-public-ux" defer></script>
+  <script type="module" src="/pharmacy-access.js"></script>
 </body>
 </html>

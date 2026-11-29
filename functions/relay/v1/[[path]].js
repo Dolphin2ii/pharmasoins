@@ -74,8 +74,10 @@ export const onRequest = async ({ request, env }) => {
     if (!value) continue;
     if (name === 'cookie') {
       // Keep the two services' cookies separate and preserve duplicates for upstream rejection.
-      const cookieName = consultation ? '__Host-ps_consultation_owner=' : 'ps_demo=';
-      const scoped = value.split(';').map((part) => part.trim()).filter((part) => part.startsWith(cookieName));
+      const cookies = consultation
+        ? ['__Host-ps_consultation_owner=', '__Host-ps_consultation_staff=']
+        : ['ps_demo='];
+      const scoped = value.split(';').map((part) => part.trim()).filter((part) => cookies.some((prefix) => part.startsWith(prefix)));
       if (scoped.length) headers.set('cookie', scoped.join('; '));
       continue;
     }

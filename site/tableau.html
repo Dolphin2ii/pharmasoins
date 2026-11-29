@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Tableau de la pharmacie — PharmaSoins</title>
+  <link rel="stylesheet" href="/intake.css">
+  <script src="/theme.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Aller au contenu</a>
+  <header class="top"><a class="brand" href="/">PharmaSoins</a></header>
+  <main id="main" class="wrap">
+    <h1>Tableau de la pharmacie</h1>
+    <p id="closed">Connectez-vous pour accéder au tableau.</p>
+    <p id="signin-link"><a href="/connexion">Se connecter</a></p>
+    <div id="dashboard" hidden>
+      <p id="address"></p>
+      <nav class="actions" aria-label="Tableau">
+        <button type="button" data-panel="cases">Consultations</button>
+        <button type="button" data-panel="claim">Ajouter une demande</button>
+        <button type="button" data-panel="settings">Paramètres</button>
+        <button id="signout" type="button">Se déconnecter</button>
+      </nav>
+      <section id="cases-panel">
+        <h2>Consultations</h2>
+        <label for="case-group">Afficher</label>
+        <select id="case-group"><option value="open">Ouvertes</option><option value="closed">Fermées</option></select>
+        <ul id="case-list"></ul>
+        <div id="case-detail" hidden>
+          <h3>Formulaire de consultation</h3>
+          <dl id="case-answers"></dl>
+          <label for="case-state">État de la consultation</label>
+          <select id="case-state"></select>
+          <button type="button" id="save-state">Enregistrer l’état</button>
+        </div>
+      </section>
+      <section id="claim-panel" hidden>
+        <h2>Ajouter une demande</h2>
+        <p><a href="/conditions">Conditions de participation</a> · <span class="terms-version"></span></p>
+        <p><label><input type="checkbox" id="claim-terms"> J’accepte les conditions de participation.</label></p>
+        <div class="field">
+          <label for="claim-ref">Code de la demande</label>
+          <input type="text" id="claim-ref" maxlength="64" autocomplete="off" spellcheck="false">
+        </div>
+        <button type="button" id="claim-confirm" class="primary">Ajouter à ma pharmacie</button>
+      </section>
+      <section id="settings-panel" hidden>
+        <h2>Paramètres</h2>
+        <p id="profile-phone"></p>
+        <p><a href="/conditions">Conditions de participation</a> · <span class="terms-version"></span></p>
+        <p><label><input type="checkbox" id="settings-terms"> J’accepte les conditions de participation.</label></p>
+        <p><label><input type="checkbox" id="callbacks"> Accepter les demandes de rappel</label></p>
+        <button type="button" id="save-settings">Enregistrer les paramètres</button>
+      </section>
+      <p id="result" role="status"></p>
+    </div>
+  </main>
+  <script type="module" src="/tableau.js"></script>
+</body>
+</html>

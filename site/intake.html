@@ -127,14 +127,20 @@
           <div id="handoff-review" hidden>
             <button type="button" class="ghost" id="edit-handoff"></button>
             <label class="consent"><input id="storage-consent" type="checkbox"><span id="storage-label"></span></label>
-            <a href="/conditions.html#privacy" id="privacy-link"></a>
+            <a href="/documents#confidentialite" id="privacy-link" target="_blank" rel="noopener noreferrer"></a>
             <div id="handoff-choices" hidden>
-              <label class="consent"><input id="callback-toggle" type="checkbox"><span id="callback-toggle-label"></span></label>
+              <div class="actions">
+                <label class="consent"><input id="visit-toggle" type="radio" name="handoff-method" checked><span id="visit-title"></span></label>
+                <label class="consent"><input id="callback-toggle" type="radio" name="handoff-method"><span id="callback-toggle-label"></span></label>
+              </div>
               <div id="callback-picker" hidden>
                 <p id="callback-message" role="status"></p>
+                <div class="field" id="callback-select-field" hidden>
+                  <label id="callback-select-label" for="callback-pharmacy"></label>
+                  <select id="callback-pharmacy"></select>
+                </div>
               </div>
               <div id="qr-choice">
-                <h3 id="visit-title"></h3>
                 <label class="consent"><input id="share-consent" type="checkbox"><span id="share-label"></span></label>
                 <button type="button" class="primary" id="handoff-submit"></button>
               </div>
@@ -149,7 +155,7 @@
           <button id="submit" type="button" class="primary" data-i18n="submit">Envoyer à la pharmacie</button>
         </div>
         <p class="note" data-legacy-form data-i18n="submitNote"></p>
-        <p class="safety"><strong data-i18n="safetyTitle"></strong> <span data-i18n="safety"></span></p>
+        <p class="safety" id="form-safety"><strong data-i18n="safetyTitle"></strong> <span id="form-safety-text" data-i18n="safety"></span></p>
         <p class="note" data-legacy-form data-i18n="privacy"></p>
       </form>
     </section>

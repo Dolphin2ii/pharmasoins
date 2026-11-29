@@ -18,9 +18,13 @@
         <button type="button" id="patient" class="primary"></button>
         <button type="button" id="professional" class="secondary"></button>
       </div>
-      <p id="message" role="status"></p>
+      <p id="message" role="status" tabindex="-1"></p>
       <section id="patient-details" hidden>
-        <p id="prepared-status"></p>
+        <h2 id="prepared-status" tabindex="-1"></h2>
+        <ol id="status-history" hidden></ol>
+        <p><a href="/demandes">Mes demandes</a></p>
+        <p><button id="recover-request" type="button" hidden>Préparer un lien de récupération</button></p>
+        <p id="recovery-output" tabindex="-1"></p>
         <dl class="review" id="answers"></dl>
         <div class="actions">
           <button type="button" id="replace" class="secondary"></button>
@@ -28,9 +32,11 @@
         </div>
       </section>
       <div id="replacement" hidden>
-        <p id="show-code"></p>
+        <h2 id="show-code" tabindex="-1"></h2>
         <canvas id="replacement-qr" class="handoff-qr" role="img"></canvas>
         <p><a id="replacement-link" class="handoff-link"></a></p>
+        <button id="copy-replacement" type="button" class="secondary"></button>
+        <p id="copy-status" role="status"></p>
       </div>
     </section>
   </main>

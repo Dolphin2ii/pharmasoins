@@ -2890,9 +2890,11 @@ export const CATALOG = (() => {
   };
   const merged = {};
   for (const [locale, catalog] of Object.entries(base)) {
+    const { yes, no, unknown } = catalog.enum.alreadyConsulted;
     merged[locale] = {
       ...catalog,
       ...extra[locale],
+      enum: { ...catalog.enum, priorFile: { yes, no, unsure: locale === 'fr' ? 'Je ne sais pas' : unknown } },
       privateLabels: privateLabels[locale],
       print: { ...catalog.print, assistNote: {
         fr: 'Réponses complétées avec le personnel de la pharmacie; le formulaire original du patient est conservé.',

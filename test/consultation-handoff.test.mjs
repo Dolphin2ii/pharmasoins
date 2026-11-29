@@ -29,6 +29,80 @@ async function count() {
 const cookieFrom = (response) => response.headers.get('set-cookie').split(';')[0];
 const begin = async () => cookieFrom(await send('session', {}));
 
+test('connects fixture signup, exclusive claim, callback, dated history and one-time patient recovery in D1', async () => {
+  assert.equal((await send('pharmacy-start', { phone: '5141111111', flow: 'signup' })).status, 404);
+  await runner.set({ CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' });
+  try {
+    assert.equal((await send('pharmacy-start', { phone: '5141111111', flow: 'signin' })).status, 409);
+    assert.equal((await send('pharmacy-start', { phone: '5145550108', flow: 'signup' })).status, 422);
+    const signup = async (phone) => {
+      const begun = await send('pharmacy-start', { phone, flow: 'signup' });
+      assert.equal(begun.status, 200);
+      const { challenge, code } = await begun.json();
+      assert.equal((await send('pharmacy-verify', { challenge, code, authorized: false })).status, 400);
+      const proof = { challenge, code, authorized: true };
+      const results = await Promise.all([send('pharmacy-verify', proof), send('pharmacy-verify', proof)]);
+      assert.deepEqual(results.map(({ status }) => status).sort(), [200, 403]);
+      return cookieFrom(results.find(({ status }) => status === 200));
+    };
+    const first = { cookie: await signup('514 111 1111') };
+    const second = { cookie: await signup('514-555-0102') };
+    assert.match(first.cookie, /^__Host-ps_consultation_staff=/);
+    assert.equal((await send('pharmacy-self', null, first)).status, 200);
+    const signIn = await (await send('pharmacy-start', { phone: '5141111111', flow: 'signin' })).json();
+    assert.equal((await send('pharmacy-verify', { challenge: signIn.challenge, code: signIn.code, authorized: true })).status, 200);
+    const owner = { cookie: await begin() };
+    const individual = { ...makeForm(), identity: { fullName: 'Fictional Name', email: 'qa@example.invalid' } };
+    const { ref } = await (await send('requests', individual, owner)).json();
+    assert.equal((await send('pharmacy-claim', { ref, confirm: true }, first)).status, 409);
+    const terms = await (await send('pharmacy-terms', null, first)).json();
+    assert.ok(terms.version && terms.hash);
+    assert.equal((await send('pharmacy-settings', { callbacks: true, accept: terms.hash }, first)).status, 200);
+    assert.equal((await send('pharmacy-settings', { callbacks: false, accept: terms.hash }, second)).status, 200);
+    const claims = await Promise.all([first, second].map((headers) => send('pharmacy-claim', { ref, confirm: true }, headers)));
+    assert.deepEqual(claims.map(({ status }) => status).sort(), [200, 409]);
+    const winner = claims.findIndex(({ status }) => status === 200);
+    const [owning, other] = winner === 0 ? [first, second] : [second, first];
+    const { id } = await claims[winner].json();
+    assert.equal((await send('pharmacy-case', { id }, other)).status, 404);
+    const attached = await (await send('pharmacy-case', { id }, owning)).json();
+    assert.equal(attached.form.identity.email, 'qa@example.invalid');
+    assert.equal(attached.form.answers.intensity, 0);
+    assert.equal((await send('pharmacy-state', { id, status: 'callback' }, other)).status, 404);
+    assert.equal((await send('pharmacy-state', { id, status: 'callback' }, owning)).status, 200);
+    const status = await (await send('patient', { ref }, owner)).json();
+    assert.deepEqual(status.history.map((entry) => entry.state), ['received', 'callback']);
+    assert.deepEqual(Object.keys(status.history[0]), ['state', 'updatedAt']);
+    assert.ok(status.history[1].updatedAt >= status.history[0].updatedAt);
+    const directory = await (await send('directory')).json();
+    assert.equal(directory.pharmacies.length, 1);
+    const callback = { ...makeForm(), callbackPharmacy: directory.pharmacies[0].id };
+    assert.equal((await send('requests', callback, owner)).status, 201);
+    const items = await (await send('pharmacy-cases', null, first)).json();
+    assert.ok(items.cases.some((entry) => entry.callback === 1 && entry.status === 'received'));
+    assert.equal((await send('recover', { ref })).status, 403);
+    const { proof } = await (await send('recover', { ref }, owner)).json();
+    assert.match(proof, /^[a-f0-9]{64}$/);
+    const destination = { cookie: await begin() };
+    assert.equal((await send('redeem', { proof }, destination)).status, 200);
+    assert.equal((await send('redeem', { proof }, destination)).status, 410);
+    assert.equal((await send('patient', { ref }, owner)).status, 403);
+    assert.equal((await send('patient', { ref }, destination)).status, 200);
+    const saved = await (await send('saved', {}, destination)).json();
+    assert.deepEqual(saved.requests.map((entry) => entry.ref), [ref]);
+    const oldSaved = await (await send('saved', {}, owner)).json();
+    assert.equal(oldSaved.requests.length, 1);
+  } finally {
+    await runner.db.batch([
+      runner.db.prepare('DELETE FROM consultation_handoffs'),
+      runner.db.prepare('DELETE FROM consultation_staff_sessions'),
+      runner.db.prepare('DELETE FROM consultation_phone_challenges'),
+      runner.db.prepare('DELETE FROM consultation_pharmacies'),
+    ]);
+    await runner.set({});
+  }
+});
+
 test('disabled Worker, closed cutoff, malformed config, missing binding and aliases fail closed', async () => {
   for (const overrides of [{ CONSULTATION_MODE: 'off' }, { CONSULTATION_EXPIRES_AT: 'invalid' },
     { CONSULTATION_EXPIRES_AT: '2020-01-01T00:00:00Z' }, { CONSULTATION_ENCRYPTION_KEY: 'invalid' }]) {
@@ -56,7 +130,8 @@ test('eight locales share the questionnaire, and the scoped callback directory i
     const alreadyConsulted = definition.questions.find((field) => field.id === 'alreadyConsulted');
     assert.equal(priorFile.required, false);
     assert.deepEqual(priorFile.values, alreadyConsulted.values.map(({ value, label }) => ({
-      value: value === 'unknown' ? 'unsure' : value, label,
+      value: value === 'unknown' ? 'unsure' : value,
+      label: lang === 'fr' && value === 'unknown' ? 'Je ne sais pas' : label,
     })));
   }
   assert.deepEqual(await (await send('directory')).json(), { ok: true, pharmacies: [] });
