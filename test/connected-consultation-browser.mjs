@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { PNG } from 'pngjs';
+import jsQR from 'jsqr';
+
+const origin = process.env.LOCAL_PREVIEW_ORIGIN ?? 'http://127.0.0.1:8788';
+const browser = await chromium.launch({ channel: 'chrome' });
+
+async function intake(page, name, reason, callback) {
+  await page.goto(origin + '/intake?lang=fr');
+  const nameField = page.locator('#private-fullName');
+  await nameField.waitFor();
+  assert.equal(await page.locator('#private-priorFile').count(), 0);
+  assert.equal(await page.getByText(/48 heures/i).filter({ visible: true }).count(), 0);
+  assert.equal(await page.locator('#form-safety a[href="tel:911"]').count(), 1);
+  assert.equal(await page.locator('#form-safety a[href="tel:811"]').count(), 1);
+  await page.locator('#stage-next').click();
+  assert.equal(await page.locator('#private-fullName-error').innerText(), 'Indiquez votre nom.');
+  await nameField.fill(name);
+  await page.locator('#private-email').fill('invented@example.invalid');
+  await page.locator('#stage-next').click();
+  await page.locator('#stage-next').click();
+  assert.equal(await page.locator('#public-reason-error').innerText(), 'Indiquez le motif de la consultation.');
+  await page.locator('#public-reason').fill(reason);
+  await page.locator('#public-intent').selectOption('prevention');
+  for (let stage = 1; stage < 4; stage += 1) await page.locator('#stage-next').click();
+  assert.match(await page.locator('#form-progress').innerText(), /Relire mes réponses/);
+  const summary = await page.locator('#review-summary').innerText();
+  for (const label of ['Votre nom', 'Motif de la consultation', 'Catégorie de consultation']) assert.ok(summary.includes(label));
+  const privacy = page.waitForEvent('popup');
+  await page.locator('#privacy-link').click();
+  const popup = await privacy;
+  await popup.waitForLoadState();
+  assert.match(await popup.locator('#confidentialite').innerText(), /Formulaire autonome et code QR/);
+  assert.doesNotMatch(await popup.locator('#confidentialite').innerText(), /données de test/);
+  await popup.close();
+  assert.match(await page.locator('#review-summary').innerText(), new RegExp(reason));
+  await page.locator('#storage-consent').check();
+  assert.equal(await page.locator('#visit-toggle').isChecked(), true);
+  await page.locator('#callback-toggle').focus();
+  await page.keyboard.press('Space');
+  assert.equal(await page.locator('#callback-toggle').isChecked(), true);
+  if (callback) {
+    const option = page.locator('#callback-pharmacy option').nth(1);
+    await option.waitFor({ state: 'attached' });
+    await page.locator('#callback-pharmacy').selectOption(await option.getAttribute('value'));
+    assert.match(await page.locator('#share-label').innerText(), /pharmacie sélectionnée/);
+  } else {
+    await page.getByText(/Aucune pharmacie n’offre de rappel/).waitFor();
+  }
+  await page.locator('#share-consent').check();
+  await page.locator('#storage-consent').uncheck();
+  await page.locator('#storage-consent').check();
+  assert.equal(await page.locator('#share-consent').isChecked(), false);
+  assert.equal(await page.locator('#handoff-submit').isDisabled(), true);
+  await page.locator('#share-consent').check();
+  await page.locator('#handoff-submit').click();
+  await page.locator('#handoff-link').waitFor();
+  const qr = await page.locator('#handoff-link').getAttribute('href');
+  const png = PNG.sync.read(await page.locator('#handoff-qr').screenshot());
+  assert.equal(jsQR(new Uint8ClampedArray(png.data), png.width, png.height)?.data, qr);
+  assert.equal(new URL(qr).origin, origin);
+  return qr;
+}
+
+async function authenticate(page, phone) {
+  await page.locator('#access-phone').fill(phone);
+  await page.locator('#access-begin').click();
+  const display = page.locator('#access-code-display');
+  await display.waitFor();
+  const code = (await display.innerText()).match(/\d{6}$/)?.[0];
+  assert.ok(code);
+  await page.locator('#access-code').fill(code);
+  await page.locator('#access-authorized').check();
+  await page.locator('#access-confirm').click();
+  await page.locator('#dashboard').waitFor();
+}
+
+try {
+  for (const [width, phone] of [[1440, '514-111-1111'], [390, '514-555-0102']]) {
+    const patient = await browser.newContext({ viewport: { width, height: 900 } });
+    await patient.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+    const staff = await browser.newContext({ viewport: { width, height: 900 } });
+    const recovered = await browser.newContext({ viewport: { width, height: 900 } });
+    const page = await patient.newPage();
+    const pharmacy = await staff.newPage();
+    const newBrowser = await recovered.newPage();
+    const errors = [];
+    for (const tab of [page, pharmacy, newBrowser]) tab.on('pageerror', (error) => errors.push(error.message));
+    assert.equal(await page.context().cookies().then((rows) => rows.length), 0);
+    const original = await intake(page, 'Camille Exemple', 'Première demande', false);
+    const other = await intake(page, 'Alex Exemple', 'Autre demande', false);
+    await page.goto(original);
+    await page.locator('#patient').click();
+    await page.locator('#patient-details').waitFor();
+    assert.equal(await page.locator(':focus').getAttribute('id'), 'prepared-status');
+    assert.match(await page.locator('#answers').innerText(), /Camille Exemple/);
+    await page.locator('#replace').click();
+    await page.locator('#replacement').waitFor();
+    assert.equal(await page.locator(':focus').getAttribute('id'), 'show-code');
+    assert.equal(await page.locator('#copy-replacement').innerText(), 'Copier le lien');
+    const replacement = await page.locator('#replacement-link').getAttribute('href');
+    await page.locator('#copy-replacement').click();
+    await page.locator('#copy-status').filter({ hasText: 'Lien copié.' }).waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), replacement);
+    await page.evaluate((url) => { location.hash = new URL(url).hash; }, other);
+    await page.locator('#patient-details').waitFor({ state: 'hidden' });
+    assert.equal(await page.locator('#answers').innerText(), '');
+    await page.locator('#patient').click();
+    await page.locator('#patient-details').waitFor();
+    assert.match(await page.locator('#answers').innerText(), /Alex Exemple/);
+    await page.evaluate((url) => { location.hash = new URL(url).hash; }, original);
+    await page.locator('#patient-details').waitFor({ state: 'hidden' });
+    await page.locator('#patient').click();
+    await page.locator('#message').filter({ hasText: /./ }).waitFor();
+    assert.equal(await page.locator('#patient-details').isVisible(), false);
+    assert.equal(await page.locator(':focus').getAttribute('id'), 'message');
+
+    await pharmacy.goto(replacement);
+    await pharmacy.locator('#professional').click();
+    await pharmacy.locator('#access-switch').click();
+    assert.equal(new URL(pharmacy.url()).hash, new URL(replacement).hash);
+    await authenticate(pharmacy, phone);
+    assert.equal(await pharmacy.locator('#claim-ref').inputValue(), new URL(replacement).hash.slice(3));
+    await pharmacy.locator('#claim-terms').check();
+    await pharmacy.locator('#claim-confirm').click();
+    await pharmacy.locator('#case-detail').waitFor();
+    assert.match(await pharmacy.locator('#case-answers').innerText(), /Camille Exemple[\s\S]*Première demande/);
+    assert.match(await pharmacy.locator('#case-answers').innerText(), /Prévention/);
+    await pharmacy.locator('#case-state').selectOption('callback');
+    await pharmacy.locator('#save-state').click();
+    await pharmacy.getByText('État enregistré.').waitFor();
+
+    await page.goto(origin + '/demandes');
+    await page.locator('#requests a').nth(1).waitFor();
+    assert.equal(await page.locator('#requests a').count(), 2);
+    await page.locator('#requests a').filter({ hasText: 'Rappel planifié' }).click();
+    await page.locator('#patient').click();
+    await page.locator('#patient-details').waitFor();
+    assert.match(await page.locator('#status-history').innerText(), /Reçue par la pharmacie[\s\S]*Rappel planifié/);
+    await page.locator('#recover-request').click();
+    const recovery = await page.locator('#recovery-output a').getAttribute('href');
+    await newBrowser.goto(origin + recovery);
+    await newBrowser.locator('#recover').click();
+    await newBrowser.locator('#requests a').filter({ hasText: 'Rappel planifié' }).waitFor();
+    assert.equal(await newBrowser.locator('#requests a').count(), 1);
+    await page.goto(other);
+    await page.locator('#patient').click();
+    await page.locator('#revoke').click();
+    await page.locator('#patient-details').waitFor({ state: 'hidden' });
+    assert.equal(await page.locator(':focus').getAttribute('id'), 'message');
+    await page.evaluate((url) => { location.hash = new URL(url).hash; }, other);
+    await page.locator('#patient').click();
+    await page.locator('#message').filter({ hasText: /annul/i }).waitFor();
+    assert.equal(await page.locator('#patient-details').isVisible(), false);
+
+    await pharmacy.getByRole('button', { name: 'Paramètres' }).click();
+    await pharmacy.locator('#callbacks').check();
+    await pharmacy.locator('#save-settings').click();
+    await pharmacy.getByText('Paramètres enregistrés.').waitFor();
+    await intake(page, 'Sam Exemple', 'Demande de rappel', true);
+    await pharmacy.getByRole('button', { name: 'Consultations' }).click();
+    await pharmacy.reload();
+    await pharmacy.getByRole('button', { name: /Rappel demandé/ }).click();
+    await pharmacy.locator('#case-detail').waitFor();
+    assert.match(await pharmacy.locator('#case-answers').innerText(), /Sam Exemple[\s\S]*Demande de rappel/);
+    await pharmacy.locator('#case-state').selectOption('done');
+    await pharmacy.locator('#save-state').click();
+    await pharmacy.getByText('État enregistré.').waitFor();
+    await pharmacy.locator('#case-group').selectOption('closed');
+    await pharmacy.getByRole('button', { name: /Terminée/ }).waitFor();
+    await pharmacy.getByRole('button', { name: 'Paramètres' }).click();
+    await pharmacy.locator('#callbacks').uncheck();
+    await pharmacy.locator('#save-settings').click();
+    await pharmacy.getByText('Paramètres enregistrés.').waitFor();
+    await pharmacy.locator('#signout').click();
+    await authenticate(pharmacy, phone);
+    assert.deepEqual(errors, []);
+    console.log('PASS Chromium ' + width + ' — intake QA, signup, sign-in, claim, callback, dashboard, follow-up and recovery');
+    await Promise.all([patient.close(), staff.close(), recovered.close()]);
+  }
+} finally {
+  await browser.close();
+}

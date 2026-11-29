@@ -1,5 +1,11 @@
 # AI PharmAgent development memory
 
+## 2026-11-29: Connected consultation on a local branch
+
+The branch `ux/connected-consultation` stacks on Step 1 revision `60866d04`. The consultation Worker and its D1 migrations implement isolated fixture phone signup and sign-in, one-time simulated codes, pharmacy terms and atomic QR claim, callback opt-in and attachment, scoped form and state access, patient history and a one-use recovery link. The production Worker configuration remains off. No providers are configured.
+
+Step 1 QA fixes cover same-document QR navigation, in-memory draft preservation when opening the privacy notice, standalone urgency copy, unassigned prior-file omission, dependent consent reset, localized validation and review labels, accessible handoff choices, and QR focus and copying. The full connected flow ran on the real Pages build and local Miniflare Worker at Chromium 1440 and 390 px. See [local preview commands](local-consultation-preview.md). Hosted behavior and device-to-device reachability are outside this verification.
+
 ## 2026-11-29: Standalone consultation draft
 
 The founder's addendum makes /intake independent of pharmacy selection. The draft reuses the existing eight-locale questionnaire and the QR/session model from #76 and #78, adds separate storage and sharing consent, and offers the QR immediately if the callback directory is empty. It preserves the invite path. Production stays closed. See [verification and release gates](standalone-consultation.md).

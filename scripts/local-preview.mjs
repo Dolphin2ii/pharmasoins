@@ -1,0 +1,294 @@
+// Local-only adapter for the reviewed HTTPS build. Never import this from Pages or Workers.
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
+import { isIPv4 } from 'node:net';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { buildPages, CSP } from './build-pages.mjs';
+import { consultationWorker, origin as apex } from '../test/helpers/consultation-handoff.mjs';
+import { startRelay } from '../test/helpers/cloudflare-relay.mjs';
+import { onRequest as pagesProxy } from '../functions/relay/v1/[[path]].js';
+import { onRequest as pagesStatus } from '../functions/status.js';
+import { onRequest as pagesMcp } from '../functions/mcp.js';
+import { qrMatrix } from '../clinical/qr.mjs';
+
+const HOST = '127.0.0.1';
+const PORT = Number(process.env.LOCAL_PREVIEW_PORT || 8788);
+const ORIGIN = `http://${HOST}:${PORT}`;
+const root = path.resolve(import.meta.dirname, '..');
+const data = path.join(root, 'data');
+const controlFile = path.join(data, 'loopback-preview-' + PORT + '.json');
+const log = path.join(data, 'loopback-preview-' + PORT + '.log');
+const controlPath = '/__local-preview';
+const secret = () => randomBytes(32).toString('hex');
+const contentTypes = {
+  '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain',
+  '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png',
+};
+const security = {
+  'content-security-policy': CSP, 'x-frame-options': 'DENY',
+  'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
+};
+
+async function control(action) {
+  try {
+    const { token } = JSON.parse(fs.readFileSync(controlFile, 'utf8'));
+    return await fetch(ORIGIN + controlPath + '/' + action, {
+      method: 'POST', headers: { authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function start() {
+  if ((await control('health'))?.ok) return console.log(ORIGIN + '/');
+  fs.mkdirSync(data, { recursive: true });
+  const output = fs.openSync(log, 'w');
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'serve'], {
+    cwd: root, detached: true, windowsHide: true, stdio: ['ignore', output, output],
+  });
+  fs.closeSync(output);
+  child.unref();
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if ((await control('health'))?.ok) return console.log(ORIGIN + '/');
+    if (child.exitCode !== null) break;
+    await delay(100);
+  }
+  throw new Error('Preview did not start. See data/loopback-preview.log.');
+}
+
+async function bodyOf(request) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > 128 * 1024) throw new Error('request-too-large');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+async function send(response, result, method, rewriteReceipt = false, receiptOrigin = ORIGIN) {
+  const headers = Object.fromEntries(result.headers);
+  delete headers['content-length'];
+  const cookies = result.headers.getSetCookie();
+  if (cookies.length) headers['set-cookie'] = cookies;
+  if (method === 'HEAD' || result.body === null) return response.writeHead(result.status, headers).end();
+  if (rewriteReceipt && result.ok) {
+    const receipt = await result.json();
+    const reference = new URL(receipt.url);
+    receipt.url = receiptOrigin + reference.pathname + reference.hash;
+    receipt.matrix = qrMatrix(receipt.url).rows;
+    return response.writeHead(result.status, headers).end(JSON.stringify(receipt));
+  }
+  response.writeHead(result.status, headers).end(Buffer.from(await result.arrayBuffer()));
+}
+
+function lanOptions(host) {
+  if (!isIPv4(host) || !/^(?:10\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.)/.test(host)) {
+    throw new Error('--lan-host must be a private IPv4 address assigned to this computer.');
+  }
+  const name = 'preview-lan-' + host;
+  const runtime = path.resolve(process.env.LOCAL_PREVIEW_TLS_DIR || data);
+  return {
+    origin: 'https://' + host + ':8789',
+    cert: path.join(runtime, name + '.crt'),
+    key: path.join(runtime, name + '.key'),
+    control: path.join(runtime, name + '.json'),
+    log: path.join(runtime, name + '.log'),
+  };
+}
+
+function lanControl(lan, action) {
+  return new Promise((resolve) => {
+    try {
+      const { token } = JSON.parse(fs.readFileSync(lan.control, 'utf8'));
+      const request = https.request(lan.origin + controlPath + '/' + action, {
+        method: 'POST', ca: fs.readFileSync(lan.cert), headers: { authorization: 'Bearer ' + token }, timeout: 1000,
+      }, (response) => { response.resume(); resolve(response.statusCode === 200); });
+      request.on('timeout', () => request.destroy());
+      request.on('error', () => resolve(false));
+      request.end();
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+async function startLan(host) {
+  const lan = lanOptions(host);
+  await start();
+  if (await lanControl(lan, 'health')) return console.log(lan.origin + '/');
+  fs.accessSync(lan.cert, fs.constants.R_OK);
+  fs.accessSync(lan.key, fs.constants.R_OK);
+  const output = fs.openSync(lan.log, 'w');
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'serve-lan', '--lan-host', host], {
+    cwd: root, detached: true, windowsHide: true, stdio: ['ignore', output, output],
+  });
+  fs.closeSync(output);
+  child.unref();
+  for (let attempt = 0; attempt < 35; attempt += 1) {
+    if (await lanControl(lan, 'health')) return console.log(lan.origin + '/');
+    if (child.exitCode !== null) break;
+    await delay(100);
+  }
+  throw new Error('LAN preview did not start. See ' + lan.log);
+}
+
+async function serveLan(host) {
+  const lan = lanOptions(host);
+  const token = secret();
+  const server = https.createServer({ cert: fs.readFileSync(lan.cert), key: fs.readFileSync(lan.key) }, async (request, response) => {
+    try {
+      const url = new URL(request.url, lan.origin);
+      if (url.origin !== lan.origin || request.headers.host !== url.host || !request.url.startsWith('/')) {
+        return response.writeHead(403, security).end();
+      }
+      const pathname = decodeURIComponent(url.pathname);
+      if (pathname.startsWith(controlPath + '/')) {
+        if (request.method !== 'POST' || request.headers.authorization !== 'Bearer ' + token) {
+          return response.writeHead(404, security).end();
+        }
+        if (pathname === controlPath + '/stop') {
+          response.writeHead(200, { ...security, connection: 'close' }).end();
+          server.close();
+          fs.rmSync(lan.control, { force: true });
+          return;
+        }
+        return response.writeHead(pathname === controlPath + '/health' ? 200 : 404, security).end();
+      }
+      const write = !['GET', 'HEAD'].includes(request.method);
+      if (write && request.headers.origin !== lan.origin) return response.writeHead(403, security).end();
+      const headers = new Headers();
+      for (const name of ['content-type', 'cookie', 'sec-fetch-site']) {
+        if (request.headers[name]) headers.set(name, request.headers[name]);
+      }
+      if (write) headers.set('origin', ORIGIN);
+      const result = await fetch(ORIGIN + url.pathname + url.search, {
+        method: request.method, headers, body: write ? await bodyOf(request) : undefined, redirect: 'manual',
+      });
+      const receipt = /^\/relay\/v1\/handoff\/(requests|replace)$/.test(pathname);
+      await send(response, result, request.method, receipt, lan.origin);
+    } catch {
+      if (!response.headersSent) response.writeHead(502, security);
+      response.end();
+    }
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(8789, host, resolve);
+  });
+  fs.writeFileSync(lan.control, JSON.stringify({ token }));
+  console.log('Serving the local Pages build at ' + lan.origin + '/');
+}
+
+function relayBinding(mf) {
+  return { fetch: async (request) => mf.dispatchFetch(request.url, {
+    method: request.method, headers: Object.fromEntries(request.headers),
+    body: request.body ? await request.arrayBuffer() : undefined,
+  }) };
+}
+
+async function serve() {
+  const out = buildPages();
+  const consultation = await consultationWorker();
+  const relay = await startRelay({ PUBLIC_ORIGIN: apex, OPERATOR_TOKEN: null, REGISTRATION_REQUESTS_MODE: null, FIXTURE_WRITE_KEY: null });
+  await consultation.set({
+    CONSULTATION_DERIVATION_KEY: secret(), CONSULTATION_ENCRYPTION_KEY: secret(),
+    CONSULTATION_PHARMACY_MODE: 'isolated-fixtures',
+    CONSULTATION_EXPIRES_AT: new Date(Date.now() + 2 * 24 * 3600_000).toISOString().replace(/\.\d{3}Z$/, 'Z'),
+  });
+  const env = { CONSULTATION: relayBinding(consultation.mf), RELAY: relayBinding(relay.mf) };
+  const token = secret();
+  const server = http.createServer(async (request, response) => {
+    try {
+      if (request.socket.remoteAddress !== HOST || request.headers.host !== HOST + ':' + PORT || !request.url.startsWith('/')) {
+        return response.writeHead(403, security).end();
+      }
+      const url = new URL(request.url, ORIGIN);
+      if (url.origin !== ORIGIN) return response.writeHead(403, security).end();
+      const pathname = decodeURIComponent(url.pathname);
+      if (pathname.startsWith(controlPath + '/')) {
+        if (request.method !== 'POST' || request.headers.authorization !== 'Bearer ' + token) {
+          return response.writeHead(404, security).end();
+        }
+        const action = pathname.slice(controlPath.length + 1);
+        if (action === 'reload') buildPages();
+        if (action === 'stop') {
+          response.writeHead(200, { ...security, connection: 'close' }).end('stopped');
+          server.close();
+          fs.rmSync(controlFile, { force: true });
+          await Promise.all([consultation.mf.dispose(), relay.mf.dispose()]);
+          return;
+        }
+        return response.writeHead(['reload', 'health'].includes(action) ? 200 : 404, security).end();
+      }
+      const write = !['GET', 'HEAD'].includes(request.method);
+      if (write && request.headers.origin !== ORIGIN) return response.writeHead(403, security).end();
+      let asset = pathname === '/' ? '/index.html' : pathname.replace(/\/+$/, '');
+      if (!path.posix.extname(asset)) asset += '.html';
+      if (asset.includes('\\') || asset.includes('\0') || /^\/_/.test(asset)) return response.writeHead(404, security).end();
+      const file = path.resolve(out, '.' + asset);
+      if (!file.startsWith(out + path.sep)) return response.writeHead(404, security).end();
+      if (!write && fs.existsSync(file) && fs.statSync(file).isFile()) {
+        if (url.pathname.endsWith('.html')) {
+          const clean = url.pathname === '/index.html' ? '/' : url.pathname.slice(0, -5);
+          return response.writeHead(308, { ...security, 'cache-control': 'no-store', location: clean + url.search }).end();
+        }
+        const headers = { ...security, 'content-type': (contentTypes[path.extname(file)] || 'application/octet-stream') + '; charset=utf-8' };
+        if (path.extname(file) === '.html') headers['cache-control'] = 'no-store';
+        return response.writeHead(200, headers).end(request.method === 'HEAD' ? undefined : fs.readFileSync(file));
+      }
+
+      const headers = new Headers();
+      for (const [name, value] of Object.entries(request.headers)) {
+        if (value !== undefined && name !== 'host') headers.set(name, value);
+      }
+      if (headers.get('origin') === ORIGIN) headers.set('origin', apex);
+      const upstreamRequest = new Request(apex + url.pathname + url.search, {
+        method: request.method, headers, body: write ? await bodyOf(request) : undefined,
+      });
+      if (pathname.startsWith('/relay/v1/')) {
+        const result = await pagesProxy({ request: upstreamRequest, env });
+        const receipt = /^\/relay\/v1\/handoff\/(requests|replace)$/.test(pathname);
+        return await send(response, result, request.method, receipt);
+      }
+      if (pathname === '/status' || pathname === '/mcp') {
+        const handler = pathname === '/status' ? pagesStatus : pagesMcp;
+        return await send(response, await handler({ request: upstreamRequest, env: {} }), request.method);
+      }
+      return response.writeHead(404, security).end();
+    } catch {
+      if (!response.headersSent) response.writeHead(500, security);
+      response.end();
+    }
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(PORT, HOST, resolve);
+  });
+  fs.writeFileSync(controlFile, JSON.stringify({ token, pid: process.pid }));
+  console.log('Serving the local Pages build at ' + ORIGIN + '/');
+}
+
+const action = process.argv[2] || 'start';
+const flag = process.argv[3];
+const lanHost = flag === '--lan-host' && process.argv.length === 5 ? process.argv[4] : null;
+if (flag && !lanHost) throw new Error('Use --lan-host followed by a private IPv4 address.');
+if (action === 'start' && lanHost) await startLan(lanHost);
+else if (action === 'serve-lan' && lanHost) await serveLan(lanHost);
+else if (action === 'stop' && lanHost) {
+  if (!await lanControl(lanOptions(lanHost), 'stop')) throw new Error('LAN preview is not running.');
+  console.log('LAN preview stopped. Loopback remains running.');
+}
+else if (action === 'start') await start();
+else if (action === 'serve') await serve();
+else if (action === 'reload' || action === 'stop') {
+  if (!(await control(action))?.ok) throw new Error('Local preview is not running.');
+  console.log(action === 'reload' ? 'Rebuilt. Refresh ' + ORIGIN + '/' : 'Preview stopped.');
+} else throw new Error('Use start, reload, or stop.');
