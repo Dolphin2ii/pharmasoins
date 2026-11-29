@@ -104,7 +104,11 @@ async function init() {
     if (!$('claim-terms').checked) return result('Acceptez les conditions de participation.');
     if (!terms.accepted && !await saveSettings(true, terms.callbacks)) return result('Conditions indisponibles.');
     const reply = await handoffFetch('pharmacy-claim', { ref: $('claim-ref').value.trim(), confirm: true });
-    if (!reply.ok) return result('Cette demande ne peut pas être ajoutée.');
+    if (reply?.ok !== true) {
+      const unavailable = ['intake-unavailable', 'relay-unavailable', 'relay-binding-missing'].includes(reply?.code);
+      const refused = reply?.ok === false && typeof reply.code === 'string' && !unavailable;
+      return result(refused ? 'Cette demande ne peut pas être ajoutée.' : 'Impossible de confirmer l’ajout. Réessayez.');
+    }
     $('claim-ref').value = '';
     history.replaceState(null, '', location.pathname);
     $('case-group').value = 'open';

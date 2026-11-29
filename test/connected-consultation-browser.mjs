@@ -141,18 +141,37 @@ try {
     await pharmacy.locator('#access-switch').click();
     assert.equal(new URL(pharmacy.url()).hash, new URL(replacement).hash);
     await authenticate(pharmacy, phone);
-    assert.equal(await pharmacy.locator('#claim-ref').inputValue(), new URL(replacement).hash.slice(3));
+    const ref = new URL(replacement).hash.slice(3);
+    const claimPath = '/relay/v1/handoff/pharmacy-claim';
+    const claimRef = pharmacy.locator('#claim-ref');
+    const confirmClaim = pharmacy.locator('#claim-confirm');
+    assert.equal(await claimRef.inputValue(), ref);
     await pharmacy.locator('#claim-terms').check();
+    await claimRef.fill('0'.repeat(64));
+    await confirmClaim.click();
+    await pharmacy.getByText('Cette demande ne peut pas être ajoutée.', { exact: true }).waitFor();
+    await claimRef.fill(ref);
     let firstClaim;
-    await pharmacy.route('**/relay/v1/handoff/pharmacy-claim', async (route) => {
+    await pharmacy.route('**' + claimPath, async (route) => {
       firstClaim = await route.fetch();
-      await route.abort();
+      if (width === 390) {
+        await route.fulfill({ status: 502, json: { ok: false, code: 'relay-unavailable' } });
+      } else {
+        await route.abort();
+      }
     }, { times: 1 });
-    await pharmacy.locator('#claim-confirm').click();
-    await pharmacy.getByText('Cette demande ne peut pas être ajoutée.').waitFor();
+    await confirmClaim.click();
+    await pharmacy.getByText('Impossible de confirmer l’ajout. Réessayez.', { exact: true }).waitFor();
     assert.equal(firstClaim.status(), 200);
-    await pharmacy.locator('#claim-confirm').click();
+    assert.equal(await claimRef.inputValue(), ref);
+    assert.equal(new URL(pharmacy.url()).hash, new URL(replacement).hash);
+    const retried = pharmacy.waitForResponse((response) => new URL(response.url()).pathname === claimPath);
+    await confirmClaim.click();
+    const retry = await retried;
+    assert.equal(retry.status(), 200);
+    assert.deepEqual(await retry.json(), await firstClaim.json());
     await pharmacy.locator('#case-detail').waitFor();
+    assert.equal(await pharmacy.locator('#case-list button').count(), 1);
     assert.equal(await pharmacy.locator(':focus').getAttribute('id'), 'result');
     assert.match(await pharmacy.locator('#case-answers').innerText(), /Camille Exemple[\s\S]*Première demande/);
     assert.match(await pharmacy.locator('#case-answers').innerText(), /Prévention/);
@@ -171,7 +190,8 @@ try {
     await list.filter({ hasText: 'Rappel planifié' }).click();
     await page.locator('#patient').click();
     await page.locator('#patient-details').waitFor();
-    assert.match(await page.locator('#status-history').innerText(), /Reçue par la pharmacie[\s\S]*Rappel planifié/);
+    const history = await page.locator('#status-history li').allTextContents();
+    assert.deepEqual(history.map((item) => item.split(' · ')[0]), ['Reçue par la pharmacie', 'Rappel planifié']);
     await page.locator('#recover-request').click();
     const recovery = await page.locator('#recovery-output a').getAttribute('href');
     await newBrowser.goto(origin + recovery);

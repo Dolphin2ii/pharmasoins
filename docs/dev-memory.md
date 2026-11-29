@@ -1,5 +1,9 @@
 # AI PharmAgent development memory
 
+## 2026-11-29: Dashboard feedback for an unconfirmed QR claim
+
+The pharmacy dashboard offers a retry when it cannot confirm a claim and retains the current QR. A confirmed refusal still shows the existing refusal. Chromium tests cover a real refusal at both viewport sizes, a dropped success response on desktop, and a gateway error after a committed claim on mobile. Both retries open the same case and leave one receipt in the patient timeline. The Pages build and 53 focused tests passed, including the preceding intake tracking follow-up.
+
 ## 2026-11-29: Intake tracking test follow-up
 
 The tracking VM now models a relay with pharmacy intake enabled, stubs the closed view's initial copy, and awaits page startup before exercising the fragment and receipt link. All 43 tracking tests and `npm run check` passed. Chromium on the running review preview opened tracking from a receipt-link fixture, a same-tab fragment, and a direct URL. An isolated fictional relay returned encrypted replies for the browser check. The full connector browser run stopped at the Windows protected-parent permissions check. An earlier Windows checkout (`a8f22a0`) reproduced 19 collector failures from missing `/usr/bin/flock` and two connector tests from the protected-parent permissions check. The full Windows suite timed out after 50 seconds. The review preview stayed running.
