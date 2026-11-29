@@ -27,6 +27,7 @@ async function count() {
   return (await runner.db.prepare('SELECT count(*) AS n FROM consultation_handoffs').first()).n;
 }
 const cookieFrom = (response) => response.headers.get('set-cookie').split(';')[0];
+const begin = async () => cookieFrom(await send('session', {}));
 
 test('disabled Worker, closed cutoff, malformed config, missing binding and aliases fail closed', async () => {
   for (const overrides of [{ CONSULTATION_MODE: 'off' }, { CONSULTATION_EXPIRES_AT: 'invalid' },
@@ -57,12 +58,13 @@ test('eight locales share the questionnaire, and the scoped callback directory i
 });
 
 test('refuses unsupported values, missing consent, oversized requests and foreign or missing origin before storage', async () => {
+  const cookie = await begin();
   for (const invalid of [
     { locale: 'unsupported' }, { shareConsent: false }, { storageConsent: false },
     { answers: { reason: 'Fictional', intensity: 12 } }, { answers: { reason: '  ' } }, { identity: {} },
     { identity: { fullName: 'Fictional Name', email: 'not-an-address' } }, { callback: 'anything' },
   ]) {
-    assert.equal((await send('requests', { ...makeForm(), ...invalid })).status, 400);
+    assert.equal((await send('requests', { ...makeForm(), ...invalid }, { cookie })).status, 400);
   }
   assert.equal((await send('requests', makeForm(), { origin: 'https://example.invalid' })).status, 403);
   assert.equal((await send('requests', makeForm(), { origin: '' })).status, 403);
@@ -73,7 +75,9 @@ test('refuses unsupported values, missing consent, oversized requests and foreig
 
 test('idempotent QR creates an encrypted row, with private cookie ownership and no read via the code alone', async () => {
   const form = makeForm();
-  const responses = await Promise.all([send('requests', form), send('requests', form)]);
+  const session = await send('session', {});
+  const cookie = cookieFrom(session);
+  const responses = await Promise.all([send('requests', form, { cookie }), send('requests', form, { cookie })]);
   assert.deepEqual(responses.map((r) => r.status).sort(), [200, 201]);
   const [first, second] = await Promise.all(responses.map((r) => r.json()));
   assert.equal(first.ref, second.ref);
@@ -83,17 +87,18 @@ test('idempotent QR creates an encrypted row, with private cookie ownership and 
   assert.equal(new URL(first.url).search, '');
   assert.equal(responses[0].headers.get('cache-control'), 'no-store');
   assert.equal(responses[0].headers.get('referrer-policy'), 'no-referrer');
-  assert.match(responses[0].headers.get('set-cookie'), /^__Host-.*Path=\/; Secure; HttpOnly; SameSite=Strict/);
+  assert.match(session.headers.get('set-cookie'), /^__Host-.*Path=\/; Secure; HttpOnly; SameSite=Strict/);
   assert.equal(await count(), 1);
-  assert.equal((await send('requests', { ...form, locale: 'en' })).status, 409);
-  const cookie = cookieFrom(responses[0]);
+  assert.equal(responses[0].headers.get('set-cookie'), null);
+  assert.equal((await send('requests', { ...form, locale: 'en' }, { cookie })).status, 409);
   const row = JSON.stringify(await runner.db.prepare('SELECT * FROM consultation_handoffs').first());
   for (const value of ['Fictional', first.ref, cookie.split('=')[1], form.attempt]) assert.ok(!row.includes(value));
   assert.equal((await send('patient', { ref: first.ref })).status, 403);
-  const other = await send('requests', makeForm());
+  const otherOwner = await begin();
+  const other = await send('requests', makeForm(), { cookie: otherOwner });
   const anotherCode = await other.json();
   assert.notEqual(anotherCode.ref, first.ref);
-  assert.equal((await send('patient', { ref: first.ref }, { cookie: cookieFrom(other) })).status, 403);
+  assert.equal((await send('patient', { ref: first.ref }, { cookie: otherOwner })).status, 403);
   assert.equal((await send('patient', { ref: first.ref }, { cookie: cookie + '; ' + cookie })).status, 403);
   assert.equal((await send('professional', { ref: first.ref }, { cookie })).status, 404);
   const reopened = await (await send('patient', { ref: first.ref }, { cookie: cookie + '; ps_demo=ignored' })).json();
@@ -108,7 +113,7 @@ test('idempotent QR creates an encrypted row, with private cookie ownership and 
   const discarded = rotations.find((r) => r.status === 201);
   await discarded.arrayBuffer();
   const replacement = await rotations.find((r) => r.status === 200).json();
-  assert.equal((await send('replace', { ref: first.ref }, { cookie: cookieFrom(other) })).status, 403);
+  assert.equal((await send('replace', { ref: first.ref }, { cookie: otherOwner })).status, 403);
   assert.equal((await send('replace', { ref: first.ref })).status, 403);
   assert.equal((await send('patient', { ref: first.ref }, { cookie })).status, 403);
   assert.equal((await send('patient', { ref: replacement.ref }, { cookie })).status, 200);
@@ -121,13 +126,29 @@ test('idempotent QR creates an encrypted row, with private cookie ownership and 
 
 test('expiry denies reads before automatic purge', async () => {
   const form = makeForm();
-  const response = await send('requests', form);
+  const owner = await begin();
+  const response = await send('requests', form, { cookie: owner });
   const { ref, expiresAt } = await response.json();
-  const owner = cookieFrom(response);
   assert.ok(expiresAt > Date.now() && expiresAt <= Date.now() + 30 * 60_000);
   await runner.db.prepare('UPDATE consultation_handoffs SET expires_at = 1').run();
   assert.equal((await send('patient', { ref }, { cookie: owner })).status, 410);
   await purgeConsultations({ CONSULTATION_DB: runner.db });
   assert.equal(await count(), 0);
   assert.equal((await send('patient', { ref }, { cookie: owner })).status, 403);
+});
+
+test('distinct first submissions require a browser session and remain owned by that session', async () => {
+  const forms = [makeForm(), makeForm()];
+  const refused = await Promise.all(forms.map((form) => send('requests', form)));
+  assert.deepEqual(refused.map((res) => res.status), [403, 403]);
+  assert.equal(await count(), 0);
+  const cookie = await begin();
+  assert.equal(cookieFrom(await send('session', {}, { cookie })), cookie);
+  const accepted = await Promise.all(forms.map((form) => send('requests', form, { cookie })));
+  assert.deepEqual(accepted.map((res) => res.status), [201, 201]);
+  for (const response of accepted) {
+    assert.equal(response.headers.get('set-cookie'), null);
+    const { ref } = await response.json();
+    assert.equal((await send('patient', { ref }, { cookie })).status, 200);
+  }
 });

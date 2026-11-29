@@ -100,7 +100,11 @@ export function bindHandoff({ getForm, showReceipt, edit }) {
     $('form-error').hidden = true;
     for (const id of ['lang', 'stage-back', 'edit-handoff', 'storage-consent', 'share-consent']) $(id).disabled = true;
     paint();
-    const result = await handoffFetch('requests', { ...form, attempt });
+    // Different tabs share the owner cookie. Serialize its first issuance before either tab creates.
+    const result = navigator.locks ? await navigator.locks.request('pharmasoins-consultation-owner', async () => {
+      const session = await handoffFetch('session', {});
+      return session.ok ? handoffFetch('requests', { ...form, attempt }) : session;
+    }).catch(() => ({ ok: false })) : { ok: false };
     busy = false;
     for (const id of ['lang', 'stage-back', 'edit-handoff', 'storage-consent', 'share-consent']) $(id).disabled = false;
     if (result.ok) {

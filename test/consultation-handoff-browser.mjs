@@ -77,9 +77,11 @@ try {
     await page.locator('#stage-next').click();
     assert.equal(await page.locator('#public-reason').getAttribute('aria-invalid'), 'true');
     await page.locator('#public-reason').fill('Fictional example');
+    await page.locator('#public-intent').selectOption('prevention');
     await page.locator('#lang').selectOption('zh-Hant');
     await page.waitForFunction(() => document.documentElement.lang === 'zh-Hant');
     assert.equal(await page.locator('#public-reason').inputValue(), 'Fictional example');
+    assert.equal(await page.locator('#public-intent').inputValue(), 'prevention');
     await page.locator('#lang').selectOption('fr');
     await page.waitForFunction(() => document.documentElement.lang === 'fr');
     for (let stage = 1; stage < 4; stage += 1) await page.locator('#stage-next').click();
@@ -92,10 +94,27 @@ try {
     await page.waitForFunction(() => document.querySelector('#callback-message').textContent.includes('Aucune pharmacie'));
     assert.equal(await page.locator('#handoff-submit').isVisible(), true);
     await page.locator('#share-consent').check();
-    const reply = await Promise.all([
-      page.waitForResponse((response) => response.url().endsWith('/handoff/requests')), page.locator('#handoff-submit').click(),
-    ]);
-    assert.equal(reply[0].status(), 201);
+    // Two tabs start with no owner cookie, then submit different requests together.
+    const sibling = await owner.newPage();
+    await sibling.goto(origin + '/intake?lang=fr');
+    await sibling.locator('#private-fullName').fill('Fictional Second Tab');
+    await sibling.locator('#stage-next').click();
+    await sibling.locator('#public-reason').fill('Fictional sibling request');
+    for (let stage = 1; stage < 4; stage += 1) await sibling.locator('#stage-next').click();
+    await sibling.locator('#storage-consent').check();
+    await sibling.locator('#share-consent').check();
+    const receipts = await Promise.all([page, sibling].map(async (tab) => {
+      const [response] = await Promise.all([
+        tab.waitForResponse((res) => res.url().endsWith('/handoff/requests')), tab.locator('#handoff-submit').click(),
+      ]);
+      return response.status();
+    }));
+    assert.deepEqual(receipts, [201, 201]);
+    await sibling.locator('#handoff-link').click();
+    await sibling.locator('#patient').click();
+    await sibling.locator('#patient-details').waitFor();
+    assert.match(await sibling.locator('#answers').innerText(), /Fictional sibling request/);
+    await sibling.close();
     await page.locator('#handoff-link').waitFor();
     const href = await page.locator('#handoff-link').getAttribute('href');
     const qr = PNG.sync.read(await page.locator('#handoff-qr').screenshot());
@@ -122,6 +141,7 @@ try {
     await page.locator('#patient').click();
     await page.locator('#patient-details').waitFor();
     assert.match(await page.locator('#answers').innerText(), /Fictional example/);
+    assert.match(await page.locator('#answers').innerText(), /Pr\u00e9vention/);
     assert.match(await page.locator('#prepared-status').innerText(), /Demande préparée/);
     dropReplacement = true;
     await page.locator('#replace').click();

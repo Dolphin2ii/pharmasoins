@@ -40,13 +40,21 @@ async function action(name, done) {
 async function openPatient({ form, status }) {
   const localized = await handoffFetch('config?lang=' + encodeURIComponent(locale));
   if (!localized.ok) return say(localized.code);
-  const { identity, questions } = localized.definition;
+  const { identity, questions, intent } = localized.definition;
   $('message').textContent = '';
   $('prepared-status').textContent = copy.prepared + ' - ' + new Date(status.updatedAt).toLocaleString(locale, {
     dateStyle: 'medium', timeStyle: 'short',
   });
   const list = $('answers');
   list.replaceChildren();
+  const selectedIntent = intent.values.find((option) => option.value === form.intent);
+  if (selectedIntent) {
+    const label = document.createElement('dt');
+    const value = document.createElement('dd');
+    label.textContent = intent.label;
+    value.textContent = selectedIntent.label;
+    list.append(label, value);
+  }
   for (const [fields, answers] of [[identity, form.identity], [questions, form.answers]]) {
     for (const field of fields) {
       const answer = answers[field.id];

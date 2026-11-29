@@ -71,15 +71,14 @@ async function signer(env) {
   return async (label, value) => hex(await crypto.subtle.sign('HMAC', key, encoder.encode(label + ':' + value)));
 }
 
-async function create(request, env, body, now, end) {
+async function create(owner, env, body, now, end) {
   const form = normalizeHandoff(body);
   if (!form || typeof body.attempt !== 'string' || !TOKEN.test(body.attempt)) return fail(400, 'request-invalid');
   const derive = await signer(env);
   const ref = await derive('ref', body.attempt);
   const refHash = await sha256(ref);
   const creationHash = await sha256(body.attempt);
-  const ownerToken = ownerCookie(request) ?? await derive('owner', body.attempt);
-  const ownerHash = await sha256(ownerToken);
+  const ownerHash = await sha256(owner);
   const serialized = JSON.stringify(form);
   const payloadMac = await derive('form', creationHash + ':' + serialized);
   const expiresAt = Math.min(end, now + TTL_MS);
@@ -95,10 +94,7 @@ async function create(request, env, body, now, end) {
   if (!saved) return fail(429, 'rate-limited');
   if (!constantTimeEqual(saved.owner_hash, ownerHash) || saved.ref_hash !== refHash || !constantTimeEqual(saved.payload_mac, payloadMac)
       || saved.revoked || saved.expires_at <= now) return fail(409, 'request-closed');
-  const maxAge = Math.floor((saved.expires_at - now) / 1000);
-  return json(written.meta.changes ? 201 : 200, { ok: true, ref, expiresAt: saved.expires_at, ...receipt }, {
-    'set-cookie': COOKIE + '=' + ownerToken + '; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=' + maxAge,
-  });
+  return json(written.meta.changes ? 201 : 200, { ok: true, ref, expiresAt: saved.expires_at, ...receipt });
 }
 
 async function replace(db, env, previous, previousHash, ownerHash, now) {
@@ -139,15 +135,22 @@ export async function handleConsultation(request, env, url, path) {
   const fetchSite = request.headers.get('sec-fetch-site');
   if (request.headers.get('origin') !== ORIGIN || (fetchSite && fetchSite !== 'same-origin')) return fail(403, 'origin-refused');
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') return fail(400, 'request-invalid');
-  if (!['requests', 'patient', 'revoke', 'replace'].includes(action)) return fail(404, 'not-found');
+  if (!['session', 'requests', 'patient', 'revoke', 'replace'].includes(action)) return fail(404, 'not-found');
   const body = await readJson(request, 32 * 1024);
-  if (action === 'requests') return create(request, env, body, now, end);
-
+  const owner = ownerCookie(request);
+  if (action === 'session') {
+    if (!record(body) || Object.keys(body).length) return fail(400, 'request-invalid');
+    const token = owner ?? hex(crypto.getRandomValues(new Uint8Array(32)));
+    const maxAge = Math.ceil(Math.min(end - now, 2 * TTL_MS) / 1000);
+    return json(200, { ok: true }, {
+      'set-cookie': COOKIE + '=' + token + '; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=' + maxAge,
+    });
+  }
+  if (!owner) return fail(403, 'patient-access-required');
+  if (action === 'requests') return create(owner, env, body, now, end);
   if (!record(body) || Object.keys(body).length !== 1 || typeof body.ref !== 'string' || !TOKEN.test(body.ref)) {
     return fail(400, 'request-invalid');
   }
-  const owner = ownerCookie(request);
-  if (!owner) return fail(403, 'patient-access-required');
   const hash = await sha256(body.ref);
   const db = env.CONSULTATION_DB;
   const ownerHash = await sha256(owner);
