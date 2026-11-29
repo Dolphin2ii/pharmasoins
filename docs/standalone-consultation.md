@@ -2,7 +2,7 @@
 
 The patient entry point is /intake. It loads the consultation questionnaire independently of any pharmacy. Name and the written reason are required. The existing /invite path still uses the initiating pharmacy, and an invalid invitation offers the independent form.
 
-After review, storage consent reveals the handoff choices. The callback directory is empty. The patient can still grant sharing consent and create the QR. The QR opens /remise with a random reference in the browser fragment. Opening the landing page does not read or change the request. The patient must choose to open it and present the creating browser's HttpOnly owner cookie. The professional action reports that access is unavailable. Pharmacy attachment, callback delivery, and email recovery are later slices.
+After review, storage consent reveals the handoff choices. The callback directory is empty. The patient can still grant sharing consent and create the QR. The QR opens /remise with a random reference in the browser fragment. Opening the landing page does not read or change the request. The patient must choose to open it and present the creating browser's HttpOnly owner cookie. The professional action reports that access is unavailable. If a replacement response is lost, the creating browser can retry the most recent replacement while the old code stays invalid. Pharmacy attachment, callback delivery, and email recovery are later slices.
 
 ## Local verification
 

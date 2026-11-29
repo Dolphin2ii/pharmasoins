@@ -104,14 +104,19 @@ test('idempotent QR creates an encrypted row, with private cookie ownership and 
   assert.ok(Number.isSafeInteger(reopened.status.updatedAt));
 
   const rotations = await Promise.all([send('replace', { ref: first.ref }, { cookie }), send('replace', { ref: first.ref }, { cookie })]);
-  assert.equal(rotations.filter((r) => r.status === 201).length, 1);
-  const replacement = await rotations.find((r) => r.status === 201).json();
+  assert.deepEqual(rotations.map((r) => r.status).sort(), [200, 201]);
+  const discarded = rotations.find((r) => r.status === 201);
+  await discarded.arrayBuffer();
+  const replacement = await rotations.find((r) => r.status === 200).json();
+  assert.equal((await send('replace', { ref: first.ref }, { cookie: cookieFrom(other) })).status, 403);
+  assert.equal((await send('replace', { ref: first.ref })).status, 403);
   assert.equal((await send('patient', { ref: first.ref }, { cookie })).status, 403);
   assert.equal((await send('patient', { ref: replacement.ref }, { cookie })).status, 200);
   assert.equal((await send('revoke', { ref: replacement.ref }, { cookie })).status, 200);
   assert.equal((await send('patient', { ref: replacement.ref }, { cookie })).status, 410);
   const ciphertext = await runner.db.prepare('SELECT ciphertext FROM consultation_handoffs WHERE revoked = 1').first();
   assert.equal(ciphertext.ciphertext, null);
+  assert.equal((await send('replace', { ref: first.ref }, { cookie })).status, 403);
 });
 
 test('expiry denies reads before automatic purge', async () => {

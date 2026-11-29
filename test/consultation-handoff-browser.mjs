@@ -13,6 +13,7 @@ const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'consultation-browser-'));
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--no-sandbox'] });
 const out = buildPages({ outDir: path.join(dir, 'dist') });
 const errors = [];
+let dropReplacement = false;
 
 async function context(viewport) {
   const session = await browser.newContext({ viewport });
@@ -25,6 +26,11 @@ async function context(viewport) {
       const result = await runner.proxy(new Request(url, {
         method: req.method(), headers: await req.allHeaders(), body: req.postData() || undefined,
       }));
+      if (dropReplacement && url.pathname.endsWith('/handoff/replace') && result.status === 201) {
+        dropReplacement = false;
+        await result.arrayBuffer();
+        return route.abort('failed');
+      }
       return route.fulfill({ status: result.status, headers: Object.fromEntries(result.headers), body: await result.text() });
     }
     const requested = url.pathname === '/' ? '/index.html' : url.pathname;
@@ -117,6 +123,15 @@ try {
     await page.locator('#patient-details').waitFor();
     assert.match(await page.locator('#answers').innerText(), /Fictional example/);
     assert.match(await page.locator('#prepared-status').innerText(), /Demande préparée/);
+    dropReplacement = true;
+    await page.locator('#replace').click();
+    await page.waitForFunction(() => document.querySelector('#message').textContent.length > 0);
+    const copied = await owner.newPage();
+    await copied.goto(href);
+    await copied.locator('#patient').click();
+    await copied.waitForFunction(() => document.querySelector('#message').textContent.includes('appareil'));
+    assert.equal(await copied.locator('#patient-details').isVisible(), false);
+    await copied.close();
     await page.locator('#replace').click();
     await page.locator('#replacement-link').waitFor();
     assert.notEqual(await page.locator('#replacement-link').getAttribute('href'), href);

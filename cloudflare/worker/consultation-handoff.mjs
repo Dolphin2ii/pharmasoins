@@ -65,12 +65,16 @@ async function crypt(keyValue, creationHash, data, decrypt = false) {
   return hex(iv) + hex(sealed);
 }
 
+async function signer(env) {
+  const key = await crypto.subtle.importKey('raw', unhex(env.CONSULTATION_DERIVATION_KEY),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return async (label, value) => hex(await crypto.subtle.sign('HMAC', key, encoder.encode(label + ':' + value)));
+}
+
 async function create(request, env, body, now, end) {
   const form = normalizeHandoff(body);
   if (!form || typeof body.attempt !== 'string' || !TOKEN.test(body.attempt)) return fail(400, 'request-invalid');
-  const key = await crypto.subtle.importKey('raw', unhex(env.CONSULTATION_DERIVATION_KEY),
-    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const derive = async (label, value) => hex(await crypto.subtle.sign('HMAC', key, encoder.encode(label + ':' + value)));
+  const derive = await signer(env);
   const ref = await derive('ref', body.attempt);
   const refHash = await sha256(ref);
   const creationHash = await sha256(body.attempt);
@@ -95,6 +99,24 @@ async function create(request, env, body, now, end) {
   return json(written.meta.changes ? 201 : 200, { ok: true, ref, expiresAt: saved.expires_at, ...receipt }, {
     'set-cookie': COOKIE + '=' + ownerToken + '; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=' + maxAge,
   });
+}
+
+async function replace(db, env, previous, previousHash, ownerHash, now) {
+  const derive = await signer(env);
+  const ref = await derive('replace', previous);
+  const nextHash = await sha256(ref);
+  const receipt = draw(ref);
+  const changed = await db.prepare(`
+    UPDATE consultation_handoffs SET ref_hash = ?, prior_ref_hash = ref_hash
+    WHERE ref_hash = ? AND owner_hash = ? AND revoked = 0 AND expires_at > ?
+  `).bind(nextHash, previousHash, ownerHash, now).run();
+  if (changed.meta.changes) return json(201, { ok: true, ref, ...receipt });
+  // A lost response leaves the old code unreadable. Only the same owner can repeat the last change.
+  const previousChange = await db.prepare(`
+    SELECT 1 FROM consultation_handoffs
+    WHERE ref_hash = ? AND prior_ref_hash = ? AND owner_hash = ? AND revoked = 0 AND expires_at > ?
+  `).bind(nextHash, previousHash, ownerHash, now).first();
+  return previousChange ? json(200, { ok: true, ref, ...receipt }) : fail(403, 'patient-access-required');
 }
 
 export async function handleConsultation(request, env, url, path) {
@@ -128,25 +150,19 @@ export async function handleConsultation(request, env, url, path) {
   if (!owner) return fail(403, 'patient-access-required');
   const hash = await sha256(body.ref);
   const db = env.CONSULTATION_DB;
+  const ownerHash = await sha256(owner);
+  if (action === 'replace') return replace(db, env, body.ref, hash, ownerHash, now);
   const row = await db.prepare('SELECT * FROM consultation_handoffs WHERE ref_hash = ?').bind(hash).first();
   // Even cases that have expired or been revoked disclose their state only to the owner.
-  if (!row || !constantTimeEqual(row.owner_hash, await sha256(owner))) return fail(403, 'patient-access-required');
+  if (!row || !constantTimeEqual(row.owner_hash, ownerHash)) return fail(403, 'patient-access-required');
   if (row.expires_at <= now || row.revoked) return fail(410, row.revoked ? 'revoked' : 'expired');
   if (action === 'patient') {
     const form = JSON.parse(await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash, row.ciphertext, true));
     return json(200, { ok: true, status: { state: 'prepared', updatedAt: row.updated_at }, form });
   }
-  if (action === 'revoke') {
-    const result = await db.prepare(`
-      UPDATE consultation_handoffs SET revoked = 1, ciphertext = NULL
-      WHERE ref_hash = ? AND revoked = 0 AND expires_at > ?
-    `).bind(hash, now).run();
-    return result.meta.changes ? json(200, { ok: true, code: 'revoked' }) : fail(409, 'request-closed');
-  }
-  const ref = hex(crypto.getRandomValues(new Uint8Array(32)));
-  const receipt = draw(ref);
   const result = await db.prepare(`
-    UPDATE consultation_handoffs SET ref_hash = ? WHERE ref_hash = ? AND revoked = 0 AND expires_at > ?
-  `).bind(await sha256(ref), hash, now).run();
-  return result.meta.changes ? json(201, { ok: true, ref, ...receipt }) : fail(409, 'request-closed');
+    UPDATE consultation_handoffs SET revoked = 1, ciphertext = NULL
+    WHERE ref_hash = ? AND revoked = 0 AND expires_at > ?
+  `).bind(hash, now).run();
+  return result.meta.changes ? json(200, { ok: true, code: 'revoked' }) : fail(409, 'request-closed');
 }

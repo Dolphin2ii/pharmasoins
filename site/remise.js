@@ -25,9 +25,11 @@ async function action(name, done) {
   if (busy) return;
   busy = true;
   for (const id of buttons) $(id).disabled = true;
+  $('message').textContent = '';
   const result = await handoffFetch(name, { ref });
   try {
     if (result.ok) await done(result);
+    else if (result.code === 'intake-unavailable' && name === 'replace') $('message').textContent = copy.createFailed;
     else say(result.code);
   } finally {
     busy = false;
