@@ -8,8 +8,8 @@
   <meta name="description" content="Préparer sa consultation, comprendre les références et connaître les règles de confidentialité de PharmaSoins.">
   <link rel="canonical" href="https://pharmasoins.ca/documents.html">
   <link rel="alternate" type="text/plain" href="/llms.txt" title="Instructions pour les agents">
-  <link rel="stylesheet" href="/styles.css?v=20261129-redesign">
-  <script src="/theme.js?v=20261129-redesign"></script>
+  <link rel="stylesheet" href="/styles.css?v=20261129-s4">
+  <script src="/theme.js?v=20261129-s4"></script>
 </head>
 <body class="home comment">
   <a class="skip" href="#main">Aller au contenu</a>
@@ -104,7 +104,7 @@
         <h3>3. Catégories de renseignements</h3>
         <p>Selon le parcours : nom, coordonnées, numéro d’assurance maladie (RAMQ), date de naissance, motif et renseignements de santé, réponses au formulaire. Le numéro RAMQ est un identifiant de santé. Le code QR ne contient qu’une référence opaque. Une position facultative, si elle est demandée après un clic explicite, est arrondie à trois décimales par le navigateur et de nouveau par le serveur; elle ne constitue ni une preuve d’identité ni une garantie d’anonymat.</p>
         <h3>4. Conservation</h3>
-        <p>Formulaire chiffré : au plus 30 minutes pour la fenêtre de réclamation; le patient peut annuler ce code avant. Brouillons dans le navigateur : jusqu’à leur effacement ou leur expiration locale. Compte de pharmacie : pendant la durée du compte et selon les obligations applicables. Les durées définitives par parcours restent à confirmer par le RPRP avec le cadre juridique applicable.</p>
+        <p>Formulaire chiffré : pendant 48 heures au plus, pour la fenêtre de réclamation et la conservation. Le patient peut supprimer ce formulaire avant la fin. Brouillons dans le navigateur (<code>ps_consultation_draft_v1</code>) : 7 jours au plus, puis effacement automatique, sans numéro RAMQ. Coordonnées enregistrées : seulement si le patient choisit de les enregistrer, sans numéro RAMQ, jusqu’à leur effacement. Compte de pharmacie : pendant la durée du compte et selon les obligations applicables. Les durées définitives par parcours restent à confirmer par le RPRP avec le cadre juridique applicable.</p>
         <h3>5. Destinataires et fournisseurs</h3>
         <p>La pharmacie qui réclame la demande avec le code, l’hébergement du site et du relais, et le service de courriel. Aucun fournisseur de messages textes n’est actif dans cet environnement. Les données de patients sont exclues du graphe, des outils MCP et du curateur.</p>
         <h3 id="inscription-telephone">6. Accès à la pharmacie par téléphone</h3>
@@ -112,7 +112,7 @@
         <h3>7. Transfert hors Québec et garantie</h3>
         <p>Les fournisseurs et les lieux de traitement ne sont pas certifiés. Tout traitement hors Québec exigerait une évaluation des facteurs relatifs à la vie privée (EFVP) démontrant une protection adéquate et une entente écrite. Une atteinte grave à la vie privée serait évaluée et, si elle présente un risque de préjudice sérieux, signalée promptement à la Commission et aux personnes concernées.</p>
         <h3>8. Témoins et stockage du navigateur</h3>
-        <p>Le site utilise le stockage du navigateur pour la langue, le thème, les brouillons et les coordonnées enregistrées. Ces données restent dans ce navigateur et ne sont pas synchronisées. Effacer les données du site les supprime. Le numéro RAMQ n’est pas enregistré dans les brouillons locaux ni dans les coordonnées enregistrées.</p>
+        <p>Le site utilise le stockage du navigateur pour la langue, le thème, les brouillons de formulaire et les coordonnées enregistrées. Les brouillons <code>ps_consultation_draft_v1</code> expirent après 7 jours et ne contiennent jamais le numéro RAMQ. Les coordonnées <code>ps_consultation_contact_v1</code> ne sont enregistrées que sur action explicite, sans numéro RAMQ, et peuvent être effacées d’un clic sur le formulaire ou dans Mes demandes. Ces données restent dans ce navigateur et ne sont pas synchronisées. Effacer les données du site les supprime.</p>
         <h3>9. Droits, retrait et plainte</h3>
         <p>Vous pouvez demander l’information, l’accès et la rectification des renseignements vous concernant, et retirer votre consentement. Une demande écrite peut être adressée au RPRP identifié ci-dessus. Vous pouvez aussi porter plainte à la Commission d’accès à l’information du Québec. Le projet n’est ni détenu ni exploité par une pharmacie participante : chaque pharmacie contrôle ses propres dossiers patients. L’application de la Loi sur les renseignements de santé et de services sociaux (LRSSS) au service clinique envisagé doit être tranchée par un avis juridique; la Loi 25 seule ne suffit pas. La LPRPDE (PIPEDA) est d’application conditionnelle; HIPAA et le RGPD ne sont pas des obligations québécoises par défaut. Ces renseignements sont généraux et ne constituent pas un avis juridique.</p>
         <h3>10. Sécurité, date et avis</h3>

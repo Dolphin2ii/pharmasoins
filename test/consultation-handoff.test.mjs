@@ -235,7 +235,7 @@ test('expiry denies reads before automatic purge', async () => {
   const owner = await begin();
   const response = await send('requests', form, { cookie: owner });
   const { ref, expiresAt } = await response.json();
-  assert.ok(expiresAt > Date.now() && expiresAt <= Date.now() + 30 * 60_000);
+  assert.ok(expiresAt > Date.now() && expiresAt <= Date.now() + 48 * 60 * 60_000);
   await runner.db.prepare('UPDATE consultation_handoffs SET expires_at = 1, draft_expires_at = 1').run();
   assert.equal((await send('patient', { ref }, { cookie: owner })).status, 410);
   await purgeConsultations({ CONSULTATION_DB: runner.db });

@@ -12,6 +12,7 @@ import { buildCallbackIcs, googleCalendarUrl } from '/relay/v1/ics.js';
 import { deriveRamq } from '/relay/v1/ramq.js';
 import { handoffCopy } from '/consultation-handoff-copy.js';
 import { bindHandoff, closedHandoff, handoffFetch } from '/consultation-handoff.js';
+import { clearContact, clearDraft, readContact, readDraft, saveContact, saveDraft } from '/consultation-local.js';
 
 const $ = (id) => document.getElementById(id);
 const PUBLIC_OPERATIONS = new Set(['intake.verifyKey', 'intake.create', 'intake.load', 'intake.save', 'intake.submit', 'intake.slots', 'tracking.status']);
@@ -528,6 +529,108 @@ const UX = {
 };
 for (const [locale, copy] of Object.entries(UX)) Object.assign(STATIC[locale], copy);
 
+// S4 local storage and pre-claim editing. The six non-authored locales are machine drafts like the
+// rest of the patient catalog.
+const LOCAL_UX = {
+  fr: {
+    saveLater: 'Enregistrer et continuer plus tard', savedLater: 'Brouillon enregistré dans ce navigateur.',
+    sharedDevice: 'Cet appareil est peut-être partagé. Vos réponses restent dans ce navigateur.',
+    clearDraft: 'Effacer le brouillon', draftCleared: 'Brouillon effacé.',
+    ramqNotSaved: 'Pour votre sécurité, votre numéro RAMQ n’est pas enregistré. Entrez-le de nouveau.',
+    draftResumed: 'Brouillon repris à l’étape enregistrée.',
+    saveContact: 'Enregistrer mes coordonnées sur cet appareil', saveContactHelp: 'Pour la prochaine fois. Seulement dans ce navigateur.',
+    contactSaved: 'Coordonnées enregistrées dans ce navigateur.', contactPrefill: 'Coordonnées préremplies depuis cet appareil. Cet appareil est peut-être partagé.',
+    clearContact: 'Effacer mes coordonnées enregistrées', contactCleared: 'Coordonnées enregistrées effacées.',
+    editNotice: 'Vous modifiez ce formulaire. Votre nouveau code remplacera l’ancien.', updated: 'Formulaire mis à jour. Votre nouveau code remplace l’ancien.',
+    deleteFailed: 'Ce formulaire ne peut pas être supprimé.', notStored: 'Ce navigateur ne peut pas enregistrer le brouillon.',
+  },
+  en: {
+    saveLater: 'Save and continue later', savedLater: 'Draft saved in this browser.',
+    sharedDevice: 'This device may be shared. Your answers stay in this browser.',
+    clearDraft: 'Clear the draft', draftCleared: 'Draft cleared.',
+    ramqNotSaved: 'For your security, your RAMQ number is not saved. Enter it again.',
+    draftResumed: 'Draft resumed at the saved step.',
+    saveContact: 'Save my contact details on this device', saveContactHelp: 'For next time. Only in this browser.',
+    contactSaved: 'Contact details saved in this browser.', contactPrefill: 'Contact details filled from this device. This device may be shared.',
+    clearContact: 'Clear my saved contact details', contactCleared: 'Saved contact details cleared.',
+    editNotice: 'You are editing this form. Your new code will replace the old one.', updated: 'Form updated. Your new code replaces the old one.',
+    deleteFailed: 'This form cannot be deleted.', notStored: 'This browser cannot save the draft.',
+  },
+  vi: {
+    saveLater: 'Lưu và tiếp tục sau', savedLater: 'Đã lưu bản nháp trong trình duyệt này.',
+    sharedDevice: 'Thiết bị này có thể được dùng chung. Câu trả lời của bạn chỉ ở trong trình duyệt này.',
+    clearDraft: 'Xóa bản nháp', draftCleared: 'Đã xóa bản nháp.',
+    ramqNotSaved: 'Vì sự an toàn của bạn, số RAMQ không được lưu. Hãy nhập lại.',
+    draftResumed: 'Đã tiếp tục bản nháp ở bước đã lưu.',
+    saveContact: 'Lưu thông tin liên hệ của tôi trên thiết bị này', saveContactHelp: 'Cho lần sau. Chỉ trong trình duyệt này.',
+    contactSaved: 'Đã lưu thông tin liên hệ trong trình duyệt này.', contactPrefill: 'Thông tin liên hệ được điền từ thiết bị này. Thiết bị này có thể được dùng chung.',
+    clearContact: 'Xóa thông tin liên hệ đã lưu', contactCleared: 'Đã xóa thông tin liên hệ đã lưu.',
+    editNotice: 'Bạn đang sửa biểu mẫu này. Mã mới sẽ thay thế mã cũ.', updated: 'Đã cập nhật biểu mẫu. Mã mới thay thế mã cũ.',
+    deleteFailed: 'Không thể xóa biểu mẫu này.', notStored: 'Trình duyệt này không thể lưu bản nháp.',
+  },
+  es: {
+    saveLater: 'Guardar y continuar más tarde', savedLater: 'Borrador guardado en este navegador.',
+    sharedDevice: 'Este dispositivo puede ser compartido. Sus respuestas quedan en este navegador.',
+    clearDraft: 'Borrar el borrador', draftCleared: 'Borrador borrado.',
+    ramqNotSaved: 'Por su seguridad, el número RAMQ no se guarda. Vuelva a introducirlo.',
+    draftResumed: 'Borrador reanudado en el paso guardado.',
+    saveContact: 'Guardar mis datos de contacto en este dispositivo', saveContactHelp: 'Para la próxima vez. Solo en este navegador.',
+    contactSaved: 'Datos de contacto guardados en este navegador.', contactPrefill: 'Datos de contacto completados desde este dispositivo. Este dispositivo puede ser compartido.',
+    clearContact: 'Borrar mis datos de contacto guardados', contactCleared: 'Datos de contacto guardados borrados.',
+    editNotice: 'Está modificando este formulario. Su nuevo código reemplazará al anterior.', updated: 'Formulario actualizado. Su nuevo código reemplaza al anterior.',
+    deleteFailed: 'Este formulario no se puede borrar.', notStored: 'Este navegador no puede guardar el borrador.',
+  },
+  el: {
+    saveLater: 'Αποθήκευση και συνέχεια αργότερα', savedLater: 'Το πρόχειρο αποθηκεύτηκε σε αυτό το πρόγραμμα περιήγησης.',
+    sharedDevice: 'Αυτή η συσκευή μπορεί να είναι κοινή. Οι απαντήσεις σας μένουν σε αυτό το πρόγραμμα περιήγησης.',
+    clearDraft: 'Διαγραφή πρόχειρου', draftCleared: 'Το πρόχειρο διαγράφηκε.',
+    ramqNotSaved: 'Για την ασφάλειά σας, ο αριθμός RAMQ δεν αποθηκεύεται. Εισαγάγετέ τον ξανά.',
+    draftResumed: 'Το πρόχειρο συνεχίστηκε στο αποθηκευμένο βήμα.',
+    saveContact: 'Αποθήκευση των στοιχείων επικοινωνίας μου σε αυτή τη συσκευή', saveContactHelp: 'Για την επόμενη φορά. Μόνο σε αυτό το πρόγραμμα περιήγησης.',
+    contactSaved: 'Τα στοιχεία επικοινωνίας αποθηκεύτηκαν σε αυτό το πρόγραμμα περιήγησης.', contactPrefill: 'Τα στοιχεία επικοινωνίας συμπληρώθηκαν από αυτή τη συσκευή. Η συσκευή μπορεί να είναι κοινή.',
+    clearContact: 'Διαγραφή αποθηκευμένων στοιχείων επικοινωνίας', contactCleared: 'Τα αποθηκευμένα στοιχεία επικοινωνίας διαγράφηκαν.',
+    editNotice: 'Επεξεργάζεστε αυτή τη φόρμα. Ο νέος κωδικός θα αντικαταστήσει τον παλιό.', updated: 'Η φόρμα ενημερώθηκε. Ο νέος κωδικός αντικαθιστά τον παλιό.',
+    deleteFailed: 'Η φόρμα δεν μπορεί να διαγραφεί.', notStored: 'Αυτό το πρόγραμμα περιήγησης δεν μπορεί να αποθηκεύσει το πρόχειρο.',
+  },
+  it: {
+    saveLater: 'Salva e continua più tardi', savedLater: 'Bozza salvata in questo browser.',
+    sharedDevice: 'Questo dispositivo potrebbe essere condiviso. Le risposte restano in questo browser.',
+    clearDraft: 'Cancella la bozza', draftCleared: 'Bozza cancellata.',
+    ramqNotSaved: 'Per la sua sicurezza, il numero RAMQ non viene salvato. Lo inserisca di nuovo.',
+    draftResumed: 'Bozza ripresa al passaggio salvato.',
+    saveContact: 'Salva i miei recapiti su questo dispositivo', saveContactHelp: 'Per la prossima volta. Solo in questo browser.',
+    contactSaved: 'Recapiti salvati in questo browser.', contactPrefill: 'Recapiti compilati da questo dispositivo. Il dispositivo potrebbe essere condiviso.',
+    clearContact: 'Cancella i miei recapiti salvati', contactCleared: 'Recapiti salvati cancellati.',
+    editNotice: 'Sta modificando questo modulo. Il nuovo codice sostituirà il precedente.', updated: 'Modulo aggiornato. Il nuovo codice sostituisce il precedente.',
+    deleteFailed: 'Questo modulo non può essere cancellato.', notStored: 'Questo browser non può salvare la bozza.',
+  },
+  'zh-Hans': {
+    saveLater: '保存并稍后继续', savedLater: '草稿已保存在此浏览器中。',
+    sharedDevice: '此设备可能与他人共用。您的回答仅保留在此浏览器中。',
+    clearDraft: '清除草稿', draftCleared: '草稿已清除。',
+    ramqNotSaved: '为了您的安全，RAMQ 号码不会被保存。请重新输入。',
+    draftResumed: '已从保存的步骤继续草稿。',
+    saveContact: '在此设备上保存我的联系信息', saveContactHelp: '供下次使用。仅在此浏览器中。',
+    contactSaved: '联系信息已保存在此浏览器中。', contactPrefill: '联系信息已从此设备填入。此设备可能与他人共用。',
+    clearContact: '清除已保存的联系信息', contactCleared: '已清除保存的联系信息。',
+    editNotice: '您正在修改此表格。新代码将替代旧代码。', updated: '表格已更新。新代码替代旧代码。',
+    deleteFailed: '无法删除此表格。', notStored: '此浏览器无法保存草稿。',
+  },
+  'zh-Hant': {
+    saveLater: '儲存並稍後繼續', savedLater: '草稿已儲存在此瀏覽器中。',
+    sharedDevice: '此裝置可能與他人共用。您的回答僅保留在此瀏覽器中。',
+    clearDraft: '清除草稿', draftCleared: '草稿已清除。',
+    ramqNotSaved: '為了您的安全，RAMQ 號碼不會被儲存。請重新輸入。',
+    draftResumed: '已從儲存的步驟繼續草稿。',
+    saveContact: '在此裝置上儲存我的聯絡資訊', saveContactHelp: '供下次使用。僅在此瀏覽器中。',
+    contactSaved: '聯絡資訊已儲存在此瀏覽器中。', contactPrefill: '聯絡資訊已從此裝置填入。此裝置可能與他人共用。',
+    clearContact: '清除已儲存的聯絡資訊', contactCleared: '已清除儲存的聯絡資訊。',
+    editNotice: '您正在修改此表格。新代碼將取代舊代碼。', updated: '表格已更新。新代碼取代舊代碼。',
+    deleteFailed: '無法刪除此表格。', notStored: '此瀏覽器無法儲存草稿。',
+  },
+};
+for (const [locale, copy] of Object.entries(LOCAL_UX)) Object.assign(STATIC[locale], copy);
+
 const state = {
   locale: 'fr',
   copy: STATIC.fr,
@@ -569,6 +672,9 @@ const state = {
   noRamq: false,
   intent: null,
   stage: 0,
+  editCaseId: null,
+  resumedDraft: false,
+  contactPrefill: false,
   trackingBound: false,
   trackingActiveKey: 'aipharmagent.tracking.active',
   slots: [],
@@ -1665,21 +1771,50 @@ function paintStandalone() {
 function startStandalone(definition) {
   state.standalone = true;
   state.definition = definition;
+  const requestedEdit = new URLSearchParams(location.search).get('modifier');
+  state.editCaseId = /^[a-f0-9]{64}$/.test(requestedEdit ?? '') ? requestedEdit : null;
+  const resumeDraft = new URLSearchParams(location.search).get('reprendre') === '1';
+  if (!state.editCaseId) {
+    const draft = resumeDraft ? readDraft() : null;
+    if (draft) {
+      state.answers = draft.answers ?? {};
+      state.privateAnswers = { ...(draft.identity ?? {}) };
+      state.intent = draft.intent ?? null;
+      state.noRamq = draft.noRamq === true;
+      state.stage = Math.min(ALL_STAGES - 1, Math.max(0, Number(draft.stage) || 0));
+      state.resumedDraft = true;
+    }
+    const contact = readContact();
+    if (contact) {
+      let filled = false;
+      for (const [key, value] of Object.entries(contact.identity)) {
+        if (state.privateAnswers[key] === undefined || state.privateAnswers[key] === '') {
+          state.privateAnswers[key] = value;
+          filled = true;
+        }
+      }
+      state.contactPrefill = filled;
+    }
+  }
   handoff = bindHandoff({
     getForm: () => ({
       locale: state.locale, intent: state.intent, answers: state.answers,
       identity: Object.fromEntries(Object.entries(state.privateAnswers).filter(([key]) => key !== 'sex')),
     }),
     showReceipt: () => {
+      clearDraft();
+      state.resumedDraft = false;
       state.answers = {};
       state.privateAnswers = {};
       state.noRamq = false;
       state.intent = null;
+      state.editCaseId = null;
       renderFormLabels();
       $('review-summary').replaceChildren();
       view('handoff');
     },
     edit: () => { state.stage = 0; renderStage(); },
+    editCaseId: state.editCaseId,
   });
   for (const id of ['standalone-intro', 'handoff-review']) $(id).hidden = false;
   for (const id of ['review-draft-notice', 'legacy-consent']) $(id).hidden = true;
@@ -1687,6 +1822,74 @@ function startStandalone(definition) {
   setLocale(state.locale);
   view('form', { focusHeading: false });
   renderStage();
+  paintLocalNotices();
+  if (state.editCaseId) void loadEditCase();
+}
+
+async function loadEditCase() {
+  const result = await handoffFetch('patient', { caseId: state.editCaseId });
+  if (!result.ok || !result.form) {
+    state.editCaseId = null;
+    showLive(handoffCopy(state.locale).closed);
+    return;
+  }
+  state.answers = result.form.answers ?? {};
+  state.privateAnswers = { ...(result.form.identity ?? {}) };
+  state.intent = result.form.intent ?? null;
+  state.noRamq = !result.form.identity?.ramq;
+  state.stage = 0;
+  renderFormLabels();
+  renderStage();
+  paintLocalNotices();
+}
+
+function persistDraft({ announce = false } = {}) {
+  if (!state.standalone || state.editCaseId) return;
+  saveDraft({
+    stage: state.stage, answers: state.answers, identity: state.privateAnswers,
+    includeDob: state.noRamq === true, intent: state.intent, noRamq: state.noRamq === true,
+  });
+  paintLocalNotices();
+  if (announce) showLive(t('savedLater'));
+}
+
+function saveContactNow() {
+  if (!state.standalone) return;
+  if (!saveContact(state.privateAnswers)) {
+    showLive(t('notStored'));
+    return;
+  }
+  state.contactPrefill = false;
+  paintLocalNotices();
+  showLive(`${t('contactSaved')} ${t('sharedDevice')}`);
+}
+
+function paintLocalNotices() {
+  if (!state.standalone) return;
+  const draft = state.editCaseId ? null : readDraft();
+  const notice = $('draft-notice');
+  if (notice) {
+    const parts = [];
+    if (state.resumedDraft && draft) parts.push(t('draftResumed'));
+    if (draft && !draft.identity?.ramq && !state.noRamq) parts.push(t('ramqNotSaved'));
+    notice.textContent = [...parts, draft ? t('sharedDevice') : ''].filter(Boolean).join(' ');
+    notice.hidden = !notice.textContent;
+  }
+  const clearDraftButton = $('clear-draft');
+  if (clearDraftButton) clearDraftButton.hidden = !draft;
+  const editNotice = $('edit-notice');
+  if (editNotice) {
+    editNotice.textContent = state.editCaseId ? t('editNotice') : '';
+    editNotice.hidden = !state.editCaseId;
+  }
+  const contact = readContact();
+  const contactNotice = $('contact-notice');
+  if (contactNotice) {
+    contactNotice.textContent = state.contactPrefill ? t('contactPrefill') : (contact ? t('contactSaved') : '');
+    contactNotice.hidden = !contactNotice.textContent;
+  }
+  const clearContactButton = $('clear-contact');
+  if (clearContactButton) clearContactButton.hidden = !contact;
 }
 
 function stageSummary() {
@@ -1904,6 +2107,8 @@ function renderStage() {
   $('stage-back').hidden = state.stage === 0;
   $('stage-next').hidden = state.stage === last;
   $('save').hidden = state.standalone || state.stage === last;
+  $('save-later').hidden = !state.standalone || Boolean(state.editCaseId);
+  $('save-contact-field').hidden = !state.standalone;
   $('submit').hidden = state.standalone || state.stage !== last;
   if (state.stage === last) {
     stageSummary();
@@ -2045,8 +2250,11 @@ function updateExpiry() {
 }
 
 function scheduleSave() {
-  if (state.standalone) return;
   clearTimeout(state.saveTimer);
+  if (state.standalone) {
+    state.saveTimer = setTimeout(() => persistDraft(), 400);
+    return;
+  }
   state.saveTimer = setTimeout(() => { save({ silent: true }); }, 1200);
 }
 
@@ -2898,8 +3106,26 @@ async function init() {
   setLocale(state.locale, { persist: false });
   // Safe to run in the background: it only reports the relay's synthetic flag and fiction label, and
   // an HTTPS relay keeps both the unverified path and any fiction label off by configuration.
-  $('stage-next').addEventListener('click', () => { if (validateStage()) goStage(1); });
+  $('stage-next').addEventListener('click', () => {
+    if (!validateStage()) return;
+    // Leaving the identity step with the opt-in checked is the explicit local save action.
+    if (state.standalone && state.stage === 0 && $('save-contact')?.checked) saveContactNow();
+    goStage(1);
+  });
   $('stage-back').addEventListener('click', () => goStage(-1));
+  $('save-later')?.addEventListener('click', () => persistDraft({ announce: true }));
+  $('clear-draft')?.addEventListener('click', () => {
+    clearDraft();
+    state.resumedDraft = false;
+    paintLocalNotices();
+    showLive(t('draftCleared'));
+  });
+  $('clear-contact')?.addEventListener('click', () => {
+    clearContact();
+    state.contactPrefill = false;
+    paintLocalNotices();
+    showLive(t('contactCleared'));
+  });
   const intakeForm = $('intake-form');
   intakeForm.addEventListener('submit', (event) => event.preventDefault());
   const config = await loadClientConfig();

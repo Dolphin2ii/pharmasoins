@@ -44,7 +44,7 @@ export function closedHandoff() {
   document.title = 'PharmaSoins - ' + text().title;
 }
 
-export function bindHandoff({ getForm, showReceipt, edit }) {
+export function bindHandoff({ getForm, showReceipt, edit, editCaseId }) {
   let listed = false;
   let loading = false;
   let busy = false;
@@ -85,6 +85,8 @@ export function bindHandoff({ getForm, showReceipt, edit }) {
       || ($('callback-toggle').checked && (loading || (pharmacies.length > 0 && !chosen())));
     if (receipt) {
       const callback = receipt.callback;
+      $('handoff-updated').textContent = editCaseId ? copy.updated : '';
+      $('handoff-updated').hidden = !editCaseId;
       $('handoff-heading').textContent = callback ? followup.callbackRequested : copy.show;
       $('callback-receipt').hidden = $('callback-unscheduled').hidden = $('receipt-fallback').hidden = !callback;
       if (callback) $('callback-receipt').textContent = followup.callbackReceipt.replace('{pharmacy}', callback.name + ' · ' + callback.address);
@@ -132,7 +134,10 @@ export function bindHandoff({ getForm, showReceipt, edit }) {
     // Different tabs share the owner cookie. Serialize its first issuance before either tab creates.
     const result = navigator.locks ? await navigator.locks.request('pharmasoins-consultation-owner', async () => {
       const session = await handoffFetch('session', {});
-      return session.ok ? handoffFetch('requests', { ...form, attempt }) : session;
+      if (!session.ok) return session;
+      return editCaseId
+        ? handoffFetch('edit', { ...form, caseId: editCaseId, attempt })
+        : handoffFetch('requests', { ...form, attempt });
     }).catch(() => ({ ok: false })) : { ok: false };
     busy = false;
     for (const id of duringSubmit) $(id).disabled = false;

@@ -1,5 +1,18 @@
 # AI PharmAgent development memory
 
+## 2026-11-29: S4 — 48-hour lifecycle, editing/deleting, drafts and addenda
+
+**Status: local branch `ux/founder-redesign-s3-s5`; local preview only. No push, PR, deploy or DKG write.**
+
+- QR claim window is now 48 hours (`qrExpiresAt`), with `draftExpiresAt` and `caseExpiresAt` kept separate. The owner cookie is explicitly capped at 48 hours in real mode, so it cannot become 96 hours. Fixture clocks stay configurable (`draft` 30–2880 min, `case` 31–10080 min).
+- New migration `0006_consultation_s4_lifecycle.sql` adds encrypted `consultation_addenda` and the per-pharmacy `consultation_claim_attempts` window. The claim limiter returns `429 rate-limited` after ten failures in fifteen minutes, while a same-pharmacy retry on its already-claimed active reference stays idempotent.
+- Unclaimed `delete` purges the D1 row, ciphertext, reference and QR. A claimed case refuses silent deletion (`409 claimed-locked`) and keeps the pharmacy copy immutable. `edit` before a claim regenerates the ciphertext, rotates the opaque `ref`, invalidates the old QR and never extends the original expiry. After a claim, a dated AES-GCM addendum is visible to the patient and the pharmacy, with no staff names exposed to the patient.
+- `/intake` now saves a 7-day `ps_consultation_draft_v1` draft (answers, step, non-RAMQ identity; RAMQ/sex excluded) with “Enregistrer et continuer plus tard”, resume via `/demandes` → `?reprendre=1`, a shared-device warning, one-click clear, and the “RAMQ not saved” notice. Opt-in `ps_consultation_contact_v1` stores only contact fields, warns at save and prefill, and clears independently.
+- `/demandes` has two sections (device drafts with “Non envoyé”, last-modified time, Continue and delete; sent requests with link, QR link, dated status and “Voir ma demande”), plus the local contact block. `/remise` shows exact validity, “no health information in the code”, pre-claim edit/delete, post-claim notice and addendum form, and “Créer un nouveau code” after expiry/cancellation. `/tableau` renders dated addenda.
+- Consent copy is now 48 hours + deletion right in all eight locales; `intake-copy` no longer implies a 48-hour pharmacy response deadline; `/documents` item 4/8 document the 48-hour form, 7-day drafts, opt-in contact details and clearing. Static cache-busters moved to `?v=20261129-s4`.
+- Verification: targeted unit suites **68/68** before the final S4 test additions, `consultation-s4.test.mjs` **7/7**, `redesign-copy.test.mjs` **3/3**, `npm run check` exit 0, `browser-check` **535/0**, `redesign-browser` PASS in CI mode, `consultation-handoff-browser` PASS at 1440/390, `consultation-s4-browser` PASS. Both previews return 200 on all 14 routes. The full `node --test test/*.test.mjs` run has unrelated pre-existing Windows failures in source-integrity/quarantine/connector suites.
+- Deferred: S5 registration, password policy, simulated OTP, `/connexion` and `/tableau` tab restructure.
+
 ## 2026-11-29: S3 — RAMQ and phone identity
 
 **Status: local branch `ux/founder-redesign-s3-s5` from `3baa997`; local preview only. No push, PR, deploy or DKG write.**

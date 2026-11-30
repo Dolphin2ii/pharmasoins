@@ -1,6 +1,6 @@
 import { handoffCopy } from '/consultation-handoff-copy.js';
 import { drawHandoff, handoffFetch } from '/consultation-handoff.js';
-import { renderAnswers } from '/consultation-display.js';
+import { renderAddenda, renderAnswers } from '/consultation-display.js';
 import { followupCopy, followupDate, followupUrl, preferredFollowupLocale, statusLabel } from '/consultation-followup-copy.js';
 
 const $ = (id) => document.getElementById(id);
@@ -10,6 +10,8 @@ const copy = handoffCopy(locale);
 const followup = followupCopy(locale);
 let ref;
 let caseId;
+let claimed = false;
+let archivedForm = null;
 let busy = false;
 let navigation = 0;
 
@@ -18,19 +20,27 @@ const messages = {
   'handoff-disabled': copy.closed,
   expired: copy.expired,
   revoked: copy.revoked,
+  'claimed-locked': followup.claimedLocked,
 };
 
 const say = (code) => { $('message').textContent = messages[code] || copy.invalid; };
-const buttons = ['patient', 'professional', 'replace', 'revoke', 'recover-request'];
+const buttons = ['patient', 'professional', 'replace', 'revoke', 'recover-request', 'delete-form', 'addendum-add', 'create-new-code'];
 
 function clearDetails() {
   $('patient-details').hidden = true;
   $('replacement').hidden = true;
+  $('new-code-block').hidden = true;
+  $('addendum-block').hidden = true;
+  $('addenda-block').hidden = true;
+  archivedForm = null;
+  claimed = false;
   for (const name of ['answers', 'status-history', 'recovery-output', 'prepared-status', 'copy-status',
-    'receiving-pharmacy', 'followup-expiry']) $(name).replaceChildren();
+    'receiving-pharmacy', 'followup-expiry', 'qr-validity', 'code-notice', 'claimed-notice', 'addendum-status', 'addenda'])
+    $(name).replaceChildren();
   $('replacement-link').removeAttribute('href');
   $('replacement-link').textContent = '';
   $('replacement-qr').width = 0;
+  $('addendum-text').value = '';
 }
 
 function updateReference() {
@@ -48,6 +58,16 @@ function updateReference() {
   else $('message').textContent = '';
 }
 
+async function offerArchive(messageKey, payload = ref ? { ref } : { caseId }) {
+  const result = await handoffFetch('archive', payload);
+  if (!result.ok) return;
+  archivedForm = result.form;
+  $('new-code-message').textContent = followup[messageKey];
+  $('create-new-code').textContent = followup.createNewCode;
+  $('new-code-block').hidden = false;
+  $('new-code-message').focus?.();
+}
+
 async function action(name, done, payload = ref ? { ref } : { caseId }) {
   if (busy || (!ref && !caseId)) return;
   const before = navigation;
@@ -59,7 +79,10 @@ async function action(name, done, payload = ref ? { ref } : { caseId }) {
     if (before !== navigation) return;
     if (result.ok) await done(result, before);
     else if (result.code === 'intake-unavailable' && name === 'replace') $('message').textContent = copy.createFailed;
-    else say(result.code);
+    else if (['expired', 'revoked'].includes(result.code)) {
+      $('message').textContent = followup[result.code === 'revoked' ? 'revokedNew' : 'expiredNew'];
+      await offerArchive(result.code === 'revoked' ? 'revokedNew' : 'expiredNew');
+    } else say(result.code);
   } finally {
     if (before === navigation) {
       busy = false;
@@ -70,19 +93,27 @@ async function action(name, done, payload = ref ? { ref } : { caseId }) {
 }
 
 async function openPatient(data, before) {
-  const { form, status, history: historyEntries, pharmacy, availableUntil, qrExpiresAt } = data;
+  const { form, status, history: historyEntries, pharmacy, availableUntil, qrExpiresAt, addenda = [] } = data;
   const localized = await handoffFetch('config?lang=' + encodeURIComponent(locale));
   const recoveryEnabled = form.identity.email && (await handoffFetch('pharmacy-config')).ok;
   if (before !== navigation) return;
   if (!localized.ok) return say(localized.code);
+  if (data.caseId) caseId = data.caseId;
+  claimed = Boolean(pharmacy);
   $('message').textContent = '';
   const statusLine = ({ state, updatedAt }) => statusLabel(followup, state) + ' · ' + followupDate(updatedAt, locale);
   $('prepared-status').textContent = statusLine(status);
   const receiving = $('receiving-pharmacy');
   receiving.hidden = !pharmacy;
   if (pharmacy) receiving.textContent = followup.pharmacy + ' · ' + pharmacy.name + ' · ' + pharmacy.address;
-  $('followup-expiry').textContent = followup.availableUntil + ' ' + followupDate(availableUntil, locale)
-    + (ref ? ' · ' + followup.qrUntil + ' ' + followupDate(qrExpiresAt, locale) : '');
+  $('followup-expiry').textContent = followup.availableUntil + ' ' + followupDate(availableUntil, locale);
+  $('qr-validity').textContent = ref ? followup.validUntil + ' ' + followupDate(qrExpiresAt, locale) : '';
+  $('code-notice').textContent = ref ? followup.codeNoHealth : '';
+  $('claimed-notice').hidden = !claimed;
+  $('claimed-notice').textContent = claimed ? followup.claimedNotice : '';
+  $('new-request').hidden = !claimed;
+  $('new-request').textContent = followup.newRequest;
+  $('new-request').href = '/intake?lang=' + encodeURIComponent(locale);
   const timeline = $('status-history');
   timeline.replaceChildren(...historyEntries.map((entry) => {
     const item = document.createElement('li');
@@ -91,14 +122,30 @@ async function openPatient(data, before) {
   }));
   timeline.hidden = !historyEntries.length;
   renderAnswers($('answers'), form, localized.definition, { maskRamq: true, locale });
+  renderAddenda($('addenda'), addenda, locale, followup.addendumPrefix);
+  $('addenda-block').hidden = !addenda.length;
+  $('addendum-block').hidden = !claimed;
+  $('edit-answers').hidden = claimed || !ref;
+  $('delete-form').hidden = claimed || !ref;
+  $('replace').hidden = claimed;
+  $('revoke').hidden = claimed;
+  if (ref && caseId) $('edit-answers').href = '/intake?lang=' + encodeURIComponent(locale) + '&modifier=' + caseId;
   $('recovery-output').replaceChildren();
-  $('recover-request').hidden = !recoveryEnabled;
-  $('qr-actions').hidden = !ref;
+  $('recover-request').hidden = !recoveryEnabled || claimed;
+  $('qr-actions').hidden = !ref && !claimed;
   $('patient-details').hidden = false;
   $('prepared-status').focus();
 }
 
 $('handoff-title').textContent = copy.title;
+$('new-request').textContent = followup.newRequest;
+$('addendum-title').textContent = followup.addendumTitle;
+$('addendum-help').textContent = followup.addendumHelp;
+$('addendum-label').textContent = followup.addendumTitle;
+$('addendum-add').textContent = followup.addendumAdd;
+$('addenda-title').textContent = followup.addendaTitle;
+$('delete-form').textContent = followup.deleteForm;
+$('edit-answers').textContent = followup.editAnswers;
 updateReference();
 addEventListener('hashchange', updateReference);
 $('patient').textContent = copy.patientView;
@@ -127,16 +174,56 @@ $('professional').addEventListener('click', async () => {
     $('message').focus();
   }
 });
-$('revoke').addEventListener('click', () => void action('revoke', () => {
+$('delete-form').addEventListener('click', () => void action('delete', () => {
   history.replaceState(null, '', location.pathname + location.search);
   updateReference();
-  $('message').replaceChildren(followup.revokedRetained + ' ');
-  const link = document.createElement('a');
-  link.href = followupUrl('/demandes', locale);
-  link.textContent = followup.saved;
-  $('message').append(link);
+  $('message').textContent = followup.deleted;
   $('message').focus();
 }));
+$('addendum-add').addEventListener('click', async () => {
+  const text = $('addendum-text').value.trim();
+  if (!text || busy) return;
+  busy = true;
+  $('addendum-add').disabled = true;
+  const result = await handoffFetch('addendum', { ...(ref ? { ref } : { caseId }), text });
+  busy = false;
+  $('addendum-add').disabled = false;
+  if (result.ok) {
+    $('addendum-text').value = '';
+    $('addendum-status').textContent = followup.addendumAdded;
+    renderAddenda($('addenda'), result.addenda, locale, followup.addendumPrefix);
+    $('addenda-block').hidden = !result.addenda.length;
+  } else {
+    $('addendum-status').textContent = followup.addendumFailed;
+  }
+});
+$('create-new-code').addEventListener('click', async () => {
+  if (!archivedForm || busy) return;
+  busy = true;
+  $('create-new-code').disabled = true;
+  const attempt = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => n.toString(16).padStart(2, '0')).join('');
+  const session = await handoffFetch('session', {});
+  const result = session.ok ? await handoffFetch('requests', { ...archivedForm, attempt }) : session;
+  busy = false;
+  $('create-new-code').disabled = false;
+  if (result.ok) location.assign(result.url);
+  else $('new-code-message').textContent = copy.createFailed;
+});
+$('revoke').addEventListener('click', () => {
+  const revokedRef = ref;
+  const revokedCase = caseId;
+  void action('revoke', () => {
+    history.replaceState(null, '', location.pathname + location.search);
+    updateReference();
+    $('message').replaceChildren(followup.revokedRetained + ' ');
+    const link = document.createElement('a');
+    link.href = followupUrl('/demandes', locale);
+    link.textContent = followup.saved;
+    $('message').append(link);
+    $('message').focus();
+    void offerArchive('revokedNew', revokedRef ? { ref: revokedRef } : { caseId: revokedCase });
+  });
+});
 $('replace').addEventListener('click', () => void action('replace', (result) => {
   ref = result.ref;
   history.replaceState(null, '', location.pathname + location.search + '#r=' + ref);

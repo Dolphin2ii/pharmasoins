@@ -1,5 +1,5 @@
 import { handoffFetch } from '/consultation-handoff.js';
-import { consultationStates, needsIdentityConfirmation, renderAnswers } from '/consultation-display.js';
+import { consultationStates, needsIdentityConfirmation, renderAddenda, renderAnswers } from '/consultation-display.js';
 
 const $ = (id) => document.getElementById(id);
 const ref = new URLSearchParams(location.hash.slice(1)).get('r');
@@ -60,6 +60,8 @@ async function openCase(id) {
   const details = await handoffFetch('config?lang=fr');
   if (selected !== id || !details.ok) return;
   renderAnswers($('case-answers'), reply.form, details.definition);
+  renderAddenda($('case-addenda'), reply.addenda ?? [], 'fr', 'Ajout du');
+  $('case-addenda-block').hidden = !(reply.addenda ?? []).length;
   $('identity-alert').hidden = !needsIdentityConfirmation(reply.form);
   $('case-state').value = reply.status;
   $('case-detail').hidden = false;

@@ -50,8 +50,8 @@ test('received QR case survives the end of the QR window', async () => {
   const env = {
     CONSULTATION_DB: runner.db, CONSULTATION_MODE: 'open', CONSULTATION_EXPIRES_AT: expires,
     CONSULTATION_DERIVATION_KEY: 'a'.repeat(64), CONSULTATION_ENCRYPTION_KEY: 'b'.repeat(64),
-    CONSULTATION_PHARMACY_MODE: 'isolated-fixtures', CONSULTATION_FIXTURE_DRAFT_MINUTES: '45',
-    CONSULTATION_FIXTURE_CASE_MINUTES: '50',
+    CONSULTATION_PHARMACY_MODE: 'isolated-fixtures', CONSULTATION_FIXTURE_DRAFT_MINUTES: '2880',
+    CONSULTATION_FIXTURE_CASE_MINUTES: '8000',
     CONSULTATION_FIXTURE_RECOVERY_MINUTES: '10',
   };
   const at = (now) => (action, body, cookie) =>
@@ -60,41 +60,52 @@ test('received QR case survives the end of the QR window', async () => {
   const { ref, owner, caseId, expiresAt } = await prepared(false, initial);
   const detached = await prepared(false, initial);
   const callback = await prepared(true, initial);
-  assert.equal(expiresAt, start + 30 * minute);
-  const claim = await initial('pharmacy-claim', { ref, confirm: true }, staff);
+  assert.equal(expiresAt, start + 48 * 60 * 60_000);
+  // Staff sessions last one hour, so the 48-hour clock needs a fresh sign-in for later checks.
+  const signInAt = async (clock, phone) => {
+    const began = await (await at(clock)('pharmacy-start', { phone, flow: 'signin' })).json();
+    return cookieFrom(await at(clock)('pharmacy-verify', { challenge: began.challenge, code: began.code, authorized: true }));
+  };
+  const lateStaff = await signInAt(expiresAt - 60_000, '5141111111');
+  const lateOther = await signInAt(expiresAt - 60_000, '5145550102');
+  const claim = await initial('pharmacy-claim', { ref, confirm: true }, lateStaff);
   assert.equal(claim.status, 200);
   const { id } = await claim.json();
   assert.equal(id, caseId);
   assert.equal((await at(expiresAt - 1)('patient', { ref }, owner)).status, 200);
   const expiredQr = at(expiresAt);
   assert.equal((await expiredQr('patient', { ref }, owner)).status, 410);
-  assert.equal((await expiredQr('pharmacy-claim', { ref: detached.ref, confirm: true }, staff)).status, 409);
-  assert.equal((await expiredQr('pharmacy-claim', { ref, confirm: true }, staff)).status, 409);
-  assert.equal((await expiredQr('pharmacy-case', { id }, staff)).status, 200);
-  assert.equal((await expiredQr('pharmacy-case', { id: callback.caseId }, staff)).status, 200);
-  assert.equal((await expiredQr('pharmacy-case', { id }, otherStaff)).status, 404);
+  assert.equal((await expiredQr('pharmacy-claim', { ref: detached.ref, confirm: true }, lateStaff)).status, 409);
+  assert.equal((await expiredQr('pharmacy-claim', { ref, confirm: true }, lateStaff)).status, 200);
+  assert.equal((await expiredQr('pharmacy-claim', { ref, confirm: true }, lateOther)).status, 409);
+  assert.equal((await expiredQr('pharmacy-case', { id }, lateStaff)).status, 200);
+  assert.equal((await expiredQr('pharmacy-case', { id: callback.caseId }, lateStaff)).status, 200);
+  assert.equal((await expiredQr('pharmacy-case', { id }, lateOther)).status, 404);
   assert.equal((await expiredQr('followup', { caseId }, otherPatient)).status, 403);
   await runner.db.prepare("UPDATE consultation_pharmacies SET eligible = 0 WHERE id = 'fx-qc-founder'").run();
-  assert.equal((await expiredQr('pharmacy-state', { id, status: 'done' }, staff)).status, 401);
+  assert.equal((await expiredQr('pharmacy-state', { id, status: 'done' }, lateStaff)).status, 401);
   assert.equal((await expiredQr('pharmacy-start', { phone: '5141111111', flow: 'signin' })).status, 403);
   await runner.db.prepare("UPDATE consultation_pharmacies SET eligible = 1 WHERE id = 'fx-qc-founder'").run();
-  await purgeConsultations(env, expiresAt);
-  assert.equal((await expiredQr('followup', { caseId: detached.caseId }, detached.owner)).status, 200);
-  assert.equal((await expiredQr('followup', { caseId }, owner)).status, 200);
+  await purgeConsultations(env, expiresAt - 1);
+  assert.equal((await at(expiresAt - 1)('followup', { caseId: detached.caseId }, detached.owner)).status, 200);
+  assert.equal((await at(expiresAt - 1)('followup', { caseId }, owner)).status, 200);
   const recovery = await (await expiredQr('recover', { caseId }, owner)).json();
   assert.match(recovery.proof, /^[a-f0-9]{64}$/);
-  const draftDeadline = start + 45 * minute;
+  const draftDeadline = start + 2880 * minute;
   assert.equal((await at(expiresAt + 10 * minute)('redeem', { proof: recovery.proof }, otherPatient)).status, 410);
-  assert.equal((await at(draftDeadline)('followup', { caseId }, owner)).status, 200);
+  assert.equal((await at(draftDeadline - 1)('followup', { caseId }, owner)).status, 200);
   await purgeConsultations(env, draftDeadline);
   assert.equal((await at(draftDeadline)('followup', { caseId: detached.caseId }, detached.owner)).status, 403);
-  const caseDeadline = start + 50 * minute;
-  assert.equal((await at(caseDeadline - 1)('pharmacy-case', { id }, staff)).status, 200);
-  assert.equal((await at(caseDeadline)('pharmacy-case', { id }, staff)).status, 404);
+  const caseDeadline = Math.min(Date.parse(expires), start + 8000 * minute);
+  const finalStaff = await signInAt(caseDeadline - 60_000, '5141111111');
+  assert.equal((await at(caseDeadline - 1)('pharmacy-case', { id }, finalStaff)).status, 200);
+  assert.equal((await at(caseDeadline)('pharmacy-case', { id }, finalStaff)).status, 404);
   assert.equal((await at(caseDeadline)('followup', { caseId }, owner)).status, 410);
   await purgeConsultations(env, caseDeadline);
   assert.equal((await at(caseDeadline)('followup', { caseId }, owner)).status, 403);
   assert.equal((await runner.db.prepare('SELECT COUNT(*) AS n FROM consultation_status_history WHERE creation_hash = ?').bind(id).first()).n, 0);
+  // finalStaff still has a live session, so the next test can list closed callback cases.
+  staff = finalStaff;
 });
 
 test('replacing and revoking the QR keeps a completed callback in closed cases', async () => {

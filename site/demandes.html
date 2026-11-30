@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
   <title>Mes demandes — PharmaSoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261129-redesign">
-  <script src="/theme.js?v=20261129-redesign"></script>
+  <link rel="stylesheet" href="/intake.css?v=20261129-s4">
+  <script src="/theme.js?v=20261129-s4"></script>
 </head>
 <body>
   <header class="top"><a class="brand" href="/patient">PharmaSoins</a><label class="theme-control"><span class="visually-hidden">Thème</span><select id="theme-select" aria-label="Thème"><option value="system">Comme mon appareil</option><option value="light">Clair</option><option value="dark">Sombre</option></select></label></header>
@@ -15,9 +15,32 @@
     <h1 id="saved-title">Mes demandes</h1>
     <p id="message" role="status"></p>
     <button type="button" id="recover" hidden>Récupérer ma demande</button>
-    <ul id="requests"></ul>
+
+    <section id="drafts-section" aria-labelledby="drafts-title" hidden>
+      <h2 id="drafts-title"></h2>
+      <p id="drafts-note" class="note"></p>
+      <ul id="drafts-list"></ul>
+    </section>
+
+    <section id="sent-section" aria-labelledby="sent-title">
+      <h2 id="sent-title"></h2>
+      <p id="sent-note" class="note"></p>
+      <ul id="requests"></ul>
+    </section>
+
+    <div id="empty-state" hidden>
+      <p id="empty-message"></p>
+      <a id="fill-form" class="button" href="/intake"></a>
+    </div>
+
+    <section id="contact-block" aria-labelledby="contact-title" hidden>
+      <h2 id="contact-title"></h2>
+      <p id="contact-summary"></p>
+      <button type="button" id="clear-contact"></button>
+    </section>
+
     <p><a id="prepare" href="/intake">Préparer une demande</a></p>
   </main>
-  <script type="module" src="/demandes.js"></script>
+  <script type="module" src="/demandes.js?v=20261129-s4"></script>
 </body>
 </html>

@@ -25,11 +25,12 @@ test('all eight locales carry the S1/S2 consultation copy and both consent eleme
     assert.equal(typeof values.intro, 'string', locale);
     assert.equal(typeof values.create, 'string', locale);
     assert.equal(typeof values.show, 'string', locale);
-    assert.match(values.storage, /30/, `${locale} storage states the 30-minute window`);
+    assert.match(values.storage, /48/, `${locale} storage states the 48-hour window`);
     assert.match(values.qrLabel, /QR|二维码|二維碼/i, `${locale} QR label exists`);
-    assert.match(values.qrNotice, /30/, `${locale} QR notice states the 30-minute window`);
+    assert.match(values.qrNotice, /48/, `${locale} QR notice states the 48-hour window`);
     assert.notEqual(values.storage, values.share, `${locale} consents stay distinct`);
     assert.match(values.share, /pharmac|farmac|φαρμακ|药房|藥局|nhà thuốc/i, `${locale} sharing names the pharmacy`);
+  assert.match(values.storage, /supprim|delete|xóa|elimin|διαγράψ|删除|刪除/i, `${locale} storage keeps the deletion right`);
     assert.match(values.emergency, /911/, locale);
     assert.match(values.emergency, /811/, locale);
   }
@@ -38,9 +39,36 @@ test('all eight locales carry the S1/S2 consultation copy and both consent eleme
   assert.equal(fr.intro, 'Remplissez le formulaire et remettez-le à votre pharmacien.');
   assert.equal(fr.create, 'Finaliser mon formulaire');
   assert.equal(fr.visit, 'Présenter ce formulaire au pharmacien');
-  assert.equal(fr.storage, 'J’accepte que PharmaSoins conserve ce formulaire chiffré pendant 30 minutes pour préparer ma demande. Je peux annuler ce code avant.');
+  assert.equal(fr.storage, 'J’accepte que PharmaSoins conserve ce formulaire chiffré pendant 48 heures pour préparer ma demande. Je peux le supprimer avant.');
   assert.equal(fr.share, 'J’accepte de partager ce formulaire avec la pharmacie à laquelle je présente ce code.');
   assert.equal(fr.qrLabel, 'Code QR de votre formulaire');
+  assert.equal(copy('en').storage, 'I agree that PharmaSoins may store this form, encrypted, for 48 hours to prepare my request. I can delete it before then.');
+});
+
+async function followupCopySource() {
+  const source = (await fs.readFile(new URL('../site/consultation-followup-copy.js', import.meta.url), 'utf8'))
+    .replace("import { HANDOFF_LOCALES } from '/handoff-copy.js';", "const HANDOFF_LOCALES = ['fr','en','vi','es','el','it','zh-Hans','zh-Hant'];")
+    .replace(/^export /gm, '');
+  const context = vm.createContext({});
+  vm.runInContext(source + '\n;globalThis.__followup = followupCopy;', context);
+  return vm.runInContext('__followup', context);
+}
+
+test('all eight locales carry the S4 draft, requests and addendum copy', async () => {
+  const copy = await followupCopySource();
+  const keys = ['draftsTitle', 'draftsNote', 'sentTitle', 'sentNote', 'nonSent', 'continueDraft', 'deleteDraft',
+    'emptyTwo', 'fillForm', 'savedContact', 'clearContact', 'validUntil', 'codeNoHealth', 'deleteForm',
+    'editAnswers', 'claimedNotice', 'addendumTitle', 'addendumAdd', 'addendumFailed', 'addendaTitle',
+    'addendumPrefix', 'createNewCode', 'expiredNew', 'revokedNew'];
+  for (const locale of LOCALES) {
+    const values = copy(locale);
+    for (const key of keys) assert.equal(typeof values[key], 'string', `${locale} ${key}`);
+  }
+  const fr = copy('fr');
+  assert.equal(fr.nonSent, 'Non envoyé');
+  assert.equal(fr.codeNoHealth, 'Votre code ne contient aucun renseignement de santé.');
+  assert.equal(fr.deleteForm, 'Supprimer ce formulaire');
+  assert.equal(fr.editAnswers, 'Modifier mes réponses');
 });
 
 test('retired test-mode and validation copy is gone from the eight patient catalogs', () => {

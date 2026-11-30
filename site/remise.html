@@ -6,8 +6,8 @@
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="data:,">
   <title>PharmaSoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261129-s3">
-  <script src="/theme.js?v=20261129-s3"></script>
+  <link rel="stylesheet" href="/intake.css?v=20261129-s4">
+  <script src="/theme.js?v=20261129-s4"></script>
 </head>
 <body>
   <header class="top"><a class="home-link brand" href="/">PharmaSoins</a><label class="theme-control"><span class="visually-hidden">Thème</span><select id="theme-select" aria-label="Thème"><option value="system">Comme mon appareil</option><option value="light">Clair</option><option value="dark">Sombre</option></select></label></header>
@@ -24,15 +24,39 @@
         <h2 id="prepared-status" tabindex="-1"></h2>
         <p id="receiving-pharmacy" hidden></p>
         <p id="followup-expiry"></p>
+        <p id="qr-validity"></p>
+        <p id="code-notice" class="note"></p>
+        <p id="claimed-notice" class="banner" role="note" hidden></p>
+        <p><a id="new-request" class="button secondary" hidden>Créer une nouvelle demande</a></p>
         <ol id="status-history" hidden></ol>
         <p><a id="saved-link" href="/demandes">Mes demandes</a></p>
         <p><button id="recover-request" type="button" hidden>Préparer un lien de récupération</button></p>
         <p id="recovery-output" tabindex="-1"></p>
         <dl class="review" id="answers"></dl>
         <div class="actions" id="qr-actions">
+          <a id="edit-answers" class="button secondary" hidden>Modifier mes réponses</a>
+          <button type="button" id="delete-form" class="secondary" hidden>Supprimer ce formulaire</button>
           <button type="button" id="replace" class="secondary"></button>
           <button type="button" id="revoke" class="secondary"></button>
         </div>
+        <section id="addendum-block" hidden>
+          <h3 id="addendum-title"></h3>
+          <p id="addendum-help" class="hint"></p>
+          <div class="field">
+            <label for="addendum-text" id="addendum-label"></label>
+            <textarea id="addendum-text" rows="3" maxlength="2000"></textarea>
+          </div>
+          <button type="button" id="addendum-add" class="secondary"></button>
+          <p id="addendum-status" role="status"></p>
+        </section>
+        <section id="addenda-block" hidden>
+          <h3 id="addenda-title"></h3>
+          <ol id="addenda"></ol>
+        </section>
+      </section>
+      <section id="new-code-block" hidden>
+        <p id="new-code-message" role="status"></p>
+        <button type="button" id="create-new-code" class="primary"></button>
       </section>
       <div id="replacement" hidden>
         <h2 id="show-code" tabindex="-1"></h2>
@@ -44,6 +68,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="/remise.js?v=20261129-s3"></script>
+  <script type="module" src="/remise.js?v=20261129-s4"></script>
 </body>
 </html>

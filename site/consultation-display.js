@@ -10,6 +10,22 @@ export function needsIdentityConfirmation(form) {
   return !form?.identity?.address;
 }
 
+export function renderAddenda(host, addenda = [], locale = 'fr', prefix = 'Ajout du') {
+  host.replaceChildren();
+  for (const item of addenda) {
+    const entry = document.createElement('li');
+    const when = document.createElement('strong');
+    when.textContent = prefix + ' ' + new Intl.DateTimeFormat(locale, {
+      day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
+    }).format(new Date(item.createdAt));
+    const text = document.createElement('p');
+    text.textContent = item.text;
+    entry.append(when, text);
+    host.append(entry);
+  }
+  return addenda.length;
+}
+
 export function renderAnswers(host, form, definition, options = {}) {
   host.replaceChildren();
   const show = (label, answer, fieldId) => {

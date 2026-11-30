@@ -5,7 +5,7 @@ import { onRequest } from '../../functions/relay/v1/[[path]].js';
 
 export const origin = 'https://pharmasoins.ca';
 export const prefix = '/relay/v1/handoff/';
-export const expires = new Date(Date.now() + 3_600_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+export const expires = new Date(Date.now() + 6 * 24 * 3_600_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
 
 export async function consultationWorker({ beforeMigration } = {}) {
   const bindings = {

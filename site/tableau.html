@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Tableau de la pharmacie — PharmaSoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261129-s3">
-  <script src="/theme.js?v=20261129-s3"></script>
+  <link rel="stylesheet" href="/intake.css?v=20261129-s4">
+  <script src="/theme.js?v=20261129-s4"></script>
 </head>
 <body class="consultation-dashboard">
   <a class="skip" href="#main">Aller au contenu</a>
@@ -32,6 +32,10 @@
           <h3>Formulaire de consultation</h3>
           <p id="identity-alert" class="banner" role="note" hidden><strong>Identité à confirmer</strong> — Le patient n’a pas fourni son adresse. Vérifiez son identité.</p>
           <dl id="case-answers"></dl>
+          <section id="case-addenda-block" hidden>
+            <h4>Ajouts datés</h4>
+            <ol id="case-addenda"></ol>
+          </section>
           <label for="case-state">État de la consultation</label>
           <select id="case-state"></select>
           <button type="button" id="save-state">Enregistrer l’état</button>
@@ -58,6 +62,6 @@
       <p id="result" role="status" tabindex="-1"></p>
     </div>
   </main>
-  <script type="module" src="/tableau.js?v=20261129-s3"></script>
+  <script type="module" src="/tableau.js?v=20261129-s4"></script>
 </body>
 </html>

@@ -6,8 +6,8 @@
   <link rel="icon" href="data:,">
   <meta name="referrer" content="no-referrer">
   <title>PharmaSoins — Formulaire</title>
-  <link rel="stylesheet" href="/intake.css?v=20261129-s3">
-  <script src="/theme.js?v=20261129-s3"></script>
+  <link rel="stylesheet" href="/intake.css?v=20261129-s4">
+  <script src="/theme.js?v=20261129-s4"></script>
 </head>
 <body>
   <a class="skip" href="#main" data-i18n="skipToContent">Aller au contenu</a>
@@ -82,9 +82,11 @@
       <h1 id="form-title" tabindex="-1" data-i18n="formTitle">Demande de consultation</h1>
       <div id="standalone-intro" hidden>
         <p id="consultation-intro" class="lead"></p>
+        <p id="edit-notice" class="banner" role="note" hidden></p>
       </div>
       <p id="form-pharmacy" class="pharmacy"></p>
       <div id="form-expiry" class="note"></div>
+      <p id="draft-notice" class="note" role="note" hidden></p>
       <p class="step-progress-text" id="step-count" role="progressbar" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1" aria-valuetext="Étape 1 sur 5">Étape 1 sur 5</p>
       <div id="form-progress" class="progress-stack">
         <div class="progress-track" aria-hidden="true"><span id="progress-fill"></span></div>
@@ -100,6 +102,12 @@
           <h2 id="stage-0-title" tabindex="-1" data-i18n="identityTitle">Vos coordonnées</h2>
           <p class="note" data-legacy-form data-i18n="identityNote"></p>
           <div id="identity-fields"></div>
+          <div id="save-contact-field" class="field" hidden>
+            <label class="consent"><input type="checkbox" id="save-contact"> <span data-i18n="saveContact">Enregistrer mes coordonnées sur cet appareil</span></label>
+            <p class="hint" data-i18n="saveContactHelp">Pour la prochaine fois. Seulement dans ce navigateur.</p>
+            <p id="contact-notice" class="note" role="status" hidden></p>
+            <button type="button" id="clear-contact" class="link" data-i18n="clearContact" hidden>Effacer mes coordonnées enregistrées</button>
+          </div>
         </section>
         <section class="stage" id="stage-1" aria-labelledby="stage-1-title" hidden>
           <h2 id="stage-1-title" tabindex="-1" data-i18n="reasonTitle">Motif de la consultation</h2>
@@ -155,6 +163,8 @@
           <button id="stage-back" type="button" class="ghost" data-i18n="stageBack">← Retour</button>
           <button id="stage-next" type="button" class="primary" data-i18n="stageNext">Continuer →</button>
           <button id="save" type="button" class="ghost" data-i18n="save">Enregistrer le brouillon</button>
+          <button id="save-later" type="button" class="ghost" data-i18n="saveLater" hidden>Enregistrer et continuer plus tard</button>
+          <button id="clear-draft" type="button" class="link" data-i18n="clearDraft" hidden>Effacer le brouillon</button>
           <button id="submit" type="button" class="primary" data-i18n="submit">Envoyer à la pharmacie</button>
         </div>
         <p class="note" data-legacy-form data-i18n="submitNote"></p>
@@ -164,6 +174,7 @@
 
     <section id="view-handoff" class="step-card" aria-labelledby="handoff-heading" hidden>
       <h1 id="handoff-heading" tabindex="-1"></h1>
+      <p id="handoff-updated" class="banner" role="status" hidden></p>
       <p id="callback-receipt" hidden></p>
       <p id="callback-unscheduled" hidden></p>
       <div id="qr-result" hidden>
@@ -228,6 +239,6 @@
       <p class="safety" id="tracking-safety"></p>
     </section>
   </main>
-  <script type="module" src="/intake.js?v=20261129-s3"></script>
+  <script type="module" src="/intake.js?v=20261129-s4"></script>
 </body>
 </html>
