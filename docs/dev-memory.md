@@ -1,5 +1,16 @@
 # AI PharmAgent development memory
 
+## 2026-11-30: Pharmacy registration address search and `/tableau` schedule/history
+
+**Status: local branch `ux/founder-redesign-s3-s5`; local preview only. No push, PR, deploy or DKG write.**
+
+- `/register` gains an opt-in Google Places API (New) address search behind the Worker-only `GOOGLE_PLACES_API_KEY` secret. The browser receives only `places:{enabled,stub}` from `pharmacy-config`; the Worker calls `places:autocomplete` and Place Details server-side and maps `route`, `street_number`, `locality`, `administrative_area_level_1` and `postal_code` into the street/city/postal fields, accepting only Québec. Manual address entry and browser autocomplete remain the fallback. A local deterministic stub (`PLACES_STUB=1`, default in local preview when no key) supports founder testing without a Google key or call.
+- `/register` phone and optional fax format live as `XXX-XXX-XXXX`; phone/fax, email/code reception and password/confirmation are compact paired rows on desktop and stack on mobile; city/province/postal use a compact three-column row. Both code labels now read “Réception du code d’authentification”. The password hint keeps only “Au moins 12 caractères.” and the authority attestation now says only “Je confirme être autorisé à inscrire cette pharmacie.”
+- `/tableau` restores a default Horaire view with a lower-right month calendar, per-day consultation counts and a selected-day list, plus a Historique view. These use only the authenticated pharmacy’s `pharmacy-cases` records (`created_at`/`updated_at`), not invented appointment slots; the case detail, claim, settings and follow-up behaviour are unchanged. `pharmacy-cases` now returns `createdAt`.
+- Verification (lightweight per the founder rule): `npm run check` exit 0; `consultation-s5a` 11/11 (including the Places stub); `cloudflare-legal`/site suites 33/33 and site/site-comment 25/25 after the r3 cache-buster; `consultation-s5a-browser` PASS; local Playwright smoke confirmed the stub suggestions fill `100 Rue Fictive, Montréal, H2X 1A1`, `514-555-0100`/`514-555-0199` formatting, same-row phone/fax on desktop, stacked at 390, zero overflow at 390/320, and a claimed case appearing in Horaire, the month count, Historique and Consultations.
+- Google config: Worker secret `GOOGLE_PLACES_API_KEY`; local-only `PLACES_STUB=1`. Endpoints use Places API (New) with `X-Goog-Api-Key` and field mask `addressComponents,formattedAddress`; the project must enable Places API (New) and billing. No real Google call was made.
+- Remaining: true appointment time slots are not in the S5A handoff schema; Horaire counts consultation records by receipt date and states that on the page. A real Google key, quota cap and key restrictions are pending the founder's secure key.
+
 ## 2026-11-30: S5A founder UX revision — split names, compact dates and scan-only QR
 
 **Status: local branch `ux/founder-redesign-s3-s5`; local preview only. No push, PR, deploy or DKG write.**

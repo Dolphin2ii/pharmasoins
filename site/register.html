@@ -6,8 +6,8 @@
   <link rel="icon" href="data:,">
   <meta name="robots" content="noindex">
   <title>Inscrire ma pharmacie — PharmaSoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261130-s5a-r2">
-  <script src="/theme.js?v=20261130-s5a-r2"></script>
+  <link rel="stylesheet" href="/intake.css?v=20261130-s5a-r3">
+  <script src="/theme.js?v=20261130-s5a-r3"></script>
 </head>
 <body class="discovery">
   <a class="skip" href="#main">Aller au contenu</a>
@@ -33,6 +33,15 @@
           <label for="r-name">Nom de la pharmacie *</label>
           <input id="r-name" name="name" autocomplete="organization" required maxlength="160">
         </div>
+        <div id="address-search-field" class="field" hidden>
+          <label for="address-search">Chercher l’adresse de la pharmacie</label>
+          <div class="address-search-row">
+            <input id="address-search" type="search" autocomplete="off" placeholder="Numéro, rue, ville" aria-describedby="address-search-status">
+            <button id="address-search-button" type="button" class="secondary">Chercher</button>
+          </div>
+          <ul id="address-suggestions" class="address-suggestions" hidden></ul>
+          <p id="address-search-status" class="hint" role="status"></p>
+        </div>
         <div class="field">
           <label for="r-street">Rue *</label>
           <input id="r-street" name="street" autocomplete="street-address" required maxlength="200">
@@ -46,7 +55,7 @@
             <label for="r-province">Province *</label>
             <select id="r-province" name="province" required><option value="QC" selected>Québec</option></select>
           </div>
-          <div class="field">
+          <div class="field field-postal">
             <label for="r-postal">Code postal *</label>
             <input id="r-postal" name="postalCode" autocomplete="postal-code" required maxlength="7" placeholder="A1A 1A1">
           </div>
@@ -55,31 +64,37 @@
 
       <fieldset class="form-card">
         <legend>2. Connexion et vérification</legend>
-        <div class="field">
-          <label for="r-phone">Numéro de téléphone principal *</label>
-          <input id="r-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required>
-          <p class="hint">Sert d’identifiant et reçoit le code de vérification.</p>
+        <div class="field-row register-phone">
+          <div class="field">
+            <label for="r-phone">Numéro de téléphone principal *</label>
+            <input id="r-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required>
+            <p class="hint">Sert d’identifiant et reçoit le code de vérification.</p>
+          </div>
+          <div class="field">
+            <label for="r-fax">Télécopieur (facultatif)</label>
+            <input id="r-fax" name="fax" type="tel" inputmode="tel" autocomplete="tel" maxlength="40">
+          </div>
         </div>
-        <div class="field">
-          <label for="r-email">Courriel principal *</label>
-          <input id="r-email" name="email" type="email" autocomplete="email" required maxlength="254">
+        <div class="field-row register-contact">
+          <div class="field">
+            <label for="r-email">Courriel principal *</label>
+            <input id="r-email" name="email" type="email" autocomplete="email" required maxlength="254">
+          </div>
+          <div class="field">
+            <label for="r-channel">Réception du code d’authentification</label>
+            <select id="r-channel"><option value="voice">Appel vocal (ligne fixe)</option><option value="sms">SMS</option></select>
+          </div>
         </div>
-        <div class="field">
-          <label for="r-fax">Télécopieur (facultatif)</label>
-          <input id="r-fax" name="fax" type="tel" inputmode="tel" autocomplete="tel" maxlength="40">
-        </div>
-        <div class="field">
-          <label for="r-channel">Canal du code</label>
-          <select id="r-channel"><option value="voice">Appel vocal (ligne fixe)</option><option value="sms">SMS</option></select>
-        </div>
-        <div class="field">
-          <label for="r-password">Mot de passe *</label>
-          <input id="r-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
-          <p class="hint">Au moins 12 caractères. Le collage et les gestionnaires de mots de passe sont permis.</p>
-        </div>
-        <div class="field">
-          <label for="r-password-confirm">Confirmer le mot de passe *</label>
-          <input id="r-password-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+        <div class="field-row register-password">
+          <div class="field">
+            <label for="r-password">Mot de passe *</label>
+            <input id="r-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+            <p class="hint">Au moins 12 caractères.</p>
+          </div>
+          <div class="field">
+            <label for="r-password-confirm">Confirmer le mot de passe *</label>
+            <input id="r-password-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+          </div>
         </div>
       </fieldset>
 
@@ -93,7 +108,7 @@
           <span>J’ai lu et j’accepte les <a href="/conditions" target="_blank" rel="noopener noreferrer">conditions de participation</a> (version <span id="terms-version">2026-11-20-draft-1</span>).</span>
         </label>
         <label class="consent"><input type="checkbox" id="r-authority" required>
-          <span>Je confirme être autorisé à inscrire cette pharmacie et que la pharmacie maintient un accès téléphonique indépendant pour ses patients.</span>
+          <span>Je confirme être autorisé à inscrire cette pharmacie.</span>
         </label>
         <p class="error" id="register-error" role="alert" hidden></p>
         <div class="actions">
@@ -109,7 +124,7 @@
       <p id="verify-sent" aria-live="polite"></p>
       <p id="verify-local" class="note">Mode local : simulé — aucun code n’est envoyé.</p>
       <div class="field">
-        <label for="verify-channel">Canal du code</label>
+        <label for="verify-channel">Réception du code d’authentification</label>
         <select id="verify-channel"><option value="voice">Appel vocal (ligne fixe)</option><option value="sms">SMS</option></select>
       </div>
       <div class="field">
@@ -140,6 +155,6 @@
       <a class="button primary" href="/tableau">Ouvrir le tableau de bord</a>
     </section>
   </main>
-  <script type="module" src="/register.js?v=20261130-s5a-r2"></script>
+  <script type="module" src="/register.js?v=20261130-s5a-r3"></script>
 </body>
 </html>

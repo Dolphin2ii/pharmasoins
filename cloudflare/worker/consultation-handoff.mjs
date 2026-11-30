@@ -2,6 +2,7 @@ import { qrMatrix } from '../../clinical/qr.mjs';
 import { LOCALES, normalizeHandoff, record, standaloneDefinition } from '../../clinical/consultation/handoff-definition.mjs';
 import { constantTimeEqual, hex, json, readJson, sha256 } from './util.mjs';
 import { isolatedPharmacyEnabled, phoneAction, purgePharmacySessions } from './consultation-phone.mjs';
+import { placesDetail, placesEnabled, placesSearch } from './consultation-places.mjs';
 import { CASE_ACTIONS, callbackDirectory, pharmacyCaseAction, pharmacyName } from './consultation-cases.mjs';
 import { currentTerms } from './terms.mjs';
 
@@ -367,14 +368,18 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   const caseExpiresAt = caseMinutes ? Math.min(end, now + caseMinutes * 60_000) : end;
   const action = path.slice(PREFIX.length);
   const cases = CASE_ACTIONS.includes(action);
-  const pharmacy = cases || ['pharmacy-config', 'pharmacy-self', 'pharmacy-start', 'pharmacy-verify', 'pharmacy-signin', 'pharmacy-signout'].includes(action);
+  const pharmacy = cases || ['pharmacy-config', 'pharmacy-self', 'pharmacy-start', 'pharmacy-verify', 'pharmacy-signin', 'pharmacy-signout',
+    'pharmacy-address-search', 'pharmacy-address-detail'].includes(action);
   const recovery = action === 'recover' || action === 'redeem';
   if ((pharmacy || recovery) && !isolatedPharmacyEnabled(env)) return fail(404, 'handoff-disabled');
   const db = env.CONSULTATION_DB;
   const openForm = async (row) => JSON.parse(await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash, row.ciphertext, true));
   if (request.method === 'GET') {
     if (directory) return json(200, { ok: true, pharmacies: isolatedPharmacyEnabled(env) ? await callbackDirectory(db) : [] });
-    if (action === 'pharmacy-config') return json(200, { ok: true, fixtures: isolatedPharmacyEnabled(env) });
+    if (action === 'pharmacy-config') {
+      return json(200, { ok: true, fixtures: isolatedPharmacyEnabled(env),
+        places: { enabled: placesEnabled(env), stub: env.PLACES_STUB === '1' } });
+    }
     if (action === 'pharmacy-self') return phoneAction(action, env, env.CONSULTATION_DB, null, request, now, end);
     if (action === 'pharmacy-terms' || action === 'pharmacy-cases') {
       return pharmacyCaseAction(action, env, request, null, now, caseExpiresAt, openForm, (row) => readAddenda(env, row.creation_hash));
@@ -393,8 +398,10 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   const caseWrite = cases && action !== 'pharmacy-terms' && action !== 'pharmacy-cases';
   if (!pharmacyWrite && !caseWrite && !recovery
       && !['session', 'requests', 'patient', 'revoke', 'replace', 'saved', 'followup', 'edit', 'delete',
-        'addendum', 'archive', 'renew'].includes(action)) return fail(404, 'not-found');
+        'addendum', 'archive', 'renew', 'pharmacy-address-search', 'pharmacy-address-detail'].includes(action)) return fail(404, 'not-found');
   const body = await readJson(request, 32 * 1024);
+  if (action === 'pharmacy-address-search') return placesSearch(env, body);
+  if (action === 'pharmacy-address-detail') return placesDetail(env, body);
   if (pharmacyWrite) return phoneAction(action, env, env.CONSULTATION_DB, body, request, now, end);
   if (caseWrite) return pharmacyCaseAction(action, env, request, body, now, caseExpiresAt, openForm, (row) => readAddenda(env, row.creation_hash));
   const owner = ownerCookie(request);

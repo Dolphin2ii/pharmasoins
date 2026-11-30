@@ -3,6 +3,100 @@ import { handoffFetch } from '/consultation-handoff.js';
 const $ = (id) => document.getElementById(id);
 const form = $('register-form');
 const error = $('register-error');
+
+function formatPhone(value) {
+  let digits = String(value).replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('1')) digits = digits.slice(1);
+  digits = digits.slice(0, 10);
+  if (digits.length > 6) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  if (digits.length > 3) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+  return digits;
+}
+
+function attachPhoneFormatting(id) {
+  const input = $(id);
+  if (!input) return;
+  input.addEventListener('input', () => {
+    const position = input.selectionStart ?? input.value.length;
+    const digitsBefore = input.value.slice(0, position).replace(/\D/g, '').length;
+    input.value = formatPhone(input.value);
+    let seen = 0;
+    let cursor = 0;
+    while (cursor < input.value.length && seen < digitsBefore) {
+      if (/\d/.test(input.value[cursor])) seen += 1;
+      cursor += 1;
+    }
+    input.setSelectionRange(cursor, cursor);
+  });
+}
+
+attachPhoneFormatting('r-phone');
+attachPhoneFormatting('r-fax');
+
+async function searchAddress() {
+  const input = $('address-search');
+  const status = $('address-search-status');
+  const list = $('address-suggestions');
+  if (!input || !list) return;
+  const query = input.value.trim();
+  if (query.length < 3) {
+    list.hidden = true;
+    return;
+  }
+  status.textContent = 'Recherche en cours…';
+  const result = await handoffFetch('pharmacy-address-search', { query });
+  if (!result.ok || !Array.isArray(result.suggestions)) {
+    list.hidden = true;
+    status.textContent = 'Recherche d’adresse indisponible. Entrez l’adresse manuellement.';
+    return;
+  }
+  list.replaceChildren();
+  if (!result.suggestions.length) {
+    list.hidden = true;
+    status.textContent = 'Aucune adresse trouvée. Entrez l’adresse manuellement.';
+    return;
+  }
+  status.textContent = 'Choisissez l’adresse exacte.';
+  for (const suggestion of result.suggestions) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = suggestion.text;
+    button.addEventListener('click', async () => {
+      status.textContent = 'Adresse en cours de chargement…';
+      const detail = await handoffFetch('pharmacy-address-detail', { placeId: suggestion.placeId });
+      if (!detail.ok || !detail.address) {
+        status.textContent = 'Cette adresse n’a pas pu être remplie. Entrez-la manuellement.';
+        return;
+      }
+      $('r-street').value = detail.address.street;
+      $('r-city').value = detail.address.city;
+      $('r-postal').value = detail.address.postalCode;
+      $('r-province').value = 'QC';
+      list.hidden = true;
+      status.textContent = 'Adresse remplie. Vérifiez la rue, la ville et le code postal.';
+      $('r-street').focus();
+    });
+    item.append(button);
+    list.append(item);
+  }
+  list.hidden = false;
+}
+
+function initPlaces(places) {
+  const field = $('address-search-field');
+  if (!field || !places?.enabled) return;
+  field.hidden = false;
+  const input = $('address-search');
+  let timer;
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { void searchAddress(); }, 350);
+  });
+  $('address-search-button').addEventListener('click', () => { void searchAddress(); });
+  if (places.stub) $('address-search-status').textContent = 'Mode local : suggestions d’adresse fictives.';
+}
+
 const pendingRef = (() => {
   const hash = new URLSearchParams(location.hash.slice(1)).get('r');
   if (/^[a-f0-9]{64}$/.test(hash ?? '')) return hash;
@@ -157,6 +251,7 @@ async function init() {
     .catch(() => { /* the form still validates locally */ });
   const config = await handoffFetch('pharmacy-config');
   if (!config.ok) { show($('register-closed')); return; }
+  initPlaces(config.places);
   showForm();
 }
 void init();

@@ -98,7 +98,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
   }
   if (action === 'pharmacy-cases') {
     const rows = await db.prepare(`
-      SELECT creation_hash AS id, status, updated_at AS updatedAt, callback_requested AS callback
+      SELECT creation_hash AS id, status, created_at AS createdAt, updated_at AS updatedAt, callback_requested AS callback
       FROM consultation_handoffs WHERE pharmacy_id = ? AND case_expires_at > ?
       ORDER BY updated_at DESC, creation_hash LIMIT 100
     `).bind(pharmacy.id, now).all();

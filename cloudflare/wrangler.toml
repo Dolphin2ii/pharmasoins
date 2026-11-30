@@ -38,6 +38,9 @@ DEMO_NOTICE = ""
 #   wrangler secret put OPERATOR_TOKEN
 # Use a dedicated high-entropy value generated for this Worker. Never reuse the DKG node-operator
 # token, a TRACaBot credential, a marketing credential or a local relay credential.
+# Optional pharmacy address search (Google Places API New; the key is server-side only):
+#   wrangler secret put GOOGLE_PLACES_API_KEY
+# Local preview uses PLACES_STUB=1 when no key is present; never set PLACES_STUB in production.
 
 # ---- preview / synthetic resources (never share production D1, DO state or secrets) ----
 [env.preview]

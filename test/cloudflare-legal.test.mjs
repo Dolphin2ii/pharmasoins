@@ -41,13 +41,14 @@ test('the patient notice appears once on /patient and never repeats inside the i
   assert.match(script, /811/);
 });
 
-test('registration requires explicit, unpreselected terms, authority and telephone-continuity acknowledgements', () => {
+test('registration requires explicit, unpreselected terms and authority acknowledgements', () => {
   const html = read('site/register.html');
   for (const id of ['r-terms', 'r-authority']) {
     assert.match(html, new RegExp(`<input type="checkbox" id="${id}"`));
     assert.doesNotMatch(html, new RegExp(`id="${id}"[^>]*checked`));
   }
-  assert.match(html, /accès téléphonique indépendant/, 'the authority consent keeps independent telephone continuity');
+  assert.match(html, /Je confirme être autorisé à inscrire cette pharmacie\./);
+  assert.doesNotMatch(html, /accès téléphonique indépendant/);
   assert.match(html, /href="\/conditions"/);
   assert.match(html, /id="terms-version"/);
   const script = read('site/register.js');

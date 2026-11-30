@@ -215,6 +215,24 @@ test('a password over 128 characters is rejected as too long', async () => {
   assert.equal((await response.json()).code, 'password-too-long');
 });
 
+test('the local address stub returns suggestions and a Québec address only when enabled', async () => {
+  await runner.set({ CONSULTATION_PHARMACY_MODE: 'isolated-fixtures', PLACES_STUB: '1', GOOGLE_PLACES_API_KEY: '' });
+  const config = await (await send('pharmacy-config')).json();
+  assert.equal(config.places.enabled, true);
+  assert.equal(config.places.stub, true);
+  const search = await send('pharmacy-address-search', { query: 'Pharmacie Fictive' });
+  assert.equal(search.status, 200);
+  const { suggestions } = await search.json();
+  assert.ok(suggestions.length > 0);
+  const detail = await send('pharmacy-address-detail', { placeId: suggestions[0].placeId });
+  assert.equal(detail.status, 200);
+  assert.deepEqual((await detail.json()).address, {
+    street: '100 Rue Fictive', city: 'Montréal', province: 'QC', postalCode: 'H2X 1A1',
+  });
+  await runner.set({ CONSULTATION_PHARMACY_MODE: 'isolated-fixtures', PLACES_STUB: '', GOOGLE_PLACES_API_KEY: '' });
+  assert.equal((await send('pharmacy-address-search', { query: 'Pharmacie' })).status, 404);
+});
+
 test('a duplicate pharmacy email is refused without replacing the first account', async () => {
   await clearChallenge('5145550103');
   await signup({

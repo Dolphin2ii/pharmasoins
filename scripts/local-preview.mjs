@@ -224,9 +224,12 @@ async function serve() {
   const consultation = await consultationWorker();
   const relay = await startRelay({ PUBLIC_ORIGIN: apex, OPERATOR_TOKEN: null, REGISTRATION_REQUESTS_MODE: null, FIXTURE_WRITE_KEY: null });
   const derivationKey = secret();
+  const placesKey = process.env.GOOGLE_PLACES_API_KEY || '';
   await consultation.set({
     CONSULTATION_DERIVATION_KEY: derivationKey, CONSULTATION_ENCRYPTION_KEY: secret(),
     CONSULTATION_PHARMACY_MODE: 'isolated-fixtures',
+    PLACES_STUB: process.env.LOCAL_PREVIEW_PLACES_STUB === '1' || !placesKey ? '1' : '',
+    GOOGLE_PLACES_API_KEY: placesKey,
     CONSULTATION_FIXTURE_DRAFT_MINUTES: process.env.LOCAL_PREVIEW_DRAFT_MINUTES || '2880',
     CONSULTATION_FIXTURE_CASE_MINUTES: process.env.LOCAL_PREVIEW_CASE_MINUTES || '10080',
     CONSULTATION_FIXTURE_RECOVERY_MINUTES: process.env.LOCAL_PREVIEW_RECOVERY_MINUTES || '15',

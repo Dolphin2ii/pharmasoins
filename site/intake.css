@@ -292,12 +292,43 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .field-row .field { margin-bottom: 0; }
 .field-row.names, .field-row.contact, .field-row.pregnancy { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .field-row.address { grid-template-columns: minmax(0, 1fr) 9rem; }
+.field-row.register-phone, .field-row.register-contact, .field-row.register-password { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.field-postal { max-width: 9rem; }
+.address-search-row { display: flex; gap: 0.5rem; align-items: stretch; }
+.address-search-row input { flex: 1 1 auto; min-width: 0; }
+.address-search-row button { flex: 0 0 auto; }
+.address-suggestions { list-style: none; margin: 0.45rem 0 0; padding: 0; border: 1px solid var(--line, #d7dee8); border-radius: 0.5rem; overflow: hidden; }
+.address-suggestions li + li { border-top: 1px solid var(--line, #d7dee8); }
+.address-suggestions button { width: 100%; text-align: left; border: 0; background: transparent; padding: 0.65rem 0.75rem; }
+.address-suggestions button:hover, .address-suggestions button:focus { background: rgba(0, 0, 0, 0.05); }
+.schedule-layout { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1rem; align-items: start; }
+.schedule-main h2 { margin-top: 0; }
+.schedule-date-title { font-weight: 600; margin: 0 0 0.25rem; text-transform: capitalize; }
+.schedule-list, .history-list { list-style: none; padding: 0; margin: 0.5rem 0 0; display: grid; gap: 0.45rem; }
+.schedule-list button, .history-list button { width: 100%; text-align: left; }
+.month-calendar { border: 1px solid var(--line, #d7dee8); border-radius: 0.75rem; padding: 0.75rem; }
+.month-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.month-head h2 { margin: 0; font-size: 1rem; text-transform: capitalize; }
+.month-weekdays, .month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.2rem; }
+.month-weekdays { margin-top: 0.55rem; }
+.month-weekdays span { text-align: center; font-size: 0.65rem; color: var(--muted, #5b6b7c); }
+.month-grid { margin-top: 0.35rem; }
+.month-blank { min-height: 2.2rem; }
+.month-day { position: relative; min-height: 2.2rem; border: 1px solid transparent; border-radius: 0.4rem; background: transparent; padding: 0; }
+.month-day.selected { border-color: currentColor; }
+.day-number { position: absolute; top: 0.2rem; left: 0.3rem; font-size: 0.78rem; }
+.day-count { position: absolute; right: 0.2rem; bottom: 0.15rem; font-size: 0.65rem; background: var(--accent, #0b6b57); color: #fff; border-radius: 999px; padding: 0 0.3rem; }
+@media (max-width: 760px) {
+  .schedule-layout { grid-template-columns: minmax(0, 1fr); }
+}
 .date-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.35rem; }
 .date-part { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.82rem; min-width: 0; }
 .date-part select { width: 100%; min-width: 0; }
 #private-allergies-choice { max-width: 12rem; margin-bottom: 0.45rem; }
 @media (max-width: 600px) {
-  .field-row.names, .field-row.contact, .field-row.address, .field-row.pregnancy { grid-template-columns: minmax(0, 1fr); }
+  .field-row.names, .field-row.contact, .field-row.address, .field-row.pregnancy,
+  .field-row.register-phone, .field-row.register-contact, .field-row.register-password { grid-template-columns: minmax(0, 1fr); }
+  .field-postal { max-width: none; }
 }
 .field .hint { color: var(--muted); font-size: 0.88rem; margin: 0.3rem 0 0; }
 .error {

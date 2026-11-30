@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Tableau de la pharmacie — PharmaSoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261130-s5a-r2">
-  <script src="/theme.js?v=20261130-s5a-r2"></script>
+  <link rel="stylesheet" href="/intake.css?v=20261130-s5a-r3">
+  <script src="/theme.js?v=20261130-s5a-r3"></script>
 </head>
 <body class="consultation-dashboard">
   <a class="skip" href="#main">Aller au contenu</a>
@@ -17,13 +17,37 @@
     <p id="signin-link"><a href="/connexion">Se connecter</a></p>
     <div id="dashboard" hidden>
       <p id="address"></p>
-      <nav class="actions" aria-label="Tableau">
+      <nav class="actions dashboard-tabs" aria-label="Tableau">
+        <button type="button" data-panel="schedule">Horaire</button>
         <button type="button" data-panel="cases">Consultations</button>
         <button type="button" data-panel="claim">Ajouter une demande</button>
+        <button type="button" data-panel="history">Historique</button>
         <button type="button" data-panel="settings">Paramètres</button>
         <button id="signout" type="button">Se déconnecter</button>
       </nav>
-      <section id="cases-panel">
+      <section id="schedule-panel" hidden>
+        <div class="schedule-layout">
+          <section class="schedule-main" aria-labelledby="schedule-title">
+            <h2 id="schedule-title">Horaire</h2>
+            <p class="schedule-date-title" id="schedule-date-title"></p>
+            <p class="eyebrow" id="day-summary"></p>
+            <ol class="schedule-list" id="schedule-list"></ol>
+            <p class="muted" id="schedule-empty" hidden></p>
+            <p class="note">Les consultations sont comptées à leur date de réception. Aucune plage de rendez-vous n’est affichée sans donnée confirmée.</p>
+          </section>
+          <aside class="month-calendar" aria-labelledby="month-title">
+            <div class="month-head">
+              <button type="button" class="icon-button" id="month-prev" aria-label="Mois précédent">‹</button>
+              <h2 id="month-title" tabindex="-1"></h2>
+              <button type="button" class="icon-button" id="month-next" aria-label="Mois suivant">›</button>
+            </div>
+            <div class="month-weekdays" aria-hidden="true"><span>LUN</span><span>MAR</span><span>MER</span><span>JEU</span><span>VEN</span><span>SAM</span><span>DIM</span></div>
+            <div class="month-grid" id="month-grid" role="grid"></div>
+            <p class="status" id="month-message" role="status" aria-live="polite"></p>
+          </aside>
+        </div>
+      </section>
+      <section id="cases-panel" hidden>
         <h2>Consultations</h2>
         <label for="case-group">Afficher</label>
         <select id="case-group"><option value="open">Ouvertes</option><option value="closed">Fermées</option></select>
@@ -51,6 +75,12 @@
         </div>
         <button type="button" id="claim-confirm" class="primary">Ajouter à ma pharmacie</button>
       </section>
+      <section id="history-panel" hidden>
+        <h2>Historique</h2>
+        <p class="muted small">Toutes les consultations reçues par cette pharmacie.</p>
+        <ul class="list history-list" id="history-list"></ul>
+        <p class="muted" id="history-empty" hidden></p>
+      </section>
       <section id="settings-panel" hidden>
         <h2>Paramètres</h2>
         <p id="profile-phone"></p>
@@ -62,6 +92,6 @@
       <p id="result" role="status" tabindex="-1"></p>
     </div>
   </main>
-  <script type="module" src="/tableau.js?v=20261130-s5a-r2"></script>
+  <script type="module" src="/tableau.js?v=20261130-s5a-r3"></script>
 </body>
 </html>

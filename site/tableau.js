@@ -13,6 +13,17 @@ const closed = new Set(['done', 'cancelled', 'unreachable']);
 let terms;
 let selected;
 let busy = false;
+let allCases = [];
+let monthCursor = new Date();
+const pad = (value) => String(value).padStart(2, '0');
+const dayKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+const caseDate = (item) => new Date(item.createdAt ?? item.updatedAt);
+let selectedDay = dayKey(new Date());
+
+const dateLabel = (date) => new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+const shortDate = (date) => new Intl.DateTimeFormat('fr-CA', { dateStyle: 'medium' }).format(date);
+const timeLabel = (date) => new Intl.DateTimeFormat('fr-CA', { hour: '2-digit', minute: '2-digit' }).format(date);
+const statusLabel = (item) => `${consultationStates[item.status] ?? item.status}${item.callback ? ' · Rappel demandé' : ''}`;
 
 function result(text, focus = false) {
   $('result').textContent = text;
@@ -20,7 +31,7 @@ function result(text, focus = false) {
 }
 
 function panel(name) {
-  for (const id of ['cases', 'claim', 'settings']) $(id + '-panel').hidden = id !== name;
+  for (const id of ['schedule', 'cases', 'claim', 'history', 'settings']) $(id + '-panel').hidden = id !== name;
 }
 
 async function settings() {
@@ -32,12 +43,21 @@ async function settings() {
   for (const item of document.querySelectorAll('.terms-version')) item.textContent = terms.version;
 }
 
-async function listCases() {
+async function loadCases() {
   const reply = await handoffFetch('pharmacy-cases');
-  if (!reply.ok) return result('Consultations indisponibles.');
+  if (!reply.ok) {
+    allCases = [];
+    result('Consultations indisponibles.');
+    return false;
+  }
+  allCases = reply.cases.map((item) => ({ ...item }));
+  return true;
+}
+
+function listCases() {
   const isClosed = $('case-group').value === 'closed';
   $('case-list').replaceChildren();
-  const shown = reply.cases.filter(({ status }) => closed.has(status) === isClosed);
+  const shown = allCases.filter(({ status }) => closed.has(status) === isClosed);
   for (const item of shown) {
     const row = document.createElement('li');
     const button = document.createElement('button');
@@ -53,6 +73,103 @@ async function listCases() {
     row.textContent = 'Aucune consultation.';
     $('case-list').append(row);
   }
+}
+
+function renderMonth() {
+  const year = monthCursor.getFullYear();
+  const month = monthCursor.getMonth();
+  $('month-title').textContent = new Intl.DateTimeFormat('fr-CA', { month: 'long', year: 'numeric' }).format(monthCursor);
+  const counts = new Map();
+  for (const item of allCases) {
+    const key = dayKey(caseDate(item));
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const grid = $('month-grid');
+  grid.replaceChildren();
+  const leading = (new Date(year, month, 1).getDay() + 6) % 7;
+  const total = new Date(year, month + 1, 0).getDate();
+  for (let index = 0; index < leading; index += 1) {
+    const blank = document.createElement('span');
+    blank.className = 'month-blank';
+    grid.append(blank);
+  }
+  for (let day = 1; day <= total; day += 1) {
+    const date = new Date(year, month, day);
+    const key = dayKey(date);
+    const count = counts.get(key) ?? 0;
+    const cell = document.createElement('button');
+    cell.type = 'button';
+    cell.className = 'month-day' + (key === selectedDay ? ' selected' : '');
+    cell.dataset.day = key;
+    cell.setAttribute('aria-label', `${dateLabel(date)}, ${count} consultation${count === 1 ? '' : 's'}`);
+    const number = document.createElement('span');
+    number.className = 'day-number';
+    number.textContent = String(day);
+    cell.append(number);
+    if (count) {
+      const badge = document.createElement('span');
+      badge.className = 'day-count';
+      badge.textContent = String(count);
+      cell.append(badge);
+    }
+    cell.addEventListener('click', () => {
+      selectedDay = key;
+      renderMonth();
+      renderSchedule();
+    });
+    grid.append(cell);
+  }
+  const trailing = (7 - ((leading + total) % 7)) % 7;
+  for (let index = 0; index < trailing; index += 1) {
+    const blank = document.createElement('span');
+    blank.className = 'month-blank';
+    grid.append(blank);
+  }
+  $('month-message').textContent = '';
+}
+
+function renderSchedule() {
+  const date = new Date(`${selectedDay}T12:00:00`);
+  $('schedule-date-title').textContent = dateLabel(date);
+  const items = allCases.filter((item) => dayKey(caseDate(item)) === selectedDay)
+    .sort((left, right) => caseDate(left) - caseDate(right));
+  $('day-summary').textContent = `${items.length} consultation${items.length === 1 ? '' : 's'}`;
+  const list = $('schedule-list');
+  list.replaceChildren();
+  for (const item of items) {
+    const row = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = `${timeLabel(caseDate(item))} · ${statusLabel(item)}`;
+    button.addEventListener('click', () => {
+      panel('cases');
+      void openCase(item.id);
+    });
+    row.append(button);
+    list.append(row);
+  }
+  $('schedule-empty').hidden = items.length > 0;
+  $('schedule-empty').textContent = items.length ? '' : 'Aucune consultation à cette date.';
+}
+
+function renderHistory() {
+  const list = $('history-list');
+  list.replaceChildren();
+  const items = allCases.slice().sort((left, right) => caseDate(right) - caseDate(left));
+  for (const item of items) {
+    const row = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = `${shortDate(caseDate(item))} · ${timeLabel(caseDate(item))} · ${statusLabel(item)}`;
+    button.addEventListener('click', () => {
+      panel('cases');
+      void openCase(item.id);
+    });
+    row.append(button);
+    list.append(row);
+  }
+  $('history-empty').hidden = items.length > 0;
+  $('history-empty').textContent = items.length ? '' : 'Aucune consultation dans l’historique.';
 }
 
 async function openCase(id) {
@@ -105,7 +222,15 @@ async function init() {
     selected = null;
     $('case-detail').hidden = true;
     $('case-answers').replaceChildren();
-    void listCases();
+    listCases();
+  });
+  $('month-prev').addEventListener('click', () => {
+    monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() - 1, 1);
+    renderMonth();
+  });
+  $('month-next').addEventListener('click', () => {
+    monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 1);
+    renderMonth();
   });
   onClick('claim-confirm', async () => {
     if (!terms?.ok) return result('Conditions indisponibles.');
@@ -121,7 +246,11 @@ async function init() {
     history.replaceState(null, '', location.pathname);
     $('case-group').value = 'open';
     panel('cases');
-    await listCases();
+    await loadCases();
+    listCases();
+    renderMonth();
+    renderSchedule();
+    renderHistory();
     await openCase(reply.id);
     result('Demande ajoutée.', true);
   });
@@ -137,7 +266,11 @@ async function init() {
         $('case-answers').replaceChildren();
         selected = null;
       }
-      await listCases();
+      await loadCases();
+      listCases();
+      renderMonth();
+      renderSchedule();
+      renderHistory();
     }
     result(reply.ok ? 'État enregistré.' : 'Impossible d’enregistrer l’état.', true);
   });
@@ -145,8 +278,12 @@ async function init() {
     if ((await handoffFetch('pharmacy-signout', {})).ok) location.assign('/connexion');
   });
   await settings();
-  if (pending) panel('claim');
-  await listCases();
+  await loadCases();
+  renderMonth();
+  renderSchedule();
+  renderHistory();
+  listCases();
+  panel(pending ? 'claim' : 'schedule');
 }
 
 void init();
