@@ -106,6 +106,8 @@ try {
   await register.locator('#r-street').fill('100 Rue Fictive');
   await register.locator('#r-city').fill('Montréal');
   await register.locator('#r-postal').fill('H2X 1A1');
+  await register.locator('#r-phone').fill('51455501999');
+  assert.equal(await register.locator('#r-phone').inputValue(), '514-555-01999');
   await register.locator('#r-phone').fill('5145550100');
   await register.locator('#r-email').fill('fictional@example.invalid');
   await register.locator('#r-password').fill('fictional-pass-2026');

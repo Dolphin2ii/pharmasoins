@@ -11,7 +11,10 @@ const pendingRef = (() => {
     try { sessionStorage.setItem('ps_pending_claim_ref', valid); } catch { /* storage blocked */ }
     return valid;
   }
-  try { return sessionStorage.getItem('ps_pending_claim_ref'); } catch { return null; }
+  try {
+    const stored = sessionStorage.getItem('ps_pending_claim_ref');
+    return /^[a-f0-9]{64}$/.test(stored ?? '') ? stored : null;
+  } catch { return null; }
 })();
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 if (pendingRef) {

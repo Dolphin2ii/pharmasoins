@@ -7,7 +7,8 @@ const error = $('register-error');
 function formatPhone(value) {
   let digits = String(value).replace(/\D/g, '');
   if (digits.length === 11 && digits.startsWith('1')) digits = digits.slice(1);
-  digits = digits.slice(0, 10);
+  // Preserve an over-long number so validation can refuse it; truncating an 11-digit value without
+  // a leading 1 would silently replace it with a different, valid-looking number.
   if (digits.length > 6) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
   if (digits.length > 3) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
   return digits;
@@ -100,7 +101,10 @@ function initPlaces(places) {
 const pendingRef = (() => {
   const hash = new URLSearchParams(location.hash.slice(1)).get('r');
   if (/^[a-f0-9]{64}$/.test(hash ?? '')) return hash;
-  try { return sessionStorage.getItem('ps_pending_claim_ref'); } catch { return null; }
+  try {
+    const stored = sessionStorage.getItem('ps_pending_claim_ref');
+    return /^[a-f0-9]{64}$/.test(stored ?? '') ? stored : null;
+  } catch { return null; }
 })();
 let challenge = null;
 let lastBody = null;
