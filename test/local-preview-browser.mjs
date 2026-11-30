@@ -54,6 +54,8 @@ for (const [name, engine, options, width] of engines) {
     const locale = page.locator('#lang');
     assert.equal(await locale.locator('option').count(), 8);
     await page.locator('#private-fullName').fill('Camille Exemple');
+    await page.locator('#private-phone').fill('5145550199');
+    await page.locator('#private-ramq').fill('ABCD95031500');
     await page.locator('#stage-next').click();
     await page.locator('#public-reason').fill('Question fictive pour vérifier le formulaire');
     await page.locator('#public-intent').selectOption('prevention');

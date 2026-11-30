@@ -181,6 +181,8 @@ try {
     assert.equal(await page.locator('#lang').count(), 1);
 
     await page.locator('#private-fullName').fill('Camille Exemple');
+    await page.locator('#private-phone').fill('5145550199');
+    await page.locator('#private-ramq').fill('ABCD95031500');
     await page.locator('#private-email').fill('invented@example.invalid');
     await page.locator('#stage-next').click();
     await page.locator('#stage-next').click();
@@ -189,6 +191,10 @@ try {
     await page.locator('#stage-review').waitFor();
     assert.equal(await page.locator('#step-count').getAttribute('aria-valuenow'), '5');
     assert.match(await page.locator('#step-count').innerText(), /Étape 5 sur 5/);
+    const summaryText = await page.locator('#review-summary').innerText();
+    assert.doesNotMatch(summaryText, /ABCD95031500/);
+    assert.match(summaryText, /ABCD •••• 1500/);
+    assert.equal(new URL(page.url()).searchParams.has('ramq'), false);
 
     // A completed step is a button that jumps back without losing answers or validating.
     const back = page.locator('#form-progress li[data-done="true"] button').first();
@@ -236,6 +242,56 @@ try {
     assert.equal(await page.locator('#form-progress-list').getAttribute('aria-label'), 'Form steps');
     assert.doesNotMatch(await page.locator('header').innerText(), /Thème|Comme mon appareil/);
     assert.match(await page.locator('#non-urgent-notice').innerText(), /Emergency: 911/);
+    await context.close();
+  }
+
+  // Identity edge cases: required name/phone, ambiguous century confirmation, mask and no-card branch.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 900 } });
+    const page = await context.newPage();
+    page.on('pageerror', (error) => errors.push(`identity: ${error.message}`));
+    await page.goto(origin + '/intake?lang=fr');
+    await page.locator('#private-fullName').waitFor();
+    await page.locator('#stage-next').click();
+    assert.equal(await page.locator('#private-fullName-error').innerText(), 'Indiquez votre nom.');
+    await page.locator('#private-fullName').fill('Camille Exemple');
+    await page.locator('#stage-next').click();
+    assert.equal(await page.locator('#private-phone-error').innerText(), 'Indiquez votre numéro de téléphone.');
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'private-phone');
+    await page.locator('#private-phone').fill('5145550199');
+    await page.locator('#private-ramq').fill('ABCD00001500');
+    assert.equal(await page.locator('#private-ramq-error').innerText(), 'Vérifiez votre numéro RAMQ.');
+    assert.doesNotMatch(await page.locator('#private-ramq-error').innerText(), /0000/);
+    await page.locator('#private-ramq').fill('ABCD20011500');
+    await page.waitForSelector('#private-ramq-derived .row button');
+    assert.equal(await page.locator('#private-ramq-derived .row button').count(), 2);
+    assert.match(await page.locator('#private-ramq-derived').innerText(), /Deux dates sont possibles avec ce numéro/);
+    await page.locator('#private-ramq-derived .row button').first().click();
+    assert.equal(await page.locator('#private-dateOfBirth').inputValue(), '1920-01-15');
+    assert.match(await page.locator('#private-ramq').inputValue(), /^ABCD •••• 1500$/);
+    await page.locator('#stage-next').click();
+    assert.equal(await page.locator('#stage-1').isVisible(), true);
+    await context.close();
+  }
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 900 } });
+    const page = await context.newPage();
+    page.on('pageerror', (error) => errors.push(`no-card: ${error.message}`));
+    await page.goto(origin + '/intake?lang=fr');
+    await page.locator('#private-fullName').waitFor();
+    await page.locator('#private-noRamq').check();
+    assert.equal(await page.locator('#private-ramq').isHidden(), true);
+    await page.locator('#private-fullName').fill('Camille Exemple');
+    await page.locator('#private-phone').fill('5145550199');
+    await page.locator('#stage-next').click();
+    for (const id of ['private-dateOfBirth', 'private-address', 'private-postalCode']) {
+      assert.equal(await page.locator(`#${id}-error`).isVisible(), true, id);
+    }
+    await page.locator('#private-dateOfBirth').fill('1985-03-12');
+    await page.locator('#private-address').fill('1 rue Fictive');
+    await page.locator('#private-postalCode').fill('H1A1A1');
+    await page.locator('#stage-next').click();
+    assert.equal(await page.locator('#stage-1').isVisible(), true);
     await context.close();
   }
 

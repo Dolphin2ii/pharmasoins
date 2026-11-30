@@ -1018,3 +1018,10 @@ html { scroll-padding-top: 72px; }
   body { background: #fff; color: #14243A; }
   .top { background: #fff; }
 }
+
+.no-ramq { margin: 0.2rem 0 0.9rem; }
+.identity-derived { margin: -0.35rem 0 0.9rem; }
+.identity-derived .hint { margin: 0 0 0.45rem; }
+.identity-derived .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.identity-derived .row button { min-height: 44px; }
+#private-ramq[readonly] { letter-spacing: 0.04em; }

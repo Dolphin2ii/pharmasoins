@@ -55,9 +55,7 @@ test('an impossible calendar date is refused rather than rolled over', () => {
   const leap = deriveRamq('ABCD 0002 2900', { now: NOW });
   assert.equal(leap.ok, true);
   assert.deepEqual(leap.centuryCandidates, ['2000-02-29']);
-  // 1901-02-29 and 2001-02-29 are both invalid.
+  // 1901-02-29 and 2001-02-29 are both invalid, so the number is refused rather than guessed.
   const bad = deriveRamq('ABCD 0102 2900', { now: NOW });
-  assert.equal(bad.ok, true);
-  assert.deepEqual(bad.centuryCandidates, []);
-  assert.equal(bad.dob, null);
+  assert.deepEqual(bad, { ok: false, code: 'ramq-invalid' });
 });

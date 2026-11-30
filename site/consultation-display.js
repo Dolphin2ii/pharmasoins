@@ -12,7 +12,9 @@ export function renderAnswers(host, form, definition) {
     const term = document.createElement('dt');
     const value = document.createElement('dd');
     term.textContent = label;
-    value.textContent = answer;
+    value.textContent = typeof answer === 'string' && /^[A-Z]{4}\d{8}$/.test(answer)
+      ? `${answer.slice(0, 4)} ${answer.slice(4, 8)} ${answer.slice(8)}`
+      : answer;
     host.append(term, value);
   };
   const intent = definition.intent.values.find((option) => option.value === form.intent);

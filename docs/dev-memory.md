@@ -1,5 +1,16 @@
 # AI PharmAgent development memory
 
+## 2026-11-29: S3 — RAMQ and phone identity
+
+**Status: local branch `ux/founder-redesign-s3-s5` from `3baa997`; local preview only. No push, PR, deploy or DKG write.**
+
+- Standalone identity now always requires the full name and phone, with the exact French errors. RAMQ is required unless “Je n’ai pas de carte RAMQ” is checked; with RAMQ the street address and postal code are optional, and without it the birth date, address and QC postal code are required.
+- The browser derives the sex marker and birth date locally from `clinical/shared/ramq.mjs`; an ambiguous century shows explicit localized date buttons and never guesses. The number is masked after entry with an edit action. The derived sex marker is never stored or sent, and the encrypted handoff omits it.
+- The standalone flow no longer asks whether the patient already has a pharmacy file. Allergies show a plain “Allergies” label with the “Médicaments, aliments ou autres…” help, optional and non-blocking.
+- `/tableau` shows “Identité à confirmer — Le patient n’a pas fourni son adresse. Vérifiez son identité.” whenever a claimed case has no address, and formats a RAMQ only inside the authorized pharmacist detail view.
+- S3 keeps the approved 30-minute storage wording pending S4. The peer suite covers valid/invalid RAMQ, marker 0/1, month 13, day 32, impossible dates, ambiguous centuries, mandatory name/phone, optional address with RAMQ, required no-card fields, eight-locale parity and no stored sex/plain RAMQ.
+- Deferred: 48-hour lifecycle, patient edit/delete/addendum, browser drafts and saved coordinates (S4); pharmacy registration and auth (S5).
+
 ## 2026-11-29: S1/S2 consolidated Assurance, Product and Code Review fixes
 
 **Status: local branch `ux/founder-redesign-s1-s2`; local preview only. No push, PR, deploy or DKG write.**

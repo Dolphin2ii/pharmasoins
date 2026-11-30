@@ -1,0 +1,87 @@
+// Slice S3 identity rules: conditional RAMQ, mandatory name/phone, no-card fallback, no stored sex.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { deriveRamq, normalizeRamq } from '../clinical/shared/ramq.mjs';
+import { normalizeHandoff, standaloneDefinition } from '../clinical/consultation/handoff-definition.mjs';
+
+const base = () => ({
+  locale: 'fr', intent: null, storageConsent: true, shareConsent: true,
+  answers: { reason: 'Motif synthétique' },
+  identity: { fullName: 'Camille Exemple', phone: '5145550199', ramq: 'ABCD95031500', dateOfBirth: '1995-03-15' },
+});
+
+test('valid RAMQ identity requires name, phone and a confirmed birth date, and never stores sex', () => {
+  const normalized = normalizeHandoff(base());
+  assert.ok(normalized);
+  assert.equal(normalized.identity.ramq, 'ABCD95031500');
+  assert.equal(normalized.identity.dateOfBirth, '1995-03-15');
+  assert.equal(Object.hasOwn(normalized.identity, 'sex'), false);
+  assert.equal(normalizeHandoff({ ...base(), identity: { ...base().identity, sex: 'female' } }), null);
+  assert.equal(normalizeHandoff({ ...base(), identity: { ...base().identity, phone: '' } }), null);
+  assert.equal(normalizeHandoff({ ...base(), identity: { ...base().identity, fullName: '' } }), null);
+  assert.equal(normalizeHandoff({ ...base(), identity: { ...base().identity, dateOfBirth: '' } }), null);
+  assert.equal(normalizeHandoff({ ...base(), identity: { ...base().identity, dateOfBirth: '1995-03-16' } }), null);
+});
+
+test('invalid RAMQ markers and calendar dates are refused', () => {
+  for (const ramq of ['ABCD00001500', 'ABCD95131500', 'ABCD95033200', 'ABCD01022900', '1234ABCD5678']) {
+    // The raw normalizer rejects non-RAMQ shapes; the calendar cases are rejected by derivation.
+    const derived = deriveRamq(ramq);
+    assert.equal(derived.ok, false, ramq);
+    assert.equal(normalizeHandoff({ ...base(), identity: { ...base().identity, ramq } }), null, ramq);
+  }
+  assert.equal(normalizeRamq('ABCD95031500'), 'ABCD95031500');
+  assert.equal(normalizeRamq('abcd 9503 1500'), 'ABCD95031500');
+  // Marker 1 is a valid male January; marker 0 is never accepted.
+  assert.equal(deriveRamq('ABCD01011500').ok, true);
+  assert.equal(deriveRamq('ABCD01011500').dob, '2001-01-15');
+  assert.equal(deriveRamq('ABCD00001500').ok, false);
+});
+
+test('an ambiguous century asks for a choice and is never guessed', () => {
+  const derived = deriveRamq('ABCD20011500', { now: new Date('2026-11-18T12:00:00Z') });
+  assert.equal(derived.ambiguous, true);
+  assert.deepEqual(derived.centuryCandidates, ['1920-01-15', '2020-01-15']);
+  assert.equal(derived.dob, null);
+  assert.equal(normalizeHandoff({ ...base(), identity: { ...base().identity, ramq: 'ABCD20011500', dateOfBirth: '' } }), null);
+  for (const dob of derived.centuryCandidates) {
+    assert.ok(normalizeHandoff({ ...base(), identity: { ...base().identity, ramq: 'ABCD20011500', dateOfBirth: dob } }));
+  }
+});
+
+test('without a RAMQ card the birth date, address and postal code are required', () => {
+  const noCard = { ...base(), identity: { fullName: 'Camille Exemple', phone: '5145550199', dateOfBirth: '1985-03-12', address: '1 rue Fictive', postalCode: 'h1a1a1' } };
+  const normalized = normalizeHandoff(noCard);
+  assert.ok(normalized);
+  assert.equal(normalized.identity.postalCode, 'H1A 1A1');
+  assert.equal(normalized.identity.ramq, undefined);
+  for (const identity of [
+    { ...noCard.identity, dateOfBirth: '' },
+    { ...noCard.identity, address: '' },
+    { ...noCard.identity, postalCode: '' },
+    { ...noCard.identity, postalCode: 'H1A' },
+    { ...noCard.identity, dateOfBirth: '1985-02-30' },
+  ]) assert.equal(normalizeHandoff({ ...noCard, identity }), null);
+  // Address and postal code stay optional when a RAMQ number is supplied.
+  assert.ok(normalizeHandoff({ ...base(), identity: { ...base().identity, address: '', postalCode: '' } }));
+});
+
+test('every locale exposes the S3 identity fields and hints', () => {
+  for (const locale of ['fr', 'en', 'vi', 'zh-Hans', 'zh-Hant', 'es', 'el', 'it']) {
+    const definition = standaloneDefinition(locale);
+    const ids = definition.identity.map((field) => field.id);
+    for (const id of ['fullName', 'phone', 'ramq', 'dateOfBirth', 'address', 'postalCode', 'allergies']) assert.ok(ids.includes(id), `${locale}:${id}`);
+    assert.equal(ids.includes('sex'), false, locale);
+    assert.equal(ids.includes('priorFile'), false, locale);
+    const required = definition.identity.filter((field) => field.required).map((field) => field.id).sort();
+    assert.deepEqual(required, ['fullName', 'phone', 'ramq'], locale);
+    const postal = definition.identity.find((field) => field.id === 'postalCode');
+    assert.ok(postal.label && postal.hint, `${locale}:postal`);
+    assert.ok(definition.identity.find((field) => field.id === 'allergies').hint, `${locale}:allergies`);
+    assert.ok(definition.identityLabels.dateOfBirth && definition.identityLabels.sex, locale);
+  }
+  const fr = standaloneDefinition('fr');
+  assert.equal(fr.identity.find((field) => field.id === 'allergies').label, 'Allergies');
+  assert.equal(fr.identity.find((field) => field.id === 'phone').hint, 'Pour vous joindre au besoin.');
+  assert.equal(fr.identity.find((field) => field.id === 'ramq').hint, 'Quatre lettres, puis huit chiffres, comme sur votre carte.');
+});

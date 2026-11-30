@@ -473,57 +473,57 @@ const UX = {
     homeLabel: 'Accueil PharmaSoins',
     pendingHoldNote: 'Ne fermez pas cette page avant d’avoir vérifié. Aucun nouveau formulaire ne sera créé automatiquement.',
     pharmacistLink: 'Vous êtes pharmacien ? Inscrire votre pharmacie',
-    ramqAmbiguous: 'Année de naissance ambiguë : choisissez la date.',
-    ramqDerived: 'Date et sexe dérivés de la RAMQ. Vérifiez.',
+    ramqAmbiguous: 'Deux dates sont possibles avec ce numéro. Laquelle est la bonne?',
+    ramqDerived: 'Date et sexe dérivés de la RAMQ. Vérifiez.', noRamqLabel: 'Je n’ai pas de carte RAMQ', phoneRequired: 'Indiquez votre numéro de téléphone.', ramqInvalid: 'Vérifiez votre numéro RAMQ.', dobRequired: 'Indiquez votre date de naissance.', addressRequired: 'Indiquez votre adresse.', postalRequired: 'Indiquez un code postal valide (A1A 1A1).', verify: 'Vérifiez.', editRamq: 'Modifier',
   },
   en: {
     homeLabel: 'PharmaSoins home',
     pendingHoldNote: 'Do not close this page before checking. No new form is created automatically.',
     pharmacistLink: 'Are you a pharmacist? Register your pharmacy',
-    ramqAmbiguous: 'Ambiguous birth year: choose the date.',
-    ramqDerived: 'Date and sex derived from the RAMQ. Please verify.',
+    ramqAmbiguous: 'Two dates are possible with this number. Which one is correct?',
+    ramqDerived: 'Date and sex derived from the RAMQ. Please verify.', noRamqLabel: 'I do not have a RAMQ card', phoneRequired: 'Enter your phone number.', ramqInvalid: 'Check your RAMQ number.', dobRequired: 'Enter your date of birth.', addressRequired: 'Enter your address.', postalRequired: 'Enter a valid postal code (A1A 1A1).', verify: 'Please verify.', editRamq: 'Edit',
   },
   vi: {
     homeLabel: 'Trang chủ PharmaSoins',
     pendingHoldNote: 'Không đóng trang này trước khi kiểm tra. Không có biểu mẫu mới nào được tạo tự động.',
     pharmacistLink: 'Bạn là dược sĩ? Đăng ký nhà thuốc của bạn',
-    ramqAmbiguous: 'Năm sinh không rõ: hãy chọn ngày.',
-    ramqDerived: 'Ngày sinh và giới tính suy ra từ RAMQ. Vui lòng kiểm tra.',
+    ramqAmbiguous: 'Số này có thể ứng với hai ngày. Ngày nào đúng?',
+    ramqDerived: 'Ngày sinh và giới tính suy ra từ RAMQ. Vui lòng kiểm tra.', noRamqLabel: 'Tôi không có thẻ RAMQ', phoneRequired: 'Hãy nhập số điện thoại của bạn.', ramqInvalid: 'Hãy kiểm tra số RAMQ.', dobRequired: 'Hãy nhập ngày sinh.', addressRequired: 'Hãy nhập địa chỉ.', postalRequired: 'Hãy nhập mã bưu chính hợp lệ (A1A 1A1).', verify: 'Vui lòng kiểm tra.', editRamq: 'Sửa',
   },
   es: {
     homeLabel: 'Inicio de PharmaSoins',
     pendingHoldNote: 'No cierre esta página antes de verificar. No se crea un formulario nuevo automáticamente.',
     pharmacistLink: '¿Es farmacéutico? Inscriba su farmacia',
-    ramqAmbiguous: 'Año de nacimiento ambiguo: elija la fecha.',
-    ramqDerived: 'Fecha y sexo derivados del RAMQ. Verifique.',
+    ramqAmbiguous: 'Dos fechas son posibles con este número. ¿Cuál es la correcta?',
+    ramqDerived: 'Fecha y sexo derivados del RAMQ. Verifique.', noRamqLabel: 'No tengo tarjeta RAMQ', phoneRequired: 'Indique su número de teléfono.', ramqInvalid: 'Verifique su número RAMQ.', dobRequired: 'Indique su fecha de nacimiento.', addressRequired: 'Indique su dirección.', postalRequired: 'Indique un código postal válido (A1A 1A1).', verify: 'Verifique.', editRamq: 'Modificar',
   },
   el: {
     homeLabel: 'Αρχική PharmaSoins',
     pendingHoldNote: 'Μην κλείσετε αυτή τη σελίδα πριν ελέγξετε. Δεν δημιουργείται νέα φόρμα αυτόματα.',
     pharmacistLink: 'Είστε φαρμακοποιός; Καταχωρίστε το φαρμακείο σας',
-    ramqAmbiguous: 'Αμφίσημο έτος γέννησης: επιλέξτε την ημερομηνία.',
-    ramqDerived: 'Ημερομηνία και φύλο από το RAMQ. Ελέγξτε τα.',
+    ramqAmbiguous: 'Δύο ημερομηνίες είναι δυνατές με αυτόν τον αριθμό. Ποια είναι σωστή;',
+    ramqDerived: 'Ημερομηνία και φύλο από το RAMQ. Ελέγξτε τα.', noRamqLabel: 'Δεν έχω κάρτα RAMQ', phoneRequired: 'Εισαγάγετε τον αριθμό τηλεφώνου σας.', ramqInvalid: 'Ελέγξτε τον αριθμό RAMQ.', dobRequired: 'Εισαγάγετε την ημερομηνία γέννησης.', addressRequired: 'Εισαγάγετε τη διεύθυνσή σας.', postalRequired: 'Εισαγάγετε έγκυρο ταχυδρομικό κώδικα (A1A 1A1).', verify: 'Ελέγξτε.', editRamq: 'Αλλαγή',
   },
   it: {
     homeLabel: 'Home di PharmaSoins',
     pendingHoldNote: 'Non chiudere questa pagina prima di aver verificato. Nessun nuovo modulo viene creato automaticamente.',
     pharmacistLink: 'Sei un farmacista? Registra la tua farmacia',
-    ramqAmbiguous: 'Anno di nascita ambiguo: scegli la data.',
-    ramqDerived: 'Data e sesso derivati dal RAMQ. Verifica.',
+    ramqAmbiguous: 'Due date sono possibili con questo numero. Quale è corretta?',
+    ramqDerived: 'Data e sesso derivati dal RAMQ. Verifica.', noRamqLabel: 'Non ho una tessera RAMQ', phoneRequired: 'Indichi il suo numero di telefono.', ramqInvalid: 'Verifichi il numero RAMQ.', dobRequired: 'Indichi la data di nascita.', addressRequired: 'Indichi il suo indirizzo.', postalRequired: 'Indichi un codice postale valido (A1A 1A1).', verify: 'Verifichi.', editRamq: 'Modifica',
   },
   'zh-Hans': {
     homeLabel: 'PharmaSoins 首页',
     pendingHoldNote: '核对前请勿关闭此页面。不会自动创建新表格。',
     pharmacistLink: '您是药剂师？注册您的药房',
-    ramqAmbiguous: '出生年份不明确：请选择日期。',
-    ramqDerived: '日期和性别来自 RAMQ，请核对。',
+    ramqAmbiguous: '此号码可能对应两个日期。哪一个是正确的？',
+    ramqDerived: '日期和性别来自 RAMQ，请核对。', noRamqLabel: '我没有 RAMQ 卡', phoneRequired: '请输入您的电话号码。', ramqInvalid: '请核对 RAMQ 号码。', dobRequired: '请输入出生日期。', addressRequired: '请输入地址。', postalRequired: '请输入有效的邮政编码（A1A 1A1）。', verify: '请核对。', editRamq: '修改',
   },
   'zh-Hant': {
     homeLabel: 'PharmaSoins 首頁',
     pendingHoldNote: '核對前請勿關閉此頁面。不會自動建立新表格。',
     pharmacistLink: '您是藥師？註冊您的藥局',
-    ramqAmbiguous: '出生年份不明確：請選擇日期。',
-    ramqDerived: '日期和性別來自 RAMQ，請核對。',
+    ramqAmbiguous: '此號碼可能對應兩個日期。哪一個是正確的？',
+    ramqDerived: '日期和性別來自 RAMQ，請核對。', noRamqLabel: '我沒有 RAMQ 卡', phoneRequired: '請輸入您的電話號碼。', ramqInvalid: '請核對 RAMQ 號碼。', dobRequired: '請輸入出生日期。', addressRequired: '請輸入地址。', postalRequired: '請輸入有效的郵遞區號（A1A 1A1）。', verify: '請核對。', editRamq: '修改',
   },
 };
 for (const [locale, copy] of Object.entries(UX)) Object.assign(STATIC[locale], copy);
@@ -566,6 +566,7 @@ const state = {
   directoryQuery: '',
   directoryHasMore: false,
   priorFile: null,
+  noRamq: false,
   intent: null,
   stage: 0,
   trackingBound: false,
@@ -946,6 +947,7 @@ async function selectPharmacy(pharmacy) {
   state.definition = null;
   state.answers = {};
   state.privateAnswers = {};
+  state.noRamq = false;
   state.revision = 0;
   state.dirty = false;
   state.submissionId = null;
@@ -1331,54 +1333,223 @@ function stageForQuestion(id) {
   return index === -1 ? 3 : index + 1;
 }
 
-// RAMQ convenience for the patient: format in place and prefill the date of birth and sex only when a
-// single century is plausible for a living patient. An ambiguous 19xx/20xx number asks with two explicit
-// buttons instead of guessing; the patient can always overwrite the derived values.
-function attachIntakeRamqAssist() {
+// Standalone identity controls: the full name and phone are always required. With a RAMQ card the
+// number is derived locally for a human-readable sex/date check and the number is masked after entry;
+// without a card the birth date, street address and postal code become the identity minimum. The
+// derived sex marker is displayed for confirmation only and is never stored or sent.
+const QC_POSTAL = /^[A-Z]\d[A-Z] ?\d[A-Z]\d$/;
+
+function formatIdentityDate(value) {
+  const date = new Date(`${value}T00:00:00Z`);
+  return new Intl.DateTimeFormat(state.locale, {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+  }).format(date);
+}
+
+function attachIntakeIdentityControls() {
   const ramq = $('private-ramq');
   const dob = $('private-dateOfBirth');
   const sex = $('private-sex');
+  const address = $('private-address');
+  const postal = $('private-postalCode');
   if (!ramq) return;
-  const wrap = typeof ramq.closest === 'function' ? ramq.closest('.field') : null;
-  const hint = document.createElement('p');
-  hint.className = 'hint';
-  const choices = document.createElement('div');
-  choices.className = 'row';
-  wrap?.append(hint, choices);
+  // Older autosaves may contain a derived sex; it is not part of S3 and must never be resent.
+  delete state.privateAnswers.sex;
+  if (sex) {
+    sex.value = '';
+    const sexField = sex.closest('.field');
+    if (sexField) sexField.hidden = true;
+  }
+  const ramqField = ramq.closest('.field');
+  const dobField = dob?.closest('.field');
   const markDirty = () => {
     state.dirty = true;
     if (!state.submitting) state.submissionId = null;
     scheduleSave();
   };
-  const fill = (derived, value) => {
-    if (dob) { dob.value = value; state.privateAnswers.dateOfBirth = value; }
-    if (sex) { sex.value = derived.sex; state.privateAnswers.sex = derived.sex; }
+  const setError = (id, message) => {
+    const error = state.controls[`private-${id}`]?.error;
+    if (error) { error.textContent = message || ''; error.hidden = !message; }
+    const control = $(`private-${id}`);
+    if (control) {
+      if (message) control.setAttribute('aria-invalid', 'true');
+      else control.removeAttribute('aria-invalid');
+    }
+  };
+  const setRequired = (id, required) => {
+    const entry = state.controls[`private-${id}`];
+    const control = $(`private-${id}`);
+    if (!entry || !control) return;
+    entry.required = required;
+    if (required) control.setAttribute('aria-required', 'true');
+    else control.removeAttribute('aria-required');
+    const label = control.closest('.field')?.querySelector('label');
+    if (label) label.textContent = entry.field.label + (required ? ' *' : '');
+  };
+  const mask = (value) => `${value.slice(0, 4)} •••• ${value.slice(-4)}`;
+  const toggleLabel = document.createElement('label');
+  toggleLabel.className = 'consent no-ramq';
+  const toggle = document.createElement('input');
+  toggle.type = 'checkbox';
+  toggle.id = 'private-noRamq';
+  const toggleText = document.createElement('span');
+  toggleText.textContent = t('noRamqLabel');
+  toggleLabel.append(toggle, toggleText);
+  ramqField?.parentElement?.insertBefore(toggleLabel, ramqField);
+  const derivedBox = document.createElement('div');
+  derivedBox.className = 'identity-derived';
+  derivedBox.id = 'private-ramq-derived';
+  const line = document.createElement('p');
+  line.className = 'hint';
+  line.id = 'private-ramq-derived-text';
+  const choices = document.createElement('div');
+  choices.className = 'row';
+  const edit = document.createElement('button');
+  edit.type = 'button';
+  edit.className = 'link';
+  edit.id = 'private-ramq-edit';
+  edit.textContent = t('editRamq');
+  edit.hidden = true;
+  derivedBox.append(line, choices, edit);
+  ramqField?.after(derivedBox);
+  let actualRamq = state.privateAnswers.ramq ?? '';
+
+  const setDisplayedDob = (value, sexCode) => {
+    state.privateAnswers.dateOfBirth = value;
+    if (dob) dob.value = value;
+    const labels = state.definition?.identityLabels ?? { sex: 'Sexe', dateOfBirth: 'Date de naissance' };
+    line.textContent = `${labels.sex} : ${sexCode === 'female' ? 'F' : 'M'} · ${labels.dateOfBirth} : ${formatIdentityDate(value)} — ${t('verify')}`;
     choices.replaceChildren();
-    hint.textContent = `${derived.formatted} · ${derived.sex} · ${value} — ${t('ramqDerived')}`;
+    setError('ramq', '');
     markDirty();
   };
-  const refresh = () => {
-    const derived = deriveRamq(ramq.value);
+
+  const applyRamq = (raw) => {
+    line.textContent = '';
     choices.replaceChildren();
-    if (!derived.ok) { hint.textContent = ''; return; }
-    ramq.value = derived.formatted;
-    if (derived.dob) {
-      fill(derived, derived.dob);
+    edit.hidden = true;
+    if (!raw) {
+      delete state.privateAnswers.ramq;
+      delete state.privateAnswers.dateOfBirth;
+      if (dob) dob.value = '';
       return;
     }
-    if (!derived.ambiguous) return;
-    for (const value of derived.centuryCandidates) {
+    if (raw.length < 12) {
+      delete state.privateAnswers.ramq;
+      delete state.privateAnswers.dateOfBirth;
+      setError('ramq', '');
+      return;
+    }
+    const result = deriveRamq(raw);
+    if (!result.ok || !result.centuryCandidates.length) {
+      delete state.privateAnswers.ramq;
+      delete state.privateAnswers.dateOfBirth;
+      if (dob) dob.value = '';
+      setError('ramq', t('ramqInvalid'));
+      return;
+    }
+    setError('ramq', '');
+    actualRamq = result.normalized;
+    state.privateAnswers.ramq = result.normalized;
+    if (result.dob) {
+      setDisplayedDob(result.dob, result.sex);
+      ramq.value = mask(result.normalized);
+      ramq.readOnly = true;
+      edit.hidden = false;
+      markDirty();
+      return;
+    }
+    line.textContent = `${result.formatted} — ${t('ramqAmbiguous')}`;
+    for (const candidate of result.centuryCandidates) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'secondary';
-      button.textContent = value;
-      button.addEventListener('click', () => fill(derived, value));
+      button.textContent = formatIdentityDate(candidate);
+      button.addEventListener('click', () => {
+        setDisplayedDob(candidate, result.sex);
+        ramq.value = mask(result.normalized);
+        ramq.readOnly = true;
+        edit.hidden = false;
+      });
       choices.append(button);
     }
-    hint.textContent = `${derived.formatted} · ${derived.sex} — ${t('ramqAmbiguous')}`;
+    markDirty();
   };
-  ramq.addEventListener('input', refresh);
-  if (ramq.value) refresh();
+
+  const applyMode = ({ reset = false } = {}) => {
+    const noCard = toggle.checked;
+    state.noRamq = noCard;
+    if (ramqField) ramqField.hidden = noCard;
+    derivedBox.hidden = noCard;
+    ramq.disabled = noCard;
+    if (dobField) dobField.hidden = !noCard;
+    setRequired('ramq', !noCard);
+    setRequired('dateOfBirth', noCard);
+    setRequired('address', noCard);
+    setRequired('postalCode', noCard);
+    if (noCard) {
+      if (reset || state.privateAnswers.ramq) {
+        delete state.privateAnswers.ramq;
+        delete state.privateAnswers.dateOfBirth;
+        actualRamq = '';
+        if (dob) dob.value = '';
+      }
+      ramq.value = '';
+      setError('ramq', '');
+    } else {
+      if (reset) {
+        delete state.privateAnswers.dateOfBirth;
+        if (dob) dob.value = '';
+      }
+      if (state.privateAnswers.ramq) {
+        ramq.value = mask(state.privateAnswers.ramq);
+        ramq.readOnly = true;
+        edit.hidden = false;
+      }
+    }
+    markDirty();
+  };
+
+  ramq.addEventListener('input', () => {
+    ramq.readOnly = false;
+    applyRamq(ramq.value.toUpperCase().replace(/[^A-Z0-9]/g, ''));
+  });
+  ramq.addEventListener('change', () => {
+    // The generic field handler runs first on blur; restore the exact number after the masked display.
+    if (ramq.readOnly && actualRamq) {
+      state.privateAnswers.ramq = actualRamq;
+      ramq.value = mask(actualRamq);
+    }
+  });
+  edit.addEventListener('click', () => {
+    ramq.readOnly = false;
+    ramq.value = actualRamq;
+    edit.hidden = true;
+    line.textContent = '';
+    choices.replaceChildren();
+    ramq.focus();
+  });
+  postal?.addEventListener('change', () => {
+    const normalized = postal.value.toUpperCase().replace(/\s+/g, '').replace(/^(.{3})(.+)$/, '$1 $2');
+    if (QC_POSTAL.test(normalized)) postal.value = normalized;
+  });
+  toggle.checked = state.noRamq === true;
+  toggle.addEventListener('change', () => applyMode({ reset: true }));
+  if (state.privateAnswers.ramq) {
+    const result = deriveRamq(state.privateAnswers.ramq);
+    if (result.ok && state.privateAnswers.dateOfBirth) {
+      setDisplayedDob(state.privateAnswers.dateOfBirth, result.sex);
+      ramq.value = mask(result.normalized);
+      ramq.readOnly = true;
+      edit.hidden = false;
+    }
+  }
+  if (dob && !state.privateAnswers.dateOfBirth) dob.value = '';
+  applyMode();
+  if (!toggle.checked) {
+    const entry = state.controls['private-dateOfBirth'];
+    if (entry) entry.required = false;
+  }
 }
 
 function renderIntent() {
@@ -1428,7 +1599,7 @@ function renderFormLabels() {
       .map((field) => field.id === 'fullName' ? { ...field, label: handoffCopy(state.locale).yourName } : field)
     : state.definition.identity;
   renderInto('identity-fields', identity, state.privateAnswers, 'private', true);
-  attachIntakeRamqAssist();
+  if (state.standalone) attachIntakeIdentityControls();
   const buckets = [null, [], [], [], []];
   for (const field of state.definition.questions) buckets[stageForQuestion(field.id)]?.push(field);
   for (const [index, fields] of buckets.entries()) {
@@ -1474,10 +1645,14 @@ function startStandalone(definition) {
   state.standalone = true;
   state.definition = definition;
   handoff = bindHandoff({
-    getForm: () => ({ locale: state.locale, intent: state.intent, answers: state.answers, identity: state.privateAnswers }),
+    getForm: () => ({
+      locale: state.locale, intent: state.intent, answers: state.answers,
+      identity: Object.fromEntries(Object.entries(state.privateAnswers).filter(([key]) => key !== 'sex')),
+    }),
     showReceipt: () => {
       state.answers = {};
       state.privateAnswers = {};
+      state.noRamq = false;
       state.intent = null;
       renderFormLabels();
       $('review-summary').replaceChildren();
@@ -1511,7 +1686,11 @@ function stageSummary() {
       : field.id === 'reason' ? copy?.consultationReason ?? field.label : field.label;
     const dd = document.createElement('dd');
     const option = field.values?.find((entry) => entry.value === value);
-    dd.textContent = option?.label ?? String(value);
+    dd.textContent = field.id === 'ramq' && typeof value === 'string'
+      ? `${value.slice(0, 4)} •••• ${value.slice(-4)}`
+      : field.id === 'dateOfBirth' && validIdentityDate(value)
+        ? formatIdentityDate(value)
+        : option?.label ?? String(value);
     const edit = document.createElement('button');
     edit.type = 'button';
     edit.className = 'secondary edit-answer';
@@ -1740,6 +1919,13 @@ function revealSafety() {
   window.scrollTo({ top: Math.max(0, top), behavior });
 }
 
+function validIdentityDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value ?? ''))) return false;
+  const [year, month, day] = String(value).split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
 function validateStage() {
   // Only the current stage is checked on "Continue"; hidden required fields are checked at submit.
   let firstInvalid = null;
@@ -1747,14 +1933,36 @@ function validateStage() {
     if (!entry.required) continue;
     const panel = entry.control.closest('.stage');
     if (panel && panel.hidden) continue;
-    const value = entry.layer === 'private' ? state.privateAnswers[entry.field.id] : state.answers[entry.field.id];
-    const empty = value == null || value === '' || (state.standalone && typeof value === 'string' && !value.trim());
-    const copy = state.standalone ? handoffCopy(state.locale) : null;
-    const message = entry.field.id === 'reason' ? copy?.reasonRequired
-      : entry.field.id === 'fullName' ? copy?.nameRequired : null;
-    entry.error.textContent = empty ? (message || t('required')) : '';
-    entry.error.hidden = !empty;
-    if (empty) {
+    const id = entry.field.id;
+    const value = entry.layer === 'private' ? state.privateAnswers[id] : state.answers[id];
+    let invalid = value == null || value === '' || (state.standalone && typeof value === 'string' && !value.trim());
+    let message = null;
+    if (state.standalone) {
+      const copy = handoffCopy(state.locale);
+      const messages = {
+        reason: copy.reasonRequired, fullName: copy.nameRequired,
+        phone: t('phoneRequired'), ramq: t('ramqInvalid'),
+        dateOfBirth: t('dobRequired'), address: t('addressRequired'), postalCode: t('postalRequired'),
+      };
+      message = messages[id] ?? t('required');
+      if (id === 'ramq' && !invalid && !state.privateAnswers.dateOfBirth) {
+        invalid = true;
+        message = t('ramqAmbiguous');
+      }
+      if (id === 'dateOfBirth' && !invalid && !validIdentityDate(value)) {
+        invalid = true;
+        message = t('dobRequired');
+      }
+      if (id === 'postalCode' && !invalid && !QC_POSTAL.test(String(value).toUpperCase())) {
+        invalid = true;
+        message = t('postalRequired');
+      }
+    } else if (id === 'reason' || id === 'fullName') {
+      message = (id === 'reason' ? handoffCopy(state.locale).reasonRequired : handoffCopy(state.locale).nameRequired);
+    }
+    entry.error.textContent = invalid ? (message || t('required')) : '';
+    entry.error.hidden = !invalid;
+    if (invalid) {
       entry.control.setAttribute('aria-invalid', 'true');
       firstInvalid ??= entry.control;
     } else {

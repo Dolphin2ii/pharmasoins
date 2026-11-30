@@ -73,6 +73,8 @@ try {
     await page.locator('#stage-next').click();
     assert.equal(await page.locator('#private-fullName').getAttribute('aria-invalid'), 'true');
     await page.locator('#private-fullName').fill('Fictional Browser');
+    await page.locator('#private-phone').fill('5145550199');
+    await page.locator('#private-ramq').fill('ABCD95031500');
     await page.locator('#stage-next').click();
     await page.locator('#stage-next').click();
     assert.equal(await page.locator('#public-reason').getAttribute('aria-invalid'), 'true');
@@ -98,6 +100,8 @@ try {
     const sibling = await owner.newPage();
     await sibling.goto(origin + '/intake?lang=fr');
     await sibling.locator('#private-fullName').fill('Fictional Second Tab');
+    await sibling.locator('#private-phone').fill('5145550199');
+    await sibling.locator('#private-ramq').fill('ABCD95031500');
     await sibling.locator('#stage-next').click();
     await sibling.locator('#public-reason').fill('Fictional sibling request');
     for (let stage = 1; stage < 4; stage += 1) await sibling.locator('#stage-next').click();

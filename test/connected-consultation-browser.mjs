@@ -18,6 +18,8 @@ async function intake(page, name, reason, callback, language = 'fr') {
   await page.locator('#stage-next').click();
   assert.equal(await page.locator('#private-fullName-error').innerText(), language === 'fr' ? 'Indiquez votre nom.' : 'Enter your name.');
   await nameField.fill(name);
+  await page.locator('#private-phone').fill('5145550199');
+  await page.locator('#private-ramq').fill('ABCD95031500');
   await page.locator('#private-email').fill('invented@example.invalid');
   await page.locator('#stage-next').click();
   await page.locator('#stage-next').click();
@@ -171,6 +173,8 @@ try {
     assert.equal(retry.status(), 200);
     assert.deepEqual(await retry.json(), await firstClaim.json());
     await pharmacy.locator('#case-detail').waitFor();
+    assert.equal(await pharmacy.locator('#identity-alert').isVisible(), true);
+    assert.match(await pharmacy.locator('#identity-alert').innerText(), /Le patient n’a pas fourni son adresse/);
     assert.equal(await pharmacy.locator('#case-list button').count(), 1);
     assert.equal(await pharmacy.locator(':focus').getAttribute('id'), 'result');
     assert.match(await pharmacy.locator('#case-answers').innerText(), /Camille Exemple[\s\S]*Première demande/);

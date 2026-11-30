@@ -60,6 +60,7 @@ async function openCase(id) {
   const details = await handoffFetch('config?lang=fr');
   if (selected !== id || !details.ok) return;
   renderAnswers($('case-answers'), reply.form, details.definition);
+  $('identity-alert').hidden = Boolean(reply.form.identity.address);
   $('case-state').value = reply.status;
   $('case-detail').hidden = false;
 }

@@ -12,7 +12,8 @@ after(async () => { await runner?.mf.dispose(); });
 const makeForm = () => ({
   attempt: randomBytes(32).toString('hex'),
   locale: 'zh-Hant', intent: null, storageConsent: true, shareConsent: true,
-  identity: { fullName: 'Fictional Name' }, answers: { reason: 'Fictional question', intensity: 0 },
+  identity: { fullName: 'Fictional Name', phone: '5145550199', ramq: 'ABCD95031500', dateOfBirth: '1995-03-15' },
+  answers: { reason: 'Fictional question', intensity: 0 },
 });
 
 function send(action, body, headers = {}, host = origin) {
@@ -52,7 +53,7 @@ test('connects fixture signup, exclusive claim, callback, dated history and one-
     const signIn = await (await send('pharmacy-start', { phone: '5141111111', flow: 'signin' })).json();
     assert.equal((await send('pharmacy-verify', { challenge: signIn.challenge, code: signIn.code, authorized: true })).status, 200);
     const owner = { cookie: await begin() };
-    const individual = { ...makeForm(), identity: { fullName: 'Fictional Name', email: 'qa@example.invalid' } };
+    const individual = { ...makeForm(), identity: { ...makeForm().identity, email: 'qa@example.invalid' } };
     const { ref } = await (await send('requests', individual, owner)).json();
     assert.equal((await send('pharmacy-claim', { ref, confirm: true }, first)).status, 409);
     const terms = await (await send('pharmacy-terms', null, first)).json();
@@ -147,16 +148,16 @@ test('eight locales share the questionnaire, and the scoped callback directory i
     const response = await send('config?lang=' + lang);
     assert.equal(response.status, 200);
     const { definition } = await response.json();
-    assert.equal(definition.identity.filter((field) => field.required).length, 1);
+    assert.equal(definition.identity.filter((field) => field.required).length, 3);
     assert.ok(definition.questions.find((field) => field.id === 'reason' && field.required));
     for (const field of [...definition.identity, ...definition.questions]) assert.ok(field.label, field.id);
+    const address = definition.identity.find((field) => field.id === 'address');
     const priorFile = definition.identity.find((field) => field.id === 'priorFile');
     const alreadyConsulted = definition.questions.find((field) => field.id === 'alreadyConsulted');
-    assert.equal(priorFile.required, false);
-    assert.deepEqual(priorFile.values, alreadyConsulted.values.map(({ value, label }) => ({
-      value: value === 'unknown' ? 'unsure' : value,
-      label: lang === 'fr' && value === 'unknown' ? 'Je ne sais pas' : label,
-    })));
+    assert.equal(address.required, false);
+    assert.equal(address.hint, lang === 'fr' ? 'Votre pharmacien peut compléter votre dossier.' : address.hint);
+    assert.equal(priorFile, undefined, 'standalone flow no longer asks about an existing pharmacy file');
+    assert.ok(alreadyConsulted);
   }
   assert.deepEqual(await (await send('directory')).json(), { ok: true, pharmacies: [] });
   assert.equal(await count(), 0);
@@ -197,7 +198,7 @@ test('idempotent QR creates an encrypted row, with private cookie ownership and 
   assert.equal(responses[0].headers.get('set-cookie'), null);
   assert.equal((await send('requests', { ...form, locale: 'en' }, { cookie })).status, 409);
   const row = JSON.stringify(await runner.db.prepare('SELECT * FROM consultation_handoffs').first());
-  for (const value of ['Fictional', first.ref, cookie.split('=')[1], form.attempt]) assert.ok(!row.includes(value));
+  for (const value of ['Fictional', first.ref, cookie.split('=')[1], form.attempt, form.identity.ramq, form.identity.phone]) assert.ok(!row.includes(value));
   assert.equal((await send('patient', { ref: first.ref })).status, 403);
   const otherOwner = await begin();
   const other = await send('requests', makeForm(), { cookie: otherOwner });
