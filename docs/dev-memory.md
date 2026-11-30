@@ -9,6 +9,7 @@
 - The standalone flow no longer asks whether the patient already has a pharmacy file. Allergies show a plain “Allergies” label with the “Médicaments, aliments ou autres…” help, optional and non-blocking.
 - `/tableau` shows “Identité à confirmer — Le patient n’a pas fourni son adresse. Vérifiez son identité.” whenever a claimed case has no address, and formats a RAMQ only inside the authorized pharmacist detail view.
 - S3 keeps the approved 30-minute storage wording pending S4. The peer suite covers valid/invalid RAMQ, marker 0/1, month 13, day 32, impossible dates, ambiguous centuries, mandatory name/phone, optional address with RAMQ, required no-card fields, eight-locale parity and no stored sex/plain RAMQ.
+- Follow-up fixes: editing or blurring the RAMQ field clears any stale derived/confirmed date and re-derives; `Continuer` re-checks the current number and keeps the invalid-RAMQ error for marker 00, month 13, day 32 and impossible dates; century choices survive the blur; the patient `/remise` view masks RAMQ and prints a localized readable birth date while `/tableau` keeps the full grouped number; derived sex words are localized; the RAMQ hint is in `aria-describedby`, century choices are a labelled group, legacy connector hints are restored, and pending drafts cannot reintroduce `sex`.
 - Deferred: 48-hour lifecycle, patient edit/delete/addendum, browser drafts and saved coordinates (S4); pharmacy registration and auth (S5).
 
 ## 2026-11-29: S1/S2 consolidated Assurance, Product and Code Review fixes

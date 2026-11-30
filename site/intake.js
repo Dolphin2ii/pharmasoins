@@ -9,7 +9,7 @@
 import { sealRequest, openResponse } from '/relay/v1/envelope.js';
 import { actualKeyId, normalizeKeyId } from '/relay/v1/relay-browser.js';
 import { buildCallbackIcs, googleCalendarUrl } from '/relay/v1/ics.js';
-import { deriveRamq, formatRamq } from '/relay/v1/ramq.js';
+import { deriveRamq } from '/relay/v1/ramq.js';
 import { handoffCopy } from '/consultation-handoff-copy.js';
 import { bindHandoff, closedHandoff, handoffFetch } from '/consultation-handoff.js';
 
@@ -1404,6 +1404,11 @@ function attachIntakeIdentityControls() {
   line.id = 'private-ramq-derived-text';
   const choices = document.createElement('div');
   choices.className = 'row';
+  choices.setAttribute('role', 'group');
+  choices.setAttribute('aria-labelledby', 'private-ramq-derived-text');
+  const describedBy = new Set((ramq.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean));
+  describedBy.add('private-ramq-derived-text');
+  ramq.setAttribute('aria-describedby', [...describedBy].join(' '));
   const edit = document.createElement('button');
   edit.type = 'button';
   edit.className = 'link';
@@ -1417,14 +1422,19 @@ function attachIntakeIdentityControls() {
   const setDisplayedDob = (value, sexCode) => {
     state.privateAnswers.dateOfBirth = value;
     if (dob) dob.value = value;
-    const labels = state.definition?.identityLabels ?? { sex: 'Sexe', dateOfBirth: 'Date de naissance' };
-    line.textContent = `${labels.sex} : ${sexCode === 'female' ? 'F' : 'M'} · ${labels.dateOfBirth} : ${formatIdentityDate(value)} — ${t('verify')}`;
+    const labels = state.definition?.identityLabels ?? { sex: 'Sexe', dateOfBirth: 'Date de naissance', sexFemale: 'Female', sexMale: 'Male' };
+    const sexLabel = sexCode === 'female' ? labels.sexFemale : labels.sexMale;
+    line.textContent = `${labels.sex} : ${sexLabel} · ${labels.dateOfBirth} : ${formatIdentityDate(value)} — ${t('verify')}`;
     choices.replaceChildren();
     setError('ramq', '');
     markDirty();
   };
 
   const applyRamq = (raw) => {
+    // A changed number invalidates any previously derived or confirmed birth date.
+    actualRamq = '';
+    delete state.privateAnswers.dateOfBirth;
+    if (dob) dob.value = '';
     line.textContent = '';
     choices.replaceChildren();
     edit.hidden = true;
@@ -1516,14 +1526,25 @@ function attachIntakeIdentityControls() {
   });
   ramq.addEventListener('change', () => {
     // The generic field handler runs first on blur; restore the exact number after the masked display.
+    const raw = ramq.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (ramq.readOnly && actualRamq) {
       state.privateAnswers.ramq = actualRamq;
       ramq.value = mask(actualRamq);
+    } else {
+      const derived = deriveRamq(raw);
+      // Clicking one of the century buttons blurs the input first; keep those choices alive.
+      if (derived.ok && derived.ambiguous && choices.childElementCount
+        && state.privateAnswers.ramq === derived.normalized) return;
+      applyRamq(raw);
     }
   });
   edit.addEventListener('click', () => {
+    const previous = actualRamq;
     ramq.readOnly = false;
-    ramq.value = actualRamq;
+    actualRamq = '';
+    delete state.privateAnswers.dateOfBirth;
+    if (dob) dob.value = '';
+    ramq.value = previous;
     edit.hidden = true;
     line.textContent = '';
     choices.replaceChildren();
@@ -1945,9 +1966,21 @@ function validateStage() {
         dateOfBirth: t('dobRequired'), address: t('addressRequired'), postalCode: t('postalRequired'),
       };
       message = messages[id] ?? t('required');
-      if (id === 'ramq' && !invalid && !state.privateAnswers.dateOfBirth) {
-        invalid = true;
-        message = t('ramqAmbiguous');
+      if (id === 'ramq' && !invalid) {
+        const derived = deriveRamq(value);
+        const confirmed = state.privateAnswers.dateOfBirth;
+        if (!derived.ok || !derived.centuryCandidates.length) {
+          invalid = true;
+          message = t('ramqInvalid');
+        } else if (derived.dob) {
+          if (confirmed !== derived.dob) {
+            invalid = true;
+            message = t('ramqInvalid');
+          }
+        } else if (!derived.centuryCandidates.includes(confirmed)) {
+          invalid = true;
+          message = t('ramqAmbiguous');
+        }
       }
       if (id === 'dateOfBirth' && !invalid && !validIdentityDate(value)) {
         invalid = true;
@@ -2127,6 +2160,7 @@ function adoptPendingAnswers(pending) {
   if (!pending) return;
   state.answers = { ...(pending.publicAnswers ?? {}) };
   state.privateAnswers = { ...(pending.privateAnswers ?? {}) };
+  delete state.privateAnswers.sex;
   state.intent = pending.intent ?? null;
   state.preferredBlockId = pending.preferredBlockId ?? '';
   state.priorFile = state.privateAnswers.priorFile ?? null;

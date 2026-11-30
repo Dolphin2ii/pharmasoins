@@ -90,7 +90,7 @@ async function openPatient(data, before) {
     return item;
   }));
   timeline.hidden = !historyEntries.length;
-  renderAnswers($('answers'), form, localized.definition);
+  renderAnswers($('answers'), form, localized.definition, { maskRamq: true, locale });
   $('recovery-output').replaceChildren();
   $('recover-request').hidden = !recoveryEnabled;
   $('qr-actions').hidden = !ref;

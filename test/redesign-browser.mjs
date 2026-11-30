@@ -252,6 +252,7 @@ try {
     page.on('pageerror', (error) => errors.push(`identity: ${error.message}`));
     await page.goto(origin + '/intake?lang=fr');
     await page.locator('#private-fullName').waitFor();
+    assert.match(await page.locator('#private-ramq').getAttribute('aria-describedby'), /private-ramq-derived-text/);
     await page.locator('#stage-next').click();
     assert.equal(await page.locator('#private-fullName-error').innerText(), 'Indiquez votre nom.');
     await page.locator('#private-fullName').fill('Camille Exemple');
@@ -265,6 +266,7 @@ try {
     await page.locator('#private-ramq').fill('ABCD20011500');
     await page.waitForSelector('#private-ramq-derived .row button');
     assert.equal(await page.locator('#private-ramq-derived .row button').count(), 2);
+    assert.equal(await page.locator('#private-ramq-derived .row').getAttribute('role'), 'group');
     assert.match(await page.locator('#private-ramq-derived').innerText(), /Deux dates sont possibles avec ce numéro/);
     await page.locator('#private-ramq-derived .row button').first().click();
     assert.equal(await page.locator('#private-dateOfBirth').inputValue(), '1920-01-15');
@@ -292,6 +294,45 @@ try {
     await page.locator('#private-postalCode').fill('H1A1A1');
     await page.locator('#stage-next').click();
     assert.equal(await page.locator('#stage-1').isVisible(), true);
+    await context.close();
+  }
+
+  // Invalid markers/dates keep the RAMQ error on Continue; editing to an ambiguous number clears old DOB.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 900 } });
+    const page = await context.newPage();
+    page.on('pageerror', (error) => errors.push(`invalid-ramq: ${error.message}`));
+    await page.goto(origin + '/intake?lang=fr');
+    await page.locator('#private-fullName').waitFor();
+    await page.locator('#private-fullName').fill('Camille Exemple');
+    await page.locator('#private-phone').fill('5145550199');
+    for (const invalid of ['ABCD00001500', 'ABCD95131500', 'ABCD95033200', 'ABCD95023000']) {
+      await page.locator('#private-ramq').fill(invalid);
+      await page.locator('#stage-next').click();
+      assert.equal(await page.locator('#private-ramq-error').innerText(), 'Vérifiez votre numéro RAMQ.', invalid);
+      assert.doesNotMatch(await page.locator('#private-ramq-error').innerText(), /Deux dates/, invalid);
+    }
+    await page.locator('#private-ramq').fill('ABCD95031500');
+    await page.locator('#private-ramq-edit').click();
+    await page.locator('#private-ramq').fill('ABCD20011500');
+    assert.equal(await page.locator('#private-dateOfBirth').inputValue(), '');
+    await page.locator('#stage-next').click();
+    assert.equal(await page.locator('#private-ramq-error').innerText(), 'Deux dates sont possibles avec ce numéro. Laquelle est la bonne?');
+    await context.close();
+  }
+
+  // Localized sex labels are words, not Latin F/M.
+  for (const [locale, female] of [['fr', 'Féminin'], ['en', 'Female'], ['zh-Hans', '女性']]) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 900 } });
+    const page = await context.newPage();
+    page.on('pageerror', (error) => errors.push(`sex ${locale}: ${error.message}`));
+    await page.goto(`${origin}/intake?lang=${locale}`);
+    await page.locator('#private-fullName').waitFor();
+    await page.locator('#private-fullName').fill('Camille Exemple');
+    await page.locator('#private-phone').fill('5145550199');
+    await page.locator('#private-ramq').fill('ABCD95531500');
+    await page.waitForFunction(() => document.getElementById('private-ramq-derived-text')?.textContent.includes('·'));
+    assert.match(await page.locator('#private-ramq-derived-text').innerText(), new RegExp(female));
     await context.close();
   }
 

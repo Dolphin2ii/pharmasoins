@@ -78,7 +78,10 @@ export function standaloneDefinition(locale) {
   });
   return {
     copy,
-    identityLabels: { sex: catalog.fields.sex, dateOfBirth: catalog.fields.dateOfBirth },
+    identityLabels: {
+      sex: catalog.fields.sex, dateOfBirth: catalog.fields.dateOfBirth,
+      sexFemale: catalog.enum?.sex?.female ?? 'Female', sexMale: catalog.enum?.sex?.male ?? 'Male',
+    },
     identity: IDENTITY.map((field) => ({
       ...localize(field, field.id === 'email' ? catalog.auth.email : catalog.fields[field.id],
         IDENTITY_HINTS[locale]?.[field.id] ?? ''),

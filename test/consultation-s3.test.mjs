@@ -1,8 +1,10 @@
 // Slice S3 identity rules: conditional RAMQ, mandatory name/phone, no-card fallback, no stored sex.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
 import { deriveRamq, normalizeRamq } from '../clinical/shared/ramq.mjs';
 import { normalizeHandoff, standaloneDefinition } from '../clinical/consultation/handoff-definition.mjs';
+import { needsIdentityConfirmation, renderAnswers } from '../site/consultation-display.js';
 
 const base = () => ({
   locale: 'fr', intent: null, storageConsent: true, shareConsent: true,
@@ -66,8 +68,7 @@ test('without a RAMQ card the birth date, address and postal code are required',
   assert.ok(normalizeHandoff({ ...base(), identity: { ...base().identity, address: '', postalCode: '' } }));
 });
 
-test('every locale exposes the S3 identity fields and hints', () => {
-  for (const locale of ['fr', 'en', 'vi', 'zh-Hans', 'zh-Hant', 'es', 'el', 'it']) {
+test('every locale exposes the S3 identity fields and hints', () => {  for (const locale of ['fr', 'en', 'vi', 'zh-Hans', 'zh-Hant', 'es', 'el', 'it']) {
     const definition = standaloneDefinition(locale);
     const ids = definition.identity.map((field) => field.id);
     for (const id of ['fullName', 'phone', 'ramq', 'dateOfBirth', 'address', 'postalCode', 'allergies']) assert.ok(ids.includes(id), `${locale}:${id}`);
@@ -84,4 +85,39 @@ test('every locale exposes the S3 identity fields and hints', () => {
   assert.equal(fr.identity.find((field) => field.id === 'allergies').label, 'Allergies');
   assert.equal(fr.identity.find((field) => field.id === 'phone').hint, 'Pour vous joindre au besoin.');
   assert.equal(fr.identity.find((field) => field.id === 'ramq').hint, 'Quatre lettres, puis huit chiffres, comme sur votre carte.');
+});
+
+test('pending legacy answers cannot reintroduce a derived sex and the unused formatter import is gone', async () => {
+  const source = await fs.readFile(new URL('../site/intake.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /formatRamq/);
+  assert.match(source, /function adoptPendingAnswers\(pending\) \{[\s\S]*?delete state\.privateAnswers\.sex/);
+});
+
+test('patient display masks RAMQ and localizes DOB while pharmacist display keeps the grouped number', () => {
+  const node = (tag) => ({ tag, children: [], textContent: '', replaceChildren(...children) { this.children = children; }, append(...children) { this.children.push(...children); } });
+  const previous = globalThis.document;
+  globalThis.document = { createElement: (tag) => node(tag) };
+  try {
+    const definition = {
+      intent: { label: 'Catégorie', values: [] },
+      identity: [{ id: 'ramq', label: 'RAMQ' }, { id: 'dateOfBirth', label: 'Date de naissance' }],
+      questions: [],
+    };
+    const form = { identity: { ramq: 'ABCD85031234', dateOfBirth: '1985-03-12' }, answers: {} };
+    const patientHost = node('dl');
+    renderAnswers(patientHost, form, definition, { maskRamq: true, locale: 'fr' });
+    const patient = patientHost.children.map((entry) => entry.textContent).join('|');
+    assert.match(patient, /ABCD •••• 1234/);
+    assert.doesNotMatch(patient, /ABCD85031234|ABCD 8503 1234/);
+    assert.match(patient, /12 mars 1985/);
+    const staffHost = node('dl');
+    renderAnswers(staffHost, form, definition);
+    const staff = staffHost.children.map((entry) => entry.textContent).join('|');
+    assert.match(staff, /ABCD 8503 1234/);
+    assert.doesNotMatch(staff, /ABCD •••• 1234/);
+    assert.equal(needsIdentityConfirmation({ identity: {} }), true);
+    assert.equal(needsIdentityConfirmation({ identity: { address: '1 rue Fictive' } }), false);
+  } finally {
+    globalThis.document = previous;
+  }
 });

@@ -6,15 +6,27 @@ export const consultationStates = {
   unreachable: 'Pharmacie non joignable',
 };
 
-export function renderAnswers(host, form, definition) {
+export function needsIdentityConfirmation(form) {
+  return !form?.identity?.address;
+}
+
+export function renderAnswers(host, form, definition, options = {}) {
   host.replaceChildren();
-  const show = (label, answer) => {
+  const show = (label, answer, fieldId) => {
     const term = document.createElement('dt');
     const value = document.createElement('dd');
     term.textContent = label;
-    value.textContent = typeof answer === 'string' && /^[A-Z]{4}\d{8}$/.test(answer)
-      ? `${answer.slice(0, 4)} ${answer.slice(4, 8)} ${answer.slice(8)}`
-      : answer;
+    let display = answer;
+    if (typeof answer === 'string' && /^[A-Z]{4}\d{8}$/.test(answer)) {
+      display = options.maskRamq ? `${answer.slice(0, 4)} •••• ${answer.slice(-4)}`
+        : `${answer.slice(0, 4)} ${answer.slice(4, 8)} ${answer.slice(8)}`;
+    } else if (fieldId === 'dateOfBirth' && typeof answer === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(answer)) {
+      const date = new Date(`${answer}T00:00:00Z`);
+      display = Number.isFinite(date.getTime())
+        ? new Intl.DateTimeFormat(options.locale ?? 'fr-CA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date)
+        : answer;
+    }
+    value.textContent = display;
     host.append(term, value);
   };
   const intent = definition.intent.values.find((option) => option.value === form.intent);
@@ -22,7 +34,7 @@ export function renderAnswers(host, form, definition) {
   for (const [fields, answers] of [[definition.identity, form.identity], [definition.questions, form.answers]]) {
     for (const field of fields) {
       const answer = answers[field.id];
-      if (answer !== undefined) show(field.label, field.values?.find((option) => option.value === answer)?.label ?? answer);
+      if (answer !== undefined) show(field.label, field.values?.find((option) => option.value === answer)?.label ?? answer, field.id);
     }
   }
 }

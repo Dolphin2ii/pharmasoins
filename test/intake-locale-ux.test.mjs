@@ -33,6 +33,16 @@ function fixture() {
   return { store, intakeStore, service, keyVerification: verified.keyVerification };
 }
 
+test('legacy invitation definition keeps date-of-birth and optional RAMQ guidance', () => {
+  const { service, keyVerification } = fixture();
+  const created = service.createIntake({ locale: 'fr', keyVerification });
+  assert.equal(created.ok, true, JSON.stringify(created));
+  const identity = created.definition.identity;
+  assert.equal(identity.find((field) => field.id === 'dateOfBirth').hint, 'Format : AAAA-MM-JJ.');
+  assert.equal(identity.find((field) => field.id === 'ramq').hint, 'Facultatif. Quatre lettres, puis huit chiffres.');
+  assert.match(identity.find((field) => field.id === 'ramq').label, /RAMQ/);
+});
+
 test('every data-i18n key used by the intake page exists in all eight patient locales', async () => {
   const source = (await fs.readFile(new URL('../site/intake.js', import.meta.url), 'utf8'))
     .replace(/^import .*$/gm, '')

@@ -146,6 +146,9 @@ try {
     await page.locator('#patient-details').waitFor();
     assert.match(await page.locator('#answers').innerText(), /Fictional example/);
     assert.match(await page.locator('#answers').innerText(), /Pr\u00e9vention/);
+    assert.match(await page.locator('#answers').innerText(), /ABCD •••• 1500/);
+    assert.doesNotMatch(await page.locator('#answers').innerText(), /ABCD95031500/);
+    assert.match(await page.locator('#answers').innerText(), /15 mars 1995/);
     assert.match(await page.locator('#prepared-status').innerText(), /Préparée/);
     dropReplacement = true;
     await page.locator('#replace').click();
