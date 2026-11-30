@@ -158,7 +158,7 @@ export function bindHandoff({ getForm, showReceipt, edit, editCaseId, getEditCas
       previousPayload = undefined;
       attempt = undefined;
       paint();
-      showReceipt();
+      showReceipt(receipt, form);
       return;
     } else {
       failed = true;

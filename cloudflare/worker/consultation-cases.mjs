@@ -74,7 +74,11 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       WHERE ${liveSharedRef} AND pharmacy_id IS NULL AND draft_expires_at > ?
       RETURNING creation_hash
     `).bind(pharmacy.id, now, caseExpiresAt, ...refAccess, now).first();
-    if (changed) return json(200, { ok: true, id: changed.creation_hash });
+    if (changed) {
+      await db.prepare(`UPDATE consultation_preview_grants SET revoked_at = ?
+        WHERE creation_hash = ? AND consumed_at IS NULL AND revoked_at IS NULL`).bind(now, changed.creation_hash).run();
+      return json(200, { ok: true, id: changed.creation_hash });
+    }
     // A concurrent claim can win between the UPDATE and this point. If it was the same pharmacy,
     // this is a legitimate idempotent retry: return success and do not count a failure.
     const ownedAfter = await db.prepare(`

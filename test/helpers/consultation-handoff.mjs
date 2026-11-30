@@ -2,6 +2,9 @@ import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { Miniflare } from 'miniflare';
 import { onRequest } from '../../functions/relay/v1/[[path]].js';
+import { fixtureOtp } from '../../cloudflare/worker/consultation-phone.mjs';
+
+export { fixtureOtp };
 
 export const origin = 'https://pharmasoins.ca';
 export const prefix = '/relay/v1/handoff/';

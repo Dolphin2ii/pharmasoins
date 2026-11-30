@@ -203,6 +203,105 @@ const s4Extra = {
   'zh-Hant': { renewConsentsRequired: '建立新代碼前請勾選兩項同意。' },
 };
 
+const s5aExtra = {
+  fr: {
+    choosePrompt: 'Choisissez comment ouvrir cette demande.', previewButton: 'Voir l’aperçu des symptômes',
+    previewConsent: 'J’accepte que la personne que j’autorise à scanner ce code voie mon aperçu de symptômes.',
+    previewNotice: 'Montrez ce code en personne. Ne l’envoyez pas. Après votre autorisation, la personne qui scanne le code peut voir l’aperçu affiché ici jusqu’à {time}. Vous pouvez fermer l’accès.',
+    previewClose: 'Fermer l’aperçu', previewBanner: 'Aperçu partiel. La demande n’a pas été acceptée.',
+    previewSubtext: 'Aucun renseignement personnel n’est affiché ici. Pour voir le formulaire complet, les coordonnées du patient et assurer le suivi, créez un compte pharmacie ou connectez-vous.',
+    previewUnavailable: 'Cet aperçu n’est pas disponible.', claimCta: 'Créer un compte pharmacie et prendre en charge',
+    claimSignin: 'J’ai déjà un compte — Se connecter', patientCta: 'Je suis le patient — Voir ma demande',
+    previewOwnerTitle: 'Aperçu de symptômes pour une pharmacie sans compte',
+    previewOwnerFields: 'Seront visibles : catégorie, évolution et intensité seulement.',
+    previewEnabled: 'Aperçu activé jusqu’à {time}.', previewClosed: 'Aperçu fermé.',
+  },
+  en: {
+    choosePrompt: 'Choose how to open this request.', previewButton: 'View symptom preview',
+    previewConsent: 'I agree that the person I allow to scan this code may view my symptom preview.',
+    previewNotice: 'Show this code in person. Do not send it. Once you enable access, the person scanning the code can view the preview shown here until {time}. You can close access.',
+    previewClose: 'Close preview', previewBanner: 'Partial preview. The request has not been accepted.',
+    previewSubtext: 'No personal information is shown here. To see the full form, the patient’s contact details and manage follow-up, create a pharmacy account or sign in.',
+    previewUnavailable: 'This preview is unavailable.', claimCta: 'Create a pharmacy account and claim',
+    claimSignin: 'I already have an account — Sign in', patientCta: 'I am the patient — View my request',
+    previewOwnerTitle: 'Symptom preview for a pharmacy without an account',
+    previewOwnerFields: 'Only category, course and intensity will be visible.',
+    previewEnabled: 'Preview enabled until {time}.', previewClosed: 'Preview closed.',
+  },
+  vi: {
+    choosePrompt: 'Chọn cách mở yêu cầu này.', previewButton: 'Xem bản xem trước triệu chứng',
+    previewConsent: 'Tôi đồng ý để người tôi cho phép quét mã này xem bản xem trước triệu chứng của tôi.',
+    previewNotice: 'Hãy cho xem mã này trực tiếp. Không gửi mã. Sau khi bạn cho phép, người quét mã có thể xem bản xem trước cho đến {time}. Bạn có thể đóng quyền truy cập.',
+    previewClose: 'Đóng bản xem trước', previewBanner: 'Bản xem trước một phần. Yêu cầu chưa được chấp nhận.',
+    previewSubtext: 'Không có thông tin cá nhân nào được hiển thị. Để xem đầy đủ, hãy tạo tài khoản nhà thuốc hoặc đăng nhập.',
+    previewUnavailable: 'Bản xem trước này không khả dụng.', claimCta: 'Tạo tài khoản nhà thuốc và nhận yêu cầu',
+    claimSignin: 'Tôi đã có tài khoản — Đăng nhập', patientCta: 'Tôi là bệnh nhân — Xem yêu cầu của tôi',
+    previewOwnerTitle: 'Bản xem trước triệu chứng cho nhà thuốc chưa có tài khoản',
+    previewOwnerFields: 'Chỉ hiển thị: danh mục, diễn biến và mức độ.',
+    previewEnabled: 'Đã bật xem trước đến {time}.', previewClosed: 'Đã đóng bản xem trước.',
+  },
+  es: {
+    choosePrompt: 'Elija cómo abrir esta solicitud.', previewButton: 'Ver la vista previa de síntomas',
+    previewConsent: 'Acepto que la persona a la que autorizo a escanear este código vea mi vista previa de síntomas.',
+    previewNotice: 'Muestre este código en persona. No lo envíe. Tras su autorización, la persona que escanea el código puede ver la vista previa hasta {time}. Puede cerrar el acceso.',
+    previewClose: 'Cerrar la vista previa', previewBanner: 'Vista previa parcial. La solicitud no ha sido aceptada.',
+    previewSubtext: 'No se muestra información personal. Para ver el formulario completo, cree una cuenta de farmacia o inicie sesión.',
+    previewUnavailable: 'Esta vista previa no está disponible.', claimCta: 'Crear una cuenta de farmacia y reclamar',
+    claimSignin: 'Ya tengo una cuenta — Iniciar sesión', patientCta: 'Soy el paciente — Ver mi solicitud',
+    previewOwnerTitle: 'Vista previa de síntomas para una farmacia sin cuenta',
+    previewOwnerFields: 'Solo se verán: categoría, evolución e intensidad.',
+    previewEnabled: 'Vista previa activada hasta {time}.', previewClosed: 'Vista previa cerrada.',
+  },
+  el: {
+    choosePrompt: 'Επιλέξτε πώς θα ανοίξετε αυτό το αίτημα.', previewButton: 'Προβολή προεπισκόπησης συμπτωμάτων',
+    previewConsent: 'Συμφωνώ το άτομο που εξουσιοδοτώ να σαρώσει αυτόν τον κωδικό να δει την προεπισκόπηση συμπτωμάτων μου.',
+    previewNotice: 'Δείξτε τον κωδικό αυτοπροσώπως. Μην τον στείλετε. Μετά την άδειά σας, το άτομο που σαρώνει μπορεί να δει την προεπισκόπηση έως {time}. Μπορείτε να κλείσετε την πρόσβαση.',
+    previewClose: 'Κλείσιμο προεπισκόπησης', previewBanner: 'Μερική προεπισκόπηση. Το αίτημα δεν έχει γίνει δεκτό.',
+    previewSubtext: 'Δεν εμφανίζονται προσωπικά στοιχεία. Για την πλήρη φόρμα, δημιουργήστε λογαριασμό φαρμακείου ή συνδεθείτε.',
+    previewUnavailable: 'Η προεπισκόπηση δεν είναι διαθέσιμη.', claimCta: 'Δημιουργία λογαριασμού φαρμακείου και ανάληψη',
+    claimSignin: 'Έχω ήδη λογαριασμό — Σύνδεση', patientCta: 'Είμαι ο ασθενής — Προβολή αιτήματος',
+    previewOwnerTitle: 'Προεπισκόπηση συμπτωμάτων για φαρμακείο χωρίς λογαριασμό',
+    previewOwnerFields: 'Θα φαίνονται μόνο: κατηγορία, πορεία και ένταση.',
+    previewEnabled: 'Η προεπισκόπηση ενεργοποιήθηκε έως {time}.', previewClosed: 'Η προεπισκόπηση έκλεισε.',
+  },
+  it: {
+    choosePrompt: 'Scegli come aprire questa richiesta.', previewButton: 'Vedi l’anteprima dei sintomi',
+    previewConsent: 'Acconsento che la persona che autorizzo a scansionare questo codice veda la mia anteprima dei sintomi.',
+    previewNotice: 'Mostri questo codice di persona. Non lo invii. Dopo l’autorizzazione, chi scansiona può vedere l’anteprima fino alle {time}. Può chiudere l’accesso.',
+    previewClose: 'Chiudi l’anteprima', previewBanner: 'Anteprima parziale. La richiesta non è stata accettata.',
+    previewSubtext: 'Nessun dato personale è mostrato. Per vedere il modulo completo, crei un account farmacia o acceda.',
+    previewUnavailable: 'Questa anteprima non è disponibile.', claimCta: 'Crea un account farmacia e prendi in carico',
+    claimSignin: 'Ho già un account — Accedi', patientCta: 'Sono il paziente — Vedi la mia richiesta',
+    previewOwnerTitle: 'Anteprima dei sintomi per una farmacia senza account',
+    previewOwnerFields: 'Saranno visibili solo: categoria, decorso e intensità.',
+    previewEnabled: 'Anteprima attiva fino alle {time}.', previewClosed: 'Anteprima chiusa.',
+  },
+  'zh-Hans': {
+    choosePrompt: '请选择如何打开此请求。', previewButton: '查看症状预览',
+    previewConsent: '我同意我授权扫描此代码的人查看我的症状预览。',
+    previewNotice: '请当面出示此代码，不要发送。授权后，扫描代码的人可在 {time} 前查看此处显示的预览。您可以关闭访问。',
+    previewClose: '关闭预览', previewBanner: '部分预览。请求尚未被接受。',
+    previewSubtext: '此处不显示任何个人信息。要查看完整表格，请创建药房账户或登录。',
+    previewUnavailable: '此预览不可用。', claimCta: '创建药房账户并领取',
+    claimSignin: '我已有账户 — 登录', patientCta: '我是患者 — 查看我的请求',
+    previewOwnerTitle: '无账户药房的症状预览',
+    previewOwnerFields: '仅显示：类别、病程和强度。',
+    previewEnabled: '预览已启用至 {time}。', previewClosed: '预览已关闭。',
+  },
+  'zh-Hant': {
+    choosePrompt: '請選擇如何開啟此請求。', previewButton: '查看症狀預覽',
+    previewConsent: '我同意我授權掃描此代碼的人查看我的症狀預覽。',
+    previewNotice: '請當面出示此代碼，不要傳送。授權後，掃描代碼的人可在 {time} 前查看此處顯示的預覽。您可以關閉存取。',
+    previewClose: '關閉預覽', previewBanner: '部分預覽。請求尚未被接受。',
+    previewSubtext: '此處不顯示任何個人資訊。若要查看完整表格，請建立藥局帳戶或登入。',
+    previewUnavailable: '此預覽無法使用。', claimCta: '建立藥局帳戶並領取',
+    claimSignin: '我已有帳戶 — 登入', patientCta: '我是患者 — 查看我的請求',
+    previewOwnerTitle: '無帳戶藥局的症狀預覽',
+    previewOwnerFields: '僅顯示：類別、病程和強度。',
+    previewEnabled: '預覽已啟用至 {time}。', previewClosed: '預覽已關閉。',
+  },
+};
+
 export function preferredFollowupLocale() {
   const param = new URLSearchParams(location.search).get('lang');
   if (HANDOFF_LOCALES.includes(param)) return param;
@@ -215,7 +314,7 @@ export function preferredFollowupLocale() {
 
 export function followupCopy(locale) {
   const values = catalog[locale] ?? catalog.fr;
-  return { ...Object.fromEntries(fields.map((field, index) => [field, values[index]])), ...(s4[locale] ?? s4.fr), ...(s4Extra[locale] ?? s4Extra.fr) };
+  return { ...Object.fromEntries(fields.map((field, index) => [field, values[index]])), ...(s4[locale] ?? s4.fr), ...(s4Extra[locale] ?? s4Extra.fr), ...(s5aExtra[locale] ?? s5aExtra.fr) };
 }
 
 export function statusLabel(copy, state) {

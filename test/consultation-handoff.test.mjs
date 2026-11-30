@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test';
 import { randomBytes } from 'node:crypto';
 import { onRequest } from '../functions/relay/v1/[[path]].js';
 import { purgeConsultations } from '../cloudflare/worker/consultation-handoff.mjs';
-import { consultationWorker, origin, prefix } from './helpers/consultation-handoff.mjs';
+import { consultationWorker, fixtureOtp, origin, prefix } from './helpers/consultation-handoff.mjs';
 
 let runner;
 before(async () => { runner = await consultationWorker(); });
@@ -39,7 +39,8 @@ test('connects fixture signup, exclusive claim, callback, dated history and one-
     const signup = async (phone) => {
       const begun = await send('pharmacy-start', { phone, flow: 'signup' });
       assert.equal(begun.status, 200);
-      const { challenge, code } = await begun.json();
+      const { challenge } = await begun.json();
+      const code = fixtureOtp(challenge);
       assert.equal((await send('pharmacy-verify', { challenge, code, authorized: false })).status, 400);
       const proof = { challenge, code, authorized: true };
       const results = await Promise.all([send('pharmacy-verify', proof), send('pharmacy-verify', proof)]);
@@ -51,7 +52,7 @@ test('connects fixture signup, exclusive claim, callback, dated history and one-
     assert.match(first.cookie, /^__Host-ps_consultation_staff=/);
     assert.equal((await send('pharmacy-self', null, first)).status, 200);
     const signIn = await (await send('pharmacy-start', { phone: '5141111111', flow: 'signin' })).json();
-    assert.equal((await send('pharmacy-verify', { challenge: signIn.challenge, code: signIn.code, authorized: true })).status, 200);
+    assert.equal((await send('pharmacy-verify', { challenge: signIn.challenge, code: fixtureOtp(signIn.challenge), authorized: true })).status, 200);
     const owner = { cookie: await begin() };
     const individual = { ...makeForm(), identity: { ...makeForm().identity, email: 'qa@example.invalid' } };
     const { ref } = await (await send('requests', individual, owner)).json();

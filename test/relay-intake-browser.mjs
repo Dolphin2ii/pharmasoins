@@ -641,44 +641,22 @@ try {
     await forged.close();
   }
 
-  // Pharmacy registration is a claim for manual review: no activation and no challenge delivery.
+  // S5A pharmacy registration page: the form is present but remains closed without a handoff config.
   {
-    const register = await context.newPage();
-    register.on('pageerror', (error) => failures.push(`register pageerror: ${error.message}`));
-    await register.goto(new URL(registerHref, origin).href, { waitUntil: 'domcontentloaded' });
-    await register.setViewportSize({ width: 390, height: 844 });
-    await noOverflow(register, 'registration 390');
-    check((await register.locator('.skip').count()) === 1, 'registration page exposes a skip link');
-    check((await register.locator('a[href="/"]').count()) >= 1, 'registration page has a home path');
-    // The terms controls are part of the current committed page but are absent from the reviewed
-    // e6e825c archive. Probe the page instead of assuming either tree.
-    const hasTerms = (await register.locator('#r-terms').count()) > 0;
-    if (hasTerms) {
-      check((await register.locator('a[href="/conditions.html"]').count()) >= 1, 'registration links the conditions');
-      for (const id of ['#r-terms', '#r-fallback', '#r-authority']) {
-        check(!(await register.isChecked(id)), `${id} is not pre-ticked`);
-      }
-    }
-    await register.fill('#r-name', 'Pharmacie Inscription Test');
-    await register.fill('#r-address', '9 rue Fictive');
-    await register.fill('#r-city', 'Montréal');
-    await register.fill('#r-phone', '5145550177');
-    await register.fill('#r-owner', 'Propriétaire Fictif');
-    await register.fill('#r-representative', 'Représentante Fictive');
-    await register.fill('#r-role', 'Propriétaire');
-    await register.check('#r-consent');
-    if (hasTerms) {
-      await register.check('#r-terms');
-      await register.check('#r-fallback');
-      await register.check('#r-authority');
-    }
-    await register.click('#register-submit');
-    await register.waitForSelector('#register-result:not([hidden])', { timeout: 15_000 });
-    check((await register.locator('#register-reference').textContent()).startsWith('reg_'), 'registration returns a reference');
-    check((await register.locator('#register-result').textContent()).includes('en attente'), 'registration is stated as pending manual review');
-    check(!(await register.locator('#register-result').textContent()).includes('activée'), 'registration is not presented as activation');
-    await register.close();
+    const { context: registerContext, page } = await context(390, 844);
+    page.on('pageerror', (error) => failures.push(`register pageerror: ${error.message}`));
+    await page.goto(new URL(registerHref, origin).href, { waitUntil: 'domcontentloaded' });
+    await noOverflow(page, 'registration 390');
+    check((await page.locator('.skip').count()) === 1, 'registration page exposes a skip link');
+    check((await page.locator('a[href="/"]').count()) >= 1, 'registration page has a home path');
+    check((await page.locator('#register-form').count()) === 1, 'registration form is present');
+    check((await page.locator('#r-name').count()) === 1 && (await page.locator('#r-phone').count()) === 1
+      && (await page.locator('#r-password').count()) === 1 && (await page.locator('#r-authority').count()) === 1,
+    'registration exposes pharmacy, contact and authority fields');
+    check(await page.locator('#register-closed').isVisible(), 'registration stays closed without a handoff config');
+    await registerContext.close();
   }
+
 
 
   // Storage durability: a final submission is never transmitted unless the exact pending record was

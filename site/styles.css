@@ -88,7 +88,7 @@
 
 /* Crisp 3-step flows, 4-tool MCP grid, and copyable JSON snippet for the three audience pages. */
 .home .cta-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-.flow-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:20px 0 28px}
+.flow-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:20px 0 28px;padding:0;list-style:none}
 .flow-step{background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px}
 .step-badge{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:1px solid #b6cecb;border-radius:50%;color:var(--blue);font-size:12px;font-weight:700;margin-bottom:10px}
 .flow-step h2,.flow-step h3{font-size:16px;font-weight:650;margin:0 0 6px;letter-spacing:-.015em;max-width:none}
@@ -375,7 +375,7 @@ details p, .home details p { font-size: 16px; }
   .patient-page .home-intro h1 { font-size: 24pt; margin: 6pt 0; }
   .patient-page .home-hero:has(+ .page-body) { padding: 12pt 0; }
   .patient-page .page-body { max-width: none; padding-bottom: 0; }
-  .patient-page .flow-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 8pt 0; }
+  .patient-page .flow-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 8pt 0; padding: 0; list-style: none; }
   .patient-page .flow-step { padding: 8pt; }
   .patient-page details { padding: 4pt 0; }
   .patient-page summary { min-height: 0; padding: 2pt 0; }

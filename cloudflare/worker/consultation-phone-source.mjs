@@ -37,11 +37,21 @@ const FIXTURES = [
   {
     branchId: 'fx-qc-voix',
     chainId: '',
-    address: '',
+    address: '350 Rue Fictive, Montréal, QC H2X 1A3',
     province: 'QC',
     phone: '5145550103',
     line: 'voice-only',
     sourceLocator: 'synthetic:fixture/fx-qc-voix',
+    retrievedAt: '2026-11-28',
+  },
+  {
+    branchId: 'fx-qc-sms',
+    chainId: '',
+    address: '375 Rue Fictive, Montréal, QC H2X 1A4',
+    province: 'QC',
+    phone: '5145550109',
+    line: 'sms',
+    sourceLocator: 'synthetic:fixture/fx-qc-sms',
     retrievedAt: '2026-11-28',
   },
   {
@@ -152,7 +162,6 @@ export function matchPharmacyPhone(input, { now = Date.now(), records = PHONE_FI
   if (rows.length > 1) return recordFrom(null, phone, 'disputed', 'manual-review', claim);
   const row = rows[0];
   if (row.line === 'fax') return recordFrom(row, phone, 'fax', 'manual-review', claim);
-  if (row.line === 'voice-only') return recordFrom(row, phone, 'voice-only', 'manual-review', claim);
   if (row.line === 'shared') return recordFrom(row, phone, 'shared', 'manual-review', claim);
   if (row.province !== 'QC') return recordFrom(row, phone, 'out-of-province', 'manual-review', claim);
   if (!fresh(row, now)) return recordFrom(row, phone, 'stale', 'manual-review', claim);
@@ -164,5 +173,5 @@ export function matchPharmacyPhone(input, { now = Date.now(), records = PHONE_FI
   if (normAddress(row.address) !== normAddress(claim.address)) {
     return recordFrom(row, phone, 'mismatched', 'manual-review', claim);
   }
-  return recordFrom(row, phone, 'exact', 'match', claim);
+  return recordFrom(row, phone, row.line === 'voice-only' ? 'voice-only' : 'exact', 'match', claim);
 }

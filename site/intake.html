@@ -6,8 +6,8 @@
   <link rel="icon" href="data:,">
   <meta name="referrer" content="no-referrer">
   <title>PharmaSoins — Formulaire</title>
-  <link rel="stylesheet" href="/intake.css?v=20261129-s4">
-  <script src="/theme.js?v=20261129-s4"></script>
+  <link rel="stylesheet" href="/intake.css?v=20261130-s5a">
+  <script src="/theme.js?v=20261130-s5a"></script>
 </head>
 <body>
   <a class="skip" href="#main" data-i18n="skipToContent">Aller au contenu</a>
@@ -190,6 +190,18 @@
         <p id="handoff-copy-result" role="status"></p>
       </div>
       <p><a id="open-receipt-followup"></a></p>
+      <section id="receipt-preview" hidden>
+        <h2 id="receipt-preview-title"></h2>
+        <p id="receipt-preview-fields" class="hint"></p>
+        <label class="consent"><input type="checkbox" id="receipt-preview-consent"> <span id="receipt-preview-consent-label"></span></label>
+        <p id="receipt-preview-notice" class="note"></p>
+        <button type="button" id="receipt-preview-enable" class="secondary"></button>
+        <p id="receipt-preview-status" role="status"></p>
+        <div id="receipt-preview-result" hidden>
+          <canvas id="receipt-preview-qr" class="handoff-qr" role="img"></canvas>
+          <p><a id="receipt-preview-link" class="handoff-link"></a></p>
+        </div>
+      </section>
     </section>
 
     <section id="view-pending" class="step-card" aria-labelledby="pending-title" hidden>
@@ -242,6 +254,6 @@
       <p class="safety" id="tracking-safety"></p>
     </section>
   </main>
-  <script type="module" src="/intake.js?v=20261129-s4"></script>
+  <script type="module" src="/intake.js?v=20261130-s5a"></script>
 </body>
 </html>

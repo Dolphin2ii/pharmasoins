@@ -1,5 +1,17 @@
 # AI PharmAgent development memory
 
+## 2026-11-30: S5A — guest symptom preview and streamlined pharmacy accounts
+
+**Status: local branch `ux/founder-redesign-s3-s5`; local preview only. No push, PR, deploy or DKG write.**
+
+- Migration `0007_consultation_s5a.sql` adds pharmacy profile/auth/verification columns, sign-in attempts, preview grants/attempts, OTP channel/sent time and 20-minute/8-hour session clocks. Verified on a populated 0006 DB.
+- New `/relay/v1/preview` and owner `preview-enable`/`preview-close` actions. Grants use one active opaque 64-hex token stored only as SHA-256, expire at five minutes or the QR/draft cutoff, are single-use, rate-limited and closed on claim/edit/replace/revoke/delete/close/expiry. The projection is server-built and contains only category/course/intensity (labels included); identity and all free text are absent.
+- `/remise` now has a generic three-choice landing, scrubs `#r=/#p=/#case=` before rendering, allows a guest preview only on click, and offers claim/sign-in continuity through `ps_pending_claim_ref` without any preview token. `/intake` receipt and `/remise` owner view add the unchecked five-minute preview consent, exact shared fields and close control.
+- `/register` is a one-screen pharmacy form with photo-free branch address, optional fax, 12-character password plus confirmation, applicant authority/terms, pending-claim banner, deterministic fixture OTP, SMS/voice choice labelled simulated, and manual-review/existing-account states. `/connexion` uses phone-or-email plus password. PBKDF2-HMAC-SHA256 at 210,000 iterations is the strongest Worker-supported KDF in workerd; scrypt is not available there.
+- `pharmacy-start` never returns the six-digit OTP. Fixture codes are deterministic via `fixtureOtp`; the local preview writes them to stdout and the gitignored `.local-preview-otp.log` only. `514-111-1111` remains the isolated fixture bypass; the runtime `LOCAL_PREVIEW_DEMO_PHONES` setting enables the full simulated OTP flow for the founder demo without committing the demo number.
+- `/tableau` consumes `ps_pending_claim_ref`/`#r=` once, opens Ajouter une demande and prefills the code.
+- Verification: `npm run check` exit 0; `consultation-s5a` 7/7; connected unit suites 220/220; `browser-check` 534/0; `redesign-browser` PASS in CI and preview modes; `consultation-handoff-browser` PASS; `consultation-s4-browser` PASS; `consultation-s5a-browser` PASS; both previews 200 on all 14 routes; preview demo phone returns a challenge with no HTTP code and logs a simulated OTP; preview-enable returns a local-origin URL.
+
 ## 2026-11-30: S4 source-case renewal — server revalidation
 
 **Status: local branch `ux/founder-redesign-s3-s5`; local preview only. No push, PR, deploy or DKG write.**

@@ -10,6 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { buildPages, CSP } from './build-pages.mjs';
 import { consultationWorker, origin as apex } from '../test/helpers/consultation-handoff.mjs';
+import { fixtureOtp } from '../cloudflare/worker/consultation-phone.mjs';
 import { startRelay } from '../test/helpers/cloudflare-relay.mjs';
 import { onRequest as pagesProxy } from '../functions/relay/v1/[[path]].js';
 import { onRequest as pagesStatus } from '../functions/status.js';
@@ -75,17 +76,34 @@ async function bodyOf(request) {
   return Buffer.concat(chunks);
 }
 
-async function send(response, result, method, rewriteReceipt = false, receiptOrigin = ORIGIN) {
-  const headers = Object.fromEntries(result.headers);
+async function logOtp(result) {
+  try {
+    const body = await result.json();
+    if (!body?.challenge) return;
+    const code = fixtureOtp(body.challenge);
+    const line = `${new Date().toISOString()} ${body.phone ?? ''} challenge=${body.challenge.slice(0, 8)} code=${code}\n`;
+    console.log(`Local simulated OTP for ${body.phone ?? 'pharmacy'}: ${code}`);
+    fs.appendFileSync(path.join(root, '.local-preview-otp.log'), line);
+  } catch { /* logging is best effort and never served */ }
+}
+
+async function send(response, result, method, rewriteReceipt = false, receiptOrigin = ORIGIN) {  const headers = Object.fromEntries(result.headers);
   delete headers['content-length'];
   const cookies = result.headers.getSetCookie();
   if (cookies.length) headers['set-cookie'] = cookies;
   if (method === 'HEAD' || result.body === null) return response.writeHead(result.status, headers).end();
   if (rewriteReceipt && result.ok) {
     const receipt = await result.json();
-    const reference = new URL(receipt.url);
-    receipt.url = receiptOrigin + reference.pathname + reference.hash;
-    receipt.matrix = qrMatrix(receipt.url).rows;
+    if (receipt.url) {
+      const reference = new URL(receipt.url);
+      receipt.url = receiptOrigin + reference.pathname + reference.hash;
+      receipt.matrix = qrMatrix(receipt.url).rows;
+    }
+    if (receipt.previewUrl) {
+      const reference = new URL(receipt.previewUrl);
+      receipt.previewUrl = receiptOrigin + reference.pathname + reference.hash;
+      receipt.previewMatrix = qrMatrix(receipt.previewUrl).rows;
+    }
     return response.writeHead(result.status, headers).end(JSON.stringify(receipt));
   }
   response.writeHead(result.status, headers).end(Buffer.from(await result.arrayBuffer()));
@@ -207,6 +225,7 @@ async function serve() {
     CONSULTATION_FIXTURE_DRAFT_MINUTES: process.env.LOCAL_PREVIEW_DRAFT_MINUTES || '2880',
     CONSULTATION_FIXTURE_CASE_MINUTES: process.env.LOCAL_PREVIEW_CASE_MINUTES || '10080',
     CONSULTATION_FIXTURE_RECOVERY_MINUTES: process.env.LOCAL_PREVIEW_RECOVERY_MINUTES || '15',
+    LOCAL_PREVIEW_DEMO_PHONES: process.env.LOCAL_PREVIEW_DEMO_PHONES || '',
     CONSULTATION_EXPIRES_AT: new Date(Date.now() + 2 * 24 * 3600_000).toISOString().replace(/\.\d{3}Z$/, 'Z'),
   });
   const cleanup = setInterval(() => {
@@ -268,7 +287,8 @@ async function serve() {
       });
       if (pathname.startsWith('/relay/v1/')) {
         const result = await pagesProxy({ request: upstreamRequest, env });
-        const receipt = /^\/relay\/v1\/handoff\/(requests|replace|edit|renew)$/.test(pathname);
+        if (pathname.endsWith('/pharmacy-start')) await logOtp(result.clone());
+        const receipt = /^\/relay\/v1\/handoff\/(requests|replace|edit|renew|preview-enable)$/.test(pathname);
         return await send(response, result, request.method, receipt);
       }
       if (pathname === '/status' || pathname === '/mcp') {

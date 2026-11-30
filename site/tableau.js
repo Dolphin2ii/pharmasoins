@@ -2,8 +2,13 @@ import { handoffFetch } from '/consultation-handoff.js';
 import { consultationStates, needsIdentityConfirmation, renderAddenda, renderAnswers } from '/consultation-display.js';
 
 const $ = (id) => document.getElementById(id);
-const ref = new URLSearchParams(location.hash.slice(1)).get('r');
-const pending = /^[a-f0-9]{64}$/.test(ref ?? '') ? ref : '';
+const hashRef = new URLSearchParams(location.hash.slice(1)).get('r');
+let storedRef = null;
+try { storedRef = sessionStorage.getItem('ps_pending_claim_ref'); } catch { /* storage blocked */ }
+const pending = /^[a-f0-9]{64}$/.test(hashRef ?? '') ? hashRef
+  : (/^[a-f0-9]{64}$/.test(storedRef ?? '') ? storedRef : '');
+try { sessionStorage.removeItem('ps_pending_claim_ref'); } catch { /* storage blocked */ }
+if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 const closed = new Set(['done', 'cancelled', 'unreachable']);
 let terms;
 let selected;

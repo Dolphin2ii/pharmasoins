@@ -34,4 +34,5 @@ node_modules/
 .vscode/
 coverage/
 dist/
+.local-preview-otp.log
 AGENTS.md.backup-*

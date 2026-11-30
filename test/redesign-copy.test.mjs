@@ -61,7 +61,8 @@ test('all eight locales carry the S4 draft, requests and addendum copy', async (
   const keys = ['draftsTitle', 'draftsNote', 'sentTitle', 'sentNote', 'nonSent', 'continueDraft', 'deleteDraft',
     'emptyTwo', 'fillForm', 'savedContact', 'clearContact', 'validUntil', 'codeNoHealth', 'deleteForm',
     'editAnswers', 'claimedNotice', 'addendumTitle', 'addendumAdd', 'addendumFailed', 'addendaTitle',
-    'addendumPrefix', 'createNewCode', 'expiredNew', 'revokedNew', 'renewConsentsRequired'];
+    'addendumPrefix', 'createNewCode', 'expiredNew', 'revokedNew', 'renewConsentsRequired',
+    'choosePrompt', 'previewConsent', 'previewNotice', 'previewButton', 'previewBanner', 'claimCta', 'claimSignin', 'patientCta'];
   for (const locale of LOCALES) {
     const values = copy(locale);
     for (const key of keys) assert.equal(typeof values[key], 'string', `${locale} ${key}`);

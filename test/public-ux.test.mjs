@@ -72,10 +72,10 @@ test('pharmacy registration is discoverable from the professional and staff page
   const register = await site('register.html');
   assert.match(register, /id="register-form"/);
   assert.match(register, /examen manuel/i);
-  assert.match(register, /aucun code n’est envoyé automatiquement/i);
+  assert.match(register, /Mode local : simulé — aucun code n’est envoyé/);
   assert.match(register, /class="skip" href="#main"/);
   assert.match(register, /href="\/"/, 'registration page has a home path');
-  assert.match(register, /href="\/staff\.html"/, 'registration page links to staff sign-in');
+  assert.match(register, /href="\/connexion"/, 'registration page links to pharmacy sign-in');
 });
 
 test('llms.txt is valid UTF-8 and describes the current accountless plus central staff reality', async () => {

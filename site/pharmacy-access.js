@@ -34,8 +34,8 @@ async function connect() {
     }
     challenge = result.challenge;
     status.textContent = '';
-    id('access-location').textContent = result.address;
-    id('access-code-display').textContent = 'Code de vérification : ' + result.code;
+    id('access-location').textContent = result.branch?.address ?? result.address;
+    id('access-code-display').textContent = 'Mode local : simulé — aucun code n’est envoyé.';
     id('access-code').value = '';
     id('access-authorized').checked = false;
     id('access-verify').hidden = false;

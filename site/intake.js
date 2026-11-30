@@ -11,8 +11,9 @@ import { actualKeyId, normalizeKeyId } from '/relay/v1/relay-browser.js';
 import { buildCallbackIcs, googleCalendarUrl } from '/relay/v1/ics.js';
 import { deriveRamq } from '/relay/v1/ramq.js';
 import { handoffCopy } from '/consultation-handoff-copy.js';
-import { bindHandoff, closedHandoff, handoffFetch } from '/consultation-handoff.js';
+import { bindHandoff, closedHandoff, drawHandoff, handoffFetch } from '/consultation-handoff.js';
 import { clearContact, clearDraft, readContact, readDraft, saveContact, saveDraft } from '/consultation-local.js';
+import { followupCopy, followupDate } from '/consultation-followup-copy.js';
 
 const $ = (id) => document.getElementById(id);
 const PUBLIC_OPERATIONS = new Set(['intake.verifyKey', 'intake.create', 'intake.load', 'intake.save', 'intake.submit', 'intake.slots', 'tracking.status']);
@@ -729,6 +730,8 @@ const state = {
   editCaseId: null,
   editUnavailable: false,
   editLoading: false,
+  receiptRef: null,
+  receiptPreview: null,
   resumedDraft: false,
   contactPrefill: false,
   trackingBound: false,
@@ -819,6 +822,7 @@ function setLocale(locale, { persist = true } = {}) {
   if (state.standalone) paintStandalone();
   else if (!$('view-closed').hidden) closedHandoff();
   if (state.standalone) paintLocalNotices();
+  if (state.receiptRef) paintReceiptPreview();
 }
 
 // A language switch while the form is open is a normal patient action. The connector stores the new
@@ -1864,10 +1868,14 @@ function startStandalone(definition) {
       locale: state.locale, intent: state.intent, answers: state.answers,
       identity: Object.fromEntries(Object.entries(state.privateAnswers).filter(([key]) => key !== 'sex')),
     }),
-    showReceipt: () => {
+    showReceipt: (receipt, form) => {
       clearTimeout(state.saveTimer);
       state.saveTimer = null;
       clearDraft();
+      state.receiptRef = receipt.ref;
+      state.receiptPreview = {
+        intent: form.intent, course: form.answers?.course, intensity: form.answers?.intensity,
+      };
       state.resumedDraft = false;
       state.answers = {};
       state.privateAnswers = {};
@@ -1879,6 +1887,7 @@ function startStandalone(definition) {
       $('review-summary').replaceChildren();
       view('handoff');
       paintLocalNotices();
+      paintReceiptPreview();
     },
     edit: () => { state.stage = 0; renderStage(); },
     getEditCaseId: () => state.editCaseId,
@@ -1978,6 +1987,33 @@ function paintLocalNotices() {
   }
   const clearContactButton = $('clear-contact');
   if (clearContactButton) clearContactButton.hidden = !contact;
+}
+
+function paintReceiptPreview() {
+  const panel = $('receipt-preview');
+  if (!panel) return;
+  if (!state.receiptRef || !state.receiptPreview) { panel.hidden = true; return; }
+  const copy = followupCopy(state.locale);
+  const form = state.receiptPreview;
+  const values = [];
+  const category = state.definition?.intent?.values?.find((option) => option.value === form.intent);
+  if (category) values.push([state.definition.intent.label, category.label]);
+  if (form.course) {
+    const question = state.definition?.questions?.find((item) => item.id === 'course');
+    values.push([question?.label ?? 'Évolution', question?.values?.find((option) => option.value === form.course)?.label ?? form.course]);
+  }
+  if (Number.isInteger(form.intensity)) values.push(['Intensité', String(form.intensity) + '/10']);
+  panel.hidden = false;
+  $('receipt-preview-title').textContent = copy.previewOwnerTitle;
+  $('receipt-preview-fields').textContent = copy.previewOwnerFields
+    + (values.length ? ' ' + values.map(([label, value]) => label + ' : ' + value).join(' · ') : '');
+  $('receipt-preview-consent-label').textContent = copy.previewConsent;
+  $('receipt-preview-notice').textContent = copy.previewNotice.replace('{time}',
+    new Date(Date.now() + 5 * 60_000).toLocaleTimeString(state.locale, { hour: '2-digit', minute: '2-digit' }));
+  $('receipt-preview-enable').textContent = copy.previewButton;
+  $('receipt-preview-consent').checked = false;
+  $('receipt-preview-result').hidden = true;
+  $('receipt-preview-status').textContent = '';
 }
 
 function stageSummary() {
@@ -3241,6 +3277,28 @@ async function init() {
   });
   const intakeForm = $('intake-form');
   intakeForm.addEventListener('submit', (event) => event.preventDefault());
+  $('receipt-preview-enable')?.addEventListener('click', async () => {
+    if (!state.receiptRef) return;
+    const copy = followupCopy(state.locale);
+    if (!$('receipt-preview-consent').checked) {
+      $('receipt-preview-status').textContent = copy.previewConsent;
+      $('receipt-preview-consent').focus();
+      return;
+    }
+    $('receipt-preview-enable').disabled = true;
+    const result = await handoffFetch('preview-enable', { ref: state.receiptRef });
+    $('receipt-preview-enable').disabled = false;
+    if (!result.ok) {
+      $('receipt-preview-status').textContent = copy.previewUnavailable;
+      return;
+    }
+    $('receipt-preview-link').href = result.previewUrl;
+    $('receipt-preview-link').textContent = result.previewUrl;
+    $('receipt-preview-qr').setAttribute('aria-label', handoffCopy(state.locale).qrLabel);
+    drawHandoff($('receipt-preview-qr'), result.previewMatrix);
+    $('receipt-preview-result').hidden = false;
+    $('receipt-preview-status').textContent = copy.previewEnabled.replace('{time}', followupDate(result.expiresAt, state.locale));
+  });
   const config = await loadClientConfig();
   const activeTracking = takeTrackingFromHash() ?? takeActiveTracking();
   const pending = readPendingSubmit();

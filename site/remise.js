@@ -10,6 +10,8 @@ const copy = handoffCopy(locale);
 const followup = followupCopy(locale);
 let ref;
 let caseId;
+let previewToken = null;
+let previewTimer = null;
 let claimed = false;
 let archivedSource = null;
 let busy = false;
@@ -25,11 +27,25 @@ const messages = {
 };
 
 const say = (code) => { $('message').textContent = messages[code] || copy.invalid; };
-const buttons = ['patient', 'professional', 'replace', 'revoke', 'recover-request', 'delete-form', 'addendum-add', 'create-new-code'];
+const buttons = ['patient', 'professional', 'preview', 'replace', 'revoke', 'recover-request', 'delete-form', 'addendum-add', 'create-new-code', 'preview-owner-enable', 'preview-owner-close'];
+
+function clearPreview() {
+  clearTimeout(previewTimer);
+  previewTimer = null;
+  $('preview-panel').hidden = true;
+  for (const name of ['preview-fields', 'preview-banner', 'preview-subtext', 'preview-expiry', 'preview-title']) $(name).replaceChildren();
+}
 
 function clearDetails() {
   $('patient-details').hidden = true;
+  $('preview-panel').hidden = true;
   $('patient-actions').hidden = true;
+  $('preview-owner').hidden = true;
+  $('preview-owner-result').hidden = true;
+  $('preview-owner-consent').checked = false;
+  $('preview-owner-status').textContent = '';
+  clearTimeout(previewTimer);
+  previewTimer = null;
   $('replacement').hidden = true;
   $('new-code-block').hidden = true;
   $('addendum-block').hidden = true;
@@ -58,10 +74,15 @@ function updateReference() {
   const valid = (key) => /^[a-f0-9]{64}$/.test(fragment.get(key) ?? '') ? fragment.get(key) : null;
   ref = valid('r');
   caseId = ref ? null : valid('case');
+  previewToken = valid('p');
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   for (const id of buttons) $(id).disabled = false;
-  $('choices').hidden = !ref && !caseId;
-  $('professional').hidden = !ref;
-  if (!ref && !caseId) say('invalid');
+  $('choices').hidden = !ref && !caseId && !previewToken;
+  $('choose-prompt').hidden = !ref && !caseId && !previewToken;
+  $('claim-options').hidden = true;
+  $('professional').hidden = false;
+  $('patient').hidden = false;
+  if (!ref && !caseId && !previewToken) say('invalid');
   else $('message').textContent = '';
 }
 
@@ -119,6 +140,123 @@ async function action(name, done, payload = ref ? { ref } : { caseId }) {
   }
 }
 
+async function previewFetch(payload) {
+  try {
+    const response = await fetch('/relay/v1/preview', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), cache: 'no-store',
+    });
+    return await response.json();
+  } catch {
+    return { ok: false, code: 'preview-unavailable' };
+  }
+}
+
+function fieldLabels(form, definition) {
+  const values = [];
+  const category = definition.intent.values.find((option) => option.value === form.intent);
+  if (category) values.push([definition.intent.label, category.label]);
+  const course = form.answers?.course;
+  if (course) {
+    const question = definition.questions.find((item) => item.id === 'course');
+    values.push([question?.label ?? 'Évolution', question?.values?.find((option) => option.value === course)?.label ?? course]);
+  }
+  if (Number.isInteger(form.answers?.intensity)) values.push(['Intensité', String(form.answers.intensity) + '/10']);
+  return values;
+}
+
+function paintOwnerPreview(form, definition) {
+  const values = fieldLabels(form, definition);
+  $('preview-owner-title').textContent = followup.previewOwnerTitle;
+  $('preview-owner-fields').textContent = values.length
+    ? followup.previewOwnerFields + ' ' + values.map(([label, value]) => label + ' : ' + value).join(' · ')
+    : followup.previewOwnerFields;
+  $('preview-owner-consent-label').textContent = followup.previewConsent;
+  $('preview-owner-notice').textContent = followup.previewNotice.replace('{time}',
+    new Date(Date.now() + 5 * 60_000).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }));
+  $('preview-owner-enable').textContent = followup.previewButton;
+  $('preview-owner-close').textContent = followup.previewClose;
+}
+
+$('preview-owner-enable').addEventListener('click', async () => {
+  if (!ref) return;
+  if (!$('preview-owner-consent').checked) {
+    $('preview-owner-status').textContent = followup.previewConsent;
+    $('preview-owner-consent').focus();
+    return;
+  }
+  $('preview-owner-enable').disabled = true;
+  const result = await handoffFetch('preview-enable', { ref });
+  $('preview-owner-enable').disabled = false;
+  if (!result.ok) {
+    $('preview-owner-status').textContent = followup.previewUnavailable;
+    return;
+  }
+  $('preview-owner-link').href = result.previewUrl;
+  $('preview-owner-link').textContent = result.previewUrl;
+  $('preview-owner-qr').setAttribute('aria-label', copy.qrLabel);
+  drawHandoff($('preview-owner-qr'), result.previewMatrix);
+  $('preview-owner-result').hidden = false;
+  $('preview-owner-status').textContent = followup.previewEnabled.replace('{time}', followupDate(result.expiresAt, locale));
+});
+
+$('preview-owner-close').addEventListener('click', async () => {
+  if (!ref) return;
+  const result = await handoffFetch('preview-close', { ref });
+  $('preview-owner-result').hidden = true;
+  $('preview-owner-consent').checked = false;
+  $('preview-owner-status').textContent = result.ok ? followup.previewClosed : followup.previewUnavailable;
+});
+
+$('preview').addEventListener('click', async () => {
+  if (!previewToken) {
+    $('message').textContent = followup.previewUnavailable;
+    return;
+  }
+  const nav = navigation;
+  $('preview').disabled = true;
+  const result = await previewFetch({ previewToken, ...(ref ? { ref } : {}) });
+  $('preview').disabled = false;
+  if (nav !== navigation) return;
+  if (!result.ok) {
+    $('message').textContent = followup.previewUnavailable;
+    return;
+  }
+  $('choices').hidden = true;
+  $('claim-options').hidden = true;
+  $('preview-title').textContent = followup.previewButton;
+  $('preview-banner').textContent = followup.previewBanner;
+  $('preview-subtext').textContent = followup.previewSubtext;
+  const fields = $('preview-fields');
+  fields.replaceChildren();
+  if (result.preview.categoryLabel) {
+    const dt = document.createElement('dt'); dt.textContent = 'Catégorie'; fields.append(dt);
+    const dd = document.createElement('dd'); dd.textContent = result.preview.categoryLabel; fields.append(dd);
+  }
+  if (result.preview.courseLabel) {
+    const dt = document.createElement('dt'); dt.textContent = 'Évolution'; fields.append(dt);
+    const dd = document.createElement('dd'); dd.textContent = result.preview.courseLabel; fields.append(dd);
+  }
+  if (Number.isInteger(result.preview.intensity)) {
+    const dt = document.createElement('dt'); dt.textContent = 'Intensité'; fields.append(dt);
+    const dd = document.createElement('dd'); dd.textContent = String(result.preview.intensity) + '/10'; fields.append(dd);
+  }
+  $('preview-expiry').textContent = followup.validUntil + ' ' + followupDate(result.expiresAt, locale);
+  $('preview-register').textContent = followup.claimCta;
+  $('preview-signin').textContent = followup.claimSignin;
+  const remember = () => {
+    if (ref) { try { sessionStorage.setItem('ps_pending_claim_ref', ref); } catch { /* storage blocked */ } }
+  };
+  $('preview-register').onclick = remember;
+  $('preview-signin').onclick = remember;
+  $('preview-panel').hidden = false;
+  $('preview-panel').focus?.();
+  previewTimer = setTimeout(() => {
+    clearPreview();
+    $('choices').hidden = false;
+    $('choose-prompt').hidden = false;
+  }, Math.max(0, result.expiresAt - Date.now()));
+});
+
 async function openPatient(data, before) {
   const { form, status, history: historyEntries, pharmacy, availableUntil, qrExpiresAt, addenda = [] } = data;
   const localized = await handoffFetch('config?lang=' + encodeURIComponent(locale));
@@ -136,6 +274,8 @@ async function openPatient(data, before) {
   $('followup-expiry').textContent = followup.availableUntil + ' ' + followupDate(availableUntil, locale);
   $('qr-validity').textContent = ref ? followup.validUntil + ' ' + followupDate(qrExpiresAt, locale) : '';
   $('code-notice').textContent = ref ? followup.codeNoHealth : '';
+  $('preview-owner').hidden = claimed || !ref;
+  if (!claimed && ref) paintOwnerPreview(form, localized.definition);
   $('claimed-notice').hidden = !claimed;
   $('claimed-notice').textContent = claimed ? followup.claimedNotice : '';
   $('new-request').hidden = !claimed;
@@ -180,8 +320,18 @@ $('new-code-share-label').textContent = copy.share;
 $('addendum-text').placeholder = followup.addendumPlaceholder;
 updateReference();
 addEventListener('hashchange', updateReference);
-$('patient').textContent = copy.patientView;
-$('professional').textContent = copy.pharmacyView;
+$('patient').textContent = followup.patientCta;
+$('professional').textContent = followup.claimCta;
+$('preview').textContent = followup.previewButton;
+$('choose-prompt').textContent = followup.choosePrompt;
+$('claim-register').textContent = followup.claimCta;
+$('claim-signin').textContent = followup.claimSignin;
+$('claim-register').addEventListener('click', () => {
+  if (ref) { try { sessionStorage.setItem('ps_pending_claim_ref', ref); } catch { /* storage blocked */ } }
+});
+$('claim-signin').addEventListener('click', () => {
+  if (ref) { try { sessionStorage.setItem('ps_pending_claim_ref', ref); } catch { /* storage blocked */ } }
+});
 $('saved-link').textContent = followup.saved;
 $('saved-link').href = followupUrl('/demandes', locale);
 $('recover-request').textContent = followup.makeRecovery;
@@ -196,15 +346,19 @@ $('recover-request').addEventListener('click', () => void action('recover', ({ p
   $('recovery-output').focus();
 }));
 $('professional').addEventListener('click', async () => {
-  const before = navigation;
-  $('patient-details').hidden = true;
-  if ((await handoffFetch('pharmacy-config')).ok) {
-    const account = await handoffFetch('pharmacy-self');
-    if (before === navigation) location.assign((account.ok ? '/tableau' : '/connexion') + '#r=' + ref);
-  } else if (before === navigation) {
-    $('message').textContent = copy.professionalClosed;
-    $('message').focus();
+  if (!ref) {
+    $('message').textContent = followup.previewUnavailable;
+    return;
   }
+  $('professional').disabled = true;
+  const account = await handoffFetch('pharmacy-self');
+  $('professional').disabled = false;
+  if (account.ok) {
+    location.assign('/tableau#r=' + ref);
+    return;
+  }
+  try { sessionStorage.setItem('ps_pending_claim_ref', ref); } catch { /* storage blocked */ }
+  $('claim-options').hidden = false;
 });
 $('delete-form').addEventListener('click', () => void action('delete', () => {
   history.replaceState(null, '', location.pathname + location.search);

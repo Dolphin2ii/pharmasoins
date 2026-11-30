@@ -487,10 +487,10 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   const regState = await page.evaluate(() => ({
     formHidden: Boolean(document.getElementById('register-form')?.hidden),
     heading: document.getElementById('register-form')?.closest('main')?.querySelector('h1')?.textContent?.trim() ?? '',
-    terms: Boolean(document.getElementById('legacy-registration-terms')),
+    closed: Boolean(document.getElementById('register-closed') && !document.getElementById('register-closed').hidden),
   }));
-  check('staff register link opens the manual registration page with the form held closed',
-    regState.formHidden && /Inscrire ma pharmacie/i.test(regState.heading) && regState.terms && errors.length === 0,
+  check('staff register link opens the pharmacy registration page with the form held closed',
+    regState.formHidden && /Inscrire ma pharmacie/i.test(regState.heading) && regState.closed && errors.length === 0,
     JSON.stringify({ regState, errors }));
   await context.close();
 }
@@ -904,106 +904,34 @@ for (const width of [1440, 390, 320]) {
   await context.close();
 }
 
-// Registration must stay closed and silent when client-config is pending, normal, delayed or failing.
-{
-  for (const scenario of ['pending', 'normal', 'delayed', 'failed']) {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const page = await context.newPage();
-    const calls = [];
-    page.on('request', (request) => {
-      if (request.method() === 'POST' && /\/registration-(requests|voice)/.test(request.url())) {
-        calls.push(request.url());
-      }
-    });
-    await page.route('**/relay/v1/client-config', async (route) => {
-      if (scenario === 'failed') return route.abort().catch(() => {});
-      if (scenario === 'pending') {
-        await new Promise((resolve) => setTimeout(resolve, 5000));
-        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, registration: 'closed-synthetic-only' }) }).catch(() => {});
-      }
-      if (scenario === 'delayed') await new Promise((resolve) => setTimeout(resolve, 800));
-      return route.fulfill({
-        status: 200, contentType: 'application/json',
-        body: JSON.stringify({ ok: true, registration: 'closed-synthetic-only' }),
-      });
-    });
-    await page.goto(`${base}/register.html`, { waitUntil: 'domcontentloaded' });
-    if (scenario === 'pending') await page.waitForTimeout(200);
-    else await page.waitForTimeout(1200);
-    await page.evaluate(() => document.getElementById('register-form')?.requestSubmit());
-    if (scenario !== 'pending') await page.waitForTimeout(800);
-    const state = await page.evaluate(() => ({
-      formHidden: document.getElementById('register-form')?.hidden === true,
-      voiceDisabled: document.getElementById('r-voice')?.disabled === true
-        || document.getElementById('r-voice') === null,
-    }));
-    check(`register ${scenario} config keeps the form closed and sends nothing`,
-      state.formHidden && state.voiceDisabled && calls.length === 0,
-      JSON.stringify({ state, calls }));
-    await context.close();
-  }
-}
-
-// Fixture-mode location removal clears the advisory position before any submission.
-{
-  const context = await browser.newContext({
-    viewport: { width: 390, height: 900 },
-    geolocation: { latitude: 45.5019, longitude: -73.5674 },
-    permissions: ['geolocation'],
-  });
+// Registration opens only when the pharmacy handoff config is available; no request is sent.
+for (const scenario of ['pending', 'normal', 'delayed', 'failed']) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
-  const postedBodies = [];
-  await page.route('**/relay/v1/registration-requests', async (route) => {
-    const body = route.request().postDataJSON();
-    postedBodies.push(body);
-    await route.fulfill({
-      status: 201, contentType: 'application/json',
-      body: JSON.stringify({ ok: true, reference: 'reg_fictif_local', status: 'pending' }),
-    });
+  const calls = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && /\/handoff\/pharmacy-start/.test(request.url())) calls.push(request.url());
   });
-  await page.route('**/relay/v1/client-config', (route) => route.fulfill({
-    status: 200, contentType: 'application/json',
-    body: JSON.stringify({ ok: true, registration: 'synthetic-fixtures' }),
-  }));
-  await page.goto(`${base}/register.html`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#register-form:not([hidden])');
-  await page.click('#r-geo');
-  await page.waitForSelector('#r-geo-remove:not([hidden])');
-  await page.click('#r-geo-remove');
-  const removed = await page.evaluate(() => ({
-    status: document.getElementById('r-geo-status')?.textContent ?? '',
-    removeHidden: document.getElementById('r-geo-remove')?.hidden === true,
-    addEnabled: document.getElementById('r-geo')?.disabled === false,
-  }));
-  await page.evaluate(() => {
-    const set = (id, value) => {
-      const node = document.getElementById(id);
-      if (!node) return;
-      node.value = value;
-      node.dispatchEvent(new Event('input', { bubbles: true }));
-      node.dispatchEvent(new Event('change', { bubbles: true }));
-    };
-    set('r-name', 'Pharmacie Fictive Locale');
-    set('r-address', '1 rue Fictive');
-    set('r-city', 'Montreal Fictif');
-    set('r-postal', 'H0H 0H0');
-    set('r-phone', '5145550105');
-    set('r-owner', 'Proprietaire Fictif');
-    set('r-representative', 'Representant Fictif');
-    set('r-role', 'proprietaire');
-    for (const id of ['r-consent', 'r-terms', 'r-fallback', 'r-authority']) {
-      const box = document.getElementById(id);
-      if (box) { box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true })); }
+  await page.route('**/relay/v1/handoff/pharmacy-config', async (route) => {
+    if (scenario === 'failed') return route.abort().catch(() => {});
+    if (scenario === 'pending') {
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) }).catch(() => {});
     }
-    document.getElementById('register-form')?.requestSubmit();
+    if (scenario === 'delayed') await new Promise((resolve) => setTimeout(resolve, 800));
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
   });
-  await page.waitForTimeout(800);
-  check('a mocked location is removable and omitted after removal',
-    /retir/i.test(removed.status) && removed.removeHidden && removed.addEnabled
-      && postedBodies.length === 1 && !Object.prototype.hasOwnProperty.call(postedBodies[0] ?? {}, 'geo'),
-    JSON.stringify({ removed, posted: postedBodies.length, hasGeo: Object.prototype.hasOwnProperty.call(postedBodies[0] ?? {}, 'geo') }));
+  await page.goto(`${base}/register.html`, { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(scenario === 'pending' ? 250 : 1200);
+  const formHidden = await page.evaluate(() => document.getElementById('register-form')?.hidden !== false);
+  const available = scenario === 'normal' || scenario === 'delayed';
+  check(`register ${scenario} config controls the form and sends no account request`,
+    formHidden === !available && calls.length === 0,
+    JSON.stringify({ scenario, formHidden, calls }));
   await context.close();
 }
+
+// S5A registration has no geolocation capture.
 
 await browser.close();
 server.close();

@@ -53,7 +53,7 @@ export const onRequest = async ({ request, env }) => {
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const directory = path === '/relay/v1/handoff/directory'
     || (path === '/relay/v1/directory' && url.searchParams.get('purpose') === 'consultation-callback');
-  const consultation = directory || path.startsWith('/relay/v1/handoff/');
+  const consultation = directory || path.startsWith('/relay/v1/handoff/') || path === '/relay/v1/preview';
   if (consultation && (url.origin !== DEFAULT_PUBLIC_ORIGIN || !env?.CONSULTATION)) {
     return Response.json({ ok: false, code: 'handoff-disabled' }, {
       status: 404, headers: closedHeaders,

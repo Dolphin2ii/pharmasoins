@@ -6,49 +6,42 @@
   <link rel="icon" href="data:,">
   <meta name="robots" content="noindex">
   <title>Se connecter — PharmaSoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261129-redesign">
-  <script src="/theme.js?v=20261129-redesign"></script>
+  <link rel="stylesheet" href="/intake.css?v=20261130-s5a">
+  <script src="/theme.js?v=20261130-s5a"></script>
 </head>
 <body class="discovery">
   <a class="skip" href="#main">Aller au contenu</a>
   <header class="top">
     <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">+</span> PharmaSoins <small>Pharmacie · Québec</small></a>
     <nav class="lang" aria-label="Navigation">
-      <a href="/professionnel.html">Professionnel</a>
+      <a href="/register">Inscrire ma pharmacie</a>
       <a href="/">Accueil</a>
       <label class="theme-control"><span class="visually-hidden">Thème</span><select id="theme-select" aria-label="Thème"><option value="system">Comme mon appareil</option><option value="light">Clair</option><option value="dark">Sombre</option></select></label>
     </nav>
   </header>
   <main id="main" class="wrap">
     <p class="eyebrow">Espace professionnel</p>
-    <h1 id="title" tabindex="-1">Se connecter</h1>
-
-    <section id="pharmacy-access" data-flow="signin" hidden>
+    <h1 id="title" tabindex="-1">Connexion pharmacie</h1>
+    <p id="connexion-pending" class="banner" role="note" hidden>Une demande de consultation vous attend. Elle sera prête à ajouter à votre pharmacie dès la connexion.</p>
+    <p id="connexion-closed" class="notice" role="note" hidden>La connexion pharmacie n’est pas disponible dans cet environnement.</p>
+    <form id="connexion-form" novalidate hidden>
       <div class="field">
-        <label for="access-phone">Numéro de téléphone de la pharmacie</label>
-        <input id="access-phone" type="tel" inputmode="tel" autocomplete="tel">
+        <label for="login-phone">Numéro de téléphone ou courriel</label>
+        <input id="login-phone" type="text" inputmode="tel" autocomplete="username" required>
       </div>
-      <p><button id="access-begin" class="primary" type="button">Continuer</button></p>
-      <div id="access-verify" hidden>
-        <p id="access-location"></p>
-        <p id="access-code-display"></p>
-        <div class="field">
-          <label for="access-code">Code de vérification</label>
-          <input id="access-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
-        </div>
-        <p><label><input id="access-authorized" type="checkbox"> Je suis autorisé à agir pour cette pharmacie.</label></p>
-        <p><button id="access-confirm" class="primary" type="button">Confirmer</button></p>
+      <div class="field">
+        <label for="login-password">Mot de passe</label>
+        <input id="login-password" type="password" autocomplete="current-password" required>
       </div>
-      <p id="access-result" role="status"></p>
-      <p><a id="access-switch" href="/register">Inscrire ma pharmacie</a></p>
-    </section>
-    <p id="phone-unavailable" class="notice" role="note">La connexion par téléphone n’est pas encore disponible.</p>
-    <div id="phone-closed-field" class="field">
-      <label for="pharmacy-phone">Numéro de téléphone de la pharmacie</label>
-      <input id="pharmacy-phone" type="tel" inputmode="tel" autocomplete="tel" aria-describedby="phone-unavailable">
-    </div>
-    <p><a href="/staff.html">J’ai déjà un lien d’accès</a></p>
+      <p class="error" id="login-error" role="alert" hidden></p>
+      <div class="actions">
+        <button id="login-submit" type="submit" class="primary">Se connecter</button>
+        <a class="button secondary" href="/register">Inscrire ma pharmacie</a>
+      </div>
+      <p class="hint">Compte de test local : 514-111-1111 — code téléphonique non requis.</p>
+      <p><a href="/register">Mot de passe oublié? Inscrivez de nouveau votre pharmacie.</a></p>
+    </form>
   </main>
-  <script type="module" src="/pharmacy-access.js"></script>
+  <script type="module" src="/connexion.js?v=20261130-s5a"></script>
 </body>
 </html>

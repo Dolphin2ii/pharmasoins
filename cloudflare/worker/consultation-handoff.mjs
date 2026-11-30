@@ -7,6 +7,7 @@ import { currentTerms } from './terms.mjs';
 
 const ORIGIN = 'https://pharmasoins.ca';
 const PREFIX = '/relay/v1/handoff/';
+const PREVIEW_PATH = '/relay/v1/preview';
 const COOKIE = '__Host-ps_consultation_owner';
 // S4: the QR claim window is 48 hours. Draft and case lifetimes stay separate clocks.
 const TTL_MS = 48 * 60 * 60 * 1000;
@@ -18,7 +19,7 @@ const decoder = new TextDecoder();
 const fail = (status, code) => json(status, { ok: false, code, form: null });
 
 export function consultationRoute(url, path) {
-  return path.startsWith(PREFIX)
+  return path === PREVIEW_PATH || path.startsWith(PREFIX)
     || (path === '/relay/v1/directory' && url.searchParams.get('purpose') === 'consultation-callback');
 }
 
@@ -36,6 +37,8 @@ export async function purgeConsultations(env, now = Date.now()) {
     db.prepare('UPDATE consultation_handoffs SET recovery_hash = NULL, recovery_until = NULL WHERE recovery_until <= ?').bind(now),
     db.prepare('DELETE FROM consultation_addenda WHERE creation_hash NOT IN (SELECT creation_hash FROM consultation_handoffs)'),
     db.prepare('DELETE FROM consultation_claim_attempts WHERE attempted_at <= ?').bind(now - 24 * 60 * 60_000),
+    db.prepare('DELETE FROM consultation_preview_grants WHERE expires_at <= ?').bind(now),
+    db.prepare('DELETE FROM consultation_preview_attempts WHERE attempted_at <= ?').bind(now - 24 * 60 * 60_000),
   ]);
   if (isolatedPharmacyEnabled(env)) await purgePharmacySessions(env.CONSULTATION_DB, now);
 }
@@ -43,6 +46,11 @@ export async function purgeConsultations(env, now = Date.now()) {
 function draw(ref) {
   // A fragment is used to keep the opaque reference out of server access logs and referrers.
   const url = ORIGIN + '/remise#r=' + ref;
+  return { url, matrix: qrMatrix(url).rows };
+}
+
+function drawPreview(ref, token) {
+  const url = ORIGIN + '/remise#' + (ref ? 'r=' + ref + '&' : '') + 'p=' + token;
   return { url, matrix: qrMatrix(url).rows };
 }
 
@@ -151,14 +159,18 @@ async function replace(db, env, previous, previousHash, ownerHash, now) {
       ref_ciphertext = ?
     WHERE ref_hash = ? AND owner_hash = ? AND revoked = 0 AND expires_at > ? AND ciphertext IS NOT NULL
   `).bind(nextHash, refCiphertext, previousHash, ownerHash, now).run();
-  if (changed.meta.changes) return json(201, { ok: true, ref, ...receipt });
+  if (changed.meta.changes) {
+    if (current) await closePreviewGrants(env, current.creation_hash, now);
+    return json(201, { ok: true, ref, ...receipt });
+  }
   // A lost response leaves the old code unreadable. Only the same owner can repeat the last change.
   const previousChange = await db.prepare(`
     SELECT 1 FROM consultation_handoffs
     WHERE ref_hash = ? AND prior_ref_hash = ? AND owner_hash = ? AND revoked = 0 AND expires_at > ?
       AND ciphertext IS NOT NULL
   `).bind(nextHash, previousHash, ownerHash, now).first();
-  return previousChange ? json(200, { ok: true, ref, ...receipt }) : fail(403, 'patient-access-required');
+  if (previousChange) return json(200, { ok: true, ref, ...receipt });
+  return fail(403, 'patient-access-required');
 }
 
 async function saved(db, env, ownerHash, now) {
@@ -222,6 +234,7 @@ async function edit(ownerHash, env, body, now) {
       AND expires_at > ? AND draft_expires_at > ?
   `).bind(refHash, payloadMac, ciphertext, refCiphertext, now, caseId, ownerHash, now, now).run();
   if (!changed.meta.changes) return fail(409, 'request-closed');
+  await closePreviewGrants(env, caseId, now);
   return json(200, { ok: true, ref, expiresAt: row.expires_at, ...draw(ref) });
 }
 
@@ -238,6 +251,7 @@ async function remove(ownerHash, env, body, now) {
   if (row.pharmacy_id) return fail(409, 'claimed-locked');
   // Guard the delete itself: a concurrent claim can win after the read above. Rely on ON DELETE
   // CASCADE for addenda; deleting them first would erase a copy a claim may just have acquired.
+  await closePreviewGrants(env, row.creation_hash, now);
   const deleted = await db.prepare(`
     DELETE FROM consultation_handoffs WHERE creation_hash = ? AND owner_hash = ? AND pharmacy_id IS NULL
     RETURNING creation_hash
@@ -284,12 +298,92 @@ async function archive(env, ownerHash, body, now) {
   // request or a dated addendum through the normal post-claim views.
   if (row.pharmacy_id) return fail(409, 'claimed-immutable');
   if ((row.case_expires_at ?? row.draft_expires_at) <= now) return fail(410, 'expired');
-  return json(200, { ok: true, form: await archiveForm(env, row), state: row.status,
+  return json(200, { ok: true, state: row.status,
     expired: row.expires_at <= now || Boolean(row.revoked), revoked: Boolean(row.revoked) });
 }
 
 async function archiveForm(env, row) {
   return JSON.parse(await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash, row.ciphertext, true));
+}
+
+async function closePreviewGrants(env, creationHash, now) {
+  await env.CONSULTATION_DB.prepare(`UPDATE consultation_preview_grants SET revoked_at = ?
+    WHERE creation_hash = ? AND consumed_at IS NULL AND revoked_at IS NULL`).bind(now, creationHash).run();
+}
+
+function previewUnavailable() {
+  return json(404, { ok: false, code: 'preview-unavailable' }, { 'x-robots-tag': 'noindex' });
+}
+
+async function previewEnable(env, ownerHash, body, now) {
+  if (!record(body)) return fail(400, 'request-invalid');
+  const ref = typeof body.ref === 'string' && TOKEN.test(body.ref) ? body.ref : null;
+  const caseId = typeof body.caseId === 'string' && TOKEN.test(body.caseId) ? body.caseId : null;
+  if ((!ref && !caseId) || (ref && caseId)) return fail(400, 'request-invalid');
+  const db = env.CONSULTATION_DB;
+  const row = await db.prepare(`SELECT creation_hash, expires_at, draft_expires_at FROM consultation_handoffs
+    WHERE ${ref ? 'ref_hash' : 'creation_hash'} = ? AND owner_hash = ? AND ciphertext IS NOT NULL
+      AND pharmacy_id IS NULL AND revoked = 0 AND expires_at > ? AND draft_expires_at > ?`)
+    .bind(ref ? await sha256(ref) : caseId, ownerHash, now, now).first();
+  if (!row) return fail(409, 'preview-unavailable');
+  const previewToken = hex(crypto.getRandomValues(new Uint8Array(32)));
+  const expiresAt = Math.min(row.expires_at, row.draft_expires_at, now + 5 * 60_000);
+  await closePreviewGrants(env, row.creation_hash, now);
+  await db.prepare(`INSERT INTO consultation_preview_grants
+    (token_hash, creation_hash, granted_at, expires_at, consent_version)
+    VALUES (?, ?, ?, ?, 'preview-v1')`).bind(await sha256(previewToken), row.creation_hash, now, expiresAt).run();
+  const receipt = drawPreview(ref ?? '', previewToken);
+  return json(200, { ok: true, previewUrl: receipt.url, previewMatrix: receipt.matrix, expiresAt });
+}
+
+async function previewClose(env, ownerHash, body, now) {
+  if (!record(body)) return fail(400, 'request-invalid');
+  const ref = typeof body.ref === 'string' && TOKEN.test(body.ref) ? body.ref : null;
+  const caseId = typeof body.caseId === 'string' && TOKEN.test(body.caseId) ? body.caseId : null;
+  if ((!ref && !caseId) || (ref && caseId)) return fail(400, 'request-invalid');
+  const db = env.CONSULTATION_DB;
+  const row = await db.prepare(`SELECT creation_hash FROM consultation_handoffs
+    WHERE ${ref ? 'ref_hash' : 'creation_hash'} = ? AND owner_hash = ?`).bind(ref ? await sha256(ref) : caseId, ownerHash).first();
+  if (!row) return fail(403, 'patient-access-required');
+  await closePreviewGrants(env, row.creation_hash, now);
+  return json(200, { ok: true, closed: true });
+}
+
+async function previewRead(env, body, request, now) {
+  if (!record(body) || !TOKEN.test(body.previewToken ?? '')) return previewUnavailable();
+  const db = env.CONSULTATION_DB;
+  const tokenHash = await sha256(body.previewToken);
+  const source = request.headers.get('cf-connecting-ip')
+    || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'loopback';
+  const sourceHash = await sha256('preview:' + source);
+  const grantAttempts = await db.prepare('SELECT count(*) AS n FROM consultation_preview_attempts WHERE grant_hash = ? AND attempted_at > ?')
+    .bind(tokenHash, now - 15 * 60_000).first();
+  const sourceAttempts = await db.prepare('SELECT count(*) AS n FROM consultation_preview_attempts WHERE source_hash = ? AND attempted_at > ?')
+    .bind(sourceHash, now - 15 * 60_000).first();
+  if (grantAttempts.n >= 5 || sourceAttempts.n >= 60) return previewUnavailable();
+  await db.prepare('INSERT INTO consultation_preview_attempts (grant_hash, source_hash, attempted_at) VALUES (?, ?, ?)')
+    .bind(tokenHash, sourceHash, now).run();
+  const grant = await db.prepare(`UPDATE consultation_preview_grants SET consumed_at = ?
+    WHERE token_hash = ? AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > ?
+    RETURNING creation_hash, expires_at`).bind(now, tokenHash, now).first();
+  if (!grant) return previewUnavailable();
+  const row = await db.prepare(`SELECT * FROM consultation_handoffs
+    WHERE creation_hash = ? AND ciphertext IS NOT NULL AND pharmacy_id IS NULL AND revoked = 0
+      AND expires_at > ? AND draft_expires_at > ?`).bind(grant.creation_hash, now, now).first();
+  if (!row) return previewUnavailable();
+  const form = await archiveForm(env, row);
+  const definition = standaloneDefinition(form.locale ?? 'fr');
+  const preview = {};
+  const category = definition.intent.values.find((option) => option.value === form.intent);
+  if (category) { preview.category = form.intent; preview.categoryLabel = category.label; }
+  const course = form.answers?.course;
+  if (course) {
+    preview.course = course;
+    preview.courseLabel = definition.questions.find((question) => question.id === 'course')
+      ?.values?.find((option) => option.value === course)?.label ?? course;
+  }
+  if (Number.isInteger(form.answers?.intensity)) preview.intensity = form.answers.intensity;
+  return json(200, { ok: true, preview, expiresAt: grant.expires_at }, { 'x-robots-tag': 'noindex' });
 }
 
 // Renewal is deliberately server-authoritative: the client sends only the originating reference/case
@@ -352,6 +446,7 @@ export async function handleConsultation(request, env, url, path, now = Date.now
       || end - now > 7 * 24 * 60 * 60_000) return fail(404, 'handoff-disabled');
 
   const directory = path === '/relay/v1/directory';
+  const previewAction = path === PREVIEW_PATH;
   const fixture = isolatedPharmacyEnabled(env);
   const draftMinutes = fixture ? fixtureMinutes(env.CONSULTATION_FIXTURE_DRAFT_MINUTES, 30, 2880) : 2880;
   const caseMinutes = fixture ? fixtureMinutes(env.CONSULTATION_FIXTURE_CASE_MINUTES, 31, 10080) : null;
@@ -362,9 +457,9 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   // A claimed case keeps its own clock. Without a fixture override it lives to the deployment cutoff,
   // never shorter than the QR window it came from.
   const caseExpiresAt = caseMinutes ? Math.min(end, now + caseMinutes * 60_000) : end;
-  const action = path.slice(PREFIX.length);
+  const action = previewAction ? 'preview' : path.slice(PREFIX.length);
   const cases = CASE_ACTIONS.includes(action);
-  const pharmacy = cases || ['pharmacy-config', 'pharmacy-self', 'pharmacy-start', 'pharmacy-verify', 'pharmacy-signout'].includes(action);
+  const pharmacy = cases || ['pharmacy-config', 'pharmacy-self', 'pharmacy-start', 'pharmacy-verify', 'pharmacy-signin', 'pharmacy-signout'].includes(action);
   const recovery = action === 'recover' || action === 'redeem';
   if ((pharmacy || recovery) && !isolatedPharmacyEnabled(env)) return fail(404, 'handoff-disabled');
   const db = env.CONSULTATION_DB;
@@ -372,7 +467,7 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   if (request.method === 'GET') {
     if (directory) return json(200, { ok: true, pharmacies: isolatedPharmacyEnabled(env) ? await callbackDirectory(db) : [] });
     if (action === 'pharmacy-config') return json(200, { ok: true });
-    if (action === 'pharmacy-self') return phoneAction(action, env.CONSULTATION_DB, null, request, now, end);
+    if (action === 'pharmacy-self') return phoneAction(action, env, env.CONSULTATION_DB, null, request, now, end);
     if (action === 'pharmacy-terms' || action === 'pharmacy-cases') {
       return pharmacyCaseAction(action, env, request, null, now, caseExpiresAt, openForm, (row) => readAddenda(env, row.creation_hash));
     }
@@ -386,13 +481,14 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   const fetchSite = request.headers.get('sec-fetch-site');
   if (request.headers.get('origin') !== ORIGIN || (fetchSite && fetchSite !== 'same-origin')) return fail(403, 'origin-refused');
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') return fail(400, 'request-invalid');
-  const pharmacyWrite = ['pharmacy-start', 'pharmacy-verify', 'pharmacy-signout'].includes(action);
+  const pharmacyWrite = ['pharmacy-start', 'pharmacy-verify', 'pharmacy-signin', 'pharmacy-signout'].includes(action);
   const caseWrite = cases && action !== 'pharmacy-terms' && action !== 'pharmacy-cases';
   if (!pharmacyWrite && !caseWrite && !recovery
       && !['session', 'requests', 'patient', 'revoke', 'replace', 'saved', 'followup', 'edit', 'delete',
-        'addendum', 'archive', 'renew'].includes(action)) return fail(404, 'not-found');
+        'addendum', 'archive', 'renew', 'preview', 'preview-enable', 'preview-close'].includes(action)) return fail(404, 'not-found');
   const body = await readJson(request, 32 * 1024);
-  if (pharmacyWrite) return phoneAction(action, env.CONSULTATION_DB, body, request, now, end);
+  if (previewAction) return previewRead(env, body, request, now);
+  if (pharmacyWrite) return phoneAction(action, env, env.CONSULTATION_DB, body, request, now, end);
   if (caseWrite) return pharmacyCaseAction(action, env, request, body, now, caseExpiresAt, openForm, (row) => readAddenda(env, row.creation_hash));
   const owner = ownerCookie(request);
   if (action === 'session') {
@@ -412,6 +508,8 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   if (action === 'delete') return record(body) ? remove(ownerHash, env, body, now) : fail(400, 'request-invalid');
   if (action === 'addendum') return record(body) ? addendum(ownerHash, env, body, now) : fail(400, 'request-invalid');
   if (action === 'archive') return record(body) ? archive(env, ownerHash, body, now) : fail(400, 'request-invalid');
+  if (action === 'preview-enable') return record(body) ? previewEnable(env, ownerHash, body, now) : fail(400, 'request-invalid');
+  if (action === 'preview-close') return record(body) ? previewClose(env, ownerHash, body, now) : fail(400, 'request-invalid');
   if (action === 'renew') return record(body)
     ? renew(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseExpiresAt) : fail(400, 'request-invalid');
   if (action === 'saved') return record(body) && !Object.keys(body).length
@@ -449,5 +547,6 @@ export async function handleConsultation(request, env, url, path, now = Date.now
     UPDATE consultation_handoffs SET revoked = 1, ref_ciphertext = NULL
     WHERE ref_hash = ? AND owner_hash = ? AND revoked = 0 AND expires_at > ?
   `).bind(hash, ownerHash, now).run();
+  if (result.meta.changes) await closePreviewGrants(env, row.creation_hash, now);
   return result.meta.changes ? json(200, { ok: true, code: 'revoked' }) : fail(409, 'request-closed');
 }

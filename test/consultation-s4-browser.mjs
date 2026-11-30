@@ -8,7 +8,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { randomBytes } from 'node:crypto';
 import { buildPages, CSP } from '../scripts/build-pages.mjs';
-import { consultationWorker, origin, prefix } from './helpers/consultation-handoff.mjs';
+import { consultationWorker, fixtureOtp, origin, prefix } from './helpers/consultation-handoff.mjs';
 
 const runner = await consultationWorker();
 await runner.set({
@@ -179,6 +179,16 @@ try {
   ]);
   assert.equal(receipt.status(), 201);
   await requestPage.locator('#handoff-link').waitFor();
+  await requestPage.locator('#receipt-preview').waitFor();
+  await requestPage.locator('#receipt-preview-consent').check();
+  await requestPage.locator('#receipt-preview-enable').click();
+  await requestPage.waitForFunction(() => !document.querySelector('#receipt-preview-result')?.hidden
+    || document.querySelector('#receipt-preview-status')?.textContent.length > 0);
+  if (await requestPage.locator('#receipt-preview-result').isHidden()) {
+    console.log('preview-enable status:', await requestPage.locator('#receipt-preview-status').innerText());
+  }
+  await requestPage.locator('#receipt-preview-result').waitFor();
+  assert.match(await requestPage.locator('#receipt-preview-link').getAttribute('href'), /#r=[a-f0-9]{64}&p=[a-f0-9]{64}$/);
   assert.match(await requestPage.locator('#handoff-code-notice').innerText(), /ne contient aucun renseignement de santé/);
   const href = await requestPage.locator('#handoff-link').getAttribute('href');
   await requestPage.waitForTimeout(700);
@@ -230,6 +240,7 @@ try {
   await editPage.locator('#patient-details').waitFor();
   await editPage.locator('#edit-answers').click();
   await editPage.locator('#private-fullName').waitFor();
+  await editPage.waitForFunction(() => document.querySelector('#private-fullName')?.value === 'Fictional Browser');
   assert.equal(await editPage.locator('#private-fullName').inputValue(), 'Fictional Browser');
   await editPage.locator('#stage-next').click();
   await editPage.locator('#public-reason').fill('Fictional edited reason');
@@ -315,11 +326,11 @@ try {
   await racePage.locator('#patient').click();
   await racePage.waitForTimeout(100);
   await racePage.evaluate((hash) => { location.hash = hash; }, '#r=' + raceB.ref);
-  await racePage.waitForFunction((hash) => location.hash === hash, '#r=' + raceB.ref);
+  await racePage.waitForFunction(() => !document.querySelector('#choices').hidden);
   await racePage.locator('#patient').click();
   await racePage.locator('#patient-details').waitFor();
   await racePage.waitForTimeout(800);
-  assert.match(racePage.url(), new RegExp('#r=' + raceB.ref + '$'));
+  assert.equal(new URL(racePage.url()).hash, '');
   assert.match(await racePage.locator('#answers').innerText(), /Fictional race B/);
   assert.doesNotMatch(await racePage.locator('#answers').innerText(), /Fictional race A/);
   assert.equal(await racePage.locator('#new-code-block').isVisible(), false);
@@ -333,11 +344,11 @@ try {
   await racePage.locator('#create-new-code').click();
   await racePage.waitForTimeout(100);
   await racePage.evaluate((hash) => { location.hash = hash; }, '#r=' + raceC.ref);
-  await racePage.waitForFunction((hash) => location.hash === hash, '#r=' + raceC.ref);
+  await racePage.waitForFunction(() => !document.querySelector('#choices').hidden);
   await racePage.locator('#patient').click();
   await racePage.locator('#patient-details').waitFor();
   await racePage.waitForTimeout(800);
-  assert.match(racePage.url(), new RegExp('#r=' + raceC.ref + '$'));
+  assert.equal(new URL(racePage.url()).hash, '');
   assert.match(await racePage.locator('#answers').innerText(), /Fictional race C/);
   assert.doesNotMatch(await racePage.locator('#answers').innerText(), /Fictional race B/);
   assert.equal(await racePage.locator('#new-code-block').isVisible(), false);
@@ -370,7 +381,7 @@ try {
   // 6. Post-claim addendum is visible to the patient and to the claiming pharmacy.
   const claimed = await newRequest(form('Fictional claimed reason'));
   const began = await (await api('pharmacy-start', { phone: '5141111111', flow: 'signup' })).json();
-  const staffCookie = cookieFrom(await api('pharmacy-verify', { challenge: began.challenge, code: began.code, authorized: true }));
+  const staffCookie = cookieFrom(await api('pharmacy-verify', { challenge: began.challenge, code: fixtureOtp(began.challenge), authorized: true }));
   const terms = await (await api('pharmacy-terms', null, staffCookie)).json();
   assert.equal((await api('pharmacy-settings', { callbacks: false, accept: terms.hash }, staffCookie)).status, 200);
   assert.equal((await api('pharmacy-claim', { ref: claimed.ref, confirm: true }, staffCookie)).status, 200);

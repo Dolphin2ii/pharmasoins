@@ -188,7 +188,7 @@ test('agent workflow keeps patient documents outside the knowledge service and b
     assert.match(text, /réglages sécurisés/);
   }
   assert.match(html, /site\.js\?v=20261128-public-ux/);
-  assert.match(html, /styles\.css\?v=20261129-redesign/);
+  assert.match(html, /styles\.css\?v=20261130-s5a/);
 });
 
 test('home offers exactly three audience choices and keeps the status inventory on the professional page', async () => {
@@ -232,7 +232,7 @@ test('home offers exactly three audience choices and keeps the status inventory 
     const at = patient.indexOf(marker, mainStart);
     assert.ok(at > ctaPos && at < stepsPos, marker);
   }
-  assert.match(patient, /Pas d’accès au formulaire\? Appelez votre pharmacie à son numéro habituel\./);
+  assert.match(patient, /Votre pharmacie n’utilise pas encore PharmaSoins\? Présentez-lui quand même votre code QR/);
   const documents = await read('documents');
   assert.match(documents, /<h1 id="title">Préparer sa consultation\. Comprendre ses références\.<\/h1>/);
   assert.equal((documents.match(/class="doc-card"/g) ?? []).length, 3);
@@ -290,7 +290,7 @@ test('audience pages share one asset version and no page repeats an element id',
     const script = html.match(/src="\/site\.js\?v=([^"]+)"/);
     if (script) scripts.add(script[1]);
   }
-  assert.deepEqual([...styles], ['20261129-redesign']);
+  assert.deepEqual([...styles], ['20261130-s5a']);
   assert.deepEqual([...scripts], ['20261128-public-ux']);
 });
 
