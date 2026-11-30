@@ -25,7 +25,9 @@ test('all eight locales carry the S1/S2 consultation copy and both consent eleme
     assert.equal(typeof values.intro, 'string', locale);
     assert.equal(typeof values.create, 'string', locale);
     assert.equal(typeof values.show, 'string', locale);
-    assert.match(values.storage, /48/, `${locale} storage states the 48-hour duration`);
+    assert.match(values.storage, /30/, `${locale} storage states the 30-minute window`);
+    assert.match(values.qrLabel, /QR|二维码|二維碼/i, `${locale} QR label exists`);
+    assert.match(values.qrNotice, /30/, `${locale} QR notice states the 30-minute window`);
     assert.notEqual(values.storage, values.share, `${locale} consents stay distinct`);
     assert.match(values.share, /pharmac|farmac|φαρμακ|药房|藥局|nhà thuốc/i, `${locale} sharing names the pharmacy`);
     assert.match(values.emergency, /911/, locale);
@@ -36,8 +38,9 @@ test('all eight locales carry the S1/S2 consultation copy and both consent eleme
   assert.equal(fr.intro, 'Remplissez le formulaire et remettez-le à votre pharmacien.');
   assert.equal(fr.create, 'Finaliser mon formulaire');
   assert.equal(fr.visit, 'Présenter ce formulaire au pharmacien');
-  assert.equal(fr.storage, 'J’accepte que PharmaSoins conserve ce formulaire chiffré pendant 48 heures pour préparer ma demande. Je peux le supprimer avant.');
+  assert.equal(fr.storage, 'J’accepte que PharmaSoins conserve ce formulaire chiffré pendant 30 minutes pour préparer ma demande. Je peux annuler ce code avant.');
   assert.equal(fr.share, 'J’accepte de partager ce formulaire avec la pharmacie à laquelle je présente ce code.');
+  assert.equal(fr.qrLabel, 'Code QR de votre formulaire');
 });
 
 test('retired test-mode and validation copy is gone from the eight patient catalogs', () => {

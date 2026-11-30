@@ -45,7 +45,7 @@ const STATIC = {
     trackingKeyMismatch: 'Ce lien de suivi ne correspond pas à la clé publiée par la pharmacie. N’envoyez rien et appelez la pharmacie.',
     trackingLinkOld: 'Ce lien de suivi provient d’une version antérieure et ne peut pas être vérifié. Ouvrez le lien de suivi de votre reçu ou demandez un nouveau lien à la pharmacie.', retry: 'Réessayer',
     errorGeneric: 'Une erreur est survenue. Réessayez.', busy: 'La pharmacie est momentanément occupée. Réessayez plus tard.',
-    editAnswer: 'Modifier',
+    editAnswer: 'Modifier', skipToContent: 'Aller au contenu', progressLabel: 'Étapes du formulaire', themeLabel: 'Thème', themeSystem: 'Comme mon appareil', themeLight: 'Clair', themeDark: 'Sombre',
   },
   en: {
     keyMismatch: 'The published key does not match its own fingerprint. Send nothing and call the pharmacy at its usual number.', keyCodeLabel: 'Fingerprint shown by this page', keyCompareSummary: 'Show the fingerprint to compare', keyVerifyNote: 'Your request is encrypted with the key this platform publishes for the pharmacy. The central platform could technically replace it; do not continue if you would rather call the pharmacy.', keyLoading: 'Loading the key…', keyRequired: 'The pharmacy key is not loaded. Try again.', keyChangedVerified: 'This pharmacy’s key changed since your last visit. If you did not expect that, call the pharmacy before sending information.',    formExpiry: 'Form valid until', languageLocked: 'The language cannot be changed while this form is open.',
@@ -63,7 +63,7 @@ const STATIC = {
     trackingKeyMismatch: 'This tracking link does not match the key the pharmacy publishes. Send nothing and call the pharmacy.',
     trackingLinkOld: 'This tracking link comes from an earlier version and cannot be verified. Open the tracking link in your receipt or ask the pharmacy for a new link.', retry: 'Try again',
     errorGeneric: 'Something went wrong. Try again.', busy: 'The pharmacy is momentarily busy. Try again later.',
-    editAnswer: 'Edit',
+    editAnswer: 'Edit', skipToContent: 'Skip to content', progressLabel: 'Form steps', themeLabel: 'Theme', themeSystem: 'Match my device', themeLight: 'Light', themeDark: 'Dark',
   },
   vi: {
     keyMismatch: 'Khóa đã công bố không khớp với dấu vân tay thực của nó. Không gửi gì và hãy gọi nhà thuốc theo số thường dùng.', keyCodeLabel: 'Dấu vân tay hiển thị trên trang này', keyCompareSummary: 'Hiện dấu vân tay để so sánh', keyVerifyNote: 'Yêu cầu của bạn được mã hóa bằng khóa mà nền tảng này công bố cho nhà thuốc. Nền tảng trung tâm có thể thay thế khóa đó về mặt kỹ thuật; đừng tiếp tục nếu bạn muốn gọi nhà thuốc.', keyLoading: 'Đang tải khóa…', keyRequired: 'Chưa tải được khóa của nhà thuốc. Hãy thử lại.', keyChangedVerified: 'Khóa của nhà thuốc này đã thay đổi kể từ lần trước. Nếu bạn không biết về thay đổi này, hãy gọi nhà thuốc trước khi gửi thông tin.',    formExpiry: 'Biểu mẫu có hiệu lực đến', languageLocked: 'Không thể đổi ngôn ngữ khi biểu mẫu đang mở.',
@@ -78,7 +78,7 @@ const STATIC = {
     trackingNotFound: 'Liên kết theo dõi không hợp lệ. Gọi nhà thuốc.',
     trackingKeyMismatch: 'Liên kết theo dõi này không khớp với khóa mà nhà thuốc công bố. Không gửi gì và hãy gọi nhà thuốc.',
     trackingLinkOld: 'Liên kết theo dõi này từ phiên bản trước và không thể xác minh. Hãy mở liên kết trong biên nhận của bạn hoặc yêu cầu nhà thuốc cấp liên kết mới.', retry: 'Thử lại',
-    errorGeneric: 'Đã xảy ra lỗi. Thử lại.', busy: 'Nhà thuốc đang bận. Thử lại sau.', editAnswer: 'Sửa',
+    errorGeneric: 'Đã xảy ra lỗi. Thử lại.', busy: 'Nhà thuốc đang bận. Thử lại sau.', editAnswer: 'Sửa', skipToContent: 'Chuyển đến nội dung', progressLabel: 'Các bước biểu mẫu', themeLabel: 'Giao diện', themeSystem: 'Theo thiết bị của tôi', themeLight: 'Sáng', themeDark: 'Tối',
   },
   es: {
     keyMismatch: 'La clave publicada no coincide con su propia huella. No envíe nada y llame a la farmacia a su número habitual.', keyCodeLabel: 'Huella mostrada por esta página', keyCompareSummary: 'Mostrar la huella para compararla', keyVerifyNote: 'Su solicitud se cifra con la clave que esta plataforma publica para la farmacia. La plataforma central podría sustituirla técnicamente; no continúe si prefiere llamar a la farmacia.', keyLoading: 'Cargando la clave…', keyRequired: 'La clave de la farmacia no está cargada. Inténtelo de nuevo.', keyChangedVerified: 'La clave de esta farmacia cambió desde su última visita. Si no esperaba ese cambio, llame a la farmacia antes de enviar información.',    formExpiry: 'Formulario válido hasta', languageLocked: 'No se puede cambiar el idioma con el formulario abierto.',
@@ -93,7 +93,7 @@ const STATIC = {
     trackingNotFound: 'Enlace de seguimiento no válido. Llame a la farmacia.',
     trackingKeyMismatch: 'Este enlace de seguimiento no coincide con la clave que publica la farmacia. No envíe nada y llame a la farmacia.',
     trackingLinkOld: 'Este enlace de seguimiento proviene de una versión anterior y no se puede verificar. Abra el enlace de su recibo o pida a la farmacia un enlace nuevo.', retry: 'Reintentar',
-    errorGeneric: 'Se produjo un error. Inténtelo de nuevo.', busy: 'La farmacia está ocupada. Inténtelo más tarde.', editAnswer: 'Editar',
+    errorGeneric: 'Se produjo un error. Inténtelo de nuevo.', busy: 'La farmacia está ocupada. Inténtelo más tarde.', editAnswer: 'Editar', skipToContent: 'Ir al contenido', progressLabel: 'Pasos del formulario', themeLabel: 'Tema', themeSystem: 'Como mi dispositivo', themeLight: 'Claro', themeDark: 'Oscuro',
   },
   el: {
     keyMismatch: 'Το δημοσιευμένο κλειδί δεν ταιριάζει με το πραγματικό του αποτύπωμα. Μην στείλετε τίποτα και καλέστε το φαρμακείο στον συνήθη αριθμό.', keyCodeLabel: 'Αποτύπωμα που εμφανίζει αυτή η σελίδα', keyCompareSummary: 'Εμφάνιση αποτυπώματος για σύγκριση', keyVerifyNote: 'Το αίτημά σας κρυπτογραφείται με το κλειδί που δημοσιεύει αυτή η πλατφόρμα για το φαρμακείο. Η κεντρική πλατφόρμα θα μπορούσε τεχνικά να το αντικαταστήσει· μην συνεχίσετε αν προτιμάτε να καλέσετε το φαρμακείο.', keyLoading: 'Φόρτωση κλειδιού…', keyRequired: 'Το κλειδί του φαρμακείου δεν φορτώθηκε. Δοκιμάστε ξανά.', keyChangedVerified: 'Το κλειδί αυτού του φαρμακείου άλλαξε από την τελευταία σας επίσκεψη. Αν δεν περιμένατε αυτή την αλλαγή, καλέστε το φαρμακείο πριν στείλετε πληροφορίες.',    formExpiry: 'Η φόρμα ισχύει έως', languageLocked: 'Η γλώσσα δεν αλλάζει όσο η φόρμα είναι ανοιχτή.',
@@ -108,7 +108,7 @@ const STATIC = {
     trackingNotFound: 'Μη έγκυρος σύνδεσμος. Καλέστε το φαρμακείο.',
     trackingKeyMismatch: 'Αυτός ο σύνδεσμος παρακολούθησης δεν ταιριάζει με το κλειδί που δημοσιεύει το φαρμακείο. Μην στείλετε τίποτα και καλέστε το φαρμακείο.',
     trackingLinkOld: 'Αυτός ο σύνδεσμος προέρχεται από παλαιότερη έκδοση και δεν μπορεί να επαληθευτεί. Ανοίξτε τον σύνδεσμο της απόδειξής σας ή ζητήστε νέο σύνδεσμο από το φαρμακείο.', retry: 'Δοκιμάστε ξανά',
-    errorGeneric: 'Παρουσιάστηκε σφάλμα. Δοκιμάστε ξανά.', busy: 'Το φαρμακείο είναι προσωρινά απασχολημένο. Δοκιμάστε αργότερα.', editAnswer: 'Επεξεργασία',
+    errorGeneric: 'Παρουσιάστηκε σφάλμα. Δοκιμάστε ξανά.', busy: 'Το φαρμακείο είναι προσωρινά απασχολημένο. Δοκιμάστε αργότερα.', editAnswer: 'Επεξεργασία', skipToContent: 'Μετάβαση στο περιεχόμενο', progressLabel: 'Βήματα φόρμας', themeLabel: 'Θέμα', themeSystem: 'Όπως η συσκευή μου', themeLight: 'Ανοιχτό', themeDark: 'Σκούρο',
   },
   it: {
     keyMismatch: 'La chiave pubblicata non corrisponde alla sua impronta reale. Non inviare nulla e chiama la farmacia al suo numero abituale.', keyCodeLabel: 'Impronta mostrata da questa pagina', keyCompareSummary: 'Mostra l’impronta per confrontarla', keyVerifyNote: 'La tua richiesta è cifrata con la chiave che questa piattaforma pubblica per la farmacia. La piattaforma centrale potrebbe tecnicamente sostituirla; non continuare se preferisci chiamare la farmacia.', keyLoading: 'Caricamento della chiave…', keyRequired: 'La chiave della farmacia non è caricata. Riprova.', keyChangedVerified: 'La chiave di questa farmacia è cambiata dalla tua ultima visita. Se non te lo aspettavi, chiama la farmacia prima di inviare informazioni.',    formExpiry: 'Modulo valido fino al', languageLocked: 'La lingua non può essere cambiata con il modulo aperto.',
@@ -123,7 +123,7 @@ const STATIC = {
     trackingNotFound: 'Link non valido. Chiama la farmacia.',
     trackingKeyMismatch: 'Questo link di monitoraggio non corrisponde alla chiave pubblicata dalla farmacia. Non inviare nulla e chiama la farmacia.',
     trackingLinkOld: 'Questo link proviene da una versione precedente e non può essere verificato. Apri il link della ricevuta o chiedi alla farmacia un nuovo link.', retry: 'Riprova',
-    errorGeneric: 'Si è verificato un errore. Riprova.', busy: 'La farmacia è momentaneamente occupata. Riprova più tardi.', editAnswer: 'Modifica',
+    errorGeneric: 'Si è verificato un errore. Riprova.', busy: 'La farmacia è momentaneamente occupata. Riprova più tardi.', editAnswer: 'Modifica', skipToContent: 'Vai al contenuto', progressLabel: 'Passaggi del modulo', themeLabel: 'Tema', themeSystem: 'Come il mio dispositivo', themeLight: 'Chiaro', themeDark: 'Scuro',
   },
   'zh-Hans': {
     keyMismatch: '已发布的密钥与其真实指纹不符。请勿发送任何内容，并拨打药房常用电话。', keyCodeLabel: '本页显示的指纹', keyCompareSummary: '显示指纹以便核对', keyVerifyNote: '您的请求将使用本平台为该药房公布的密钥加密。中央平台在技术上可能替换该密钥；如果您更愿意致电药房，请不要继续。', keyLoading: '正在加载密钥…', keyRequired: '药房密钥未加载。请重试。', keyChangedVerified: '自您上次访问以来，该药房的密钥已更改。如果您没有预期此更改，请在发送信息前致电药房。',    formExpiry: '表格有效期至', languageLocked: '表格打开时无法更改语言。',
@@ -138,7 +138,7 @@ const STATIC = {
     trackingNotFound: '跟踪链接无效。请致电药房。',
     trackingKeyMismatch: '此跟踪链接与药房公布的密钥不匹配。请勿发送任何内容，并致电药房。',
     trackingLinkOld: '此跟踪链接来自较早版本，无法验证。请打开收据中的跟踪链接，或向药房索取新链接。', retry: '重试',
-    errorGeneric: '发生错误。请重试。', busy: '药房暂时繁忙。请稍后再试。', editAnswer: '修改',
+    errorGeneric: '发生错误。请重试。', busy: '药房暂时繁忙。请稍后再试。', editAnswer: '修改', skipToContent: '跳到内容', progressLabel: '表单步骤', themeLabel: '主题', themeSystem: '跟随我的设备', themeLight: '浅色', themeDark: '深色',
   },
   'zh-Hant': {
     keyMismatch: '已發佈的金鑰與其真實指紋不符。請勿傳送任何內容，並撥打藥局常用電話。', keyCodeLabel: '本頁顯示的指紋', keyCompareSummary: '顯示指紋以便核對', keyVerifyNote: '您的請求將使用本平台為該藥局公開的金鑰加密。中央平台在技術上可能替換該金鑰；如果您更願意致電藥局，請不要繼續。', keyLoading: '正在載入金鑰…', keyRequired: '藥局金鑰未載入。請重試。', keyChangedVerified: '自您上次造訪以來，該藥局的金鑰已變更。如果您沒有預期此變更，請在傳送資訊前致電藥局。',    formExpiry: '表格有效期至', languageLocked: '表格開啟時無法變更語言。',
@@ -153,7 +153,7 @@ const STATIC = {
     trackingNotFound: '追蹤連結無效。請致電藥局。',
     trackingKeyMismatch: '此追蹤連結與藥局公開的金鑰不符。請勿傳送任何內容，並致電藥局。',
     trackingLinkOld: '此追蹤連結來自較早版本，無法驗證。請開啟收據中的追蹤連結，或向藥局索取新連結。', retry: '重試',
-    errorGeneric: '發生錯誤。請重試。', busy: '藥局暫時忙碌。請稍後再試。', editAnswer: '修改',
+    errorGeneric: '發生錯誤。請重試。', busy: '藥局暫時忙碌。請稍後再試。', editAnswer: '修改', skipToContent: '跳至內容', progressLabel: '表單步驟', themeLabel: '主題', themeSystem: '跟隨我的裝置', themeLight: '淺色', themeDark: '深色',
   },
 };
 
@@ -1665,8 +1665,10 @@ function renderStage() {
     const panel = $(review ? 'stage-review' : `stage-${index}`);
     panel.hidden = index !== state.stage;
   }
-  const progress = $('form-progress');
-  progress.replaceChildren();
+  const progress = $('form-progress-list') ?? $('form-progress');
+  if (progress) progress.replaceChildren();
+  const fill = $('progress-fill');
+  if (fill?.style) fill.style.width = `${((state.stage + 1) / ALL_STAGES) * 100}%`;
   const labels = [t('identityTitle'), t('reasonTitle'), t('symptomsTitle'), t('otherInfoTitle'),
     state.standalone ? handoffCopy(state.locale).review : t('reviewTitle')];
   const count = $('step-count');
@@ -1691,6 +1693,7 @@ function renderStage() {
         state.stage = index;
         state.lastEdited = null;
         renderStage();
+        revealSafety();
       });
       item.append(jump);
     } else {
@@ -1724,6 +1727,17 @@ function goStage(delta) {
   if (delta < 0) state.lastEdited = null;
   state.stage = next;
   renderStage();
+  revealSafety();
+}
+
+// Keep the single persistent 911/811 line in view when the step changes. The line is not focus
+// target, so scrolling it to the top is a plain reading-position reset, never an aria-live repeat.
+function revealSafety() {
+  const safety = $('non-urgent-notice');
+  if (!safety) return;
+  const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  const top = safety.getBoundingClientRect().top + window.scrollY - 72;
+  window.scrollTo({ top: Math.max(0, top), behavior });
 }
 
 function validateStage() {

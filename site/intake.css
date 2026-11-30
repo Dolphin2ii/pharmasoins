@@ -936,7 +936,7 @@ button:hover, .button:hover, .primary:hover { background: var(--ps-blue-700); bo
 button.secondary, .secondary, button.ghost, .ghost {
   background: var(--ps-surface);
   color: var(--ps-blue-600);
-  border-color: var(--ps-line);
+  border-color: var(--ps-blue-600);
 }
 button.secondary:hover, .secondary:hover, button.ghost:hover, .ghost:hover {
   background: var(--ps-blue-050);
@@ -983,4 +983,38 @@ input, select, textarea { min-height: 48px; font-size: 16px; border-radius: var(
 @media (max-width: 640px) { .top { position: static; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+html { scroll-padding-top: 72px; }
+.progress-stack { margin: 0 0 1.1rem; }
+.progress-track {
+  height: 4px;
+  margin: 0 0 8px;
+  border-radius: 999px;
+  background: var(--ps-line);
+  overflow: hidden;
+}
+.progress-track > span {
+  display: block;
+  height: 100%;
+  width: 20%;
+  border-radius: inherit;
+  background: var(--ps-blue-600);
+  transition: width .18s ease;
+}
+@media (max-width: 640px) {
+  .progress-stack { max-height: 64px; overflow: hidden; }
+  .progress { flex-wrap: nowrap; overflow-x: auto; max-height: 44px; padding-bottom: 4px; scrollbar-width: thin; }
+  .progress li { flex: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-track > span { transition: none; }
+}
+@media print {
+  :root, :root[data-theme] {
+    --ps-canvas: #fff; --ps-surface: #fff; --ps-ink: #14243A; --ps-body: #3D5063;
+    --ps-muted: #5C6E80; --ps-line: #DCE4EE; --ps-blue-600: #2459A2;
+  }
+  body { background: #fff; color: #14243A; }
+  .top { background: #fff; }
 }

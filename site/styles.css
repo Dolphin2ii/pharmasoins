@@ -530,7 +530,7 @@ p, li { max-width: 68ch; }
 .button.secondary, button.secondary, .secondary, .small-button {
   background: var(--ps-surface);
   color: var(--ps-blue-600);
-  border-color: var(--ps-line);
+  border-color: var(--ps-blue-600);
 }
 .button.secondary:hover, button.secondary:hover, .secondary:hover, .small-button:hover {
   background: var(--ps-blue-050);
@@ -620,6 +620,15 @@ textarea { min-height: 120px; }
 @media (max-width: 760px) {
   .doc-cards { grid-template-columns: 1fr; }
 }
+@media (max-width: 760px), (max-height: 520px) {
+  .patient-page .home-hero { padding: 20px 0 8px; }
+  .patient-page .home-intro { grid-template-columns: 1fr; }
+  .patient-page .home-illustration { display: none; }
+  .patient-page .home-intro h1 { font-size: 28px; line-height: 1.15; }
+  .patient-page .home-lede { font-size: 15px; line-height: 1.45; margin: 8px 0; }
+  .patient-page .cta-row { margin: 12px 0; }
+  .patient-page .safety { font-size: 14px; margin: 10px 0; }
+}
 @media (max-width: 640px) {
   .patient-page .home-hero { padding: 24px 0 12px; }
   .patient-page .home-illustration { display: none; }
@@ -631,8 +640,40 @@ textarea { min-height: 120px; }
   .patient-page .home-intro h1 { font-size: 22px; line-height: 1.15; }
   .patient-page .home-lede { font-size: 13px; line-height: 1.35; margin: 4px 0 6px; }
   .patient-page .cta-row { margin: 6px 0; gap: 4px; flex-direction: column; align-items: stretch; }
-  .patient-page .cta-row .text-link { min-height: 32px; display: inline-flex; align-items: center; }
-  .patient-page .safety { font-size: 12.5px; line-height: 1.35; padding: 6px 9px; margin: 6px 0; }
+  .patient-page .cta-row .text-link { min-height: 44px; display: inline-flex; align-items: center; }
+  .patient-page .safety { font-size: 14px; line-height: 1.3; padding: 6px 9px; margin: 6px 0; }
   .patient-page .bar { min-height: 56px; padding: 4px 10px; }
   .patient-page .home-main { padding: 0 12px; }
+}
+
+/* Step progress: text counter, 4 px filled track and one-row jump navigation on phones. */
+.progress-stack { margin: 0 0 1.1rem; }
+.progress-track {
+  height: 4px;
+  margin: 0 0 8px;
+  border-radius: 999px;
+  background: var(--ps-line);
+  overflow: hidden;
+}
+.progress-track > span {
+  display: block;
+  height: 100%;
+  width: 20%;
+  border-radius: inherit;
+  background: var(--ps-blue-600);
+  transition: width .18s ease;
+}
+.cta-row .text-link,
+.agent-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+@media (max-width: 640px) {
+  .progress-stack { max-height: 64px; overflow: hidden; }
+  .progress { flex-wrap: nowrap; overflow-x: auto; max-height: 44px; padding-bottom: 4px; scrollbar-width: thin; }
+  .progress li { flex: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-track > span { transition: none; }
 }

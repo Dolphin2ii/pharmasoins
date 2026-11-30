@@ -12,7 +12,7 @@ async function intake(page, name, reason, callback, language = 'fr') {
   const nameField = page.locator('#private-fullName');
   await nameField.waitFor();
   assert.equal(await page.locator('#private-priorFile').count(), 0);
-  assert.match(await page.locator('#storage-label').innerText(), /48 heures/i);
+  assert.match(await page.locator('#storage-label').innerText(), /30 minutes/i);
   assert.equal(await page.locator('#non-urgent-notice a[href="tel:911"]').count(), 1);
   assert.equal(await page.locator('#non-urgent-notice a[href="tel:811"]').count(), 1);
   await page.locator('#stage-next').click();

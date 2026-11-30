@@ -143,7 +143,8 @@ $('replace').addEventListener('click', () => void action('replace', (result) => 
   $('replacement-link').href = result.url;
   $('replacement-link').textContent = result.url;
   $('show-code').textContent = copy.show;
-  $('replacement-qr').setAttribute('aria-label', copy.create);
+  $('replacement-qr').setAttribute('aria-label', copy.qrLabel);
+  $('replacement-note').textContent = copy.qrNotice;
   drawHandoff($('replacement-qr'), result.matrix);
   $('replacement').hidden = false;
   $('show-code').focus();

@@ -94,7 +94,8 @@ export function bindHandoff({ getForm, showReceipt, edit }) {
       $('open-receipt-followup').textContent = followup.saved;
       $('open-receipt-followup').href = followupUrl('/demandes', locale);
       $('qr-result').hidden = false;
-      $('handoff-qr').setAttribute('aria-label', copy.show);
+      $('handoff-qr').setAttribute('aria-label', copy.qrLabel);
+      $('handoff-qr-notice').textContent = copy.qrNotice;
       $('handoff-link').href = receipt.url;
       $('handoff-link').textContent = receipt.url;
       $('handoff-copy').textContent = copy.copyLink;

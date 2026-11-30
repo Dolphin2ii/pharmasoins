@@ -1,5 +1,18 @@
 # AI PharmAgent development memory
 
+## 2026-11-29: S1/S2 consolidated Assurance, Product and Code Review fixes
+
+**Status: local branch `ux/founder-redesign-s1-s2`; local preview only. No push, PR, deploy or DKG write.**
+
+- Storage consent now matches the live 30-minute code window and the cancel right in all eight locales. `/documents` item 4 was corrected to 30 minutes and the QR confirmation carries a localized 30-minute/cancel notice. The 48-hour and `/demandes` deletion promises are not made before S4.
+- `/documents` restored the concise legal-scope facts: LRSSS needs legal advice, LPRPDE/PIPEDA is conditional, HIPAA and GDPR are not default Québec duties, the project is neither owned nor operated by a participating pharmacy, source availability is not guaranteed, and the owner provides private access.
+- Mobile `/intake` keeps the step component at most 64 px: text counter plus a 4 px filled track and one-row scrollable jump navigation. The first field is back inside the initial 390x844 viewport.
+- `/patient` now fits the 911/811 line inside 720x450 (200 % desktop zoom) as well as 390x844 and 320x704. The safety text has a 14 px floor; "Mes demandes" and the agent guidance link are 44 px targets.
+- `/intake` localizes the skip link, form-steps aria-label, theme label and its three options in all eight locales; English has no French aria-labels. The persistent safety line is scrolled back into view on step changes, respecting reduced motion.
+- `#view-closed` stays hidden by default with the "Demande de consultation" heading; it appears only on a real service error. QR canvases use a dedicated localized QR label, not the final CTA.
+- Test harnesses were aligned with the redesign: `site-comment`, `browser-check`, `relay-intake-browser`, the redesign browser and copy tests. `redesign-browser.mjs` is wired into the browser CI job. `/demandes` and `/tableau` load the redesign CSS version.
+- S3-S5 remain out of scope: RAMQ/phone rules, the 48-hour lifecycle and browser drafts, and pharmacy registration/auth are untouched.
+
 ## 2026-11-29: Founder UX/visual redesign — S1 + S2
 
 **Status: local branch `ux/founder-redesign-s1-s2` from `e67e34f`; local preview only. No push, PR, deploy or DKG write.**

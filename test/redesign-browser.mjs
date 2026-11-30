@@ -43,6 +43,8 @@ try {
     assert.ok(safety.y + safety.height <= viewport.height, `safety fits the first viewport at ${viewport.width}px`);
     assert.equal(await page.locator('.safety a[href="tel:911"]').count(), 1);
     assert.equal(await page.locator('.safety a[href="tel:811"]').count(), 1);
+    assert.ok(parseFloat(await page.locator('.safety').evaluate((node) => getComputedStyle(node).fontSize)) >= 14,
+      `safety text stays at least 14px at ${viewport.width}px`);
     // 200 % zoom: the CSS viewport halves; the 390 px phone must still show the safety line first.
     if (viewport.width === 390) {
       await page.setViewportSize({ width: Math.floor(viewport.width / 2), height: Math.floor(viewport.height / 2) });
@@ -50,6 +52,17 @@ try {
       assert.ok(zoomSafety.y + zoomSafety.height <= Math.floor(viewport.height / 2),
         `safety fits the first viewport at 200% zoom (${viewport.width}px)`);
     }
+    await context.close();
+  }
+
+  // 200 % zoom desktop: the 911/811 line must fit a 720x450 CSS viewport.
+  {
+    const context = await browser.newContext({ viewport: { width: 720, height: 450 } });
+    const page = await context.newPage();
+    page.on('pageerror', (error) => errors.push(`patient 720x450: ${error.message}`));
+    await page.goto(origin + '/patient');
+    const safety = await page.locator('.safety').boundingBox();
+    assert.ok(safety.y + safety.height <= 450, `safety fits 720x450 (bottom ${Math.round(safety.y + safety.height)})`);
     await context.close();
   }
 
@@ -90,6 +103,13 @@ try {
     assert.equal(await progress.getAttribute('role'), 'progressbar');
     assert.equal(await progress.getAttribute('aria-valuenow'), '1');
     assert.match(await progress.innerText(), /Étape 1 sur 5/);
+    assert.equal(await page.locator('#progress-fill').evaluate((node) => node.style.width), '20%');
+    if (width === 390) {
+      const stack = await page.locator('#form-progress').boundingBox();
+      const field = await page.locator('#private-fullName').boundingBox();
+      assert.ok(stack.height <= 64, `mobile progress bar is compact (${Math.round(stack.height)}px)`);
+      assert.ok(field.y < 700, `first field sits inside the initial viewport (y=${Math.round(field.y)})`);
+    }
     assert.equal(await page.locator('#theme-select').count(), 1);
     assert.equal(await page.locator('#lang').count(), 1);
 
@@ -120,7 +140,7 @@ try {
     assert.equal(await page.locator('#share-consent').isChecked(), false);
     assert.equal(await page.locator('#visit-toggle').isChecked(), true);
     assert.equal(await page.locator('#storage-label').innerText(),
-      'J’accepte que PharmaSoins conserve ce formulaire chiffré pendant 48 heures pour préparer ma demande. Je peux le supprimer avant.');
+      'J’accepte que PharmaSoins conserve ce formulaire chiffré pendant 30 minutes pour préparer ma demande. Je peux annuler ce code avant.');
     await page.locator('#storage-consent').check();
     assert.equal(await page.locator('#share-label').innerText(),
       'J’accepte de partager ce formulaire avec la pharmacie à laquelle je présente ce code.');
@@ -133,6 +153,22 @@ try {
     await page.locator('#callback-toggle').check();
     await page.waitForFunction(() => document.querySelector('#callback-message').textContent.includes('Aucune pharmacie n’offre de rappel'));
     assert.match(await page.locator('#callback-message').innerText(), /Présentez votre formulaire à une pharmacie/);
+    await context.close();
+  }
+
+  // English locale must not keep French skip/theme/progress labels.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    page.on('pageerror', (error) => errors.push(`intake en: ${error.message}`));
+    await page.goto(origin + '/intake?lang=en');
+    await page.locator('#private-fullName').waitFor();
+    assert.equal((await page.locator('.skip').innerText()).trim(), 'Skip to content');
+    assert.equal(await page.locator('#theme-select').getAttribute('aria-label'), 'Theme');
+    assert.deepEqual(await page.locator('#theme-select option').allTextContents(), ['Match my device', 'Light', 'Dark']);
+    assert.equal(await page.locator('#form-progress-list').getAttribute('aria-label'), 'Form steps');
+    assert.doesNotMatch(await page.locator('header').innerText(), /Thème|Comme mon appareil/);
+    assert.match(await page.locator('#non-urgent-notice').innerText(), /Emergency: 911/);
     await context.close();
   }
 

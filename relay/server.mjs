@@ -662,7 +662,7 @@ export function createRelayApp({ config, store = null, now = () => Date.now(), l
   };
   app.get(['/intake.html', '/intake'], (_req, res) => page(res, `${PUBLIC_DIR}intake.html`));
   app.get('/intake.js', (_req, res) => page(res, `${PUBLIC_DIR}intake.js`, 'text/javascript'));
-  for (const asset of ['handoff-copy.js', 'consultation-handoff.js', 'consultation-handoff-copy.js']) {
+  for (const asset of ['handoff-copy.js', 'consultation-handoff.js', 'consultation-handoff-copy.js', 'consultation-followup-copy.js']) {
     app.get('/' + asset, (_req, res) => page(res, PUBLIC_DIR + asset, 'text/javascript'));
   }
   app.get('/intake.css', (_req, res) => page(res, `${PUBLIC_DIR}intake.css`, 'text/css'));

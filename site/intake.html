@@ -10,10 +10,10 @@
   <script src="/theme.js?v=20261129-redesign"></script>
 </head>
 <body>
-  <a class="skip" href="#main">Aller au contenu</a>
+  <a class="skip" href="#main" data-i18n="skipToContent">Aller au contenu</a>
   <header class="top">
     <a class="home-link brand" href="/" aria-label="Accueil PharmaSoins" data-i18n-aria-label="homeLabel"><span class="brand-mark" aria-hidden="true">+</span><span>← PharmaSoins</span></a>
-    <label class="theme-control"><span class="visually-hidden">Thème</span><select id="theme-select" aria-label="Thème"><option value="system">Comme mon appareil</option><option value="light">Clair</option><option value="dark">Sombre</option></select></label>
+    <label class="theme-control"><span class="visually-hidden" data-i18n="themeLabel">Thème</span><select id="theme-select" aria-label="Thème" data-i18n-aria-label="themeLabel"><option value="system" data-i18n="themeSystem">Comme mon appareil</option><option value="light" data-i18n="themeLight">Clair</option><option value="dark" data-i18n="themeDark">Sombre</option></select></label>
   </header>
   <main id="main" class="wrap">
     <div class="intake-preferences">
@@ -26,7 +26,7 @@
     <p class="safety" id="non-urgent-notice" role="note" data-i18n="nonUrgentNotice">Urgence : <a href="tel:911">911</a>. Situation non urgente : Info-Santé <a href="tel:811">811</a>, option 1.</p>
 
     <section id="view-closed" class="step-card" aria-labelledby="closed-title" hidden>
-      <h1 id="closed-title" tabindex="-1">Préparer ma consultation</h1>
+      <h1 id="closed-title" tabindex="-1">Demande de consultation</h1>
       <p id="closed-message">L’envoi en ligne n’est pas disponible.</p>
     </section>
 
@@ -86,7 +86,10 @@
       <p id="form-pharmacy" class="pharmacy"></p>
       <div id="form-expiry" class="note"></div>
       <p class="step-progress-text" id="step-count" role="progressbar" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1" aria-valuetext="Étape 1 sur 5">Étape 1 sur 5</p>
-      <ol class="progress" id="form-progress" aria-label="Étapes du formulaire"></ol>
+      <div id="form-progress" class="progress-stack">
+        <div class="progress-track" aria-hidden="true"><span id="progress-fill"></span></div>
+        <ol id="form-progress-list" class="progress" aria-label="Étapes du formulaire" data-i18n-aria-label="progressLabel"></ol>
+      </div>
       <div id="conflict" class="conflict" role="alertdialog" aria-labelledby="conflict-title" hidden>
         <h2 id="conflict-title" data-i18n="conflict"></h2>
         <button id="conflict-reload" type="button" data-i18n="reload"></button>
@@ -166,6 +169,7 @@
       <div id="qr-result" hidden>
         <p id="receipt-fallback" hidden></p>
         <p id="receipt-qr-expiry"></p>
+        <p id="handoff-qr-notice" class="note"></p>
         <canvas id="handoff-qr" class="handoff-qr" role="img"></canvas>
         <p><a id="handoff-link" class="handoff-link"></a></p>
         <button type="button" class="secondary" id="handoff-copy"></button>

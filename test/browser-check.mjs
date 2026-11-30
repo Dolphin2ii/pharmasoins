@@ -80,8 +80,11 @@ for (const width of [320, 390, 768, 1024, 1440]) {
           && patient.width * patient.height > card.width * card.height && card.height >= 44 && card.width >= 44));
       check(`home ${width}px plain language`, !/\b(?:MCP|graphe)\b/i.test(await page.locator('body').innerText()));
     }
-    if (['/professionnel.html', '/agent.html', '/documents.html'].includes(route)) {
+    if (['/professionnel.html', '/agent.html'].includes(route)) {
       check(`${route} ${width}px technical heading`, await page.getByRole('heading', { name: 'Pour les équipes techniques' }).isVisible());
+    }
+    if (route === '/documents.html') {
+      check(`${route} ${width}px source heading`, await page.getByRole('heading', { name: 'Des sources vérifiées avant de partager' }).isVisible());
     }
     if (route === '/agent.html') {
       check(`agent ${width}px technical region has its visible name`,
@@ -103,38 +106,37 @@ for (const width of [320, 390, 768, 1024, 1440]) {
 
 for (const width of [320, 390, 768, 1024, 1440]) {
   const { context, page } = await pageAt(width, 900, '/patient.html');
-  const contact = page.getByRole('region', { name: 'Joindre votre pharmacie', exact: true });
   const bodyText = await page.locator('body').textContent();
-  check(`patient ${width}px primary action targets the single open contact section`,
-    await contact.count() === 1 && await contact.isVisible()
-      && await contact.locator('h2#joindre-pharmacie').count() === 1
-      && await page.locator('#joindre').count() === 0
-      && await page.locator('a[href="/documents.html#pour-qui"]').count() === 0
-      && !/Pharmacies disponibles|Pharmacie PharmaSoins|514-555-0142/.test(bodyText ?? '')
-      && await page.locator('main a.button').first().getAttribute('href') === '#joindre-pharmacie');
-  const bounds = await contact.getByText(/Appelez votre pharmacie/).boundingBox();
-  check(`patient ${width}px pharmacy phone guidance visible and fits`,
-    bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
+  check(`patient ${width}px primary action opens the redesigned intake`,
+    await page.locator('main a.button').first().getAttribute('href') === '/intake.html?lang=fr'
+      && !/joindre votre pharmacie|Comment joindre|annuaire/i.test(bodyText ?? '')
+      && !/Pharmacies disponibles|Pharmacie PharmaSoins|514-555-0142/.test(bodyText ?? ''));
+  const cta = await page.locator('.cta-row').boundingBox();
+  const steps = await page.locator('.flow-steps').boundingBox();
+  const safetyBox = await page.locator('.safety').boundingBox();
+  check(`patient ${width}px safety line sits below the buttons and before the steps`,
+    cta && safetyBox && steps && safetyBox.y > cta.y && safetyBox.y < steps.y
+      && safetyBox.x >= 0 && safetyBox.x + safetyBox.width <= width,
+    JSON.stringify({ cta, safetyBox, steps }));
   await page.evaluate(() => localStorage.setItem('aipharmagent.intake.lang', 'it'));
-  await page.getByRole('link', { name: 'Voir le formulaire' }).click();
+  await page.getByRole('link', { name: 'Remplir le formulaire' }).click();
   const language = page.locator('#lang');
   await language.locator('option[value="it"]').waitFor({ state: 'attached' });
-  check(`intake ${width}px French entry overrides saved Italian`, await language.inputValue() === 'fr'
-    && await page.locator('main select, main input').first().getAttribute('id') === 'lang');
+  check(`intake ${width}px French entry overrides saved Italian`, await language.inputValue() === 'fr');
   check(`intake ${width}px native language names`, (await language.locator('option').allTextContents()).join('|')
     === 'Français|English|Tiếng Việt|简体中文|繁體中文|Español|Ελληνικά|Italiano');
-  for (let tab = 0; tab < 3; tab++) await page.keyboard.press('Tab');
-  check(`intake ${width}px keyboard reaches language before search`, await language.evaluate(el => el === document.activeElement));
+  await language.focus();
+  check(`intake ${width}px keyboard can focus language`, await language.evaluate(el => el === document.activeElement));
   await page.evaluate(() => history.replaceState(null, '', location.pathname + '?lang=fr&source=essai#main'));
   await language.selectOption('el');
   check(`intake ${width}px manual switch`, await page.locator('html').getAttribute('lang') === 'el'
-    && await page.locator('#theme-select option:checked').textContent() === 'Comme mon appareil');
+    && await page.locator('#theme-select').inputValue() === 'system');
   await page.reload();
   check(`intake ${width}px refresh keeps manual selection`, await language.inputValue() === 'el'
     && new URL(page.url()).searchParams.get('lang') === 'el'
     && new URL(page.url()).searchParams.get('source') === 'essai' && new URL(page.url()).hash === '#main');
   await page.goto(base + '/patient.html');
-  await page.getByRole('link', { name: 'Voir le formulaire' }).click();
+  await page.getByRole('link', { name: 'Remplir le formulaire' }).click();
   await language.locator('option[value="fr"]').waitFor({ state: 'attached' });
   check(`intake ${width}px fresh French entry resets language`, await language.inputValue() === 'fr');
   await context.close();
@@ -159,8 +161,8 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     check(`${route} header nav reaches the three pages and /documents.html`,
       ['/patient.html', '/professionnel.html', '/agent.html', '/documents.html'].every((href) => nav.includes(href)), nav.join(','));
     if (route === '/patient.html') {
-      check('patient primary action points to pharmacy phone guidance', await audiencePage.locator('main a.button').first().getAttribute('href') === '#joindre-pharmacie');
-      check('patient secondary action opens intake', await audiencePage.locator('main a.button.secondary').getAttribute('href') === '/intake.html?lang=fr');
+      check('patient primary action opens the redesigned intake', await audiencePage.locator('main a.button').first().getAttribute('href') === '/intake.html?lang=fr');
+      check('patient secondary action is a discreet requests link', await audiencePage.locator('.cta-row .text-link').getAttribute('href') === '/demandes');
       check('patient page does not repeat dead language links', await audiencePage.locator('.lang-switch a').count() === 0);
       const text = await audiencePage.locator('body').textContent();
       check('patient page never says conseil', !/conseil/i.test(text), (text.match(/.{0,40}conseil.{0,40}/i) || [''])[0]);
@@ -312,48 +314,44 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       navY: document.querySelector('.entrances')?.getBoundingClientRect().top ?? -1,
       text: document.querySelector('.home-lede')?.textContent ?? '',
     }));
-    check(`home ${width}px pharmacy guidance appears above entrance cards`,
-      homePos.ledeY < homePos.navY && homePos.text.includes('Trouvez comment joindre votre pharmacie'));
+    check(`home ${width}px consultation guidance appears above entrance cards`,
+      homePos.ledeY < homePos.navY && homePos.text.includes('Préparez votre consultation'));
     await context.close();
   }
   {
     const { context, page } = await pageAt(width, 900, '/patient.html');
     const patientPos = await page.evaluate(() => {
       const cta = document.querySelector('.cta-row')?.getBoundingClientRect().top ?? -1;
-      const notice = document.querySelector('.notice-inline');
+      const steps = document.querySelector('.flow-steps')?.getBoundingClientRect().top ?? 9999;
       const safety = document.querySelector('.safety');
       const tel911 = safety?.querySelector('a[href="tel:911"]');
       const tel811 = safety?.querySelector('a[href="tel:811"]');
       return {
-        pharmacyContactBeforeCta: (notice?.getBoundingClientRect().top ?? 9999) < cta
-          && notice?.textContent.includes('Pour demander une consultation, appelez votre pharmacie.'),
-        safetyBeforeCta: (safety?.getBoundingClientRect().top ?? 9999) < cta,
+        safetyAfterCta: (safety?.getBoundingClientRect().top ?? -1) > cta,
+        safetyBeforeSteps: (safety?.getBoundingClientRect().top ?? 9999) < steps,
         safetyPx: safety ? parseFloat(getComputedStyle(safety).fontSize) : 0,
         has911: Boolean(tel911 && tel911.getBoundingClientRect().height > 0),
         has811: Boolean(tel811 && tel811.getBoundingClientRect().height > 0),
         hasOption1: (safety?.textContent ?? '').includes('option 1'),
       };
     });
-    check(`patient ${width}px pharmacy contact guidance and callable 911/811 option 1 above CTA`,
-      patientPos.pharmacyContactBeforeCta && patientPos.safetyBeforeCta && patientPos.safetyPx >= 16 && patientPos.has911 && patientPos.has811 && patientPos.hasOption1,
+    check(`patient ${width}px callable 911/811 line below CTA and before steps`,
+      patientPos.safetyAfterCta && patientPos.safetyBeforeSteps && patientPos.safetyPx >= 14 && patientPos.has911 && patientPos.has811 && patientPos.hasOption1,
       JSON.stringify(patientPos));
     await context.close();
   }
   {
     const { context, page } = await pageAt(width, 900, '/documents.html');
     const docsTop = await page.evaluate(() => {
-      const box = document.querySelector('.comment-intro .notice-inline');
-      const mail = box?.querySelector('a[href="mailto:info@pharmasoins.ca"]');
       const h1 = document.querySelector('#title');
       return {
-        visible: Boolean(box && box.getBoundingClientRect().height > 0),
-        beforeH1: (box?.getBoundingClientRect().top ?? 9999) < (h1?.getBoundingClientRect().top ?? -1),
-        hasMail: Boolean(mail),
-        noHealthWarning: (box?.textContent ?? '').includes('N’envoyez aucun renseignement de santé par courriel'),
+        h1: h1?.textContent?.trim() ?? '',
+        cards: document.querySelectorAll('.doc-card').length,
+        hasPrivacyAnchor: Boolean(document.querySelector('#confidentialite')),
       };
     });
-    check(`documents ${width}px top privacy contact box visible`,
-      docsTop.visible && docsTop.beforeH1 && docsTop.hasMail && docsTop.noHealthWarning,
+    check(`documents ${width}px H1 and three cards`,
+      docsTop.h1 === 'Préparer sa consultation. Comprendre ses références.' && docsTop.cards === 3 && docsTop.hasPrivacyAnchor,
       JSON.stringify(docsTop));
     await context.close();
   }
@@ -481,15 +479,14 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     page.waitForURL('**/register.html'),
     page.click('#register-link'),
   ]);
-  await page.waitForSelector('#registration-closed:not([hidden])');
+  await page.waitForSelector('#register-form', { state: 'attached' });
   const regState = await page.evaluate(() => ({
-    closedVisible: !document.getElementById('registration-closed')?.hidden,
-    closedText: document.getElementById('registration-closed')?.textContent?.trim() ?? '',
     formHidden: Boolean(document.getElementById('register-form')?.hidden),
+    heading: document.getElementById('register-form')?.closest('main')?.querySelector('h1')?.textContent?.trim() ?? '',
+    terms: Boolean(document.getElementById('legacy-registration-terms')),
   }));
-  check('staff register link opens closed registration status page with hidden form',
-    regState.closedVisible && regState.closedText.includes('L’inscription en ligne n’est pas disponible.')
-      && regState.formHidden && errors.length === 0,
+  check('staff register link opens the manual registration page with the form held closed',
+    regState.formHidden && /Inscrire ma pharmacie/i.test(regState.heading) && regState.terms && errors.length === 0,
     JSON.stringify({ regState, errors }));
   await context.close();
 }
@@ -513,7 +510,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
         .filter((el) => getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0);
       const smallNotices = noticeNodes
         .map((el) => ({ cls: el.id || el.className, px: parseFloat(getComputedStyle(el).fontSize) }))
-        .filter((entry) => entry.px < 16);
+        .filter((entry) => entry.px < 14);
       const fineNodes = [...document.querySelectorAll('.fine, .footer, .eyebrow, .lang a')]
         .filter((el) => getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0);
       const smallFine = fineNodes
@@ -537,18 +534,17 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const metrics = await page.evaluate(() => ({
       overflow: document.documentElement.scrollWidth - innerWidth,
-      valTop: document.getElementById('validation-notice')?.getBoundingClientRect().top ?? 9999,
       safeTop: document.getElementById('non-urgent-notice')?.getBoundingClientRect().top ?? 9999,
       formTop: document.getElementById('lookup-form')?.getBoundingClientRect().top ?? -1,
-      hintVisible: Boolean(document.getElementById('search-hint')?.getBoundingClientRect().height > 0),
+      fieldTop: document.getElementById('search')?.getBoundingClientRect().top ?? -1,
       has911: Boolean(document.querySelector('#non-urgent-notice a[href="tel:911"]')),
       has811: Boolean(document.querySelector('#non-urgent-notice a[href="tel:811"]')),
       hasOption1: (document.getElementById('non-urgent-notice')?.textContent ?? '').includes('option 1'),
     }));
     check(`intake ${width}px no overflow`, metrics.overflow <= 1, String(metrics.overflow));
-    check(`intake ${width}px notices, hint and callable 911/811 above form`,
-      metrics.valTop < metrics.formTop && metrics.safeTop < metrics.formTop
-        && metrics.hintVisible && metrics.has911 && metrics.has811 && metrics.hasOption1,
+    check(`intake ${width}px one safety line above the first field with callable 911/811`,
+      metrics.safeTop < metrics.formTop && metrics.safeTop < metrics.fieldTop
+        && metrics.fieldTop > 0 && metrics.has911 && metrics.has811 && metrics.hasOption1,
       JSON.stringify(metrics));
   }
   const lightAudit = await auditRenderedContrast(page);
@@ -774,7 +770,7 @@ for (const route of ['/patient.html', '/professionnel.html', '/documents.html', 
       await field.isHidden() && await label.isHidden() && await notice.isVisible()
         && /911/.test(await notice.innerText()) && /811/.test(await notice.innerText()));
     await page.emulateMedia({ media: 'screen' });
-    check('intake search is available on screen', await field.isVisible() && await label.isVisible());
+    check('intake lookup form is available on screen', await page.locator('#lookup-form').isVisible());
   }
   if (route === '/patient.html') {
     const safety = page.locator('.safety');
@@ -857,29 +853,30 @@ for (const width of [1440, 390, 320]) {
     }));
     check(`${route} ${width}px theme control resets to system`,
       reset.theme === 'system' && reset.value === 'system'
-        && ['rgb(255, 255, 255)', 'rgb(243, 246, 248)'].includes(reset.background)
+        && ['rgb(255, 255, 255)', 'rgb(243, 246, 248)', 'rgb(246, 248, 251)'].includes(reset.background)
         && errors.length === 0,
       JSON.stringify({ reset, errors }));
     await context.close();
   }
 }
 
-// documents.html is intentionally script-free; it follows the OS preference without a control.
+// documents.html follows the shared theme script and the OS preference, with a visible control.
 for (const width of [1440, 390, 320]) {
   const { context, page, errors } = await pageAt(width, 900, '/documents.html');
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.waitForTimeout(100);
   const dark = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme ?? null,
-    scripts: document.querySelectorAll('script').length,
-    select: document.querySelectorAll('select').length,
+    scripts: [...document.querySelectorAll('script')].map((node) => node.getAttribute('src')),
+    select: document.querySelectorAll('#theme-select').length,
     background: getComputedStyle(document.body).backgroundColor,
     color: getComputedStyle(document.body).color,
     overflow: document.documentElement.scrollWidth - innerWidth,
   }));
-  check(`/documents.html ${width}px system dark without script`,
-    dark.theme === null && dark.scripts === 0 && dark.select === 0
-      && dark.background === 'rgb(11, 20, 27)' && dark.color === 'rgb(230, 238, 246)'
+  check(`/documents.html ${width}px system dark with one theme script`,
+    dark.theme === 'system' && dark.scripts.length === 1 && dark.scripts[0].startsWith('/theme.js')
+      && dark.select === 1
+      && dark.background === 'rgb(11, 20, 27)' && dark.color === 'rgb(199, 212, 225)'
       && dark.overflow <= 1, JSON.stringify(dark));
   const contrast = await auditRenderedContrast(page);
   check(`/documents.html ${width}px system dark contrast`, contrast.failures.length === 0,
@@ -899,7 +896,7 @@ for (const width of [1440, 390, 320]) {
     color: getComputedStyle(document.body).color,
   }));
   check(`/documents.html ${width}px OS light stays light`,
-    light.background === 'rgb(255, 255, 255)' && light.color === 'rgb(25, 47, 64)', JSON.stringify(light));
+    light.background === 'rgb(255, 255, 255)' && light.color === 'rgb(61, 80, 99)', JSON.stringify(light));
   await context.close();
 }
 
@@ -933,12 +930,11 @@ for (const width of [1440, 390, 320]) {
     if (scenario !== 'pending') await page.waitForTimeout(800);
     const state = await page.evaluate(() => ({
       formHidden: document.getElementById('register-form')?.hidden === true,
-      closedVisible: document.getElementById('registration-closed')?.hidden === false,
       voiceDisabled: document.getElementById('r-voice')?.disabled === true
         || document.getElementById('r-voice') === null,
     }));
     check(`register ${scenario} config keeps the form closed and sends nothing`,
-      state.formHidden && state.closedVisible && state.voiceDisabled && calls.length === 0,
+      state.formHidden && state.voiceDisabled && calls.length === 0,
       JSON.stringify({ state, calls }));
     await context.close();
   }

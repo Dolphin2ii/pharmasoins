@@ -49,6 +49,7 @@ const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-san
 
 // Drives the public flow to the final review without submitting, for the pending-recovery checks.
 async function openPublicForm(page, pharmacyPhone) {
+  await page.evaluate(() => sessionStorage.removeItem('aipharmagent.tracking.active')).catch(() => {});
   await page.goto(`${origin}/intake.html?lang=fr`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#view-lookup:not([hidden])');
   await page.fill('#search', pharmacyPhone);
@@ -71,6 +72,7 @@ async function openPublicForm(page, pharmacyPhone) {
 // Same flow, but the reviewed answers are saved before the final review, so a later Send performs no
 // autosave first. Used for the "form expires after review, press Send" regression.
 async function openSavedPublicForm(page, pharmacyPhone) {
+  await page.evaluate(() => sessionStorage.removeItem('aipharmagent.tracking.active')).catch(() => {});
   await page.goto(`${origin}/intake.html?lang=fr`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#view-lookup:not([hidden])');
   await page.fill('#search', pharmacyPhone);
@@ -145,19 +147,19 @@ try {
     await page.setViewportSize({ width, height: 900 });
     await noOverflow(page, `lookup ${width} fr`);
     const layout = await page.evaluate(() => ({
-      valTop: document.getElementById('validation-notice')?.getBoundingClientRect().top ?? 9999,
       safeTop: document.getElementById('non-urgent-notice')?.getBoundingClientRect().top ?? 9999,
       formTop: document.getElementById('lookup-form')?.getBoundingClientRect().top ?? -1,
       has911: Boolean(document.querySelector('#non-urgent-notice a[href="tel:911"]')),
       has811: Boolean(document.querySelector('#non-urgent-notice a[href="tel:811"]')),
     }));
-    check(layout.valTop < layout.formTop && layout.safeTop < layout.formTop && layout.has911 && layout.has811,
-      `intake ${width}px notices and callable 911/811 above lookup form`);
+    check(layout.safeTop < layout.formTop && layout.has911 && layout.has811,
+      `intake ${width}px safety line and callable 911/811 above lookup form`);
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: path.join(SHOT_DIR, 'intake-lookup-1440.png'), fullPage: true });
 
   // Eight locales render before any pharmacy is chosen, at a narrow width.
+  await page.waitForSelector('#lang option', { state: 'attached' });
   for (const locale of LOCALES) {
     await page.selectOption('#lang', locale);
     eq(await page.getAttribute('html', 'lang'), locale, `${locale}: html lang`);
@@ -832,7 +834,7 @@ try {
         }
         return base;
       };
-      return ['validation-notice', 'non-urgent-notice'].map((id) => {
+      return ['non-urgent-notice'].map((id) => {
         const node = document.getElementById(id);
         if (!node || node.getBoundingClientRect().width < 1) return { id, visible: false, ratio: 0 };
         return { id, visible: true, ratio: Number(ratio(parse(getComputedStyle(node).color), bg(node)).toFixed(2)) };
@@ -900,12 +902,12 @@ try {
             const r = el?.getBoundingClientRect();
             return { sel, w: r?.width ?? 0, h: r?.height ?? 0 };
           });
-        const notices = ['#validation-notice', '#non-urgent-notice']
+        const notices = ['#non-urgent-notice']
           .map((sel) => ({ sel, px: parseFloat(getComputedStyle(document.querySelector(sel)).fontSize) }));
         return { targets, notices };
       });
       check(ux.targets.every((t) => t.w >= 44 && t.h >= 44), `intake ${width}px >=44px targets ${JSON.stringify(ux.targets)}`);
-      check(ux.notices.every((n) => n.px >= 16), `intake ${width}px >=16px notices ${JSON.stringify(ux.notices)}`);
+      check(ux.notices.every((n) => n.px >= 14), `intake ${width}px >=14px safety notice ${JSON.stringify(ux.notices)}`);
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ media: 'print', colorScheme: 'dark', reducedMotion: 'reduce' });
@@ -936,7 +938,7 @@ try {
     await page.emulateMedia({ media: 'screen', colorScheme: 'light', reducedMotion: 'reduce' });
     await page.waitForTimeout(100);
     const systemLight = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    check(systemDark === 'rgb(14, 22, 34)' && systemLight === 'rgb(243, 246, 248)' && resetValue === 'system',
+    check(systemDark === 'rgb(11, 20, 27)' && systemLight === 'rgb(246, 248, 251)' && resetValue === 'system',
       `intake ${width}px system palette follows the OS and resets ${JSON.stringify({ systemDark, systemLight, resetValue })}`);
     await context.close();
   }
