@@ -542,7 +542,7 @@ const LOCAL_UX = {
     contactSaved: 'Coordonnées enregistrées dans ce navigateur.', contactPrefill: 'Coordonnées préremplies depuis cet appareil. Cet appareil est peut-être partagé.',
     clearContact: 'Effacer mes coordonnées enregistrées', contactCleared: 'Coordonnées enregistrées effacées.',
     editNotice: 'Vous modifiez ce formulaire. Votre nouveau code remplacera l’ancien.', updated: 'Formulaire mis à jour. Votre nouveau code remplace l’ancien.',
-    deleteFailed: 'Ce formulaire ne peut pas être supprimé.', notStored: 'Ce navigateur ne peut pas enregistrer le brouillon.',
+    notStored: 'Ce navigateur ne peut pas enregistrer le brouillon.',
   },
   en: {
     saveLater: 'Save and continue later', savedLater: 'Draft saved in this browser.',
@@ -554,7 +554,7 @@ const LOCAL_UX = {
     contactSaved: 'Contact details saved in this browser.', contactPrefill: 'Contact details filled from this device. This device may be shared.',
     clearContact: 'Clear my saved contact details', contactCleared: 'Saved contact details cleared.',
     editNotice: 'You are editing this form. Your new code will replace the old one.', updated: 'Form updated. Your new code replaces the old one.',
-    deleteFailed: 'This form cannot be deleted.', notStored: 'This browser cannot save the draft.',
+    notStored: 'This browser cannot save the draft.',
   },
   vi: {
     saveLater: 'Lưu và tiếp tục sau', savedLater: 'Đã lưu bản nháp trong trình duyệt này.',
@@ -566,7 +566,7 @@ const LOCAL_UX = {
     contactSaved: 'Đã lưu thông tin liên hệ trong trình duyệt này.', contactPrefill: 'Thông tin liên hệ được điền từ thiết bị này. Thiết bị này có thể được dùng chung.',
     clearContact: 'Xóa thông tin liên hệ đã lưu', contactCleared: 'Đã xóa thông tin liên hệ đã lưu.',
     editNotice: 'Bạn đang sửa biểu mẫu này. Mã mới sẽ thay thế mã cũ.', updated: 'Đã cập nhật biểu mẫu. Mã mới thay thế mã cũ.',
-    deleteFailed: 'Không thể xóa biểu mẫu này.', notStored: 'Trình duyệt này không thể lưu bản nháp.',
+    notStored: 'Trình duyệt này không thể lưu bản nháp.',
   },
   es: {
     saveLater: 'Guardar y continuar más tarde', savedLater: 'Borrador guardado en este navegador.',
@@ -578,7 +578,7 @@ const LOCAL_UX = {
     contactSaved: 'Datos de contacto guardados en este navegador.', contactPrefill: 'Datos de contacto completados desde este dispositivo. Este dispositivo puede ser compartido.',
     clearContact: 'Borrar mis datos de contacto guardados', contactCleared: 'Datos de contacto guardados borrados.',
     editNotice: 'Está modificando este formulario. Su nuevo código reemplazará al anterior.', updated: 'Formulario actualizado. Su nuevo código reemplaza al anterior.',
-    deleteFailed: 'Este formulario no se puede borrar.', notStored: 'Este navegador no puede guardar el borrador.',
+    notStored: 'Este navegador no puede guardar el borrador.',
   },
   el: {
     saveLater: 'Αποθήκευση και συνέχεια αργότερα', savedLater: 'Το πρόχειρο αποθηκεύτηκε σε αυτό το πρόγραμμα περιήγησης.',
@@ -590,7 +590,7 @@ const LOCAL_UX = {
     contactSaved: 'Τα στοιχεία επικοινωνίας αποθηκεύτηκαν σε αυτό το πρόγραμμα περιήγησης.', contactPrefill: 'Τα στοιχεία επικοινωνίας συμπληρώθηκαν από αυτή τη συσκευή. Η συσκευή μπορεί να είναι κοινή.',
     clearContact: 'Διαγραφή αποθηκευμένων στοιχείων επικοινωνίας', contactCleared: 'Τα αποθηκευμένα στοιχεία επικοινωνίας διαγράφηκαν.',
     editNotice: 'Επεξεργάζεστε αυτή τη φόρμα. Ο νέος κωδικός θα αντικαταστήσει τον παλιό.', updated: 'Η φόρμα ενημερώθηκε. Ο νέος κωδικός αντικαθιστά τον παλιό.',
-    deleteFailed: 'Η φόρμα δεν μπορεί να διαγραφεί.', notStored: 'Αυτό το πρόγραμμα περιήγησης δεν μπορεί να αποθηκεύσει το πρόχειρο.',
+    notStored: 'Αυτό το πρόγραμμα περιήγησης δεν μπορεί να αποθηκεύσει το πρόχειρο.',
   },
   it: {
     saveLater: 'Salva e continua più tardi', savedLater: 'Bozza salvata in questo browser.',
@@ -602,7 +602,7 @@ const LOCAL_UX = {
     contactSaved: 'Recapiti salvati in questo browser.', contactPrefill: 'Recapiti compilati da questo dispositivo. Il dispositivo potrebbe essere condiviso.',
     clearContact: 'Cancella i miei recapiti salvati', contactCleared: 'Recapiti salvati cancellati.',
     editNotice: 'Sta modificando questo modulo. Il nuovo codice sostituirà il precedente.', updated: 'Modulo aggiornato. Il nuovo codice sostituisce il precedente.',
-    deleteFailed: 'Questo modulo non può essere cancellato.', notStored: 'Questo browser non può salvare la bozza.',
+    notStored: 'Questo browser non può salvare la bozza.',
   },
   'zh-Hans': {
     saveLater: '保存并稍后继续', savedLater: '草稿已保存在此浏览器中。',
@@ -614,7 +614,7 @@ const LOCAL_UX = {
     contactSaved: '联系信息已保存在此浏览器中。', contactPrefill: '联系信息已从此设备填入。此设备可能与他人共用。',
     clearContact: '清除已保存的联系信息', contactCleared: '已清除保存的联系信息。',
     editNotice: '您正在修改此表格。新代码将替代旧代码。', updated: '表格已更新。新代码替代旧代码。',
-    deleteFailed: '无法删除此表格。', notStored: '此浏览器无法保存草稿。',
+    notStored: '此浏览器无法保存草稿。',
   },
   'zh-Hant': {
     saveLater: '儲存並稍後繼續', savedLater: '草稿已儲存在此瀏覽器中。',
@@ -626,10 +626,64 @@ const LOCAL_UX = {
     contactSaved: '聯絡資訊已儲存在此瀏覽器中。', contactPrefill: '聯絡資訊已從此裝置填入。此裝置可能與他人共用。',
     clearContact: '清除已儲存的聯絡資訊', contactCleared: '已清除儲存的聯絡資訊。',
     editNotice: '您正在修改此表格。新代碼將取代舊代碼。', updated: '表格已更新。新代碼取代舊代碼。',
-    deleteFailed: '無法刪除此表格。', notStored: '此瀏覽器無法儲存草稿。',
+    notStored: '此瀏覽器無法儲存草稿。',
   },
 };
 for (const [locale, copy] of Object.entries(LOCAL_UX)) Object.assign(STATIC[locale], copy);
+
+// S4 remediation copy: submit-time identity check, claimed edit refusal, contact-storage failure and
+// the platform-versus-pharmacy retention distinction shown beside the storage consent.
+const LOCAL_UX2 = {
+  fr: {
+    identityRequired: 'Vérifiez vos coordonnées, dont le numéro RAMQ, avant de finaliser.',
+    editClaimed: 'Cette demande a été reçue par la pharmacie. Utilisez un ajout daté depuis Mes demandes ou communiquez avec la pharmacie.',
+    contactNotStored: 'Ce navigateur ne peut pas enregistrer vos coordonnées.',
+    retentionNote: 'Le code QR non réclamé expire après 48 heures. Si une pharmacie reçoit le formulaire, sa copie suit la conservation de son dossier; la plateforme ne prolonge pas le code.',
+  },
+  en: {
+    identityRequired: 'Check your contact details, including the RAMQ number, before finalizing.',
+    editClaimed: 'This request was received by the pharmacy. Use a dated addition from My requests or contact the pharmacy.',
+    contactNotStored: 'This browser cannot save your contact details.',
+    retentionNote: 'The unclaimed QR code expires after 48 hours. If a pharmacy receives the form, its copy follows the pharmacy record retention; the platform does not extend the code.',
+  },
+  vi: {
+    identityRequired: 'Hãy kiểm tra thông tin liên hệ, gồm số RAMQ, trước khi hoàn tất.',
+    editClaimed: 'Nhà thuốc đã nhận yêu cầu này. Hãy dùng phần bổ sung có ngày trong Yêu cầu của tôi hoặc liên hệ nhà thuốc.',
+    contactNotStored: 'Trình duyệt này không thể lưu thông tin liên hệ của bạn.',
+    retentionNote: 'Mã QR chưa được nhận sẽ hết hạn sau 48 giờ. Nếu nhà thuốc nhận biểu mẫu, bản sao của họ theo thời hạn lưu hồ sơ của nhà thuốc; nền tảng không gia hạn mã.',
+  },
+  es: {
+    identityRequired: 'Verifique sus datos de contacto, incluido el número RAMQ, antes de finalizar.',
+    editClaimed: 'La farmacia recibió esta solicitud. Use una adición fechada en Mis solicitudes o comuníquese con la farmacia.',
+    contactNotStored: 'Este navegador no puede guardar sus datos de contacto.',
+    retentionNote: 'El código QR no reclamado expira a las 48 horas. Si una farmacia recibe el formulario, su copia sigue la conservación de su expediente; la plataforma no prolonga el código.',
+  },
+  el: {
+    identityRequired: 'Ελέγξτε τα στοιχεία επικοινωνίας, μαζί με τον αριθμό RAMQ, πριν την ολοκλήρωση.',
+    editClaimed: 'Το φαρμακείο παρέλαβε το αίτημα. Χρησιμοποιήστε προσθήκη με ημερομηνία από τα Αιτήματά μου ή επικοινωνήστε με το φαρμακείο.',
+    contactNotStored: 'Αυτό το πρόγραμμα περιήγησης δεν μπορεί να αποθηκεύσει τα στοιχεία επικοινωνίας.',
+    retentionNote: 'Ο μη διεκδικημένος κωδικός QR λήγει μετά από 48 ώρες. Αν το φαρμακείο παραλάβει τη φόρμα, το αντίγραφό του ακολουθεί τη διατήρηση του φακέλου του· η πλατφόρμα δεν παρατείνει τον κωδικό.',
+  },
+  it: {
+    identityRequired: 'Verifichi i suoi recapiti, incluso il numero RAMQ, prima di finalizzare.',
+    editClaimed: 'La farmacia ha ricevuto questa richiesta. Usi un’aggiunta datata da Le mie richieste o contatti la farmacia.',
+    contactNotStored: 'Questo browser non può salvare i suoi recapiti.',
+    retentionNote: 'Il codice QR non reclamato scade dopo 48 ore. Se una farmacia riceve il modulo, la sua copia segue la conservazione del fascicolo; la piattaforma non prolunga il codice.',
+  },
+  'zh-Hans': {
+    identityRequired: '完成前请核对您的联系信息，包括 RAMQ 号码。',
+    editClaimed: '药房已收到此请求。请在“我的请求”中使用带日期的补充，或联系药房。',
+    contactNotStored: '此浏览器无法保存您的联系信息。',
+    retentionNote: '未领取的二维码在 48 小时后过期。若药房收到表格，其副本按药房档案的保存期限处理；平台不会延长代码。',
+  },
+  'zh-Hant': {
+    identityRequired: '完成前請核對您的聯絡資訊，包括 RAMQ 號碼。',
+    editClaimed: '藥局已收到此請求。請在「我的請求」中使用附日期的補充，或聯絡藥局。',
+    contactNotStored: '此瀏覽器無法儲存您的聯絡資訊。',
+    retentionNote: '未領取的 QR 碼在 48 小時後過期。若藥局收到表格，其副本依藥局檔案的保存期限處理；平台不會延長代碼。',
+  },
+};
+for (const [locale, copy] of Object.entries(LOCAL_UX2)) Object.assign(STATIC[locale], copy);
 
 const state = {
   locale: 'fr',
@@ -673,6 +727,8 @@ const state = {
   intent: null,
   stage: 0,
   editCaseId: null,
+  editUnavailable: false,
+  editLoading: false,
   resumedDraft: false,
   contactPrefill: false,
   trackingBound: false,
@@ -762,6 +818,7 @@ function setLocale(locale, { persist = true } = {}) {
   if (state.definition) renderRecipient();
   if (state.standalone) paintStandalone();
   else if (!$('view-closed').hidden) closedHandoff();
+  if (state.standalone) paintLocalNotices();
 }
 
 // A language switch while the form is open is a normal patient action. The connector stores the new
@@ -1468,7 +1525,10 @@ function attachIntakeIdentityControls() {
   }
   const ramqField = ramq.closest('.field');
   const dobField = dob?.closest('.field');
+  // Rendering/restoring a form is not a user edit and must never create or rewrite a device draft.
+  let initializing = true;
   const markDirty = () => {
+    if (initializing) return;
     state.dirty = true;
     if (!state.submitting) state.submissionId = null;
     scheduleSave();
@@ -1677,6 +1737,7 @@ function attachIntakeIdentityControls() {
     const entry = state.controls['private-dateOfBirth'];
     if (entry) entry.required = false;
   }
+  initializing = false;
 }
 
 function renderIntent() {
@@ -1773,6 +1834,8 @@ function startStandalone(definition) {
   state.definition = definition;
   const requestedEdit = new URLSearchParams(location.search).get('modifier');
   state.editCaseId = /^[a-f0-9]{64}$/.test(requestedEdit ?? '') ? requestedEdit : null;
+  state.editLoading = Boolean(state.editCaseId);
+  state.editUnavailable = false;
   const resumeDraft = new URLSearchParams(location.search).get('reprendre') === '1';
   if (!state.editCaseId) {
     const draft = resumeDraft ? readDraft() : null;
@@ -1802,6 +1865,8 @@ function startStandalone(definition) {
       identity: Object.fromEntries(Object.entries(state.privateAnswers).filter(([key]) => key !== 'sex')),
     }),
     showReceipt: () => {
+      clearTimeout(state.saveTimer);
+      state.saveTimer = null;
       clearDraft();
       state.resumedDraft = false;
       state.answers = {};
@@ -1809,12 +1874,15 @@ function startStandalone(definition) {
       state.noRamq = false;
       state.intent = null;
       state.editCaseId = null;
+      state.editUnavailable = false;
       renderFormLabels();
       $('review-summary').replaceChildren();
       view('handoff');
+      paintLocalNotices();
     },
     edit: () => { state.stage = 0; renderStage(); },
-    editCaseId: state.editCaseId,
+    getEditCaseId: () => state.editCaseId,
+    validateBeforeSubmit: validateIdentityForSubmit,
   });
   for (const id of ['standalone-intro', 'handoff-review']) $(id).hidden = false;
   for (const id of ['review-draft-notice', 'legacy-consent']) $(id).hidden = true;
@@ -1828,11 +1896,23 @@ function startStandalone(definition) {
 
 async function loadEditCase() {
   const result = await handoffFetch('patient', { caseId: state.editCaseId });
+  state.editLoading = false;
   if (!result.ok || !result.form) {
     state.editCaseId = null;
+    paintLocalNotices();
     showLive(handoffCopy(state.locale).closed);
     return;
   }
+  if (result.pharmacy) {
+    state.editUnavailable = true;
+    state.editCaseId = null;
+    paintLocalNotices();
+    $('edit-notice').textContent = t('editClaimed');
+    $('edit-notice').hidden = false;
+    showLive(t('editClaimed'));
+    return;
+  }
+  state.editUnavailable = false;
   state.answers = result.form.answers ?? {};
   state.privateAnswers = { ...(result.form.identity ?? {}) };
   state.intent = result.form.intent ?? null;
@@ -1843,8 +1923,15 @@ async function loadEditCase() {
   paintLocalNotices();
 }
 
+function hasDraftContent() {
+  return Boolean(state.intent) || Object.keys(state.answers ?? {}).length > 0
+    || Object.keys(state.privateAnswers ?? {}).length > 0;
+}
+
 function persistDraft({ announce = false } = {}) {
-  if (!state.standalone || state.editCaseId) return;
+  if (!state.standalone || state.editCaseId || state.editUnavailable) return;
+  if (!$('view-handoff').hidden) return;
+  if (!hasDraftContent()) return;
   saveDraft({
     stage: state.stage, answers: state.answers, identity: state.privateAnswers,
     includeDob: state.noRamq === true, intent: state.intent, noRamq: state.noRamq === true,
@@ -1856,7 +1943,7 @@ function persistDraft({ announce = false } = {}) {
 function saveContactNow() {
   if (!state.standalone) return;
   if (!saveContact(state.privateAnswers)) {
-    showLive(t('notStored'));
+    showLive(t('contactNotStored'));
     return;
   }
   state.contactPrefill = false;
@@ -1879,8 +1966,9 @@ function paintLocalNotices() {
   if (clearDraftButton) clearDraftButton.hidden = !draft;
   const editNotice = $('edit-notice');
   if (editNotice) {
-    editNotice.textContent = state.editCaseId ? t('editNotice') : '';
-    editNotice.hidden = !state.editCaseId;
+    editNotice.textContent = state.editUnavailable ? t('editClaimed')
+      : (state.editCaseId && !state.editLoading) ? t('editNotice') : '';
+    editNotice.hidden = !editNotice.textContent;
   }
   const contact = readContact();
   const contactNotice = $('contact-notice');
@@ -2107,7 +2195,7 @@ function renderStage() {
   $('stage-back').hidden = state.stage === 0;
   $('stage-next').hidden = state.stage === last;
   $('save').hidden = state.standalone || state.stage === last;
-  $('save-later').hidden = !state.standalone || Boolean(state.editCaseId);
+  $('save-later').hidden = !state.standalone || Boolean(state.editCaseId) || state.editUnavailable;
   $('save-contact-field').hidden = !state.standalone;
   $('submit').hidden = state.standalone || state.stage !== last;
   if (state.stage === last) {
@@ -2154,8 +2242,7 @@ function validIdentityDate(value) {
 
 function validateStage() {
   // Only the current stage is checked on "Continue"; hidden required fields are checked at submit.
-  let firstInvalid = null;
-  for (const entry of Object.values(state.controls)) {
+  let firstInvalid = null;  for (const entry of Object.values(state.controls)) {
     if (!entry.required) continue;
     const panel = entry.control.closest('.stage');
     if (panel && panel.hidden) continue;
@@ -2212,6 +2299,28 @@ function validateStage() {
   return !firstInvalid;
 }
 
+// A resumed draft deliberately omits the RAMQ number. Before the standalone handoff posts, re-check
+// the identity step so a missing RAMQ sends the patient back to the field instead of a generic 400.
+function validateIdentityForSubmit() {
+  if (state.editUnavailable) {
+    $('edit-notice').textContent = t('editClaimed');
+    $('edit-notice').hidden = false;
+    showLive(t('editClaimed'));
+    return false;
+  }
+  const previous = state.stage;
+  state.stage = 0;
+  renderStage();
+  const valid = validateStage();
+  if (!valid) {
+    showLive(t('identityRequired'));
+    return false;
+  }
+  state.stage = previous;
+  renderStage();
+  return true;
+}
+
 function renderInto(containerId, fields, target, prefix, isPrivate) {
   const container = $(containerId);
   container.replaceChildren();
@@ -2252,6 +2361,7 @@ function updateExpiry() {
 function scheduleSave() {
   clearTimeout(state.saveTimer);
   if (state.standalone) {
+    if (!$('view-handoff').hidden || !hasDraftContent()) return;
     state.saveTimer = setTimeout(() => persistDraft(), 400);
     return;
   }
@@ -3115,6 +3225,8 @@ async function init() {
   $('stage-back').addEventListener('click', () => goStage(-1));
   $('save-later')?.addEventListener('click', () => persistDraft({ announce: true }));
   $('clear-draft')?.addEventListener('click', () => {
+    clearTimeout(state.saveTimer);
+    state.saveTimer = null;
     clearDraft();
     state.resumedDraft = false;
     paintLocalNotices();

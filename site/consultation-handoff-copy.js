@@ -41,6 +41,41 @@ const nameRequired = {
   el: 'Εισαγάγετε το όνομά σας.', it: 'Indichi il suo nome.', 'zh-Hans': '请输入您的姓名。', 'zh-Hant': '請輸入您的姓名。',
 };
 
+const extraCopy = {
+  fr: {
+    codeNoHealth: 'Votre code ne contient aucun renseignement de santé.',
+    retentionNote: 'Le code QR non réclamé expire après 48 heures. Si une pharmacie reçoit le formulaire, sa copie suit la conservation de son dossier; la plateforme ne prolonge pas le code.',
+  },
+  en: {
+    codeNoHealth: 'Your code contains no health information.',
+    retentionNote: 'The unclaimed QR code expires after 48 hours. If a pharmacy receives the form, its copy follows the pharmacy record retention; the platform does not extend the code.',
+  },
+  vi: {
+    codeNoHealth: 'Mã của bạn không chứa thông tin sức khỏe.',
+    retentionNote: 'Mã QR chưa được nhận sẽ hết hạn sau 48 giờ. Nếu nhà thuốc nhận biểu mẫu, bản sao của họ theo thời hạn lưu hồ sơ của nhà thuốc; nền tảng không gia hạn mã.',
+  },
+  es: {
+    codeNoHealth: 'Su código no contiene información de salud.',
+    retentionNote: 'El código QR no reclamado expira a las 48 horas. Si una farmacia recibe el formulario, su copia sigue la conservación de su expediente; la plataforma no prolonga el código.',
+  },
+  el: {
+    codeNoHealth: 'Ο κωδικός δεν περιέχει πληροφορίες υγείας.',
+    retentionNote: 'Ο μη διεκδικημένος κωδικός QR λήγει μετά από 48 ώρες. Αν το φαρμακείο παραλάβει τη φόρμα, το αντίγραφό του ακολουθεί τη διατήρηση του φακέλου του· η πλατφόρμα δεν παρατείνει τον κωδικό.',
+  },
+  it: {
+    codeNoHealth: 'Il codice non contiene informazioni sanitarie.',
+    retentionNote: 'Il codice QR non reclamato scade dopo 48 ore. Se una farmacia riceve il modulo, la sua copia segue la conservazione del fascicolo; la piattaforma non prolunga il codice.',
+  },
+  'zh-Hans': {
+    codeNoHealth: '您的代码不含任何健康信息。',
+    retentionNote: '未领取的二维码在 48 小时后过期。若药房收到表格，其副本按药房档案的保存期限处理；平台不会延长代码。',
+  },
+  'zh-Hant': {
+    codeNoHealth: '您的代碼不含任何健康資訊。',
+    retentionNote: '未領取的 QR 碼在 48 小時後過期。若藥局收到表格，其副本依藥局檔案的保存期限處理；平台不會延長代碼。',
+  },
+};
+
 export const openStandalone = {
   fr: 'Ouvrir le formulaire', en: 'Open the form', vi: 'Mở biểu mẫu', es: 'Abrir el formulario',
   el: 'Άνοιγμα φόρμας', it: 'Apri il modulo', 'zh-Hans': '打开表格', 'zh-Hant': '開啟表格',
@@ -65,6 +100,7 @@ export function handoffCopy(locale) {
   return { ...(HANDOFF_COPY[locale] ?? HANDOFF_COPY.fr), title, intro, closed, review, callback, empty,
     yourName, consultationReason, reasonRequired, details, edit, storage, privacy, visit, share,
     createFailed, copyLink, copied, professionalClosed, emergency, create, show, updated, qrLabel, qrNotice,
+    ...(extraCopy[locale] ?? extraCopy.fr),
     nameRequired: nameRequired[locale] ?? nameRequired.fr,
     callbackConsent: callbackConsent[locale] ?? callbackConsent.fr };
 }

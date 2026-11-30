@@ -80,6 +80,9 @@ try {
   const page = await owner.newPage();
   await page.goto(origin + '/intake?lang=fr');
   await page.locator('#private-fullName').waitFor();
+  await page.waitForTimeout(800);
+  assert.equal(await page.evaluate(() => localStorage.getItem('ps_consultation_draft_v1')), null, 'a blank open creates no ghost draft');
+  assert.match(await page.locator('#save-contact-field').innerText(), /appareil/);
   await page.locator('#private-fullName').fill('Fictional Browser');
   await page.locator('#private-phone').fill('5145550199');
   await page.locator('#private-ramq').fill(ramq);
@@ -87,6 +90,7 @@ try {
   await page.locator('#stage-1').waitFor();
   await page.locator('#save-later').click();
   await page.waitForFunction(() => document.querySelector('#draft-notice').textContent.includes('partagé'));
+  await page.waitForTimeout(700);
   const stored = await page.evaluate(() => ({ draft: localStorage.getItem('ps_consultation_draft_v1'), contact: localStorage.getItem('ps_consultation_contact_v1') }));
   assert.ok(stored.draft);
   assert.ok(!stored.draft.includes(ramq), 'draft never contains the RAMQ number');
@@ -95,6 +99,14 @@ try {
   assert.equal(parsed.identity.sex, undefined);
   assert.equal(parsed.stage, 1);
   assert.equal(stored.contact, null);
+
+  const preserve = await owner.newPage();
+  await preserve.goto(origin + '/intake?lang=fr');
+  await preserve.locator('#private-fullName').waitFor();
+  await preserve.waitForTimeout(800);
+  assert.equal(await preserve.evaluate(() => localStorage.getItem('ps_consultation_draft_v1')), stored.draft,
+    'a non-resume open does not wipe the saved draft');
+  await preserve.close();
 
   await page.goto(origin + '/intake?lang=fr&reprendre=1');
   await page.waitForFunction(() => /Étape 2 sur 5/.test(document.querySelector('#step-count').textContent));
@@ -110,6 +122,8 @@ try {
   assert.ok(contact);
   assert.ok(!contact.includes(ramq), 'saved contact never contains the RAMQ number');
   await page.locator('#clear-draft').click();
+  await page.waitForTimeout(700);
+  assert.equal(await page.evaluate(() => localStorage.getItem('ps_consultation_draft_v1')), null, 'clear-draft cancels the pending timer');
   await page.reload();
   await page.locator('#private-fullName').waitFor();
   assert.equal(await page.locator('#private-fullName').inputValue(), 'Fictional Browser');
@@ -128,6 +142,19 @@ try {
   await draftPage.locator('#private-ramq').fill(ramq);
   await draftPage.locator('#stage-next').click();
   await draftPage.locator('#save-later').click();
+  await draftPage.goto(origin + '/intake?lang=fr&reprendre=1');
+  await draftPage.waitForFunction(() => /Étape 2 sur 5/.test(document.querySelector('#step-count').textContent));
+  await draftPage.locator('#public-reason').fill('Fictional draft reason');
+  for (let stage = 1; stage < 4; stage += 1) await draftPage.locator('#stage-next').click();
+  await draftPage.locator('#storage-consent').check();
+  await draftPage.locator('#share-consent').check();
+  let missingRamqPosts = 0;
+  draftPage.on('request', (request) => { if (request.url().endsWith('/handoff/requests')) missingRamqPosts += 1; });
+  await draftPage.locator('#handoff-submit').click();
+  await draftPage.waitForTimeout(600);
+  assert.equal(missingRamqPosts, 0, 'missing RAMQ never reaches a generic POST 400');
+  assert.equal(await draftPage.locator('#stage-0').isVisible(), true);
+  assert.equal(await draftPage.locator('#private-ramq').getAttribute('aria-invalid'), 'true');
   const requestPage = await owner.newPage();
   await requestPage.goto(origin + '/intake?lang=fr');
   await requestPage.locator('#private-fullName').fill('Fictional Sent');
@@ -144,7 +171,9 @@ try {
   ]);
   assert.equal(receipt.status(), 201);
   await requestPage.locator('#handoff-link').waitFor();
+  assert.match(await requestPage.locator('#handoff-code-notice').innerText(), /ne contient aucun renseignement de santé/);
   const href = await requestPage.locator('#handoff-link').getAttribute('href');
+  await requestPage.waitForTimeout(700);
   const browserStorage = await requestPage.evaluate(() => ({
     draft: localStorage.getItem('ps_consultation_draft_v1'),
     contact: localStorage.getItem('ps_consultation_contact_v1'),
@@ -163,7 +192,9 @@ try {
   assert.match(await draftPage.locator('#drafts-list').innerText(), /Non envoyé/);
   assert.match(await draftPage.locator('#drafts-list').innerText(), /Continuer/);
   await draftPage.locator('#drafts-list button').click();
+  await draftPage.waitForFunction(() => document.querySelector('#message').textContent.includes('Brouillon supprimé'));
   assert.equal(await draftPage.locator('#drafts-section').isVisible(), false);
+  assert.match(await draftPage.locator('#message').innerText(), /Brouillon supprimé/);
   await draftPage.close();
 
   // 3. Unclaimed delete removes the form and its old QR.
@@ -215,6 +246,19 @@ try {
   await editPage.close();
   await editContext.close();
 
+  // 4b. An unclaimed request opened from /demandes by case id still offers edit and delete.
+  const caseOnly = await newRequest(form('Fictional case-only reason'));
+  const caseContext = await context();
+  await caseContext.addCookies([{ name: '__Host-ps_consultation_owner', value: caseOnly.ownerToken, domain: 'pharmasoins.ca', path: '/', secure: true, httpOnly: true, sameSite: 'Strict' }]);
+  const casePage = await caseContext.newPage();
+  await casePage.goto(origin + '/remise?lang=fr#case=' + caseOnly.caseId);
+  await casePage.locator('#patient').click();
+  await casePage.locator('#patient-details').waitFor();
+  assert.equal(await casePage.locator('#edit-answers').isVisible(), true);
+  assert.equal(await casePage.locator('#delete-form').isVisible(), true);
+  assert.equal(await casePage.locator('#qr-actions').isVisible(), false);
+  await caseContext.close();
+
   // 5. A cancelled code offers a fresh code with the same answers.
   const cancelled = await newRequest();
   const cancelContext = await context();
@@ -229,8 +273,18 @@ try {
   await cancelPage.locator('#patient').click();
   await cancelPage.locator('#create-new-code').waitFor();
   assert.equal(await cancelPage.locator('#new-code-block').isVisible(), true);
+  assert.equal(await cancelPage.locator('#new-code-consent').isChecked(), false);
+  const beforeConsent = cancelPage.url();
+  await cancelPage.locator('#create-new-code').click();
+  await cancelPage.waitForTimeout(300);
+  assert.equal(cancelPage.url(), beforeConsent);
+  assert.match(await cancelPage.locator('#new-code-message').innerText(), /J’accepte/);
+  await cancelPage.locator('#new-code-consent').check();
   await cancelPage.locator('#create-new-code').click();
   await cancelPage.waitForURL((url) => url.hash !== '#r=' + cancelled.ref && /#r=[a-f0-9]{64}$/.test(url.hash));
+  await cancelPage.locator('#patient-details').waitFor();
+  assert.equal(await cancelPage.locator('#new-code-block').isVisible(), false);
+  assert.equal(await cancelPage.locator('#qr-actions').isVisible(), true);
   assert.notEqual(cancelPage.url(), origin + '/remise?lang=fr#r=' + cancelled.ref);
   await cancelPage.close();
   await cancelContext.close();
@@ -243,6 +297,15 @@ try {
   assert.equal((await api('pharmacy-settings', { callbacks: false, accept: terms.hash }, staffCookie)).status, 200);
   assert.equal((await api('pharmacy-claim', { ref: claimed.ref, confirm: true }, staffCookie)).status, 200);
   assert.equal((await api('addendum', { ref: claimed.ref, text: 'Fictional dated addition' }, claimed.owner)).status, 200);
+
+  const claimedEditContext = await context();
+  await claimedEditContext.addCookies([{ name: '__Host-ps_consultation_owner', value: claimed.ownerToken, domain: 'pharmasoins.ca', path: '/', secure: true, httpOnly: true, sameSite: 'Strict' }]);
+  const claimedEditPage = await claimedEditContext.newPage();
+  await claimedEditPage.goto(origin + '/intake?lang=fr&modifier=' + claimed.caseId);
+  await claimedEditPage.waitForFunction(() => document.querySelector('#edit-notice').textContent.includes('reçue par la pharmacie'));
+  assert.match(await claimedEditPage.locator('#edit-notice').innerText(), /reçue par la pharmacie/);
+  assert.equal(await claimedEditPage.locator('#private-fullName').inputValue(), '');
+  await claimedEditContext.close();
 
   const staffContext = await context();
   await staffContext.addCookies([
@@ -257,6 +320,7 @@ try {
   assert.match(await patientView.locator('#addenda').innerText(), /Fictional dated addition/);
   assert.match(await patientView.locator('#addenda').innerText(), /Ajout du/);
   assert.equal(await patientView.locator('#edit-answers').isVisible(), false);
+  assert.equal(await patientView.locator('#qr-actions').isVisible(), false);
   assert.equal(await patientView.locator('#addendum-block').isVisible(), true);
   await patientView.close();
 

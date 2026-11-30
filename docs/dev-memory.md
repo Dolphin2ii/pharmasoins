@@ -1,5 +1,15 @@
 # AI PharmAgent development memory
 
+## 2026-11-30: S4 remediation — consolidated review fixes
+
+**Status: local branch `ux/founder-redesign-s3-s5`; local preview only. No push, PR, deploy or DKG write.**
+
+- Worker: delete is a guarded row delete (no unconditional addenda erase); a concurrent claim returns `409 claimed-locked`; archive now takes the caller clock, refuses claimed copies and enforces the case/draft retention cutoff before decryption; the claim failure check+insert is one atomic statement and same-pharmacy concurrent retries return 200; the owner cookie Max-Age is capped at 48 h in fixture mode too.
+- Draft lifecycle: initial render no longer marks the form dirty; blank/handoff views never persist; receipt, clear-draft and submit cancel the pending timer; the shared-device warning is visible beside the contact opt-in; a resumed draft without RAMQ is validated on stage 1 before any POST and routes back to `#private-ramq`; claimed edit links are blocked at load.
+- `/remise`: edit/delete stay available for unclaimed `#case=` links, `#qr-actions` hide when claimed, `Créer un nouveau code` requires an explicit consent checkbox and reloads the active patient view in place, retained/claimed codes show a clear refusal, and the duplicate cancellation notice is gone. `/intake` shows the no-health-information notice on its receipt and the platform/pharmacy retention distinction beside the storage consent.
+- Copy/docs: all eight locales remove the 48-hour pharmacy-response wording; `/documents` distinguishes 48 h unclaimed storage from claimed pharmacy retention, 7-day draft auto-clear on read/clearing site data, and optional local drafts; legacy relay serves `consultation-local.js`; local preview rewrites `edit` receipt origins; CI runs the S4 browser suite; site-comment cache-busters updated.
+- Verification: `npm run check` exit 0; 212/212 connected unit tests; `site-comment` 11/11; `browser-check` 535/0; `redesign-browser` PASS in CI mode and against 8795; `consultation-handoff-browser` PASS at 1440/390; `consultation-s4-browser` PASS; both previews 200 on all 14 routes; preview edit receipt returns the local origin. `relay-intake-browser` could not start on this Windows host because the connector Windows ACL preflight refused the workspace parent (`protected-root-parent-acl-too-open`); the relay asset route itself is updated and the preview serves `consultation-local.js`.
+
 ## 2026-11-29: S4 — 48-hour lifecycle, editing/deleting, drafts and addenda
 
 **Status: local branch `ux/founder-redesign-s3-s5`; local preview only. No push, PR, deploy or DKG write.**

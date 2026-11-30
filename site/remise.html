@@ -33,9 +33,11 @@
         <p><button id="recover-request" type="button" hidden>Préparer un lien de récupération</button></p>
         <p id="recovery-output" tabindex="-1"></p>
         <dl class="review" id="answers"></dl>
-        <div class="actions" id="qr-actions">
+        <div class="actions" id="patient-actions">
           <a id="edit-answers" class="button secondary" hidden>Modifier mes réponses</a>
           <button type="button" id="delete-form" class="secondary" hidden>Supprimer ce formulaire</button>
+        </div>
+        <div class="actions" id="qr-actions">
           <button type="button" id="replace" class="secondary"></button>
           <button type="button" id="revoke" class="secondary"></button>
         </div>
@@ -56,6 +58,7 @@
       </section>
       <section id="new-code-block" hidden>
         <p id="new-code-message" role="status"></p>
+        <label class="consent"><input type="checkbox" id="new-code-consent"> <span id="new-code-consent-label"></span></label>
         <button type="button" id="create-new-code" class="primary"></button>
       </section>
       <div id="replacement" hidden>

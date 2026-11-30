@@ -75,8 +75,23 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       RETURNING creation_hash
     `).bind(pharmacy.id, now, caseExpiresAt, ...refAccess, now).first();
     if (changed) return json(200, { ok: true, id: changed.creation_hash });
-    await db.prepare('INSERT INTO consultation_claim_attempts (pharmacy_id, attempted_at) VALUES (?, ?)')
-      .bind(pharmacy.id, now).run();
+    // A concurrent claim can win between the UPDATE and this point. If it was the same pharmacy,
+    // this is a legitimate idempotent retry: return success and do not count a failure.
+    const ownedAfter = await db.prepare(`
+      SELECT creation_hash FROM consultation_handoffs
+      WHERE ref_hash = ? AND pharmacy_id = ? AND claimed_ref_hash = ref_hash AND case_expires_at > ?
+        AND ciphertext IS NOT NULL AND revoked = 0
+    `).bind(refHash, pharmacy.id, now).first();
+    if (ownedAfter) return json(200, { ok: true, id: ownedAfter.creation_hash });
+    // Check and insert the failure in one statement so concurrent misses cannot both pass a stale
+    // count and exceed the limit.
+    const recorded = await db.prepare(`
+      INSERT INTO consultation_claim_attempts (pharmacy_id, attempted_at)
+      SELECT ?, ? WHERE (
+        SELECT count(*) FROM consultation_claim_attempts WHERE pharmacy_id = ? AND attempted_at > ?
+      ) < ?
+    `).bind(pharmacy.id, now, pharmacy.id, now - CLAIM_WINDOW_MS, CLAIM_LIMIT).run();
+    if (!recorded.meta.changes) return refuse(429, 'rate-limited');
     return refuse(409, 'request-closed');
   }
   if (action === 'pharmacy-cases') {

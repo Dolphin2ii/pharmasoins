@@ -44,7 +44,7 @@ export function closedHandoff() {
   document.title = 'PharmaSoins - ' + text().title;
 }
 
-export function bindHandoff({ getForm, showReceipt, edit, editCaseId }) {
+export function bindHandoff({ getForm, showReceipt, edit, editCaseId, getEditCaseId, validateBeforeSubmit }) {
   let listed = false;
   let loading = false;
   let busy = false;
@@ -54,7 +54,8 @@ export function bindHandoff({ getForm, showReceipt, edit, editCaseId }) {
   let failed = false;
   let pharmacies = [];
   const selection = $('callback-pharmacy');
-  const chosen = () => $('callback-toggle').checked ? selection.value : '';
+  const currentEdit = () => (typeof getEditCaseId === 'function' ? getEditCaseId() : editCaseId);
+  const chosen = () => currentEdit() ? '' : ($('callback-toggle').checked ? selection.value : '');
   const duringSubmit = ['lang', 'stage-back', 'edit-handoff', 'storage-consent', 'share-consent',
     'visit-toggle', 'callback-toggle', 'callback-pharmacy'];
 
@@ -69,6 +70,15 @@ export function bindHandoff({ getForm, showReceipt, edit, editCaseId }) {
       'stage-3-title': 'details', 'edit-handoff': 'edit',
     };
     for (const [id, key] of Object.entries(labels)) $(id).textContent = copy[key];
+    $('retention-note').textContent = copy.retentionNote;
+    $('handoff-code-notice').textContent = copy.codeNoHealth;
+    const editing = Boolean(currentEdit());
+    $('callback-toggle').disabled = editing;
+    $('callback-toggle').closest('label').hidden = editing;
+    if (editing) {
+      $('callback-toggle').checked = false;
+      $('callback-picker').hidden = true;
+    }
     $('form-error').textContent = failed ? copy.createFailed : '';
     $('handoff-choices').hidden = !$('storage-consent').checked;
     $('callback-picker').hidden = !$('callback-toggle').checked;
@@ -85,8 +95,8 @@ export function bindHandoff({ getForm, showReceipt, edit, editCaseId }) {
       || ($('callback-toggle').checked && (loading || (pharmacies.length > 0 && !chosen())));
     if (receipt) {
       const callback = receipt.callback;
-      $('handoff-updated').textContent = editCaseId ? copy.updated : '';
-      $('handoff-updated').hidden = !editCaseId;
+      $('handoff-updated').textContent = currentEdit() ? copy.updated : '';
+      $('handoff-updated').hidden = !currentEdit();
       $('handoff-heading').textContent = callback ? followup.callbackRequested : copy.show;
       $('callback-receipt').hidden = $('callback-unscheduled').hidden = $('receipt-fallback').hidden = !callback;
       if (callback) $('callback-receipt').textContent = followup.callbackReceipt.replace('{pharmacy}', callback.name + ' · ' + callback.address);
@@ -119,6 +129,8 @@ export function bindHandoff({ getForm, showReceipt, edit, editCaseId }) {
 
   async function submit() {
     if (busy || receipt || !$('storage-consent').checked || !$('share-consent').checked) return;
+    if (validateBeforeSubmit && !validateBeforeSubmit()) return;
+    const editId = currentEdit();
     const form = { ...getForm(), storageConsent: true, shareConsent: true };
     if (chosen()) form.callbackPharmacy = chosen();
     const snapshot = JSON.stringify(form);
@@ -135,8 +147,8 @@ export function bindHandoff({ getForm, showReceipt, edit, editCaseId }) {
     const result = navigator.locks ? await navigator.locks.request('pharmasoins-consultation-owner', async () => {
       const session = await handoffFetch('session', {});
       if (!session.ok) return session;
-      return editCaseId
-        ? handoffFetch('edit', { ...form, caseId: editCaseId, attempt })
+      return editId
+        ? handoffFetch('edit', { ...form, caseId: editId, attempt })
         : handoffFetch('requests', { ...form, attempt });
     }).catch(() => ({ ok: false })) : { ok: false };
     busy = false;

@@ -85,6 +85,8 @@ test('real mode uses a 48-hour QR window, a 48-hour draft clock and a cookie cap
 
 test('fixture mode keeps QR, draft and case clocks separate and rejects out-of-range clocks', async () => {
   const now = Date.now();
+  const session = await call(now, 'session', {}, null);
+  assert.ok(Number(/Max-Age=(\d+)/.exec(session.headers.get('set-cookie'))[1]) <= 48 * 3600);
   const created = await createAt(now);
   const row = await runner.db.prepare('SELECT expires_at, draft_expires_at FROM consultation_handoffs WHERE creation_hash = ?')
     .bind(created.caseId).first();
@@ -110,10 +112,39 @@ test('unclaimed delete purges the row and its QR, while a claimed copy refuses s
 
   const kept = await createAt(now);
   assert.equal((await call(now, 'pharmacy-claim', { ref: kept.ref, confirm: true }, staff)).status, 200);
+  assert.equal((await call(now, 'addendum', { ref: kept.ref, text: 'Fictional retained addition' })).status, 200);
   const refused = await call(now, 'delete', { ref: kept.ref });
   assert.equal(refused.status, 409);
   assert.equal((await refused.json()).code, 'claimed-locked');
   assert.equal((await runner.db.prepare('SELECT count(*) AS n FROM consultation_handoffs').first()).n, 1);
+  assert.equal((await runner.db.prepare('SELECT count(*) AS n FROM consultation_addenda').first()).n, 1);
+  await clean();
+});
+
+test('archive reopens a revoked code before retention but refuses decryption after it', async () => {
+  const now = Date.now();
+  const revoked = await createAt(now);
+  assert.equal((await call(now, 'revoke', { ref: revoked.ref })).status, 200);
+  const reopened = await call(now + MIN, 'archive', { ref: revoked.ref });
+  assert.equal(reopened.status, 200);
+  const reopenedBody = await reopened.json();
+  assert.equal(reopenedBody.revoked, true);
+  assert.equal(reopenedBody.form.answers.reason, 'Fictional reason');
+
+  const retained = await createAt(now);
+  await runner.db.prepare('UPDATE consultation_handoffs SET draft_expires_at = ? WHERE creation_hash = ?')
+    .bind(now - 1, retained.caseId).run();
+  const refused = await call(now, 'archive', { ref: retained.ref });
+  assert.equal(refused.status, 410);
+  assert.equal((await refused.json()).code, 'expired');
+
+  const claimed = await createAt(now);
+  assert.equal((await call(now, 'pharmacy-claim', { ref: claimed.ref, confirm: true }, staff)).status, 200);
+  await runner.db.prepare('UPDATE consultation_handoffs SET case_expires_at = ? WHERE creation_hash = ?')
+    .bind(now - 1, claimed.caseId).run();
+  const claimedArchive = await call(now, 'archive', { ref: claimed.ref });
+  assert.equal(claimedArchive.status, 409);
+  assert.equal((await claimedArchive.json()).code, 'claimed-immutable');
   await clean();
 });
 
@@ -175,6 +206,32 @@ test('claim attempts are limited per pharmacy without blocking that pharmacy\'s 
   assert.equal(limited.status, 429);
   assert.equal((await limited.json()).code, 'rate-limited');
   assert.ok(terms.hash);
+  await clean();
+});
+
+test('same-pharmacy concurrent claim retries are idempotent and do not spend the failure budget', async () => {
+  const now = Date.now();
+  const created = await createAt(now);
+  const results = await Promise.all([1, 2].map(() => call(now, 'pharmacy-claim', { ref: created.ref, confirm: true }, staff)));
+  assert.deepEqual(results.map((response) => response.status), [200, 200]);
+  const bodies = await Promise.all(results.map((response) => response.json()));
+  assert.equal(bodies[0].id, created.caseId);
+  assert.equal(bodies[1].id, created.caseId);
+  assert.equal((await runner.db.prepare('SELECT count(*) AS n FROM consultation_claim_attempts WHERE pharmacy_id = ?').bind('fx-qc-founder').first()).n, 0);
+  await clean();
+});
+
+test('concurrent claim failures cannot exceed the per-pharmacy limit', async () => {
+  await clean();
+  const now = Date.now();
+  const results = await Promise.all(Array.from({ length: 12 }, () =>
+    call(now, 'pharmacy-claim', { ref: randomBytes(32).toString('hex'), confirm: true }, staff)));
+  const statuses = results.map((response) => response.status);
+  assert.ok(statuses.includes(429), statuses.join(','));
+  assert.ok(statuses.filter((status) => status === 409).length <= 10, statuses.join(','));
+  const count = await runner.db.prepare('SELECT count(*) AS n FROM consultation_claim_attempts WHERE pharmacy_id = ?')
+    .bind('fx-qc-founder').first();
+  assert.ok(count.n <= 10, String(count.n));
   await clean();
 });
 

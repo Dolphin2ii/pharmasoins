@@ -56,12 +56,18 @@ export function readContact() {
 export function saveContact(identity = {}, now = Date.now()) {
   const contact = { version: 1, savedAt: now, identity: pick(identity, CONTACT_FIELDS) };
   if (!Object.keys(contact.identity).length) return null;
-  try { store()?.setItem(CONTACT_KEY, JSON.stringify(contact)); } catch { /* storage blocked */ }
+  try {
+    const storage = store();
+    if (!storage) return null;
+    const value = JSON.stringify(contact);
+    storage.setItem(CONTACT_KEY, value);
+    if (storage.getItem(CONTACT_KEY) !== value) return null;
+  } catch {
+    return null;
+  }
   return contact;
 }
 
 export function clearContact() {
   try { store()?.removeItem(CONTACT_KEY); } catch { /* storage blocked */ }
 }
-
-export const draftExpiry = (draft) => draft?.expiresAt ?? ((draft?.savedAt ?? 0) + DRAFT_TTL_MS);

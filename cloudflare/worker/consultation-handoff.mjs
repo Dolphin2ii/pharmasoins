@@ -236,12 +236,16 @@ async function remove(ownerHash, env, body, now) {
   // A claimed case belongs to the pharmacy now. Its received copy is immutable; only the pharmacy
   // can close it, so the patient is told to contact the pharmacy instead of erasing it.
   if (row.pharmacy_id) return fail(409, 'claimed-locked');
-  await db.batch([
-    db.prepare('DELETE FROM consultation_addenda WHERE creation_hash = ?').bind(row.creation_hash),
-    db.prepare('DELETE FROM consultation_handoffs WHERE creation_hash = ? AND owner_hash = ? AND pharmacy_id IS NULL')
-      .bind(row.creation_hash, ownerHash),
-  ]);
-  return json(200, { ok: true, code: 'deleted' });
+  // Guard the delete itself: a concurrent claim can win after the read above. Rely on ON DELETE
+  // CASCADE for addenda; deleting them first would erase a copy a claim may just have acquired.
+  const deleted = await db.prepare(`
+    DELETE FROM consultation_handoffs WHERE creation_hash = ? AND owner_hash = ? AND pharmacy_id IS NULL
+    RETURNING creation_hash
+  `).bind(row.creation_hash, ownerHash).first();
+  if (deleted) return json(200, { ok: true, code: 'deleted' });
+  const current = await db.prepare('SELECT pharmacy_id FROM consultation_handoffs WHERE creation_hash = ? AND owner_hash = ?')
+    .bind(row.creation_hash, ownerHash).first();
+  return current?.pharmacy_id ? fail(409, 'claimed-locked') : fail(403, 'patient-access-required');
 }
 
 async function addendum(ownerHash, env, body, now) {
@@ -267,15 +271,21 @@ async function addendum(ownerHash, env, body, now) {
 
 // Lets the owner reopen an expired or revoked request long enough to start a fresh code with the same
 // answers. It returns the decrypted form only to the owner cookie and never revives the old reference.
-async function archive(env, ownerHash, body) {
+// Retention is enforced here: an expired QR or a revoked code may be reopened while the case/draft
+// clock still allows it, but once that clock has passed no ciphertext is decrypted.
+async function archive(env, ownerHash, body, now) {
   const ref = typeof body.ref === 'string' && TOKEN.test(body.ref) ? body.ref : null;
   const caseId = typeof body.caseId === 'string' && TOKEN.test(body.caseId) ? body.caseId : null;
   if (!ref && !caseId) return fail(400, 'request-invalid');
   const row = await env.CONSULTATION_DB.prepare(`SELECT * FROM consultation_handoffs
     WHERE ${ref ? 'ref_hash' : 'creation_hash'} = ?`).bind(ref ? await sha256(ref) : caseId).first();
   if (!row?.ciphertext || !constantTimeEqual(row.owner_hash, ownerHash)) return fail(403, 'patient-access-required');
+  // A claimed copy is immutable: never reopen it to mint a new code. The patient may create a new
+  // request or a dated addendum through the normal post-claim views.
+  if (row.pharmacy_id) return fail(409, 'claimed-immutable');
+  if ((row.case_expires_at ?? row.draft_expires_at) <= now) return fail(410, 'expired');
   return json(200, { ok: true, form: await archiveForm(env, row), state: row.status,
-    expired: row.expires_at <= Date.now() || (row.case_expires_at ?? row.draft_expires_at) <= Date.now(), revoked: Boolean(row.revoked) });
+    expired: row.expires_at <= now || Boolean(row.revoked), revoked: Boolean(row.revoked) });
 }
 
 async function archiveForm(env, row) {
@@ -366,10 +376,9 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   if (action === 'session') {
     if (!record(body) || Object.keys(body).length) return fail(400, 'request-invalid');
     const token = owner ?? hex(crypto.getRandomValues(new Uint8Array(32)));
-    // The owner cookie never outlives the 48-hour claim window in a real deployment. Fixture runs
-    // keep the deployment cutoff so multi-clock tests can travel past it explicitly.
-    const maxAge = fixture ? Math.ceil((end - now) / 1000)
-      : Math.ceil(Math.min(end - now, COOKIE_MAX_AGE_S * 1000) / 1000);
+    // The owner cookie never silently outlives the 48-hour claim window, including in fixture
+    // previews. Multi-clock tests advance an explicit clock instead of relying on the cookie.
+    const maxAge = Math.ceil(Math.min(end - now, COOKIE_MAX_AGE_S * 1000) / 1000);
     return json(200, { ok: true }, {
       'set-cookie': COOKIE + '=' + token + '; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=' + maxAge,
     });
@@ -380,7 +389,7 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   if (action === 'edit') return record(body) ? edit(ownerHash, env, body, now) : fail(400, 'request-invalid');
   if (action === 'delete') return record(body) ? remove(ownerHash, env, body, now) : fail(400, 'request-invalid');
   if (action === 'addendum') return record(body) ? addendum(ownerHash, env, body, now) : fail(400, 'request-invalid');
-  if (action === 'archive') return record(body) ? archive(env, ownerHash, body) : fail(400, 'request-invalid');
+  if (action === 'archive') return record(body) ? archive(env, ownerHash, body, now) : fail(400, 'request-invalid');
   if (action === 'saved') return record(body) && !Object.keys(body).length
     ? saved(db, env, ownerHash, now) : fail(400, 'request-invalid');
   if (action === 'redeem') return redeem(db, body, ownerHash, now);

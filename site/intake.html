@@ -105,6 +105,7 @@
           <div id="save-contact-field" class="field" hidden>
             <label class="consent"><input type="checkbox" id="save-contact"> <span data-i18n="saveContact">Enregistrer mes coordonnées sur cet appareil</span></label>
             <p class="hint" data-i18n="saveContactHelp">Pour la prochaine fois. Seulement dans ce navigateur.</p>
+            <p class="note" data-i18n="sharedDevice">Cet appareil est peut-être partagé. Vos réponses restent dans ce navigateur.</p>
             <p id="contact-notice" class="note" role="status" hidden></p>
             <button type="button" id="clear-contact" class="link" data-i18n="clearContact" hidden>Effacer mes coordonnées enregistrées</button>
           </div>
@@ -138,6 +139,7 @@
           <div id="handoff-review" hidden>
             <button type="button" class="ghost" id="edit-handoff"></button>
             <label class="consent"><input id="storage-consent" type="checkbox"><span id="storage-label"></span></label>
+            <p id="retention-note" class="note"></p>
             <a href="/documents#confidentialite" id="privacy-link" target="_blank" rel="noopener noreferrer"></a>
             <div id="handoff-choices" hidden>
               <div class="actions">
@@ -181,6 +183,7 @@
         <p id="receipt-fallback" hidden></p>
         <p id="receipt-qr-expiry"></p>
         <p id="handoff-qr-notice" class="note"></p>
+        <p id="handoff-code-notice" class="note"></p>
         <canvas id="handoff-qr" class="handoff-qr" role="img"></canvas>
         <p><a id="handoff-link" class="handoff-link"></a></p>
         <button type="button" class="secondary" id="handoff-copy"></button>

@@ -28,6 +28,8 @@ test('all eight locales carry the S1/S2 consultation copy and both consent eleme
     assert.match(values.storage, /48/, `${locale} storage states the 48-hour window`);
     assert.match(values.qrLabel, /QR|二维码|二維碼/i, `${locale} QR label exists`);
     assert.match(values.qrNotice, /48/, `${locale} QR notice states the 48-hour window`);
+    assert.equal(typeof values.codeNoHealth, 'string', `${locale} code-no-health notice`);
+    assert.equal(typeof values.retentionNote, 'string', `${locale} retention distinction`);
     assert.notEqual(values.storage, values.share, `${locale} consents stay distinct`);
     assert.match(values.share, /pharmac|farmac|φαρμακ|药房|藥局|nhà thuốc/i, `${locale} sharing names the pharmacy`);
   assert.match(values.storage, /supprim|delete|xóa|elimin|διαγράψ|删除|刪除/i, `${locale} storage keeps the deletion right`);
@@ -59,7 +61,7 @@ test('all eight locales carry the S4 draft, requests and addendum copy', async (
   const keys = ['draftsTitle', 'draftsNote', 'sentTitle', 'sentNote', 'nonSent', 'continueDraft', 'deleteDraft',
     'emptyTwo', 'fillForm', 'savedContact', 'clearContact', 'validUntil', 'codeNoHealth', 'deleteForm',
     'editAnswers', 'claimedNotice', 'addendumTitle', 'addendumAdd', 'addendumFailed', 'addendaTitle',
-    'addendumPrefix', 'createNewCode', 'expiredNew', 'revokedNew'];
+    'addendumPrefix', 'createNewCode', 'expiredNew', 'revokedNew', 'newCodeConsent'];
   for (const locale of LOCALES) {
     const values = copy(locale);
     for (const key of keys) assert.equal(typeof values[key], 'string', `${locale} ${key}`);
@@ -77,6 +79,7 @@ test('retired test-mode and validation copy is gone from the eight patient catal
     assert.equal(CATALOG[locale].fields.allergies.includes('('), false, `${locale} allergies label is plain`);
     assert.equal(CATALOG[locale].questions.reason.hint, '', `${locale} reason hint is removed`);
     assert.doesNotMatch(INTAKE_COPY[locale].title, /test|démo|fictif/i, locale);
+    assert.doesNotMatch(INTAKE_COPY[locale].safety, /48/, `${locale} safety has no 48-hour response deadline`);
   }
   assert.equal(INTAKE_COPY.fr.formTitle, 'Demande de consultation');
   assert.equal(INTAKE_COPY.fr.review, 'Relire mes réponses');

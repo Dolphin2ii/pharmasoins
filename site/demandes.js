@@ -41,10 +41,10 @@ function renderDraft() {
   remove.type = 'button';
   remove.className = 'link';
   remove.textContent = copy.deleteDraft;
-  remove.addEventListener('click', () => {
+  remove.addEventListener('click', async () => {
     clearDraft();
+    await render();
     $('message').textContent = copy.draftDeleted;
-    render();
   });
   item.append(badge, when, ' · ', link, ' · ', remove);
   $('drafts-list').append(item);

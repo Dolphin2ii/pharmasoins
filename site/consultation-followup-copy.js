@@ -192,6 +192,17 @@ const s4 = {
   },
 };
 
+const s4Extra = {
+  fr: { newCodeConsent: 'J’accepte de créer un nouveau formulaire avec mes réponses. Un nouveau code remplacera l’ancien.' },
+  en: { newCodeConsent: 'I agree to create a new form with my answers. A new code will replace the old one.' },
+  vi: { newCodeConsent: 'Tôi đồng ý tạo biểu mẫu mới với câu trả lời của tôi. Mã mới sẽ thay thế mã cũ.' },
+  es: { newCodeConsent: 'Acepto crear un nuevo formulario con mis respuestas. Un nuevo código reemplazará al anterior.' },
+  el: { newCodeConsent: 'Συμφωνώ να δημιουργηθεί νέα φόρμα με τις απαντήσεις μου. Νέος κωδικός θα αντικαταστήσει τον παλιό.' },
+  it: { newCodeConsent: 'Acconsento a creare un nuovo modulo con le mie risposte. Un nuovo codice sostituirà il precedente.' },
+  'zh-Hans': { newCodeConsent: '我同意用我的回答创建新表格。新代码将替代旧代码。' },
+  'zh-Hant': { newCodeConsent: '我同意用我的回答建立新表格。新代碼將取代舊代碼。' },
+};
+
 export function preferredFollowupLocale() {
   const param = new URLSearchParams(location.search).get('lang');
   if (HANDOFF_LOCALES.includes(param)) return param;
@@ -204,7 +215,7 @@ export function preferredFollowupLocale() {
 
 export function followupCopy(locale) {
   const values = catalog[locale] ?? catalog.fr;
-  return { ...Object.fromEntries(fields.map((field, index) => [field, values[index]])), ...(s4[locale] ?? s4.fr) };
+  return { ...Object.fromEntries(fields.map((field, index) => [field, values[index]])), ...(s4[locale] ?? s4.fr), ...(s4Extra[locale] ?? s4Extra.fr) };
 }
 
 export function statusLabel(copy, state) {
