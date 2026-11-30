@@ -329,7 +329,7 @@ try {
   await racePage.locator('#new-code-block').waitFor();
   await racePage.locator('#new-code-storage').check();
   await racePage.locator('#new-code-share').check();
-  delayPath = '/handoff/requests';
+  delayPath = '/handoff/renew';
   await racePage.locator('#create-new-code').click();
   await racePage.waitForTimeout(100);
   await racePage.evaluate((hash) => { location.hash = hash; }, '#r=' + raceC.ref);
@@ -344,6 +344,28 @@ try {
   assert.equal(await racePage.locator('#replacement').isVisible(), false);
   delayPath = '';
   await raceContext.close();
+
+  // 5c. A renewal screen left open past the source retention cutoff must refuse and clear its state.
+  const cutoff = await newRequest(form('Fictional cutoff reason'));
+  await api('revoke', { ref: cutoff.ref }, cutoff.owner);
+  const cutoffContext = await context();
+  await cutoffContext.addCookies([{ name: '__Host-ps_consultation_owner', value: cutoff.ownerToken, domain: 'pharmasoins.ca', path: '/', secure: true, httpOnly: true, sameSite: 'Strict' }]);
+  const cutoffPage = await cutoffContext.newPage();
+  await cutoffPage.goto(origin + '/remise?lang=fr#r=' + cutoff.ref);
+  await cutoffPage.locator('#patient').click();
+  await cutoffPage.locator('#new-code-block').waitFor();
+  await cutoffPage.locator('#new-code-storage').check();
+  await cutoffPage.locator('#new-code-share').check();
+  await runner.db.prepare('UPDATE consultation_handoffs SET draft_expires_at = ? WHERE creation_hash = ?')
+    .bind(Date.now() - 1, cutoff.caseId).run();
+  const cutoffUrl = cutoffPage.url();
+  await cutoffPage.locator('#create-new-code').click();
+  await cutoffPage.waitForFunction(() => document.querySelector('#new-code-message').textContent.includes('plus accessibles'));
+  assert.equal(cutoffPage.url(), cutoffUrl);
+  assert.equal(await cutoffPage.locator('#new-code-consents').isVisible(), false);
+  assert.equal(await cutoffPage.locator('#create-new-code').isVisible(), false);
+  assert.equal(await cutoffPage.locator('#replacement').isVisible(), false);
+  await cutoffContext.close();
 
   // 6. Post-claim addendum is visible to the patient and to the claiming pharmacy.
   const claimed = await newRequest(form('Fictional claimed reason'));

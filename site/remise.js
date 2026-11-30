@@ -11,7 +11,6 @@ const followup = followupCopy(locale);
 let ref;
 let caseId;
 let claimed = false;
-let archivedForm = null;
 let archivedSource = null;
 let busy = false;
 let navigation = 0;
@@ -35,7 +34,6 @@ function clearDetails() {
   $('new-code-block').hidden = true;
   $('addendum-block').hidden = true;
   $('addenda-block').hidden = true;
-  archivedForm = null;
   archivedSource = null;
   claimed = false;
   $('new-code-storage').checked = false;
@@ -76,7 +74,6 @@ async function offerArchive(messageKey, payload = ref ? { ref } : { caseId }) {
   if (nav !== navigation || activeChanged) return;
   if (!result.ok) {
     if (result.code === 'expired') {
-      archivedForm = null;
       archivedSource = null;
       $('new-code-storage').checked = false;
       $('new-code-share').checked = false;
@@ -89,8 +86,7 @@ async function offerArchive(messageKey, payload = ref ? { ref } : { caseId }) {
     }
     return;
   }
-  archivedForm = result.form;
-  archivedSource = { nav, ref: sourceRef, caseId: sourceCase, form: result.form };
+  archivedSource = { nav, payload, activeRef: sourceRef, activeCase: sourceCase };
   $('new-code-consents').hidden = false;
   $('new-code-message').textContent = messageKey ? followup[messageKey] : '';
   $('create-new-code').textContent = followup.createNewCode;
@@ -242,12 +238,22 @@ $('create-new-code').addEventListener('click', async () => {
     return;
   }
   const nav = navigation;
-  const formSnapshot = { ...(archivedForm ?? source.form) };
   const sameRoute = () => {
     if (nav !== navigation || archivedSource !== source) return false;
-    if (source.ref) return ref === source.ref;
-    if (source.caseId) return caseId === source.caseId;
+    if (source.activeRef) return ref === source.activeRef;
+    if (source.activeCase) return caseId === source.activeCase;
     return !ref && !caseId;
+  };
+  const refuseRenewal = (code) => {
+    archivedSource = null;
+    $('new-code-storage').checked = false;
+    $('new-code-share').checked = false;
+    $('new-code-consents').hidden = true;
+    $('create-new-code').hidden = true;
+    $('new-code-block').hidden = false;
+    $('new-code-message').textContent = code === 'claimed-immutable' || code === 'claimed-locked'
+      ? followup.claimedLocked
+      : code === 'patient-access-required' ? copy.inaccessible : followup.archivedUnavailable;
   };
   busy = true;
   $('create-new-code').disabled = true;
@@ -255,13 +261,13 @@ $('create-new-code').addEventListener('click', async () => {
     const attempt = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => n.toString(16).padStart(2, '0')).join('');
     const session = await handoffFetch('session', {});
     if (!sameRoute()) return;
-    const result = session.ok ? await handoffFetch('requests', { ...formSnapshot, attempt }) : session;
+    const result = session.ok ? await handoffFetch('renew', { ...source.payload, attempt }) : session;
     if (!sameRoute()) return;
     if (!result.ok) {
-      $('new-code-message').textContent = result.code === 'expired' ? followup.archivedUnavailable : copy.createFailed;
-      if (result.code === 'expired') {
-        $('new-code-consents').hidden = true;
-        $('create-new-code').hidden = true;
+      if (['expired', 'claimed-immutable', 'claimed-locked', 'patient-access-required', 'request-closed'].includes(result.code)) {
+        refuseRenewal(result.code);
+      } else {
+        $('new-code-message').textContent = copy.createFailed;
       }
       return;
     }
@@ -269,7 +275,7 @@ $('create-new-code').addEventListener('click', async () => {
     const view = await handoffFetch('patient', { ref: nextRef });
     if (!sameRoute()) return;
     if (!view.ok) {
-      $('new-code-message').textContent = copy.createFailed;
+      refuseRenewal(view.code);
       return;
     }
     ref = nextRef;
@@ -290,7 +296,6 @@ $('create-new-code').addEventListener('click', async () => {
     $('replacement').hidden = false;
     $('message').textContent = copy.show;
     archivedSource = null;
-    archivedForm = null;
   } finally {
     if (nav === navigation) {
       busy = false;

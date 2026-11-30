@@ -235,6 +235,44 @@ test('concurrent claim failures cannot exceed the per-pharmacy limit', async () 
   await clean();
 });
 
+test('renew rechecks the source case at creation and refuses after the retention cutoff', async () => {
+  const now = Date.now();
+  const attempt = () => randomBytes(32).toString('hex');
+  const renewedSource = await createAt(now);
+  await runner.db.prepare('UPDATE consultation_handoffs SET expires_at = ? WHERE creation_hash = ?')
+    .bind(now - 1, renewedSource.caseId).run();
+  const renewed = await call(now, 'renew', { ref: renewedSource.ref, attempt: attempt() });
+  assert.equal(renewed.status, 201);
+  const renewedBody = await renewed.json();
+  assert.notEqual(renewedBody.ref, renewedSource.ref);
+  assert.equal((await call(now, 'patient', { ref: renewedBody.ref })).status, 200);
+
+  const claimed = await createAt(now);
+  assert.equal((await call(now, 'pharmacy-claim', { ref: claimed.ref, confirm: true }, staff)).status, 200);
+  await runner.db.prepare('UPDATE consultation_handoffs SET expires_at = ? WHERE creation_hash = ?')
+    .bind(now - 1, claimed.caseId).run();
+  assert.equal((await call(now, 'renew', { ref: claimed.ref, attempt: attempt() })).status, 409);
+
+  const foreign = await createAt(now);
+  await runner.db.prepare('UPDATE consultation_handoffs SET expires_at = ? WHERE creation_hash = ?')
+    .bind(now - 1, foreign.caseId).run();
+  const otherOwner = '__Host-ps_consultation_owner=' + '2'.repeat(64);
+  assert.equal((await call(now, 'renew', { ref: foreign.ref, attempt: attempt() }, otherOwner)).status, 403);
+
+  const retained = await createAt(now);
+  assert.equal((await call(now, 'revoke', { ref: retained.ref })).status, 200);
+  assert.equal((await call(now, 'archive', { ref: retained.ref })).status, 200);
+  await runner.db.prepare('UPDATE consultation_handoffs SET draft_expires_at = ? WHERE creation_hash = ?')
+    .bind(now - 1, retained.caseId).run();
+  const before = (await runner.db.prepare('SELECT count(*) AS n FROM consultation_handoffs').first()).n;
+  assert.equal((await call(now, 'archive', { ref: retained.ref })).status, 410);
+  const refused = await call(now, 'renew', { ref: retained.ref, attempt: attempt() });
+  assert.equal(refused.status, 410);
+  assert.equal((await refused.json()).code, 'expired');
+  assert.equal((await runner.db.prepare('SELECT count(*) AS n FROM consultation_handoffs').first()).n, before);
+  await clean();
+});
+
 test('local draft and saved contact never keep the RAMQ number or sex marker and expire after 7 days', async () => {
   const map = new Map();
   globalThis.localStorage = {

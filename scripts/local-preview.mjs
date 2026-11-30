@@ -175,7 +175,7 @@ async function serveLan(host) {
       const result = await fetch(ORIGIN + url.pathname + url.search, {
         method: request.method, headers, body: write ? await bodyOf(request) : undefined, redirect: 'manual',
       });
-      const receipt = /^\/relay\/v1\/handoff\/(requests|replace|edit)$/.test(pathname);
+      const receipt = /^\/relay\/v1\/handoff\/(requests|replace|edit|renew)$/.test(pathname);
       await send(response, result, request.method, receipt, lan.origin);
     } catch {
       if (!response.headersSent) response.writeHead(502, security);
@@ -268,7 +268,7 @@ async function serve() {
       });
       if (pathname.startsWith('/relay/v1/')) {
         const result = await pagesProxy({ request: upstreamRequest, env });
-        const receipt = /^\/relay\/v1\/handoff\/(requests|replace|edit)$/.test(pathname);
+        const receipt = /^\/relay\/v1\/handoff\/(requests|replace|edit|renew)$/.test(pathname);
         return await send(response, result, request.method, receipt);
       }
       if (pathname === '/status' || pathname === '/mcp') {

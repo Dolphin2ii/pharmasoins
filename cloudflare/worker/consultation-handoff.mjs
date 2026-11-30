@@ -292,6 +292,28 @@ async function archiveForm(env, row) {
   return JSON.parse(await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash, row.ciphertext, true));
 }
 
+// Renewal is deliberately server-authoritative: the client sends only the originating reference/case
+// and an attempt id. The server re-reads the source row, enforces ownership, unclaimed state, retention
+// and expired/revoked status, then decrypts and creates the replacement through the normal create path.
+async function renew(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseExpiresAt) {
+  if (!record(body) || !TOKEN.test(body.attempt ?? '')) return fail(400, 'request-invalid');
+  const keys = Object.keys(body);
+  const ref = typeof body.ref === 'string' && TOKEN.test(body.ref) ? body.ref : null;
+  const caseId = typeof body.caseId === 'string' && TOKEN.test(body.caseId) ? body.caseId : null;
+  if ((!ref && !caseId) || (ref && caseId) || !keys.every((key) => ['ref', 'caseId', 'attempt'].includes(key))) {
+    return fail(400, 'request-invalid');
+  }
+  const db = env.CONSULTATION_DB;
+  const row = await db.prepare(`SELECT * FROM consultation_handoffs
+    WHERE ${ref ? 'ref_hash' : 'creation_hash'} = ?`).bind(ref ? await sha256(ref) : caseId).first();
+  if (!row?.ciphertext || !constantTimeEqual(row.owner_hash, await sha256(owner))) return fail(403, 'patient-access-required');
+  if (row.pharmacy_id) return fail(409, 'claimed-immutable');
+  if ((row.case_expires_at ?? row.draft_expires_at) <= now) return fail(410, 'expired');
+  if (!(row.expires_at <= now || Boolean(row.revoked))) return fail(409, 'request-closed');
+  const form = await archiveForm(env, row);
+  return create(owner, env, { ...form, attempt: body.attempt }, now, qrExpiresAt, draftExpiresAt, caseExpiresAt);
+}
+
 async function redeem(db, body, ownerHash, now) {
   if (!record(body) || Object.keys(body).length !== 1
       || typeof body.proof !== 'string' || !TOKEN.test(body.proof)) return fail(400, 'request-invalid');
@@ -368,7 +390,7 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   const caseWrite = cases && action !== 'pharmacy-terms' && action !== 'pharmacy-cases';
   if (!pharmacyWrite && !caseWrite && !recovery
       && !['session', 'requests', 'patient', 'revoke', 'replace', 'saved', 'followup', 'edit', 'delete',
-        'addendum', 'archive'].includes(action)) return fail(404, 'not-found');
+        'addendum', 'archive', 'renew'].includes(action)) return fail(404, 'not-found');
   const body = await readJson(request, 32 * 1024);
   if (pharmacyWrite) return phoneAction(action, env.CONSULTATION_DB, body, request, now, end);
   if (caseWrite) return pharmacyCaseAction(action, env, request, body, now, caseExpiresAt, openForm, (row) => readAddenda(env, row.creation_hash));
@@ -390,6 +412,8 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   if (action === 'delete') return record(body) ? remove(ownerHash, env, body, now) : fail(400, 'request-invalid');
   if (action === 'addendum') return record(body) ? addendum(ownerHash, env, body, now) : fail(400, 'request-invalid');
   if (action === 'archive') return record(body) ? archive(env, ownerHash, body, now) : fail(400, 'request-invalid');
+  if (action === 'renew') return record(body)
+    ? renew(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseExpiresAt) : fail(400, 'request-invalid');
   if (action === 'saved') return record(body) && !Object.keys(body).length
     ? saved(db, env, ownerHash, now) : fail(400, 'request-invalid');
   if (action === 'redeem') return redeem(db, body, ownerHash, now);

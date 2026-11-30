@@ -1,5 +1,16 @@
 # AI PharmAgent development memory
 
+## 2026-11-30: S4 source-case renewal — server revalidation
+
+**Status: local branch `ux/founder-redesign-s3-s5`; local preview only. No push, PR, deploy or DKG write.**
+
+- Added `POST /relay/v1/handoff/renew`: the client sends only `{ ref | caseId, attempt }`, and the Worker re-reads the source row, checks owner, unclaimed state, retention cutoff and expired/revoked status, then decrypts and creates the replacement through the normal create path. Client-submitted answers are never trusted.
+- `/remise` no longer caches decrypted archived answers for renewal; it keeps the originating payload plus active source reference, calls `renew`, and clears renewal state, consents and button on 410/409/403 refusals.
+- Local preview rewrites `renew` receipts to the preview origin on 8795/8796.
+- Unit test: archive 200 before cutoff, then archive and renew both 410 after cutoff with no new row; renew 201 before cutoff, 409 when claimed and 403 for another owner.
+- Browser test: delayed renewal race uses `/handoff/renew`; renewal screen left open after cancel and past cutoff shows archivedUnavailable, hides consents/button and creates no code.
+- Verification: `npm run check` exit 0; 213/213 connected unit tests; `consultation-s4` 11/11; `browser-check` 535/0; `redesign-browser` PASS in CI and against 8795; `consultation-handoff-browser` PASS; `consultation-s4-browser` PASS; preview renew returns 201 with local-origin receipt; both previews 200 on all 14 routes.
+
 ## 2026-11-30: S4 final cleanup — async renewal, dual consent and up-to-48h copy
 
 **Status: local branch `ux/founder-redesign-s3-s5`; local preview only. No push, PR, deploy or DKG write.**
