@@ -1,5 +1,15 @@
 # AI PharmAgent development memory
 
+## 2026-11-30: S4 final cleanup — async renewal, dual consent and up-to-48h copy
+
+**Status: local branch `ux/founder-redesign-s3-s5`; local preview only. No push, PR, deploy or DKG write.**
+
+- `/remise` now binds archived renewal state to the captured navigation and source request, discards archive/session/requests/patient responses after a hash switch, and renders the new QR canvas/link alongside the reloaded patient view. Fresh scans still show the neutral two-button gate.
+- QR renewal requires both a fresh encrypted-storage consent and a pharmacy-sharing consent, unchecked by default, reset on navigation/completion and hidden when retention refuses the reopen. The two consents reuse the eight-locale handoff strings.
+- Storage, QR and retention copy across all eight locales now says “up to 48 hours” / “jusqu’à 48 heures”, matching `/documents` and the Worker’s earlier-cutoff behaviour.
+- Split the remaining `let firstInvalid` / `for` formatting line in `site/intake.js`.
+- Verification: `npm run check` exit 0; 212/212 connected unit tests; `site-comment` 11/11; `browser-check` 535/0; `redesign-browser` PASS in CI and against 8795; `consultation-handoff-browser` PASS; `consultation-s4-browser` PASS including the two-case in-flight archive/renewal race; both previews 200 on all 14 routes.
+
 ## 2026-11-30: S4 remediation — consolidated review fixes
 
 **Status: local branch `ux/founder-redesign-s3-s5`; local preview only. No push, PR, deploy or DKG write.**

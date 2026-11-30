@@ -21,6 +21,7 @@ const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'consultation-s4-browser-'))
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--no-sandbox'] });
 const out = buildPages({ outDir: path.join(dir, 'dist') });
 const errors = [];
+let delayPath = '';
 const ramq = 'ABCD95031500';
 const token = () => randomBytes(32).toString('hex');
 
@@ -32,6 +33,7 @@ async function context(viewport = { width: 1440, height: 900 }) {
     const url = new URL(req.url());
     if (url.origin !== origin) throw new Error('third-party request: ' + url.origin);
     if (url.pathname.startsWith('/relay/v1/handoff/') || url.pathname === '/relay/v1/client-config') {
+      if (delayPath && url.pathname.endsWith(delayPath)) await new Promise((resolve) => setTimeout(resolve, 500));
       const result = await runner.proxy(new Request(url, {
         method: req.method(), headers: await req.allHeaders(), body: req.postData() || undefined,
       }));
@@ -69,6 +71,12 @@ function form(reason = 'Fictional S4 browser reason') {
 
 async function newRequest(body = form()) {
   const owner = cookieFrom(await api('session', {}));
+  const created = await (await api('requests', body, owner)).json();
+  assert.ok(created.ok, JSON.stringify(created));
+  return { owner, ownerToken: valueOf(owner), ...created };
+}
+
+async function newRequestWith(owner, body = form()) {
   const created = await (await api('requests', body, owner)).json();
   assert.ok(created.ok, JSON.stringify(created));
   return { owner, ownerToken: valueOf(owner), ...created };
@@ -273,21 +281,69 @@ try {
   await cancelPage.locator('#patient').click();
   await cancelPage.locator('#create-new-code').waitFor();
   assert.equal(await cancelPage.locator('#new-code-block').isVisible(), true);
-  assert.equal(await cancelPage.locator('#new-code-consent').isChecked(), false);
+  assert.equal(await cancelPage.locator('#new-code-storage').isChecked(), false);
+  assert.equal(await cancelPage.locator('#new-code-share').isChecked(), false);
   const beforeConsent = cancelPage.url();
   await cancelPage.locator('#create-new-code').click();
   await cancelPage.waitForTimeout(300);
   assert.equal(cancelPage.url(), beforeConsent);
-  assert.match(await cancelPage.locator('#new-code-message').innerText(), /J’accepte/);
-  await cancelPage.locator('#new-code-consent').check();
+  assert.match(await cancelPage.locator('#new-code-message').innerText(), /deux consentements/);
+  await cancelPage.locator('#new-code-storage').check();
+  await cancelPage.locator('#new-code-share').check();
   await cancelPage.locator('#create-new-code').click();
   await cancelPage.waitForURL((url) => url.hash !== '#r=' + cancelled.ref && /#r=[a-f0-9]{64}$/.test(url.hash));
   await cancelPage.locator('#patient-details').waitFor();
   assert.equal(await cancelPage.locator('#new-code-block').isVisible(), false);
   assert.equal(await cancelPage.locator('#qr-actions').isVisible(), true);
+  assert.equal(await cancelPage.locator('#replacement').isVisible(), true);
+  assert.match(await cancelPage.locator('#replacement-link').getAttribute('href'), /#r=[a-f0-9]{64}$/);
   assert.notEqual(cancelPage.url(), origin + '/remise?lang=fr#r=' + cancelled.ref);
   await cancelPage.close();
   await cancelContext.close();
+
+  // 5b. Switching cases while archive or renewal requests are in flight must never leak the old case.
+  const raceOwner = cookieFrom(await api('session', {}));
+  const raceA = await newRequestWith(raceOwner, form('Fictional race A'));
+  const raceB = await newRequestWith(raceOwner, form('Fictional race B'));
+  const raceC = await newRequestWith(raceOwner, form('Fictional race C'));
+  await api('revoke', { ref: raceA.ref }, raceOwner);
+  const raceContext = await context();
+  await raceContext.addCookies([{ name: '__Host-ps_consultation_owner', value: valueOf(raceOwner), domain: 'pharmasoins.ca', path: '/', secure: true, httpOnly: true, sameSite: 'Strict' }]);
+  const racePage = await raceContext.newPage();
+  delayPath = '/handoff/archive';
+  await racePage.goto(origin + '/remise?lang=fr#r=' + raceA.ref);
+  await racePage.locator('#patient').click();
+  await racePage.waitForTimeout(100);
+  await racePage.evaluate((hash) => { location.hash = hash; }, '#r=' + raceB.ref);
+  await racePage.waitForFunction((hash) => location.hash === hash, '#r=' + raceB.ref);
+  await racePage.locator('#patient').click();
+  await racePage.locator('#patient-details').waitFor();
+  await racePage.waitForTimeout(800);
+  assert.match(racePage.url(), new RegExp('#r=' + raceB.ref + '$'));
+  assert.match(await racePage.locator('#answers').innerText(), /Fictional race B/);
+  assert.doesNotMatch(await racePage.locator('#answers').innerText(), /Fictional race A/);
+  assert.equal(await racePage.locator('#new-code-block').isVisible(), false);
+  delayPath = '';
+
+  await racePage.locator('#revoke').click();
+  await racePage.locator('#new-code-block').waitFor();
+  await racePage.locator('#new-code-storage').check();
+  await racePage.locator('#new-code-share').check();
+  delayPath = '/handoff/requests';
+  await racePage.locator('#create-new-code').click();
+  await racePage.waitForTimeout(100);
+  await racePage.evaluate((hash) => { location.hash = hash; }, '#r=' + raceC.ref);
+  await racePage.waitForFunction((hash) => location.hash === hash, '#r=' + raceC.ref);
+  await racePage.locator('#patient').click();
+  await racePage.locator('#patient-details').waitFor();
+  await racePage.waitForTimeout(800);
+  assert.match(racePage.url(), new RegExp('#r=' + raceC.ref + '$'));
+  assert.match(await racePage.locator('#answers').innerText(), /Fictional race C/);
+  assert.doesNotMatch(await racePage.locator('#answers').innerText(), /Fictional race B/);
+  assert.equal(await racePage.locator('#new-code-block').isVisible(), false);
+  assert.equal(await racePage.locator('#replacement').isVisible(), false);
+  delayPath = '';
+  await raceContext.close();
 
   // 6. Post-claim addendum is visible to the patient and to the claiming pharmacy.
   const claimed = await newRequest(form('Fictional claimed reason'));

@@ -12,6 +12,7 @@ let ref;
 let caseId;
 let claimed = false;
 let archivedForm = null;
+let archivedSource = null;
 let busy = false;
 let navigation = 0;
 
@@ -35,8 +36,11 @@ function clearDetails() {
   $('addendum-block').hidden = true;
   $('addenda-block').hidden = true;
   archivedForm = null;
+  archivedSource = null;
   claimed = false;
-  $('new-code-consent').checked = false;
+  $('new-code-storage').checked = false;
+  $('new-code-share').checked = false;
+  $('new-code-consents').hidden = false;
   $('create-new-code').hidden = false;
   for (const name of ['answers', 'status-history', 'recovery-output', 'prepared-status', 'copy-status',
     'receiving-pharmacy', 'followup-expiry', 'qr-validity', 'code-notice', 'claimed-notice', 'addendum-status', 'addenda',
@@ -64,9 +68,19 @@ function updateReference() {
 }
 
 async function offerArchive(messageKey, payload = ref ? { ref } : { caseId }) {
+  const nav = navigation;
+  const sourceRef = ref;
+  const sourceCase = caseId;
   const result = await handoffFetch('archive', payload);
+  const activeChanged = Boolean(ref || caseId) && (ref !== sourceRef || caseId !== sourceCase);
+  if (nav !== navigation || activeChanged) return;
   if (!result.ok) {
     if (result.code === 'expired') {
+      archivedForm = null;
+      archivedSource = null;
+      $('new-code-storage').checked = false;
+      $('new-code-share').checked = false;
+      $('new-code-consents').hidden = true;
       $('new-code-message').textContent = followup.archivedUnavailable;
       $('create-new-code').hidden = true;
       $('new-code-block').hidden = false;
@@ -76,6 +90,8 @@ async function offerArchive(messageKey, payload = ref ? { ref } : { caseId }) {
     return;
   }
   archivedForm = result.form;
+  archivedSource = { nav, ref: sourceRef, caseId: sourceCase, form: result.form };
+  $('new-code-consents').hidden = false;
   $('new-code-message').textContent = messageKey ? followup[messageKey] : '';
   $('create-new-code').textContent = followup.createNewCode;
   $('create-new-code').hidden = false;
@@ -163,7 +179,8 @@ $('addenda-title').textContent = followup.addendaTitle;
 $('delete-form').textContent = followup.deleteForm;
 $('delete-form').title = followup.deleteConfirm;
 $('edit-answers').textContent = followup.editAnswers;
-$('new-code-consent-label').textContent = followup.newCodeConsent;
+$('new-code-storage-label').textContent = copy.storage;
+$('new-code-share-label').textContent = copy.share;
 $('addendum-text').placeholder = followup.addendumPlaceholder;
 updateReference();
 addEventListener('hashchange', updateReference);
@@ -217,36 +234,68 @@ $('addendum-add').addEventListener('click', async () => {
   }
 });
 $('create-new-code').addEventListener('click', async () => {
-  if (!archivedForm || busy) return;
-  if (!$('new-code-consent').checked) {
-    $('new-code-message').textContent = followup.newCodeConsent;
-    $('new-code-consent').focus();
+  const source = archivedSource;
+  if (!source || source.nav !== navigation || busy) return;
+  if (!$('new-code-storage').checked || !$('new-code-share').checked) {
+    $('new-code-message').textContent = followup.renewConsentsRequired;
+    (!$('new-code-storage').checked ? $('new-code-storage') : $('new-code-share')).focus();
     return;
   }
+  const nav = navigation;
+  const formSnapshot = { ...(archivedForm ?? source.form) };
+  const sameRoute = () => {
+    if (nav !== navigation || archivedSource !== source) return false;
+    if (source.ref) return ref === source.ref;
+    if (source.caseId) return caseId === source.caseId;
+    return !ref && !caseId;
+  };
   busy = true;
   $('create-new-code').disabled = true;
-  const attempt = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => n.toString(16).padStart(2, '0')).join('');
-  const session = await handoffFetch('session', {});
-  const result = session.ok ? await handoffFetch('requests', { ...archivedForm, attempt }) : session;
-  busy = false;
-  $('create-new-code').disabled = false;
-  if (!result.ok) {
-    $('new-code-message').textContent = result.code === 'expired' ? followup.archivedUnavailable : copy.createFailed;
-    return;
-  }
-  ref = result.ref;
-  caseId = null;
-  history.replaceState(null, '', location.pathname + location.search + '#r=' + ref);
-  $('new-code-block').hidden = true;
-  $('new-code-consent').checked = false;
-  $('choices').hidden = true;
-  const view = await handoffFetch('patient', { ref });
-  if (view.ok) {
+  try {
+    const attempt = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => n.toString(16).padStart(2, '0')).join('');
+    const session = await handoffFetch('session', {});
+    if (!sameRoute()) return;
+    const result = session.ok ? await handoffFetch('requests', { ...formSnapshot, attempt }) : session;
+    if (!sameRoute()) return;
+    if (!result.ok) {
+      $('new-code-message').textContent = result.code === 'expired' ? followup.archivedUnavailable : copy.createFailed;
+      if (result.code === 'expired') {
+        $('new-code-consents').hidden = true;
+        $('create-new-code').hidden = true;
+      }
+      return;
+    }
+    const nextRef = result.ref;
+    const view = await handoffFetch('patient', { ref: nextRef });
+    if (!sameRoute()) return;
+    if (!view.ok) {
+      $('new-code-message').textContent = copy.createFailed;
+      return;
+    }
+    ref = nextRef;
+    caseId = null;
+    history.replaceState(null, '', location.pathname + location.search + '#r=' + ref);
+    $('new-code-block').hidden = true;
+    $('new-code-storage').checked = false;
+    $('new-code-share').checked = false;
+    $('choices').hidden = true;
     await openPatient(view, navigation);
+    if (nav !== navigation) return;
+    $('replacement-link').href = result.url;
+    $('replacement-link').textContent = result.url;
+    $('show-code').textContent = copy.show;
+    $('replacement-qr').setAttribute('aria-label', copy.qrLabel);
+    $('replacement-note').textContent = copy.qrNotice;
+    drawHandoff($('replacement-qr'), result.matrix);
+    $('replacement').hidden = false;
     $('message').textContent = copy.show;
-  } else {
-    $('new-code-message').textContent = copy.createFailed;
-    $('new-code-block').hidden = false;
+    archivedSource = null;
+    archivedForm = null;
+  } finally {
+    if (nav === navigation) {
+      busy = false;
+      $('create-new-code').disabled = false;
+    }
   }
 });
 $('revoke').addEventListener('click', () => {

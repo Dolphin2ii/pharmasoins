@@ -41,10 +41,10 @@ test('all eight locales carry the S1/S2 consultation copy and both consent eleme
   assert.equal(fr.intro, 'Remplissez le formulaire et remettez-le à votre pharmacien.');
   assert.equal(fr.create, 'Finaliser mon formulaire');
   assert.equal(fr.visit, 'Présenter ce formulaire au pharmacien');
-  assert.equal(fr.storage, 'J’accepte que PharmaSoins conserve ce formulaire chiffré pendant 48 heures pour préparer ma demande. Je peux le supprimer avant.');
+  assert.equal(fr.storage, 'J’accepte que PharmaSoins conserve ce formulaire chiffré jusqu’à 48 heures pour préparer ma demande. Je peux le supprimer avant.');
   assert.equal(fr.share, 'J’accepte de partager ce formulaire avec la pharmacie à laquelle je présente ce code.');
   assert.equal(fr.qrLabel, 'Code QR de votre formulaire');
-  assert.equal(copy('en').storage, 'I agree that PharmaSoins may store this form, encrypted, for 48 hours to prepare my request. I can delete it before then.');
+  assert.equal(copy('en').storage, 'I agree that PharmaSoins may store this form, encrypted, for up to 48 hours to prepare my request. I can delete it before then.');
 });
 
 async function followupCopySource() {
@@ -61,7 +61,7 @@ test('all eight locales carry the S4 draft, requests and addendum copy', async (
   const keys = ['draftsTitle', 'draftsNote', 'sentTitle', 'sentNote', 'nonSent', 'continueDraft', 'deleteDraft',
     'emptyTwo', 'fillForm', 'savedContact', 'clearContact', 'validUntil', 'codeNoHealth', 'deleteForm',
     'editAnswers', 'claimedNotice', 'addendumTitle', 'addendumAdd', 'addendumFailed', 'addendaTitle',
-    'addendumPrefix', 'createNewCode', 'expiredNew', 'revokedNew', 'newCodeConsent'];
+    'addendumPrefix', 'createNewCode', 'expiredNew', 'revokedNew', 'renewConsentsRequired'];
   for (const locale of LOCALES) {
     const values = copy(locale);
     for (const key of keys) assert.equal(typeof values[key], 'string', `${locale} ${key}`);

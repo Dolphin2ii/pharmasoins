@@ -213,7 +213,7 @@ try {
     assert.equal(await page.locator('#share-consent').isChecked(), false);
     assert.equal(await page.locator('#visit-toggle').isChecked(), true);
     assert.equal(await page.locator('#storage-label').innerText(),
-      'J’accepte que PharmaSoins conserve ce formulaire chiffré pendant 48 heures pour préparer ma demande. Je peux le supprimer avant.');
+      'J’accepte que PharmaSoins conserve ce formulaire chiffré jusqu’à 48 heures pour préparer ma demande. Je peux le supprimer avant.');
     await page.locator('#storage-consent').check();
     assert.equal(await page.locator('#share-label').innerText(),
       'J’accepte de partager ce formulaire avec la pharmacie à laquelle je présente ce code.');

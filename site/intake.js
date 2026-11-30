@@ -2242,7 +2242,8 @@ function validIdentityDate(value) {
 
 function validateStage() {
   // Only the current stage is checked on "Continue"; hidden required fields are checked at submit.
-  let firstInvalid = null;  for (const entry of Object.values(state.controls)) {
+  let firstInvalid = null;
+  for (const entry of Object.values(state.controls)) {
     if (!entry.required) continue;
     const panel = entry.control.closest('.stage');
     if (panel && panel.hidden) continue;

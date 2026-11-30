@@ -193,14 +193,14 @@ const s4 = {
 };
 
 const s4Extra = {
-  fr: { newCodeConsent: 'J’accepte de créer un nouveau formulaire avec mes réponses. Un nouveau code remplacera l’ancien.' },
-  en: { newCodeConsent: 'I agree to create a new form with my answers. A new code will replace the old one.' },
-  vi: { newCodeConsent: 'Tôi đồng ý tạo biểu mẫu mới với câu trả lời của tôi. Mã mới sẽ thay thế mã cũ.' },
-  es: { newCodeConsent: 'Acepto crear un nuevo formulario con mis respuestas. Un nuevo código reemplazará al anterior.' },
-  el: { newCodeConsent: 'Συμφωνώ να δημιουργηθεί νέα φόρμα με τις απαντήσεις μου. Νέος κωδικός θα αντικαταστήσει τον παλιό.' },
-  it: { newCodeConsent: 'Acconsento a creare un nuovo modulo con le mie risposte. Un nuovo codice sostituirà il precedente.' },
-  'zh-Hans': { newCodeConsent: '我同意用我的回答创建新表格。新代码将替代旧代码。' },
-  'zh-Hant': { newCodeConsent: '我同意用我的回答建立新表格。新代碼將取代舊代碼。' },
+  fr: { renewConsentsRequired: 'Cochez les deux consentements avant de créer le nouveau code.' },
+  en: { renewConsentsRequired: 'Check both consents before creating the new code.' },
+  vi: { renewConsentsRequired: 'Hãy chọn cả hai sự đồng ý trước khi tạo mã mới.' },
+  es: { renewConsentsRequired: 'Marque los dos consentimientos antes de crear el nuevo código.' },
+  el: { renewConsentsRequired: 'Επιλέξτε και τις δύο συγκαταθέσεις πριν από τον νέο κωδικό.' },
+  it: { renewConsentsRequired: 'Selezioni entrambi i consensi prima di creare il nuovo codice.' },
+  'zh-Hans': { renewConsentsRequired: '创建新代码前请勾选两项同意。' },
+  'zh-Hant': { renewConsentsRequired: '建立新代碼前請勾選兩項同意。' },
 };
 
 export function preferredFollowupLocale() {
