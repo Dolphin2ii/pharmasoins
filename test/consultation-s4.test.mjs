@@ -273,6 +273,23 @@ test('renew rechecks the source case at creation and refuses after the retention
   await clean();
 });
 
+test('a pharmacy sets and clears one dated appointment on its own claimed case', async () => {
+  const now = Date.now();
+  const claimed = await createAt(now);
+  assert.equal((await call(now, 'pharmacy-claim', { ref: claimed.ref, confirm: true }, staff)).status, 200);
+  const at = Date.UTC(2026, 11, 15, 14, 30);
+  assert.equal((await call(now, 'pharmacy-appointment', { id: claimed.caseId, appointmentAt: at }, staff)).status, 200);
+  const listed = await (await call(now, 'pharmacy-cases', null, staff)).json();
+  assert.equal(listed.cases.find((row) => row.id === claimed.caseId).appointmentAt, at);
+  const detail = await (await call(now, 'pharmacy-case', { id: claimed.caseId }, staff)).json();
+  assert.equal(detail.appointmentAt, at);
+  assert.equal((await call(now, 'pharmacy-appointment', { id: claimed.caseId, appointmentAt: at }, null)).status, 401);
+  assert.equal((await call(now, 'pharmacy-appointment', { id: claimed.caseId, appointmentAt: null }, staff)).status, 200);
+  const cleared = await (await call(now, 'pharmacy-cases', null, staff)).json();
+  assert.equal(cleared.cases.find((row) => row.id === claimed.caseId).appointmentAt, null);
+  await clean();
+});
+
 test('renew keeps a retained legacy payload with obsolete consent and no invented due date', async () => {
   const now = Date.now();
   const attempt = () => randomBytes(32).toString('hex');

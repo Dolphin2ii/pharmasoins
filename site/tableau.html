@@ -33,7 +33,7 @@
             <p class="eyebrow" id="day-summary"></p>
             <ol class="schedule-list" id="schedule-list"></ol>
             <p class="muted" id="schedule-empty" hidden></p>
-            <p class="note">Les consultations sont comptées à leur date de réception. Aucune plage de rendez-vous n’est affichée sans donnée confirmée.</p>
+            <p class="note">Le calendrier compte les rendez-vous fixés sur les consultations de cette pharmacie. Aucun rendez-vous n’est inventé.</p>
           </section>
           <aside class="month-calendar" aria-labelledby="month-title">
             <div class="month-head">
@@ -63,6 +63,15 @@
           <label for="case-state">État de la consultation</label>
           <select id="case-state"></select>
           <button type="button" id="save-state">Enregistrer l’état</button>
+          <div class="field">
+            <label for="case-appointment-at">Rendez-vous (heure du Québec)</label>
+            <input type="datetime-local" id="case-appointment-at">
+          </div>
+          <div class="actions">
+            <button type="button" id="save-appointment">Enregistrer le rendez-vous</button>
+            <button type="button" id="clear-appointment" class="secondary">Retirer le rendez-vous</button>
+          </div>
+          <p class="status" id="appointment-status" role="status" aria-live="polite"></p>
         </div>
       </section>
       <section id="claim-panel" hidden>

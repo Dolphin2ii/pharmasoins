@@ -18,6 +18,12 @@ let monthCursor = new Date();
 const pad = (value) => String(value).padStart(2, '0');
 const dayKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 const caseDate = (item) => new Date(item.createdAt ?? item.updatedAt);
+const appointmentDate = (item) => Number.isFinite(item.appointmentAt) ? new Date(item.appointmentAt) : null;
+const appointmentInput = (ms) => {
+  if (!Number.isFinite(ms)) return '';
+  const date = new Date(ms);
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
 let selectedDay = dayKey(new Date());
 
 const dateLabel = (date) => new Intl.DateTimeFormat('fr-CA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date);
@@ -62,7 +68,9 @@ function listCases() {
     const row = document.createElement('li');
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = (item.callback ? 'Rappel demandé · ' : '') + consultationStates[item.status]
+    const appointment = appointmentDate(item);
+    button.textContent = (appointment ? `Rendez-vous ${shortDate(appointment)} ${timeLabel(appointment)} · ` : '')
+      + (item.callback ? 'Rappel demandé · ' : '') + consultationStates[item.status]
       + ' · ' + new Date(item.updatedAt).toLocaleString('fr-CA');
     button.addEventListener('click', () => void openCase(item.id));
     row.append(button);
@@ -81,7 +89,9 @@ function renderMonth() {
   $('month-title').textContent = new Intl.DateTimeFormat('fr-CA', { month: 'long', year: 'numeric' }).format(monthCursor);
   const counts = new Map();
   for (const item of allCases) {
-    const key = dayKey(caseDate(item));
+    const date = appointmentDate(item);
+    if (!date) continue;
+    const key = dayKey(date);
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   const grid = $('month-grid');
@@ -101,7 +111,7 @@ function renderMonth() {
     cell.type = 'button';
     cell.className = 'month-day' + (key === selectedDay ? ' selected' : '');
     cell.dataset.day = key;
-    cell.setAttribute('aria-label', `${dateLabel(date)}, ${count} consultation${count === 1 ? '' : 's'}`);
+    cell.setAttribute('aria-label', `${dateLabel(date)}, ${count} rendez-vous`);
     const number = document.createElement('span');
     number.className = 'day-number';
     number.textContent = String(day);
@@ -131,16 +141,18 @@ function renderMonth() {
 function renderSchedule() {
   const date = new Date(`${selectedDay}T12:00:00`);
   $('schedule-date-title').textContent = dateLabel(date);
-  const items = allCases.filter((item) => dayKey(caseDate(item)) === selectedDay)
-    .sort((left, right) => caseDate(left) - caseDate(right));
-  $('day-summary').textContent = `${items.length} consultation${items.length === 1 ? '' : 's'}`;
+  const items = allCases.filter((item) => {
+    const date = appointmentDate(item);
+    return date && dayKey(date) === selectedDay;
+  }).sort((left, right) => appointmentDate(left) - appointmentDate(right));
+  $('day-summary').textContent = `${items.length} rendez-vous`;
   const list = $('schedule-list');
   list.replaceChildren();
   for (const item of items) {
     const row = document.createElement('li');
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = `${timeLabel(caseDate(item))} · ${statusLabel(item)}`;
+    button.textContent = `${timeLabel(appointmentDate(item))} · ${statusLabel(item)}`;
     button.addEventListener('click', () => {
       panel('cases');
       void openCase(item.id);
@@ -149,7 +161,7 @@ function renderSchedule() {
     list.append(row);
   }
   $('schedule-empty').hidden = items.length > 0;
-  $('schedule-empty').textContent = items.length ? '' : 'Aucune consultation à cette date.';
+  $('schedule-empty').textContent = items.length ? '' : 'Aucun rendez-vous à cette date.';
 }
 
 function renderHistory() {
@@ -186,6 +198,8 @@ async function openCase(id) {
   $('case-addenda-block').hidden = !(reply.addenda ?? []).length;
   $('identity-alert').hidden = !needsIdentityConfirmation(reply.form);
   $('case-state').value = reply.status;
+  $('case-appointment-at').value = appointmentInput(reply.appointmentAt);
+  $('appointment-status').textContent = '';
   $('case-detail').hidden = false;
 }
 
@@ -273,6 +287,28 @@ async function init() {
       renderHistory();
     }
     result(reply.ok ? 'État enregistré.' : 'Impossible d’enregistrer l’état.', true);
+  });
+  const saveAppointment = async (appointmentAt, success, failure) => {
+    if (!selected) return result('Choisissez une consultation.', true);
+    const reply = await handoffFetch('pharmacy-appointment', { id: selected, appointmentAt });
+    if (!reply.ok) return result(failure, true);
+    await loadCases();
+    listCases();
+    renderMonth();
+    renderSchedule();
+    renderHistory();
+    $('appointment-status').textContent = success;
+    result(success, true);
+  };
+  onClick('save-appointment', async () => {
+    const value = $('case-appointment-at').value;
+    const at = value ? new Date(value).getTime() : NaN;
+    if (!Number.isFinite(at)) return result('Indiquez une date et une heure valides.', true);
+    await saveAppointment(at, 'Rendez-vous enregistré.', 'Impossible d’enregistrer le rendez-vous.');
+  });
+  onClick('clear-appointment', async () => {
+    $('case-appointment-at').value = '';
+    await saveAppointment(null, 'Rendez-vous retiré.', 'Impossible de retirer le rendez-vous.');
   });
   onClick('signout', async () => {
     if ((await handoffFetch('pharmacy-signout', {})).ok) location.assign('/connexion');

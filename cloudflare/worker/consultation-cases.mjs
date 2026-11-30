@@ -10,6 +10,7 @@ const CLAIM_LIMIT = 10;
 
 export const CASE_ACTIONS = [
   'pharmacy-cases', 'pharmacy-case', 'pharmacy-claim', 'pharmacy-state', 'pharmacy-settings', 'pharmacy-terms',
+  'pharmacy-appointment',
 ];
 
 export function pharmacyName(id) {
@@ -98,13 +99,28 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
   }
   if (action === 'pharmacy-cases') {
     const rows = await db.prepare(`
-      SELECT creation_hash AS id, status, created_at AS createdAt, updated_at AS updatedAt, callback_requested AS callback
+      SELECT creation_hash AS id, status, created_at AS createdAt, updated_at AS updatedAt, callback_requested AS callback,
+        appointment_at AS appointmentAt
       FROM consultation_handoffs WHERE pharmacy_id = ? AND case_expires_at > ?
       ORDER BY updated_at DESC, creation_hash LIMIT 100
     `).bind(pharmacy.id, now).all();
     return json(200, { ok: true, cases: rows.results });
   }
   if (typeof body?.id !== 'string' || !TOKEN.test(body.id)) return refuse(400, 'request-invalid');
+  if (action === 'pharmacy-appointment') {
+    const value = body.appointmentAt;
+    // A pharmacy can set or clear only its own case. Keep the date in a plausible window so a typo
+    // cannot push the calendar into an arbitrary year; the case itself remains the privacy boundary.
+    if (value !== null && (!Number.isSafeInteger(value) || value < now - 366 * 86_400_000
+        || value > now + 2 * 366 * 86_400_000)) return refuse(400, 'request-invalid');
+    const updated = await db.prepare(`
+      UPDATE consultation_handoffs SET appointment_at = ?
+      WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
+    `).bind(value, body.id, pharmacy.id, now).run();
+    return updated.meta.changes
+      ? json(200, { ok: true, appointmentAt: value })
+      : refuse(404, 'request-unavailable');
+  }
   if (action === 'pharmacy-state') {
     if (!STATES.includes(body.status)) return refuse(400, 'request-invalid');
     const updated = await db.prepare(`
@@ -117,6 +133,6 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     SELECT * FROM consultation_handoffs WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
   `).bind(body.id, pharmacy.id, now).first();
   return row ? json(200, { ok: true, form: await openForm(row), status: row.status, callback: Boolean(row.callback_requested),
-    addenda: readAddenda ? await readAddenda(row) : [] })
+    appointmentAt: row.appointment_at ?? null, addenda: readAddenda ? await readAddenda(row) : [] })
     : refuse(404, 'request-unavailable');
 }

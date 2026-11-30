@@ -287,6 +287,19 @@ try {
   await dashboard.locator('#case-answers').waitFor();
   assert.match(await dashboard.locator('#case-answers').innerText(), /ABCD 9503 1500/);
   assert.match(await dashboard.locator('#case-addenda').innerText(), /Fictional dated addition/);
+  // The restored appointment calendar counts a dated appointment set on this claimed case.
+  const today = await dashboard.evaluate(() => {
+    const date = new Date();
+    const pad = (value) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  });
+  await dashboard.locator('#case-appointment-at').fill(`${today}T09:30`);
+  await dashboard.locator('#save-appointment').click();
+  await dashboard.waitForFunction(() => document.querySelector('#appointment-status').textContent.includes('enregistré'));
+  await dashboard.locator('button[data-panel="schedule"]').click();
+  await dashboard.waitForFunction(() => document.querySelectorAll('#schedule-list li').length === 1);
+  assert.match(await dashboard.locator('#day-summary').innerText(), /1 rendez-vous/);
+  assert.ok(await dashboard.locator('#month-grid .day-count').count() >= 1);
   await staffContext.close();
 
   assert.deepEqual(errors, []);
