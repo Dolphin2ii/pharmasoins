@@ -58,7 +58,8 @@ async function openPublicForm(page, pharmacyPhone) {
   await page.check('input[name="prior-file"][value="yes"]');
   await page.click('#prior-continue');
   await page.waitForSelector('#view-form:not([hidden])', { timeout: 20_000 });
-  await page.fill('#private-fullName', 'Patient Fictif Pending');
+  await page.fill('#private-firstName', 'Patient');
+  await page.fill('#private-lastName', 'Fictif Pending');
   await page.fill('#private-phone', '5145550199');
   await page.click('#stage-next');
   await page.fill('#public-reason', 'Motif expiré navigateur');
@@ -81,7 +82,8 @@ async function openSavedPublicForm(page, pharmacyPhone) {
   await page.check('input[name="prior-file"][value="yes"]');
   await page.click('#prior-continue');
   await page.waitForSelector('#view-form:not([hidden])', { timeout: 20_000 });
-  await page.fill('#private-fullName', 'Patient Fictif Expiré');
+  await page.fill('#private-firstName', 'Patient');
+  await page.fill('#private-lastName', 'Fictif Expiré');
   await page.fill('#private-phone', '5145550199');
   await page.click('#stage-next');
   await page.fill('#public-reason', 'Motif expiré navigateur');
@@ -147,13 +149,11 @@ try {
     await page.setViewportSize({ width, height: 900 });
     await noOverflow(page, `lookup ${width} fr`);
     const layout = await page.evaluate(() => ({
-      safeTop: document.getElementById('non-urgent-notice')?.getBoundingClientRect().top ?? 9999,
       formTop: document.getElementById('lookup-form')?.getBoundingClientRect().top ?? -1,
-      has911: Boolean(document.querySelector('#non-urgent-notice a[href="tel:911"]')),
-      has811: Boolean(document.querySelector('#non-urgent-notice a[href="tel:811"]')),
+      hasNotice: Boolean(document.getElementById('non-urgent-notice')),
     }));
-    check(layout.safeTop < layout.formTop && layout.has911 && layout.has811,
-      `intake ${width}px safety line and callable 911/811 above lookup form`);
+    check(layout.formTop > 0 && layout.hasNotice === false,
+      `intake ${width}px starts at the lookup form with no repeated 911/811 notice`);
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: path.join(SHOT_DIR, 'intake-lookup-1440.png'), fullPage: true });
@@ -164,8 +164,7 @@ try {
     await page.selectOption('#lang', locale);
     eq(await page.getAttribute('html', 'lang'), locale, `${locale}: html lang`);
     check((await page.locator('#lookup-title').textContent()).length > 3, `${locale}: title rendered`);
-    check(await page.locator('#non-urgent-notice a[href="tel:911"]').count() === 1, `${locale}: tel:911 link`);
-    check(await page.locator('#non-urgent-notice a[href="tel:811"]').count() === 1, `${locale}: tel:811 link`);
+    check(await page.locator('#non-urgent-notice').count() === 0, `${locale}: no repeated 911/811 notice`);
     await page.setViewportSize({ width: 320, height: 900 });
     await noOverflow(page, `lookup 320 ${locale}`);
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -240,8 +239,9 @@ try {
 
   // A staged form keeps all questions, validates the visible stage and reaches a review step.
   await page.click('#stage-next');
-  check((await page.locator('#private-fullName-error').textContent()).length > 0, 'required identity is validated on the first stage');
-  await page.fill('#private-fullName', 'Patient Fictif Navigateur');
+  check((await page.locator('#private-firstName-error').textContent()).length > 0, 'required identity is validated on the first stage');
+  await page.fill('#private-firstName', 'Patient');
+  await page.fill('#private-lastName', 'Fictif Navigateur');
   await page.fill('#private-phone', '5145550199');
   await page.click('#save');
   await page.waitForFunction(() => document.querySelector('#live').textContent.includes('Brouillon enregistré'), null, { timeout: 15_000 });
@@ -812,11 +812,7 @@ try {
         }
         return base;
       };
-      return ['non-urgent-notice'].map((id) => {
-        const node = document.getElementById(id);
-        if (!node || node.getBoundingClientRect().width < 1) return { id, visible: false, ratio: 0 };
-        return { id, visible: true, ratio: Number(ratio(parse(getComputedStyle(node).color), bg(node)).toFixed(2)) };
-      });
+      return [];
     });
 
     await page.selectOption('#theme-select', 'light');
@@ -880,8 +876,7 @@ try {
             const r = el?.getBoundingClientRect();
             return { sel, w: r?.width ?? 0, h: r?.height ?? 0 };
           });
-        const notices = ['#non-urgent-notice']
-          .map((sel) => ({ sel, px: parseFloat(getComputedStyle(document.querySelector(sel)).fontSize) }));
+        const notices = [];
         return { targets, notices };
       });
       check(ux.targets.every((t) => t.w >= 44 && t.h >= 44), `intake ${width}px >=44px targets ${JSON.stringify(ux.targets)}`);
