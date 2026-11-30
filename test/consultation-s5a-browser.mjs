@@ -22,7 +22,7 @@ async function context(viewport = { width: 1440, height: 900 }) {
     const request = route.request();
     const url = new URL(request.url());
     if (url.origin !== origin) throw new Error('third-party request');
-    if (url.pathname.startsWith('/relay/v1/handoff/') || url.pathname === '/relay/v1/preview' || url.pathname === '/relay/v1/client-config') {
+    if (url.pathname.startsWith('/relay/v1/handoff/') || url.pathname === '/relay/v1/client-config') {
       const result = await runner.proxy(new Request(url, {
         method: request.method(), headers: await request.allHeaders(), body: request.postData() || undefined,
       }));
@@ -46,7 +46,7 @@ async function context(viewport = { width: 1440, height: 900 }) {
   return session;
 }
 
-const api = (action, body, cookie) => runner.proxy(new Request(origin + prefix + action, {
+const api = (action, body, cookie) => runner.proxy(new Request(origin + (action.startsWith('/relay/v1/') ? action : prefix + action), {
   method: body ? 'POST' : 'GET',
   headers: { ...(body && { origin, 'content-type': 'application/json' }), ...(cookie && { cookie }) },
   body: body ? JSON.stringify(body) : undefined,
@@ -57,8 +57,8 @@ const hex = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => 
 
 function form() {
   return {
-    attempt: hex(), locale: 'fr', intent: 'prevention', storageConsent: true, shareConsent: true,
-    identity: { fullName: 'Fictional Secret Name', phone: '5145550199', ramq: 'ABCD95031500', dateOfBirth: '1995-03-15' },
+    attempt: hex(), locale: 'fr', intent: 'prevention', storageConsent: true,
+    identity: { firstName: 'Fictional', lastName: 'Secret', phone: '5145550199', ramq: 'ABCD95031500', dateOfBirth: '1995-03-15' },
     answers: { reason: 'Fictional secret reason', course: 'sudden', intensity: 7 },
   };
 }
@@ -68,85 +68,29 @@ try {
   const created = await (await api('requests', form(), owner)).json();
   assert.equal(created.ok, true);
 
+  // 1. The owner case view auto-loads on #case= and shows the active QR with no choice buttons.
   const ownerContext = await context({ width: 390, height: 844 });
   await ownerContext.addCookies([{ name: '__Host-ps_consultation_owner', value: valueOf(owner), domain: 'pharmasoins.ca', path: '/', secure: true, httpOnly: true, sameSite: 'Strict' }]);
   const page = await ownerContext.newPage();
-  await page.goto(origin + '/remise?lang=fr#r=' + created.ref);
-  await page.locator('#choices').waitFor();
-  assert.equal(await page.locator('#preview').isVisible(), true);
-  assert.equal(await page.locator('#professional').isVisible(), true);
-  assert.equal(await page.locator('#patient').isVisible(), true);
-  await page.locator('#preview').click();
-  await page.waitForFunction(() => document.querySelector('#message').textContent.includes('pas disponible'));
-
-  await page.locator('#patient').click();
+  await page.goto(origin + '/remise?lang=fr#case=' + created.caseId);
   await page.locator('#patient-details').waitFor();
-  await page.locator('#preview-owner').waitFor();
-  await page.locator('#preview-owner-consent').check();
-  await page.locator('#preview-owner-enable').click();
-  await page.locator('#preview-owner-result').waitFor();
-  const previewUrl = await page.locator('#preview-owner-link').getAttribute('href');
-  assert.match(previewUrl, /#r=[a-f0-9]{64}&p=[a-f0-9]{64}$/);
-
-  // A preview enabled earlier shows on load and can be closed from /remise without the token.
-  await page.goto(origin + '/remise?lang=fr#r=' + created.ref);
-  await page.locator('#patient').click();
-  await page.locator('#patient-details').waitFor();
-  await page.locator('#preview-owner-result').waitFor();
-  assert.match(await page.locator('#preview-owner-status').innerText(), /activé/i);
-  await page.locator('#preview-owner-close').click();
-  await page.locator('#preview-owner-result').waitFor({ state: 'hidden' });
-  assert.match(await page.locator('#preview-owner-status').innerText(), /fermé/i);
-
-  await page.locator('#preview-owner-consent').check();
-  await page.locator('#preview-owner-enable').click();
-  await page.locator('#preview-owner-result').waitFor();
-  const nextUrl = await page.locator('#preview-owner-link').getAttribute('href');
-  assert.match(nextUrl, /#r=[a-f0-9]{64}&p=[a-f0-9]{64}$/);
+  assert.equal(await page.locator('#choices').count(), 0);
+  assert.equal(await page.locator('#preview').count(), 0);
+  assert.equal(await page.locator('#replacement').isVisible(), true);
+  assert.match(await page.locator('#replacement-link').getAttribute('href'), /#r=[a-f0-9]{64}$/);
+  assert.equal(await page.locator('#new-code-share').count(), 0);
   await ownerContext.close();
 
+  // 2. A signed-out QR scan goes straight to the pharmacy sign-in with the claim reference pending.
   const guestContext = await context({ width: 1440, height: 900 });
   const guest = await guestContext.newPage();
-  await guest.goto(nextUrl);
-  await guest.locator('#choices').waitFor();
-  await guest.locator('#preview').click();
-  await guest.locator('#preview-panel').waitFor();
-  assert.match(await guest.locator('#preview-banner').innerText(), /Aperçu partiel/);
-  assert.match(await guest.locator('#preview-fields').innerText(), /Prévention/);
-  assert.match(await guest.locator('#preview-fields').innerText(), /Catégorie/);
-  assert.doesNotMatch(await guest.locator('#preview-fields').innerText(), /Fictional Secret Name|ABCD95031500|secret reason/);
-  assert.equal(await guest.locator('#preview-register').isVisible(), true);
+  await guest.goto(origin + '/remise?lang=fr#r=' + created.ref);
+  await guest.waitForURL((url) => url.pathname === '/connexion');
+  await guest.locator('#connexion-pending').waitFor();
+  assert.equal(await guest.locator('#connexion-pending').isVisible(), true);
   await guestContext.close();
 
-  // The intake receipt preview can also be closed immediately, and the grant dies with it.
-  const intakeContext = await context({ width: 390, height: 844 });
-  const intake = await intakeContext.newPage();
-  await intake.goto(origin + '/intake?lang=fr');
-  await intake.locator('#private-fullName').fill('Fictional Preview');
-  await intake.locator('#private-phone').fill('5145550199');
-  await intake.locator('#private-ramq').fill('ABCD95031500');
-  await intake.locator('#stage-next').click();
-  await intake.locator('#public-reason').fill('Fictional preview close reason');
-  for (let stage = 1; stage < 4; stage += 1) await intake.locator('#stage-next').click();
-  await intake.locator('#storage-consent').check();
-  await intake.locator('#share-consent').check();
-  const [receipt] = await Promise.all([
-    intake.waitForResponse((response) => response.url().endsWith('/handoff/requests')),
-    intake.locator('#handoff-submit').click(),
-  ]);
-  assert.equal(receipt.status(), 201);
-  await intake.locator('#receipt-preview').waitFor();
-  await intake.locator('#receipt-preview-consent').check();
-  await intake.locator('#receipt-preview-enable').click();
-  await intake.locator('#receipt-preview-result').waitFor();
-  const intakeHref = await intake.locator('#receipt-preview-link').getAttribute('href');
-  const intakeToken = intakeHref.split('&p=')[1];
-  await intake.locator('#receipt-preview-close').click();
-  await intake.locator('#receipt-preview-result').waitFor({ state: 'hidden' });
-  assert.match(await intake.locator('#receipt-preview-status').innerText(), /fermé/i);
-  assert.equal((await api('/relay/v1/preview', { previewToken: intakeToken })).status, 404);
-  await intakeContext.close();
-
+  // 3. Registration, branch rendering and OTP.
   const registerContext = await context({ width: 390, height: 844 });
   const register = await registerContext.newPage();
   await register.goto(origin + '/register');
@@ -168,14 +112,13 @@ try {
   const verifyBranch = await register.locator('#verify-branch').innerText();
   assert.match(verifyBranch, /100 Rue Fictive, Montréal, QC H2X 1A1/);
   assert.doesNotMatch(verifyBranch, /undefined/);
-  assert.match(await register.locator('#verify-sent').innerText(), /appel vocal/);
   assert.match(await register.locator('#verify-local').innerText(), /simulé/);
   await register.locator('#verify-code').fill(await fixtureOtp(SECRET, lastChallenge));
   await register.locator('#verify-confirm').click();
   await register.locator('#register-success').waitFor();
   await registerContext.close();
 
-  // The isolated 514-111-1111 bypass now runs before the branch-address match on /register.
+  // 4. The isolated 514-111-1111 bypass still creates a session without OTP.
   const bypassContext = await context({ width: 390, height: 844 });
   const bypass = await bypassContext.newPage();
   await bypass.goto(origin + '/register');
@@ -195,6 +138,8 @@ try {
   await bypass.locator('#register-success').waitFor();
   await bypassContext.close();
 
+  // 5. Sign-in and a signed-in QR scan land directly on the tableau claim panel.
+  const second = await (await api('requests', form(), owner)).json();
   const signinContext = await context({ width: 1440, height: 900 });
   const signin = await signinContext.newPage();
   await signin.goto(origin + '/connexion');
@@ -204,15 +149,39 @@ try {
   await signin.locator('#login-submit').click();
   await signin.waitForURL((url) => url.pathname === '/tableau');
   await signin.locator('#dashboard').waitFor();
-  await signin.evaluate((ref) => sessionStorage.setItem('ps_pending_claim_ref', ref), created.ref);
-  await signin.reload();
+  await signin.goto(origin + '/remise?lang=fr#r=' + second.ref);
+  await signin.waitForURL((url) => url.pathname === '/tableau');
   await signin.locator('#claim-ref').waitFor();
-  assert.equal(await signin.locator('#claim-ref').inputValue(), created.ref);
+  assert.equal(await signin.locator('#claim-ref').inputValue(), second.ref);
   assert.equal(await signin.locator('#claim-panel').isVisible(), true);
   await signinContext.close();
 
+  // 6. The intake receipt offers patient controls in the patient's own browser.
+  const intakeContext = await context({ width: 390, height: 844 });
+  const intake = await intakeContext.newPage();
+  await intake.goto(origin + '/intake?lang=fr');
+  await intake.locator('#private-firstName').fill('Fictional');
+  await intake.locator('#private-lastName').fill('Preview');
+  await intake.locator('#private-phone').fill('5145550199');
+  await intake.locator('#private-ramq').fill('ABCD95031500');
+  await intake.locator('#stage-next').click();
+  await intake.locator('#public-reason').fill('Fictional receipt reason');
+  for (let stage = 1; stage < 4; stage += 1) await intake.locator('#stage-next').click();
+  await intake.locator('#storage-consent').check();
+  const [receipt] = await Promise.all([
+    intake.waitForResponse((response) => response.url().endsWith('/handoff/requests')),
+    intake.locator('#handoff-submit').click(),
+  ]);
+  assert.equal(receipt.status(), 201);
+  await intake.locator('#receipt-patient-actions').waitFor();
+  assert.match(await intake.locator('#receipt-edit').getAttribute('href'), /^\/intake\?modifier=[a-f0-9]{64}$/);
+  assert.match(await intake.locator('#receipt-view').getAttribute('href'), /^\/remise#case=[a-f0-9]{64}$/);
+  assert.match(await intake.locator('#receipt-requests').getAttribute('href'), /^\/demandes/);
+  assert.equal(await intake.locator('#receipt-preview').count(), 0);
+  await intakeContext.close();
+
   assert.deepEqual(errors, []);
-  console.log('PASS S5A landing, preview projection, permits, registration/OTP, sign-in and pending claim');
+  console.log('PASS S5A case view, QR redirects, registration/OTP, sign-in and receipt actions');
 } finally {
   await browser.close();
   await runner.mf.dispose();

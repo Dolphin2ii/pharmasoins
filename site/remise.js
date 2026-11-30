@@ -10,8 +10,6 @@ const copy = handoffCopy(locale);
 const followup = followupCopy(locale);
 let ref;
 let caseId;
-let previewToken = null;
-let previewTimer = null;
 let claimed = false;
 let archivedSource = null;
 let busy = false;
@@ -27,25 +25,21 @@ const messages = {
 };
 
 const say = (code) => { $('message').textContent = messages[code] || copy.invalid; };
-const buttons = ['patient', 'professional', 'preview', 'replace', 'revoke', 'recover-request', 'delete-form', 'addendum-add', 'create-new-code', 'preview-owner-enable', 'preview-owner-close'];
+const buttons = ['replace', 'revoke', 'recover-request', 'delete-form', 'addendum-add', 'create-new-code'];
 
-function clearPreview() {
-  clearTimeout(previewTimer);
-  previewTimer = null;
-  $('preview-panel').hidden = true;
-  for (const name of ['preview-fields', 'preview-banner', 'preview-subtext', 'preview-expiry', 'preview-title']) $(name).replaceChildren();
+function clearQr() {
+  $('replacement').hidden = true;
+  $('replacement-link').removeAttribute('href');
+  $('replacement-link').textContent = '';
+  $('replacement-note').textContent = '';
+  $('show-code').textContent = '';
+  $('copy-status').textContent = '';
+  $('replacement-qr').width = 0;
 }
 
 function clearDetails() {
   $('patient-details').hidden = true;
-  $('preview-panel').hidden = true;
   $('patient-actions').hidden = true;
-  $('preview-owner').hidden = true;
-  $('preview-owner-result').hidden = true;
-  $('preview-owner-consent').checked = false;
-  $('preview-owner-status').textContent = '';
-  clearTimeout(previewTimer);
-  previewTimer = null;
   $('replacement').hidden = true;
   $('new-code-block').hidden = true;
   $('addendum-block').hidden = true;
@@ -53,7 +47,6 @@ function clearDetails() {
   archivedSource = null;
   claimed = false;
   $('new-code-storage').checked = false;
-  $('new-code-share').checked = false;
   $('new-code-consents').hidden = false;
   $('create-new-code').hidden = false;
   for (const name of ['answers', 'status-history', 'recovery-output', 'prepared-status', 'copy-status',
@@ -66,24 +59,58 @@ function clearDetails() {
   $('addendum-text').value = '';
 }
 
+async function openScan(scanRef) {
+  const nav = navigation;
+  const config = await handoffFetch('pharmacy-config');
+  if (nav !== navigation) return;
+  if (!config.ok) {
+    $('message').textContent = copy.professionalClosed;
+    $('message').focus?.();
+    return;
+  }
+  const account = await handoffFetch('pharmacy-self');
+  if (nav !== navigation) return;
+  const target = account.ok ? '/tableau' : '/connexion';
+  try {
+    sessionStorage.setItem('ps_pending_claim_ref', scanRef);
+    location.replace(target);
+  } catch {
+    location.replace(target + '#r=' + scanRef);
+  }
+}
+
+async function openCase(id) {
+  const nav = navigation;
+  const result = await handoffFetch('followup', { caseId: id });
+  if (nav !== navigation) return;
+  if (!result.ok) {
+    say(result.code);
+    if (['expired', 'revoked'].includes(result.code)) {
+      await offerArchive(result.code === 'revoked' ? 'revokedNew' : 'expiredNew', { caseId: id });
+    }
+    return;
+  }
+  await openPatient(result, nav);
+  if (nav === navigation && !claimed && (result.revoked || result.expired)) {
+    await offerArchive(result.revoked ? 'revokedNew' : 'expiredNew', { caseId: id });
+  }
+}
+
 function updateReference() {
   navigation += 1;
   busy = false;
   clearDetails();
+  clearQr();
   const fragment = new URLSearchParams(location.hash.slice(1));
   const valid = (key) => /^[a-f0-9]{64}$/.test(fragment.get(key) ?? '') ? fragment.get(key) : null;
   ref = valid('r');
   caseId = ref ? null : valid('case');
-  previewToken = valid('p');
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   for (const id of buttons) $(id).disabled = false;
-  $('choices').hidden = !ref && !caseId && !previewToken;
-  $('choose-prompt').hidden = !ref && !caseId && !previewToken;
-  $('claim-options').hidden = true;
-  $('professional').hidden = false;
-  $('patient').hidden = false;
-  if (!ref && !caseId && !previewToken) say('invalid');
-  else $('message').textContent = '';
+  $('message').textContent = '';
+  if (ref) { void openScan(ref); return; }
+  if (caseId) { void openCase(caseId); return; }
+  say('invalid');
 }
 
 async function offerArchive(messageKey, payload = ref ? { ref } : { caseId }) {
@@ -97,7 +124,6 @@ async function offerArchive(messageKey, payload = ref ? { ref } : { caseId }) {
     if (result.code === 'expired') {
       archivedSource = null;
       $('new-code-storage').checked = false;
-      $('new-code-share').checked = false;
       $('new-code-consents').hidden = true;
       $('new-code-message').textContent = followup.archivedUnavailable;
       $('create-new-code').hidden = true;
@@ -140,127 +166,6 @@ async function action(name, done, payload = ref ? { ref } : { caseId }) {
   }
 }
 
-async function previewFetch(payload) {
-  try {
-    const response = await fetch('/relay/v1/preview', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), cache: 'no-store',
-    });
-    return await response.json();
-  } catch {
-    return { ok: false, code: 'preview-unavailable' };
-  }
-}
-
-function fieldLabels(form, definition) {
-  const values = [];
-  const category = definition.intent.values.find((option) => option.value === form.intent);
-  if (category) values.push([definition.intent.label, category.label]);
-  const course = form.answers?.course;
-  if (course) {
-    const question = definition.questions.find((item) => item.id === 'course');
-    values.push([question?.label ?? followup.fieldCourse, question?.values?.find((option) => option.value === course)?.label ?? course]);
-  }
-  if (Number.isInteger(form.answers?.intensity)) values.push([followup.fieldIntensity, String(form.answers.intensity) + '/10']);
-  return values;
-}
-
-function paintOwnerPreview(form, definition) {
-  const values = fieldLabels(form, definition);
-  $('preview-owner-title').textContent = followup.previewOwnerTitle;
-  $('preview-owner-fields').textContent = values.length
-    ? followup.previewOwnerFields + ' ' + values.map(([label, value]) => label + ' : ' + value).join(' · ')
-    : followup.previewOwnerFields;
-  $('preview-owner-consent-label').textContent = followup.previewConsent;
-  $('preview-owner-notice').textContent = followup.previewNotice.replace('{time}',
-    new Date(Date.now() + 5 * 60_000).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }));
-  $('preview-owner-enable').textContent = followup.previewActivate;
-  $('preview-owner-close').textContent = followup.previewClose;
-}
-
-$('preview-owner-enable').addEventListener('click', async () => {
-  if (!ref) return;
-  const before = navigation;
-  if (!$('preview-owner-consent').checked) {
-    $('preview-owner-status').textContent = followup.previewConsent;
-    $('preview-owner-consent').focus();
-    return;
-  }
-  $('preview-owner-enable').disabled = true;
-  const result = await handoffFetch('preview-enable', { ref, consent: true });
-  if (before !== navigation) return;
-  $('preview-owner-enable').disabled = false;
-  if (!result.ok) {
-    $('preview-owner-status').textContent = followup.previewUnavailable;
-    return;
-  }
-  $('preview-owner-link').href = result.previewUrl;
-  $('preview-owner-link').textContent = result.previewUrl;
-  $('preview-owner-qr').setAttribute('aria-label', copy.qrLabel);
-  drawHandoff($('preview-owner-qr'), result.previewMatrix);
-  $('preview-owner-result').hidden = false;
-  $('preview-owner-status').textContent = followup.previewEnabled.replace('{time}', followupDate(result.expiresAt, locale));
-});
-
-$('preview-owner-close').addEventListener('click', async () => {
-  if (!ref) return;
-  const before = navigation;
-  const result = await handoffFetch('preview-close', { ref });
-  if (before !== navigation) return;
-  $('preview-owner-result').hidden = true;
-  $('preview-owner-consent').checked = false;
-  $('preview-owner-status').textContent = result.ok ? followup.previewClosed : followup.previewUnavailable;
-});
-
-$('preview').addEventListener('click', async () => {
-  if (!previewToken) {
-    $('message').textContent = followup.previewUnavailable;
-    return;
-  }
-  const nav = navigation;
-  $('preview').disabled = true;
-  const result = await previewFetch({ previewToken });
-  $('preview').disabled = false;
-  if (nav !== navigation) return;
-  if (!result.ok) {
-    $('message').textContent = followup.previewUnavailable;
-    return;
-  }
-  $('choices').hidden = true;
-  $('claim-options').hidden = true;
-  $('preview-title').textContent = followup.previewButton;
-  $('preview-banner').textContent = followup.previewBanner;
-  $('preview-subtext').textContent = followup.previewSubtext;
-  const fields = $('preview-fields');
-  fields.replaceChildren();
-  if (result.preview.categoryLabel) {
-    const dt = document.createElement('dt'); dt.textContent = followup.fieldCategory; fields.append(dt);
-    const dd = document.createElement('dd'); dd.textContent = result.preview.categoryLabel; fields.append(dd);
-  }
-  if (result.preview.courseLabel) {
-    const dt = document.createElement('dt'); dt.textContent = followup.fieldCourse; fields.append(dt);
-    const dd = document.createElement('dd'); dd.textContent = result.preview.courseLabel; fields.append(dd);
-  }
-  if (Number.isInteger(result.preview.intensity)) {
-    const dt = document.createElement('dt'); dt.textContent = followup.fieldIntensity; fields.append(dt);
-    const dd = document.createElement('dd'); dd.textContent = String(result.preview.intensity) + '/10'; fields.append(dd);
-  }
-  $('preview-expiry').textContent = followup.validUntil + ' ' + followupDate(result.expiresAt, locale);
-  $('preview-register').textContent = followup.claimCta;
-  $('preview-signin').textContent = followup.claimSignin;
-  const remember = () => {
-    if (ref) { try { sessionStorage.setItem('ps_pending_claim_ref', ref); } catch { /* storage blocked */ } }
-  };
-  $('preview-register').onclick = remember;
-  $('preview-signin').onclick = remember;
-  $('preview-panel').hidden = false;
-  $('preview-panel').focus?.();
-  previewTimer = setTimeout(() => {
-    clearPreview();
-    $('choices').hidden = false;
-    $('choose-prompt').hidden = false;
-  }, Math.max(0, result.expiresAt - Date.now()));
-});
-
 async function openPatient(data, before) {
   const { form, status, history: historyEntries, pharmacy, availableUntil, qrExpiresAt, addenda = [] } = data;
   const localized = await handoffFetch('config?lang=' + encodeURIComponent(locale));
@@ -276,14 +181,8 @@ async function openPatient(data, before) {
   receiving.hidden = !pharmacy;
   if (pharmacy) receiving.textContent = followup.pharmacy + ' · ' + pharmacy.name + ' · ' + pharmacy.address;
   $('followup-expiry').textContent = followup.availableUntil + ' ' + followupDate(availableUntil, locale);
-  $('qr-validity').textContent = ref ? followup.validUntil + ' ' + followupDate(qrExpiresAt, locale) : '';
-  $('code-notice').textContent = ref ? followup.codeNoHealth : '';
-  $('preview-owner').hidden = claimed || !ref;
-  if (!claimed && ref) paintOwnerPreview(form, localized.definition);
-  if (!claimed && ref && data.previewActive) {
-    $('preview-owner-result').hidden = false;
-    $('preview-owner-status').textContent = followup.previewEnabled.replace('{time}', followupDate(data.previewExpiresAt, locale));
-  }
+  $('qr-validity').textContent = data.ref ? followup.validUntil + ' ' + followupDate(qrExpiresAt, locale) : '';
+  $('code-notice').textContent = data.ref ? followup.codeNoHealth : '';
   $('claimed-notice').hidden = !claimed;
   $('claimed-notice').textContent = claimed ? followup.claimedNotice : '';
   $('new-request').hidden = !claimed;
@@ -308,9 +207,19 @@ async function openPatient(data, before) {
   $('revoke').hidden = claimed;
   $('recovery-output').replaceChildren();
   $('recover-request').hidden = !recoveryEnabled || claimed;
-  $('qr-actions').hidden = claimed || !ref;
+  $('qr-actions').hidden = claimed || !data.ref;
   $('patient-details').hidden = false;
   $('prepared-status').focus();
+  if (data.ref && data.qr) {
+    ref = data.ref;
+    $('replacement').hidden = false;
+    $('show-code').textContent = copy.show;
+    $('replacement-link').href = data.qr.url;
+    $('replacement-link').textContent = data.qr.url;
+    $('replacement-note').textContent = copy.qrNotice;
+    $('replacement-qr').setAttribute('aria-label', copy.qrLabel);
+    drawHandoff($('replacement-qr'), data.qr.matrix);
+  }
 }
 
 $('handoff-title').textContent = copy.title;
@@ -324,28 +233,14 @@ $('delete-form').textContent = followup.deleteForm;
 $('delete-form').title = followup.deleteConfirm;
 $('edit-answers').textContent = followup.editAnswers;
 $('new-code-storage-label').textContent = copy.storage;
-$('new-code-share-label').textContent = copy.share;
 $('addendum-text').placeholder = followup.addendumPlaceholder;
-updateReference();
-addEventListener('hashchange', updateReference);
-$('patient').textContent = followup.patientCta;
-$('professional').textContent = followup.professionalCta;
-$('preview').textContent = followup.previewButton;
-$('choose-prompt').textContent = followup.choosePrompt;
-$('claim-register').textContent = followup.claimCta;
-$('claim-signin').textContent = followup.claimSignin;
-$('claim-register').addEventListener('click', () => {
-  if (ref) { try { sessionStorage.setItem('ps_pending_claim_ref', ref); } catch { /* storage blocked */ } }
-});
-$('claim-signin').addEventListener('click', () => {
-  if (ref) { try { sessionStorage.setItem('ps_pending_claim_ref', ref); } catch { /* storage blocked */ } }
-});
 $('saved-link').textContent = followup.saved;
 $('saved-link').href = followupUrl('/demandes', locale);
 $('recover-request').textContent = followup.makeRecovery;
 $('replace').textContent = copy.replaceCode;
 $('revoke').textContent = copy.revokeCode;
-$('patient').addEventListener('click', () => void action(ref ? 'patient' : 'followup', openPatient));
+updateReference();
+addEventListener('hashchange', updateReference);
 $('recover-request').addEventListener('click', () => void action('recover', ({ proof }) => {
   const link = document.createElement('a');
   link.href = followupUrl('/demandes', locale, '#recuperer=' + proof);
@@ -353,33 +248,9 @@ $('recover-request').addEventListener('click', () => void action('recover', ({ p
   $('recovery-output').replaceChildren(followup.simulated + ' · ', link);
   $('recovery-output').focus();
 }));
-$('professional').addEventListener('click', async () => {
-  if (!ref) {
-    $('message').textContent = followup.previewUnavailable;
-    return;
-  }
-  const before = navigation;
-  $('professional').disabled = true;
-  const config = await handoffFetch('pharmacy-config');
-  if (before !== navigation) return;
-  if (!config.ok) {
-    $('professional').disabled = false;
-    $('message').textContent = copy.professionalClosed;
-    $('message').focus();
-    return;
-  }
-  const account = await handoffFetch('pharmacy-self');
-  if (before !== navigation) return;
-  $('professional').disabled = false;
-  if (account.ok) {
-    location.assign('/tableau#r=' + ref);
-    return;
-  }
-  try { sessionStorage.setItem('ps_pending_claim_ref', ref); } catch { /* storage blocked */ }
-  $('claim-options').hidden = false;
-});
 $('delete-form').addEventListener('click', () => void action('delete', () => {
   history.replaceState(null, '', location.pathname + location.search);
+  clearQr();
   updateReference();
   $('message').textContent = followup.deleted;
   $('message').focus();
@@ -404,9 +275,9 @@ $('addendum-add').addEventListener('click', async () => {
 $('create-new-code').addEventListener('click', async () => {
   const source = archivedSource;
   if (!source || source.nav !== navigation || busy) return;
-  if (!$('new-code-storage').checked || !$('new-code-share').checked) {
+  if (!$('new-code-storage').checked) {
     $('new-code-message').textContent = followup.renewConsentsRequired;
-    (!$('new-code-storage').checked ? $('new-code-storage') : $('new-code-share')).focus();
+    $('new-code-storage').focus();
     return;
   }
   const nav = navigation;
@@ -419,7 +290,6 @@ $('create-new-code').addEventListener('click', async () => {
   const refuseRenewal = (code) => {
     archivedSource = null;
     $('new-code-storage').checked = false;
-    $('new-code-share').checked = false;
     $('new-code-consents').hidden = true;
     $('create-new-code').hidden = true;
     $('new-code-block').hidden = false;
@@ -452,21 +322,11 @@ $('create-new-code').addEventListener('click', async () => {
     }
     ref = nextRef;
     caseId = null;
-    history.replaceState(null, '', location.pathname + location.search + '#r=' + ref);
+    history.replaceState(null, '', location.pathname + location.search + '#case=' + (view.caseId ?? ''));
     $('new-code-block').hidden = true;
     $('new-code-storage').checked = false;
-    $('new-code-share').checked = false;
-    $('choices').hidden = true;
     await openPatient(view, navigation);
     if (nav !== navigation) return;
-    $('replacement-link').href = result.url;
-    $('replacement-link').textContent = result.url;
-    $('show-code').textContent = copy.show;
-    $('replacement-qr').setAttribute('aria-label', copy.qrLabel);
-    $('replacement-note').textContent = copy.qrNotice;
-    drawHandoff($('replacement-qr'), result.matrix);
-    $('replacement').hidden = false;
-    $('message').textContent = copy.show;
     archivedSource = null;
   } finally {
     if (nav === navigation) {
@@ -480,6 +340,7 @@ $('revoke').addEventListener('click', () => {
   const revokedCase = caseId;
   void action('revoke', () => {
     history.replaceState(null, '', location.pathname + location.search);
+    clearQr();
     updateReference();
     $('message').replaceChildren(followup.revokedRetained + ' ');
     const link = document.createElement('a');
@@ -493,13 +354,13 @@ $('revoke').addEventListener('click', () => {
 $('replace').addEventListener('click', () => void action('replace', (result) => {
   ref = result.ref;
   history.replaceState(null, '', location.pathname + location.search + '#r=' + ref);
+  $('replacement').hidden = false;
+  $('show-code').textContent = copy.show;
   $('replacement-link').href = result.url;
   $('replacement-link').textContent = result.url;
-  $('show-code').textContent = copy.show;
-  $('replacement-qr').setAttribute('aria-label', copy.qrLabel);
   $('replacement-note').textContent = copy.qrNotice;
+  $('replacement-qr').setAttribute('aria-label', copy.qrLabel);
   drawHandoff($('replacement-qr'), result.matrix);
-  $('replacement').hidden = false;
   $('show-code').focus();
 }));
 $('copy-replacement').textContent = copy.copyLink;

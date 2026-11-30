@@ -7,7 +7,7 @@ import { normalizeHandoff, standaloneDefinition } from '../clinical/consultation
 import { needsIdentityConfirmation, renderAnswers } from '../site/consultation-display.js';
 
 const base = () => ({
-  locale: 'fr', intent: null, storageConsent: true, shareConsent: true,
+  locale: 'fr', intent: null, storageConsent: true,
   answers: { reason: 'Motif synthétique' },
   identity: { fullName: 'Camille Exemple', phone: '5145550199', ramq: 'ABCD95031500', dateOfBirth: '1995-03-15' },
 });
@@ -18,7 +18,9 @@ test('valid RAMQ identity requires name, phone and a confirmed birth date, and n
   assert.equal(normalized.identity.ramq, 'ABCD95031500');
   assert.equal(normalized.identity.dateOfBirth, '1995-03-15');
   assert.equal(Object.hasOwn(normalized.identity, 'sex'), false);
-  assert.equal(normalizeHandoff({ ...base(), identity: { ...base().identity, sex: 'female' } }), null);
+  const withSex = normalizeHandoff({ ...base(), identity: { ...base().identity, sex: 'female' } });
+  assert.ok(withSex);
+  assert.equal(Object.hasOwn(withSex.identity, 'sex'), false);
   assert.equal(normalizeHandoff({ ...base(), identity: { ...base().identity, phone: '' } }), null);
   assert.equal(normalizeHandoff({ ...base(), identity: { ...base().identity, fullName: '' } }), null);
   assert.equal(normalizeHandoff({ ...base(), identity: { ...base().identity, dateOfBirth: '' } }), null);
@@ -68,23 +70,30 @@ test('without a RAMQ card the birth date, address and postal code are required',
   assert.ok(normalizeHandoff({ ...base(), identity: { ...base().identity, address: '', postalCode: '' } }));
 });
 
-test('every locale exposes the S3 identity fields and hints', () => {  for (const locale of ['fr', 'en', 'vi', 'zh-Hans', 'zh-Hant', 'es', 'el', 'it']) {
+test('every locale exposes the S3 identity fields and localizes them without redundant hints', () => {  for (const locale of ['fr', 'en', 'vi', 'zh-Hans', 'zh-Hant', 'es', 'el', 'it']) {
     const definition = standaloneDefinition(locale);
     const ids = definition.identity.map((field) => field.id);
-    for (const id of ['fullName', 'phone', 'ramq', 'dateOfBirth', 'address', 'postalCode', 'allergies']) assert.ok(ids.includes(id), `${locale}:${id}`);
+    for (const id of ['firstName', 'lastName', 'phone', 'ramq', 'dateOfBirth', 'address', 'postalCode', 'allergies', 'dueDate']) assert.ok(ids.includes(id), `${locale}:${id}`);
     assert.equal(ids.includes('sex'), false, locale);
     assert.equal(ids.includes('priorFile'), false, locale);
+    assert.equal(ids.includes('fullName'), false, `${locale}:fullName is derived`);
+    assert.equal(ids.includes('limitations'), false, `${locale}:limitations is retired`);
     const required = definition.identity.filter((field) => field.required).map((field) => field.id).sort();
-    assert.deepEqual(required, ['fullName', 'phone', 'ramq'], locale);
+    assert.deepEqual(required, ['firstName', 'lastName', 'phone', 'ramq'], locale);
+    for (const id of ['phone', 'ramq', 'dateOfBirth', 'address', 'postalCode', 'allergies']) {
+      assert.equal(definition.identity.find((field) => field.id === id).hint, '', `${locale}:${id} hint`);
+    }
     const postal = definition.identity.find((field) => field.id === 'postalCode');
-    assert.ok(postal.label && postal.hint, `${locale}:postal`);
-    assert.ok(definition.identity.find((field) => field.id === 'allergies').hint, `${locale}:allergies`);
+    assert.ok(postal.label, `${locale}:postal`);
     assert.ok(definition.identityLabels.dateOfBirth && definition.identityLabels.sex, locale);
   }
   const fr = standaloneDefinition('fr');
   assert.equal(fr.identity.find((field) => field.id === 'allergies').label, 'Allergies');
-  assert.equal(fr.identity.find((field) => field.id === 'phone').hint, 'Pour vous joindre au besoin.');
-  assert.equal(fr.identity.find((field) => field.id === 'ramq').hint, 'Quatre lettres, puis huit chiffres, comme sur votre carte.');
+  assert.equal(fr.identity.find((field) => field.id === 'firstName').label, 'Prénom');
+  assert.equal(fr.identity.find((field) => field.id === 'lastName').label, 'Nom');
+  assert.equal(fr.identity.find((field) => field.id === 'dueDate').label, 'Date d’accouchement prévue');
+  assert.equal(fr.identity.find((field) => field.id === 'phone').hint, '');
+  assert.equal(fr.identity.find((field) => field.id === 'ramq').hint, '');
 });
 
 test('pending legacy answers cannot reintroduce a derived sex and the unused formatter import is gone', async () => {

@@ -28,6 +28,8 @@ const NUMBER = (min, max) => ({ kind: 'number', min, max });
 // notification or a print/PDF export. The assistant receives presence booleans only.
 export const PRIVATE_FIELDS = {
   fullName: TEXT(120),
+  firstName: TEXT(60),
+  lastName: TEXT(60),
   dateOfBirth: TEXT(10),
   ramq: TEXT(14),
   sex: ENUM('female', 'male', 'other', 'undisclosed'),
@@ -40,6 +42,7 @@ export const PRIVATE_FIELDS = {
   heightCm: NUMBER(0, 300),
   allergies: TEXT(1000),
   pregnant: ENUM('yes', 'no', 'not-applicable', 'undisclosed'),
+  dueDate: TEXT(10),
   breastfeeding: ENUM('yes', 'no', 'not-applicable', 'undisclosed'),
   physician: TEXT(120),
   emergencyContact: TEXT(200),

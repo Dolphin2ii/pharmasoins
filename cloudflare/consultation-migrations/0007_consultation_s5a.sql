@@ -1,4 +1,4 @@
--- S5A: pharmacy profile/auth/verification, preview grants, sign-in lockout and session clocks.
+-- S5A: pharmacy profile/auth/verification, sign-in lockout and session clocks.
 ALTER TABLE consultation_pharmacies ADD COLUMN name TEXT;
 ALTER TABLE consultation_pharmacies ADD COLUMN street TEXT;
 ALTER TABLE consultation_pharmacies ADD COLUMN city TEXT;
@@ -35,24 +35,3 @@ CREATE TABLE consultation_signin_attempts (
   attempted_at INTEGER NOT NULL
 );
 CREATE INDEX consultation_signin_attempts_window ON consultation_signin_attempts(pharmacy_id, attempted_at);
-
-CREATE TABLE consultation_preview_grants (
-  id INTEGER PRIMARY KEY,
-  token_hash TEXT NOT NULL UNIQUE,
-  creation_hash TEXT NOT NULL REFERENCES consultation_handoffs(creation_hash) ON DELETE CASCADE,
-  granted_at INTEGER NOT NULL,
-  expires_at INTEGER NOT NULL,
-  consent_version TEXT NOT NULL,
-  consumed_at INTEGER,
-  revoked_at INTEGER
-);
-CREATE INDEX consultation_preview_grants_case ON consultation_preview_grants(creation_hash, expires_at);
-
-CREATE TABLE consultation_preview_attempts (
-  id INTEGER PRIMARY KEY,
-  grant_hash TEXT NOT NULL,
-  source_hash TEXT NOT NULL,
-  attempted_at INTEGER NOT NULL
-);
-CREATE INDEX consultation_preview_attempts_window ON consultation_preview_attempts(grant_hash, attempted_at);
-CREATE INDEX consultation_preview_attempts_source ON consultation_preview_attempts(source_hash, attempted_at);

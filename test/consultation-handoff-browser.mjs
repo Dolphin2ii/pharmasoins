@@ -57,7 +57,7 @@ try {
   assert.equal(await gate.locator('#view-form').isVisible(), false);
   assert.equal(await gate.locator('#view-lookup').isVisible(), false);
   await closed.close();
-  await runner.set({});
+  await runner.set({ CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' });
 
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     const owner = await context(viewport);
@@ -65,14 +65,15 @@ try {
     await page.goto(origin + '/patient.html');
     await page.evaluate(() => localStorage.setItem('aipharmagent.intake.lang', 'it'));
     await page.getByRole('link', { name: 'Remplir le formulaire' }).click();
-    await page.locator('#private-fullName').waitFor();
+    await page.locator('#private-firstName').waitFor();
     assert.equal(await page.locator('#lang').inputValue(), 'fr');
     assert.equal(await page.locator('#lang option').count(), 8);
     assert.equal(await page.locator('#view-lookup').isVisible(), false);
     assert.equal(await page.locator('#callback-toggle').isVisible(), false);
     await page.locator('#stage-next').click();
-    assert.equal(await page.locator('#private-fullName').getAttribute('aria-invalid'), 'true');
-    await page.locator('#private-fullName').fill('Fictional Browser');
+    assert.equal(await page.locator('#private-firstName').getAttribute('aria-invalid'), 'true');
+    await page.locator('#private-firstName').fill('Fictional');
+    await page.locator('#private-lastName').fill('Browser');
     await page.locator('#private-phone').fill('5145550199');
     await page.locator('#private-ramq').fill('ABCD95031500');
     await page.locator('#stage-next').click();
@@ -88,25 +89,25 @@ try {
     await page.waitForFunction(() => document.documentElement.lang === 'fr');
     for (let stage = 1; stage < 4; stage += 1) await page.locator('#stage-next').click();
     await page.locator('#stage-review').waitFor();
-    assert.match(await page.locator('#review-summary').innerText(), /Fictional Browser/);
+    assert.match(await page.locator('#review-summary').innerText(), /Fictional/);
+    assert.match(await page.locator('#review-summary').innerText(), /Browser/);
     assert.equal(await page.locator('#callback-toggle').isVisible(), false);
     await page.locator('#storage-consent').check();
-    assert.equal(await page.locator('#handoff-submit').isDisabled(), true);
+    assert.equal(await page.locator('#handoff-submit').isDisabled(), false);
     await page.locator('#callback-toggle').check();
     await page.waitForFunction(() => document.querySelector('#callback-message').textContent.includes('Aucune pharmacie'));
     assert.equal(await page.locator('#handoff-submit').isVisible(), true);
-    await page.locator('#share-consent').check();
     // Two tabs start with no owner cookie, then submit different requests together.
     const sibling = await owner.newPage();
     await sibling.goto(origin + '/intake?lang=fr');
-    await sibling.locator('#private-fullName').fill('Fictional Second Tab');
+    await sibling.locator('#private-firstName').fill('Fictional');
+    await sibling.locator('#private-lastName').fill('Second Tab');
     await sibling.locator('#private-phone').fill('5145550199');
     await sibling.locator('#private-ramq').fill('ABCD95031500');
     await sibling.locator('#stage-next').click();
     await sibling.locator('#public-reason').fill('Fictional sibling request');
     for (let stage = 1; stage < 4; stage += 1) await sibling.locator('#stage-next').click();
     await sibling.locator('#storage-consent').check();
-    await sibling.locator('#share-consent').check();
     const receipts = await Promise.all([page, sibling].map(async (tab) => {
       const [response] = await Promise.all([
         tab.waitForResponse((res) => res.url().endsWith('/handoff/requests')), tab.locator('#handoff-submit').click(),
@@ -114,8 +115,7 @@ try {
       return response.status();
     }));
     assert.deepEqual(receipts, [201, 201]);
-    await sibling.locator('#handoff-link').click();
-    await sibling.locator('#patient').click();
+    await sibling.locator('#receipt-view').click();
     await sibling.locator('#patient-details').waitFor();
     assert.match(await sibling.locator('#answers').innerText(), /Fictional sibling request/);
     await sibling.close();
@@ -131,18 +131,14 @@ try {
     let scanPosts = 0;
     scan.on('request', (request) => { if (request.method() === 'POST') scanPosts += 1; });
     await scan.goto(href);
-    await scan.locator('#patient').waitFor();
+    await scan.waitForURL((url) => url.pathname === '/connexion');
     assert.equal(scanPosts, 0);
-    assert.equal(await scan.locator('#professional').isVisible(), true);
-    await scan.locator('#professional').click();
-    assert.equal(await scan.locator('#patient-details').isVisible(), false);
-    await scan.locator('#patient').click();
-    await scan.waitForFunction(() => document.querySelector('#message').textContent.includes('appareil'));
-    assert.equal(await scan.locator('#patient-details').isVisible(), false);
+    assert.equal(await scan.locator('#connexion-pending').isVisible(), true);
+    assert.equal(await scan.locator('#answers').count(), 0);
     await visitor.close();
 
-    await page.locator('#handoff-link').click();
-    await page.locator('#patient').click();
+    const caseHref = await page.locator('#receipt-view').getAttribute('href');
+    await page.goto(origin + caseHref);
     await page.locator('#patient-details').waitFor();
     assert.match(await page.locator('#answers').innerText(), /Fictional example/);
     assert.match(await page.locator('#answers').innerText(), /Pr\u00e9vention/);
@@ -151,17 +147,20 @@ try {
     assert.match(await page.locator('#answers').innerText(), /15 mars 1995/);
     assert.match(await page.locator('#prepared-status').innerText(), /Préparée/);
     dropReplacement = true;
+    const oldRef = new URL(href).hash.slice(3);
     await page.locator('#replace').click();
     await page.waitForFunction(() => document.querySelector('#message').textContent.length > 0);
-    const copied = await owner.newPage();
-    await copied.goto(href);
-    await copied.locator('#patient').click();
-    await copied.waitForFunction(() => document.querySelector('#message').textContent.includes('appareil'));
-    assert.equal(await copied.locator('#patient-details').isVisible(), false);
-    await copied.close();
-    await page.locator('#replace').click();
-    await page.locator('#replacement-link').waitFor();
-    assert.notEqual(await page.locator('#replacement-link').getAttribute('href'), href);
+    const staleStatus = await page.evaluate(async (ref) => {
+      const response = await fetch('/relay/v1/handoff/patient', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ref }),
+      });
+      return response.status;
+    }, oldRef);
+    assert.equal(staleStatus, 403);
+    await page.goto(origin + caseHref);
+    await page.locator('#patient-details').waitFor();
+    const newHref = await page.locator('#replacement-link').getAttribute('href');
+    assert.notEqual(newHref, href);
     await page.locator('#revoke').click();
     await page.locator('#patient-details').waitFor({ state: 'hidden' });
     const stale = await owner.newPage();

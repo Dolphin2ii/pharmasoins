@@ -56,7 +56,7 @@ export function bindHandoff({ getForm, showReceipt, edit, editCaseId, getEditCas
   const selection = $('callback-pharmacy');
   const currentEdit = () => (typeof getEditCaseId === 'function' ? getEditCaseId() : editCaseId);
   const chosen = () => currentEdit() ? '' : ($('callback-toggle').checked ? selection.value : '');
-  const duringSubmit = ['lang', 'stage-back', 'edit-handoff', 'storage-consent', 'share-consent',
+  const duringSubmit = ['lang', 'stage-back', 'edit-handoff', 'storage-consent',
     'visit-toggle', 'callback-toggle', 'callback-pharmacy'];
 
   function paint() {
@@ -66,7 +66,7 @@ export function bindHandoff({ getForm, showReceipt, edit, editCaseId, getEditCas
     const labels = {
       'form-title': 'title', 'consultation-intro': 'intro', 'stage-review-title': 'review',
       'storage-label': 'storage', 'privacy-link': 'privacy', 'callback-toggle-label': 'callback',
-      'visit-title': 'visit', 'share-label': 'share', 'handoff-submit': 'create',
+      'visit-title': 'visit', 'handoff-submit': 'create',
       'stage-3-title': 'details', 'edit-handoff': 'edit',
     };
     for (const [id, key] of Object.entries(labels)) $(id).textContent = copy[key];
@@ -88,10 +88,9 @@ export function bindHandoff({ getForm, showReceipt, edit, editCaseId, getEditCas
     $('callback-select-label').textContent = followup.pickPharmacy;
     if (selection.options.length) selection.options[0].textContent = followup.pickPrompt;
     if (chosen()) {
-      $('share-label').textContent = copy.callbackConsent;
       $('handoff-submit').textContent = copy.callback;
     }
-    $('handoff-submit').disabled = busy || !$('share-consent').checked
+    $('handoff-submit').disabled = busy || !$('storage-consent').checked
       || ($('callback-toggle').checked && (loading || (pharmacies.length > 0 && !chosen())));
     if (receipt) {
       const callback = receipt.callback;
@@ -128,10 +127,10 @@ export function bindHandoff({ getForm, showReceipt, edit, editCaseId, getEditCas
   }
 
   async function submit() {
-    if (busy || receipt || !$('storage-consent').checked || !$('share-consent').checked) return;
+    if (busy || receipt || !$('storage-consent').checked) return;
     if (validateBeforeSubmit && !validateBeforeSubmit()) return;
     const editId = currentEdit();
-    const form = { ...getForm(), storageConsent: true, shareConsent: true };
+    const form = { ...getForm(), storageConsent: true };
     if (chosen()) form.callbackPharmacy = chosen();
     const snapshot = JSON.stringify(form);
     if (snapshot !== previousPayload) {
@@ -168,17 +167,14 @@ export function bindHandoff({ getForm, showReceipt, edit, editCaseId, getEditCas
   }
 
   $('storage-consent').addEventListener('change', () => {
-    if (!$('storage-consent').checked) $('share-consent').checked = false;
     paint();
     void loadDirectory();
   });
   for (const name of ['visit-toggle', 'callback-toggle']) $(name).addEventListener('change', () => {
-    $('share-consent').checked = false;
     paint();
     void loadDirectory();
   });
-  selection.addEventListener('change', () => { $('share-consent').checked = false; paint(); });
-  $('share-consent').addEventListener('change', paint);
+  selection.addEventListener('change', () => paint());
   $('edit-handoff').addEventListener('click', edit);
   $('handoff-submit').addEventListener('click', () => void submit());
   $('handoff-copy').addEventListener('click', async () => {

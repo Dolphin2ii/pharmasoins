@@ -49,7 +49,7 @@ test('patient intake has a directory list, a prior-file gate, staged form and a 
   assert.match(html, /id="view-prior"[\s\S]*name="prior-file"[\s\S]*value="yes"[\s\S]*value="no"[\s\S]*value="unsure"/);
   assert.match(html, /id="stage-review"[\s\S]*id="review-summary"/);
   assert.match(html, /id="tracking-timeline"/);
-  assert.match(html, /id="tracking-safety"/);
+  assert.doesNotMatch(html, /id="tracking-safety"|id="non-urgent-notice"/, 'the 911/811 notice lives only on /patient');
   assert.doesNotMatch(html, /trackingIntro/);
   const script = await site('intake.js');
   assert.match(script, /query = \$\('search'\)\.value\.trim\(\)/);

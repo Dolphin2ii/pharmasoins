@@ -287,6 +287,18 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .inline-tools button { min-height: 40px; font-size: 0.92rem; }
 .field { margin-bottom: 0.95rem; }
 .field:last-child { margin-bottom: 0; }
+.field-row { display: grid; gap: 0.75rem; min-width: 0; margin-bottom: 0.95rem; }
+.field-row > * { min-width: 0; }
+.field-row .field { margin-bottom: 0; }
+.field-row.names, .field-row.contact, .field-row.pregnancy { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.field-row.address { grid-template-columns: minmax(0, 1fr) 9rem; }
+.date-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.35rem; }
+.date-part { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.82rem; min-width: 0; }
+.date-part select { width: 100%; min-width: 0; }
+#private-allergies-choice { max-width: 12rem; margin-bottom: 0.45rem; }
+@media (max-width: 600px) {
+  .field-row.names, .field-row.contact, .field-row.address, .field-row.pregnancy { grid-template-columns: minmax(0, 1fr); }
+}
 .field .hint { color: var(--muted); font-size: 0.88rem; margin: 0.3rem 0 0; }
 .error {
   color: var(--danger);

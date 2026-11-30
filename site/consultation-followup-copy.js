@@ -193,14 +193,14 @@ const s4 = {
 };
 
 const s4Extra = {
-  fr: { renewConsentsRequired: 'Cochez les deux consentements avant de créer le nouveau code.' },
-  en: { renewConsentsRequired: 'Check both consents before creating the new code.' },
-  vi: { renewConsentsRequired: 'Hãy chọn cả hai sự đồng ý trước khi tạo mã mới.' },
-  es: { renewConsentsRequired: 'Marque los dos consentimientos antes de crear el nuevo código.' },
-  el: { renewConsentsRequired: 'Επιλέξτε και τις δύο συγκαταθέσεις πριν από τον νέο κωδικό.' },
-  it: { renewConsentsRequired: 'Selezioni entrambi i consensi prima di creare il nuovo codice.' },
-  'zh-Hans': { renewConsentsRequired: '创建新代码前请勾选两项同意。' },
-  'zh-Hant': { renewConsentsRequired: '建立新代碼前請勾選兩項同意。' },
+  fr: { renewConsentsRequired: 'Cochez le consentement avant de créer le nouveau code.' },
+  en: { renewConsentsRequired: 'Check the consent before creating the new code.' },
+  vi: { renewConsentsRequired: 'Hãy chọn sự đồng ý trước khi tạo mã mới.' },
+  es: { renewConsentsRequired: 'Marque el consentimiento antes de crear el nuevo código.' },
+  el: { renewConsentsRequired: 'Επιλέξτε τη συγκατάθεση πριν από τον νέο κωδικό.' },
+  it: { renewConsentsRequired: 'Selezioni il consenso prima di creare il nuovo codice.' },
+  'zh-Hans': { renewConsentsRequired: '创建新代码前请勾选同意。' },
+  'zh-Hant': { renewConsentsRequired: '建立新代碼前請勾選同意。' },
 };
 
 const s5aExtra = {

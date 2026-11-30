@@ -7,56 +7,21 @@
   <meta name="robots" content="noindex">
   <link rel="icon" href="data:,">
   <title>PharmaSoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261130-s5a-r1">
-  <script src="/theme.js?v=20261130-s5a-r1"></script>
+  <link rel="stylesheet" href="/intake.css?v=20261130-s5a-r2">
+  <script src="/theme.js?v=20261130-s5a-r2"></script>
 </head>
 <body>
   <header class="top"><a class="home-link brand" href="/">PharmaSoins</a><label class="theme-control"><span class="visually-hidden">Thème</span><select id="theme-select" aria-label="Thème"><option value="system">Comme mon appareil</option><option value="light">Clair</option><option value="dark">Sombre</option></select></label></header>
   <main class="wrap">
     <section class="step-card" aria-labelledby="handoff-title">
       <h1 id="handoff-title">Demande de consultation</h1>
-      <p id="choose-prompt" class="lead" hidden></p>
-      <div id="choices" class="actions" hidden>
-        <button type="button" id="preview" class="primary"></button>
-        <button type="button" id="professional" class="secondary"></button>
-        <button type="button" id="patient" class="secondary"></button>
-      </div>
-      <div id="claim-options" class="actions" hidden>
-        <a id="claim-register" class="button primary" href="/register"></a>
-        <a id="claim-signin" class="button secondary" href="/connexion"></a>
-      </div>
       <p id="message" role="status" tabindex="-1"></p>
-      <p class="safety" role="note">Urgence : <a href="tel:911">911</a>. Situation non urgente : Info-Santé <a href="tel:811">811</a>, option 1.</p>
-      <section id="preview-panel" hidden aria-labelledby="preview-title">
-        <h2 id="preview-title"></h2>
-        <p id="preview-banner" class="banner" role="note"></p>
-        <p id="preview-subtext"></p>
-        <dl id="preview-fields" class="review"></dl>
-        <p id="preview-expiry" class="note"></p>
-        <div class="actions">
-          <a id="preview-register" class="button primary" href="/register"></a>
-          <a id="preview-signin" class="button secondary" href="/connexion"></a>
-        </div>
-      </section>
       <section id="patient-details" hidden>
         <h2 id="prepared-status" tabindex="-1"></h2>
         <p id="receiving-pharmacy" hidden></p>
         <p id="followup-expiry"></p>
         <p id="qr-validity"></p>
         <p id="code-notice" class="note"></p>
-        <div id="preview-owner" hidden>
-          <h3 id="preview-owner-title"></h3>
-          <p id="preview-owner-fields" class="hint"></p>
-          <label class="consent"><input type="checkbox" id="preview-owner-consent"> <span id="preview-owner-consent-label"></span></label>
-          <p id="preview-owner-notice" class="note"></p>
-          <button type="button" id="preview-owner-enable" class="secondary"></button>
-          <p id="preview-owner-status" role="status"></p>
-          <div id="preview-owner-result" hidden>
-            <canvas id="preview-owner-qr" class="handoff-qr" role="img"></canvas>
-            <p><a id="preview-owner-link" class="handoff-link"></a></p>
-            <button type="button" id="preview-owner-close" class="secondary"></button>
-          </div>
-        </div>
         <p id="claimed-notice" class="banner" role="note" hidden></p>
         <p><a id="new-request" class="button secondary" hidden>Créer une nouvelle demande</a></p>
         <ol id="status-history" hidden></ol>
@@ -91,7 +56,6 @@
         <p id="new-code-message" role="status"></p>
         <div id="new-code-consents">
           <label class="consent"><input type="checkbox" id="new-code-storage"> <span id="new-code-storage-label"></span></label>
-          <label class="consent"><input type="checkbox" id="new-code-share"> <span id="new-code-share-label"></span></label>
         </div>
         <button type="button" id="create-new-code" class="primary"></button>
       </section>
@@ -105,6 +69,6 @@
       </div>
     </section>
   </main>
-  <script type="module" src="/remise.js?v=20261130-s5a-r1"></script>
+  <script type="module" src="/remise.js?v=20261130-s5a-r2"></script>
 </body>
 </html>

@@ -75,8 +75,6 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       RETURNING creation_hash
     `).bind(pharmacy.id, now, caseExpiresAt, ...refAccess, now).first();
     if (changed) {
-      await db.prepare(`UPDATE consultation_preview_grants SET revoked_at = ?
-        WHERE creation_hash = ? AND consumed_at IS NULL AND revoked_at IS NULL`).bind(now, changed.creation_hash).run();
       return json(200, { ok: true, id: changed.creation_hash });
     }
     // A concurrent claim can win between the UPDATE and this point. If it was the same pharmacy,

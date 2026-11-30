@@ -1,5 +1,18 @@
 # AI PharmAgent development memory
 
+## 2026-11-30: S5A founder UX revision — split names, compact dates and scan-only QR
+
+**Status: local branch `ux/founder-redesign-s3-s5`; local preview only. No push, PR, deploy or DKG write.**
+
+- `/patient` keeps the single 911/811 line. The repeated safety lines are removed from `/intake` and `/remise`; `/conditions` legal prose is unchanged.
+- `/intake` identity is split into required `firstName`/`lastName` (derived `fullName` for legacy display), with Year/Month/Day selects for birth date, a conditional due-date picker when pregnancy is `yes`, live `514-555-0199` phone formatting, compact postal/address and phone/email rows, a compact None/Yes allergy choice, and no redundant field hints. `limitations` is retired from the form and `dueDate` is stored only for a pregnancy.
+- Browser-native autocomplete is field-level (`given-name`, `family-name`, `tel`, `street-address`, `postal-code`, `email`; RAMQ stays `off`). The saved-contact opt-in and `ps_consultation_contact_v1` persistence are removed and a stale key is cleared on read. The separate share consent is removed; one encrypted-storage consent remains.
+- The guest symptom `aperçu` is removed end to end: `/relay/v1/preview`, `preview-enable`, `preview-close`, the preview grants/attempts tables, their purge statements, the `/intake` receipt panel and the `/remise` panel/consent. Migration 0007 no longer creates the preview tables.
+- Scanned `/remise#r=<ref>` now shows no patient data and no choices: it scrubs the fragment, checks `pharmacy-config`/`pharmacy-self`, stores `ps_pending_claim_ref`, and redirects to `/tableau` when signed in or `/connexion` otherwise. `/remise#case=<caseId>` auto-loads the owner's case on the HttpOnly owner cookie and shows the active QR, edit/delete, replace/revoke, renewal and addendum controls. `followup` returns the active `ref` and `qr` only while unclaimed, unrevoked and unexpired.
+- `/demandes` links submitted requests to `/remise#case=<caseId>`; the separate `#r=` patient link and the saved-contact block are gone. The intake receipt shows Modifier mes réponses, Voir ma demande and Mes demandes.
+- Verification: `npm run check` exit 0; `consultation-s5a` 10/10, `consultation-s4` 11/11, `consultation-s3` 6/6, handoff/lifetime suites PASS (37/37 together); static/site suites 56/56; `browser-check` 534/0; `redesign-browser`, `consultation-handoff-browser`, `consultation-s4-browser` and `consultation-s5a-browser` PASS; both previews serve the new build on all 14 routes.
+- Not done: S5B; remote deploy; `relay-intake-browser` still needs the Ubuntu host.
+
 ## 2026-11-30: S5A — guest symptom preview and streamlined pharmacy accounts
 
 **Status: local branch `ux/founder-redesign-s3-s5`; local preview only. No push, PR, deploy or DKG write.**

@@ -49,11 +49,12 @@ for (const [name, engine, options, width] of engines) {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(origin + '/patient');
     await page.getByRole('link', { name: 'Remplir le formulaire' }).click();
-    await page.locator('#private-fullName').waitFor();
+    await page.locator('#private-firstName').waitFor();
     assert.equal(await page.evaluate(() => isSecureContext && Boolean(navigator.locks)), true);
     const locale = page.locator('#lang');
     assert.equal(await locale.locator('option').count(), 8);
-    await page.locator('#private-fullName').fill('Camille Exemple');
+    await page.locator('#private-firstName').fill('Camille');
+    await page.locator('#private-lastName').fill('Exemple');
     await page.locator('#private-phone').fill('5145550199');
     await page.locator('#private-ramq').fill('ABCD95031500');
     await page.locator('#stage-next').click();
@@ -66,7 +67,6 @@ for (const [name, engine, options, width] of engines) {
     await page.locator('#callback-toggle').check();
     await page.waitForFunction(() => document.querySelector('#callback-message').textContent.includes('Aucune pharmacie'));
     assert.equal(await page.locator('#handoff-submit').isVisible(), true);
-    await page.locator('#share-consent').check();
     const [created] = await Promise.all([
       page.waitForResponse((res) => res.url().endsWith('/handoff/requests')),
       page.locator('#handoff-submit').click(),
@@ -99,51 +99,42 @@ for (const [name, engine, options, width] of engines) {
     let scanPosts = 0;
     scanned.on('request', (request) => { if (request.method() === 'POST') scanPosts += 1; });
     await scanned.goto(link);
-    await scanned.locator('#patient').waitFor();
-    await scanned.waitForLoadState('networkidle');
+    await scanned.waitForURL((url) => url.pathname === '/connexion');
     assert.equal(scanPosts, 0);
-    assert.equal(await scanned.locator('#professional').isVisible(), true);
-    assert.equal(await scanned.locator('#patient-details').isVisible(), false);
-    const [denied] = await Promise.all([
-      scanned.waitForResponse((res) => res.url().endsWith('/handoff/patient')),
-      scanned.locator('#patient').click(),
-    ]);
-    assert.equal(denied.status(), 403);
-    assert.doesNotMatch(await scanned.locator('body').innerText(), /Camille Exemple|Question fictive/);
+    assert.equal(await scanned.locator('#connexion-pending').isVisible(), true);
+    assert.doesNotMatch(await scanned.locator('body').innerText(), /Camille|Exemple|Question fictive/);
     await visitor.close();
 
-    await page.locator('#handoff-link').click();
-    await page.locator('#patient').click();
+    const caseHref = await page.locator('#receipt-view').getAttribute('href');
+    await page.goto(origin + caseHref);
     await page.locator('#patient-details').waitFor();
-    assert.match(await page.locator('#answers').innerText(), /Camille Exemple/);
+    assert.match(await page.locator('#answers').innerText(), /Camille/);
     assert.match(await page.locator('#answers').innerText(), /Prévention/);
     await page.locator('#replace').click();
     await page.locator('#replacement-link').waitFor();
     const replacement = await page.locator('#replacement-link').getAttribute('href');
     assert.notEqual(replacement, link);
     assert.ok(replacement.startsWith(origin + '/remise#'));
-    const reopened = await owner.newPage();
-    await reopened.goto(link);
-    const [old] = await Promise.all([
-      reopened.waitForResponse((res) => res.url().endsWith('/handoff/patient')),
-      reopened.locator('#patient').click(),
-    ]);
-    assert.equal(old.status(), 403);
-    await reopened.close();
-    await page.reload();
-    await page.locator('#patient').click();
+    const oldStatus = await page.evaluate(async (ref) => {
+      const response = await fetch('/relay/v1/handoff/patient', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ref }),
+      });
+      return response.status;
+    }, linkUrl.hash.slice(3));
+    assert.equal(oldStatus, 403);
+    await page.goto(origin + caseHref);
     await page.locator('#patient-details').waitFor();
     await page.locator('#revoke').click();
     await page.locator('#patient-details').waitFor({ state: 'hidden' });
-    const afterRevoke = await owner.newPage();
-    await afterRevoke.goto(replacement);
-    const [revoked] = await Promise.all([
-      afterRevoke.waitForResponse((res) => res.url().endsWith('/handoff/patient')),
-      afterRevoke.locator('#patient').click(),
-    ]);
-    assert.equal(revoked.status(), 410);
+    const revokedStatus = await page.evaluate(async (ref) => {
+      const response = await fetch('/relay/v1/handoff/patient', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ref }),
+      });
+      return response.status;
+    }, new URL(replacement).hash.slice(3));
+    assert.equal(revokedStatus, 410);
     assert.deepEqual(errors, []);
-    console.log('PASS ' + name + ' — secure owner cookie, callback fallback, scanned QR, replacement and revocation');
+    console.log('PASS ' + name + ' — secure owner cookie, callback fallback, scanned QR redirect, replacement and revocation');
   } finally {
     await browser.close();
   }

@@ -538,18 +538,12 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const metrics = await page.evaluate(() => ({
       overflow: document.documentElement.scrollWidth - innerWidth,
-      safeTop: document.getElementById('non-urgent-notice')?.getBoundingClientRect().top ?? 9999,
-      formTop: document.getElementById('lookup-form')?.getBoundingClientRect().top ?? -1,
       fieldTop: document.getElementById('search')?.getBoundingClientRect().top ?? -1,
-      has911: Boolean(document.querySelector('#non-urgent-notice a[href="tel:911"]')),
-      has811: Boolean(document.querySelector('#non-urgent-notice a[href="tel:811"]')),
-      hasOption1: (document.getElementById('non-urgent-notice')?.textContent ?? '').includes('option 1'),
+      hasNotice: Boolean(document.getElementById('non-urgent-notice')),
     }));
     check(`intake ${width}px no overflow`, metrics.overflow <= 1, String(metrics.overflow));
-    check(`intake ${width}px one safety line above the first field with callable 911/811`,
-      metrics.safeTop < metrics.formTop && metrics.safeTop < metrics.fieldTop
-        && metrics.fieldTop > 0 && metrics.has911 && metrics.has811 && metrics.hasOption1,
-      JSON.stringify(metrics));
+    check(`intake ${width}px starts at the lookup form without a repeated 911/811 notice`,
+      metrics.fieldTop > 0 && metrics.hasNotice === false, JSON.stringify(metrics));
   }
   const lightAudit = await auditRenderedContrast(page);
   check('intake light contrast', lightAudit.failures.length === 0, JSON.stringify(lightAudit.failures.slice(0, 3)));
@@ -560,10 +554,9 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   await page.selectOption('#theme-select', 'system');
   for (const locale of ['fr', 'en', 'vi', 'zh-Hans', 'zh-Hant', 'es', 'el', 'it']) {
     await page.selectOption('#lang', locale);
-    check(`intake ${locale} sets html lang and tel:911/811`,
+    check(`intake ${locale} sets html lang`,
       await page.getAttribute('html', 'lang') === locale
-        && await page.locator('#non-urgent-notice a[href="tel:911"]').count() === 1
-        && await page.locator('#non-urgent-notice a[href="tel:811"]').count() === 1);
+        && await page.locator('#non-urgent-notice').count() === 0);
   }
   await page.selectOption('#lang', 'fr');
   check('intake local check has no runtime errors before simulated abort', errors.length === 0, errors.join(' | '));
@@ -770,9 +763,8 @@ for (const route of ['/patient.html', '/professionnel.html', '/documents.html', 
     const field = page.locator('#search');
     const label = page.locator('label[for="search"]');
     const notice = page.locator('#non-urgent-notice');
-    check('printed intake omits search controls and retains safety numbers',
-      await field.isHidden() && await label.isHidden() && await notice.isVisible()
-        && /911/.test(await notice.innerText()) && /811/.test(await notice.innerText()));
+    check('printed intake omits search controls and the repeated safety line',
+      await field.isHidden() && await label.isHidden() && await notice.count() === 0);
     await page.emulateMedia({ media: 'screen' });
     check('intake lookup form is available on screen', await page.locator('#lookup-form').isVisible());
   }

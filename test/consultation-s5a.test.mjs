@@ -52,8 +52,8 @@ const clearChallenge = (phone) => runner.db.prepare('DELETE FROM consultation_ph
 
 function patientForm() {
   return {
-    attempt: randomBytes(32).toString('hex'), locale: 'fr', intent: 'prevention', storageConsent: true, shareConsent: true,
-    identity: { fullName: 'Fictional Secret Name', phone: '5145550199', ramq: 'ABCD95031500', dateOfBirth: '1995-03-15' },
+    attempt: randomBytes(32).toString('hex'), locale: 'fr', intent: 'prevention', storageConsent: true,
+    identity: { firstName: 'Fictional', lastName: 'Secret Name', phone: '5145550199', ramq: 'ABCD95031500', dateOfBirth: '1995-03-15' },
     answers: { reason: 'Fictional free text with Fictional Secret Name and ABCD95031500', course: 'sudden', intensity: 7 },
   };
 }
@@ -129,66 +129,37 @@ test('wrong branch, invalid password, sign-in lockout and good sign-in are deter
   assert.equal('eligible' in body.pharmacy, false);
 });
 
-test('preview grants are hashed, single-use, allowlisted and close on claim', async () => {
+test('the owner followup returns the active reference and QR only while unclaimed', async () => {
   const created = await send('requests', patientForm(), owner);
   assert.equal(created.status, 201);
-  const { ref } = await created.json();
-  const enabled = await send('preview-enable', { ref, consent: true }, owner);
-  assert.equal(enabled.status, 200);
-  const grant = await enabled.json();
-  assert.match(grant.previewUrl, /#r=[a-f0-9]{64}&p=[a-f0-9]{64}$/);
-  assert.equal(grant.previewMatrix.length, 57);
-  const stored = await runner.db.prepare('SELECT token_hash FROM consultation_preview_grants').first();
-  assert.notEqual(stored.token_hash, grant.previewUrl.split('&p=')[1]);
-  const token = grant.previewUrl.split('&p=')[1];
-  const preview = await send('/relay/v1/preview', { previewToken: token });
-  assert.equal(preview.status, 200);
-  const body = await preview.json();
-  assert.deepEqual(Object.keys(body.preview).sort(), ['category', 'categoryLabel', 'course', 'courseLabel', 'intensity']);
-  assert.equal(body.preview.intensity, 7);
-  const serialized = JSON.stringify(body);
-  assert.ok(!serialized.includes('Fictional Secret Name'));
-  assert.ok(!serialized.includes('ABCD95031500'));
-  assert.ok(!serialized.includes('reason'));
-  assert.equal((await send('/relay/v1/preview', { previewToken: token })).status, 404);
-
-  const again = await send('preview-enable', { ref, consent: true }, owner);
-  const againToken = (await again.json()).previewUrl.split('&p=')[1];
-  const claimed = await send('pharmacy-claim', { ref, confirm: true }, staff);
+  const { ref, caseId } = await created.json();
+  const followup = await send('followup', { caseId }, owner);
+  assert.equal(followup.status, 200);
+  const body = await followup.json();
+  assert.equal(body.caseId, caseId);
+  assert.equal(body.ref, ref);
+  assert.match(body.qr.url, new RegExp('#r=' + ref + '$'));
+  assert.equal(body.qr.matrix.length, 57);
+  const other = cookieFrom(await send('session', {}));
+  assert.equal((await send('followup', { caseId }, other)).status, 403);
+  assert.equal((await send('pharmacy-claim', { ref, confirm: true }, staff)).status, 200);
+  const claimed = await send('followup', { caseId }, owner);
   assert.equal(claimed.status, 200);
-  assert.equal((await send('/relay/v1/preview', { previewToken: againToken })).status, 404);
+  const after = await claimed.json();
+  assert.equal('ref' in after, false);
+  assert.equal('qr' in after, false);
 });
 
-test('preview-enable requires consent and rejects unknown keys', async () => {
+test('the removed guest preview endpoints are gone', async () => {
   const created = await send('requests', patientForm(), owner);
   const { ref } = await created.json();
-  assert.equal((await send('preview-enable', { ref }, owner)).status, 400);
-  assert.equal((await send('preview-enable', { ref, consent: false }, owner)).status, 400);
-  assert.equal((await send('preview-enable', { ref, consent: true, extra: 1 }, owner)).status, 400);
-  assert.equal((await send('preview-enable', { ref, consent: true }, owner)).status, 200);
-});
-
-test('the handoff preview path cannot fall through to revoke', async () => {
-  const created = await send('requests', patientForm(), owner);
-  const { ref } = await created.json();
-  assert.equal((await send('preview', { ref }, owner)).status, 404);
-  assert.equal((await send('patient', { ref }, owner)).status, 200, 'the request is still readable, not revoked');
-});
-
-test('preview-close and expiry close access; another owner cannot enable', async () => {
-  const created = await send('requests', patientForm(), owner);
-  const { ref } = await created.json();
-  const enabled = await (await send('preview-enable', { ref, consent: true }, owner)).json();
-  const token = enabled.previewUrl.split('&p=')[1];
-  assert.equal((await send('preview-close', { ref }, owner)).status, 200);
-  assert.equal((await send('/relay/v1/preview', { previewToken: token })).status, 404);
-  assert.equal((await send('preview-enable', { ref, consent: true }, cookieFrom(await send('session', {})))).status, 409);
-  await runner.db.prepare('UPDATE consultation_preview_grants SET expires_at = ?').bind(Date.now() - 1).run();
-  const other = await send('requests', patientForm(), owner);
-  const otherRef = (await other.json()).ref;
-  const expiredToken = (await (await send('preview-enable', { ref: otherRef, consent: true }, owner)).json()).previewUrl.split('&p=')[1];
-  await runner.db.prepare('UPDATE consultation_preview_grants SET expires_at = ? WHERE expires_at > ?').bind(Date.now() - 1, Date.now()).run();
-  assert.equal((await send('/relay/v1/preview', { previewToken: expiredToken })).status, 404);
+  const direct = await runner.mf.dispatchFetch(origin + '/relay/v1/preview', {
+    method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ previewToken: 'a'.repeat(64) }),
+  });
+  assert.equal(direct.status, 404);
+  assert.equal((await send('preview-enable', { ref, consent: true }, owner)).status, 404);
+  assert.equal((await send('preview-close', { ref }, owner)).status, 404);
+  assert.equal((await send('patient', { ref }, owner)).status, 200);
 });
 
 test('SMS fixture, OTP attempt cap and expiry fail closed', async () => {

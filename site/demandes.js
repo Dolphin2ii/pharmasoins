@@ -1,5 +1,5 @@
 import { handoffFetch } from '/consultation-handoff.js';
-import { clearContact, clearDraft, readContact, readDraft } from '/consultation-local.js';
+import { clearDraft, readDraft } from '/consultation-local.js';
 import { followupCopy, followupDate, followupUrl, preferredFollowupLocale, statusLabel } from '/consultation-followup-copy.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,8 +18,6 @@ $('sent-note').textContent = copy.sentNote;
 $('empty-message').textContent = copy.emptyTwo;
 $('fill-form').textContent = copy.fillForm;
 $('fill-form').href = followupUrl('/intake', locale);
-$('contact-title').textContent = copy.savedContact;
-$('clear-contact').textContent = copy.clearContact;
 
 const proof = new URLSearchParams(location.hash.slice(1)).get('recuperer');
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
@@ -51,13 +49,7 @@ function renderDraft() {
   return true;
 }
 
-function renderContact() {
-  const contact = readContact();
-  $('contact-block').hidden = !contact;
-  $('contact-summary').textContent = contact
-    ? [contact.identity.fullName, contact.identity.phone].filter(Boolean).join(' · ')
-    : '';
-}
+function renderContact() {}
 
 async function renderSent() {
   const reply = await handoffFetch('saved', {});
@@ -72,13 +64,6 @@ async function renderSent() {
       + followupDate(entry.createdAt, locale) + ' · ' + statusLabel(copy, entry.state)
       + (entry.pharmacy ? ' · ' + entry.pharmacy.name : '');
     item.append(link);
-    if (entry.ref) {
-      const qr = document.createElement('a');
-      qr.href = followupUrl('/remise', locale, '#r=' + entry.ref);
-      qr.textContent = copy.openQr;
-      qr.setAttribute('aria-label', copy.openQr + ' · ' + entry.caseId.slice(0, 10).toUpperCase());
-      item.append(' · ', qr);
-    }
     const deadline = document.createElement('small');
     deadline.textContent = copy.availableUntil + ' ' + followupDate(entry.availableUntil, locale);
     item.append(' · ', deadline);
@@ -89,17 +74,10 @@ async function renderSent() {
 
 async function render() {
   const hasDraft = renderDraft();
-  renderContact();
   const sent = await renderSent();
   $('empty-state').hidden = hasDraft || sent > 0;
   $('message').textContent = hasDraft || sent > 0 ? '' : copy.emptyTwo;
 }
-
-$('clear-contact').addEventListener('click', () => {
-  clearContact();
-  renderContact();
-  $('message').textContent = copy.contactCleared;
-});
 
 if (/^[a-f0-9]{64}$/.test(proof ?? '')) {
   const button = $('recover');

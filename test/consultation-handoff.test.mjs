@@ -11,8 +11,8 @@ after(async () => { await runner?.mf.dispose(); });
 
 const makeForm = () => ({
   attempt: randomBytes(32).toString('hex'),
-  locale: 'zh-Hant', intent: null, storageConsent: true, shareConsent: true,
-  identity: { fullName: 'Fictional Name', phone: '5145550199', ramq: 'ABCD95031500', dateOfBirth: '1995-03-15' },
+  locale: 'zh-Hant', intent: null, storageConsent: true,
+  identity: { firstName: 'Fictional', lastName: 'Name', phone: '5145550199', ramq: 'ABCD95031500', dateOfBirth: '1995-03-15' },
   answers: { reason: 'Fictional question', intensity: 0 },
 });
 
@@ -149,14 +149,18 @@ test('eight locales share the questionnaire, and the scoped callback directory i
     const response = await send('config?lang=' + lang);
     assert.equal(response.status, 200);
     const { definition } = await response.json();
-    assert.equal(definition.identity.filter((field) => field.required).length, 3);
+    assert.equal(definition.identity.filter((field) => field.required).length, 4);
     assert.ok(definition.questions.find((field) => field.id === 'reason' && field.required));
     for (const field of [...definition.identity, ...definition.questions]) assert.ok(field.label, field.id);
     const address = definition.identity.find((field) => field.id === 'address');
     const priorFile = definition.identity.find((field) => field.id === 'priorFile');
     const alreadyConsulted = definition.questions.find((field) => field.id === 'alreadyConsulted');
     assert.equal(address.required, false);
-    assert.equal(address.hint, lang === 'fr' ? 'Votre pharmacien peut compléter votre dossier.' : address.hint);
+    assert.equal(address.hint, '');
+    assert.ok(definition.identity.find((field) => field.id === 'firstName'));
+    assert.ok(definition.identity.find((field) => field.id === 'lastName'));
+    assert.ok(definition.identity.find((field) => field.id === 'dueDate'));
+    assert.equal(definition.identity.find((field) => field.id === 'limitations'), undefined);
     assert.equal(priorFile, undefined, 'standalone flow no longer asks about an existing pharmacy file');
     assert.ok(alreadyConsulted);
   }
@@ -167,9 +171,9 @@ test('eight locales share the questionnaire, and the scoped callback directory i
 test('refuses unsupported values, missing consent, oversized requests and foreign or missing origin before storage', async () => {
   const cookie = await begin();
   for (const invalid of [
-    { locale: 'unsupported' }, { shareConsent: false }, { storageConsent: false },
+    { locale: 'unsupported' }, { storageConsent: false },
     { answers: { reason: 'Fictional', intensity: 12 } }, { answers: { reason: '  ' } }, { identity: {} },
-    { identity: { fullName: 'Fictional Name', email: 'not-an-address' } }, { callback: 'anything' },
+    { identity: { firstName: 'Fictional', lastName: 'Name', email: 'not-an-address' } }, { callback: 'anything' },
   ]) {
     assert.equal((await send('requests', { ...makeForm(), ...invalid }, { cookie })).status, 400);
   }
@@ -209,7 +213,9 @@ test('idempotent QR creates an encrypted row, with private cookie ownership and 
   assert.equal((await send('patient', { ref: first.ref }, { cookie: cookie + '; ' + cookie })).status, 403);
   assert.equal((await send('professional', { ref: first.ref }, { cookie })).status, 404);
   const reopened = await (await send('patient', { ref: first.ref }, { cookie: cookie + '; ps_demo=ignored' })).json();
-  assert.equal(reopened.form.identity.fullName, form.identity.fullName);
+  assert.equal(reopened.form.identity.fullName, 'Fictional Name');
+  assert.equal(reopened.form.identity.firstName, 'Fictional');
+  assert.equal(reopened.form.identity.lastName, 'Name');
   assert.equal(reopened.form.locale, 'zh-Hant');
   assert.equal(reopened.form.answers.intensity, 0);
   assert.equal(reopened.status.state, 'prepared');

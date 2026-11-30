@@ -12,7 +12,7 @@ import { buildCallbackIcs, googleCalendarUrl } from '/relay/v1/ics.js';
 import { deriveRamq } from '/relay/v1/ramq.js';
 import { handoffCopy } from '/consultation-handoff-copy.js';
 import { bindHandoff, closedHandoff, drawHandoff, handoffFetch } from '/consultation-handoff.js';
-import { clearContact, clearDraft, readContact, readDraft, saveContact, saveDraft } from '/consultation-local.js';
+import { clearDraft, readDraft, saveDraft } from '/consultation-local.js';
 import { followupCopy, followupDate } from '/consultation-followup-copy.js';
 
 const $ = (id) => document.getElementById(id);
@@ -244,6 +244,19 @@ const SLOT_COPY = {
   },
 };
 for (const [locale, copy] of Object.entries(SLOT_COPY)) Object.assign(STATIC[locale], copy);
+
+// Compact identity helpers: date parts, the default "no allergies" choice and the receipt view link.
+const FIELD_UI = {
+  fr: { yearLabel: 'Année', monthLabel: 'Mois', dayLabel: 'Jour', allergyNone: 'Aucune', viewRequest: 'Voir ma demande', dueDateRequired: 'Indiquez la date d’accouchement prévue.' },
+  en: { yearLabel: 'Year', monthLabel: 'Month', dayLabel: 'Day', allergyNone: 'None', viewRequest: 'View my request', dueDateRequired: 'Enter the expected due date.' },
+  vi: { yearLabel: 'Năm', monthLabel: 'Tháng', dayLabel: 'Ngày', allergyNone: 'Không có', viewRequest: 'Xem yêu cầu của tôi', dueDateRequired: 'Nhập ngày dự sinh.' },
+  es: { yearLabel: 'Año', monthLabel: 'Mes', dayLabel: 'Día', allergyNone: 'Ninguna', viewRequest: 'Ver mi solicitud', dueDateRequired: 'Indique la fecha probable de parto.' },
+  el: { yearLabel: 'Έτος', monthLabel: 'Μήνας', dayLabel: 'Ημέρα', allergyNone: 'Κανένα', viewRequest: 'Προβολή αιτήματος', dueDateRequired: 'Εισαγάγετε την αναμενόμενη ημερομηνία τοκετού.' },
+  it: { yearLabel: 'Anno', monthLabel: 'Mese', dayLabel: 'Giorno', allergyNone: 'Nessuna', viewRequest: 'Vedi la mia richiesta', dueDateRequired: 'Indichi la data presunta del parto.' },
+  'zh-Hans': { yearLabel: '年', monthLabel: '月', dayLabel: '日', allergyNone: '无', viewRequest: '查看我的请求', dueDateRequired: '请输入预产期。' },
+  'zh-Hant': { yearLabel: '年', monthLabel: '月', dayLabel: '日', allergyNone: '無', viewRequest: '查看我的請求', dueDateRequired: '請輸入預產期。' },
+};
+for (const [locale, copy] of Object.entries(FIELD_UI)) Object.assign(STATIC[locale], copy);
 
 // Additions for the directory list, the prior-file question and the staged form. The eight patient
 // locales stay available; fr/en are authored and the other six are machine drafts like the rest.
@@ -731,9 +744,8 @@ const state = {
   editUnavailable: false,
   editLoading: false,
   receiptRef: null,
-  receiptPreview: null,
+  receiptCaseId: null,
   resumedDraft: false,
-  contactPrefill: false,
   trackingBound: false,
   trackingActiveKey: 'aipharmagent.tracking.active',
   slots: [],
@@ -790,15 +802,6 @@ function setLocale(locale, { persist = true } = {}) {
     node.textContent = t(node.dataset.i18n);
   }
   // Keep the translated warning in reading order and make only the two public numbers callable.
-  const notice = $('non-urgent-notice');
-  const parts = notice.textContent.split(/(911|811)/);
-  notice.replaceChildren(...parts.map((part) => {
-    if (part !== '911' && part !== '811') return part;
-    const link = document.createElement('a');
-    link.href = 'tel:' + part;
-    link.textContent = part;
-    return link;
-  }));
   document.title = 'PharmaSoins — ' + t('title');
   // The search placeholder and the home-link label follow the patient language too: they are visible
   // before any pharmacy is chosen and must never stay in the previous language.
@@ -822,7 +825,7 @@ function setLocale(locale, { persist = true } = {}) {
   if (state.standalone) paintStandalone();
   else if (!$('view-closed').hidden) closedHandoff();
   if (state.standalone) paintLocalNotices();
-  if (state.receiptRef) paintReceiptPreview();
+  if (state.receiptRef) paintReceiptActions();
 }
 
 // A language switch while the form is open is a normal patient action. The connector stores the new
@@ -1463,6 +1466,13 @@ function buildControl({ field, value, onInput, idPrefix }) {
   }
   control.id = `${idPrefix}-${field.id}`;
   control.name = field.id;
+  const autocomplete = {
+    firstName: 'given-name', lastName: 'family-name', phone: 'tel', address: 'street-address',
+    postalCode: 'postal-code', email: 'email', ramq: 'off',
+  }[field.id];
+  if (autocomplete) control.autocomplete = autocomplete;
+  if (field.id === 'phone') control.inputMode = 'tel';
+  if (field.id === 'postalCode') control.inputMode = 'text';
   control.addEventListener('input', () => onInput(control));
   control.addEventListener('change', () => onInput(control));
   return control;
@@ -1565,7 +1575,6 @@ function attachIntakeIdentityControls() {
   const toggleText = document.createElement('span');
   toggleText.textContent = t('noRamqLabel');
   toggleLabel.append(toggle, toggleText);
-  ramqField?.parentElement?.insertBefore(toggleLabel, ramqField);
   const derivedBox = document.createElement('div');
   derivedBox.className = 'identity-derived';
   derivedBox.id = 'private-ramq-derived';
@@ -1587,11 +1596,13 @@ function attachIntakeIdentityControls() {
   edit.hidden = true;
   derivedBox.append(line, choices, edit);
   ramqField?.after(derivedBox);
+  derivedBox.after(toggleLabel);
   let actualRamq = state.privateAnswers.ramq ?? '';
 
   const setDisplayedDob = (value, sexCode) => {
     state.privateAnswers.dateOfBirth = value;
     if (dob) dob.value = value;
+    syncDateSelect('dateOfBirth');
     const labels = state.definition?.identityLabels ?? { sex: 'Sexe', dateOfBirth: 'Date de naissance', sexFemale: 'Female', sexMale: 'Male' };
     const sexLabel = sexCode === 'female' ? labels.sexFemale : labels.sexMale;
     line.textContent = `${labels.sex} : ${sexLabel} · ${labels.dateOfBirth} : ${formatIdentityDate(value)} — ${t('verify')}`;
@@ -1605,6 +1616,7 @@ function attachIntakeIdentityControls() {
     actualRamq = '';
     delete state.privateAnswers.dateOfBirth;
     if (dob) dob.value = '';
+    syncDateSelect('dateOfBirth');
     line.textContent = '';
     choices.replaceChildren();
     edit.hidden = true;
@@ -1673,6 +1685,7 @@ function attachIntakeIdentityControls() {
         delete state.privateAnswers.dateOfBirth;
         actualRamq = '';
         if (dob) dob.value = '';
+        syncDateSelect('dateOfBirth');
       }
       ramq.value = '';
       setError('ramq', '');
@@ -1680,6 +1693,7 @@ function attachIntakeIdentityControls() {
       if (reset) {
         delete state.privateAnswers.dateOfBirth;
         if (dob) dob.value = '';
+        syncDateSelect('dateOfBirth');
       }
       if (state.privateAnswers.ramq) {
         ramq.value = mask(state.privateAnswers.ramq);
@@ -1714,15 +1728,12 @@ function attachIntakeIdentityControls() {
     actualRamq = '';
     delete state.privateAnswers.dateOfBirth;
     if (dob) dob.value = '';
+    syncDateSelect('dateOfBirth');
     ramq.value = previous;
     edit.hidden = true;
     line.textContent = '';
     choices.replaceChildren();
     ramq.focus();
-  });
-  postal?.addEventListener('change', () => {
-    const normalized = postal.value.toUpperCase().replace(/\s+/g, '').replace(/^(.{3})(.+)$/, '$1 $2');
-    if (QC_POSTAL.test(normalized)) postal.value = normalized;
   });
   toggle.checked = state.noRamq === true;
   toggle.addEventListener('change', () => applyMode({ reset: true }));
@@ -1736,12 +1747,249 @@ function attachIntakeIdentityControls() {
     }
   }
   if (dob && !state.privateAnswers.dateOfBirth) dob.value = '';
+  syncDateSelect('dateOfBirth');
   applyMode();
   if (!toggle.checked) {
     const entry = state.controls['private-dateOfBirth'];
     if (entry) entry.required = false;
   }
   initializing = false;
+}
+
+const dateSync = new Map();
+
+function daysInMonth(year, month) {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+function pairFields(ids, className) {
+  const nodes = ids.map((id) => $(`private-${id}`)?.closest('.field')).filter(Boolean);
+  if (nodes.length !== ids.length) return;
+  const row = document.createElement('div');
+  row.className = 'field-row ' + className;
+  nodes[0].before(row);
+  for (const node of nodes) row.append(node);
+}
+
+function buildDateRow(id, years) {
+  const input = $(`private-${id}`);
+  if (!input) return null;
+  const field = input.closest('.field');
+  input.hidden = true;
+  input.setAttribute('aria-hidden', 'true');
+  const row = document.createElement('div');
+  row.className = 'date-row';
+  row.id = `${input.id}-date`;
+  const selects = [];
+  const make = (suffix, label, options) => {
+    const wrap = document.createElement('label');
+    wrap.className = 'date-part';
+    const text = document.createElement('span');
+    text.textContent = label;
+    const select = document.createElement('select');
+    select.id = `${input.id}-${suffix}`;
+    select.setAttribute('aria-label', label);
+    const blank = document.createElement('option');
+    blank.value = '';
+    blank.textContent = '—';
+    select.append(blank);
+    for (const option of options) {
+      const node = document.createElement('option');
+      node.value = String(option.value);
+      node.textContent = option.label;
+      select.append(node);
+    }
+    wrap.append(text, select);
+    row.append(wrap);
+    selects.push(select);
+    return select;
+  };
+  const current = new Date().getUTCFullYear();
+  const [yearSel, monthSel, daySel] = [
+    make('year', t('yearLabel'), years.map((value) => ({ value, label: String(value) }))),
+    make('month', t('monthLabel'), Array.from({ length: 12 }, (_, index) => ({ value: index + 1, label: String(index + 1).padStart(2, '0') }))),
+    make('day', t('dayLabel'), []),
+  ];
+  const fillDays = () => {
+    const year = Number(yearSel.value);
+    const month = Number(monthSel.value);
+    const max = year && month ? daysInMonth(year, month) : 31;
+    const selected = Number(daySel.value);
+    daySel.replaceChildren();
+    const blank = document.createElement('option');
+    blank.value = '';
+    blank.textContent = '—';
+    daySel.append(blank);
+    for (let day = 1; day <= max; day += 1) {
+      const node = document.createElement('option');
+      node.value = String(day);
+      node.textContent = String(day).padStart(2, '0');
+      daySel.append(node);
+    }
+    if (selected && selected <= max) daySel.value = String(selected);
+  };
+  fillDays();
+  field.insertBefore(row, input.nextSibling);
+  const read = () => {
+    const year = yearSel.value;
+    const month = monthSel.value;
+    const day = daySel.value;
+    return year && month && day ? `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}` : '';
+  };
+  const emit = () => {
+    const iso = read();
+    input.value = iso;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  yearSel.addEventListener('change', () => { fillDays(); emit(); });
+  monthSel.addEventListener('change', () => { fillDays(); emit(); });
+  daySel.addEventListener('change', emit);
+  const sync = (value) => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? ''));
+    yearSel.value = match ? match[1] : '';
+    monthSel.value = match ? String(Number(match[2])) : '';
+    fillDays();
+    daySel.value = match ? String(Number(match[3])) : '';
+  };
+  dateSync.set(id, sync);
+  sync(input.value || state.privateAnswers[id]);
+  return { sync, field };
+}
+
+function syncDateSelect(id) {
+  dateSync.get(id)?.(state.privateAnswers[id] ?? '');
+}
+
+function attachDateFields() {
+  const year = new Date().getUTCFullYear();
+  buildDateRow('dateOfBirth', Array.from({ length: year - 1899 }, (_, index) => year - index));
+  const due = buildDateRow('dueDate', [year, year + 1, year + 2]);
+  const pregnant = $('private-pregnant');
+  const updateDue = () => {
+    const yes = pregnant?.value === 'yes';
+    if (due?.field) due.field.hidden = !yes;
+    if (!yes) {
+      delete state.privateAnswers.dueDate;
+      const input = $('private-dueDate');
+      if (input) input.value = '';
+      due?.sync('');
+      const entry = state.controls['private-dueDate'];
+      if (entry) entry.required = false;
+    } else {
+      const entry = state.controls['private-dueDate'];
+      if (entry) entry.required = true;
+    }
+  };
+  pregnant?.addEventListener('change', updateDue);
+  updateDue();
+}
+
+function attachAllergyChoice() {
+  const text = $('private-allergies');
+  if (!text) return;
+  const field = text.closest('.field');
+  const none = t('allergyNone');
+  const yesLabel = state.definition?.identity?.find((item) => item.id === 'pregnant')
+    ?.values?.find((item) => item.value === 'yes')?.label
+    ?? state.definition?.identity?.find((item) => item.id === 'breastfeeding')
+      ?.values?.find((item) => item.value === 'yes')?.label ?? 'Oui';
+  const choice = document.createElement('select');
+  choice.id = 'private-allergies-choice';
+  for (const [value, label] of [['none', none], ['yes', yesLabel]]) {
+    const option = document.createElement('option');
+    option.value = value;
+    option.textContent = label;
+    choice.append(option);
+  }
+  const current = state.privateAnswers.allergies;
+  const hasDetails = Boolean(current && current !== none);
+  choice.value = hasDetails ? 'yes' : 'none';
+  text.hidden = !hasDetails;
+  if (!hasDetails) {
+    state.privateAnswers.allergies = none;
+    text.value = '';
+  }
+  const updateRequired = () => {
+    const entry = state.controls['private-allergies'];
+    if (entry) entry.required = choice.value === 'yes' && !text.value.trim();
+  };
+  choice.addEventListener('change', () => {
+    const yes = choice.value === 'yes';
+    text.hidden = !yes;
+    if (yes) {
+      if (!state.privateAnswers.allergies || state.privateAnswers.allergies === none) {
+        delete state.privateAnswers.allergies;
+        text.value = '';
+      }
+      text.focus();
+    } else {
+      state.privateAnswers.allergies = none;
+      text.value = '';
+    }
+    updateRequired();
+    state.dirty = true;
+    scheduleSave();
+  });
+  text.addEventListener('input', updateRequired);
+  field.insertBefore(choice, text);
+  updateRequired();
+}
+
+function attachPhoneFormat() {
+  const phone = $('private-phone');
+  if (!phone) return;
+  const format = (raw) => {
+    let digits = String(raw).replace(/\D/g, '');
+    if (digits.length === 11 && digits.startsWith('1')) digits = digits.slice(1);
+    digits = digits.slice(0, 10);
+    if (digits.length > 6) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+    if (digits.length > 3) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+    return digits;
+  };
+  phone.value = format(phone.value);
+  state.privateAnswers.phone = phone.value || undefined;
+  phone.addEventListener('input', () => {
+    const position = phone.selectionStart ?? phone.value.length;
+    const digitsBefore = phone.value.slice(0, position).replace(/\D/g, '').length;
+    phone.value = format(phone.value);
+    let seen = 0;
+    let cursor = 0;
+    while (cursor < phone.value.length && seen < digitsBefore) {
+      if (/\d/.test(phone.value[cursor])) seen += 1;
+      cursor += 1;
+    }
+    phone.setSelectionRange(cursor, cursor);
+    state.privateAnswers.phone = phone.value || undefined;
+  });
+}
+
+function attachPostalFormat() {
+  const postal = $('private-postalCode');
+  if (!postal) return;
+  postal.addEventListener('input', () => {
+    postal.value = postal.value.toUpperCase();
+    state.privateAnswers.postalCode = postal.value || undefined;
+  });
+  postal.addEventListener('blur', () => {
+    const normalized = postal.value.toUpperCase().replace(/\s+/g, '').replace(/^(.{3})(.+)$/, '$1 $2');
+    if (QC_POSTAL.test(normalized)) {
+      postal.value = normalized;
+      state.privateAnswers.postalCode = normalized;
+    }
+  });
+}
+
+function decorateIdentityFields() {
+  dateSync.clear();
+  pairFields(['firstName', 'lastName'], 'names');
+  pairFields(['phone', 'email'], 'contact');
+  pairFields(['address', 'postalCode'], 'address');
+  pairFields(['pregnant', 'breastfeeding'], 'pregnancy');
+  attachDateFields();
+  attachAllergyChoice();
+  attachPhoneFormat();
+  attachPostalFormat();
+  attachIntakeIdentityControls();
 }
 
 function renderIntent() {
@@ -1788,10 +2036,9 @@ function renderFormLabels() {
   renderIntent();
   const identity = state.standalone
     ? state.definition.identity.filter((field) => field.id !== 'priorFile')
-      .map((field) => field.id === 'fullName' ? { ...field, label: handoffCopy(state.locale).yourName } : field)
     : state.definition.identity;
   renderInto('identity-fields', identity, state.privateAnswers, 'private', true);
-  if (state.standalone) attachIntakeIdentityControls();
+  if (state.standalone) decorateIdentityFields();
   const buckets = [null, [], [], [], []];
   for (const field of state.definition.questions) buckets[stageForQuestion(field.id)]?.push(field);
   for (const [index, fields] of buckets.entries()) {
@@ -1821,14 +2068,6 @@ function renderFormLabels() {
 let handoff;
 function paintStandalone() {
   const copy = handoffCopy(state.locale);
-  const emergency = () => copy.emergency.split(/(911|811)/).map((part) => {
-    if (!/^(911|811)$/.test(part)) return part;
-    const link = document.createElement('a');
-    link.href = 'tel:' + part;
-    link.textContent = part;
-    return link;
-  });
-  $('non-urgent-notice').replaceChildren(...emergency());
   document.title = 'PharmaSoins — ' + copy.title;
   handoff.paint();
 }
@@ -1851,17 +2090,6 @@ function startStandalone(definition) {
       state.stage = Math.min(ALL_STAGES - 1, Math.max(0, Number(draft.stage) || 0));
       state.resumedDraft = true;
     }
-    const contact = readContact();
-    if (contact) {
-      let filled = false;
-      for (const [key, value] of Object.entries(contact.identity)) {
-        if (state.privateAnswers[key] === undefined || state.privateAnswers[key] === '') {
-          state.privateAnswers[key] = value;
-          filled = true;
-        }
-      }
-      state.contactPrefill = filled;
-    }
   }
   handoff = bindHandoff({
     getForm: () => ({
@@ -1873,9 +2101,7 @@ function startStandalone(definition) {
       state.saveTimer = null;
       clearDraft();
       state.receiptRef = receipt.ref;
-      state.receiptPreview = {
-        intent: form.intent, course: form.answers?.course, intensity: form.answers?.intensity,
-      };
+      state.receiptCaseId = receipt.caseId ?? null;
       state.resumedDraft = false;
       state.answers = {};
       state.privateAnswers = {};
@@ -1887,7 +2113,7 @@ function startStandalone(definition) {
       $('review-summary').replaceChildren();
       view('handoff');
       paintLocalNotices();
-      paintReceiptPreview();
+      paintReceiptActions();
     },
     edit: () => { state.stage = 0; renderStage(); },
     getEditCaseId: () => state.editCaseId,
@@ -1923,9 +2149,16 @@ async function loadEditCase() {
   }
   state.editUnavailable = false;
   state.answers = result.form.answers ?? {};
-  state.privateAnswers = { ...(result.form.identity ?? {}) };
+  const identity = { ...(result.form.identity ?? {}) };
+  if (!identity.firstName && !identity.lastName && typeof identity.fullName === 'string') {
+    const parts = identity.fullName.trim().split(/\s+/).filter(Boolean);
+    identity.firstName = parts.shift() ?? '';
+    identity.lastName = parts.join(' ');
+  }
+  delete identity.fullName;
+  state.privateAnswers = identity;
   state.intent = result.form.intent ?? null;
-  state.noRamq = !result.form.identity?.ramq;
+  state.noRamq = !identity.ramq;
   state.stage = 0;
   renderFormLabels();
   renderStage();
@@ -1949,17 +2182,6 @@ function persistDraft({ announce = false } = {}) {
   if (announce) showLive(t('savedLater'));
 }
 
-function saveContactNow() {
-  if (!state.standalone) return;
-  if (!saveContact(state.privateAnswers)) {
-    showLive(t('contactNotStored'));
-    return;
-  }
-  state.contactPrefill = false;
-  paintLocalNotices();
-  showLive(`${t('contactSaved')} ${t('sharedDevice')}`);
-}
-
 function paintLocalNotices() {
   if (!state.standalone) return;
   const draft = state.editCaseId ? null : readDraft();
@@ -1979,42 +2201,20 @@ function paintLocalNotices() {
       : (state.editCaseId && !state.editLoading) ? t('editNotice') : '';
     editNotice.hidden = !editNotice.textContent;
   }
-  const contact = readContact();
-  const contactNotice = $('contact-notice');
-  if (contactNotice) {
-    contactNotice.textContent = state.contactPrefill ? t('contactPrefill') : (contact ? t('contactSaved') : '');
-    contactNotice.hidden = !contactNotice.textContent;
-  }
-  const clearContactButton = $('clear-contact');
-  if (clearContactButton) clearContactButton.hidden = !contact;
 }
 
-function paintReceiptPreview() {
-  const panel = $('receipt-preview');
-  if (!panel) return;
-  if (!state.receiptRef || !state.receiptPreview) { panel.hidden = true; return; }
-  const copy = followupCopy(state.locale);
-  const form = state.receiptPreview;
-  const values = [];
-  const category = state.definition?.intent?.values?.find((option) => option.value === form.intent);
-  if (category) values.push([state.definition.intent.label, category.label]);
-  if (form.course) {
-    const question = state.definition?.questions?.find((item) => item.id === 'course');
-    values.push([question?.label ?? copy.fieldCourse, question?.values?.find((option) => option.value === form.course)?.label ?? form.course]);
-  }
-  if (Number.isInteger(form.intensity)) values.push([copy.fieldIntensity, String(form.intensity) + '/10']);
-  panel.hidden = false;
-  $('receipt-preview-title').textContent = copy.previewOwnerTitle;
-  $('receipt-preview-fields').textContent = copy.previewOwnerFields
-    + (values.length ? ' ' + values.map(([label, value]) => label + ' : ' + value).join(' · ') : '');
-  $('receipt-preview-consent-label').textContent = copy.previewConsent;
-  $('receipt-preview-notice').textContent = copy.previewNotice.replace('{time}',
-    new Date(Date.now() + 5 * 60_000).toLocaleTimeString(state.locale, { hour: '2-digit', minute: '2-digit' }));
-  $('receipt-preview-enable').textContent = copy.previewActivate;
-  $('receipt-preview-close').textContent = copy.previewClose;
-  $('receipt-preview-consent').checked = false;
-  $('receipt-preview-result').hidden = true;
-  $('receipt-preview-status').textContent = '';
+function paintReceiptActions() {
+  const block = $('receipt-patient-actions');
+  if (!block) return;
+  const caseId = state.receiptCaseId;
+  block.hidden = !(caseId && state.receiptRef);
+  if (!caseId) return;
+  $('receipt-edit').textContent = handoffCopy(state.locale).edit;
+  $('receipt-edit').href = '/intake?modifier=' + caseId;
+  $('receipt-view').textContent = t('viewRequest');
+  $('receipt-view').href = '/remise#case=' + caseId;
+  $('receipt-requests').textContent = followupCopy(state.locale).saved;
+  $('receipt-requests').href = '/demandes?lang=' + encodeURIComponent(state.locale);
 }
 
 function stageSummary() {
@@ -2031,13 +2231,12 @@ function stageSummary() {
     const fieldStage = isPrivate ? 0 : stageForQuestion(field.id);
     const dt = document.createElement('dt');
     const copy = state.standalone ? handoffCopy(state.locale) : null;
-    dt.textContent = field.id === 'fullName' ? copy?.yourName ?? field.label
-      : field.id === 'reason' ? copy?.consultationReason ?? field.label : field.label;
+    dt.textContent = field.id === 'reason' ? copy?.consultationReason ?? field.label : field.label;
     const dd = document.createElement('dd');
     const option = field.values?.find((entry) => entry.value === value);
     dd.textContent = field.id === 'ramq' && typeof value === 'string'
       ? `${value.slice(0, 4)} •••• ${value.slice(-4)}`
-      : field.id === 'dateOfBirth' && validIdentityDate(value)
+      : (field.id === 'dateOfBirth' || field.id === 'dueDate') && validIdentityDate(value)
         ? formatIdentityDate(value)
         : option?.label ?? String(value);
     const edit = document.createElement('button');
@@ -2233,7 +2432,6 @@ function renderStage() {
   $('stage-next').hidden = state.stage === last;
   $('save').hidden = state.standalone || state.stage === last;
   $('save-later').hidden = !state.standalone || Boolean(state.editCaseId) || state.editUnavailable;
-  $('save-contact-field').hidden = !state.standalone;
   $('submit').hidden = state.standalone || state.stage !== last;
   if (state.stage === last) {
     stageSummary();
@@ -2257,18 +2455,11 @@ function goStage(delta) {
   if (delta < 0) state.lastEdited = null;
   state.stage = next;
   renderStage();
-  revealSafety();
 }
 
 // Keep the single persistent 911/811 line in view when the step changes. The line is not focus
 // target, so scrolling it to the top is a plain reading-position reset, never an aria-live repeat.
-function revealSafety() {
-  const safety = $('non-urgent-notice');
-  if (!safety) return;
-  const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-  const top = safety.getBoundingClientRect().top + window.scrollY - 72;
-  window.scrollTo({ top: Math.max(0, top), behavior });
-}
+function revealSafety() {}
 
 function validIdentityDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value ?? ''))) return false;
@@ -2291,9 +2482,10 @@ function validateStage() {
     if (state.standalone) {
       const copy = handoffCopy(state.locale);
       const messages = {
-        reason: copy.reasonRequired, fullName: copy.nameRequired,
+        reason: copy.reasonRequired, firstName: copy.nameRequired, lastName: copy.nameRequired,
         phone: t('phoneRequired'), ramq: t('ramqInvalid'),
-        dateOfBirth: t('dobRequired'), address: t('addressRequired'), postalCode: t('postalRequired'),
+        dateOfBirth: t('dobRequired'), dueDate: t('dueDateRequired'),
+        address: t('addressRequired'), postalCode: t('postalRequired'),
       };
       message = messages[id] ?? t('required');
       if (id === 'ramq' && !invalid) {
@@ -2316,18 +2508,23 @@ function validateStage() {
         invalid = true;
         message = t('dobRequired');
       }
+      if (id === 'dueDate' && !invalid && !validIdentityDate(value)) {
+        invalid = true;
+        message = t('dueDateRequired');
+      }
       if (id === 'postalCode' && !invalid && !QC_POSTAL.test(String(value).toUpperCase())) {
         invalid = true;
         message = t('postalRequired');
       }
-    } else if (id === 'reason' || id === 'fullName') {
+    } else if (id === 'reason' || id === 'firstName' || id === 'lastName') {
       message = (id === 'reason' ? handoffCopy(state.locale).reasonRequired : handoffCopy(state.locale).nameRequired);
     }
     entry.error.textContent = invalid ? (message || t('required')) : '';
     entry.error.hidden = !invalid;
     if (invalid) {
       entry.control.setAttribute('aria-invalid', 'true');
-      firstInvalid ??= entry.control;
+      firstInvalid ??= (id === 'dateOfBirth' || id === 'dueDate')
+        ? $(`${entry.control.id}-year`) ?? entry.control : entry.control;
     } else {
       entry.control.removeAttribute('aria-invalid');
     }
@@ -3256,8 +3453,6 @@ async function init() {
   // an HTTPS relay keeps both the unverified path and any fiction label off by configuration.
   $('stage-next').addEventListener('click', () => {
     if (!validateStage()) return;
-    // Leaving the identity step with the opt-in checked is the explicit local save action.
-    if (state.standalone && state.stage === 0 && $('save-contact')?.checked) saveContactNow();
     goStage(1);
   });
   $('stage-back').addEventListener('click', () => goStage(-1));
@@ -3270,49 +3465,8 @@ async function init() {
     paintLocalNotices();
     showLive(t('draftCleared'));
   });
-  $('clear-contact')?.addEventListener('click', () => {
-    clearContact();
-    state.contactPrefill = false;
-    paintLocalNotices();
-    showLive(t('contactCleared'));
-  });
   const intakeForm = $('intake-form');
   intakeForm.addEventListener('submit', (event) => event.preventDefault());
-  $('receipt-preview-enable')?.addEventListener('click', async () => {
-    if (!state.receiptRef) return;
-    const copy = followupCopy(state.locale);
-    if (!$('receipt-preview-consent').checked) {
-      $('receipt-preview-status').textContent = copy.previewConsent;
-      $('receipt-preview-consent').focus();
-      return;
-    }
-    $('receipt-preview-enable').disabled = true;
-    const result = await handoffFetch('preview-enable', { ref: state.receiptRef, consent: true });
-    $('receipt-preview-enable').disabled = false;
-    if (!result.ok) {
-      $('receipt-preview-status').textContent = copy.previewUnavailable;
-      return;
-    }
-    $('receipt-preview-link').href = result.previewUrl;
-    $('receipt-preview-link').textContent = result.previewUrl;
-    $('receipt-preview-qr').setAttribute('aria-label', handoffCopy(state.locale).qrLabel);
-    drawHandoff($('receipt-preview-qr'), result.previewMatrix);
-    $('receipt-preview-result').hidden = false;
-    $('receipt-preview-status').textContent = copy.previewEnabled.replace('{time}', followupDate(result.expiresAt, state.locale));
-  });
-  $('receipt-preview-close')?.addEventListener('click', async () => {
-    if (!state.receiptRef) return;
-    const copy = followupCopy(state.locale);
-    $('receipt-preview-close').disabled = true;
-    const result = await handoffFetch('preview-close', { ref: state.receiptRef });
-    $('receipt-preview-close').disabled = false;
-    $('receipt-preview-result').hidden = true;
-    $('receipt-preview-consent').checked = false;
-    $('receipt-preview-link').removeAttribute('href');
-    $('receipt-preview-link').textContent = '';
-    $('receipt-preview-qr').width = 0;
-    $('receipt-preview-status').textContent = result.ok ? copy.previewClosed : copy.previewUnavailable;
-  });
   const config = await loadClientConfig();
   const activeTracking = takeTrackingFromHash() ?? takeActiveTracking();
   const pending = readPendingSubmit();

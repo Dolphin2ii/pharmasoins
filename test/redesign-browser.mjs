@@ -85,7 +85,7 @@ try {
       await page.waitForLoadState('domcontentloaded');
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       assert.ok(overflow <= 0, `${path} overflows at ${width}px by ${overflow}px`);
-      if (path === '/intake') await page.locator('#private-fullName').waitFor();
+      if (path === '/intake') await page.locator('#private-firstName').waitFor();
       const select = page.locator('#theme-select');
       assert.equal(await select.count(), 1, `${path} has one theme selector at ${width}px`);
       assert.equal(await page.evaluate(() => document.documentElement.dataset.theme?.length > 0), true,
@@ -160,9 +160,9 @@ try {
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(`intake ${width}: ${error.message}`));
     await page.goto(origin + '/intake?lang=fr');
-    await page.locator('#private-fullName').waitFor();
+    await page.locator('#private-firstName').waitFor();
     assert.equal(await page.locator('h1#form-title').innerText(), 'Demande de consultation');
-    assert.equal(await page.locator('#non-urgent-notice').count(), 1);
+    assert.equal(await page.locator('#non-urgent-notice').count(), 0);
     assert.equal(await page.locator('#form-safety').count(), 0);
     assert.equal(await page.locator('#validation-notice').count(), 0);
     assert.match(await page.locator('#consultation-intro').innerText(), /Remplissez le formulaire et remettez-le à votre pharmacien\./);
@@ -173,14 +173,15 @@ try {
     assert.equal(await page.locator('#progress-fill').evaluate((node) => node.style.width), '20%');
     if (width === 390) {
       const stack = await page.locator('#form-progress').boundingBox();
-      const field = await page.locator('#private-fullName').boundingBox();
+      const field = await page.locator('#private-firstName').boundingBox();
       assert.ok(stack.height <= 64, `mobile progress bar is compact (${Math.round(stack.height)}px)`);
       assert.ok(field.y < 700, `first field sits inside the initial viewport (y=${Math.round(field.y)})`);
     }
     assert.equal(await page.locator('#theme-select').count(), 1);
     assert.equal(await page.locator('#lang').count(), 1);
 
-    await page.locator('#private-fullName').fill('Camille Exemple');
+    await page.locator('#private-firstName').fill('Camille');
+    await page.locator('#private-lastName').fill('Exemple');
     await page.locator('#private-phone').fill('5145550199');
     await page.locator('#private-ramq').fill('ABCD95031500');
     await page.locator('#private-email').fill('invented@example.invalid');
@@ -200,7 +201,7 @@ try {
     const back = page.locator('#form-progress li[data-done="true"] button').first();
     assert.match(await back.getAttribute('aria-label'), /Vos coordonnées/);
     await back.click();
-    assert.equal(await page.locator('#private-fullName').inputValue(), 'Camille Exemple');
+    assert.equal(await page.locator('#private-firstName').inputValue(), 'Camille');
     assert.equal(await page.locator('#stage-0').isVisible(), true);
     assert.equal(await page.locator('#step-count').getAttribute('aria-valuenow'), '1');
     await page.locator('#form-progress li[data-done="true"] button').first().count();
@@ -210,17 +211,15 @@ try {
     await page.locator('#stage-review').waitFor();
 
     assert.equal(await page.locator('#storage-consent').isChecked(), false);
-    assert.equal(await page.locator('#share-consent').isChecked(), false);
+    assert.equal(await page.locator('#share-consent').count(), 0);
     assert.equal(await page.locator('#visit-toggle').isChecked(), true);
     assert.equal(await page.locator('#storage-label').innerText(),
       'J’accepte que PharmaSoins conserve ce formulaire chiffré jusqu’à 48 heures pour préparer ma demande. Je peux le supprimer avant.');
+    assert.equal(await page.locator('#handoff-submit').isDisabled(), true);
     await page.locator('#storage-consent').check();
-    assert.equal(await page.locator('#share-label').innerText(),
-      'J’accepte de partager ce formulaire avec la pharmacie à laquelle je présente ce code.');
     assert.equal(await page.locator('#handoff-submit').innerText(), 'Finaliser mon formulaire');
-    await page.locator('#share-consent').check();
+    assert.equal(await page.locator('#handoff-submit').isDisabled(), false);
     await page.locator('#storage-consent').uncheck();
-    assert.equal(await page.locator('#share-consent').isChecked(), false);
     assert.equal(await page.locator('#handoff-submit').isDisabled(), true);
     await page.locator('#storage-consent').check();
     await page.locator('#callback-toggle').check();
@@ -235,13 +234,13 @@ try {
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(`intake en: ${error.message}`));
     await page.goto(origin + '/intake?lang=en');
-    await page.locator('#private-fullName').waitFor();
+    await page.locator('#private-firstName').waitFor();
     assert.equal((await page.locator('.skip').innerText()).trim(), 'Skip to content');
     assert.equal(await page.locator('#theme-select').getAttribute('aria-label'), 'Theme');
     assert.deepEqual(await page.locator('#theme-select option').allTextContents(), ['Match my device', 'Light', 'Dark']);
     assert.equal(await page.locator('#form-progress-list').getAttribute('aria-label'), 'Form steps');
     assert.doesNotMatch(await page.locator('header').innerText(), /Thème|Comme mon appareil/);
-    assert.match(await page.locator('#non-urgent-notice').innerText(), /Emergency: 911/);
+    assert.equal(await page.locator('#non-urgent-notice').count(), 0);
     await context.close();
   }
 
@@ -251,11 +250,12 @@ try {
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(`identity: ${error.message}`));
     await page.goto(origin + '/intake?lang=fr');
-    await page.locator('#private-fullName').waitFor();
+    await page.locator('#private-firstName').waitFor();
     assert.match(await page.locator('#private-ramq').getAttribute('aria-describedby'), /private-ramq-derived-text/);
     await page.locator('#stage-next').click();
-    assert.equal(await page.locator('#private-fullName-error').innerText(), 'Indiquez votre nom.');
-    await page.locator('#private-fullName').fill('Camille Exemple');
+    assert.equal(await page.locator('#private-firstName-error').innerText(), 'Indiquez votre nom.');
+    await page.locator('#private-firstName').fill('Camille');
+    await page.locator('#private-lastName').fill('Exemple');
     await page.locator('#stage-next').click();
     assert.equal(await page.locator('#private-phone-error').innerText(), 'Indiquez votre numéro de téléphone.');
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'private-phone');
@@ -280,16 +280,19 @@ try {
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(`no-card: ${error.message}`));
     await page.goto(origin + '/intake?lang=fr');
-    await page.locator('#private-fullName').waitFor();
+    await page.locator('#private-firstName').waitFor();
     await page.locator('#private-noRamq').check();
     assert.equal(await page.locator('#private-ramq').isHidden(), true);
-    await page.locator('#private-fullName').fill('Camille Exemple');
+    await page.locator('#private-firstName').fill('Camille');
+    await page.locator('#private-lastName').fill('Exemple');
     await page.locator('#private-phone').fill('5145550199');
     await page.locator('#stage-next').click();
     for (const id of ['private-dateOfBirth', 'private-address', 'private-postalCode']) {
       assert.equal(await page.locator(`#${id}-error`).isVisible(), true, id);
     }
-    await page.locator('#private-dateOfBirth').fill('1985-03-12');
+    await page.locator('#private-dateOfBirth-year').selectOption('1985');
+    await page.locator('#private-dateOfBirth-month').selectOption('3');
+    await page.locator('#private-dateOfBirth-day').selectOption('12');
     await page.locator('#private-address').fill('1 rue Fictive');
     await page.locator('#private-postalCode').fill('H1A1A1');
     await page.locator('#stage-next').click();
@@ -303,8 +306,9 @@ try {
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(`invalid-ramq: ${error.message}`));
     await page.goto(origin + '/intake?lang=fr');
-    await page.locator('#private-fullName').waitFor();
-    await page.locator('#private-fullName').fill('Camille Exemple');
+    await page.locator('#private-firstName').waitFor();
+    await page.locator('#private-firstName').fill('Camille');
+    await page.locator('#private-lastName').fill('Exemple');
     await page.locator('#private-phone').fill('5145550199');
     for (const invalid of ['ABCD00001500', 'ABCD95131500', 'ABCD95033200', 'ABCD95023000']) {
       await page.locator('#private-ramq').fill(invalid);
@@ -327,8 +331,9 @@ try {
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(`sex ${locale}: ${error.message}`));
     await page.goto(`${origin}/intake?lang=${locale}`);
-    await page.locator('#private-fullName').waitFor();
-    await page.locator('#private-fullName').fill('Camille Exemple');
+    await page.locator('#private-firstName').waitFor();
+    await page.locator('#private-firstName').fill('Camille');
+    await page.locator('#private-lastName').fill('Exemple');
     await page.locator('#private-phone').fill('5145550199');
     await page.locator('#private-ramq').fill('ABCD95531500');
     await page.waitForFunction(() => document.getElementById('private-ramq-derived-text')?.textContent.includes('·'));

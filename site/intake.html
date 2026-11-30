@@ -6,8 +6,8 @@
   <link rel="icon" href="data:,">
   <meta name="referrer" content="no-referrer">
   <title>PharmaSoins — Formulaire</title>
-  <link rel="stylesheet" href="/intake.css?v=20261130-s5a-r1">
-  <script src="/theme.js?v=20261130-s5a-r1"></script>
+  <link rel="stylesheet" href="/intake.css?v=20261130-s5a-r2">
+  <script src="/theme.js?v=20261130-s5a-r2"></script>
 </head>
 <body>
   <a class="skip" href="#main" data-i18n="skipToContent">Aller au contenu</a>
@@ -23,7 +23,6 @@
     </div>
     <div id="banner" class="banner" hidden></div>
     <p id="live" class="sr-only" role="status" aria-live="polite"></p>
-    <p class="safety" id="non-urgent-notice" role="note" data-i18n="nonUrgentNotice">Urgence : <a href="tel:911">911</a>. Situation non urgente : Info-Santé <a href="tel:811">811</a>, option 1.</p>
 
     <section id="view-closed" class="step-card" aria-labelledby="closed-title" hidden>
       <h1 id="closed-title" tabindex="-1">Demande de consultation</h1>
@@ -97,18 +96,11 @@
         <button id="conflict-reload" type="button" data-i18n="reload"></button>
         <button id="conflict-reapply" type="button" data-i18n="keepMine"></button>
       </div>
-      <form id="intake-form" autocomplete="off" novalidate>
+      <form id="intake-form" novalidate>
         <section class="stage" id="stage-0" aria-labelledby="stage-0-title">
           <h2 id="stage-0-title" tabindex="-1" data-i18n="identityTitle">Vos coordonnées</h2>
           <p class="note" data-legacy-form data-i18n="identityNote"></p>
           <div id="identity-fields"></div>
-          <div id="save-contact-field" class="field" hidden>
-            <label class="consent"><input type="checkbox" id="save-contact"> <span data-i18n="saveContact">Enregistrer mes coordonnées sur cet appareil</span></label>
-            <p class="hint" data-i18n="saveContactHelp">Pour la prochaine fois. Seulement dans ce navigateur.</p>
-            <p class="note" data-i18n="sharedDevice">Cet appareil est peut-être partagé. Vos réponses restent dans ce navigateur.</p>
-            <p id="contact-notice" class="note" role="status" hidden></p>
-            <button type="button" id="clear-contact" class="link" data-i18n="clearContact" hidden>Effacer mes coordonnées enregistrées</button>
-          </div>
         </section>
         <section class="stage" id="stage-1" aria-labelledby="stage-1-title" hidden>
           <h2 id="stage-1-title" tabindex="-1" data-i18n="reasonTitle">Motif de la consultation</h2>
@@ -154,7 +146,6 @@
                 </div>
               </div>
               <div id="qr-choice">
-                <label class="consent"><input id="share-consent" type="checkbox"><span id="share-label"></span></label>
                 <button type="button" class="primary" id="handoff-submit"></button>
               </div>
             </div>
@@ -190,19 +181,11 @@
         <p id="handoff-copy-result" role="status"></p>
       </div>
       <p><a id="open-receipt-followup"></a></p>
-      <section id="receipt-preview" hidden>
-        <h2 id="receipt-preview-title"></h2>
-        <p id="receipt-preview-fields" class="hint"></p>
-        <label class="consent"><input type="checkbox" id="receipt-preview-consent"> <span id="receipt-preview-consent-label"></span></label>
-        <p id="receipt-preview-notice" class="note"></p>
-        <button type="button" id="receipt-preview-enable" class="secondary"></button>
-        <p id="receipt-preview-status" role="status"></p>
-        <div id="receipt-preview-result" hidden>
-          <canvas id="receipt-preview-qr" class="handoff-qr" role="img"></canvas>
-          <p><a id="receipt-preview-link" class="handoff-link"></a></p>
-          <button type="button" id="receipt-preview-close" class="secondary"></button>
-        </div>
-      </section>
+      <div id="receipt-patient-actions" class="actions" hidden>
+        <a id="receipt-edit" class="button secondary"></a>
+        <a id="receipt-view" class="button secondary"></a>
+        <a id="receipt-requests" class="button ghost"></a>
+      </div>
     </section>
 
     <section id="view-pending" class="step-card" aria-labelledby="pending-title" hidden>
@@ -229,7 +212,6 @@
         <p class="error" id="copy-error" role="alert" hidden></p>
       </div>
       <p class="note" data-i18n="lostLink"></p>
-      <p class="safety"><strong data-i18n="safetyTitle"></strong> <span data-i18n="safety"></span></p>
       <button id="new-request" type="button" class="link" data-i18n="newRequest"></button>
     </section>
 
@@ -252,9 +234,8 @@
         <button id="notify" type="button" hidden data-i18n="notifications">M’avertir (page ouverte)</button>
         <p class="note" data-i18n="notificationsLimit"></p>
       </div>
-      <p class="safety" id="tracking-safety"></p>
     </section>
   </main>
-  <script type="module" src="/intake.js?v=20261130-s5a-r1"></script>
+  <script type="module" src="/intake.js?v=20261130-s5a-r2"></script>
 </body>
 </html>

@@ -25,14 +25,15 @@ test('the participation conditions are labelled a draft and never claim legal va
   assert.match(page, /href="\/intake\.html\?lang=fr"/);
 });
 
-test('the patient notice appears before the intake form in every offered locale', () => {
+test('the patient notice appears once on /patient and never repeats inside the intake', () => {
+  const patient = read('site/patient.html');
   const html = read('site/intake.html');
   const script = read('site/intake.js');
-  const notice = html.indexOf('data-i18n="nonUrgentNotice"');
-  assert.ok(notice > 0, 'the notice is present before the form');
-  assert.ok(notice < html.indexOf('id="view-form"'), 'the notice is before the form section');
-  assert.match(html, /class="safety" id="non-urgent-notice"/);
-  assert.equal((script.match(/nonUrgentNotice:/g) ?? []).length, 8);
+  const notice = patient.indexOf('class="safety"');
+  assert.ok(notice > 0, 'the notice is present on /patient');
+  assert.equal((patient.match(/class="safety"/g) ?? []).length, 1, 'the notice appears once');
+  assert.doesNotMatch(html, /non-urgent-notice|tracking-safety|class="safety"/, 'intake carries no repeated 911/811 notice');
+  assert.match(script, /nonUrgentNotice:/);
   for (const key of ['fr', 'en', 'vi', 'es', 'el', 'it', "'zh-Hans'", "'zh-Hant'"]) {
     assert.ok(script.includes(`${key}: {`), key);
   }

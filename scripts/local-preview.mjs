@@ -88,7 +88,7 @@ async function logOtp(result, derivationKey) {
 }
 
 // Preview receipts are rewritten to the origin the founder is using, including the LAN host.
-const RECEIPT_PATH = /^\/relay\/v1\/handoff\/(requests|replace|edit|renew|preview-enable)$/;
+const RECEIPT_PATH = /^\/relay\/v1\/handoff\/(requests|replace|edit|renew|followup)$/;
 
 async function send(response, result, method, rewriteReceipt = false, receiptOrigin = ORIGIN) {
   const headers = Object.fromEntries(result.headers);
@@ -103,10 +103,10 @@ async function send(response, result, method, rewriteReceipt = false, receiptOri
       receipt.url = receiptOrigin + reference.pathname + reference.hash;
       receipt.matrix = qrMatrix(receipt.url).rows;
     }
-    if (receipt.previewUrl) {
-      const reference = new URL(receipt.previewUrl);
-      receipt.previewUrl = receiptOrigin + reference.pathname + reference.hash;
-      receipt.previewMatrix = qrMatrix(receipt.previewUrl).rows;
+    if (receipt.qr?.url) {
+      const reference = new URL(receipt.qr.url);
+      receipt.qr.url = receiptOrigin + reference.pathname + reference.hash;
+      receipt.qr.matrix = qrMatrix(receipt.qr.url).rows;
     }
     return response.writeHead(result.status, headers).end(JSON.stringify(receipt));
   }

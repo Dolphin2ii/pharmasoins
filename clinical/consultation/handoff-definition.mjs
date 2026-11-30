@@ -7,59 +7,12 @@ import { PL67_INTENTS } from './pl67.mjs';
 export { LOCALES };
 
 const IDENTITY = [
-  ...['fullName', 'phone', 'ramq', 'dateOfBirth', 'address', 'postalCode', 'allergies', 'pregnant', 'breastfeeding', 'limitations']
+  ...['firstName', 'lastName', 'phone', 'ramq', 'dateOfBirth', 'address', 'postalCode', 'allergies', 'pregnant', 'dueDate', 'breastfeeding']
     .map((id) => ({ id, ...PRIVATE_FIELDS[id] })),
   { id: 'email', kind: 'text', max: 254 },
 ];
-const IDENTITY_REQUIRED = new Set(['fullName', 'phone', 'ramq']);
-const IDENTITY_HINTS = {
-  fr: {
-    phone: 'Pour vous joindre au besoin.',
-    ramq: 'Quatre lettres, puis huit chiffres, comme sur votre carte.',
-    dateOfBirth: 'Format : AAAA-MM-JJ.',
-    address: 'Votre pharmacien peut compléter votre dossier.',
-    postalCode: 'Format : A1A 1A1.',
-    allergies: 'Médicaments, aliments ou autres. Écrivez « Aucune » s’il n’y en a pas.',
-  },
-  en: {
-    phone: 'To reach you if needed.',
-    ramq: 'Four letters, then eight digits, as on your card.',
-    dateOfBirth: 'Format: YYYY-MM-DD.',
-    address: 'Your pharmacist can complete your file.',
-    postalCode: 'Format: A1A 1A1.',
-    allergies: 'Medications, foods or other. Write “None” if there are none.',
-  },
-  vi: {
-    phone: 'Để liên hệ khi cần.', ramq: 'Bốn chữ cái rồi tám chữ số, như trên thẻ của bạn.',
-    dateOfBirth: 'Định dạng: YYYY-MM-DD.', address: 'Dược sĩ có thể hoàn thiện hồ sơ của bạn.',
-    postalCode: 'Định dạng: A1A 1A1.', allergies: 'Thuốc, thực phẩm hoặc khác. Ghi « Không có » nếu không có.',
-  },
-  es: {
-    phone: 'Para comunicarnos con usted si es necesario.', ramq: 'Cuatro letras y luego ocho dígitos, como en su tarjeta.',
-    dateOfBirth: 'Formato: AAAA-MM-DD.', address: 'Su farmacéutico puede completar su expediente.',
-    postalCode: 'Formato: A1A 1A1.', allergies: 'Medicamentos, alimentos u otros. Escriba «Ninguna» si no hay.',
-  },
-  el: {
-    phone: 'Για να επικοινωνήσουμε μαζί σας αν χρειαστεί.', ramq: 'Τέσσερα γράμματα και οκτώ ψηφία, όπως στην κάρτα σας.',
-    dateOfBirth: 'Μορφή: YYYY-MM-DD.', address: 'Ο φαρμακοποιός σας μπορεί να συμπληρώσει τον φάκελό σας.',
-    postalCode: 'Μορφή: A1A 1A1.', allergies: 'Φάρμακα, τρόφιμα ή άλλα. Γράψτε «Κανένα» αν δεν υπάρχουν.',
-  },
-  it: {
-    phone: 'Per contattarla se necessario.', ramq: 'Quattro lettere e poi otto cifre, come sulla sua tessera.',
-    dateOfBirth: 'Formato: AAAA-MM-DD.', address: 'Il suo farmacista può completare il suo fascicolo.',
-    postalCode: 'Formato: A1A 1A1.', allergies: 'Farmaci, alimenti o altro. Scriva «Nessuna» se non ci sono.',
-  },
-  'zh-Hans': {
-    phone: '以便需要时联系您。', ramq: '四个字母加八位数字，与卡上一致。',
-    dateOfBirth: '格式：YYYY-MM-DD。', address: '您的药剂师可以补全您的档案。',
-    postalCode: '格式：A1A 1A1。', allergies: '药物、食物或其他。如无，请写“无”。',
-  },
-  'zh-Hant': {
-    phone: '以便需要時聯絡您。', ramq: '四個字母加八位數字，與卡上一致。',
-    dateOfBirth: '格式：YYYY-MM-DD。', address: '您的藥師可以補全您的檔案。',
-    postalCode: '格式：A1A 1A1。', allergies: '藥物、食物或其他。如無，請寫「無」。',
-  },
-};
+const IDENTITY_REQUIRED = new Set(['firstName', 'lastName', 'phone', 'ramq']);
+const IDENTITY_HINTS = {};
 const CATEGORY = {
   fr: 'Catégorie de consultation (facultative)', en: 'Consultation category (optional)',
   vi: 'Danh mục tư vấn (không bắt buộc)', es: 'Categoría de consulta (opcional)',
@@ -120,13 +73,31 @@ function normalizeLayer(fields, answers, required) {
 }
 
 export function normalizeHandoff(body) {
-  const keys = ['locale', 'intent', 'storageConsent', 'shareConsent', 'answers', 'identity', 'attempt'];
+  const keys = ['locale', 'intent', 'storageConsent', 'answers', 'identity', 'attempt'];
   if (!record(body) || !Object.keys(body).every((key) => keys.includes(key))
-      || !LOCALES.includes(body.locale) || body.storageConsent !== true || body.shareConsent !== true
+      || !LOCALES.includes(body.locale) || body.storageConsent !== true
       || (body.intent !== null && !PL67_INTENTS.includes(body.intent))) return null;
   const answers = normalizeLayer(CONSULTATION_QUESTIONS, body.answers, 'reason');
-  const identity = normalizeLayer(IDENTITY, body.identity, 'fullName');
-  if (!answers || !identity || !identity.phone || !validIsoDate(identity.dateOfBirth)) return null;
+  if (!record(body.identity)) return null;
+  // Legacy single-field names are split for older cases; the form now sends firstName/lastName.
+  const raw = { ...body.identity };
+  if (!raw.firstName && !raw.lastName && typeof raw.fullName === 'string') {
+    const parts = (normalizeText(raw.fullName, 120) ?? '').split(/\s+/).filter(Boolean);
+    raw.firstName = parts.shift() ?? '';
+    raw.lastName = parts.join(' ');
+  }
+  const allowed = new Set(IDENTITY.map((field) => field.id));
+  const filtered = Object.fromEntries(Object.entries(raw).filter(([key]) => allowed.has(key)));
+  const identity = normalizeLayer(IDENTITY, filtered, 'firstName');
+  if (!answers || !identity || !identity.lastName || !identity.phone) return null;
+  identity.fullName = normalizeText(`${identity.firstName} ${identity.lastName}`, 120);
+  if (!identity.fullName) return null;
+  if (!validIsoDate(identity.dateOfBirth)) return null;
+  if (identity.pregnant === 'yes') {
+    if (!validIsoDate(identity.dueDate)) return null;
+  } else {
+    delete identity.dueDate;
+  }
   const ramq = identity.ramq ? normalizeRamq(identity.ramq) : null;
   if (identity.ramq && !ramq) return null;
   if (ramq) {
@@ -144,6 +115,6 @@ export function normalizeHandoff(body) {
   // Without a RAMQ card the birth date, street address and postal code are the identity minimum.
   if (!ramq && !(identity.address && identity.postalCode)) return null;
   return {
-    locale: body.locale, intent: body.intent, storageConsent: true, shareConsent: true, answers, identity,
+    locale: body.locale, intent: body.intent, storageConsent: true, answers, identity,
   };
 }

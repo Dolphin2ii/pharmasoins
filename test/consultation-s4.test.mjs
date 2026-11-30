@@ -46,8 +46,8 @@ const call = (now, action, body, cookie = owner, overrides) =>
 
 function form(reason = 'Fictional reason') {
   return {
-    attempt: randomBytes(32).toString('hex'), locale: 'fr', intent: null, storageConsent: true, shareConsent: true,
-    identity: { fullName: 'Fictional Patient', phone: '5145550199', ramq: 'ABCD95031500', dateOfBirth: '1995-03-15' },
+    attempt: randomBytes(32).toString('hex'), locale: 'fr', intent: null, storageConsent: true,
+    identity: { firstName: 'Fictional', lastName: 'Patient', phone: '5145550199', ramq: 'ABCD95031500', dateOfBirth: '1995-03-15' },
     answers: { reason },
   };
 }
@@ -284,7 +284,7 @@ test('local draft and saved contact never keep the RAMQ number or sex marker and
   const now = Date.now();
   local.saveDraft({
     stage: 3, answers: { reason: 'Fictional' }, intent: 'prevention', noRamq: true, includeDob: true,
-    identity: { fullName: 'Fictional', phone: '5145550199', ramq: 'ABCD95031500', sex: 'female', dateOfBirth: '1995-03-15' },
+    identity: { firstName: 'Fictional', lastName: 'Patient', phone: '5145550199', ramq: 'ABCD95031500', sex: 'female', dateOfBirth: '1995-03-15' },
   }, now);
   const draft = local.readDraft(now + 1000);
   assert.equal(draft.stage, 3);
@@ -297,10 +297,10 @@ test('local draft and saved contact never keep the RAMQ number or sex marker and
   assert.equal(map.has(local.DRAFT_KEY), false);
 
   local.saveContact({ fullName: 'Fictional', phone: '5145550199', ramq: 'ABCD95031500', sex: 'female' }, now);
-  const contact = local.readContact();
-  assert.equal(contact.identity.ramq, undefined);
-  assert.equal(contact.identity.sex, undefined);
-  assert.equal(contact.identity.fullName, 'Fictional');
+  assert.equal(local.readContact(), null);
+  assert.equal(map.has(local.CONTACT_KEY), false);
+  assert.equal(local.saveContact({ firstName: 'Fictional', phone: '5145550199' }), null);
+  assert.equal(map.has(local.CONTACT_KEY), false);
   local.clearContact();
   assert.equal(local.readContact(), null);
 });
