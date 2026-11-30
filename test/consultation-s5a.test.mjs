@@ -5,6 +5,7 @@ import { sha256 } from '../cloudflare/worker/util.mjs';
 import { consultationWorker, fixtureOtp, origin, prefix } from './helpers/consultation-handoff.mjs';
 
 let runner;
+const SECRET = 'a'.repeat(64);
 const request = (action, body, cookie) => new Request(origin + (action.startsWith('/relay/v1/') ? action : prefix + action), {
   method: body ? 'POST' : 'GET',
   headers: { ...(body && { origin, 'content-type': 'application/json' }), ...(cookie && { cookie }) },
@@ -33,14 +34,21 @@ function profile(overrides = {}) {
 }
 
 async function signup(overrides = {}) {
-  const response = await send('pharmacy-start', profile(overrides));
+  const phone = overrides.phone ?? '5145550100';
+  const response = await send('pharmacy-start', profile({
+    email: `fixture-${String(phone).replace(/\D/g, '')}@example.invalid`, ...overrides,
+  }));
   assert.equal(response.status, 200, JSON.stringify(await response.clone().json()));
   return response.json();
 }
 
-async function verify(challenge, code = fixtureOtp(challenge)) {
-  return send('pharmacy-verify', { challenge, code, authorized: true });
+async function verify(challenge, code) {
+  return send('pharmacy-verify', {
+    challenge, code: code ?? await fixtureOtp(SECRET, challenge), authorized: true,
+  });
 }
+
+const clearChallenge = (phone) => runner.db.prepare('DELETE FROM consultation_phone_challenges WHERE phone = ?').bind(phone).run();
 
 function patientForm() {
   return {
@@ -113,14 +121,19 @@ test('wrong branch, invalid password, sign-in lockout and good sign-in are deter
   }
   assert.equal((await send('pharmacy-signin', { phone: '5145550100', password: 'wrong-password' })).status, 429);
   await runner.db.prepare("DELETE FROM consultation_signin_attempts WHERE pharmacy_id = 'fx-qc-nord'").run();
-  assert.equal((await send('pharmacy-signin', { phone: '5145550100', password: 'fictional-pass-2026' })).status, 200);
+  const signedIn = await send('pharmacy-signin', { phone: '5145550100', password: 'fictional-pass-2026' });
+  assert.equal(signedIn.status, 200);
+  const body = await signedIn.json();
+  assert.equal('password_hash' in body.pharmacy, false);
+  assert.equal('password_salt' in body.pharmacy, false);
+  assert.equal('eligible' in body.pharmacy, false);
 });
 
 test('preview grants are hashed, single-use, allowlisted and close on claim', async () => {
   const created = await send('requests', patientForm(), owner);
   assert.equal(created.status, 201);
   const { ref } = await created.json();
-  const enabled = await send('preview-enable', { ref }, owner);
+  const enabled = await send('preview-enable', { ref, consent: true }, owner);
   assert.equal(enabled.status, 200);
   const grant = await enabled.json();
   assert.match(grant.previewUrl, /#r=[a-f0-9]{64}&p=[a-f0-9]{64}$/);
@@ -139,25 +152,41 @@ test('preview grants are hashed, single-use, allowlisted and close on claim', as
   assert.ok(!serialized.includes('reason'));
   assert.equal((await send('/relay/v1/preview', { previewToken: token })).status, 404);
 
-  const again = await send('preview-enable', { ref }, owner);
+  const again = await send('preview-enable', { ref, consent: true }, owner);
   const againToken = (await again.json()).previewUrl.split('&p=')[1];
   const claimed = await send('pharmacy-claim', { ref, confirm: true }, staff);
   assert.equal(claimed.status, 200);
   assert.equal((await send('/relay/v1/preview', { previewToken: againToken })).status, 404);
 });
 
+test('preview-enable requires consent and rejects unknown keys', async () => {
+  const created = await send('requests', patientForm(), owner);
+  const { ref } = await created.json();
+  assert.equal((await send('preview-enable', { ref }, owner)).status, 400);
+  assert.equal((await send('preview-enable', { ref, consent: false }, owner)).status, 400);
+  assert.equal((await send('preview-enable', { ref, consent: true, extra: 1 }, owner)).status, 400);
+  assert.equal((await send('preview-enable', { ref, consent: true }, owner)).status, 200);
+});
+
+test('the handoff preview path cannot fall through to revoke', async () => {
+  const created = await send('requests', patientForm(), owner);
+  const { ref } = await created.json();
+  assert.equal((await send('preview', { ref }, owner)).status, 404);
+  assert.equal((await send('patient', { ref }, owner)).status, 200, 'the request is still readable, not revoked');
+});
+
 test('preview-close and expiry close access; another owner cannot enable', async () => {
   const created = await send('requests', patientForm(), owner);
   const { ref } = await created.json();
-  const enabled = await (await send('preview-enable', { ref }, owner)).json();
+  const enabled = await (await send('preview-enable', { ref, consent: true }, owner)).json();
   const token = enabled.previewUrl.split('&p=')[1];
   assert.equal((await send('preview-close', { ref }, owner)).status, 200);
   assert.equal((await send('/relay/v1/preview', { previewToken: token })).status, 404);
-  assert.equal((await send('preview-enable', { ref }, cookieFrom(await send('session', {})))).status, 409);
+  assert.equal((await send('preview-enable', { ref, consent: true }, cookieFrom(await send('session', {})))).status, 409);
   await runner.db.prepare('UPDATE consultation_preview_grants SET expires_at = ?').bind(Date.now() - 1).run();
   const other = await send('requests', patientForm(), owner);
   const otherRef = (await other.json()).ref;
-  const expiredToken = (await (await send('preview-enable', { ref: otherRef }, owner)).json()).previewUrl.split('&p=')[1];
+  const expiredToken = (await (await send('preview-enable', { ref: otherRef, consent: true }, owner)).json()).previewUrl.split('&p=')[1];
   await runner.db.prepare('UPDATE consultation_preview_grants SET expires_at = ? WHERE expires_at > ?').bind(Date.now() - 1, Date.now()).run();
   assert.equal((await send('/relay/v1/preview', { previewToken: expiredToken })).status, 404);
 });
@@ -192,4 +221,40 @@ test('runtime demo phone follows the full fixture OTP flow only with the local e
   assert.ok(started.challenge);
   assert.equal('code' in started, false);
   assert.equal((await verify(started.challenge)).status, 200);
+});
+
+test('SMS requests fall back to voice for lines that are not SMS-capable', async () => {
+  await clearChallenge('5145550103');
+  const voiceOnly = await signup({
+    phone: '5145550103', channel: 'sms',
+    branch: { name: 'Pharmacie Fictive Voix', street: '350 Rue Fictive', city: 'Montréal', province: 'QC', postalCode: 'H2X 1A3' },
+  });
+  assert.equal(voiceOnly.channel, 'voice');
+  await clearChallenge('5145550102');
+  const location = await signup({
+    phone: '5145550102', channel: 'sms',
+    branch: { name: 'Pharmacie Fictive Sud', street: '200 Rue Fictive', city: 'Montréal', province: 'QC', postalCode: 'H2X 1A2' },
+  });
+  assert.equal(location.channel, 'voice');
+});
+
+test('a password over 128 characters is rejected as too long', async () => {
+  const response = await send('pharmacy-start', profile({ password: 'x'.repeat(129) }));
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).code, 'password-too-long');
+});
+
+test('a duplicate pharmacy email is refused without replacing the first account', async () => {
+  await clearChallenge('5145550103');
+  await signup({
+    phone: '5145550103',
+    branch: { name: 'Pharmacie Fictive Voix', street: '350 Rue Fictive', city: 'Montréal', province: 'QC', postalCode: 'H2X 1A3' },
+    email: 'shared-address@example.invalid',
+  });
+  const duplicate = await send('pharmacy-start', profile({
+    phone: '5145550109', email: 'shared-address@example.invalid',
+    branch: { name: 'Pharmacie Fictive SMS', street: '375 Rue Fictive', city: 'Montréal', province: 'QC', postalCode: 'H2X 1A4' },
+  }));
+  assert.equal(duplicate.status, 409);
+  assert.equal((await duplicate.json()).code, 'email-in-use');
 });

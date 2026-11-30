@@ -18,6 +18,8 @@ ALTER TABLE consultation_pharmacies ADD COLUMN phone_channel TEXT;
 ALTER TABLE consultation_pharmacies ADD COLUMN phone_control TEXT NOT NULL DEFAULT 'unverified';
 ALTER TABLE consultation_pharmacies ADD COLUMN terms_version TEXT;
 UPDATE consultation_pharmacies SET verification_status = 'verified' WHERE eligible = 1;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_consultation_pharmacies_email
+  ON consultation_pharmacies (lower(email)) WHERE email IS NOT NULL;
 
 ALTER TABLE consultation_staff_sessions ADD COLUMN last_seen_at INTEGER;
 ALTER TABLE consultation_staff_sessions ADD COLUMN created_at INTEGER;

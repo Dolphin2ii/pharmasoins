@@ -8,7 +8,7 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { randomBytes } from 'node:crypto';
 import { buildPages, CSP } from '../scripts/build-pages.mjs';
-import { consultationWorker, fixtureOtp, origin, prefix } from './helpers/consultation-handoff.mjs';
+import { consultationWorker, derivationKey, fixtureOtp, origin, prefix } from './helpers/consultation-handoff.mjs';
 
 const runner = await consultationWorker();
 await runner.set({
@@ -381,7 +381,7 @@ try {
   // 6. Post-claim addendum is visible to the patient and to the claiming pharmacy.
   const claimed = await newRequest(form('Fictional claimed reason'));
   const began = await (await api('pharmacy-start', { phone: '5141111111', flow: 'signup' })).json();
-  const staffCookie = cookieFrom(await api('pharmacy-verify', { challenge: began.challenge, code: fixtureOtp(began.challenge), authorized: true }));
+  const staffCookie = cookieFrom(await api('pharmacy-verify', { challenge: began.challenge, code: await fixtureOtp(derivationKey, began.challenge), authorized: true }));
   const terms = await (await api('pharmacy-terms', null, staffCookie)).json();
   assert.equal((await api('pharmacy-settings', { callbacks: false, accept: terms.hash }, staffCookie)).status, 200);
   assert.equal((await api('pharmacy-claim', { ref: claimed.ref, confirm: true }, staffCookie)).status, 200);

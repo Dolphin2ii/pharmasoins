@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { randomBytes } from 'node:crypto';
 import { handleConsultation, purgeConsultations } from '../cloudflare/worker/consultation-handoff.mjs';
-import { consultationWorker, fixtureOtp, origin, prefix, expires } from './helpers/consultation-handoff.mjs';
+import { consultationWorker, derivationKey, fixtureOtp, origin, prefix, expires } from './helpers/consultation-handoff.mjs';
 
 let runner;
 let staff;
@@ -36,7 +36,7 @@ async function prepared(callback, transport = send) {
 
 async function pharmacy(phone) {
   const start = await (await send('pharmacy-start', { phone, flow: 'signup' })).json();
-  const cookie = cookieFrom(await send('pharmacy-verify', { challenge: start.challenge, code: fixtureOtp(start.challenge), authorized: true }));
+  const cookie = cookieFrom(await send('pharmacy-verify', { challenge: start.challenge, code: await fixtureOtp(derivationKey, start.challenge), authorized: true }));
   const terms = await (await send('pharmacy-terms', null, cookie)).json();
   assert.equal((await send('pharmacy-settings', { callbacks: true, accept: terms.hash }, cookie)).status, 200);
   return cookie;
@@ -64,7 +64,7 @@ test('received QR case survives the end of the QR window', async () => {
   // Staff sessions last one hour, so the 48-hour clock needs a fresh sign-in for later checks.
   const signInAt = async (clock, phone) => {
     const began = await (await at(clock)('pharmacy-start', { phone, flow: 'signin' })).json();
-    return cookieFrom(await at(clock)('pharmacy-verify', { challenge: began.challenge, code: fixtureOtp(began.challenge), authorized: true }));
+    return cookieFrom(await at(clock)('pharmacy-verify', { challenge: began.challenge, code: await fixtureOtp(derivationKey, began.challenge), authorized: true }));
   };
   const lateStaff = await signInAt(expiresAt - 60_000, '5141111111');
   const lateOther = await signInAt(expiresAt - 60_000, '5145550102');

@@ -158,9 +158,9 @@ function fieldLabels(form, definition) {
   const course = form.answers?.course;
   if (course) {
     const question = definition.questions.find((item) => item.id === 'course');
-    values.push([question?.label ?? 'Évolution', question?.values?.find((option) => option.value === course)?.label ?? course]);
+    values.push([question?.label ?? followup.fieldCourse, question?.values?.find((option) => option.value === course)?.label ?? course]);
   }
-  if (Number.isInteger(form.answers?.intensity)) values.push(['Intensité', String(form.answers.intensity) + '/10']);
+  if (Number.isInteger(form.answers?.intensity)) values.push([followup.fieldIntensity, String(form.answers.intensity) + '/10']);
   return values;
 }
 
@@ -173,19 +173,21 @@ function paintOwnerPreview(form, definition) {
   $('preview-owner-consent-label').textContent = followup.previewConsent;
   $('preview-owner-notice').textContent = followup.previewNotice.replace('{time}',
     new Date(Date.now() + 5 * 60_000).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }));
-  $('preview-owner-enable').textContent = followup.previewButton;
+  $('preview-owner-enable').textContent = followup.previewActivate;
   $('preview-owner-close').textContent = followup.previewClose;
 }
 
 $('preview-owner-enable').addEventListener('click', async () => {
   if (!ref) return;
+  const before = navigation;
   if (!$('preview-owner-consent').checked) {
     $('preview-owner-status').textContent = followup.previewConsent;
     $('preview-owner-consent').focus();
     return;
   }
   $('preview-owner-enable').disabled = true;
-  const result = await handoffFetch('preview-enable', { ref });
+  const result = await handoffFetch('preview-enable', { ref, consent: true });
+  if (before !== navigation) return;
   $('preview-owner-enable').disabled = false;
   if (!result.ok) {
     $('preview-owner-status').textContent = followup.previewUnavailable;
@@ -201,7 +203,9 @@ $('preview-owner-enable').addEventListener('click', async () => {
 
 $('preview-owner-close').addEventListener('click', async () => {
   if (!ref) return;
+  const before = navigation;
   const result = await handoffFetch('preview-close', { ref });
+  if (before !== navigation) return;
   $('preview-owner-result').hidden = true;
   $('preview-owner-consent').checked = false;
   $('preview-owner-status').textContent = result.ok ? followup.previewClosed : followup.previewUnavailable;
@@ -214,7 +218,7 @@ $('preview').addEventListener('click', async () => {
   }
   const nav = navigation;
   $('preview').disabled = true;
-  const result = await previewFetch({ previewToken, ...(ref ? { ref } : {}) });
+  const result = await previewFetch({ previewToken });
   $('preview').disabled = false;
   if (nav !== navigation) return;
   if (!result.ok) {
@@ -229,15 +233,15 @@ $('preview').addEventListener('click', async () => {
   const fields = $('preview-fields');
   fields.replaceChildren();
   if (result.preview.categoryLabel) {
-    const dt = document.createElement('dt'); dt.textContent = 'Catégorie'; fields.append(dt);
+    const dt = document.createElement('dt'); dt.textContent = followup.fieldCategory; fields.append(dt);
     const dd = document.createElement('dd'); dd.textContent = result.preview.categoryLabel; fields.append(dd);
   }
   if (result.preview.courseLabel) {
-    const dt = document.createElement('dt'); dt.textContent = 'Évolution'; fields.append(dt);
+    const dt = document.createElement('dt'); dt.textContent = followup.fieldCourse; fields.append(dt);
     const dd = document.createElement('dd'); dd.textContent = result.preview.courseLabel; fields.append(dd);
   }
   if (Number.isInteger(result.preview.intensity)) {
-    const dt = document.createElement('dt'); dt.textContent = 'Intensité'; fields.append(dt);
+    const dt = document.createElement('dt'); dt.textContent = followup.fieldIntensity; fields.append(dt);
     const dd = document.createElement('dd'); dd.textContent = String(result.preview.intensity) + '/10'; fields.append(dd);
   }
   $('preview-expiry').textContent = followup.validUntil + ' ' + followupDate(result.expiresAt, locale);
@@ -276,6 +280,10 @@ async function openPatient(data, before) {
   $('code-notice').textContent = ref ? followup.codeNoHealth : '';
   $('preview-owner').hidden = claimed || !ref;
   if (!claimed && ref) paintOwnerPreview(form, localized.definition);
+  if (!claimed && ref && data.previewActive) {
+    $('preview-owner-result').hidden = false;
+    $('preview-owner-status').textContent = followup.previewEnabled.replace('{time}', followupDate(data.previewExpiresAt, locale));
+  }
   $('claimed-notice').hidden = !claimed;
   $('claimed-notice').textContent = claimed ? followup.claimedNotice : '';
   $('new-request').hidden = !claimed;
@@ -321,7 +329,7 @@ $('addendum-text').placeholder = followup.addendumPlaceholder;
 updateReference();
 addEventListener('hashchange', updateReference);
 $('patient').textContent = followup.patientCta;
-$('professional').textContent = followup.claimCta;
+$('professional').textContent = followup.professionalCta;
 $('preview').textContent = followup.previewButton;
 $('choose-prompt').textContent = followup.choosePrompt;
 $('claim-register').textContent = followup.claimCta;
@@ -350,8 +358,18 @@ $('professional').addEventListener('click', async () => {
     $('message').textContent = followup.previewUnavailable;
     return;
   }
+  const before = navigation;
   $('professional').disabled = true;
+  const config = await handoffFetch('pharmacy-config');
+  if (before !== navigation) return;
+  if (!config.ok) {
+    $('professional').disabled = false;
+    $('message').textContent = copy.professionalClosed;
+    $('message').focus();
+    return;
+  }
   const account = await handoffFetch('pharmacy-self');
+  if (before !== navigation) return;
   $('professional').disabled = false;
   if (account.ok) {
     location.assign('/tableau#r=' + ref);

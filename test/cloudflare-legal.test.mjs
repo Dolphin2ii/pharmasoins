@@ -40,17 +40,20 @@ test('the patient notice appears before the intake form in every offered locale'
   assert.match(script, /811/);
 });
 
-test('registration requires explicit, unpreselected terms, fallback and authority acknowledgements', () => {
+test('registration requires explicit, unpreselected terms, authority and telephone-continuity acknowledgements', () => {
   const html = read('site/register.html');
-  for (const id of ['r-terms', 'r-fallback', 'r-authority']) {
+  for (const id of ['r-terms', 'r-authority']) {
     assert.match(html, new RegExp(`<input type="checkbox" id="${id}"`));
     assert.doesNotMatch(html, new RegExp(`id="${id}"[^>]*checked`));
   }
-  assert.match(html, /href="\/conditions\.html"/);
+  assert.match(html, /accès téléphonique indépendant/, 'the authority consent keeps independent telephone continuity');
+  assert.match(html, /href="\/conditions"/);
+  assert.match(html, /id="terms-version"/);
   const script = read('site/register.js');
-  assert.match(script, /version: termsVersion/);
-  assert.match(script, /declaredAuthority: data\.get\('authority'\) === 'on'/);
-  assert.match(script, /fallbackAcknowledged: data\.get\('fallback'\) === 'on'/);
+  assert.match(script, /if \(!\$\('r-terms'\)\.checked\)/);
+  assert.match(script, /if \(!\$\('r-authority'\)\.checked\)/);
+  assert.match(script, /authority: true/);
+  assert.match(script, /termsVersion: \$\('terms-version'\)\.textContent/);
   assert.doesNotMatch(script, /hash:/, 'the client never supplies the terms hash');
 });
 

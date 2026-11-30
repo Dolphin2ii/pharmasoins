@@ -38,6 +38,9 @@ const STATIC_MODULE_PATHS = [
   '/relay/v1/envelope.js', '/relay/v1/ics.js', '/relay/v1/relay-browser.js', '/relay/v1/ramq.js',
 ];
 
+// The generic QR landing must not be indexed; the header rides in its no-store block below.
+const REMISE_PATHS = new Set(['/remise', '/remise.html']);
+
 export function buildPages({ root = ROOT, outDir = path.join(ROOT, 'dist') } = {}) {
   fs.rmSync(outDir, { recursive: true, force: true });
   const siteDir = path.join(root, 'site');
@@ -60,7 +63,7 @@ export function buildPages({ root = ROOT, outDir = path.join(ROOT, 'dist') } = {
   write(outDir, 'relay/v1/central/i18n.js', i18nSource());
   write(outDir, 'relay/v1/central/definition.js', definitionSource());
 
-  write(outDir, '_headers', `${HEADERS}${NO_STORE_PATHS.map((page) => `\n${page}\n  Cache-Control: no-store\n`).join('')}`);
+  write(outDir, '_headers', `${HEADERS}${NO_STORE_PATHS.map((page) => `\n${page}\n  Cache-Control: no-store\n${REMISE_PATHS.has(page) ? '  X-Robots-Tag: noindex\n' : ''}`).join('')}`);
   write(outDir, '_routes.json', `${JSON.stringify({
     version: 1,
     include: ['/relay/v1/*', '/mcp', '/status'],

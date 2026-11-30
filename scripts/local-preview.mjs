@@ -76,18 +76,22 @@ async function bodyOf(request) {
   return Buffer.concat(chunks);
 }
 
-async function logOtp(result) {
+async function logOtp(result, derivationKey) {
   try {
     const body = await result.json();
     if (!body?.challenge) return;
-    const code = fixtureOtp(body.challenge);
+    const code = await fixtureOtp(derivationKey, body.challenge);
     const line = `${new Date().toISOString()} ${body.phone ?? ''} challenge=${body.challenge.slice(0, 8)} code=${code}\n`;
     console.log(`Local simulated OTP for ${body.phone ?? 'pharmacy'}: ${code}`);
     fs.appendFileSync(path.join(root, '.local-preview-otp.log'), line);
   } catch { /* logging is best effort and never served */ }
 }
 
-async function send(response, result, method, rewriteReceipt = false, receiptOrigin = ORIGIN) {  const headers = Object.fromEntries(result.headers);
+// Preview receipts are rewritten to the origin the founder is using, including the LAN host.
+const RECEIPT_PATH = /^\/relay\/v1\/handoff\/(requests|replace|edit|renew|preview-enable)$/;
+
+async function send(response, result, method, rewriteReceipt = false, receiptOrigin = ORIGIN) {
+  const headers = Object.fromEntries(result.headers);
   delete headers['content-length'];
   const cookies = result.headers.getSetCookie();
   if (cookies.length) headers['set-cookie'] = cookies;
@@ -193,7 +197,7 @@ async function serveLan(host) {
       const result = await fetch(ORIGIN + url.pathname + url.search, {
         method: request.method, headers, body: write ? await bodyOf(request) : undefined, redirect: 'manual',
       });
-      const receipt = /^\/relay\/v1\/handoff\/(requests|replace|edit|renew)$/.test(pathname);
+      const receipt = RECEIPT_PATH.test(pathname);
       await send(response, result, request.method, receipt, lan.origin);
     } catch {
       if (!response.headersSent) response.writeHead(502, security);
@@ -219,8 +223,9 @@ async function serve() {
   const out = buildPages();
   const consultation = await consultationWorker();
   const relay = await startRelay({ PUBLIC_ORIGIN: apex, OPERATOR_TOKEN: null, REGISTRATION_REQUESTS_MODE: null, FIXTURE_WRITE_KEY: null });
+  const derivationKey = secret();
   await consultation.set({
-    CONSULTATION_DERIVATION_KEY: secret(), CONSULTATION_ENCRYPTION_KEY: secret(),
+    CONSULTATION_DERIVATION_KEY: derivationKey, CONSULTATION_ENCRYPTION_KEY: secret(),
     CONSULTATION_PHARMACY_MODE: 'isolated-fixtures',
     CONSULTATION_FIXTURE_DRAFT_MINUTES: process.env.LOCAL_PREVIEW_DRAFT_MINUTES || '2880',
     CONSULTATION_FIXTURE_CASE_MINUTES: process.env.LOCAL_PREVIEW_CASE_MINUTES || '10080',
@@ -274,6 +279,7 @@ async function serve() {
         }
         const headers = { ...security, 'content-type': (contentTypes[path.extname(file)] || 'application/octet-stream') + '; charset=utf-8' };
         if (path.extname(file) === '.html') headers['cache-control'] = 'no-store';
+        if (url.pathname === '/remise' || url.pathname === '/remise.html') headers['x-robots-tag'] = 'noindex';
         return response.writeHead(200, headers).end(request.method === 'HEAD' ? undefined : fs.readFileSync(file));
       }
 
@@ -287,8 +293,8 @@ async function serve() {
       });
       if (pathname.startsWith('/relay/v1/')) {
         const result = await pagesProxy({ request: upstreamRequest, env });
-        if (pathname.endsWith('/pharmacy-start')) await logOtp(result.clone());
-        const receipt = /^\/relay\/v1\/handoff\/(requests|replace|edit|renew|preview-enable)$/.test(pathname);
+        if (pathname.endsWith('/pharmacy-start')) await logOtp(result.clone(), derivationKey);
+        const receipt = RECEIPT_PATH.test(pathname);
         return await send(response, result, request.method, receipt);
       }
       if (pathname === '/status' || pathname === '/mcp') {

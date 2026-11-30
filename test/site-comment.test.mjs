@@ -172,13 +172,13 @@ test('les pages publiques expliquent les sigles et identifient les détails tech
 
 test('page sans script inline, formulaire ni ressource tierce', () => {
   const scripts = [...page.matchAll(/<script\b[^>]*>/g)].map((match) => match[0]);
-  assert.deepEqual(scripts, ['<script src="/theme.js?v=20261130-s5a">']);
+  assert.deepEqual(scripts, ['<script src="/theme.js?v=20261130-s5a-r1">']);
   assert.doesNotMatch(page, /<script(?![^>]*\bsrc=)/i);
   assert.doesNotMatch(page, /fetch\(|XMLHttpRequest|sendBeacon|analytics/i);
   assert.doesNotMatch(page, /<link[^>]+rel="stylesheet"[^>]+href="(?:https?:)?\/\//i);
   assert.doesNotMatch(page, /<form|<input|<textarea|<select(?! id="theme-select")/i);
   assert.doesNotMatch(page, /patient-demo\.html|\.zip|releases/i);
   assert.doesNotMatch(page, /@import|fonts\.googleapis|cdn\./i);
-  assert.match(page, /<link rel="stylesheet" href="\/styles\.css\?v=20261130-s5a">/);
+  assert.match(page, /<link rel="stylesheet" href="\/styles\.css\?v=20261130-s5a-r1">/);
   assert.match(styles, /\.comment \.comment-intro/);
 });

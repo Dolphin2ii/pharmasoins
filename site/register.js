@@ -34,7 +34,7 @@ function showVerification() {
   show($('register-form'), false);
   show($('register-verification'));
   show($('register-manual'), false);
-  $('verify-branch').textContent = `Pharmacie confirmée : ${lastBody.branch.name}, ${lastBody.branch.address}.`;
+  $('verify-branch').textContent = `Pharmacie confirmée : ${challenge.branch.name}, ${challenge.branch.address}.`;
   $('verify-sent').textContent = challenge.channel === 'sms'
     ? `Code envoyé au ${lastBody.phone} par SMS.`
     : `Code envoyé au ${lastBody.phone} par appel vocal.`;
@@ -70,7 +70,7 @@ async function start(body) {
   $('register-submit').disabled = false;
   if (result.ok && result.bypass) { success(); return; }
   if (result.ok) {
-    challenge = { challenge: result.challenge, channel: result.channel, expiresAt: result.expiresAt };
+    challenge = { challenge: result.challenge, channel: result.channel, expiresAt: result.expiresAt, branch: result.branch };
     lastBody = { ...body, channel: result.channel };
     showVerification();
     return;
@@ -81,9 +81,11 @@ async function start(body) {
     $('register-signin').focus();
     return;
   }
+  if (result.code === 'email-in-use') { fail('Ce courriel est déjà utilisé par un autre compte pharmacie.'); return; }
   if (result.code === 'wait-before-resend') { fail('Patientez avant de demander un autre code.'); return; }
   if (result.code === 'signup-required') { fail('Inscrivez votre pharmacie pour continuer.'); return; }
   if (result.code === 'password-too-short') { fail('Utilisez au moins 12 caractères.'); return; }
+  if (result.code === 'password-too-long') { fail('Utilisez au plus 128 caractères.'); return; }
   if (result.code === 'password-too-simple') { fail('Ce mot de passe est trop simple.'); return; }
   fail('La vérification n’a pas pu être effectuée. Vérifiez les champs et réessayez.');
 }
@@ -128,7 +130,7 @@ $('verify-resend').addEventListener('click', async () => {
   const result = await handoffFetch('pharmacy-start', lastBody);
   $('verify-resend').disabled = false;
   if (result.ok) {
-    challenge = { challenge: result.challenge, channel: result.channel, expiresAt: result.expiresAt };
+    challenge = { challenge: result.challenge, channel: result.channel, expiresAt: result.expiresAt, branch: result.branch };
     showVerification();
   } else if (result.code === 'wait-before-resend') {
     $('verify-status').textContent = 'Patientez avant de demander un autre code.';

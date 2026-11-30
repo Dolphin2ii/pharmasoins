@@ -643,7 +643,7 @@ try {
 
   // S5A pharmacy registration page: the form is present but remains closed without a handoff config.
   {
-    const { context: registerContext, page } = await context(390, 844);
+    const { context: registerContext, page } = await newPage(390, 844);
     page.on('pageerror', (error) => failures.push(`register pageerror: ${error.message}`));
     await page.goto(new URL(registerHref, origin).href, { waitUntil: 'domcontentloaded' });
     await noOverflow(page, 'registration 390');

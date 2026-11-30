@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { randomBytes } from 'node:crypto';
 import { handleConsultation } from '../cloudflare/worker/consultation-handoff.mjs';
-import { consultationWorker, fixtureOtp, origin, prefix, expires } from './helpers/consultation-handoff.mjs';
+import { consultationWorker, derivationKey, fixtureOtp, origin, prefix, expires } from './helpers/consultation-handoff.mjs';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -17,7 +17,7 @@ before(async () => {
   runner = await consultationWorker();
   await runner.set({ CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' });
   const began = await (await send('pharmacy-start', { phone: '5141111111', flow: 'signup' })).json();
-  staff = cookieFrom(await send('pharmacy-verify', { challenge: began.challenge, code: fixtureOtp(began.challenge), authorized: true }));
+  staff = cookieFrom(await send('pharmacy-verify', { challenge: began.challenge, code: await fixtureOtp(derivationKey, began.challenge), authorized: true }));
   const terms = await (await send('pharmacy-terms', null, staff)).json();
   assert.equal((await send('pharmacy-settings', { callbacks: false, accept: terms.hash }, staff)).status, 200);
 });

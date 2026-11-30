@@ -132,6 +132,7 @@ function recordFrom(row, phone, reason, outcome, claim) {
     branchId: row?.branchId || '',
     address: row?.address || '',
     phone: phone || '',
+    line: row?.line || '',
     sourceLocator: row?.sourceLocator || '',
     retrievedAt: row?.retrievedAt || '',
     permission: row ? PERMISSION : 'none',

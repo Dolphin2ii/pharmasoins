@@ -2000,9 +2000,9 @@ function paintReceiptPreview() {
   if (category) values.push([state.definition.intent.label, category.label]);
   if (form.course) {
     const question = state.definition?.questions?.find((item) => item.id === 'course');
-    values.push([question?.label ?? 'Évolution', question?.values?.find((option) => option.value === form.course)?.label ?? form.course]);
+    values.push([question?.label ?? copy.fieldCourse, question?.values?.find((option) => option.value === form.course)?.label ?? form.course]);
   }
-  if (Number.isInteger(form.intensity)) values.push(['Intensité', String(form.intensity) + '/10']);
+  if (Number.isInteger(form.intensity)) values.push([copy.fieldIntensity, String(form.intensity) + '/10']);
   panel.hidden = false;
   $('receipt-preview-title').textContent = copy.previewOwnerTitle;
   $('receipt-preview-fields').textContent = copy.previewOwnerFields
@@ -2010,7 +2010,8 @@ function paintReceiptPreview() {
   $('receipt-preview-consent-label').textContent = copy.previewConsent;
   $('receipt-preview-notice').textContent = copy.previewNotice.replace('{time}',
     new Date(Date.now() + 5 * 60_000).toLocaleTimeString(state.locale, { hour: '2-digit', minute: '2-digit' }));
-  $('receipt-preview-enable').textContent = copy.previewButton;
+  $('receipt-preview-enable').textContent = copy.previewActivate;
+  $('receipt-preview-close').textContent = copy.previewClose;
   $('receipt-preview-consent').checked = false;
   $('receipt-preview-result').hidden = true;
   $('receipt-preview-status').textContent = '';
@@ -3286,7 +3287,7 @@ async function init() {
       return;
     }
     $('receipt-preview-enable').disabled = true;
-    const result = await handoffFetch('preview-enable', { ref: state.receiptRef });
+    const result = await handoffFetch('preview-enable', { ref: state.receiptRef, consent: true });
     $('receipt-preview-enable').disabled = false;
     if (!result.ok) {
       $('receipt-preview-status').textContent = copy.previewUnavailable;
@@ -3298,6 +3299,19 @@ async function init() {
     drawHandoff($('receipt-preview-qr'), result.previewMatrix);
     $('receipt-preview-result').hidden = false;
     $('receipt-preview-status').textContent = copy.previewEnabled.replace('{time}', followupDate(result.expiresAt, state.locale));
+  });
+  $('receipt-preview-close')?.addEventListener('click', async () => {
+    if (!state.receiptRef) return;
+    const copy = followupCopy(state.locale);
+    $('receipt-preview-close').disabled = true;
+    const result = await handoffFetch('preview-close', { ref: state.receiptRef });
+    $('receipt-preview-close').disabled = false;
+    $('receipt-preview-result').hidden = true;
+    $('receipt-preview-consent').checked = false;
+    $('receipt-preview-link').removeAttribute('href');
+    $('receipt-preview-link').textContent = '';
+    $('receipt-preview-qr').width = 0;
+    $('receipt-preview-status').textContent = result.ok ? copy.previewClosed : copy.previewUnavailable;
   });
   const config = await loadClientConfig();
   const activeTracking = takeTrackingFromHash() ?? takeActiveTracking();

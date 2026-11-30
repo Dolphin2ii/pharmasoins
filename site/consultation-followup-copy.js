@@ -215,6 +215,8 @@ const s5aExtra = {
     previewOwnerTitle: 'Aperçu de symptômes pour une pharmacie sans compte',
     previewOwnerFields: 'Seront visibles : catégorie, évolution et intensité seulement.',
     previewEnabled: 'Aperçu activé jusqu’à {time}.', previewClosed: 'Aperçu fermé.',
+    previewActivate: 'Activer l’aperçu', professionalCta: 'Prendre en charge et faire le suivi (pharmacie)',
+    fieldCategory: 'Catégorie', fieldCourse: 'Évolution', fieldIntensity: 'Intensité',
   },
   en: {
     choosePrompt: 'Choose how to open this request.', previewButton: 'View symptom preview',
@@ -227,6 +229,8 @@ const s5aExtra = {
     previewOwnerTitle: 'Symptom preview for a pharmacy without an account',
     previewOwnerFields: 'Only category, course and intensity will be visible.',
     previewEnabled: 'Preview enabled until {time}.', previewClosed: 'Preview closed.',
+    previewActivate: 'Enable the preview', professionalCta: 'Claim and follow up (pharmacy)',
+    fieldCategory: 'Category', fieldCourse: 'Course', fieldIntensity: 'Intensity',
   },
   vi: {
     choosePrompt: 'Chọn cách mở yêu cầu này.', previewButton: 'Xem bản xem trước triệu chứng',
@@ -239,6 +243,8 @@ const s5aExtra = {
     previewOwnerTitle: 'Bản xem trước triệu chứng cho nhà thuốc chưa có tài khoản',
     previewOwnerFields: 'Chỉ hiển thị: danh mục, diễn biến và mức độ.',
     previewEnabled: 'Đã bật xem trước đến {time}.', previewClosed: 'Đã đóng bản xem trước.',
+    previewActivate: 'Bật bản xem trước', professionalCta: 'Nhận và theo dõi (nhà thuốc)',
+    fieldCategory: 'Danh mục', fieldCourse: 'Diễn biến', fieldIntensity: 'Mức độ',
   },
   es: {
     choosePrompt: 'Elija cómo abrir esta solicitud.', previewButton: 'Ver la vista previa de síntomas',
@@ -251,6 +257,8 @@ const s5aExtra = {
     previewOwnerTitle: 'Vista previa de síntomas para una farmacia sin cuenta',
     previewOwnerFields: 'Solo se verán: categoría, evolución e intensidad.',
     previewEnabled: 'Vista previa activada hasta {time}.', previewClosed: 'Vista previa cerrada.',
+    previewActivate: 'Activar la vista previa', professionalCta: 'Asumir y hacer seguimiento (farmacia)',
+    fieldCategory: 'Categoría', fieldCourse: 'Evolución', fieldIntensity: 'Intensidad',
   },
   el: {
     choosePrompt: 'Επιλέξτε πώς θα ανοίξετε αυτό το αίτημα.', previewButton: 'Προβολή προεπισκόπησης συμπτωμάτων',
@@ -263,6 +271,8 @@ const s5aExtra = {
     previewOwnerTitle: 'Προεπισκόπηση συμπτωμάτων για φαρμακείο χωρίς λογαριασμό',
     previewOwnerFields: 'Θα φαίνονται μόνο: κατηγορία, πορεία και ένταση.',
     previewEnabled: 'Η προεπισκόπηση ενεργοποιήθηκε έως {time}.', previewClosed: 'Η προεπισκόπηση έκλεισε.',
+    previewActivate: 'Ενεργοποίηση προεπισκόπησης', professionalCta: 'Ανάληψη και παρακολούθηση (φαρμακείο)',
+    fieldCategory: 'Κατηγορία', fieldCourse: 'Πορεία', fieldIntensity: 'Ένταση',
   },
   it: {
     choosePrompt: 'Scegli come aprire questa richiesta.', previewButton: 'Vedi l’anteprima dei sintomi',
@@ -275,6 +285,8 @@ const s5aExtra = {
     previewOwnerTitle: 'Anteprima dei sintomi per una farmacia senza account',
     previewOwnerFields: 'Saranno visibili solo: categoria, decorso e intensità.',
     previewEnabled: 'Anteprima attiva fino alle {time}.', previewClosed: 'Anteprima chiusa.',
+    previewActivate: 'Attiva l’anteprima', professionalCta: 'Prendi in carico e segui (farmacia)',
+    fieldCategory: 'Categoria', fieldCourse: 'Decorso', fieldIntensity: 'Intensità',
   },
   'zh-Hans': {
     choosePrompt: '请选择如何打开此请求。', previewButton: '查看症状预览',
@@ -287,6 +299,8 @@ const s5aExtra = {
     previewOwnerTitle: '无账户药房的症状预览',
     previewOwnerFields: '仅显示：类别、病程和强度。',
     previewEnabled: '预览已启用至 {time}。', previewClosed: '预览已关闭。',
+    previewActivate: '启用预览', professionalCta: '领取并跟进（药房）',
+    fieldCategory: '类别', fieldCourse: '病程', fieldIntensity: '强度',
   },
   'zh-Hant': {
     choosePrompt: '請選擇如何開啟此請求。', previewButton: '查看症狀預覽',
@@ -299,6 +313,8 @@ const s5aExtra = {
     previewOwnerTitle: '無帳戶藥局的症狀預覽',
     previewOwnerFields: '僅顯示：類別、病程和強度。',
     previewEnabled: '預覽已啟用至 {time}。', previewClosed: '預覽已關閉。',
+    previewActivate: '啟用預覽', professionalCta: '領取並跟進（藥局）',
+    fieldCategory: '類別', fieldCourse: '病程', fieldIntensity: '強度',
   },
 };
 

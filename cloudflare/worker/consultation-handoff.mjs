@@ -319,7 +319,10 @@ async function previewEnable(env, ownerHash, body, now) {
   if (!record(body)) return fail(400, 'request-invalid');
   const ref = typeof body.ref === 'string' && TOKEN.test(body.ref) ? body.ref : null;
   const caseId = typeof body.caseId === 'string' && TOKEN.test(body.caseId) ? body.caseId : null;
-  if ((!ref && !caseId) || (ref && caseId)) return fail(400, 'request-invalid');
+  if ((!ref && !caseId) || (ref && caseId) || body.consent !== true
+      || !Object.keys(body).every((key) => ['ref', 'caseId', 'consent'].includes(key))) {
+    return fail(400, 'request-invalid');
+  }
   const db = env.CONSULTATION_DB;
   const row = await db.prepare(`SELECT creation_hash, expires_at, draft_expires_at FROM consultation_handoffs
     WHERE ${ref ? 'ref_hash' : 'creation_hash'} = ? AND owner_hash = ? AND ciphertext IS NOT NULL
@@ -353,19 +356,30 @@ async function previewRead(env, body, request, now) {
   if (!record(body) || !TOKEN.test(body.previewToken ?? '')) return previewUnavailable();
   const db = env.CONSULTATION_DB;
   const tokenHash = await sha256(body.previewToken);
-  const source = request.headers.get('cf-connecting-ip')
-    || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'loopback';
+  // Only the platform-set header is trusted; a caller-supplied X-Forwarded-For is never read.
+  const source = request.headers.get('cf-connecting-ip') || 'loopback';
   const sourceHash = await sha256('preview:' + source);
-  const grantAttempts = await db.prepare('SELECT count(*) AS n FROM consultation_preview_attempts WHERE grant_hash = ? AND attempted_at > ?')
-    .bind(tokenHash, now - 15 * 60_000).first();
-  const sourceAttempts = await db.prepare('SELECT count(*) AS n FROM consultation_preview_attempts WHERE source_hash = ? AND attempted_at > ?')
-    .bind(sourceHash, now - 15 * 60_000).first();
-  if (grantAttempts.n >= 5 || sourceAttempts.n >= 60) return previewUnavailable();
-  await db.prepare('INSERT INTO consultation_preview_attempts (grant_hash, source_hash, attempted_at) VALUES (?, ?, ?)')
-    .bind(tokenHash, sourceHash, now).run();
-  const grant = await db.prepare(`UPDATE consultation_preview_grants SET consumed_at = ?
+  const windowStart = now - 15 * 60_000;
+  // One guarded insert enforces both windows and records the attempt atomically.
+  const attempt = await db.prepare(`
+    INSERT INTO consultation_preview_attempts (grant_hash, source_hash, attempted_at)
+    SELECT ?, ?, ?
+    WHERE (SELECT count(*) FROM consultation_preview_attempts WHERE grant_hash = ? AND attempted_at > ?) < 5
+      AND (SELECT count(*) FROM consultation_preview_attempts WHERE source_hash = ? AND attempted_at > ?) < 60
+    RETURNING id
+  `).bind(tokenHash, sourceHash, now, tokenHash, windowStart, sourceHash, windowStart).first();
+  if (!attempt) return previewUnavailable();
+  // Consumption and every live case check run in one statement, so a replay, claim, close, revoke or
+  // expiry that wins the race cannot read the preview.
+  const grant = await db.prepare(`
+    UPDATE consultation_preview_grants SET consumed_at = ?
     WHERE token_hash = ? AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > ?
-    RETURNING creation_hash, expires_at`).bind(now, tokenHash, now).first();
+      AND EXISTS (SELECT 1 FROM consultation_handoffs h
+        WHERE h.creation_hash = consultation_preview_grants.creation_hash
+          AND h.ciphertext IS NOT NULL AND h.pharmacy_id IS NULL AND h.revoked = 0
+          AND h.expires_at > ? AND h.draft_expires_at > ?)
+    RETURNING creation_hash, expires_at
+  `).bind(now, tokenHash, now, now, now).first();
   if (!grant) return previewUnavailable();
   const row = await db.prepare(`SELECT * FROM consultation_handoffs
     WHERE creation_hash = ? AND ciphertext IS NOT NULL AND pharmacy_id IS NULL AND revoked = 0
@@ -378,9 +392,9 @@ async function previewRead(env, body, request, now) {
   if (category) { preview.category = form.intent; preview.categoryLabel = category.label; }
   const course = form.answers?.course;
   if (course) {
-    preview.course = course;
-    preview.courseLabel = definition.questions.find((question) => question.id === 'course')
-      ?.values?.find((option) => option.value === course)?.label ?? course;
+    const option = definition.questions.find((question) => question.id === 'course')
+      ?.values?.find((entry) => entry.value === course);
+    if (option) { preview.course = course; preview.courseLabel = option.label; }
   }
   if (Number.isInteger(form.answers?.intensity)) preview.intensity = form.answers.intensity;
   return json(200, { ok: true, preview, expiresAt: grant.expires_at }, { 'x-robots-tag': 'noindex' });
@@ -466,7 +480,7 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   const openForm = async (row) => JSON.parse(await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash, row.ciphertext, true));
   if (request.method === 'GET') {
     if (directory) return json(200, { ok: true, pharmacies: isolatedPharmacyEnabled(env) ? await callbackDirectory(db) : [] });
-    if (action === 'pharmacy-config') return json(200, { ok: true });
+    if (action === 'pharmacy-config') return json(200, { ok: true, fixtures: isolatedPharmacyEnabled(env) });
     if (action === 'pharmacy-self') return phoneAction(action, env, env.CONSULTATION_DB, null, request, now, end);
     if (action === 'pharmacy-terms' || action === 'pharmacy-cases') {
       return pharmacyCaseAction(action, env, request, null, now, caseExpiresAt, openForm, (row) => readAddenda(env, row.creation_hash));
@@ -483,9 +497,9 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') return fail(400, 'request-invalid');
   const pharmacyWrite = ['pharmacy-start', 'pharmacy-verify', 'pharmacy-signin', 'pharmacy-signout'].includes(action);
   const caseWrite = cases && action !== 'pharmacy-terms' && action !== 'pharmacy-cases';
-  if (!pharmacyWrite && !caseWrite && !recovery
+  if (!previewAction && !pharmacyWrite && !caseWrite && !recovery
       && !['session', 'requests', 'patient', 'revoke', 'replace', 'saved', 'followup', 'edit', 'delete',
-        'addendum', 'archive', 'renew', 'preview', 'preview-enable', 'preview-close'].includes(action)) return fail(404, 'not-found');
+        'addendum', 'archive', 'renew', 'preview-enable', 'preview-close'].includes(action)) return fail(404, 'not-found');
   const body = await readJson(request, 32 * 1024);
   if (previewAction) return previewRead(env, body, request, now);
   if (pharmacyWrite) return phoneAction(action, env, env.CONSULTATION_DB, body, request, now, end);
@@ -537,12 +551,17 @@ export async function handleConsultation(request, env, url, path, now = Date.now
       SELECT status AS state, updated_at AS updatedAt FROM consultation_status_history
       WHERE creation_hash = ? ORDER BY updated_at, status <> 'callback-requested', id
     `).bind(row.creation_hash).all();
+    const activePreview = await db.prepare(`SELECT expires_at FROM consultation_preview_grants
+      WHERE creation_hash = ? AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > ?
+      ORDER BY expires_at DESC LIMIT 1`).bind(row.creation_hash, now).first();
     return json(200, { ok: true, caseId: row.creation_hash,
       status: { state: row.status, updatedAt: row.updated_at }, history: history.results, form,
       pharmacy: await receivedPharmacy(db, row.pharmacy_id),
       addenda: await readAddenda(env, row.creation_hash),
-      qrExpiresAt: row.expires_at, availableUntil: row.case_expires_at ?? row.draft_expires_at });
+      qrExpiresAt: row.expires_at, availableUntil: row.case_expires_at ?? row.draft_expires_at,
+      previewActive: Boolean(activePreview), previewExpiresAt: activePreview?.expires_at ?? null });
   }
+  if (action !== 'revoke') return fail(404, 'not-found');
   const result = await db.prepare(`
     UPDATE consultation_handoffs SET revoked = 1, ref_ciphertext = NULL
     WHERE ref_hash = ? AND owner_hash = ? AND revoked = 0 AND expires_at > ?

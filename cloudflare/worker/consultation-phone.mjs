@@ -11,6 +11,8 @@ const MAX_OTP_ATTEMPTS = 5;
 const MAX_SIGNIN_FAILURES = 5;
 const SIGNIN_WINDOW = 15 * 60 * 1000;
 const PASSWORD_KDF = 'pbkdf2-sha256-210000';
+// Local preview and tests use 210,000 iterations. Cloudflare production WebCrypto caps PBKDF2 at
+// 100,000, so the production value must be re-measured and capped before any remote deploy.
 const PASSWORD_ITERATIONS = 210_000;
 const TOKEN = /^[a-f0-9]{64}$/;
 const QC_POSTAL = /^[GHJ]\d[A-Z]\s?\d[A-Z]\d$/i;
@@ -22,15 +24,27 @@ export function isolatedPharmacyEnabled(env) {
   return env.CONSULTATION_PHARMACY_MODE === 'isolated-fixtures';
 }
 
-// Fixture-only deterministic code so tests and the local preview can display the simulated OTP without
-// ever putting it in an HTTP response. Production keeps a cryptographically random code.
-export function fixtureOtp(challenge) {
-  let hash = 2166136261;
-  for (const character of String(challenge)) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
-  return String((hash >>> 0) % 1_000_000).padStart(6, '0');
+const OTP_RANGE = Math.floor(0x1_0000_0000 / 1_000_000) * 1_000_000;
+
+// Fixture-only code so tests and the local preview can display the simulated OTP without ever putting
+// it in an HTTP response. It is HMAC-SHA256 keyed by the server secret, so a client that knows the
+// public challenge cannot derive the code. Production keeps a cryptographically random code.
+export async function fixtureOtp(keyValue, challenge) {
+  const key = await crypto.subtle.importKey('raw', unhex(keyValue), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const digest = new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode('otp:' + String(challenge))));
+  for (let offset = 0; offset + 4 <= digest.length; offset += 4) {
+    const value = ((digest[offset] << 24) >>> 0) + (digest[offset + 1] << 16) + (digest[offset + 2] << 8) + digest[offset + 3];
+    if (value < OTP_RANGE) return String(value % 1_000_000).padStart(6, '0');
+  }
+  return '000000';
 }
 
+// Rejection sampling removes the modulo bias of a raw 32-bit value.
 function randomOtp() {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const value = crypto.getRandomValues(new Uint32Array(1))[0];
+    if (value < OTP_RANGE) return String(value % 1_000_000).padStart(6, '0');
+  }
   return String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
 }
 
@@ -52,7 +66,8 @@ async function derivePassword(password, saltHex) {
 }
 
 function passwordProblem(password) {
-  if (typeof password !== 'string' || password.length < 12 || password.length > 128) return 'password-too-short';
+  if (typeof password !== 'string' || password.length < 12) return 'password-too-short';
+  if (password.length > 128) return 'password-too-long';
   const lower = password.toLowerCase();
   if (/^(.)\1+$/.test(password) || /^\d+$/.test(password)) return 'password-too-simple';
   if (lower.includes('password') || lower.includes('motdepasse') || lower.includes('123456')) return 'password-too-simple';
@@ -142,8 +157,14 @@ async function createSession(db, pharmacyId, now, end) {
   return { session, expires };
 }
 
+// Only public pharmacy fields leave the Worker. Sign-in used to pass the raw account row through and
+// would have returned password_hash and password_salt to the browser.
 function sessionResponse(pharmacy, session, expires, now, extra = {}) {
-  return json(200, { ok: true, pharmacy, ...extra }, {
+  const publicPharmacy = {
+    id: pharmacy.id, phone: pharmacy.phone, address: pharmacy.address, name: pharmacy.name,
+    verification_status: pharmacy.verification_status, phone_control: pharmacy.phone_control,
+  };
+  return json(200, { ok: true, pharmacy: publicPharmacy, ...extra }, {
     'set-cookie': STAFF_COOKIE + '=' + session + '; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='
       + Math.ceil((expires - now) / 1000),
   });
@@ -151,7 +172,7 @@ function sessionResponse(pharmacy, session, expires, now, extra = {}) {
 
 async function issueChallenge(env, db, phone, flow, match, channel, now, end) {
   const challenge = token();
-  const code = isolatedPharmacyEnabled(env) ? fixtureOtp(challenge) : randomOtp();
+  const code = isolatedPharmacyEnabled(env) ? await fixtureOtp(env.CONSULTATION_DERIVATION_KEY, challenge) : randomOtp();
   const expiresAt = Math.min(end, now + CHALLENGE_TTL);
   const proofHash = await hmac(env.CONSULTATION_DERIVATION_KEY, challenge + ':' + code);
   const result = await db.prepare(`
@@ -193,6 +214,13 @@ async function begin(env, db, body, now, end) {
     FROM consultation_pharmacies WHERE phone = ?`).bind(phone).first();
 
   if (body.flow === 'signup' && branch) {
+    // Isolated local bypass for the signed-up demo account. Checked before the source/address match
+    // so an invented branch address cannot reject it; it stays gated on the fixture mode flag.
+    if (isolatedPharmacyEnabled(env) && phone === '5141111111') {
+      const fixture = await ensureFixtureAccount(db, phone, now);
+      const session = await createSession(db, fixture.id, now, end);
+      return sessionResponse(fixture, session.session, session.expires, now, { bypass: true });
+    }
     const problem = passwordProblem(body.password);
     if (problem) return refuse(400, problem);
     if (body.authority !== true || !text(body.applicantName, 160) || !text(body.email, 254)) return refuse(400, 'request-invalid');
@@ -203,6 +231,10 @@ async function begin(env, db, body, now, end) {
       const candidate = await derivePassword(body.password, account.password_salt);
       if (!constantTimeEqual(candidate, account.password_hash)) return refuse(409, 'pharmacy-exists');
     }
+    const email = text(body.email, 254);
+    const emailTaken = await db.prepare(`SELECT id FROM consultation_pharmacies
+      WHERE lower(email) = lower(?) AND phone <> ?`).bind(email, phone).first();
+    if (emailTaken) return refuse(409, 'email-in-use');
     const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
     const passwordHash = await derivePassword(body.password, salt);
     const evidence = JSON.stringify({
@@ -210,38 +242,39 @@ async function begin(env, db, body, now, end) {
       permission: match.permission, verifiedAt: now, outcome: match.outcome, rule: 's5a-fixture-v1',
       authority: true,
     });
-    await db.prepare(`
-      INSERT INTO consultation_pharmacies
-        (id, phone, address, created_at, eligible, name, street, city, province, postal_code, email, fax,
-         applicant_name, password_hash, password_salt, password_kdf, verification_status, evidence_json,
-         phone_control, terms_version)
-      VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, 'unverified', ?)
-      ON CONFLICT(phone) DO UPDATE SET
-        name = excluded.name, street = excluded.street, city = excluded.city, province = excluded.province,
-        postal_code = excluded.postal_code, email = excluded.email, fax = excluded.fax,
-        applicant_name = excluded.applicant_name, password_hash = excluded.password_hash,
-        password_salt = excluded.password_salt, password_kdf = excluded.password_kdf,
-        verification_status = 'pending', evidence_json = excluded.evidence_json, terms_version = excluded.terms_version
-      WHERE consultation_pharmacies.eligible = 0
-    `).bind(match.branchId, phone, match.address, now, branch.name, branch.street, branch.city, branch.province,
-      branch.postalCode, text(body.email, 254), text(body.fax, 40) || null, text(body.applicantName, 160),
-      passwordHash, salt, PASSWORD_KDF, evidence, text(body.termsVersion, 80) || null).run();
-    if (isolatedPharmacyEnabled(env) && phone === '5141111111') {
-      const fixture = await ensureFixtureAccount(db, phone, now);
-      const session = await createSession(db, fixture.id, now, end);
-      return sessionResponse(fixture, session.session, session.expires, now, { bypass: true });
+    try {
+      await db.prepare(`
+        INSERT INTO consultation_pharmacies
+          (id, phone, address, created_at, eligible, name, street, city, province, postal_code, email, fax,
+           applicant_name, password_hash, password_salt, password_kdf, verification_status, evidence_json,
+           phone_control, terms_version)
+        VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, 'unverified', ?)
+        ON CONFLICT(phone) DO UPDATE SET
+          name = excluded.name, street = excluded.street, city = excluded.city, province = excluded.province,
+          postal_code = excluded.postal_code, email = excluded.email, fax = excluded.fax,
+          applicant_name = excluded.applicant_name, password_hash = excluded.password_hash,
+          password_salt = excluded.password_salt, password_kdf = excluded.password_kdf,
+          verification_status = 'pending', evidence_json = excluded.evidence_json, terms_version = excluded.terms_version
+        WHERE consultation_pharmacies.eligible = 0
+      `).bind(match.branchId, phone, match.address, now, branch.name, branch.street, branch.city, branch.province,
+        branch.postalCode, email, text(body.fax, 40) || null, text(body.applicantName, 160),
+        passwordHash, salt, PASSWORD_KDF, evidence, text(body.termsVersion, 80) || null).run();
+    } catch (error) {
+      if (/unique/i.test(String(error?.message ?? ''))) return refuse(409, 'email-in-use');
+      throw error;
     }
-    const challenge = await issueChallenge(env, db, phone, 'signup', match, channel, now, end);
+    const channelUsed = channel === 'sms' && match.line === 'sms' ? 'sms' : 'voice';
+    const challenge = await issueChallenge(env, db, phone, 'signup', match, channelUsed, now, end);
     if (!challenge) return refuse(429, 'wait-before-resend');
     return json(200, { ok: true, ...challenge, branch: { name: branch.name, address: match.address }, phone });
   }
 
-  const known = PHONE_FIXTURES.find((entry) => entry.phone === phone);
   const match = sourceMatch(env, phone, branch, channel, now);
   if (match.outcome !== 'match') return refuse(422, 'manual-review', { evidence: match });
   if (account && !account.eligible && body.flow === 'signin') return refuse(403, 'pharmacy-signin-required');
   if (Boolean(account) !== (body.flow === 'signin')) return refuse(409, account ? 'pharmacy-exists' : 'signup-required');
-  const issue = await issueChallenge(env, db, phone, body.flow, { branchId: match.branchId, address: match.address }, channel, now, end);
+  const channelUsed = channel === 'sms' && match.line === 'sms' ? 'sms' : 'voice';
+  const issue = await issueChallenge(env, db, phone, body.flow, { branchId: match.branchId, address: match.address }, channelUsed, now, end);
   if (!issue) return refuse(429, 'wait-before-resend');
   return json(200, { ok: true, ...issue, address: match.address, phone });
 }
@@ -258,16 +291,17 @@ async function verify(env, db, body, now, end) {
   const sessionHash = await sha256(session);
   const matched = constantTimeEqual(proofHash, row.proof_hash);
   const changed = await db.prepare(`UPDATE consultation_phone_challenges
-    SET attempts = attempts + 1, confirmed_by = ? WHERE challenge_hash = ? AND confirmed_by IS NULL AND attempts < ?`)
-    .bind(matched ? sessionHash : null, challengeHash, MAX_OTP_ATTEMPTS).run();
+    SET attempts = attempts + 1, confirmed_by = ? WHERE challenge_hash = ? AND confirmed_by IS NULL
+      AND attempts < ? AND expires_at > ?`)
+    .bind(matched ? sessionHash : null, challengeHash, MAX_OTP_ATTEMPTS, now).run();
   if (!matched || !changed.meta.changes) return refuse(403, 'verification-refused');
   const expires = Math.min(end, now + SESSION_TTL);
   if (row.flow === 'signup') {
-    await db.prepare(`INSERT INTO consultation_pharmacies (id, phone, address, created_at, eligible, verification_status, phone_verified_at, authority_confirmed_at, phone_channel)
-      VALUES (?, ?, (SELECT address FROM consultation_phone_challenges WHERE challenge_hash = ?), ?, 1, 'verified', ?, ?, ?)
+    await db.prepare(`INSERT INTO consultation_pharmacies (id, phone, address, created_at, eligible, verification_status, phone_verified_at, authority_confirmed_at, phone_channel, phone_control)
+      VALUES (?, ?, (SELECT address FROM consultation_phone_challenges WHERE challenge_hash = ?), ?, 1, 'verified', ?, ?, ?, 'verified')
       ON CONFLICT(phone) DO UPDATE SET eligible = 1, verification_status = 'verified',
         phone_verified_at = excluded.phone_verified_at, authority_confirmed_at = excluded.authority_confirmed_at,
-        phone_channel = excluded.phone_channel`)
+        phone_channel = excluded.phone_channel, phone_control = 'verified'`)
       .bind(row.branch_id, row.phone, challengeHash, now, now, now, row.channel || 'voice').run();
   }
   const pharmacy = await db.prepare('SELECT id, phone, address, name, verification_status, phone_control FROM consultation_pharmacies WHERE phone = ?')
@@ -289,17 +323,31 @@ async function signin(env, db, body, now, end) {
     const session = await createSession(db, fixture.id, now, end);
     return sessionResponse(fixture, session.session, session.expires, now, { bypass: true });
   }
-  const account = await db.prepare(`SELECT id, phone, address, name, eligible, verification_status, phone_control,
-    password_hash, password_salt FROM consultation_pharmacies WHERE phone = ? OR lower(email) = ?`)
-    .bind(phone ?? '', email ?? '').first();
-  if (!account || !account.eligible || !account.password_hash) return refuse(401, 'credentials-invalid');
+  const columns = `id, phone, address, name, eligible, verification_status, phone_control, password_hash, password_salt`;
+  const account = phone
+    ? await db.prepare(`SELECT ${columns} FROM consultation_pharmacies WHERE phone = ? AND eligible = 1`).bind(phone).first()
+    : await db.prepare(`SELECT ${columns} FROM consultation_pharmacies WHERE lower(email) = ? AND eligible = 1`).bind(email).first();
+  // Lockout is keyed by account id, so switching between a pharmacy's phone and email cannot bypass
+  // it. An unknown identifier gets its own hash bucket and reaches the same 429 after the cap, which
+  // keeps the response from telling an attacker whether the account exists.
+  const identifier = account?.id ?? 'unknown:' + await sha256(phone ? 'phone:' + phone : 'email:' + email);
+  const windowStart = now - SIGNIN_WINDOW;
   const failures = await db.prepare('SELECT count(*) AS n FROM consultation_signin_attempts WHERE pharmacy_id = ? AND attempted_at > ?')
-    .bind(account.id, now - SIGNIN_WINDOW).first();
-  if (failures.n >= MAX_SIGNIN_FAILURES) return refuse(429, 'signin-locked');
-  const candidate = await derivePassword(body.password, account.password_salt);
-  if (!constantTimeEqual(candidate, account.password_hash)) {
-    await db.prepare('INSERT INTO consultation_signin_attempts (pharmacy_id, attempted_at) VALUES (?, ?)')
-      .bind(account.id, now).run();
+    .bind(identifier, windowStart).first();
+  if (Number(failures?.n ?? 0) >= MAX_SIGNIN_FAILURES) return refuse(429, 'signin-locked');
+  let matched = false;
+  if (account?.password_hash) {
+    const candidate = await derivePassword(body.password, account.password_salt);
+    matched = constantTimeEqual(candidate, account.password_hash);
+  } else {
+    // Equalize the response time with a real derivation when no eligible account matches.
+    await derivePassword(body.password, '0'.repeat(32));
+  }
+  if (!matched) {
+    await db.prepare(`INSERT INTO consultation_signin_attempts (pharmacy_id, attempted_at)
+      SELECT ?, ? WHERE (SELECT count(*) FROM consultation_signin_attempts
+        WHERE pharmacy_id = ? AND attempted_at > ?) < ?`)
+      .bind(identifier, now, identifier, windowStart, MAX_SIGNIN_FAILURES).run();
     return refuse(401, 'credentials-invalid');
   }
   await db.prepare('DELETE FROM consultation_signin_attempts WHERE pharmacy_id = ?').bind(account.id).run();

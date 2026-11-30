@@ -8,6 +8,7 @@ export { fixtureOtp };
 
 export const origin = 'https://pharmasoins.ca';
 export const prefix = '/relay/v1/handoff/';
+export const derivationKey = 'a'.repeat(64);
 export const expires = new Date(Date.now() + 6 * 24 * 3_600_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
 
 export async function consultationWorker({ beforeMigration } = {}) {
