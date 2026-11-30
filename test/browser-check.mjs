@@ -125,8 +125,12 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   check(`intake ${width}px French entry overrides saved Italian`, await language.inputValue() === 'fr');
   check(`intake ${width}px native language names`, (await language.locator('option').allTextContents()).join('|')
     === 'Français|English|Tiếng Việt|简体中文|繁體中文|Español|Ελληνικά|Italiano');
-  await language.focus();
-  check(`intake ${width}px keyboard can focus language`, await language.evaluate(el => el === document.activeElement));
+  let languageReached = false;
+  for (let press = 0; press < 30; press += 1) {
+    await page.keyboard.press('Tab');
+    if (await page.evaluate(() => document.activeElement?.id) === 'lang') { languageReached = true; break; }
+  }
+  check(`intake ${width}px keyboard Tab reaches language`, languageReached);
   await page.evaluate(() => history.replaceState(null, '', location.pathname + '?lang=fr&source=essai#main'));
   await language.selectOption('el');
   check(`intake ${width}px manual switch`, await page.locator('html').getAttribute('lang') === 'el'

@@ -1,10 +1,77 @@
-// S1/S2 founder redesign checks against the local preview. Fictional data only.
+// S1/S2 founder redesign checks. Fictional data only. With LOCAL_PREVIEW_ORIGIN unset this
+// self-hosts the Pages build and proxies the handoff API to the consultation test worker, so CI
+// needs no separately running preview.
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
 import { chromium } from 'playwright';
+import { buildPages, CSP } from '../scripts/build-pages.mjs';
+import { consultationWorker, origin as workerOrigin } from './helpers/consultation-handoff.mjs';
 
-const origin = process.env.LOCAL_PREVIEW_ORIGIN ?? 'http://127.0.0.1:8797';
 const pages = ['/', '/patient', '/intake', '/documents', '/remise', '/demandes', '/professionnel',
   '/register', '/connexion', '/tableau', '/agent', '/conditions', '/staff', '/comment'];
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml',
+};
+
+let server;
+let runner;
+let tempDir;
+let origin = process.env.LOCAL_PREVIEW_ORIGIN;
+
+if (!origin) {
+  tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'redesign-browser-'));
+  const outDir = path.join(tempDir, 'dist');
+  buildPages({ outDir });
+  runner = await consultationWorker();
+  server = http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url, 'http://127.0.0.1');
+      if (url.pathname === '/relay/v1/client-config') {
+        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        return res.end(JSON.stringify({ ok: true, pharmacyIntake: false, synthetic: false }));
+      }
+      if (url.pathname.startsWith('/relay/v1/handoff/')) {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const body = chunks.length ? Buffer.concat(chunks) : undefined;
+        const upstream = new Request(workerOrigin + url.pathname + url.search, {
+          method: req.method, headers: req.headers, body,
+        });
+        const result = await runner.proxy(upstream);
+        const headers = {};
+        for (const [name, value] of result.headers) if (name !== 'set-cookie') headers[name] = value;
+        const cookies = result.headers.getSetCookie?.() ?? [];
+        if (cookies.length) headers['set-cookie'] = cookies;
+        res.writeHead(result.status, headers);
+        return res.end(Buffer.from(await result.arrayBuffer()));
+      }
+      let file = decodeURIComponent(url.pathname);
+      if (file === '/') file = '/index.html';
+      if (!path.posix.extname(file)) file += '.html';
+      const target = path.resolve(outDir, '.' + file);
+      if (!target.startsWith(outDir + path.sep)) { res.writeHead(404); return res.end(); }
+      const body = await fs.readFile(target);
+      res.writeHead(200, {
+        'content-type': TYPES[path.extname(target)] ?? 'application/octet-stream',
+        'content-security-policy': CSP,
+        'x-content-type-options': 'nosniff',
+        'cache-control': path.extname(target) === '.html' ? 'no-store' : 'no-cache',
+      });
+      res.end(body);
+    } catch {
+      if (!res.headersSent) res.writeHead(404);
+      res.end();
+    }
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  origin = `http://127.0.0.1:${server.address().port}`;
+}
+
 const browser = await chromium.launch({ channel: 'chrome' });
 const errors = [];
 
@@ -176,4 +243,10 @@ try {
   console.log('PASS S1/S2 redesign: pages, themes, patient first viewport, documents and intake flow');
 } finally {
   await browser.close();
+  if (server) {
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
+  }
+  if (runner) await runner.mf.dispose();
+  if (tempDir) await fs.rm(tempDir, { recursive: true, force: true });
 }
