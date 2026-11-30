@@ -82,6 +82,25 @@ test('migration 0007 upgrades a populated 0006 database and preserves existing s
   }
 });
 
+test('migration 0008 drops guest preview tables left by the earlier 0007 on an isolated database', async () => {
+  const upgraded = await consultationWorker({
+    async beforeMigration(file, db) {
+      if (file !== '0008_consultation_s5a_cleanup.sql') return;
+      await db.batch([
+        db.prepare('CREATE TABLE consultation_preview_grants (creation_hash TEXT, grant_hash TEXT, expires_at INTEGER)'),
+        db.prepare('CREATE TABLE consultation_preview_attempts (grant_hash TEXT, source_hash TEXT, attempted_at INTEGER)'),
+      ]);
+    },
+  });
+  try {
+    const tables = await upgraded.db.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'consultation_preview%' ORDER BY name").all();
+    assert.deepEqual(tables.results, []);
+  } finally {
+    await upgraded.mf.dispose();
+  }
+});
+
 test('registration stores a pending profile, verifies the fixture OTP and never returns the code', async () => {
   const started = await signup();
   assert.ok(started.challenge);

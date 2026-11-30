@@ -1,5 +1,17 @@
 # AI PharmAgent development memory
 
+## 2026-11-30: S5A QR and renewal regression follow-up
+
+**Status: local branch `ux/founder-redesign-s3-s5`; local preview only. No push, PR, deploy or DKG write.**
+
+- Blocked `sessionStorage` no longer loses a pending claim: `/connexion` and `/register` keep the validated reference in page memory, carry `#r=` into `/tableau`, and add it to the register/connexion links. `/tableau` scrubs it once.
+- `/intake` and `/demandes` clear the obsolete `ps_consultation_contact_v1` value on load, and `/documents` now says the old contact store is removed rather than promising an edit control. Legacy tracking success no longer writes the deleted `#tracking-safety` node.
+- Retained-case renewal parses the stored payload leniently: the removed `shareConsent` key is accepted and a legacy pregnancy without a due date is kept without inventing one. New intake still requires the due date. Legacy owner/pharmacy displays show one `fullName` row, with shared labels restored in all eight locales.
+- Owner Replace keeps `#case=` instead of `#r=`, so a refresh stays on the owner view. The allergy None/Yes decision is recognized across every localized none label when the language changes. An over-long phone number is no longer truncated into a different number.
+- `scripts/local-preview.mjs` rewrites `patient` receipts too, so a renewed QR on 8795/8796 points at the local preview origin. A successful renewal also clears the stale consent message.
+- `0008_consultation_s5a_cleanup.sql` drops `consultation_preview_grants`/`consultation_preview_attempts` on stores that ran the earlier 0007; 0007 itself no longer creates them. Verified with an isolated synthetic database in `consultation-s5a`.
+- Verification: `npm run check` exit 0; `consultation-s5a` 12/12; `consultation-s4` 12/12; `consultation` 28/28; `consultation-s3`/handoff/lifetime/public-ux/cloudflare-legal/intake-locale 35/35; `consultation-s4-browser`, `consultation-s5a-browser` and `consultation-handoff-browser` PASS. UI renewal on both 8795 and 8796 now renders a QR at that preview's own origin (the renewal receipt is preferred over the `patient` projection). The LAN `patient` response itself is also rewritten; 8795 still runs its old Worker process because a restart would reset the in-memory fixtures QA left, so its raw `patient` response keeps the apex URL while the UI and `followup` stay local.
+
 ## 2026-11-30: Pharmacy registration address search and `/tableau` schedule/history
 
 **Status: local branch `ux/founder-redesign-s3-s5`; local preview only. No push, PR, deploy or DKG write.**
@@ -18,7 +30,7 @@
 - `/patient` keeps the single 911/811 line. The repeated safety lines are removed from `/intake` and `/remise`; `/conditions` legal prose is unchanged.
 - `/intake` identity is split into required `firstName`/`lastName` (derived `fullName` for legacy display), with Year/Month/Day selects for birth date, a conditional due-date picker when pregnancy is `yes`, live `514-555-0199` phone formatting, compact postal/address and phone/email rows, a compact None/Yes allergy choice, and no redundant field hints. `limitations` is retired from the form and `dueDate` is stored only for a pregnancy.
 - Browser-native autocomplete is field-level (`given-name`, `family-name`, `tel`, `street-address`, `postal-code`, `email`; RAMQ stays `off`). The saved-contact opt-in and `ps_consultation_contact_v1` persistence are removed and a stale key is cleared on read. The separate share consent is removed; one encrypted-storage consent remains.
-- The guest symptom `aperçu` is removed end to end: `/relay/v1/preview`, `preview-enable`, `preview-close`, the preview grants/attempts tables, their purge statements, the `/intake` receipt panel and the `/remise` panel/consent. Migration 0007 no longer creates the preview tables.
+- The guest symptom `aperçu` is removed end to end: `/relay/v1/preview`, `preview-enable`, `preview-close`, the preview grants/attempts tables, their purge statements, the `/intake` receipt panel and the `/remise` panel/consent. Migration 0007 no longer creates the preview tables; `0008_consultation_s5a_cleanup.sql` drops them where an earlier 0007 did.
 - Scanned `/remise#r=<ref>` now shows no patient data and no choices: it scrubs the fragment, checks `pharmacy-config`/`pharmacy-self`, stores `ps_pending_claim_ref`, and redirects to `/tableau` when signed in or `/connexion` otherwise. `/remise#case=<caseId>` auto-loads the owner's case on the HttpOnly owner cookie and shows the active QR, edit/delete, replace/revoke, renewal and addendum controls. `followup` returns the active `ref` and `qr` only while unclaimed, unrevoked and unexpired.
 - `/demandes` links submitted requests to `/remise#case=<caseId>`; the separate `#r=` patient link and the saved-contact block are gone. The intake receipt shows Modifier mes réponses, Voir ma demande and Mes demandes.
 - Verification: `npm run check` exit 0; `consultation-s5a` 10/10, `consultation-s4` 11/11, `consultation-s3` 6/6, handoff/lifetime suites PASS (37/37 together); static/site suites 56/56; `browser-check` 534/0; `redesign-browser`, `consultation-handoff-browser`, `consultation-s4-browser` and `consultation-s5a-browser` PASS; both previews serve the new build on all 14 routes.

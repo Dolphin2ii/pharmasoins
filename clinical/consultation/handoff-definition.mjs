@@ -35,6 +35,7 @@ export function standaloneDefinition(locale) {
       sex: catalog.fields.sex, dateOfBirth: catalog.fields.dateOfBirth,
       sexFemale: catalog.enum?.sex?.female ?? 'Female', sexMale: catalog.enum?.sex?.male ?? 'Male',
     },
+    fullNameLabel: catalog.fields.fullName ?? catalog.privateLabels?.fullName ?? 'Nom complet',
     identity: IDENTITY.map((field) => ({
       ...localize(field, field.id === 'email' ? catalog.auth.email : catalog.fields[field.id],
         IDENTITY_HINTS[locale]?.[field.id] ?? ''),
@@ -72,9 +73,11 @@ function normalizeLayer(fields, answers, required) {
   return Object.fromEntries(Object.entries(normalized).sort(([a], [b]) => a.localeCompare(b)));
 }
 
-export function normalizeHandoff(body) {
+export function normalizeHandoff(body, { retainLegacy = false } = {}) {
   const keys = ['locale', 'intent', 'storageConsent', 'answers', 'identity', 'attempt'];
-  if (!record(body) || !Object.keys(body).every((key) => keys.includes(key))
+  // Retained cases created before S5A can still carry the removed shareConsent flag. Accept it only
+  // while renewing that exact stored payload; new intake keeps the strict key list.
+  if (!record(body) || !Object.keys(body).every((key) => keys.includes(key) || (retainLegacy && key === 'shareConsent'))
       || !LOCALES.includes(body.locale) || body.storageConsent !== true
       || (body.intent !== null && !PL67_INTENTS.includes(body.intent))) return null;
   const answers = normalizeLayer(CONSULTATION_QUESTIONS, body.answers, 'reason');
@@ -94,7 +97,12 @@ export function normalizeHandoff(body) {
   if (!identity.fullName) return null;
   if (!validIsoDate(identity.dateOfBirth)) return null;
   if (identity.pregnant === 'yes') {
-    if (!validIsoDate(identity.dueDate)) return null;
+    // New intake must give a due date. A retained legacy case may predate the field, so renewal keeps
+    // the pregnancy answer without inventing a date; an invalid stored date is dropped, never kept.
+    if (!validIsoDate(identity.dueDate)) {
+      if (!retainLegacy) return null;
+      delete identity.dueDate;
+    }
   } else {
     delete identity.dueDate;
   }

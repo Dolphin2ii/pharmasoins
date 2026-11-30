@@ -2902,6 +2902,8 @@ export const CATALOG = (() => {
     merged[locale] = {
       ...catalog,
       ...extra[locale],
+      // Legacy connector forms still render one name field; keep its shared label for every locale.
+      fields: { ...catalog.fields, fullName: privateLabels[locale].fullName },
       enum: { ...catalog.enum, priorFile: { yes, no, unsure: locale === 'fr' ? 'Je ne sais pas' : unknown } },
       privateLabels: privateLabels[locale],
       print: { ...catalog.print, assistNote: {

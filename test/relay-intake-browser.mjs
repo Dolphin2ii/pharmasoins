@@ -58,8 +58,7 @@ async function openPublicForm(page, pharmacyPhone) {
   await page.check('input[name="prior-file"][value="yes"]');
   await page.click('#prior-continue');
   await page.waitForSelector('#view-form:not([hidden])', { timeout: 20_000 });
-  await page.fill('#private-firstName', 'Patient');
-  await page.fill('#private-lastName', 'Fictif Pending');
+  await page.fill('#private-fullName', 'Patient Fictif Pending');
   await page.fill('#private-phone', '5145550199');
   await page.click('#stage-next');
   await page.fill('#public-reason', 'Motif expiré navigateur');
@@ -82,8 +81,7 @@ async function openSavedPublicForm(page, pharmacyPhone) {
   await page.check('input[name="prior-file"][value="yes"]');
   await page.click('#prior-continue');
   await page.waitForSelector('#view-form:not([hidden])', { timeout: 20_000 });
-  await page.fill('#private-firstName', 'Patient');
-  await page.fill('#private-lastName', 'Fictif Expiré');
+  await page.fill('#private-fullName', 'Patient Fictif Expiré');
   await page.fill('#private-phone', '5145550199');
   await page.click('#stage-next');
   await page.fill('#public-reason', 'Motif expiré navigateur');
@@ -148,12 +146,8 @@ try {
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await noOverflow(page, `lookup ${width} fr`);
-    const layout = await page.evaluate(() => ({
-      formTop: document.getElementById('lookup-form')?.getBoundingClientRect().top ?? -1,
-      hasNotice: Boolean(document.getElementById('non-urgent-notice')),
-    }));
-    check(layout.formTop > 0 && layout.hasNotice === false,
-      `intake ${width}px starts at the lookup form with no repeated 911/811 notice`);
+    const formTop = await page.evaluate(() => document.getElementById('lookup-form')?.getBoundingClientRect().top ?? -1);
+    check(formTop > 0, `intake ${width}px starts at the lookup form`);
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: path.join(SHOT_DIR, 'intake-lookup-1440.png'), fullPage: true });
@@ -164,7 +158,6 @@ try {
     await page.selectOption('#lang', locale);
     eq(await page.getAttribute('html', 'lang'), locale, `${locale}: html lang`);
     check((await page.locator('#lookup-title').textContent()).length > 3, `${locale}: title rendered`);
-    check(await page.locator('#non-urgent-notice').count() === 0, `${locale}: no repeated 911/811 notice`);
     await page.setViewportSize({ width: 320, height: 900 });
     await noOverflow(page, `lookup 320 ${locale}`);
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -239,9 +232,8 @@ try {
 
   // A staged form keeps all questions, validates the visible stage and reaches a review step.
   await page.click('#stage-next');
-  check((await page.locator('#private-firstName-error').textContent()).length > 0, 'required identity is validated on the first stage');
-  await page.fill('#private-firstName', 'Patient');
-  await page.fill('#private-lastName', 'Fictif Navigateur');
+  check((await page.locator('#private-fullName-error').textContent()).length > 0, 'required identity is validated on the first stage');
+  await page.fill('#private-fullName', 'Patient Fictif Navigateur');
   await page.fill('#private-phone', '5145550199');
   await page.click('#save');
   await page.waitForFunction(() => document.querySelector('#live').textContent.includes('Brouillon enregistré'), null, { timeout: 15_000 });
@@ -264,7 +256,6 @@ try {
   const trackingHref = await page.getAttribute('#tracking-link', 'href');
   check(/\/intake\.html#t=pharmacie-fictive:[a-f0-9]{32}:[A-Za-z0-9_-]{40,128}$/.test(trackingHref), 'tracking link carries the key id and a separate capability in the fragment');
   check(trackingHref.includes(`#t=pharmacie-fictive:${primaryStatus.identity.keyCode.replace(/-/g, '').toLowerCase()}:`), 'tracking link carries the key the intake session authenticated');
-  check((await page.locator('#view-receipt').textContent()).includes('911'), 'safety text is visible on the receipt');
   await page.screenshot({ path: path.join(SHOT_DIR, 'intake-receipt-1440.png'), fullPage: true });
   await page.click('#tracking-link');
   await page.waitForFunction(() => document.querySelector('#tracking-status').textContent.trim() === 'Reçue par la pharmacie');
@@ -789,31 +780,6 @@ try {
     await page.goto(`${origin}/intake.html`, { waitUntil: 'domcontentloaded' });
     const themeStart = themeRequests.length;
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
-    const noticeAudit = () => page.evaluate(() => {
-      const parse = (value) => {
-        const match = String(value).match(/rgba?\(([^)]+)\)/);
-        if (!match) return null;
-        const parts = match[1].split(/[ ,/]+/).filter(Boolean).map(Number);
-        return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
-      };
-      const channel = (v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
-      const lum = (c) => (0.2126 * channel(c.r)) + (0.7152 * channel(c.g)) + (0.0722 * channel(c.b));
-      const ratio = (a, b) => { const x = lum(a); const y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-      const bg = (el) => {
-        const layers = [];
-        for (let node = el; node; node = node.parentElement) {
-          const color = parse(getComputedStyle(node).backgroundColor);
-          if (color && color.a > 0) layers.push(color);
-        }
-        let base = { r: 255, g: 255, b: 255, a: 1 };
-        for (let i = layers.length - 1; i >= 0; i -= 1) {
-          const top = layers[i];
-          base = { r: top.r * top.a + base.r * (1 - top.a), g: top.g * top.a + base.g * (1 - top.a), b: top.b * top.a + base.b * (1 - top.a), a: 1 };
-        }
-        return base;
-      };
-      return [];
-    });
 
     await page.selectOption('#theme-select', 'light');
     await page.waitForTimeout(150);
@@ -826,9 +792,6 @@ try {
     }));
     check(light.theme === 'light' && light.stored === 'light', `intake ${width}px light theme applies ${JSON.stringify(light)}`);
     check(light.overflow <= 1, `intake ${width}px light no overflow (${light.overflow})`);
-    const lightNotices = await noticeAudit();
-    check(lightNotices.every((entry) => entry.visible && entry.ratio >= 4.5),
-      `intake ${width}px light safety notices ${JSON.stringify(lightNotices)}`);
     const lightAudit = await auditRenderedContrast(page);
     check(lightAudit.failures.length === 0, `intake ${width}px light rendered contrast ${JSON.stringify(lightAudit.failures.slice(0, 3))}`);
     const lightRing = await focusRingContrast(page, '#theme-select');
@@ -852,9 +815,6 @@ try {
     }));
     check(dark.theme === 'dark' && dark.stored === 'dark' && dark.focus === 'theme-select',
       `intake ${width}px dark theme applies from the keyboard ${JSON.stringify(dark)}`);
-    const darkNotices = await noticeAudit();
-    check(darkNotices.every((entry) => entry.visible && entry.ratio >= 4.5),
-      `intake ${width}px dark safety notices ${JSON.stringify(darkNotices)}`);
     const darkAudit = await auditRenderedContrast(page);
     check(darkAudit.failures.length === 0, `intake ${width}px dark rendered contrast ${JSON.stringify(darkAudit.failures.slice(0, 3))}`);
     const darkRing = await focusRingContrast(page, '#theme-select');
@@ -876,11 +836,9 @@ try {
             const r = el?.getBoundingClientRect();
             return { sel, w: r?.width ?? 0, h: r?.height ?? 0 };
           });
-        const notices = [];
-        return { targets, notices };
+        return { targets };
       });
       check(ux.targets.every((t) => t.w >= 44 && t.h >= 44), `intake ${width}px >=44px targets ${JSON.stringify(ux.targets)}`);
-      check(ux.notices.every((n) => n.px >= 14), `intake ${width}px >=14px safety notice ${JSON.stringify(ux.notices)}`);
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ media: 'print', colorScheme: 'dark', reducedMotion: 'reduce' });

@@ -12,7 +12,7 @@ import { buildCallbackIcs, googleCalendarUrl } from '/relay/v1/ics.js';
 import { deriveRamq } from '/relay/v1/ramq.js';
 import { handoffCopy } from '/consultation-handoff-copy.js';
 import { bindHandoff, closedHandoff, drawHandoff, handoffFetch } from '/consultation-handoff.js';
-import { clearDraft, readDraft, saveDraft } from '/consultation-local.js';
+import { clearDraft, readContact, readDraft, saveDraft } from '/consultation-local.js';
 import { followupCopy, followupDate } from '/consultation-followup-copy.js';
 
 const $ = (id) => document.getElementById(id);
@@ -1902,7 +1902,11 @@ function attachAllergyChoice() {
     choice.append(option);
   }
   const current = state.privateAnswers.allergies;
-  const hasDetails = Boolean(current && current !== none);
+  // The none choice is stored as a localized label; recognize every locale so switching language
+  // cannot turn "no allergies" back into a detail field holding the old translated word.
+  const noneLabels = new Set(LOCALES.map((code) => STATIC[code]?.allergyNone).filter(Boolean));
+  const isNone = !current || current === 'none' || noneLabels.has(current);
+  const hasDetails = !isNone;
   choice.value = hasDetails ? 'yes' : 'none';
   text.hidden = !hasDetails;
   if (!hasDetails) {
@@ -1917,7 +1921,8 @@ function attachAllergyChoice() {
     const yes = choice.value === 'yes';
     text.hidden = !yes;
     if (yes) {
-      if (!state.privateAnswers.allergies || state.privateAnswers.allergies === none) {
+      const stored = state.privateAnswers.allergies;
+      if (!stored || stored === 'none' || noneLabels.has(stored)) {
         delete state.privateAnswers.allergies;
         text.value = '';
       }
@@ -1941,7 +1946,8 @@ function attachPhoneFormat() {
   const format = (raw) => {
     let digits = String(raw).replace(/\D/g, '');
     if (digits.length === 11 && digits.startsWith('1')) digits = digits.slice(1);
-    digits = digits.slice(0, 10);
+    // Keep an over-long number as typed so validation can refuse it; truncating an 11-digit value
+    // that does not start with 1 would silently turn it into a different, valid-looking number.
     if (digits.length > 6) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
     if (digits.length > 3) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
     return digits;
@@ -3383,7 +3389,6 @@ function renderTracking(result, token) {
     waiting.hidden = Boolean(result.callback) || !waiting.textContent;
   }
   $('tracking-retention').textContent = `${t('trackingRetention')} ${new Date(result.trackingExpiresAt).toLocaleString(state.locale, { dateStyle: 'medium', timeStyle: 'short' })}`;
-  $('tracking-safety').textContent = result.copy?.safety ?? '';
   for (const node of document.querySelectorAll('#view-tracking [data-i18n]')) node.textContent = t(node.dataset.i18n);
   if (typeof Notification === 'function' && Notification.permission !== 'granted') {
     $('notify').hidden = false;
@@ -3434,6 +3439,8 @@ function requestNotifications() {
 
 // ---- wiring ----
 async function init() {
+  // The opt-in saved-contact feature is gone; clear any copy left by a previous version on load.
+  readContact();
   const select = $('lang');
   for (const locale of LOCALES) {
     const option = document.createElement('option');

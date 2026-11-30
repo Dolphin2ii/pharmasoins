@@ -88,7 +88,7 @@ async function logOtp(result, derivationKey) {
 }
 
 // Preview receipts are rewritten to the origin the founder is using, including the LAN host.
-const RECEIPT_PATH = /^\/relay\/v1\/handoff\/(requests|replace|edit|renew|followup)$/;
+const RECEIPT_PATH = /^\/relay\/v1\/handoff\/(requests|replace|edit|renew|followup|patient)$/;
 
 async function send(response, result, method, rewriteReceipt = false, receiptOrigin = ORIGIN) {
   const headers = Object.fromEntries(result.headers);

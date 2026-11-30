@@ -53,4 +53,9 @@ export function renderAnswers(host, form, definition, options = {}) {
       if (answer !== undefined) show(field.label, field.values?.find((option) => option.value === answer)?.label ?? answer, field.id);
     }
   }
+  // Legacy cases stored one name field. Show it once instead of a silent blank when no split name exists.
+  const identity = form.identity ?? {};
+  if (identity.fullName && !identity.firstName && !identity.lastName) {
+    show(definition.fullNameLabel ?? definition.privateLabels?.fullName ?? 'Nom complet', identity.fullName);
+  }
 }

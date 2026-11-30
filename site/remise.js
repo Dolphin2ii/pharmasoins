@@ -320,13 +320,18 @@ $('create-new-code').addEventListener('click', async () => {
       refuseRenewal(view.code);
       return;
     }
+    // The renewal response already carries the receipt rebuilt for this page's origin; prefer it over
+    // the patient projection so a proxy that has not been restarted cannot show the apex URL.
+    if (result.url && result.matrix) view.qr = { url: result.url, matrix: result.matrix };
     ref = nextRef;
-    caseId = null;
-    history.replaceState(null, '', location.pathname + location.search + '#case=' + (view.caseId ?? ''));
+    caseId = view.caseId ?? caseId;
     $('new-code-block').hidden = true;
     $('new-code-storage').checked = false;
+    $('new-code-message').textContent = '';
     await openPatient(view, navigation);
     if (nav !== navigation) return;
+    // Update the route only once the renewed case is painted, so the URL never leads the screen.
+    history.replaceState(null, '', location.pathname + location.search + '#case=' + (caseId ?? ''));
     archivedSource = null;
   } finally {
     if (nav === navigation) {
@@ -353,7 +358,10 @@ $('revoke').addEventListener('click', () => {
 });
 $('replace').addEventListener('click', () => void action('replace', (result) => {
   ref = result.ref;
-  history.replaceState(null, '', location.pathname + location.search + '#r=' + ref);
+  // Keep the owner on the case route: #r= is now the pharmacist scan route, so a refresh from #r=
+  // would send the patient into the scan-only redirect instead of their own request.
+  history.replaceState(null, '', location.pathname + location.search
+    + (caseId ? '#case=' + caseId : '#r=' + ref));
   $('replacement').hidden = false;
   $('show-code').textContent = copy.show;
   $('replacement-link').href = result.url;

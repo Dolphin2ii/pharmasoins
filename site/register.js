@@ -109,6 +109,7 @@ if (pendingRef) {
   $('register-pending').hidden = false;
   $('manual-preview').href = '/remise#r=' + pendingRef;
   $('manual-preview').hidden = false;
+  for (const link of document.querySelectorAll('a[href="/connexion"]')) link.href = '/connexion#r=' + pendingRef;
   try { sessionStorage.setItem('ps_pending_claim_ref', pendingRef); } catch { /* storage blocked */ }
 }
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
@@ -149,7 +150,8 @@ function success() {
   show($('register-success'));
   $('success-status').textContent = 'Votre compte pharmacie est actif.';
   if (pendingRef) {
-    location.assign('/tableau');
+    // Fallback for blocked sessionStorage: the dashboard reads and scrubs the validated fragment.
+    location.assign('/tableau#r=' + pendingRef);
     return;
   }
   $('success-title').focus?.();

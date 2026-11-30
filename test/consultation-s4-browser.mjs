@@ -282,6 +282,7 @@ try {
   const dashboard = await staffContext.newPage();
   await dashboard.goto(origin + '/tableau');
   await dashboard.locator('#dashboard').waitFor();
+  await dashboard.locator('button[data-panel="cases"]').click();
   await dashboard.locator('#case-list button').first().click();
   await dashboard.locator('#case-answers').waitFor();
   assert.match(await dashboard.locator('#case-answers').innerText(), /ABCD 9503 1500/);

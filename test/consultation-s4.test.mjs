@@ -273,6 +273,37 @@ test('renew rechecks the source case at creation and refuses after the retention
   await clean();
 });
 
+test('renew keeps a retained legacy payload with obsolete consent and no invented due date', async () => {
+  const now = Date.now();
+  const attempt = () => randomBytes(32).toString('hex');
+  const created = await createAt(now);
+  const encoder = new TextEncoder();
+  const bytes = (value) => new Uint8Array(Buffer.from(value, 'hex'));
+  const key = await crypto.subtle.importKey('raw', bytes('b'.repeat(64)), 'AES-GCM', false, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(created.caseId) },
+    key, encoder.encode(JSON.stringify({
+      locale: 'fr', intent: null, storageConsent: true, shareConsent: true,
+      identity: {
+        fullName: 'Legacy Fictif', phone: '5145550199', address: '1 rue Fictive', postalCode: 'H2X 1A1',
+        dateOfBirth: '1995-03-15', pregnant: 'yes',
+      },
+      answers: { reason: 'Legacy retained reason' },
+    })));
+  await runner.db.prepare('UPDATE consultation_handoffs SET ciphertext = ?, expires_at = ? WHERE creation_hash = ?')
+    .bind(Buffer.from(iv).toString('hex') + Buffer.from(sealed).toString('hex'), now - 1, created.caseId).run();
+  const renewed = await call(now, 'renew', { ref: created.ref, attempt: attempt() });
+  assert.equal(renewed.status, 201);
+  const renewedBody = await renewed.json();
+  const view = await (await call(now, 'patient', { ref: renewedBody.ref })).json();
+  assert.equal(view.form.identity.fullName, 'Legacy Fictif');
+  assert.equal(view.form.identity.firstName, 'Legacy');
+  assert.equal(view.form.identity.lastName, 'Fictif');
+  assert.equal(view.form.identity.pregnant, 'yes');
+  assert.equal('dueDate' in view.form.identity, false);
+  await clean();
+});
+
 test('local draft and saved contact never keep the RAMQ number or sex marker and expire after 7 days', async () => {
   const map = new Map();
   globalThis.localStorage = {

@@ -212,11 +212,11 @@ async function init() {
   const reply = await handoffFetch('pharmacy-self');
   if (!reply.ok) return;
   $('closed').hidden = $('signin-link').hidden = true;
-  $('dashboard').hidden = false;
   $('address').textContent = reply.pharmacy.address;
   $('profile-phone').textContent = reply.pharmacy.phone;
   $('claim-ref').value = pending;
   $('case-state').replaceChildren(...Object.entries(consultationStates).map(([value, label]) => new Option(label, value)));
+  // Wire the panel tabs before the dashboard is visible so an immediate click is never lost.
   for (const button of document.querySelectorAll('[data-panel]')) button.addEventListener('click', () => panel(button.dataset.panel));
   $('case-group').addEventListener('change', () => {
     selected = null;
@@ -283,6 +283,7 @@ async function init() {
   renderSchedule();
   renderHistory();
   listCases();
+  $('dashboard').hidden = false;
   panel(pending ? 'claim' : 'schedule');
 }
 

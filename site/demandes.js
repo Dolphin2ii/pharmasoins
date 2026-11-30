@@ -1,8 +1,10 @@
 import { handoffFetch } from '/consultation-handoff.js';
-import { clearDraft, readDraft } from '/consultation-local.js';
+import { clearDraft, readContact, readDraft } from '/consultation-local.js';
 import { followupCopy, followupDate, followupUrl, preferredFollowupLocale, statusLabel } from '/consultation-followup-copy.js';
 
 const $ = (id) => document.getElementById(id);
+// Remove the obsolete saved-contact value a previous version may have left in this browser.
+readContact();
 const locale = preferredFollowupLocale();
 const copy = followupCopy(locale);
 document.documentElement.lang = locale;

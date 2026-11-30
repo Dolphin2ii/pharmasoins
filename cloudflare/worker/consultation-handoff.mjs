@@ -90,14 +90,14 @@ function fixtureMinutes(value, min, max) {
   return /^\d+$/.test(value ?? '') && Number(value) >= min && Number(value) <= max ? Number(value) : null;
 }
 
-async function create(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseExpiresAt) {
+async function create(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseExpiresAt, parseOptions = {}) {
   if (!record(body)) return fail(400, 'request-invalid');
   const { callbackPharmacy, ...answers } = body;
   if (callbackPharmacy !== undefined && (!isolatedPharmacyEnabled(env)
       || typeof callbackPharmacy !== 'string' || !/^[a-z0-9-]{1,63}$/.test(callbackPharmacy))) {
     return fail(400, 'request-invalid');
   }
-  const form = normalizeHandoff(answers);
+  const form = normalizeHandoff(answers, parseOptions);
   if (!form || typeof body.attempt !== 'string' || !TOKEN.test(body.attempt)) return fail(400, 'request-invalid');
   const derive = await signer(env);
   const ref = await derive('ref', body.attempt);
@@ -315,7 +315,10 @@ async function renew(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseExp
   if ((row.case_expires_at ?? row.draft_expires_at) <= now) return fail(410, 'expired');
   if (!(row.expires_at <= now || Boolean(row.revoked))) return fail(409, 'request-closed');
   const form = await archiveForm(env, row);
-  return create(owner, env, { ...form, attempt: body.attempt }, now, qrExpiresAt, draftExpiresAt, caseExpiresAt);
+  // The retained payload may still have the removed shareConsent flag or a legacy pregnancy answer
+  // without a due date. Parse it leniently here only; new intake keeps its strict validation.
+  return create(owner, env, { ...form, attempt: body.attempt }, now, qrExpiresAt, draftExpiresAt, caseExpiresAt,
+    { retainLegacy: true });
 }
 
 async function redeem(db, body, ownerHash, now) {

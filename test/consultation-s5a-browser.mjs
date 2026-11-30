@@ -79,6 +79,13 @@ try {
   assert.equal(await page.locator('#replacement').isVisible(), true);
   assert.match(await page.locator('#replacement-link').getAttribute('href'), /#r=[a-f0-9]{64}$/);
   assert.equal(await page.locator('#new-code-share').count(), 0);
+  // Replacing keeps the owner on #case= so a refresh cannot fall into the scan-only login route.
+  const beforeReplace = await page.locator('#replacement-link').getAttribute('href');
+  await page.locator('#replace').click();
+  await page.waitForFunction((previous) => document.querySelector('#replacement-link').getAttribute('href') !== previous, beforeReplace);
+  assert.match(page.url(), /#case=[a-f0-9]{64}$/);
+  await page.reload();
+  await page.locator('#patient-details').waitFor();
   await ownerContext.close();
 
   // 2. A signed-out QR scan goes straight to the pharmacy sign-in with the claim reference pending.
