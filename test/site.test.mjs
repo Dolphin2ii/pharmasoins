@@ -96,7 +96,8 @@ test('public pages retain review boundaries without exposing private paths or un
   const html = await fs.readFile(new URL('../site/agent.html', import.meta.url), 'utf8');
   const professional = await fs.readFile(new URL('../site/professionnel.html', import.meta.url), 'utf8');
   assert.match(html, /contextGraphId vaut exactement aipharmagent/);
-  assert.match(html, /Accès gratuit en lecture seule[\s\S]*jeton lecteur fourni en privé/);
+  assert.match(html, /Accès gratuit en lecture seule[\s\S]*sans jeton requis/);
+  assert.match(html, /list_topics[\s\S]*search_catalog[\s\S]*get_document[\s\S]*search_products/);
   assert.match(professional, /extraits de sources admissibles/);
   assert.match(html, /automatically curated; not human verified/);
   assert.match(html, /search_evidence puis get_evidence/);

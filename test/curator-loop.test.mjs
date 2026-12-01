@@ -146,7 +146,7 @@ test('hourly units share the ingestion lock and budget both curator correction a
   assert.ok(QUEUE_TIMEOUT_MS > 4 * 2 * 120000);
   assert.ok(40 * 60000 > QUEUE_TIMEOUT_MS + 4 * (PREPARE_TIMEOUT_MS + 2 * PUBLISH_TIMEOUT_MS));
   assert.match(timer, /OnBootSec=1min/);
-  assert.match(timer, /OnUnitInactiveSec=1min/);
+  assert.match(timer, /OnUnitInactiveSec=5min/);
   assert.match(timer, /Unit=aipharmagent-curator.service/);
   assert.doesNotMatch(timer, /Persistent=|OnCalendar=/);
 });
@@ -294,4 +294,66 @@ test('an already-quarantined hard publication deferral no longer fails the loop 
   } });
   assert.equal(again.ok, false);
   assert.deepEqual(again.errors, ['publication-unresolved-failed:privacy-screening-failed']);
+});
+
+test('bounded backlog catch-up evaluates pending official INESSS/OPQ proposals and records backoff on expected refusals', async t => {
+  const root = await temporary(t);
+  const inbox = path.join(root, 'inbox');
+  const quote = 'Exact quotation from official INESSS guideline.';
+  const makeOfficial = async (slug, url) => {
+    const dir = path.join(inbox, slug);
+    await fs.mkdir(dir, { recursive: true });
+    const payload = { '@graph': [{ '@type': 'pharm:SourceDraft', reviewStatus: 'draft', needsHumanReview: true, sourceDocument: { '@id': url }, sourceQuote: quote }] };
+    const sourceText = JSON.stringify(payload);
+    const sourceHash = createHash('sha256').update(sourceText).digest('hex');
+    const promptVersion = 'b'.repeat(64);
+    const propName = `curator-${createHash('sha256').update(sourceHash + promptVersion).digest('hex')}.proposal.json`;
+    await fs.writeFile(path.join(dir, `${slug}.jsonld`), sourceText);
+    await fs.writeFile(path.join(dir, 'intake.receipt.json'), JSON.stringify({ status: 'written', contextGraphId: 'aipharmagent', slug, layer: 'working-memory', shared: false, payloadHash: sourceHash }));
+    await fs.writeFile(path.join(dir, propName), JSON.stringify({
+      status: 'review-needed', needsHumanReview: true, sourceHash, promptVersion,
+      result: { candidates: [{ claim: quote, topic: 'testing', jurisdiction: 'unknown', effectiveDate: null, uncertainty: 'Unverified', evidence: [{ segment: 0, pageNumber: 1, quote }] }], warnings: [] },
+    }));
+  };
+  await makeOfficial('official-aaa', 'https://www.inesss.qc.ca/doc1.pdf');
+  await makeOfficial('official-bbb', 'https://www.opq.org/doc2.pdf');
+  await makeOfficial('official-ccc', 'https://www.inesss.qc.ca/doc3.pdf');
+  await makeOfficial('official-html', 'https://www.opq.org/page/');
+
+  const reused = [];
+  const report = await curatorLoop({
+    root,
+    reuseMax: 4,
+    run: async (script, args) => {
+      if (script === 'review-queue.mjs') return { ok: true, data: [{ slug: 'official-aaa', status: 'review-needed', candidates: 1, idempotent: true }] };
+      if (script === 'prepare-review.mjs') return { ok: true, data: { idempotent: true } };
+      if (script === 'resolve-source-reuse.mjs') {
+        reused.push(args[0]);
+        if (args[0] === 'official-aaa') return { ok: true, data: { status: 'resolved' } };
+        if (args[0] === 'official-ccc') return { ok: true, data: { status: 'blocked', shared: false } };
+        return { ok: false, data: { status: 'failed', category: 'permission-unverified' } };
+      }
+      if (script === 'publish-eligible.mjs') return { ok: true, data: { published: 1, reused: 0, blocked: 0, failed: 0 } };
+      if (script === 'curation-backlog.mjs') return { ok: true, data: { scope: 'local-receipt-backed-intake' } };
+      return { ok: true, data: {} };
+    },
+  });
+
+  // HTML backlog URLs are skipped; all matching PDFs are processed.
+  assert.deepEqual(reused, ['official-aaa', 'official-bbb', 'official-ccc']);
+  assert.equal(report.ok, true);
+  assert.equal(report.status, 'degraded');
+  assert.equal(report.resolvedReuse, 1);
+  assert.equal(report.reuseRefusals, 1);
+  assert.deepEqual(report.reuseRefusalCategories, ['permission-unverified']);
+  assert.equal(report.published, 1);
+  const attemptBbb = JSON.parse(await fs.readFile(path.join(inbox, 'official-bbb', 'reuse.attempt.json'), 'utf8'));
+  assert.equal(attemptBbb.category, 'permission-unverified');
+  assert.equal(attemptBbb.attempts, 1);
+  assert.ok(attemptBbb.nextAttemptAt > Date.now());
+  const attemptCcc = JSON.parse(await fs.readFile(path.join(inbox, 'official-ccc', 'reuse.attempt.json'), 'utf8'));
+  assert.equal(attemptCcc.status, 'blocked');
+  assert.equal(attemptCcc.category, 'no-exact-grant');
+  assert.equal(attemptCcc.attempts, 1);
+  assert.ok(attemptCcc.nextAttemptAt > Date.now() + 6 * 24 * 60 * 60 * 1000);
 });

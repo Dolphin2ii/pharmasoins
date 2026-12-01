@@ -31,7 +31,16 @@ const formatOfMediaType = (mediaType) => {
 const GRANTS = {
   'OPQ-partial-reproduction': { host: 'opq.org', text: 'La reproduction partielle de ce document est autorisée à condition d’en mentionner la source.' },
   'INESSS-attribution': { host: 'inesss.qc.ca', text: 'Toute reproduction totale ou partielle de ce document est autorisée, à condition que la source soit mentionnée.' },
-  'INESSS-noncommercial-attribution': { host: 'inesss.qc.ca', text: 'Toute reproduction totale ou partielle de ce document à des fins non commerciales est autorisée, à condition d’en mentionner la source.', translations: ['This document may be reproduced in whole or in part for noncommercial purposes, provided the source is mentioned.'] },
+  'INESSS-noncommercial-attribution': {
+    host: 'inesss.qc.ca',
+    text: 'Toute reproduction totale ou partielle de ce document à des fins non commerciales est autorisée, à condition d’en mentionner la source.',
+    translations: [
+      'This document may be reproduced in whole or in part for noncommercial purposes, provided the source is mentioned.',
+      'Any reproduction of this document in whole or in part for non-commercial use is permitted on condition that the source is mentioned.',
+      'This document may be reproduced in whole or in part for non-commercial purposes, provided the source is acknowledged.',
+      'This document may be reproduced, in whole or in part, for non-commercial purposes is permitted, provided the source is cited.',
+    ],
+  },
 };
 const MAX = 8 * 1024 * 1024;
 export class ReuseAcquisitionError extends Error {

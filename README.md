@@ -8,7 +8,7 @@ The intended public host is `https://pharmasoins.ca`; it is not provisioned yet,
 
 - `https://pharmasoins.ca/` — copyable client setup and authentication limitations.
 - `https://pharmasoins.ca/llms.txt` — machine-readable setup contract.
-- `https://pharmasoins.ca/mcp` — bearer-authenticated MCP; reader tools `graph_info`, `search_evidence`, `get_evidence`, and bounded diagnostic `search_graph`. Separate owner token additionally exposes `stage_source` for text/official links.
+- `https://pharmasoins.ca/mcp` — public read-only Streamable HTTP MCP (rate-limited per client; optional bearer token for dedicated reader or owner staging); read tools `graph_info`, `list_topics`, `search_evidence`, `get_evidence`, `search_catalog`, `get_document`, `search_products`, and bounded diagnostic `search_graph`. Separate owner token additionally exposes `stage_source` for text/official links.
 - Public source intake is the authenticated MCP `stage_source` tool or the CLI (`scripts/intake.mjs`); the old browser `/writer` page is retired and the API refuses any other path. Limit: manual files up to 50 MiB, remote downloads and text up to 8 MiB.
 
 Reader and owner tokens plus the writer password hash live only in private `.env`. Never distribute owner/node credentials. This service uses bearer authentication, **not OAuth**; clients without bearer-header support cannot connect directly.

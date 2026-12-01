@@ -28,8 +28,23 @@ test("reader can read graph_info and cannot write or skip the token", async () =
   const server = await appServer();
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
+    const bogus = await fetch(`${base}/mcp`, { method: "POST", headers: { authorization: "Bearer wrong-token", "content-type": "application/json" }, body: "{}" });
+    assert.equal(bogus.status, 401);
+
+    const pubInfoRes = await fetch(`${base}/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 99, method: "tools/call", params: { name: "graph_info", arguments: {} } }),
+    });
+    assert.equal(pubInfoRes.status, 200);
+    const pubInfo = JSON.parse(await toolText(pubInfoRes));
+    assert.equal(pubInfo.access, "public-reader");
+    assert.equal(pubInfo.contextGraphId, "aipharmagent");
+
+    process.env.AIPHARM_PUBLIC_READ = "false";
     const denied = await fetch(`${base}/mcp`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     assert.equal(denied.status, 401);
+    delete process.env.AIPHARM_PUBLIC_READ;
 
     const calls = [];
     const original = global.fetch;
@@ -194,12 +209,21 @@ test("owner and reader tool surfaces, get_evidence, 401 and capacity over Stream
       } catch { /* not listening yet */ }
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    const unauthorized = await fetch(`${base}/mcp`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
-    assert.equal(unauthorized.status, 401);
+    const bogus = await fetch(`${base}/mcp`, { method: "POST", headers: { authorization: "Bearer bad-token", "content-type": "application/json" }, body: "{}" });
+    assert.equal(bogus.status, 401);
+
+    const pubListRes = await fetch(`${base}/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 8, method: "tools/list", params: {} }),
+    });
+    assert.equal(pubListRes.status, 200);
+    const pubTools = JSON.parse(await toolText(pubListRes)).result.tools.map((tool) => tool.name).sort();
+    assert.deepEqual(pubTools, ["get_document", "get_evidence", "graph_info", "list_topics", "search_catalog", "search_evidence", "search_graph", "search_products"]);
 
     const list = (token) => rpc(base, token, { jsonrpc: "2.0", id: 10, method: "tools/list", params: {} });
     const readerTools = JSON.parse((await list("e2e-reader-token")).text).result.tools.map((tool) => tool.name).sort();
-    for (const name of ["get_evidence", "graph_info", "search_evidence", "search_graph"]) assert.ok(readerTools.includes(name), name);
+    for (const name of ["get_document", "get_evidence", "graph_info", "list_topics", "search_catalog", "search_evidence", "search_graph", "search_products"]) assert.ok(readerTools.includes(name), name);
     assert.equal(readerTools.includes("stage_source"), false, "a reader can never stage a source");
 
     const ownerTools = JSON.parse((await list("e2e-owner-token")).text).result.tools.map((tool) => tool.name);

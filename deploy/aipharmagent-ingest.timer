@@ -3,6 +3,7 @@ Description=Collect AI PharmAgent professional sources and prepare review candid
 
 [Timer]
 OnBootSec=10min
+OnActiveSec=30min
 OnUnitInactiveSec=6h
 RandomizedDelaySec=5min
 Persistent=true

@@ -26,6 +26,10 @@ export const onRequest = async ({ request, env }) => {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
+  const clientIp = request.headers.get('cf-connecting-ip');
+  if (clientIp && /^[0-9a-fA-F:.]{2,64}$/.test(clientIp.trim())) {
+    headers.set('x-pharmasoins-client-ip', clientIp.trim());
+  }
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
   let upstream;
   try {

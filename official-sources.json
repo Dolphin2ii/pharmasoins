@@ -127,6 +127,34 @@
       "pathPattern": "^/fr/document/rc/P-10,%20r\\.%203\\.2$",
       "relevancePattern": "P-10",
       "verification": "2026-10-30: Official consolidated full-text HTML verified through web fetch, linked by OPQ law/ethics index or the Pharmacy Act regulations table. 2026-11-19: the collector now sends one shared ASCII Mozilla/5.0 (compatible; AI-PharmAgent/0.1; …) identity and this exact URL returns HTTP 200 text/html under Node fetch (displayed consolidation date 2026-07-01); the earlier 403 was CloudFront refusing a bare product token and, separately, any non-ASCII header byte. Direct mode, not fabricated anchor discovery; per-document currency and human review are unchanged."
+    },
+    {
+      "id": "inesss-pmn",
+      "seed": "https://www.inesss.qc.ca/thematiques/medicaments/protocoles-medicaux-nationaux-et-ordonnances-associees/protocoles-medicaux-nationaux-et-ordonnances-associees.html",
+      "pathPattern": "^/(?:fileadmin/doc/INESSS/(?:Rapports|Outils|Outils_cliniques|Ordonnances_collectives)/[^?#]+\\.pdf|publications/repertoire-des-publications/publication/[^/]+\\.html)$",
+      "relevancePattern": "(?:protocole|ordonnance|inesss|usage|outil)",
+      "verification": "2026-12-01: HTTP 200 official INESSS national medical protocols and collective prescriptions index verified."
+    },
+    {
+      "id": "inesss-drug-evaluations",
+      "seed": "https://www.inesss.qc.ca/thematiques/medicaments/medicaments-evaluation-aux-fins-dinscription.html",
+      "pathPattern": "^/(?:thematiques/medicaments/medicaments-evaluation-aux-fins-dinscription/[^?#]+\\.html|fileadmin/doc/INESSS/Inscription/[^?#]+\\.pdf)$",
+      "relevancePattern": "(?:medicament|inscription|evaluation|avis|echeancier)",
+      "verification": "2026-12-01: HTTP 200 official INESSS drug listing evaluation portal verified."
+    },
+    {
+      "id": "opq-presse",
+      "seed": "https://www.opq.org/presse/",
+      "pathPattern": "^/presse/[^/?#]+/$",
+      "relevancePattern": "(?:pharmac|loi|67|soins|ord|pratique|reglement|act)",
+      "verification": "2026-12-01: HTTP 200 official OPQ press releases index verified."
+    },
+    {
+      "id": "msss-piq-modifications",
+      "seed": "https://msss.gouv.qc.ca/professionnels/vaccination/piq-principales-modifications/",
+      "pathPattern": "^/professionnels/vaccination/piq-principales-modifications/[^/?#]+/$",
+      "relevancePattern": "(?:mise-a-jour|modification|piq|vaccin)",
+      "verification": "2026-12-01: HTTP 200 official MSSS PIQ modification changelog verified (metadata/links only)."
     }
   ]
 }

@@ -203,7 +203,7 @@ export async function collect({
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new Error("limit must be 1–100");
   if (!Number.isSafeInteger(maxPages) || maxPages < 1 || maxPages > 200) throw new Error("maxPages must be 1–200");
   config ??= JSON.parse(await fs.readFile(path.join(root, "official-sources.json"), "utf8"));
-  if (config.version !== 1 || !Array.isArray(config.sources) || config.sources.length > 20) throw new Error("Invalid official source config");
+  if (config.version !== 1 || !Array.isArray(config.sources) || config.sources.length > 30) throw new Error("Invalid official source config");
   for (const source of config.sources) {
     officialUrl(source.seed);
     if (!source.id || (source.mode !== undefined && source.mode !== "direct")) throw new Error("Invalid source mode");

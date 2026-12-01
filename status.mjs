@@ -102,6 +102,29 @@ export async function publicStatus({ root = ROOT, inbox = process.env.AIPHARM_IN
       result.independentSourceNeeds = report.contributionSignals.length;
     }
   }
+  const scraperState = await optionalJSON(path.join(root, 'data/collector/topic-scrapers-state.json'));
+  if (scraperState?.version === 1 && scraperState.topics && typeof scraperState.topics === 'object' && !Array.isArray(scraperState.topics)) {
+    const SAFE_TOPIC_STATUS = new Set(['ok', 'blocked-403-manual-drop', 'login-required', 'degraded', 'failed', 'skipped']);
+    const SAFE_ID = /^[a-z0-9-]{2,40}$/;
+    const SAFE_MODE = /^[a-z0-9-]{2,64}$/;
+    const topics = [];
+    for (const [id, item] of Object.entries(scraperState.topics).slice(0, 40)) {
+      if (!SAFE_ID.test(id) || !item || typeof item !== 'object') continue;
+      if (!SAFE_TOPIC_STATUS.has(item.status) || !SAFE_MODE.test(String(item.accessMode || ''))) continue;
+      const checkedAt = timestamp(item.checkedAt || item.lastRunAt);
+      const ingested = count(item.ingested) ? item.ingested : 0;
+      const publishedCount = count(item.publishedCount) ? item.publishedCount : ingested;
+      topics.push({ id, status: item.status, accessMode: item.accessMode, ingested, publishedCount, ...(checkedAt ? { checkedAt } : {}) });
+    }
+    if (topics.length) {
+      result.topicScrapers = {
+        lastRunAt: timestamp(scraperState.lastRunAt || scraperState.updatedAt),
+        ok: scraperState.ok === true,
+        topicCount: topics.length,
+        topics,
+      };
+    }
+  }
   // No clinical readiness is inferred from inventory, report coverage or AI-generated candidates.
   return result;
 }

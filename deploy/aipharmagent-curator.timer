@@ -3,7 +3,7 @@ Description=Continuous bounded AI PharmAgent curator backlog
 
 [Timer]
 OnBootSec=1min
-OnUnitInactiveSec=1min
+OnUnitInactiveSec=5min
 Unit=aipharmagent-curator.service
 
 [Install]

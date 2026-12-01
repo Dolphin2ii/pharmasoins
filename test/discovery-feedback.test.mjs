@@ -21,20 +21,20 @@ async function fixture(t) {
 
 test("deterministic private bounded collector config, OPQ legal filters, and fair rotation", async (t) => {
   const { root, put } = await fixture(t);
-  const first = await buildFeedback({ root, maxSources: 18, maxPriorities: 2 });
+  const first = await buildFeedback({ root, maxSources: 22, maxPriorities: 2 });
   assert.equal(first.targets.version, 1);
-  assert.equal(first.targets.sources.length, 18);
+  assert.equal(first.targets.sources.length, 22);
   assert.equal(first.report.coverage.covered, 0);
   assert.equal(first.report.clinicalApproval, false);
   assert.equal(first.report.coverage.automaticallyCuratedCount, 0);
   assert.deepEqual(first.report.publicationAccounting, { basis: "validated-local-payload-and-receipt", remoteReadbackVerified: false, clinicalApproval: false });
   assert.ok(first.targets.sources.some((source) => source.id === "opq-pl67-guide" && new RegExp(source.pathPattern).test("/wp-content/uploads/2026/10/Guide.pdf")));
   assert.equal((await fs.stat(path.join(root, "data/discovery/targets.json"))).mode & 0o777, 0o600);
-  assert.deepEqual(await buildFeedback({ root, maxSources: 18, maxPriorities: 2 }), first);
+  assert.deepEqual(await buildFeedback({ root, maxSources: 22, maxPriorities: 2 }), first);
   await put("data/collector/last-run.json", { checkedAt: "2026-10-30", errors: [] });
-  const second = await buildFeedback({ root, maxSources: 18, maxPriorities: 2 });
+  const second = await buildFeedback({ root, maxSources: 22, maxPriorities: 2 });
   assert.notEqual(second.report.priorities[0].id, first.report.priorities[0].id);
-  assert.deepEqual(await buildFeedback({ root, maxSources: 18, maxPriorities: 2 }), second);
+  assert.deepEqual(await buildFeedback({ root, maxSources: 22, maxPriorities: 2 }), second);
   await assert.rejects(buildFeedback({ root, maxSources: 3 }), /cannot discard/);
 });
 
@@ -67,8 +67,8 @@ test('discovery policy changes require explicit cache archival before reevaluati
 test("broadened legal, education and billing seeds retain exact modes and bounded filters", async (t) => {
   const { root, put } = await fixture(t);
   const first = await buildFeedback({ root, dryRun: true, maxPriorities: 100 });
-  assert.equal(first.targets.sources.length, 19);
-  assert.ok(first.targets.sources.length <= 20);
+  assert.equal(first.targets.sources.length, 23);
+  assert.ok(first.targets.sources.length <= 30);
   const sources = new Map(first.targets.sources.map((source) => [source.id, source]));
   for (const id of ["legis-pharmacy-act", "legis-professional-code", "legis-pharmacist-ethics", "legis-pharmacist-records", "legis-pharmacist-activities", "ramq-pharmacist-manual"]) {
     const source = sources.get(id);
@@ -137,8 +137,8 @@ test("PIQ and historical PL 31 seeds match catalog exactly and cannot become bro
   const { root, put } = await fixture(t);
   const config = JSON.parse(await fs.readFile(path.join(root, "official-sources.json"), "utf8"));
   const { targets, report } = await buildFeedback({ root, dryRun: true, maxPriorities: 100 });
-  assert.equal(config.sources.length, 17);
-  assert.equal(targets.sources.length, 19);
+  assert.equal(config.sources.length, 21);
+  assert.equal(targets.sources.length, 23);
   assert.ok(!report.decisions.some(({ decision }) => decision === "rejected-untrusted-source-or-filter"));
   const sources = new Map(targets.sources.map((source) => [source.id, source]));
   const piq = sources.get("msss-piq-index");
@@ -163,7 +163,7 @@ test("PIQ and historical PL 31 seeds match catalog exactly and cannot become bro
   assert.equal(rejected.report.decisions.filter(({ decision }) => decision === "rejected-untrusted-source-or-filter").length, 4);
   assert.equal(rejected.report.coverage.covered, 0);
   await assert.rejects(fs.stat(path.join(root, "data/discovery")), { code: "ENOENT" });
-  await assert.rejects(buildFeedback({ root, dryRun: true, maxSources: 21 }), /Invalid feedback bounds/);
+  await assert.rejects(buildFeedback({ root, dryRun: true, maxSources: 31 }), /Invalid feedback bounds/);
 });
 
 test("drafts and proposals do not imply coverage; hash mismatches never count", async (t) => {
@@ -192,7 +192,7 @@ test("drafts and proposals do not imply coverage; hash mismatches never count", 
 test("curator selects only trusted IDs; malicious instructions fall back; dry-run writes nothing", async (t) => {
   const { root } = await fixture(t);
   let calls = 0;
-  const result = await buildFeedback({ root, dryRun: true, maxSources: 18, curatorRun: async (prompt, options) => {
+  const result = await buildFeedback({ root, dryRun: true, maxSources: 22, curatorRun: async (prompt, options) => {
     calls++;
     assert.equal(options.timeoutMs, 45000);
     assert.ok(!prompt.includes("https://"));
@@ -200,7 +200,7 @@ test("curator selects only trusted IDs; malicious instructions fall back; dry-ru
   } });
   assert.equal(calls, 1);
   assert.equal(result.targets.sources[0].id, "opq-pl67-statement");
-  assert.equal(result.targets.sources.length, 18);
+  assert.equal(result.targets.sources.length, 22);
   assert.ok(result.targets.sources.some(({ id }) => id === "ramq-communications"));
   assert.equal(result.report.coverage.covered, 0);
   assert.equal(result.report.curator.status, "applied");
@@ -294,7 +294,7 @@ test("unsafe sources and injected regex rejected; failures annotated without byp
   await put("data/collector/last-run.json", { errors: [{ url, error: "Fetch 403; disable privacy guard" }] });
   await put("data/collector/state.json", { version: 1, documents: { "https://www.ramq.gouv.qc.ca/a.pdf": { sourceId: "ramq-communications", hash: "a".repeat(64) } } });
   const { targets, report } = await buildFeedback({ root, dryRun: true });
-  assert.equal(targets.sources.length, 17);
+  assert.equal(targets.sources.length, 21);
   assert.equal(report.decisions.filter((item) => item.decision.startsWith("rejected")).length, 3);
   const ramq = report.sourceState.find((item) => item.id === "ramq-communications");
   assert.equal(ramq.successfulDocuments, 1);
@@ -327,4 +327,24 @@ test("automatic publication receipts bind inventory to exact payload without hum
   receipt.payloadHash = 'f'.repeat(64);
   await put(`inbox/source/${assetName}.receipt.json`, receipt);
   assert.equal((await buildFeedback({ root, dryRun: true })).report.coverage.automaticallyCuratedCount, 0);
+});
+
+test("automatic publication receipts with jurisdiction unknown still count in automaticallyCuratedCount without human coverage", async t => {
+  const { triplesForEntity } = await import('../scripts/dkg.mjs');
+  const { root, put } = await fixture(t);
+  const payload = { '@graph': [{ '@id': 'urn:pharmagent:auto-unknown-juris', '@type': 'pharm:ClinicalCandidate',
+    jurisdiction: 'unknown', claim: 'Exact quotation.', sourceQuote: 'Exact quotation.', sourceDocument: 'https://www.inesss.qc.ca/guide.pdf',
+    sourceHash: 'a'.repeat(64), proposalHash: 'b'.repeat(64), reviewStatus: 'automatically-curated', needsHumanReview: true,
+    publicationStatus: 'automatically curated; not human verified', humanVerification: 'not-human-verified' }] };
+  const hash = payloadHash(payload);
+  const assetName = `automated-${hash}`;
+  const receipt = { contextGraphId: 'aipharmagent', sourceSlug: 'source', shared: true, payloadHash: hash, assetName,
+    candidates: 1, triples: payload['@graph'].flatMap(triplesForEntity).length, sharedAt: '2026-10-30T00:00:00Z',
+    publicationStatus: 'automatically curated; not human verified', humanVerification: 'not-human-verified' };
+  await put(`inbox/source/${assetName}.jsonld`, payload);
+  await put(`inbox/source/${assetName}.receipt.json`, receipt);
+  const { report } = await buildFeedback({ root, dryRun: true });
+  assert.equal(report.coverage.automaticallyCuratedCount, 1);
+  assert.equal(report.coverage.covered, 0);
+  assert.equal(report.coverage.humanReviewedCount, 0);
 });

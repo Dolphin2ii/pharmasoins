@@ -31,7 +31,7 @@ test('owner staging tool is invisible and inaccessible to reader', async () => {
   };
   try {
     const reader = await call('test-reader', 'tools/list', {});
-    assert.deepEqual(reader.result.tools.map(t => t.name).sort(), ['get_evidence', 'graph_info', 'search_evidence', 'search_graph']);
+    assert.deepEqual(reader.result.tools.map(t => t.name).sort(), ['get_document', 'get_evidence', 'graph_info', 'list_topics', 'search_catalog', 'search_evidence', 'search_graph', 'search_products']);
     const owner = await call('test-owner', 'tools/list', {});
     assert.ok(owner.result.tools.some(t => t.name === 'stage_source'));
     const denied = await call('test-reader', 'tools/call', { name: 'stage_source', arguments: { text: 'source', noPatientData: true } });
