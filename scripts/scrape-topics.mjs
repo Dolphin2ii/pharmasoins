@@ -59,9 +59,10 @@ export function extractSameHostLinks(html, baseUrl, { pathRegex, limit = 25 } = 
     if (seen.has(href)) continue;
     if (pathRegex && !pathRegex.test(resolved.pathname)) continue;
     let title = cleanTextField(m[2], 300);
-    if (!title || title.length < 6) {
+    const GENERIC_CTA = /^(?:t[ée]l[ée]charger|download|consulter|lire(?:\s+la\s+suite)?|en\s+savoir\s+plus|voir|ouvrir|cliquer\s+ici|pdf|voir\s+le\s+document)$/i;
+    if (!title || title.length < 6 || GENERIC_CTA.test(title)) {
       const seg = resolved.pathname.split('/').filter(Boolean).pop() || '';
-      title = cleanTextField(seg.replace(/[-_]+/g, ' ').replace(/\.(html|pdf)$/i, ''), 300);
+      title = cleanTextField(decodeURIComponent(seg).replace(/[-_]+/g, ' ').replace(/\.(html|pdf)$/i, ''), 300);
     }
     if (!title || title.length < 4 || INTAKE_PHI.test(title)) continue;
     seen.add(href);

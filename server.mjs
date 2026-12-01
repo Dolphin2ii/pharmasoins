@@ -11,7 +11,7 @@ import { mountWriter } from "./writer.mjs";
 import { ingest } from "./scripts/intake.mjs";
 import { publicStatus } from "./status.mjs";
 import { searchEvidence, getEvidence } from "./evidence.mjs";
-import { searchCatalog, getDocument, listTopics, searchProducts } from "./catalog.mjs";
+import { searchCatalog, getDocument, listTopics, searchProducts, CATALOG_TYPES } from "./catalog.mjs";
 
 const PORT = Number(process.env.AIPHARM_MCP_PORT || 27133);
 const HOST = process.env.AIPHARM_MCP_HOST || "172.18.0.1";
@@ -157,7 +157,7 @@ function mountTools(server, { owner = false, access = owner ? "owner-staging" : 
     inputSchema: {
       term: z.string().min(2).max(120),
       source: z.enum(["inesss", "opq", "rushgq", "piq", "legal", "healthcanada", "apes", "pubmed"]).optional(),
-      type: z.enum(["Publication", "PracticeGuide", "PharmacistPracticeStandard", "PolicySubmission", "Presentation", "Guideline", "ClinicalGuideline", "ConsolidatedStatute", "AnnualStatute", "LegislativeBill", "KnowledgeProduct", "SafetyAlert"]).optional(),
+      type: z.enum(Object.keys(CATALOG_TYPES)).optional(),
       limit: z.number().int().min(1).max(20).optional(),
     },
   }, async (input) => readCatalog(async () => ({

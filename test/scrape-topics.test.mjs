@@ -175,3 +175,14 @@ test('scrapeTopics parses legal metadata, PubMed summaries, handles gated 403 ho
   assert.equal(out.topics['pubmed-quebec'].ingested, 1);
   assert.equal(out.topics['legis-quebec'].ingested, 5);
 });
+
+test('extractSameHostLinks replaces generic Télécharger CTA labels with decoded filename title', async () => {
+  const { extractSameHostLinks } = await import('../scripts/scrape-topics.mjs');
+  const links = extractSameHostLinks(
+    '<a href="/wp-content/uploads/2026/10/Guide_activites_pharmaciens.pdf">Télécharger</a>',
+    'https://www.opq.org/documentation/',
+    { pathRegex: /\.pdf$/i },
+  );
+  assert.equal(links.length, 1);
+  assert.equal(links[0].title, 'Guide activites pharmaciens');
+});
