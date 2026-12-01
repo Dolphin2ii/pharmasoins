@@ -811,6 +811,18 @@ function setLocale(locale, { persist = true } = {}) {
   for (const node of document.querySelectorAll('[data-i18n-aria-label]')) {
     node.setAttribute('aria-label', t(node.dataset.i18nAriaLabel));
   }
+  const themeBtn = $('theme-toggle');
+  if (themeBtn) {
+    const labelDark = `${t('themeLabel')} : ${t('themeDark')}`;
+    const labelLight = `${t('themeLabel')} : ${t('themeLight')}`;
+    themeBtn.dataset.labelDark = labelDark;
+    themeBtn.dataset.labelLight = labelLight;
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    const activeLabel = isDark ? labelLight : labelDark;
+    themeBtn.setAttribute('aria-label', activeLabel);
+    themeBtn.setAttribute('title', activeLabel);
+    themeBtn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+  }
   if (state.moreErrorKey && $('more-error') && !$('more-error').hidden) {
     showError($('more-error'), t(state.moreErrorKey));
   }

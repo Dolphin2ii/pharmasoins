@@ -188,20 +188,27 @@ test('agent workflow keeps patient documents outside the knowledge service and b
     assert.match(text, /réglages sécurisés/);
   }
   assert.match(html, /site\.js\?v=20261128-public-ux/);
-  assert.match(html, /styles\.css\?v=20261130-s5a-r3/);
+  assert.match(html, /styles\.css\?v=20261130-s5a-r4/);
 });
 
-test('home offers exactly three audience choices and keeps the status inventory on the professional page', async () => {
+test('home offers patient and pharmacist choices on the same lane and keeps the status inventory on the professional page', async () => {
   const read = (name) => fs.readFile(new URL(`../site/${name}.html`, import.meta.url), 'utf8');
   const [index, patient, professionnel, agent] = await Promise.all([read('index'), read('patient'), read('professionnel'), read('agent')]);
   assert.match(index, /<h1[^>]*>La pharmacie,<br><span>adaptée à vos besoins\.<\/span><\/h1>/);
-  assert.doesNotMatch(index, /en construction|Instructions complètes · llms\.txt/i);
+  assert.doesNotMatch(index, /en construction|Instructions complètes · llms\.txt|Pour les équipes/i);
   const entrances = index.match(/<nav class="entrances"[\s\S]*?<\/nav>/)[0];
   const choices = [...entrances.matchAll(/<a id="([a-z]+)" href="\/([a-z]+)\.html">/g)].map(([, id, page]) => `${id}:${page}`);
-  assert.deepEqual(choices, ['patient:patient', 'professionnel:professionnel', 'agent:agent']);
-  assert.match(entrances, /id="patient"[\s\S]*<h2>Pour les équipes<\/h2>[\s\S]*id="professionnel"[\s\S]*Outils techniques/);
-  assert.doesNotMatch(entrances, /\bMCP\b|graphe/i);
-  assert.match(entrances, /href="\/professionnel\.html"><strong>Professionnel<\/strong><span>Voir l’espace professionnel<\/span>/);
+  assert.deepEqual(choices, ['patient:patient', 'professionnel:professionnel']);
+  assert.doesNotMatch(entrances, /id="agent"|Outils techniques|\bMCP\b|graphe/i);
+  assert.match(entrances, /href="\/professionnel\.html">[\s\S]*<strong>Pharmacien<\/strong>[\s\S]*Ouvrir l’espace pharmacien/);
+  const header = index.match(/<header class="bar">[\s\S]*?<\/header>/)[0];
+  assert.match(header, /href="\/professionnel\.html">Pharmacien<\/a>/);
+  assert.match(header, /href="\/agent\.html">Outils techniques<\/a>/);
+  const footer = index.match(/<footer class="site-footer">[\s\S]*?<\/footer>/)[0];
+  assert.doesNotMatch(footer, /Pour les agents/);
+  for (const href of ['/#a-propos', '/documents.html', '/documents.html#confidentialite', '/conditions.html', 'https://github.com/pharmasoins/pharmasoins']) {
+    assert.ok(footer.includes(`href="${href}"`), `footer link ${href}`);
+  }
   // The landing page carries no inventory, form or prose block; every counter id now lives once, on professionnel.html.
   assert.doesNotMatch(index, /<details|<table|<textarea|<form|Notre objectif :/);
   for (const id of ['status-date', 'status-message', 'count-documents', 'count-segments', 'count-candidates',
@@ -290,7 +297,7 @@ test('audience pages share one asset version and no page repeats an element id',
     const script = html.match(/src="\/site\.js\?v=([^"]+)"/);
     if (script) scripts.add(script[1]);
   }
-  assert.deepEqual([...styles], ['20261130-s5a-r3']);
+  assert.deepEqual([...styles], ['20261130-s5a-r4']);
   assert.deepEqual([...scripts], ['20261128-public-ux']);
 });
 

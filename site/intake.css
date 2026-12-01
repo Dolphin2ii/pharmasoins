@@ -1068,3 +1068,43 @@ html { scroll-padding-top: 72px; }
 .identity-derived .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .identity-derived .row button { min-height: 44px; }
 #private-ramq[readonly] { letter-spacing: 0.04em; }
+
+/* 2026-11-30 Compact moon/sun theme toggle button. */
+button.theme-toggle {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ps-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  flex: none;
+  cursor: pointer;
+}
+button.theme-toggle:hover {
+  background: var(--ps-blue-050);
+  border-color: transparent;
+  color: var(--ps-blue-700);
+}
+:root[data-theme="dark"] button.theme-toggle:hover {
+  background: #1d2c42;
+  border-color: transparent;
+  color: var(--ps-blue-700);
+}
+button.theme-toggle:focus-visible {
+  outline: 3px solid var(--ps-blue-600);
+  outline-offset: 2px;
+}
+.theme-toggle .icon-sun { display: none; }
+.theme-toggle .icon-moon { display: block; }
+:root[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+:root[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+@media print {
+  .theme-toggle { display: none !important; }
+}

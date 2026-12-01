@@ -51,7 +51,7 @@ test('accueil : entrées d’audience et liens d’explication résolus', () => 
   for (const id of ['fonctionnement', 'pour-qui', 'questions', 'collaboration']) assert.ok(pageIds.includes(id), `missing /documents.html#${id}`);
   assert.match(professional, /href="\/documents\.html#fonctionnement"/);
   assert.doesNotMatch(patient, /#pour-qui|À qui s’adresse le projet/);
-  for (const id of ['patient', 'professionnel', 'agent']) assert.ok(homeIds.includes(id), `missing home #${id}`);
+  for (const id of ['patient', 'professionnel', 'comment-ca-marche', 'pl67', 'a-propos']) assert.ok(homeIds.includes(id), `missing home #${id}`);
   assert.ok(!professionalIds.includes('obsidian'), 'retired professionnel #obsidian must not return');
   assert.match(agent, /https:\/\/pharmasoins\.ca\/mcp/);
   assert.match(agent, /contextGraphId vaut exactement aipharmagent/);
@@ -102,7 +102,7 @@ test('licence MIT locale, intention de partage et droits de tiers', () => {
   assert.match(page, /ne s’applique pas automatiquement aux documents et extraits de tiers/);
   assert.match(llms, /licence MIT locale/);
   assert.match(llms, /Aucun dépôt public de code n’est annoncé/);
-  for (const text of [home, page, llms]) assert.doesNotMatch(text, /github\.com|gitlab\.com|href="\/LICENSE"/i);
+  for (const text of [page, llms]) assert.doesNotMatch(text, /github\.com|gitlab\.com|href="\/LICENSE"/i);
 });
 
 test('sources classées : extraits publiés, cibles de collecte et références externes', () => {
@@ -172,13 +172,13 @@ test('les pages publiques expliquent les sigles et identifient les détails tech
 
 test('page sans script inline, formulaire ni ressource tierce', () => {
   const scripts = [...page.matchAll(/<script\b[^>]*>/g)].map((match) => match[0]);
-  assert.deepEqual(scripts, ['<script src="/theme.js?v=20261130-s5a-r3">']);
+  assert.deepEqual(scripts, ['<script src="/theme.js?v=20261130-s5a-r4">']);
   assert.doesNotMatch(page, /<script(?![^>]*\bsrc=)/i);
   assert.doesNotMatch(page, /fetch\(|XMLHttpRequest|sendBeacon|analytics/i);
   assert.doesNotMatch(page, /<link[^>]+rel="stylesheet"[^>]+href="(?:https?:)?\/\//i);
   assert.doesNotMatch(page, /<form|<input|<textarea|<select(?! id="theme-select")/i);
   assert.doesNotMatch(page, /patient-demo\.html|\.zip|releases/i);
   assert.doesNotMatch(page, /@import|fonts\.googleapis|cdn\./i);
-  assert.match(page, /<link rel="stylesheet" href="\/styles\.css\?v=20261130-s5a-r3">/);
+  assert.match(page, /<link rel="stylesheet" href="\/styles\.css\?v=20261130-s5a-r4">/);
   assert.match(styles, /\.comment \.comment-intro/);
 });
