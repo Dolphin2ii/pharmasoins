@@ -72,12 +72,32 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     check(`${route} ${width}px no runtime errors`, errors.length === 0, errors.join(' | '));
     check(`${route} ${width}px same-origin only`, requests.every((value) => value.startsWith(base) || value.startsWith('data:')), requests.filter((value) => !value.startsWith(base)).join(','));
     if (route === '/') {
-      const patient = await page.locator('#patient').boundingBox();
-      const teams = await page.getByRole('heading', { name: 'Pour les équipes' }).boundingBox();
-      const secondary = await Promise.all(['#professionnel', '#agent'].map(id => page.locator(id).boundingBox()));
-      check(`home ${width}px patient card leads the secondary paths`,
-        patient.y + patient.height <= teams.y && secondary.every(card => card.y >= teams.y + teams.height
-          && patient.width * patient.height > card.width * card.height && card.height >= 44 && card.width >= 44));
+      const entrances = await page.evaluate(() => {
+        const toPlain = (rect) => ({ x: rect.x, y: rect.y, width: rect.width, height: rect.height });
+        const nav = document.querySelector('nav.entrances');
+        const patient = document.querySelector('#patient');
+        const pro = document.querySelector('#professionnel');
+        const read = (element) => (element ? toPlain(element.getBoundingClientRect()) : null);
+        return {
+          inNav: Boolean(nav && patient && pro && nav.contains(patient) && nav.contains(pro)),
+          patient: read(patient),
+          pro: read(pro),
+        };
+      });
+      check(`home ${width}px patient and pharmacist cards live inside nav.entrances`,
+        entrances.inNav && entrances.patient && entrances.pro
+          && entrances.patient.width >= 44 && entrances.patient.height >= 44
+          && entrances.pro.width >= 44 && entrances.pro.height >= 44,
+        JSON.stringify(entrances));
+      check(`home ${width}px entrance cards ${width >= 768 ? 'share one horizontal lane' : 'stack vertically'}`,
+        width >= 768
+          ? Math.abs(entrances.patient.y - entrances.pro.y) <= 2
+          : entrances.pro.y >= entrances.patient.y + entrances.patient.height,
+        JSON.stringify({ patient: entrances.patient, pro: entrances.pro }));
+      check(`home ${width}px landing sections are visible`,
+        await page.locator('#comment-ca-marche').isVisible()
+          && await page.locator('#pl67').isVisible()
+          && await page.locator('#a-propos').isVisible());
       check(`home ${width}px plain language`, !/\b(?:MCP|graphe)\b/i.test(await page.locator('body').innerText()));
     }
     if (['/professionnel.html', '/agent.html'].includes(route)) {
@@ -133,8 +153,14 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   check(`intake ${width}px keyboard Tab reaches language`, languageReached);
   await page.evaluate(() => history.replaceState(null, '', location.pathname + '?lang=fr&source=essai#main'));
   await language.selectOption('el');
+  const greekTheme = await page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    pressed: document.getElementById('theme-toggle')?.getAttribute('aria-pressed'),
+    label: document.getElementById('theme-toggle')?.getAttribute('aria-label'),
+  }));
   check(`intake ${width}px manual switch`, await page.locator('html').getAttribute('lang') === 'el'
-    && await page.locator('#theme-select').inputValue() === 'system');
+    && greekTheme.theme === 'light' && greekTheme.pressed === 'false'
+    && greekTheme.label === 'Θέμα : Σκούρο', JSON.stringify(greekTheme));
   await page.reload();
   check(`intake ${width}px refresh keeps manual selection`, await language.inputValue() === 'el'
     && new URL(page.url()).searchParams.get('lang') === 'el'
@@ -156,7 +182,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   }));
   check('landing header nav reaches the three pages and /documents.html',
     ['/patient.html', '/professionnel.html', '/agent.html', '/documents.html'].every((href) => landing.nav.includes(href)), landing.nav.join(','));
-  check('landing has exactly three audience choices', landing.choices.join(',') === '/patient.html,/professionnel.html,/agent.html', landing.choices.join(','));
+  check('landing has exactly two audience choices', landing.choices.join(',') === '/patient.html,/professionnel.html', landing.choices.join(','));
   check('landing shows no status inventory', landing.inventory === 0, String(landing.inventory));
   await context.close();
   for (const route of ['/patient.html', '/professionnel.html', '/agent.html']) {
@@ -175,7 +201,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   }
 }
 
-// Keyboard skip link is first focus target, then the three choices in order.
+// Keyboard skip link is first focus target, then the two choices in order.
 {
   const { context, page } = await pageAt(390, 900, '/');
   await page.keyboard.press('Tab');
@@ -184,12 +210,12 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   await page.keyboard.press('Enter');
   check('home skip link moves focus to main', await page.evaluate(() => document.activeElement?.id === 'main'));
   const order = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 2; i++) {
     await page.keyboard.press('Tab');
     order.push(await page.evaluate(() => document.activeElement?.getAttribute('href') || ''));
   }
-  check('home tab order visits the three audience choices in order',
-    order.join(',') === '/patient.html,/professionnel.html,/agent.html', order.join(','));
+  check('home tab order visits the two audience choices in order',
+    order.join(',') === '/patient.html,/professionnel.html', order.join(','));
   check('keyboard focus on a choice is visible',
     await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle) !== 'none');
   await context.close();
@@ -317,9 +343,11 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       ledeY: document.querySelector('.home-lede')?.getBoundingClientRect().top ?? 9999,
       navY: document.querySelector('.entrances')?.getBoundingClientRect().top ?? -1,
       text: document.querySelector('.home-lede')?.textContent ?? '',
+      patient: document.querySelector('#patient')?.textContent ?? '',
     }));
-    check(`home ${width}px consultation guidance appears above entrance cards`,
-      homePos.ledeY < homePos.navY && homePos.text.includes('Préparez votre consultation'));
+    check(`home ${width}px lede above entrance cards`,
+      homePos.ledeY < homePos.navY && homePos.text.includes('gratuite et open source')
+        && homePos.patient.includes('Préparez votre consultation'), JSON.stringify(homePos));
     await context.close();
   }
   {
@@ -500,7 +528,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     const { context, page, errors } = await pageAt(width, 900, route);
     const ux = await page.evaluate(() => {
       const overflow = document.documentElement.scrollWidth - innerWidth;
-      const targets = [...document.querySelectorAll('header nav a, header .lang a, #theme-select, #lang, summary, .mcp-snippet-head .small-button')]
+      const targets = [...document.querySelectorAll('header nav a, header .lang a, #theme-toggle, #lang, summary, .mcp-snippet-head .small-button')]
         .filter((el) => {
           const s = getComputedStyle(el);
           return s.display !== 'none' && s.visibility !== 'hidden' && el.getBoundingClientRect().width > 0;
@@ -547,11 +575,14 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   }
   const lightAudit = await auditRenderedContrast(page);
   check('intake light contrast', lightAudit.failures.length === 0, JSON.stringify(lightAudit.failures.slice(0, 3)));
-  await page.selectOption('#theme-select', 'dark');
+  await page.click('#theme-toggle');
+  await page.mouse.move(0, 0);
   await page.waitForTimeout(100);
+  check('intake dark theme applies', await page.evaluate(() => document.documentElement.dataset.theme) === 'dark');
   const darkAudit = await auditRenderedContrast(page);
   check('intake dark contrast', darkAudit.failures.length === 0, JSON.stringify(darkAudit.failures.slice(0, 3)));
-  await page.selectOption('#theme-select', 'system');
+  await page.click('#theme-toggle');
+  check('intake theme toggles back to light', await page.evaluate(() => document.documentElement.dataset.theme) === 'light');
   for (const locale of ['fr', 'en', 'vi', 'zh-Hans', 'zh-Hant', 'es', 'el', 'it']) {
     await page.selectOption('#lang', locale);
     check(`intake ${locale} sets html lang`,
@@ -736,15 +767,17 @@ for (const width of [320, 390, 768, 1024, 1440]) {
 
 for (const route of ['/patient.html', '/professionnel.html', '/documents.html', '/intake.html?lang=fr']) {
   const { context, page } = await pageAt(390, 900, route);
-  if (await page.locator('#theme-select').count()) {
-    await page.selectOption('#theme-select', 'dark');
+  if (await page.locator('#theme-toggle').count()) {
+    await page.click('#theme-toggle');
+    await page.mouse.move(0, 0);
     await page.waitForTimeout(100);
+    check(`${route} 390px dark theme applies`, await page.evaluate(() => document.documentElement.dataset.theme) === 'dark');
     const darkAudit = await auditRenderedContrast(page);
     check(`${route} 390px dark contrast passes`, darkAudit.failures.length === 0, JSON.stringify(darkAudit.failures.slice(0, 2)));
   }
   await page.emulateMedia({ media: 'print', colorScheme: 'dark', reducedMotion: 'reduce' });
   const printChrome = await page.evaluate(() => {
-    const hidden = [...document.querySelectorAll('.theme-control, .lang, nav, button, select, .button')]
+    const hidden = [...document.querySelectorAll('.theme-control, .theme-toggle, .lang, nav, button, select, .button')]
       .map((el) => ({ sel: el.className || el.tagName, display: getComputedStyle(el).display }));
     const visibleBrand = document.querySelector('.mark, .brand');
     const visibleH1 = document.querySelector('h1');
@@ -797,32 +830,59 @@ for (const width of [1440, 390, 320]) {
   for (const route of ['/', '/patient.html', '/professionnel.html', '/register.html']) {
     const { context, page, errors } = await pageAt(width, 900, route);
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    const light = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      stored: localStorage.getItem('pharmasoins:theme'),
+      pressed: document.getElementById('theme-toggle')?.getAttribute('aria-pressed'),
+      label: document.getElementById('theme-toggle')?.getAttribute('aria-label'),
+      background: getComputedStyle(document.body).backgroundColor,
+    }));
+    check(`${route} ${width}px light default`,
+      light.theme === 'light' && light.pressed === 'false' && light.label === 'Passer au mode sombre'
+        && ['rgb(255, 255, 255)', 'rgb(243, 246, 248)', 'rgb(246, 248, 251)'].includes(light.background),
+      JSON.stringify(light));
     const lightContrast = await auditRenderedContrast(page);
     check(`${route} ${width}px light contrast`, lightContrast.failures.length === 0,
       JSON.stringify(lightContrast.failures.slice(0, 3)));
-    const lightRing = await focusRingContrast(page, '#theme-select');
+    // A mouse click does not give the button its :focus-visible ring; Tab onto it first.
+    let lightFocused = false;
+    for (let press = 0; press < 40; press += 1) {
+      await page.keyboard.press('Tab');
+      if (await page.evaluate(() => document.activeElement?.id) === 'theme-toggle') { lightFocused = true; break; }
+    }
+    const lightRing = lightFocused ? await focusRingContrast(page, '#theme-toggle') : { ok: false, reason: 'unreached' };
     check(`${route} ${width}px light theme focus ring`, lightRing.ok, JSON.stringify(lightRing));
-    await page.selectOption('#theme-select', 'dark');
+    await page.click('#theme-toggle');
+    await page.mouse.move(0, 0);
     await page.waitForTimeout(100);
     const dark = await page.evaluate(() => ({
       theme: document.documentElement.dataset.theme,
       stored: localStorage.getItem('pharmasoins:theme'),
-      background: getComputedStyle(document.documentElement).backgroundColor,
+      pressed: document.getElementById('theme-toggle')?.getAttribute('aria-pressed'),
+      label: document.getElementById('theme-toggle')?.getAttribute('aria-label'),
       overflow: document.documentElement.scrollWidth - innerWidth,
-      label: document.querySelector('label.theme-control .visually-hidden')?.textContent?.trim(),
-      options: Array.from(document.querySelectorAll('#theme-select option')).map((option) => option.textContent.trim()),
     }));
-    check(`${route} ${width}px dark theme applies`, dark.theme === 'dark' && dark.stored === 'dark', JSON.stringify(dark));
+    check(`${route} ${width}px dark theme applies`,
+      dark.theme === 'dark' && dark.stored === 'dark' && dark.pressed === 'true'
+        && dark.label === 'Passer au mode clair', JSON.stringify(dark));
     check(`${route} ${width}px dark has no overflow`, dark.overflow <= 1, String(dark.overflow));
-    check(`${route} ${width}px theme control is named in French`,
-      dark.label === 'Thème' && dark.options.join(',') === 'Comme mon appareil,Clair,Sombre', JSON.stringify(dark));
     const contrast = await auditRenderedContrast(page);
     check(`${route} ${width}px dark contrast`, contrast.failures.length === 0, JSON.stringify(contrast.failures.slice(0, 3)));
-    const ring = await focusRingContrast(page, '#theme-select');
+    await page.evaluate(() => document.activeElement?.blur?.());
+    let darkFocused = false;
+    for (let press = 0; press < 40; press += 1) {
+      await page.keyboard.press('Tab');
+      if (await page.evaluate(() => document.activeElement?.id) === 'theme-toggle') { darkFocused = true; break; }
+    }
+    const ring = darkFocused ? await focusRingContrast(page, '#theme-toggle') : { ok: false, reason: 'unreached' };
     check(`${route} ${width}px theme focus ring`, ring.ok, JSON.stringify(ring));
     await page.reload({ waitUntil: 'networkidle' });
+    const reloaded = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      pressed: document.getElementById('theme-toggle')?.getAttribute('aria-pressed'),
+    }));
     check(`${route} ${width}px theme survives reload`,
-      await page.evaluate(() => document.documentElement.dataset.theme) === 'dark');
+      reloaded.theme === 'dark' && reloaded.pressed === 'true', JSON.stringify(reloaded));
     await page.emulateMedia({ media: 'print', colorScheme: 'dark', reducedMotion: 'reduce' });
     const print = await page.evaluate(() => ({
       ink: getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(),
@@ -832,23 +892,30 @@ for (const width of [1440, 390, 320]) {
         const node = document.querySelector('.home');
         if (!node) return null;
         const style = getComputedStyle(node);
-        return { ink: style.color, background: style.backgroundColor };
+        return {
+          ink: style.color, background: style.backgroundColor,
+          header: getComputedStyle(node.querySelector('.bar')).backgroundColor,
+          brand: getComputedStyle(node.querySelector('.mark')).color,
+        };
       })(),
     }));
     check(`${route} ${width}px print stays light`,
       ['#192f40', '#182c46'].includes(print.ink) && /fff/i.test(print.paper)
         && /255, 255, 255/.test(print.background)
-        && (!print.home || (print.home.ink === 'rgb(25, 47, 64)' && /255, 255, 255/.test(print.home.background))),
+        && (!print.home || (print.home.ink === 'rgb(25, 47, 64)' && print.home.header === 'rgb(255, 255, 255)'
+          && print.home.brand === 'rgb(25, 47, 64)' && /255, 255, 255/.test(print.home.background))),
       JSON.stringify(print));
     await page.emulateMedia({ media: 'screen', colorScheme: 'light', reducedMotion: 'reduce' });
-    await page.selectOption('#theme-select', 'system');
+    await page.click('#theme-toggle');
+    await page.waitForTimeout(100);
     const reset = await page.evaluate(() => ({
       theme: document.documentElement.dataset.theme,
-      value: document.getElementById('theme-select')?.value,
+      stored: localStorage.getItem('pharmasoins:theme'),
+      pressed: document.getElementById('theme-toggle')?.getAttribute('aria-pressed'),
       background: getComputedStyle(document.body).backgroundColor,
     }));
-    check(`${route} ${width}px theme control resets to system`,
-      reset.theme === 'system' && reset.value === 'system'
+    check(`${route} ${width}px theme toggles back to light`,
+      reset.theme === 'light' && reset.stored === 'light' && reset.pressed === 'false'
         && ['rgb(255, 255, 255)', 'rgb(243, 246, 248)', 'rgb(246, 248, 251)'].includes(reset.background)
         && errors.length === 0,
       JSON.stringify({ reset, errors }));
@@ -856,28 +923,47 @@ for (const width of [1440, 390, 320]) {
   }
 }
 
-// documents.html follows the shared theme script and the OS preference, with a visible control.
+// documents.html follows the shared theme script, ignores OS dark mode by default, and toggles locally.
 for (const width of [1440, 390, 320]) {
   const { context, page, errors } = await pageAt(width, 900, '/documents.html');
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.waitForTimeout(100);
-  const dark = await page.evaluate(() => ({
+  const light = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme ?? null,
     scripts: [...document.querySelectorAll('script')].map((node) => node.getAttribute('src')),
-    select: document.querySelectorAll('#theme-select').length,
+    toggles: document.querySelectorAll('#theme-toggle').length,
+    pressed: document.getElementById('theme-toggle')?.getAttribute('aria-pressed'),
     background: getComputedStyle(document.body).backgroundColor,
     color: getComputedStyle(document.body).color,
     overflow: document.documentElement.scrollWidth - innerWidth,
   }));
-  check(`/documents.html ${width}px system dark with one theme script`,
-    dark.theme === 'system' && dark.scripts.length === 1 && dark.scripts[0].startsWith('/theme.js')
-      && dark.select === 1
-      && dark.background === 'rgb(11, 20, 27)' && dark.color === 'rgb(199, 212, 225)'
-      && dark.overflow <= 1, JSON.stringify(dark));
-  const contrast = await auditRenderedContrast(page);
-  check(`/documents.html ${width}px system dark contrast`, contrast.failures.length === 0,
-    JSON.stringify(contrast.failures.slice(0, 3)));
+  check(`/documents.html ${width}px OS dark keeps the light default with one theme script`,
+    light.theme === 'light' && light.scripts.length === 1 && light.scripts[0].startsWith('/theme.js')
+      && light.toggles === 1 && light.pressed === 'false'
+      && ['rgb(255, 255, 255)', 'rgb(246, 248, 251)'].includes(light.background) && light.color === 'rgb(61, 80, 99)'
+      && light.overflow <= 1, JSON.stringify(light));
+  const lightContrast = await auditRenderedContrast(page);
+  check(`/documents.html ${width}px light contrast`, lightContrast.failures.length === 0,
+    JSON.stringify(lightContrast.failures.slice(0, 3)));
   check(`/documents.html ${width}px no runtime errors`, errors.length === 0, errors.join(' | '));
+  await page.click('#theme-toggle');
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(100);
+  const dark = await page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    pressed: document.getElementById('theme-toggle')?.getAttribute('aria-pressed'),
+    stored: localStorage.getItem('pharmasoins:theme'),
+    background: getComputedStyle(document.body).backgroundColor,
+    color: getComputedStyle(document.body).color,
+    overflow: document.documentElement.scrollWidth - innerWidth,
+  }));
+  check(`/documents.html ${width}px dark theme applies`,
+    dark.theme === 'dark' && dark.pressed === 'true' && dark.stored === 'dark' && dark.background === 'rgb(11, 20, 27)' && dark.color === 'rgb(199, 212, 225)'
+      && dark.overflow <= 1,
+    JSON.stringify(dark));
+  const contrast = await auditRenderedContrast(page);
+  check(`/documents.html ${width}px dark contrast`, contrast.failures.length === 0,
+    JSON.stringify(contrast.failures.slice(0, 3)));
   await page.emulateMedia({ media: 'print', colorScheme: 'dark', reducedMotion: 'reduce' });
   const print = await page.evaluate(() => ({
     ink: getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(),
@@ -885,14 +971,20 @@ for (const width of [1440, 390, 320]) {
   }));
   check(`/documents.html ${width}px print stays light`,
     ['#192f40', '#182c46'].includes(print.ink) && /255, 255, 255/.test(print.background), JSON.stringify(print));
-  await page.emulateMedia({ media: 'screen', colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.emulateMedia({ media: 'screen', colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.waitForTimeout(100);
-  const light = await page.evaluate(() => ({
+  await page.click('#theme-toggle');
+  await page.waitForTimeout(100);
+  const back = await page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    pressed: document.getElementById('theme-toggle')?.getAttribute('aria-pressed'),
+    stored: localStorage.getItem('pharmasoins:theme'),
     background: getComputedStyle(document.body).backgroundColor,
     color: getComputedStyle(document.body).color,
   }));
-  check(`/documents.html ${width}px OS light stays light`,
-    light.background === 'rgb(255, 255, 255)' && light.color === 'rgb(61, 80, 99)', JSON.stringify(light));
+  check(`/documents.html ${width}px toggles back to light`,
+    back.theme === 'light' && back.pressed === 'false' && back.stored === 'light'
+      && ['rgb(255, 255, 255)', 'rgb(246, 248, 251)'].includes(back.background) && back.color === 'rgb(61, 80, 99)', JSON.stringify(back));
   await context.close();
 }
 

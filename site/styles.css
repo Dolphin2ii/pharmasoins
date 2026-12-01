@@ -1267,6 +1267,7 @@ button.theme-toggle:focus-visible {
   .footer-grid { grid-template-columns: 1fr; }
 }
 @media print {
+  :root[data-theme] .home .bar { background: #fff; }
+  :root[data-theme] .home, .landing-page { background: #fff; color: #192f40; }
   .theme-toggle { display: none !important; }
-  .landing-page { background: #fff; }
 }

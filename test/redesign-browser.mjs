@@ -86,10 +86,10 @@ try {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       assert.ok(overflow <= 0, `${path} overflows at ${width}px by ${overflow}px`);
       if (path === '/intake') await page.locator('#private-firstName').waitFor();
-      const select = page.locator('#theme-select');
-      assert.equal(await select.count(), 1, `${path} has one theme selector at ${width}px`);
-      assert.equal(await page.evaluate(() => document.documentElement.dataset.theme?.length > 0), true,
-        `${path} applies a theme before paint at ${width}px`);
+      const toggle = page.locator('#theme-toggle');
+      assert.equal(await toggle.count(), 1, `${path} has one theme toggle at ${width}px`);
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light',
+        `${path} applies the light default before paint at ${width}px`);
     }
     await context.close();
   }
@@ -143,12 +143,17 @@ try {
     assert.equal(await page.locator('.doc-card').count(), 3);
     assert.equal(await page.locator('#confidentialite h3').count() >= 13, true);
     assert.equal(await page.locator('#inscription-telephone').count(), 1);
-    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'system');
-    const darkSurface = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ps-surface').trim());
-    await page.selectOption('#theme-select', 'light');
-    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light');
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light',
+      'the light default overrides OS dark mode');
     const lightSurface = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ps-surface').trim());
-    assert.notEqual(darkSurface, lightSurface, 'the stored light choice overrides OS dark mode');
+    await page.locator('#theme-toggle').click();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+    const darkSurface = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ps-surface').trim());
+    assert.notEqual(darkSurface, lightSurface, 'toggling to dark changes the surface palette');
+    await page.locator('#theme-toggle').click();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ps-surface').trim()), lightSurface,
+      'toggling back restores the light palette');
     const realData = await page.locator('#confidentialite').innerText();
     assert.match(realData, /Aucune donnée réelle/);
     await context.close();
@@ -177,7 +182,7 @@ try {
       assert.ok(stack.height <= 64, `mobile progress bar is compact (${Math.round(stack.height)}px)`);
       assert.ok(field.y < 700, `first field sits inside the initial viewport (y=${Math.round(field.y)})`);
     }
-    assert.equal(await page.locator('#theme-select').count(), 1);
+    assert.equal(await page.locator('#theme-toggle').count(), 1);
     assert.equal(await page.locator('#lang').count(), 1);
 
     await page.locator('#private-firstName').fill('Camille');
@@ -236,10 +241,14 @@ try {
     await page.goto(origin + '/intake?lang=en');
     await page.locator('#private-firstName').waitFor();
     assert.equal((await page.locator('.skip').innerText()).trim(), 'Skip to content');
-    assert.equal(await page.locator('#theme-select').getAttribute('aria-label'), 'Theme');
-    assert.deepEqual(await page.locator('#theme-select option').allTextContents(), ['Match my device', 'Light', 'Dark']);
+    const themeToggle = page.locator('#theme-toggle');
+    assert.equal(await themeToggle.getAttribute('aria-label'), 'Theme : Dark');
+    assert.equal(await themeToggle.getAttribute('aria-pressed'), 'false');
+    await themeToggle.click();
+    assert.equal(await themeToggle.getAttribute('aria-label'), 'Theme : Light');
+    assert.equal(await themeToggle.getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('#form-progress-list').getAttribute('aria-label'), 'Form steps');
-    assert.doesNotMatch(await page.locator('header').innerText(), /Thème|Comme mon appareil/);
+    assert.doesNotMatch(await page.locator('header').innerText(), /Thème|Passer au mode|Comme mon appareil/);
     assert.equal(await page.locator('#non-urgent-notice').count(), 0);
     await context.close();
   }

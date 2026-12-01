@@ -393,9 +393,13 @@ try {
   check('registration signs the patient in', await desktop.page.locator('#list-panel').isVisible());
   await newCase(desktop.page);
   check('stage 1 asks the reason first', await desktop.page.locator('#q-reason').count() === 1);
-  check('the reason field is described by its hint and error',
-    /q-reason-hint/.test(await desktop.page.getAttribute('#q-reason', 'aria-describedby') ?? '')
-      && /q-reason-error/.test(await desktop.page.getAttribute('#q-reason', 'aria-describedby') ?? ''));
+  const reasonDescribedBy = await desktop.page.getAttribute('#q-reason', 'aria-describedby') ?? '';
+  const reasonHintPresent = await desktop.page.locator('#q-reason-hint').count() > 0;
+  check('the reason field is described by its error and only by an existing hint',
+    await desktop.page.locator('#q-reason-error').count() === 1
+      && reasonDescribedBy.trim().split(/\s+/).sort().join(' ')
+        === (reasonHintPresent ? 'q-reason-error q-reason-hint' : 'q-reason-error'),
+    reasonDescribedBy);
   check('the save state is a polite status', await desktop.page.getAttribute('#save-state', 'role') === 'status');
   check('stage 1 shows no private identifying field', await desktop.page.locator('#private-fields input').count() === 0);
   check('hidden stages are not in the document', await desktop.page.locator('#q-onset').count() === 0);
@@ -753,13 +757,17 @@ try {
   const publicProfessional = fs.readFileSync(new URL('../site/professionnel.html', import.meta.url), 'utf8');
   const professionalCta = publicProfessional.match(/<a class="button" href="(\/connexion\.html)">Se connecter<\/a>/);
   const connexionPage = fs.readFileSync(new URL('../site/connexion.html', import.meta.url), 'utf8');
-  const existingLink = connexionPage.match(/<a href="(\/staff\.html)">J’ai déjà un lien d’accès<\/a>/);
-  check('the public professional page opens phone sign-in, not the directory', Boolean(professionalCta), professionalCta?.[1] ?? '');
-  check('phone sign-in keeps one field and a plain link to an existing access link',
-    connexionPage.includes('Numéro de téléphone de la pharmacie')
-      && connexionPage.includes('La connexion par téléphone n’est pas encore disponible.')
-      && Boolean(existingLink)
-      && !/<form\b/.test(connexionPage),
+  const existingLink = publicProfessional.match(/<a href="(\/staff\.html)">/);
+  const connexionClosed = connexionPage.match(/<p id="connexion-closed"[^>]*>([\s\S]*?)<\/p>/);
+  check('the public professional page opens the real pharmacy sign-in, not the directory',
+    Boolean(professionalCta) && professionalCta?.[1] === '/connexion.html', professionalCta?.[1] ?? '');
+  check('phone sign-in fails closed until configured and keeps the existing-access link',
+    /<form id="connexion-form"[^>]*\bhidden\b/.test(connexionPage)
+      && connexionPage.includes('id="login-phone"')
+      && connexionPage.includes('id="login-password"')
+      && connexionPage.includes('href="/register"')
+      && /La connexion pharmacie n[’']est pas disponible/.test(connexionClosed?.[1] ?? '')
+      && Boolean(existingLink),
     existingLink?.[1] ?? '');
   // The central page must not advertise a route only the pharmacy's own connector serves.
   check('the central professional page does not link the pharmacy-local staff route', !/href="\/consultation\/staff"/.test(publicProfessional));

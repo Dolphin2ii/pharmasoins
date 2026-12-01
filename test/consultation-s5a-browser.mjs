@@ -189,6 +189,78 @@ try {
   assert.equal(await intake.locator('#receipt-preview').count(), 0);
   await intakeContext.close();
 
+  // 7. A browser that blocks sessionStorage still carries the scan reference through sign-in.
+  const blockedRef = (await (await api('requests', form(), owner)).json()).ref;
+  const blockedContext = await context({ width: 1440, height: 900 });
+  await blockedContext.addInitScript(() => {
+    Object.defineProperty(window, 'sessionStorage', {
+      configurable: true,
+      get() { throw new DOMException('blocked', 'SecurityError'); },
+    });
+  });
+  const blocked = await blockedContext.newPage();
+  await blocked.goto(origin + '/remise?lang=fr#r=' + blockedRef);
+  await blocked.waitForURL((url) => url.pathname === '/connexion');
+  await blocked.locator('#connexion-form').waitFor();
+  await blocked.waitForFunction(() => location.hash === '' && !document.getElementById('connexion-pending').hidden);
+  assert.equal(await blocked.locator('#connexion-pending').isVisible(), true);
+  assert.equal(await blocked.locator('a[href^="/register"]').first().getAttribute('href'), '/register#r=' + blockedRef);
+  await blocked.locator('#login-phone').fill('5145550100');
+  await blocked.locator('#login-password').fill('fictional-pass-2026');
+  await blocked.locator('#login-submit').click();
+  await blocked.waitForURL((url) => url.pathname === '/tableau');
+  await blocked.waitForFunction((ref) => location.hash === ''
+    && document.getElementById('claim-ref')?.value === ref, blockedRef);
+  await blocked.locator('#claim-panel').waitFor();
+  assert.equal(await blocked.locator('#claim-panel').isVisible(), true);
+  assert.equal(await blocked.locator('#claim-ref').inputValue(), blockedRef);
+  await blocked.goto(origin + '/register#r=' + blockedRef);
+  await blocked.waitForFunction(() => location.hash === '' && !document.getElementById('register-pending').hidden);
+  assert.equal(await blocked.locator('#register-pending').isVisible(), true);
+  assert.equal(await blocked.locator('a[href^="/connexion"]').first().getAttribute('href'), '/connexion#r=' + blockedRef);
+  await blockedContext.close();
+
+  // 8. A saved-contact value left by the removed opt-in feature is deleted by intake and by demandes.
+  const storageContext = await context({ width: 390, height: 844 });
+  const storage = await storageContext.newPage();
+  await storage.goto(origin + '/');
+  await storage.evaluate(() => localStorage.setItem('ps_consultation_contact_v1',
+    JSON.stringify({ fullName: 'Stale', phone: '5145550199' })));
+  await storage.goto(origin + '/intake?lang=fr');
+  await storage.waitForFunction(() => document.querySelector('#lang')?.options.length >= 8);
+  assert.equal(await storage.evaluate(() => localStorage.getItem('ps_consultation_contact_v1')), null);
+  await storage.evaluate(() => localStorage.setItem('ps_consultation_contact_v1',
+    JSON.stringify({ fullName: 'Stale', phone: '5145550199' })));
+  await storage.goto(origin + '/demandes?lang=fr');
+  await storage.waitForFunction(() => document.querySelector('#empty-message')?.textContent?.trim().length > 0);
+  assert.equal(await storage.evaluate(() => localStorage.getItem('ps_consultation_contact_v1')), null);
+  await storageContext.close();
+
+  // 9. The allergy none/yes choice survives live language switches instead of flipping on a stale word.
+  const allergyContext = await context({ width: 390, height: 844 });
+  const allergy = await allergyContext.newPage();
+  await allergy.goto(origin + '/intake?lang=fr');
+  await allergy.locator('#private-allergies-choice').waitFor();
+  assert.equal(await allergy.locator('#private-allergies-choice').inputValue(), 'none');
+  assert.equal(await allergy.locator('#private-allergies').isVisible(), false);
+  for (const lang of ['en', 'zh-Hans', 'el', 'fr']) {
+    await allergy.locator('#lang').selectOption(lang);
+    await allergy.waitForFunction((code) => document.documentElement.lang === code, lang);
+    assert.equal(await allergy.locator('#private-allergies-choice').inputValue(), 'none', lang);
+    assert.equal(await allergy.locator('#private-allergies').isVisible(), false, lang);
+  }
+  await allergy.locator('#private-allergies-choice').selectOption('yes');
+  await allergy.locator('#private-allergies').fill('Pénicilline');
+  assert.equal(await allergy.locator('#private-allergies').isVisible(), true);
+  for (const lang of ['en', 'es']) {
+    await allergy.locator('#lang').selectOption(lang);
+    await allergy.waitForFunction((code) => document.documentElement.lang === code, lang);
+    assert.equal(await allergy.locator('#private-allergies-choice').inputValue(), 'yes', lang);
+    assert.equal(await allergy.locator('#private-allergies').isVisible(), true, lang);
+    assert.equal(await allergy.locator('#private-allergies').inputValue(), 'Pénicilline', lang);
+  }
+  await allergyContext.close();
+
   assert.deepEqual(errors, []);
   console.log('PASS S5A case view, QR redirects, registration/OTP, sign-in and receipt actions');
 } finally {

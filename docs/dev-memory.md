@@ -1,5 +1,16 @@
 # AI PharmAgent development memory
 
+## 2026-11-30: Handoff migration to T3 Code — #theme-toggle, redesigned home, browser suites & S5A test-gap closure
+
+**Status: local branch t3/s5a-polish-and-tests (branched from handoff/agy-migration df238a8); local preview only. No push, PR, deploy or DKG write; main untouched at c611fe29 and production release gates remain on hold.**
+
+- `site/index.html` carries the founder landing redesign with cache-busters `styles.css?v=20261130-s5a-r4` and `theme.js?v=20261130-s5a-r4`: **Patient** and **Pharmacien** sit on the same lane, and the page adds How it works (`#comment-ca-marche`), Bill 67 (`#pl67`) and About (`#a-propos`) sections. The light-default sun/moon `#theme-toggle` button replaces `#theme-select` on all 14 public pages; the separate Wave 3 local staff app in `clinical/public/consultation/staff.html` retains `#theme-select`.
+- The Playwright suites (`test/browser-check.mjs`, `test/redesign-browser.mjs`, `test/relay-intake-browser.mjs`) now assert `#theme-toggle` and the redesigned landing structure instead of the removed `#theme-select` and "Pour les équipes" heading. `site/styles.css` gained an `@media print` override with enough specificity to keep `.home` / `.landing-page` on light colours when printing from dark mode.
+- Closed the five logged S5A regression test gaps in `test/consultation-s5a.test.mjs`, `test/consultation-s4.test.mjs` and `test/consultation-s5a-browser.mjs`: blocked `sessionStorage` claim continuity, seeded stale `ps_consultation_contact_v1` cleanup, the legacy `fullName` fallback display row, strict `dueDate` validation/rejection, and allergy `None`/`Yes` preservation across locale switches. The stale `archive()` comment in `cloudflare/worker/consultation-handoff.mjs` now matches the code, which omits `form`.
+- On December 1, signed in to the synthetic local staff service at `/consultation/staff` and opened Horaire, Patients and Historique. The current branch descends from the reviewed build `3efd577`. The public `/tableau` serves the separate QR-claim workflow.
+- Review follow-up verified the printed header and brand colors, the rendered dark palette, localized legacy name labels, allergy choice/detail visibility across eight languages, and sign-in when configuration fails. The tracking harness now loads the production draft-storage code.
+- Windows verification on December 1 passed `npm run check` (54 build entries), all 75 S4/S5A/tracking tests, and seven browser suites. Public browser checks passed 556/556, consultation 468/468, and staff rights 119/119. Redesign, S4, S5A, and standalone handoff browser suites also passed. Relay intake stopped before browser startup with `protected-root-parent-acl-too-open`. The earlier full CI attempt encountered Windows POSIX/ACL failures and stalled in relay E2E. Full CI and relay browser verification remain open on a compatible host.
+
 ## 2026-11-30: S5A QR and renewal regression follow-up
 
 **Status: local branch `ux/founder-redesign-s3-s5`; local preview only. No push, PR, deploy or DKG write.**

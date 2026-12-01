@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { randomBytes } from 'node:crypto';
 import { handleConsultation } from '../cloudflare/worker/consultation-handoff.mjs';
+import { normalizeHandoff } from '../clinical/consultation/handoff-definition.mjs';
 import { consultationWorker, derivationKey, fixtureOtp, origin, prefix, expires } from './helpers/consultation-handoff.mjs';
 
 const MIN = 60_000;
@@ -351,4 +352,70 @@ test('local draft and saved contact never keep the RAMQ number or sex marker and
   assert.equal(map.has(local.CONTACT_KEY), false);
   local.clearContact();
   assert.equal(local.readContact(), null);
+
+  // A value left behind by the removed opt-in feature is deleted on the next read, not kept or parsed.
+  map.set(local.CONTACT_KEY, JSON.stringify({ fullName: 'Stale Fictif', phone: '5145550199' }));
+  assert.equal(map.has(local.CONTACT_KEY), true);
+  assert.equal(local.readContact(), null);
+  assert.equal(map.has(local.CONTACT_KEY), false);
+  map.set(local.CONTACT_KEY, JSON.stringify({ fullName: 'Stale Fictif', phone: '5145550199' }));
+  assert.equal(local.saveContact({ firstName: 'Fictional', phone: '5145550199' }), null);
+  assert.equal(map.has(local.CONTACT_KEY), false);
+});
+
+function pregnantForm(dueDate) {
+  const body = {
+    attempt: randomBytes(32).toString('hex'), locale: 'fr', intent: null, storageConsent: true,
+    identity: {
+      firstName: 'Fictional', lastName: 'Patient', phone: '5145550199', ramq: 'ABCD95031500',
+      dateOfBirth: '1995-03-15', pregnant: 'yes',
+    },
+    answers: { reason: 'Fictional reason' },
+  };
+  if (dueDate !== undefined) body.identity.dueDate = dueDate;
+  return body;
+}
+
+test('strict handoff normalization refuses a pregnant answer without a valid due date', () => {
+  for (const dueDate of [undefined, '', 'invalid', '2027-02-30']) {
+    assert.equal(normalizeHandoff(pregnantForm(dueDate)), null, `dueDate=${String(dueDate)}`);
+  }
+  const valid = normalizeHandoff(pregnantForm('2027-06-15'));
+  assert.equal(valid.identity.pregnant, 'yes');
+  assert.equal(valid.identity.dueDate, '2027-06-15');
+
+  const notPregnant = pregnantForm('2027-06-15');
+  notPregnant.identity.pregnant = 'no';
+  assert.equal('dueDate' in normalizeHandoff(notPregnant).identity, false);
+  const omitted = pregnantForm('2027-06-15');
+  delete omitted.identity.pregnant;
+  assert.equal('dueDate' in normalizeHandoff(omitted).identity, false);
+});
+
+test('legacy retention keeps a pregnant answer and drops a missing or invalid due date without inventing one', () => {
+  for (const dueDate of [undefined, '', 'invalid', '2027-02-30']) {
+    const kept = normalizeHandoff(pregnantForm(dueDate), { retainLegacy: true });
+    assert.ok(kept, `retained dueDate=${String(dueDate)}`);
+    assert.equal(kept.identity.pregnant, 'yes');
+    assert.equal('dueDate' in kept.identity, false);
+  }
+  const valid = normalizeHandoff(pregnantForm('2027-06-15'), { retainLegacy: true });
+  assert.equal(valid.identity.pregnant, 'yes');
+  assert.equal(valid.identity.dueDate, '2027-06-15');
+});
+
+test('the live Worker rejects a pregnant answer without a valid due date and accepts a valid one', async () => {
+  const missing = await send('requests', pregnantForm(), owner);
+  assert.equal(missing.status, 400);
+  assert.equal((await missing.json()).code, 'request-invalid');
+
+  const invalid = await send('requests', pregnantForm('2027-02-30'), owner);
+  assert.equal(invalid.status, 400);
+  assert.equal((await invalid.json()).code, 'request-invalid');
+
+  const accepted = await send('requests', pregnantForm('2027-06-15'), owner);
+  assert.equal(accepted.status, 201);
+  const created = await accepted.json();
+  assert.ok(created.ref);
+  await clean();
 });

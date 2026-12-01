@@ -10,8 +10,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import { generateIdentity, keyIdFor } from '../clinical/shared/envelope.mjs';
+import { deriveRamq } from '../clinical/shared/ramq.mjs';
 
 const SOURCE = await fs.readFile(new URL('../site/intake.js', import.meta.url), 'utf8');
+// Evaluate the storage module in the same realm as this harness's localStorage.
+const storageModule = (await fs.readFile(new URL('../site/consultation-local.js', import.meta.url), 'utf8'))
+  .replace(/^export /gm, '');
 const SCRIPT = SOURCE
   .replace(/^import .*$/gm, '')
   .replace(/\ninit\(\);\s*$/, '\n');
@@ -100,7 +104,7 @@ function harness({
       : null),
     createElement: () => createNode(), createTextNode: (text) => ({ textContent: String(text) }),
     addEventListener: () => {},
-    documentElement: { lang: 'fr' }, body: createNode(),
+    documentElement: { lang: 'fr', dataset: {} }, body: createNode(),
   };
   const location = { origin: 'https://relay.example', pathname: '/intake.html', search: '', hash: '' };
   const history = { replaceState: (_state, _title, url) => { location.hash = ''; location.url = url; } };
@@ -156,6 +160,9 @@ function harness({
     listeners: new Map(),
     addEventListener(type, handler) { this.listeners.set(type, handler); },
   };
+  // Any copy key resolves to an empty string: this suite tests the intake state machine, not S1/S2
+  // wording, so the handoff and follow-up catalogs are not loaded.
+  const copyStub = new Proxy({}, { get: () => '' });
   const context = vm.createContext({
     console, URL, URLSearchParams, crypto: globalThis.crypto, btoa, atob, AbortController,
     setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {},
@@ -163,6 +170,13 @@ function harness({
     localStorage: local.api, sessionStorage: sessionApi,
     // The closed view starts visible and paints its copy before the client config selects a flow.
     closedHandoff: () => {},
+    deriveRamq,
+    handoffCopy: () => copyStub,
+    followupCopy: () => copyStub,
+    followupDate: (value, locale) => new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }),
+    bindHandoff: () => ({ paint() {} }),
+    drawHandoff: () => {},
+    handoffFetch: async () => ({ ok: false }),
     actualKeyId: async (key) => {
       if (!key?.jwk) throw { code: 'pharmacy-unavailable' };
       return keyIdFor(key.jwk);
@@ -190,6 +204,7 @@ function harness({
     }),
     buildCallbackIcs: () => '', googleCalendarUrl: () => '',
   });
+  vm.runInContext(storageModule, context, { filename: 'consultation-local.js' });
   vm.runInContext(SCRIPT, context, { filename: 'intake.js' });
   return {
     context, nodes, local, session, sealed, requests, control, window: windowStub,

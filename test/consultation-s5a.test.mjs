@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { randomBytes } from 'node:crypto';
+import fs from 'node:fs/promises';
+import vm from 'node:vm';
 import { sha256 } from '../cloudflare/worker/util.mjs';
+import { renderAnswers } from '../site/consultation-display.js';
+import { LOCALES, standaloneDefinition } from '../clinical/consultation/handoff-definition.mjs';
 import { consultationWorker, fixtureOtp, origin, prefix } from './helpers/consultation-handoff.mjs';
 
 let runner;
@@ -265,4 +269,214 @@ test('a duplicate pharmacy email is refused without replacing the first account'
   }));
   assert.equal(duplicate.status, 409);
   assert.equal((await duplicate.json()).code, 'email-in-use');
+});
+
+const CLAIM_REF = 'a'.repeat(64);
+
+// Minimal DOM fake shared by the page-script harness. Elements start hidden like the server HTML and
+// only record the properties the pending-claim code touches.
+function pageElement(tag = 'div') {
+  return {
+    tag, hidden: true, textContent: '', value: '', href: '', checked: false, disabled: false,
+    width: 0, className: '', dataset: {}, style: {}, children: [],
+    addEventListener() {}, removeEventListener() {}, setAttribute() {}, removeAttribute() {},
+    getAttribute() { return null; }, append(...nodes) { this.children.push(...nodes); },
+    replaceChildren(...nodes) { this.children = nodes; }, insertBefore() {},
+    closest() { return null; }, focus() {}, setSelectionRange() {},
+    reportValidity() { return true; }, querySelector() { return null; }, querySelectorAll() { return []; },
+  };
+}
+
+// Runs a real site page script with a throwing sessionStorage (SecurityError-like) and a working
+// in-memory location/history so the un-storable pending claim path is exercised as production code.
+async function runPageScript(file, { hash = '', signedIn = false, configAvailable = true } = {}) {
+  const source = (await fs.readFile(new URL('../site/' + file, import.meta.url), 'utf8'))
+    .replace(/^import .*$/gm, '');
+  const elements = new Map();
+  const elementFor = (id) => {
+    if (!elements.has(id)) elements.set(id, pageElement());
+    return elements.get(id);
+  };
+  const links = { register: pageElement(), connexion: pageElement(), signin: pageElement() };
+  links.register.href = '/register';
+  links.connexion.href = '/connexion';
+  links.signin.href = '/connexion';
+  const rewrites = [];
+  const replacements = [];
+  const assignments = [];
+  const document = {
+    documentElement: {},
+    getElementById: elementFor,
+    createElement: (tag) => pageElement(tag),
+    querySelector: (selector) => (selector === '#signin-link a' ? links.signin : null),
+    querySelectorAll: (selector) => {
+      if (selector.includes('/register')) return [links.register];
+      if (selector.includes('/connexion')) return [links.connexion];
+      return [];
+    },
+  };
+  const pathname = { 'remise.js': '/remise', 'connexion.js': '/connexion', 'register.js': '/register', 'tableau.js': '/tableau' }[file];
+  const location = {
+    hash, pathname, search: '',
+    replace(url) { replacements.push(url); },
+    assign(url) { assignments.push(url); },
+  };
+  const history = { state: null, replaceState(state, title, url) { rewrites.push(url); } };
+  const blockedStorage = {
+    getItem() { throw new Error('SecurityError: session storage blocked'); },
+    setItem() { throw new Error('SecurityError: session storage blocked'); },
+    removeItem() { throw new Error('SecurityError: session storage blocked'); },
+  };
+  const handoffFetch = async (action) => {
+    if (action === 'pharmacy-config') return { ok: configAvailable, fixtures: true };
+    if (action === 'pharmacy-self') return { ok: signedIn, pharmacy: { address: '1 rue Fictive', phone: '5145550100' } };
+    if (action === 'pharmacy-cases' || action === 'pharmacy-terms') return { ok: false };
+    return { ok: false };
+  };
+  class Option { constructor(text, value) { this.text = text; this.value = value; } }
+  const context = vm.createContext({
+    document, location, history, sessionStorage: blockedStorage, localStorage: {},
+    handoffFetch, fetch: async () => ({ ok: false }), AbortSignal: globalThis.AbortSignal,
+    URL, URLSearchParams, Intl, crypto: globalThis.crypto, Option, console,
+    addEventListener() {}, setTimeout, clearTimeout,
+    handoffCopy: () => ({}), followupCopy: () => ({}),
+    followupUrl: () => '', followupDate: () => '', preferredFollowupLocale: () => 'fr',
+    statusLabel: () => '', renderAddenda() {}, renderAnswers() {}, drawHandoff() {},
+    consultationStates: { received: 'Recue' }, needsIdentityConfirmation: () => false,
+  });
+  vm.runInContext(source, context, { filename: file });
+  for (let tick = 0; tick < 6; tick += 1) await new Promise((resolve) => setImmediate(resolve));
+  return {
+    probe: (expression) => vm.runInContext(expression, context),
+    elements, links, rewrites, replacements, assignments,
+  };
+}
+
+test('blocked sessionStorage keeps a validated claim reference in page memory and the handoff links', async () => {
+  // remise: the scan redirect target carries the reference itself when it cannot be stored.
+  const guestScan = await runPageScript('remise.js', { hash: '#r=' + CLAIM_REF });
+  assert.deepEqual(guestScan.replacements, ['/connexion#r=' + CLAIM_REF]);
+  const signedInScan = await runPageScript('remise.js', { hash: '#r=' + CLAIM_REF, signedIn: true });
+  assert.deepEqual(signedInScan.replacements, ['/tableau#r=' + CLAIM_REF]);
+  const rejectedScan = await runPageScript('remise.js', { hash: '#r=not-a-valid-reference' });
+  assert.deepEqual(rejectedScan.replacements, []);
+
+  // connexion: keep the reference, reveal the pending banner and offer /register#r= after scrubbing.
+  const connexion = await runPageScript('connexion.js', { hash: '#r=' + CLAIM_REF });
+  assert.equal(connexion.probe('pendingRef'), CLAIM_REF);
+  assert.equal(connexion.elements.get('connexion-pending').hidden, false);
+  assert.equal(connexion.links.register.href, '/register#r=' + CLAIM_REF);
+  assert.equal(connexion.rewrites.at(-1), '/connexion');
+  const badConnexion = await runPageScript('connexion.js', { hash: '#r=not-a-valid-reference' });
+  assert.equal(badConnexion.probe('pendingRef'), null);
+  assert.equal(badConnexion.elements.get('connexion-pending')?.hidden ?? true, true);
+  assert.equal(badConnexion.links.register.href, '/register');
+
+  // register: keep the reference and hand it to sign-in through /connexion#r=.
+  const register = await runPageScript('register.js', { hash: '#r=' + CLAIM_REF });
+  assert.equal(register.probe('pendingRef'), CLAIM_REF);
+  assert.equal(register.elements.get('register-pending').hidden, false);
+  assert.equal(register.links.connexion.href, '/connexion#r=' + CLAIM_REF);
+  assert.equal(register.rewrites.at(-1), '/register');
+  const badRegister = await runPageScript('register.js', { hash: '#r=not-a-valid-reference' });
+  assert.equal(badRegister.probe('pendingRef'), null);
+  assert.equal(badRegister.elements.get('register-pending')?.hidden ?? true, true);
+  assert.equal(badRegister.links.connexion.href, '/connexion');
+
+  // tableau: read the fragment into memory, prefill the claim and scrub the URL.
+  const tableau = await runPageScript('tableau.js', { hash: '#r=' + CLAIM_REF, signedIn: true });
+  assert.equal(tableau.probe('pending'), CLAIM_REF);
+  assert.equal(tableau.elements.get('claim-ref').value, CLAIM_REF);
+  assert.equal(tableau.rewrites.at(-1), '/tableau');
+  const badTableau = await runPageScript('tableau.js', { hash: '#r=not-a-valid-reference', signedIn: true });
+  assert.equal(badTableau.probe('pending'), '');
+  assert.equal(badTableau.elements.get('claim-ref').value, '');
+});
+
+test('unavailable pharmacy configuration keeps the sign-in form closed', async () => {
+  const page = await runPageScript('connexion.js', { configAvailable: false });
+  assert.equal(page.elements.get('connexion-closed').hidden, false);
+  assert.equal(page.elements.get('connexion-form').hidden, true);
+});
+
+test('every locale has a full-name label and legacy fullName renders once without duplicating split names', () => {
+  const labels = {
+    fr: 'Nom complet', en: 'Full name', vi: 'Họ tên', 'zh-Hans': '姓名', 'zh-Hant': '姓名',
+    es: 'Nombre completo', el: 'Ονοματεπώνυμο', it: 'Nome completo',
+  };
+  const node = (tag) => ({ tag, children: [], textContent: '', replaceChildren(...children) { this.children = children; }, append(...children) { this.children.push(...children); } });
+  const previous = globalThis.document;
+  globalThis.document = { createElement: (tag) => node(tag) };
+  try {
+    const legacy = { intent: null, identity: { fullName: 'Camille Legacy', phone: '5145550199' }, answers: { reason: 'Motif' } };
+    for (const locale of LOCALES) {
+      const definition = standaloneDefinition(locale);
+      const host = node('dl');
+      renderAnswers(host, legacy, definition);
+      const terms = host.children.filter((entry) => entry.tag === 'dt').map((entry) => entry.textContent);
+      const values = host.children.filter((entry) => entry.tag === 'dd').map((entry) => entry.textContent);
+      assert.equal(terms.filter((text) => text === labels[locale]).length, 1, locale);
+      assert.equal(values.filter((text) => text === 'Camille Legacy').length, 1, locale);
+    }
+    const modern = {
+      intent: null,
+      identity: { firstName: 'Camille', lastName: 'Moderne', fullName: 'Camille Moderne', phone: '5145550199' },
+      answers: { reason: 'Motif' },
+    };
+    const definition = standaloneDefinition('fr');
+    const host = node('dl');
+    renderAnswers(host, modern, definition);
+    const terms = host.children.filter((entry) => entry.tag === 'dt').map((entry) => entry.textContent);
+    const values = host.children.filter((entry) => entry.tag === 'dd').map((entry) => entry.textContent);
+    assert.equal(terms.includes('Prénom'), true);
+    assert.equal(terms.includes('Nom'), true);
+    assert.equal(terms.filter((text) => text === definition.fullNameLabel).length, 0);
+    assert.equal(values.filter((text) => text === 'Camille Moderne').length, 0);
+  } finally {
+    globalThis.document = previous;
+  }
+});
+
+test('changing intake locale preserves both allergy choices and the detail field', async () => {
+  const source = (await fs.readFile(new URL('../site/intake.js', import.meta.url), 'utf8'))
+    .replace(/^import .*$/gm, '').replace(/\ninit\(\);\s*$/, '\n');
+  let choice;
+  const field = { insertBefore(select) { choice = select; } };
+  const input = { ...pageElement(), closest: () => field };
+  const document = {
+    getElementById: () => input,
+    createElement: () => ({
+      ...pageElement(),
+      addEventListener(event, listener) { this[event] = listener; },
+    }),
+  };
+  const context = vm.createContext({ document, setTimeout: () => 0, clearTimeout() {} });
+  vm.runInContext(source, context);
+  const state = vm.runInContext('state', context);
+  const attach = vm.runInContext('attachAllergyChoice', context);
+  const copy = vm.runInContext('STATIC', context);
+  state.controls['private-allergies'] = {};
+  for (const locale of LOCALES) {
+    state.locale = locale;
+    state.copy = copy[locale];
+    attach();
+    assert.equal(choice.value, 'none', locale);
+    assert.equal(input.hidden, true, locale);
+    assert.equal(state.privateAnswers.allergies, copy[locale].allergyNone, locale);
+  }
+  choice.value = 'yes';
+  choice.change();
+  assert.equal(input.hidden, false);
+  assert.equal(input.value, '');
+  assert.equal(state.privateAnswers.allergies, undefined);
+  state.privateAnswers.allergies = input.value = 'Synthetic allergy';
+  for (const locale of LOCALES) {
+    state.locale = locale;
+    state.copy = copy[locale];
+    attach();
+    assert.equal(choice.value, 'yes', locale);
+    assert.equal(input.hidden, false, locale);
+    assert.equal(input.value, 'Synthetic allergy', locale);
+    assert.equal(state.privateAnswers.allergies, input.value, locale);
+  }
 });

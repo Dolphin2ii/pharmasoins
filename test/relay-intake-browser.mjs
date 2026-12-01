@@ -306,6 +306,8 @@ try {
   // Mobile form layout and dark mode.
   const mobile = await newPage(390, 844, { colorScheme: 'dark' });
   await mobile.page.goto(`${origin}/intake.html?lang=fr`, { waitUntil: 'networkidle' });
+  await mobile.page.click('#theme-toggle');
+  await mobile.page.waitForSelector('html[data-theme="dark"]');
   await noOverflow(mobile.page, 'lookup 390 dark');
   await mobile.page.screenshot({ path: path.join(SHOT_DIR, 'intake-lookup-390-dark.png'), fullPage: true });
   await mobile.context.close();
@@ -781,43 +783,46 @@ try {
     const themeStart = themeRequests.length;
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
 
-    await page.selectOption('#theme-select', 'light');
-    await page.waitForTimeout(150);
     const light = await page.evaluate(() => ({
       theme: document.documentElement.dataset.theme,
       stored: localStorage.getItem('pharmasoins:theme'),
       background: getComputedStyle(document.body).backgroundColor,
       overflow: document.documentElement.scrollWidth - innerWidth,
-      label: document.querySelector('label.theme-control .visually-hidden')?.textContent?.trim() ?? '',
+      pressed: document.getElementById('theme-toggle')?.getAttribute('aria-pressed') ?? '',
+      label: document.getElementById('theme-toggle')?.getAttribute('aria-label') ?? '',
     }));
-    check(light.theme === 'light' && light.stored === 'light', `intake ${width}px light theme applies ${JSON.stringify(light)}`);
+    check(light.theme === 'light' && light.pressed === 'false' && light.label === 'Thème : Sombre',
+      `intake ${width}px light theme default ${JSON.stringify(light)}`);
     check(light.overflow <= 1, `intake ${width}px light no overflow (${light.overflow})`);
     const lightAudit = await auditRenderedContrast(page);
     check(lightAudit.failures.length === 0, `intake ${width}px light rendered contrast ${JSON.stringify(lightAudit.failures.slice(0, 3))}`);
-    const lightRing = await focusRingContrast(page, '#theme-select');
-    check(lightRing.ok, `intake ${width}px light theme focus ring ${JSON.stringify(lightRing)}`);
-    check(light.label === 'Thème', `intake ${width}px theme control named in French`);
 
     await page.evaluate(() => document.activeElement?.blur?.());
-    for (let step = 0; step < 10; step += 1) {
-      if (await page.evaluate(() => document.activeElement?.id) === 'theme-select') break;
+    let reached = false;
+    for (let step = 0; step < 30; step += 1) {
       await page.keyboard.press('Tab');
+      if (await page.evaluate(() => document.activeElement?.id) === 'theme-toggle') { reached = true; break; }
     }
-    check(await page.evaluate(() => document.activeElement?.id) === 'theme-select',
-      `intake ${width}px theme control is reachable by Tab`);
-    await page.keyboard.press('End');
+    check(reached, `intake ${width}px theme control is reachable by Tab`);
+    const lightRing = await focusRingContrast(page, '#theme-toggle');
+    check(lightRing.ok, `intake ${width}px light theme focus ring ${JSON.stringify(lightRing)}`);
+
+    await page.keyboard.press('Enter');
     await page.waitForTimeout(150);
     const dark = await page.evaluate(() => ({
       theme: document.documentElement.dataset.theme,
       stored: localStorage.getItem('pharmasoins:theme'),
       background: getComputedStyle(document.body).backgroundColor,
+      pressed: document.getElementById('theme-toggle')?.getAttribute('aria-pressed') ?? '',
+      label: document.getElementById('theme-toggle')?.getAttribute('aria-label') ?? '',
       focus: document.activeElement?.id ?? '',
     }));
-    check(dark.theme === 'dark' && dark.stored === 'dark' && dark.focus === 'theme-select',
+    check(dark.theme === 'dark' && dark.stored === 'dark' && dark.pressed === 'true' && dark.focus === 'theme-toggle'
+      && dark.background === 'rgb(11, 20, 27)' && dark.label === 'Thème : Clair',
       `intake ${width}px dark theme applies from the keyboard ${JSON.stringify(dark)}`);
     const darkAudit = await auditRenderedContrast(page);
     check(darkAudit.failures.length === 0, `intake ${width}px dark rendered contrast ${JSON.stringify(darkAudit.failures.slice(0, 3))}`);
-    const darkRing = await focusRingContrast(page, '#theme-select');
+    const darkRing = await focusRingContrast(page, '#theme-toggle');
     check(darkRing.ok, `intake ${width}px dark theme focus ring ${JSON.stringify(darkRing)}`);
     check(themeRequests.slice(themeStart).every((url) => url.startsWith(origin) || url.startsWith('data:')),
       `intake ${width}px theme switch stays same-origin ${themeRequests.filter((url) => !url.startsWith(origin)).join(',')}`);
@@ -826,11 +831,12 @@ try {
     await page.reload({ waitUntil: 'domcontentloaded' });
     check(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark',
       `intake ${width}px dark theme survives reload`);
-    for (const width of [320, 390, 768, 1024, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      await noOverflow(page, `intake targets ${width}px`);
+    await page.waitForSelector('#lookup-submit', { state: 'visible' });
+    for (const targetWidth of [320, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width: targetWidth, height: 900 });
+      await noOverflow(page, `intake targets ${targetWidth}px`);
       const ux = await page.evaluate(() => {
-        const targets = ['#lang', '#theme-select', '#lookup-submit', '.home-link']
+        const targets = ['#lang', '#theme-toggle', '#lookup-submit', '.home-link']
           .map((sel) => {
             const el = document.querySelector(sel);
             const r = el?.getBoundingClientRect();
@@ -838,7 +844,7 @@ try {
           });
         return { targets };
       });
-      check(ux.targets.every((t) => t.w >= 44 && t.h >= 44), `intake ${width}px >=44px targets ${JSON.stringify(ux.targets)}`);
+      check(ux.targets.every((t) => t.w >= 44 && t.h >= 44), `intake ${targetWidth}px >=44px targets ${JSON.stringify(ux.targets)}`);
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ media: 'print', colorScheme: 'dark', reducedMotion: 'reduce' });
@@ -846,10 +852,11 @@ try {
       ink: getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(),
       background: getComputedStyle(document.documentElement).backgroundColor,
       body: getComputedStyle(document.body).backgroundColor,
-      chromeHidden: [...document.querySelectorAll('.theme-control, .lang, nav, button, select, .button')]
+      toggleHidden: getComputedStyle(document.querySelector('.theme-toggle')).display === 'none',
+      chromeHidden: [...document.querySelectorAll('.theme-toggle, .theme-control, .lang, nav, button, select, .button')]
         .every((el) => getComputedStyle(el).display === 'none'),
       brandVisible: getComputedStyle(document.querySelector('.brand')).display !== 'none',
-      titleVisible: getComputedStyle(document.querySelector('#lookup-title')).display !== 'none',
+      titleVisible: document.querySelector('#lookup-title').getClientRects().length > 0,
       top: (() => {
         const node = document.querySelector('.top');
         if (!node) return null;
@@ -859,18 +866,21 @@ try {
     }));
     check(['#182c46', '#192f40'].includes(print.ink) && /255, 255, 255/.test(print.background)
       && /255, 255, 255/.test(print.body)
-      && print.chromeHidden && print.brandVisible && print.titleVisible
+      && print.toggleHidden && print.chromeHidden && print.brandVisible && print.titleVisible
       && (!print.top || (/255, 255, 255/.test(print.top.background) && print.top.color === 'rgb(24, 44, 70)')),
-      `intake ${width}px print stays light and hides chrome ${JSON.stringify(print)}`);
+      `intake ${width}px print stays light and hides the theme toggle ${JSON.stringify(print)}`);
     await page.emulateMedia({ media: 'screen', colorScheme: 'dark', reducedMotion: 'reduce' });
-    await page.selectOption('#theme-select', 'system');
-    const resetValue = await page.evaluate(() => document.getElementById('theme-select').value);
-    const systemDark = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    await page.emulateMedia({ media: 'screen', colorScheme: 'light', reducedMotion: 'reduce' });
-    await page.waitForTimeout(100);
-    const systemLight = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    check(systemDark === 'rgb(11, 20, 27)' && systemLight === 'rgb(246, 248, 251)' && resetValue === 'system',
-      `intake ${width}px system palette follows the OS and resets ${JSON.stringify({ systemDark, systemLight, resetValue })}`);
+    await page.waitForTimeout(150);
+    await page.click('#theme-toggle');
+    await page.waitForTimeout(150);
+    const reset = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      stored: localStorage.getItem('pharmasoins:theme'),
+      background: getComputedStyle(document.body).backgroundColor,
+    }));
+    check(reset.theme === 'light' && reset.stored === 'light'
+      && ['rgb(255, 255, 255)', 'rgb(243, 246, 248)', 'rgb(246, 248, 251)'].includes(reset.background),
+      `intake ${width}px clicking the toggle returns to light ${JSON.stringify(reset)}`);
     await context.close();
   }
 } finally {

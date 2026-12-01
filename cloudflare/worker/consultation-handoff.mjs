@@ -274,9 +274,10 @@ async function addendum(ownerHash, env, body, now) {
 }
 
 // Lets the owner reopen an expired or revoked request long enough to start a fresh code with the same
-// answers. It returns the decrypted form only to the owner cookie and never revives the old reference.
-// Retention is enforced here: an expired QR or a revoked code may be reopened while the case/draft
-// clock still allows it, but once that clock has passed no ciphertext is decrypted.
+// answers. It returns only metadata to the owner cookie ({ ok: true, state, expired, revoked }); the
+// decrypted form is never returned from here and no ciphertext is decrypted until renew() runs. It
+// never revives the old reference. Retention is enforced here: an expired QR or a revoked code may be
+// reopened while the case/draft clock still allows it, but once that clock has passed nothing decrypts.
 async function archive(env, ownerHash, body, now) {
   const ref = typeof body.ref === 'string' && TOKEN.test(body.ref) ? body.ref : null;
   const caseId = typeof body.caseId === 'string' && TOKEN.test(body.caseId) ? body.caseId : null;
