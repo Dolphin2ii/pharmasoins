@@ -236,3 +236,27 @@ test("searchCatalog supports SafetyAlert and ResearchCitation SWM types with exp
   assert.equal(citations[0].type, "ResearchCitation");
   assert.equal(citations[0].source, "pubmed");
 });
+
+test("searchCatalog prefers non-generic title and filters by source in SPARQL", async () => {
+  let seen = "";
+  const rows = await searchCatalog({ term: "Guide", source: "opq", limit: 3 }, async (_m, _r, { sparql }) => {
+    if (sparql.includes("onto:hasKnowledgeProduct") || sparql.includes("onto:belongsTo")) {
+      return { result: { bindings: [] } };
+    }
+    if (sparql.includes("onto:PracticeGuide")) {
+      seen = sparql;
+      return {
+        result: {
+          bindings: [
+            { id: "https://aipharmagent.org/opq/guide-1", type: "https://aipharmagent.org/onto#PracticeGuide", title: JSON.stringify("Télécharger"), url: "https://www.opq.org/Guide_delegation.pdf", source: JSON.stringify("opq") },
+            { id: "https://aipharmagent.org/opq/guide-1", type: "https://aipharmagent.org/onto#PracticeGuide", title: JSON.stringify("Guide delegation VF"), url: "https://www.opq.org/Guide_delegation.pdf", source: JSON.stringify("opq") },
+          ],
+        },
+      };
+    }
+    return { result: { bindings: [] } };
+  });
+  assert.ok(seen.includes('"/opq/"'));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].title, "Guide delegation VF");
+});

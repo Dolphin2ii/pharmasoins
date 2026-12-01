@@ -260,7 +260,12 @@ export async function searchCatalog({ term, source, type, limit = 10 } = {}, req
   const queries = [];
   if (selectedOnto.length) {
     const values = selectedOnto.map((t) => `onto:${t}`).join(" ");
-    const filter = boundTextClause(["?title"], ["?theme", "?summary", "?documentType", "?url"], variants);
+    const textFilter = boundTextClause(["?title"], ["?theme", "?summary", "?documentType", "?url"], variants);
+    const domainHint = source ? ({ inesss: "inesss", opq: "opq.org", rushgq: "sqgeriatrie", piq: "msss.gouv.qc.ca", legal: "legisquebec", healthcanada: "canada.ca", apes: "apesquebec", pubmed: "ncbi.nlm.nih.gov" }[source] || source) : "";
+    const srcClause = source
+      ? ` && ((BOUND(?source) && LCASE(STR(?source)) = ${JSON.stringify(source)}) || CONTAINS(LCASE(STR(?id)), ${JSON.stringify(`/${source}/`)}) || (BOUND(?url) && CONTAINS(LCASE(STR(?url)), ${JSON.stringify(domainHint)})) || (BOUND(?sourceUrl) && CONTAINS(LCASE(STR(?sourceUrl)), ${JSON.stringify(domainHint)})))`
+      : "";
+    const filter = `(${textFilter})${srcClause}`;
     queries.push(
       runSwmQuery(
         `PREFIX onto: <${ONTO}>
@@ -332,6 +337,7 @@ LIMIT ${Math.min(rowCap, 40)}`,
     const documentType = safeField(row?.documentType, 200);
 
     if (existing) {
+      if (existing.title === "Télécharger" && title && title !== "Télécharger") existing.title = title;
       if (theme && !existing.themes.includes(theme) && existing.themes.length < 6) existing.themes.push(theme);
       if (summary && !existing.summary) existing.summary = summary;
       if (url && !existing.url) existing.url = url;
@@ -404,7 +410,7 @@ export async function getDocument({ id } = {}, request = dkgRequest) {
       const t = shortType(o);
       if (t && !doc.types.includes(t)) doc.types.push(t);
     } else if (key === "title") {
-      doc.title ||= o;
+      if (!doc.title || (doc.title === "Télécharger" && o !== "Télécharger")) doc.title = o;
     } else if (key === "url" || key === "sourceUrl" || key === "presentationUrl") {
       try {
         assertPublicIds({ sourceDocument: o }, "documentUrl");
