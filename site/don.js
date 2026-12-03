@@ -1,10 +1,9 @@
 // Donation page controller for `/don` (synced with site-wide FR/EN toggle).
 export const DONATION_CONFIG = Object.freeze({
-  interacEmail: 'dons@pharmasoins.ca',
   contactEmail: 'contact@pharmasoins.ca',
-  interacMaintainerLegalName: 'Danny Ho',
   presetAmountsCad: [5, 10, 25, 50],
   defaultAmountCad: 10,
+  defaultFrequency: 'monthly',
   minAmountCad: 1,
   maxAmountCad: 10000,
 });
@@ -32,30 +31,22 @@ export const DON_COPY = Object.freeze({
     missionSupport: 'Concevoir, héberger et maintenir la plateforme demande du temps et entraîne des coûts continus. Vos dons permettent de faire évoluer le site, de corriger les bogues et d’ajouter de nouvelles fonctionnalités demandées par les utilisateurs.',
     missionGithubLink: 'Voir le code source sur GitHub (licence Apache 2.0)',
     methodsAria: 'Modes de contribution',
-    interacTitle: 'Virement Interac',
-    copyEmailBtn: 'Copier',
-    copiedBtn: 'Copié !',
-    copiedStatus: `${DONATION_CONFIG.interacEmail} copié.`,
-    copyFallbackStatus: 'Copie automatique impossible — sélectionnez l’adresse ci-dessus.',
-    interacNote: `Dépôt automatique activé (au nom de ${DONATION_CONFIG.interacMaintainerLegalName}). Aucune question requise.`,
-    interacNoPhi: 'Merci de ne pas inclure de renseignements de santé dans le message.',
     stripeTitle: 'Carte, Apple Pay ou Google Pay',
     freqAria: 'Fréquence de contribution',
-    freqOnce: 'Ponctuel',
-    freqMonthly: 'Mensuel',
+    freqMonthly: 'Don mensuel',
+    freqOnce: 'Don unique',
     presetsAria: 'Montants prédéfinis en CAD',
     presetLabel: (amount) => `${amount} $`,
     customLabel: 'Autre montant (CAD)',
+    amountSuffixMonthly: 'CAD / mois',
+    amountSuffixOnce: 'CAD',
     monthlyCancelNote: 'Modifiable ou annulable en tout temps depuis votre reçu par courriel.',
-    submitLabel: (amount, freq) => {
-      const short = formatShortCad(amount, 'fr');
-      return freq === 'monthly' ? `Donner ${short} / mois` : `Donner ${short}`;
-    },
+    submitLabel: () => 'Donner',
     submitting: 'Redirection…',
     errAmount: `Montant invalide : entre ${DONATION_CONFIG.minAmountCad},00 $ et ${DONATION_CONFIG.maxAmountCad} $ CAD.`,
-    errUnavailable: `Le paiement par carte n’est pas activé pour le moment. Vous pouvez utiliser Interac à ${DONATION_CONFIG.interacEmail}.`,
+    errUnavailable: `Le paiement par carte n’est pas activé pour le moment. Écrivez-nous à ${DONATION_CONFIG.contactEmail}.`,
     errTier: (amounts) => `Montants mensuels disponibles : ${amounts.map((n) => `${n} $`).join(', ')}.`,
-    errGeneric: 'Impossible d’ouvrir le paiement pour le moment. Réessayez ou utilisez Interac.',
+    errGeneric: 'Impossible d’ouvrir le paiement pour le moment. Réessayez dans quelques instants.',
     bannerSuccess: 'Merci beaucoup pour votre don et votre soutien à pharmasoins.ca ! Un reçu vous sera envoyé par courriel.',
     bannerCanceled: 'Paiement annulé — aucun montant débité.',
     thanksTitle: 'Merci',
@@ -87,30 +78,22 @@ export const DON_COPY = Object.freeze({
     missionSupport: 'Building, hosting, and maintaining the platform takes ongoing time and incurs real costs. Your donations help keep the site running while supporting continuous improvements, bug fixes, and new features requested by users.',
     missionGithubLink: 'View source code on GitHub (Apache License 2.0)',
     methodsAria: 'Donation methods',
-    interacTitle: 'Interac e-Transfer',
-    copyEmailBtn: 'Copy',
-    copiedBtn: 'Copied!',
-    copiedStatus: `${DONATION_CONFIG.interacEmail} copied.`,
-    copyFallbackStatus: 'Automatic copy unavailable — select the address above.',
-    interacNote: `Autodeposit enabled (under ${DONATION_CONFIG.interacMaintainerLegalName}). No security question needed.`,
-    interacNoPhi: 'Please do not include any personal health information in the message.',
     stripeTitle: 'Card, Apple Pay, or Google Pay',
     freqAria: 'Donation frequency',
-    freqOnce: 'One-time',
-    freqMonthly: 'Monthly',
+    freqMonthly: 'Monthly donation',
+    freqOnce: 'One-time donation',
     presetsAria: 'Preset CAD amounts',
     presetLabel: (amount) => `$${amount}`,
     customLabel: 'Other amount (CAD)',
+    amountSuffixMonthly: 'CAD / mo',
+    amountSuffixOnce: 'CAD',
     monthlyCancelNote: 'Modify or cancel anytime from your email receipt.',
-    submitLabel: (amount, freq) => {
-      const short = formatShortCad(amount, 'en');
-      return freq === 'monthly' ? `Donate ${short} / month` : `Donate ${short}`;
-    },
+    submitLabel: () => 'Donate',
     submitting: 'Redirecting…',
     errAmount: `Invalid amount: enter $${DONATION_CONFIG.minAmountCad}.00–$${DONATION_CONFIG.maxAmountCad} CAD.`,
-    errUnavailable: `Card checkout is not enabled here yet. You can use Interac at ${DONATION_CONFIG.interacEmail}.`,
+    errUnavailable: `Card checkout is not enabled here yet. Write to us at ${DONATION_CONFIG.contactEmail}.`,
     errTier: (amounts) => `Available monthly amounts: ${amounts.map((n) => `$${n}`).join(', ')}.`,
-    errGeneric: 'Unable to start checkout right now. Try again or use Interac.',
+    errGeneric: 'Unable to start checkout right now. Please try again in a moment.',
     bannerSuccess: 'Thank you so much for your donation and support for pharmasoins.ca! A receipt will be sent by email.',
     bannerCanceled: 'Checkout canceled — no charge was made.',
     thanksTitle: 'Thank you',
@@ -159,17 +142,15 @@ function detectInitialLocale() {
 if (typeof document !== 'undefined') {
   const initDonPage = () => {
     let locale = detectInitialLocale();
-    let frequency = 'one_time';
+    let frequency = DONATION_CONFIG.defaultFrequency;
     let selectedAmount = DONATION_CONFIG.defaultAmountCad;
-    let copyTimer = null;
 
     const $ = (id) => document.getElementById(id);
     const customInput = $('don-custom-amount');
     const submitBtn = $('don-stripe-submit');
     const errorEl = $('don-stripe-error');
     const monthlyNote = $('don-monthly-note');
-    const copyBtn = $('don-copy-email');
-    const copyStatus = $('don-copy-status');
+    const amountSuffix = $('don-amount-suffix');
     const statusBanner = $('don-status-banner');
     const presetButtons = [...document.querySelectorAll('.don-preset-btn')];
     const freqButtons = [...document.querySelectorAll('.don-freq-btn')];
@@ -211,6 +192,7 @@ if (typeof document !== 'undefined') {
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       }
       if (monthlyNote) monthlyNote.hidden = frequency !== 'monthly';
+      if (amountSuffix) amountSuffix.textContent = frequency === 'monthly' ? copy.amountSuffixMonthly : copy.amountSuffixOnce;
       if (submitBtn && !submitBtn.disabled) {
         submitBtn.textContent = copy.submitLabel(displayAmount, frequency);
       }
@@ -235,8 +217,6 @@ if (typeof document !== 'undefined') {
         const key = node.dataset.i18nAriaLabel;
         if (Object.hasOwn(copy, key)) node.setAttribute('aria-label', copy[key]);
       }
-
-      if ($('don-interac-email')) $('don-interac-email').textContent = DONATION_CONFIG.interacEmail;
 
       renderStatusBanner();
       syncAmountUi();
@@ -275,39 +255,6 @@ if (typeof document !== 'undefined') {
         if (event.key === 'Enter') {
           event.preventDefault();
           submitBtn?.click();
-        }
-      });
-    }
-
-    if (copyBtn) {
-      copyBtn.addEventListener('click', async () => {
-        const copy = copyFor();
-        try {
-          await navigator.clipboard.writeText(DONATION_CONFIG.interacEmail);
-          copyBtn.textContent = copy.copiedBtn;
-          copyBtn.classList.add('is-copied');
-          if (copyStatus) {
-            copyStatus.textContent = copy.copiedStatus;
-            copyStatus.hidden = false;
-          }
-          if (copyTimer) clearTimeout(copyTimer);
-          copyTimer = setTimeout(() => {
-            copyBtn.textContent = copyFor().copyEmailBtn;
-            copyBtn.classList.remove('is-copied');
-          }, 2200);
-        } catch {
-          const emailEl = $('don-interac-email');
-          if (emailEl && window.getSelection) {
-            const range = document.createRange();
-            range.selectNodeContents(emailEl);
-            const sel = window.getSelection();
-            sel.removeAllRanges();
-            sel.addRange(range);
-          }
-          if (copyStatus) {
-            copyStatus.textContent = copy.copyFallbackStatus;
-            copyStatus.hidden = false;
-          }
         }
       });
     }

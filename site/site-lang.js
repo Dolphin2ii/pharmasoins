@@ -88,7 +88,7 @@ export const SITE_PAGE_EN = Object.freeze({
     footerAboutLink: 'About',
     footerColCommunity: 'Community',
     footerContact: 'Contact',
-    footerDonateLink: 'Donate (dons@pharmasoins.ca)',
+    footerDonateLink: 'Donate',
     footerLegal: 'Apache License 2.0 · Emergency: 911 · Info-Santé: 811',
   },
   patient: {

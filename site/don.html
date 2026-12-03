@@ -21,9 +21,9 @@
   <meta property="og:image:alt" content="PharmaSoins : la pharmacie, adaptée à vos besoins">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="alternate" type="text/plain" href="/llms.txt" title="Instructions pour les agents">
-  <link rel="stylesheet" href="/styles.css?v=20261203-don">
+  <link rel="stylesheet" href="/styles.css?v=20261203-don2">
   <script src="/theme.js?v=20261130-s5a-r4"></script>
-  <script type="module" src="/don.js?v=20261203-v3"></script>
+  <script type="module" src="/don.js?v=20261203-v4"></script>
 </head>
 <body class="home don-page">
   <a class="skip" href="#main" data-i18n="skip">Aller au contenu</a>
@@ -48,24 +48,13 @@
       <p class="don-mission-link"><a href="https://github.com/pharmasoins/pharmasoins" target="_blank" rel="noopener noreferrer" data-i18n="missionGithubLink">Voir le code source sur GitHub (licence Apache 2.0)</a></p>
     </section>
 
-    <section class="don-methods-grid" aria-label="Modes de contribution" data-i18n-aria-label="methodsAria">
-      <article class="don-card don-card-primary" aria-labelledby="interac-title">
-        <h2 id="interac-title" data-i18n="interacTitle">Virement Interac</h2>
-        <div class="don-copy-row">
-          <!--email_off--><code id="don-interac-email" class="don-email-code">dons@pharmasoins.ca</code><!--/email_off-->
-          <button type="button" id="don-copy-email" class="secondary don-copy-btn" data-i18n="copyEmailBtn">Copier</button>
-        </div>
-        <p id="don-copy-status" class="don-copy-status" role="status" aria-live="polite" hidden></p>
-        <p id="don-interac-note" class="don-card-copy" data-i18n="interacNote">Dépôt automatique activé (au nom de Danny Ho). Aucune question requise.</p>
-        <p class="fine don-privacy-line" data-i18n="interacNoPhi">Merci de ne pas inclure de renseignements de santé dans le message.</p>
-      </article>
-
-      <article class="don-card" aria-labelledby="stripe-title">
+    <section class="don-checkout-wrap" aria-label="Modes de contribution" data-i18n-aria-label="methodsAria">
+      <article class="don-card don-card-primary don-checkout-card" aria-labelledby="stripe-title">
         <h2 id="stripe-title" data-i18n="stripeTitle">Carte, Apple Pay ou Google Pay</h2>
 
         <div class="don-freq-toggle" role="group" aria-label="Fréquence de contribution" data-i18n-aria-label="freqAria">
-          <button type="button" id="don-freq-once" class="don-freq-btn is-active" data-frequency="one_time" aria-pressed="true" data-i18n="freqOnce">Ponctuel</button>
-          <button type="button" id="don-freq-monthly" class="don-freq-btn" data-frequency="monthly" aria-pressed="false" data-i18n="freqMonthly">Mensuel</button>
+          <button type="button" id="don-freq-monthly" class="don-freq-btn is-active" data-frequency="monthly" aria-pressed="true" data-i18n="freqMonthly">Don mensuel</button>
+          <button type="button" id="don-freq-once" class="don-freq-btn" data-frequency="one_time" aria-pressed="false" data-i18n="freqOnce">Don unique</button>
         </div>
 
         <div class="don-presets" role="group" aria-label="Montants prédéfinis en CAD" data-i18n-aria-label="presetsAria">
@@ -80,15 +69,15 @@
           <div class="don-amount-input-wrap">
             <span aria-hidden="true">$</span>
             <input id="don-custom-amount" type="number" inputmode="decimal" min="1" max="10000" step="0.50" value="10" autocomplete="off">
-            <span aria-hidden="true">CAD</span>
+            <span id="don-amount-suffix" aria-hidden="true">CAD / mois</span>
           </div>
         </div>
 
         <p id="don-stripe-error" class="don-inline-alert" role="alert" hidden></p>
 
-        <button type="button" id="don-stripe-submit" class="don-submit-btn">Donner 10 $</button>
+        <button type="button" id="don-stripe-submit" class="don-submit-btn">Donner</button>
 
-        <p id="don-monthly-note" class="don-monthly-note" hidden data-i18n="monthlyCancelNote">Modifiable ou annulable en tout temps depuis votre reçu par courriel.</p>
+        <p id="don-monthly-note" class="don-monthly-note" data-i18n="monthlyCancelNote">Modifiable ou annulable en tout temps depuis votre reçu par courriel.</p>
       </article>
     </section>
 
