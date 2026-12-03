@@ -57,6 +57,7 @@ for (const [name, engine, options, width] of engines) {
     await page.locator('#private-lastName').fill('Exemple');
     await page.locator('#private-phone').fill('5145550199');
     await page.locator('#private-ramq').fill('ABCD95031500');
+    await page.locator('#private-sex').selectOption('female');
     await page.locator('#stage-next').click();
     await page.locator('#public-reason').fill('Question fictive pour vérifier le formulaire');
     await page.locator('#public-intent').selectOption('prevention');
@@ -110,8 +111,12 @@ for (const [name, engine, options, width] of engines) {
     await page.locator('#patient-details').waitFor();
     assert.match(await page.locator('#answers').innerText(), /Camille/);
     assert.match(await page.locator('#answers').innerText(), /Prévention/);
+    const beforeReplace = await page.locator('#replacement-link').getAttribute('href');
     await page.locator('#replace').click();
-    await page.locator('#replacement-link').waitFor();
+    await page.waitForFunction(
+      (previous) => document.querySelector('#replacement-link')?.getAttribute('href') !== previous,
+      beforeReplace,
+    );
     const replacement = await page.locator('#replacement-link').getAttribute('href');
     assert.notEqual(replacement, link);
     assert.ok(replacement.startsWith(origin + '/remise#'));

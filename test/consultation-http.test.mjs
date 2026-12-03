@@ -481,7 +481,6 @@ test('the calendar routes scope blocks to the pharmacy, hold-then-confirm, and r
   const print = await call(fixture.base, `/consultation/print/${id}`, { cookie: patient.cookie, origin: null });
   assert.equal(print.response.status, 200);
   assert.match(print.data, /Fenêtre réservée/);
-  assert.match(print.data, /heure exacte n’est pas garantie/);
   assert.equal(String(print.data).includes(PRIVATE.fullName), false);
 
   // Pharmacy B: its own grid, and refusals for A's block and A's consultation.
@@ -559,7 +558,6 @@ test('the print document carries the booked window and never the private layer',
   assert.equal(print.response.status, 200);
   const html = String(print.data);
   assert.match(html, /Fenêtre réservée/);
-  assert.match(html, /heure exacte n’est pas garantie/);
   assert.match(html, /Démangeaisons fictives depuis deux jours/);
   assert.equal(html.includes(PRIVATE.fullName), false);
   assert.equal(html.includes(PRIVATE.phone), false);

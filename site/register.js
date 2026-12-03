@@ -34,7 +34,11 @@ function attachPhoneFormatting(id) {
 attachPhoneFormatting('r-phone');
 attachPhoneFormatting('r-fax');
 
+let addressTimer;
+let addressSearchSeq = 0;
+
 async function searchAddress() {
+  clearTimeout(addressTimer);
   const input = $('address-search');
   const status = $('address-search-status');
   const list = $('address-suggestions');
@@ -44,8 +48,10 @@ async function searchAddress() {
     list.hidden = true;
     return;
   }
+  const seq = ++addressSearchSeq;
   status.textContent = 'Recherche en cours…';
   const result = await handoffFetch('pharmacy-address-search', { query });
+  if (seq !== addressSearchSeq) return;
   if (!result.ok || !Array.isArray(result.suggestions)) {
     list.hidden = true;
     status.textContent = 'Recherche d’adresse indisponible. Entrez l’adresse manuellement.';
@@ -64,8 +70,11 @@ async function searchAddress() {
     button.type = 'button';
     button.textContent = suggestion.text;
     button.addEventListener('click', async () => {
+      clearTimeout(addressTimer);
+      const pickSeq = ++addressSearchSeq;
       status.textContent = 'Adresse en cours de chargement…';
       const detail = await handoffFetch('pharmacy-address-detail', { placeId: suggestion.placeId });
+      if (pickSeq !== addressSearchSeq) return;
       if (!detail.ok || !detail.address) {
         status.textContent = 'Cette adresse n’a pas pu être remplie. Entrez-la manuellement.';
         return;
@@ -89,12 +98,14 @@ function initPlaces(places) {
   if (!field || !places?.enabled) return;
   field.hidden = false;
   const input = $('address-search');
-  let timer;
   input.addEventListener('input', () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => { void searchAddress(); }, 350);
+    clearTimeout(addressTimer);
+    addressTimer = setTimeout(() => { void searchAddress(); }, 350);
   });
-  $('address-search-button').addEventListener('click', () => { void searchAddress(); });
+  $('address-search-button').addEventListener('click', () => {
+    clearTimeout(addressTimer);
+    void searchAddress();
+  });
   if (places.stub) $('address-search-status').textContent = 'Mode local : suggestions d’adresse fictives.';
 }
 

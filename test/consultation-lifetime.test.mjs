@@ -26,7 +26,7 @@ async function prepared(callback, transport = send) {
   const response = await transport('requests', {
     attempt: randomBytes(32).toString('hex'),
     locale: 'en', intent: null, storageConsent: true,
-    identity: { firstName: 'Fictional', lastName: 'Patient', phone: '5145550199', ramq: 'ABCD95031500', dateOfBirth: '1995-03-15', email: 'qa@example.invalid' },
+    identity: { firstName: 'Fictional', lastName: 'Patient', phone: '5145550199', ramq: 'ABCD95031500', sex: 'female', dateOfBirth: '1995-03-15', email: 'qa@example.invalid' },
     answers: { reason: 'Fictional consultation' },
     ...(callback && { callbackPharmacy: 'fx-qc-founder' }),
   }, owner);

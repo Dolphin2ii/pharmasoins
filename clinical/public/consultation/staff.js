@@ -3256,9 +3256,9 @@ async function enterWorkspace(result) {
 }
 
 async function loadPublicIntake() {
-  const result = await api('/api/staff/intake/cases');
   const list = byId('public-intake-list');
   if (!list) return;
+  const result = await api('/api/staff/intake/cases');
   list.replaceChildren();
   const copy = c().staff.publicIntake;
   if (!result.ok) {
