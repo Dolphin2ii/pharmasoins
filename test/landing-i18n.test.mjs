@@ -23,8 +23,9 @@ test('landing page keeps updated tags, concise QR copy, history benefit, and hea
   assert.match(html, /Un code QR permet de transmettre votre formulaire à votre pharmacie choisie/);
   assert.doesNotMatch(html, /Un code QR temporaire permet de transmettre le résumé structuré/);
 
-  assert.match(html, /conservés de bout en bout[\s\S]*référence future[\s\S]*meilleurs suivis/);
-  assert.match(html, /historique entièrement traçable/i);
+  assert.match(html, /conservés de façon continue[\s\S]*référence future[\s\S]*meilleurs suivis/);
+  assert.match(html, /historique complet et traçable/i);
+  assert.doesNotMatch(html, /sans appel inutile|de bout en bout/);
 
   assert.match(html, /id="site-lang-toggle"/);
   assert.doesNotMatch(html, /<select id="lang"/);
