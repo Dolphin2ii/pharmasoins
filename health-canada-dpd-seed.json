@@ -1,0 +1,368 @@
+{
+  "version": 1,
+  "licence": "OGL-Canada-2.0",
+  "generatedAt": "2026-12-01T18:20:14.540Z",
+  "count": 60,
+  "products": [
+    {
+      "drugCode": 26905,
+      "din": "02041685",
+      "brandName": "AMOXIL CHEWABLE TABLETS 125MG",
+      "category": "antibiotique"
+    },
+    {
+      "drugCode": 62269,
+      "din": "02238831",
+      "brandName": "CLAVULIN 200",
+      "category": "antibiotique"
+    },
+    {
+      "drugCode": 15173,
+      "din": "02063662",
+      "brandName": "MACROBID",
+      "category": "antibiotique"
+    },
+    {
+      "drugCode": 2809,
+      "din": "00403628",
+      "brandName": "KEFLEX",
+      "category": "antibiotique"
+    },
+    {
+      "drugCode": 72028,
+      "din": "02247748",
+      "brandName": "ZITHROMAX",
+      "category": "antibiotique"
+    },
+    {
+      "drugCode": 103581,
+      "din": "02547155",
+      "brandName": "CIPROFLOXACIN",
+      "category": "antibiotique"
+    },
+    {
+      "drugCode": 70742,
+      "din": "02246559",
+      "brandName": "VALTREX",
+      "category": "antiviral"
+    },
+    {
+      "drugCode": 18010,
+      "din": "02024152",
+      "brandName": "DIFLUCAN",
+      "category": "antifongique"
+    },
+    {
+      "drugCode": 101698,
+      "din": "02527804",
+      "brandName": "PAXLOVID",
+      "category": "antiviral"
+    },
+    {
+      "drugCode": 106548,
+      "din": "02562626",
+      "brandName": "OZEMPIC",
+      "category": "diabete"
+    },
+    {
+      "drugCode": 104165,
+      "din": "02552698",
+      "brandName": "WEGOVY",
+      "category": "obesite-metabolique"
+    },
+    {
+      "drugCode": 92872,
+      "din": "02443945",
+      "brandName": "JARDIANCE",
+      "category": "diabete-cardio"
+    },
+    {
+      "drugCode": 91978,
+      "din": "02435470",
+      "brandName": "FORXIGA",
+      "category": "diabete-cardio"
+    },
+    {
+      "drugCode": 87439,
+      "din": "02388847",
+      "brandName": "JANUVIA",
+      "category": "diabete"
+    },
+    {
+      "drugCode": 93133,
+      "din": "02446065",
+      "brandName": "GLUCOPHAGE",
+      "category": "diabete"
+    },
+    {
+      "drugCode": 77967,
+      "din": "02294338",
+      "brandName": "LANTUS",
+      "category": "insuline"
+    },
+    {
+      "drugCode": 95912,
+      "din": "02470152",
+      "brandName": "HUMALOG",
+      "category": "insuline"
+    },
+    {
+      "drugCode": 66964,
+      "din": "02243097",
+      "brandName": "LIPITOR",
+      "category": "statine"
+    },
+    {
+      "drugCode": 75100,
+      "din": "02265540",
+      "brandName": "CRESTOR - 5MG",
+      "category": "statine"
+    },
+    {
+      "drugCode": 76880,
+      "din": "02283182",
+      "brandName": "ALTACE HCT",
+      "category": "hypertension"
+    },
+    {
+      "drugCode": 94392,
+      "din": "02456907",
+      "brandName": "COVERSYL PLUS",
+      "category": "hypertension"
+    },
+    {
+      "drugCode": 43612,
+      "din": "00878901",
+      "brandName": "NORVASC",
+      "category": "hypertension"
+    },
+    {
+      "drugCode": 64755,
+      "din": "02241149",
+      "brandName": "MONOCOR         -(10MG)",
+      "category": "cardio"
+    },
+    {
+      "drugCode": 81859,
+      "din": "02332957",
+      "brandName": "ATACAND PLUS",
+      "category": "hypertension"
+    },
+    {
+      "drugCode": 61290,
+      "din": "02237925",
+      "brandName": "AVAPRO",
+      "category": "hypertension"
+    },
+    {
+      "drugCode": 44255,
+      "din": "02182882",
+      "brandName": "COZAAR",
+      "category": "hypertension"
+    },
+    {
+      "drugCode": 88264,
+      "din": "02397714",
+      "brandName": "ELIQUIS",
+      "category": "anticoagulant"
+    },
+    {
+      "drugCode": 99941,
+      "din": "02510170",
+      "brandName": "XARELTO",
+      "category": "anticoagulant"
+    },
+    {
+      "drugCode": 63732,
+      "din": "02240206",
+      "brandName": "COUMADIN TAB 6 MG",
+      "category": "anticoagulant"
+    },
+    {
+      "drugCode": 81628,
+      "din": "02330555",
+      "brandName": "PLAVIX",
+      "category": "antiplaquettaire"
+    },
+    {
+      "drugCode": 66984,
+      "din": "02243115",
+      "brandName": "VENTOLIN DISKUS",
+      "category": "respiratoire"
+    },
+    {
+      "drugCode": 72555,
+      "din": "02248218",
+      "brandName": "SYMBICORT FORTE TURBUHALER",
+      "category": "respiratoire"
+    },
+    {
+      "drugCode": 69137,
+      "din": "02245127",
+      "brandName": "ADVAIR",
+      "category": "respiratoire"
+    },
+    {
+      "drugCode": 68260,
+      "din": "02244293",
+      "brandName": "FLOVENT HFA",
+      "category": "respiratoire"
+    },
+    {
+      "drugCode": 91971,
+      "din": "02435381",
+      "brandName": "SPIRIVA RESPIMAT",
+      "category": "respiratoire"
+    },
+    {
+      "drugCode": 72310,
+      "din": "02247997",
+      "brandName": "SINGULAIR",
+      "category": "respiratoire"
+    },
+    {
+      "drugCode": 53868,
+      "din": "02233852",
+      "brandName": "SYNTHROID",
+      "category": "endocrinologie"
+    },
+    {
+      "drugCode": 65469,
+      "din": "02241804",
+      "brandName": "PANTOLOC",
+      "category": "gastro"
+    },
+    {
+      "drugCode": 92986,
+      "din": "02444712",
+      "brandName": "NEXIUM 24HR",
+      "category": "gastro"
+    },
+    {
+      "drugCode": 18005,
+      "din": "02132702",
+      "brandName": "ZOLOFT",
+      "category": "sante-mentale"
+    },
+    {
+      "drugCode": 87680,
+      "din": "02391457",
+      "brandName": "CIPRALEX MELTZ",
+      "category": "sante-mentale"
+    },
+    {
+      "drugCode": 60603,
+      "din": "02237282",
+      "brandName": "EFFEXOR XR",
+      "category": "sante-mentale"
+    },
+    {
+      "drugCode": 78682,
+      "din": "02301490",
+      "brandName": "CYMBALTA",
+      "category": "sante-mentale"
+    },
+    {
+      "drugCode": 76061,
+      "din": "02275104",
+      "brandName": "WELLBUTRIN XL",
+      "category": "sante-mentale"
+    },
+    {
+      "drugCode": 75386,
+      "din": "02268485",
+      "brandName": "LYRICA",
+      "category": "neurologie"
+    },
+    {
+      "drugCode": 98033,
+      "din": "02490277",
+      "brandName": "VYVANSE",
+      "category": "tdah"
+    },
+    {
+      "drugCode": 73505,
+      "din": "02250241",
+      "brandName": "CONCERTA",
+      "category": "tdah"
+    },
+    {
+      "drugCode": 63220,
+      "din": "02239738",
+      "brandName": "IMITREX DF - TAB 25MG",
+      "category": "migraine"
+    },
+    {
+      "drugCode": 63443,
+      "din": "02239942",
+      "brandName": "CELEBREX",
+      "category": "anti-inflammatoire"
+    },
+    {
+      "drugCode": 20123,
+      "din": "02162458",
+      "brandName": "NAPROSYN 500 MG SUPPOSITORIES",
+      "category": "anti-inflammatoire"
+    },
+    {
+      "drugCode": 106611,
+      "din": "02563312",
+      "brandName": "TYLENOL RHUME ET GRIPPE EXTRA FORT",
+      "category": "analgesique"
+    },
+    {
+      "drugCode": 106345,
+      "din": "02560380",
+      "brandName": "ADVIL MIGRAINE ET MAUX DE TÊTE",
+      "category": "analgesique"
+    },
+    {
+      "drugCode": 5970,
+      "din": "00578657",
+      "brandName": "EPIPEN JR",
+      "category": "urgence"
+    },
+    {
+      "drugCode": 94523,
+      "din": "02458187",
+      "brandName": "NARCAN NASAL SPRAY",
+      "category": "urgence"
+    },
+    {
+      "drugCode": 75550,
+      "din": "02270102",
+      "brandName": "FLOMAX CR",
+      "category": "urologie"
+    },
+    {
+      "drugCode": 72982,
+      "din": "02248625",
+      "brandName": "FOSAMAX",
+      "category": "osteoporose"
+    },
+    {
+      "drugCode": 61606,
+      "din": "02238213",
+      "brandName": "PROPECIA",
+      "category": "dermatologie"
+    },
+    {
+      "drugCode": 72483,
+      "din": "02248151",
+      "brandName": "ALPHAGAN P",
+      "category": "ophtalmologie"
+    },
+    {
+      "drugCode": 50823,
+      "din": "02231493",
+      "brandName": "XALATAN",
+      "category": "ophtalmologie"
+    },
+    {
+      "drugCode": 80692,
+      "din": "02321513",
+      "brandName": "SEROQUEL XR",
+      "category": "sante-mentale"
+    }
+  ]
+}

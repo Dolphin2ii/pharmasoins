@@ -1,7 +1,7 @@
 # PharmaSoins Development Handoff (`agy` Migration)
 
-**Repository:** `https://github.com/pharmasoins/pharmasoins` (private)  
-**Handoff Branch:** `handoff/agy-migration` (frozen from local `ux/founder-redesign-s3-s5`, 28+ commits ahead of `origin/main`)  
+**Repository:** `https://github.com/pharmasoins/pharmasoins` (private)
+**Handoff Branch:** `handoff/agy-migration` (frozen from local `ux/founder-redesign-s3-s5`, 28+ commits ahead of `origin/main`)
 **Production Branch:** `main` (at `c611fe29` — **auto-deploys to `https://pharmasoins.ca` via Cloudflare Pages `pharmasoins-git`**)
 
 ---

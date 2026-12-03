@@ -1,0 +1,13 @@
+[Unit]
+Description=Schedule AI PharmAgent Quebec Pharmacy Topic Scrapers every 6h
+
+[Timer]
+OnBootSec=15min
+OnActiveSec=6h
+OnUnitInactiveSec=6h
+RandomizedDelaySec=10min
+Persistent=true
+Unit=aipharmagent-topics.service
+
+[Install]
+WantedBy=timers.target

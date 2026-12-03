@@ -39,10 +39,14 @@ const CATALOG = [
   { id: "legis-pharmacist-ethics", seed: "https://www.legisquebec.gouv.qc.ca/fr/document/rc/P-10,%20r.%207", mode: "direct", pathPattern: "^/fr/document/rc/P-10,%20r\\\.%207$", relevancePattern: "P-10" },
   { id: "legis-pharmacist-records", seed: "https://www.legisquebec.gouv.qc.ca/fr/document/rc/P-10,%20r.%2023", mode: "direct", pathPattern: "^/fr/document/rc/P-10,%20r\\\.%2023$", relevancePattern: "P-10" },
   { id: "legis-pharmacist-activities", seed: "https://www.legisquebec.gouv.qc.ca/fr/document/rc/P-10,%20r.%203.2", mode: "direct", pathPattern: "^/fr/document/rc/P-10,%20r\\\.%203\\\.2$", relevancePattern: "P-10" },
+  { id: "inesss-pmn", seed: "https://www.inesss.qc.ca/thematiques/medicaments/protocoles-medicaux-nationaux-et-ordonnances-associees/protocoles-medicaux-nationaux-et-ordonnances-associees.html", pathPattern: "^/(?:fileadmin/doc/INESSS/(?:Rapports|Outils|Outils_cliniques|Ordonnances_collectives)/[^?#]+\\.pdf|publications/repertoire-des-publications/publication/[^/]+\\.html)$", relevancePattern: "(?:protocole|ordonnance|inesss|usage|outil)" },
+  { id: "inesss-drug-evaluations", seed: "https://www.inesss.qc.ca/thematiques/medicaments/medicaments-evaluation-aux-fins-dinscription.html", pathPattern: "^/(?:thematiques/medicaments/medicaments-evaluation-aux-fins-dinscription/[^?#]+\\.html|fileadmin/doc/INESSS/Inscription/[^?#]+\\.pdf)$", relevancePattern: "(?:medicament|inscription|evaluation|avis|echeancier)" },
+  { id: "opq-presse", seed: "https://www.opq.org/presse/", pathPattern: "^/presse/[^/?#]+/$", relevancePattern: "(?:pharmac|loi|67|soins|ord|pratique|reglement|act)" },
+  { id: "msss-piq-modifications", seed: "https://msss.gouv.qc.ca/professionnels/vaccination/piq-principales-modifications/", pathPattern: "^/professionnels/vaccination/piq-principales-modifications/[^/?#]+/$", relevancePattern: "(?:mise-a-jour|modification|piq|vaccin)" },
 ];
 // Historical PL 31/41 context is discoverable, never presumed current authority.
-const LEGAL = ["legis-pharmacy-act", "legis-pharmacist-activities", "legis-professional-code", "opq-pl67-guide", "opq-practice-documentation", "opq-continuing-education", "opq-pl67-statement", "opq-pl31-history", "opq-pl31-guide-history"];
-const CLINICAL = ["inesss-guidelines", "inesss-algorithms", "inesss-publications", "opq-pl67-guide", "msss-piq-index", "msss-piq-publication"];
+const LEGAL = ["legis-pharmacy-act", "legis-pharmacist-activities", "legis-professional-code", "opq-pl67-guide", "opq-practice-documentation", "opq-continuing-education", "opq-pl67-statement", "opq-presse", "opq-pl31-history", "opq-pl31-guide-history"];
+const CLINICAL = ["inesss-guidelines", "inesss-algorithms", "inesss-publications", "inesss-pmn", "inesss-drug-evaluations", "opq-pl67-guide", "msss-piq-index", "msss-piq-publication", "msss-piq-modifications"];
 const BILLING = ["ramq-pharmacist-manual", "ramq-communications", "ramq-news"];
 const RECORDS = ["legis-pharmacist-records", "legis-pharmacist-ethics", ...LEGAL];
 const CONSENT = ["legis-pharmacist-ethics", "legis-professional-code", "opq-practice-documentation", "opq-pl67-guide"];
@@ -110,8 +114,26 @@ export async function curatorFeedback({ gaps, sourceState, backlogCount, contrib
 }
 
 /** Local evidence inventory and discovery suggestions only; never clinical approval or publication. */
-export async function buildFeedback({ root = ROOT, fs = fsDefault, dryRun = false, maxSources = 20, maxPriorities = 8, curatorRun } = {}) {
-  if (!Number.isSafeInteger(maxSources) || maxSources < 1 || maxSources > 20 || !Number.isSafeInteger(maxPriorities) || maxPriorities < 1 || maxPriorities > 100) throw new Error("Invalid feedback bounds");
+function isValidAutomaticCandidate(entity) {
+  if (!entity || typeof entity !== "object" || Array.isArray(entity)) return false;
+  if (!["pharm:ClinicalCandidate", "https://aipharmagent.com/ontology#ClinicalCandidate"].includes(entity["@type"])) return false;
+  if (entity.jurisdiction !== "QC" && entity.jurisdiction !== "unknown") return false;
+  try {
+    const raw = typeof entity.sourceDocument === "string" ? entity.sourceDocument : entity.sourceDocument?.["@id"];
+    const u = new URL(raw);
+    if (!["https:", "http:"].includes(u.protocol) || !u.hostname) return false;
+  } catch { return false; }
+  const nonempty = (v) => typeof v === "string" && v.trim().length > 0;
+  if (!nonempty(entity.sourceQuote) || !(nonempty(entity.claim) || nonempty(entity.recommendation))) return false;
+  return entity.reviewStatus === "automatically-curated" && entity.needsHumanReview === true
+    && entity.publicationStatus === "automatically curated; not human verified"
+    && entity.humanVerification === "not-human-verified"
+    && /^[a-f0-9]{64}$/.test(entity.sourceHash || "") && /^[a-f0-9]{64}$/.test(entity.proposalHash || "")
+    && !entity.reviewedBy && !entity.reviewedAt;
+}
+
+export async function buildFeedback({ root = ROOT, fs = fsDefault, dryRun = false, maxSources = 30, maxPriorities = 8, curatorRun } = {}) {
+  if (!Number.isSafeInteger(maxSources) || maxSources < 1 || maxSources > 30 || !Number.isSafeInteger(maxPriorities) || maxPriorities < 1 || maxPriorities > 100) throw new Error("Invalid feedback bounds");
   const read = async (file, fallback, raw = false) => {
     try {
       const filename = path.join(root, file);
@@ -135,11 +157,12 @@ export async function buildFeedback({ root = ROOT, fs = fsDefault, dryRun = fals
     const lastRun = await read("data/collector/last-run.json", {});
     const state = await read("data/collector/state.json", { version: 1, documents: {} });
     const previous = await read("data/discovery/report.json", {});
-    if (config.version !== 1 || !Array.isArray(config.sources) || config.sources.length > 20 || !Array.isArray(pl67.sources) || state.version !== 1 || !state.documents || Array.isArray(state.documents)) throw new Error("Invalid discovery inputs");
+    if (config.version !== 1 || !Array.isArray(config.sources) || config.sources.length > 30 || !Array.isArray(pl67.sources) || state.version !== 1 || !state.documents || Array.isArray(state.documents)) throw new Error("Invalid discovery inputs");
     const decisions = [];
     const backlog = [];
     const contributionSignals = [];
     const payloads = [];
+    let verifiedAutomaticCount = 0;
     const base = new Map();
     for (const source of config.sources) {
       const known = CATALOG.find((item) => item.id === source.id && item.seed === source.seed && item.pathPattern === source.pathPattern && item.relevancePattern === source.relevancePattern && item.mode === source.mode);
@@ -210,9 +233,9 @@ export async function buildFeedback({ root = ROOT, fs = fsDefault, dryRun = fals
             || receipt.triples !== graph.flatMap(triplesForEntity).length || !Number.isFinite(Date.parse(receipt.sharedAt))
             || Date.parse(receipt.sharedAt) > Date.now() || receipt.publicationStatus !== 'automatically curated; not human verified'
             || receipt.humanVerification !== 'not-human-verified') continue;
-          const inventory = assessCoverage([published]);
-          if (inventory.automaticallyCuratedCount !== graph.length) continue;
+          if (!graph.every(isValidAutomaticCandidate)) continue;
           // Exact local payload/receipt accounting is not current remote readback or clinical verification.
+          verifiedAutomaticCount += graph.length;
           payloads.push(published);
           for (const entity of graph) decisions.push({ id: entity['@id'], requirement: entity.coverageTopic || null,
             source: null, decision: 'recorded-automatic-publication-not-human-verified' });
@@ -243,6 +266,7 @@ export async function buildFeedback({ root = ROOT, fs = fsDefault, dryRun = fals
     }
     if (decisions.length > 10000 || backlog.length > 10000) throw new Error("Feedback inventory exceeds bounds");
     const coverage = assessCoverage(payloads);
+    coverage.automaticallyCuratedCount = Math.max(coverage.automaticallyCuratedCount, verifiedAutomaticCount);
     const gaps = coverage.requirements.filter((item) => item.status === "unknown");
     const runHash = hash(lastRun);
     const oldCursor = Number.isSafeInteger(previous.cursor) && previous.cursor >= 0 ? previous.cursor : 0;

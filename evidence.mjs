@@ -120,7 +120,7 @@ ORDER BY ?id
 LIMIT ${rowCap}`;
 }
 
-function value(binding) {
+export function decodeBinding(binding) {
   if (typeof binding !== "string") return binding?.value;
   // The local daemon emits N-Triples-style quoted literals, unlike standard SPARQL JSON bindings.
   if (binding.startsWith('"')) {
@@ -140,7 +140,7 @@ function evidence(row) {
   if (!row || typeof row !== "object") return null;
   const item = {};
   for (const [key, max] of Object.entries(MAX)) {
-    const field = value(row[key]);
+    const field = decodeBinding(row[key]);
     if (field === undefined) continue;
     if (typeof field !== "string" || field.length > max) return null;
     item[key] = field;
@@ -203,11 +203,11 @@ function localName(iri) {
 // explicitly not human verified; nothing here can promote them to reviewed.
 function legacyEvidence(row) {
   if (!row || typeof row !== "object") return null;
-  const id = value(row.id);
-  const claim = value(row.claim);
-  const sourceQuote = value(row.sourceQuote);
-  const sourceDocument = value(row.sourceDocument);
-  const topic = value(row.topic);
+  const id = decodeBinding(row.id);
+  const claim = decodeBinding(row.claim);
+  const sourceQuote = decodeBinding(row.sourceQuote);
+  const sourceDocument = decodeBinding(row.sourceDocument);
+  const topic = decodeBinding(row.topic);
   if (typeof id !== "string" || !LEGACY_ID.test(id)) return null;
   if (typeof sourceDocument !== "string" || !/^https:\/\/aipharmagent\.org\/[^\s<>"{}|^`\\\u0000-\u001f\u007f]+$/u.test(sourceDocument)) return null;
   if (typeof topic !== "string" || !topic.startsWith("https://aipharmagent.org/topic/")) return null;
@@ -215,12 +215,12 @@ function legacyEvidence(row) {
     if (typeof field !== "string" || !field.trim() || field.length > max
       || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u.test(field) || INTAKE_PHI.test(field)) return null;
   }
-  const pageNumber = value(row.pageNumber);
+  const pageNumber = decodeBinding(row.pageNumber);
   if (pageNumber !== undefined && (typeof pageNumber !== "string" || !/^\d{1,6}$/.test(pageNumber))) return null;
-  const documentTitle = value(row.documentTitle);
+  const documentTitle = decodeBinding(row.documentTitle);
   if (documentTitle !== undefined && (typeof documentTitle !== "string" || !documentTitle.trim()
     || documentTitle.length > MAX.documentTitle || INTAKE_PHI.test(documentTitle))) return null;
-  const appliesTo = value(row.appliesTo);
+  const appliesTo = decodeBinding(row.appliesTo);
   const concept = typeof appliesTo === "string" && appliesTo.startsWith("https://aipharmagent.org/concept/") ? localName(appliesTo) : undefined;
   try { assertPublicIds({ sourceDocument }, "legacyEvidence"); } catch { return null; }
   return {
@@ -282,8 +282,8 @@ LIMIT 401`, contextGraphId: "aipharmagent", view: "shared-working-memory",
   if (warnings.length > 400) throw new Error("Evidence warnings exceeded result limit");
   const byId = new Map([...ids].map((id) => [id, new Set()]));
   for (const row of warnings) {
-    const id = value(row?.id);
-    const warning = value(row?.warning);
+    const id = decodeBinding(row?.id);
+    const warning = decodeBinding(row?.warning);
     // Curator text may contain line breaks; reject other control characters and known identifiers.
     if (!byId.has(id) || typeof warning !== "string" || !warning.trim() || warning.length > 2000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u.test(warning) || INTAKE_PHI.test(warning)) throw new Error("Invalid evidence warning");
     byId.get(id).add(warning);
@@ -292,14 +292,41 @@ LIMIT 401`, contextGraphId: "aipharmagent", view: "shared-working-memory",
   return items.map((item) => ({ ...item, curatorWarnings: byId.has(item.id) ? [...byId.get(item.id)] : [] }));
 }
 
-// Search terms are matched literally and, for filenames/IRIs, compacted (`PL 67` -> `pl67`).
-function variantsOf(term) {
+const FRENCH_STEM_ACCENTS = [
+  [/\bdiabete/g, "diabète"],
+  [/\bpenurie/g, "pénurie"],
+  [/\bmedicament/g, "médicament"],
+  [/\bdelegation/g, "délégation"],
+  [/\breglement/g, "règlement"],
+  [/\bevaluation/g, "évaluation"],
+  [/\btherapie/g, "thérapie"],
+  [/\bgeriatrie/g, "gériatrie"],
+  [/\bpediatrie/g, "pédiatrie"],
+  [/\breclamation/g, "réclamation"],
+  [/\bcephalee/g, "céphalée"],
+  [/\bdeontologie/g, "déontologie"],
+  [/\bdelivrance/g, "délivrance"],
+  [/\bhepatite/g, "hépatite"],
+  [/\brenal/g, "rénal"],
+  [/\banemie/g, "anémie"],
+  [/\betude/g, "étude"],
+  [/\bsecurite/g, "sécurité"],
+  [/\bactivite/g, "activité"],
+  [/\bdemence/g, "démence"],
+  [/\bfievre/g, "fièvre"],
+];
+
+// Search terms are matched literally, compacted (`PL 67` -> `pl67`), and across common French diacritics.
+export function variantsOf(term) {
   const lower = term.toLowerCase();
   const compact = lower.replace(/[\s\-.\u2010\u2011\u2013\u2014'\u2019_/]+/gu, "");
-  return [...new Set([lower, compact].filter((variant) => variant.length >= 2))];
+  let accented = lower;
+  for (const [pattern, replacement] of FRENCH_STEM_ACCENTS) accented = accented.replace(pattern, replacement);
+  const stripped = lower.normalize("NFD").replace(/\p{Diacritic}/gu, "");
+  return [...new Set([lower, compact, accented, stripped].filter((variant) => variant && variant.length >= 2))].slice(0, 4);
 }
 
-function textClause(fields, variants) {
+export function textClause(fields, variants) {
   const perVariant = variants.map((variant) => {
     const literal = JSON.stringify(variant);
     return `(${fields.map((field) => `CONTAINS(LCASE(STR(${field})), ${literal})`).join(" || ")})`;

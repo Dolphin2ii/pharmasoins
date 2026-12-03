@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import os from 'node:os';
 import { publicStatus } from '../status.mjs';
 test('status exposes aggregates only and never confuses candidates with clinical readiness', async () => {
   const root = await fs.mkdtemp('/tmp/opencode/pharm-status-');
@@ -88,4 +89,31 @@ test('pipeline reports bounded aggregates and rejects corrupt, mismatched and pr
     await fs.writeFile(path.join(root, 'data/discovery/last-loop.json'), ' '.repeat(8 * 1024 * 1024 + 1));
     assert.equal((await publicStatus({ root })).pipeline.status, 'unavailable');
   } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test('publicStatus exposes sanitized topicScrapers summary and rejects unsafe fields', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'aipharm-status-topics-'));
+  try {
+    await fs.mkdir(path.join(root, 'data/collector'), { recursive: true });
+    await fs.writeFile(path.join(root, 'official-sources.json'), JSON.stringify({ sources: [] }));
+    await fs.writeFile(path.join(root, 'coverage.json'), JSON.stringify({ topics: [{ id: 'scope', label: 'Scope' }] }));
+    await fs.writeFile(path.join(root, 'data/collector/topic-scrapers-state.json'), JSON.stringify({
+      version: 1,
+      lastRunAt: '2026-12-01T18:00:00Z',
+      ok: true,
+      topics: {
+        'healthcanada-dpd': { status: 'ok', accessMode: 'ogl-canada-v2-api', ingested: 60, publishedCount: 60, checkedAt: '2026-12-01T18:00:00Z', note: 'PRIVATE /secret/patient.pdf' },
+        'ramq-inspq-status': { status: 'blocked-403-manual-drop', accessMode: 'honest-probe-manual-drop', ingested: 0, publishedCount: 0, checkedAt: '2026-12-01T18:00:00Z' },
+        'evil_BAD': { status: 'ok', accessMode: 'bad' },
+      },
+    }));
+    const out = await publicStatus({ root });
+    assert.equal(out.topicScrapers.ok, true);
+    assert.equal(out.topicScrapers.topicCount, 2);
+    assert.equal(out.topicScrapers.topics[0].id, 'healthcanada-dpd');
+    assert.equal(out.topicScrapers.topics[1].status, 'blocked-403-manual-drop');
+    assert.doesNotMatch(JSON.stringify(out), /PRIVATE|patient|secret|.pdf|evil_BAD/);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
 });

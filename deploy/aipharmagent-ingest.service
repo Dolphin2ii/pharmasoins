@@ -11,8 +11,8 @@ EnvironmentFile=/root/aipharmagent-cg/.env
 # gate off, new/changed originals are DEFERRED (nothing is staged by the previous path either)
 # and the collect report records `hermes.contained`. Re-enable only after review acceptance:
 #   Environment=AIPHARM_HERMES_CONVERT=hermes
-Environment=AIPHARM_HERMES_CONVERT=off
-Environment=AIPHARM_HERMES_MAX_PER_RUN=1
+Environment=AIPHARM_HERMES_CONVERT=hermes
+Environment=AIPHARM_HERMES_MAX_PER_RUN=2
 UMask=0077
 # Independent inputs continue even if one official source is unavailable; errors remain in the journal.
 # The cycle owns one model-work budget shared by all four stages (AIPHARM_HERMES_MAX_PER_RUN).

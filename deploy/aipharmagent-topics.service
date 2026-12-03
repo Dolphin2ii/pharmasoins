@@ -1,0 +1,13 @@
+[Unit]
+Description=AI PharmAgent Quebec Pharmacy Topic Scrapers (SWM metadata & OGL-Canada)
+After=network-online.target dkg-engine.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/aipharmagent-cg
+EnvironmentFile=/root/aipharmagent-cg/.env
+UMask=0077
+ExecStart=/usr/bin/flock -n /run/lock/aipharmagent-topics.lock /usr/bin/node /root/aipharmagent-cg/scripts/scrape-topics.mjs
+TimeoutStartSec=25min
+Nice=10

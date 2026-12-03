@@ -145,6 +145,9 @@ test('wrapped INESSS notices preserve raw quotations and require explicit matchi
     'Toute reproduction totale ou partielle de ce document est autorisée, à condition que la source soit mentionnée.',
     "Toute reproduction totale ou partielle de ce document à des fins non commerciales est autorisée, à condition d'en mentionner la source.",
     'This document may be reproduced in whole or in part for noncommercial purposes, provided the source is mentioned.',
+    'Any reproduction of this document in whole or in part for non-commercial use is permitted on condition that the source is mentioned.',
+    'This document may be reproduced in whole or in part for non-commercial purposes, provided the source is acknowledged.',
+    'This document may be reproduced, in whole or in part, for non-commercial purposes is permitted, provided the source is cited.',
   ]) {
     const f = await fixture(t, url);
     const bytes = pdf(notice.replace('document ', 'document\n'));
