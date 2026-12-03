@@ -1369,77 +1369,30 @@ button.theme-toggle:focus-visible {
   flex-direction: column;
   gap: 14px;
 }
+.don-card h2 {
+  margin: 0;
+  max-width: none;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ps-ink);
+}
 .don-card-primary {
   border-top: 3px solid var(--ps-teal-600);
 }
-.don-costs-card {
+.don-mission-card {
   margin-bottom: 20px;
 }
-.don-card-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-.don-card-head .eyebrow {
-  margin: 0 0 6px;
-  color: var(--ps-blue-600);
-}
-.don-card-head h2 {
-  margin: 0;
+.don-mission-card p,
+.don-thanks-card p {
   max-width: none;
-  font-size: 21px;
-  font-weight: 700;
-  color: var(--ps-ink);
-}
-.don-cost-list {
   margin: 0;
-  border-top: 1px solid var(--ps-line);
-}
-.don-cost-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  gap: 8px 16px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--ps-line);
-  align-items: baseline;
-}
-.don-cost-row dt {
   font-size: 15px;
+  line-height: 1.65;
   color: var(--ps-body);
 }
-.don-cost-row dd {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--ps-ink);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.don-cost-row.is-total {
-  background: var(--ps-blue-050);
-  padding: 12px 14px;
-  border-radius: 10px;
-  border-bottom: 0;
-  margin: 6px 0;
-}
-.don-cost-row.is-total dt,
-.don-cost-row.is-total dd {
-  color: var(--ps-ink);
-  font-weight: 700;
-}
-.don-cost-row.is-volunteer dd {
-  font-weight: 400;
+.don-mission-link {
   font-size: 14px;
-  color: var(--ps-body);
-  text-align: left;
-}
-.don-costs-note {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.55;
-  color: var(--ps-body);
+  font-weight: 600;
 }
 .don-methods-grid {
   display: grid;
@@ -1474,14 +1427,14 @@ button.theme-toggle:focus-visible {
 }
 .don-copy-btn.is-copied {
   background: var(--ps-teal-050);
-  color: var(--ps-teal-ink);
+  color: var(--ps-ink);
   border-color: var(--ps-teal-600);
 }
 .don-copy-status {
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-  color: var(--ps-teal-ink);
+  color: var(--ps-teal-600);
 }
 .don-card-copy {
   margin: 0;
@@ -1489,17 +1442,7 @@ button.theme-toggle:focus-visible {
   line-height: 1.55;
   color: var(--ps-body);
 }
-.don-note-box {
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--ps-line);
-  background: var(--ps-blue-050);
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--ps-ink);
-}
-.don-privacy-line,
-.don-fee-note {
+.don-privacy-line {
   margin: 0;
   font-size: 14px;
   line-height: 1.5;
@@ -1604,36 +1547,29 @@ button.theme-toggle:focus-visible {
   font-size: 14px;
   line-height: 1.5;
 }
-.don-legal {
-  padding: 22px 24px;
-  border-radius: 14px;
+.don-thanks-card {
+  margin-bottom: 16px;
+}
+.don-footnote {
+  padding: 16px 20px;
+  border-radius: 12px;
   border: 1px solid var(--ps-line);
-  border-left: 4px solid var(--ps-blue-600);
-  background: var(--ps-blue-050);
+  background: var(--ps-surface);
   color: var(--ps-ink);
 }
-.don-legal .eyebrow {
-  margin: 0 0 6px;
-  color: var(--ps-blue-700);
-}
-.don-legal h2 {
+.don-footnote h2 {
   max-width: none;
-  margin: 0 0 10px;
-  font-size: 18px;
+  margin: 0 0 6px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--ps-ink);
 }
-.don-legal ul {
+.don-footnote p {
+  max-width: none;
   margin: 0;
-  padding-left: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.don-legal li {
   font-size: 14px;
   line-height: 1.55;
-  color: var(--ps-ink);
+  color: var(--ps-muted);
 }
 :root[data-theme="dark"] .don-copy-btn,
 :root[data-theme="dark"] .don-freq-btn,
@@ -1648,12 +1584,6 @@ button.theme-toggle:focus-visible {
 @media (max-width: 760px) {
   .don-methods-grid {
     grid-template-columns: 1fr;
-  }
-  .don-cost-row {
-    grid-template-columns: 1fr;
-  }
-  .don-cost-row dd {
-    text-align: left;
   }
 }
 @media (max-width: 520px) {

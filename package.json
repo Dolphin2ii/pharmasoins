@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Read-only MCP and curator for the aipharmagent pharmacy context graph.",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "scripts": {
     "start": "node server.mjs",
     "preview:8795": "node scripts/local-preview.mjs serve --port 8795 --replace",

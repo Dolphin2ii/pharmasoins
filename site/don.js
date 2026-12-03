@@ -1,29 +1,22 @@
 // Donation page controller for `/don` (synced with site-wide FR/EN toggle).
-// Editable operational cost & contribution constants:
-export const DONATION_COSTS = Object.freeze({
-  domainCadPerYear: 20,
-  hostingCadPerMonth: 20,
-  hostingCadPerYear: 240,
-  aiMaintenanceCadPerYear: 400,
-  totalDirectCadPerYear: 660,
-  totalDirectCadPerMonth: 55,
+export const DONATION_CONFIG = Object.freeze({
   interacEmail: 'dons@pharmasoins.ca',
+  contactEmail: 'contact@pharmasoins.ca',
   interacMaintainerLegalName: 'Danny Ho',
   presetAmountsCad: [5, 10, 25, 50],
   defaultAmountCad: 10,
   minAmountCad: 1,
   maxAmountCad: 10000,
-  suggestedMonthlyExampleCad: 5,
-  suggestedOneTimeExampleCad: 10,
 });
 
 export const DON_COPY = Object.freeze({
   fr: {
     htmlLang: 'fr-CA',
     pageTitle: 'Soutenir pharmasoins.ca | PharmaSoins',
-    pageDescription: 'Contribution volontaire et transparente aux frais d’exploitation de pharmasoins.ca : virement Interac sans frais ou paiement Stripe en CAD.',
+    pageDescription: 'Soutenez pharmasoins.ca, plateforme québécoise gratuite, à but non lucratif et open source (licence Apache 2.0) pour la pharmacie.',
     skip: 'Aller au contenu',
     brandSub: 'Pharmacie · Québec',
+    navAria: 'Navigation principale',
     navHome: 'Accueil',
     navPatient: 'Patient',
     navPharmacist: 'Pharmacien',
@@ -31,67 +24,54 @@ export const DON_COPY = Object.freeze({
     footerAbout: 'À propos',
     footerPrivacy: 'Confidentialité',
     footerTerms: 'Conditions',
-    eyebrow: 'Contribution volontaire',
+    eyebrow: 'Soutien communautaire',
     heroTitle: 'Soutenir pharmasoins.ca',
-    heroLead: 'Projet indépendant, gratuit et open source. Les dons couvrent uniquement ses coûts réels de fonctionnement.',
-    costsEyebrow: 'Transparence',
-    costsTitle: 'Coûts d’exploitation et maintenance',
-    costDomainLabel: 'Nom de domaine (pharmasoins.ca)',
-    costDomainValue: `~${DONATION_COSTS.domainCadPerYear} $ CAD / an`,
-    costHostingLabel: 'Hébergement serveur et relais',
-    costHostingValue: `~${DONATION_COSTS.hostingCadPerMonth} $ CAD / mois (~${DONATION_COSTS.hostingCadPerYear} $ / an)`,
-    costAiLabel: 'Agent IA de maintenance et opérations',
-    costAiValue: `~${DONATION_COSTS.aiMaintenanceCadPerYear} $ CAD / an`,
-    costTotalLabel: 'Total des coûts directs déboursés',
-    costTotalValue: `~${DONATION_COSTS.totalDirectCadPerYear} $ CAD / an (~${DONATION_COSTS.totalDirectCadPerMonth} $ / mois)`,
-    costVolunteerLabel: 'Développement bénévole et mise à jour des données',
-    costVolunteerValue: 'Temps personnel continu (correctifs, sécurité, données pharmacie — non compté ci-dessus)',
-    costsNote: `Même ${DONATION_COSTS.suggestedMonthlyExampleCad} $/mois ou ${DONATION_COSTS.suggestedOneTimeExampleCad} $ une fois aide à couvrir ces ~${DONATION_COSTS.totalDirectCadPerYear} $/an afin que pharmasoins.ca reste gratuit et sans publicité.`,
+    heroLead: 'PharmaSoins.ca restera toujours gratuit, à but non lucratif et open source (licence Apache 2.0).',
+    missionTitle: 'Pourquoi soutenir le projet?',
+    missionValues: 'Ce projet est volontairement gratuit et open source parce que je crois profondément à l’accès universel aux soins de santé, à la liberté sans verrouillage fournisseur, à la collaboration entre pharmaciens et autres professionnels de la santé, et à l’avancement du rôle de notre profession.',
+    missionSupport: 'Concevoir, héberger et maintenir la plateforme demande du temps et entraîne des coûts continus. Vos dons permettent de faire évoluer le site, de corriger les bogues et d’ajouter de nouvelles fonctionnalités demandées par les utilisateurs.',
+    missionGithubLink: 'Voir le code source sur GitHub (licence Apache 2.0)',
     methodsAria: 'Modes de contribution',
-    interacEyebrow: 'Méthode 1 · Recommandée',
-    interacTitle: 'Virement Interac (0 % de frais)',
-    interacBadge: '0 % de frais',
+    interacTitle: 'Virement Interac',
     copyEmailBtn: 'Copier',
     copiedBtn: 'Copié !',
-    copiedStatus: `${DONATION_COSTS.interacEmail} copié.`,
+    copiedStatus: `${DONATION_CONFIG.interacEmail} copié.`,
     copyFallbackStatus: 'Copie automatique impossible — sélectionnez l’adresse ci-dessus.',
-    interacAutodeposit: 'Dépôt automatique activé (aucune question requise). 100 % du virement couvre l’hébergement et la maintenance, sans frais.',
-    interacLegalNoteHtml: (name, email) => `Note : projet indépendant, le dépôt automatique affiche le nom légal du mainteneur (<strong>${name}</strong>) pour <code>${email}</code>.`,
-    interacNoPhi: 'N’inscrivez aucune donnée de santé ni nom de patient dans le message.',
-    stripeEyebrow: 'Méthode 2 · Carte et portefeuille',
+    interacNote: `Dépôt automatique activé (au nom de ${DONATION_CONFIG.interacMaintainerLegalName}). Aucune question requise.`,
+    interacNoPhi: 'Merci de ne pas inclure de renseignements de santé dans le message.',
     stripeTitle: 'Carte, Apple Pay ou Google Pay',
-    stripeSubtitle: 'Paiement invité Stripe en CAD — aucun compte requis.',
     freqAria: 'Fréquence de contribution',
     freqOnce: 'Ponctuel',
     freqMonthly: 'Mensuel',
     presetsAria: 'Montants prédéfinis en CAD',
     presetLabel: (amount) => `${amount} $`,
-    customLabel: 'Autre montant (CAD, min. 1,00 $)',
-    monthlyCancelNote: 'Aucun compte requis : pause, annulation ou changement de carte en un clic depuis le reçu Stripe.',
-    stripeFeeNote: 'Frais Stripe : ~2,9 % + 0,30 $ CAD (ponctuel) ou ~3,6 % + 0,30 $ CAD (mensuel), contre 0 % par Interac.',
-    submitLabel: (amount, freq) => freq === 'monthly'
-      ? `Contribuer ${formatCad(amount, 'fr')} / mois via Stripe`
-      : `Contribuer ${formatCad(amount, 'fr')} via Stripe`,
-    submitting: 'Redirection vers Stripe…',
-    errAmount: `Montant invalide : entre ${DONATION_COSTS.minAmountCad},00 $ et ${DONATION_COSTS.maxAmountCad} $ CAD.`,
-    errUnavailable: 'Stripe n’est pas activé sur ce serveur. Utilisez Interac à dons@pharmasoins.ca.',
+    customLabel: 'Autre montant (CAD)',
+    monthlyCancelNote: 'Modifiable ou annulable en tout temps depuis votre reçu par courriel.',
+    submitLabel: (amount, freq) => {
+      const short = formatShortCad(amount, 'fr');
+      return freq === 'monthly' ? `Donner ${short} / mois` : `Donner ${short}`;
+    },
+    submitting: 'Redirection…',
+    errAmount: `Montant invalide : entre ${DONATION_CONFIG.minAmountCad},00 $ et ${DONATION_CONFIG.maxAmountCad} $ CAD.`,
+    errUnavailable: `Le paiement par carte n’est pas activé pour le moment. Vous pouvez utiliser Interac à ${DONATION_CONFIG.interacEmail}.`,
     errTier: (amounts) => `Montants mensuels disponibles : ${amounts.map((n) => `${n} $`).join(', ')}.`,
-    errGeneric: 'Impossible d’ouvrir Stripe pour le moment. Réessayez ou utilisez Interac.',
-    bannerSuccess: 'Merci pour votre don volontaire à pharmasoins.ca. Un reçu Stripe est envoyé par courriel.',
+    errGeneric: 'Impossible d’ouvrir le paiement pour le moment. Réessayez ou utilisez Interac.',
+    bannerSuccess: 'Merci beaucoup pour votre don et votre soutien à pharmasoins.ca ! Un reçu vous sera envoyé par courriel.',
     bannerCanceled: 'Paiement annulé — aucun montant débité.',
-    legalEyebrow: 'Avis fiscal et juridique (ARC / Revenu Québec)',
-    legalTitle: 'Aucun reçu officiel ni contrepartie',
-    legalPoint1: 'pharmasoins.ca est un projet open source indépendant, et non un organisme de bienfaisance ou un OBNL.',
-    legalPoint2: 'Aucun reçu officiel pour fins d’impôt (ARC / Revenu Québec) n’est délivré.',
-    legalPoint3: 'Toute contribution est 100 % volontaire et sert uniquement aux frais d’hébergement et de maintenance.',
-    legalPoint4: 'Aucune contrepartie : aucun bien, service, accès exclusif, soutien prioritaire ni commandite.',
+    thanksTitle: 'Merci',
+    thanksBody: 'Merci d’utiliser pharmasoins.ca et de contribuer à faire avancer la profession de pharmacien et la collaboration en santé.',
+    thanksContactLead: 'Des questions ou des suggestions? Écrivez-nous à ',
+    thanksContactTail: '.',
+    noteTitle: 'À propos des dons',
+    noteBody: 'Les dons sont entièrement volontaires. Comme pharmasoins.ca est un projet communautaire indépendant et non un organisme de bienfaisance enregistré, aucun reçu d’impôt officiel n’est délivré. La plateforme reste gratuite et identique pour tous.',
   },
   en: {
     htmlLang: 'en',
     pageTitle: 'Support pharmasoins.ca | PharmaSoins',
-    pageDescription: 'Transparent operating costs and voluntary gifts for pharmasoins.ca via 0%-fee Interac e-Transfer or Stripe CAD guest checkout.',
+    pageDescription: 'Support pharmasoins.ca, a free, non-profit, open-source (Apache License 2.0) pharmacy platform built in Quebec.',
     skip: 'Skip to content',
     brandSub: 'Pharmacy · Quebec',
+    navAria: 'Main navigation',
     navHome: 'Home',
     navPatient: 'Patient',
     navPharmacist: 'Pharmacist',
@@ -99,72 +79,62 @@ export const DON_COPY = Object.freeze({
     footerAbout: 'About',
     footerPrivacy: 'Privacy',
     footerTerms: 'Terms',
-    eyebrow: 'Voluntary contribution',
+    eyebrow: 'Community support',
     heroTitle: 'Support pharmasoins.ca',
-    heroLead: 'Independent, free, open-source project. Voluntary gifts cover operating costs only.',
-    costsEyebrow: 'Transparency',
-    costsTitle: 'Operational Costs & Maintenance',
-    costDomainLabel: 'Domain registration (pharmasoins.ca)',
-    costDomainValue: `~$${DONATION_COSTS.domainCadPerYear} CAD / year`,
-    costHostingLabel: 'Server & relay hosting',
-    costHostingValue: `~$${DONATION_COSTS.hostingCadPerMonth} CAD / month (~$${DONATION_COSTS.hostingCadPerYear} / year)`,
-    costAiLabel: 'AI Maintenance & Hosting Operations Agent',
-    costAiValue: `~$${DONATION_COSTS.aiMaintenanceCadPerYear} CAD / year`,
-    costTotalLabel: 'Total Direct Out-of-Pocket Cost',
-    costTotalValue: `~$${DONATION_COSTS.totalDirectCadPerYear} CAD / year (~$${DONATION_COSTS.totalDirectCadPerMonth} / month)`,
-    costVolunteerLabel: 'Volunteer Development & Data Updates',
-    costVolunteerValue: 'Ongoing personal time (fixes, security, pharmacy data — not counted above)',
-    costsNote: `Even $${DONATION_COSTS.suggestedMonthlyExampleCad}/month or $${DONATION_COSTS.suggestedOneTimeExampleCad} once helps cover these ~$${DONATION_COSTS.totalDirectCadPerYear}/year costs so pharmasoins.ca stays free and ad-free.`,
-    methodsAria: 'Contribution methods',
-    interacEyebrow: 'Option 1 · Recommended',
-    interacTitle: 'Interac e-Transfer (0% Fee)',
-    interacBadge: '0% fee',
+    heroLead: 'PharmaSoins.ca will always remain free, non-profit, and open source (Apache License 2.0).',
+    missionTitle: 'Why support this project?',
+    missionValues: 'This project is purposely free and open source because I truly believe in universal access to healthcare, no vendor lock-in, collaboration between pharmacists and other healthcare professionals, and expanding the scope of our profession.',
+    missionSupport: 'Building, hosting, and maintaining the platform takes ongoing time and incurs real costs. Your donations help keep the site running while supporting continuous improvements, bug fixes, and new features requested by users.',
+    missionGithubLink: 'View source code on GitHub (Apache License 2.0)',
+    methodsAria: 'Donation methods',
+    interacTitle: 'Interac e-Transfer',
     copyEmailBtn: 'Copy',
     copiedBtn: 'Copied!',
-    copiedStatus: `${DONATION_COSTS.interacEmail} copied.`,
+    copiedStatus: `${DONATION_CONFIG.interacEmail} copied.`,
     copyFallbackStatus: 'Automatic copy unavailable — select the address above.',
-    interacAutodeposit: 'Autodeposit enabled (no security question). 100% goes to hosting and maintenance with $0 fees.',
-    interacLegalNoteHtml: (name, email) => `Note: independent project—Autodeposit displays maintainer <strong>${name}</strong> for <code>${email}</code>.`,
-    interacNoPhi: 'Never include health details or patient names in the transfer message.',
-    stripeEyebrow: 'Option 2 · Card & Wallet',
-    stripeTitle: 'Stripe Card / Apple Pay / Google Pay',
-    stripeSubtitle: 'CAD guest checkout — no account required.',
-    freqAria: 'Contribution frequency',
+    interacNote: `Autodeposit enabled (under ${DONATION_CONFIG.interacMaintainerLegalName}). No security question needed.`,
+    interacNoPhi: 'Please do not include any personal health information in the message.',
+    stripeTitle: 'Card, Apple Pay, or Google Pay',
+    freqAria: 'Donation frequency',
     freqOnce: 'One-time',
     freqMonthly: 'Monthly',
     presetsAria: 'Preset CAD amounts',
     presetLabel: (amount) => `$${amount}`,
-    customLabel: 'Custom amount (CAD, min. $1.00)',
-    monthlyCancelNote: 'No account needed: pause, cancel, or update your card in one click via Stripe’s email receipt.',
-    stripeFeeNote: 'Stripe fees: ~2.9% + $0.30 CAD (one-time) or ~3.6% + $0.30 CAD (monthly), vs 0% with Interac.',
-    submitLabel: (amount, freq) => freq === 'monthly'
-      ? `Contribute ${formatCad(amount, 'en')} / month via Stripe`
-      : `Contribute ${formatCad(amount, 'en')} via Stripe`,
-    submitting: 'Redirecting to Stripe…',
-    errAmount: `Invalid amount: enter $${DONATION_COSTS.minAmountCad}.00–$${DONATION_COSTS.maxAmountCad} CAD.`,
-    errUnavailable: 'Stripe checkout is not enabled here yet. Use Interac at dons@pharmasoins.ca.',
+    customLabel: 'Other amount (CAD)',
+    monthlyCancelNote: 'Modify or cancel anytime from your email receipt.',
+    submitLabel: (amount, freq) => {
+      const short = formatShortCad(amount, 'en');
+      return freq === 'monthly' ? `Donate ${short} / month` : `Donate ${short}`;
+    },
+    submitting: 'Redirecting…',
+    errAmount: `Invalid amount: enter $${DONATION_CONFIG.minAmountCad}.00–$${DONATION_CONFIG.maxAmountCad} CAD.`,
+    errUnavailable: `Card checkout is not enabled here yet. You can use Interac at ${DONATION_CONFIG.interacEmail}.`,
     errTier: (amounts) => `Available monthly amounts: ${amounts.map((n) => `$${n}`).join(', ')}.`,
-    errGeneric: 'Unable to start Stripe checkout right now. Try again or use Interac.',
-    bannerSuccess: 'Thank you for your voluntary gift to pharmasoins.ca. Stripe will email a receipt.',
+    errGeneric: 'Unable to start checkout right now. Try again or use Interac.',
+    bannerSuccess: 'Thank you so much for your donation and support for pharmasoins.ca! A receipt will be sent by email.',
     bannerCanceled: 'Checkout canceled — no charge was made.',
-    legalEyebrow: 'Legal & Tax Safeguards (CRA / Revenu Québec)',
-    legalTitle: 'No official tax receipts and no perks in return',
-    legalPoint1: 'pharmasoins.ca is an independent open-source project—not a registered charity or incorporated nonprofit.',
-    legalPoint2: 'No official tax receipts (CRA / Revenu Québec) can be issued.',
-    legalPoint3: 'All contributions are 100% voluntary gifts solely for hosting and maintenance costs.',
-    legalPoint4: 'No goods, services, exclusive features, priority support, or sponsor placement/backlinks in return.',
+    thanksTitle: 'Thank you',
+    thanksBody: 'Thank you for using pharmasoins.ca and for helping move the pharmacy profession and healthcare collaboration forward.',
+    thanksContactLead: 'Have a question or a suggestion? Write to us at ',
+    thanksContactTail: '.',
+    noteTitle: 'About donations',
+    noteBody: 'All donations are completely voluntary. Because pharmasoins.ca is an independent community project rather than a registered charity, official tax receipts cannot be issued. The platform remains free and identical for everyone.',
   },
 });
 
-export function formatCad(amount, locale) {
+export function formatShortCad(amount, locale) {
   const rounded = Math.round(Number(amount) * 100) / 100;
   const formatted = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
-  return locale === 'en' ? `$${formatted} CAD` : `${formatted.replace('.', ',')} $ CAD`;
+  return locale === 'en' ? `$${formatted}` : `${formatted.replace('.', ',')} $`;
+}
+
+export function formatCad(amount, locale) {
+  return `${formatShortCad(amount, locale)} CAD`;
 }
 
 export function validateClientAmount(rawValue) {
   const num = typeof rawValue === 'number' ? rawValue : Number(String(rawValue ?? '').trim().replace(',', '.'));
-  if (!Number.isFinite(num) || num < DONATION_COSTS.minAmountCad || num > DONATION_COSTS.maxAmountCad) {
+  if (!Number.isFinite(num) || num < DONATION_CONFIG.minAmountCad || num > DONATION_CONFIG.maxAmountCad) {
     return null;
   }
   const cents = Math.round(num * 100);
@@ -190,7 +160,7 @@ if (typeof document !== 'undefined') {
   const initDonPage = () => {
     let locale = detectInitialLocale();
     let frequency = 'one_time';
-    let selectedAmount = DONATION_COSTS.defaultAmountCad;
+    let selectedAmount = DONATION_CONFIG.defaultAmountCad;
     let copyTimer = null;
 
     const $ = (id) => document.getElementById(id);
@@ -266,18 +236,7 @@ if (typeof document !== 'undefined') {
         if (Object.hasOwn(copy, key)) node.setAttribute('aria-label', copy[key]);
       }
 
-      if ($('don-cost-domain')) $('don-cost-domain').textContent = copy.costDomainValue;
-      if ($('don-cost-hosting')) $('don-cost-hosting').textContent = copy.costHostingValue;
-      if ($('don-cost-ai')) $('don-cost-ai').textContent = copy.costAiValue;
-      if ($('don-cost-total')) $('don-cost-total').textContent = copy.costTotalValue;
-      if ($('don-costs-note')) $('don-costs-note').textContent = copy.costsNote;
-      if ($('don-interac-email')) $('don-interac-email').textContent = DONATION_COSTS.interacEmail;
-      if ($('don-interac-legal-name-note')) {
-        $('don-interac-legal-name-note').innerHTML = copy.interacLegalNoteHtml(
-          DONATION_COSTS.interacMaintainerLegalName,
-          DONATION_COSTS.interacEmail,
-        );
-      }
+      if ($('don-interac-email')) $('don-interac-email').textContent = DONATION_CONFIG.interacEmail;
 
       renderStatusBanner();
       syncAmountUi();
@@ -324,7 +283,7 @@ if (typeof document !== 'undefined') {
       copyBtn.addEventListener('click', async () => {
         const copy = copyFor();
         try {
-          await navigator.clipboard.writeText(DONATION_COSTS.interacEmail);
+          await navigator.clipboard.writeText(DONATION_CONFIG.interacEmail);
           copyBtn.textContent = copy.copiedBtn;
           copyBtn.classList.add('is-copied');
           if (copyStatus) {

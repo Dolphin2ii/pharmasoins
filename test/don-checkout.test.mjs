@@ -7,27 +7,32 @@ import {
   resolveStaticPaymentLink,
 } from '../functions/api/donate/checkout.js';
 import {
-  DONATION_COSTS,
+  DONATION_CONFIG,
   DON_COPY,
   formatCad,
+  formatShortCad,
   validateClientAmount,
   isTrustedStripeRedirect,
 } from '../site/don.js';
 
-test('donation constants and page render updated $20/mo hosting fee, Interac, Stripe and CRA/Revenu Quebec safeguards', async () => {
-  assert.equal(DONATION_COSTS.domainCadPerYear, 20);
-  assert.equal(DONATION_COSTS.hostingCadPerMonth, 20);
-  assert.equal(DONATION_COSTS.hostingCadPerYear, 240);
-  assert.equal(DONATION_COSTS.aiMaintenanceCadPerYear, 400);
-  assert.equal(DONATION_COSTS.totalDirectCadPerYear, 660);
-  assert.equal(DONATION_COSTS.totalDirectCadPerMonth, 55);
-  assert.equal(DONATION_COSTS.interacEmail, 'dons@pharmasoins.ca');
-  assert.equal(DONATION_COSTS.interacMaintainerLegalName, 'Danny Ho');
-  assert.deepEqual(DONATION_COSTS.presetAmountsCad, [5, 10, 25, 50]);
+test('donation config, simplified copy, Apache 2.0, contact email and email_off protection render cleanly', async () => {
+  assert.equal(DONATION_CONFIG.interacEmail, 'dons@pharmasoins.ca');
+  assert.equal(DONATION_CONFIG.contactEmail, 'contact@pharmasoins.ca');
+  assert.equal(DONATION_CONFIG.interacMaintainerLegalName, 'Danny Ho');
+  assert.deepEqual(DONATION_CONFIG.presetAmountsCad, [5, 10, 25, 50]);
+  assert.equal(DONATION_CONFIG.defaultAmountCad, 10);
+  assert.equal(DONATION_CONFIG.minAmountCad, 1);
+  assert.equal(DONATION_CONFIG.maxAmountCad, 10000);
+  for (const removedKey of [
+    'domainCadPerYear', 'hostingCadPerMonth', 'hostingCadPerYear',
+    'aiMaintenanceCadPerYear', 'totalDirectCadPerYear', 'totalDirectCadPerMonth',
+  ]) {
+    assert.equal(Object.hasOwn(DONATION_CONFIG, removedKey), false, `unexpected cost key ${removedKey}`);
+  }
 
   const html = await fs.readFile(new URL('../site/don.html', import.meta.url), 'utf8');
   assert.match(html, /<html lang="fr-CA">/);
-  assert.match(html, /styles\.css\?v=20261130-s5a-r4/);
+  assert.match(html, /styles\.css\?v=20261203-don/);
   assert.match(html, /theme\.js\?v=20261130-s5a-r4/);
   assert.match(html, /don\.js\?v=/);
   assert.match(html, /id="site-lang-toggle"/);
@@ -39,26 +44,56 @@ test('donation constants and page render updated $20/mo hosting fee, Interac, St
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(ids).size, ids.length, 'IDs must be unique on don.html');
 
-  for (const text of ['20', '240', '400', '660', '55', 'dons@pharmasoins.ca', 'Danny Ho', 'ARC', 'Revenu Québec']) {
+  assert.equal((html.match(/<!--email_off-->/g) ?? []).length, (html.match(/<!--\/email_off-->/g) ?? []).length);
+  const unprotected = html.replace(/<!--email_off-->[\s\S]*?<!--\/email_off-->/g, '');
+  assert.doesNotMatch(unprotected, /@pharmasoins\.ca/, 'every @pharmasoins.ca address must stay inside email_off');
+
+  for (const text of ['Apache 2.0', 'dons@pharmasoins.ca', 'Danny Ho', 'contact@pharmasoins.ca', 'À propos des dons']) {
     assert.ok(html.includes(text), `don.html missing ${text}`);
   }
   assert.doesNotMatch(html, /sponsorisé par|sponsored by|reward|badge donateur|donor tier|avantage exclusif/i);
 
+  const removedPhrases = [
+    /Transparence/i, /\b660\b/, /\b400\b/, /\b240\b/,
+    /0\s*%\s*de\s*frais/i, /0%\s*fee/i,
+    /Frais Stripe/i, /Stripe fees/i,
+    /Avis fiscal et juridique/i, /ARC\s*\/\s*Revenu Québec/i, /CRA\s*\/\s*Revenu Québec/i,
+    /Méthode 1/i, /Méthode 2/i, /Option 1/i, /Option 2/i,
+  ];
+  for (const pattern of removedPhrases) {
+    assert.doesNotMatch(html, pattern, `don.html still contains removed copy matching ${pattern}`);
+  }
+
+  const i18nKeys = new Set([
+    ...[...html.matchAll(/data-i18n="([^"]+)"/g)].map((m) => m[1]),
+    ...[...html.matchAll(/data-i18n-aria-label="([^"]+)"/g)].map((m) => m[1]),
+  ]);
   for (const locale of ['fr', 'en']) {
     const copy = DON_COPY[locale];
-    assert.ok(copy.interacLegalNoteHtml('Danny Ho', 'dons@pharmasoins.ca').includes('Danny Ho'));
-    assert.match(copy.costHostingValue, /20.*240/);
-    assert.match(copy.costTotalValue, /660.*55/);
-    assert.match(copy.legalPoint2, /CRA \/ Revenu Québec|ARC \/ Revenu Québec/);
-    assert.match(copy.legalPoint4, /no goods, services, exclusive features|aucun bien, service, accès exclusif/i);
+    for (const key of i18nKeys) {
+      assert.equal(typeof copy[key], 'string', `DON_COPY.${locale} missing ${key}`);
+      assert.ok(copy[key].trim().length > 0, `DON_COPY.${locale}.${key} is empty`);
+    }
+    const allCopyText = Object.values(copy).filter((v) => typeof v === 'string').join('\n');
+    for (const pattern of removedPhrases) {
+      assert.doesNotMatch(allCopyText, pattern, `DON_COPY.${locale} contains removed copy matching ${pattern}`);
+    }
+    assert.match(copy.heroLead, /Apache.*2\.0/);
+    assert.ok(copy.interacNote.includes('Danny Ho'));
   }
 
   assert.equal(validateClientAmount('10'), 10);
   assert.equal(validateClientAmount('1.00'), 1);
   assert.equal(validateClientAmount('0.99'), null);
   assert.equal(validateClientAmount('-5'), null);
+  assert.equal(formatShortCad(10, 'en'), '$10');
+  assert.equal(formatShortCad(10, 'fr'), '10 $');
   assert.equal(formatCad(10, 'en'), '$10 CAD');
   assert.equal(formatCad(10, 'fr'), '10 $ CAD');
+  assert.equal(DON_COPY.fr.submitLabel(10, 'one_time'), 'Donner 10 $');
+  assert.equal(DON_COPY.fr.submitLabel(10, 'monthly'), 'Donner 10 $ / mois');
+  assert.equal(DON_COPY.en.submitLabel(10, 'one_time'), 'Donate $10');
+  assert.equal(DON_COPY.en.submitLabel(10, 'monthly'), 'Donate $10 / month');
   assert.equal(isTrustedStripeRedirect('https://checkout.stripe.com/c/pay/cs_test_123'), true);
   assert.equal(isTrustedStripeRedirect('https://evil.example/'), false);
 });

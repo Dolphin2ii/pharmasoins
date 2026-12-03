@@ -80,6 +80,6 @@ Do not include credentials, patient identifiers, private source originals or con
 
 ## Licence
 
-Project-owned source code and documentation are licensed under the [MIT License](LICENSE), copyright 2026 brxtrac and AI PharmAgent contributors.
+Project-owned source code and documentation are licensed under the [Apache License 2.0](LICENSE), copyright 2026 PharmaSoins / brxtrac and contributors.
 
-The MIT licence does not apply to third-party documents, quotations, excerpts, datasets or source originals. Those materials retain their own attribution, reproduction and noncommercial terms, including INESSS and OPQ restrictions. Nothing in this repository relicenses them, grants permission for commercial use, or turns automatically curated excerpts into human-verified or clinically certified content. See `site/documents.html#collaboration` and the source-specific rights records before redistributing any excerpt.
+The Apache 2.0 licence does not apply to third-party documents, quotations, excerpts, datasets or source originals. Those materials retain their own attribution, reproduction and noncommercial terms, including INESSS and OPQ restrictions. Nothing in this repository relicenses them, grants permission for commercial use, or turns automatically curated excerpts into human-verified or clinically certified content. See `site/documents.html#collaboration` and the source-specific rights records before redistributing any excerpt.
