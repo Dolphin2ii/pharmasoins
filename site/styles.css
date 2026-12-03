@@ -642,12 +642,12 @@ textarea { min-height: 120px; }
 @media (max-width: 380px) {
   .patient-page .home-hero { padding: 6px 0 6px; }
   .patient-page .home-hero .eyebrow { display: none; }
-  .patient-page .home-intro h1 { font-size: 22px; line-height: 1.15; }
+  .patient-page .home-intro h1 { font-size: 22px; line-height: 1.15; margin: 4px 0; }
   .patient-page .home-lede { font-size: 13px; line-height: 1.35; margin: 4px 0 6px; }
   .patient-page .cta-row { margin: 6px 0; gap: 4px; flex-direction: column; align-items: stretch; }
   .patient-page .cta-row .text-link { min-height: 44px; display: inline-flex; align-items: center; }
   .patient-page .safety { font-size: 14px; line-height: 1.3; padding: 6px 9px; margin: 6px 0; }
-  .patient-page .bar { min-height: 56px; padding: 4px 10px; }
+  .home.patient-page .bar { min-height: 56px; padding: 4px 10px; }
   .patient-page .home-main { padding: 0 12px; }
 }
 
