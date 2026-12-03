@@ -766,7 +766,7 @@ try {
       && connexionPage.includes('id="login-phone"')
       && connexionPage.includes('id="login-password"')
       && connexionPage.includes('href="/inscription"')
-      && /La connexion pharmacie n[’']est pas disponible/.test(connexionClosed?.[1] ?? '')
+      && /La connexion pharmacie en ligne n[’']est pas encore ouverte/.test(connexionClosed?.[1] ?? '')
       && Boolean(existingLink),
     existingLink?.[1] ?? '');
   // The central page must not advertise a route only the pharmacy's own connector serves.
