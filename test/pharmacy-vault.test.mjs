@@ -373,3 +373,90 @@ test('pharmacy-vault-server serves CSP-compliant pages, syncs vault files, strea
     await fs.rm(root, { recursive: true, force: true });
   }
 });
+
+test('extractQrPayload, waiting-room PSV1 URLs, URL-wrapped claims and extended pharmacy metadata work together', async () => {
+  const store = createSharedMemoryStore();
+  const modules = {
+    crypto: vaultCrypto,
+    metrics: clinicalMetrics,
+    definitions: { fr: standaloneDefinition('fr') },
+  };
+  const FAST_KDF = 10_000;
+  const adapter = new MemoryVaultAdapter(store, 'Poste Principal');
+  const { vault } = await PharmacyVault.create({
+    adapter,
+    pharmacy: {
+      name: 'Pharmacie Quartier',
+      address: '200 Avenue des Pins, Montréal QC H2W 1R9',
+      phone: '514-555-0190',
+      fax: '514-555-0191',
+      email: 'equipe@quartier.example',
+      applicantName: 'Dre Claire Tremblay',
+      termsVersion: '2026-11-20-draft-1',
+    },
+    passphrase: 'pharmacy-url-qr-pass-2026',
+    iterations: FAST_KDF,
+    modules,
+    deviceId: 'ws-url',
+    idleTimeoutMs: 0,
+  });
+
+  assert.equal(vault.meta.pharmacy.fax, '514-555-0191');
+  assert.equal(vault.meta.pharmacy.email, 'equipe@quartier.example');
+  assert.equal(vault.meta.pharmacy.applicantName, 'Dre Claire Tremblay');
+  assert.equal(vault.meta.pharmacy.termsVersion, '2026-11-20-draft-1');
+
+  const posterUrl = vault.buildWaitingRoomUrl({ origin: 'http://127.0.0.1:8796' });
+  const parsedPoster = new URL(posterUrl);
+  assert.equal(parsedPoster.pathname, '/formulaire');
+  const posterHash = new URLSearchParams(parsedPoster.hash.slice(1));
+  assert.equal(posterHash.get('mode'), 'qr');
+  assert.equal(posterHash.get('patient'), '1');
+  assert.equal(posterHash.get('v'), vault.meta.vaultId);
+  assert.equal(posterHash.get('pn'), 'Pharmacie Quartier');
+
+  const pub = vaultCrypto.decodePublicKeyCompact(posterHash.get('pk'));
+  const rawVaultQr = await vaultCrypto.encodeVaultQr(
+    { ...SAMPLE_FORM, identity: { ...SAMPLE_FORM.identity, firstName: 'PosterPatient' } },
+    pub,
+    vault.meta.vaultId,
+  );
+  const fullVaultQrUrl = `http://127.0.0.1:8796/remise#v=${rawVaultQr}`;
+
+  const pinQr = await vaultCrypto.encodePinQr(
+    { ...SAMPLE_FORM, identity: { ...SAMPLE_FORM.identity, firstName: 'DomicilePatient' } },
+    { pin: '246810', iterations: FAST_KDF },
+  );
+  const fullPinQrUrl = `http://127.0.0.1:8796/remise#q=${pinQr.payload}`;
+  const relayHex = 'a'.repeat(64);
+  const fullRelayUrl = `https://pharmasoins.ca/remise#r=${relayHex}`;
+
+  assert.equal(vaultCrypto.extractQrPayload(rawVaultQr), rawVaultQr);
+  assert.equal(vaultCrypto.extractQrPayload(fullVaultQrUrl), rawVaultQr);
+  assert.equal(vaultCrypto.extractQrPayload(`#v=${rawVaultQr}`), rawVaultQr);
+  assert.equal(vaultCrypto.extractQrPayload(pinQr.payload), pinQr.payload);
+  assert.equal(vaultCrypto.extractQrPayload(fullPinQrUrl), pinQr.payload);
+  assert.equal(vaultCrypto.extractQrPayload(`#q=${pinQr.payload}`), pinQr.payload);
+  assert.equal(vaultCrypto.extractQrPayload(fullRelayUrl), relayHex);
+  assert.equal(vaultCrypto.extractQrPayload('not-a-qr'), '');
+
+  assert.equal(vaultCrypto.parseQrPayloadKind(fullPinQrUrl), 'pin-qr');
+  assert.equal(vaultCrypto.parseQrPayloadKind(fullVaultQrUrl), 'vault-qr');
+  assert.equal(vaultCrypto.parseQrPayloadKind(fullRelayUrl), 'relay-ref');
+  assert.equal(vaultCrypto.parseQrPayloadKind('not-a-qr'), 'unknown');
+
+  const claimPin = await vault.dispatch('pharmacy-claim', { ref: fullPinQrUrl, pin: '246810', confirm: true });
+  assert.equal(claimPin.ok, true);
+  assert.equal(vault.cases.get(claimPin.id)?.form?.identity?.firstName, 'DomicilePatient');
+
+  const dedupPin = await vault.dispatch('pharmacy-claim', { ref: pinQr.payload, pin: '246810', confirm: true });
+  assert.equal(dedupPin.id, claimPin.id);
+  assert.equal(vault.cases.size, 1);
+
+  const claimPoster = await vault.dispatch('pharmacy-claim', { ref: fullVaultQrUrl, confirm: true });
+  assert.equal(claimPoster.ok, true);
+  assert.equal(vault.cases.get(claimPoster.id)?.form?.identity?.firstName, 'PosterPatient');
+  assert.equal(vault.cases.size, 2);
+
+  vault.lock('test');
+});

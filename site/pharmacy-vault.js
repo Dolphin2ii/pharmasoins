@@ -716,6 +716,18 @@ export class PharmacyVault {
     return `${targetOrigin}/formulaire?kiosk=1#${params.toString()}`;
   }
 
+  buildWaitingRoomUrl({ origin }) {
+    const base = String(origin ?? '').replace(/\/+$/, '');
+    const pub = this.crypto.encodePublicKeyCompact(this.meta.inboxIdentity.publicJwk);
+    const params = new URLSearchParams();
+    params.set('mode', 'qr');
+    params.set('patient', '1');
+    params.set('v', this.meta.vaultId);
+    params.set('pk', pub);
+    params.set('pn', this.meta.pharmacy.name);
+    return `${base}/formulaire#${params.toString()}`;
+  }
+
   caseFollowUps(caseId) {
     return [...this.followUps.values()].filter((f) => f.caseId === caseId);
   }
@@ -932,7 +944,8 @@ export class PharmacyVault {
     }
 
     if (action === 'pharmacy-claim') {
-      const ref = String(body.ref ?? '').trim();
+      const rawRef = String(body.ref ?? '').trim();
+      const ref = this.crypto.extractQrPayload?.(rawRef) ?? rawRef;
       const kind = this.crypto.parseQrPayloadKind(ref);
       let decoded;
       let sourceKind = 'web';

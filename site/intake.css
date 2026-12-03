@@ -2037,6 +2037,48 @@ body.kiosk-mode .top nav.lang a[href="/demandes"],
 body.kiosk-mode .top nav.lang a[href="/"] {
   display: none;
 }
+.handoff-qr-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.75rem auto 1rem;
+  width: fit-content;
+  max-width: 100%;
+}
+.handoff-qr-card .handoff-qr {
+  margin: 0 auto;
+  border: 1px solid var(--ps-line);
+}
+.handoff-qr-card .handoff-pin-box {
+  margin: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.handoff-qr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  margin: 0.5rem 0;
+}
+.poster-card {
+  margin-top: 1.25rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 14px;
+  background: var(--ps-surface);
+  display: grid;
+  gap: 0.75rem;
+}
+.poster-card canvas {
+  max-width: 240px;
+  height: auto;
+  background: #fff;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--ps-line);
+}
 .handoff-pin-box {
   margin: 0.75rem 0 1rem;
   padding: 0.85rem 1rem;
@@ -2071,6 +2113,35 @@ body.kiosk-mode .top nav.lang a[href="/"] {
 }
 @media print {
   .sync-pill, #vault-lock, #vault-gate, #vault-storage-section, #vault-kiosk-section, .claim-scanner {
+    display: none !important;
+  }
+  body.print-poster header.top,
+  body.print-poster .dashboard-topbar,
+  body.print-poster .tabs,
+  body.print-poster #schedule-panel,
+  body.print-poster #cases-panel,
+  body.print-poster #claim-panel,
+  body.print-poster #history-panel,
+  body.print-poster #vault-storage-section,
+  body.print-poster #opening-hours-section,
+  body.print-poster #settings-panel > p,
+  body.print-poster #settings-panel > button,
+  body.print-poster #kiosk-enabled,
+  body.print-poster #vault-kiosk-section > h3,
+  body.print-poster #vault-kiosk-section > p,
+  body.print-poster #vault-kiosk-section > .two-columns,
+  body.print-poster #vault-kiosk-section > .actions,
+  body.print-poster #kiosk-pairing-box,
+  body.print-poster #result {
+    display: none !important;
+  }
+  body.print-poster #vault-kiosk-section,
+  body.print-poster #poster-card {
+    display: grid !important;
+    border: none !important;
+  }
+  body.print-poster #poster-card .actions,
+  body.print-poster #poster-message {
     display: none !important;
   }
 }

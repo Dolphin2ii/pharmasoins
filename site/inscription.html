@@ -154,7 +154,18 @@
     <section id="register-success" class="step-card" hidden aria-labelledby="success-title">
       <h2 id="success-title" tabindex="-1">Votre pharmacie est inscrite.</h2>
       <p id="success-status"></p>
-      <a class="button primary" href="/tableau">Ouvrir le tableau de bord</a>
+      <div id="register-recovery-box" class="recovery-card" hidden>
+        <p class="eyebrow">Clé de récupération du coffre chiffré (conservez-la en lieu sûr)</p>
+        <p id="register-recovery-key" class="recovery-code" tabindex="0"></p>
+        <div class="actions">
+          <button type="button" id="register-recovery-copy" class="secondary">Copier la clé</button>
+        </div>
+        <label class="consent"><input type="checkbox" id="register-recovery-ack"> <span>J’ai sauvegardé la clé de récupération dans un endroit sûr.</span></label>
+      </div>
+      <div class="actions">
+        <button type="button" id="register-open-dashboard" class="primary" hidden>Ouvrir le tableau de bord</button>
+        <a id="register-dashboard-link" class="button primary" href="/tableau">Ouvrir le tableau de bord</a>
+      </div>
     </section>
   </main>
   <script type="module" src="/register.js?v=20261130-s5a-r4"></script>

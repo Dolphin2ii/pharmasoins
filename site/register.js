@@ -109,22 +109,43 @@ function initPlaces(places) {
   if (places.stub) $('address-search-status').textContent = 'Mode local : suggestions d’adresse fictives.';
 }
 
-const pendingRef = (() => {
-  const hash = new URLSearchParams(location.hash.slice(1)).get('r');
-  if (/^[a-f0-9]{64}$/.test(hash ?? '')) return hash;
+function parsePendingClaimFromLocation() {
   try {
-    const stored = sessionStorage.getItem('ps_pending_claim_ref');
-    return /^[a-f0-9]{64}$/.test(stored ?? '') ? stored : null;
-  } catch { return null; }
-})();
+    const h = new URLSearchParams(String(location.hash ?? '').replace(/^#/, ''));
+    const q = (h.get('q') ?? '').trim();
+    if (q.startsWith('PSQ1:')) return q;
+    const v = (h.get('v') ?? '').trim();
+    if (v.startsWith('PSV1:')) return v;
+    const r = (h.get('r') ?? '').trim();
+    if (/^[a-f0-9]{64}$/.test(r)) return r;
+  } catch { /* ignore */ }
+  try {
+    const stored = String(sessionStorage.getItem('ps_pending_claim_ref') ?? '').trim();
+    if (stored.startsWith('PSQ1:') || stored.startsWith('PSV1:') || /^[a-f0-9]{64}$/.test(stored)) return stored;
+  } catch { /* storage blocked */ }
+  return null;
+}
+
+function claimHashSuffix(claim) {
+  if (!claim) return '';
+  if (claim.startsWith('PSQ1:')) return '#q=' + encodeURIComponent(claim);
+  if (claim.startsWith('PSV1:')) return '#v=' + encodeURIComponent(claim);
+  if (/^[a-f0-9]{64}$/.test(claim)) return '#r=' + claim;
+  return '';
+}
+
+const pendingRef = parsePendingClaimFromLocation();
+const pendingSuffix = claimHashSuffix(pendingRef);
 let challenge = null;
 let lastBody = null;
+let vaultMode = false;
+let vaultContext = null;
 
 if (pendingRef) {
   $('register-pending').hidden = false;
-  $('manual-preview').href = '/remise#r=' + pendingRef;
+  $('manual-preview').href = '/remise' + pendingSuffix;
   $('manual-preview').hidden = false;
-  for (const link of document.querySelectorAll('a[href="/connexion"]')) link.href = '/connexion#r=' + pendingRef;
+  for (const link of document.querySelectorAll('a[href="/connexion"]')) link.href = '/connexion' + pendingSuffix;
   try { sessionStorage.setItem('ps_pending_claim_ref', pendingRef); } catch { /* storage blocked */ }
 }
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
@@ -158,18 +179,87 @@ function showManual() {
   show($('register-verification'), false);
   show($('register-manual'));
 }
-function success() {
+function success(recoveryKey = '') {
   show($('register-form'), false);
   show($('register-verification'), false);
   show($('register-manual'), false);
   show($('register-success'));
-  $('success-status').textContent = 'Votre compte pharmacie est actif.';
+  $('success-status').textContent = vaultMode
+    ? 'Le coffre chiffré de votre pharmacie est prêt. Notez la clé de récupération ci-dessous avant d’ouvrir le tableau de bord.'
+    : 'Votre compte pharmacie est actif.';
+  if (vaultMode && recoveryKey) {
+    if ($('register-dashboard-link')) $('register-dashboard-link').hidden = true;
+    if ($('register-recovery-box')) $('register-recovery-box').hidden = false;
+    if ($('register-recovery-key')) $('register-recovery-key').textContent = recoveryKey;
+    if ($('register-recovery-ack')) $('register-recovery-ack').checked = false;
+    if ($('register-open-dashboard')) {
+      $('register-open-dashboard').hidden = false;
+      $('register-open-dashboard').disabled = true;
+    }
+    $('register-recovery-key')?.focus?.();
+    return;
+  }
+  if ($('register-recovery-box')) $('register-recovery-box').hidden = true;
+  if ($('register-open-dashboard')) $('register-open-dashboard').hidden = true;
+  if ($('register-dashboard-link')) $('register-dashboard-link').hidden = false;
   if (pendingRef) {
     // Fallback for blocked sessionStorage: the dashboard reads and scrubs the validated fragment.
-    location.assign('/tableau#r=' + pendingRef);
+    location.assign('/tableau' + pendingSuffix);
     return;
   }
   $('success-title').focus?.();
+}
+
+async function startVaultSignup(body) {
+  error.hidden = true;
+  $('register-verifying').textContent = 'Création du coffre chiffré de votre pharmacie…';
+  $('register-verifying').hidden = false;
+  $('register-submit').disabled = true;
+  try {
+    const [{ detectVaultState, setVaultHandoffSession, stashPendingClaimRef }, { PharmacyVault }] = await Promise.all([
+      import('/vault-adapters.js'),
+      import('/pharmacy-vault.js'),
+    ]);
+    const state = await detectVaultState();
+    const existingMeta = await state.adapter.readMeta();
+    if (existingMeta) {
+      fail('Cette pharmacie a déjà un coffre chiffré. Connectez-vous pour continuer.');
+      $('register-signin').focus();
+      return;
+    }
+    const addressLine = [
+      body.branch.street,
+      [body.branch.city, body.branch.province, body.branch.postalCode].filter(Boolean).join(' '),
+    ].filter(Boolean).join(', ');
+    const { vault, recoveryKey } = await PharmacyVault.create({
+      adapter: state.adapter,
+      pharmacy: {
+        name: body.branch.name,
+        address: addressLine,
+        phone: body.phone,
+        fax: body.fax,
+        email: body.email,
+        applicantName: body.applicantName,
+        termsVersion: body.termsVersion,
+      },
+      passphrase: body.password,
+    });
+    await vault.dispatch('pharmacy-settings', { accept: true, callbacks: false });
+    vault.lock('handoff');
+    setVaultHandoffSession({
+      mode: state.mode,
+      secret: body.password,
+      pharmacyName: body.branch.name,
+    });
+    if (pendingRef) stashPendingClaimRef(pendingRef);
+    success(recoveryKey);
+  } catch (err) {
+    if (err?.message === 'passphrase-too-short') fail('Utilisez au moins 12 caractères.');
+    else fail('Impossible de créer le coffre chiffré de la pharmacie.');
+  } finally {
+    $('register-verifying').hidden = true;
+    $('register-submit').disabled = false;
+  }
 }
 
 async function start(body) {
@@ -219,6 +309,10 @@ form.addEventListener('submit', async (event) => {
     password: $('r-password').value, applicantName: $('r-applicant').value.trim(),
     authority: true, termsVersion: $('terms-version').textContent.trim(),
   };
+  if (vaultMode) {
+    await startVaultSignup(lastBody);
+    return;
+  }
   await start(lastBody);
 });
 
@@ -258,6 +352,24 @@ $('manual-submit').addEventListener('click', () => {
 $('register-signin').addEventListener('click', () => {
   if (pendingRef) { try { sessionStorage.setItem('ps_pending_claim_ref', pendingRef); } catch { /* storage blocked */ } }
 });
+$('register-recovery-copy')?.addEventListener('click', async () => {
+  const key = $('register-recovery-key')?.textContent ?? '';
+  if (!key) return;
+  try {
+    await navigator.clipboard.writeText(key);
+    if ($('success-status')) $('success-status').textContent = 'Clé de récupération copiée.';
+  } catch { /* ignore */ }
+});
+$('register-recovery-ack')?.addEventListener('change', () => {
+  if ($('register-open-dashboard')) $('register-open-dashboard').disabled = !$('register-recovery-ack')?.checked;
+});
+$('register-open-dashboard')?.addEventListener('click', () => {
+  if ($('register-recovery-key')) $('register-recovery-key').textContent = '';
+  if (pendingRef) {
+    try { sessionStorage.setItem('ps_pending_claim_ref', pendingRef); } catch { /* storage blocked */ }
+  }
+  location.assign('/tableau' + pendingSuffix);
+});
 
 async function init() {
   fetch('/relay/v1/terms', { cache: 'no-store', signal: AbortSignal.timeout(10_000) })
@@ -267,8 +379,36 @@ async function init() {
     })
     .catch(() => { /* the form still validates locally */ });
   const config = await handoffFetch('pharmacy-config');
-  if (!config.ok) { show($('register-closed')); return; }
-  initPlaces(config.places);
-  showForm();
+  if (config.ok) {
+    initPlaces(config.places);
+    showForm();
+    return;
+  }
+  if (!String(location?.protocol ?? '').startsWith('http')) {
+    show($('register-closed'));
+    return;
+  }
+  let hasWorkerRelay = false;
+  try {
+    const cc = await fetch('/relay/v1/client-config', { cache: 'no-store' });
+    if (cc.ok) {
+      const json = await cc.json().catch(() => null);
+      if (json && (json.ok === true || typeof json.pharmacyIntake === 'boolean')) hasWorkerRelay = true;
+    }
+  } catch { /* no Cloudflare worker */ }
+  try {
+    const { detectVaultState } = await import('/vault-adapters.js');
+    vaultContext = await detectVaultState();
+    if (hasWorkerRelay && !vaultContext?.lan?.available) {
+      show($('register-closed'));
+      return;
+    }
+    vaultMode = true;
+    const channelField = $('r-channel')?.closest?.('.field');
+    if (channelField) channelField.hidden = true;
+    showForm();
+  } catch {
+    show($('register-closed'));
+  }
 }
 void init();

@@ -13,7 +13,7 @@ import { deriveRamq } from '/relay/v1/ramq.js';
 import { parseWeightInput, parseHeightInput, formatWeightDual, formatHeightDual } from '/relay/v1/clinical-metrics.js';
 import { handoffCopy } from '/consultation-handoff-copy.js';
 import { bindHandoff, closedHandoff, drawHandoff, handoffFetch } from '/consultation-handoff.js';
-import { clearDraft, readContact, readDraft, saveDraft } from '/consultation-local.js';
+import { clearDraft, readContact, readDraft, saveDraft, saveLocalHandoff } from '/consultation-local.js';
 import { followupCopy, followupDate } from '/consultation-followup-copy.js';
 
 const $ = (id) => document.getElementById(id);
@@ -794,6 +794,8 @@ const state = {
   editLoading: false,
   receiptRef: null,
   receiptCaseId: null,
+  receiptLocalId: null,
+  lastSubmittedForm: null,
   receiptHasEmail: false,
   resumedDraft: false,
   trackingBound: false,
@@ -895,7 +897,7 @@ function setLocale(locale, { persist = true } = {}) {
   if (state.standalone) paintStandalone();
   else if (!$('view-closed').hidden) closedHandoff();
   if (state.standalone) paintLocalNotices();
-  if (state.receiptRef) paintReceiptActions();
+  if (state.receiptRef || state.receiptLocalId || state.lastSubmittedForm) paintReceiptActions();
 }
 
 async function loadStaticDefinitions() {
@@ -914,7 +916,7 @@ async function switchLocale(locale) {
   if (state.standalone && (state.kiosk || state.offlineQr)) {
     const defs = await loadStaticDefinitions();
     state.definition = defs[locale] ?? defs.fr;
-    setLocale(locale, { persist: !state.kiosk });
+    setLocale(locale, { persist: !state.kiosk?.kioskTablet });
     if ($('view-handoff').hidden) renderStage({ focusHeading: false });
     return;
   }
@@ -2382,12 +2384,36 @@ function startStandalone(definition, { offlineMode = null, customSubmit = null }
     showReceipt: (receipt, form) => {
       clearTimeout(state.saveTimer);
       state.saveTimer = null;
-      if (!state.kiosk) clearDraft();
+      const isKioskTablet = Boolean(state.kiosk?.kioskTablet);
+      if (!isKioskTablet) clearDraft();
       // Read the email flag before privateAnswers is cleared: the receipt decides whether to offer
       // emailing the case link, and the server re-reads the encrypted form when sending.
       state.receiptHasEmail = Boolean(form?.identity?.email);
       state.receiptRef = receipt.ref ?? null;
       state.receiptCaseId = receipt.caseId ?? null;
+      if (!isKioskTablet && (receipt.kind === 'pin-qr' || receipt.kind === 'vault-qr')) {
+        state.lastSubmittedForm = {
+          locale: form.locale,
+          intent: form.intent ?? null,
+          answers: { ...(form.answers ?? {}) },
+          identity: { ...(form.identity ?? {}) },
+        };
+        const reasonField = state.definition?.questions?.find((entry) => entry.id === 'reason');
+        const reasonOption = reasonField?.values?.find((entry) => entry.value === form?.answers?.reason);
+        const saved = saveLocalHandoff({
+          id: state.receiptLocalId || undefined,
+          kind: receipt.kind,
+          url: receipt.url,
+          payload: receipt.payload,
+          pin: receipt.pin ?? '',
+          pharmacyName: receipt.pharmacyName ?? '',
+          reason: reasonOption?.label ?? String(form?.answers?.reason ?? ''),
+        });
+        state.receiptLocalId = saved?.id ?? null;
+      } else {
+        state.lastSubmittedForm = null;
+        state.receiptLocalId = null;
+      }
       state.resumedDraft = false;
       state.visitedReview = false;
       state.answers = {};
@@ -2401,7 +2427,7 @@ function startStandalone(definition, { offlineMode = null, customSubmit = null }
       view('handoff');
       paintLocalNotices();
       paintReceiptActions();
-      if (state.kiosk) scheduleKioskAutoReset(receipt.kind);
+      if (isKioskTablet) scheduleKioskAutoReset(receipt.kind);
     },
     edit: () => { state.stage = 0; renderStage(); },
     getEditCaseId: () => state.editCaseId,
@@ -2412,9 +2438,25 @@ function startStandalone(definition, { offlineMode = null, customSubmit = null }
   if (!state.standaloneBound) {
     state.standaloneBound = true;
     $('handoff-email-send')?.addEventListener('click', () => { void sendReceiptEmail(); });
+    $('receipt-edit')?.addEventListener('click', (event) => {
+      if (state.receiptCaseId || !state.lastSubmittedForm) return;
+      event.preventDefault();
+      const prev = state.lastSubmittedForm;
+      state.answers = { ...(prev.answers ?? {}) };
+      state.privateAnswers = { ...(prev.identity ?? {}) };
+      state.intent = prev.intent ?? null;
+      state.noRamq = !state.privateAnswers.ramq;
+      state.visitedReview = true;
+      state.stage = 0;
+      handoff?.reset?.();
+      renderFormLabels();
+      view('form');
+      renderStage();
+      paintLocalNotices();
+    });
   }
   for (const node of document.querySelectorAll('[data-legacy-form]')) node.hidden = true;
-  setLocale(state.locale, { persist: !state.kiosk });
+  setLocale(state.locale, { persist: !state.kiosk?.kioskTablet });
   view('form', { focusHeading: false });
   renderStage({ focusHeading: false });
   paintLocalNotices();
@@ -2447,6 +2489,8 @@ function resetKioskForNextPatient() {
   state.editUnavailable = false;
   state.receiptRef = null;
   state.receiptCaseId = null;
+  state.receiptLocalId = null;
+  state.lastSubmittedForm = null;
   state.receiptHasEmail = false;
   state.stage = 0;
   handoff?.reset?.();
@@ -2487,20 +2531,31 @@ function scheduleKioskAutoReset(receiptKind) {
 
 function parseKioskFromLocation() {
   const params = new URLSearchParams(location.search);
-  if (params.get('kiosk') !== '1') return null;
   const rawHash = (location.hash || '').replace(/^#/, '');
   const hash = new URLSearchParams(rawHash);
+  const hasKioskParam = params.get('kiosk') === '1';
+  const patientPoster = hash.get('mode') === 'qr' && hash.get('patient') === '1';
+  if (!hasKioskParam && !patientPoster) return null;
   const mode = hash.get('mode');
   const vaultId = hash.get('v');
   const publicKeyCompact = hash.get('pk');
   const pharmacyName = hash.get('pn');
   const token = hash.get('kt') || '';
-  history.replaceState(null, '', `${location.pathname}?kiosk=1`);
+  history.replaceState(null, '', hasKioskParam ? `${location.pathname}?kiosk=1` : location.pathname);
   if (!['lan', 'folder', 'qr'].includes(mode) || !vaultId || !publicKeyCompact || !pharmacyName) {
     return { invalid: true };
   }
   if (mode === 'lan' && !token) return { invalid: true };
-  return { invalid: false, mode, vaultId, publicKeyCompact, pharmacyName, token };
+  return {
+    invalid: false,
+    mode,
+    vaultId,
+    publicKeyCompact,
+    pharmacyName,
+    token,
+    patientPoster,
+    kioskTablet: !patientPoster,
+  };
 }
 
 async function startKioskMode(kioskConfig) {
@@ -2511,15 +2566,19 @@ async function startKioskMode(kioskConfig) {
     countdownTimer: null,
     idleTimer: null,
   };
-  document.body?.classList?.add('kiosk-mode');
+  if (kioskConfig.kioskTablet) {
+    document.body?.classList?.add('kiosk-mode');
+  }
   if ($('kiosk-header-bar')) $('kiosk-header-bar').hidden = false;
   if ($('kiosk-pharmacy-name')) $('kiosk-pharmacy-name').textContent = kioskConfig.pharmacyName;
   if ($('kiosk-status-badge')) {
-    $('kiosk-status-badge').textContent = kioskConfig.mode === 'lan'
-      ? 'Envoi chiffré direct (LAN)'
-      : kioskConfig.mode === 'folder'
-        ? 'Dossier partagé à connecter'
-        : 'Mode kiosque QR';
+    $('kiosk-status-badge').textContent = kioskConfig.patientPoster
+      ? 'Code QR sans NIP'
+      : kioskConfig.mode === 'lan'
+        ? 'Envoi chiffré direct (LAN)'
+        : kioskConfig.mode === 'folder'
+          ? 'Dossier partagé à connecter'
+          : 'Mode kiosque QR';
   }
   const lanInsecure = kioskConfig.mode === 'lan' && !globalThis.crypto?.subtle;
   if (lanInsecure && $('banner')) {
@@ -2586,12 +2645,15 @@ async function startKioskMode(kioskConfig) {
         return { ok: true, kind: 'kiosk-direct', heading: `Demande envoyée à ${kioskConfig.pharmacyName}` };
       }
       const payload = await encodeVaultQr(form, recipientPublicJwk, kioskConfig.vaultId);
+      const url = `${location.origin}/remise#v=${payload}`;
       const { qrMatrixAuto } = await import('/relay/v1/qr.js');
       return {
         ok: true,
         kind: 'vault-qr',
         payload,
-        matrix: qrMatrixAuto(payload).rows,
+        url,
+        kioskTablet: Boolean(kioskConfig.kioskTablet),
+        matrix: qrMatrixAuto(url).rows,
         pharmacyName: kioskConfig.pharmacyName,
       };
     },
@@ -2611,12 +2673,14 @@ async function startOfflinePinQr() {
         import('/relay/v1/qr.js'),
       ]);
       const { payload, pin } = await encodePinQr(form);
+      const url = `${location.origin}/remise#q=${payload}`;
       return {
         ok: true,
         kind: 'pin-qr',
         payload,
+        url,
         pin,
-        matrix: qrMatrixAuto(payload).rows,
+        matrix: qrMatrixAuto(url).rows,
       };
     },
   });
@@ -2747,14 +2811,29 @@ function paintReceiptActions() {
     }
   }
   const caseId = state.receiptCaseId;
-  block.hidden = !(caseId && state.receiptRef);
-  if (!caseId) return;
+  if (caseId && state.receiptRef) {
+    block.hidden = false;
+    $('receipt-edit').hidden = false;
+    $('receipt-edit').textContent = handoffCopy(state.locale).edit;
+    $('receipt-edit').href = '/formulaire?modifier=' + caseId;
+    $('receipt-view').hidden = false;
+    $('receipt-view').textContent = t('viewRequest');
+    $('receipt-view').href = '/remise#case=' + caseId;
+    $('receipt-requests').textContent = followupCopy(state.locale).saved;
+    $('receipt-requests').href = '/demandes?lang=' + encodeURIComponent(state.locale);
+    if ($('receipt-home')) $('receipt-home').href = '/?lang=' + encodeURIComponent(state.locale);
+    return;
+  }
+  const hasLocalReceipt = !state.kiosk?.kioskTablet && Boolean(state.receiptLocalId || state.lastSubmittedForm);
+  block.hidden = !hasLocalReceipt;
+  if (!hasLocalReceipt) return;
+  $('receipt-edit').hidden = !state.lastSubmittedForm;
   $('receipt-edit').textContent = handoffCopy(state.locale).edit;
-  $('receipt-edit').href = '/formulaire?modifier=' + caseId;
-  $('receipt-view').textContent = t('viewRequest');
-  $('receipt-view').href = '/remise#case=' + caseId;
+  $('receipt-edit').href = '#modifier';
+  $('receipt-view').hidden = true;
   $('receipt-requests').textContent = followupCopy(state.locale).saved;
   $('receipt-requests').href = '/demandes?lang=' + encodeURIComponent(state.locale);
+  if ($('receipt-home')) $('receipt-home').href = '/?lang=' + encodeURIComponent(state.locale);
 }
 
 function stageSummary() {
@@ -4059,8 +4138,10 @@ async function init() {
       state.placesEnabled = Boolean(result.places?.enabled);
       state.placesStub = Boolean(result.places?.stub);
       startStandalone(result.definition);
-    } else {
+    } else if (result.code === 'handoff-disabled') {
       closedHandoff();
+    } else {
+      await startOfflinePinQr();
     }
     return;
   }

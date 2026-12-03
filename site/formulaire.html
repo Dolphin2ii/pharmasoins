@@ -38,9 +38,9 @@
 
     <section id="view-closed" class="step-card" aria-labelledby="closed-title" hidden>
       <h1 id="closed-title" tabindex="-1">Demande de consultation</h1>
-      <p id="closed-message">L’envoi en ligne n’est pas disponible.</p>
+      <p id="closed-message"></p>
       <div class="actions">
-        <button type="button" id="offline-qr-open" class="primary">Remplir hors ligne (code QR chiffré)</button>
+        <button type="button" id="offline-qr-open" class="primary">Remplir le formulaire</button>
       </div>
     </section>
 
@@ -192,13 +192,18 @@
         <p id="receipt-qr-expiry"></p>
         <p id="handoff-qr-notice" class="note"></p>
         <p id="handoff-code-notice" class="note"></p>
-        <div id="handoff-pin-box" class="handoff-pin-box" hidden>
-          <p id="handoff-pin-label" class="eyebrow">NIP à présenter au comptoir</p>
-          <p id="handoff-pin-code" class="handoff-pin-code"></p>
+        <div id="handoff-qr-card" class="handoff-qr-card">
+          <canvas id="handoff-qr" class="handoff-qr" role="img"></canvas>
+          <div id="handoff-pin-box" class="handoff-pin-box" hidden>
+            <p id="handoff-pin-label" class="eyebrow">NIP</p>
+            <p id="handoff-pin-code" class="handoff-pin-code"></p>
+          </div>
         </div>
-        <canvas id="handoff-qr" class="handoff-qr" role="img"></canvas>
         <p id="handoff-link-row"><a id="handoff-link" class="handoff-link"></a></p>
-        <button type="button" class="secondary" id="handoff-copy"></button>
+        <div class="handoff-qr-actions actions">
+          <button type="button" class="secondary" id="handoff-download-qr" hidden>Enregistrer le code QR</button>
+          <button type="button" class="secondary" id="handoff-copy"></button>
+        </div>
         <p id="handoff-copy-result" role="status"></p>
         <div class="actions" id="kiosk-qr-actions" hidden>
           <button type="button" id="kiosk-qr-done" class="primary">Terminé — patient suivant</button>
@@ -220,7 +225,8 @@
       <div id="receipt-patient-actions" class="actions" hidden>
         <a id="receipt-edit" class="button secondary"></a>
         <a id="receipt-view" class="button secondary"></a>
-        <a id="receipt-requests" class="button ghost"></a>
+        <a id="receipt-requests" class="button secondary"></a>
+        <a id="receipt-home" class="button ghost" href="/">Retour à l’accueil</a>
       </div>
     </section>
 

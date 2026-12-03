@@ -257,6 +257,10 @@ export async function createVaultMeta({ pharmacy, passphrase, iterations = DEFAU
       name: pharmacy.name.trim().slice(0, 120),
       address: String(pharmacy.address ?? '').trim().slice(0, 240),
       phone: String(pharmacy.phone ?? '').trim().slice(0, 40),
+      fax: String(pharmacy.fax ?? '').trim().slice(0, 40),
+      email: String(pharmacy.email ?? '').trim().slice(0, 120),
+      applicantName: String(pharmacy.applicantName ?? '').trim().slice(0, 120),
+      termsVersion: String(pharmacy.termsVersion ?? '').trim().slice(0, 40),
     },
     passphraseWrap,
     recoveryWrap,
@@ -637,16 +641,40 @@ export async function decodeVaultQr(text, privateJwk, vaultId) {
   return { submissionId: envObj.sid, ...parsed };
 }
 
-export function parseQrPayloadKind(text) {
+export function extractQrPayload(text) {
   const value = String(text ?? '').trim();
+  if (!value) return '';
+  if (value.startsWith('PSQ1:') || value.startsWith('PSV1:')) return value;
+  if (TOKEN_64.test(value)) return value;
+  const fromParams = (rawQuery) => {
+    const clean = String(rawQuery ?? '').replace(/^[?#]/, '');
+    if (!clean) return '';
+    const params = new URLSearchParams(clean);
+    const q = (params.get('q') ?? '').trim();
+    if (q.startsWith('PSQ1:')) return q;
+    const v = (params.get('v') ?? '').trim();
+    if (v.startsWith('PSV1:')) return v;
+    const r = (params.get('r') ?? '').trim();
+    if (TOKEN_64.test(r)) return r;
+    return '';
+  };
+  if (value.startsWith('#') || value.startsWith('q=') || value.startsWith('v=') || value.startsWith('r=')) {
+    const found = fromParams(value);
+    if (found) return found;
+  }
+  try {
+    const parsed = new URL(value);
+    const found = fromParams(parsed.hash) || fromParams(parsed.search);
+    if (found) return found;
+  } catch { /* ignore non-URL */ }
+  return '';
+}
+
+export function parseQrPayloadKind(text) {
+  const value = extractQrPayload(text);
   if (!value) return 'unknown';
   if (value.startsWith('PSQ1:')) return 'pin-qr';
   if (value.startsWith('PSV1:')) return 'vault-qr';
   if (TOKEN_64.test(value)) return 'relay-ref';
-  try {
-    const parsed = new URL(value);
-    const r = new URLSearchParams(parsed.hash.slice(1)).get('r');
-    if (TOKEN_64.test(r ?? '')) return 'relay-ref';
-  } catch { /* ignore non-URL */ }
   return 'unknown';
 }

@@ -810,6 +810,18 @@
             <pre id="kiosk-lan-command" class="kiosk-cmd" hidden tabindex="0"></pre>
           </div>
           <p class="status" id="kiosk-message" role="status" aria-live="polite"></p>
+          <div id="poster-card" class="poster-card" hidden>
+            <h4>Affiche salle d’attente (sans NIP)</h4>
+            <p class="muted small">Les patients balaient ce code QR avec leur téléphone. Leur demande est chiffrée directement pour votre pharmacie — aucun NIP requis.</p>
+            <canvas id="poster-qr" class="handoff-qr" role="img" aria-label="Code QR salle d’attente pour les patients"></canvas>
+            <p><a id="poster-link" class="handoff-link" target="_blank" rel="noopener noreferrer"></a></p>
+            <div class="actions">
+              <button type="button" id="poster-download" class="secondary">Télécharger l’affiche QR</button>
+              <button type="button" id="poster-copy" class="secondary">Copier le lien patient</button>
+              <button type="button" id="poster-print" class="secondary">Imprimer l’affiche</button>
+            </div>
+            <p class="status" id="poster-message" role="status" aria-live="polite"></p>
+          </div>
         </section>
 
         <section class="form-section" id="opening-hours-section">

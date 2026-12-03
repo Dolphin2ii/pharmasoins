@@ -62,6 +62,16 @@ async function connect() {
 
 if (app) void connect();
 const summary = id('pharmacy-access-summary');
-if (summary) void handoffFetch('pharmacy-config').then((reply) => {
-  if (reply.ok) summary.textContent = 'Numéro de téléphone de la pharmacie requis pour continuer.';
+if (summary) void handoffFetch('pharmacy-config').then(async (reply) => {
+  if (reply.ok) {
+    summary.textContent = 'Numéro de téléphone de la pharmacie requis pour continuer.';
+    return;
+  }
+  if (String(location?.protocol ?? '').startsWith('http')) {
+    try {
+      const { LanVaultAdapter } = await import('/vault-adapters.js');
+      const lan = await LanVaultAdapter.detect();
+      if (lan.available) summary.textContent = 'Connectez-vous ou inscrivez votre pharmacie.';
+    } catch { /* stay quiet */ }
+  }
 });

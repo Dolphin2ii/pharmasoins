@@ -58,46 +58,191 @@ function decodePngQr(pngBuffer) {
 try {
   const PASS = 'SecretVaultPass2026!';
 
-  // 1. Workstation 1 creates the encrypted Pharmacy Vault and inspects recovery key.
+  async function submitPatientOfflineForm(page, {
+    url, firstName, lastName, phone, ramq, sex, reason, expectPin = true,
+  }) {
+    await page.goto(url);
+    await page.locator('#view-form').waitFor({ state: 'visible' });
+    await fillStageZeroPatient(page, { firstName, lastName, phone, ramq, sex });
+    await page.locator('#stage-next').click();
+    await page.locator('#public-reason').fill(reason);
+    for (let i = 1; i < 4; i += 1) await page.locator('#stage-next').click();
+    await page.locator('#storage-consent').check();
+    await page.locator('#handoff-submit').click();
+    await page.locator('#qr-result').waitFor({ state: 'visible' });
+    if (expectPin) await page.locator('#handoff-pin-box').waitFor({ state: 'visible' });
+  }
+
+  // 1. Away-from-pharmacy /formulaire (before any pharmacy vault exists): opens directly into #view-form,
+  // emits a URL QR (`#q=PSQ1:...`), aligns NIP box to QR canvas, supports edit + /demandes -> /remise#local=.
+  const walkinCtx = await openContext({ width: 390, height: 844 });
+  const walkin = await walkinCtx.newPage();
+  await walkin.goto(`${srv.origin}/formulaire`);
+  await walkin.locator('#view-form').waitFor({ state: 'visible' });
+  assert.equal(await walkin.locator('#view-closed').isVisible(), false, '/formulaire opens directly into the form');
+  const walkinOverflow = await walkin.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  assert.ok(walkinOverflow <= 0, `/formulaire overflows at 390px by ${walkinOverflow}px`);
+
+  await submitPatientOfflineForm(walkin, {
+    url: `${srv.origin}/formulaire`,
+    firstName: 'Nadia', lastName: 'HorsLigne', phone: '5145550188', ramq: 'HORN94061500', sex: 'female',
+    reason: 'Toux sèche',
+    expectPin: true,
+  });
+
+  const receiptText = await walkin.locator('#view-handoff').innerText();
+  assert.doesNotMatch(receiptText, /fonctionne sans connexion Internet/);
+  await walkin.locator('#handoff-download-qr').waitFor({ state: 'visible' });
+  await walkin.locator('#handoff-copy').waitFor({ state: 'visible' });
+  await walkin.locator('#receipt-edit').waitFor({ state: 'visible' });
+  await walkin.locator('#receipt-requests').waitFor({ state: 'visible' });
+  await walkin.locator('#receipt-home').waitFor({ state: 'visible' });
+
+  const qrBox = await walkin.locator('#handoff-qr').boundingBox();
+  const pinBox = await walkin.locator('#handoff-pin-box').boundingBox();
+  assert.ok(qrBox && pinBox, 'QR canvas and NIP box have bounding boxes');
+  assert.ok(Math.abs(pinBox.x - qrBox.x) <= 2 && Math.abs(pinBox.width - qrBox.width) <= 2,
+    `NIP box aligned with QR canvas (qr=${JSON.stringify(qrBox)}, pin=${JSON.stringify(pinBox)})`);
+
+  const firstDecoded = decodePngQr(await walkin.locator('#handoff-qr').screenshot());
+  assert.ok(firstDecoded && firstDecoded.startsWith(`${srv.origin}/remise#q=PSQ1:`),
+    `expected URL QR starting with ${srv.origin}/remise#q=PSQ1:, got ${firstDecoded}`);
+
+  // Edit answers in-memory and re-submit.
+  await walkin.locator('#receipt-edit').click();
+  await walkin.locator('#view-form').waitFor({ state: 'visible' });
+  await walkin.locator('#stage-next').click();
+  assert.equal(await walkin.locator('#public-reason').inputValue(), 'Toux sèche');
+  await walkin.locator('#public-reason').fill('Toux persistante');
+  for (let i = 1; i < 4; i += 1) await walkin.locator('#stage-next').click();
+  await walkin.locator('#storage-consent').check();
+  await walkin.locator('#handoff-submit').click();
+  await walkin.locator('#qr-result').waitFor({ state: 'visible' });
+  await walkin.locator('#handoff-pin-box').waitFor({ state: 'visible' });
+
+  const pinCode1 = (await walkin.locator('#handoff-pin-code').innerText()).replace(/\s+/g, '');
+  assert.match(pinCode1, /^\d{6}$/);
+  const decodedUrl1 = decodePngQr(await walkin.locator('#handoff-qr').screenshot());
+  assert.ok(decodedUrl1 && decodedUrl1.startsWith(`${srv.origin}/remise#q=PSQ1:`));
+
+  // Verify /demandes -> /remise#local=<id> preserves receipt + NIP.
+  await walkin.locator('#receipt-requests').click();
+  await walkin.locator('.request-followup').waitFor({ state: 'visible' });
+  assert.match(await walkin.locator('#requests').innerText(), /Toux persistante/);
+  await walkin.locator('.request-followup').click();
+  await walkin.locator('#local-receipt').waitFor({ state: 'visible' });
+  assert.equal((await walkin.locator('#local-pin-code').innerText()).replace(/\s+/g, ''), pinCode1);
+  const localDecoded = decodePngQr(await walkin.locator('#local-qr').screenshot());
+  assert.equal(localDecoded, decodedUrl1);
+
+  // Second patient offline PIN-QR for existing-pharmacy login routing check below.
+  await submitPatientOfflineForm(walkin, {
+    url: `${srv.origin}/formulaire`,
+    firstName: 'Marc', lastName: 'Deuxieme', phone: '5145550189', ramq: 'DEUM89021200', sex: 'male',
+    reason: 'Douleur dorsale',
+    expectPin: true,
+  });
+  const pinCode2 = (await walkin.locator('#handoff-pin-code').innerText()).replace(/\s+/g, '');
+  assert.match(pinCode2, /^\d{6}$/);
+  const decodedUrl2 = decodePngQr(await walkin.locator('#handoff-qr').screenshot());
+  assert.ok(decodedUrl2 && decodedUrl2.startsWith(`${srv.origin}/remise#q=PSQ1:`));
+  await walkinCtx.close();
+
+  // 2. Brand-new pharmacy scans patient URL QR -> routed to /inscription -> recovery key -> auto-unlock /tableau -> Claim.
   const ws1Ctx = await openContext({ width: 1440, height: 900 });
   const ws1 = await ws1Ctx.newPage();
-  await ws1.goto(`${srv.origin}/tableau`);
-  await ws1.locator('#vault-create-form').waitFor({ state: 'visible' });
+  await ws1.goto(decodedUrl1);
+  await ws1.locator('#register-form').waitFor({ state: 'visible' });
+  assert.match(ws1.url(), /\/inscription/);
+  await ws1.locator('#register-pending').waitFor({ state: 'visible' });
+  assert.equal(await ws1.locator('#register-closed').isVisible(), false);
 
-  const ws1Overflow = await ws1.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  assert.ok(ws1Overflow <= 0, `/tableau create overflows at 1440px by ${ws1Overflow}px`);
+  const regOverflow = await ws1.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  assert.ok(regOverflow <= 0, `/inscription overflows at 1440px by ${regOverflow}px`);
 
-  await ws1.locator('#vault-create-name').fill('Pharmacie Test Sync');
-  await ws1.locator('#vault-create-phone').fill('5145550100');
-  await ws1.locator('#vault-create-address').fill('100 Rue Test, Montréal');
-  await ws1.locator('#vault-create-passphrase').fill(PASS);
-  await ws1.locator('#vault-create-confirm').fill(PASS);
-  await ws1.locator('#vault-create-submit').click();
+  await ws1.locator('#r-name').fill('Pharmacie Test Sync');
+  await ws1.locator('#r-street').fill('100 Rue Test');
+  await ws1.locator('#r-city').fill('Montréal');
+  await ws1.locator('#r-postal').fill('H2X 1Y4');
+  await ws1.locator('#r-phone').fill('5145550100');
+  await ws1.locator('#r-email').fill('pharma@test.example');
+  await ws1.locator('#r-password').fill(PASS);
+  await ws1.locator('#r-password-confirm').fill(PASS);
+  await ws1.locator('#r-applicant').fill('Dre Jeanne Pharmacienne');
+  await ws1.locator('#r-terms').check();
+  await ws1.locator('#r-authority').check();
+  await ws1.locator('#register-submit').click();
 
-  await ws1.locator('#vault-recovery-panel').waitFor({ state: 'visible' });
-  const recoveryKey = (await ws1.locator('#vault-recovery-key').innerText()).trim();
+  await ws1.locator('#register-recovery-box').waitFor({ state: 'visible' });
+  const recoveryKey = (await ws1.locator('#register-recovery-key').innerText()).trim();
   assert.match(recoveryKey, /^PS-[A-Z0-9-]+$/);
-  await ws1.locator('#vault-recovery-ack').check();
-  await ws1.locator('#vault-recovery-continue').click();
+  assert.equal(await ws1.locator('#register-open-dashboard').isDisabled(), true);
+  await ws1.locator('#register-recovery-ack').check();
+  assert.equal(await ws1.locator('#register-open-dashboard').isDisabled(), false);
+  await ws1.locator('#register-open-dashboard').click();
 
   await ws1.locator('#dashboard').waitFor({ state: 'visible' });
   await ws1.waitForFunction(() => document.getElementById('vault-sync-text')?.textContent === 'Synchronisé');
+  await ws1.locator('#claim-panel').waitFor({ state: 'visible' });
+  assert.ok((await ws1.locator('#claim-ref').inputValue()).startsWith('PSQ1:'), 'claim-ref prefilled after signup');
+  await ws1.locator('#claim-pin-field').waitFor({ state: 'visible' });
+  assert.equal(await ws1.locator('#claim-terms').isChecked(), true, 'terms pre-accepted after /inscription');
 
-  // 2. Workstation 2 (separate browser context at 390px) unlocks the same vault.
+  await ws1.locator('#claim-pin').fill(pinCode1);
+  await ws1.locator('#claim-confirm').click();
+  await ws1.locator('#case-detail').waitFor({ state: 'visible' });
+  const case1Text = await ws1.locator('#case-answers').innerText();
+  assert.match(case1Text, /Nadia HorsLigne/);
+  assert.match(case1Text, /Toux persistante/);
+
+  const ws1Overflow = await ws1.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  assert.ok(ws1Overflow <= 0, `/tableau overflows at 1440px by ${ws1Overflow}px`);
+
+  // 3. Existing pharmacy: /professionnel.html dynamic access summary + QR scan -> /connexion -> /tableau -> Claim.
+  const proCtx = await openContext({ width: 390, height: 844 });
+  const pro = await proCtx.newPage();
+  await pro.goto(`${srv.origin}/professionnel.html`);
+  await pro.waitForFunction(() =>
+    document.getElementById('pharmacy-access-summary')?.textContent === 'Connectez-vous ou inscrivez votre pharmacie.');
+  const proOverflow = await pro.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  assert.ok(proOverflow <= 0, `/professionnel.html overflows at 390px by ${proOverflow}px`);
+  await proCtx.close();
+
+  const scanCtx = await openContext({ width: 1440, height: 900 });
+  const scanPage = await scanCtx.newPage();
+  await scanPage.goto(decodedUrl2);
+  await scanPage.locator('#connexion-form').waitFor({ state: 'visible' });
+  assert.match(scanPage.url(), /\/connexion/);
+  await scanPage.locator('#connexion-pending').waitFor({ state: 'visible' });
+  await scanPage.locator('#login-phone').fill('514-555-0100');
+  await scanPage.locator('#login-password').fill(PASS);
+  await scanPage.locator('#login-submit').click();
+
+  await scanPage.locator('#dashboard').waitFor({ state: 'visible' });
+  await scanPage.locator('#claim-panel').waitFor({ state: 'visible' });
+  assert.ok((await scanPage.locator('#claim-ref').inputValue()).startsWith('PSQ1:'));
+  await scanPage.locator('#claim-pin').fill(pinCode2);
+  await scanPage.locator('#claim-confirm').click();
+  await scanPage.locator('#case-detail').waitFor({ state: 'visible' });
+  assert.match(await scanPage.locator('#case-answers').innerText(), /Marc Deuxieme/);
+  await scanCtx.close();
+
+  // 4. Workstation 2 (separate browser context at 390px) unlocks via /connexion using email.
   const ws2Ctx = await openContext({ width: 390, height: 844 });
   const ws2 = await ws2Ctx.newPage();
-  await ws2.goto(`${srv.origin}/tableau`);
-  await ws2.locator('#vault-unlock-form').waitFor({ state: 'visible' });
-  assert.match(await ws2.locator('#vault-unlock-pharmacy').innerText(), /Pharmacie Test Sync/);
-  await ws2.locator('#vault-unlock-secret').fill(PASS);
-  await ws2.locator('#vault-unlock-submit').click();
+  await ws2.goto(`${srv.origin}/connexion`);
+  await ws2.locator('#connexion-form').waitFor({ state: 'visible' });
+  await ws2.locator('#login-phone').fill('pharma@test.example');
+  await ws2.locator('#login-password').fill(PASS);
+  await ws2.locator('#login-submit').click();
   await ws2.locator('#dashboard').waitFor({ state: 'visible' });
   await ws2.waitForFunction(() => document.getElementById('vault-sync-text')?.textContent === 'Synchronisé');
 
   const ws2Overflow = await ws2.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(ws2Overflow <= 0, `/tableau overflows at 390px by ${ws2Overflow}px`);
 
-  // 3. Workstation 1 creates a counter case -> Workstation 2 shows it automatically without reload.
+  // 5. Workstation 1 creates a counter case -> Workstation 2 shows it automatically without reload.
+  await ws1.locator('button[data-panel="schedule"]').click();
   await ws1.locator('#counter-open').click();
   await ws1.locator('#consultation-dialog[open]').waitFor();
   await ws1.locator('#create-first-name').fill('Camille');
@@ -110,7 +255,39 @@ try {
   await ws2.locator('button[data-panel="cases"]').click();
   await ws2.waitForFunction(() => /Camille Synchronisée/.test(document.getElementById('case-list')?.textContent ?? ''));
 
-  // 4. Enable iPad Kiosk LAN mode -> submit from iPad viewport (zero QR, scrubbed URL, auto-ingest).
+  // 6. Waiting-room Poster QR (`PSV1:`, zero PIN): verify poster in Settings -> phone submit -> URL claim.
+  await ws1.locator('button[data-panel="settings"]').click();
+  await ws1.locator('#vault-kiosk-section').waitFor({ state: 'visible' });
+  await ws1.locator('#poster-card').waitFor({ state: 'visible' });
+  const posterCanvasSize = await ws1.locator('#poster-qr').evaluate((c) => ({ w: c.width, h: c.height }));
+  assert.ok(posterCanvasSize.w > 0 && posterCanvasSize.h > 0, 'waiting-room poster QR rendered');
+  const posterUrl = await ws1.locator('#poster-link').getAttribute('href');
+  assert.match(posterUrl, /\/formulaire#mode=qr&patient=1/);
+
+  const posterPatientCtx = await openContext({ width: 390, height: 844 });
+  const posterPatient = await posterPatientCtx.newPage();
+  await submitPatientOfflineForm(posterPatient, {
+    url: posterUrl,
+    firstName: 'Sophie', lastName: 'SalleAttente', phone: '5145550166', ramq: 'SALS95011500', sex: 'female',
+    reason: 'Renouvellement',
+    expectPin: false,
+  });
+  assert.equal(await posterPatient.evaluate(() => document.body.classList.contains('kiosk-mode')), false);
+  assert.match(await posterPatient.locator('#kiosk-pharmacy-name').innerText(), /Pharmacie Test Sync/);
+  assert.equal(await posterPatient.locator('#handoff-pin-box').isVisible(), false, 'waiting-room QR hides NIP box');
+  const decodedVaultUrl = decodePngQr(await posterPatient.locator('#handoff-qr').screenshot());
+  assert.ok(decodedVaultUrl && decodedVaultUrl.startsWith(`${srv.origin}/remise#v=PSV1:`),
+    `expected waiting-room QR URL starting with ${srv.origin}/remise#v=PSV1:, got ${decodedVaultUrl}`);
+  await posterPatientCtx.close();
+
+  await ws1.locator('button[data-panel="claim"]').click();
+  await ws1.locator('#claim-ref').fill(decodedVaultUrl);
+  assert.equal(await ws1.locator('#claim-pin-field').isVisible(), false, 'PSV1 URL hides NIP field');
+  await ws1.locator('#claim-confirm').click();
+  await ws1.locator('#case-detail').waitFor({ state: 'visible' });
+  assert.match(await ws1.locator('#case-answers').innerText(), /Sophie SalleAttente/);
+
+  // 7. Enable iPad Kiosk LAN mode -> submit from iPad viewport (zero QR, scrubbed URL, auto-ingest).
   await ws1.locator('button[data-panel="settings"]').click();
   await ws1.locator('#vault-kiosk-section').waitFor({ state: 'visible' });
   await ws1.locator('#kiosk-enabled').check();
@@ -159,44 +336,7 @@ try {
   await ws1.waitForFunction(() => /Léo Tablette/.test(document.getElementById('case-list')?.textContent ?? ''));
   await ws2.waitForFunction(() => /Léo Tablette/.test(document.getElementById('case-list')?.textContent ?? ''));
 
-  // 5. Walk-in offline PIN QR (`PSQ1:`): verify closed gate button + `?mode=qr` + canvas decode + claim in /tableau.
-  const walkinCtx = await openContext({ width: 390, height: 844 });
-  const walkin = await walkinCtx.newPage();
-  await walkin.goto(`${srv.origin}/formulaire`);
-  await walkin.locator('#view-closed').waitFor({ state: 'visible' });
-  await walkin.locator('#offline-qr-open').click();
-  await walkin.locator('#view-form').waitFor({ state: 'visible' });
-
-  await walkin.goto(`${srv.origin}/formulaire?mode=qr`);
-  await walkin.locator('#view-form').waitFor({ state: 'visible' });
-  await fillStageZeroPatient(walkin, {
-    firstName: 'Nadia', lastName: 'HorsLigne', phone: '5145550188', ramq: 'HORN94061500', sex: 'female',
-  });
-  await walkin.locator('#stage-next').click();
-  await walkin.locator('#public-reason').fill('Toux sèche');
-  for (let i = 1; i < 4; i += 1) await walkin.locator('#stage-next').click();
-  await walkin.locator('#storage-consent').check();
-  await walkin.locator('#handoff-submit').click();
-
-  await walkin.locator('#qr-result').waitFor({ state: 'visible' });
-  await walkin.locator('#handoff-pin-box').waitFor({ state: 'visible' });
-  const pinCode = (await walkin.locator('#handoff-pin-code').innerText()).replace(/\s+/g, '');
-  assert.match(pinCode, /^\d{6}$/);
-  const qrPng = await walkin.locator('#handoff-qr').screenshot();
-  const decodedPinQr = decodePngQr(qrPng);
-  assert.ok(decodedPinQr && decodedPinQr.startsWith('PSQ1:'), 'real canvas QR decodes as PSQ1 payload');
-  await walkinCtx.close();
-
-  await ws1.locator('button[data-panel="claim"]').click();
-  await ws1.locator('#claim-ref').fill(decodedPinQr);
-  await ws1.locator('#claim-pin-field').waitFor({ state: 'visible' });
-  await ws1.locator('#claim-pin').fill(pinCode);
-  await ws1.locator('#claim-terms').check();
-  await ws1.locator('#claim-confirm').click();
-  await ws1.locator('#case-detail').waitFor({ state: 'visible' });
-  assert.match(await ws1.locator('#case-answers').innerText(), /Nadia HorsLigne/);
-
-  // 6. Encrypted backup `.psbackup.enc` export, extra mutation, then verify + restore across workstations.
+  // 8. Encrypted backup `.psbackup.enc` export, extra mutation, then verify + restore across workstations.
   await ws1.locator('button[data-panel="settings"]').click();
   await ws1.locator('#vault-storage-section').waitFor({ state: 'visible' });
   await ws1.locator('#vault-export-passphrase').fill('BackupSecretPass2026!');
@@ -208,7 +348,7 @@ try {
   await download.saveAs(backupPath);
   const backupJson = JSON.parse(await fs.readFile(backupPath, 'utf8'));
   assert.equal(backupJson.format, 'pharmasoins-vault-backup');
-  assert.equal(backupJson.counts.cases, 3);
+  assert.equal(backupJson.counts.cases, 5);
 
   await ws1.locator('button[data-panel="schedule"]').click();
   await ws1.locator('#counter-open').click();
@@ -225,7 +365,7 @@ try {
   await ws1.locator('#vault-restore-passphrase').fill('BackupSecretPass2026!');
   await ws1.locator('#vault-restore-preview').click();
   await ws1.locator('#vault-restore-confirm').waitFor({ state: 'visible' });
-  assert.match(await ws1.locator('#vault-restore-summary').innerText(), /3 consultation/);
+  assert.match(await ws1.locator('#vault-restore-summary').innerText(), /5 consultation/);
   await ws1.locator('#vault-restore-confirm').click();
   await ws1.waitForFunction(() => /Restauration terminée/.test(document.getElementById('vault-settings-message')?.textContent ?? ''));
 
@@ -235,6 +375,8 @@ try {
   assert.match(ws1List, /Camille Synchronisée/);
   assert.match(ws1List, /Léo Tablette/);
   assert.match(ws1List, /Nadia HorsLigne/);
+  assert.match(ws1List, /Marc Deuxieme/);
+  assert.match(ws1List, /Sophie SalleAttente/);
 
   await ws2.waitForFunction(() => !/Temporaire Effacée/.test(document.getElementById('case-list')?.textContent ?? ''));
 
@@ -242,7 +384,7 @@ try {
   await ws2Ctx.close();
   assert.deepEqual(pageErrors, [], `unexpected page errors: ${pageErrors.join(' | ')}`);
   assert.deepEqual(consoleErrors, [], `unexpected console errors: ${consoleErrors.join(' | ')}`);
-  console.log('PASS vault-sync-browser: multi-workstation LAN sync, iPad kiosk, offline PIN QR decode/claim, and encrypted backup/restore');
+  console.log('PASS vault-sync-browser: direct /formulaire, URL QR scan -> /inscription & /connexion -> /tableau, poster PSV1:, LAN kiosk, multi-tab sync & backup');
 } finally {
   await browser.close();
   await srv.close();

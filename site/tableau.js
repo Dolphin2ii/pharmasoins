@@ -1,13 +1,32 @@
-import { drawHandoff, handoffFetch } from '/consultation-handoff.js';
+import { downloadQrPng, drawHandoff, handoffFetch } from '/consultation-handoff.js';
 import { LAB_PANELS, computeDashboardMetrics, calculateAge, buildZeroPiiAiBrief, formatZeroPiiAiBriefText, parseWeightInput, parseHeightInput, formatWeightDual, formatHeightDual } from '/relay/v1/clinical-metrics.js';
 import { consultationStates, needsIdentityConfirmation, renderAddenda, renderAnswers, renderPharmacistSummary, formatCompactDateTime } from '/consultation-display.js';
 
 const $ = (id) => document.getElementById(id);
-const hashRef = new URLSearchParams(location.hash.slice(1)).get('r');
-let storedRef = null;
-try { storedRef = sessionStorage.getItem('ps_pending_claim_ref'); } catch { /* storage blocked */ }
-const pending = /^[a-f0-9]{64}$/.test(hashRef ?? '') ? hashRef
-  : (/^[a-f0-9]{64}$/.test(storedRef ?? '') ? storedRef : '');
+function parsePendingClaim() {
+  try {
+    const h = new URLSearchParams(String(location.hash ?? '').replace(/^#/, ''));
+    const q = (h.get('q') ?? '').trim();
+    if (q.startsWith('PSQ1:')) return q;
+    const v = (h.get('v') ?? '').trim();
+    if (v.startsWith('PSV1:')) return v;
+    const r = (h.get('r') ?? '').trim();
+    if (/^[a-f0-9]{64}$/.test(r)) return r;
+  } catch { /* ignore */ }
+  try {
+    const stored = String(sessionStorage.getItem('ps_pending_claim_ref') ?? '').trim();
+    if (stored.startsWith('PSQ1:') || stored.startsWith('PSV1:') || /^[a-f0-9]{64}$/.test(stored)) return stored;
+  } catch { /* storage blocked */ }
+  return '';
+}
+function claimHashSuffix(claim) {
+  if (!claim) return '';
+  if (claim.startsWith('PSQ1:')) return '#q=' + encodeURIComponent(claim);
+  if (claim.startsWith('PSV1:')) return '#v=' + encodeURIComponent(claim);
+  if (/^[a-f0-9]{64}$/.test(claim)) return '#r=' + claim;
+  return '';
+}
+const pending = parsePendingClaim();
 try { sessionStorage.removeItem('ps_pending_claim_ref'); } catch { /* storage blocked */ }
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 
@@ -1422,11 +1441,23 @@ function isEditingInsideCaseDetail() {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
+function isPinQrInput(value) {
+  const val = String(value ?? '').trim();
+  if (!val) return false;
+  if (val.startsWith('PSQ1:')) return true;
+  try {
+    const parsed = new URL(val);
+    return (new URLSearchParams(parsed.hash.slice(1)).get('q') ?? '').trim().startsWith('PSQ1:');
+  } catch {
+    return val.includes('#q=PSQ1:') || val.startsWith('q=PSQ1:');
+  }
+}
+
 function updateClaimPinVisibility() {
   const pinField = $('claim-pin-field');
   if (!pinField) return;
   const val = ($('claim-ref')?.value ?? '').trim();
-  pinField.hidden = !val.startsWith('PSQ1:');
+  pinField.hidden = !isPinQrInput(val);
 }
 
 function stopClaimScanner() {
@@ -1525,6 +1556,20 @@ async function renderKioskPairing() {
   box.hidden = false;
 }
 
+function renderWaitingRoomPoster() {
+  const card = $('poster-card');
+  if (!card || !activeVault || !vaultModules?.qrMatrixAuto) return;
+  const url = activeVault.buildWaitingRoomUrl({ origin: location.origin });
+  const canvas = $('poster-qr');
+  if (canvas) drawHandoff(canvas, vaultModules.qrMatrixAuto(url).rows);
+  const link = $('poster-link');
+  if (link) {
+    link.href = url;
+    link.textContent = url;
+  }
+  card.hidden = false;
+}
+
 async function renderKioskSettings() {
   if (!activeVault) return;
   const kiosk = activeVault.kiosk ?? {};
@@ -1536,6 +1581,7 @@ async function renderKioskSettings() {
   }
   if ($('kiosk-lan-field')) $('kiosk-lan-field').hidden = mode !== 'lan';
   await renderKioskPairing();
+  renderWaitingRoomPoster();
 }
 
 async function saveKioskConfig(rotateToken = false) {
@@ -1737,6 +1783,41 @@ async function initVaultGate() {
       }
     });
   }
+
+  try {
+    const handoff = mods.takeVaultHandoffSession?.();
+    if (handoff) {
+      let handoffAdapter = null;
+      if (handoff.mode === 'lan') {
+        const lan = await LanVaultAdapter.detect();
+        if (lan.available) handoffAdapter = new LanVaultAdapter();
+      } else if (handoff.mode === 'folder') {
+        const saved = await loadSavedDirectoryHandle('vault').catch(() => null);
+        if (saved && typeof saved.queryPermission === 'function' && (await saved.queryPermission({ mode: 'readwrite' })) === 'granted') {
+          handoffAdapter = new SharedDirectoryAdapter(saved);
+        }
+      } else if (handoff.mode === 'browser') {
+        handoffAdapter = new BrowserOnlyAdapter();
+      }
+      if (handoffAdapter) {
+        try {
+          const vault = await PharmacyVault.unlock({
+            adapter: handoffAdapter,
+            secret: handoff.secret,
+            onStatus: updateVaultSyncUi,
+            onChange: handleVaultChange,
+            onInboxReceived: (item) => result(`Nouvelle demande reçue depuis la tablette (${item.caseCode ?? 'kiosque'}).`),
+            onLock: (reason) => { void handleVaultLock(reason); },
+          });
+          selectedAdapter = handoffAdapter;
+          activeVault = vault;
+          activeVault.startSyncLoop(3000);
+          await launchDashboard(activeVault.meta.pharmacy);
+          return;
+        } catch { /* fall back to standard unlock gate */ }
+      }
+    }
+  } catch { /* session handoff optional */ }
 
   try {
     const savedHandle = await loadSavedDirectoryHandle('vault');
@@ -2255,6 +2336,22 @@ function bindDashboardOnce() {
   $('kiosk-copy-link')?.addEventListener('click', () => {
     void copyText($('kiosk-pairing-link')?.href ?? '', 'kiosk-message', 'Lien tablette copié.');
   });
+  $('poster-download')?.addEventListener('click', () => {
+    downloadQrPng($('poster-qr'), 'pharmasoins-affiche-qr.png');
+    text('poster-message', 'Code QR téléchargé.');
+  });
+  $('poster-copy')?.addEventListener('click', () => {
+    void copyText($('poster-link')?.href ?? '', 'poster-message', 'Lien patient copié.');
+  });
+  $('poster-print')?.addEventListener('click', () => {
+    document.body?.classList?.add('print-poster');
+    const clearPrint = () => {
+      document.body?.classList?.remove('print-poster');
+      globalThis.removeEventListener?.('afterprint', clearPrint);
+    };
+    globalThis.addEventListener?.('afterprint', clearPrint);
+    globalThis.print?.();
+  });
 
   onClick('save-case-note', async () => {
     if (!selected) return;
@@ -2407,11 +2504,15 @@ async function launchDashboard(pharmacy) {
   }
   if ($('dashboard')) $('dashboard').hidden = false;
   panel(pending ? 'claim' : 'schedule');
+  if (pending) {
+    if (isPinQrInput(pending)) $('claim-pin')?.focus?.();
+    else $('claim-confirm')?.focus?.();
+  }
 }
 
 async function init() {
   const signup = document.querySelector('#signin-link a');
-  if (pending && signup) signup.href += '#r=' + pending;
+  if (pending && signup) signup.href += claimHashSuffix(pending);
   const reply = await handoffFetch('pharmacy-self');
   if (!reply.ok) {
     if (typeof globalThis.location?.protocol !== 'string' || !globalThis.location.protocol.startsWith('http')) return;

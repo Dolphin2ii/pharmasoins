@@ -701,3 +701,97 @@ export class MemoryVaultAdapter {
     return () => this.store.listeners.delete(onChange);
   }
 }
+
+export const VAULT_HANDOFF_SESSION_KEY = 'ps_vault_handoff_v1';
+export const PENDING_CLAIM_SESSION_KEY = 'ps_pending_claim_ref';
+
+export function setVaultHandoffSession({ mode, secret, pharmacyName = '' }) {
+  try {
+    sessionStorage.setItem(VAULT_HANDOFF_SESSION_KEY, JSON.stringify({
+      mode: mode || 'lan',
+      secret: String(secret ?? ''),
+      pharmacyName: String(pharmacyName ?? ''),
+      createdAt: Date.now(),
+    }));
+  } catch { /* sessionStorage unavailable */ }
+}
+
+export function takeVaultHandoffSession() {
+  try {
+    const raw = sessionStorage.getItem(VAULT_HANDOFF_SESSION_KEY);
+    if (!raw) return null;
+    sessionStorage.removeItem(VAULT_HANDOFF_SESSION_KEY);
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.secret !== 'string' || !parsed.secret) return null;
+    if (Date.now() - Number(parsed.createdAt ?? 0) > 10 * 60_000) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function stashPendingClaimRef(value) {
+  const clean = String(value ?? '').trim();
+  if (!clean) return;
+  try { sessionStorage.setItem(PENDING_CLAIM_SESSION_KEY, clean); } catch { /* ignore */ }
+}
+
+export function peekPendingClaimRef() {
+  const fromHash = () => {
+    try {
+      const h = new URLSearchParams(String(location.hash ?? '').replace(/^#/, ''));
+      const q = (h.get('q') ?? '').trim();
+      if (q.startsWith('PSQ1:')) return q;
+      const v = (h.get('v') ?? '').trim();
+      if (v.startsWith('PSV1:')) return v;
+      const r = (h.get('r') ?? '').trim();
+      if (/^[a-f0-9]{64}$/.test(r)) return r;
+    } catch { /* ignore */ }
+    return '';
+  };
+  const hashed = fromHash();
+  if (hashed) return hashed;
+  try {
+    return String(sessionStorage.getItem(PENDING_CLAIM_SESSION_KEY) ?? '').trim();
+  } catch {
+    return '';
+  }
+}
+
+export function takePendingClaimRef() {
+  const found = peekPendingClaimRef();
+  try { sessionStorage.removeItem(PENDING_CLAIM_SESSION_KEY); } catch { /* ignore */ }
+  return found;
+}
+
+/**
+ * Probe zero-install vault backends (LAN server, granted shared folder, or browser IndexedDB)
+ * and return the active adapter plus whether an initialized vault already exists.
+ */
+export async function detectVaultState() {
+  const lan = await LanVaultAdapter.detect();
+  if (lan.available) {
+    const adapter = new LanVaultAdapter({ label: 'Serveur local LAN' });
+    const meta = lan.hasMeta ? await adapter.readMeta().catch(() => null) : null;
+    return { mode: 'lan', available: true, lan, adapter, meta, hasMeta: Boolean(meta || lan.hasMeta) };
+  }
+  const handle = await loadSavedDirectoryHandle().catch(() => null);
+  if (handle && typeof handle.queryPermission === 'function') {
+    const perm = await handle.queryPermission({ mode: 'readwrite' }).catch(() => 'prompt');
+    if (perm === 'granted') {
+      const adapter = new SharedDirectoryAdapter(handle);
+      const meta = await adapter.readMeta().catch(() => null);
+      if (meta) return { mode: 'folder', available: true, lan: { available: false }, adapter, meta, hasMeta: true };
+    }
+  }
+  const browserAdapter = new BrowserOnlyAdapter();
+  const browserMeta = await browserAdapter.readMeta().catch(() => null);
+  return {
+    mode: 'browser',
+    available: true,
+    lan: { available: false },
+    adapter: browserAdapter,
+    meta: browserMeta,
+    hasMeta: Boolean(browserMeta),
+  };
+}

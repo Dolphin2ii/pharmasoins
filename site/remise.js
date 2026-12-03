@@ -107,7 +107,104 @@ function clearDetails() {
   $('replacement-link').removeAttribute('href');
   $('replacement-link').textContent = '';
   $('replacement-qr').width = 0;
+  if ($('local-receipt')) $('local-receipt').hidden = true;
+  if ($('local-pin-box')) $('local-pin-box').hidden = true;
+  if ($('local-copy-status')) $('local-copy-status').textContent = '';
+  if ($('local-qr')) $('local-qr').width = 0;
   $('addendum-text').value = '';
+}
+
+async function openQrScan(qrValue, qrKind) {
+  const nav = navigation;
+  const hashKey = qrKind === 'vault-qr' ? 'v' : 'q';
+  const forwardTo = (basePath) => {
+    try {
+      sessionStorage.setItem('ps_pending_claim_ref', qrValue);
+      location.replace(basePath);
+    } catch {
+      location.replace(`${basePath}#${hashKey}=${encodeURIComponent(qrValue)}`);
+    }
+  };
+  const config = await handoffFetch('pharmacy-config');
+  if (nav !== navigation) return;
+  if (config.ok) {
+    const account = await handoffFetch('pharmacy-self');
+    if (nav !== navigation) return;
+    forwardTo(account.ok ? '/tableau' : '/connexion');
+    return;
+  }
+  if (!String(location?.protocol ?? '').startsWith('http')) {
+    $('message').textContent = copy.professionalClosed;
+    $('message').focus?.();
+    return;
+  }
+  try {
+    const { detectVaultState } = await import('/vault-adapters.js');
+    if (nav !== navigation) return;
+    const vaultState = await detectVaultState();
+    if (nav !== navigation) return;
+    forwardTo(vaultState.hasMeta ? '/connexion' : '/inscription');
+  } catch {
+    $('message').textContent = copy.professionalClosed;
+    $('message').focus?.();
+  }
+}
+
+async function openLocalReceipt(localId) {
+  const nav = navigation;
+  if (!String(location?.protocol ?? '').startsWith('http')) {
+    say('invalid');
+    return;
+  }
+  try {
+    const [{ deleteLocalHandoff, getLocalHandoff }, { qrMatrixAuto }, { downloadQrPng }] = await Promise.all([
+      import('/consultation-local.js'),
+      import('/relay/v1/qr.js'),
+      import('/consultation-handoff.js'),
+    ]);
+    if (nav !== navigation) return;
+    const entry = getLocalHandoff(localId);
+    if (!entry) { say('invalid'); return; }
+    $('local-receipt').hidden = false;
+    $('local-heading').textContent = entry.kind === 'pin-qr'
+      ? 'Présentez ce code QR et ce NIP au comptoir'
+      : 'Présentez ce code QR au comptoir';
+    const stamp = whenText(entry.createdAt);
+    $('local-meta').textContent = [entry.reason, stamp, entry.pharmacyName].filter(Boolean).join(' · ');
+    const qrTarget = entry.url || entry.payload;
+    drawHandoff($('local-qr'), qrMatrixAuto(qrTarget).rows);
+    $('local-qr').setAttribute('aria-label', copy.qrLabel);
+    if (entry.kind === 'pin-qr' && entry.pin) {
+      $('local-pin-box').hidden = false;
+      $('local-pin-code').textContent = String(entry.pin).replace(/^(\d{3})(\d{3})$/, '$1 $2');
+    } else {
+      $('local-pin-box').hidden = true;
+    }
+    $('local-requests').href = followupUrl('/demandes', locale);
+    $('local-new').href = followupUrl('/formulaire', locale);
+    $('local-download').onclick = () => {
+      const fileName = entry.kind === 'vault-qr' ? 'pharmasoins-comptoir-qr.png' : 'pharmasoins-demande-qr.png';
+      downloadQrPng($('local-qr'), fileName);
+    };
+    $('local-copy').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(qrTarget);
+        $('local-copy-status').textContent = copy.copied;
+      } catch {
+        $('local-copy-status').textContent = '';
+      }
+    };
+    $('local-delete').onclick = () => {
+      deleteLocalHandoff(entry.id);
+      $('local-receipt').hidden = true;
+      history.replaceState(null, '', location.pathname + location.search);
+      $('message').textContent = followup.deleted;
+      $('message').focus?.();
+    };
+    $('local-heading').focus?.();
+  } catch {
+    say('invalid');
+  }
 }
 
 async function openScan(scanRef) {
@@ -156,11 +253,20 @@ function updateReference() {
   const valid = (key) => /^[a-f0-9]{64}$/.test(fragment.get(key) ?? '') ? fragment.get(key) : null;
   ref = valid('r');
   caseId = ref ? null : valid('case');
+  const qRaw = (fragment.get('q') ?? '').trim();
+  const vRaw = (fragment.get('v') ?? '').trim();
+  const qrValue = (!ref && !caseId)
+    ? (qRaw.startsWith('PSQ1:') ? qRaw : (vRaw.startsWith('PSV1:') ? vRaw : null))
+    : null;
+  const qrKind = qrValue?.startsWith('PSV1:') ? 'vault-qr' : (qrValue ? 'pin-qr' : null);
+  const localId = (!ref && !caseId && !qrValue) ? (fragment.get('local') ?? '').trim() || null : null;
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   for (const id of buttons) $(id).disabled = false;
   $('message').textContent = '';
   if (ref) { void openScan(ref); return; }
   if (caseId) { void openCase(caseId); return; }
+  if (qrValue) { void openQrScan(qrValue, qrKind); return; }
+  if (localId) { void openLocalReceipt(localId); return; }
   say('invalid');
 }
 

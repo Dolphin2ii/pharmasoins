@@ -108,6 +108,25 @@
         <button id="copy-replacement" type="button" class="secondary"></button>
         <p id="copy-status" role="status"></p>
       </div>
+      <section id="local-receipt" hidden>
+        <h2 id="local-heading" tabindex="-1"></h2>
+        <p id="local-meta" class="note"></p>
+        <div class="handoff-qr-card">
+          <canvas id="local-qr" class="handoff-qr" role="img"></canvas>
+          <div id="local-pin-box" class="handoff-pin-box" hidden>
+            <p class="eyebrow">NIP</p>
+            <p id="local-pin-code" class="handoff-pin-code"></p>
+          </div>
+        </div>
+        <div class="handoff-qr-actions actions">
+          <button type="button" id="local-download" class="secondary">Enregistrer le code QR</button>
+          <button type="button" id="local-copy" class="secondary">Copier le lien</button>
+          <button type="button" id="local-delete" class="secondary">Supprimer</button>
+          <a id="local-requests" class="button ghost" href="/demandes">Mes demandes</a>
+          <a id="local-new" class="button secondary" href="/formulaire">Nouvelle demande</a>
+        </div>
+        <p id="local-copy-status" role="status"></p>
+      </section>
     </section>
   </main>
   <script type="module" src="/remise.js?v=20261202-clinical"></script>

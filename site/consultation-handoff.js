@@ -36,6 +36,16 @@ export function drawHandoff(canvas, rows) {
   });
 }
 
+export function downloadQrPng(canvas, fileName = 'pharmasoins-qr.png') {
+  if (!canvas || typeof canvas.toDataURL !== 'function') return;
+  const link = document.createElement('a');
+  link.href = canvas.toDataURL('image/png');
+  link.download = fileName;
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
+
 export function closedHandoff() {
   $('closed-title').textContent = text().title;
   $('closed-message').textContent = text().closed;
@@ -77,10 +87,10 @@ export function bindHandoff({
     };
     for (const [id, key] of Object.entries(labels)) $(id).textContent = copy[key];
     $('retention-note').textContent = offline
-      ? 'Aucune donnée n’est transmise ni conservée sur les serveurs de PharmaSoins.ca : chiffrement local uniquement.'
+      ? 'Chiffrement local uniquement.'
       : copy.retentionNote;
     $('handoff-code-notice').textContent = copy.codeNoHealth;
-    $('handoff-code-notice').hidden = directOffline;
+    $('handoff-code-notice').hidden = offline;
     const editing = Boolean(currentEdit());
     const visitLabel = $('visit-toggle')?.closest('label');
     const callbackLabel = $('callback-toggle')?.closest('label');
@@ -89,7 +99,7 @@ export function bindHandoff({
       if (callbackLabel) callbackLabel.hidden = true;
       $('callback-toggle').checked = false;
       $('callback-picker').hidden = true;
-      $('handoff-submit').textContent = directOffline ? 'Envoyer à la pharmacie' : 'Générer le code QR chiffré';
+      $('handoff-submit').textContent = directOffline ? 'Envoyer à la pharmacie' : copy.create;
     } else {
       if (visitLabel) visitLabel.hidden = false;
       $('callback-toggle').disabled = editing;
@@ -139,20 +149,21 @@ export function bindHandoff({
         if ($('handoff-email-box')) $('handoff-email-box').hidden = true;
         if ($('receipt-patient-actions')) $('receipt-patient-actions').hidden = true;
         $('receipt-qr-expiry').textContent = receipt.kind === 'pin-qr'
-          ? 'Chiffré localement avec votre NIP (aucune donnée sur un serveur).'
-          : `Chiffré uniquement pour ${receipt.pharmacyName || 'votre pharmacie'}.`;
+          ? 'Code chiffré avec votre NIP.'
+          : `Pour ${receipt.pharmacyName || 'votre pharmacie'}.`;
         $('qr-result').hidden = false;
         if ($('handoff-pin-box')) $('handoff-pin-box').hidden = receipt.kind !== 'pin-qr';
         if (receipt.kind === 'pin-qr' && $('handoff-pin-code')) {
           $('handoff-pin-code').textContent = String(receipt.pin ?? '').replace(/^(\d{3})(\d{3})$/, '$1 $2');
         }
-        if ($('kiosk-qr-actions')) $('kiosk-qr-actions').hidden = receipt.kind !== 'vault-qr';
+        if ($('kiosk-qr-actions')) $('kiosk-qr-actions').hidden = !(receipt.kind === 'vault-qr' && receipt.kioskTablet);
+        if ($('handoff-download-qr')) $('handoff-download-qr').hidden = Boolean(receipt.kioskTablet);
+        if ($('handoff-copy')) $('handoff-copy').hidden = Boolean(receipt.kioskTablet);
         if ($('handoff-link-row')) $('handoff-link-row').hidden = true;
         $('handoff-qr').setAttribute('aria-label', copy.qrLabel);
-        $('handoff-qr-notice').textContent = receipt.kind === 'pin-qr'
-          ? 'Ce code QR chiffré fonctionne sans connexion Internet.'
-          : copy.qrNotice;
-        $('handoff-copy').textContent = 'Copier le code chiffré';
+        $('handoff-qr-notice').textContent = '';
+        $('handoff-qr-notice').hidden = true;
+        $('handoff-copy').textContent = receipt.url ? copy.copyLink : 'Copier le code chiffré';
         drawHandoff($('handoff-qr'), receipt.matrix);
       } else {
         const callback = receipt.callback;
@@ -168,7 +179,10 @@ export function bindHandoff({
         $('open-receipt-followup').href = followupUrl('/demandes', locale);
         $('qr-result').hidden = false;
         $('handoff-qr').setAttribute('aria-label', copy.qrLabel);
+        $('handoff-qr-notice').hidden = false;
         $('handoff-qr-notice').textContent = copy.qrNotice;
+        if ($('handoff-download-qr')) $('handoff-download-qr').hidden = false;
+        if ($('handoff-copy')) $('handoff-copy').hidden = false;
         $('handoff-link').href = receipt.url;
         $('handoff-link').textContent = receipt.url;
         $('handoff-copy').textContent = copy.copyLink;
@@ -190,6 +204,9 @@ export function bindHandoff({
     if ($('handoff-pin-box')) $('handoff-pin-box').hidden = true;
     if ($('kiosk-sent-box')) $('kiosk-sent-box').hidden = true;
     if ($('kiosk-qr-actions')) $('kiosk-qr-actions').hidden = true;
+    if ($('handoff-download-qr')) $('handoff-download-qr').hidden = true;
+    if ($('handoff-copy')) $('handoff-copy').hidden = false;
+    if ($('handoff-qr-notice')) $('handoff-qr-notice').hidden = false;
     if ($('handoff-copy-result')) $('handoff-copy-result').textContent = '';
     paint();
   }
@@ -260,10 +277,15 @@ export function bindHandoff({
   selection.addEventListener('change', () => paint());
   $('edit-handoff').addEventListener('click', edit);
   $('handoff-submit').addEventListener('click', () => void submit());
+  $('handoff-download-qr')?.addEventListener('click', () => {
+    const fileName = receipt?.kind === 'vault-qr' ? 'pharmasoins-comptoir-qr.png' : 'pharmasoins-demande-qr.png';
+    downloadQrPng($('handoff-qr'), fileName);
+  });
   $('handoff-copy').addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(receipt?.payload ?? receipt?.url ?? '');
-      $('handoff-copy-result').textContent = receipt?.payload ? 'Code chiffré copié.' : text().copied;
+      const copyTarget = receipt?.url ?? receipt?.payload ?? '';
+      await navigator.clipboard.writeText(copyTarget);
+      $('handoff-copy-result').textContent = receipt?.url ? text().copied : 'Code chiffré copié.';
     } catch {
       $('handoff-link').focus();
     }
