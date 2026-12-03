@@ -291,9 +291,10 @@ try {
   assert.match(await dashboard.locator('#case-addenda').innerText(), /Fictional dated addition/);
   // The restored appointment calendar counts a dated appointment set on this claimed case.
   const today = await dashboard.evaluate(() => {
-    const date = new Date();
-    const pad = (value) => String(value).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date()).map((p) => [p.type, p.value]));
+    return `${parts.year}-${parts.month}-${parts.day}`;
   });
   await dashboard.locator('#case-appointment-at').fill(`${today}T09:30`);
   await dashboard.locator('#save-appointment').click();

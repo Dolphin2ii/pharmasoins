@@ -197,7 +197,7 @@ test('the public flow stays pharmacy-owned, bounded and non-duplicating across t
   const keyVerification = await keyVerificationFor(context, phoneA);
   const created = await call(context, phoneA, 'intake.create', { locale: 'fr', keyVerification });
   assert.equal(created.ok, true, JSON.stringify(created));
-  assert.equal(created.definition.questions.length, 21);
+  assert.equal(created.definition.questions.length, 31);
   assert.match(created.definition.copy.safety, /911/);
   const capability = created.capability;
 

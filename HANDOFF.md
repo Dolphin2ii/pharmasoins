@@ -1,8 +1,8 @@
 # PharmaSoins Development Handoff (`agy` Migration)
 
 **Repository:** `https://github.com/pharmasoins/pharmasoins` (private)
-**Handoff Branch:** `handoff/agy-migration` (frozen from local `ux/founder-redesign-s3-s5`, 28+ commits ahead of `origin/main`)
-**Production Branch:** `main` (at `c611fe29` — **auto-deploys to `https://pharmasoins.ca` via Cloudflare Pages `pharmasoins-git`**)
+**Active Branch / PR:** `t3/s5a-polish-and-tests` → PR `#94` (`https://github.com/pharmasoins/pharmasoins/pull/94`, merged with `origin/main` `aaf9eab`; descended from frozen `handoff/agy-migration`)
+**Production Branch:** `main` (at `aaf9eab` — **auto-deploys static Pages to `https://pharmasoins.ca` via Cloudflare Pages `pharmasoins-git`**)
 
 ---
 
@@ -97,11 +97,9 @@ node test/consultation-handoff-browser.mjs
 - **Donations (`/soutenir`):** Research complete; awaiting founder choice between Québec OBNL + Zeffy (`0%` fee) vs sole-proprietor Stripe Payment Link (outbound hosted link only, off patient care screens).
 
 ### Known Bugs, Failing Tests & Test Gaps
-- **Stale Playwright Selectors (Will Fail Until Updated):** After the latest `#theme-toggle` and `site/index.html` update, `test/browser-check.mjs`, `test/redesign-browser.mjs`, and `test/relay-intake-browser.mjs` still assert `#theme-select` (and `test/browser-check.mjs` checks removed `Pour les équipes` heading).
-- **Windows ACL Preflight Block:** `test/relay-intake-browser.mjs` aborts at `connector/win-security.mjs` (`protected-root-parent-acl-too-open`) under default Windows user profile parent ACLs.
-- **5 Logged S5A Unit Test Gaps:** Missing assertions for blocked `sessionStorage` claim continuity, seeded stale `ps_consultation_contact_v1` cleanup, legacy `fullName` fallback display row, strict `dueDate` rejection, and allergy `None`/`Yes` preservation across locale switches.
-- **Minor Doc & Comment Lag:** `docs/dev-memory.md` and `docs/features.md` have not yet been updated for S1–S5A; comment above `archive()` in `cloudflare/worker/consultation-handoff.mjs` still mentions returning the decrypted form even though `archive()` omits `form`.
-- **Open GitHub PRs:** `#76`, `#78`, `#80`, `#81`, `#82`, `#84`, `#86`, `#88` (ancestors/superseded by `handoff/agy-migration`) and `#92` (`feat/telnyx-sms-otp`, separate branch to reconcile).
+- **Completed on `t3/s5a-polish-and-tests` (PR `#94`):** Updated Playwright selectors (`#theme-toggle`, landing sections, S5A intake/dashboard routes), closed the 5 logged S5A regression test gaps, synced the `archive()` comment in `cloudflare/worker/consultation-handoff.mjs` and `docs/dev-memory.md` / `docs/features.md`, merged `origin/main` (`aaf9eab`), and fixed CI assertions (`test/consultation-s4-browser.mjs` `America/Toronto` date key, `test/hermes-activation.test.mjs`, `test/relay-e2e.test.mjs`, and `cross-spawn` `7.1.2`).
+- **Windows ACL Preflight Block:** `test/relay-intake-browser.mjs` aborts locally on Windows at `connector/win-security.mjs` (`protected-root-parent-acl-too-open`) under default user profile parent ACLs; it runs in GitHub Actions `ubuntu-latest` CI.
+- **Open GitHub PRs:** PR `#94` (`t3/s5a-polish-and-tests` → `main`) supersedes ancestor/stacked PRs `#76`, `#78`, `#80`, `#81`, `#82`, `#84`, `#86`, `#88`. `#92` (`feat/telnyx-sms-otp`) and draft `#93` (`feat/vaccination-dashboard`) remain separate.
 
 ---
 

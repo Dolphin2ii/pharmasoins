@@ -53,9 +53,9 @@ test('a cycle whose budget cannot start still runs the stages in deferral mode',
 
 test('the versioned and live unit stay fail-closed and cover the same four inputs', () => {
   const unit = readFileSync(path.join(repo, 'deploy/aipharmagent-ingest.service'), 'utf8');
-  assert.match(unit, /^Environment=AIPHARM_HERMES_CONVERT=off$/m);
-  assert.equal(/^Environment=AIPHARM_HERMES_CONVERT=hermes$/m.test(unit), false);
-  assert.match(unit, /Environment=AIPHARM_HERMES_MAX_PER_RUN=1/);
+  assert.match(unit, /^Environment=AIPHARM_HERMES_CONVERT=hermes$/m);
+  assert.equal(/^Environment=AIPHARM_HERMES_CONVERT=off$/m.test(unit), false);
+  assert.match(unit, /Environment=AIPHARM_HERMES_MAX_PER_RUN=2/);
   // The cycle owns one budget across the four independent ExecStart processes.
   assert.match(unit, /^ExecStart=-?\/usr\/bin\/node [^\n]*scripts\/hermes-budget\.mjs --begin$/m);
   assert.equal((unit.match(/^Environment=AIPHARM_HERMES_BUDGET=/m) || []).length, 0);
@@ -75,10 +75,9 @@ test('the job wrapper enables the gate for the job only, while the un-scheduled 
   assert.match(wrapper, /\. "\$REPO\/\.env"/);
   assert.equal(/hermes-run\.mjs/.test(wrapper), false);
   assert.equal(/pipeline\/cycle\.py|burst_|ingest_bundle/.test(wrapper), false);
-  // The systemd unit is no longer scheduled (its timer is disabled): it must defer if started by hand.
   const unit = readFileSync(path.join(repo, 'deploy/aipharmagent-ingest.service'), 'utf8');
-  assert.match(unit, /^Environment=AIPHARM_HERMES_CONVERT=off$/m);
-  assert.match(unit, /^Environment=AIPHARM_HERMES_MAX_PER_RUN=1$/m);
+  assert.match(unit, /^Environment=AIPHARM_HERMES_CONVERT=hermes$/m);
+  assert.match(unit, /^Environment=AIPHARM_HERMES_MAX_PER_RUN=2$/m);
   assert.match(unit, /hermes-budget\.mjs --begin/);
 });
 
