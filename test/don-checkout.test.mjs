@@ -15,26 +15,27 @@ import {
   isTrustedStripeRedirect,
 } from '../site/don.js';
 
-test('donation config, simplified copy, Apache 2.0, contact email and email_off protection render cleanly', async () => {
-  assert.equal(DONATION_CONFIG.interacEmail, 'dons@pharmasoins.ca');
+test('donation config, Stripe-only monthly-default copy, Apache 2.0, contact email and email_off protection render cleanly', async () => {
   assert.equal(DONATION_CONFIG.contactEmail, 'contact@pharmasoins.ca');
-  assert.equal(DONATION_CONFIG.interacMaintainerLegalName, 'Danny Ho');
   assert.deepEqual(DONATION_CONFIG.presetAmountsCad, [5, 10, 25, 50]);
   assert.equal(DONATION_CONFIG.defaultAmountCad, 10);
+  assert.equal(DONATION_CONFIG.defaultFrequency, 'monthly');
   assert.equal(DONATION_CONFIG.minAmountCad, 1);
   assert.equal(DONATION_CONFIG.maxAmountCad, 10000);
   for (const removedKey of [
+    'interacEmail', 'interacMaintainerLegalName',
     'domainCadPerYear', 'hostingCadPerMonth', 'hostingCadPerYear',
     'aiMaintenanceCadPerYear', 'totalDirectCadPerYear', 'totalDirectCadPerMonth',
   ]) {
-    assert.equal(Object.hasOwn(DONATION_CONFIG, removedKey), false, `unexpected cost key ${removedKey}`);
+    assert.equal(Object.hasOwn(DONATION_CONFIG, removedKey), false, `unexpected config key ${removedKey}`);
   }
+  assert.doesNotMatch(JSON.stringify(DONATION_CONFIG), /Virement Interac|dons@pharmasoins|Danny Ho|interacEmail/i);
 
   const html = await fs.readFile(new URL('../site/don.html', import.meta.url), 'utf8');
   assert.match(html, /<html lang="fr-CA">/);
-  assert.match(html, /styles\.css\?v=20261203-don/);
+  assert.match(html, /styles\.css\?v=20261203-don2/);
   assert.match(html, /theme\.js\?v=20261130-s5a-r4/);
-  assert.match(html, /don\.js\?v=/);
+  assert.match(html, /don\.js\?v=20261203-v4/);
   assert.match(html, /id="site-lang-toggle"/);
   assert.doesNotMatch(html, /don-lang-fr|don-lang-en/);
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/i);
@@ -48,9 +49,32 @@ test('donation config, simplified copy, Apache 2.0, contact email and email_off 
   const unprotected = html.replace(/<!--email_off-->[\s\S]*?<!--\/email_off-->/g, '');
   assert.doesNotMatch(unprotected, /@pharmasoins\.ca/, 'every @pharmasoins.ca address must stay inside email_off');
 
-  for (const text of ['Apache 2.0', 'dons@pharmasoins.ca', 'Danny Ho', 'contact@pharmasoins.ca', 'À propos des dons']) {
+  // Interac is gone from the page, the config and every copy string.
+  for (const [pattern, label] of [
+    [/Interac/i, 'Interac'],
+    [/dons@pharmasoins\.ca/, 'dons@pharmasoins.ca'],
+    [/Danny Ho/, 'Danny Ho'],
+    [/interacEmail|don-interac-email|don-interac-note|don-copy-email|don-copy-status/, 'Interac ids'],
+  ]) {
+    assert.doesNotMatch(html, pattern, `don.html still contains ${label}`);
+  }
+
+  // One full-width Stripe card only, monthly-first and active by default, plain "Donner" button.
+  assert.match(html, /<section class="don-checkout-wrap"/);
+  assert.doesNotMatch(html, /don-methods-grid/);
+  assert.match(html, /<article class="don-card don-card-primary don-checkout-card" aria-labelledby="stripe-title">/);
+  assert.match(html, /<button type="button" id="don-freq-monthly" class="don-freq-btn is-active" data-frequency="monthly" aria-pressed="true" data-i18n="freqMonthly">Don mensuel<\/button>/);
+  assert.match(html, /<button type="button" id="don-freq-once" class="don-freq-btn" data-frequency="one_time" aria-pressed="false" data-i18n="freqOnce">Don unique<\/button>/);
+  assert.ok(html.indexOf('id="don-freq-monthly"') < html.indexOf('id="don-freq-once"'), 'monthly must be listed first');
+  assert.match(html, /<span id="don-amount-suffix" aria-hidden="true">CAD \/ mois<\/span>/);
+  assert.match(html, /<button type="button" id="don-stripe-submit" class="don-submit-btn">Donner<\/button>/);
+  assert.match(html, /<p id="don-monthly-note" class="don-monthly-note" data-i18n="monthlyCancelNote">/);
+  assert.doesNotMatch(html, /id="don-monthly-note"[^>]*\bhidden\b/);
+
+  for (const text of ['Apache 2.0', 'Don mensuel', 'Don unique', 'CAD / mois', 'Donner', 'À propos des dons']) {
     assert.ok(html.includes(text), `don.html missing ${text}`);
   }
+  assert.match(html, /<!--email_off-->[\s\S]*?contact@pharmasoins\.ca[\s\S]*?<!--\/email_off-->/, 'contact email must stay inside email_off');
   assert.doesNotMatch(html, /sponsorisé par|sponsored by|reward|badge donateur|donor tier|avantage exclusif/i);
 
   const removedPhrases = [
@@ -78,9 +102,19 @@ test('donation config, simplified copy, Apache 2.0, contact email and email_off 
     for (const pattern of removedPhrases) {
       assert.doesNotMatch(allCopyText, pattern, `DON_COPY.${locale} contains removed copy matching ${pattern}`);
     }
+    assert.doesNotMatch(allCopyText, /Interac|dons@pharmasoins\.ca|Danny Ho/i, `DON_COPY.${locale} still mentions Interac`);
     assert.match(copy.heroLead, /Apache.*2\.0/);
-    assert.ok(copy.interacNote.includes('Danny Ho'));
   }
+  assert.match(DON_COPY.fr.freqMonthly, /^Don mensuel$/);
+  assert.match(DON_COPY.fr.freqOnce, /^Don unique$/);
+  assert.match(DON_COPY.en.freqMonthly, /^Monthly donation$/);
+  assert.match(DON_COPY.en.freqOnce, /^One-time donation$/);
+  assert.match(DON_COPY.fr.amountSuffixMonthly, /^CAD \/ mois$/);
+  assert.match(DON_COPY.en.amountSuffixMonthly, /^CAD \/ mo$/);
+  assert.equal(DON_COPY.fr.amountSuffixOnce, 'CAD');
+  assert.equal(DON_COPY.en.amountSuffixOnce, 'CAD');
+  assert.match(DON_COPY.fr.errUnavailable, /contact@pharmasoins\.ca/);
+  assert.match(DON_COPY.en.errUnavailable, /contact@pharmasoins\.ca/);
 
   assert.equal(validateClientAmount('10'), 10);
   assert.equal(validateClientAmount('1.00'), 1);
@@ -90,10 +124,10 @@ test('donation config, simplified copy, Apache 2.0, contact email and email_off 
   assert.equal(formatShortCad(10, 'fr'), '10 $');
   assert.equal(formatCad(10, 'en'), '$10 CAD');
   assert.equal(formatCad(10, 'fr'), '10 $ CAD');
-  assert.equal(DON_COPY.fr.submitLabel(10, 'one_time'), 'Donner 10 $');
-  assert.equal(DON_COPY.fr.submitLabel(10, 'monthly'), 'Donner 10 $ / mois');
-  assert.equal(DON_COPY.en.submitLabel(10, 'one_time'), 'Donate $10');
-  assert.equal(DON_COPY.en.submitLabel(10, 'monthly'), 'Donate $10 / month');
+  assert.equal(DON_COPY.fr.submitLabel(10, 'monthly'), 'Donner');
+  assert.equal(DON_COPY.fr.submitLabel(10, 'one_time'), 'Donner');
+  assert.equal(DON_COPY.en.submitLabel(10, 'monthly'), 'Donate');
+  assert.equal(DON_COPY.en.submitLabel(10, 'one_time'), 'Donate');
   assert.equal(isTrustedStripeRedirect('https://checkout.stripe.com/c/pay/cs_test_123'), true);
   assert.equal(isTrustedStripeRedirect('https://evil.example/'), false);
 });

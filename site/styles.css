@@ -1330,6 +1330,11 @@ button.theme-toggle:focus-visible {
   max-width: 960px;
   padding: 24px 24px 48px;
 }
+.don-page .home-lede,
+.don-page h1,
+.don-page p {
+  max-width: none;
+}
 .don-status-banner {
   margin: 0 0 18px;
   padding: 14px 16px;
@@ -1394,47 +1399,13 @@ button.theme-toggle:focus-visible {
   font-size: 14px;
   font-weight: 600;
 }
-.don-methods-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+.don-checkout-wrap {
+  margin-bottom: 20px;
   padding: 0;
   border: 0;
-  margin-bottom: 20px;
 }
-.don-copy-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--ps-line);
-  background: var(--ps-canvas);
-}
-.don-email-code {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--ps-ink);
-  overflow-wrap: anywhere;
-}
-.don-copy-btn {
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 14px;
-}
-.don-copy-btn.is-copied {
-  background: var(--ps-teal-050);
-  color: var(--ps-ink);
-  border-color: var(--ps-teal-600);
-}
-.don-copy-status {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ps-teal-600);
+.don-checkout-card {
+  padding: 26px;
 }
 .don-card-copy {
   margin: 0;
@@ -1442,15 +1413,9 @@ button.theme-toggle:focus-visible {
   line-height: 1.55;
   color: var(--ps-body);
 }
-.don-privacy-line {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--ps-muted);
-}
 .don-freq-toggle {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1.2fr 1fr;
   gap: 8px;
 }
 .don-freq-btn,
@@ -1476,6 +1441,9 @@ button.theme-toggle:focus-visible {
   background: var(--ps-blue-600);
   color: var(--teal-ink, #fff);
   border-color: var(--ps-blue-600);
+}
+.don-freq-btn.is-active {
+  font-weight: 700;
 }
 .don-presets {
   display: grid;
@@ -1539,13 +1507,12 @@ button.theme-toggle:focus-visible {
 }
 .don-monthly-note {
   margin: 0;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--ps-teal-050);
-  color: var(--ps-ink);
-  border: 1px solid var(--ps-teal-600);
-  font-size: 14px;
-  line-height: 1.5;
+  padding: 0;
+  background: none;
+  border: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ps-muted);
 }
 .don-thanks-card {
   margin-bottom: 16px;
@@ -1571,7 +1538,6 @@ button.theme-toggle:focus-visible {
   line-height: 1.55;
   color: var(--ps-muted);
 }
-:root[data-theme="dark"] .don-copy-btn,
 :root[data-theme="dark"] .don-freq-btn,
 :root[data-theme="dark"] .don-preset-btn,
 :root[data-theme="dark"] .don-amount-input-wrap {
@@ -1581,17 +1547,19 @@ button.theme-toggle:focus-visible {
 :root[data-theme="dark"] .don-preset-btn.is-active {
   border-color: var(--ps-blue-600);
 }
-@media (max-width: 760px) {
-  .don-methods-grid {
-    grid-template-columns: 1fr;
-  }
-}
 @media (max-width: 520px) {
   .don-page .don-main {
     padding: 16px 16px 36px;
   }
   .don-card {
     padding: 18px;
+  }
+  .don-checkout-card {
+    padding: 18px;
+  }
+  .don-freq-btn {
+    font-size: 14px;
+    padding: 0 8px;
   }
   .don-presets {
     grid-template-columns: repeat(2, minmax(0, 1fr));
