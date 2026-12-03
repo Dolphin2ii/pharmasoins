@@ -4101,6 +4101,7 @@ async function quickFollowUpSave() {
   const btn = byId('quick-save');
   if (btn) btn.disabled = true;
   try {
+    setState('quick-message', '');
     const day = byId('quick-date')?.value || selectedDate || todayValue();
     const rawTime = byId('quick-time')?.value;
     const scheduledAt = rawTime ? Number(rawTime) : null;
@@ -4127,11 +4128,11 @@ async function quickFollowUpSave() {
     if (!result.ok) {
       return setState('quick-message', writeFailed(result, x().followUpPanel.failed), 'error');
     }
-    setState('quick-message', x().followUpPanel.created, 'ok');
     resetQuick();
     selectedDate = day;
     if (byId('staff-date')) byId('staff-date').value = selectedDate;
     await Promise.all([loadQueue(), loadBlocks(), loadMonth({ syncToSelected: false }), loadBadge()]);
+    setState('quick-message', x().followUpPanel.created, 'ok');
   } finally {
     if (btn) btn.disabled = false;
   }
