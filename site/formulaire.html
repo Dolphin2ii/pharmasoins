@@ -3,30 +3,40 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#f6f9fc" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0B141B" media="(prefers-color-scheme: dark)">
   <meta name="referrer" content="no-referrer">
   <title>PharmaSoins — Formulaire</title>
-  <link rel="stylesheet" href="/intake.css?v=20261128-public-ux">
-  <script src="/theme.js?v=20261126w1"></script>
+  <link rel="stylesheet" href="/intake.css?v=20261202-clinical">
+  <script src="/theme.js?v=20261202-clinical"></script>
 </head>
 <body>
-  <a class="skip" href="#main">Aller au contenu</a>
+  <a class="skip" href="#main" data-i18n="skipToContent">Aller au contenu</a>
   <header class="top">
-    <a class="home-link brand" href="/" aria-label="Accueil PharmaSoins" data-i18n-aria-label="homeLabel"><span class="brand-mark" aria-hidden="true">+</span><span>← PharmaSoins</span></a>
+    <a class="home-link brand" href="/"><span class="home-cross" aria-hidden="true">+</span><span>PharmaSoins <small>Pharmacie · Québec</small></span></a>
+    <nav class="lang" aria-label="Navigation">
+      <a href="/patient.html">Patient</a>
+      <a href="/demandes">Mes demandes</a>
+      <a href="/">Accueil</a>
+      <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Passer au mode sombre" title="Passer au mode sombre" aria-pressed="false" data-label-dark="Passer au mode sombre" data-label-light="Passer au mode clair"><svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
+    </nav>
   </header>
   <main id="main" class="wrap">
     <div class="intake-preferences">
       <label class="lang"><span data-i18n="language">Langue</span>
         <select id="lang" autocomplete="off"></select>
       </label>
-      <label class="theme-control"><span class="visually-hidden">Thème</span><select id="theme-select" aria-label="Thème"><option value="system">Comme mon appareil</option><option value="light">Clair</option><option value="dark">Sombre</option></select></label>
     </div>
     <div id="banner" class="banner" hidden></div>
     <p id="live" class="sr-only" role="status" aria-live="polite"></p>
-    <p class="note" id="validation-notice" role="note" data-i18n="validationNotice">N’entrez aucun renseignement personnel ou de santé réel. Pour un service de pharmacie, appelez votre pharmacie à son numéro habituel.</p>
-    <p class="safety" id="non-urgent-notice" role="note" data-i18n="nonUrgentNotice">Service non urgent seulement. Urgence : <a href="tel:911">911</a>. Situation non urgente : Info-Santé <a href="tel:811">811</a>, option 1. Votre pharmacie : son numéro habituel.</p>
 
-    <section id="view-lookup" class="step-card" aria-labelledby="lookup-title">
+    <section id="view-closed" class="step-card" aria-labelledby="closed-title" hidden>
+      <h1 id="closed-title" tabindex="-1">Demande de consultation</h1>
+      <p id="closed-message">L’envoi en ligne n’est pas disponible.</p>
+    </section>
+
+    <section id="view-lookup" class="step-card" aria-labelledby="lookup-title" hidden>
       <h1 id="lookup-title" tabindex="-1" data-i18n="title">Formulaire</h1>
       <p class="lead" data-i18n="intro">Aucun compte n’est requis. Pour un service de pharmacie, appelez votre pharmacie à son numéro habituel.</p>
       <form id="lookup-form" novalidate>
@@ -53,7 +63,7 @@
         <button id="confirm-submit" type="button" class="primary" data-i18n="confirmPharmacy">Continuer avec cette pharmacie</button>
         <button id="confirm-back" type="button" class="ghost" data-i18n="changePharmacy">Changer de pharmacie</button>
       </div>
-      <p class="note"><a href="/register.html" data-i18n="pharmacistLink">Vous êtes pharmacien ? Inscrire votre pharmacie</a></p>
+      <p class="note"><a href="/inscription" data-i18n="pharmacistLink">Vous êtes pharmacien ? Inscrire votre pharmacie</a></p>
     </section>
 
     <section id="view-prior" class="step-card" aria-labelledby="prior-title" hidden>
@@ -75,10 +85,19 @@
     </section>
 
     <section id="view-form" class="step-card" aria-labelledby="form-title" hidden>
-      <h1 id="form-title" tabindex="-1" data-i18n="formTitle">Formulaire de consultation</h1>
+      <h1 id="form-title" tabindex="-1" data-i18n="formTitle">Demande de consultation</h1>
+      <div id="standalone-intro" hidden>
+        <p id="consultation-intro" class="lead"></p>
+        <p id="edit-notice" class="banner" role="note" hidden></p>
+      </div>
       <p id="form-pharmacy" class="pharmacy"></p>
       <div id="form-expiry" class="note"></div>
-      <ol class="progress" id="form-progress" aria-label="Étapes du formulaire"></ol>
+      <p id="draft-notice" class="note" role="note" hidden></p>
+      <p class="step-progress-text" id="step-count" role="progressbar" aria-labelledby="form-title" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1" aria-valuetext="Étape 1 sur 5">Étape 1 sur 5</p>
+      <div id="form-progress" class="progress-stack">
+        <div class="progress-track" aria-hidden="true"><span id="progress-fill"></span></div>
+        <ol id="form-progress-list" class="progress" tabindex="0" aria-label="Étapes du formulaire" data-i18n-aria-label="progressLabel"></ol>
+      </div>
       <div id="conflict" class="conflict" role="alertdialog" aria-labelledby="conflict-title" hidden>
         <h2 id="conflict-title" data-i18n="conflict"></h2>
         <button id="conflict-reload" type="button" data-i18n="reload"></button>
@@ -87,7 +106,7 @@
       <form id="intake-form" novalidate>
         <section class="stage" id="stage-0" aria-labelledby="stage-0-title">
           <h2 id="stage-0-title" tabindex="-1" data-i18n="identityTitle">Vos coordonnées</h2>
-          <p class="note" data-i18n="identityNote"></p>
+          <p class="note" data-legacy-form data-i18n="identityNote"></p>
           <div id="identity-fields"></div>
         </section>
         <section class="stage" id="stage-1" aria-labelledby="stage-1-title" hidden>
@@ -104,7 +123,7 @@
           <div id="question-fields-3"></div>
         </section>
         <section class="stage" id="stage-review" aria-labelledby="stage-review-title" hidden>
-          <h2 id="stage-review-title" tabindex="-1" data-i18n="review">Vérifier et envoyer</h2>
+          <h2 id="stage-review-title" tabindex="-1" data-i18n="review">Relire mes réponses</h2>
           <p id="review-recipient" class="pharmacy"></p>
           <p class="note" id="review-draft-notice" data-i18n="reviewDraftNotice"></p>
           <dl class="review" id="review-summary"></dl>
@@ -115,19 +134,71 @@
             <div id="slot-options" class="slot-options"></div>
             <p class="note" id="slot-status" role="status" aria-live="polite"></p>
           </div>
-          <label class="consent"><input type="checkbox" id="consent"> <span data-i18n="consent"></span></label>
+          <label id="legacy-consent" class="consent"><input type="checkbox" id="consent"> <span data-i18n="consent"></span></label>
+          <div id="handoff-review" hidden>
+            <button type="button" class="ghost" id="edit-handoff"></button>
+            <label class="consent"><input id="storage-consent" type="checkbox"><span id="storage-label"></span></label>
+            <p id="retention-note" class="note"></p>
+            <a href="/documents#confidentialite" id="privacy-link" target="_blank" rel="noopener noreferrer"></a>
+            <div id="handoff-choices" hidden>
+              <div class="actions">
+                <label class="consent"><input id="visit-toggle" type="radio" name="handoff-method" checked><span id="visit-title"></span></label>
+                <label class="consent"><input id="callback-toggle" type="radio" name="handoff-method"><span id="callback-toggle-label"></span></label>
+              </div>
+              <div id="callback-picker" hidden>
+                <p id="callback-message" role="status"></p>
+                <div class="field" id="callback-select-field" hidden>
+                  <label id="callback-select-label" for="callback-pharmacy"></label>
+                  <select id="callback-pharmacy"></select>
+                </div>
+              </div>
+              <div id="qr-choice">
+                <button type="button" class="primary" id="handoff-submit"></button>
+              </div>
+            </div>
+          </div>
         </section>
         <p class="error" id="form-error" role="alert" hidden></p>
         <div class="actions stage-actions">
           <button id="stage-back" type="button" class="ghost" data-i18n="stageBack">← Retour</button>
           <button id="stage-next" type="button" class="primary" data-i18n="stageNext">Continuer →</button>
+          <button id="stage-finish" type="button" class="secondary" data-i18n="finishEditing" hidden>Terminer</button>
           <button id="save" type="button" class="ghost" data-i18n="save">Enregistrer le brouillon</button>
+          <button id="save-later" type="button" class="ghost" data-i18n="saveLater" hidden>Enregistrer et continuer plus tard</button>
+          <button id="clear-draft" type="button" class="link" data-i18n="clearDraft" hidden>Effacer le brouillon</button>
           <button id="submit" type="button" class="primary" data-i18n="submit">Envoyer à la pharmacie</button>
         </div>
-        <p class="note" data-i18n="submitNote"></p>
-        <p class="safety"><strong data-i18n="safetyTitle"></strong> <span data-i18n="safety"></span></p>
-        <p class="note" data-i18n="privacy"></p>
+        <p class="note" data-legacy-form data-i18n="submitNote"></p>
+        <p class="note" data-legacy-form data-i18n="privacy"></p>
       </form>
+    </section>
+
+    <section id="view-handoff" class="step-card" aria-labelledby="handoff-heading" hidden>
+      <h1 id="handoff-heading" tabindex="-1"></h1>
+      <p id="handoff-emergency" class="receipt-emergency" role="note"></p>
+      <p id="handoff-updated" class="banner" role="status" hidden></p>
+      <p id="callback-receipt" hidden></p>
+      <p id="callback-unscheduled" hidden></p>
+      <div id="qr-result" hidden>
+        <p id="receipt-fallback" hidden></p>
+        <p id="receipt-qr-expiry"></p>
+        <p id="handoff-qr-notice" class="note"></p>
+        <p id="handoff-code-notice" class="note"></p>
+        <canvas id="handoff-qr" class="handoff-qr" role="img"></canvas>
+        <p><a id="handoff-link" class="handoff-link"></a></p>
+        <button type="button" class="secondary" id="handoff-copy"></button>
+        <p id="handoff-copy-result" role="status"></p>
+      </div>
+      <p><a id="open-receipt-followup"></a></p>
+      <div id="handoff-email-box" class="email-receipt-row" hidden>
+        <button type="button" class="secondary" id="handoff-email-send"></button>
+        <p id="handoff-email-status" class="note" role="status" aria-live="polite"></p>
+      </div>
+      <div id="receipt-patient-actions" class="actions" hidden>
+        <a id="receipt-edit" class="button secondary"></a>
+        <a id="receipt-view" class="button secondary"></a>
+        <a id="receipt-requests" class="button ghost"></a>
+      </div>
     </section>
 
     <section id="view-pending" class="step-card" aria-labelledby="pending-title" hidden>
@@ -154,7 +225,6 @@
         <p class="error" id="copy-error" role="alert" hidden></p>
       </div>
       <p class="note" data-i18n="lostLink"></p>
-      <p class="safety"><strong data-i18n="safetyTitle"></strong> <span data-i18n="safety"></span></p>
       <button id="new-request" type="button" class="link" data-i18n="newRequest"></button>
     </section>
 
@@ -177,9 +247,8 @@
         <button id="notify" type="button" hidden data-i18n="notifications">M’avertir (page ouverte)</button>
         <p class="note" data-i18n="notificationsLimit"></p>
       </div>
-      <p class="safety" id="tracking-safety"></p>
     </section>
   </main>
-  <script type="module" src="/intake.js?v=20261128-public-ux"></script>
+  <script type="module" src="/intake.js?v=20261202-clinical"></script>
 </body>
 </html>

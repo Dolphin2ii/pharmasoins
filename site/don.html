@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#f6f9fc" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0B141B" media="(prefers-color-scheme: dark)">
+  <title>Soutenir pharmasoins.ca | PharmaSoins</title>
+  <meta name="description" content="Contribution volontaire et transparente aux frais d’exploitation de pharmasoins.ca : virement Interac sans frais ou paiement Stripe en CAD.">
+  <link rel="canonical" href="https://pharmasoins.ca/don.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PharmaSoins">
+  <meta property="og:locale" content="fr_CA">
+  <meta property="og:title" content="Soutenir pharmasoins.ca | PharmaSoins">
+  <meta property="og:description" content="Contribution volontaire et transparente aux frais d’exploitation de pharmasoins.ca : virement Interac sans frais ou paiement Stripe en CAD.">
+  <meta property="og:url" content="https://pharmasoins.ca/don.html">
+  <meta property="og:image" content="https://pharmasoins.ca/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="PharmaSoins : la pharmacie, adaptée à vos besoins">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="Instructions pour les agents">
+  <link rel="stylesheet" href="/styles.css?v=20261130-s5a-r4">
+  <script src="/theme.js?v=20261130-s5a-r4"></script>
+  <script type="module" src="/don.js?v=20261202-v2"></script>
+</head>
+<body class="home don-page">
+  <a class="skip" href="#main" data-i18n="skip">Aller au contenu</a>
+  <header class="bar">
+    <a class="mark" href="/"><span class="home-cross" aria-hidden="true">+</span><span>PharmaSoins<small data-i18n="brandSub">Pharmacie · Québec</small></span></a>
+    <nav aria-label="Navigation principale"><a href="/" data-i18n="navHome">Accueil</a><a href="/patient.html" data-i18n="navPatient">Patient</a><a href="/professionnel.html" data-i18n="navPharmacist">Pharmacien</a><a href="/documents.html" data-i18n="navDocs">Documents</a><button type="button" id="site-lang-toggle" class="site-lang-toggle" aria-label="Switch to English" title="Switch to English" aria-pressed="false"><span data-lang-opt="fr" class="is-active">FR</span><span class="site-lang-sep" aria-hidden="true">/</span><span data-lang-opt="en">EN</span></button><button type="button" id="theme-toggle" class="theme-toggle" aria-label="Passer au mode sombre" title="Passer au mode sombre" aria-pressed="false" data-label-dark="Passer au mode sombre" data-label-light="Passer au mode clair"><svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button></nav>
+  </header>
+
+  <main id="main" class="home-main don-main" tabindex="-1">
+    <div id="don-status-banner" class="don-status-banner" role="status" aria-live="polite" hidden></div>
+
+    <section class="don-hero" aria-labelledby="don-title">
+      <p class="eyebrow" data-i18n="eyebrow">Contribution volontaire</p>
+      <h1 id="don-title" data-i18n="heroTitle">Soutenir pharmasoins.ca</h1>
+      <p class="home-lede" data-i18n="heroLead">Projet indépendant, gratuit et open source. Les dons couvrent uniquement ses coûts réels de fonctionnement.</p>
+    </section>
+
+    <section class="don-card don-costs-card" aria-labelledby="don-costs-title">
+      <div class="don-card-head">
+        <div>
+          <p class="eyebrow" data-i18n="costsEyebrow">Transparence</p>
+          <h2 id="don-costs-title" data-i18n="costsTitle">Coûts d’exploitation et maintenance</h2>
+        </div>
+      </div>
+      <dl class="don-cost-list">
+        <div class="don-cost-row">
+          <dt data-i18n="costDomainLabel">Nom de domaine (pharmasoins.ca)</dt>
+          <dd id="don-cost-domain">~20 $ CAD / an</dd>
+        </div>
+        <div class="don-cost-row">
+          <dt data-i18n="costHostingLabel">Hébergement serveur et relais</dt>
+          <dd id="don-cost-hosting">~20 $ CAD / mois (~240 $ / an)</dd>
+        </div>
+        <div class="don-cost-row">
+          <dt data-i18n="costAiLabel">Agent IA de maintenance et opérations</dt>
+          <dd id="don-cost-ai">~400 $ CAD / an</dd>
+        </div>
+        <div class="don-cost-row is-total">
+          <dt data-i18n="costTotalLabel">Total des coûts directs déboursés</dt>
+          <dd id="don-cost-total">~660 $ CAD / an (~55 $ / mois)</dd>
+        </div>
+        <div class="don-cost-row is-volunteer">
+          <dt data-i18n="costVolunteerLabel">Développement bénévole et mise à jour des données</dt>
+          <dd id="don-cost-volunteer" data-i18n="costVolunteerValue">Temps personnel continu (correctifs, sécurité, données pharmacie — non compté ci-dessus)</dd>
+        </div>
+      </dl>
+      <p class="don-costs-note" id="don-costs-note">Même 5 $/mois ou 10 $ une fois aide à couvrir ces ~660 $/an afin que pharmasoins.ca reste gratuit et sans publicité.</p>
+    </section>
+
+    <section class="don-methods-grid" aria-label="Modes de contribution" data-i18n-aria-label="methodsAria">
+      <article class="don-card don-card-primary" aria-labelledby="interac-title">
+        <div class="don-card-head">
+          <div>
+            <p class="eyebrow" data-i18n="interacEyebrow">Méthode 1 · Recommandée</p>
+            <h2 id="interac-title" data-i18n="interacTitle">Virement Interac (0 % de frais)</h2>
+          </div>
+          <span class="badge" data-i18n="interacBadge">0 % de frais</span>
+        </div>
+        <div class="don-copy-row">
+          <code id="don-interac-email" class="don-email-code">dons@pharmasoins.ca</code>
+          <button type="button" id="don-copy-email" class="secondary don-copy-btn" data-i18n="copyEmailBtn">Copier</button>
+        </div>
+        <p id="don-copy-status" class="don-copy-status" role="status" aria-live="polite" hidden></p>
+        <p class="don-card-copy" data-i18n="interacAutodeposit">Dépôt automatique activé (aucune question requise). 100 % du virement couvre l’hébergement et la maintenance, sans frais.</p>
+        <div class="don-note-box" id="don-interac-legal-name-note">
+          Note : projet indépendant, le dépôt automatique affiche le nom légal du mainteneur (<strong>Danny Ho</strong>) pour <code>dons@pharmasoins.ca</code>.
+        </div>
+        <p class="fine don-privacy-line" data-i18n="interacNoPhi">N’inscrivez aucune donnée de santé ni nom de patient dans le message.</p>
+      </article>
+
+      <article class="don-card" aria-labelledby="stripe-title">
+        <div class="don-card-head">
+          <div>
+            <p class="eyebrow" data-i18n="stripeEyebrow">Méthode 2 · Carte et portefeuille</p>
+            <h2 id="stripe-title" data-i18n="stripeTitle">Carte, Apple Pay ou Google Pay</h2>
+          </div>
+        </div>
+        <p class="don-card-copy" data-i18n="stripeSubtitle">Paiement invité Stripe en CAD — aucun compte requis.</p>
+
+        <div class="don-freq-toggle" role="group" aria-label="Fréquence de contribution" data-i18n-aria-label="freqAria">
+          <button type="button" id="don-freq-once" class="don-freq-btn is-active" data-frequency="one_time" aria-pressed="true" data-i18n="freqOnce">Ponctuel</button>
+          <button type="button" id="don-freq-monthly" class="don-freq-btn" data-frequency="monthly" aria-pressed="false" data-i18n="freqMonthly">Mensuel</button>
+        </div>
+
+        <div class="don-presets" role="group" aria-label="Montants prédéfinis en CAD" data-i18n-aria-label="presetsAria">
+          <button type="button" class="don-preset-btn" data-amount="5" aria-pressed="false">5 $</button>
+          <button type="button" class="don-preset-btn is-active" data-amount="10" aria-pressed="true">10 $</button>
+          <button type="button" class="don-preset-btn" data-amount="25" aria-pressed="false">25 $</button>
+          <button type="button" class="don-preset-btn" data-amount="50" aria-pressed="false">50 $</button>
+        </div>
+
+        <div class="don-custom-field">
+          <label for="don-custom-amount" data-i18n="customLabel">Autre montant (CAD, min. 1,00 $)</label>
+          <div class="don-amount-input-wrap">
+            <span aria-hidden="true">$</span>
+            <input id="don-custom-amount" type="number" inputmode="decimal" min="1" max="10000" step="0.50" value="10" autocomplete="off">
+            <span aria-hidden="true">CAD</span>
+          </div>
+        </div>
+
+        <p id="don-stripe-error" class="don-inline-alert" role="alert" hidden></p>
+
+        <button type="button" id="don-stripe-submit" class="don-submit-btn">Contribuer 10 $ CAD via Stripe</button>
+
+        <p id="don-monthly-note" class="don-monthly-note" hidden data-i18n="monthlyCancelNote">Aucun compte requis : pause, annulation ou changement de carte en un clic depuis le reçu Stripe.</p>
+
+        <p class="fine don-fee-note" data-i18n="stripeFeeNote">Frais Stripe : ~2,9 % + 0,30 $ CAD (ponctuel) ou ~3,6 % + 0,30 $ CAD (mensuel), contre 0 % par Interac.</p>
+      </article>
+    </section>
+
+    <section id="don-legal" class="don-legal" aria-labelledby="don-legal-title">
+      <p class="eyebrow" data-i18n="legalEyebrow">Avis fiscal et juridique (ARC / Revenu Québec)</p>
+      <h2 id="don-legal-title" data-i18n="legalTitle">Aucun reçu officiel ni contrepartie</h2>
+      <ul>
+        <li data-i18n="legalPoint1">pharmasoins.ca est un projet open source indépendant, et non un organisme de bienfaisance ou un OBNL.</li>
+        <li data-i18n="legalPoint2">Aucun reçu officiel pour fins d’impôt (ARC / Revenu Québec) n’est délivré.</li>
+        <li data-i18n="legalPoint3">Toute contribution est 100 % volontaire et sert uniquement aux frais d’hébergement et de maintenance.</li>
+        <li data-i18n="legalPoint4">Aucune contrepartie : aucun bien, service, accès exclusif, soutien prioritaire ni commandite.</li>
+      </ul>
+    </section>
+
+    <footer class="footer">
+      <span class="footer-brand">PharmaSoins <span>· Québec</span></span>
+      <a href="/" data-i18n="navHome">Accueil</a>
+      <a href="/#a-propos" data-i18n="footerAbout">À propos</a>
+      <a href="/documents.html" data-i18n="navDocs">Documents</a>
+      <a href="/documents.html#confidentialite" data-i18n="footerPrivacy">Confidentialité</a>
+      <a href="/conditions.html" data-i18n="footerTerms">Conditions</a>
+    </footer>
+  </main>
+</body>
+</html>

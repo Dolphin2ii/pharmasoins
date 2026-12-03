@@ -93,7 +93,7 @@ const sessionKey = randomBytes(32);
 const collecteStore = new CollecteStore(dbFile);
 const consultationStore = new ConsultationStore(dbFile);
 const collecteService = createCollecteService({
-  pharmacyId: PHARMACY, name: 'Pharmacie de test — données fictives',
+  pharmacyId: PHARMACY, name: 'Pharmacie PharmaSoins',
   displayBaseUrl: 'https://aipharmagent.com/collecte/p', store: collecteStore,
 });
 const otherCollecteService = createCollecteService({
@@ -393,9 +393,13 @@ try {
   check('registration signs the patient in', await desktop.page.locator('#list-panel').isVisible());
   await newCase(desktop.page);
   check('stage 1 asks the reason first', await desktop.page.locator('#q-reason').count() === 1);
-  check('the reason field is described by its hint and error',
-    /q-reason-hint/.test(await desktop.page.getAttribute('#q-reason', 'aria-describedby') ?? '')
-      && /q-reason-error/.test(await desktop.page.getAttribute('#q-reason', 'aria-describedby') ?? ''));
+  const reasonDescribedBy = await desktop.page.getAttribute('#q-reason', 'aria-describedby') ?? '';
+  const reasonHintPresent = await desktop.page.locator('#q-reason-hint').count() > 0;
+  check('the reason field is described by its error and only by an existing hint',
+    await desktop.page.locator('#q-reason-error').count() === 1
+      && reasonDescribedBy.trim().split(/\s+/).sort().join(' ')
+        === (reasonHintPresent ? 'q-reason-error q-reason-hint' : 'q-reason-error'),
+    reasonDescribedBy);
   check('the save state is a polite status', await desktop.page.getAttribute('#save-state', 'role') === 'status');
   check('stage 1 shows no private identifying field', await desktop.page.locator('#private-fields input').count() === 0);
   check('hidden stages are not in the document', await desktop.page.locator('#q-onset').count() === 0);
@@ -523,12 +527,12 @@ try {
   check('the print document omits the private allergies text', !submittedText.includes(PRIVATE.allergies));
   check('the print document says the private layer is omitted', submittedText.includes(CATALOG.fr.print.privateOmitted));
   for (const locale of LOCALES) {
-    await submittedPrint.goto(`${LOCAL_ORIGIN}/consultation/print/${printHref.split('/print/')[1].split('?')[0]}?lang=${locale}`);
+    await submittedPrint.goto(`${LOCAL_ORIGIN}/consultation/impression/${printHref.split('/impression/')[1].split('?')[0]}?lang=${locale}`);
     const body = await submittedPrint.textContent('body');
     check(`print labels follow ${locale}`, body.includes(CATALOG[locale].print.title) && body.includes(CATALOG[locale].print.unverified));
     check(`print omits the private name in ${locale}`, !body.includes(PRIVATE.fullName));
   }
-  await submittedPrint.goto(`${LOCAL_ORIGIN}/consultation/print/${printHref.split('/print/')[1].split('?')[0]}?lang=zz`);
+  await submittedPrint.goto(`${LOCAL_ORIGIN}/consultation/impression/${printHref.split('/impression/')[1].split('?')[0]}?lang=zz`);
   check('an invalid print lang falls back to the saved locale',
     (await submittedPrint.textContent('body')).includes(CATALOG.fr.print.title));
   await submittedPrint.close();
@@ -751,29 +755,33 @@ try {
 
   // ---- 10. grouped pharmacist workspace ----
   const publicProfessional = fs.readFileSync(new URL('../site/professionnel.html', import.meta.url), 'utf8');
-  const professionalCta = publicProfessional.match(/<a class="button" href="(\/connexion\.html)">Se connecter<\/a>/);
+  const professionalCta = publicProfessional.match(/<a class="button" href="(\/connexion)">Se connecter<\/a>/);
   const connexionPage = fs.readFileSync(new URL('../site/connexion.html', import.meta.url), 'utf8');
-  const existingLink = connexionPage.match(/<a href="(\/staff\.html)">J’ai déjà un lien d’accès<\/a>/);
-  check('the public professional page opens phone sign-in, not the directory', Boolean(professionalCta), professionalCta?.[1] ?? '');
-  check('phone sign-in keeps one field and a plain link to an existing access link',
-    connexionPage.includes('Numéro de téléphone de la pharmacie')
-      && connexionPage.includes('La connexion par téléphone n’est pas encore disponible.')
-      && Boolean(existingLink)
-      && !/<form\b/.test(connexionPage),
+  const existingLink = publicProfessional.match(/<a href="(\/equipe)">/);
+  const connexionClosed = connexionPage.match(/<p id="connexion-closed"[^>]*>([\s\S]*?)<\/p>/);
+  check('the public professional page opens the real pharmacy sign-in, not the directory',
+    Boolean(professionalCta) && professionalCta?.[1] === '/connexion', professionalCta?.[1] ?? '');
+  check('phone sign-in fails closed until configured and keeps the existing-access link',
+    /<form id="connexion-form"[^>]*\bhidden\b/.test(connexionPage)
+      && connexionPage.includes('id="login-phone"')
+      && connexionPage.includes('id="login-password"')
+      && connexionPage.includes('href="/inscription"')
+      && /La connexion pharmacie n[’']est pas disponible/.test(connexionClosed?.[1] ?? '')
+      && Boolean(existingLink),
     existingLink?.[1] ?? '');
   // The central page must not advertise a route only the pharmacy's own connector serves.
-  check('the central professional page does not link the pharmacy-local staff route', !/href="\/consultation\/staff"/.test(publicProfessional));
+  check('the central professional page does not link the pharmacy-local staff route', !/href="\/consultation\/(?:staff|equipe)"/.test(publicProfessional));
   const professionalEntry = await newPage({ width: 1440, height: 900 });
-  await professionalEntry.page.goto(`${LOCAL_ORIGIN}/consultation/staff`);
+  await professionalEntry.page.goto(`${LOCAL_ORIGIN}/consultation/equipe`);
   await professionalEntry.page.waitForSelector('#login-panel:not(.hidden)');
-  check('the legacy local route still opens the local staff login', await professionalEntry.page.locator('#username').isVisible());
+  check('the local equipe route opens the local staff login', await professionalEntry.page.locator('#username').isVisible());
   check('the professional entry made no external request', professionalEntry.external.length === 0, professionalEntry.external.join(','));
   await professionalEntry.context.close();
 
   const staff = await newPage({ width: 1440, height: 900 });
   await staff.page.goto(`${local}/?lang=vi`);
   await staff.page.evaluate(() => localStorage.setItem('consultation:lang', 'vi'));
-  await staff.page.goto(`${local}/staff`);
+  await staff.page.goto(`${local}/equipe`);
   await staff.page.waitForSelector('#login-panel:not(.hidden)');
   check('the staff page uses its own preference, not the patient language',
     await staff.page.evaluate(() => document.documentElement.lang) === 'fr');
@@ -796,10 +804,13 @@ try {
   check('the new-Rx workflow left the primary navigation',
     (await staff.page.locator('#nav-newrx').count()) === 0
       && !/Nouvelle ordonnance/.test(await staff.page.textContent('#topbar')));
-  check('the schedule carries the counter, phone and window actions',
-    (await staff.page.textContent('#counter-open')) === DASH.schedule.counter
-      && (await staff.page.textContent('#phone-open')) === DASH.schedule.phone
-      && (await staff.page.textContent('#blocks-open')) === DASH.schedule.openSlots);
+  check('the schedule carries the counter, phone and assisted actions without legacy blocks',
+    (await staff.page.textContent('#counter-open')) === 'Consultation comptoir'
+      && (await staff.page.textContent('#phone-open')) === 'Téléphone'
+      && (await staff.page.locator('#assisted-open').isVisible())
+      && (await staff.page.locator('#blocks-open').count()) === 0);
+  check('the schedule exposes the theme toggle right in the top bar',
+    await staff.page.locator('#theme-toggle').isVisible());
   check('the month calendar renders beside the schedule',
     await staff.page.locator('#month-calendar').isVisible()
       && (await staff.page.locator('#month-grid button.month-day').count()) >= 28);
@@ -812,6 +823,15 @@ try {
     monthTitle.toLowerCase() === expectedMonth
       && firstDayLabel.toLowerCase().includes(monthTitle.split(' ')[0].toLowerCase()),
     `${monthTitle} vs ${expectedMonth} / ${firstDayLabel}`);
+  check('the calendar arrows switch months cleanly and stay on the target month', await (async () => {
+    await staff.page.click('#month-next');
+    await staff.page.waitForTimeout(100);
+    const nextTitle = (await staff.page.textContent('#month-title')).trim();
+    await staff.page.click('#month-prev');
+    await staff.page.waitForTimeout(100);
+    const restoredTitle = (await staff.page.textContent('#month-title')).trim();
+    return nextTitle !== monthTitle && restoredTitle === monthTitle;
+  })());
   await staff.page.click('#settings-open');
   await staff.page.waitForSelector('#settings-dialog[open]');
   check('the pharmacist language selector is fr/en only',
@@ -878,9 +898,13 @@ try {
   const privateLayer = await staff.page.textContent('#private-layer');
   check('the dossier shows the private layer to the pharmacist',
     privateLayer.includes(PRIVATE.fullName) && privateLayer.includes(PRIVATE.phone));
-  check('the Bill 67 worksheet renders in the selected case', await staff.page.locator('#worksheet-panel').isVisible());
-  check('the worksheet has four separate dimensions', (await staff.page.locator('#ws-dimensions .ws-dimension').count()) === 4);
-  check('the worksheet states that no amount is calculated', /aucun montant/i.test(await staff.page.textContent('#worksheet-panel')));
+  check('the 6-step workflow progress panel and urgency selector render in the selected case',
+    await staff.page.locator('#workflow-progress-panel').isVisible()
+      && (await staff.page.locator('#workflow-progress-list li').count()) === 6
+      && await staff.page.locator('#case-urgency').isVisible());
+  await staff.page.selectOption('#case-urgency', 'urgent');
+  await staff.page.locator('#workflow-progress-list li button').nth(2).click();
+  await staff.page.waitForFunction(() => document.querySelectorAll('#workflow-progress-list li[data-state="done"]').length >= 1);
   check('the dossier shows the consultation layer', (await staff.page.textContent('#consult-layer')).includes(PUBLIC.reason));
   check('the dossier labels the assistant summary unverified', /non vérifié/.test(await staff.page.textContent('#summary-warn')));
   check('the dossier writes down that the private rail never reaches the AI',
@@ -949,6 +973,11 @@ try {
   await staff.page.click('#dossier-back');
   await staff.page.waitForSelector('#schedule-view:not(.hidden)');
   await staff.page.click('#counter-open');
+  await staff.page.waitForSelector('#consultation-dialog[open]');
+  await staff.page.fill('#create-first-name', 'Patient');
+  await staff.page.fill('#create-last-name', 'Comptoir');
+  await staff.page.fill('#create-phone', '5145550191');
+  await staff.page.click('#create-submit');
   await staff.page.waitForSelector('#dossier-view:not(.hidden)', { timeout: 15000 });
   check('the counter case opens with a live QR and the technician entry',
     await staff.page.locator('#assist-toggle').isVisible());
@@ -1099,7 +1128,7 @@ try {
 
   // A second pharmacy never sees the case.
   const otherStaff = await newPage({ width: 390, height: 820 });
-  await otherStaff.page.goto(`${local}/staff`);
+  await otherStaff.page.goto(`${local}/equipe`);
   await otherStaff.page.waitForSelector('#login-panel:not(.hidden)');
   await otherStaff.page.fill('#username', 'alpha');
   await otherStaff.page.fill('#password', STAFF_PASSWORD);
@@ -1122,7 +1151,7 @@ try {
 
   // The queue itself, at a phone width, with real rows: the dashboard work starts there.
   const mobileStaff = await newPage({ width: 390, height: 820 });
-  await mobileStaff.page.goto(`${local}/staff`);
+  await mobileStaff.page.goto(`${local}/equipe`);
   await mobileStaff.page.waitForSelector('#login-panel:not(.hidden)');
   await mobileStaff.page.fill('#username', 'owner');
   await mobileStaff.page.fill('#password', STAFF_PASSWORD);
@@ -1145,37 +1174,37 @@ try {
   const blockedStaff = await blockedStaffContext.newPage();
   const blockedStaffErrors = [];
   blockedStaff.on('pageerror', (error) => blockedStaffErrors.push(error.message));
-  await blockedStaff.goto(`${local}/staff`);
+  await blockedStaff.goto(`${local}/equipe`);
   await blockedStaff.waitForSelector('#login-panel:not(.hidden)');
   check('the staff workspace loads with blocked storage',
     await blockedStaff.textContent('#login-title') === CATALOG.fr.staff.login);
   check('blocked storage raises no staff page error', blockedStaffErrors.length === 0, blockedStaffErrors.join(' | '));
   await blockedStaffContext.close();
 
-  // ---- 11. callback calendar, keyboard only ----
+  // ---- 11. opening hours, automatic slots, callback calendar (keyboard only) ----
   const blockStart = (() => { const date = new Date(Date.now() + 86_400_000); date.setHours(10, 0, 0, 0); return date.getTime(); })();
-  const localInput = (ms) => {
-    const date = new Date(ms);
-    const pad = (value) => String(value).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-  };
   const calendarStaff = await newPage({ width: 1440, height: 900 });
-  await calendarStaff.page.goto(`${local}/staff`);
+  await calendarStaff.page.goto(`${local}/equipe`);
   await calendarStaff.page.waitForSelector('#login-panel:not(.hidden)');
   await calendarStaff.page.fill('#username', 'owner');
   await calendarStaff.page.fill('#password', STAFF_PASSWORD);
   await calendarStaff.page.click('#login-submit');
   await calendarStaff.page.waitForSelector('#workspace:not(.hidden)');
   await calendarStaff.page.waitForSelector('#schedule-view:not(.hidden)');
-  await calendarStaff.page.click('#blocks-open');
-  await calendarStaff.page.waitForSelector('#open-form[open]');
-  check('the grid explains the 30-minute window and the no-guarantee rule',
-    /30 minutes/.test(await calendarStaff.page.textContent('#calendar-note')));
-  await calendarStaff.page.fill('#block-start', localInput(blockStart));
-  await calendarStaff.page.fill('#block-count', '3');
-  await calendarStaff.page.click('#block-create');
-  await calendarStaff.page.waitForFunction(() => document.querySelectorAll('#block-list li').length === 3);
-  check('a three-window range is created', await calendarStaff.page.locator('#block-list li').count() === 3);
+  // Configuring opening hours in Settings updates automatic slots on the schedule.
+  await calendarStaff.page.click('#settings-open');
+  await calendarStaff.page.waitForSelector('#settings-dialog[open]');
+  await calendarStaff.page.selectOption('#hours-slot-minutes', '20');
+  await calendarStaff.page.click('#hours-save');
+  await calendarStaff.page.waitForFunction(() => /enregistr/i.test(document.querySelector('#hours-message')?.textContent ?? ''));
+  await calendarStaff.page.click('#settings-close');
+  check('opening hours populate automatic slot chips on the schedule',
+    (await calendarStaff.page.locator('#open-slot-chips button.chip').count()) >= 1);
+  // Seed 3 30-min patient callback blocks via the staff blocks endpoint for the keyboard-only patient picker.
+  const createdBlocks = await staffApi(calendarStaff.page, '/api/calendar/staff/blocks', {
+    method: 'POST', body: { startsAt: blockStart, count: 3 },
+  });
+  check('a three-window callback range is created', createdBlocks.ok && createdBlocks.blocks?.length === 3);
   await noOverflow(calendarStaff.page, 'staff calendar desktop');
 
   const calendarPatient = await newPage({ width: 1440, height: 900 });
@@ -1215,11 +1244,9 @@ try {
   await calendarPatient.page.waitForFunction(() => document.querySelector('#patient-badge')?.classList.contains('hidden'));
   check('the badge clears once read', await calendarPatient.page.locator('#patient-badge').isHidden());
   await noOverflow(calendarPatient.page, 'patient calendar booked 1440');
-  // A plain day toggle re-reads the grid; the booked case is now a schedule card.
+  // A plain day toggle re-reads the grid; check the booked case in History -> Dossier -> Schedule.
   await calendarStaff.page.click('#date-prev');
   await calendarStaff.page.click('#date-next');
-  await calendarStaff.page.waitForFunction(() => /Réservée/.test(document.querySelector('#block-list')?.textContent ?? ''));
-  check('the staff grid shows the booked window', /Réservée/.test(await calendarStaff.page.textContent('#block-list')));
   await calendarStaff.page.click('#nav-historique');
   await calendarStaff.page.waitForSelector('#history-view:not(.hidden)');
   await calendarStaff.page.locator('#history-table tr', { hasText: CATALOG.fr.staff.dashboard.statuses.booked })
@@ -1227,9 +1254,17 @@ try {
   await calendarStaff.page.waitForSelector('#dossier-view:not(.hidden)');
   check('a booked case opens from the history table',
     (await calendarStaff.page.textContent('#case-title')).includes(CATALOG.fr.staff.dashboard.statuses.booked));
-  check('a booked case offers no second booking', await calendarStaff.page.locator('#booking-panel').isHidden());
+  const bookingButtons = await calendarStaff.page.locator('#booking-blocks button').allTextContents();
+  check('a booked case offers only rescheduling and no second booking',
+    bookingButtons.every((label) => label.trim() === CATALOG.fr.calendar.moveHere)
+      && !bookingButtons.some((label) => label.trim() === 'Planifier'),
+    JSON.stringify(bookingButtons));
   await calendarStaff.page.click('#dossier-back');
   await calendarStaff.page.waitForSelector('#schedule-view:not(.hidden)');
+  const blockDay = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date(blockStart));
+  await calendarStaff.page.fill('#staff-date', blockDay);
   await calendarStaff.page.waitForFunction(() => document.querySelectorAll('#schedule-list li').length >= 1);
   check('the day schedule lists the booked consultation',
     /Planifiée/.test(await calendarStaff.page.textContent('#schedule-list')));
@@ -1240,30 +1275,33 @@ try {
   // A pharmacist device outside Montreal still enters Montreal wall time: the same 10:00 creates a
   // 10:00 America/Toronto window (15:00 UTC in March, EST).
   const tokyo = await newPage({ width: 1280, height: 900 }, { timezoneId: 'Asia/Tokyo' });
-  await tokyo.page.goto(`${local}/staff`);
+  await tokyo.page.goto(`${local}/equipe`);
   await tokyo.page.waitForSelector('#login-panel:not(.hidden)');
   await tokyo.page.fill('#username', 'owner');
   await tokyo.page.fill('#password', STAFF_PASSWORD);
   await tokyo.page.click('#login-submit');
   await tokyo.page.waitForSelector('#workspace:not(.hidden)');
   await tokyo.page.waitForSelector('#schedule-view:not(.hidden)');
-  await tokyo.page.click('#blocks-open');
-  await tokyo.page.waitForSelector('#open-form[open]');
-  await tokyo.page.fill('#block-start', '2027-03-10T10:00');
-  await tokyo.page.fill('#block-count', '1');
-  await tokyo.page.click('#block-create');
-  await tokyo.page.waitForFunction(() => document.querySelectorAll('#block-list li').length === 1);
-  const tokyoBlocks = await tokyo.page.evaluate(async () => (
-    await (await fetch('/consultation/api/calendar/staff/blocks')).json()
-  ).blocks);
   const expectedToronto = Date.UTC(2027, 2, 10, 15, 0);
+  await tokyo.page.click('#counter-open');
+  await tokyo.page.waitForSelector('#consultation-dialog[open]');
+  await tokyo.page.fill('#create-first-name', 'Tokyo');
+  await tokyo.page.fill('#create-last-name', 'Montreal');
+  await tokyo.page.fill('#create-phone', '5145550195');
+  await tokyo.page.fill('#create-date', '2027-03-10');
+  await tokyo.page.selectOption('#create-time', String(expectedToronto));
+  await tokyo.page.click('#create-submit');
+  await tokyo.page.waitForSelector('#dossier-view:not(.hidden)', { timeout: 15000 });
+  const tokyoBlocks = await tokyo.page.evaluate(async (ts) => (
+    await (await fetch(`/consultation/api/calendar/staff/blocks?from=${ts - 3600_000}&to=${ts + 3600_000}`)).json()
+  ).blocks, expectedToronto);
   check('a device outside Montreal creates a Montreal wall-time window',
     tokyoBlocks.some((block) => block.startsAt === expectedToronto), JSON.stringify(tokyoBlocks.map((b) => b.startsAt)));
   await tokyo.context.close();
 
   // ---- 12. settings: theme, notification preference and encrypted backup UI ----
   const settings = await newPage({ width: 1440, height: 1000 });
-  await settings.page.goto(`${local}/staff`);
+  await settings.page.goto(`${local}/equipe`);
   await settings.page.waitForSelector('#login-panel:not(.hidden)');
   await settings.page.fill('#username', 'owner');
   await settings.page.fill('#password', STAFF_PASSWORD);
@@ -1314,7 +1352,7 @@ try {
       check(`${label}: rendered text and UI contrast`, result.failures.length === 0 && result.textChecks >= 5,
         JSON.stringify(result.failures.slice(0, 4)));
     };
-    await page.goto(`${local}/staff`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${local}/equipe`, { waitUntil: 'domcontentloaded' });
     const boot = await page.evaluate(() => {
       const script = document.querySelector('head script[src*="theme-boot"]');
       return { present: Boolean(script), sync: Boolean(script) && !script.defer && !script.async };
@@ -1341,7 +1379,7 @@ try {
     await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
     await page.waitForTimeout(100);
     const systemLight = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    check('the system theme follows a light OS preference', systemLight === 'rgb(243, 246, 248)', systemLight);
+    check('the system theme follows a light OS preference', systemLight === 'rgb(246, 248, 251)', systemLight);
     await audit('staff sign-in system light');
     const ringSystemLight = await focusRingContrast(page, '#username');
     check('the sign-in field focus ring meets 3:1 in system light', ringSystemLight.ok, JSON.stringify(ringSystemLight));
@@ -1448,7 +1486,7 @@ try {
     check('the workspace focus ring meets 3:1 in system dark', ringSystemWorkspaceDark.ok, JSON.stringify(ringSystemWorkspaceDark));
     const systemCanvas = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     check('the authenticated system-dark workspace uses the dark canvas',
-      systemCanvas === 'rgb(14, 22, 34)', systemCanvas);
+      systemCanvas === 'rgb(11, 20, 27)', systemCanvas);
     await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
     await page.waitForTimeout(100);
     await audit('staff workspace system light');
@@ -1478,18 +1516,22 @@ try {
         && nativeChoices.some((entry) => entry.checked === true)
         && nativeChoices.some((entry) => entry.checked === false), JSON.stringify(nativeChoices));
     await audit('staff dossier light');
-    const ringDossier = await focusRingContrast(page, '#ws-rationale');
-    check('the dossier rationale focus ring meets 3:1 in light', ringDossier.ok, JSON.stringify(ringDossier));
-    await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    const ringDossier = await focusRingContrast(page, '#note-body');
+    check('the dossier note focus ring meets 3:1 in light', ringDossier.ok, JSON.stringify(ringDossier));
+    await page.click('#theme-toggle');
     await page.waitForTimeout(100);
     await audit('staff dossier dark');
     await page.screenshot({ path: path.join(SHOT_DIR, 'theme-dark-dossier.png') });
+    if (await page.locator('#review-attest').isEnabled()) {
+      await page.click('#review-attest');
+      await page.waitForSelector('#review-attest:disabled', { timeout: 15000 });
+    }
     const disabledDossier = await auditDisabledStates(page);
     check('dossier disabled controls keep a non-colour cue with real samples',
       disabledDossier.checks >= 1 && disabledDossier.failures.length === 0,
       JSON.stringify({ sampled: disabledDossier.sampled, failures: disabledDossier.failures.slice(0, 3) }));
-    const ringDossierDark = await focusRingContrast(page, '#ws-rationale');
-    check('the dossier rationale focus ring meets 3:1 in dark', ringDossierDark.ok, JSON.stringify(ringDossierDark));
+    const ringDossierDark = await focusRingContrast(page, '#note-body');
+    check('the dossier note focus ring meets 3:1 in dark', ringDossierDark.ok, JSON.stringify(ringDossierDark));
 
     // Print/PDF in a system-dark session must resolve the complete light palette, including notices.
     await page.evaluate(() => {
@@ -1564,11 +1606,12 @@ try {
         boot: Boolean(document.querySelector('script[src*="theme-boot"]')),
       };
     });
-    check('patient pages keep the pre-W2-01a palette and no theme boot',
+    check('patient pages keep the unified consultation palette and no theme boot',
       !patientPalette.staffClass && patientPalette.theme === null
-        && patientPalette.muted === '#526176' && patientPalette.border === '#dce3ec'
-        && patientPalette.focus === '#2459a2'
-        && (!patientPalette.fieldBorder || patientPalette.fieldBorder === 'rgb(220, 227, 236)')
+        && patientPalette.muted.toLowerCase() === '#526478'
+        && patientPalette.border.toLowerCase() === '#c5d1df'
+        && patientPalette.focus.toLowerCase() === '#2459a2'
+        && (!patientPalette.fieldBorder || patientPalette.fieldBorder === 'rgb(197, 209, 223)')
         && !patientPalette.boot,
       JSON.stringify(patientPalette));
     const patientDisabled = await pub.page.evaluate(() => {
@@ -1580,7 +1623,7 @@ try {
     check('patient disabled controls keep their previous border',
       patientDisabled.length >= 1 && patientDisabled.every((entry) => entry.border !== 'dashed'),
       JSON.stringify(patientDisabled));
-    await pub.page.goto(`${local}/invite`, { waitUntil: 'domcontentloaded' });
+    await pub.page.goto(`${local}/invitation`, { waitUntil: 'domcontentloaded' });
     const inviteDisabled = await pub.page.evaluate(() => {
       const buttons = Array.from(document.querySelectorAll('button')).filter((node) => !node.disabled);
       buttons.slice(0, 1).forEach((node) => { node.disabled = true; });
@@ -1595,7 +1638,7 @@ try {
   // ---- 13. new-Rx: QR form, technician laboratories, pharmacist review, follow-up, mobile case ----
   {
     const staff = await newPage({ width: 1440, height: 950 });
-    await staff.page.goto(`${local}/staff`);
+    await staff.page.goto(`${local}/equipe`);
     await staff.page.waitForSelector('#login-panel:not(.hidden)');
     await staff.page.fill('#username', 'owner');
     await staff.page.fill('#password', STAFF_PASSWORD);
@@ -1614,7 +1657,7 @@ try {
     });
     const invitationUrl = String(rxInvitation.url ?? '');
     check('the invitation link uses the fragment and carries no patient identity',
-      /^https?:\/\/[^/]+\/consultation\/invite#[A-Za-z0-9_-]{43}$/.test(invitationUrl)
+      /^https?:\/\/[^/]+\/consultation\/invitation#[A-Za-z0-9_-]{43}$/.test(invitationUrl)
         && !invitationUrl.includes('Patient') && !invitationUrl.includes('RAMQ'), invitationUrl);
 
     // The server renders the same QR the sheet prints; it must decode to the fragment URL, not merely
@@ -1902,19 +1945,55 @@ try {
     await staff.page.keyboard.press('End');
     const splitterEnd = await staff.page.evaluate(() => document.querySelector('#quick-panel').getBoundingClientRect().height);
     check('the splitter End key restores the editor within the sidebar', splitterEnd >= splitterUp.quick);
-    // The phone channel is a real creation path, not only a label on the toolbar.
+    // The phone channel opens its creation modal, and Assisted mode includes Non à tout + Nouveau suivi.
     await staff.page.click('#phone-open');
-    check('the phone action prefills its channel and focuses the name',
-      (await staff.page.inputValue('#quick-channel')) === 'phone'
-        && (await staff.page.evaluate(() => document.activeElement?.id)) === 'quick-name');
-    await staff.page.fill('#quick-name', 'Patient Téléphone Fictif');
-    await staff.page.fill('#quick-reason', 'Motif téléphone fictif');
-    await staff.page.click('#quick-save');
-    await staff.page.waitForSelector('#dossier-view:not(.hidden)', { timeout: 20_000 });
-    check('a saved phone consultation opens as a phone case',
-      (await staff.page.textContent('#session-summary')).includes(DASH.channels.phone));
+    await staff.page.waitForSelector('#consultation-dialog[open]');
+    check('the phone action opens its modal and focuses the first name',
+      (await staff.page.evaluate(() => document.activeElement?.id)) === 'create-first-name');
+    await staff.page.fill('#create-first-name', 'Patient');
+    await staff.page.fill('#create-last-name', 'Téléphone Fictif');
+    await staff.page.fill('#create-phone', '5145550177');
+    await staff.page.selectOption('#create-urgency', 'urgent');
+    await staff.page.fill('#create-reason', 'Motif téléphone fictif');
+    await staff.page.click('#create-submit');
+    await staff.page.waitForSelector('#create-link-box:not(.hidden)', { timeout: 15000 });
+    check('a saved phone consultation issues a shareable patient link and urgency pill',
+      /\/consultation\/invitation#/.test(await staff.page.textContent('#create-link-value'))
+        && (await staff.page.locator('.urgency-pill[data-urgency="urgent"]').count()) >= 1);
+    await staff.page.click('#create-close');
+
+    await staff.page.click('#assisted-open');
+    await staff.page.waitForSelector('#assisted-dialog[open]');
+    await staff.page.fill('#assisted-first-name', 'Alex');
+    await staff.page.fill('#assisted-last-name', 'ModeAssiste');
+    await staff.page.fill('#assisted-phone', '5145550166');
+    await staff.page.selectOption('#assisted-sex', 'male');
+    await staff.page.fill('#assisted-dob', '1988-06-20');
+    await staff.page.fill('#assisted-reason', 'Collecte assistée fictive');
+    await staff.page.selectOption('#assisted-urgency', 'semi-urgent');
+    await staff.page.click('#assisted-none-all');
+    check('Non à tout marks all six collecte items as No',
+      (await staff.page.locator('#assisted-triage-grid button[data-val="no"][aria-pressed="true"]').count()) === 6);
+    await staff.page.check('#assisted-consent');
+    await staff.page.click('#assisted-submit');
+    await staff.page.waitForSelector('#dossier-view:not(.hidden)', { timeout: 15000 });
+    check('an assisted consultation opens with 6-step progress and semi-urgent tag',
+      (await staff.page.locator('#workflow-progress-list li').count()) === 6
+        && (await staff.page.inputValue('#case-urgency')) === 'semi-urgent');
     await staff.page.click('#dossier-back');
     await staff.page.waitForSelector('#schedule-view:not(.hidden)');
+
+    // Nouveau suivi standalone creation in the right sidebar.
+    await staff.page.fill('#quick-first-name', 'Marie');
+    await staff.page.fill('#quick-last-name', 'SuiviFictif');
+    await staff.page.fill('#quick-phone', '5145550155');
+    await staff.page.fill('#quick-rx', 'RX-404');
+    await staff.page.selectOption('#quick-urgency', 'urgent');
+    await staff.page.fill('#quick-count', '2');
+    await staff.page.click('#quick-save');
+    await staff.page.waitForFunction(() => /planifié/i.test(document.querySelector('#quick-message')?.textContent ?? ''));
+    check('Nouveau suivi creates a dated follow-up on the schedule',
+      /SuiviFictif|RX-404/.test(await staff.page.textContent('#followup-list')));
     const contrastOf = (selector) => staff.page.evaluate((selector) => {
       const parse = (value) => value.match(/[\d.]+/g).slice(0, 3).map(Number);
       const lum = (rgb) => {
@@ -1942,7 +2021,7 @@ try {
 
     // Mobile: the dossier replaces the schedule, with a visible Back that restores it.
     const mobile = await newPage({ width: 390, height: 844 });
-    await mobile.page.goto(`${local}/staff`);
+    await mobile.page.goto(`${local}/equipe`);
     await mobile.page.waitForSelector('#login-panel:not(.hidden)');
     await mobile.page.fill('#username', 'owner');
     await mobile.page.fill('#password', STAFF_PASSWORD);
@@ -1971,7 +2050,7 @@ try {
     await staff.page.waitForTimeout(50);
     await staff.page.screenshot({ path: path.join(SHOT_DIR, 'consultation-schedule-dark-1440.png'), fullPage: false });
     check('dark mode exposes a dark canvas variable',
-      (await staff.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim())) === '#0e1622');
+      (await staff.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim().toLowerCase())) === '#0b141b');
     const darkContrast = await contrastOf('#calendar-title');
     check('the schedule heading keeps contrast in dark mode', darkContrast >= 4.5, darkContrast.toFixed(2));
     check('the staff workspace made no external request', staff.external.length === 0, staff.external.join(','));
@@ -1979,7 +2058,7 @@ try {
 
     // A login without an operator-set role sees a truthful unavailable action, not a failing button.
     const noRole = await newPage({ width: 1280, height: 900 });
-    await noRole.page.goto(`${local}/staff`);
+    await noRole.page.goto(`${local}/equipe`);
     await noRole.page.waitForSelector('#login-panel:not(.hidden)');
     await noRole.page.fill('#username', 'alpha');
     await noRole.page.fill('#password', STAFF_PASSWORD);
@@ -2025,7 +2104,7 @@ try {
   // ---- 13b. phone revision conflict: explicit recovery keeps the patient's unsent input ----
   {
     const staff = await newPage({ width: 1440, height: 950 });
-    await staff.page.goto(`${local}/staff`);
+    await staff.page.goto(`${local}/equipe`);
     await staff.page.waitForSelector('#login-panel:not(.hidden)');
     await staff.page.fill('#username', 'owner');
     await staff.page.fill('#password', STAFF_PASSWORD);

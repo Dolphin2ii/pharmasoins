@@ -21,9 +21,10 @@ const ICS_MODULE = fileURLToPath(new URL('../clinical/shared/ics.mjs', import.me
 const RELAY_BROWSER_MODULE = fileURLToPath(new URL('../clinical/shared/relay-browser.mjs', import.meta.url));
 // Pure RAMQ format/derive helpers, imported by the public intake page. No clinical data, no network.
 const RAMQ_MODULE = fileURLToPath(new URL('../clinical/shared/ramq.mjs', import.meta.url));
+const CLINICAL_METRICS_MODULE = fileURLToPath(new URL('../clinical/shared/clinical-metrics.mjs', import.meta.url));
 const CONSULTATION_PUBLIC = fileURLToPath(new URL('../clinical/public/consultation/', import.meta.url));
-const STAFF_PAGE = fileURLToPath(new URL('../site/staff.html', import.meta.url));
-const INVITE_PAGE = fileURLToPath(new URL('../site/invite.html', import.meta.url));
+const STAFF_PAGE = fileURLToPath(new URL('../site/equipe.html', import.meta.url));
+const INVITE_PAGE = fileURLToPath(new URL('../site/invitation.html', import.meta.url));
 const STAFF_DISCOVERY = fileURLToPath(new URL('../site/staff-discovery.js', import.meta.url));
 const INVITE_BOOT = fileURLToPath(new URL('../site/invite-central.js', import.meta.url));
 // Shared workspace scripts served under a relay path. The central pages share an origin with a
@@ -221,6 +222,7 @@ export function createRelayApp({ config, store = null, now = () => Date.now(), l
   router.get('/client-config', (_req, res) => {
     json(res, 200, {
       ok: true,
+      pharmacyIntake: true,
       intake: config.allowSyntheticUnverifiedIntake ? 'synthetic-unverified' : 'verified-required',
       synthetic: config.allowSyntheticUnverifiedIntake === true,
       // Operator-supplied fiction label. It is not a security control and not a capability.
@@ -659,21 +661,34 @@ export function createRelayApp({ config, store = null, now = () => Date.now(), l
   const page = (res, file, type) => {
     res.set({ ...HEADERS, 'content-security-policy': CSP, ...(type ? { 'content-type': type } : {}) }).sendFile(file);
   };
-  app.get('/intake.html', (_req, res) => page(res, `${PUBLIC_DIR}intake.html`));
+  const redirectClean = (res, req, target) => {
+    const q = req.url.indexOf('?');
+    res.set(HEADERS).redirect(308, target + (q >= 0 ? req.url.slice(q) : ''));
+  };
+  app.get(['/formulaire.html', '/formulaire'], (_req, res) => page(res, `${PUBLIC_DIR}formulaire.html`));
+  app.get(['/intake.html', '/intake'], (req, res) => redirectClean(res, req, '/formulaire'));
   app.get('/intake.js', (_req, res) => page(res, `${PUBLIC_DIR}intake.js`, 'text/javascript'));
+  for (const asset of ['handoff-copy.js', 'consultation-local.js', 'consultation-handoff.js', 'consultation-handoff-copy.js', 'consultation-followup-copy.js']) {
+    app.get('/' + asset, (_req, res) => page(res, PUBLIC_DIR + asset, 'text/javascript'));
+  }
   app.get('/intake.css', (_req, res) => page(res, `${PUBLIC_DIR}intake.css`, 'text/css'));
   app.get('/theme.js', (_req, res) => page(res, `${PUBLIC_DIR}theme.js`, 'text/javascript'));
-  app.get('/register.html', (_req, res) => page(res, `${PUBLIC_DIR}register.html`));
+  app.get(['/inscription.html', '/inscription'], (_req, res) => page(res, `${PUBLIC_DIR}inscription.html`));
+  app.get(['/register.html', '/register'], (req, res) => redirectClean(res, req, '/inscription'));
   app.get('/register.js', (_req, res) => page(res, `${PUBLIC_DIR}register.js`, 'text/javascript'));
-  app.get('/connexion.html', (_req, res) => page(res, `${PUBLIC_DIR}connexion.html`));
-  app.get('/staff.html', (_req, res) => page(res, STAFF_PAGE));
+  app.get(['/connexion.html', '/connexion'], (_req, res) => page(res, `${PUBLIC_DIR}connexion.html`));
+  app.get('/connexion.js', (_req, res) => page(res, `${PUBLIC_DIR}connexion.js`, 'text/javascript'));
+  app.get(['/equipe.html', '/equipe'], (_req, res) => page(res, STAFF_PAGE));
+  app.get(['/staff.html', '/staff'], (req, res) => redirectClean(res, req, '/equipe'));
   app.get('/staff-discovery.js', (_req, res) => page(res, STAFF_DISCOVERY, 'text/javascript'));
-  app.get('/invite.html', (_req, res) => page(res, INVITE_PAGE));
+  app.get(['/invitation.html', '/invitation'], (_req, res) => page(res, INVITE_PAGE));
+  app.get(['/invite.html', '/invite'], (req, res) => redirectClean(res, req, '/invitation'));
   app.get('/invite-central.js', (_req, res) => page(res, INVITE_BOOT, 'text/javascript'));
   app.get('/relay/v1/envelope.js', (_req, res) => page(res, ENVELOPE_MODULE, 'text/javascript'));
   app.get('/relay/v1/ics.js', (_req, res) => page(res, ICS_MODULE, 'text/javascript'));
   app.get('/relay/v1/relay-browser.js', (_req, res) => page(res, RELAY_BROWSER_MODULE, 'text/javascript'));
   app.get('/relay/v1/ramq.js', (_req, res) => page(res, RAMQ_MODULE, 'text/javascript'));
+  app.get('/relay/v1/clinical-metrics.js', (_req, res) => page(res, CLINICAL_METRICS_MODULE, 'text/javascript'));
   app.get('/consultation/assets/consultation.css', (_req, res) => page(res, `${CONSULTATION_PUBLIC}consultation.css`, 'text/css'));
   app.get('/consultation/assets/staff.js', (_req, res) => page(res, `${CONSULTATION_PUBLIC}staff.js`, 'text/javascript'));
   app.get('/consultation/assets/invite.js', (_req, res) => page(res, `${CONSULTATION_PUBLIC}invite.js`, 'text/javascript'));

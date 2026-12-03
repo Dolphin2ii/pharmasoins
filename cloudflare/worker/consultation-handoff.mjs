@@ -1,0 +1,596 @@
+import { qrMatrix } from '../../clinical/qr.mjs';
+import { LOCALES, normalizeHandoff, record, standaloneDefinition } from '../../clinical/consultation/handoff-definition.mjs';
+import { constantTimeEqual, hex, json, readJson, sha256 } from './util.mjs';
+import { isolatedPharmacyEnabled, phoneAction, purgePharmacySessions } from './consultation-phone.mjs';
+import { placesDetail, placesEnabled, placesSearch } from './consultation-places.mjs';
+import { CASE_ACTIONS, callbackDirectory, computeAutoWorkflowSteps, deriveCaseCode, derivePatientLink, pharmacyCaseAction, pharmacyName } from './consultation-cases.mjs';
+import { sendOpaqueLinkEmail } from './consultation-email.mjs';
+import { currentTerms } from './terms.mjs';
+
+const ORIGIN = 'https://pharmasoins.ca';
+const PREFIX = '/relay/v1/handoff/';
+const COOKIE = '__Host-ps_consultation_owner';
+// S4: the QR claim window is 48 hours. Draft and case lifetimes stay separate clocks.
+const TTL_MS = 48 * 60 * 60 * 1000;
+const COOKIE_MAX_AGE_S = 48 * 60 * 60;
+const ADDENDUM_MAX = 2000;
+const TOKEN = /^[a-f0-9]{64}$/;
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+const fail = (status, code) => json(status, { ok: false, code, form: null });
+
+export function consultationRoute(url, path) {
+  return path.startsWith(PREFIX)
+    || (path === '/relay/v1/directory' && url.searchParams.get('purpose') === 'consultation-callback');
+}
+
+function cutoff(env) {
+  const value = env.CONSULTATION_EXPIRES_AT;
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(value) ? Date.parse(value) : NaN;
+}
+
+export async function purgeConsultations(env, now = Date.now()) {
+  if (!env.CONSULTATION_DB) return;
+  const db = env.CONSULTATION_DB;
+  await db.batch([
+    db.prepare('DELETE FROM consultation_handoffs WHERE COALESCE(case_expires_at, draft_expires_at) <= ?').bind(now),
+    db.prepare('UPDATE consultation_handoffs SET ref_ciphertext = NULL WHERE expires_at <= ? AND ref_ciphertext IS NOT NULL').bind(now),
+    db.prepare('UPDATE consultation_handoffs SET recovery_hash = NULL, recovery_until = NULL WHERE recovery_until <= ?').bind(now),
+    db.prepare('DELETE FROM consultation_addenda WHERE creation_hash NOT IN (SELECT creation_hash FROM consultation_handoffs)'),
+    db.prepare('DELETE FROM consultation_claim_attempts WHERE attempted_at <= ?').bind(now - 24 * 60 * 60_000),
+  ]);
+  if (isolatedPharmacyEnabled(env)) await purgePharmacySessions(env.CONSULTATION_DB, now);
+}
+
+function draw(ref) {
+  // A fragment is used to keep the opaque reference out of server access logs and referrers.
+  const url = ORIGIN + '/remise#r=' + ref;
+  return { url, matrix: qrMatrix(url).rows };
+}
+
+function ownerCookie(request) {
+  const matches = (request.headers.get('cookie') || '').split(';').map((part) => part.trim())
+    .filter((part) => part.startsWith(COOKIE + '='));
+  const value = matches[0]?.slice(COOKIE.length + 1) ?? '';
+  return matches.length === 1 && TOKEN.test(value) ? value : null;
+}
+
+// The email link may be previewed on a loopback/LAN origin during local development, but anything
+// else is refused so a blended origin can never be put into an email.
+function localOrProdOrigin(value) {
+  if (typeof value !== 'string' || !value) return null;
+  if (value === ORIGIN) return value;
+  if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(value)) return value;
+  if (/^https:\/\/192\.168\.\d{1,3}\.\d{1,3}:\d{1,5}$/.test(value)) return value;
+  return null;
+}
+
+function scope(env) {
+  return env.CONSULTATION_MODE === 'open'
+    && typeof env.CONSULTATION_DB?.prepare === 'function'
+    && TOKEN.test(env.CONSULTATION_DERIVATION_KEY || '')
+    && TOKEN.test(env.CONSULTATION_ENCRYPTION_KEY || '')
+    && env.CONSULTATION_DERIVATION_KEY !== env.CONSULTATION_ENCRYPTION_KEY;
+}
+
+function unhex(value) {
+  return Uint8Array.from(value.match(/../g), (byte) => parseInt(byte, 16));
+}
+
+async function crypt(keyValue, creationHash, data, decrypt = false) {
+  const key = await crypto.subtle.importKey('raw', unhex(keyValue), 'AES-GCM', false, [decrypt ? 'decrypt' : 'encrypt']);
+  const extra = encoder.encode(creationHash);
+  if (decrypt) {
+    const bytes = unhex(data);
+    return decoder.decode(await crypto.subtle.decrypt({
+      name: 'AES-GCM', iv: bytes.slice(0, 12), additionalData: extra,
+    }, key, bytes.slice(12)));
+  }
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: extra }, key, encoder.encode(data));
+  return hex(iv) + hex(sealed);
+}
+
+async function signer(env) {
+  const key = await crypto.subtle.importKey('raw', unhex(env.CONSULTATION_DERIVATION_KEY),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return async (label, value) => hex(await crypto.subtle.sign('HMAC', key, encoder.encode(label + ':' + value)));
+}
+
+function fixtureMinutes(value, min, max) {
+  return /^\d+$/.test(value ?? '') && Number(value) >= min && Number(value) <= max ? Number(value) : null;
+}
+
+async function create(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseExpiresAt, parseOptions = {}) {
+  if (!record(body)) return fail(400, 'request-invalid');
+  const { callbackPharmacy, ...answers } = body;
+  if (callbackPharmacy !== undefined && (!isolatedPharmacyEnabled(env)
+      || typeof callbackPharmacy !== 'string' || !/^[a-z0-9-]{1,63}$/.test(callbackPharmacy))) {
+    return fail(400, 'request-invalid');
+  }
+  const form = normalizeHandoff(answers, parseOptions);
+  if (!form || typeof body.attempt !== 'string' || !TOKEN.test(body.attempt)) return fail(400, 'request-invalid');
+  const derive = await signer(env);
+  const ref = await derive('ref', body.attempt);
+  const refHash = await sha256(ref);
+  const creationHash = await sha256(body.attempt);
+  const ownerHash = await sha256(owner);
+  const serialized = JSON.stringify(form);
+  const caseCode = deriveCaseCode(creationHash);
+  const { patientKeyHash, patientLinkId } = callbackPharmacy
+    ? await derivePatientLink(derive, callbackPharmacy, form)
+    : { patientKeyHash: null, patientLinkId: null };
+  const payloadMac = await derive('form', creationHash + ':' + serialized + (callbackPharmacy ? ':' + callbackPharmacy : ''));
+  const receipt = draw(ref);
+  const db = env.CONSULTATION_DB;
+  const ciphertext = await crypt(env.CONSULTATION_ENCRYPTION_KEY, creationHash, serialized);
+  const refCiphertext = await crypt(env.CONSULTATION_ENCRYPTION_KEY, creationHash + ':ref', ref);
+  const termsHash = callbackPharmacy ? (await currentTerms()).hash : null;
+  const written = await db.prepare(`
+    INSERT INTO consultation_handoffs (ref_hash, creation_hash, owner_hash, payload_mac, ciphertext,
+      expires_at, updated_at, pharmacy_id, status, callback_requested, ref_ciphertext,
+      created_at, shared_at, draft_expires_at, case_expires_at,
+      case_code, patient_link_id, patient_key_hash)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+    WHERE (SELECT count(*) FROM consultation_handoffs WHERE COALESCE(case_expires_at, draft_expires_at) > ?) < 100
+      AND (? IS NULL OR EXISTS (
+        SELECT 1 FROM consultation_pharmacies WHERE id = ? AND eligible = 1 AND callbacks = 1 AND terms_hash = ?
+      ))
+    ON CONFLICT(creation_hash) DO NOTHING
+  `).bind(refHash, creationHash, ownerHash, payloadMac, ciphertext, qrExpiresAt, now, callbackPharmacy ?? null,
+    callbackPharmacy ? 'received' : 'prepared', Number(Boolean(callbackPharmacy)), refCiphertext, now, now,
+    draftExpiresAt, callbackPharmacy ? caseExpiresAt : null, caseCode, patientLinkId, patientKeyHash, now,
+    callbackPharmacy ?? null, callbackPharmacy ?? null, termsHash).run();
+  const saved = await db.prepare('SELECT * FROM consultation_handoffs WHERE creation_hash = ?').bind(creationHash).first();
+  if (!saved) return callbackPharmacy ? fail(409, 'callback-unavailable') : fail(429, 'rate-limited');
+  if (!saved.ciphertext || !constantTimeEqual(saved.owner_hash, ownerHash) || saved.ref_hash !== refHash || !constantTimeEqual(saved.payload_mac, payloadMac)
+      || saved.revoked || saved.expires_at <= now) return fail(409, 'request-closed');
+  return json(written.meta.changes ? 201 : 200, {
+    ok: true, ref, caseId: saved.creation_hash, expiresAt: saved.expires_at, ...receipt,
+    callback: saved.callback_requested ? await receivedPharmacy(db, saved.pharmacy_id) : null,
+  });
+}
+
+async function replace(db, env, previous, previousHash, ownerHash, now) {
+  const derive = await signer(env);
+  const ref = await derive('replace', previous);
+  const nextHash = await sha256(ref);
+  const receipt = draw(ref);
+  const current = await db.prepare(`
+    SELECT creation_hash FROM consultation_handoffs WHERE ref_hash = ? AND owner_hash = ?
+      AND revoked = 0 AND expires_at > ? AND ciphertext IS NOT NULL
+  `).bind(previousHash, ownerHash, now).first();
+  const refCiphertext = current
+    ? await crypt(env.CONSULTATION_ENCRYPTION_KEY, current.creation_hash + ':ref', ref)
+    : null;
+  const changed = await db.prepare(`
+    UPDATE consultation_handoffs SET ref_hash = ?, prior_ref_hash = ref_hash,
+      ref_ciphertext = ?
+    WHERE ref_hash = ? AND owner_hash = ? AND revoked = 0 AND expires_at > ? AND ciphertext IS NOT NULL
+  `).bind(nextHash, refCiphertext, previousHash, ownerHash, now).run();
+  if (changed.meta.changes) {
+    return json(201, { ok: true, ref, ...receipt });
+  }
+  // A lost response leaves the old code unreadable. Only the same owner can repeat the last change.
+  const previousChange = await db.prepare(`
+    SELECT 1 FROM consultation_handoffs
+    WHERE ref_hash = ? AND prior_ref_hash = ? AND owner_hash = ? AND revoked = 0 AND expires_at > ?
+      AND ciphertext IS NOT NULL
+  `).bind(nextHash, previousHash, ownerHash, now).first();
+  if (previousChange) return json(200, { ok: true, ref, ...receipt });
+  return fail(403, 'patient-access-required');
+}
+
+async function saved(db, env, ownerHash, now) {
+  const rows = await db.prepare(`
+    SELECT creation_hash, status, created_at, updated_at, expires_at, ref_ciphertext, revoked,
+      case_expires_at, draft_expires_at, pharmacy_id, case_code, appointment_at, clinical_ciphertext
+    FROM consultation_handoffs
+    WHERE owner_hash = ? AND COALESCE(case_expires_at, draft_expires_at) > ? AND ciphertext IS NOT NULL
+    ORDER BY created_at DESC, creation_hash
+  `).bind(ownerHash, now).all();
+  const requests = await Promise.all(rows.results.map(async (row) => {
+    let hasInterventionSummary = false;
+    if (row.clinical_ciphertext) {
+      try {
+        const clinical = JSON.parse(await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash + ':clinical', row.clinical_ciphertext, true));
+        hasInterventionSummary = Boolean(clinical?.intervention?.patientSummary);
+      } catch { hasInterventionSummary = false; }
+    }
+    return {
+      caseId: row.creation_hash,
+      caseCode: row.case_code || deriveCaseCode(row.creation_hash),
+      ref: !row.revoked && row.expires_at > now && row.ref_ciphertext
+        ? await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash + ':ref', row.ref_ciphertext, true) : null,
+      state: row.status, createdAt: row.created_at, updatedAt: row.updated_at,
+      claimed: Boolean(row.pharmacy_id),
+      appointmentAt: row.appointment_at ?? null,
+      hasInterventionSummary,
+      qrExpiresAt: row.expires_at, availableUntil: row.case_expires_at ?? row.draft_expires_at,
+      pharmacy: await receivedPharmacy(db, row.pharmacy_id),
+    };
+  }));
+  return json(200, { ok: true, requests });
+}
+
+async function readAddenda(env, creationHash) {
+  const rows = await env.CONSULTATION_DB.prepare(`
+    SELECT id, author, ciphertext, created_at FROM consultation_addenda
+    WHERE creation_hash = ? ORDER BY created_at, id LIMIT 50
+  `).bind(creationHash).all();
+  return Promise.all(rows.results.map(async (row) => ({
+    author: row.author,
+    createdAt: row.created_at,
+    text: JSON.parse(await crypt(env.CONSULTATION_ENCRYPTION_KEY, creationHash + ':addendum', row.ciphertext, true)).text,
+  })));
+}
+
+async function edit(ownerHash, env, body, now) {
+  const { caseId, attempt } = body;
+  if (!TOKEN.test(caseId ?? '') || !TOKEN.test(attempt ?? '')) return fail(400, 'request-invalid');
+  const { caseId: _caseId, ...requestBody } = body;
+  const form = normalizeHandoff(requestBody);
+  if (!form) return fail(400, 'request-invalid');
+  const db = env.CONSULTATION_DB;
+  const row = await db.prepare(`
+    SELECT creation_hash, ref_hash, expires_at, draft_expires_at, pharmacy_id, revoked
+    FROM consultation_handoffs WHERE creation_hash = ? AND owner_hash = ? AND ciphertext IS NOT NULL
+  `).bind(caseId, ownerHash).first();
+  if (!row) return fail(403, 'patient-access-required');
+  if (row.pharmacy_id) return fail(409, 'claimed-immutable');
+  if (row.revoked) return fail(410, 'revoked');
+  if (row.expires_at <= now || row.draft_expires_at <= now) return fail(410, 'expired');
+  const derive = await signer(env);
+  const ref = await derive('edit', caseId + ':' + attempt);
+  const refHash = await sha256(ref);
+  const serialized = JSON.stringify(form);
+  const payloadMac = await derive('form', row.creation_hash + ':' + serialized);
+  const ciphertext = await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash, serialized);
+  const refCiphertext = await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash + ':ref', ref);
+  const changed = await db.prepare(`
+    UPDATE consultation_handoffs SET ref_hash = ?, prior_ref_hash = ref_hash, payload_mac = ?, ciphertext = ?,
+      ref_ciphertext = ?, case_code = COALESCE(case_code, ?), updated_at = ?
+    WHERE creation_hash = ? AND owner_hash = ? AND pharmacy_id IS NULL AND revoked = 0
+      AND expires_at > ? AND draft_expires_at > ?
+  `).bind(refHash, payloadMac, ciphertext, refCiphertext, deriveCaseCode(row.creation_hash), now, caseId, ownerHash, now, now).run();
+  if (!changed.meta.changes) return fail(409, 'request-closed');
+  return json(200, { ok: true, ref, expiresAt: row.expires_at, ...draw(ref) });
+}
+
+async function remove(ownerHash, env, body, now) {
+  const ref = typeof body.ref === 'string' && TOKEN.test(body.ref) ? body.ref : null;
+  const caseId = typeof body.caseId === 'string' && TOKEN.test(body.caseId) ? body.caseId : null;
+  if (!ref && !caseId) return fail(400, 'request-invalid');
+  const db = env.CONSULTATION_DB;
+  const row = await db.prepare(`SELECT creation_hash, pharmacy_id FROM consultation_handoffs
+    WHERE ${ref ? 'ref_hash' : 'creation_hash'} = ? AND owner_hash = ?`).bind(ref ? await sha256(ref) : caseId, ownerHash).first();
+  if (!row) return fail(403, 'patient-access-required');
+  // A claimed case belongs to the pharmacy now. Its received copy is immutable; only the pharmacy
+  // can close it, so the patient is told to contact the pharmacy instead of erasing it.
+  if (row.pharmacy_id) return fail(409, 'claimed-locked');
+  // Guard the delete itself: a concurrent claim can win after the read above. Rely on ON DELETE
+  // CASCADE for addenda; deleting them first would erase a copy a claim may just have acquired.
+  const deleted = await db.prepare(`
+    DELETE FROM consultation_handoffs WHERE creation_hash = ? AND owner_hash = ? AND pharmacy_id IS NULL
+    RETURNING creation_hash
+  `).bind(row.creation_hash, ownerHash).first();
+  if (deleted) return json(200, { ok: true, code: 'deleted' });
+  const current = await db.prepare('SELECT pharmacy_id FROM consultation_handoffs WHERE creation_hash = ? AND owner_hash = ?')
+    .bind(row.creation_hash, ownerHash).first();
+  return current?.pharmacy_id ? fail(409, 'claimed-locked') : fail(403, 'patient-access-required');
+}
+
+async function addendum(ownerHash, env, body, now) {
+  const ref = typeof body.ref === 'string' && TOKEN.test(body.ref) ? body.ref : null;
+  const caseId = typeof body.caseId === 'string' && TOKEN.test(body.caseId) ? body.caseId : null;
+  const text = typeof body.text === 'string' ? body.text.normalize('NFC').trim() : '';
+  if ((!ref && !caseId) || !text || text.length > ADDENDUM_MAX) return fail(400, 'request-invalid');
+  const db = env.CONSULTATION_DB;
+  const row = await db.prepare(`SELECT creation_hash, pharmacy_id, case_expires_at FROM consultation_handoffs
+    WHERE ${ref ? 'ref_hash' : 'creation_hash'} = ? AND owner_hash = ? AND ciphertext IS NOT NULL`)
+    .bind(ref ? await sha256(ref) : caseId, ownerHash).first();
+  if (!row) return fail(403, 'patient-access-required');
+  if (!row.pharmacy_id) return fail(409, 'not-claimed');
+  if ((row.case_expires_at ?? 0) <= now) return fail(410, 'expired');
+  const count = await db.prepare('SELECT count(*) AS n FROM consultation_addenda WHERE creation_hash = ?')
+    .bind(row.creation_hash).first();
+  if (count.n >= 20) return fail(429, 'addendum-limit');
+  const sealed = await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash + ':addendum', JSON.stringify({ text }));
+  await db.prepare(`INSERT INTO consultation_addenda (creation_hash, author, ciphertext, created_at)
+    VALUES (?, 'patient', ?, ?)`).bind(row.creation_hash, sealed, now).run();
+  return json(200, { ok: true, addenda: await readAddenda(env, row.creation_hash) });
+}
+
+// Lets the owner reopen an expired or revoked request long enough to start a fresh code with the same
+// answers. It returns only metadata to the owner cookie ({ ok: true, state, expired, revoked }); the
+// decrypted form is never returned from here and no ciphertext is decrypted until renew() runs. It
+// never revives the old reference. Retention is enforced here: an expired QR or a revoked code may be
+// reopened while the case/draft clock still allows it, but once that clock has passed nothing decrypts.
+async function archive(env, ownerHash, body, now) {
+  const ref = typeof body.ref === 'string' && TOKEN.test(body.ref) ? body.ref : null;
+  const caseId = typeof body.caseId === 'string' && TOKEN.test(body.caseId) ? body.caseId : null;
+  if (!ref && !caseId) return fail(400, 'request-invalid');
+  const row = await env.CONSULTATION_DB.prepare(`SELECT * FROM consultation_handoffs
+    WHERE ${ref ? 'ref_hash' : 'creation_hash'} = ?`).bind(ref ? await sha256(ref) : caseId).first();
+  if (!row?.ciphertext || !constantTimeEqual(row.owner_hash, ownerHash)) return fail(403, 'patient-access-required');
+  // A claimed copy is immutable: never reopen it to mint a new code. The patient may create a new
+  // request or a dated addendum through the normal post-claim views.
+  if (row.pharmacy_id) return fail(409, 'claimed-immutable');
+  if ((row.case_expires_at ?? row.draft_expires_at) <= now) return fail(410, 'expired');
+  return json(200, { ok: true, state: row.status,
+    expired: row.expires_at <= now || Boolean(row.revoked), revoked: Boolean(row.revoked) });
+}
+
+async function archiveForm(env, row) {
+  return JSON.parse(await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash, row.ciphertext, true));
+}
+
+// Renewal is deliberately server-authoritative: the client sends only the originating reference/case
+// and an attempt id. The server re-reads the source row, enforces ownership, unclaimed state, retention
+// and expired/revoked status, then decrypts and creates the replacement through the normal create path.
+async function renew(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseExpiresAt) {
+  if (!record(body) || !TOKEN.test(body.attempt ?? '')) return fail(400, 'request-invalid');
+  const keys = Object.keys(body);
+  const ref = typeof body.ref === 'string' && TOKEN.test(body.ref) ? body.ref : null;
+  const caseId = typeof body.caseId === 'string' && TOKEN.test(body.caseId) ? body.caseId : null;
+  if ((!ref && !caseId) || (ref && caseId) || !keys.every((key) => ['ref', 'caseId', 'attempt'].includes(key))) {
+    return fail(400, 'request-invalid');
+  }
+  const db = env.CONSULTATION_DB;
+  const row = await db.prepare(`SELECT * FROM consultation_handoffs
+    WHERE ${ref ? 'ref_hash' : 'creation_hash'} = ?`).bind(ref ? await sha256(ref) : caseId).first();
+  if (!row?.ciphertext || !constantTimeEqual(row.owner_hash, await sha256(owner))) return fail(403, 'patient-access-required');
+  if (row.pharmacy_id) return fail(409, 'claimed-immutable');
+  if ((row.case_expires_at ?? row.draft_expires_at) <= now) return fail(410, 'expired');
+  if (!(row.expires_at <= now || Boolean(row.revoked))) return fail(409, 'request-closed');
+  const form = await archiveForm(env, row);
+  // The retained payload may still have the removed shareConsent flag or a legacy pregnancy answer
+  // without a due date. Parse it leniently here only; new intake keeps its strict validation.
+  return create(owner, env, { ...form, attempt: body.attempt }, now, qrExpiresAt, draftExpiresAt, caseExpiresAt,
+    { retainLegacy: true });
+}
+
+async function redeem(db, body, ownerHash, now) {
+  if (!record(body) || Object.keys(body).length !== 1
+      || typeof body.proof !== 'string' || !TOKEN.test(body.proof)) return fail(400, 'request-invalid');
+  const changed = await db.prepare(`
+    UPDATE consultation_handoffs SET owner_hash = ?, recovery_hash = NULL, recovery_until = NULL
+    WHERE recovery_hash = ? AND recovery_until > ? AND COALESCE(case_expires_at, draft_expires_at) > ?
+      AND ciphertext IS NOT NULL
+    RETURNING creation_hash
+  `).bind(ownerHash, await sha256(body.proof), now, now).first();
+  return changed ? json(200, { ok: true }) : fail(410, 'recovery-unavailable');
+}
+
+async function recover(db, row, form, ownerHash, now, recoveryMinutes) {
+  if (!/^[^@]+@[^@]+\.(?:example|invalid|test)$/i.test(form.identity.email ?? '')) {
+    return fail(409, 'fixture-email-required');
+  }
+  const proof = hex(crypto.getRandomValues(new Uint8Array(32)));
+  const changed = await db.prepare(`
+    UPDATE consultation_handoffs SET recovery_hash = ?, recovery_until = ?
+    WHERE creation_hash = ? AND owner_hash = ? AND COALESCE(case_expires_at, draft_expires_at) > ?
+      AND ciphertext IS NOT NULL
+  `).bind(await sha256(proof), Math.min(row.case_expires_at ?? row.draft_expires_at, now + recoveryMinutes * 60_000),
+    row.creation_hash, ownerHash, now).run();
+  return changed.meta.changes ? json(200, { ok: true, proof }) : fail(409, 'recovery-unavailable');
+}
+
+async function receivedPharmacy(db, id) {
+  if (!id) return null;
+  const row = await db.prepare('SELECT address FROM consultation_pharmacies WHERE id = ?').bind(id).first();
+  return row ? { name: pharmacyName(id), address: row.address } : null;
+}
+
+export async function handleConsultation(request, env, url, path, now = Date.now()) {
+  const end = cutoff(env);
+  if (!scope(env) || url.origin !== ORIGIN || now >= end || !Number.isFinite(end)
+      || end - now > 7 * 24 * 60 * 60_000) return fail(404, 'handoff-disabled');
+
+  const directory = path === '/relay/v1/directory';
+  const fixture = isolatedPharmacyEnabled(env);
+  const draftMinutes = fixture ? fixtureMinutes(env.CONSULTATION_FIXTURE_DRAFT_MINUTES, 30, 2880) : 2880;
+  const caseMinutes = fixture ? fixtureMinutes(env.CONSULTATION_FIXTURE_CASE_MINUTES, 31, 10080) : null;
+  const recoveryMinutes = fixture ? fixtureMinutes(env.CONSULTATION_FIXTURE_RECOVERY_MINUTES, 1, 30) : 30;
+  if (!draftMinutes || (fixture && (!caseMinutes || !recoveryMinutes))) return fail(404, 'handoff-disabled');
+  const qrExpiresAt = Math.min(end, now + TTL_MS);
+  const draftExpiresAt = Math.min(end, now + draftMinutes * 60_000);
+  // A claimed case keeps its own clock. Without a fixture override it lives to the deployment cutoff,
+  // never shorter than the QR window it came from.
+  const caseExpiresAt = caseMinutes ? Math.min(end, now + caseMinutes * 60_000) : end;
+  const action = path.slice(PREFIX.length);
+  const cases = CASE_ACTIONS.includes(action);
+  const pharmacy = cases || ['pharmacy-config', 'pharmacy-self', 'pharmacy-start', 'pharmacy-verify', 'pharmacy-signin', 'pharmacy-signout',
+    'pharmacy-address-search', 'pharmacy-address-detail'].includes(action);
+  const recovery = action === 'recover' || action === 'redeem';
+  if ((pharmacy || recovery) && !isolatedPharmacyEnabled(env)) return fail(404, 'handoff-disabled');
+  const db = env.CONSULTATION_DB;
+  const openForm = async (row) => JSON.parse(await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash, row.ciphertext, true));
+  const cryptoOps = {
+    seal: (aad, plain) => crypt(env.CONSULTATION_ENCRYPTION_KEY, aad, plain, false),
+    open: (aad, cipher) => crypt(env.CONSULTATION_ENCRYPTION_KEY, aad, cipher, true),
+  };
+  const derive = await signer(env);
+  if (request.method === 'GET') {
+    if (directory) return json(200, { ok: true, pharmacies: isolatedPharmacyEnabled(env) ? await callbackDirectory(db) : [] });
+    if (action === 'pharmacy-config') {
+      return json(200, { ok: true, fixtures: isolatedPharmacyEnabled(env),
+        places: { enabled: placesEnabled(env), stub: env.PLACES_STUB === '1' } });
+    }
+    if (action === 'pharmacy-self') return phoneAction(action, env, env.CONSULTATION_DB, null, request, now, end);
+    if (['pharmacy-terms', 'pharmacy-cases', 'pharmacy-hours', 'pharmacy-followups', 'pharmacy-ai-queue'].includes(action)) {
+      return pharmacyCaseAction(action, env, request, null, now, caseExpiresAt, openForm, (row) => readAddenda(env, row.creation_hash), cryptoOps, derive);
+    }
+    if (action === 'config') {
+      const requested = url.searchParams.get('lang');
+      return json(200, {
+        ok: true,
+        definition: standaloneDefinition(LOCALES.includes(requested) ? requested : 'fr'),
+        places: { enabled: placesEnabled(env), stub: env.PLACES_STUB === '1' },
+      });
+    }
+    return fail(404, 'not-found');
+  }
+  if (request.method !== 'POST' || directory) return fail(405, 'method-not-allowed');
+  const fetchSite = request.headers.get('sec-fetch-site');
+  if (request.headers.get('origin') !== ORIGIN || (fetchSite && fetchSite !== 'same-origin')) return fail(403, 'origin-refused');
+  if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') return fail(400, 'request-invalid');
+  const pharmacyWrite = ['pharmacy-start', 'pharmacy-verify', 'pharmacy-signin', 'pharmacy-signout'].includes(action);
+  const caseWrite = cases && !['pharmacy-terms', 'pharmacy-cases', 'pharmacy-followups', 'pharmacy-ai-queue'].includes(action);
+  const publicPlaces = ['address-search', 'address-detail'].includes(action);
+  if (!pharmacyWrite && !caseWrite && !recovery && !publicPlaces
+      && !['session', 'requests', 'patient', 'revoke', 'replace', 'saved', 'followup', 'edit', 'delete',
+        'addendum', 'archive', 'renew', 'email-receipt', 'pharmacy-address-search', 'pharmacy-address-detail'].includes(action)) return fail(404, 'not-found');
+  const body = await readJson(request, 32 * 1024);
+  if (action === 'address-search') return placesSearch(env, body, fetch, { mode: 'address' });
+  if (action === 'address-detail') return placesDetail(env, body);
+  if (action === 'pharmacy-address-search') return placesSearch(env, body, fetch, { mode: 'pharmacy' });
+  if (action === 'pharmacy-address-detail') return placesDetail(env, body);
+  if (pharmacyWrite) return phoneAction(action, env, env.CONSULTATION_DB, body, request, now, end);
+  if (caseWrite) return pharmacyCaseAction(action, env, request, body, now, caseExpiresAt, openForm, (row) => readAddenda(env, row.creation_hash), cryptoOps, derive);
+  const owner = ownerCookie(request);
+  if (action === 'session') {
+    if (!record(body) || Object.keys(body).length) return fail(400, 'request-invalid');
+    const token = owner ?? hex(crypto.getRandomValues(new Uint8Array(32)));
+    // The owner cookie never silently outlives the 48-hour claim window, including in fixture
+    // mode. Multi-clock tests advance an explicit clock instead of relying on the cookie.
+    const maxAge = Math.ceil(Math.min(end - now, COOKIE_MAX_AGE_S * 1000) / 1000);
+    return json(200, { ok: true }, {
+      'set-cookie': COOKIE + '=' + token + '; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=' + maxAge,
+    });
+  }
+  if (!owner) return fail(403, 'patient-access-required');
+  const ownerHash = await sha256(owner);
+  if (action === 'email-receipt') {
+    if (!record(body)) return fail(400, 'request-invalid');
+    const keys = Object.keys(body);
+    if (!keys.every((key) => ['caseId', 'origin'].includes(key)) || typeof body.caseId !== 'string' || !TOKEN.test(body.caseId)) {
+      return fail(400, 'request-invalid');
+    }
+    const requested = body.origin === undefined || body.origin === null ? ORIGIN : localOrProdOrigin(body.origin);
+    if (!requested) return fail(400, 'request-invalid');
+    const receiptRow = await db.prepare('SELECT * FROM consultation_handoffs WHERE creation_hash = ?').bind(body.caseId).first();
+    if (!receiptRow?.ciphertext || !constantTimeEqual(receiptRow.owner_hash, ownerHash)) return fail(403, 'patient-access-required');
+    if ((receiptRow.case_expires_at ?? receiptRow.draft_expires_at) <= now) return fail(410, 'expired');
+    const receiptForm = await openForm(receiptRow);
+    const to = receiptForm?.identity?.email;
+    if (!to) return fail(409, 'patient-email-missing');
+    // /remise#case= doubles as the QR page while unclaimed and the tracking/summary page once claimed.
+    const url = requested + '/remise#case=' + receiptRow.creation_hash;
+    const sent = await sendOpaqueLinkEmail(env, {
+      to,
+      kind: 'receipt',
+      url,
+      caseCode: receiptRow.case_code || deriveCaseCode(receiptRow.creation_hash),
+      pharmacyName: receiptRow.pharmacy_id ? pharmacyName(receiptRow.pharmacy_id) : null,
+      locale: receiptForm?.locale === 'en' ? 'en' : 'fr',
+    });
+    if (!sent.ok) return fail(sent.code === 'email-unavailable' ? 503 : 502, sent.code);
+    return json(200, { ok: true, sent: true, simulated: sent.simulated === true, caseCode: receiptRow.case_code || deriveCaseCode(receiptRow.creation_hash) });
+  }
+  if (action === 'requests') return create(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseExpiresAt);
+  if (action === 'edit') return record(body) ? edit(ownerHash, env, body, now) : fail(400, 'request-invalid');
+  if (action === 'delete') return record(body) ? remove(ownerHash, env, body, now) : fail(400, 'request-invalid');
+  if (action === 'addendum') return record(body) ? addendum(ownerHash, env, body, now) : fail(400, 'request-invalid');
+  if (action === 'archive') return record(body) ? archive(env, ownerHash, body, now) : fail(400, 'request-invalid');
+  if (action === 'renew') return record(body)
+    ? renew(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseExpiresAt) : fail(400, 'request-invalid');
+  if (action === 'saved') return record(body) && !Object.keys(body).length
+    ? saved(db, env, ownerHash, now) : fail(400, 'request-invalid');
+  if (action === 'redeem') return redeem(db, body, ownerHash, now);
+  const byCase = action === 'followup'
+    || (['recover', 'patient'].includes(action) && Object.hasOwn(body ?? {}, 'caseId'));
+  const value = byCase ? body?.caseId : body?.ref;
+  if (!record(body) || Object.keys(body).length !== 1 || typeof value !== 'string' || !TOKEN.test(value)) {
+    return fail(400, 'request-invalid');
+  }
+  const hash = byCase ? value : await sha256(value);
+  if (action === 'replace') return replace(db, env, value, hash, ownerHash, now);
+  const row = await db.prepare(byCase
+    ? 'SELECT * FROM consultation_handoffs WHERE creation_hash = ?'
+    : 'SELECT * FROM consultation_handoffs WHERE ref_hash = ?').bind(hash).first();
+  // Even cases that have expired or been revoked disclose their state only to the owner.
+  if (!row?.ciphertext || !constantTimeEqual(row.owner_hash, ownerHash)) return fail(403, 'patient-access-required');
+  if ((row.case_expires_at ?? row.draft_expires_at) <= now) return fail(410, 'expired');
+  if (!byCase && (row.expires_at <= now || row.revoked)) return fail(410, row.revoked ? 'revoked' : 'expired');
+  if (action === 'recover') return recover(db, row, await openForm(row), ownerHash, now, recoveryMinutes);
+  if (action === 'patient' || action === 'followup') {
+    const form = await openForm(row);
+    const history = await db.prepare(`
+      SELECT status AS state, updated_at AS updatedAt FROM consultation_status_history
+      WHERE creation_hash = ? ORDER BY updated_at, status <> 'callback-requested', id
+    `).bind(row.creation_hash).all();
+    const active = !row.pharmacy_id && !row.revoked && row.expires_at > now && Boolean(row.ref_ciphertext);
+    const activeRef = active
+      ? await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash + ':ref', row.ref_ciphertext, true)
+      : null;
+    let clinical = {};
+    if (row.clinical_ciphertext) {
+      try {
+        const parsed = JSON.parse(await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash + ':clinical', row.clinical_ciphertext, true));
+        clinical = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+      } catch { clinical = {}; }
+    }
+    const followUpRows = await db.prepare(`
+      SELECT id, status, due_on, appointment_at, urgency, ciphertext
+      FROM consultation_followups WHERE case_id = ? AND status != 'cancelled' ORDER BY due_on ASC
+    `).bind(row.creation_hash).all();
+    const workflowSteps = computeAutoWorkflowSteps({ row, clinical, followUpCount: followUpRows.results.length });
+    const followUps = await Promise.all(followUpRows.results.map(async (item) => {
+      let data = {};
+      try {
+        data = JSON.parse(await crypt(env.CONSULTATION_ENCRYPTION_KEY, `${item.id}:followup`, item.ciphertext, true));
+      } catch { data = {}; }
+      return {
+        id: item.id,
+        dueOn: item.due_on,
+        appointmentAt: item.appointment_at ?? null,
+        actType: typeof data?.actType === 'string' ? data.actType : null,
+        status: ['pending', 'completed', 'cancelled'].includes(item.status) ? item.status : 'pending',
+        occurrenceIndex: Number.isInteger(data?.occurrenceIndex) ? data.occurrenceIndex : null,
+        plannedCount: Number.isInteger(data?.plannedCount) ? data.plannedCount : null,
+      };
+    }));
+    let waitPosition = null;
+    if (row.pharmacy_id && ['received', 'callback'].includes(row.status)) {
+      const waiting = await db.prepare(`
+        SELECT creation_hash, urgency, appointment_at, created_at FROM consultation_handoffs
+        WHERE pharmacy_id = ? AND status IN ('received', 'callback') AND case_expires_at > ?
+      `).bind(row.pharmacy_id, now).all();
+      const rank = { urgent: 0, 'semi-urgent': 1, 'non-urgent': 2 };
+      const sorted = waiting.results.slice().sort((left, right) =>
+        (rank[left.urgency] ?? 2) - (rank[right.urgency] ?? 2)
+        || (left.appointment_at === null ? 1 : 0) - (right.appointment_at === null ? 1 : 0)
+        || ((left.appointment_at ?? 0) - (right.appointment_at ?? 0))
+        || (left.created_at - right.created_at)
+        || String(left.creation_hash).localeCompare(String(right.creation_hash)));
+      const index = sorted.findIndex((item) => item.creation_hash === row.creation_hash);
+      if (index >= 0) waitPosition = { position: index + 1, totalWaiting: sorted.length };
+    }
+    return json(200, { ok: true, caseId: row.creation_hash,
+      caseCode: row.case_code || deriveCaseCode(row.creation_hash),
+      status: { state: row.status, updatedAt: row.updated_at },
+      appointmentAt: row.appointment_at ?? null,
+      history: history.results, form,
+      pharmacy: await receivedPharmacy(db, row.pharmacy_id),
+      addenda: await readAddenda(env, row.creation_hash),
+      workflowSteps,
+      waitPosition,
+      interventionSummary: clinical?.intervention?.patientSummary ? {
+        text: clinical.intervention.patientSummary,
+        actType: clinical.intervention.actType ?? null,
+        recordedAt: clinical.interventionSavedAt ?? null,
+      } : null,
+      followUps,
+      hasEmail: Boolean(form?.identity?.email),
+      qrExpiresAt: row.expires_at, availableUntil: row.case_expires_at ?? row.draft_expires_at,
+      revoked: Boolean(row.revoked), expired: row.expires_at <= now,
+      ...(activeRef ? { ref: activeRef, qr: draw(activeRef) } : {}) });
+  }
+  if (action !== 'revoke') return fail(404, 'not-found');
+  const result = await db.prepare(`
+    UPDATE consultation_handoffs SET revoked = 1, ref_ciphertext = NULL
+    WHERE ref_hash = ? AND owner_hash = ? AND revoked = 0 AND expires_at > ?
+  `).bind(hash, ownerHash, now).run();
+  return result.meta.changes ? json(200, { ok: true, code: 'revoked' }) : fail(409, 'request-closed');
+}

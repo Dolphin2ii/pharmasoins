@@ -12,7 +12,11 @@ import {
   FOLLOW_UP_PRIORITIES,
 } from './schema.mjs';
 import { buildPrivateMatchers, redactPrivate as redactPrivateValue } from './privacy.mjs';
-import { CHANNELS, PATIENT_ID, SLOT_MS, VITAL_KINDS, newPatientId, verifyClinicalAuditRows } from './store.mjs';
+import {
+  CHANNELS, PATIENT_ID, SLOT_MS, URGENCIES, VITAL_KINDS, WORKFLOW_STEP_IDS,
+  DEFAULT_OPENING_HOURS, newPatientId, normalizeOpeningHours, torontoDay, verifyClinicalAuditRows,
+} from './store.mjs';
+import { normalizeRamq } from '../shared/ramq.mjs';
 import { buildConsultationPreview, buildStructuredCopy, computeCaseMetrics } from './calculators.mjs';
 import { emptyPl67, normalizePl67, pl67Issues, PL67_DIMENSIONS } from './pl67.mjs';
 import { assistantStatus, runAssistantTurn, staticTurn, openingQuestion, closingQuestion, validateAiProcessor, isTestAssistantTransport } from './assistant.mjs';
@@ -43,11 +47,15 @@ const TORONTO_CLOCK = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Toronto', hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit',
 });
 
-export function isAlignedSlot(startsAt) {
+export function isAlignedSlot(startsAt, slotMinutes = 30) {
   if (!Number.isSafeInteger(startsAt) || startsAt % 1000 !== 0) return false;
   if (startsAt % 60_000 !== 0) return false;
   const parts = Object.fromEntries(TORONTO_CLOCK.formatToParts(new Date(startsAt)).map((part) => [part.type, part.value]));
-  return parts.second === '00' && (parts.minute === '00' || parts.minute === '30');
+  if (parts.second !== '00') return false;
+  const step = Number.isInteger(slotMinutes) && slotMinutes > 0 ? slotMinutes : 30;
+  const minute = Number(parts.minute);
+  if (step === 45) return minute % 15 === 0;
+  return minute % step === 0;
 }
 
 // A refused transition must roll back anything already written in the same transaction, so refusals
@@ -488,6 +496,18 @@ function validateBackupRows(data, pharmacyId, rawClinicalMetaById = null) {
         outcome: attempt.outcome, note: attempt.note ?? null, actor: attempt.actor ?? null, at: attempt.at,
       })));
     }
+    const urgency = row.urgency === null || row.urgency === undefined ? 'non-urgent' : row.urgency;
+    if (!URGENCIES.includes(urgency)) refuse();
+    let workflowStepsJson = null;
+    if (row.workflow_steps_json !== null && row.workflow_steps_json !== undefined) {
+      const parsedSteps = asJsonObject(row.workflow_steps_json, 2048);
+      if (!parsedSteps) refuse();
+      const stepObj = JSON.parse(parsedSteps);
+      for (const [stepKey, stepVal] of Object.entries(stepObj)) {
+        if (!WORKFLOW_STEP_IDS.includes(stepKey) || typeof stepVal !== 'boolean') refuse();
+      }
+      workflowStepsJson = JSON.stringify(stepObj);
+    }
     return {
       id, account_id: row.account_id, pharmacy_id: pharmacyId, status: row.status, locale: row.locale,
       revision: row.revision, public_answers: publicAnswers, private_answers: privateAnswers,
@@ -505,7 +525,8 @@ function validateBackupRows(data, pharmacyId, rawClinicalMetaById = null) {
         ? null : asTimestamp(row.baseline_captured_at),
       submitted_public_answers: submittedPublic, submitted_private_answers: submittedPrivate,
       intake_case_id: intakeCaseId,
-      channel, consent_json: consentJson, clinical_meta_json: clinicalMetaJson, patient_id: patientId,
+      channel, urgency, workflow_steps_json: workflowStepsJson,
+      consent_json: consentJson, clinical_meta_json: clinicalMetaJson, patient_id: patientId,
       assisted_by: assistedBy, assisted_at: assistedAt,
       assigned_to: assignedTo, assigned_at: assignedAt, closure_kind: closureKind,
       contact_attempts_json: contactAttemptsJson,
@@ -552,12 +573,32 @@ function validateBackupRows(data, pharmacyId, rawClinicalMetaById = null) {
     if (!asString(row.created_by, 60) || !asTimestamp(row.created_at) || !asTimestamp(row.updated_at)) refuse();
     if (row.note !== null && row.note !== undefined && typeof row.note !== 'string') refuse();
     if (row.note && row.note.length > 4000) refuse();
+    const followUrgency = row.urgency === null || row.urgency === undefined ? 'non-urgent' : row.urgency;
+    if (!URGENCIES.includes(followUrgency)) refuse();
+    const boundedText = (val, max) => (val === null || val === undefined ? null : asString(val, max));
+    const boundedInt = (val, min, max) => (val === null || val === undefined ? null : (Number.isInteger(val) && val >= min && val <= max ? val : null));
+    const checkStr = (val, max) => { if (val !== null && val !== undefined && boundedText(val, max) === null) refuse(); return boundedText(val, max); };
+    const checkInt = (val, min, max) => { if (val !== null && val !== undefined && boundedInt(val, min, max) === null) refuse(); return boundedInt(val, min, max); };
     return {
       id, consultation_id: row.consultation_id, pharmacy_id: pharmacyId, status: row.status,
       due_on: row.due_on ?? null, priority: row.priority, note: row.note ?? null, revision: row.revision,
       created_by: row.created_by, created_at: row.created_at, updated_at: row.updated_at,
       completed_at: row.completed_at ?? null, cancelled_at: row.cancelled_at ?? null,
       legacy: row.legacy ? 1 : 0,
+      rx_number: checkStr(row.rx_number, 64),
+      rx_ref: checkStr(row.rx_ref, 64),
+      act_type: checkStr(row.act_type, 120),
+      interval_days: checkInt(row.interval_days, 1, 365),
+      planned_count: checkInt(row.planned_count, 1, 12),
+      occurrence_index: checkInt(row.occurrence_index, 1, 12),
+      initials: checkStr(row.initials, 16),
+      patient_first_name: checkStr(row.patient_first_name, 60),
+      patient_last_name: checkStr(row.patient_last_name, 60),
+      patient_phone: checkStr(row.patient_phone, 40),
+      patient_ramq: checkStr(row.patient_ramq, 14),
+      urgency: followUrgency,
+      scheduled_at: row.scheduled_at === null || row.scheduled_at === undefined
+        ? null : (Number.isSafeInteger(row.scheduled_at) && row.scheduled_at > 0 ? row.scheduled_at : refuse()),
     };
   });
   const labIds = new Set();
@@ -774,12 +815,19 @@ function validateBackupRows(data, pharmacyId, rawClinicalMetaById = null) {
     });
     if (new Set(correctionRows.map((row) => row.id)).size !== correctionRows.length) refuse();
   }
+  let openingHours;
+  if (data.openingHours !== undefined && data.openingHours !== null) {
+    const parsedHours = normalizeOpeningHours(data.openingHours);
+    if (!parsedHours.ok) refuse();
+    openingHours = parsedHours.value;
+  }
   return {
     consultations: rows, messages: messageRows, notes: noteRows,
     notifications: notificationRows, blocks: blockRows,
     labs: labRows, reviews: reviewRows, followUps: followUpRows, amendments: amendmentRows,
     vitals: vitalRows, documents: documentRows,
     staff: staffRows, legalHolds: legalHoldRows, corrections: correctionRows,
+    ...(openingHours !== undefined ? { openingHours } : {}),
   };
 }
 
@@ -995,12 +1043,36 @@ export function createConsultationService({
   // The staff worklist adds the bounded identity/description; patient-facing lists never do. A booking
   // is a window only (no patient identity) and consent is the stored statement, so neither can leak an
   // answer, a RAMQ, a date of birth or a laboratory value into the list.
-  function worklistItem(consultation, { booking = null, hasUnread = false } = {}) {
+  function computeProgressSteps(consultation, { hasReview = false, hasNotes = false, hasFollowUps = false } = {}) {
+    const overrides = consultation.workflowSteps && typeof consultation.workflowSteps === 'object'
+      ? consultation.workflowSteps : {};
+    const auto = {
+      patient_form: consultation.status !== 'draft' || Object.keys(consultation.publicAnswers ?? {}).length > 0,
+      tech_confirmed: Boolean(consultation.assignedTo)
+        || consultation.clinicalMeta?.techComplete === true
+        || Boolean(consultation.assistedBy),
+      pharmacist_eval: Boolean(hasReview) || consultation.clinicalMeta?.pharmComplete === true,
+      documentation: Boolean(consultation.finalComment)
+        || Boolean(hasNotes)
+        || Boolean(consultation.clinicalMeta?.nextAction),
+      follow_up: Boolean(consultation.followUp) || Boolean(hasFollowUps),
+      completed: consultation.status === 'completed',
+    };
+    return WORKFLOW_STEP_IDS.map((id) => ({
+      id,
+      done: typeof overrides[id] === 'boolean' ? overrides[id] : auto[id],
+      manual: typeof overrides[id] === 'boolean',
+    }));
+  }
+
+  function worklistItem(consultation, { booking = null, hasUnread = false, progressSteps = null } = {}) {
     return {
       ...queueItem(consultation),
       channel: consultation.channel ?? 'web',
+      urgency: consultation.urgency ?? 'non-urgent',
+      progressSteps: progressSteps ?? computeProgressSteps(consultation),
       consent: consultation.consent ?? null,
-      booking: booking ? { blockId: booking.id, startsAt: booking.startsAt, endsAt: booking.endsAt } : null,
+      booking: booking ? { blockId: booking.id, ...windowPayload(booking) } : null,
       hasUnread,
       // Care responsibility facts: who acknowledged the case, and a 48-hour waiting badge. The badge is
       // a prompt, not a promised response time.
@@ -1008,7 +1080,8 @@ export function createConsultationService({
       assignedAt: consultation.assignedAt ?? null,
       overdue: consultation.status === 'submitted' && Boolean(consultation.submittedAt)
         && now().getTime() - Date.parse(consultation.submittedAt) > 48 * 60 * 60 * 1000,
-      patientName: listText(consultation.privateAnswers?.fullName, 80),
+      patientName: listText(consultation.privateAnswers?.fullName, 80)
+        ?? listText([consultation.privateAnswers?.firstName, consultation.privateAnswers?.lastName].filter(Boolean).join(' '), 80),
       patientDescription: listText(consultation.publicAnswers?.reason, 120)
         ?? listText(consultation.publicAnswers?.medication, 120),
     };
@@ -1028,9 +1101,11 @@ export function createConsultationService({
 
   // A staff-created case. The default kind stays `new-rx` (the QR new-Rx workflow and its existing
   // callers); `consultation` is the counter/phone encounter. Both can be created with their answers,
-  // consent and — for a phone or counter appointment — a still-open window, in one transaction.
+  // consent and — for a phone or counter appointment — an open window (`blockId`) or direct slot
+  // timestamp (`startsAt`), in one transaction.
   function staffCreateCase({
-    pharmacyId, staffUser, locale, kind, channel, publicAnswers, privateAnswers, blockId, consent,
+    pharmacyId, staffUser, locale, kind, channel, urgency, publicAnswers, privateAnswers,
+    blockId, startsAt, consent,
   } = {}) {
     const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
     if (!pharmacy) return fail('pharmacy-unavailable');
@@ -1039,17 +1114,31 @@ export function createConsultationService({
     if (!CASE_KINDS.includes(caseKind)) return fail('invalid-kind');
     const caseChannel = channel === undefined || channel === null ? 'counter' : String(channel);
     if (!CHANNELS.includes(caseChannel)) return fail('invalid-channel');
+    const caseUrgency = urgency === undefined || urgency === null || urgency === ''
+      ? 'non-urgent' : String(urgency);
+    if (!URGENCIES.includes(caseUrgency)) return fail('invalid-urgency');
     const formVersion = FORM_VERSIONS[caseKind];
     const publicLayer = publicAnswers === undefined || publicAnswers === null
       ? { ok: true, answers: {} } : normalizeAnswersFor(formVersion, publicAnswers);
     if (!publicLayer.ok) return fail(publicLayer.code);
-    const privateLayer = privateAnswers === undefined || privateAnswers === null
-      ? { ok: true, answers: {} } : normalizePrivateAnswers(privateAnswers);
+    const rawPrivate = privateAnswers && typeof privateAnswers === 'object' && !Array.isArray(privateAnswers)
+      ? { ...privateAnswers } : privateAnswers;
+    if (rawPrivate && typeof rawPrivate === 'object' && !Array.isArray(rawPrivate)) {
+      const fn = typeof rawPrivate.firstName === 'string' ? rawPrivate.firstName.trim() : '';
+      const ln = typeof rawPrivate.lastName === 'string' ? rawPrivate.lastName.trim() : '';
+      if ((fn || ln) && !rawPrivate.fullName) rawPrivate.fullName = [fn, ln].filter(Boolean).join(' ');
+    }
+    const privateLayer = rawPrivate === undefined || rawPrivate === null
+      ? { ok: true, answers: {} } : normalizePrivateAnswers(rawPrivate);
     if (!privateLayer.ok) return fail(privateLayer.code);
     const consentLayer = normalizeConsent(consent, { at: stamp(), channel: caseChannel });
     if (!consentLayer.ok) return fail(consentLayer.code);
     const wantsBooking = blockId !== undefined && blockId !== null && blockId !== '';
+    const wantsDirectSlot = !wantsBooking && startsAt !== undefined && startsAt !== null && startsAt !== '';
     if (wantsBooking && !BOOKING_ID.test(String(blockId))) return fail('invalid-block');
+    if (wantsDirectSlot && (!Number.isSafeInteger(Number(startsAt)) || Number(startsAt) <= 0 || Number(startsAt) % 60_000 !== 0)) {
+      return fail('invalid-slot');
+    }
     const accountId = randomUUID();
     const consultationId = randomUUID();
     const at = stamp();
@@ -1062,7 +1151,7 @@ export function createConsultationService({
       store.insertConsultation({
         id: consultationId, accountId, locale, publicAnswers: publicLayer.answers,
         privateAnswers: privateLayer.answers, kind: caseKind, formVersion,
-        channel: caseChannel, createdAt: at,
+        channel: caseChannel, urgency: caseUrgency, createdAt: at,
       });
       // The case belongs to the staff member's pharmacy from creation; the patient never chooses a
       // tenant, and routing is never derived from a scanned code.
@@ -1086,10 +1175,19 @@ export function createConsultationService({
         })) throw new Refusal('slot-taken');
         if (!store.setConsultationStatus(consultationId, 'booked', at)) throw new Refusal('not-bookable');
         booking = blockView(store.getBlock(block.id));
+      } else if (wantsDirectSlot) {
+        const booked = ensureAndBookSlot({
+          pharmacyId: pharmacy.id, startsAt: Number(startsAt), staffUser, consultationId,
+        });
+        if (!store.setConsultationStatus(consultationId, 'booked', at)) throw new Refusal('not-bookable');
+        booking = blockView(booked);
       }
       return {
         ok: true,
-        consultation: patientConsultationView(store.getConsultation(consultationId)),
+        consultation: {
+          ...patientConsultationView(store.getConsultation(consultationId)),
+          urgency: caseUrgency,
+        },
         booking,
       };
     }));
@@ -1590,7 +1688,13 @@ export function createConsultationService({
         .filter((row) => (channelFilter ? row.channel === channelFilter : true))
         .filter((row) => matchesSearch(row, query))
         .map((row) => worklistItem(row, {
-          booking: store.bookedBlockForConsultation(row.id), hasUnread: unread.has(row.id),
+          booking: store.bookedBlockForConsultation(row.id),
+          hasUnread: unread.has(row.id),
+          progressSteps: computeProgressSteps(row, {
+            hasReview: Boolean(store.currentReview(row.id)),
+            hasNotes: store.listNotes(row.id).length > 0,
+            hasFollowUps: store.listFollowUpsForConsultation(pharmacy.id, row.id).length > 0,
+          }),
         }));
     const all = store.listConsultationsByPharmacy(pharmacy.id, ['submitted', 'booked', 'completed']);
     const pendingFollowUps = store.listFollowUps(pharmacy.id, ['pending']);
@@ -1623,6 +1727,13 @@ export function createConsultationService({
       priority: item.priority, note: item.note, revision: item.revision,
       createdAt: item.createdAt, updatedAt: item.updatedAt, completedAt: item.completedAt,
       cancelledAt: item.cancelledAt, legacy: item.legacy, booking: blockView(booking),
+      rxNumber: item.rxNumber ?? null, rxRef: item.rxRef ?? null, actType: item.actType ?? null,
+      intervalDays: item.intervalDays ?? null, plannedCount: item.plannedCount ?? null,
+      occurrenceIndex: item.occurrenceIndex ?? null, initials: item.initials ?? null,
+      patientFirstName: item.patientFirstName ?? null, patientLastName: item.patientLastName ?? null,
+      patientPhone: item.patientPhone ?? null, patientRamq: item.patientRamq ?? null,
+      urgency: item.urgency ?? 'non-urgent',
+      scheduledAt: item.scheduledAt ?? booking?.startsAt ?? null,
     };
   }
 
@@ -1857,11 +1968,18 @@ export function createConsultationService({
     const followUps = store.listFollowUpsForConsultation(pharmacy.id, consultation.id)
       .map((item) => followUpView(item, store.bookedBlockForFollowUp(item.id)));
     const reviews = store.listReviews(consultation.id);
+    const currentReview = store.currentReview(consultation.id);
     const vitals = store.listVitals(consultation.id);
     const labs = store.listLabs(consultation.id);
+    const notes = store.listNotes(consultation.id);
     return {
       ok: true,
       workflow: caseWorkflow({ consultation, followUps }),
+      progressSteps: computeProgressSteps(consultation, {
+        hasReview: Boolean(currentReview),
+        hasNotes: notes.length > 0,
+        hasFollowUps: followUps.length > 0,
+      }),
       consultation: {
         id: consultation.id, kind: consultation.kind, formVersion: consultation.formVersion,
         status: consultation.status, locale: consultation.locale, patientId: consultation.patientId,
@@ -1870,6 +1988,7 @@ export function createConsultationService({
         assistedBy: consultation.assistedBy ?? null, assistedAt: consultation.assistedAt ?? null,
         originalSource: consultation.originalSource ?? null,
         channel: consultation.channel ?? 'web',
+        urgency: consultation.urgency ?? 'non-urgent',
         assignedTo: consultation.assignedTo ?? null,
         assignedAt: consultation.assignedAt ?? null,
         closureKind: consultation.closureKind ?? null,
@@ -1902,7 +2021,7 @@ export function createConsultationService({
         : null,
       amendments: store.listAmendments(consultation.id),
       messages: store.listMessages(consultation.id),
-      notes: store.listNotes(consultation.id),
+      notes,
       labs,
       vitals,
       // Metadata only: the bytes are served by the authenticated document route.
@@ -1912,7 +2031,7 @@ export function createConsultationService({
         clinicalMeta: consultation.clinicalMeta ?? {}, now: now(),
       }),
       reviews,
-      currentReview: store.currentReview(consultation.id),
+      currentReview,
       followUps,
       booking: blockView(store.bookedBlockForConsultation(consultation.id)),
       invitations: store.listInvitations(pharmacy.id, consultation.id),
@@ -2806,6 +2925,183 @@ export function createConsultationService({
     return { ok: true, review: store.currentReview(consultation.id) };
   }
 
+  function staffGetOpeningHours({ pharmacyId } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    return { ok: true, openingHours: store.getOpeningHours(pharmacy.id) };
+  }
+
+  function staffSetOpeningHours({ pharmacyId, hours } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const normalized = normalizeOpeningHours(hours);
+    if (!normalized.ok) return fail(normalized.code);
+    return {
+      ok: true,
+      openingHours: store.setOpeningHours({ pharmacyId: pharmacy.id, hours: normalized.value, at: stamp() }),
+    };
+  }
+
+  function staffSetUrgency({ pharmacyId, consultationId, urgency } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const level = String(urgency ?? '');
+    if (!URGENCIES.includes(level)) return fail('invalid-urgency');
+    const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    store.setConsultationUrgency({ id: consultation.id, pharmacyId: pharmacy.id, urgency: level, at: stamp() });
+    return { ok: true, urgency: level };
+  }
+
+  function staffUpdateProgressStep({ pharmacyId, consultationId, step, done } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const stepId = String(step ?? '');
+    if (!WORKFLOW_STEP_IDS.includes(stepId) || typeof done !== 'boolean') return fail('invalid-step');
+    const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
+    if (!consultation) return fail('consultation-not-found');
+    const nextSteps = { ...(consultation.workflowSteps ?? {}), [stepId]: done };
+    store.setConsultationWorkflowSteps({
+      id: consultation.id, pharmacyId: pharmacy.id, workflowStepsJson: JSON.stringify(nextSteps), at: stamp(),
+    });
+    const updated = store.getConsultationForPharmacy(pharmacy.id, consultation.id);
+    return {
+      ok: true,
+      progressSteps: computeProgressSteps(updated, {
+        hasReview: Boolean(store.currentReview(consultation.id)),
+        hasNotes: store.listNotes(consultation.id).length > 0,
+        hasFollowUps: store.listFollowUpsForConsultation(pharmacy.id, consultation.id).length > 0,
+      }),
+    };
+  }
+
+  function ensureAndBookSlot({ pharmacyId, startsAt, staffUser = 'staff', consultationId = null, followUpId = null }) {
+    const ts = Number(startsAt);
+    if (!Number.isSafeInteger(ts) || ts <= 0 || ts % 60_000 !== 0) {
+      throw new Refusal('invalid-slot');
+    }
+    store.releaseExpiredHolds(now().getTime());
+    const at = stamp();
+    let block = store.getLiveBlockAt(pharmacyId, ts);
+    if (block) {
+      if (consultationId && block.state === 'booked' && block.consultationId === consultationId) return block;
+      if (followUpId && block.state === 'booked' && block.followUpId === followUpId) return block;
+      if (block.state !== 'open') throw new Refusal('block-unavailable');
+    } else {
+      const id = randomUUID();
+      store.insertBlock({
+        id, pharmacyId, startsAt: ts,
+        createdBy: String(staffUser ?? 'staff').slice(0, 60), createdAt: at, updatedAt: at,
+      });
+      block = store.getBlock(id);
+    }
+    if (followUpId) {
+      if (!store.assignBlockToFollowUp({ id: block.id, pharmacyId, followUpId, at })) {
+        throw new Refusal('block-unavailable');
+      }
+    } else if (consultationId) {
+      if (!store.assignBlock({ id: block.id, pharmacyId, consultationId, at })) {
+        throw new Refusal('block-unavailable');
+      }
+    }
+    return store.getBlock(block.id);
+  }
+
+  function addDaysIso(dateStr, days) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + days, 12, 0, 0));
+    return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+  }
+
+  function staffCreateStandaloneFollowUp({
+    pharmacyId, staffUser, locale = 'fr', firstName, lastName, phone, ramq,
+    rxNumber, rxRef, actType, firstDueOn, intervalDays, plannedCount = 1,
+    urgency = 'non-urgent', initials, note, scheduledAt,
+  } = {}) {
+    const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
+    if (!pharmacy) return fail('pharmacy-unavailable');
+    const caseLocale = isLocale(locale) ? locale : 'fr';
+    const fn = cleanText(firstName, 60);
+    const ln = cleanText(lastName, 60);
+    const ph = cleanText(phone, 40);
+    if (!fn || !ln || !ph) return fail('invalid-follow-up');
+    const count = plannedCount === undefined || plannedCount === null || plannedCount === '' ? 1 : Number(plannedCount);
+    if (!Number.isInteger(count) || count < 1 || count > 12) return fail('invalid-follow-up');
+    const interval = intervalDays === undefined || intervalDays === null || intervalDays === '' ? null : Number(intervalDays);
+    if (count > 1 && (!Number.isInteger(interval) || interval < 1 || interval > 365)) return fail('invalid-follow-up');
+    if (count === 1 && interval !== null && (!Number.isInteger(interval) || interval < 1 || interval > 365)) return fail('invalid-follow-up');
+    const urg = urgency === undefined || urgency === null || urgency === '' ? 'non-urgent' : String(urgency);
+    if (!URGENCIES.includes(urg)) return fail('invalid-urgency');
+    const wantsSlot = scheduledAt !== undefined && scheduledAt !== null && scheduledAt !== '';
+    const slotMs = wantsSlot ? Number(scheduledAt) : null;
+    if (wantsSlot && (!Number.isSafeInteger(slotMs) || slotMs <= 0 || slotMs % 60_000 !== 0)) return fail('invalid-slot');
+    const dueStart = firstDueOn ? asDateOnly(firstDueOn) : (slotMs ? torontoDay(slotMs) : torontoToday());
+    if (!dueStart) return fail('invalid-due-date');
+    const ramqRaw = typeof ramq === 'string' ? ramq.trim().toUpperCase() : '';
+    const ramqClean = ramqRaw ? (normalizeRamq(ramqRaw) ?? cleanText(ramqRaw, 14)) : null;
+    if (ramqRaw && !ramqClean) return fail('invalid-follow-up');
+    const rx = cleanText(rxNumber, 64);
+    const ref = cleanText(rxRef, 64);
+    const act = cleanText(actType, 120);
+    const init = cleanText(initials, 16);
+    const noteText = note ? cleanText(note, NOTE_MAX) : null;
+    if (note && !noteText) return fail('invalid-note');
+    const priority = urg === 'urgent' ? 1 : urg === 'semi-urgent' ? 2 : 3;
+    const at = stamp();
+    const actor = String(staffUser ?? 'staff').slice(0, 60);
+    return attempt(() => store.tx(() => {
+      const accountId = randomUUID();
+      const consultationId = randomUUID();
+      const fullName = `${fn} ${ln}`;
+      const reason = [act, rx ? `Rx ${rx}` : null].filter(Boolean).join(' · ') || 'Suivi clinique';
+      const privateAnswers = { firstName: fn, lastName: ln, fullName, phone: ph, ...(ramqClean ? { ramq: ramqClean } : {}) };
+      store.insertSystemAccount({
+        id: accountId, emailNormalized: `invitation+${accountId}@invalid.local`,
+        passwordHash: `disabled:${sha256(accountId)}`, locale: caseLocale, createdAt: at, disabledAt: at,
+      });
+      store.insertConsultation({
+        id: consultationId, accountId, locale: caseLocale,
+        publicAnswers: { reason }, privateAnswers,
+        kind: 'consultation', formVersion: FORM_VERSIONS.consultation,
+        channel: 'phone', urgency: urg, createdAt: at,
+      });
+      store.db.prepare(`UPDATE consultations SET pharmacy_id = ?, follow_up = 1, status = 'completed',
+        closure_kind = 'clinical', completed_at = ?, updated_at = ? WHERE id = ?`)
+        .run(pharmacy.id, at, at, consultationId);
+      store.linkRamq({ consultationId, pharmacyId: pharmacy.id, privateAnswers, at });
+      const createdIds = [];
+      for (let idx = 0; idx < count; idx += 1) {
+        const id = randomUUID();
+        const dueOn = idx === 0 ? dueStart : addDaysIso(dueStart, idx * (interval ?? 0));
+        store.insertFollowUp({
+          id, consultationId, pharmacyId: pharmacy.id, status: 'pending',
+          dueOn, priority, note: noteText, createdBy: actor, createdAt: at, legacy: false,
+          rxNumber: rx, rxRef: ref, actType: act, intervalDays: interval,
+          plannedCount: count, occurrenceIndex: idx + 1, initials: init,
+          patientFirstName: fn, patientLastName: ln, patientPhone: ph, patientRamq: ramqClean,
+          urgency: urg, scheduledAt: idx === 0 ? slotMs : null,
+        });
+        createdIds.push(id);
+      }
+      let firstBooking = null;
+      if (wantsSlot && createdIds.length > 0) {
+        firstBooking = blockView(ensureAndBookSlot({
+          pharmacyId: pharmacy.id, startsAt: slotMs, staffUser: actor, followUpId: createdIds[0],
+        }));
+      }
+      const created = createdIds.map((id) => {
+        const row = store.getFollowUp(pharmacy.id, id);
+        return followUpView(row, row.id === createdIds[0] ? store.bookedBlockForFollowUp(row.id) : null);
+      });
+      return {
+        ok: true,
+        consultationId,
+        followUps: created,
+        booking: firstBooking,
+      };
+    }));
+  }
+
   // ---- follow-up children ----
   function followUpInput({ dueOn, priority, note } = {}) {
     const due = dueOn === undefined || dueOn === null || dueOn === '' ? null : String(dueOn);
@@ -2871,16 +3167,33 @@ export function createConsultationService({
     return { ok: true, followUp: followUpView(store.getFollowUp(item.pharmacyId, item.id)) };
   }
 
-  // A follow-up appointment is a staff booking of an open window. The follow-up stays pending until
-  // its work is explicitly completed; the appointment is separate from the work state.
-  function staffBookFollowUp({ pharmacyId, followUpId, blockId } = {}) {
+  // A follow-up appointment is a staff booking of an open window or direct slot timestamp. The
+  // follow-up stays pending until its work is explicitly completed; the appointment is separate from the work state.
+  function staffBookFollowUp({ pharmacyId, staffUser, followUpId, blockId, startsAt } = {}) {
     const item = store.getFollowUp(String(pharmacyId ?? ''), String(followUpId ?? ''));
     if (!item || item.status !== 'pending') return fail('follow-up-not-found');
+    const wantsDirect = (blockId === undefined || blockId === null || blockId === '')
+      && startsAt !== undefined && startsAt !== null && startsAt !== '';
     return attempt(() => store.tx(() => {
       store.releaseExpiredHolds(now().getTime());
+      const existing = store.bookedBlockForFollowUp(item.id);
+      if (wantsDirect) {
+        const ts = Number(startsAt);
+        if (existing && existing.startsAt === ts) {
+          return { ok: true, booking: blockView(existing), unchanged: true, followUp: followUpView(item, existing) };
+        }
+        const at = stamp();
+        if (existing && !store.releaseBlock({ id: existing.id, pharmacyId: item.pharmacyId, at })) throw new Refusal('slot-taken');
+        const booked = ensureAndBookSlot({
+          pharmacyId: item.pharmacyId, startsAt: ts, staffUser, followUpId: item.id,
+        });
+        store.db.prepare('UPDATE consultation_follow_ups SET scheduled_at = ?, updated_at = ? WHERE id = ? AND pharmacy_id = ?')
+          .run(ts, at, item.id, item.pharmacyId);
+        const updated = store.getFollowUp(item.pharmacyId, item.id);
+        return { ok: true, booking: blockView(booked), followUp: followUpView(updated, booked) };
+      }
       const target = store.getBlockForPharmacy(item.pharmacyId, String(blockId ?? ''));
       if (!target) return fail('slot-not-found');
-      const existing = store.bookedBlockForFollowUp(item.id);
       if (existing && existing.id === target.id) {
         return { ok: true, booking: blockView(existing), unchanged: true, followUp: followUpView(item, existing) };
       }
@@ -2897,18 +3210,37 @@ export function createConsultationService({
     }));
   }
 
-  // A staff booking of a submitted case: the same one-booking guarantee as a patient confirmation,
-  // without the patient hold step.
-  function staffBookConsultation({ pharmacyId, consultationId, blockId } = {}) {
+  // A staff booking of a submitted case: supports either an existing `blockId` or direct `startsAt`.
+  function staffBookConsultation({ pharmacyId, staffUser, consultationId, blockId, startsAt } = {}) {
     const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
     if (!pharmacy) return fail('pharmacy-unavailable');
+    const wantsDirect = (blockId === undefined || blockId === null || blockId === '')
+      && startsAt !== undefined && startsAt !== null && startsAt !== '';
     return attempt(() => store.tx(() => {
       const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
       if (!consultation) return fail('consultation-not-found');
       store.releaseExpiredHolds(now().getTime());
+      const existing = store.bookedBlockForConsultation(consultation.id);
+      if (wantsDirect) {
+        const ts = Number(startsAt);
+        if (existing && existing.startsAt === ts) {
+          return { ok: true, booking: blockView(existing), unchanged: true, status: consultation.status };
+        }
+        if (consultation.status !== 'submitted') return fail('not-bookable');
+        const at = stamp();
+        if (!store.bookConsultation({ id: consultation.id, accountId: consultation.accountId, pharmacyId: pharmacy.id, at })) {
+          throw new Refusal('not-bookable');
+        }
+        const booked = ensureAndBookSlot({
+          pharmacyId: pharmacy.id, startsAt: ts, staffUser, consultationId: consultation.id,
+        });
+        const payload = { consultationId: consultation.id, ...windowPayload(booked) };
+        notify({ audience: 'staff', pharmacyId: pharmacy.id, consultationId: consultation.id, kind: 'booking-confirmed', payload, at });
+        notify({ audience: 'patient', pharmacyId: pharmacy.id, consultationId: consultation.id, kind: 'booking-confirmed', payload, at });
+        return { ok: true, status: 'booked', booking: blockView(booked) };
+      }
       const target = store.getBlockForPharmacy(pharmacy.id, String(blockId ?? ''));
       if (!target) return fail('slot-not-found');
-      const existing = store.bookedBlockForConsultation(consultation.id);
       if (existing && existing.id === target.id) {
         return { ok: true, booking: blockView(existing), unchanged: true, status: consultation.status };
       }
@@ -3319,10 +3651,16 @@ export function createConsultationService({
   // 30-minute blocks, hold-then-confirm. Every mutation re-reads its rows inside the write
   // transaction, so exactly one of two concurrent confirms wins and the loser gets `slot-taken`.
   // Holds expire lazily on read; no timer.
+  function slotDurationMs(pharmacyId) {
+    const mins = pharmacyId ? store.getOpeningHours(pharmacyId)?.slotMinutes : null;
+    return (Number.isInteger(mins) && mins > 0 ? mins : 30) * 60_000;
+  }
+
   function blockView(block) {
     if (!block) return null;
+    const stepMs = block.pharmacyId ? slotDurationMs(block.pharmacyId) : SLOT_MS;
     return {
-      id: block.id, startsAt: block.startsAt, endsAt: block.endsAt,
+      id: block.id, startsAt: block.startsAt, endsAt: block.startsAt + stepMs,
       state: block.state, holdExpiresAt: block.holdExpiresAt,
     };
   }
@@ -3332,7 +3670,8 @@ export function createConsultationService({
   });
 
   function windowPayload(block) {
-    return { startsAt: block.startsAt, endsAt: block.endsAt };
+    const stepMs = block?.pharmacyId ? slotDurationMs(block.pharmacyId) : SLOT_MS;
+    return { startsAt: block.startsAt, endsAt: block.startsAt + stepMs };
   }
 
   function notify({ audience, pharmacyId, consultationId, kind, payload, at }) {
@@ -3341,8 +3680,8 @@ export function createConsultationService({
 
   // Bounds are optional: a grid shows every window from the current one onwards unless the caller
   // narrows it. `from` starts one window back so a window in progress is still visible.
-  function rangeBounds(from, to) {
-    const start = Number.isSafeInteger(from) ? from : now().getTime() - SLOT_MS;
+  function rangeBounds(from, to, stepMs = SLOT_MS) {
+    const start = Number.isSafeInteger(from) ? from : now().getTime() - Math.max(SLOT_MS, stepMs);
     const end = Number.isSafeInteger(to) ? to : Number.MAX_SAFE_INTEGER;
     return { from: start, to: Math.max(start, end) };
   }
@@ -3352,11 +3691,13 @@ export function createConsultationService({
     if (!pharmacy) return fail('pharmacy-unavailable');
     const start = Number(startsAt);
     const total = Number(count ?? 1);
-    if (!isAlignedSlot(start)) return fail('slot-invalid');
+    const mins = store.getOpeningHours(pharmacy.id)?.slotMinutes ?? 30;
+    const stepMs = mins * 60_000;
+    if (!isAlignedSlot(start, mins)) return fail('slot-invalid');
     if (!Number.isInteger(total) || total < 1 || total > MAX_RANGE) return fail('slot-invalid');
-    // A window whose 30 minutes have elapsed can no longer be a callback; one still in progress is
+    // A window that has elapsed can no longer be a callback; one still in progress is
     // legal, so the bound is the window's end, not its start.
-    if (start + SLOT_MS <= now().getTime()) return fail('slot-invalid');
+    if (start + stepMs <= now().getTime()) return fail('slot-invalid');
     const at = stamp();
     return attempt(() => store.tx(() => {
       const blocks = [];
@@ -3364,7 +3705,7 @@ export function createConsultationService({
         const id = randomUUID();
         try {
           store.insertBlock({
-            id, pharmacyId: pharmacy.id, startsAt: start + index * SLOT_MS,
+            id, pharmacyId: pharmacy.id, startsAt: start + index * stepMs,
             createdBy: String(staffUser ?? '').slice(0, 60), createdAt: at, updatedAt: at,
           });
         } catch (error) {
@@ -3381,7 +3722,7 @@ export function createConsultationService({
   function staffBlocks({ pharmacyId, from, to } = {}) {
     const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
     if (!pharmacy) return fail('pharmacy-unavailable');
-    const bounds = rangeBounds(Number(from), Number(to));
+    const bounds = rangeBounds(Number(from), Number(to), slotDurationMs(pharmacy.id));
     store.releaseExpiredHolds(now().getTime());
     return {
       ok: true,
@@ -3430,10 +3771,12 @@ export function createConsultationService({
     }));
   }
 
-  // One transaction: release the old window, take the new one, notify the affected patient once.
-  function staffMoveBooking({ pharmacyId, consultationId, blockId } = {}) {
+  // One transaction: release the old window, take the new one (by blockId or direct startsAt), notify once.
+  function staffMoveBooking({ pharmacyId, staffUser, consultationId, blockId, startsAt } = {}) {
     const pharmacy = store.getPharmacy(String(pharmacyId ?? ''));
     if (!pharmacy) return fail('pharmacy-unavailable');
+    const wantsDirect = (blockId === undefined || blockId === null || blockId === '')
+      && startsAt !== undefined && startsAt !== null && startsAt !== '';
     return attempt(() => store.tx(() => {
       const consultation = store.getConsultationForPharmacy(pharmacy.id, String(consultationId ?? ''));
       if (!consultation) return fail('consultation-not-found');
@@ -3441,6 +3784,22 @@ export function createConsultationService({
       store.releaseExpiredHolds(now().getTime());
       const current = store.bookedBlockForConsultation(consultation.id);
       if (!current) return fail('not-bookable');
+      if (wantsDirect) {
+        const ts = Number(startsAt);
+        if (current.startsAt === ts) {
+          return { ok: true, booking: blockView(current), unchanged: true, now: now().getTime() };
+        }
+        const at = stamp();
+        if (!store.releaseBlock({ id: current.id, pharmacyId: pharmacy.id, at })) throw new Refusal('slot-taken');
+        const booked = ensureAndBookSlot({
+          pharmacyId: pharmacy.id, startsAt: ts, staffUser, consultationId: consultation.id,
+        });
+        notify({
+          audience: 'patient', pharmacyId: pharmacy.id, consultationId: consultation.id,
+          kind: 'booking-moved', payload: { consultationId: consultation.id, from: windowPayload(current), to: windowPayload(booked) }, at,
+        });
+        return { ok: true, booking: blockView(booked), now: now().getTime() };
+      }
       const target = store.getBlockForPharmacy(pharmacy.id, String(blockId ?? ''));
       if (!target) return fail('slot-not-found');
       if (target.id === current.id) {
@@ -3466,7 +3825,7 @@ export function createConsultationService({
     if (!consultation) return fail('consultation-not-found');
     if (!consultation.pharmacyId) return fail('not-bookable');
     store.releaseExpiredHolds(now().getTime());
-    const bounds = rangeBounds(null, null);
+    const bounds = rangeBounds(null, null, slotDurationMs(consultation.pharmacyId));
     const blocks = store.listBlocks(consultation.pharmacyId, bounds);
     return {
       ok: true,
@@ -3754,6 +4113,7 @@ export function createConsultationService({
     staffAddVital, staffRemoveVital, staffAddDocument, staffGetDocument, staffRemoveDocument,
     staffUpdateClinicalMeta, staffPatientList, staffPatientDossier, staffAssociatePatient, staffSplitPatient, staffPreview, staffSetStatus,
     staffSetNextAction, saveWorksheet, confirmWorksheet,
+    staffGetOpeningHours, staffSetOpeningHours, staffUpdateProgressStep, staffSetUrgency, staffCreateStandaloneFollowUp,
     staffListHolds, staffPlaceHold, staffReleaseHold, staffCorrection, staffExportPatient, staffErasePatient,
     staffSetRetention, staffRetentionPreview, staffRetentionRun,
     staffAssign, staffContactAttempt,

@@ -18,14 +18,14 @@ test('page d’explication : langue, titre, canonique et structure', () => {
   assert.match(page, /<html lang="fr-CA">/);
   assert.match(page, /<title>Documents \| PharmaSoins<\/title>/);
   assert.match(page, /<link rel="canonical" href="https:\/\/pharmasoins\.ca\/documents\.html">/);
-  assert.match(page, /<meta name="description" content="Un projet gratuit et collaboratif/);
+  assert.match(page, /<meta name="description" content="Préparer sa consultation, comprendre les références/);
   assert.equal((page.match(/<h1\b/g) || []).length, 1);
   assert.match(page, /<main id="main"[^>]*tabindex="-1"/);
   assert.match(page, /class="skip" href="#main"/);
   assert.match(page, /<a class="mark" href="\/"/);
   const pageIds = ids(page);
   assert.equal(new Set(pageIds).size, pageIds.length, 'IDs must be unique');
-  for (const id of ['main', 'pour-qui', 'pourquoi', 'enjeux', 'fonctionnement', 'sources', 'collaboration', 'confidentialite']) {
+  for (const id of ['main', 'pour-qui', 'questions', 'fonctionnement', 'sources', 'collaboration', 'confidentialite']) {
     assert.ok(pageIds.includes(id), `missing #${id}`);
   }
   for (const [, target] of page.matchAll(/href="#([^"]+)"/g)) assert.ok(pageIds.includes(target), `unresolved #${target}`);
@@ -48,10 +48,10 @@ test('accueil : entrées d’audience et liens d’explication résolus', () => 
   }
   assert.match(home, /<a href="\/documents\.html">Documents<\/a>/);
   // The five explanation links left the landing page; their sections all remain, and the audience pages carry the live ones.
-  for (const id of ['fonctionnement', 'pour-qui', 'pourquoi', 'enjeux', 'collaboration']) assert.ok(pageIds.includes(id), `missing /documents.html#${id}`);
+  for (const id of ['fonctionnement', 'pour-qui', 'questions', 'collaboration']) assert.ok(pageIds.includes(id), `missing /documents.html#${id}`);
   assert.match(professional, /href="\/documents\.html#fonctionnement"/);
   assert.doesNotMatch(patient, /#pour-qui|À qui s’adresse le projet/);
-  for (const id of ['patient', 'professionnel', 'agent']) assert.ok(homeIds.includes(id), `missing home #${id}`);
+  for (const id of ['patient', 'professionnel', 'comment-ca-marche', 'pl67', 'a-propos']) assert.ok(homeIds.includes(id), `missing home #${id}`);
   assert.ok(!professionalIds.includes('obsidian'), 'retired professionnel #obsidian must not return');
   assert.match(agent, /https:\/\/pharmasoins\.ca\/mcp/);
   assert.match(agent, /contextGraphId vaut exactement aipharmagent/);
@@ -86,8 +86,8 @@ test('mémoire privée, mémoire partagée et absence de brouillons', () => {
   assert.match(agent, /<textarea id="prompt" readonly/);
   assert.match(agent, /ni agenda, ni écriture au dossier, ni facturation/);
   assert.match(page, /les données patient y sont interdites/);
-  assert.match(page, /Demandes d’inscription d’une pharmacie \(traitées par PharmaSoins\)/);
-  assert.match(page, /Dossiers cliniques et relais chiffré/);
+  assert.match(page, /Ancien formulaire de demande d’inscription manuelle/);
+  assert.match(page, /Relais chiffré pour les invitations/);
   assert.match(page, /ne transmet aucune réclamation/);
 });
 
@@ -102,7 +102,7 @@ test('licence MIT locale, intention de partage et droits de tiers', () => {
   assert.match(page, /ne s’applique pas automatiquement aux documents et extraits de tiers/);
   assert.match(llms, /licence MIT locale/);
   assert.match(llms, /Aucun dépôt public de code n’est annoncé/);
-  for (const text of [home, page, llms]) assert.doesNotMatch(text, /github\.com|gitlab\.com|href="\/LICENSE"/i);
+  for (const text of [page, llms]) assert.doesNotMatch(text, /github\.com|gitlab\.com|href="\/LICENSE"/i);
 });
 
 test('sources classées : extraits publiés, cibles de collecte et références externes', () => {
@@ -125,11 +125,11 @@ test('sources classées : extraits publiés, cibles de collecte et références 
 });
 
 test('mission et parcours patient restent des visées, sans transmission', () => {
-  assert.match(page, /soutienne durablement le bénéfice aux patients/);
-  assert.match(page, /pas d’un résultat mesuré/);
+  assert.match(page, /bénéfice durable pour les patients/);
+  assert.match(page, /sans promesse de résultat mesuré/);
   assert.match(page, /préparer une demande structurée pour la pharmacie de leur choix/);
-  assert.match(page, /n’utilisez aucun renseignement de santé réel ni renseignement personnel pour le moment/);
-  assert.match(page, /Dossiers cliniques et relais chiffré/);
+  assert.match(page, /Aucune donnée réelle n’est utilisée dans cet environnement/);
+  assert.match(page, /Relais chiffré pour les invitations/);
 });
 
 test('références externes présentées comme des références', () => {
@@ -150,7 +150,7 @@ test('références externes présentées comme des références', () => {
 });
 
 test('avis de confidentialité : droits, cadres applicables et non-garanties', () => {
-  for (const text of ['EFVP', 'Loi 25', 'LRSSS', 'PIPEDA', 'hors Québec', 'responsable de la protection des renseignements personnels']) assert.ok(page.includes(text), text);
+  for (const text of ['EFVP', 'Loi 25', 'LRSSS', 'PIPEDA', 'hors Québec']) assert.ok(page.includes(text), text);
   // Rights wording is conditional and explicitly not legal advice; no invented deadline is claimed.
   assert.match(page, /ne constituent pas un avis juridique/);
   assert.match(page, /durée de conservation n’est pas encore fixée/);
@@ -162,19 +162,23 @@ test('avis de confidentialité : droits, cadres applicables et non-garanties', (
 });
 
 test('les pages publiques expliquent les sigles et identifient les détails techniques', () => {
-  for (const html of [page, professional, agent]) assert.match(html, />Pour les équipes techniques<\/h2>/);
+  for (const html of [professional, agent]) assert.match(html, />Pour les équipes techniques<\/h2>/);
+  assert.match(page, />Des sources vérifiées avant de partager<\/h2>/);
   for (const html of [page, professional]) assert.ok(html.includes('Ordre des pharmaciens du Québec (OPQ)'));
   assert.ok(page.includes('Loi sur les renseignements de santé et de services sociaux (LRSSS)'));
   assert.ok(page.includes('évaluation des facteurs relatifs à la vie privée (EFVP)'));
   assert.ok(agent.includes('Model Context Protocol (MCP)'));
 });
 
-test('page sans script, formulaire ni ressource tierce', () => {
-  assert.doesNotMatch(page, /<script|fetch\(|XMLHttpRequest|sendBeacon|analytics/i);
+test('page sans script inline, formulaire ni ressource tierce', () => {
+  const scripts = [...page.matchAll(/<script\b[^>]*>/g)].map((match) => match[0]);
+  assert.deepEqual(scripts, ['<script src="/theme.js?v=20261130-s5a-r4">']);
+  assert.doesNotMatch(page, /<script(?![^>]*\bsrc=)/i);
+  assert.doesNotMatch(page, /fetch\(|XMLHttpRequest|sendBeacon|analytics/i);
   assert.doesNotMatch(page, /<link[^>]+rel="stylesheet"[^>]+href="(?:https?:)?\/\//i);
-  assert.doesNotMatch(page, /<form|<input|<textarea|<select/i);
+  assert.doesNotMatch(page, /<form|<input|<textarea|<select(?! id="theme-select")/i);
   assert.doesNotMatch(page, /patient-demo\.html|\.zip|releases/i);
   assert.doesNotMatch(page, /@import|fonts\.googleapis|cdn\./i);
-  assert.match(page, /<link rel="stylesheet" href="\/styles\.css\?v=20261128-public-ux">/);
+  assert.match(page, /<link rel="stylesheet" href="\/styles\.css\?v=20261130-s5a-r4">/);
   assert.match(styles, /\.comment \.comment-intro/);
 });

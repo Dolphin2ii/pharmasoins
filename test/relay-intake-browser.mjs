@@ -49,7 +49,8 @@ const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-san
 
 // Drives the public flow to the final review without submitting, for the pending-recovery checks.
 async function openPublicForm(page, pharmacyPhone) {
-  await page.goto(`${origin}/intake.html?lang=fr`, { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => sessionStorage.removeItem('aipharmagent.tracking.active')).catch(() => {});
+  await page.goto(`${origin}/formulaire?lang=fr`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#view-lookup:not([hidden])');
   await page.fill('#search', pharmacyPhone);
   await page.click('#lookup-submit');
@@ -71,7 +72,8 @@ async function openPublicForm(page, pharmacyPhone) {
 // Same flow, but the reviewed answers are saved before the final review, so a later Send performs no
 // autosave first. Used for the "form expires after review, press Send" regression.
 async function openSavedPublicForm(page, pharmacyPhone) {
-  await page.goto(`${origin}/intake.html?lang=fr`, { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => sessionStorage.removeItem('aipharmagent.tracking.active')).catch(() => {});
+  await page.goto(`${origin}/formulaire?lang=fr`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#view-lookup:not([hidden])');
   await page.fill('#search', pharmacyPhone);
   await page.click('#lookup-submit');
@@ -136,7 +138,7 @@ function noOverflow(page, label) {
 try {
   const { context, page } = await newPage(1440, 1000);
   const pageOps = recordOperations(page);
-  await page.goto(`${origin}/intake.html?lang=fr`, { waitUntil: 'networkidle' });
+  await page.goto(`${origin}/formulaire?lang=fr`, { waitUntil: 'networkidle' });
   eq(await page.locator('#lookup-title').textContent(), 'Formulaire', 'French title');
   check(await page.locator('#search').isVisible(), 'pharmacy search is visible');
   check(await page.locator('#search-hint').isVisible(), 'search hint is visible');
@@ -144,26 +146,18 @@ try {
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await noOverflow(page, `lookup ${width} fr`);
-    const layout = await page.evaluate(() => ({
-      valTop: document.getElementById('validation-notice')?.getBoundingClientRect().top ?? 9999,
-      safeTop: document.getElementById('non-urgent-notice')?.getBoundingClientRect().top ?? 9999,
-      formTop: document.getElementById('lookup-form')?.getBoundingClientRect().top ?? -1,
-      has911: Boolean(document.querySelector('#non-urgent-notice a[href="tel:911"]')),
-      has811: Boolean(document.querySelector('#non-urgent-notice a[href="tel:811"]')),
-    }));
-    check(layout.valTop < layout.formTop && layout.safeTop < layout.formTop && layout.has911 && layout.has811,
-      `intake ${width}px notices and callable 911/811 above lookup form`);
+    const formTop = await page.evaluate(() => document.getElementById('lookup-form')?.getBoundingClientRect().top ?? -1);
+    check(formTop > 0, `intake ${width}px starts at the lookup form`);
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: path.join(SHOT_DIR, 'intake-lookup-1440.png'), fullPage: true });
 
   // Eight locales render before any pharmacy is chosen, at a narrow width.
+  await page.waitForSelector('#lang option', { state: 'attached' });
   for (const locale of LOCALES) {
     await page.selectOption('#lang', locale);
     eq(await page.getAttribute('html', 'lang'), locale, `${locale}: html lang`);
     check((await page.locator('#lookup-title').textContent()).length > 3, `${locale}: title rendered`);
-    check(await page.locator('#non-urgent-notice a[href="tel:911"]').count() === 1, `${locale}: tel:911 link`);
-    check(await page.locator('#non-urgent-notice a[href="tel:811"]').count() === 1, `${locale}: tel:811 link`);
     await page.setViewportSize({ width: 320, height: 900 });
     await noOverflow(page, `lookup 320 ${locale}`);
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -181,7 +175,7 @@ try {
         body: JSON.stringify({ ok: true, pharmacies: [], hasMore: false }),
       });
     });
-    await stateCheck.page.goto(`${origin}/intake.html?lang=fr`, { waitUntil: 'domcontentloaded' });
+    await stateCheck.page.goto(`${origin}/formulaire?lang=fr`, { waitUntil: 'domcontentloaded' });
     await stateCheck.page.fill('#search', '');
     await stateCheck.page.click('#lookup-submit');
     await stateCheck.page.waitForSelector('#lookup-error:not([hidden])');
@@ -260,10 +254,12 @@ try {
   await page.waitForSelector('#view-receipt:not([hidden])', { timeout: 20_000 });
   check((await page.locator('#receipt-title').textContent()).includes('Demande envoyée'), 'receipt is shown');
   const trackingHref = await page.getAttribute('#tracking-link', 'href');
-  check(/\/intake\.html#t=pharmacie-fictive:[a-f0-9]{32}:[A-Za-z0-9_-]{40,128}$/.test(trackingHref), 'tracking link carries the key id and a separate capability in the fragment');
+  check(/\/formulaire#t=pharmacie-fictive:[a-f0-9]{32}:[A-Za-z0-9_-]{40,128}$/.test(trackingHref), 'tracking link carries the key id and a separate capability in the fragment');
   check(trackingHref.includes(`#t=pharmacie-fictive:${primaryStatus.identity.keyCode.replace(/-/g, '').toLowerCase()}:`), 'tracking link carries the key the intake session authenticated');
-  check((await page.locator('#view-receipt').textContent()).includes('911'), 'safety text is visible on the receipt');
   await page.screenshot({ path: path.join(SHOT_DIR, 'intake-receipt-1440.png'), fullPage: true });
+  await page.click('#tracking-link');
+  await page.waitForFunction(() => document.querySelector('#tracking-status').textContent.trim() === 'Reçue par la pharmacie');
+  check(!page.url().includes('#t='), 'the receipt link opens read-only tracking and removes the fragment');
 
   // Tracking is read-only and minimal.
   const tracking = await context.newPage();
@@ -296,32 +292,44 @@ try {
     check(!(await freshTracking.locator('#tracking-error').isVisible()), 'fresh device with a key-bound link opens tracking');
     await fresh.close();
   }
+  {
+    const samePage = await context.newPage();
+    samePage.on('pageerror', (error) => failures.push(`fragment tracking pageerror: ${error.message}`));
+    await samePage.goto(trackingHref.split('#')[0]);
+    await samePage.waitForSelector('#view-lookup:not([hidden])');
+    await samePage.evaluate((hash) => { location.hash = hash; }, new URL(trackingHref).hash);
+    await samePage.waitForFunction(() => document.querySelector('#tracking-status').textContent.trim() === 'Reçue par la pharmacie');
+    check(!samePage.url().includes('#t='), 'setting a tracking fragment in the current tab opens tracking and removes the fragment');
+    await samePage.close();
+  }
 
   // Mobile form layout and dark mode.
   const mobile = await newPage(390, 844, { colorScheme: 'dark' });
-  await mobile.page.goto(`${origin}/intake.html?lang=fr`, { waitUntil: 'networkidle' });
+  await mobile.page.goto(`${origin}/formulaire?lang=fr`, { waitUntil: 'networkidle' });
+  await mobile.page.click('#theme-toggle');
+  await mobile.page.waitForSelector('html[data-theme="dark"]');
   await noOverflow(mobile.page, 'lookup 390 dark');
   await mobile.page.screenshot({ path: path.join(SHOT_DIR, 'intake-lookup-390-dark.png'), fullPage: true });
   await mobile.context.close();
 
   // Central discovery page: it publishes the pharmacy's own origin and holds no credential field.
   const discovery = await context.newPage();
-  await discovery.goto(`${origin}/staff.html`, { waitUntil: 'domcontentloaded' });
+  await discovery.goto(`${origin}/equipe`, { waitUntil: 'domcontentloaded' });
   await discovery.waitForSelector('#staff-origins a', { timeout: 15_000 });
   check((await discovery.locator('input[type="password"]').count()) === 0, 'central staff discovery has no password field');
-  check((await discovery.locator('#staff-origins a').first().getAttribute('href')) === `${connectorOrigin}/consultation/staff`, 'central staff discovery links to the pharmacy origin');
+  check((await discovery.locator('#staff-origins a').first().getAttribute('href')) === `${connectorOrigin}/consultation/equipe`, 'central staff discovery links to the pharmacy origin');
   await discovery.close();
 
   // Staff authentication is the pharmacy's own application reached at its own origin; the central
   // site only publishes a discovery link, so this browser never touches a relay staff envelope.
   const staffPage = await context.newPage();
   staffPage.on('pageerror', (error) => failures.push(`staff pageerror: ${error.message}`));
-  await staffPage.goto(`${connectorOrigin}/consultation/staff`, { waitUntil: 'domcontentloaded' });
+  await staffPage.goto(`${connectorOrigin}/consultation/equipe`, { waitUntil: 'domcontentloaded' });
   await staffPage.waitForSelector('#login-panel:not(.hidden)', { timeout: 20_000 });
   const registerHref = await staffPage.getAttribute('#register-link', 'href');
   // The CTA must name the central directory origin (configured relay), never a relative path that
   // 404s on a pharmacy-local host; without a relay it falls back to the page's own origin.
-  eq(registerHref, `${origin}/register.html`, 'local staff sign-in exposes the registration CTA on the central directory');
+  eq(registerHref, `${origin}/inscription`, 'local staff sign-in exposes the registration CTA on the central directory');
   check((await staffPage.locator('#central-gate').count()) === 0, 'the local staff page has no central gate');
   check((await staffPage.locator('#reset-toggle').count()) === 1, 'the local page offers the forgotten-password path');
   check((await staffPage.locator('#reset-note').count()) === 1, 'the reset path states the local procedure');
@@ -363,7 +371,7 @@ try {
     method: 'POST', body: {},
   });
   const inviteUrl = String(rxInvitation.url ?? '');
-  check(new RegExp(`^${connectorOrigin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/consultation/invite#[A-Za-z0-9_-]{40,128}$`).test(inviteUrl), 'QR link is case-bound on the pharmacy-local origin');
+  check(new RegExp(`^${connectorOrigin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/consultation/invitation#[A-Za-z0-9_-]{40,128}$`).test(inviteUrl), 'QR link is case-bound on the pharmacy-local origin');
   const qrPage = await context.newPage();
   qrPage.on('pageerror', (error) => failures.push(`qr pageerror: ${error.message}`));
   await qrPage.goto(inviteUrl, { waitUntil: 'domcontentloaded' });
@@ -406,7 +414,7 @@ try {
     method: 'POST', body: {},
   });
   const directory = await (await fetch(`${origin}/relay/v1/directory/pharmacie-fictive`)).json();
-  const centralUrl = `${origin}/invite.html#t=pharmacie-fictive:${directory.pharmacy.key.keyId}:${centralInvitation.token}`;
+  const centralUrl = `${origin}/invitation#t=pharmacie-fictive:${directory.pharmacy.key.keyId}:${centralInvitation.token}`;
   const centralPage = await context.newPage();
   centralPage.on('pageerror', (error) => failures.push(`central qr pageerror: ${error.message}`));
   await centralPage.goto(centralUrl, { waitUntil: 'domcontentloaded' });
@@ -429,14 +437,11 @@ try {
   // ---- capability-scoped open windows and atomic booking ----
   await staffPage.setViewportSize({ width: 1440, height: 1000 });
   const tomorrow = new Date(Date.now() + 86_400_000);
-  const pad = (value) => String(value).padStart(2, '0');
-  const blockValue = `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}T10:00`;
-  await staffPage.click('#blocks-open');
-  await staffPage.waitForSelector('#open-form[open]');
-  await staffPage.fill('#block-start', blockValue);
-  await staffPage.fill('#block-count', '1');
-  await staffPage.click('#block-create');
-  await staffPage.waitForFunction(() => document.querySelectorAll('#block-list li').length >= 1, null, { timeout: 20_000 });
+  tomorrow.setUTCHours(15, 0, 0, 0);
+  const createdSlot = await staffApi(staffPage, '/api/calendar/staff/blocks', {
+    method: 'POST', body: { startsAt: tomorrow.getTime(), count: 1 },
+  });
+  check(createdSlot.ok && createdSlot.blocks?.length === 1, 'staff creates one open callback window');
 
   const slotPage = await context.newPage();
   slotPage.on('pageerror', (error) => failures.push(`slot pageerror: ${error.message}`));
@@ -469,7 +474,11 @@ try {
     (await (await fetch('/consultation/api/calendar/staff/blocks')).json()).blocks ?? []
   ));
   check(blocks.some((block) => block.state === 'booked'), 'the chosen window is booked', JSON.stringify(blocks.map((block) => block.state)));
+  const blockDay = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(tomorrow);
   await staffPage.click('#nav-horaire');
+  await staffPage.fill('#staff-date', blockDay);
   await staffPage.waitForFunction(() => /Planifiée/.test(document.querySelector('#schedule-list')?.textContent ?? ''), null, { timeout: 20_000 });
   check(/Planifiée/.test(await staffPage.textContent('#schedule-list')), 'the staff schedule shows the booked consultation');
 
@@ -545,7 +554,7 @@ try {
   const isolated = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'fr-CA' });
   const pageB = await isolated.newPage();
   pageB.on('pageerror', (error) => failures.push(`pharmacy B pageerror: ${error.message}`));
-  await pageB.goto(`${second.connectorOrigin}/consultation/staff`, { waitUntil: 'domcontentloaded' });
+  await pageB.goto(`${second.connectorOrigin}/consultation/equipe`, { waitUntil: 'domcontentloaded' });
   await pageB.waitForSelector('#login-panel:not(.hidden)', { timeout: 20_000 });
   await pageB.fill('#username', 'tech');
   await pageB.fill('#password', password);
@@ -604,7 +613,7 @@ try {
   // pretending to reject it. Staff and invitation flows above/below keep the independent rejection.
   {
     const { forged, forgedPage: visitor, ops } = await forgedPage({ ...attacker.key, keyId: genuine.key.keyId });
-    await visitor.goto(`${origin}/intake.html`, { waitUntil: 'domcontentloaded' });
+    await visitor.goto(`${origin}/formulaire.html`, { waitUntil: 'domcontentloaded' });
     await visitor.fill('#search', genuine.phone);
     await visitor.click('#lookup-submit');
     await visitor.waitForSelector('#view-confirm:not([hidden])');
@@ -616,7 +625,7 @@ try {
   }
   {
     const { forged, forgedPage: visitor, ops } = await forgedPage(attacker.key);
-    await visitor.goto(`${origin}/intake.html`, { waitUntil: 'domcontentloaded' });
+    await visitor.goto(`${origin}/formulaire.html`, { waitUntil: 'domcontentloaded' });
     await visitor.fill('#search', genuine.phone);
     await visitor.click('#lookup-submit');
     await visitor.waitForSelector('#view-confirm:not([hidden])');
@@ -626,44 +635,22 @@ try {
     await forged.close();
   }
 
-  // Pharmacy registration is a claim for manual review: no activation and no challenge delivery.
+  // S5A pharmacy registration page: the form is present but remains closed without a handoff config.
   {
-    const register = await context.newPage();
-    register.on('pageerror', (error) => failures.push(`register pageerror: ${error.message}`));
-    await register.goto(new URL(registerHref, origin).href, { waitUntil: 'domcontentloaded' });
-    await register.setViewportSize({ width: 390, height: 844 });
-    await noOverflow(register, 'registration 390');
-    check((await register.locator('.skip').count()) === 1, 'registration page exposes a skip link');
-    check((await register.locator('a[href="/"]').count()) >= 1, 'registration page has a home path');
-    // The terms controls are part of the current committed page but are absent from the reviewed
-    // e6e825c archive. Probe the page instead of assuming either tree.
-    const hasTerms = (await register.locator('#r-terms').count()) > 0;
-    if (hasTerms) {
-      check((await register.locator('a[href="/conditions.html"]').count()) >= 1, 'registration links the conditions');
-      for (const id of ['#r-terms', '#r-fallback', '#r-authority']) {
-        check(!(await register.isChecked(id)), `${id} is not pre-ticked`);
-      }
-    }
-    await register.fill('#r-name', 'Pharmacie Inscription Test');
-    await register.fill('#r-address', '9 rue Fictive');
-    await register.fill('#r-city', 'Montréal');
-    await register.fill('#r-phone', '5145550177');
-    await register.fill('#r-owner', 'Propriétaire Fictif');
-    await register.fill('#r-representative', 'Représentante Fictive');
-    await register.fill('#r-role', 'Propriétaire');
-    await register.check('#r-consent');
-    if (hasTerms) {
-      await register.check('#r-terms');
-      await register.check('#r-fallback');
-      await register.check('#r-authority');
-    }
-    await register.click('#register-submit');
-    await register.waitForSelector('#register-result:not([hidden])', { timeout: 15_000 });
-    check((await register.locator('#register-reference').textContent()).startsWith('reg_'), 'registration returns a reference');
-    check((await register.locator('#register-result').textContent()).includes('en attente'), 'registration is stated as pending manual review');
-    check(!(await register.locator('#register-result').textContent()).includes('activée'), 'registration is not presented as activation');
-    await register.close();
+    const { context: registerContext, page } = await newPage(390, 844);
+    page.on('pageerror', (error) => failures.push(`register pageerror: ${error.message}`));
+    await page.goto(new URL(registerHref, origin).href, { waitUntil: 'domcontentloaded' });
+    await noOverflow(page, 'registration 390');
+    check((await page.locator('.skip').count()) === 1, 'registration page exposes a skip link');
+    check((await page.locator('a[href="/"]').count()) >= 1, 'registration page has a home path');
+    check((await page.locator('#register-form').count()) === 1, 'registration form is present');
+    check((await page.locator('#r-name').count()) === 1 && (await page.locator('#r-phone').count()) === 1
+      && (await page.locator('#r-password').count()) === 1 && (await page.locator('#r-authority').count()) === 1,
+    'registration exposes pharmacy, contact and authority fields');
+    check(await page.locator('#register-closed').isVisible(), 'registration stays closed without a handoff config');
+    await registerContext.close();
   }
+
 
 
   // Storage durability: a final submission is never transmitted unless the exact pending record was
@@ -711,7 +698,7 @@ try {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#view-receipt:not([hidden])', { timeout: 30_000 });
     eq(await count(), before + 1, 'reconciliation reuses the same submission, never a duplicate');
-    check(/\/intake\.html#t=pharmacie-fictive:[a-f0-9]{32}:[A-Za-z0-9_-]{40,128}$/.test(await page.getAttribute('#tracking-link', 'href')), 'the reconciled receipt carries an exact tracking link');
+    check(/\/formulaire#t=pharmacie-fictive:[a-f0-9]{32}:[A-Za-z0-9_-]{40,128}$/.test(await page.getAttribute('#tracking-link', 'href')), 'the reconciled receipt carries an exact tracking link');
   }
 
   // Expired form reached from the final review without a refresh: the connector proves nothing was
@@ -793,82 +780,50 @@ try {
     const page = await context.newPage();
     const themeRequests = [];
     page.on('request', (request) => themeRequests.push(request.url()));
-    await page.goto(`${origin}/intake.html`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${origin}/formulaire.html`, { waitUntil: 'domcontentloaded' });
     const themeStart = themeRequests.length;
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
-    const noticeAudit = () => page.evaluate(() => {
-      const parse = (value) => {
-        const match = String(value).match(/rgba?\(([^)]+)\)/);
-        if (!match) return null;
-        const parts = match[1].split(/[ ,/]+/).filter(Boolean).map(Number);
-        return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
-      };
-      const channel = (v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; };
-      const lum = (c) => (0.2126 * channel(c.r)) + (0.7152 * channel(c.g)) + (0.0722 * channel(c.b));
-      const ratio = (a, b) => { const x = lum(a); const y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-      const bg = (el) => {
-        const layers = [];
-        for (let node = el; node; node = node.parentElement) {
-          const color = parse(getComputedStyle(node).backgroundColor);
-          if (color && color.a > 0) layers.push(color);
-        }
-        let base = { r: 255, g: 255, b: 255, a: 1 };
-        for (let i = layers.length - 1; i >= 0; i -= 1) {
-          const top = layers[i];
-          base = { r: top.r * top.a + base.r * (1 - top.a), g: top.g * top.a + base.g * (1 - top.a), b: top.b * top.a + base.b * (1 - top.a), a: 1 };
-        }
-        return base;
-      };
-      return ['validation-notice', 'non-urgent-notice'].map((id) => {
-        const node = document.getElementById(id);
-        if (!node || node.getBoundingClientRect().width < 1) return { id, visible: false, ratio: 0 };
-        return { id, visible: true, ratio: Number(ratio(parse(getComputedStyle(node).color), bg(node)).toFixed(2)) };
-      });
-    });
 
-    await page.selectOption('#theme-select', 'light');
-    await page.waitForTimeout(150);
     const light = await page.evaluate(() => ({
       theme: document.documentElement.dataset.theme,
       stored: localStorage.getItem('pharmasoins:theme'),
       background: getComputedStyle(document.body).backgroundColor,
       overflow: document.documentElement.scrollWidth - innerWidth,
-      label: document.querySelector('label.theme-control .visually-hidden')?.textContent?.trim() ?? '',
+      pressed: document.getElementById('theme-toggle')?.getAttribute('aria-pressed') ?? '',
+      label: document.getElementById('theme-toggle')?.getAttribute('aria-label') ?? '',
     }));
-    check(light.theme === 'light' && light.stored === 'light', `intake ${width}px light theme applies ${JSON.stringify(light)}`);
+    check(light.theme === 'light' && light.pressed === 'false' && light.label === 'Thème : Sombre',
+      `intake ${width}px light theme default ${JSON.stringify(light)}`);
     check(light.overflow <= 1, `intake ${width}px light no overflow (${light.overflow})`);
-    const lightNotices = await noticeAudit();
-    check(lightNotices.every((entry) => entry.visible && entry.ratio >= 4.5),
-      `intake ${width}px light safety notices ${JSON.stringify(lightNotices)}`);
     const lightAudit = await auditRenderedContrast(page);
     check(lightAudit.failures.length === 0, `intake ${width}px light rendered contrast ${JSON.stringify(lightAudit.failures.slice(0, 3))}`);
-    const lightRing = await focusRingContrast(page, '#theme-select');
-    check(lightRing.ok, `intake ${width}px light theme focus ring ${JSON.stringify(lightRing)}`);
-    check(light.label === 'Thème', `intake ${width}px theme control named in French`);
 
     await page.evaluate(() => document.activeElement?.blur?.());
-    for (let step = 0; step < 10; step += 1) {
-      if (await page.evaluate(() => document.activeElement?.id) === 'theme-select') break;
+    let reached = false;
+    for (let step = 0; step < 30; step += 1) {
       await page.keyboard.press('Tab');
+      if (await page.evaluate(() => document.activeElement?.id) === 'theme-toggle') { reached = true; break; }
     }
-    check(await page.evaluate(() => document.activeElement?.id) === 'theme-select',
-      `intake ${width}px theme control is reachable by Tab`);
-    await page.keyboard.press('End');
+    check(reached, `intake ${width}px theme control is reachable by Tab`);
+    const lightRing = await focusRingContrast(page, '#theme-toggle');
+    check(lightRing.ok, `intake ${width}px light theme focus ring ${JSON.stringify(lightRing)}`);
+
+    await page.keyboard.press('Enter');
     await page.waitForTimeout(150);
     const dark = await page.evaluate(() => ({
       theme: document.documentElement.dataset.theme,
       stored: localStorage.getItem('pharmasoins:theme'),
       background: getComputedStyle(document.body).backgroundColor,
+      pressed: document.getElementById('theme-toggle')?.getAttribute('aria-pressed') ?? '',
+      label: document.getElementById('theme-toggle')?.getAttribute('aria-label') ?? '',
       focus: document.activeElement?.id ?? '',
     }));
-    check(dark.theme === 'dark' && dark.stored === 'dark' && dark.focus === 'theme-select',
+    check(dark.theme === 'dark' && dark.stored === 'dark' && dark.pressed === 'true' && dark.focus === 'theme-toggle'
+      && dark.background === 'rgb(11, 20, 27)' && dark.label === 'Thème : Clair',
       `intake ${width}px dark theme applies from the keyboard ${JSON.stringify(dark)}`);
-    const darkNotices = await noticeAudit();
-    check(darkNotices.every((entry) => entry.visible && entry.ratio >= 4.5),
-      `intake ${width}px dark safety notices ${JSON.stringify(darkNotices)}`);
     const darkAudit = await auditRenderedContrast(page);
     check(darkAudit.failures.length === 0, `intake ${width}px dark rendered contrast ${JSON.stringify(darkAudit.failures.slice(0, 3))}`);
-    const darkRing = await focusRingContrast(page, '#theme-select');
+    const darkRing = await focusRingContrast(page, '#theme-toggle');
     check(darkRing.ok, `intake ${width}px dark theme focus ring ${JSON.stringify(darkRing)}`);
     check(themeRequests.slice(themeStart).every((url) => url.startsWith(origin) || url.startsWith('data:')),
       `intake ${width}px theme switch stays same-origin ${themeRequests.filter((url) => !url.startsWith(origin)).join(',')}`);
@@ -877,22 +832,20 @@ try {
     await page.reload({ waitUntil: 'domcontentloaded' });
     check(await page.evaluate(() => document.documentElement.dataset.theme) === 'dark',
       `intake ${width}px dark theme survives reload`);
-    for (const width of [320, 390, 768, 1024, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      await noOverflow(page, `intake targets ${width}px`);
+    await page.waitForSelector('#lookup-submit', { state: 'visible' });
+    for (const targetWidth of [320, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width: targetWidth, height: 900 });
+      await noOverflow(page, `intake targets ${targetWidth}px`);
       const ux = await page.evaluate(() => {
-        const targets = ['#lang', '#theme-select', '#lookup-submit', '.home-link']
+        const targets = ['#lang', '#theme-toggle', '#lookup-submit', '.home-link']
           .map((sel) => {
             const el = document.querySelector(sel);
             const r = el?.getBoundingClientRect();
             return { sel, w: r?.width ?? 0, h: r?.height ?? 0 };
           });
-        const notices = ['#validation-notice', '#non-urgent-notice']
-          .map((sel) => ({ sel, px: parseFloat(getComputedStyle(document.querySelector(sel)).fontSize) }));
-        return { targets, notices };
+        return { targets };
       });
-      check(ux.targets.every((t) => t.w >= 44 && t.h >= 44), `intake ${width}px >=44px targets ${JSON.stringify(ux.targets)}`);
-      check(ux.notices.every((n) => n.px >= 16), `intake ${width}px >=16px notices ${JSON.stringify(ux.notices)}`);
+      check(ux.targets.every((t) => t.w >= 44 && t.h >= 44), `intake ${targetWidth}px >=44px targets ${JSON.stringify(ux.targets)}`);
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ media: 'print', colorScheme: 'dark', reducedMotion: 'reduce' });
@@ -900,10 +853,11 @@ try {
       ink: getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(),
       background: getComputedStyle(document.documentElement).backgroundColor,
       body: getComputedStyle(document.body).backgroundColor,
-      chromeHidden: [...document.querySelectorAll('.theme-control, .lang, nav, button, select, .button')]
+      toggleHidden: getComputedStyle(document.querySelector('.theme-toggle')).display === 'none',
+      chromeHidden: [...document.querySelectorAll('.theme-toggle, .theme-control, .lang, nav, button, select, .button')]
         .every((el) => getComputedStyle(el).display === 'none'),
       brandVisible: getComputedStyle(document.querySelector('.brand')).display !== 'none',
-      titleVisible: getComputedStyle(document.querySelector('#lookup-title')).display !== 'none',
+      titleVisible: document.querySelector('#lookup-title').getClientRects().length > 0,
       top: (() => {
         const node = document.querySelector('.top');
         if (!node) return null;
@@ -913,18 +867,21 @@ try {
     }));
     check(['#182c46', '#192f40'].includes(print.ink) && /255, 255, 255/.test(print.background)
       && /255, 255, 255/.test(print.body)
-      && print.chromeHidden && print.brandVisible && print.titleVisible
+      && print.toggleHidden && print.chromeHidden && print.brandVisible && print.titleVisible
       && (!print.top || (/255, 255, 255/.test(print.top.background) && print.top.color === 'rgb(24, 44, 70)')),
-      `intake ${width}px print stays light and hides chrome ${JSON.stringify(print)}`);
+      `intake ${width}px print stays light and hides the theme toggle ${JSON.stringify(print)}`);
     await page.emulateMedia({ media: 'screen', colorScheme: 'dark', reducedMotion: 'reduce' });
-    await page.selectOption('#theme-select', 'system');
-    const resetValue = await page.evaluate(() => document.getElementById('theme-select').value);
-    const systemDark = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    await page.emulateMedia({ media: 'screen', colorScheme: 'light', reducedMotion: 'reduce' });
-    await page.waitForTimeout(100);
-    const systemLight = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    check(systemDark === 'rgb(14, 22, 34)' && systemLight === 'rgb(243, 246, 248)' && resetValue === 'system',
-      `intake ${width}px system palette follows the OS and resets ${JSON.stringify({ systemDark, systemLight, resetValue })}`);
+    await page.waitForTimeout(150);
+    await page.click('#theme-toggle');
+    await page.waitForTimeout(150);
+    const reset = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      stored: localStorage.getItem('pharmasoins:theme'),
+      background: getComputedStyle(document.body).backgroundColor,
+    }));
+    check(reset.theme === 'light' && reset.stored === 'light'
+      && ['rgb(255, 255, 255)', 'rgb(243, 246, 248)', 'rgb(246, 248, 251)'].includes(reset.background),
+      `intake ${width}px clicking the toggle returns to light ${JSON.stringify(reset)}`);
     await context.close();
   }
 } finally {

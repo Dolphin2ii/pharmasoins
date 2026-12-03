@@ -1,0 +1,1114 @@
+// Shared clinical arithmetic and zero-PII projections for the pharmacy workspace.
+//
+// This module is deliberately self-contained: it imports nothing (no Node built-in, no i18n catalog,
+// no questionnaire schema), so the exact same code runs in Node, in the Cloudflare Worker and in the
+// browser module served at /relay/v1/clinical-metrics.js. Every function is pure and synchronous.
+// Nothing here is a diagnosis or a recommendation: the output is a decision-support marker a
+// pharmacist must verify at use time.
+//
+// Units are the units stored with the laboratory row. A value without a usable unit is refused the
+// same way a missing value is, so a mg/dL creatinine can never be silently read as µmol/L.
+
+const label = (fr, en) => ({ fr, en });
+const lab = (id, fr, en, unit, low, high) => ({ id, label: label(fr, en), unit, low, high });
+
+// The eight Québec pharmacy panels, modeled on the Réclamacie panel inventory: same analytes, same
+// units, same reference bounds. Bounds are reference intervals, never targets.
+export const LAB_PANELS = Object.freeze([
+  { id: 'fsc', label: label('FSC', 'CBC'), labs: [
+    lab('gb', 'GB', 'WBC', 'x10^9/L', 4.0, 11.0), lab('hb', 'Hb', 'Hb', 'g/L', 120, 160),
+    lab('ht', 'Ht', 'Ht', 'L/L', 0.36, 0.47), lab('vgm', 'VGM', 'MCV', 'fL', 80, 100),
+    lab('plt', 'Plaq', 'Plt', 'x10^9/L', 150, 400), lab('gr', 'GR', 'RBC', 'x10^12/L', 4.0, 5.5),
+    lab('tgmh', 'TGMH', 'MCH', 'pg', 27, 33), lab('cgmh', 'CGMH', 'MCHC', 'g/L', 320, 360),
+    lab('vpm', 'VPM', 'MPV', 'fL', 7.5, 11.5), lab('dve', 'DVE', 'RDW', '%', 11.5, 14.5),
+  ] },
+  { id: 'lipidique', label: label('Lipidique', 'Lipid'), labs: [
+    lab('chol_total', 'Chol', 'Total chol', 'mmol/L', null, 5.2), lab('tg', 'TG', 'TG', 'mmol/L', null, 1.7),
+    lab('hdl', 'HDL', 'HDL', 'mmol/L', 1.0, null), lab('non_hdl', 'non-HDL', 'non-HDL', 'mmol/L', null, 4.2),
+    lab('ldl', 'LDL', 'LDL', 'mmol/L', null, 3.5),
+  ] },
+  { id: 'ferrique', label: label('Fer', 'Iron'), labs: [
+    lab('ferritine', 'Ferritine', 'Ferritin', 'ug/L', 30, 300), lab('fer', 'Fer', 'Iron', 'umol/L', 10, 30),
+    lab('transferrine', 'Transferrine/TIBC', 'Transferrin/TIBC', 'g/L', 2.0, 3.6),
+    lab('sat_transferrine', 'Saturation transferrine', 'Transferrin saturation', '%', 20, 50),
+    lab('b12', 'Vitamine B12', 'Vitamin B12', 'pmol/L', 150, 650),
+  ] },
+  { id: 'renal', label: label('Biochimie', 'Biochemistry'), labs: [
+    lab('na', 'Sodium', 'Sodium', 'mmol/L', 135, 145), lab('k', 'Potassium', 'Potassium', 'mmol/L', 3.5, 5.0),
+    lab('cl', 'Chlorure', 'Chloride', 'mmol/L', 98, 107), lab('glucose', 'Glucose', 'Glucose', 'mmol/L', 4.0, 7.0),
+    lab('creatinine', 'Créatinine', 'Creatinine', 'umol/L', 45, 105),
+    lab('dfge', 'DFGe', 'eGFR', 'mL/min/1.73m2', 60, null),
+  ] },
+  { id: 'diabete', label: label('Diabétique', 'Diabetes'), labs: [
+    lab('hba1c', 'HbA1c', 'HbA1c', '%', null, 7.0), lab('glycemie', 'Glycémie', 'Glucose', 'mmol/L', 4.0, 7.0),
+  ] },
+  { id: 'hepatique', label: label('Hépatique', 'Hepatic'), labs: [
+    lab('alt', 'ALT', 'ALT', 'U/L', null, 45), lab('ast', 'AST', 'AST', 'U/L', null, 35),
+    lab('alp', 'PAL/ALP', 'ALP', 'U/L', 35, 120), lab('ggt', 'GGT', 'GGT', 'U/L', null, 55),
+    lab('bilirubine', 'Bilirubine totale', 'Total bilirubin', 'umol/L', null, 21),
+    lab('albumine', 'Albumine', 'Albumin', 'g/L', 35, 50), lab('amylase', 'Amylase', 'Amylase', 'U/L', 30, 110),
+    lab('lipase', 'Lipase', 'Lipase', 'U/L', null, 60), lab('urate', 'Urate', 'Urate', 'umol/L', null, 420),
+  ] },
+  { id: 'thyroide', label: label('Thyroïde', 'Thyroid'), labs: [
+    lab('tsh', 'TSH', 'TSH', 'mUI/L', 0.4, 4.0), lab('t4l', 'T4 libre', 'Free T4', 'pmol/L', 9, 23),
+  ] },
+  { id: 'autres', label: label('Autres', 'Other'), labs: [
+    lab('inr', 'INR', 'INR', '', 2.0, 3.0), lab('ck', 'CK', 'CK', 'U/L', null, 200),
+    lab('ca', 'Calcium', 'Calcium', 'mmol/L', 2.15, 2.55),
+    lab('mg', 'Magnésium', 'Magnesium', 'mmol/L', 0.65, 1.05),
+    lab('vitd', 'Vitamine D', 'Vitamin D', 'nmol/L', 75, null),
+  ] },
+]);
+
+const MARKS = /\p{M}/gu;
+// Analyte matching uses the panel code, the French label and the English label, all normalized the
+// same way, so a technician's "Créatinine" and the panel's `creatinine` resolve to one analyte.
+const normalizeWord = (value) => String(value ?? '').normalize('NFKD').replace(MARKS, '').toLowerCase().trim();
+const ANALYTES = new Map();
+for (const panel of LAB_PANELS) {
+  for (const entry of panel.labs) {
+    for (const alias of [entry.id, entry.label.fr, entry.label.en]) {
+      const key = normalizeWord(alias);
+      if (!ANALYTES.has(key)) ANALYTES.set(key, { ...entry, panel: panel.id });
+    }
+  }
+}
+
+export function labDefinition(analyte) {
+  return ANALYTES.get(normalizeWord(analyte)) ?? null;
+}
+
+export function normalizeUnit(value) {
+  return String(value ?? '')
+    .normalize('NFKC').toLowerCase()
+    .replace(/[µμ]/gu, 'u')
+    .replace(/litres?|liters?/gu, 'l')
+    .replace(/\s+/gu, '');
+}
+
+const UMOL = new Set(['umol/l']);
+const MMOL = new Set(['mmol/l']);
+
+export function unitIsUmolar(value) {
+  return UMOL.has(normalizeUnit(value));
+}
+
+export function unitIsMmolar(value) {
+  return MMOL.has(normalizeUnit(value));
+}
+
+const asDateOnly = (value) => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+    ? value : null;
+};
+
+const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
+
+function ageAt(year, month, day, now) {
+  let age = now.getUTCFullYear() - year;
+  const monthNow = now.getUTCMonth() + 1;
+  const dayNow = now.getUTCDate();
+  if (monthNow < month || (monthNow === month && dayNow < day)) age -= 1;
+  return age;
+}
+
+/**
+ * Age from an exact date of birth only.
+ *
+ * A RAMQ `YYMMDD` prefix is ambiguous: the same six digits can describe someone born in 1926 or 2026,
+ * and the century cannot be derived from the number. Inferring it would silently forge a clinical
+ * input (and a wrong age feeds Cockcroft-Gault, CKD-EPI and Framingham), so no age is produced from
+ * a RAMQ and the caller must show "unavailable" with guidance instead.
+ */
+export function calculateAge(dateOfBirth, now = new Date()) {
+  const clock = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
+  const dob = asDateOnly(dateOfBirth);
+  if (!dob) return null;
+  const [year, month, day] = dob.split('-').map(Number);
+  const age = ageAt(year, month, day, clock);
+  return age >= 0 && age <= 120 ? age : null;
+}
+
+/**
+ * Cockcroft-Gault creatinine clearance in mL/min, exactly
+ * `((140 - age) * weightKg * (female ? 0.85 : 1)) / (0.814 * creatinineUmol)`.
+ * Plausible-range checks are refusals, not corrections: an impossible input returns no value.
+ */
+export function calculateClCr({ age, sex, weightKg, creatinineUmol, creatinineUnit = 'umol/L', collectedOn } = {}) {
+  const missing = [];
+  if (!Number.isInteger(age) || age < 18 || age > 120) missing.push('age-invalid');
+  if (sex !== 'female' && sex !== 'male') missing.push('sex-required');
+  const weight = Number(weightKg);
+  if (!isNumber(weight) || weight < 20 || weight > 350) missing.push('weight-invalid');
+  const creatinine = Number(creatinineUmol);
+  if (!isNumber(creatinine) || creatinine < 10 || creatinine > 3000) missing.push('creatinine-invalid');
+  if (!unitIsUmolar(creatinineUnit)) missing.push('creatinine-unit-unsupported');
+  const date = collectedOn === undefined || collectedOn === null || collectedOn === ''
+    ? null : asDateOnly(collectedOn);
+  // An undated creatinine is not evidence of the patient's current renal function.
+  if (!date) missing.push('creatinine-date-required');
+  if (missing.length) return { value: null, unit: 'mL/min', missing };
+
+  const value = Math.round(((140 - age) * weight * (sex === 'female' ? 0.85 : 1)) / (0.814 * creatinine));
+  if (!Number.isFinite(value) || value <= 0) return { value: null, unit: 'mL/min', missing: ['not-calculable'] };
+  return {
+    value,
+    unit: 'mL/min',
+    // What this number is and is not: an estimate for adults from a single dated serum creatinine and
+    // an actual body weight. It is not a dose, a target, or a substitute for a pharmacist's judgement.
+    limitations: ['adult-only', 'actual-body-weight', 'single-dated-creatinine', 'stable-renal-function'],
+    details: {
+      formula: 'cockcroft-gault', age, sex, weightKg: weight, creatinineUmol: creatinine, collectedOn: date,
+    },
+  };
+}
+
+/**
+ * Body mass index in kg/m², one decimal. Both inputs are required and bounded: an impossible weight
+ * or height refuses the metric instead of producing a category from a guessed value.
+ */
+export function calculateBmi({ weightKg, heightCm } = {}) {
+  const missing = [];
+  const weight = Number(weightKg);
+  if (!isNumber(weight) || weight < 1 || weight > 400) missing.push('weight-invalid');
+  const height = Number(heightCm);
+  if (!isNumber(height) || height < 30 || height > 260) missing.push('height-invalid');
+  if (missing.length) return { value: null, unit: 'kg/m2', category: null, missing };
+  const value = Math.round((weight / ((height / 100) ** 2)) * 10) / 10;
+  const category = value < 18.5 ? 'underweight' : value < 25 ? 'normal' : value < 30 ? 'overweight' : 'obese';
+  return { value, unit: 'kg/m2', category, missing: [], details: { weightKg: weight, heightCm: height } };
+}
+
+/**
+ * Adult CKD-EPI 2021 creatinine equation (race-free; Inker et al., NEJM 2021):
+ * `142 * min(Scr/kappa, 1)^alpha * max(Scr/kappa, 1)^-1.200 * 0.9938^age * (female ? 1.012 : 1)`.
+ * Creatinine must be in µmol/L and carry its collection date: mg/dL is a different number and an
+ * undated result is not evidence of current renal function.
+ */
+export function calculateEgfrCkdEpi2021({
+  age, sex, creatinineUmol, creatinineUnit = 'umol/L', collectedOn,
+} = {}) {
+  const missing = [];
+  if (!Number.isInteger(age) || age < 18 || age > 120) missing.push('age-invalid');
+  if (sex !== 'female' && sex !== 'male') missing.push('sex-required');
+  const creatinine = Number(creatinineUmol);
+  if (!isNumber(creatinine) || creatinine < 10 || creatinine > 3000) missing.push('creatinine-invalid');
+  if (!unitIsUmolar(creatinineUnit)) missing.push('creatinine-unit-unsupported');
+  const date = collectedOn === undefined || collectedOn === null || collectedOn === ''
+    ? null : asDateOnly(collectedOn);
+  if (!date) missing.push('creatinine-date-required');
+  if (missing.length) {
+    return { value: null, unit: 'mL/min/1.73m2', formula: 'ckd-epi-2021', collectedOn: null, missing };
+  }
+
+  const scr = creatinine / 88.4;
+  const female = sex === 'female';
+  const kappa = female ? 0.7 : 0.9;
+  const alpha = female ? -0.241 : -0.302;
+  const sexFactor = female ? 1.012 : 1.0;
+  const value = Math.round(142 * Math.pow(Math.min(scr / kappa, 1), alpha)
+    * Math.pow(Math.max(scr / kappa, 1), -1.200) * Math.pow(0.9938, age) * sexFactor);
+  return { value, unit: 'mL/min/1.73m2', formula: 'ckd-epi-2021', collectedOn: date, missing: [] };
+}
+
+// Framingham age bands, points and risk tables. This is a transcription of the published Framingham
+// 10-year CHD points table; it has NOT been independently validated against a primary source in this
+// repository and no qualified clinical reviewer has signed it. It is therefore never emitted as a
+// percentage by default: the pharmacist must explicitly acknowledge the transcribed model for the
+// case, and the label always names the model, its horizon and its limits.
+export const FRS_MODEL = Object.freeze({
+  id: 'framingham-10y-chd-points',
+  name: 'Framingham 10-year CHD risk (points table)',
+  horizonYears: 10,
+  verified: false,
+  limitations: [
+    'transcribed-not-independently-validated',
+    'chd-endpoint-not-total-cvd',
+    'age-20-79-only',
+    'untreated-or-treated-sbp-required',
+    'not-a-treatment-decision',
+  ],
+});
+const FRS_AGE_BANDS = [[20, 34], [35, 39], [40, 44], [45, 49], [50, 54], [55, 59], [60, 64], [65, 69], [70, 74], [75, 79]];
+const FRS_AGE_POINTS_MALE = [-9, -4, 0, 3, 6, 8, 10, 11, 12, 13];
+const FRS_AGE_POINTS_FEMALE = [-7, -3, 0, 3, 6, 8, 10, 12, 14, 16];
+const FRS_CHOL_POINTS_MALE = [
+  [[0, 159, 0], [160, 199, 4], [200, 239, 7], [240, 279, 9], [280, 999, 11]],
+  [[0, 159, 0], [160, 199, 3], [200, 239, 5], [240, 279, 6], [280, 999, 8]],
+  [[0, 159, 0], [160, 199, 2], [200, 239, 3], [240, 279, 4], [280, 999, 5]],
+  [[0, 159, 0], [160, 199, 1], [200, 239, 1], [240, 279, 2], [280, 999, 3]],
+  [[0, 159, 0], [160, 199, 0], [200, 239, 0], [240, 279, 1], [280, 999, 1]],
+];
+const FRS_CHOL_POINTS_FEMALE = [
+  [[0, 159, 0], [160, 199, 4], [200, 239, 8], [240, 279, 11], [280, 999, 13]],
+  [[0, 159, 0], [160, 199, 3], [200, 239, 6], [240, 279, 8], [280, 999, 10]],
+  [[0, 159, 0], [160, 199, 2], [200, 239, 4], [240, 279, 5], [280, 999, 7]],
+  [[0, 159, 0], [160, 199, 1], [200, 239, 2], [240, 279, 3], [280, 999, 4]],
+  [[0, 159, 0], [160, 199, 1], [200, 239, 1], [240, 279, 2], [280, 999, 2]],
+];
+const FRS_HDL_POINTS = [[60, 999, -1], [50, 59, 0], [40, 49, 1], [0, 39, 2]];
+const FRS_SBP_POINTS = {
+  male: {
+    treated: [[0, 119, 0], [120, 129, 1], [130, 139, 2], [140, 159, 2], [160, 999, 3]],
+    untreated: [[0, 119, 0], [120, 129, 0], [130, 139, 1], [140, 159, 1], [160, 999, 2]],
+  },
+  female: {
+    treated: [[0, 119, 0], [120, 129, 3], [130, 139, 4], [140, 159, 5], [160, 999, 6]],
+    untreated: [[0, 119, 0], [120, 129, 1], [130, 139, 2], [140, 159, 3], [160, 999, 4]],
+  },
+};
+const FRS_SMOKER_POINTS = {
+  male: [8, 8, 5, 5, 3, 3, 1, 1, 1, 1],
+  female: [9, 9, 7, 7, 4, 4, 2, 2, 1, 1],
+};
+const FRS_RISK_MALE = [[0, 1], [4, 1], [5, 2], [6, 2], [7, 3], [8, 4], [9, 5], [10, 6], [11, 8], [12, 10], [13, 12], [14, 16], [15, 20], [16, 25], [17, 30]];
+const FRS_RISK_FEMALE = [[8, 1], [12, 1], [13, 2], [14, 2], [15, 3], [16, 4], [17, 5], [18, 6], [19, 8], [20, 11], [21, 14], [22, 17], [23, 22], [24, 27], [25, 30]];
+
+const bandIndex = (index) => (index <= 1 ? 0 : index <= 3 ? 1 : index <= 5 ? 2 : index <= 7 ? 3 : 4);
+// Returns null on a gap instead of silently scoring zero: a missing table interval must make the
+// estimate unavailable, never look like a low-risk result.
+const pointsForRange = (value, ranges) => ranges.find(([min, max]) => value >= min && value <= max)?.[2] ?? null;
+
+export function frsCategory(score) {
+  if (!isNumber(score)) return null;
+  return score >= 20 ? 'high' : score >= 10 ? 'intermediate' : 'low';
+}
+
+/**
+ * Framingham 10-year cardiovascular risk (%). Total cholesterol and HDL are mmol/L and converted to
+ * mg/dL with the table's own factor (38.67). Every used value must be dated: an undated result is
+ * refused rather than assumed current.
+ */
+export function calculateFrs({
+  age, sex, cholTotalMmol, hdlMmol, ldlMmol = null, sbp, smoker, treatedHta,
+  cholDate, hdlDate, bpDate, modelAcknowledged = false,
+} = {}) {
+  const missing = [];
+  // The transcribed table is not a validated local model. Without an explicit staff acknowledgement
+  // the only safe output is "unavailable" with its reason, never a percentage.
+  if (modelAcknowledged !== true) {
+    return { score: null, category: null, points: null, missing: ['model-not-acknowledged'], model: FRS_MODEL };
+  }
+  const index = Number.isInteger(age) ? FRS_AGE_BANDS.findIndex(([low, high]) => age >= low && age <= high) : -1;
+  if (index < 0) missing.push('age-out-of-band');
+  if (sex !== 'female' && sex !== 'male') missing.push('sex-required');
+  const chol = Number(cholTotalMmol);
+  if (!isNumber(chol) || chol < 1 || chol > 20) missing.push('cholesterol-invalid');
+  const hdl = Number(hdlMmol);
+  if (!isNumber(hdl) || hdl < 0.1 || hdl > 5) missing.push('hdl-invalid');
+  const systolic = Number(sbp);
+  if (!isNumber(systolic) || systolic < 60 || systolic > 260) missing.push('sbp-invalid');
+  if (typeof smoker !== 'boolean') missing.push('smoking-required');
+  if (typeof treatedHta !== 'boolean') missing.push('hta-treatment-required');
+  const cholDay = asDateOnly(cholDate);
+  if (!cholDay) missing.push('cholesterol-date-required');
+  const hdlDay = asDateOnly(hdlDate);
+  if (!hdlDay) missing.push('hdl-date-required');
+  const bpDay = asDateOnly(bpDate);
+  if (!bpDay) missing.push('bp-date-required');
+  if (missing.length) {
+    return { score: null, category: null, points: null, missing, model: FRS_MODEL };
+  }
+
+  // The table's intervals are integer mg/dL bands. Rounding the converted values is part of the
+  // lookup contract: 6.2 mmol/L is 239.75 mg/dL and belongs to the 240–279 band, not to a gap
+  // between 239 and 240 where a raw comparison would score zero points.
+  const cholMg = Math.round(chol * 38.67);
+  const hdlMg = Math.round(hdl * 38.67);
+  const sbpMg = Math.round(systolic);
+  const male = sex === 'male';
+  const band = bandIndex(index);
+  const cholPoints = pointsForRange(cholMg, (male ? FRS_CHOL_POINTS_MALE : FRS_CHOL_POINTS_FEMALE)[band]);
+  const hdlPoints = pointsForRange(hdlMg, FRS_HDL_POINTS);
+  const sbpPoints = pointsForRange(sbpMg, FRS_SBP_POINTS[sex][treatedHta ? 'treated' : 'untreated']);
+  if (cholPoints === null || hdlPoints === null || sbpPoints === null) {
+    return { score: null, category: null, points: null, missing: ['table-gap'], model: FRS_MODEL };
+  }
+  let points = (male ? FRS_AGE_POINTS_MALE : FRS_AGE_POINTS_FEMALE)[index];
+  points += cholPoints;
+  points += hdlPoints;
+  points += sbpPoints;
+  if (smoker) points += FRS_SMOKER_POINTS[sex][index];
+
+  const table = male ? FRS_RISK_MALE : FRS_RISK_FEMALE;
+  let score = points < table[0][0] ? 1 : 30;
+  for (const [threshold, risk] of table) if (points >= threshold) score = risk;
+  const ldl = Number(ldlMmol);
+  return {
+    score,
+    category: frsCategory(score),
+    points,
+    missing: [],
+    model: FRS_MODEL,
+    details: {
+      age, sex, ageBand: index, points, cholTotalMmol: chol, hdlMmol: hdl,
+      ldlMmol: isNumber(ldl) && ldl > 0 ? ldl : null,
+      cholMg, hdlMg, sbp: sbpMg, smoker, treatedHta,
+      cholDate: cholDay, hdlDate: hdlDay, bpDate: bpDay, table: 'framingham-10y',
+    },
+  };
+}
+
+// ---- stored rows -> dashboard markers ----
+
+const latestBy = (rows, dateOf) => rows
+  .filter((row) => row && row.availability !== 'not-available' && row.availability !== 'not-checked')
+  .sort((left, right) => String(dateOf(right) ?? '').localeCompare(String(dateOf(left) ?? '')))[0] ?? null;
+
+const numericValue = (row) => {
+  if (!row) return null;
+  const value = Number(String(row.value ?? '').replace(',', '.'));
+  return isNumber(value) ? value : null;
+};
+
+function labNumber(labs, analyteCode, { unitCheck = null } = {}) {
+  const matches = (Array.isArray(labs) ? labs : []).filter((row) => {
+    const definition = labDefinition(row?.analyte);
+    if (!definition || definition.id !== analyteCode) return false;
+    if (numericValue(row) === null) return false;
+    return unitCheck ? unitCheck(row.unit) : true;
+  });
+  const latest = latestBy(matches, (row) => row.collectedOn);
+  if (!latest) return null;
+  return {
+    value: numericValue(latest),
+    unit: latest.unit ?? '',
+    collectedOn: asDateOnly(latest.collectedOn),
+    referenceRange: latest.referenceRange ?? null,
+    availability: latest.availability ?? 'available',
+  };
+}
+
+const BLOOD_PRESSURE_KIND = 'blood-pressure';
+
+// A positive finite weight/height, or null. Stored private answers may arrive as strings.
+const positiveNumber = (value) => {
+  const number = Number(value);
+  return isNumber(number) && number > 0 ? number : null;
+};
+
+/**
+ * Dashboard metrics for one case from stored rows only. A refused input leaves the metric `null` with
+ * its reason instead of a guessed value.
+ */
+export function computeDashboardMetrics({ form, clinical = {}, now = new Date() } = {}) {
+  const identity = form?.identity ?? {};
+  const answers = form?.answers ?? {};
+  const meta = clinical ?? {};
+  const age = calculateAge(identity.dateOfBirth, now);
+  const sex = identity.sex === 'female' || identity.sex === 'male' ? identity.sex : null;
+  const weightKg = positiveNumber(meta.techBiometrics?.weightKg) ?? positiveNumber(identity.weightKg);
+  const heightCm = positiveNumber(meta.techBiometrics?.heightCm) ?? positiveNumber(identity.heightCm);
+  const bmi = calculateBmi({ weightKg, heightCm });
+
+  const vitals = Array.isArray(meta.vitals) ? meta.vitals : [];
+  const labs = Array.isArray(meta.labs) ? meta.labs : [];
+
+  const creatinine = labNumber(labs, 'creatinine', { unitCheck: unitIsUmolar });
+  const clcr = calculateClCr({
+    age, sex, weightKg, creatinineUmol: creatinine?.value,
+    creatinineUnit: creatinine?.unit ?? 'umol/L', collectedOn: creatinine?.collectedOn,
+  });
+  const egfrCkdEpi = calculateEgfrCkdEpi2021({
+    age, sex, creatinineUmol: creatinine?.value,
+    creatinineUnit: creatinine?.unit ?? 'umol/L', collectedOn: creatinine?.collectedOn,
+  });
+
+  const labDfge = labNumber(labs, 'dfge');
+  const dfge = labDfge
+    ? { value: labDfge.value, unit: labDfge.unit || 'mL/min/1.73m2', collectedOn: labDfge.collectedOn }
+    : { value: null, unit: 'mL/min/1.73m2', missing: ['dfge-missing'] };
+
+  const chol = labNumber(labs, 'chol_total', { unitCheck: unitIsMmolar });
+  const hdl = labNumber(labs, 'hdl', { unitCheck: unitIsMmolar });
+  const ldl = labNumber(labs, 'ldl', { unitCheck: unitIsMmolar });
+  const latestBp = latestBy(vitals.filter((row) => row?.kind === BLOOD_PRESSURE_KIND
+    && Number(row.sbp) >= 60 && Number(row.sbp) <= 260), (row) => row.measuredOn);
+
+  // An explicit clinical boolean wins; otherwise the questionnaire answer is used. An unanswered
+  // smoking question keeps Framingham unavailable instead of silently using the non-smoker column.
+  const smoker = typeof meta.evaluation?.smoker === 'boolean'
+    ? meta.evaluation.smoker
+    : answers.smoking === 'yes' ? true
+      : answers.smoking === 'no' || answers.smoking === 'former' ? false : null;
+  const treatedHta = meta.evaluation?.treatedHta === true ? true
+    : meta.evaluation?.treatedHta === false ? false : null;
+
+  const frs = calculateFrs({
+    age, sex, cholTotalMmol: chol?.value, hdlMmol: hdl?.value, ldlMmol: ldl?.value,
+    sbp: latestBp ? Number(latestBp.sbp) : null, smoker, treatedHta,
+    cholDate: chol?.collectedOn, hdlDate: hdl?.collectedOn, bpDate: latestBp?.measuredOn,
+    modelAcknowledged: meta.evaluation?.frsModelAcknowledged === true,
+  });
+
+  return { age, sex, weightKg, heightCm, bmi, clcr, dfge, egfrCkdEpi, frs };
+}
+
+// ---- zero-PII projections ----
+
+const PII_PLACEHOLDER = '[retiré]';
+const PII_ESCAPE = /[.*+?^${}()|[\]\\]/gu;
+const PII_RULES = [
+  // RAMQ: four letters then two groups of four digits, with or without spaces.
+  /\b[A-Za-z]{4}\s*\d{4}\s*\d{4}\b/g,
+  // North-American phone numbers, with or without separators and country code.
+  /\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b/g,
+  // E-mail addresses.
+  /\S+@\S+\.\S+/g,
+  // Québec postal code (A1A 1A1).
+  /\b[A-Za-z]\d[A-Za-z]\s?\d[A-Za-z]\d\b/g,
+];
+
+const textValue = (value) => (value === undefined || value === null ? '' : String(value));
+
+const replaceAllInsensitive = (text, needle) => {
+  if (typeof needle !== 'string') return text;
+  const trimmed = needle.trim();
+  if (trimmed.length < 2) return text;
+  return text.replace(new RegExp(trimmed.replace(PII_ESCAPE, '\\$&'), 'giu'), PII_PLACEHOLDER);
+};
+
+/**
+ * Strip every known patient identifier from a free-text value.
+ *
+ * Exact stored identity strings are removed first (case-insensitive), then well-known identifier
+ * shapes (RAMQ, phone, e-mail, Québec postal code). Registered identity values are always removed,
+ * even when they appear inside a longer sentence. The output is not a proof of de-identification on
+ * its own: only the whitelist around this helper keeps the brief structurally limited.
+ */
+export function scrubPotentialPii(text, identity = {}) {
+  let value = textValue(text);
+  if (!value) return '';
+  const source = identity && typeof identity === 'object' ? identity : {};
+  const exact = [
+    source.firstName, source.lastName, source.fullName,
+    source.phone, source.phoneAlt, source.email, source.ramq,
+    source.address, source.postalCode,
+  ];
+  for (const candidate of exact) value = replaceAllInsensitive(value, candidate);
+  // A phone number may also be written as a bare run of digits.
+  for (const phone of [source.phone, source.phoneAlt]) {
+    const digits = textValue(phone).replace(/\D/g, '');
+    if (digits.length >= 7 && value.includes(digits)) value = value.split(digits).join(PII_PLACEHOLDER);
+  }
+  for (const rule of PII_RULES) value = value.replace(rule, PII_PLACEHOLDER);
+  return value;
+}
+
+const monthOnly = (value) => {
+  if (typeof value !== 'string') return null;
+  const match = /^(\d{4})-(\d{2})/.exec(value);
+  return match ? `${match[1]}-${match[2]}` : null;
+};
+
+const cleanText = (value, identity) => {
+  const scrubbed = scrubPotentialPii(value, identity);
+  return scrubbed ? scrubbed : null;
+};
+
+const answeredPairs = (answers, keys) => {
+  const value = {};
+  for (const key of keys) {
+    const entry = answers?.[key];
+    if (entry === undefined || entry === null || entry === '') continue;
+    value[key] = entry;
+  }
+  return value;
+};
+
+const briefVitals = (vitals) => (Array.isArray(vitals) ? vitals : []).map((row) => {
+  const entry = { kind: typeof row?.kind === 'string' ? row.kind.slice(0, 40) : 'other' };
+  const month = monthOnly(row?.measuredOn);
+  if (month) entry.measuredOn = month;
+  for (const key of ['sbp', 'dbp', 'pulse', 'glycemia']) {
+    const number = Number(row?.[key]);
+    if (isNumber(number)) entry[key] = number;
+  }
+  return entry;
+});
+
+const briefLabs = (labs, identity) => (Array.isArray(labs) ? labs : []).map((row) => {
+  const definition = labDefinition(row?.analyte);
+  const entry = {
+    analyte: definition ? definition.id : (cleanText(row?.analyte, identity) ?? 'other'),
+    availability: row?.availability === 'not-available' || row?.availability === 'not-checked'
+      ? row.availability : 'available',
+  };
+  const value = numericValue(row);
+  if (value !== null) entry.value = value;
+  if (typeof row?.unit === 'string' && row.unit) entry.unit = row.unit.slice(0, 20);
+  const month = monthOnly(row?.collectedOn);
+  if (month) entry.collectedOn = month;
+  return entry;
+});
+
+const pl67MissingItems = (pl67) => {
+  const ids = new Set();
+  for (const entries of Object.values(pl67?.lists ?? {})) {
+    for (const entry of Array.isArray(entries) ? entries : []) {
+      if (entry?.state === 'missing' && typeof entry.id === 'string') ids.add(entry.id);
+    }
+  }
+  (Array.isArray(pl67?.unresolvedQuestions) ? pl67.unresolvedQuestions : [])
+    .forEach((_question, index) => ids.add(`question:${index}`));
+  return [...ids].sort();
+};
+
+const pl67States = (pl67) => {
+  const dimensions = {};
+  for (const [id, entry] of Object.entries(pl67?.dimensions ?? {})) {
+    // State code only: an operator-written reason is free text and never leaves the pharmacy.
+    if (entry && typeof entry.state === 'string') dimensions[id] = entry.state;
+  }
+  return dimensions;
+};
+
+const followUpCounts = (followUps) => {
+  const list = Array.isArray(followUps) ? followUps : [];
+  return {
+    total: list.length,
+    pending: list.filter((entry) => entry?.status === 'pending').length,
+    completed: list.filter((entry) => entry?.status === 'completed').length,
+  };
+};
+
+const METRIC_KEYS = ['bmi', 'clcr', 'dfge', 'egfrCkdEpi', 'frs'];
+
+/**
+ * Build the AI-facing brief for one case: structure and codes only, never an identifier.
+ *
+ * This is a structural whitelist, not a best-effort filter. Patient names, the RAMQ, dates of birth,
+ * phones, e-mails, addresses and postal codes are not part of the output at all; the few free-text
+ * patient statements that are useful (reason, product, onset, tried, labs) pass through the scrubber
+ * first. Staff notes, transcripts and attachments are never read.
+ */
+export function buildZeroPiiAiBrief({
+  caseCode, patientLinkId = null, form, clinical = {}, metrics = null, followUps = [],
+} = {}) {
+  const identity = form?.identity ?? {};
+  const answers = form?.answers ?? {};
+  const meta = clinical ?? {};
+  const resolved = metrics ?? computeDashboardMetrics({ form, clinical: meta });
+
+  const clinicalFlags = {
+    allergiesPresent: Boolean(textValue(identity.allergies).trim()),
+    allergiesDetail: cleanText(identity.allergies, identity),
+    intolerancesPresent: Boolean(textValue(identity.intolerances).trim()),
+    pregnant: typeof identity.pregnant === 'string' ? identity.pregnant : null,
+    breastfeeding: typeof identity.breastfeeding === 'string' ? identity.breastfeeding : null,
+  };
+
+  const structuredAnswers = answeredPairs(answers, [
+    'forSelf', 'alreadyConsulted', 'familyDoctorAware', 'course', 'intensity',
+    'smoking', 'alcohol', 'otherPharmacy', 'medsChanged', 'otcNatural',
+  ]);
+  for (const key of [
+    'reason', 'product', 'onset', 'tried', 'labs',
+    'smokingAmount', 'alcoholPerWeek', 'otherPharmacyDetails', 'medsChangedDetails', 'otcNaturalDetails',
+  ]) {
+    const cleaned = cleanText(answers[key], identity);
+    if (cleaned) structuredAnswers[key] = cleaned;
+  }
+
+  const pl67Source = meta.pl67 ?? form?.pl67 ?? null;
+  const pl67 = pl67Source && typeof pl67Source === 'object' ? {
+    activityCategory: typeof pl67Source.activityCategory === 'string' ? pl67Source.activityCategory : null,
+    serviceDate: asDateOnly(pl67Source.serviceDate),
+    confirmed: pl67Source.confirmed === true,
+    dimensions: pl67States(pl67Source),
+    missingItems: pl67MissingItems(pl67Source),
+  } : null;
+  const interventionSource = meta.intervention ?? null;
+  const intervention = interventionSource && typeof interventionSource === 'object' ? {
+    actType: typeof interventionSource.actType === 'string' ? interventionSource.actType.slice(0, 60) : null,
+    summary: cleanText(interventionSource.summary, identity),
+  } : null;
+
+  const metricsOut = {};
+  for (const key of METRIC_KEYS) metricsOut[key] = resolved?.[key] ?? null;
+
+  const brief = {
+    format: 'pharmasoins-zero-pii-brief-v1',
+    zeroPii: true,
+    caseCode: typeof caseCode === 'string' ? caseCode : null,
+    patientLinkId: typeof patientLinkId === 'string' ? patientLinkId : null,
+    age: resolved?.age ?? null,
+    sex: resolved?.sex ?? null,
+    intent: typeof (form?.intent ?? form?.reportedIntent) === 'string'
+      ? (form.intent ?? form.reportedIntent) : null,
+    weightKg: resolved?.weightKg ?? null,
+    heightCm: resolved?.heightCm ?? null,
+    metrics: metricsOut,
+    clinical: clinicalFlags,
+    answers: structuredAnswers,
+    vitals: briefVitals(meta.vitals),
+    labs: briefLabs(meta.labs, identity),
+    pl67,
+    intervention,
+    followUpSummary: followUpCounts(followUps),
+  };
+  brief.text = formatZeroPiiAiBriefText(brief);
+  return brief;
+}
+
+const briefNumber = (entry, unit) => {
+  if (!entry || entry.value === null || entry.value === undefined) return 'non disponible';
+  const suffix = typeof unit === 'string' && unit ? ` ${unit}` : '';
+  return `${entry.value}${suffix}`;
+};
+
+const pairText = (pair) => {
+  if (!pair || !pair.value) return '';
+  return `${pair.value}${pair.unit ? ` ${pair.unit}` : ''}${pair.category ? ` (${pair.category})` : ''}`;
+};
+
+/**
+ * Render a brief as prompt-ready text. Every value comes from `buildZeroPiiAiBrief`, so nothing here
+ * can reintroduce an identifier; the helper is exported so a caller can format a stored brief.
+ */
+export function formatZeroPiiAiBriefText(brief = {}) {
+  const lines = [];
+  const add = (label, value) => {
+    if (value === null || value === undefined || value === '') return;
+    lines.push(`${label}: ${value}`);
+  };
+  lines.push('PharmaSoins — brief IA sans données identifiantes (v1)');
+  add('Dossier', brief.caseCode);
+  add('Lien patient', brief.patientLinkId);
+  add('Profil', [
+    brief.age === null || brief.age === undefined ? null : `${brief.age} ans`,
+    brief.sex ? `sexe=${brief.sex}` : null,
+    brief.weightKg ? `poids=${brief.weightKg} kg` : null,
+    brief.heightCm ? `taille=${brief.heightCm} cm` : null,
+  ].filter(Boolean).join(' | '));
+  add('Intention', brief.intent);
+
+  const metrics = brief.metrics ?? {};
+  add('IMC', pairText(metrics.bmi));
+  add('ClCr (Cockcroft-Gault)', briefNumber(metrics.clcr, metrics.clcr?.unit));
+  add('DFGe déclaré', briefNumber(metrics.dfge, metrics.dfge?.unit));
+  add('DFGe CKD-EPI 2021', briefNumber(metrics.egfrCkdEpi, metrics.egfrCkdEpi?.unit));
+  const frs = metrics.frs;
+  add('FRS 10 ans', frs && frs.score !== null && frs.score !== undefined
+    ? `${frs.score} % (${frs.category})` : 'non disponible');
+
+  const clinical = brief.clinical ?? {};
+  const flags = [
+    `allergies=${clinical.allergiesPresent ? 'oui' : 'non'}`,
+    `intolérances=${clinical.intolerancesPresent ? 'oui' : 'non'}`,
+    clinical.pregnant ? `grossesse=${clinical.pregnant}` : null,
+    clinical.breastfeeding ? `allaitement=${clinical.breastfeeding}` : null,
+  ].filter(Boolean);
+  add('Clinique', flags.join(' | '));
+  add('Détail allergies', clinical.allergiesDetail);
+
+  const answers = brief.answers ?? {};
+  if (Object.keys(answers).length) {
+    lines.push('Réponses structurées:');
+    for (const [key, value] of Object.entries(answers)) lines.push(`- ${key}: ${textValue(value)}`);
+  }
+  if (Array.isArray(brief.vitals) && brief.vitals.length) {
+    lines.push('Signes vitaux:');
+    for (const vital of brief.vitals) {
+      const parts = [vital.kind];
+      if (vital.sbp !== undefined) parts.push(`TA ${vital.sbp}${vital.dbp !== undefined ? `/${vital.dbp}` : ''}`);
+      if (vital.pulse !== undefined) parts.push(`pouls ${vital.pulse}`);
+      if (vital.glycemia !== undefined) parts.push(`glycémie ${vital.glycemia} mmol/L`);
+      if (vital.measuredOn) parts.push(vital.measuredOn);
+      lines.push(`- ${parts.join(' — ')}`);
+    }
+  }
+  if (Array.isArray(brief.labs) && brief.labs.length) {
+    lines.push('Laboratoires:');
+    for (const row of brief.labs) {
+      const value = row.value === undefined ? row.availability : `${row.value} ${row.unit ?? ''}`.trim();
+      lines.push(`- ${row.analyte}: ${value}${row.collectedOn ? ` (${row.collectedOn})` : ''} [${row.availability}]`);
+    }
+  }
+  if (brief.pl67) {
+    const pl67 = brief.pl67;
+    add('PL67', [
+      pl67.activityCategory ? `activité=${pl67.activityCategory}` : null,
+      pl67.serviceDate ? `date=${pl67.serviceDate}` : null,
+      `confirmé=${pl67.confirmed ? 'oui' : 'non'}`,
+      pl67.missingItems.length ? `manquants=${pl67.missingItems.join(',')}` : null,
+    ].filter(Boolean).join(' | '));
+    const dimensions = Object.entries(pl67.dimensions ?? {});
+    if (dimensions.length) lines.push(`- dimensions: ${dimensions.map(([id, state]) => `${id}=${state}`).join(' | ')}`);
+  }
+  if (brief.intervention) {
+    add('Intervention', [
+      brief.intervention.actType ? `acte=${brief.intervention.actType}` : null,
+      brief.intervention.summary ?? null,
+    ].filter(Boolean).join(' | '));
+  }
+  const followUps = brief.followUpSummary ?? {};
+  add('Suivis', `total=${followUps.total ?? 0} | en cours=${followUps.pending ?? 0} | terminés=${followUps.completed ?? 0}`);
+  return lines.join('\n').trim();
+}
+
+// The subset of `kg/schema/pharmagent.context.jsonld` these projections use. Kept inline so the
+// runtime copy is self-contained and identical in Node, the Worker and the browser.
+export const PHARMAGENT_CONTEXT = Object.freeze({
+  pharm: 'https://aipharmagent.com/ontology#',
+  schema: 'https://schema.org/',
+  dcterms: 'http://purl.org/dc/terms/',
+  xsd: 'http://www.w3.org/2001/XMLSchema#',
+  id: '@id',
+  type: '@type',
+  name: 'schema:name',
+  description: 'schema:description',
+  title: 'dcterms:title',
+  needsHumanReview: 'pharm:needsHumanReview',
+  reviewStatus: 'pharm:reviewStatus',
+  publishStatus: 'pharm:publishStatus',
+});
+
+const LAB_ANALYTE_CODES = new Set(LAB_PANELS.flatMap((panel) => panel.labs.map((entry) => entry.id)));
+
+/**
+ * De-identified JSON-LD projection for the dashboard's local case document.
+ *
+ * Only codes, counts, categories and booleans are projected: no name, no RAMQ, no date of birth, no
+ * phone, no address, no free text. `publishStatus` stays `local_only` — nothing is exported here.
+ */
+export function projectDashboardCaseJsonLd({
+  caseCode, patientLinkId = null, pharmacyId = 'local', form, status, approach = 'web',
+  urgency = 'non-urgent', workflowSteps = {}, clinical = {}, metrics = null, followUps = [],
+  updatedAt = null, createdAt = null,
+} = {}) {
+  const meta = clinical ?? {};
+  const resolved = metrics ?? computeDashboardMetrics({ form, clinical: meta });
+  const answers = form?.answers ?? {};
+  const answeredQuestionCodes = Object.entries(answers)
+    .filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== '')
+    .map(([key]) => key);
+  const workflowStages = Object.entries(workflowSteps ?? {})
+    .filter(([, done]) => done === true || done === 'done' || done === 'completed')
+    .map(([stage]) => stage);
+  const labAnalyteCodes = [...new Set((Array.isArray(meta.labs) ? meta.labs : [])
+    .map((row) => labDefinition(row?.analyte)?.id)
+    .filter((code) => typeof code === 'string' && LAB_ANALYTE_CODES.has(code)))].sort();
+  const pl67 = meta.pl67 && typeof meta.pl67 === 'object' ? meta.pl67 : {};
+  const vitals = Array.isArray(meta.vitals) ? meta.vitals : [];
+  const intent = form?.intent ?? form?.reportedIntent ?? null;
+
+  const entity = {
+    '@id': `https://aipharmagent.com/ka/consultation/${encodeURIComponent(pharmacyId)}/${encodeURIComponent(caseCode)}`,
+    '@type': 'pharm:ClinicalCase',
+    'pharm:caseCode': caseCode,
+    ...(typeof patientLinkId === 'string' && patientLinkId ? { 'pharm:patientLinkId': patientLinkId } : {}),
+    'pharm:dkgUal': null,
+    'pharm:status': typeof status === 'string' ? status : 'draft',
+    'pharm:approach': approach,
+    'pharm:urgency': urgency,
+    'pharm:intent': typeof intent === 'string' ? intent : null,
+    'pharm:workflowStages': workflowStages,
+    'pharm:answeredQuestionCodes': answeredQuestionCodes,
+    'pharm:clinicalMarkers': {
+      hasVitals: vitals.length > 0,
+      labAnalyteCodes,
+      bmiCategory: resolved?.bmi?.category ?? null,
+      clcrCalculated: resolved?.clcr?.value !== null && resolved?.clcr?.value !== undefined,
+      egfrCalculated: resolved?.egfrCkdEpi?.value !== null && resolved?.egfrCkdEpi?.value !== undefined,
+      frsCategory: resolved?.frs?.category ?? null,
+      pl67Activity: typeof pl67.activityCategory === 'string' ? pl67.activityCategory : null,
+      pl67Confirmed: pl67.confirmed === true,
+    },
+    'pharm:followUpCount': Array.isArray(followUps) ? followUps.length : 0,
+    needsHumanReview: true,
+    reviewStatus: 'human_review',
+    publicationStatus: 'automatically curated; not human verified',
+    humanVerification: 'not-human-verified',
+    publishStatus: 'local_only',
+    'dcterms:created': typeof createdAt === 'string' ? createdAt : null,
+    'dcterms:modified': typeof updatedAt === 'string' ? updatedAt : null,
+  };
+
+  return { '@context': PHARMAGENT_CONTEXT, '@graph': [entity] };
+}
+
+// ---- local pharmacy copy (PHI by design; never an AI/export payload) ----
+
+const valueOr = (value, fallback) => (value === undefined || value === null || value === '' ? fallback : String(value));
+
+/**
+ * Clean local copy for the pharmacy's own software: identity, clinical rows, metrics, notes and
+ * follow-ups. It carries PHI and exists only for an explicit, local staff paste — the AI-facing copy
+ * is `buildZeroPiiAiBrief`, which never contains any of this.
+ */
+export function buildLocalPharmacyCopy({
+  caseCode, form, clinical = {}, metrics = null, notes = [], followUps = [],
+} = {}) {
+  const identity = form?.identity ?? {};
+  const answers = form?.answers ?? {};
+  const meta = clinical ?? {};
+  const resolved = metrics ?? computeDashboardMetrics({ form, clinical: meta });
+  const lines = [];
+  const add = (label, value) => {
+    if (value === undefined || value === null || value === '') return;
+    lines.push(`${label}: ${String(value)}`);
+  };
+
+  lines.push(`CONSULTATION ${valueOr(caseCode, '')}`.trim());
+  lines.push('', 'PATIENT');
+  add('Nom', [identity.firstName, identity.lastName].filter(Boolean).join(' ') || identity.fullName);
+  add('Date de naissance', identity.dateOfBirth);
+  add('RAMQ', identity.ramq);
+  add('Sexe', identity.sex);
+  add('Téléphone', identity.phone);
+  add('Téléphone (autre)', identity.phoneAlt);
+  add('Courriel', identity.email);
+  add('Adresse', identity.address);
+  add('Code postal', identity.postalCode);
+  add('Personne à joindre en cas d\'urgence', identity.emergencyContact);
+  add('Médecin traitant', identity.physician);
+  add('Allergies', identity.allergies);
+  add('Intolérances', identity.intolerances);
+  add('Grossesse', identity.pregnant);
+  add('Date d\'accouchement prévue', identity.dueDate);
+  add('Allaitement', identity.breastfeeding);
+  add('Poids (kg)', resolved?.weightKg ?? identity.weightKg);
+  add('Taille (cm)', resolved?.heightCm ?? identity.heightCm);
+
+  lines.push('', 'MOTIF ET RÉPONSES');
+  add('Intention', form?.intent ?? form?.reportedIntent);
+  for (const [key, value] of Object.entries(answers)) {
+    if (value === undefined || value === null || value === '') continue;
+    lines.push(`${key}: ${Array.isArray(value) ? value.join(', ') : String(value)}`);
+  }
+
+  lines.push('', 'CALCULS');
+  const bmi = resolved?.bmi;
+  add('IMC', bmi?.value === null || bmi?.value === undefined ? 'Non disponible'
+    : `${bmi.value} ${bmi.unit}${bmi.category ? ` (${bmi.category})` : ''}`);
+  const clcr = resolved?.clcr;
+  add('ClCr (Cockcroft-Gault)', clcr?.value === null || clcr?.value === undefined ? 'Non disponible'
+    : `${clcr.value} ${clcr.unit}`);
+  const dfge = resolved?.dfge;
+  add('DFGe', dfge?.value === null || dfge?.value === undefined ? 'Non disponible'
+    : `${dfge.value} ${dfge.unit}${dfge.collectedOn ? ` (${dfge.collectedOn})` : ''}`);
+  const egfr = resolved?.egfrCkdEpi;
+  add('DFGe CKD-EPI 2021', egfr?.value === null || egfr?.value === undefined ? 'Non disponible'
+    : `${egfr.value} ${egfr.unit}${egfr.collectedOn ? ` (${egfr.collectedOn})` : ''}`);
+  const frs = resolved?.frs;
+  add('FRS 10 ans', frs?.score === null || frs?.score === undefined ? 'Non disponible'
+    : `${frs.score} % (${frs.category}) — ${frs.points} points`);
+
+  lines.push('', 'SIGNES VITAUX');
+  const vitals = Array.isArray(meta.vitals) ? meta.vitals : [];
+  if (!vitals.length) lines.push('Aucun.');
+  for (const row of vitals) {
+    const parts = [valueOr(row.kind, 'vital')];
+    if (row.sbp !== undefined && row.sbp !== null) parts.push(`TA ${row.sbp}${row.dbp !== undefined && row.dbp !== null ? `/${row.dbp}` : ''}`);
+    if (row.pulse !== undefined && row.pulse !== null) parts.push(`pouls ${row.pulse}`);
+    if (row.glycemia !== undefined && row.glycemia !== null) parts.push(`glycémie ${row.glycemia} mmol/L`);
+    if (row.measuredOn) parts.push(String(row.measuredOn));
+    lines.push(parts.join(' — '));
+  }
+
+  lines.push('', 'LABORATOIRES');
+  const labs = Array.isArray(meta.labs) ? meta.labs : [];
+  if (!labs.length) lines.push('Aucun.');
+  for (const row of labs) {
+    const definition = labDefinition(row?.analyte);
+    const name = definition ? definition.label.fr : valueOr(row?.analyte, '');
+    lines.push(`${name} ${valueOr(row?.value, '')} ${valueOr(row?.unit, '')}`
+      + `${row?.collectedOn ? ` (${row.collectedOn})` : ''} [${valueOr(row?.availability, 'available')}]`);
+  }
+
+  const pl67 = meta.pl67 ?? form?.pl67 ?? null;
+  if (pl67 && typeof pl67 === 'object') {
+    lines.push('', 'PL67');
+    add('Activité', pl67.activityCategory);
+    add('Date de service', pl67.serviceDate);
+    add('Confirmé', pl67.confirmed === true ? 'oui' : 'non');
+    for (const [id, dimension] of Object.entries(pl67.dimensions ?? {})) {
+      add(`Dimension ${id}`, [dimension?.state, dimension?.reason].filter(Boolean).join(' — '));
+    }
+  }
+  const intervention = meta.intervention ?? null;
+  if (intervention && typeof intervention === 'object') {
+    lines.push('', 'INTERVENTION');
+    add('Acte', intervention.actType);
+    add('Résumé', intervention.summary);
+  }
+
+  lines.push('', 'NOTES');
+  const noteList = Array.isArray(notes) ? notes : [];
+  if (!noteList.length) lines.push('Aucune note.');
+  for (const note of noteList) {
+    if (note === undefined || note === null) continue;
+    if (typeof note === 'string') lines.push(note);
+    else lines.push([note.createdAt, note.author, note.text ?? note.note].filter(Boolean).join(' — '));
+  }
+
+  lines.push('', 'SUIVIS');
+  const followUpList = Array.isArray(followUps) ? followUps : [];
+  if (!followUpList.length) lines.push('Aucun.');
+  for (const entry of followUpList) {
+    if (entry === undefined || entry === null) continue;
+    lines.push(`${valueOr(entry.status, 'pending')}${entry.dueOn ? ` — ${entry.dueOn}` : ''}`
+      + `${entry.note ? ` — ${entry.note}` : ''}`);
+  }
+
+  return lines.join('\n').trim();
+}
+
+// ---- Québec clinical biometrics unit auto-detection & dual formatting ----
+
+export const KG_PER_LB = 0.45359237;
+export const CM_PER_IN = 2.54;
+
+const round1 = (value) => Math.round(value * 10) / 10;
+
+/**
+ * Parse a weight string (e.g. `72`, `72 kg`, `165`, `165 lb`, `165,5 livres`) into canonical kg + lb.
+ * Bare values > 120 kg threshold auto-detect as pounds unless `preferredUnit` explicitly pins `kg`.
+ */
+export function parseWeightInput(raw, { preferredUnit = null } = {}) {
+  const cleaned = String(raw ?? '').replace(/,/g, '.').trim();
+  if (!cleaned) {
+    return { ok: true, empty: true, kg: null, lb: null, unit: preferredUnit ?? 'kg', autoDetected: false };
+  }
+  const fail = { ok: false, empty: false, kg: null, lb: null, unit: null, autoDetected: false };
+  const explicit = /^(\d+(?:\.\d+)?)\s*(kg|kilos?|lbs?|livres?|#)$/i.exec(cleaned);
+  let value;
+  let unit;
+  let autoDetected = false;
+  if (explicit) {
+    value = Number(explicit[1]);
+    unit = /^k/i.test(explicit[2]) ? 'kg' : 'lb';
+  } else if (/^\d+(?:\.\d+)?$/.test(cleaned)) {
+    value = Number(cleaned);
+    if (preferredUnit === 'lb' || preferredUnit === 'kg') {
+      unit = preferredUnit;
+    } else if (value > 120 && value <= 880) {
+      unit = 'lb';
+      autoDetected = true;
+    } else {
+      unit = 'kg';
+    }
+  } else {
+    return fail;
+  }
+  if (!Number.isFinite(value) || value <= 0) return fail;
+  const kg = round1(unit === 'lb' ? value * KG_PER_LB : value);
+  if (!Number.isFinite(kg) || kg < 0.5 || kg > 400) return fail;
+  const lb = round1(unit === 'lb' ? value : kg / KG_PER_LB);
+  return { ok: true, empty: false, kg, lb, unit, autoDetected };
+}
+
+/**
+ * Parse height in cm, m, inches, or feet+inches (`175`, `1.75 m`, `1m75`, `68 po`, `5'10"`, `5 pi 10`).
+ * Bare values 0.50–2.50 auto-detect as meters; 40–85 auto-detect as inches unless pinned by `preferredUnit`.
+ */
+export function parseHeightInput(raw, { preferredUnit = null } = {}) {
+  const cleaned = String(raw ?? '').replace(/,/g, '.').trim();
+  if (!cleaned) {
+    return {
+      ok: true, empty: true, cm: null, feet: null, inches: null, totalInches: null,
+      unit: preferredUnit ?? 'cm', autoDetected: false,
+    };
+  }
+  const fail = {
+    ok: false, empty: false, cm: null, feet: null, inches: null, totalInches: null,
+    unit: null, autoDetected: false,
+  };
+  let cm = null;
+  let unit = null;
+  let autoDetected = false;
+
+  const ftIn = /^([1-8])\s*(?:'|’|ft|feet|pieds?|pi|p|\s)\s*(\d{1,2}(?:\.\d+)?)\s*(?:"|”|po|pouces?|in|inch|inches)?$/i.exec(cleaned);
+  const ftOnly = /^([1-8])\s*(?:'|’|ft|feet|pieds?|pi|p)$/i.exec(cleaned);
+  const metersCompact = /^([0-2])\s*m\s*(\d{2})$/i.exec(cleaned);
+  const metersStd = /^(\d+(?:\.\d+)?)\s*(?:m|mètres?|meters?)$/i.exec(cleaned);
+  const explicitInches = /^(\d+(?:\.\d+)?)\s*(?:po|pouces?|in|inch|inches|"|”)$/i.exec(cleaned);
+  const explicitCm = /^(\d+(?:\.\d+)?)\s*(?:cm|centimètres?|centimeters?)$/i.exec(cleaned);
+
+  if (ftIn) {
+    const feetVal = Number(ftIn[1]);
+    const inchVal = Number(ftIn[2]);
+    if (!Number.isFinite(inchVal) || inchVal < 0 || inchVal >= 12) return fail;
+    cm = round1((feetVal * 12 + inchVal) * CM_PER_IN);
+    unit = 'ft-in';
+    autoDetected = true;
+  } else if (ftOnly) {
+    cm = round1(Number(ftOnly[1]) * 12 * CM_PER_IN);
+    unit = 'ft-in';
+    autoDetected = true;
+  } else if (metersCompact) {
+    cm = round1(Number(metersCompact[1]) * 100 + Number(metersCompact[2]));
+    unit = 'm';
+    autoDetected = true;
+  } else if (metersStd) {
+    const meters = Number(metersStd[1]);
+    if (!Number.isFinite(meters) || meters <= 0) return fail;
+    cm = round1(meters * 100);
+    unit = 'm';
+    autoDetected = true;
+  } else if (explicitInches) {
+    const ins = Number(explicitInches[1]);
+    if (!Number.isFinite(ins) || ins <= 0) return fail;
+    cm = round1(ins * CM_PER_IN);
+    unit = 'in';
+  } else if (explicitCm) {
+    const val = Number(explicitCm[1]);
+    if (!Number.isFinite(val) || val <= 0) return fail;
+    cm = round1(val);
+    unit = 'cm';
+  } else if (/^\d+(?:\.\d+)?$/.test(cleaned)) {
+    const val = Number(cleaned);
+    if (!Number.isFinite(val) || val <= 0) return fail;
+    if (preferredUnit !== 'cm' && preferredUnit !== 'in' && val >= 0.5 && val <= 2.5) {
+      cm = round1(val * 100);
+      unit = 'm';
+      autoDetected = true;
+    } else if (preferredUnit === 'in') {
+      cm = round1(val * CM_PER_IN);
+      unit = 'in';
+    } else if (preferredUnit === 'cm') {
+      cm = round1(val);
+      unit = 'cm';
+    } else if (val >= 40 && val <= 85) {
+      cm = round1(val * CM_PER_IN);
+      unit = 'in';
+      autoDetected = true;
+    } else {
+      cm = round1(val);
+      unit = 'cm';
+    }
+  } else {
+    return fail;
+  }
+
+  if (!Number.isFinite(cm) || cm < 20 || cm > 260) return fail;
+  const totalInches = Math.round(cm / CM_PER_IN);
+  const feet = Math.floor(totalInches / 12);
+  const inches = totalInches % 12;
+  return { ok: true, empty: false, cm, feet, inches, totalInches, unit, autoDetected };
+}
+
+export function formatWeightDual(kg, locale = 'fr') {
+  const n = Number(kg);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const roundedKg = round1(n);
+  const lb = round1(roundedKg / KG_PER_LB);
+  const fmt = (v) => (locale === 'fr' ? String(v).replace('.', ',') : String(v));
+  return `${fmt(roundedKg)} kg · ${fmt(lb)} lb`;
+}
+
+export function formatHeightDual(cm, locale = 'fr') {
+  const n = Number(cm);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  const roundedCm = round1(n);
+  const totalInches = Math.round(roundedCm / CM_PER_IN);
+  const feet = Math.floor(totalInches / 12);
+  const inches = totalInches % 12;
+  const fmtCm = locale === 'fr' ? String(roundedCm).replace('.', ',') : String(roundedCm);
+  const imp = locale === 'fr' ? `${feet} pi ${inches} po` : `${feet}' ${inches}"`;
+  return `${fmtCm} cm · ${imp}`;
+}

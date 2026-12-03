@@ -21,18 +21,19 @@ test('the participation conditions are labelled a draft and never claim legal va
     assert.doesNotMatch(text, /Loi 25 conforme|Loi 25 compliant|entièrement conforme|certifié/i);
     assert.doesNotMatch(text, /renonciation totale|waive all liability|libère de toute responsabilité/i);
   }
-  assert.match(page, /href="\/register\.html"/);
-  assert.match(page, /href="\/intake\.html\?lang=fr"/);
+  assert.match(page, /href="\/inscription"/);
+  assert.match(page, /href="\/formulaire\?lang=fr"/);
 });
 
-test('the patient notice appears before the intake form in every offered locale', () => {
-  const html = read('site/intake.html');
+test('the patient notice appears once on /patient and never repeats inside the intake', () => {
+  const patient = read('site/patient.html');
+  const html = read('site/formulaire.html');
   const script = read('site/intake.js');
-  const notice = html.indexOf('data-i18n="nonUrgentNotice"');
-  assert.ok(notice > 0, 'the notice is present before the form');
-  assert.ok(notice < html.indexOf('id="view-form"'), 'the notice is before the form section');
-  assert.match(html, /class="safety" id="non-urgent-notice"/);
-  assert.equal((script.match(/nonUrgentNotice:/g) ?? []).length, 8);
+  const notice = patient.indexOf('class="safety"');
+  assert.ok(notice > 0, 'the notice is present on /patient');
+  assert.equal((patient.match(/class="safety"/g) ?? []).length, 1, 'the notice appears once');
+  assert.doesNotMatch(html, /non-urgent-notice|tracking-safety|class="safety"/, 'intake carries no repeated 911/811 notice');
+  assert.match(script, /nonUrgentNotice:/);
   for (const key of ['fr', 'en', 'vi', 'es', 'el', 'it', "'zh-Hans'", "'zh-Hant'"]) {
     assert.ok(script.includes(`${key}: {`), key);
   }
@@ -40,17 +41,21 @@ test('the patient notice appears before the intake form in every offered locale'
   assert.match(script, /811/);
 });
 
-test('registration requires explicit, unpreselected terms, fallback and authority acknowledgements', () => {
-  const html = read('site/register.html');
-  for (const id of ['r-terms', 'r-fallback', 'r-authority']) {
+test('registration requires explicit, unpreselected terms and authority acknowledgements', () => {
+  const html = read('site/inscription.html');
+  for (const id of ['r-terms', 'r-authority']) {
     assert.match(html, new RegExp(`<input type="checkbox" id="${id}"`));
     assert.doesNotMatch(html, new RegExp(`id="${id}"[^>]*checked`));
   }
-  assert.match(html, /href="\/conditions\.html"/);
+  assert.match(html, /Je confirme être autorisé à inscrire cette pharmacie\./);
+  assert.doesNotMatch(html, /accès téléphonique indépendant/);
+  assert.match(html, /href="\/conditions"/);
+  assert.match(html, /id="terms-version"/);
   const script = read('site/register.js');
-  assert.match(script, /version: termsVersion/);
-  assert.match(script, /declaredAuthority: data\.get\('authority'\) === 'on'/);
-  assert.match(script, /fallbackAcknowledged: data\.get\('fallback'\) === 'on'/);
+  assert.match(script, /if \(!\$\('r-terms'\)\.checked\)/);
+  assert.match(script, /if \(!\$\('r-authority'\)\.checked\)/);
+  assert.match(script, /authority: true/);
+  assert.match(script, /termsVersion: \$\('terms-version'\)\.textContent/);
   assert.doesNotMatch(script, /hash:/, 'the client never supplies the terms hash');
 });
 

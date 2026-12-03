@@ -2,16 +2,29 @@
 // and the one-time invitation token in the fragment. The page binds the phone's first contact to the
 // key the technician's screen actually displayed: a relay that substitutes its own key cannot match
 // the key id in the link. The shared QR form then runs unchanged over encrypted operations.
+import { openStandalone } from '/consultation-handoff-copy.js';
 import { actualKeyId, callRelay, normalizeKeyId } from '/relay/v1/relay-browser.js';
 
 const state = { pharmacy: null, keyId: '', sessionToken: null };
 
 const $ = (id) => document.getElementById(id);
+function offerStandalone() {
+  const link = $('open-standalone');
+  if (!link) return;
+  const lang = $('language')?.value || 'fr';
+  link.textContent = openStandalone[lang] || openStandalone.fr;
+  link.href = '/formulaire?lang=' + encodeURIComponent(lang);
+  link.hidden = false;
+}
+$('language')?.addEventListener('change', () => {
+  if ($('open-standalone')?.hidden === false) offerStandalone();
+});
 function fail(message) {
   const note = $('status-note');
   if (note) note.textContent = message;
   $('status-panel')?.classList.remove('hidden');
   $('form-panel')?.classList.add('hidden');
+  offerStandalone();
 }
 function parseFragment() {
   let raw = location.hash.slice(1);
@@ -84,6 +97,7 @@ async function centralInviteApi(path, { method = 'GET', body } = {}) {
   } catch (error) {
     return { status: 0, ok: false, code: error?.code || 'network' };
   }
+  if (operation === 'invite.redeem' && ['invitation-expired', 'invitation-invalid', 'invitation-used'].includes(result?.code)) offerStandalone();
   if (operation === 'invite.redeem' && result?.ok && result.sessionToken) {
     state.sessionToken = result.sessionToken;
   }

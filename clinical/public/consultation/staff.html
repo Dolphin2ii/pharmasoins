@@ -6,13 +6,13 @@
   <link rel="icon" href="data:,">
   <meta name="color-scheme" content="light dark">
   <title>Espace consultations — PharmaSoins</title>
-  <script src="/consultation/assets/theme-boot.js?v=20261126w1"></script>
-  <link rel="stylesheet" href="/consultation/assets/consultation.css?v=20261126w1">
+  <script src="/consultation/assets/theme-boot.js?v=20261201-overhaul"></script>
+  <link rel="stylesheet" href="/consultation/assets/consultation.css?v=20261201-overhaul">
 </head>
 <body class="staff">
   <a class="skip" href="#main">Aller au contenu</a>
   <header class="topbar" id="topbar">
-    <a class="brand" href="/consultation/staff" aria-labelledby="page-title">
+    <a class="brand" href="/consultation/equipe" aria-labelledby="page-title">
       <span class="brand-mark" aria-hidden="true">+</span>
       <span class="brand-text"><strong id="pharmacy-name">PharmaSoins</strong><small id="brand-subtitle">Espace consultations</small></span>
     </a>
@@ -23,6 +23,7 @@
     </nav>
     <div class="topbar-actions">
       <div class="sync-status checking" id="sync-status" role="status" aria-live="polite">—</div>
+      <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Basculer le thème" title="Basculer le thème" aria-pressed="false"><svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
       <button type="button" class="secondary" id="settings-open" aria-haspopup="dialog">Paramètres</button>
       <button type="button" class="secondary badge hidden" id="badge" aria-describedby="badge-label">0</button>
       <span class="visually-hidden" id="badge-label"></span>
@@ -94,7 +95,7 @@
           <p class="status" id="reset-message" role="status" aria-live="polite"></p>
         </form>
       </div>
-      <p class="hint"><a id="register-link" href="/register.html">Inscrire une pharmacie</a></p>
+      <p class="hint"><a id="register-link" href="/inscription">Inscrire une pharmacie</a></p>
     </section>
 
     <section id="workspace" class="hidden">
@@ -113,8 +114,9 @@
                   <span id="waiting-label">Liste d’attente</span>
                   <span class="count" id="waiting-count">0</span>
                 </button>
-                <button type="button" class="primary" id="counter-open">+ Consultation (comptoir / QR)</button>
-                <button type="button" class="secondary" id="phone-open">+ Consultation (téléphone)</button>
+                <button type="button" class="primary" id="counter-open">Consultation comptoir</button>
+                <button type="button" class="secondary" id="phone-open">Téléphone</button>
+                <button type="button" class="secondary" id="assisted-open">Mode assisté</button>
               </div>
             </div>
 
@@ -123,7 +125,6 @@
               <input type="date" id="staff-date" aria-label="Date du calendrier">
               <button type="button" class="icon-button" id="date-next" aria-label="Jour suivant">›</button>
               <button type="button" class="secondary" id="date-today"></button>
-              <button type="button" class="secondary" id="blocks-open" aria-expanded="false" aria-controls="open-form">+ Ouvrir des plages</button>
             </div>
 
             <div class="filter-bar" id="filter-bar">
@@ -143,11 +144,11 @@
                 </select>
               </div>
               <div class="field">
-                <label for="filter-channel" id="filter-channel-label">Canal</label>
+                <label for="filter-channel" id="filter-channel-label">Approche</label>
                 <select id="filter-channel">
                   <option value="all">Tous</option>
-                  <option value="counter">Au comptoir</option>
-                  <option value="phone">Par téléphone</option>
+                  <option value="counter">Comptoir</option>
+                  <option value="phone">Téléphone</option>
                   <option value="web">En ligne</option>
                 </select>
               </div>
@@ -161,7 +162,13 @@
               </div>
             </div>
 
-            <p class="muted small" id="calendar-note"></p>
+            <div class="urgency-legend" id="urgency-legend" aria-label="Légende des urgences">
+              <span class="urgency-pill" data-urgency="urgent" id="legend-urgent">Urgent</span>
+              <span class="urgency-pill" data-urgency="semi-urgent" id="legend-semi-urgent">Semi-urgent</span>
+              <span class="urgency-pill" data-urgency="non-urgent" id="legend-non-urgent">Non urgent</span>
+              <span class="urgency-pill" data-status="completed" id="legend-completed">Complété</span>
+            </div>
+
             <div class="summary-row">
               <strong id="day-summary"></strong>
               <strong id="schedule-summary"></strong>
@@ -178,66 +185,31 @@
               <span class="muted small" id="open-slot-label">Plages libres</span>
               <div class="chips" id="open-slot-chips"></div>
             </div>
-
-            <details class="open-form" id="open-form">
-              <summary id="open-form-title"></summary>
-              <form id="block-form" novalidate>
-                <div class="two-columns">
-                  <div class="field">
-                    <label for="block-start" id="block-start-label"></label>
-                    <input type="datetime-local" id="block-start" step="1800" required>
-                  </div>
-                  <div class="field">
-                    <label for="block-count" id="block-count-label"></label>
-                    <input type="number" id="block-count" min="1" max="16" step="1" value="4" required>
-                  </div>
-                </div>
-                <div class="row"><button type="button" id="block-create"></button></div>
-              </form>
-            </details>
-
-            <details class="day-blocks">
-              <summary id="block-list-title">Plages du jour</summary>
-              <ul class="slot-list" id="block-list"></ul>
-              <p class="muted" id="block-empty"></p>
-            </details>
           </section>
 
-          <aside class="right-sidebar" aria-label="Nouvelle consultation et calendrier">
+          <aside class="right-sidebar" aria-label="Nouveau suivi et calendrier">
             <section class="panel editor-panel" id="quick-panel" aria-labelledby="quick-title">
               <div class="editor-head">
                 <div>
-                  <p class="eyebrow" id="quick-eyebrow">Rendez-vous rapide</p>
-                  <h2 id="quick-title" tabindex="-1">Nouvelle consultation</h2>
+                  <p class="eyebrow" id="quick-eyebrow">Suivis cliniques</p>
+                  <h2 id="quick-title" tabindex="-1">Nouveau suivi</h2>
                 </div>
               </div>
               <form id="quick-form" novalidate>
                 <div class="two-columns">
                   <div class="field">
-                    <label for="quick-channel" id="quick-channel-label">Canal</label>
-                    <select id="quick-channel">
-                      <option value="counter">Au comptoir</option>
-                      <option value="phone">Par téléphone</option>
-                      <option value="web">En ligne</option>
-                    </select>
+                    <label for="quick-first-name" id="quick-first-name-label">Prénom *</label>
+                    <input id="quick-first-name" autocomplete="off" maxlength="60" required>
                   </div>
                   <div class="field">
-                    <label for="quick-date" id="quick-date-label">Date</label>
-                    <input type="date" id="quick-date">
+                    <label for="quick-last-name" id="quick-last-name-label">Nom *</label>
+                    <input id="quick-last-name" autocomplete="off" maxlength="60" required>
                   </div>
-                </div>
-                <div class="field">
-                  <label for="quick-time" id="quick-time-label">Heure disponible</label>
-                  <select id="quick-time"><option value="">—</option></select>
-                </div>
-                <div class="field">
-                  <label for="quick-name" id="quick-name-label">Nom complet</label>
-                  <input id="quick-name" autocomplete="off" maxlength="120">
                 </div>
                 <div class="two-columns">
                   <div class="field">
-                    <label for="quick-phone" id="quick-phone-label">Téléphone</label>
-                    <input id="quick-phone" type="tel" autocomplete="off" maxlength="40">
+                    <label for="quick-phone" id="quick-phone-label">Téléphone *</label>
+                    <input id="quick-phone" type="tel" autocomplete="off" maxlength="40" required>
                   </div>
                   <div class="field">
                     <label for="quick-ramq" id="quick-ramq-label">RAMQ (facultatif)</label>
@@ -246,18 +218,67 @@
                 </div>
                 <p class="muted small" id="quick-dob-hint"></p>
                 <div class="row" id="quick-dob-choices"></div>
-                <div class="field">
-                  <label for="quick-reason" id="quick-reason-label">Motif</label>
-                  <input id="quick-reason" maxlength="1000">
+                <div class="two-columns">
+                  <div class="field">
+                    <label for="quick-rx" id="quick-rx-label">Rx #</label>
+                    <input id="quick-rx" autocomplete="off" maxlength="64">
+                  </div>
+                  <div class="field">
+                    <label for="quick-rx-ref" id="quick-rx-ref-label">Rx Ref #</label>
+                    <input id="quick-rx-ref" autocomplete="off" maxlength="64">
+                  </div>
                 </div>
-                <div class="field">
-                  <label for="quick-notes" id="quick-notes-label">Notes rapides</label>
-                  <textarea id="quick-notes" maxlength="1000" rows="2"></textarea>
+                <div class="two-columns">
+                  <div class="field">
+                    <label for="quick-act-type" id="quick-act-label">Acte</label>
+                    <select id="quick-act-type">
+                      <option value="suivi-clinique">Suivi clinique</option>
+                      <option value="vaccination">Vaccination</option>
+                      <option value="labo">Labo</option>
+                      <option value="autre">Autre</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="quick-urgency" id="quick-urgency-label">Urgence</label>
+                    <select id="quick-urgency">
+                      <option value="non-urgent">Non urgent</option>
+                      <option value="semi-urgent">Semi-urgent</option>
+                      <option value="urgent">Urgent</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="two-columns">
+                  <div class="field">
+                    <label for="quick-date" id="quick-date-label">Date</label>
+                    <input type="date" id="quick-date">
+                  </div>
+                  <div class="field">
+                    <label for="quick-time" id="quick-time-label">Heure disponible</label>
+                    <select id="quick-time"><option value="">—</option></select>
+                  </div>
+                </div>
+                <div class="two-columns">
+                  <div class="field">
+                    <label for="quick-interval" id="quick-interval-label">Intervalle (jours)</label>
+                    <input id="quick-interval" type="number" min="1" max="365" value="14">
+                  </div>
+                  <div class="field">
+                    <label for="quick-count" id="quick-count-label">Nb de suivis planifiés</label>
+                    <input id="quick-count" type="number" min="1" max="12" value="1">
+                  </div>
+                </div>
+                <div class="two-columns">
+                  <div class="field">
+                    <label for="quick-initials" id="quick-initials-label">Initiales</label>
+                    <input id="quick-initials" autocomplete="off" maxlength="16">
+                  </div>
+                  <div class="field">
+                    <label for="quick-notes" id="quick-notes-label">Note</label>
+                    <input id="quick-notes" maxlength="1000">
+                  </div>
                 </div>
                 <div class="row">
-                  <button type="button" id="quick-save">Sauvegarder</button>
-                  <button type="button" class="secondary" id="quick-qr">Générer code QR</button>
-                  <button type="button" class="secondary" id="quick-open">Ouvrir dossier complet</button>
+                  <button type="button" id="quick-save" class="primary">Planifier le suivi</button>
                 </div>
                 <p class="status" id="quick-message" role="status" aria-live="polite"></p>
               </form>
@@ -684,6 +705,22 @@
               <p class="note small" id="ws-export-label"></p>
             </section>
 
+            <section class="panel" id="workflow-progress-panel" aria-labelledby="progress-title">
+              <div class="editor-head">
+                <h3 id="progress-title">Progression du dossier</h3>
+                <div class="field inline-urgency">
+                  <label for="case-urgency" id="case-urgency-label">Urgence</label>
+                  <select id="case-urgency">
+                    <option value="non-urgent">Non urgent</option>
+                    <option value="semi-urgent">Semi-urgent</option>
+                    <option value="urgent">Urgent</option>
+                  </select>
+                </div>
+              </div>
+              <ol class="workflow-progress" id="workflow-progress-list"></ol>
+              <p class="status" id="progress-message" role="status" aria-live="polite"></p>
+            </section>
+
             <section class="panel hidden" id="booking-panel" aria-labelledby="booking-title">
               <h3 id="booking-title">Planifier</h3>
               <p class="muted small" id="booking-note"></p>
@@ -844,7 +881,7 @@
         <div class="table-wrap">
           <table class="history-table">
             <caption class="visually-hidden" id="history-caption">Consultations de la pharmacie</caption>
-            <thead><tr><th scope="col">Patient / Motif</th><th scope="col">Date et heure</th><th scope="col">Canal</th><th scope="col">Statut</th><th scope="col">Actions</th></tr></thead>
+            <thead><tr><th scope="col">Patient / Motif</th><th scope="col">Date et heure</th><th scope="col" id="history-channel-col">Approche</th><th scope="col">Statut</th><th scope="col">Actions</th></tr></thead>
             <tbody id="history-table"></tbody>
           </table>
         </div>
@@ -852,6 +889,218 @@
       </section>
     </section>
   </main>
+
+  <dialog id="consultation-dialog" class="waiting-dialog" aria-labelledby="create-title">
+    <section>
+      <div class="editor-head">
+        <div>
+          <p class="eyebrow" id="create-eyebrow">Nouvelle consultation</p>
+          <h2 id="create-title">Consultation comptoir</h2>
+        </div>
+        <button type="button" class="close-button" id="create-close" aria-label="Fermer">×</button>
+      </div>
+      <form id="create-form" novalidate>
+        <div class="two-columns">
+          <div class="field">
+            <label for="create-first-name" id="create-first-name-label">Prénom *</label>
+            <input id="create-first-name" autocomplete="off" maxlength="60" required>
+          </div>
+          <div class="field">
+            <label for="create-last-name" id="create-last-name-label">Nom *</label>
+            <input id="create-last-name" autocomplete="off" maxlength="60" required>
+          </div>
+        </div>
+        <div class="two-columns">
+          <div class="field">
+            <label for="create-phone" id="create-phone-label">Téléphone *</label>
+            <input id="create-phone" type="tel" autocomplete="off" maxlength="40" required>
+          </div>
+          <div class="field">
+            <label for="create-ramq" id="create-ramq-label">RAMQ (facultatif)</label>
+            <input id="create-ramq" autocomplete="off" maxlength="14">
+          </div>
+        </div>
+        <div class="two-columns">
+          <div class="field">
+            <label for="create-date" id="create-date-label">Date</label>
+            <input type="date" id="create-date">
+          </div>
+          <div class="field">
+            <label for="create-time" id="create-time-label">Heure disponible</label>
+            <select id="create-time"><option value="">—</option></select>
+          </div>
+        </div>
+        <div class="two-columns">
+          <div class="field">
+            <label for="create-urgency" id="create-urgency-label">Urgence</label>
+            <select id="create-urgency">
+              <option value="non-urgent">Non urgent</option>
+              <option value="semi-urgent">Semi-urgent</option>
+              <option value="urgent">Urgent</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="create-reason" id="create-reason-label">Motif</label>
+            <input id="create-reason" maxlength="1000">
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" class="primary" id="create-submit">Créer et afficher le code QR</button>
+          <button type="button" class="secondary" id="create-cancel">Annuler</button>
+        </div>
+        <p class="status" id="create-message" role="status" aria-live="polite"></p>
+      </form>
+      <div id="create-link-box" class="hidden">
+        <p class="muted small" id="create-link-title">Lien à envoyer au patient avant le rappel</p>
+        <p class="fine" id="create-link-value"></p>
+        <div class="row">
+          <button type="button" class="secondary" id="create-link-copy">Copier le lien patient</button>
+        </div>
+      </div>
+    </section>
+  </dialog>
+
+  <dialog id="assisted-dialog" class="settings-dialog" aria-labelledby="assisted-modal-title">
+    <section>
+      <div class="editor-head">
+        <div>
+          <p class="eyebrow" id="assisted-modal-eyebrow">Collecte clinique</p>
+          <h2 id="assisted-modal-title">Mode assisté — Collecte clinique</h2>
+        </div>
+        <button type="button" class="close-button" id="assisted-close" aria-label="Fermer">×</button>
+      </div>
+      <form id="assisted-form" novalidate>
+        <div class="collecte-grid">
+          <div class="field">
+            <label for="assisted-first-name" id="assisted-first-name-label">Prénom *</label>
+            <input id="assisted-first-name" autocomplete="off" maxlength="60" required>
+          </div>
+          <div class="field">
+            <label for="assisted-last-name" id="assisted-last-name-label">Nom *</label>
+            <input id="assisted-last-name" autocomplete="off" maxlength="60" required>
+          </div>
+          <div class="field">
+            <label for="assisted-phone" id="assisted-phone-label">Téléphone *</label>
+            <input id="assisted-phone" type="tel" autocomplete="off" maxlength="40" required>
+          </div>
+          <div class="field">
+            <label for="assisted-ramq" id="assisted-ramq-label">RAMQ</label>
+            <input id="assisted-ramq" autocomplete="off" maxlength="14">
+          </div>
+          <div class="field">
+            <label for="assisted-sex" id="assisted-sex-label">Sexe *</label>
+            <select id="assisted-sex">
+              <option value="">Choisir</option>
+              <option value="female">Féminin</option>
+              <option value="male">Masculin</option>
+              <option value="other">Autre</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="assisted-dob" id="assisted-dob-label">Date de naissance *</label>
+            <input id="assisted-dob" type="date" required>
+          </div>
+          <div class="field">
+            <label for="assisted-weight" id="assisted-weight-label">Poids (kg)</label>
+            <input id="assisted-weight" type="number" min="0" max="400" step="0.1">
+          </div>
+          <div class="field">
+            <label for="assisted-height" id="assisted-height-label">Taille (cm)</label>
+            <input id="assisted-height" type="number" min="0" max="300" step="1">
+          </div>
+          <div class="field">
+            <label for="assisted-date" id="assisted-date-label">Date</label>
+            <input type="date" id="assisted-date">
+          </div>
+          <div class="field">
+            <label for="assisted-time" id="assisted-time-label">Heure disponible</label>
+            <select id="assisted-time"><option value="">—</option></select>
+          </div>
+          <div class="field">
+            <label for="assisted-urgency" id="assisted-urgency-label">Urgence</label>
+            <select id="assisted-urgency">
+              <option value="non-urgent">Non urgent</option>
+              <option value="semi-urgent">Semi-urgent</option>
+              <option value="urgent">Urgent</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="assisted-reason" id="assisted-reason-label">Motif *</label>
+            <input id="assisted-reason" maxlength="1000" required>
+          </div>
+        </div>
+        <section class="form-section">
+          <div class="editor-head">
+            <h3 id="assisted-data-title">Collecte de données</h3>
+            <button type="button" class="secondary" id="assisted-none-all">Non à tout</button>
+          </div>
+          <div class="collecte-grid" id="assisted-triage-grid">
+            <div class="collecte-item" data-triage-key="allergies">
+              <span id="assisted-allergies-label">Allergies connues</span>
+              <span class="collecte-btns">
+                <button type="button" data-val="yes" aria-pressed="false">Oui</button>
+                <button type="button" data-val="no" aria-pressed="false">Non</button>
+              </span>
+            </div>
+            <div class="collecte-item" data-triage-key="intolerances">
+              <span id="assisted-intolerances-label">Intolérances</span>
+              <span class="collecte-btns">
+                <button type="button" data-val="yes" aria-pressed="false">Oui</button>
+                <button type="button" data-val="no" aria-pressed="false">Non</button>
+              </span>
+            </div>
+            <div class="collecte-item" data-triage-key="pregnant">
+              <span id="assisted-pregnant-label">Enceinte</span>
+              <span class="collecte-btns">
+                <button type="button" data-val="yes" aria-pressed="false">Oui</button>
+                <button type="button" data-val="no" aria-pressed="false">Non</button>
+              </span>
+            </div>
+            <div class="collecte-item" data-triage-key="breastfeeding">
+              <span id="assisted-breastfeeding-label">Allaitement</span>
+              <span class="collecte-btns">
+                <button type="button" data-val="yes" aria-pressed="false">Oui</button>
+                <button type="button" data-val="no" aria-pressed="false">Non</button>
+              </span>
+            </div>
+            <div class="collecte-item" data-triage-key="alreadyConsulted">
+              <span id="assisted-consulted-label">Déjà consulté</span>
+              <span class="collecte-btns">
+                <button type="button" data-val="yes" aria-pressed="false">Oui</button>
+                <button type="button" data-val="no" aria-pressed="false">Non</button>
+              </span>
+            </div>
+            <div class="collecte-item" data-triage-key="familyDoctorAware">
+              <span id="assisted-doctor-aware-label">Médecin informé</span>
+              <span class="collecte-btns">
+                <button type="button" data-val="yes" aria-pressed="false">Oui</button>
+                <button type="button" data-val="no" aria-pressed="false">Non</button>
+              </span>
+            </div>
+          </div>
+        </section>
+        <section class="form-section">
+          <h3 id="assisted-vitals-title">Signes vitaux (facultatif)</h3>
+          <div class="collecte-grid">
+            <div class="field"><label for="assisted-sbp" id="assisted-sbp-label">TA syst.</label><input id="assisted-sbp" type="number" min="60" max="260"></div>
+            <div class="field"><label for="assisted-dbp" id="assisted-dbp-label">TA diast.</label><input id="assisted-dbp" type="number" min="30" max="180"></div>
+            <div class="field"><label for="assisted-pulse" id="assisted-pulse-label">Pouls</label><input id="assisted-pulse" type="number" min="20" max="250"></div>
+            <div class="field"><label for="assisted-glycemia" id="assisted-glycemia-label">Glycémie</label><input id="assisted-glycemia" type="number" min="0.5" max="50" step="0.1"></div>
+          </div>
+        </section>
+        <div class="field">
+          <label for="assisted-note" id="assisted-note-label">Note tech</label>
+          <textarea id="assisted-note" rows="2" maxlength="1000"></textarea>
+        </div>
+        <label class="inline-check"><input type="checkbox" id="assisted-consent"> <span id="assisted-consent-label">Le patient consent verbalement à la collecte et au dossier.</span></label>
+        <div class="row">
+          <button type="button" class="primary" id="assisted-submit">Enregistrer la collecte</button>
+          <button type="button" class="secondary" id="assisted-cancel">Annuler</button>
+        </div>
+        <p class="status" id="assisted-message" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+  </dialog>
 
   <dialog id="waiting-dialog" class="waiting-dialog" aria-labelledby="waiting-title">
     <section>
@@ -895,6 +1144,25 @@
             <option value="dark" id="theme-dark"></option>
           </select>
         </div>
+      </section>
+
+      <section class="form-section" id="opening-hours-section">
+        <h3 id="settings-opening-hours">Heures d’ouverture de la pharmacie</h3>
+        <p class="muted small" id="settings-opening-hours-note"></p>
+        <div class="field">
+          <label for="hours-slot-minutes" id="hours-slot-minutes-label">Fenêtre de plage horaire</label>
+          <select id="hours-slot-minutes">
+            <option value="10">10 min</option>
+            <option value="15">15 min</option>
+            <option value="20">20 min</option>
+            <option value="30">30 min</option>
+            <option value="45">45 min</option>
+            <option value="60">60 min</option>
+          </select>
+        </div>
+        <div class="hours-grid" id="opening-hours-grid"></div>
+        <div class="row"><button type="button" class="secondary" id="hours-save">Enregistrer les heures</button></div>
+        <p class="status" id="hours-message" role="status" aria-live="polite"></p>
       </section>
 
       <section class="form-section">
@@ -1058,6 +1326,6 @@
     </section>
   </dialog>
 
-  <script type="module" src="/consultation/assets/staff.js?v=20261126w13"></script>
+  <script type="module" src="/consultation/assets/staff.js?v=20261201-overhaul"></script>
 </body>
 </html>

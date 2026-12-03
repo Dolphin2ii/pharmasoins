@@ -3,7 +3,7 @@
 // theme only from staff.js (a module at the end of the body) would flash the light theme first.
 // The preference is a display setting only: it is never sent to the pharmacy or stored server-side.
 (function applyStoredStaffTheme() {
-  var theme = 'system';
+  var theme = 'light';
   try {
     var stored = window.localStorage.getItem('consultation:staff-theme');
     if (stored === 'light' || stored === 'dark' || stored === 'system') theme = stored;

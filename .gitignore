@@ -34,4 +34,18 @@ node_modules/
 .vscode/
 coverage/
 dist/
+.local-preview-otp.log
+.local-preview-email.log
 AGENTS.md.backup-*
+
+# Local tool state, SQLite sidecars, Wrangler state and temp backups.
+.wrangler/
+.claude/
+.openbot/
+.agents/
+*.sqlite-wal
+*.sqlite-shm
+*.db-wal
+*.db-shm
+*.tmp
+*.bak

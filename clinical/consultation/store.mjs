@@ -22,7 +22,7 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes }
 import { DatabaseSync } from 'node:sqlite';
 import { normalizeRamq } from '../shared/ramq.mjs';
 
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 // The RAMQ lookup tag is a deterministic keyed HMAC: it links a patient's own cases inside one pharmacy
 // without storing the health-insurance number in a plaintext, indexed column. Without the key the
 // normalized value is kept instead (unencrypted local development/test mode only).
@@ -511,7 +511,76 @@ export const SYNTHETIC_PHARMACIES = [
 // How the encounter reached the pharmacy. `web` is the accountless public form and the default of
 // every row written before this column existed.
 export const CHANNELS = Object.freeze(['counter', 'phone', 'web']);
+export const URGENCIES = Object.freeze(['urgent', 'semi-urgent', 'non-urgent']);
+export const WORKFLOW_STEP_IDS = Object.freeze([
+  'patient_form', 'tech_confirmed', 'pharmacist_eval', 'documentation', 'follow_up', 'completed',
+]);
 export const VITAL_KINDS = Object.freeze(['blood-pressure', 'glycemia']);
+
+const OPENING_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const TIME_HHMM = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+export const OPENING_SLOT_MINUTES = Object.freeze([10, 15, 20, 30, 45, 60]);
+export const DEFAULT_OPENING_HOURS = Object.freeze({
+  slotMinutes: 30,
+  days: Object.freeze({
+    mon: Object.freeze({ open: true, start: '09:00', end: '18:00' }),
+    tue: Object.freeze({ open: true, start: '09:00', end: '18:00' }),
+    wed: Object.freeze({ open: true, start: '09:00', end: '18:00' }),
+    thu: Object.freeze({ open: true, start: '09:00', end: '18:00' }),
+    fri: Object.freeze({ open: true, start: '09:00', end: '18:00' }),
+    sat: Object.freeze({ open: true, start: '09:00', end: '17:00' }),
+    sun: Object.freeze({ open: true, start: '10:00', end: '17:00' }),
+  }),
+});
+
+export function cloneOpeningHours(hours = DEFAULT_OPENING_HOURS) {
+  const slotMinutes = OPENING_SLOT_MINUTES.includes(Number(hours?.slotMinutes))
+    ? Number(hours.slotMinutes) : DEFAULT_OPENING_HOURS.slotMinutes;
+  const days = {};
+  for (const day of OPENING_DAYS) {
+    const fallback = DEFAULT_OPENING_HOURS.days[day];
+    const source = hours?.days?.[day];
+    days[day] = {
+      open: typeof source?.open === 'boolean' ? source.open : fallback.open,
+      start: TIME_HHMM.test(String(source?.start ?? '')) ? String(source.start) : fallback.start,
+      end: TIME_HHMM.test(String(source?.end ?? '')) ? String(source.end) : fallback.end,
+    };
+  }
+  return { slotMinutes, days };
+}
+
+export function normalizeOpeningHours(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return { ok: false, code: 'invalid-opening-hours' };
+  }
+  const slotMinutes = input.slotMinutes === undefined
+    ? DEFAULT_OPENING_HOURS.slotMinutes : Number(input.slotMinutes);
+  if (!OPENING_SLOT_MINUTES.includes(slotMinutes)) {
+    return { ok: false, code: 'invalid-opening-hours' };
+  }
+  const rawDays = input.days;
+  if (!rawDays || typeof rawDays !== 'object' || Array.isArray(rawDays)) {
+    return { ok: false, code: 'invalid-opening-hours' };
+  }
+  const days = {};
+  for (const day of OPENING_DAYS) {
+    const entry = rawDays[day];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      return { ok: false, code: 'invalid-opening-hours' };
+    }
+    const open = entry.open === true;
+    const start = String(entry.start ?? '');
+    const end = String(entry.end ?? '');
+    if (!TIME_HHMM.test(start) || !TIME_HHMM.test(end)) {
+      return { ok: false, code: 'invalid-opening-hours' };
+    }
+    if (open && start >= end) {
+      return { ok: false, code: 'invalid-opening-hours' };
+    }
+    days[day] = { open, start, end };
+  }
+  return { ok: true, value: { slotMinutes, days } };
+}
 
 const safeJson = (value) => {
   if (!value) return null;
@@ -591,6 +660,8 @@ const consultationRow = (row, decode = (value) => value) => row && {
   kind: row.kind ?? 'consultation',
   formVersion: row.form_version ?? 'consultation-v1',
   channel: CHANNELS.includes(row.channel) ? row.channel : 'web',
+  urgency: URGENCIES.includes(row.urgency) ? row.urgency : 'non-urgent',
+  workflowSteps: safeJson(row.workflow_steps_json) ?? {},
   consent: safeJson(row.consent_json),
   clinicalMeta: safeJson(row.clinical_meta_json === null || row.clinical_meta_json === undefined
     ? row.clinical_meta_json : decode(row.clinical_meta_json)),
@@ -628,7 +699,7 @@ const consultationRow = (row, decode = (value) => value) => row && {
 };
 
 const FOLLOW_UP_STATUSES = ['pending', 'completed', 'cancelled'];
-export const followUpRow = (row) => row && {
+export const followUpRow = (row, decode = (value) => value) => row && {
   id: row.id,
   consultationId: row.consultation_id,
   pharmacyId: row.pharmacy_id,
@@ -643,6 +714,19 @@ export const followUpRow = (row) => row && {
   completedAt: row.completed_at ?? null,
   cancelledAt: row.cancelled_at ?? null,
   legacy: row.legacy === 1,
+  rxNumber: row.rx_number ?? null,
+  rxRef: row.rx_ref ?? null,
+  actType: row.act_type ?? null,
+  intervalDays: row.interval_days === null || row.interval_days === undefined ? null : Number(row.interval_days),
+  plannedCount: row.planned_count === null || row.planned_count === undefined ? null : Number(row.planned_count),
+  occurrenceIndex: row.occurrence_index === null || row.occurrence_index === undefined ? null : Number(row.occurrence_index),
+  initials: row.initials ?? null,
+  patientFirstName: row.patient_first_name ? decode(row.patient_first_name) : null,
+  patientLastName: row.patient_last_name ? decode(row.patient_last_name) : null,
+  patientPhone: row.patient_phone ? decode(row.patient_phone) : null,
+  patientRamq: row.patient_ramq ? decode(row.patient_ramq) : null,
+  urgency: URGENCIES.includes(row.urgency) ? row.urgency : 'non-urgent',
+  scheduledAt: row.scheduled_at === null || row.scheduled_at === undefined ? null : Number(row.scheduled_at),
 };
 
 const blockRow = (row) => row && {
@@ -809,6 +893,24 @@ export class ConsultationStore {
       addColumn('staff_credentials', 'mfa_backup_hashes_json', 'TEXT');
       addColumn('staff_credentials', 'mfa_last_step', 'INTEGER');
       addColumn('staff_credentials', 'mfa_updated_at', 'TEXT');
+      // Version 16: configurable pharmacy opening hours, consultation urgency + 6-step workflow
+      // progress overrides, and structured interval follow-up metadata.
+      addColumn('pharmacy_settings', 'opening_hours_json', 'TEXT');
+      addColumn('consultations', 'urgency', "TEXT NOT NULL DEFAULT 'non-urgent'");
+      addColumn('consultations', 'workflow_steps_json', 'TEXT');
+      addColumn('consultation_follow_ups', 'rx_number', 'TEXT');
+      addColumn('consultation_follow_ups', 'rx_ref', 'TEXT');
+      addColumn('consultation_follow_ups', 'act_type', 'TEXT');
+      addColumn('consultation_follow_ups', 'interval_days', 'INTEGER');
+      addColumn('consultation_follow_ups', 'planned_count', 'INTEGER');
+      addColumn('consultation_follow_ups', 'occurrence_index', 'INTEGER');
+      addColumn('consultation_follow_ups', 'initials', 'TEXT');
+      addColumn('consultation_follow_ups', 'patient_first_name', 'TEXT');
+      addColumn('consultation_follow_ups', 'patient_last_name', 'TEXT');
+      addColumn('consultation_follow_ups', 'patient_phone', 'TEXT');
+      addColumn('consultation_follow_ups', 'patient_ramq', 'TEXT');
+      addColumn('consultation_follow_ups', 'urgency', "TEXT NOT NULL DEFAULT 'non-urgent'");
+      addColumn('consultation_follow_ups', 'scheduled_at', 'INTEGER');
       this.db.exec('CREATE UNIQUE INDEX IF NOT EXISTS calendar_blocks_follow_up_booking ON calendar_blocks(follow_up_id) WHERE state = \'booked\' AND follow_up_id IS NOT NULL');
       const at = new Date().toISOString();
       for (const pharmacy of SYNTHETIC_PHARMACIES) {
@@ -1128,16 +1230,28 @@ export class ConsultationStore {
   insertConsultation(consultation) {
     this.db.prepare(`INSERT INTO consultations
       (id, account_id, pharmacy_id, status, locale, revision, public_answers, private_answers,
-       created_at, updated_at, kind, form_version, channel, patient_id)
-      VALUES (?, ?, NULL, 'draft', ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+       created_at, updated_at, kind, form_version, channel, urgency, patient_id)
+      VALUES (?, ?, NULL, 'draft', ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       consultation.id, consultation.accountId, consultation.locale,
       this.#encode(JSON.stringify(consultation.publicAnswers ?? {})),
       this.#encode(JSON.stringify(consultation.privateAnswers ?? {})),
       consultation.createdAt, consultation.createdAt,
       consultation.kind ?? 'consultation', consultation.formVersion ?? 'consultation-v1',
       CHANNELS.includes(consultation.channel) ? consultation.channel : 'web',
+      URGENCIES.includes(consultation.urgency) ? consultation.urgency : 'non-urgent',
       consultation.patientId ?? `p_${consultation.id}`,
     );
+  }
+
+  setConsultationUrgency({ id, pharmacyId, urgency, at }) {
+    const level = URGENCIES.includes(urgency) ? urgency : 'non-urgent';
+    return this.db.prepare(`UPDATE consultations SET urgency = ?, updated_at = ?
+      WHERE id = ? AND pharmacy_id = ?`).run(level, at, String(id ?? ''), String(pharmacyId ?? '')).changes === 1;
+  }
+
+  setConsultationWorkflowSteps({ id, pharmacyId, workflowStepsJson, at }) {
+    return this.db.prepare(`UPDATE consultations SET workflow_steps_json = ?, updated_at = ?
+      WHERE id = ? AND pharmacy_id = ?`).run(workflowStepsJson ?? null, at, String(id ?? ''), String(pharmacyId ?? '')).changes === 1;
   }
 
   getConsultation(id) {
@@ -1437,27 +1551,38 @@ export class ConsultationStore {
         .all(pharmacyId, ...list)
       : this.db.prepare(`SELECT * FROM consultation_follow_ups WHERE pharmacy_id = ?
           ORDER BY CASE WHEN due_on IS NULL THEN 1 ELSE 0 END, due_on, priority, created_at`).all(pharmacyId);
-    return rows.map(followUpRow);
+    return rows.map((row) => followUpRow(row, (value) => this.#decode(value)));
   }
 
   getFollowUp(pharmacyId, id) {
     return followUpRow(this.db.prepare('SELECT * FROM consultation_follow_ups WHERE pharmacy_id = ? AND id = ?')
-      .get(String(pharmacyId ?? ''), String(id ?? '')));
+      .get(String(pharmacyId ?? ''), String(id ?? '')), (value) => this.#decode(value));
   }
 
   listFollowUpsForConsultation(pharmacyId, consultationId) {
     return this.db.prepare('SELECT * FROM consultation_follow_ups WHERE pharmacy_id = ? AND consultation_id = ? ORDER BY created_at')
-      .all(pharmacyId, consultationId).map(followUpRow);
+      .all(pharmacyId, consultationId).map((row) => followUpRow(row, (value) => this.#decode(value)));
   }
 
   insertFollowUp(followUp) {
     this.db.prepare(`INSERT INTO consultation_follow_ups
       (id, consultation_id, pharmacy_id, status, due_on, priority, note, revision, created_by,
-       created_at, updated_at, completed_at, cancelled_at, legacy)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, NULL, NULL, ?)`).run(
+       created_at, updated_at, completed_at, cancelled_at, legacy,
+       rx_number, rx_ref, act_type, interval_days, planned_count, occurrence_index, initials,
+       patient_first_name, patient_last_name, patient_phone, patient_ramq, urgency, scheduled_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       followUp.id, followUp.consultationId, followUp.pharmacyId, followUp.status ?? 'pending',
       followUp.dueOn ?? null, followUp.priority ?? 2, followUp.note ?? null,
       followUp.createdBy, followUp.createdAt, followUp.createdAt, followUp.legacy ? 1 : 0,
+      followUp.rxNumber ?? null, followUp.rxRef ?? null, followUp.actType ?? null,
+      followUp.intervalDays ?? null, followUp.plannedCount ?? null, followUp.occurrenceIndex ?? null,
+      followUp.initials ?? null,
+      followUp.patientFirstName ? this.#encode(followUp.patientFirstName) : null,
+      followUp.patientLastName ? this.#encode(followUp.patientLastName) : null,
+      followUp.patientPhone ? this.#encode(followUp.patientPhone) : null,
+      followUp.patientRamq ? this.#encode(followUp.patientRamq) : null,
+      URGENCIES.includes(followUp.urgency) ? followUp.urgency : 'non-urgent',
+      followUp.scheduledAt ?? null,
     );
   }
 
@@ -2140,6 +2265,28 @@ export class ConsultationStore {
     return policy;
   }
 
+  getOpeningHours(pharmacyId) {
+    const row = this.db.prepare('SELECT opening_hours_json FROM pharmacy_settings WHERE pharmacy_id = ?')
+      .get(pharmacyId);
+    if (!row?.opening_hours_json) return cloneOpeningHours();
+    try { return cloneOpeningHours(JSON.parse(row.opening_hours_json)); } catch { return cloneOpeningHours(); }
+  }
+
+  getStoredOpeningHours(pharmacyId) {
+    const row = this.db.prepare('SELECT opening_hours_json FROM pharmacy_settings WHERE pharmacy_id = ?')
+      .get(pharmacyId);
+    if (!row?.opening_hours_json) return null;
+    try { return cloneOpeningHours(JSON.parse(row.opening_hours_json)); } catch { return null; }
+  }
+
+  setOpeningHours({ pharmacyId, hours, at = new Date().toISOString() }) {
+    const saved = cloneOpeningHours(hours);
+    this.db.prepare(`INSERT INTO pharmacy_settings (pharmacy_id, opening_hours_json, updated_at) VALUES (?, ?, ?)
+      ON CONFLICT(pharmacy_id) DO UPDATE SET opening_hours_json = excluded.opening_hours_json,
+        updated_at = excluded.updated_at`).run(pharmacyId, JSON.stringify(saved), at);
+    return saved;
+  }
+
   // Erasure scrub for one tenant-local dossier: answers, notes, documents, vitals, labs and interview
   // text are removed, the case row and its professional review history stay as a tombstone, and the
   // encrypted access log is never touched. Counts are returned for the tombstone entry.
@@ -2181,9 +2328,13 @@ export class ConsultationStore {
           .run(row.id).changes);
         counts.amendments += Number(this.db.prepare('DELETE FROM consultation_amendments WHERE consultation_id = ? AND pharmacy_id = ?')
           .run(row.id, pharmacyId).changes);
-        // Follow-ups stay as work items, but any free-text note is patient content and is scrubbed.
-        counts.followUps += Number(this.db.prepare(`UPDATE consultation_follow_ups SET note = NULL
-          WHERE consultation_id = ? AND pharmacy_id = ? AND note IS NOT NULL`).run(row.id, pharmacyId).changes);
+        // Follow-ups stay as work items, but any free-text note or patient identity is scrubbed.
+        counts.followUps += Number(this.db.prepare(`UPDATE consultation_follow_ups SET note = NULL,
+          rx_number = NULL, rx_ref = NULL, act_type = NULL, initials = NULL,
+          patient_first_name = NULL, patient_last_name = NULL, patient_phone = NULL, patient_ramq = NULL
+          WHERE consultation_id = ? AND pharmacy_id = ?
+            AND (note IS NOT NULL OR patient_first_name IS NOT NULL OR patient_last_name IS NOT NULL
+              OR patient_phone IS NOT NULL OR patient_ramq IS NOT NULL)`).run(row.id, pharmacyId).changes);
         // Any still-usable QR capability on an erased case is revoked: the form must not reopen it.
         counts.invitations += Number(this.db.prepare(`UPDATE consultation_invitations SET revoked_at = ?
           WHERE consultation_id = ? AND pharmacy_id = ? AND revoked_at IS NULL`).run(at, row.id, pharmacyId).changes);
@@ -2282,6 +2433,12 @@ export class ConsultationStore {
       .get(String(pharmacyId ?? ''), String(id ?? '')));
   }
 
+  getLiveBlockAt(pharmacyId, startsAt) {
+    return blockRow(this.db.prepare(`SELECT * FROM calendar_blocks
+      WHERE pharmacy_id = ? AND starts_at = ? AND state <> 'cancelled'`)
+      .get(String(pharmacyId ?? ''), Number(startsAt)));
+  }
+
   listBlocks(pharmacyId, { from, to } = {}) {
     return this.db.prepare(`SELECT * FROM calendar_blocks WHERE pharmacy_id = ? AND state <> 'cancelled'
       AND starts_at >= ? AND starts_at <= ? ORDER BY starts_at`).all(pharmacyId, from, to).map(blockRow);
@@ -2295,16 +2452,27 @@ export class ConsultationStore {
       .map((row) => ({ id: row.id, startsAt: Number(row.starts_at) }));
   }
 
-  // Booked appointments per Toronto day, for the staff month calendar. A cancelled window is not an
-  // appointment and is excluded by the state filter.
+  // Booked appointments + pending scheduled follow-ups per Toronto day, for the staff month
+  // calendar. Cancelled windows are excluded and follow-ups with a booked block are counted once.
   listMonthBlockCounts(pharmacyId, startMs, endMs) {
-    const rows = this.db.prepare(`SELECT starts_at FROM calendar_blocks
+    const rows = this.db.prepare(`SELECT starts_at, follow_up_id FROM calendar_blocks
       WHERE pharmacy_id = ? AND state = 'booked' AND starts_at >= ? AND starts_at <= ?`)
       .all(pharmacyId, startMs, endMs);
     const counts = new Map();
+    const bookedFollowUpIds = new Set();
     for (const row of rows) {
       const day = torontoDay(Number(row.starts_at));
       counts.set(day, (counts.get(day) ?? 0) + 1);
+      if (row.follow_up_id) bookedFollowUpIds.add(row.follow_up_id);
+    }
+    const minDay = torontoDay(startMs);
+    const maxDay = torontoDay(endMs);
+    const followUps = this.db.prepare(`SELECT id, due_on FROM consultation_follow_ups
+      WHERE pharmacy_id = ? AND status = 'pending' AND due_on IS NOT NULL AND due_on >= ? AND due_on <= ?`)
+      .all(pharmacyId, minDay, maxDay);
+    for (const item of followUps) {
+      if (bookedFollowUpIds.has(item.id)) continue;
+      counts.set(item.due_on, (counts.get(item.due_on) ?? 0) + 1);
     }
     return [...counts.entries()].map(([day, count]) => ({ day, count })).sort((a, b) => a.day.localeCompare(b.day));
   }
@@ -2428,9 +2596,10 @@ export class ConsultationStore {
       created_at, updated_at, submitted_at, completed_at, follow_up, kind, form_version,
       final_comment, hidden_at, original_public_answers, original_private_answers, original_source,
       baseline_public_answers, baseline_private_answers, baseline_captured_at,
-      submitted_public_answers, submitted_private_answers, intake_case_id, channel, consent_json,
-      clinical_meta_json, patient_id, assisted_by, assisted_at, assigned_to, assigned_at, closure_kind,
-      contact_attempts_json, ramq_normalized, ramq_lookup_tag, erased_at
+      submitted_public_answers, submitted_private_answers, intake_case_id, channel, urgency,
+      workflow_steps_json, consent_json, clinical_meta_json, patient_id, assisted_by, assisted_at,
+      assigned_to, assigned_at, closure_kind, contact_attempts_json, ramq_normalized,
+      ramq_lookup_tag, erased_at
       FROM consultations WHERE pharmacy_id = ? ORDER BY created_at`).all(pharmacyId)
       .map((row) => decodeFields(row, [
         'public_answers', 'private_answers', 'original_public_answers', 'original_private_answers',
@@ -2455,8 +2624,11 @@ export class ConsultationStore {
       digest_version, revision, created_at, superseded_at, superseded_reason
       FROM consultation_reviews WHERE pharmacy_id = ? ORDER BY created_at, id`).all(pharmacyId).map(plain);
     const followUps = this.db.prepare(`SELECT id, consultation_id, pharmacy_id, status, due_on, priority, note,
-      revision, created_by, created_at, updated_at, completed_at, cancelled_at, legacy
-      FROM consultation_follow_ups WHERE pharmacy_id = ? ORDER BY created_at, id`).all(pharmacyId).map(plain);
+      revision, created_by, created_at, updated_at, completed_at, cancelled_at, legacy,
+      rx_number, rx_ref, act_type, interval_days, planned_count, occurrence_index, initials,
+      patient_first_name, patient_last_name, patient_phone, patient_ramq, urgency, scheduled_at
+      FROM consultation_follow_ups WHERE pharmacy_id = ? ORDER BY created_at, id`).all(pharmacyId)
+      .map((row) => decodeFields(row, ['patient_first_name', 'patient_last_name', 'patient_phone', 'patient_ramq']));
     const amendments = this.db.prepare(`SELECT id, consultation_id, pharmacy_id, actor, base_revision,
       resulting_revision, operation_id, binding_hash, public_answers, private_answers, comment, created_at
       FROM consultation_amendments WHERE pharmacy_id = ? ORDER BY created_at, rowid`).all(pharmacyId)
@@ -2502,9 +2674,11 @@ export class ConsultationStore {
     const clinicalAudit = this.db.prepare(`SELECT seq, id, at, pharmacy_id, actor, actor_role, action,
       object_type, object_id, patient_id, purpose, outcome, prev_hash, entry_hash
       FROM clinical_access_audit WHERE pharmacy_id = ? ORDER BY seq`).all(pharmacyId).map(auditEntryRow);
+    const openingHours = this.getStoredOpeningHours(pharmacyId);
     return {
       consultations, messages, notes, notifications, blocks, labs, reviews, followUps, amendments,
       vitals, documents, staff, clinicalAudit, legalHolds, corrections,
+      ...(openingHours ? { openingHours } : {}),
     };
   }
 
@@ -2570,10 +2744,10 @@ export class ConsultationStore {
            original_public_answers, original_private_answers, original_source,
            baseline_public_answers, baseline_private_answers, baseline_captured_at,
            submitted_public_answers, submitted_private_answers, intake_case_id,
-           channel, consent_json, clinical_meta_json, patient_id, assisted_by, assisted_at,
+           channel, urgency, workflow_steps_json, consent_json, clinical_meta_json, patient_id, assisted_by, assisted_at,
            assigned_to, assigned_at, closure_kind, contact_attempts_json,
            ramq_normalized, ramq_lookup_tag, erased_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
         for (const row of data.consultations) {
           // The lookup value is rebuilt for THIS database: the keyed tag is recomputed from the plaintext
           // private layer inside the encrypted envelope, so a rotated at-rest key still links dossiers.
@@ -2590,7 +2764,8 @@ export class ConsultationStore {
             row.original_source ?? null, this.#recode(row.baseline_public_answers ?? null),
             this.#recode(row.baseline_private_answers ?? null), row.baseline_captured_at ?? null,
             this.#recode(row.submitted_public_answers ?? null), this.#recode(row.submitted_private_answers ?? null),
-            row.intake_case_id ?? null, row.channel ?? 'web', row.consent_json ?? null,
+            row.intake_case_id ?? null, row.channel ?? 'web', row.urgency ?? 'non-urgent',
+            row.workflow_steps_json ?? null, row.consent_json ?? null,
             this.#recode(row.clinical_meta_json ?? null), row.patient_id ?? `p_${row.id}`,
             row.assisted_by ?? null, row.assisted_at ?? null,
             row.assigned_to ?? null, row.assigned_at ?? null, row.closure_kind ?? null,
@@ -2642,12 +2817,20 @@ export class ConsultationStore {
         }
         const insertFollowUp = this.db.prepare(`INSERT INTO consultation_follow_ups
           (id, consultation_id, pharmacy_id, status, due_on, priority, note, revision, created_by,
-           created_at, updated_at, completed_at, cancelled_at, legacy)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+           created_at, updated_at, completed_at, cancelled_at, legacy,
+           rx_number, rx_ref, act_type, interval_days, planned_count, occurrence_index, initials,
+           patient_first_name, patient_last_name, patient_phone, patient_ramq, urgency, scheduled_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
         for (const row of lists.followUps) {
           insertFollowUp.run(row.id, row.consultation_id, row.pharmacy_id, row.status, row.due_on ?? null,
             row.priority ?? 2, row.note ?? null, row.revision ?? 0, row.created_by, row.created_at,
-            row.updated_at, row.completed_at ?? null, row.cancelled_at ?? null, row.legacy ? 1 : 0);
+            row.updated_at, row.completed_at ?? null, row.cancelled_at ?? null, row.legacy ? 1 : 0,
+            row.rx_number ?? null, row.rx_ref ?? null, row.act_type ?? null,
+            row.interval_days ?? null, row.planned_count ?? null, row.occurrence_index ?? null,
+            row.initials ?? null,
+            this.#recode(row.patient_first_name ?? null), this.#recode(row.patient_last_name ?? null),
+            this.#recode(row.patient_phone ?? null), this.#recode(row.patient_ramq ?? null),
+            row.urgency ?? 'non-urgent', row.scheduled_at ?? null);
         }
         const insertAmendment = this.db.prepare(`INSERT INTO consultation_amendments
           (id, consultation_id, pharmacy_id, actor, base_revision, resulting_revision, operation_id,
@@ -2706,6 +2889,9 @@ export class ConsultationStore {
               row.action, row.objectType, row.objectId ?? null, row.patientId ?? null,
               row.purpose ?? null, row.outcome, row.prevHash, row.entryHash);
           }
+        }
+        if (data.openingHours !== undefined && data.openingHours !== null) {
+          this.setOpeningHours({ pharmacyId, hours: data.openingHours, at: new Date().toISOString() });
         }
         return {
           consultations: data.consultations.length, messages: data.messages.length,

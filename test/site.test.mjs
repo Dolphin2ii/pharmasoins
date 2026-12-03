@@ -113,7 +113,8 @@ test('public copy keeps clinical limits honest without the retired writer or Rec
   const [patient, documents, professionnel] = await Promise.all([read('patient'), read('documents'), read('professionnel')]);
   assert.match(documents, /Ce site ne fournit pas de conseil clinique personnalisé/);
   assert.doesNotMatch(patient, /conseil/i);
-  assert.match(patient, /Pour demander une consultation, appelez votre pharmacie/);
+  assert.match(patient, /Remplissez le formulaire en quelques minutes/);
+  assert.match(patient, /Préparez votre consultation/);
   assert.doesNotMatch(patient, /Familiprix|727-8967|view=signin/);
   assert.match(professionnel, /acte permis[\s\S]*remboursement[\s\S]*transmise ou payée sont distincts/);
   for (const html of [patient, documents, professionnel]) {
@@ -123,7 +124,7 @@ test('public copy keeps clinical limits honest without the retired writer or Rec
 
 test('public branding is PharmaSoins on pharmasoins.ca while the clinical graph id stays aipharmagent', async () => {
   const read = (name) => fs.readFile(new URL(`../site/${name}`, import.meta.url), 'utf8');
-  const pages = ['index', 'patient', 'professionnel', 'agent', 'documents', 'comment', 'demo-origin', 'intake', 'staff', 'register', 'invite', 'patient-demo'];
+  const pages = ['index', 'patient', 'professionnel', 'agent', 'documents', 'comment', 'demo-origin', 'formulaire', 'equipe', 'inscription', 'invitation', 'patient-demo'];
   for (const name of pages) {
     const html = await read(`${name}.html`);
     assert.doesNotMatch(html, /AI PharmAgent/, name);
@@ -156,7 +157,8 @@ test('the privacy notice names PharmaSoins and its privacy contact without attri
   assert.doesNotMatch(documents, /Familiprix Florence Le Inc\., 2500 Rue Jean-Talon E/);
   assert.doesNotMatch(documents, /514-727-8967/);
   // Registration personal information is disclosed instead of a blanket "no personal information".
-  assert.match(documents, /Demandes d’inscription d’une pharmacie \(traitées par PharmaSoins\)/);
+  assert.match(documents, /Accès à la pharmacie par téléphone/);
+  assert.match(documents, /Ancien formulaire de demande d’inscription manuelle/);
   assert.match(documents, /référence OPQ facultative/);
   assert.match(documents, /durée de conservation n’est pas encore fixée/);
   assert.match(documents, /trois décimales/);
@@ -187,20 +189,27 @@ test('agent workflow keeps patient documents outside the knowledge service and b
     assert.match(text, /réglages sécurisés/);
   }
   assert.match(html, /site\.js\?v=20261128-public-ux/);
-  assert.match(html, /styles\.css\?v=20261128-public-ux/);
+  assert.match(html, /styles\.css\?v=20261130-s5a-r4/);
 });
 
-test('home offers exactly three audience choices and keeps the status inventory on the professional page', async () => {
+test('home offers patient and pharmacist choices on the same lane and keeps the status inventory on the professional page', async () => {
   const read = (name) => fs.readFile(new URL(`../site/${name}.html`, import.meta.url), 'utf8');
   const [index, patient, professionnel, agent] = await Promise.all([read('index'), read('patient'), read('professionnel'), read('agent')]);
   assert.match(index, /<h1[^>]*>La pharmacie,<br><span>adaptée à vos besoins\.<\/span><\/h1>/);
-  assert.doesNotMatch(index, /en construction|Instructions complètes · llms\.txt/i);
+  assert.doesNotMatch(index, /en construction|Instructions complètes · llms\.txt|Pour les équipes/i);
   const entrances = index.match(/<nav class="entrances"[\s\S]*?<\/nav>/)[0];
   const choices = [...entrances.matchAll(/<a id="([a-z]+)" href="\/([a-z]+)\.html">/g)].map(([, id, page]) => `${id}:${page}`);
-  assert.deepEqual(choices, ['patient:patient', 'professionnel:professionnel', 'agent:agent']);
-  assert.match(entrances, /id="patient"[\s\S]*<h2>Pour les équipes<\/h2>[\s\S]*id="professionnel"[\s\S]*Outils techniques/);
-  assert.doesNotMatch(entrances, /\bMCP\b|graphe/i);
-  assert.match(entrances, /href="\/professionnel\.html"><strong>Professionnel<\/strong><span>Voir l’espace professionnel<\/span>/);
+  assert.deepEqual(choices, ['patient:patient', 'professionnel:professionnel']);
+  assert.doesNotMatch(entrances, /id="agent"|Outils techniques|\bMCP\b|graphe/i);
+  assert.match(entrances, /href="\/professionnel\.html">[\s\S]*<strong>Pharmacien<\/strong>[\s\S]*Ouvrir l’espace pharmacien/);
+  const header = index.match(/<header class="bar">[\s\S]*?<\/header>/)[0];
+  assert.match(header, /href="\/professionnel\.html">Pharmacien<\/a>/);
+  assert.match(header, /href="\/agent\.html">Outils techniques<\/a>/);
+  const footer = index.match(/<footer class="site-footer">[\s\S]*?<\/footer>/)[0];
+  assert.doesNotMatch(footer, /Pour les agents/);
+  for (const href of ['/#a-propos', '/documents.html', '/documents.html#confidentialite', '/conditions.html', 'https://github.com/pharmasoins/pharmasoins']) {
+    assert.ok(footer.includes(`href="${href}"`), `footer link ${href}`);
+  }
   // The landing page carries no inventory, form or prose block; every counter id now lives once, on professionnel.html.
   assert.doesNotMatch(index, /<details|<table|<textarea|<form|Notre objectif :/);
   for (const id of ['status-date', 'status-message', 'count-documents', 'count-segments', 'count-candidates',
@@ -217,22 +226,28 @@ test('home offers exactly three audience choices and keeps the status inventory 
       assert.match(html, new RegExp(`href="/${target.replace('.', '\\.')}"`), `${name} → ${target}`);
     }
   }
-  assert.match(patient, /<a class="button" href="#joindre-pharmacie">Comment joindre ma pharmacie<\/a>/);
-  assert.match(patient, /<h2 id="joindre-pharmacie" tabindex="-1">Joindre votre pharmacie<\/h2>/);
-  assert.doesNotMatch(patient, /id="joindre"/);
-  assert.match(patient, /href="\/intake\.html\?lang=fr">Voir le formulaire/);
+  assert.match(patient, /<h1 id="title">Préparez votre consultation\.<\/h1>/);
+  assert.doesNotMatch(patient, /joindre votre pharmacie|Comment joindre|joindre-pharmacie|annuaire/i);
+  assert.match(patient, /href="\/formulaire\?lang=fr">Remplir le formulaire/);
+  assert.match(patient, /href="\/demandes">Mes demandes/);
   const mainStart = patient.indexOf('<main');
   const ctaPos = patient.indexOf('class="cta-row"');
+  const stepsPos = patient.indexOf('class="flow-steps"');
   assert.doesNotMatch(index + patient, /\b(?:essai|essais|fictif|fictifs|démonstration)\b/i);
-  assert.ok(patient.indexOf('href="tel:911"', mainStart) < ctaPos);
-  assert.ok(patient.indexOf('href="tel:811"', mainStart) < ctaPos);
-  assert.ok(patient.indexOf('option 1', mainStart) < ctaPos);
+  const safetyPos = patient.indexOf('class="safety"');
+  assert.ok(safetyPos > ctaPos && safetyPos < stepsPos, 'the 911/811 line sits below the buttons and before the steps');
+  for (const marker of ['href="tel:911"', 'href="tel:811"', 'option 1']) {
+    const at = patient.indexOf(marker, mainStart);
+    assert.ok(at > ctaPos && at < stepsPos, marker);
+  }
+  assert.match(patient, /Votre pharmacie n’utilise pas encore PharmaSoins\? Présentez-lui quand même votre code QR/);
   const documents = await read('documents');
-  assert.ok(documents.indexOf('class="notice-inline"') > 0 && documents.indexOf('class="notice-inline"') < documents.indexOf('<h1 id="title"'));
-  assert.ok(documents.indexOf('mailto:info@pharmasoins.ca') < documents.indexOf('<h1 id="title"'));
+  assert.match(documents, /<h1 id="title">Préparer sa consultation\. Comprendre ses références\.<\/h1>/);
+  assert.equal((documents.match(/class="doc-card"/g) ?? []).length, 3);
+  assert.match(documents, /href="#confidentialite"/);
+  assert.match(documents, /id="inscription-telephone"/);
   assert.doesNotMatch(patient, /view=signin|Se connecter à un ancien compte patient/);
   assert.doesNotMatch(patient, /patient-demo\.html|Essayer le parcours fictif/);
-  assert.match(patient, /Appelez votre pharmacie au numéro que vous utilisez d’habitude/);
   assert.doesNotMatch(patient, /Pharmacies disponibles|Pharmacie PharmaSoins|514-555-0142/);
   assert.doesNotMatch(patient, /Familiprix|727-8967/);
   assert.match(patient, /<svg[^>]*class="home-illustration"[^>]*aria-hidden="true"/);
@@ -247,12 +262,12 @@ test('home offers exactly three audience choices and keeps the status inventory 
   assert.doesNotMatch(demoHtml, /<(?:form|input)\b|contenteditable/i);
   assert.doesNotMatch(demoJs, /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|sendBeacon)\b/);
   // The professional entry point opens the centralized staff path; the local workspace is pharmacy-hosted.
-  assert.match(professionnel, /class="button" href="\/connexion\.html">Se connecter</);
-  assert.match(professionnel, /id="register-link" href="\/register\.html">Inscrire ma pharmacie</);
+  assert.match(professionnel, /class="button" href="\/connexion">Se connecter</);
+  assert.match(professionnel, /id="register-link" href="\/inscription">Inscrire ma pharmacie</);
   assert.match(professionnel, /L’inscription en ligne n’est pas disponible/);
-  assert.match(professionnel, /<a href="\/staff\.html">J’ai déjà un lien d’accès<\/a>/);
-  assert.doesNotMatch(professionnel, /class="button[^"]*" href="\/staff\.html"/);
-  assert.doesNotMatch(professionnel, /href="\/consultation\/staff"/);
+  assert.match(professionnel, /<a href="\/equipe">J’ai déjà un lien d’accès<\/a>/);
+  assert.doesNotMatch(professionnel, /class="button[^"]*" href="\/equipe"/);
+  assert.doesNotMatch(professionnel, /href="\/consultation\/(?:staff|equipe)"/);
   assert.doesNotMatch(professionnel, /reclamacie\.com|Réclamacie/i);
   assert.doesNotMatch(professionnel, /essai|fictif|démonstration|synthétique/i);
   // The page's above-fold purpose is the pharmacist workspace, not the source inventory.
@@ -283,7 +298,7 @@ test('audience pages share one asset version and no page repeats an element id',
     const script = html.match(/src="\/site\.js\?v=([^"]+)"/);
     if (script) scripts.add(script[1]);
   }
-  assert.deepEqual([...styles], ['20261128-public-ux']);
+  assert.deepEqual([...styles], ['20261130-s5a-r4']);
   assert.deepEqual([...scripts], ['20261128-public-ux']);
 });
 

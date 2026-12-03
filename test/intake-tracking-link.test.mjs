@@ -3,15 +3,19 @@
 // returns a coherent attacker JWK+label must not receive the tracking token, and no flow may write a
 // "verified" key pin from a directory-discovered key. The module is evaluated with the real intake
 // source in a vm sandbox: only the DOM, storage, network and the envelope primitives are stubbed, so
-// the state machine, parsing and guards are the production code. The `init()` bootstrap is removed
-// because it only wires DOM listeners.
+// the state machine, parsing and guards are the production code. Remove the automatic `init()`
+// call so tests can exercise individual operations or await startup when checking event wiring.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import { generateIdentity, keyIdFor } from '../clinical/shared/envelope.mjs';
+import { deriveRamq } from '../clinical/shared/ramq.mjs';
 
 const SOURCE = await fs.readFile(new URL('../site/intake.js', import.meta.url), 'utf8');
+// Evaluate the storage module in the same realm as this harness's localStorage.
+const storageModule = (await fs.readFile(new URL('../site/consultation-local.js', import.meta.url), 'utf8'))
+  .replace(/^export /gm, '');
 const SCRIPT = SOURCE
   .replace(/^import .*$/gm, '')
   .replace(/\ninit\(\);\s*$/, '\n');
@@ -100,9 +104,9 @@ function harness({
       : null),
     createElement: () => createNode(), createTextNode: (text) => ({ textContent: String(text) }),
     addEventListener: () => {},
-    documentElement: { lang: 'fr' }, body: createNode(),
+    documentElement: { lang: 'fr', dataset: {} }, body: createNode(),
   };
-  const location = { origin: 'https://relay.example', pathname: '/intake.html', search: '', hash: '' };
+  const location = { origin: 'https://relay.example', pathname: '/formulaire', search: '', hash: '' };
   const history = { replaceState: (_state, _title, url) => { location.hash = ''; location.url = url; } };
   const sealed = [];
   const requests = [];
@@ -114,6 +118,9 @@ function harness({
   const fetch = async (url, options = {}) => {
     const target = String(url);
     requests.push({ url: target, method: options.method ?? 'GET' });
+    if (target === '/relay/v1/client-config') {
+      return { ok: true, status: 200, json: async () => ({ ok: true, pharmacyIntake: true }) };
+    }
     if (target.startsWith('/relay/v1/directory/')) {
       const id = decodeURIComponent(target.split('/').pop());
       const found = directory[id];
@@ -153,11 +160,23 @@ function harness({
     listeners: new Map(),
     addEventListener(type, handler) { this.listeners.set(type, handler); },
   };
+  // Any copy key resolves to an empty string: this suite tests the intake state machine, not S1/S2
+  // wording, so the handoff and follow-up catalogs are not loaded.
+  const copyStub = new Proxy({}, { get: () => '' });
   const context = vm.createContext({
     console, URL, URLSearchParams, crypto: globalThis.crypto, btoa, atob, AbortController,
     setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {},
     document, location, history, fetch, window: windowStub,
     localStorage: local.api, sessionStorage: sessionApi,
+    // The closed view starts visible and paints its copy before the client config selects a flow.
+    closedHandoff: () => {},
+    deriveRamq,
+    handoffCopy: () => copyStub,
+    followupCopy: () => copyStub,
+    followupDate: (value, locale) => new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }),
+    bindHandoff: () => ({ paint() {} }),
+    drawHandoff: () => {},
+    handoffFetch: async () => ({ ok: false }),
     actualKeyId: async (key) => {
       if (!key?.jwk) throw { code: 'pharmacy-unavailable' };
       return keyIdFor(key.jwk);
@@ -185,6 +204,7 @@ function harness({
     }),
     buildCallbackIcs: () => '', googleCalendarUrl: () => '',
   });
+  vm.runInContext(storageModule, context, { filename: 'consultation-local.js' });
   vm.runInContext(SCRIPT, context, { filename: 'intake.js' });
   return {
     context, nodes, local, session, sealed, requests, control, window: windowStub,
@@ -1019,24 +1039,26 @@ test('a conflicting independent pin blocks a pending replay before any envelope'
 
 test('the receipt tracking link and a #t= fragment both open the read-only tracking view', async () => {
   const h = harness({ directory: { a: pharmacy('a') } });
-  h.context.init();
+  await h.context.init();
   assert.equal(typeof h.window.listeners.get('hashchange'), 'function', 'a hashchange handler is wired');
 
   // A pasted or bookmarked fragment: the click navigation never reloads the page, so the handler must act.
   h.context.location.hash = `#t=a:${genuine.keyId}:${token}`;
   h.window.listeners.get('hashchange')();
-  await new Promise((resolve) => setImmediate(resolve));
+  await waitFor(() => h.nodes.get('tracking-status')?.textContent === 'Reçue', 'fragment tracking status');
+  assert.equal(h.nodes.get('view-tracking').hidden, false);
+  assert.equal(h.context.location.hash, '');
   const firstDirectoryCalls = h.requests.filter((entry) => entry.url === '/relay/v1/directory/a').length;
   assert.ok(firstDirectoryCalls >= 1, 'the fragment opened tracking instead of only changing the address bar');
 
   // Clicking the receipt link itself works even when the fragment is already the current one.
-  const href = `https://relay.example/intake.html#t=a:${genuine.keyId}:${token}`;
+  const href = `https://relay.example/formulaire#t=a:${genuine.keyId}:${token}`;
   let prevented = false;
   h.nodes.get('tracking-link')._listeners.get('click')({
     currentTarget: { getAttribute: () => href },
     preventDefault: () => { prevented = true; },
   });
-  await new Promise((resolve) => setImmediate(resolve));
+  await waitFor(() => h.nodes.get('tracking-status')?.textContent === 'Reçue', 'receipt tracking status');
   assert.equal(prevented, true);
   assert.ok(h.requests.filter((entry) => entry.url === '/relay/v1/directory/a').length > firstDirectoryCalls);
 });

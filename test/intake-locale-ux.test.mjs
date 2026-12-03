@@ -33,6 +33,16 @@ function fixture() {
   return { store, intakeStore, service, keyVerification: verified.keyVerification };
 }
 
+test('legacy invitation definition keeps date-of-birth and optional RAMQ guidance', () => {
+  const { service, keyVerification } = fixture();
+  const created = service.createIntake({ locale: 'fr', keyVerification });
+  assert.equal(created.ok, true, JSON.stringify(created));
+  const identity = created.definition.identity;
+  assert.equal(identity.find((field) => field.id === 'dateOfBirth').hint, 'Format : AAAA-MM-JJ.');
+  assert.equal(identity.find((field) => field.id === 'ramq').hint, 'Facultatif. Quatre lettres, puis huit chiffres.');
+  assert.match(identity.find((field) => field.id === 'ramq').label, /RAMQ/);
+});
+
 test('every data-i18n key used by the intake page exists in all eight patient locales', async () => {
   const source = (await fs.readFile(new URL('../site/intake.js', import.meta.url), 'utf8'))
     .replace(/^import .*$/gm, '')
@@ -40,14 +50,14 @@ test('every data-i18n key used by the intake page exists in all eight patient lo
   const context = vm.createContext({});
   vm.runInContext(source, context, { filename: 'intake.js' });
   const STATIC = vm.runInContext('STATIC', context);
-  const html = await fs.readFile(new URL('../site/intake.html', import.meta.url), 'utf8');
+  const html = await fs.readFile(new URL('../site/formulaire.html', import.meta.url), 'utf8');
   const keys = new Set();
   for (const match of html.matchAll(/data-i18n(?:-placeholder|-aria-label)?="([^"]+)"/g)) keys.add(match[1]);
   // The prior/pending views and the stage buttons are the specific regression surface.
   for (const key of ['priorTitle', 'priorLegend', 'priorYes', 'priorNo', 'priorUnsure', 'priorContinue',
     'pendingTitle', 'pendingRetry', 'expiredRestart', 'pendingHoldNote', 'stageBack', 'stageNext',
-    'searchPlaceholder', 'searchHint', 'homeLabel', 'pharmacistLink']) {
-    assert.equal(keys.has(key), true, `intake.html is missing data-i18n="${key}"`);
+    'searchPlaceholder', 'searchHint', 'pharmacistLink']) {
+    assert.equal(keys.has(key), true, `formulaire.html is missing data-i18n="${key}"`);
   }
   for (const locale of LOCALES) {
     assert.ok(STATIC[locale], locale);
@@ -70,20 +80,20 @@ test('every data-i18n key used by the intake page exists in all eight patient lo
   assert.notEqual(STATIC.fr.directoryEmpty, STATIC.fr.lookupError);
 });
 
-test('the nonclinical validation notice is visible before any entry in all patient locales', async () => {
-  const html = await fs.readFile(new URL('../site/intake.html', import.meta.url), 'utf8');
-  const notice = html.indexOf('data-i18n="validationNotice"');
-  assert.ok(notice > 0, 'intake.html carries the notice');
-  assert.ok(notice < html.indexOf('id="view-lookup"'), 'the notice is rendered before the lookup view');
+test('intake no longer carries the pre-entry validation banner; the no-real-data notice stays in Documents', async () => {
+  const html = await fs.readFile(new URL('../site/formulaire.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /validationNotice|validation-notice/);
   for (const locale of LOCALES) {
-    assert.equal(typeof INTAKE_COPY[locale].validationNotice, 'string', locale);
-    assert.ok(INTAKE_COPY[locale].validationNotice.length > 10, locale);
+    assert.equal(INTAKE_COPY[locale].validationNotice, undefined, locale);
+    assert.equal(typeof INTAKE_COPY[locale].formTitle, 'string', locale);
   }
   const documents = await fs.readFile(new URL('../site/documents.html', import.meta.url), 'utf8');
   const patient = await fs.readFile(new URL('../site/patient.html', import.meta.url), 'utf8');
   assert.match(documents, /Projet PharmaSoins/);
-  assert.match(html, /N’entrez aucun renseignement personnel ou de santé réel\./);
-  assert.match(patient, /Pour demander une consultation, appelez votre pharmacie\.[\s\S]*href="\/intake\.html\?lang=fr"/);
+  assert.match(documents, /Aucune donnée réelle/);
+  assert.ok(documents.indexOf('Aucune donnée réelle') > documents.indexOf('id="confidentialite"'),
+    'the no-real-data notice lives only inside the privacy section');
+  assert.match(patient, /Remplissez le formulaire en quelques minutes[\s\S]*href="\/formulaire\?lang=fr"/);
 });
 
 test('the final QR banner warns in all eight locales and never claims exclusive pharmacy access', () => {

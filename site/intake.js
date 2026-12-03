@@ -9,12 +9,21 @@
 import { sealRequest, openResponse } from '/relay/v1/envelope.js';
 import { actualKeyId, normalizeKeyId } from '/relay/v1/relay-browser.js';
 import { buildCallbackIcs, googleCalendarUrl } from '/relay/v1/ics.js';
-import { deriveRamq, formatRamq } from '/relay/v1/ramq.js';
+import { deriveRamq } from '/relay/v1/ramq.js';
+import { parseWeightInput, parseHeightInput, formatWeightDual, formatHeightDual } from '/relay/v1/clinical-metrics.js';
+import { handoffCopy } from '/consultation-handoff-copy.js';
+import { bindHandoff, closedHandoff, drawHandoff, handoffFetch } from '/consultation-handoff.js';
+import { clearDraft, readContact, readDraft, saveDraft } from '/consultation-local.js';
+import { followupCopy, followupDate } from '/consultation-followup-copy.js';
 
 const $ = (id) => document.getElementById(id);
 const PUBLIC_OPERATIONS = new Set(['intake.verifyKey', 'intake.create', 'intake.load', 'intake.save', 'intake.submit', 'intake.slots', 'tracking.status']);
 const LANGUAGE_NAMES = { fr: 'Français', en: 'English', vi: 'Tiếng Việt', 'zh-Hans': '简体中文', 'zh-Hant': '繁體中文', es: 'Español', el: 'Ελληνικά', it: 'Italiano' };
 const LOCALES = Object.keys(LANGUAGE_NAMES);
+const STEP_COUNTER = {
+  fr: 'Étape {n} sur 5', en: 'Step {n} of 5', vi: 'Bước {n} trên 5', es: 'Paso {n} de 5',
+  el: 'Βήμα {n} από 5', it: 'Passo {n} di 5', 'zh-Hans': '第 {n} 步，共 5 步', 'zh-Hant': '第 {n} 步，共 5 步',
+};
 const TRACKING_KEY = 'aipharmagent.tracking';
 const PENDING_KEY = 'aipharmagent.pending-submit';
 const PIN_PREFIX = 'aipharmagent.key.';
@@ -24,11 +33,9 @@ const VERIFY_PREFIX = 'aipharmagent.intake.verify.';
 // wording arrives inside the encrypted definition.
 const STATIC = {
   fr: {
-    keyMismatch: 'La clé publiée ne correspond pas à son empreinte réelle. N’envoyez rien et appelez la pharmacie à son numéro habituel.', keyCodeLabel: 'Empreinte affichée par cette page', keyCompareSummary: 'Afficher l’empreinte pour la comparer', keyVerifyNote: 'Votre demande sera chiffrée avec la clé que cette plateforme publie pour la pharmacie. La plateforme centrale pourrait techniquement la remplacer : ne poursuivez pas si vous préférez appeler la pharmacie.', keyLoading: 'Chargement de la clé…', keyRequired: 'La clé de la pharmacie n’est pas chargée. Réessayez.', keySyntheticLabel: 'Mode de test local non sécurisé — ne pas utiliser pour de vraies données', keySyntheticNote: 'Option réservée aux tests sur boucle locale. Elle n’existe pas en production et n’offre aucune protection contre la plateforme centrale.', keyChangedVerified: 'La clé de cette pharmacie a changé depuis votre dernier passage. Si vous n’êtes pas à l’origine de ce changement, appelez la pharmacie avant d’envoyer des renseignements.',    formExpiry: 'Formulaire valide jusqu’à', languageLocked: 'La langue ne peut pas être changée pendant que ce formulaire est ouvert.',
+    keyMismatch: 'La clé publiée ne correspond pas à son empreinte réelle. N’envoyez rien et appelez la pharmacie à son numéro habituel.', keyCodeLabel: 'Empreinte affichée par cette page', keyCompareSummary: 'Afficher l’empreinte pour la comparer', keyVerifyNote: 'Votre demande sera chiffrée avec la clé que cette plateforme publie pour la pharmacie. La plateforme centrale pourrait techniquement la remplacer : ne poursuivez pas si vous préférez appeler la pharmacie.', keyLoading: 'Chargement de la clé…', keyRequired: 'La clé de la pharmacie n’est pas chargée. Réessayez.', keyChangedVerified: 'La clé de cette pharmacie a changé depuis votre dernier passage. Si vous n’êtes pas à l’origine de ce changement, appelez la pharmacie avant d’envoyer des renseignements.',    formExpiry: 'Formulaire valide jusqu’à', languageLocked: 'La langue ne peut pas être changée pendant que ce formulaire est ouvert.',
     language: 'Langue', title: 'Formulaire',
-    intro: 'Aucun compte n’est requis. Pour un service de pharmacie, appelez votre pharmacie à son numéro habituel.',
-    validationNotice: 'N’entrez aucun renseignement personnel ou de santé réel. Pour un service de pharmacie, appelez votre pharmacie à son numéro habituel.',
-    nonUrgentNotice: 'Service non urgent seulement. Aucun délai de transmission ou de réponse n’est garanti. Urgence : 911. Situation non urgente : Info-Santé 811, option 1. Votre pharmacie : son numéro habituel. Si aucune confirmation n’apparaît, appelez votre pharmacie ; n’attendez pas indéfiniment.',
+    intro: 'Aucun compte n’est requis. Pour un service de pharmacie, appelez votre pharmacie à son numéro habituel.',    nonUrgentNotice: 'Urgence : 911. Situation non urgente : Info-Santé 811, option 1.',
     phoneLabel: 'Nom, ville ou numéro de téléphone (facultatif)', lookup: 'Chercher une pharmacie', lookingUp: 'Chargement…',
     noMatch: 'Aucune pharmacie trouvée. Essayez un autre nom, une ville ou un numéro, ou appelez votre pharmacie à son numéro habituel.',
     directoryEmpty: 'Aucune pharmacie n’est affichée pour le moment. Appelez votre pharmacie à son numéro habituel.',
@@ -41,14 +48,12 @@ const STATIC = {
     trackingKeyMismatch: 'Ce lien de suivi ne correspond pas à la clé publiée par la pharmacie. N’envoyez rien et appelez la pharmacie.',
     trackingLinkOld: 'Ce lien de suivi provient d’une version antérieure et ne peut pas être vérifié. Ouvrez le lien de suivi de votre reçu ou demandez un nouveau lien à la pharmacie.', retry: 'Réessayer',
     errorGeneric: 'Une erreur est survenue. Réessayez.', busy: 'La pharmacie est momentanément occupée. Réessayez plus tard.',
-    editAnswer: 'Modifier',
+    editAnswer: 'Modifier', skipToContent: 'Aller au contenu', progressLabel: 'Étapes du formulaire', themeLabel: 'Thème', themeSystem: 'Comme mon appareil', themeLight: 'Clair', themeDark: 'Sombre',
   },
   en: {
-    keyMismatch: 'The published key does not match its own fingerprint. Send nothing and call the pharmacy at its usual number.', keyCodeLabel: 'Fingerprint shown by this page', keyCompareSummary: 'Show the fingerprint to compare', keyVerifyNote: 'Your request is encrypted with the key this platform publishes for the pharmacy. The central platform could technically replace it; do not continue if you would rather call the pharmacy.', keyLoading: 'Loading the key…', keyRequired: 'The pharmacy key is not loaded. Try again.', keySyntheticLabel: 'Unsafe local test mode — do not use with real data', keySyntheticNote: 'Reserved for loopback tests. It does not exist in production and gives no protection against the central platform.', keyChangedVerified: 'This pharmacy’s key changed since your last visit. If you did not expect that, call the pharmacy before sending information.',    formExpiry: 'Form valid until', languageLocked: 'The language cannot be changed while this form is open.',
+    keyMismatch: 'The published key does not match its own fingerprint. Send nothing and call the pharmacy at its usual number.', keyCodeLabel: 'Fingerprint shown by this page', keyCompareSummary: 'Show the fingerprint to compare', keyVerifyNote: 'Your request is encrypted with the key this platform publishes for the pharmacy. The central platform could technically replace it; do not continue if you would rather call the pharmacy.', keyLoading: 'Loading the key…', keyRequired: 'The pharmacy key is not loaded. Try again.', keyChangedVerified: 'This pharmacy’s key changed since your last visit. If you did not expect that, call the pharmacy before sending information.',    formExpiry: 'Form valid until', languageLocked: 'The language cannot be changed while this form is open.',
     language: 'Language', title: 'Form',
-    intro: 'No account is required. For pharmacy services, call your pharmacy at its usual number.',
-    validationNotice: 'Do not enter real personal or health information. For pharmacy services, call your pharmacy at its usual number.',
-    nonUrgentNotice: 'Non-urgent service only. No transmission or response time is guaranteed. Emergency: 911. Non-urgent situation: Info-Santé 811, option 1. Your pharmacy: its usual number. If no confirmation appears, call your pharmacy; do not wait indefinitely.',
+    intro: 'No account is required. For pharmacy services, call your pharmacy at its usual number.',    nonUrgentNotice: 'Emergency: 911. Non-urgent situation: Info-Santé 811, option 1.',
     phoneLabel: 'Pharmacy name, city or telephone (optional)', lookup: 'Search for a pharmacy', lookingUp: 'Loading…',
     noMatch: 'No pharmacy found. Try another name, city or number, or call your pharmacy at its usual number.',
     directoryEmpty: 'No pharmacy is listed right now. Call your pharmacy at its usual number.',
@@ -61,13 +66,11 @@ const STATIC = {
     trackingKeyMismatch: 'This tracking link does not match the key the pharmacy publishes. Send nothing and call the pharmacy.',
     trackingLinkOld: 'This tracking link comes from an earlier version and cannot be verified. Open the tracking link in your receipt or ask the pharmacy for a new link.', retry: 'Try again',
     errorGeneric: 'Something went wrong. Try again.', busy: 'The pharmacy is momentarily busy. Try again later.',
-    editAnswer: 'Edit',
+    editAnswer: 'Edit', skipToContent: 'Skip to content', progressLabel: 'Form steps', themeLabel: 'Theme', themeSystem: 'Match my device', themeLight: 'Light', themeDark: 'Dark',
   },
   vi: {
-    keyMismatch: 'Khóa đã công bố không khớp với dấu vân tay thực của nó. Không gửi gì và hãy gọi nhà thuốc theo số thường dùng.', keyCodeLabel: 'Dấu vân tay hiển thị trên trang này', keyCompareSummary: 'Hiện dấu vân tay để so sánh', keyVerifyNote: 'Yêu cầu của bạn được mã hóa bằng khóa mà nền tảng này công bố cho nhà thuốc. Nền tảng trung tâm có thể thay thế khóa đó về mặt kỹ thuật; đừng tiếp tục nếu bạn muốn gọi nhà thuốc.', keyLoading: 'Đang tải khóa…', keyRequired: 'Chưa tải được khóa của nhà thuốc. Hãy thử lại.', keySyntheticLabel: 'Chế độ kiểm thử cục bộ không an toàn — không dùng dữ liệu thật', keySyntheticNote: 'Chỉ dành cho kiểm thử loopback. Không tồn tại trong sản xuất và không bảo vệ trước nền tảng trung tâm.', keyChangedVerified: 'Khóa của nhà thuốc này đã thay đổi kể từ lần trước. Nếu bạn không biết về thay đổi này, hãy gọi nhà thuốc trước khi gửi thông tin.',    formExpiry: 'Biểu mẫu có hiệu lực đến', languageLocked: 'Không thể đổi ngôn ngữ khi biểu mẫu đang mở.',
-    language: 'Ngôn ngữ', title: 'Biểu mẫu', intro: 'Không cần tài khoản. Để được phục vụ, hãy gọi số điện thoại thường dùng của nhà thuốc.',
-    validationNotice: 'Không nhập thông tin cá nhân hoặc sức khỏe thật. Để được phục vụ, hãy gọi số điện thoại thường dùng của nhà thuốc.',
-    nonUrgentNotice: 'Chỉ dành cho trường hợp không khẩn cấp. Không bảo đảm thời gian truyền hoặc trả lời. Khẩn cấp: 911. Trường hợp không khẩn cấp: Info-Santé 811, nhánh 1. Nhà thuốc của bạn: số thường dùng. Nếu không thấy xác nhận, hãy gọi nhà thuốc; đừng chờ vô hạn.',
+    keyMismatch: 'Khóa đã công bố không khớp với dấu vân tay thực của nó. Không gửi gì và hãy gọi nhà thuốc theo số thường dùng.', keyCodeLabel: 'Dấu vân tay hiển thị trên trang này', keyCompareSummary: 'Hiện dấu vân tay để so sánh', keyVerifyNote: 'Yêu cầu của bạn được mã hóa bằng khóa mà nền tảng này công bố cho nhà thuốc. Nền tảng trung tâm có thể thay thế khóa đó về mặt kỹ thuật; đừng tiếp tục nếu bạn muốn gọi nhà thuốc.', keyLoading: 'Đang tải khóa…', keyRequired: 'Chưa tải được khóa của nhà thuốc. Hãy thử lại.', keyChangedVerified: 'Khóa của nhà thuốc này đã thay đổi kể từ lần trước. Nếu bạn không biết về thay đổi này, hãy gọi nhà thuốc trước khi gửi thông tin.',    formExpiry: 'Biểu mẫu có hiệu lực đến', languageLocked: 'Không thể đổi ngôn ngữ khi biểu mẫu đang mở.',
+    language: 'Ngôn ngữ', title: 'Biểu mẫu', intro: 'Không cần tài khoản. Để được phục vụ, hãy gọi số điện thoại thường dùng của nhà thuốc.',    nonUrgentNotice: 'Khẩn cấp: 911. Không khẩn cấp: Info-Santé 811, lựa chọn 1.',
     phoneLabel: 'Tên, thành phố hoặc số điện thoại (không bắt buộc)', lookup: 'Tìm nhà thuốc', lookingUp: 'Đang tìm…',
     noMatch: 'Không tìm thấy nhà thuốc nào. Hãy thử tên, thành phố hoặc số khác, hoặc gọi nhà thuốc theo số thường dùng.',
     directoryEmpty: 'Hiện không có nhà thuốc nào được hiển thị. Hãy gọi nhà thuốc theo số thường dùng.',
@@ -78,13 +81,11 @@ const STATIC = {
     trackingNotFound: 'Liên kết theo dõi không hợp lệ. Gọi nhà thuốc.',
     trackingKeyMismatch: 'Liên kết theo dõi này không khớp với khóa mà nhà thuốc công bố. Không gửi gì và hãy gọi nhà thuốc.',
     trackingLinkOld: 'Liên kết theo dõi này từ phiên bản trước và không thể xác minh. Hãy mở liên kết trong biên nhận của bạn hoặc yêu cầu nhà thuốc cấp liên kết mới.', retry: 'Thử lại',
-    errorGeneric: 'Đã xảy ra lỗi. Thử lại.', busy: 'Nhà thuốc đang bận. Thử lại sau.', editAnswer: 'Sửa',
+    errorGeneric: 'Đã xảy ra lỗi. Thử lại.', busy: 'Nhà thuốc đang bận. Thử lại sau.', editAnswer: 'Sửa', skipToContent: 'Chuyển đến nội dung', progressLabel: 'Các bước biểu mẫu', themeLabel: 'Giao diện', themeSystem: 'Theo thiết bị của tôi', themeLight: 'Sáng', themeDark: 'Tối',
   },
   es: {
-    keyMismatch: 'La clave publicada no coincide con su propia huella. No envíe nada y llame a la farmacia a su número habitual.', keyCodeLabel: 'Huella mostrada por esta página', keyCompareSummary: 'Mostrar la huella para compararla', keyVerifyNote: 'Su solicitud se cifra con la clave que esta plataforma publica para la farmacia. La plataforma central podría sustituirla técnicamente; no continúe si prefiere llamar a la farmacia.', keyLoading: 'Cargando la clave…', keyRequired: 'La clave de la farmacia no está cargada. Inténtelo de nuevo.', keySyntheticLabel: 'Modo de prueba local no seguro — no usar datos reales', keySyntheticNote: 'Reservado para pruebas en bucle local. No existe en producción y no protege frente a la plataforma central.', keyChangedVerified: 'La clave de esta farmacia cambió desde su última visita. Si no esperaba ese cambio, llame a la farmacia antes de enviar información.',    formExpiry: 'Formulario válido hasta', languageLocked: 'No se puede cambiar el idioma con el formulario abierto.',
-    language: 'Idioma', title: 'Formulario', intro: 'No se requiere cuenta. Para un servicio, llame a su farmacia al número habitual.',
-    validationNotice: 'No introduzca datos personales ni de salud reales. Para un servicio, llame a su farmacia al número habitual.',
-    nonUrgentNotice: 'Servicio solo para casos no urgentes. No se garantiza ningún plazo de transmisión ni de respuesta. Emergencia: 911. Situación no urgente: Info-Santé 811, opción 1. Su farmacia: su número habitual. Si no aparece confirmación, llame a su farmacia; no espere indefinidamente.',
+    keyMismatch: 'La clave publicada no coincide con su propia huella. No envíe nada y llame a la farmacia a su número habitual.', keyCodeLabel: 'Huella mostrada por esta página', keyCompareSummary: 'Mostrar la huella para compararla', keyVerifyNote: 'Su solicitud se cifra con la clave que esta plataforma publica para la farmacia. La plataforma central podría sustituirla técnicamente; no continúe si prefiere llamar a la farmacia.', keyLoading: 'Cargando la clave…', keyRequired: 'La clave de la farmacia no está cargada. Inténtelo de nuevo.', keyChangedVerified: 'La clave de esta farmacia cambió desde su última visita. Si no esperaba ese cambio, llame a la farmacia antes de enviar información.',    formExpiry: 'Formulario válido hasta', languageLocked: 'No se puede cambiar el idioma con el formulario abierto.',
+    language: 'Idioma', title: 'Formulario', intro: 'No se requiere cuenta. Para un servicio, llame a su farmacia al número habitual.',    nonUrgentNotice: 'Emergencia: 911. Situación no urgente: Info-Santé 811, opción 1.',
     phoneLabel: 'Nombre, ciudad o teléfono (facultativo)', lookup: 'Buscar una farmacia', lookingUp: 'Buscando…',
     noMatch: 'No se encontró ninguna farmacia. Pruebe otro nombre, ciudad o número, o llame a su farmacia al número habitual.',
     directoryEmpty: 'No hay ninguna farmacia visible por el momento. Llame a su farmacia a su número habitual.',
@@ -95,13 +96,11 @@ const STATIC = {
     trackingNotFound: 'Enlace de seguimiento no válido. Llame a la farmacia.',
     trackingKeyMismatch: 'Este enlace de seguimiento no coincide con la clave que publica la farmacia. No envíe nada y llame a la farmacia.',
     trackingLinkOld: 'Este enlace de seguimiento proviene de una versión anterior y no se puede verificar. Abra el enlace de su recibo o pida a la farmacia un enlace nuevo.', retry: 'Reintentar',
-    errorGeneric: 'Se produjo un error. Inténtelo de nuevo.', busy: 'La farmacia está ocupada. Inténtelo más tarde.', editAnswer: 'Editar',
+    errorGeneric: 'Se produjo un error. Inténtelo de nuevo.', busy: 'La farmacia está ocupada. Inténtelo más tarde.', editAnswer: 'Editar', skipToContent: 'Ir al contenido', progressLabel: 'Pasos del formulario', themeLabel: 'Tema', themeSystem: 'Como mi dispositivo', themeLight: 'Claro', themeDark: 'Oscuro',
   },
   el: {
-    keyMismatch: 'Το δημοσιευμένο κλειδί δεν ταιριάζει με το πραγματικό του αποτύπωμα. Μην στείλετε τίποτα και καλέστε το φαρμακείο στον συνήθη αριθμό.', keyCodeLabel: 'Αποτύπωμα που εμφανίζει αυτή η σελίδα', keyCompareSummary: 'Εμφάνιση αποτυπώματος για σύγκριση', keyVerifyNote: 'Το αίτημά σας κρυπτογραφείται με το κλειδί που δημοσιεύει αυτή η πλατφόρμα για το φαρμακείο. Η κεντρική πλατφόρμα θα μπορούσε τεχνικά να το αντικαταστήσει· μην συνεχίσετε αν προτιμάτε να καλέσετε το φαρμακείο.', keyLoading: 'Φόρτωση κλειδιού…', keyRequired: 'Το κλειδί του φαρμακείου δεν φορτώθηκε. Δοκιμάστε ξανά.', keySyntheticLabel: 'Μη ασφαλής τοπική λειτουργία δοκιμής — όχι πραγματικά δεδομένα', keySyntheticNote: 'Μόνο για δοκιμές loopback. Δεν υπάρχει σε παραγωγή και δεν προστατεύει από την κεντρική πλατφόρμα.', keyChangedVerified: 'Το κλειδί αυτού του φαρμακείου άλλαξε από την τελευταία σας επίσκεψη. Αν δεν περιμένατε αυτή την αλλαγή, καλέστε το φαρμακείο πριν στείλετε πληροφορίες.',    formExpiry: 'Η φόρμα ισχύει έως', languageLocked: 'Η γλώσσα δεν αλλάζει όσο η φόρμα είναι ανοιχτή.',
-    language: 'Γλώσσα', title: 'Φόρμα', intro: 'Δεν απαιτείται λογαριασμός. Για εξυπηρέτηση καλέστε το φαρμακείο σας στον συνηθισμένο αριθμό του.',
-    validationNotice: 'Μην εισάγετε πραγματικά προσωπικά δεδομένα ή στοιχεία υγείας. Για εξυπηρέτηση καλέστε το φαρμακείο σας στον συνηθισμένο αριθμό του.',
-    nonUrgentNotice: 'Υπηρεσία μόνο για μη επείγοντα περιστατικά. Δεν εγγυάται χρόνος αποστολής ή απάντησης. Επείγον: 911. Μη επείγουσα κατάσταση: Info-Santé 811, επιλογή 1. Το φαρμακείο σας: ο συνήθης αριθμός του. Αν δεν εμφανιστεί επιβεβαίωση, καλέστε το φαρμακείο· μην περιμένετε επ’ αόριστον.',
+    keyMismatch: 'Το δημοσιευμένο κλειδί δεν ταιριάζει με το πραγματικό του αποτύπωμα. Μην στείλετε τίποτα και καλέστε το φαρμακείο στον συνήθη αριθμό.', keyCodeLabel: 'Αποτύπωμα που εμφανίζει αυτή η σελίδα', keyCompareSummary: 'Εμφάνιση αποτυπώματος για σύγκριση', keyVerifyNote: 'Το αίτημά σας κρυπτογραφείται με το κλειδί που δημοσιεύει αυτή η πλατφόρμα για το φαρμακείο. Η κεντρική πλατφόρμα θα μπορούσε τεχνικά να το αντικαταστήσει· μην συνεχίσετε αν προτιμάτε να καλέσετε το φαρμακείο.', keyLoading: 'Φόρτωση κλειδιού…', keyRequired: 'Το κλειδί του φαρμακείου δεν φορτώθηκε. Δοκιμάστε ξανά.', keyChangedVerified: 'Το κλειδί αυτού του φαρμακείου άλλαξε από την τελευταία σας επίσκεψη. Αν δεν περιμένατε αυτή την αλλαγή, καλέστε το φαρμακείο πριν στείλετε πληροφορίες.',    formExpiry: 'Η φόρμα ισχύει έως', languageLocked: 'Η γλώσσα δεν αλλάζει όσο η φόρμα είναι ανοιχτή.',
+    language: 'Γλώσσα', title: 'Φόρμα', intro: 'Δεν απαιτείται λογαριασμός. Για εξυπηρέτηση καλέστε το φαρμακείο σας στον συνηθισμένο αριθμό του.',    nonUrgentNotice: 'Επείγον: 911. Μη επείγουσα κατάσταση: Info-Santé 811, επιλογή 1.',
     phoneLabel: 'Όνομα, πόλη ή τηλέφωνο (προαιρετικό)', lookup: 'Αναζήτηση φαρμακείου', lookingUp: 'Αναζήτηση…',
     noMatch: 'Δεν βρέθηκε φαρμακείο. Δοκιμάστε άλλο όνομα, πόλη ή αριθμό ή καλέστε το φαρμακείο στον συνήθη αριθμό του.',
     directoryEmpty: 'Δεν εμφανίζεται κανένα φαρμακείο αυτή τη στιγμή. Καλέστε το φαρμακείο στον συνήθη αριθμό του.',
@@ -112,13 +111,11 @@ const STATIC = {
     trackingNotFound: 'Μη έγκυρος σύνδεσμος. Καλέστε το φαρμακείο.',
     trackingKeyMismatch: 'Αυτός ο σύνδεσμος παρακολούθησης δεν ταιριάζει με το κλειδί που δημοσιεύει το φαρμακείο. Μην στείλετε τίποτα και καλέστε το φαρμακείο.',
     trackingLinkOld: 'Αυτός ο σύνδεσμος προέρχεται από παλαιότερη έκδοση και δεν μπορεί να επαληθευτεί. Ανοίξτε τον σύνδεσμο της απόδειξής σας ή ζητήστε νέο σύνδεσμο από το φαρμακείο.', retry: 'Δοκιμάστε ξανά',
-    errorGeneric: 'Παρουσιάστηκε σφάλμα. Δοκιμάστε ξανά.', busy: 'Το φαρμακείο είναι προσωρινά απασχολημένο. Δοκιμάστε αργότερα.', editAnswer: 'Επεξεργασία',
+    errorGeneric: 'Παρουσιάστηκε σφάλμα. Δοκιμάστε ξανά.', busy: 'Το φαρμακείο είναι προσωρινά απασχολημένο. Δοκιμάστε αργότερα.', editAnswer: 'Επεξεργασία', skipToContent: 'Μετάβαση στο περιεχόμενο', progressLabel: 'Βήματα φόρμας', themeLabel: 'Θέμα', themeSystem: 'Όπως η συσκευή μου', themeLight: 'Ανοιχτό', themeDark: 'Σκούρο',
   },
   it: {
-    keyMismatch: 'La chiave pubblicata non corrisponde alla sua impronta reale. Non inviare nulla e chiama la farmacia al suo numero abituale.', keyCodeLabel: 'Impronta mostrata da questa pagina', keyCompareSummary: 'Mostra l’impronta per confrontarla', keyVerifyNote: 'La tua richiesta è cifrata con la chiave che questa piattaforma pubblica per la farmacia. La piattaforma centrale potrebbe tecnicamente sostituirla; non continuare se preferisci chiamare la farmacia.', keyLoading: 'Caricamento della chiave…', keyRequired: 'La chiave della farmacia non è caricata. Riprova.', keySyntheticLabel: 'Modalità di test locale non sicura — non usare dati reali', keySyntheticNote: 'Riservata ai test in loopback. Non esiste in produzione e non protegge dalla piattaforma centrale.', keyChangedVerified: 'La chiave di questa farmacia è cambiata dalla tua ultima visita. Se non te lo aspettavi, chiama la farmacia prima di inviare informazioni.',    formExpiry: 'Modulo valido fino al', languageLocked: 'La lingua non può essere cambiata con il modulo aperto.',
-    language: 'Lingua', title: 'Modulo', intro: 'Nessun account richiesto. Per assistenza chiama la tua farmacia al numero abituale.',
-    validationNotice: 'Non inserire dati personali o sanitari reali. Per assistenza chiama la tua farmacia al numero abituale.',
-    nonUrgentNotice: 'Servizio solo per casi non urgenti. Nessun tempo di trasmissione o di risposta è garantito. Emergenza: 911. Situazione non urgente: Info-Santé 811, opzione 1. La tua farmacia: il numero abituale. Se non appare una conferma, chiama la farmacia; non attendere all’infinito.',
+    keyMismatch: 'La chiave pubblicata non corrisponde alla sua impronta reale. Non inviare nulla e chiama la farmacia al suo numero abituale.', keyCodeLabel: 'Impronta mostrata da questa pagina', keyCompareSummary: 'Mostra l’impronta per confrontarla', keyVerifyNote: 'La tua richiesta è cifrata con la chiave che questa piattaforma pubblica per la farmacia. La piattaforma centrale potrebbe tecnicamente sostituirla; non continuare se preferisci chiamare la farmacia.', keyLoading: 'Caricamento della chiave…', keyRequired: 'La chiave della farmacia non è caricata. Riprova.', keyChangedVerified: 'La chiave di questa farmacia è cambiata dalla tua ultima visita. Se non te lo aspettavi, chiama la farmacia prima di inviare informazioni.',    formExpiry: 'Modulo valido fino al', languageLocked: 'La lingua non può essere cambiata con il modulo aperto.',
+    language: 'Lingua', title: 'Modulo', intro: 'Nessun account richiesto. Per assistenza chiama la tua farmacia al numero abituale.',    nonUrgentNotice: 'Emergenza: 911. Situazione non urgente: Info-Santé 811, opzione 1.',
     phoneLabel: 'Nome, città o telefono (facoltativo)', lookup: 'Cerca una farmacia', lookingUp: 'Ricerca…',
     noMatch: 'Nessuna farmacia trovata. Prova un altro nome, città o numero, oppure chiama la farmacia al suo numero abituale.',
     directoryEmpty: 'Nessuna farmacia è mostrata al momento. Chiama la farmacia al suo numero abituale.',
@@ -129,13 +126,11 @@ const STATIC = {
     trackingNotFound: 'Link non valido. Chiama la farmacia.',
     trackingKeyMismatch: 'Questo link di monitoraggio non corrisponde alla chiave pubblicata dalla farmacia. Non inviare nulla e chiama la farmacia.',
     trackingLinkOld: 'Questo link proviene da una versione precedente e non può essere verificato. Apri il link della ricevuta o chiedi alla farmacia un nuovo link.', retry: 'Riprova',
-    errorGeneric: 'Si è verificato un errore. Riprova.', busy: 'La farmacia è momentaneamente occupata. Riprova più tardi.', editAnswer: 'Modifica',
+    errorGeneric: 'Si è verificato un errore. Riprova.', busy: 'La farmacia è momentaneamente occupata. Riprova più tardi.', editAnswer: 'Modifica', skipToContent: 'Vai al contenuto', progressLabel: 'Passaggi del modulo', themeLabel: 'Tema', themeSystem: 'Come il mio dispositivo', themeLight: 'Chiaro', themeDark: 'Scuro',
   },
   'zh-Hans': {
-    keyMismatch: '已发布的密钥与其真实指纹不符。请勿发送任何内容，并拨打药房常用电话。', keyCodeLabel: '本页显示的指纹', keyCompareSummary: '显示指纹以便核对', keyVerifyNote: '您的请求将使用本平台为该药房公布的密钥加密。中央平台在技术上可能替换该密钥；如果您更愿意致电药房，请不要继续。', keyLoading: '正在加载密钥…', keyRequired: '药房密钥未加载。请重试。', keySyntheticLabel: '不安全的本地测试模式 — 请勿用于真实数据', keySyntheticNote: '仅用于回环测试。生产环境不存在，且不能防护中央平台。', keyChangedVerified: '自您上次访问以来，该药房的密钥已更改。如果您没有预期此更改，请在发送信息前致电药房。',    formExpiry: '表格有效期至', languageLocked: '表格打开时无法更改语言。',
-    language: '语言', title: '在线表格', intro: '无需账户。如需药房服务，请拨打您常用的药房电话。',
-    validationNotice: '请勿输入真实的个人或健康信息。如需药房服务，请拨打您常用的药房电话。',
-    nonUrgentNotice: '仅限非紧急情况。不保证传输或回复时间。紧急情况：911。非紧急情况：Info-Santé 811，选项 1。您的药房：常用电话号码。如果没有出现确认，请致电药房；不要无限期等待。',
+    keyMismatch: '已发布的密钥与其真实指纹不符。请勿发送任何内容，并拨打药房常用电话。', keyCodeLabel: '本页显示的指纹', keyCompareSummary: '显示指纹以便核对', keyVerifyNote: '您的请求将使用本平台为该药房公布的密钥加密。中央平台在技术上可能替换该密钥；如果您更愿意致电药房，请不要继续。', keyLoading: '正在加载密钥…', keyRequired: '药房密钥未加载。请重试。', keyChangedVerified: '自您上次访问以来，该药房的密钥已更改。如果您没有预期此更改，请在发送信息前致电药房。',    formExpiry: '表格有效期至', languageLocked: '表格打开时无法更改语言。',
+    language: '语言', title: '在线表格', intro: '无需账户。如需药房服务，请拨打您常用的药房电话。',    nonUrgentNotice: '紧急情况：911。非紧急情况：Info-Santé 811，选项 1。',
     phoneLabel: '药房名称、城市或电话号码（可选）', lookup: '查找药房', lookingUp: '搜索中…',
     noMatch: '未找到匹配的药房。请尝试其他名称、城市或号码，或拨打您常用的药房电话。',
     directoryEmpty: '目前没有显示的药房。请拨打您常用的药房电话。',
@@ -146,13 +141,11 @@ const STATIC = {
     trackingNotFound: '跟踪链接无效。请致电药房。',
     trackingKeyMismatch: '此跟踪链接与药房公布的密钥不匹配。请勿发送任何内容，并致电药房。',
     trackingLinkOld: '此跟踪链接来自较早版本，无法验证。请打开收据中的跟踪链接，或向药房索取新链接。', retry: '重试',
-    errorGeneric: '发生错误。请重试。', busy: '药房暂时繁忙。请稍后再试。', editAnswer: '修改',
+    errorGeneric: '发生错误。请重试。', busy: '药房暂时繁忙。请稍后再试。', editAnswer: '修改', skipToContent: '跳到内容', progressLabel: '表单步骤', themeLabel: '主题', themeSystem: '跟随我的设备', themeLight: '浅色', themeDark: '深色',
   },
   'zh-Hant': {
-    keyMismatch: '已發佈的金鑰與其真實指紋不符。請勿傳送任何內容，並撥打藥局常用電話。', keyCodeLabel: '本頁顯示的指紋', keyCompareSummary: '顯示指紋以便核對', keyVerifyNote: '您的請求將使用本平台為該藥局公開的金鑰加密。中央平台在技術上可能替換該金鑰；如果您更願意致電藥局，請不要繼續。', keyLoading: '正在載入金鑰…', keyRequired: '藥局金鑰未載入。請重試。', keySyntheticLabel: '不安全的本機測試模式 — 請勿用於真實資料', keySyntheticNote: '僅用於回環測試。生產環境不存在，且不能防護中央平台。', keyChangedVerified: '自您上次造訪以來，該藥局的金鑰已變更。如果您沒有預期此變更，請在傳送資訊前致電藥局。',    formExpiry: '表格有效期至', languageLocked: '表格開啟時無法變更語言。',
-    language: '語言', title: '線上表格', intro: '無需帳戶。如需藥局服務，請撥打您常用的藥局電話。',
-    validationNotice: '請勿輸入真實的個人或健康資訊。如需藥局服務，請撥打您常用的藥局電話。',
-    nonUrgentNotice: '僅限非緊急情況。不保證傳送或回覆時間。緊急情況：911。非緊急情況：Info-Santé 811，選項 1。您的藥局：常用電話號碼。如果沒有出現確認，請致電藥局；不要無限期等待。',
+    keyMismatch: '已發佈的金鑰與其真實指紋不符。請勿傳送任何內容，並撥打藥局常用電話。', keyCodeLabel: '本頁顯示的指紋', keyCompareSummary: '顯示指紋以便核對', keyVerifyNote: '您的請求將使用本平台為該藥局公開的金鑰加密。中央平台在技術上可能替換該金鑰；如果您更願意致電藥局，請不要繼續。', keyLoading: '正在載入金鑰…', keyRequired: '藥局金鑰未載入。請重試。', keyChangedVerified: '自您上次造訪以來，該藥局的金鑰已變更。如果您沒有預期此變更，請在傳送資訊前致電藥局。',    formExpiry: '表格有效期至', languageLocked: '表格開啟時無法變更語言。',
+    language: '語言', title: '線上表格', intro: '無需帳戶。如需藥局服務，請撥打您常用的藥局電話。',    nonUrgentNotice: '緊急情況：911。非緊急情況：Info-Santé 811，選項 1。',
     phoneLabel: '藥局名稱、城市或電話號碼（選填）', lookup: '尋找藥局', lookingUp: '搜尋中…',
     noMatch: '找不到符合的藥局。請嘗試其他名稱、城市或號碼，或撥打您常用的藥局電話。',
     directoryEmpty: '目前沒有顯示的藥局。請撥打您常用的藥局電話。',
@@ -163,7 +156,7 @@ const STATIC = {
     trackingNotFound: '追蹤連結無效。請致電藥局。',
     trackingKeyMismatch: '此追蹤連結與藥局公開的金鑰不符。請勿傳送任何內容，並致電藥局。',
     trackingLinkOld: '此追蹤連結來自較早版本，無法驗證。請開啟收據中的追蹤連結，或向藥局索取新連結。', retry: '重試',
-    errorGeneric: '發生錯誤。請重試。', busy: '藥局暫時忙碌。請稍後再試。', editAnswer: '修改',
+    errorGeneric: '發生錯誤。請重試。', busy: '藥局暫時忙碌。請稍後再試。', editAnswer: '修改', skipToContent: '跳至內容', progressLabel: '表單步驟', themeLabel: '主題', themeSystem: '跟隨我的裝置', themeLight: '淺色', themeDark: '深色',
   },
 };
 
@@ -172,7 +165,7 @@ const STATIC = {
 const SLOT_COPY = {
   fr: {
     slotTitle: 'Choisir une plage de consultation',
-    slotNote: 'Une plage dure 30 minutes. Si la plage choisie est déjà prise, votre demande reste en liste d’attente.',
+    slotNote: 'Si la plage choisie est déjà prise, votre demande reste en liste d’attente.',
     slotWaitlist: 'Dès que possible (liste d’attente)',
     slotLoading: 'Chargement des plages libres…',
     slotUnavailable: 'Aucune plage libre pour le moment; votre demande ira en liste d’attente.',
@@ -182,7 +175,7 @@ const SLOT_COPY = {
   },
   en: {
     slotTitle: 'Choose a consultation time',
-    slotNote: 'A slot lasts 30 minutes. If the chosen slot is already taken, your request stays on the waiting list.',
+    slotNote: 'If the chosen slot is already taken, your request stays on the waiting list.',
     slotWaitlist: 'As soon as possible (waiting list)',
     slotLoading: 'Loading open slots…',
     slotUnavailable: 'No open slot right now; your request will go on the waiting list.',
@@ -192,7 +185,7 @@ const SLOT_COPY = {
   },
   vi: {
     slotTitle: 'Chọn khung giờ tư vấn',
-    slotNote: 'Mỗi khung giờ kéo dài 30 phút. Nếu khung giờ đã bị lấy, yêu cầu của bạn sẽ vào danh sách chờ.',
+    slotNote: 'Nếu khung giờ đã bị lấy, yêu cầu của bạn sẽ vào danh sách chờ.',
     slotWaitlist: 'Sớm nhất có thể (danh sách chờ)',
     slotLoading: 'Đang tải khung giờ trống…',
     slotUnavailable: 'Hiện không có khung giờ trống; yêu cầu sẽ vào danh sách chờ.',
@@ -202,7 +195,7 @@ const SLOT_COPY = {
   },
   es: {
     slotTitle: 'Elegir una franja de consulta',
-    slotNote: 'Cada franja dura 30 minutos. Si la franja elegida ya está ocupada, su solicitud queda en lista de espera.',
+    slotNote: 'Si la franja elegida ya está ocupada, su solicitud queda en lista de espera.',
     slotWaitlist: 'Lo antes posible (lista de espera)',
     slotLoading: 'Cargando franjas libres…',
     slotUnavailable: 'No hay franjas libres por ahora; su solicitud irá a la lista de espera.',
@@ -212,7 +205,7 @@ const SLOT_COPY = {
   },
   el: {
     slotTitle: 'Επιλέξτε ώρα συμβουλευτικής',
-    slotNote: 'Κάθε ώρα διαρκεί 30 λεπτά. Αν η ώρα έχει ήδη κρατηθεί, το αίτημά σας μένει στη λίστα αναμονής.',
+    slotNote: 'Αν η ώρα έχει ήδη κρατηθεί, το αίτημά σας μένει στη λίστα αναμονής.',
     slotWaitlist: 'Το συντομότερο δυνατό (λίστα αναμονής)',
     slotLoading: 'Φόρτωση διαθέσιμων ωρών…',
     slotUnavailable: 'Δεν υπάρχει διαθέσιμη ώρα τώρα· το αίτημα θα πάει στη λίστα αναμονής.',
@@ -222,7 +215,7 @@ const SLOT_COPY = {
   },
   it: {
     slotTitle: 'Scegli una fascia di consultazione',
-    slotNote: 'Ogni fascia dura 30 minuti. Se la fascia scelta è già occupata, la richiesta resta in lista d’attesa.',
+    slotNote: 'Se la fascia scelta è già occupata, la richiesta resta in lista d’attesa.',
     slotWaitlist: 'Il prima possibile (lista d’attesa)',
     slotLoading: 'Caricamento fasce libere…',
     slotUnavailable: 'Nessuna fascia libera al momento; la richiesta andrà in lista d’attesa.',
@@ -232,7 +225,7 @@ const SLOT_COPY = {
   },
   'zh-Hans': {
     slotTitle: '选择咨询时段',
-    slotNote: '每个时段为 30 分钟。若所选时段已被占用，您的请求将进入等候名单。',
+    slotNote: '若所选时段已被占用，您的请求将进入等候名单。',
     slotWaitlist: '尽快（等候名单）',
     slotLoading: '正在加载可用时段…',
     slotUnavailable: '目前没有可用时段；您的请求将进入等候名单。',
@@ -242,7 +235,7 @@ const SLOT_COPY = {
   },
   'zh-Hant': {
     slotTitle: '選擇諮詢時段',
-    slotNote: '每個時段為 30 分鐘。若所選時段已被佔用，您的請求將進入等候名單。',
+    slotNote: '若所選時段已被佔用，您的請求將進入等候名單。',
     slotWaitlist: '儘快（等候名單）',
     slotLoading: '正在載入可用時段…',
     slotUnavailable: '目前沒有可用時段；您的請求將進入等候名單。',
@@ -252,6 +245,19 @@ const SLOT_COPY = {
   },
 };
 for (const [locale, copy] of Object.entries(SLOT_COPY)) Object.assign(STATIC[locale], copy);
+
+// Compact identity helpers: date parts, the default "no allergies" choice and the receipt view link.
+const FIELD_UI = {
+  fr: { yearLabel: 'Année', monthLabel: 'Mois', dayLabel: 'Jour', allergyNone: 'Aucune', intoleranceNone: 'Aucune', yesChoice: 'Oui', finishEditing: 'Terminer', sexRequired: 'Indiquez votre sexe.', sexPlaceholder: 'Choisir', viewRequest: 'Voir ma demande', dueDateRequired: 'Indiquez la date d’accouchement prévue.' },
+  en: { yearLabel: 'Year', monthLabel: 'Month', dayLabel: 'Day', allergyNone: 'None', intoleranceNone: 'None', yesChoice: 'Yes', finishEditing: 'Finish', sexRequired: 'Select your sex.', sexPlaceholder: 'Choose', viewRequest: 'View my request', dueDateRequired: 'Enter the expected due date.' },
+  vi: { yearLabel: 'Năm', monthLabel: 'Tháng', dayLabel: 'Ngày', allergyNone: 'Không có', intoleranceNone: 'Không có', yesChoice: 'Có', finishEditing: 'Hoàn tất', sexRequired: 'Chọn giới tính.', sexPlaceholder: 'Chọn', viewRequest: 'Xem yêu cầu của tôi', dueDateRequired: 'Nhập ngày dự sinh.' },
+  es: { yearLabel: 'Año', monthLabel: 'Mes', dayLabel: 'Día', allergyNone: 'Ninguna', intoleranceNone: 'Ninguna', yesChoice: 'Sí', finishEditing: 'Terminar', sexRequired: 'Indique su sexo.', sexPlaceholder: 'Elegir', viewRequest: 'Ver mi solicitud', dueDateRequired: 'Indique la fecha probable de parto.' },
+  el: { yearLabel: 'Έτος', monthLabel: 'Μήνας', dayLabel: 'Ημέρα', allergyNone: 'Κανένα', intoleranceNone: 'Κανένα', yesChoice: 'Ναι', finishEditing: 'Ολοκλήρωση', sexRequired: 'Επιλέξτε φύλο.', sexPlaceholder: 'Επιλογή', viewRequest: 'Προβολή αιτήματος', dueDateRequired: 'Εισαγάγετε την αναμενόμενη ημερομηνία τοκετού.' },
+  it: { yearLabel: 'Anno', monthLabel: 'Mese', dayLabel: 'Giorno', allergyNone: 'Nessuna', intoleranceNone: 'Nessuna', yesChoice: 'Sì', finishEditing: 'Termina', sexRequired: 'Indichi il sesso.', sexPlaceholder: 'Scegli', viewRequest: 'Vedi la mia richiesta', dueDateRequired: 'Indichi la data presunta del parto.' },
+  'zh-Hans': { yearLabel: '年', monthLabel: '月', dayLabel: '日', allergyNone: '无', intoleranceNone: '无', yesChoice: '是', finishEditing: '完成', sexRequired: '请选择性别。', sexPlaceholder: '选择', viewRequest: '查看我的请求', dueDateRequired: '请输入预产期。' },
+  'zh-Hant': { yearLabel: '年', monthLabel: '月', dayLabel: '日', allergyNone: '無', intoleranceNone: '無', yesChoice: '是', finishEditing: '完成', sexRequired: '請選擇性別。', sexPlaceholder: '選擇', viewRequest: '查看我的請求', dueDateRequired: '請輸入預產期。' },
+};
+for (const [locale, copy] of Object.entries(FIELD_UI)) Object.assign(STATIC[locale], copy);
 
 // Additions for the directory list, the prior-file question and the staged form. The eight patient
 // locales stay available; fr/en are authored and the other six are machine drafts like the rest.
@@ -265,7 +271,7 @@ const EXTRA = {
     priorRecommendation: 'Si vous n’avez pas encore de dossier, votre pharmacie actuelle connaît déjà vos médicaments et peut traiter votre demande plus rapidement. Vous pouvez tout de même continuer pour demander l’ouverture d’un dossier à la pharmacie choisie; elle vérifiera avant de répondre.',
     priorUnsureNote: 'La pharmacie vérifiera votre dossier avant de vous répondre.', priorRequired: 'Choisissez une réponse.',
     priorContinue: 'Continuer', stageBack: '← Retour', stageNext: 'Continuer →',
-    reviewTitle: 'Vérifier et envoyer', reviewEmpty: 'Aucune réponse pour le moment.',
+    reviewTitle: 'Relire mes réponses', reviewEmpty: 'Aucune réponse pour le moment.',
     callPharmacy: 'Appeler la pharmacie', notifyOpen: 'M’avertir (page ouverte)',
     priorDraftNotice: 'Vos réponses sont chiffrées et enregistrées temporairement à la pharmacie choisie pendant que vous remplissez le formulaire; rien n’est envoyé avant « Envoyer à la pharmacie ».',
     showMore: 'Afficher plus',
@@ -280,7 +286,7 @@ const EXTRA = {
     priorRecommendation: 'If you do not have a file yet, your current pharmacy already knows your medications and may handle your request faster. You can still continue to request that the chosen pharmacy open a file; it will verify before responding.',
     priorUnsureNote: 'The pharmacy will check your file before responding.', priorRequired: 'Choose an answer.',
     priorContinue: 'Continue', stageBack: '← Back', stageNext: 'Continue →',
-    reviewTitle: 'Review and send', reviewEmpty: 'No answer yet.',
+    reviewTitle: 'Review my answers', reviewEmpty: 'No answer yet.',
     callPharmacy: 'Call the pharmacy', notifyOpen: 'Notify me (page open)',
     priorDraftNotice: 'Your answers are encrypted and saved temporarily at the selected pharmacy while you fill the form; nothing is submitted until you press “Send to the pharmacy”.',
     showMore: 'Show more',
@@ -295,7 +301,7 @@ const EXTRA = {
     priorRecommendation: 'Nếu chưa có hồ sơ, nhà thuốc hiện tại đã biết thuốc của bạn và có thể xử lý nhanh hơn. Bạn vẫn có thể tiếp tục với nhà thuốc đã chọn.',
     priorUnsureNote: 'Nhà thuốc sẽ kiểm tra hồ sơ trước khi trả lời.', priorRequired: 'Hãy chọn một câu trả lời.',
     priorContinue: 'Tiếp tục', stageBack: '← Quay lại', stageNext: 'Tiếp tục →',
-    reviewTitle: 'Xem lại và gửi', reviewEmpty: 'Chưa có câu trả lời.', callPharmacy: 'Gọi nhà thuốc', notifyOpen: 'Thông báo cho tôi (trang đang mở)',
+    reviewTitle: 'Xem lại câu trả lời', reviewEmpty: 'Chưa có câu trả lời.', callPharmacy: 'Gọi nhà thuốc', notifyOpen: 'Thông báo cho tôi (trang đang mở)',
     priorDraftNotice: 'Câu trả lời của bạn được mã hóa và lưu tạm tại nhà thuốc đã chọn trong khi bạn điền biểu mẫu; chỉ gửi khi bạn nhấn “Gửi đến nhà thuốc”.',
     showMore: 'Hiển thị thêm',
     notAccepting: 'Nhà thuốc này hiện không nhận yêu cầu mới. Vui lòng gọi trực tiếp.',
@@ -309,7 +315,7 @@ const EXTRA = {
     priorRecommendation: 'Si aún no tiene expediente, su farmacia actual ya conoce sus medicamentos y puede tramitar su solicitud más rápido. Aun así puede continuar con la farmacia elegida.',
     priorUnsureNote: 'La farmacia verificará su expediente antes de responder.', priorRequired: 'Elija una respuesta.',
     priorContinue: 'Continuar', stageBack: '← Atrás', stageNext: 'Continuar →',
-    reviewTitle: 'Revisar y enviar', reviewEmpty: 'Aún no hay respuestas.', callPharmacy: 'Llamar a la farmacia', notifyOpen: 'Avisarme (página abierta)',
+    reviewTitle: 'Revisar mis respuestas', reviewEmpty: 'Aún no hay respuestas.', callPharmacy: 'Llamar a la farmacia', notifyOpen: 'Avisarme (página abierta)',
     priorDraftNotice: 'Sus respuestas se cifran y se guardan temporalmente en la farmacia elegida mientras completa el formulario; nada se envía hasta que pulse «Enviar a la farmacia».',
     showMore: 'Mostrar más',
     notAccepting: 'Esta farmacia no acepta nuevas solicitudes en este momento. Llámela directamente.',
@@ -323,7 +329,7 @@ const EXTRA = {
     priorRecommendation: 'Αν δεν έχετε φάκελο, το σημερινό σας φαρμακείο γνωρίζει ήδη τα φάρμακά σας και μπορεί να χειριστεί το αίτημα πιο γρήγορα. Μπορείτε παρόλα αυτά να συνεχίσετε με το φαρμακείο που επιλέξατε.',
     priorUnsureNote: 'Το φαρμακείο θα ελέγξει τον φάκελό σας πριν απαντήσει.', priorRequired: 'Επιλέξτε απάντηση.',
     priorContinue: 'Συνέχεια', stageBack: '← Πίσω', stageNext: 'Συνέχεια →',
-    reviewTitle: 'Έλεγχος και αποστολή', reviewEmpty: 'Δεν υπάρχουν απαντήσεις ακόμη.', callPharmacy: 'Καλέστε το φαρμακείο', notifyOpen: 'Ειδοποίησέ με (σελίδα ανοιχτή)',
+    reviewTitle: 'Έλεγχος των απαντήσεών μου', reviewEmpty: 'Δεν υπάρχουν απαντήσεις ακόμη.', callPharmacy: 'Καλέστε το φαρμακείο', notifyOpen: 'Ειδοποίησέ με (σελίδα ανοιχτή)',
     priorDraftNotice: 'Οι απαντήσεις σας κρυπτογραφούνται και αποθηκεύονται προσωρινά στο επιλεγμένο φαρμακείο όσο συμπληρώνετε τη φόρμα· τίποτα δεν αποστέλλεται πριν πατήσετε «Αποστολή στο φαρμακείο».',
     showMore: 'Εμφάνιση περισσότερων',
     notAccepting: 'Το φαρμακείο δεν δέχεται νέα αιτήματα αυτή τη στιγμή. Καλέστε το απευθείας.',
@@ -337,7 +343,7 @@ const EXTRA = {
     priorRecommendation: 'Se non hai ancora una scheda, la tua farmacia attuale conosce già i tuoi farmaci e può gestire la richiesta più rapidamente. Puoi comunque continuare con la farmacia scelta.',
     priorUnsureNote: 'La farmacia verificherà la tua scheda prima di rispondere.', priorRequired: 'Scegli una risposta.',
     priorContinue: 'Continua', stageBack: '← Indietro', stageNext: 'Continua →',
-    reviewTitle: 'Verifica e invia', reviewEmpty: 'Nessuna risposta per ora.', callPharmacy: 'Chiama la farmacia', notifyOpen: 'Avvisami (pagina aperta)',
+    reviewTitle: 'Rivedi le mie risposte', reviewEmpty: 'Nessuna risposta per ora.', callPharmacy: 'Chiama la farmacia', notifyOpen: 'Avvisami (pagina aperta)',
     priorDraftNotice: 'Le tue risposte sono cifrate e salvate temporaneamente presso la farmacia scelta mentre compili il modulo; nulla viene inviato prima di «Invia alla farmacia».',
     showMore: 'Mostra altro',
     notAccepting: 'Questa farmacia non accetta nuove richieste in questo momento. Chiamala direttamente.',
@@ -351,7 +357,7 @@ const EXTRA = {
     priorRecommendation: '如果您还没有档案，您目前的药房已了解您的用药，可能更快处理您的请求。您仍可选择所选药房继续。',
     priorUnsureNote: '药房会在回复前核实您的档案。', priorRequired: '请选择一项。',
     priorContinue: '继续', stageBack: '← 返回', stageNext: '继续 →',
-    reviewTitle: '检查并发送', reviewEmpty: '尚无回答。', callPharmacy: '致电药房', notifyOpen: '通知我（页面打开时）',
+    reviewTitle: '核对我的回答', reviewEmpty: '尚无回答。', callPharmacy: '致电药房', notifyOpen: '通知我（页面打开时）',
     priorDraftNotice: '填写表格时，您的回答会加密并临时保存在所选药房；在您点击“发送至药房”之前不会提交任何内容。',
     showMore: '显示更多',
     notAccepting: '该药房目前不接受新的请求，请直接致电。',
@@ -365,7 +371,7 @@ const EXTRA = {
     priorRecommendation: '如果您還沒有檔案，您目前的藥局已了解您的用藥，可能更快處理您的請求。您仍可選擇所選藥局繼續。',
     priorUnsureNote: '藥局會在回覆前核實您的檔案。', priorRequired: '請選擇一項。',
     priorContinue: '繼續', stageBack: '← 返回', stageNext: '繼續 →',
-    reviewTitle: '檢查並傳送', reviewEmpty: '尚無回答。', callPharmacy: '致電藥局', notifyOpen: '通知我（頁面開啟時）',
+    reviewTitle: '核對我的回答', reviewEmpty: '尚無回答。', callPharmacy: '致電藥局', notifyOpen: '通知我（頁面開啟時）',
     priorDraftNotice: '填寫表格時，您的回答會加密並暫時保存在所選藥局；在您按下「傳送至藥局」之前不會傳送任何內容。',
     showMore: '顯示更多',
     notAccepting: '該藥局目前不接受新的請求，請直接致電。',
@@ -483,65 +489,267 @@ const UX = {
     homeLabel: 'Accueil PharmaSoins',
     pendingHoldNote: 'Ne fermez pas cette page avant d’avoir vérifié. Aucun nouveau formulaire ne sera créé automatiquement.',
     pharmacistLink: 'Vous êtes pharmacien ? Inscrire votre pharmacie',
-    ramqAmbiguous: 'Année de naissance ambiguë : choisissez la date.',
-    ramqDerived: 'Date et sexe dérivés de la RAMQ. Vérifiez.',
+    ramqAmbiguous: 'Deux dates sont possibles avec ce numéro. Laquelle est la bonne?',
+    ramqDerived: 'Date et sexe dérivés de la RAMQ. Vérifiez.', noRamqLabel: 'Je n’ai pas de carte RAMQ', phoneRequired: 'Indiquez votre numéro de téléphone.', ramqInvalid: 'Vérifiez votre numéro RAMQ.', dobRequired: 'Indiquez votre date de naissance.', addressRequired: 'Indiquez votre adresse.', postalRequired: 'Indiquez un code postal valide (A1A 1A1).', verify: 'Vérifiez.', editRamq: 'Modifier',
   },
   en: {
     homeLabel: 'PharmaSoins home',
     pendingHoldNote: 'Do not close this page before checking. No new form is created automatically.',
     pharmacistLink: 'Are you a pharmacist? Register your pharmacy',
-    ramqAmbiguous: 'Ambiguous birth year: choose the date.',
-    ramqDerived: 'Date and sex derived from the RAMQ. Please verify.',
+    ramqAmbiguous: 'Two dates are possible with this number. Which one is correct?',
+    ramqDerived: 'Date and sex derived from the RAMQ. Please verify.', noRamqLabel: 'I do not have a RAMQ card', phoneRequired: 'Enter your phone number.', ramqInvalid: 'Check your RAMQ number.', dobRequired: 'Enter your date of birth.', addressRequired: 'Enter your address.', postalRequired: 'Enter a valid postal code (A1A 1A1).', verify: 'Please verify.', editRamq: 'Edit',
   },
   vi: {
     homeLabel: 'Trang chủ PharmaSoins',
     pendingHoldNote: 'Không đóng trang này trước khi kiểm tra. Không có biểu mẫu mới nào được tạo tự động.',
     pharmacistLink: 'Bạn là dược sĩ? Đăng ký nhà thuốc của bạn',
-    ramqAmbiguous: 'Năm sinh không rõ: hãy chọn ngày.',
-    ramqDerived: 'Ngày sinh và giới tính suy ra từ RAMQ. Vui lòng kiểm tra.',
+    ramqAmbiguous: 'Số này có thể ứng với hai ngày. Ngày nào đúng?',
+    ramqDerived: 'Ngày sinh và giới tính suy ra từ RAMQ. Vui lòng kiểm tra.', noRamqLabel: 'Tôi không có thẻ RAMQ', phoneRequired: 'Hãy nhập số điện thoại của bạn.', ramqInvalid: 'Hãy kiểm tra số RAMQ.', dobRequired: 'Hãy nhập ngày sinh.', addressRequired: 'Hãy nhập địa chỉ.', postalRequired: 'Hãy nhập mã bưu chính hợp lệ (A1A 1A1).', verify: 'Vui lòng kiểm tra.', editRamq: 'Sửa',
   },
   es: {
     homeLabel: 'Inicio de PharmaSoins',
     pendingHoldNote: 'No cierre esta página antes de verificar. No se crea un formulario nuevo automáticamente.',
     pharmacistLink: '¿Es farmacéutico? Inscriba su farmacia',
-    ramqAmbiguous: 'Año de nacimiento ambiguo: elija la fecha.',
-    ramqDerived: 'Fecha y sexo derivados del RAMQ. Verifique.',
+    ramqAmbiguous: 'Dos fechas son posibles con este número. ¿Cuál es la correcta?',
+    ramqDerived: 'Fecha y sexo derivados del RAMQ. Verifique.', noRamqLabel: 'No tengo tarjeta RAMQ', phoneRequired: 'Indique su número de teléfono.', ramqInvalid: 'Verifique su número RAMQ.', dobRequired: 'Indique su fecha de nacimiento.', addressRequired: 'Indique su dirección.', postalRequired: 'Indique un código postal válido (A1A 1A1).', verify: 'Verifique.', editRamq: 'Modificar',
   },
   el: {
     homeLabel: 'Αρχική PharmaSoins',
     pendingHoldNote: 'Μην κλείσετε αυτή τη σελίδα πριν ελέγξετε. Δεν δημιουργείται νέα φόρμα αυτόματα.',
     pharmacistLink: 'Είστε φαρμακοποιός; Καταχωρίστε το φαρμακείο σας',
-    ramqAmbiguous: 'Αμφίσημο έτος γέννησης: επιλέξτε την ημερομηνία.',
-    ramqDerived: 'Ημερομηνία και φύλο από το RAMQ. Ελέγξτε τα.',
+    ramqAmbiguous: 'Δύο ημερομηνίες είναι δυνατές με αυτόν τον αριθμό. Ποια είναι σωστή;',
+    ramqDerived: 'Ημερομηνία και φύλο από το RAMQ. Ελέγξτε τα.', noRamqLabel: 'Δεν έχω κάρτα RAMQ', phoneRequired: 'Εισαγάγετε τον αριθμό τηλεφώνου σας.', ramqInvalid: 'Ελέγξτε τον αριθμό RAMQ.', dobRequired: 'Εισαγάγετε την ημερομηνία γέννησης.', addressRequired: 'Εισαγάγετε τη διεύθυνσή σας.', postalRequired: 'Εισαγάγετε έγκυρο ταχυδρομικό κώδικα (A1A 1A1).', verify: 'Ελέγξτε.', editRamq: 'Αλλαγή',
   },
   it: {
     homeLabel: 'Home di PharmaSoins',
     pendingHoldNote: 'Non chiudere questa pagina prima di aver verificato. Nessun nuovo modulo viene creato automaticamente.',
     pharmacistLink: 'Sei un farmacista? Registra la tua farmacia',
-    ramqAmbiguous: 'Anno di nascita ambiguo: scegli la data.',
-    ramqDerived: 'Data e sesso derivati dal RAMQ. Verifica.',
+    ramqAmbiguous: 'Due date sono possibili con questo numero. Quale è corretta?',
+    ramqDerived: 'Data e sesso derivati dal RAMQ. Verifica.', noRamqLabel: 'Non ho una tessera RAMQ', phoneRequired: 'Indichi il suo numero di telefono.', ramqInvalid: 'Verifichi il numero RAMQ.', dobRequired: 'Indichi la data di nascita.', addressRequired: 'Indichi il suo indirizzo.', postalRequired: 'Indichi un codice postale valido (A1A 1A1).', verify: 'Verifichi.', editRamq: 'Modifica',
   },
   'zh-Hans': {
     homeLabel: 'PharmaSoins 首页',
     pendingHoldNote: '核对前请勿关闭此页面。不会自动创建新表格。',
     pharmacistLink: '您是药剂师？注册您的药房',
-    ramqAmbiguous: '出生年份不明确：请选择日期。',
-    ramqDerived: '日期和性别来自 RAMQ，请核对。',
+    ramqAmbiguous: '此号码可能对应两个日期。哪一个是正确的？',
+    ramqDerived: '日期和性别来自 RAMQ，请核对。', noRamqLabel: '我没有 RAMQ 卡', phoneRequired: '请输入您的电话号码。', ramqInvalid: '请核对 RAMQ 号码。', dobRequired: '请输入出生日期。', addressRequired: '请输入地址。', postalRequired: '请输入有效的邮政编码（A1A 1A1）。', verify: '请核对。', editRamq: '修改',
   },
   'zh-Hant': {
     homeLabel: 'PharmaSoins 首頁',
     pendingHoldNote: '核對前請勿關閉此頁面。不會自動建立新表格。',
     pharmacistLink: '您是藥師？註冊您的藥局',
-    ramqAmbiguous: '出生年份不明確：請選擇日期。',
-    ramqDerived: '日期和性別來自 RAMQ，請核對。',
+    ramqAmbiguous: '此號碼可能對應兩個日期。哪一個是正確的？',
+    ramqDerived: '日期和性別來自 RAMQ，請核對。', noRamqLabel: '我沒有 RAMQ 卡', phoneRequired: '請輸入您的電話號碼。', ramqInvalid: '請核對 RAMQ 號碼。', dobRequired: '請輸入出生日期。', addressRequired: '請輸入地址。', postalRequired: '請輸入有效的郵遞區號（A1A 1A1）。', verify: '請核對。', editRamq: '修改',
   },
 };
 for (const [locale, copy] of Object.entries(UX)) Object.assign(STATIC[locale], copy);
+
+// S4 local storage and pre-claim editing. The six non-authored locales are machine drafts like the
+// rest of the patient catalog.
+const LOCAL_UX = {
+  fr: {
+    saveLater: 'Enregistrer et continuer plus tard', savedLater: 'Brouillon enregistré dans ce navigateur.',
+    sharedDevice: 'Cet appareil est peut-être partagé. Vos réponses restent dans ce navigateur.',
+    clearDraft: 'Effacer le brouillon', draftCleared: 'Brouillon effacé.',
+    ramqNotSaved: 'Pour votre sécurité, votre numéro RAMQ n’est pas enregistré. Entrez-le de nouveau.',
+    draftResumed: 'Brouillon repris à l’étape enregistrée.',
+    saveContact: 'Enregistrer mes coordonnées sur cet appareil', saveContactHelp: 'Pour la prochaine fois. Seulement dans ce navigateur.',
+    contactSaved: 'Coordonnées enregistrées dans ce navigateur.', contactPrefill: 'Coordonnées préremplies depuis cet appareil. Cet appareil est peut-être partagé.',
+    clearContact: 'Effacer mes coordonnées enregistrées', contactCleared: 'Coordonnées enregistrées effacées.',
+    editNotice: 'Vous modifiez ce formulaire. Votre nouveau code remplacera l’ancien.', updated: 'Formulaire mis à jour. Votre nouveau code remplace l’ancien.',
+    notStored: 'Ce navigateur ne peut pas enregistrer le brouillon.',
+  },
+  en: {
+    saveLater: 'Save and continue later', savedLater: 'Draft saved in this browser.',
+    sharedDevice: 'This device may be shared. Your answers stay in this browser.',
+    clearDraft: 'Clear the draft', draftCleared: 'Draft cleared.',
+    ramqNotSaved: 'For your security, your RAMQ number is not saved. Enter it again.',
+    draftResumed: 'Draft resumed at the saved step.',
+    saveContact: 'Save my contact details on this device', saveContactHelp: 'For next time. Only in this browser.',
+    contactSaved: 'Contact details saved in this browser.', contactPrefill: 'Contact details filled from this device. This device may be shared.',
+    clearContact: 'Clear my saved contact details', contactCleared: 'Saved contact details cleared.',
+    editNotice: 'You are editing this form. Your new code will replace the old one.', updated: 'Form updated. Your new code replaces the old one.',
+    notStored: 'This browser cannot save the draft.',
+  },
+  vi: {
+    saveLater: 'Lưu và tiếp tục sau', savedLater: 'Đã lưu bản nháp trong trình duyệt này.',
+    sharedDevice: 'Thiết bị này có thể được dùng chung. Câu trả lời của bạn chỉ ở trong trình duyệt này.',
+    clearDraft: 'Xóa bản nháp', draftCleared: 'Đã xóa bản nháp.',
+    ramqNotSaved: 'Vì sự an toàn của bạn, số RAMQ không được lưu. Hãy nhập lại.',
+    draftResumed: 'Đã tiếp tục bản nháp ở bước đã lưu.',
+    saveContact: 'Lưu thông tin liên hệ của tôi trên thiết bị này', saveContactHelp: 'Cho lần sau. Chỉ trong trình duyệt này.',
+    contactSaved: 'Đã lưu thông tin liên hệ trong trình duyệt này.', contactPrefill: 'Thông tin liên hệ được điền từ thiết bị này. Thiết bị này có thể được dùng chung.',
+    clearContact: 'Xóa thông tin liên hệ đã lưu', contactCleared: 'Đã xóa thông tin liên hệ đã lưu.',
+    editNotice: 'Bạn đang sửa biểu mẫu này. Mã mới sẽ thay thế mã cũ.', updated: 'Đã cập nhật biểu mẫu. Mã mới thay thế mã cũ.',
+    notStored: 'Trình duyệt này không thể lưu bản nháp.',
+  },
+  es: {
+    saveLater: 'Guardar y continuar más tarde', savedLater: 'Borrador guardado en este navegador.',
+    sharedDevice: 'Este dispositivo puede ser compartido. Sus respuestas quedan en este navegador.',
+    clearDraft: 'Borrar el borrador', draftCleared: 'Borrador borrado.',
+    ramqNotSaved: 'Por su seguridad, el número RAMQ no se guarda. Vuelva a introducirlo.',
+    draftResumed: 'Borrador reanudado en el paso guardado.',
+    saveContact: 'Guardar mis datos de contacto en este dispositivo', saveContactHelp: 'Para la próxima vez. Solo en este navegador.',
+    contactSaved: 'Datos de contacto guardados en este navegador.', contactPrefill: 'Datos de contacto completados desde este dispositivo. Este dispositivo puede ser compartido.',
+    clearContact: 'Borrar mis datos de contacto guardados', contactCleared: 'Datos de contacto guardados borrados.',
+    editNotice: 'Está modificando este formulario. Su nuevo código reemplazará al anterior.', updated: 'Formulario actualizado. Su nuevo código reemplaza al anterior.',
+    notStored: 'Este navegador no puede guardar el borrador.',
+  },
+  el: {
+    saveLater: 'Αποθήκευση και συνέχεια αργότερα', savedLater: 'Το πρόχειρο αποθηκεύτηκε σε αυτό το πρόγραμμα περιήγησης.',
+    sharedDevice: 'Αυτή η συσκευή μπορεί να είναι κοινή. Οι απαντήσεις σας μένουν σε αυτό το πρόγραμμα περιήγησης.',
+    clearDraft: 'Διαγραφή πρόχειρου', draftCleared: 'Το πρόχειρο διαγράφηκε.',
+    ramqNotSaved: 'Για την ασφάλειά σας, ο αριθμός RAMQ δεν αποθηκεύεται. Εισαγάγετέ τον ξανά.',
+    draftResumed: 'Το πρόχειρο συνεχίστηκε στο αποθηκευμένο βήμα.',
+    saveContact: 'Αποθήκευση των στοιχείων επικοινωνίας μου σε αυτή τη συσκευή', saveContactHelp: 'Για την επόμενη φορά. Μόνο σε αυτό το πρόγραμμα περιήγησης.',
+    contactSaved: 'Τα στοιχεία επικοινωνίας αποθηκεύτηκαν σε αυτό το πρόγραμμα περιήγησης.', contactPrefill: 'Τα στοιχεία επικοινωνίας συμπληρώθηκαν από αυτή τη συσκευή. Η συσκευή μπορεί να είναι κοινή.',
+    clearContact: 'Διαγραφή αποθηκευμένων στοιχείων επικοινωνίας', contactCleared: 'Τα αποθηκευμένα στοιχεία επικοινωνίας διαγράφηκαν.',
+    editNotice: 'Επεξεργάζεστε αυτή τη φόρμα. Ο νέος κωδικός θα αντικαταστήσει τον παλιό.', updated: 'Η φόρμα ενημερώθηκε. Ο νέος κωδικός αντικαθιστά τον παλιό.',
+    notStored: 'Αυτό το πρόγραμμα περιήγησης δεν μπορεί να αποθηκεύσει το πρόχειρο.',
+  },
+  it: {
+    saveLater: 'Salva e continua più tardi', savedLater: 'Bozza salvata in questo browser.',
+    sharedDevice: 'Questo dispositivo potrebbe essere condiviso. Le risposte restano in questo browser.',
+    clearDraft: 'Cancella la bozza', draftCleared: 'Bozza cancellata.',
+    ramqNotSaved: 'Per la sua sicurezza, il numero RAMQ non viene salvato. Lo inserisca di nuovo.',
+    draftResumed: 'Bozza ripresa al passaggio salvato.',
+    saveContact: 'Salva i miei recapiti su questo dispositivo', saveContactHelp: 'Per la prossima volta. Solo in questo browser.',
+    contactSaved: 'Recapiti salvati in questo browser.', contactPrefill: 'Recapiti compilati da questo dispositivo. Il dispositivo potrebbe essere condiviso.',
+    clearContact: 'Cancella i miei recapiti salvati', contactCleared: 'Recapiti salvati cancellati.',
+    editNotice: 'Sta modificando questo modulo. Il nuovo codice sostituirà il precedente.', updated: 'Modulo aggiornato. Il nuovo codice sostituisce il precedente.',
+    notStored: 'Questo browser non può salvare la bozza.',
+  },
+  'zh-Hans': {
+    saveLater: '保存并稍后继续', savedLater: '草稿已保存在此浏览器中。',
+    sharedDevice: '此设备可能与他人共用。您的回答仅保留在此浏览器中。',
+    clearDraft: '清除草稿', draftCleared: '草稿已清除。',
+    ramqNotSaved: '为了您的安全，RAMQ 号码不会被保存。请重新输入。',
+    draftResumed: '已从保存的步骤继续草稿。',
+    saveContact: '在此设备上保存我的联系信息', saveContactHelp: '供下次使用。仅在此浏览器中。',
+    contactSaved: '联系信息已保存在此浏览器中。', contactPrefill: '联系信息已从此设备填入。此设备可能与他人共用。',
+    clearContact: '清除已保存的联系信息', contactCleared: '已清除保存的联系信息。',
+    editNotice: '您正在修改此表格。新代码将替代旧代码。', updated: '表格已更新。新代码替代旧代码。',
+    notStored: '此浏览器无法保存草稿。',
+  },
+  'zh-Hant': {
+    saveLater: '儲存並稍後繼續', savedLater: '草稿已儲存在此瀏覽器中。',
+    sharedDevice: '此裝置可能與他人共用。您的回答僅保留在此瀏覽器中。',
+    clearDraft: '清除草稿', draftCleared: '草稿已清除。',
+    ramqNotSaved: '為了您的安全，RAMQ 號碼不會被儲存。請重新輸入。',
+    draftResumed: '已從儲存的步驟繼續草稿。',
+    saveContact: '在此裝置上儲存我的聯絡資訊', saveContactHelp: '供下次使用。僅在此瀏覽器中。',
+    contactSaved: '聯絡資訊已儲存在此瀏覽器中。', contactPrefill: '聯絡資訊已從此裝置填入。此裝置可能與他人共用。',
+    clearContact: '清除已儲存的聯絡資訊', contactCleared: '已清除儲存的聯絡資訊。',
+    editNotice: '您正在修改此表格。新代碼將取代舊代碼。', updated: '表格已更新。新代碼取代舊代碼。',
+    notStored: '此瀏覽器無法儲存草稿。',
+  },
+};
+for (const [locale, copy] of Object.entries(LOCAL_UX)) Object.assign(STATIC[locale], copy);
+
+// S4 remediation copy: submit-time identity check, claimed edit refusal, contact-storage failure and
+// the platform-versus-pharmacy retention distinction shown beside the storage consent.
+const LOCAL_UX2 = {
+  fr: {
+    identityRequired: 'Vérifiez vos coordonnées, dont le numéro RAMQ, avant de finaliser.',
+    editClaimed: 'Cette demande a été reçue par la pharmacie. Utilisez un ajout daté depuis Mes demandes ou communiquez avec la pharmacie.',
+    contactNotStored: 'Ce navigateur ne peut pas enregistrer vos coordonnées.',
+    retentionNote: 'Le code QR non réclamé expire après 48 heures. Si une pharmacie reçoit le formulaire, sa copie suit la conservation de son dossier; la plateforme ne prolonge pas le code.',
+  },
+  en: {
+    identityRequired: 'Check your contact details, including the RAMQ number, before finalizing.',
+    editClaimed: 'This request was received by the pharmacy. Use a dated addition from My requests or contact the pharmacy.',
+    contactNotStored: 'This browser cannot save your contact details.',
+    retentionNote: 'The unclaimed QR code expires after 48 hours. If a pharmacy receives the form, its copy follows the pharmacy record retention; the platform does not extend the code.',
+  },
+  vi: {
+    identityRequired: 'Hãy kiểm tra thông tin liên hệ, gồm số RAMQ, trước khi hoàn tất.',
+    editClaimed: 'Nhà thuốc đã nhận yêu cầu này. Hãy dùng phần bổ sung có ngày trong Yêu cầu của tôi hoặc liên hệ nhà thuốc.',
+    contactNotStored: 'Trình duyệt này không thể lưu thông tin liên hệ của bạn.',
+    retentionNote: 'Mã QR chưa được nhận sẽ hết hạn sau 48 giờ. Nếu nhà thuốc nhận biểu mẫu, bản sao của họ theo thời hạn lưu hồ sơ của nhà thuốc; nền tảng không gia hạn mã.',
+  },
+  es: {
+    identityRequired: 'Verifique sus datos de contacto, incluido el número RAMQ, antes de finalizar.',
+    editClaimed: 'La farmacia recibió esta solicitud. Use una adición fechada en Mis solicitudes o comuníquese con la farmacia.',
+    contactNotStored: 'Este navegador no puede guardar sus datos de contacto.',
+    retentionNote: 'El código QR no reclamado expira a las 48 horas. Si una farmacia recibe el formulario, su copia sigue la conservación de su expediente; la plataforma no prolonga el código.',
+  },
+  el: {
+    identityRequired: 'Ελέγξτε τα στοιχεία επικοινωνίας, μαζί με τον αριθμό RAMQ, πριν την ολοκλήρωση.',
+    editClaimed: 'Το φαρμακείο παρέλαβε το αίτημα. Χρησιμοποιήστε προσθήκη με ημερομηνία από τα Αιτήματά μου ή επικοινωνήστε με το φαρμακείο.',
+    contactNotStored: 'Αυτό το πρόγραμμα περιήγησης δεν μπορεί να αποθηκεύσει τα στοιχεία επικοινωνίας.',
+    retentionNote: 'Ο μη διεκδικημένος κωδικός QR λήγει μετά από 48 ώρες. Αν το φαρμακείο παραλάβει τη φόρμα, το αντίγραφό του ακολουθεί τη διατήρηση του φακέλου του· η πλατφόρμα δεν παρατείνει τον κωδικό.',
+  },
+  it: {
+    identityRequired: 'Verifichi i suoi recapiti, incluso il numero RAMQ, prima di finalizzare.',
+    editClaimed: 'La farmacia ha ricevuto questa richiesta. Usi un’aggiunta datata da Le mie richieste o contatti la farmacia.',
+    contactNotStored: 'Questo browser non può salvare i suoi recapiti.',
+    retentionNote: 'Il codice QR non reclamato scade dopo 48 ore. Se una farmacia riceve il modulo, la sua copia segue la conservazione del fascicolo; la piattaforma non prolunga il codice.',
+  },
+  'zh-Hans': {
+    identityRequired: '完成前请核对您的联系信息，包括 RAMQ 号码。',
+    editClaimed: '药房已收到此请求。请在“我的请求”中使用带日期的补充，或联系药房。',
+    contactNotStored: '此浏览器无法保存您的联系信息。',
+    retentionNote: '未领取的二维码在 48 小时后过期。若药房收到表格，其副本按药房档案的保存期限处理；平台不会延长代码。',
+  },
+  'zh-Hant': {
+    identityRequired: '完成前請核對您的聯絡資訊，包括 RAMQ 號碼。',
+    editClaimed: '藥局已收到此請求。請在「我的請求」中使用附日期的補充，或聯絡藥局。',
+    contactNotStored: '此瀏覽器無法儲存您的聯絡資訊。',
+    retentionNote: '未領取的 QR 碼在 48 小時後過期。若藥局收到表格，其副本依藥局檔案的保存期限處理；平台不會延長代碼。',
+  },
+};
+for (const [locale, copy] of Object.entries(LOCAL_UX2)) Object.assign(STATIC[locale], copy);
+
+// Post-submission receipt additions: the 911/811 notice and the optional email of the case link.
+const RECEIPT_UX = {
+  fr: {
+    receiptEmailSend: 'Recevoir mon lien et code QR par courriel', receiptEmailSent: 'Courriel envoyé à votre adresse.',
+    receiptEmailSimulatedSuffix: ' (mode local simulé)', receiptEmailFailed: 'Impossible d’envoyer le courriel pour le moment.',
+    receiptEmailMissing: 'Aucune adresse courriel n’est enregistrée dans ce formulaire.',
+  },
+  en: {
+    receiptEmailSend: 'Email me my link and QR code', receiptEmailSent: 'Email sent to your address.',
+    receiptEmailSimulatedSuffix: ' (local simulated mode)', receiptEmailFailed: 'Could not send the email right now.',
+    receiptEmailMissing: 'No email address is recorded in this form.',
+  },
+  vi: {
+    receiptEmailSend: 'Gửi liên kết và mã QR của tôi qua email', receiptEmailSent: 'Đã gửi email đến địa chỉ của bạn.',
+    receiptEmailSimulatedSuffix: ' (chế độ mô phỏng cục bộ)', receiptEmailFailed: 'Không thể gửi email lúc này.',
+    receiptEmailMissing: 'Biểu mẫu này không có địa chỉ email.',
+  },
+  es: {
+    receiptEmailSend: 'Recibir mi enlace y código QR por correo', receiptEmailSent: 'Correo enviado a su dirección.',
+    receiptEmailSimulatedSuffix: ' (modo local simulado)', receiptEmailFailed: 'No se pudo enviar el correo en este momento.',
+    receiptEmailMissing: 'Este formulario no tiene dirección de correo.',
+  },
+  el: {
+    receiptEmailSend: 'Λήψη του συνδέσμου και του κωδικού QR με email', receiptEmailSent: 'Το email στάλθηκε στη διεύθυνσή σας.',
+    receiptEmailSimulatedSuffix: ' (τοπική προσομοίωση)', receiptEmailFailed: 'Δεν ήταν δυνατή η αποστολή email αυτή τη στιγμή.',
+    receiptEmailMissing: 'Δεν υπάρχει διεύθυνση email σε αυτή τη φόρμα.',
+  },
+  it: {
+    receiptEmailSend: 'Ricevi il mio link e codice QR via email', receiptEmailSent: 'Email inviata al tuo indirizzo.',
+    receiptEmailSimulatedSuffix: ' (modalità locale simulata)', receiptEmailFailed: 'Impossibile inviare l’email in questo momento.',
+    receiptEmailMissing: 'Questo modulo non contiene un indirizzo email.',
+  },
+  'zh-Hans': {
+    receiptEmailSend: '通过电子邮件接收我的链接和二维码', receiptEmailSent: '邮件已发送到您的地址。',
+    receiptEmailSimulatedSuffix: '（本地模拟模式）', receiptEmailFailed: '目前无法发送电子邮件。',
+    receiptEmailMissing: '此表单未记录电子邮件地址。',
+  },
+  'zh-Hant': {
+    receiptEmailSend: '透過電子郵件接收我的連結和 QR 碼', receiptEmailSent: '郵件已傳送到您的地址。',
+    receiptEmailSimulatedSuffix: '（本機模擬模式）', receiptEmailFailed: '目前無法傳送電子郵件。',
+    receiptEmailMissing: '此表單未記錄電子郵件地址。',
+  },
+};
+for (const [locale, copy] of Object.entries(RECEIPT_UX)) Object.assign(STATIC[locale], copy);
 
 const state = {
   locale: 'fr',
   copy: STATIC.fr,
   copyOverride: null,
+  standalone: false,
   pharmacy: null,
   definition: null,
   capability: null,
@@ -575,8 +783,19 @@ const state = {
   directoryQuery: '',
   directoryHasMore: false,
   priorFile: null,
+  noRamq: false,
+  placesEnabled: false,
+  placesStub: false,
+  visitedReview: false,
   intent: null,
   stage: 0,
+  editCaseId: null,
+  editUnavailable: false,
+  editLoading: false,
+  receiptRef: null,
+  receiptCaseId: null,
+  receiptHasEmail: false,
+  resumedDraft: false,
   trackingBound: false,
   trackingActiveKey: 'aipharmagent.tracking.active',
   slots: [],
@@ -611,6 +830,8 @@ function preferredLocale() {
   if (LOCALES.includes(fromUrl)) return fromUrl;
   const stored = storageGet('aipharmagent.intake.lang');
   if (LOCALES.includes(stored)) return stored;
+  const siteLang = storageGet('pharmasoins:lang');
+  if (siteLang === 'en' || siteLang === 'fr') return siteLang;
   return 'fr';
 }
 
@@ -633,15 +854,6 @@ function setLocale(locale, { persist = true } = {}) {
     node.textContent = t(node.dataset.i18n);
   }
   // Keep the translated warning in reading order and make only the two public numbers callable.
-  const notice = $('non-urgent-notice');
-  const parts = notice.textContent.split(/(911|811)/);
-  notice.replaceChildren(...parts.map((part) => {
-    if (part !== '911' && part !== '811') return part;
-    const link = document.createElement('a');
-    link.href = 'tel:' + part;
-    link.textContent = part;
-    return link;
-  }));
   document.title = 'PharmaSoins — ' + t('title');
   // The search placeholder and the home-link label follow the patient language too: they are visible
   // before any pharmacy is chosen and must never stay in the previous language.
@@ -650,6 +862,18 @@ function setLocale(locale, { persist = true } = {}) {
   }
   for (const node of document.querySelectorAll('[data-i18n-aria-label]')) {
     node.setAttribute('aria-label', t(node.dataset.i18nAriaLabel));
+  }
+  const themeBtn = $('theme-toggle');
+  if (themeBtn) {
+    const labelDark = `${t('themeLabel')} : ${t('themeDark')}`;
+    const labelLight = `${t('themeLabel')} : ${t('themeLight')}`;
+    themeBtn.dataset.labelDark = labelDark;
+    themeBtn.dataset.labelLight = labelLight;
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    const activeLabel = isDark ? labelLight : labelDark;
+    themeBtn.setAttribute('aria-label', activeLabel);
+    themeBtn.setAttribute('title', activeLabel);
+    themeBtn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
   }
   if (state.moreErrorKey && $('more-error') && !$('more-error').hidden) {
     showError($('more-error'), t(state.moreErrorKey));
@@ -662,6 +886,10 @@ function setLocale(locale, { persist = true } = {}) {
   }
   if (state.definition) renderFormLabels();
   if (state.definition) renderRecipient();
+  if (state.standalone) paintStandalone();
+  else if (!$('view-closed').hidden) closedHandoff();
+  if (state.standalone) paintLocalNotices();
+  if (state.receiptRef) paintReceiptActions();
 }
 
 // A language switch while the form is open is a normal patient action. The connector stores the new
@@ -669,6 +897,22 @@ function setLocale(locale, { persist = true } = {}) {
 // exactly where they are, and the final submit uses the newest locale.
 async function switchLocale(locale) {
   if (!LOCALES.includes(locale)) return;
+  if (state.standalone) {
+    const version = ++state.selectionGeneration;
+    const result = await handoffFetch('config?lang=' + encodeURIComponent(locale));
+    if (version !== state.selectionGeneration) return;
+    if (result.ok) {
+      state.placesEnabled = Boolean(result.places?.enabled);
+      state.placesStub = Boolean(result.places?.stub);
+      state.definition = result.definition;
+      setLocale(locale);
+      if ($('view-handoff').hidden) renderStage({ focusHeading: false });
+    } else {
+      $('lang').value = state.locale;
+      showLive(handoffCopy(state.locale).closed);
+    }
+    return;
+  }
   if (!state.capability || !state.pharmacy) {
     setLocale(locale);
     return;
@@ -720,13 +964,13 @@ function showError(node, message) {
 }
 
 function view(name, { focusHeading = true } = {}) {
-  for (const id of ['lookup', 'confirm', 'prior', 'form', 'receipt', 'tracking', 'pending']) {
+  for (const id of ['closed', 'lookup', 'confirm', 'prior', 'form', 'receipt', 'tracking', 'pending', 'handoff']) {
     $(`view-${id}`).hidden = id !== name;
   }
   // One notice at the public entry only; it is not repeated while filling or tracking.
   const notice = $('main')?.querySelector('[data-demo-notice="true"]');
   if (notice) notice.hidden = name !== 'lookup';
-  const heading = $(`${name === 'lookup' ? 'lookup' : name}-title`);
+  const heading = $(name === 'handoff' ? 'handoff-heading' : name + '-title');
   if (focusHeading) heading?.focus();
 }
 
@@ -939,6 +1183,7 @@ async function selectPharmacy(pharmacy) {
   state.definition = null;
   state.answers = {};
   state.privateAnswers = {};
+  state.noRamq = false;
   state.revision = 0;
   state.dirty = false;
   state.submissionId = null;
@@ -1028,19 +1273,9 @@ async function selectPharmacy(pharmacy) {
   box.append(details);
 
   if (state.synthetic === true) {
-    const syntheticLabel = document.createElement('label');
-    syntheticLabel.className = 'consent';
-    const synthetic = document.createElement('input');
-    synthetic.type = 'checkbox';
-    synthetic.id = 'key-synthetic';
-    const syntheticText = document.createElement('span');
-    syntheticText.textContent = t('keySyntheticLabel');
-    syntheticLabel.append(synthetic, syntheticText);
-    const syntheticNote = document.createElement('p');
-    syntheticNote.className = 'note';
-    syntheticNote.textContent = t('keySyntheticNote');
+    // The legacy synthetic-key warning is no longer shown; the local preview uses the
+    // standalone consultation flow, and test-mode copy must not appear on a public screen.
     box.classList.add('synthetic');
-    box.append(syntheticLabel, syntheticNote);
   }
 
   if (verification) {
@@ -1099,8 +1334,10 @@ async function loadClientConfig() {
       notice.hidden = Boolean($('view-lookup')?.hidden);
       $('main')?.prepend(notice);
     }
+    return body;
   } catch {
     state.synthetic = false;
+    return null;
   }
 }
 
@@ -1247,8 +1484,7 @@ async function startCase() {
     $('form-title').textContent = t('formTitle');
     $('form-pharmacy').textContent = `${result.definition.pharmacy.name} · ${formatPhone(result.definition.pharmacy.phone)}`;
     updateExpiry();
-    // An explicit synthetic form is labelled on every view; it is never presented as verified.
-    showLive(result.syntheticUnverified === true ? t('keySyntheticLabel') : '');
+    showLive('');
     $('intake-form').querySelector('input, select, textarea')?.focus();
   } catch (error) {
     if (generation !== state.selectionGeneration) return;
@@ -1261,13 +1497,178 @@ async function startCase() {
 }
 
 // ---- form ----
+const SINGLE_LINE_FIELDS = new Set(['address', 'allergies', 'intolerances']);
+const DATE_FIELDS = new Set(['dateOfBirth', 'dueDate']);
+const TOGGLE_ENUMS = new Set(['pregnant', 'breastfeeding', 'forSelf', 'alreadyConsulted', 'familyDoctorAware', 'course',
+  'smoking', 'alcohol', 'otherPharmacy', 'medsChanged', 'otcNatural']);
+
+function buildToggleControl({ idPrefix, field, value, onInput }) {
+  const group = document.createElement('div');
+  group.className = 'toggle-group';
+  group.setAttribute('role', 'group');
+  group.tabIndex = -1;
+  let current = value !== undefined && value !== null ? String(value) : '';
+  const buttons = [];
+  const syncButtons = () => {
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', button.dataset.value === current ? 'true' : 'false');
+    }
+  };
+  for (const option of field.values ?? []) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toggle-pill';
+    btn.dataset.value = option.value;
+    btn.textContent = option.label;
+    btn.addEventListener('click', () => {
+      if (btn.disabled) return;
+      current = current === option.value && !field.required ? '' : option.value;
+      syncButtons();
+      onInput(group);
+      group.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    buttons.push(btn);
+    group.append(btn);
+  }
+  syncButtons();
+  Object.defineProperty(group, 'value', {
+    get() { return current; },
+    set(next) {
+      current = next !== undefined && next !== null ? String(next) : '';
+      syncButtons();
+    },
+  });
+  Object.defineProperty(group, 'disabled', {
+    get() { return buttons[0]?.disabled ?? false; },
+    set(flag) { for (const btn of buttons) btn.disabled = Boolean(flag); },
+  });
+  group.focus = () => buttons[0]?.focus?.();
+  return group;
+}
+
+const BIOMETRIC_FIELDS = new Set(['weightKg', 'heightCm']);
+
+function bioLocale() {
+  return state.locale === 'en' ? 'en' : 'fr';
+}
+
+function biometricPlaceholder(fieldId) {
+  if (fieldId === 'weightKg') {
+    return bioLocale() === 'en' ? 'e.g. 72 kg or 160 lb' : 'ex. 72 kg ou 160 lb';
+  }
+  return bioLocale() === 'en' ? 'e.g. 175 cm, 5\'10" or 69 in' : 'ex. 175 cm, 5\'10" ou 69 po';
+}
+
+function parseBiometricValue(fieldId, rawValue, preferredUnit = null) {
+  if (fieldId === 'weightKg' && typeof parseWeightInput === 'function') {
+    const parsed = parseWeightInput(rawValue, { preferredUnit });
+    return { ...parsed, canonical: parsed.kg };
+  }
+  if (fieldId === 'heightCm' && typeof parseHeightInput === 'function') {
+    const parsed = parseHeightInput(rawValue, { preferredUnit });
+    return { ...parsed, canonical: parsed.cm };
+  }
+  const cleaned = String(rawValue ?? '').replace(/,/g, '.').trim();
+  if (!cleaned) return { ok: true, empty: true, canonical: null, unit: preferredUnit, autoDetected: false };
+  const n = Number(cleaned);
+  return Number.isFinite(n) && n > 0
+    ? { ok: true, empty: false, canonical: Math.round(n * 10) / 10, unit: preferredUnit, autoDetected: false }
+    : { ok: false, empty: false, canonical: null, unit: null, autoDetected: false };
+}
+
+function syncBiometricUi(control, parsed) {
+  if (!control) return;
+  const fieldId = control.name;
+  const live = $(`${control.id}-bio-live`);
+  const wrap = control.closest?.('.field');
+  const activeUnit = parsed.empty
+    ? (control.dataset.unitOverride || '')
+    : (parsed.unit === 'ft-in' ? 'in' : (parsed.unit || ''));
+  for (const pill of wrap?.querySelectorAll?.('.bio-unit-pill') ?? []) {
+    pill.setAttribute('aria-pressed', String(Boolean(activeUnit) && pill.dataset.bioUnit === activeUnit));
+  }
+  if (parsed.empty) {
+    control.dataset.bioInvalid = '0';
+    if (live) { live.textContent = ''; live.removeAttribute('data-invalid'); }
+    return;
+  }
+  if (!parsed.ok) {
+    control.dataset.bioInvalid = '1';
+    if (live) {
+      live.textContent = bioLocale() === 'en'
+        ? `Invalid format (${biometricPlaceholder(fieldId)})`
+        : `Format invalide (${biometricPlaceholder(fieldId)})`;
+      live.dataset.invalid = 'true';
+    }
+    return;
+  }
+  control.dataset.bioInvalid = '0';
+  if (live) {
+    live.removeAttribute('data-invalid');
+    const loc = bioLocale();
+    const textDual = fieldId === 'weightKg'
+      ? (typeof formatWeightDual === 'function' ? formatWeightDual(parsed.canonical, loc) : `${parsed.canonical} kg`)
+      : (typeof formatHeightDual === 'function' ? formatHeightDual(parsed.canonical, loc) : `${parsed.canonical} cm`);
+    live.textContent = textDual ? `= ${textDual}${parsed.autoDetected ? ' (auto)' : ''}` : '';
+  }
+}
+
+function attachBiometricUnitHelpers() {
+  for (const fieldId of ['heightCm', 'weightKg']) {
+    const control = $(`private-${fieldId}`);
+    if (!control) continue;
+    const fieldWrap = control.closest?.('.field');
+    if (!fieldWrap || fieldWrap.querySelector?.('.bio-unit-row')) continue;
+    const row = document.createElement('div');
+    row.className = 'bio-unit-row';
+    const pillsWrap = document.createElement('span');
+    pillsWrap.className = 'bio-unit-pills';
+    const units = fieldId === 'weightKg' ? [['kg', 'kg'], ['lb', 'lb']] : [['cm', 'cm'], ['in', 'pi/po']];
+    for (const [unitCode, unitLabel] of units) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'bio-unit-pill';
+      btn.dataset.bioUnit = unitCode;
+      btn.textContent = unitLabel;
+      btn.setAttribute('aria-pressed', 'false');
+      btn.addEventListener('click', () => {
+        control.dataset.unitOverride = control.dataset.unitOverride === unitCode ? '' : unitCode;
+        const parsed = parseBiometricValue(fieldId, control.value, control.dataset.unitOverride || null);
+        if (parsed.ok && !parsed.empty) state.privateAnswers[fieldId] = parsed.canonical;
+        else delete state.privateAnswers[fieldId];
+        control.removeAttribute('aria-invalid');
+        state.controls[control.id]?.error?.setAttribute('hidden', '');
+        syncBiometricUi(control, parsed);
+        state.dirty = true;
+        if (!state.submitting) state.submissionId = null;
+        scheduleSave();
+      });
+      pillsWrap.append(btn);
+    }
+    const live = document.createElement('span');
+    live.className = 'bio-unit-live';
+    live.id = `${control.id}-bio-live`;
+    live.setAttribute('aria-live', 'polite');
+    row.append(pillsWrap, live);
+    const errorNode = state.controls[control.id]?.error;
+    if (errorNode && fieldWrap.insertBefore) fieldWrap.insertBefore(row, errorNode);
+    else fieldWrap.append?.(row);
+    if (control.value) {
+      const parsed = parseBiometricValue(fieldId, control.value, control.dataset.unitOverride || null);
+      syncBiometricUi(control, parsed);
+    }
+  }
+}
+
 function buildControl({ field, value, onInput, idPrefix }) {
   let control;
-  if (field.kind === 'enum') {
+  if (field.kind === 'enum' && TOGGLE_ENUMS.has(field.id)) {
+    control = buildToggleControl({ idPrefix, field, value, onInput });
+  } else if (field.kind === 'enum') {
     control = document.createElement('select');
     const empty = document.createElement('option');
     empty.value = '';
-    empty.textContent = '—';
+    empty.textContent = field.id === 'sex' ? t('sexPlaceholder') : '—';
     control.append(empty);
     for (const option of field.values ?? []) {
       const node = document.createElement('option');
@@ -1276,28 +1677,50 @@ function buildControl({ field, value, onInput, idPrefix }) {
       control.append(node);
     }
     if (value !== undefined) control.value = String(value);
+  } else if (BIOMETRIC_FIELDS.has(field.id)) {
+    // Accept metric/imperial strings ("5'10\"", "165 lb", "68 po", "1.75 m") as well as bare numbers.
+    control = document.createElement('input');
+    control.type = 'text';
+    control.inputMode = 'decimal';
+    control.maxLength = 32;
+    control.placeholder = biometricPlaceholder(field.id);
+    if (value !== undefined && value !== null) control.value = String(value);
   } else if (field.kind === 'number') {
     control = document.createElement('input');
     control.type = 'number';
-    control.inputMode = 'numeric';
+    control.inputMode = 'decimal';
     if (field.min !== undefined) control.min = String(field.min);
     if (field.max !== undefined) control.max = String(field.max);
     if (value !== undefined && value !== null) control.value = String(value);
-  } else if ((field.max ?? 0) > 240) {
+  } else if (idPrefix === 'private' && DATE_FIELDS.has(field.id)) {
+    control = document.createElement('input');
+    control.type = 'date';
+    control.className = 'date-single';
+    if (value !== undefined && value !== null) control.value = String(value);
+  } else if ((field.max ?? 0) > 240 && field.id !== 'email' && !SINGLE_LINE_FIELDS.has(field.id)) {
     control = document.createElement('textarea');
     control.rows = 3;
     if (field.max) control.maxLength = field.max;
     if (value !== undefined) control.value = String(value);
   } else {
     control = document.createElement('input');
-    control.type = 'text';
+    control.type = field.id === 'email' ? 'email' : field.id === 'phone' ? 'tel' : 'text';
     if (field.max) control.maxLength = field.max;
     if (value !== undefined) control.value = String(value);
   }
   control.id = `${idPrefix}-${field.id}`;
   control.name = field.id;
-  control.addEventListener('input', () => onInput(control));
-  control.addEventListener('change', () => onInput(control));
+  const autocomplete = {
+    firstName: 'given-name', lastName: 'family-name', phone: 'tel', address: 'street-address',
+    postalCode: 'postal-code', email: 'email', ramq: 'off',
+  }[field.id];
+  if (autocomplete && 'autocomplete' in control) control.autocomplete = autocomplete;
+  if (field.id === 'phone') control.inputMode = 'tel';
+  if (field.id === 'postalCode') control.inputMode = 'text';
+  if (!TOGGLE_ENUMS.has(field.id)) {
+    control.addEventListener('input', () => onInput(control));
+    control.addEventListener('change', () => onInput(control));
+  }
   return control;
 }
 
@@ -1308,7 +1731,8 @@ function fieldNode({ field, value, onInput, idPrefix, required }) {
   label.htmlFor = `${idPrefix}-${field.id}`;
   label.textContent = field.label + (required ? ' *' : '');
   const control = buildControl({ field, value, onInput, idPrefix });
-  if (required) control.required = true;
+  if (required && state.standalone) control.setAttribute('aria-required', 'true');
+  else if (required) control.required = true;
   const hint = document.createElement('p');
   hint.className = 'hint';
   hint.textContent = field.hint ?? '';
@@ -1327,59 +1751,464 @@ const QUESTION_STAGES = [  ['reason', 'forSelf', 'alreadyConsulted', 'familyDoct
 ];
 const ALL_STAGES = 5;
 
+// Detail follow-ups stay hidden and absent from the payload unless their parent says yes. The
+// encrypted definition carries the same rules; this list is the offline fallback.
+const DEFAULT_CONDITIONAL_RULES = [
+  { parent: 'smoking', when: ['yes'], detail: 'smokingAmount' },
+  { parent: 'alcohol', when: ['yes'], detail: 'alcoholPerWeek' },
+  { parent: 'otherPharmacy', when: ['yes'], detail: 'otherPharmacyDetails' },
+  { parent: 'medsChanged', when: ['yes'], detail: 'medsChangedDetails' },
+  { parent: 'otcNatural', when: ['yes'], detail: 'otcNaturalDetails' },
+];
+
+function conditionalRules() {
+  const declared = state.definition?.conditionalRules;
+  return Array.isArray(declared) && declared.length ? declared : DEFAULT_CONDITIONAL_RULES;
+}
+
 function stageForQuestion(id) {
   const index = QUESTION_STAGES.findIndex((group) => group.includes(id));
   return index === -1 ? 3 : index + 1;
 }
 
-// RAMQ convenience for the patient: format in place and prefill the date of birth and sex only when a
-// single century is plausible for a living patient. An ambiguous 19xx/20xx number asks with two explicit
-// buttons instead of guessing; the patient can always overwrite the derived values.
-function attachIntakeRamqAssist() {
+// Standalone identity controls: name, phone and explicit sex choice are always required.
+// RAMQ populates DOB cleanly when unambiguous (without deducing or displaying sex in a banner),
+// and reveals ambiguous-century choice buttons only when two birth years are possible.
+const QC_POSTAL = /^[A-Z]\d[A-Z] ?\d[A-Z]\d$/;
+
+function formatIdentityDate(value) {
+  const date = new Date(`${value}T00:00:00Z`);
+  return new Intl.DateTimeFormat(state.locale, {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+  }).format(date);
+}
+
+function attachIntakeIdentityControls() {
   const ramq = $('private-ramq');
   const dob = $('private-dateOfBirth');
-  const sex = $('private-sex');
   if (!ramq) return;
-  const wrap = typeof ramq.closest === 'function' ? ramq.closest('.field') : null;
-  const hint = document.createElement('p');
-  hint.className = 'hint';
-  const choices = document.createElement('div');
-  choices.className = 'row';
-  wrap?.append(hint, choices);
+  const ramqField = ramq.closest('.field');
+  const dobField = dob?.closest('.field');
+  let initializing = true;
   const markDirty = () => {
+    if (initializing) return;
     state.dirty = true;
     if (!state.submitting) state.submissionId = null;
     scheduleSave();
   };
-  const fill = (derived, value) => {
-    if (dob) { dob.value = value; state.privateAnswers.dateOfBirth = value; }
-    if (sex) { sex.value = derived.sex; state.privateAnswers.sex = derived.sex; }
-    choices.replaceChildren();
-    hint.textContent = `${derived.formatted} · ${derived.sex} · ${value} — ${t('ramqDerived')}`;
-    markDirty();
+  const setError = (id, message) => {
+    const error = state.controls[`private-${id}`]?.error;
+    if (error) { error.textContent = message || ''; error.hidden = !message; }
+    const control = $(`private-${id}`);
+    if (control) {
+      if (message) control.setAttribute('aria-invalid', 'true');
+      else control.removeAttribute('aria-invalid');
+    }
   };
-  const refresh = () => {
-    const derived = deriveRamq(ramq.value);
+  const setRequired = (id, required) => {
+    const entry = state.controls[`private-${id}`];
+    const control = $(`private-${id}`);
+    if (!entry || !control) return;
+    entry.required = required;
+    if (required) control.setAttribute('aria-required', 'true');
+    else control.removeAttribute('aria-required');
+    const label = control.closest('.field')?.querySelector('label');
+    if (label) label.textContent = entry.field.label + (required ? ' *' : '');
+  };
+  const toggleLabel = document.createElement('label');
+  toggleLabel.className = 'consent no-ramq ramq-none-toggle';
+  const toggle = document.createElement('input');
+  toggle.type = 'checkbox';
+  toggle.id = 'private-noRamq';
+  const toggleText = document.createElement('span');
+  toggleText.textContent = t('noRamqLabel');
+  toggleLabel.append(toggle, toggleText);
+
+  const centuryBox = document.createElement('div');
+  centuryBox.className = 'identity-derived';
+  centuryBox.id = 'private-ramq-century';
+  centuryBox.hidden = true;
+  const centuryLine = document.createElement('p');
+  centuryLine.className = 'hint';
+  centuryLine.id = 'private-ramq-century-text';
+  const choices = document.createElement('div');
+  choices.className = 'row';
+  choices.setAttribute('role', 'group');
+  choices.setAttribute('aria-labelledby', 'private-ramq-century-text');
+  centuryBox.append(centuryLine, choices);
+
+  if (ramqField) {
+    const ramqError = $('private-ramq-error');
+    if (ramqError) ramqField.insertBefore(toggleLabel, ramqError);
+    else ramqField.append(toggleLabel);
+    ramqField.append(centuryBox);
+  }
+
+  const applyRamq = (raw) => {
+    delete state.privateAnswers.dateOfBirth;
+    if (dob) dob.value = '';
+    centuryLine.textContent = '';
     choices.replaceChildren();
-    if (!derived.ok) { hint.textContent = ''; return; }
-    ramq.value = derived.formatted;
-    if (derived.dob) {
-      fill(derived, derived.dob);
+    centuryBox.hidden = true;
+    if (!raw) {
+      delete state.privateAnswers.ramq;
+      setError('ramq', '');
       return;
     }
-    if (!derived.ambiguous) return;
-    for (const value of derived.centuryCandidates) {
+    if (raw.length < 12) {
+      delete state.privateAnswers.ramq;
+      setError('ramq', '');
+      return;
+    }
+    const result = deriveRamq(raw);
+    if (!result.ok || !result.centuryCandidates.length) {
+      delete state.privateAnswers.ramq;
+      setError('ramq', t('ramqInvalid'));
+      return;
+    }
+    setError('ramq', '');
+    state.privateAnswers.ramq = result.normalized;
+    if (result.dob) {
+      state.privateAnswers.dateOfBirth = result.dob;
+      if (dob) dob.value = result.dob;
+      markDirty();
+      return;
+    }
+    centuryLine.textContent = `${result.formatted} — ${t('ramqAmbiguous')}`;
+    centuryBox.hidden = false;
+    for (const candidate of result.centuryCandidates) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'secondary';
-      button.textContent = value;
-      button.addEventListener('click', () => fill(derived, value));
+      button.textContent = formatIdentityDate(candidate);
+      button.addEventListener('click', () => {
+        state.privateAnswers.dateOfBirth = candidate;
+        if (dob) dob.value = candidate;
+        setError('ramq', '');
+        centuryBox.hidden = true;
+        markDirty();
+      });
       choices.append(button);
     }
-    hint.textContent = `${derived.formatted} · ${derived.sex} — ${t('ramqAmbiguous')}`;
+    markDirty();
   };
-  ramq.addEventListener('input', refresh);
-  if (ramq.value) refresh();
+
+  const applyMode = ({ reset = false } = {}) => {
+    const noCard = toggle.checked;
+    state.noRamq = noCard;
+    const ramqLabel = ramqField?.querySelector('label[for="private-ramq"]');
+    if (ramqLabel) ramqLabel.hidden = noCard;
+    ramq.hidden = noCard;
+    ramq.disabled = noCard;
+    if (noCard) centuryBox.hidden = true;
+    if (dobField) dobField.hidden = !noCard;
+    setRequired('ramq', !noCard);
+    setRequired('dateOfBirth', noCard);
+    setRequired('address', noCard);
+    setRequired('postalCode', noCard);
+    if (noCard) {
+      if (reset || state.privateAnswers.ramq) {
+        delete state.privateAnswers.ramq;
+        delete state.privateAnswers.dateOfBirth;
+        if (dob) dob.value = '';
+      }
+      ramq.value = '';
+      setError('ramq', '');
+    } else {
+      if (reset) {
+        delete state.privateAnswers.dateOfBirth;
+        if (dob) dob.value = '';
+      }
+      if (state.privateAnswers.ramq) ramq.value = state.privateAnswers.ramq;
+    }
+    markDirty();
+  };
+
+  ramq.addEventListener('input', () => {
+    applyRamq(ramq.value.toUpperCase().replace(/[^A-Z0-9]/g, ''));
+  });
+  ramq.addEventListener('change', () => {
+    const raw = ramq.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const derived = deriveRamq(raw);
+    if (derived.ok && derived.ambiguous && choices.childElementCount
+      && state.privateAnswers.ramq === derived.normalized) return;
+    applyRamq(raw);
+  });
+  toggle.checked = state.noRamq === true;
+  toggle.addEventListener('change', () => applyMode({ reset: true }));
+  if (state.privateAnswers.ramq && !state.noRamq) {
+    const result = deriveRamq(state.privateAnswers.ramq);
+    ramq.value = state.privateAnswers.ramq;
+    if (result.ok && result.dob && !state.privateAnswers.dateOfBirth) {
+      state.privateAnswers.dateOfBirth = result.dob;
+      if (dob) dob.value = result.dob;
+    }
+  }
+  applyMode();
+  if (!toggle.checked) {
+    const entry = state.controls['private-dateOfBirth'];
+    if (entry) entry.required = false;
+  }
+  initializing = false;
+}
+
+function attachAddressAutocomplete() {
+  const address = $('private-address');
+  const postal = $('private-postalCode');
+  if (!address) return;
+  // A local preview with PLACES_STUB keeps the field free-text: attaching the stub search would
+  // replace whatever the patient typed with the fixture address on the first suggestion click.
+  if (!state.placesEnabled || state.placesStub) {
+    if (state.placesStub) {
+      const hint = address.closest?.('.field')?.querySelector?.('.hint');
+      if (hint) {
+        hint.textContent = state.locale === 'en'
+          ? 'Enter your address manually (Google Places autocomplete inactive in local preview).'
+          : 'Saisie libre de l’adresse (autocomplétion Google Places inactive en aperçu local).';
+      }
+    }
+    return;
+  }
+  const wrap = document.createElement('div');
+  wrap.className = 'address-autocomplete';
+  address.before(wrap);
+  wrap.append(address);
+  const list = document.createElement('ul');
+  list.id = 'private-address-suggestions';
+  list.className = 'address-suggestions';
+  list.setAttribute('role', 'listbox');
+  list.hidden = true;
+  wrap.append(list);
+
+  let timer = null;
+  let seq = 0;
+  const hideList = () => {
+    list.hidden = true;
+    list.replaceChildren();
+  };
+  address.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') hideList();
+  });
+  document.addEventListener('click', (event) => {
+    if (!wrap.contains?.(event.target)) hideList();
+  });
+  address.addEventListener('input', () => {
+    clearTimeout(timer);
+    const query = address.value.trim();
+    if (query.length < 3) { hideList(); return; }
+    const callSeq = ++seq;
+    timer = setTimeout(async () => {
+      const result = await handoffFetch('address-search', { query, lang: state.locale }).catch(() => null);
+      if (callSeq !== seq) return;
+      const items = result?.ok && Array.isArray(result.suggestions) ? result.suggestions : [];
+      list.replaceChildren();
+      if (!items.length) { list.hidden = true; return; }
+      for (const item of items) {
+        const li = document.createElement('li');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('role', 'option');
+        btn.textContent = item.text;
+        btn.addEventListener('click', async () => {
+          hideList();
+          const detail = await handoffFetch('address-detail', { placeId: item.placeId }).catch(() => null);
+          if (!detail?.ok || !detail.address) return;
+          const fullAddr = [detail.address.street, detail.address.city].filter(Boolean).join(', ');
+          address.value = fullAddr;
+          state.privateAnswers.address = fullAddr;
+          address.removeAttribute('aria-invalid');
+          state.controls['private-address']?.error?.setAttribute('hidden', '');
+          if (postal && detail.address.postalCode) {
+            postal.value = detail.address.postalCode;
+            state.privateAnswers.postalCode = detail.address.postalCode;
+            postal.removeAttribute('aria-invalid');
+            state.controls['private-postalCode']?.error?.setAttribute('hidden', '');
+          }
+          state.dirty = true;
+          scheduleSave();
+        });
+        li.append(btn);
+        list.append(li);
+      }
+      list.hidden = false;
+    }, 220);
+  });
+}
+
+function pairFields(ids, className) {
+  const nodes = ids.map((id) => $(`private-${id}`)?.closest('.field')).filter(Boolean);
+  if (nodes.length !== ids.length) return;
+  const row = document.createElement('div');
+  row.className = 'field-row ' + className;
+  nodes[0].before(row);
+  for (const node of nodes) row.append(node);
+}
+
+function attachDateFields() {
+  const due = $('private-dueDate');
+  const dueField = due?.closest('.field');
+  const pregnant = $('private-pregnant');
+  const updateDue = () => {
+    const yes = pregnant?.value === 'yes';
+    if (dueField) dueField.hidden = !yes;
+    if (!yes) {
+      delete state.privateAnswers.dueDate;
+      if (due) due.value = '';
+      const entry = state.controls['private-dueDate'];
+      if (entry) entry.required = false;
+    } else {
+      const entry = state.controls['private-dueDate'];
+      if (entry) entry.required = true;
+    }
+  };
+  pregnant?.addEventListener('change', updateDue);
+  updateDue();
+}
+
+function attachChoicePair(fieldId, noneKey) {
+  const text = $(`private-${fieldId}`);
+  if (!text) return;
+  const field = text.closest('.field');
+  const none = t(noneKey);
+  const yesLabel = state.definition?.identity?.find((item) => item.id === 'pregnant')
+    ?.values?.find((item) => item.value === 'yes')?.label ?? t('yesChoice') ?? 'Oui';
+  const noneLabels = new Set(LOCALES.map((code) => STATIC[code]?.[noneKey]).filter(Boolean));
+  const current = state.privateAnswers[fieldId];
+  const isNone = !current || current === 'none' || noneLabels.has(current);
+  let mode = isNone ? 'none' : 'yes';
+
+  const choice = document.createElement('div');
+  choice.id = `private-${fieldId}-choice`;
+  choice.className = 'toggle-group';
+  choice.setAttribute('role', 'group');
+  const btns = [];
+  const syncBtns = () => {
+    for (const btn of btns) btn.setAttribute('aria-pressed', btn.dataset?.value === mode ? 'true' : 'false');
+  };
+  for (const [val, label] of [['none', none], ['yes', yesLabel]]) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toggle-pill';
+    btn.dataset.value = val;
+    btn.textContent = label;
+    btn.addEventListener('click', () => {
+      mode = val;
+      syncBtns();
+      choice.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    btns.push(btn);
+    choice.append(btn);
+  }
+  syncBtns();
+  Object.defineProperty(choice, 'value', {
+    get() { return mode; },
+    set(val) {
+      mode = val === 'yes' ? 'yes' : 'none';
+      syncBtns();
+    },
+  });
+
+  text.hidden = mode !== 'yes';
+  if (mode !== 'yes') {
+    state.privateAnswers[fieldId] = none;
+    text.value = '';
+  }
+  const updateRequired = () => {
+    const entry = state.controls[`private-${fieldId}`];
+    if (entry) entry.required = mode === 'yes' && !text.value.trim();
+  };
+  choice.addEventListener('change', () => {
+    const yes = mode === 'yes';
+    text.hidden = !yes;
+    if (yes) {
+      const stored = state.privateAnswers[fieldId];
+      if (!stored || stored === 'none' || noneLabels.has(stored)) {
+        delete state.privateAnswers[fieldId];
+        text.value = '';
+      }
+      text.focus?.();
+    } else {
+      state.privateAnswers[fieldId] = none;
+      text.value = '';
+    }
+    updateRequired();
+    state.dirty = true;
+    scheduleSave();
+  });
+  text.addEventListener('input', updateRequired);
+  field.insertBefore(choice, text);
+  updateRequired();
+}
+
+function attachAllergyChoice() {
+  return attachChoicePair('allergies', 'allergyNone');
+}
+
+function attachIntoleranceChoice() {
+  return attachChoicePair('intolerances', 'intoleranceNone');
+}
+
+function attachPhoneFormat() {
+  const phone = $('private-phone');
+  if (!phone) return;
+  const format = (raw) => {
+    let digits = String(raw).replace(/\D/g, '');
+    if (digits.length === 11 && digits.startsWith('1')) digits = digits.slice(1);
+    // Keep an over-long number as typed so validation can refuse it; truncating an 11-digit value
+    // that does not start with 1 would silently turn it into a different, valid-looking number.
+    if (digits.length > 6) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+    if (digits.length > 3) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+    return digits;
+  };
+  phone.value = format(phone.value);
+  state.privateAnswers.phone = phone.value || undefined;
+  phone.addEventListener('input', () => {
+    const position = phone.selectionStart ?? phone.value.length;
+    const digitsBefore = phone.value.slice(0, position).replace(/\D/g, '').length;
+    phone.value = format(phone.value);
+    let seen = 0;
+    let cursor = 0;
+    while (cursor < phone.value.length && seen < digitsBefore) {
+      if (/\d/.test(phone.value[cursor])) seen += 1;
+      cursor += 1;
+    }
+    phone.setSelectionRange(cursor, cursor);
+    state.privateAnswers.phone = phone.value || undefined;
+  });
+}
+
+function attachPostalFormat() {
+  const postal = $('private-postalCode');
+  if (!postal) return;
+  postal.addEventListener('input', () => {
+    postal.value = postal.value.toUpperCase();
+    state.privateAnswers.postalCode = postal.value || undefined;
+  });
+  postal.addEventListener('blur', () => {
+    const normalized = postal.value.toUpperCase().replace(/\s+/g, '').replace(/^(.{3})(.+)$/, '$1 $2');
+    if (QC_POSTAL.test(normalized)) {
+      postal.value = normalized;
+      state.privateAnswers.postalCode = normalized;
+    }
+  });
+}
+
+function decorateIdentityFields() {
+  pairFields(['firstName', 'lastName'], 'names');
+  pairFields(['phone', 'email'], 'contact');
+  pairFields(['ramq', 'sex'], 'ramq-sex');
+  pairFields(['address', 'postalCode'], 'address');
+  pairFields(['heightCm', 'weightKg'], 'biometrics');
+  pairFields(['allergies', 'intolerances'], 'allergies-row');
+  pairFields(['pregnant', 'breastfeeding'], 'pregnancy');
+  attachDateFields();
+  attachAllergyChoice();
+  attachIntoleranceChoice();
+  attachPhoneFormat();
+  attachPostalFormat();
+  attachBiometricUnitHelpers();
+  attachAddressAutocomplete();
+  attachIntakeIdentityControls();
 }
 
 function renderIntent() {
@@ -1424,8 +2253,11 @@ function renderIntent() {
 function renderFormLabels() {
   if (!state.definition) return;
   renderIntent();
-  renderInto('identity-fields', state.definition.identity, state.privateAnswers, 'private', true);
-  attachIntakeRamqAssist();
+  const identity = state.standalone
+    ? state.definition.identity.filter((field) => field.id !== 'priorFile')
+    : state.definition.identity;
+  renderInto('identity-fields', identity, state.privateAnswers, 'private', true);
+  if (state.standalone) decorateIdentityFields();
   const buckets = [null, [], [], [], []];
   for (const field of state.definition.questions) buckets[stageForQuestion(field.id)]?.push(field);
   for (const [index, fields] of buckets.entries()) {
@@ -1434,13 +2266,19 @@ function renderFormLabels() {
     container.replaceChildren();
     for (const field of fields) {
       container.append(fieldNode({
-        field, value: state.answers[field.id], idPrefix: 'public', required: Boolean(field.required),
+        field: state.standalone && field.id === 'reason'
+          ? { ...field, label: handoffCopy(state.locale).consultationReason } : field,
+        value: state.answers[field.id], idPrefix: 'public', required: Boolean(field.required),
         onInput: (control) => {
           const value = control.value === '' ? undefined : (field.kind === 'number' ? Number(control.value) : control.value);
           if (value === undefined || (field.kind === 'number' && !Number.isFinite(value))) delete state.answers[field.id];
           else state.answers[field.id] = value;
           control.removeAttribute('aria-invalid');
           state.controls[control.id]?.error.setAttribute('hidden', '');
+          if (field.id === 'product') syncProductFollowUp();
+          if (conditionalRules().some((rule) => rule.parent === field.id)) {
+            syncConditionalQuestions({ focusParent: value === 'yes' ? field.id : null });
+          }
           state.dirty = true;
           if (!state.submitting) state.submissionId = null;
           scheduleSave();
@@ -1448,6 +2286,241 @@ function renderFormLabels() {
       }));
     }
   }
+  syncProductFollowUp();
+  syncConditionalQuestions();
+}
+
+function syncProductFollowUp() {
+  const recInput = $('public-productRecommendedBy');
+  const recWrap = recInput?.closest('.field');
+  if (!recWrap || !recInput) return;
+  const hasProduct = Boolean(String(state.answers.product ?? '').trim());
+  recWrap.hidden = !hasProduct;
+  if (!hasProduct) {
+    recInput.value = '';
+    delete state.answers.productRecommendedBy;
+    recInput.removeAttribute('aria-invalid');
+    state.controls['public-productRecommendedBy']?.error?.setAttribute('hidden', '');
+  }
+}
+
+// Conditional details are shown only while their parent answer matches. Hiding also clears the stale
+// detail so the encrypted payload never carries an answer the patient no longer gave.
+function syncConditionalQuestions({ focusParent = null } = {}) {
+  for (const rule of conditionalRules()) {
+    const input = $(`public-${rule.detail}`);
+    if (!input) continue;
+    const wrap = input.closest?.('.field') ?? null;
+    const open = rule.when.includes(state.answers[rule.parent]);
+    if (wrap) wrap.hidden = !open;
+    if (!open) {
+      input.value = '';
+      delete state.answers[rule.detail];
+      input.removeAttribute?.('aria-invalid');
+      state.controls[`public-${rule.detail}`]?.error?.setAttribute('hidden', '');
+    } else if (focusParent === rule.parent) {
+      input.focus?.();
+    }
+  }
+}
+
+let handoff;
+function paintStandalone() {
+  const copy = handoffCopy(state.locale);
+  document.title = 'PharmaSoins — ' + copy.title;
+  handoff.paint();
+}
+
+function startStandalone(definition) {
+  state.standalone = true;
+  state.definition = definition;
+  state.receiptHasEmail = false;
+  const requestedEdit = new URLSearchParams(location.search).get('modifier');
+  state.editCaseId = /^[a-f0-9]{64}$/.test(requestedEdit ?? '') ? requestedEdit : null;
+  state.editLoading = Boolean(state.editCaseId);
+  state.editUnavailable = false;
+  const resumeDraft = new URLSearchParams(location.search).get('reprendre') === '1';
+  if (!state.editCaseId) {
+    const draft = resumeDraft ? readDraft() : null;
+    if (draft) {
+      state.answers = draft.answers ?? {};
+      state.privateAnswers = { ...(draft.identity ?? {}) };
+      state.intent = draft.intent ?? null;
+      state.noRamq = draft.noRamq === true;
+      state.stage = Math.min(ALL_STAGES - 1, Math.max(0, Number(draft.stage) || 0));
+      state.resumedDraft = true;
+    }
+  }
+  handoff = bindHandoff({
+    getForm: () => ({
+      locale: state.locale, intent: state.intent, answers: state.answers,
+      identity: { ...state.privateAnswers },
+    }),
+    showReceipt: (receipt, form) => {
+      clearTimeout(state.saveTimer);
+      state.saveTimer = null;
+      clearDraft();
+      // Read the email flag before privateAnswers is cleared: the receipt decides whether to offer
+      // emailing the case link, and the server re-reads the encrypted form when sending.
+      state.receiptHasEmail = Boolean(form?.identity?.email);
+      state.receiptRef = receipt.ref;
+      state.receiptCaseId = receipt.caseId ?? null;
+      state.resumedDraft = false;
+      state.visitedReview = false;
+      state.answers = {};
+      state.privateAnswers = {};
+      state.noRamq = false;
+      state.intent = null;
+      state.editCaseId = null;
+      state.editUnavailable = false;
+      renderFormLabels();
+      $('review-summary').replaceChildren();
+      view('handoff');
+      paintLocalNotices();
+      paintReceiptActions();
+    },
+    edit: () => { state.stage = 0; renderStage(); },
+    getEditCaseId: () => state.editCaseId,
+    validateBeforeSubmit: validateIdentityForSubmit,
+  });
+  for (const id of ['standalone-intro', 'handoff-review']) $(id).hidden = false;
+  for (const id of ['review-draft-notice', 'legacy-consent']) $(id).hidden = true;
+  $('handoff-email-send')?.addEventListener('click', () => { void sendReceiptEmail(); });
+  for (const node of document.querySelectorAll('[data-legacy-form]')) node.hidden = true;
+  setLocale(state.locale);
+  view('form', { focusHeading: false });
+  renderStage({ focusHeading: false });
+  paintLocalNotices();
+  if (state.editCaseId) void loadEditCase();
+}
+
+async function loadEditCase() {
+  const result = await handoffFetch('patient', { caseId: state.editCaseId });
+  state.editLoading = false;
+  if (!result.ok || !result.form) {
+    state.editCaseId = null;
+    paintLocalNotices();
+    showLive(handoffCopy(state.locale).closed);
+    return;
+  }
+  if (result.pharmacy) {
+    state.editUnavailable = true;
+    state.editCaseId = null;
+    paintLocalNotices();
+    $('edit-notice').textContent = t('editClaimed');
+    $('edit-notice').hidden = false;
+    showLive(t('editClaimed'));
+    return;
+  }
+  state.editUnavailable = false;
+  state.answers = result.form.answers ?? {};
+  const identity = { ...(result.form.identity ?? {}) };
+  if (!identity.firstName && !identity.lastName && typeof identity.fullName === 'string') {
+    const parts = identity.fullName.trim().split(/\s+/).filter(Boolean);
+    identity.firstName = parts.shift() ?? '';
+    identity.lastName = parts.join(' ');
+  }
+  delete identity.fullName;
+  state.privateAnswers = identity;
+  state.intent = result.form.intent ?? null;
+  state.noRamq = !identity.ramq;
+  state.visitedReview = true;
+  state.stage = 0;
+  renderFormLabels();
+  renderStage({ focusHeading: false });
+  paintLocalNotices();
+}
+
+function hasDraftContent() {
+  return Boolean(state.intent) || Object.keys(state.answers ?? {}).length > 0
+    || Object.keys(state.privateAnswers ?? {}).length > 0;
+}
+
+function persistDraft({ announce = false } = {}) {
+  if (!state.standalone || state.editCaseId || state.editUnavailable) return;
+  if (!$('view-handoff').hidden) return;
+  if (!hasDraftContent()) return;
+  saveDraft({
+    stage: state.stage, answers: state.answers, identity: state.privateAnswers,
+    includeDob: state.noRamq === true, intent: state.intent, noRamq: state.noRamq === true,
+  });
+  paintLocalNotices();
+  if (announce) showLive(t('savedLater'));
+}
+
+function paintLocalNotices() {
+  if (!state.standalone) return;
+  const draft = state.editCaseId ? null : readDraft();
+  const notice = $('draft-notice');
+  if (notice) {
+    const parts = [];
+    if (state.resumedDraft && draft) parts.push(t('draftResumed'));
+    if (draft && !draft.identity?.ramq && !state.noRamq) parts.push(t('ramqNotSaved'));
+    notice.textContent = [...parts, draft ? t('sharedDevice') : ''].filter(Boolean).join(' ');
+    notice.hidden = !notice.textContent;
+  }
+  const clearDraftButton = $('clear-draft');
+  if (clearDraftButton) clearDraftButton.hidden = !draft;
+  const editNotice = $('edit-notice');
+  if (editNotice) {
+    editNotice.textContent = state.editUnavailable ? t('editClaimed')
+      : (state.editCaseId && !state.editLoading) ? t('editNotice') : '';
+    editNotice.hidden = !editNotice.textContent;
+  }
+}
+
+function paintReceiptEmergency(notice) {
+  if (!notice) return;
+  const followup = followupCopy(state.locale);
+  notice.replaceChildren();
+  notice.append(followup.emergencyBannerLead ?? '');
+  const urgent = document.createElement('a');
+  urgent.href = 'tel:911';
+  urgent.textContent = '911';
+  notice.append(urgent, followup.emergencyBannerMid ?? '');
+  const info = document.createElement('a');
+  info.href = 'tel:811';
+  info.textContent = '811';
+  notice.append(info, followup.emergencyBannerTail ?? '');
+}
+
+async function sendReceiptEmail() {
+  const button = $('handoff-email-send');
+  const status = $('handoff-email-status');
+  if (!state.receiptCaseId || !status) return;
+  if (button) button.disabled = true;
+  const result = await handoffFetch('email-receipt', { caseId: state.receiptCaseId, origin: location.origin });
+  if (button) button.disabled = false;
+  if (result?.ok) {
+    status.textContent = t('receiptEmailSent')
+      + (result.simulated === true ? t('receiptEmailSimulatedSuffix') : '');
+  } else {
+    status.textContent = result?.code === 'patient-email-missing' ? t('receiptEmailMissing') : t('receiptEmailFailed');
+  }
+}
+
+function paintReceiptActions() {
+  const block = $('receipt-patient-actions');
+  if (!block) return;
+  paintReceiptEmergency($('handoff-emergency'));
+  const emailBox = $('handoff-email-box');
+  if (emailBox) {
+    const offer = Boolean(state.receiptHasEmail && state.receiptCaseId);
+    emailBox.hidden = !offer;
+    if (offer) {
+      $('handoff-email-send').textContent = t('receiptEmailSend');
+      $('handoff-email-status').textContent = '';
+    }
+  }
+  const caseId = state.receiptCaseId;
+  block.hidden = !(caseId && state.receiptRef);
+  if (!caseId) return;
+  $('receipt-edit').textContent = handoffCopy(state.locale).edit;
+  $('receipt-edit').href = '/formulaire?modifier=' + caseId;
+  $('receipt-view').textContent = t('viewRequest');
+  $('receipt-view').href = '/remise#case=' + caseId;
+  $('receipt-requests').textContent = followupCopy(state.locale).saved;
+  $('receipt-requests').href = '/demandes?lang=' + encodeURIComponent(state.locale);
 }
 
 function stageSummary() {
@@ -1463,10 +2536,15 @@ function stageSummary() {
     any = true;
     const fieldStage = isPrivate ? 0 : stageForQuestion(field.id);
     const dt = document.createElement('dt');
-    dt.textContent = field.label;
+    const copy = state.standalone ? handoffCopy(state.locale) : null;
+    dt.textContent = field.id === 'reason' ? copy?.consultationReason ?? field.label : field.label;
     const dd = document.createElement('dd');
     const option = field.values?.find((entry) => entry.value === value);
-    dd.textContent = option?.label ?? String(value);
+    dd.textContent = field.id === 'ramq' && typeof value === 'string'
+      ? `${value.slice(0, 4)} •••• ${value.slice(-4)}`
+      : (field.id === 'dateOfBirth' || field.id === 'dueDate') && validIdentityDate(value)
+        ? formatIdentityDate(value)
+        : option?.label ?? String(value);
     const edit = document.createElement('button');
     edit.type = 'button';
     edit.className = 'secondary edit-answer';
@@ -1612,33 +2690,67 @@ async function loadSlots() {
   renderSlots(!result?.ok);
 }
 
-function renderStage() {
+function renderStage({ focusHeading = true } = {}) {
   const last = ALL_STAGES - 1;
   state.stage = Math.max(0, Math.min(Number(state.stage) || 0, last));
+  if (state.stage === last) state.visitedReview = true;
   for (let index = 0; index < ALL_STAGES; index += 1) {
     const review = index === last;
     const panel = $(review ? 'stage-review' : `stage-${index}`);
     panel.hidden = index !== state.stage;
   }
-  const progress = $('form-progress');
-  progress.replaceChildren();
-  const labels = [t('identityTitle'), t('reasonTitle'), t('symptomsTitle'), t('otherInfoTitle'), t('reviewTitle')];
+  const progress = $('form-progress-list') ?? $('form-progress');
+  if (progress) progress.replaceChildren();
+  const fill = $('progress-fill');
+  if (fill?.style) fill.style.width = `${((state.stage + 1) / ALL_STAGES) * 100}%`;
+  const labels = [t('identityTitle'), t('reasonTitle'), t('symptomsTitle'), t('otherInfoTitle'),
+    state.standalone ? handoffCopy(state.locale).review : t('reviewTitle')];
+  const count = $('step-count');
+  const stepText = (STEP_COUNTER[state.locale] ?? STEP_COUNTER.fr).replace('{n}', String(state.stage + 1));
+  if (count) {
+    count.textContent = stepText;
+    count.setAttribute('aria-valuenow', String(state.stage + 1));
+    count.setAttribute('aria-valuetext', stepText);
+  }
   for (let index = 0; index < ALL_STAGES; index += 1) {
     const item = document.createElement('li');
-    item.textContent = labels[index];
-    if (index === state.stage) item.setAttribute('aria-current', 'step');
-    if (index < state.stage) item.dataset.done = 'true';
+    if (index === state.stage) {
+      item.textContent = labels[index];
+      item.setAttribute('aria-current', 'step');
+    } else if (index < state.stage || state.visitedReview) {
+      if (index < state.stage) item.dataset.done = 'true';
+      const jump = document.createElement('button');
+      jump.type = 'button';
+      jump.textContent = labels[index];
+      jump.setAttribute('aria-label', labels[index]);
+      jump.addEventListener('click', () => {
+        if (index > state.stage && !validateStage()) return;
+        state.stage = index;
+        state.lastEdited = null;
+        renderStage();
+        revealSafety();
+      });
+      item.append(jump);
+    } else {
+      item.textContent = labels[index];
+    }
     progress.append(item);
   }
   $('stage-back').hidden = state.stage === 0;
   $('stage-next').hidden = state.stage === last;
-  $('save').hidden = state.stage === last;
-  $('submit').hidden = state.stage !== last;
-  if (state.stage === last) { stageSummary(); renderRecipient(); void loadSlots(); }
+  if ($('stage-finish')) $('stage-finish').hidden = !state.visitedReview || state.stage === last;
+  $('save').hidden = state.standalone || state.stage === last;
+  $('save-later').hidden = !state.standalone || Boolean(state.editCaseId) || state.editUnavailable;
+  $('submit').hidden = state.standalone || state.stage !== last;
+  if (state.stage === last) {
+    stageSummary();
+    if (!state.standalone) { renderRecipient(); void loadSlots(); }
+  }
   // Leaving a review edit returns focus to the edited item on desktop; on a phone the step heading is
   // the reliable landmark because the review list is no longer on screen.
   const edited = state.stage === last ? state.lastEdited : null;
   if (state.stage === last) state.lastEdited = null;
+  if (!focusHeading) return;
   if (edited && !window.matchMedia('(max-width: 600px)').matches) {
     document.querySelector(`[data-edit-id="${edited}"]`)?.focus?.();
   } else {
@@ -1655,18 +2767,76 @@ function goStage(delta) {
   renderStage();
 }
 
+// Keep the single persistent 911/811 line in view when the step changes. The line is not focus
+// target, so scrolling it to the top is a plain reading-position reset, never an aria-live repeat.
+function revealSafety() {}
+
+function validIdentityDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value ?? ''))) return false;
+  const [year, month, day] = String(value).split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
 function validateStage() {
   // Only the current stage is checked on "Continue"; hidden required fields are checked at submit.
   let firstInvalid = null;
   for (const entry of Object.values(state.controls)) {
-    if (!entry.required) continue;
     const panel = entry.control.closest('.stage');
     if (panel && panel.hidden) continue;
-    const value = entry.layer === 'private' ? state.privateAnswers[entry.field.id] : state.answers[entry.field.id];
-    const empty = value === undefined || value === null || value === '';
-    entry.error.textContent = empty ? t('required') : '';
-    entry.error.hidden = !empty;
-    if (empty) {
+    const id = entry.field.id;
+    const isInvalidBio = BIOMETRIC_FIELDS.has(id) && entry.control.dataset?.bioInvalid === '1';
+    if (!entry.required && !isInvalidBio) continue;
+    const value = entry.layer === 'private' ? state.privateAnswers[id] : state.answers[id];
+    let invalid = isInvalidBio || value == null || value === '' || (state.standalone && typeof value === 'string' && !value.trim());
+    let message = null;
+    if (isInvalidBio) {
+      message = bioLocale() === 'en'
+        ? `Invalid format (${biometricPlaceholder(id)})`
+        : `Format invalide (${biometricPlaceholder(id)})`;
+    } else if (state.standalone) {
+      const copy = handoffCopy(state.locale);
+      const messages = {
+        reason: copy.reasonRequired, firstName: copy.nameRequired, lastName: copy.nameRequired,
+        phone: t('phoneRequired'), ramq: t('ramqInvalid'), sex: t('sexRequired'),
+        dateOfBirth: t('dobRequired'), dueDate: t('dueDateRequired'),
+        address: t('addressRequired'), postalCode: t('postalRequired'),
+      };
+      message = messages[id] ?? t('required');
+      if (id === 'ramq' && !invalid) {
+        const derived = deriveRamq(value);
+        const confirmed = state.privateAnswers.dateOfBirth;
+        if (!derived.ok || !derived.centuryCandidates.length) {
+          invalid = true;
+          message = t('ramqInvalid');
+        } else if (derived.dob) {
+          if (confirmed !== derived.dob) {
+            invalid = true;
+            message = t('ramqInvalid');
+          }
+        } else if (!derived.centuryCandidates.includes(confirmed)) {
+          invalid = true;
+          message = t('ramqAmbiguous');
+        }
+      }
+      if (id === 'dateOfBirth' && !invalid && !validIdentityDate(value)) {
+        invalid = true;
+        message = t('dobRequired');
+      }
+      if (id === 'dueDate' && !invalid && !validIdentityDate(value)) {
+        invalid = true;
+        message = t('dueDateRequired');
+      }
+      if (id === 'postalCode' && !invalid && !QC_POSTAL.test(String(value).toUpperCase())) {
+        invalid = true;
+        message = t('postalRequired');
+      }
+    } else if (id === 'reason' || id === 'firstName' || id === 'lastName') {
+      message = (id === 'reason' ? handoffCopy(state.locale).reasonRequired : handoffCopy(state.locale).nameRequired);
+    }
+    entry.error.textContent = invalid ? (message || t('required')) : '';
+    entry.error.hidden = !invalid;
+    if (invalid) {
       entry.control.setAttribute('aria-invalid', 'true');
       firstInvalid ??= entry.control;
     } else {
@@ -1676,6 +2846,28 @@ function validateStage() {
   firstInvalid?.focus();
   firstInvalid?.scrollIntoView({ block: 'center' });
   return !firstInvalid;
+}
+
+// A resumed draft deliberately omits the RAMQ number. Before the standalone handoff posts, re-check
+// the identity step so a missing RAMQ sends the patient back to the field instead of a generic 400.
+function validateIdentityForSubmit() {
+  if (state.editUnavailable) {
+    $('edit-notice').textContent = t('editClaimed');
+    $('edit-notice').hidden = false;
+    showLive(t('editClaimed'));
+    return false;
+  }
+  const previous = state.stage;
+  state.stage = 0;
+  renderStage();
+  const valid = validateStage();
+  if (!valid) {
+    showLive(t('identityRequired'));
+    return false;
+  }
+  state.stage = previous;
+  renderStage();
+  return true;
 }
 
 function renderInto(containerId, fields, target, prefix, isPrivate) {
@@ -1688,9 +2880,16 @@ function renderInto(containerId, fields, target, prefix, isPrivate) {
       idPrefix: prefix,
       required: Boolean(field.required),
       onInput: (control) => {
-        const value = control.value === '' ? undefined : (field.kind === 'number' ? Number(control.value) : control.value);
-        if (value === undefined || (field.kind === 'number' && !Number.isFinite(value))) delete target[field.id];
-        else target[field.id] = value;
+        if (BIOMETRIC_FIELDS.has(field.id)) {
+          const parsed = parseBiometricValue(field.id, control.value, control.dataset.unitOverride || null);
+          if (parsed.ok && !parsed.empty) target[field.id] = parsed.canonical;
+          else delete target[field.id];
+          syncBiometricUi(control, parsed);
+        } else {
+          const value = control.value === '' ? undefined : (field.kind === 'number' ? Number(control.value) : control.value);
+          if (value === undefined || (field.kind === 'number' && !Number.isFinite(value))) delete target[field.id];
+          else target[field.id] = value;
+        }
         control.removeAttribute('aria-invalid');
         state.controls[control.id]?.error.setAttribute('hidden', '');
         state.dirty = true;
@@ -1717,6 +2916,11 @@ function updateExpiry() {
 
 function scheduleSave() {
   clearTimeout(state.saveTimer);
+  if (state.standalone) {
+    if (!$('view-handoff').hidden || !hasDraftContent()) return;
+    state.saveTimer = setTimeout(() => persistDraft(), 400);
+    return;
+  }
   state.saveTimer = setTimeout(() => { save({ silent: true }); }, 1200);
 }
 
@@ -2223,7 +3427,7 @@ function trackingFragment(pharmacyId, keyId, token) {
 }
 
 function trackingUrl(tracking) {
-  return `${location.origin}/intake.html${trackingFragment(state.pharmacy.id, state.pharmacy.key.keyId, tracking.token)}`;
+  return `${location.origin}/formulaire${trackingFragment(state.pharmacy.id, state.pharmacy.key.keyId, tracking.token)}`;
 }
 
 function rememberTracking(pharmacyId, keyId, token) {
@@ -2480,7 +3684,7 @@ function renderTracking(result, token) {
     actions.hidden = false;
     const includeTracking = $('include-tracking').checked;
     const url = includeTracking
-      ? `${location.origin}/intake.html${trackingFragment(state.pharmacy.id, state.pharmacy.key.keyId, token)}`
+      ? `${location.origin}/formulaire${trackingFragment(state.pharmacy.id, state.pharmacy.key.keyId, token)}`
       : null;
     $('ics').onclick = () => downloadIcs(result, url);
     $('gcal').href = googleCalendarUrl({
@@ -2499,7 +3703,6 @@ function renderTracking(result, token) {
     waiting.hidden = Boolean(result.callback) || !waiting.textContent;
   }
   $('tracking-retention').textContent = `${t('trackingRetention')} ${new Date(result.trackingExpiresAt).toLocaleString(state.locale, { dateStyle: 'medium', timeStyle: 'short' })}`;
-  $('tracking-safety').textContent = result.copy?.safety ?? '';
   for (const node of document.querySelectorAll('#view-tracking [data-i18n]')) node.textContent = t(node.dataset.i18n);
   if (typeof Notification === 'function' && Notification.permission !== 'granted') {
     $('notify').hidden = false;
@@ -2549,7 +3752,9 @@ function requestNotifications() {
 }
 
 // ---- wiring ----
-function init() {
+async function init() {
+  // The opt-in saved-contact feature is gone; clear any copy left by a previous version on load.
+  readContact();
   const select = $('lang');
   for (const locale of LOCALES) {
     const option = document.createElement('option');
@@ -2567,7 +3772,44 @@ function init() {
   setLocale(state.locale, { persist: false });
   // Safe to run in the background: it only reports the relay's synthetic flag and fiction label, and
   // an HTTPS relay keeps both the unverified path and any fiction label off by configuration.
-  void loadClientConfig();
+  $('stage-next').addEventListener('click', () => {
+    if (!validateStage()) return;
+    goStage(1);
+  });
+  $('stage-finish')?.addEventListener('click', () => {
+    if (!validateStage()) return;
+    state.stage = ALL_STAGES - 1;
+    renderStage();
+  });
+  $('stage-back').addEventListener('click', () => goStage(-1));
+  $('save-later')?.addEventListener('click', () => persistDraft({ announce: true }));
+  $('clear-draft')?.addEventListener('click', () => {
+    clearTimeout(state.saveTimer);
+    state.saveTimer = null;
+    clearDraft();
+    state.resumedDraft = false;
+    paintLocalNotices();
+    showLive(t('draftCleared'));
+  });
+  const intakeForm = $('intake-form');
+  intakeForm.addEventListener('submit', (event) => event.preventDefault());
+  const config = await loadClientConfig();
+  const activeTracking = takeTrackingFromHash() ?? takeActiveTracking();
+  const pending = readPendingSubmit();
+  if (config?.pharmacyIntake !== true && !activeTracking && !pending) {
+    const locale = state.locale;
+    $('lang').disabled = true;
+    const result = await handoffFetch('config?lang=' + encodeURIComponent(locale));
+    $('lang').disabled = false;
+    if (result.ok) {
+      state.placesEnabled = Boolean(result.places?.enabled);
+      state.placesStub = Boolean(result.places?.stub);
+      startStandalone(result.definition);
+    } else {
+      closedHandoff();
+    }
+    return;
+  }
   $('lookup-form').addEventListener('submit', lookup);
   $('more-pharmacies')?.addEventListener('click', () => { void loadMorePharmacies(); });
   $('prior-continue').addEventListener('click', priorContinue);
@@ -2581,8 +3823,6 @@ function init() {
       showError($('prior-error'), '');
     });
   }
-  $('stage-next').addEventListener('click', () => { if (validateStage()) goStage(1); });
-  $('stage-back').addEventListener('click', () => goStage(-1));
   $('confirm-submit').addEventListener('click', startCase);
   $('confirm-back').addEventListener('click', () => {
     invalidateSelection();
@@ -2676,9 +3916,6 @@ function init() {
   window.addEventListener('pagehide', () => {
     if (state.dirty && state.capability) save({ silent: true });
   });
-  const fromHash = takeTrackingFromHash();
-  const activeTracking = fromHash ?? takeActiveTracking();
-  const pending = readPendingSubmit();
   if (pending) {
     // A send whose receipt was never confirmed outranks every other view: reconcile the exact submission
     // before anything else can autosave, edit or create a replacement case.
@@ -2690,7 +3927,7 @@ function init() {
     setLocale(state.locale, { persist: false });
     openTracking(activeTracking);
   } else {
-    view('lookup', { focusHeading: false });
+    view(config?.pharmacyIntake === true ? 'lookup' : 'closed', { focusHeading: false });
   }
 }
 

@@ -36,6 +36,16 @@ const CONSENT_KEYS = ['collection', 'recordRetention', 'deidentifiedAiHelp'];
 // number; every other field is optional and none is derived from the RAMQ.
 const PUBLIC_PRIVATE_FIELDS = ['fullName', 'dateOfBirth', 'ramq', 'sex', 'phone', 'phoneAlt', 'allergies', 'pregnant', 'breastfeeding', 'limitations'];
 const PUBLIC_PRIVATE_REQUIRED = ['fullName', 'phone'];
+const PRIVATE_HINTS = {
+  fr: { dateOfBirth: 'Format : AAAA-MM-JJ.', ramq: 'Facultatif. Quatre lettres, puis huit chiffres.' },
+  en: { dateOfBirth: 'Format: YYYY-MM-DD.', ramq: 'Optional. Four letters, then eight digits.' },
+  vi: { dateOfBirth: 'Định dạng: YYYY-MM-DD.', ramq: 'Không bắt buộc. Bốn chữ cái rồi tám chữ số.' },
+  es: { dateOfBirth: 'Formato: AAAA-MM-DD.', ramq: 'Facultativo. Cuatro letras y luego ocho dígitos.' },
+  el: { dateOfBirth: 'Μορφή: YYYY-MM-DD.', ramq: 'Προαιρετικό. Τέσσερα γράμματα και οκτώ ψηφία.' },
+  it: { dateOfBirth: 'Formato: AAAA-MM-DD.', ramq: 'Facoltativo. Quattro lettere e poi otto cifre.' },
+  'zh-Hans': { dateOfBirth: '格式：YYYY-MM-DD。', ramq: '选填。四个字母加八位数字。' },
+  'zh-Hant': { dateOfBirth: '格式：YYYY-MM-DD。', ramq: '選填。四個字母加八位數字。' },
+};
 const MAX_ACTIVE_CASES = 200;
 const sha256 = (value) => createHash('sha256').update(String(value)).digest('hex');
 const fail = (code) => ({ ok: false, code });
@@ -59,6 +69,7 @@ function definitionFor(locale) {
     id, kind: PRIVATE_FIELDS[id].kind, max: PRIVATE_FIELDS[id].max, min: PRIVATE_FIELDS[id].min,
     required: PUBLIC_PRIVATE_REQUIRED.includes(id),
     label: catalog.fields?.[id] ?? id,
+    hint: PRIVATE_HINTS[locale]?.[id] ?? '',
     values: PRIVATE_FIELDS[id].kind === 'enum'
       ? PRIVATE_FIELDS[id].values.map((value) => ({ value, label: catalog.enum?.[id]?.[value] ?? value }))
       : undefined,
@@ -270,12 +281,13 @@ export function createIntakeService({
     const blocked = openCase(resolved.row);
     if (blocked) return blocked;
     const nowMs = now().getTime();
+    const stepMs = (store.getOpeningHours?.(pharmacy.id)?.slotMinutes ?? 30) * 60_000;
     const open = store.listOpenBlocks(pharmacy.id, nowMs, MAX_SLOTS)
       .filter((slot) => slot.startsAt <= nowMs + SLOT_WINDOW_MS);
     return {
       ok: true,
       timezone: pharmacy.timezone ?? 'America/Toronto',
-      slots: open.map((slot) => ({ id: slot.id, startsAt: slot.startsAt, endsAt: slot.startsAt + SLOT_MS })),
+      slots: open.map((slot) => ({ id: slot.id, startsAt: slot.startsAt, endsAt: slot.startsAt + stepMs })),
     };
   }
 
@@ -543,7 +555,8 @@ export function createIntakeService({
           pharmacyId: pharmacy.id, blockId: block.id, consultationId, at, nowMs: now().getTime(),
         })) {
           if (!store.setConsultationStatus(consultationId, 'booked', at)) throw new Error('intake-commit-failed');
-          booking = { booked: true, startsAt: block.startsAt, endsAt: block.startsAt + SLOT_MS, conflict: false };
+          const stepMs = (store.getOpeningHours?.(pharmacy.id)?.slotMinutes ?? 30) * 60_000;
+          booking = { booked: true, startsAt: block.startsAt, endsAt: block.startsAt + stepMs, conflict: false };
         }
       }
       store.addNotification({

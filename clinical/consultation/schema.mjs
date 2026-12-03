@@ -28,17 +28,22 @@ const NUMBER = (min, max) => ({ kind: 'number', min, max });
 // notification or a print/PDF export. The assistant receives presence booleans only.
 export const PRIVATE_FIELDS = {
   fullName: TEXT(120),
+  firstName: TEXT(60),
+  lastName: TEXT(60),
   dateOfBirth: TEXT(10),
   ramq: TEXT(14),
   sex: ENUM('female', 'male', 'other', 'undisclosed'),
   address: TEXT(300),
+  postalCode: TEXT(12),
   phone: TEXT(40),
   phoneAlt: TEXT(40),
   insurer: TEXT(120),
   weightKg: NUMBER(0, 400),
   heightCm: NUMBER(0, 300),
   allergies: TEXT(1000),
+  intolerances: TEXT(1000),
   pregnant: ENUM('yes', 'no', 'not-applicable', 'undisclosed'),
+  dueDate: TEXT(10),
   breastfeeding: ENUM('yes', 'no', 'not-applicable', 'undisclosed'),
   physician: TEXT(120),
   emergencyContact: TEXT(200),
@@ -71,6 +76,16 @@ export const CONSULTATION_QUESTIONS = [
   { id: 'preferences', ...TEXT(300) },
   { id: 'clsc', ...TEXT(300) },
   { id: 'support', ...TEXT(300) },
+  { id: 'smoking', ...ENUM('no', 'yes', 'former') },
+  { id: 'smokingAmount', ...TEXT(100) },
+  { id: 'alcohol', ...ENUM('no', 'yes') },
+  { id: 'alcoholPerWeek', ...TEXT(100) },
+  { id: 'otherPharmacy', ...ENUM('no', 'yes') },
+  { id: 'otherPharmacyDetails', ...TEXT(500) },
+  { id: 'medsChanged', ...ENUM('no', 'yes') },
+  { id: 'medsChangedDetails', ...TEXT(500) },
+  { id: 'otcNatural', ...ENUM('no', 'yes') },
+  { id: 'otcNaturalDetails', ...TEXT(500) },
   { id: 'other', ...TEXT(1000) },
 ];
 const QUESTION_IDS = CONSULTATION_QUESTIONS.map((question) => question.id);
@@ -100,6 +115,20 @@ export function normalizeText(value, max) {
   if (!text) return '';
   if (text.length > max || CONTROL.test(text)) return null;
   return text;
+}
+
+// Québec postal code, with or without the usual space; the normalized form keeps one space.
+export function normalizePostalCode(value) {
+  const raw = String(value ?? '').normalize('NFC').toUpperCase().replace(/\s+/g, '');
+  if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(raw)) return null;
+  return `${raw.slice(0, 3)} ${raw.slice(3)}`;
+}
+
+export function validIsoDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 function validateField(definition, value) {

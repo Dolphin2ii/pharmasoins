@@ -6,30 +6,37 @@
    the 3:1 UI requirement on each surface; --border-subtle is only for decorative separators. */
 :root {
   color-scheme: light;
-  --text: #182c46;
-  --text-muted: #526176;
-  --surface: #ffffff;
-  --surface-raised: #ffffff;
-  --surface-sunken: #f3f6f8;
-  --border: #dce3ec;
-  --border-subtle: #dce3ec;
-  --accent: #2459a2;
-  --accent-hover: #1b447e;
-  --accent-soft: #eaf1fa;
+  --text: #14243A;
+  --text-muted: #526478;
+  --surface: #FFFFFF;
+  --surface-raised: #FFFFFF;
+  --surface-sunken: #F6F8FB;
+  --border: #C5D1DF;
+  --border-subtle: #DCE4EE;
+  --accent: #2459A2;
+  --accent-hover: #1B4C8C;
+  --accent-soft: #EAF1FA;
   --accent-ink: #ffffff;
-  --accent-contrast: #0f2f5c;
-  --focus: #2459a2;
-  --danger: #9a2f22;
-  --danger-soft: #fdeeea;
+  --accent-contrast: #1B4C8C;
+  --focus: #2459A2;
+  --danger: #B91C1C;
+  --danger-soft: #FEF2F2;
   --on-danger: #ffffff;
-  --success: #1d6b41;
-  --success-soft: #e8f5ee;
-  --warning: #735517;
-  --warning-soft: #f8f2e5;
+  --orange: #C2410C;
+  --orange-soft: #FFF7ED;
+  --yellow: #A16207;
+  --yellow-soft: #FEFCE8;
+  --success: #0E7C6B;
+  --success-soft: #E6F4F1;
+  --green: #15803D;
+  --green-soft: #F0FDF4;
+  --on-green: #ffffff;
+  --warning: #8A5A00;
+  --warning-soft: #FFF6E5;
   --on-warning: #ffffff;
-  --overlay: rgba(8, 20, 36, 0.55);
-  --shadow-color: rgba(24, 44, 70, 0.08);
-  --shadow-color-strong: rgba(24, 44, 70, 0.14);
+  --overlay: rgba(11, 20, 27, 0.55);
+  --shadow-color: rgba(20, 36, 58, 0.06);
+  --shadow-color-strong: rgba(20, 36, 58, 0.14);
   --ink: var(--text);
   --muted: var(--text-muted);
   --line: var(--border-subtle);
@@ -44,35 +51,42 @@
   --ok-soft: var(--success-soft);
   --pending: var(--warning);
   --pending-soft: var(--warning-soft);
-  --shadow: 0 10px 30px var(--shadow-color);
+  --shadow: 0 1px 2px var(--shadow-color), 0 8px 24px var(--shadow-color);
   --shadow-strong: 0 18px 48px var(--shadow-color-strong);
-  --radius: 10px;
+  --radius: 12px;
   --radius-lg: 16px;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --text: #e7eef8;
-  --text-muted: #b8c5d6;
-  --surface: #16202f;
-  --surface-raised: #1c2839;
-  --surface-sunken: #0e1622;
-  --border: #8ea1bb;
-  --border-subtle: #2c3a4d;
-  --accent: #8fbcf2;
-  --accent-hover: #b3d2f6;
-  --accent-soft: #1d2c42;
-  --accent-ink: #0b1524;
-  --accent-contrast: #cfe2fb;
-  --focus: #d7e6fb;
-  --danger: #ffb4a2;
-  --danger-soft: #3a2321;
-  --on-danger: #2a120e;
-  --success: #8fe0b0;
-  --success-soft: #1d3328;
-  --warning: #f0c978;
-  --warning-soft: #3a3219;
-  --on-warning: #2a2109;
+  --text: #E6EEF6;
+  --text-muted: #B6C3D1;
+  --surface: #111B24;
+  --surface-raised: #162432;
+  --surface-sunken: #0B141B;
+  --border: #3B4E62;
+  --border-subtle: #2B3A49;
+  --accent: #8FBCF2;
+  --accent-hover: #B3D2F7;
+  --accent-soft: #16222C;
+  --accent-ink: #0B1524;
+  --accent-contrast: #B3D2F7;
+  --focus: #8FBCF2;
+  --danger: #F87171;
+  --danger-soft: #3B1818;
+  --on-danger: #2A120E;
+  --orange: #FB923C;
+  --orange-soft: #3B2112;
+  --yellow: #FACC15;
+  --yellow-soft: #362C12;
+  --success: #7FC7C1;
+  --success-soft: #16302F;
+  --green: #4ADE80;
+  --green-soft: #133321;
+  --on-green: #0B141B;
+  --warning: #F0C978;
+  --warning-soft: #3A3219;
+  --on-warning: #2A2109;
   --overlay: rgba(0, 0, 0, 0.65);
   --shadow-color: rgba(0, 0, 0, 0.35);
   --shadow-color-strong: rgba(0, 0, 0, 0.45);
@@ -81,27 +95,34 @@
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
     color-scheme: dark;
-    --text: #e7eef8;
-    --text-muted: #b8c5d6;
-    --surface: #16202f;
-    --surface-raised: #1c2839;
-    --surface-sunken: #0e1622;
-    --border: #8ea1bb;
-    --border-subtle: #2c3a4d;
-    --accent: #8fbcf2;
-    --accent-hover: #b3d2f6;
-    --accent-soft: #1d2c42;
-    --accent-ink: #0b1524;
-    --accent-contrast: #cfe2fb;
-    --focus: #d7e6fb;
-    --danger: #ffb4a2;
-    --danger-soft: #3a2321;
-    --on-danger: #2a120e;
-    --success: #8fe0b0;
-    --success-soft: #1d3328;
-    --warning: #f0c978;
-    --warning-soft: #3a3219;
-    --on-warning: #2a2109;
+    --text: #E6EEF6;
+    --text-muted: #B6C3D1;
+    --surface: #111B24;
+    --surface-raised: #162432;
+    --surface-sunken: #0B141B;
+    --border: #3B4E62;
+    --border-subtle: #2B3A49;
+    --accent: #8FBCF2;
+    --accent-hover: #B3D2F7;
+    --accent-soft: #16222C;
+    --accent-ink: #0B1524;
+    --accent-contrast: #B3D2F7;
+    --focus: #8FBCF2;
+    --danger: #F87171;
+    --danger-soft: #3B1818;
+    --on-danger: #2A120E;
+    --orange: #FB923C;
+    --orange-soft: #3B2112;
+    --yellow: #FACC15;
+    --yellow-soft: #362C12;
+    --success: #7FC7C1;
+    --success-soft: #16302F;
+    --green: #4ADE80;
+    --green-soft: #133321;
+    --on-green: #0B141B;
+    --warning: #F0C978;
+    --warning-soft: #3A3219;
+    --on-warning: #2A2109;
     --overlay: rgba(0, 0, 0, 0.65);
     --shadow-color: rgba(0, 0, 0, 0.35);
     --shadow-color-strong: rgba(0, 0, 0, 0.45);
@@ -325,7 +346,10 @@ dl.summary-list dd { margin: 0; overflow-wrap: anywhere; }
     --accent: #2459a2; --accent-hover: #1b447e; --accent-soft: #eaf1fa; --accent-ink: #ffffff;
     --accent-contrast: #0f2f5c; --focus: #2459a2; --danger: #9a2f22; --danger-soft: #fdeeea;
     --on-danger: #ffffff; --success: #1d6b41; --success-soft: #e8f5ee; --warning: #735517;
-    --warning-soft: #f8f2e5; --on-warning: #ffffff; --overlay: rgba(8, 20, 36, 0.55);
+    --warning-soft: #f8f2e5; --on-warning: #ffffff;
+    --green: #15803D; --green-soft: #F0FDF4; --on-green: #ffffff;
+    --orange: #C2410C; --orange-soft: #FFF7ED; --yellow: #A16207; --yellow-soft: #FEFCE8;
+    --overlay: rgba(8, 20, 36, 0.55);
     --shadow-color: rgba(24, 44, 70, 0.08); --shadow-color-strong: rgba(24, 44, 70, 0.14);
   }
   body { background: #fff; color: #182c46; }
@@ -761,6 +785,107 @@ details.open-form summary { font-weight: 700; cursor: pointer; min-height: 2.4re
   .dossier-actions button { flex: 1 1 auto; }
 }
 
+/* Sun/moon theme toggle button in staff topbar matching landing theme */
+button.theme-toggle {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  cursor: pointer;
+}
+button.theme-toggle:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+.theme-toggle .icon-sun { display: none; }
+.theme-toggle .icon-moon { display: block; }
+:root[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+:root[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .theme-toggle .icon-moon { display: none; }
+  :root[data-theme="system"] .theme-toggle .icon-sun { display: block; }
+}
+
+/* Urgency color-coding: Urgent (red), Semi-urgent (orange), Non-urgent (yellow), Completed (green) */
+.urgency-legend { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0 0.65rem; }
+.urgency-pill {
+  display: inline-flex; align-items: center; gap: 0.25rem;
+  border-radius: 999px; padding: 0.1rem 0.55rem; font-size: 0.72rem; font-weight: 700;
+  border: 1px solid transparent;
+}
+.urgency-pill[data-urgency="urgent"] { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+.urgency-pill[data-urgency="semi-urgent"] { background: var(--orange-soft); color: var(--orange); border-color: var(--orange); }
+.urgency-pill[data-urgency="non-urgent"] { background: var(--yellow-soft); color: var(--yellow); border-color: var(--yellow); }
+.urgency-pill[data-status="completed"] { background: var(--green-soft); color: var(--green); border-color: var(--green); }
+
+.appointment[data-urgency="urgent"],
+.history-table tr[data-urgency="urgent"] td:first-child { border-left: 4px solid var(--danger); }
+.appointment[data-urgency="urgent"] { background: color-mix(in srgb, var(--danger-soft) 35%, var(--panel)); }
+.appointment[data-urgency="semi-urgent"] { border-left-color: var(--orange); background: color-mix(in srgb, var(--orange-soft) 35%, var(--panel)); }
+.appointment[data-urgency="non-urgent"] { border-left-color: var(--yellow); background: color-mix(in srgb, var(--yellow-soft) 35%, var(--panel)); }
+.appointment.done,
+.appointment[data-status="completed"] { border-left-color: var(--green); background: color-mix(in srgb, var(--green-soft) 35%, var(--panel)); opacity: 1; }
+
+/* Vertical 6-step dossier progress bar */
+.workflow-progress { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.55rem; }
+.workflow-step {
+  position: relative; display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+  gap: 0.45rem 0.7rem; align-items: center; padding: 0.5rem 0.7rem;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--canvas);
+}
+.workflow-step:not(:last-child)::after {
+  content: ""; position: absolute; left: 1.55rem; top: calc(100% + 1px);
+  width: 2px; height: 0.5rem; background: var(--line);
+}
+.workflow-step[data-state="done"] { background: var(--green-soft); border-color: var(--green); }
+.workflow-step[data-state="done"]::after { background: var(--green); }
+.workflow-step[data-state="current"] { background: var(--accent-soft); border-color: var(--accent); }
+.workflow-step-dot {
+  width: 1.55rem; height: 1.55rem; border-radius: 50%; display: grid; place-items: center;
+  font-size: 0.75rem; font-weight: 800; border: 2px solid var(--border); background: var(--surface); color: var(--muted);
+}
+.workflow-step[data-state="done"] .workflow-step-dot { background: var(--green); border-color: var(--green); color: var(--on-green); }
+.workflow-step[data-state="current"] .workflow-step-dot { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.workflow-step-label { font-weight: 600; font-size: 0.9rem; color: var(--text); }
+.workflow-step-sub { display: block; font-size: 0.76rem; color: var(--muted); font-weight: 400; }
+.workflow-step button { min-height: 2rem; padding: 0.2rem 0.65rem; font-size: 0.78rem; }
+
+/* Collecte clinique compact 2-col checklist + Opening hours rows */
+.collecte-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem 0.65rem; margin: 0.55rem 0; }
+.collecte-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; flex-wrap: wrap;
+  padding: 0.4rem 0.55rem; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas); font-size: 0.84rem;
+}
+.collecte-item > span { font-weight: 600; color: var(--text); }
+.collecte-btns { display: inline-flex; gap: 0.25rem; }
+.collecte-btns button {
+  min-height: 1.9rem; min-width: 2.1rem; padding: 0.1rem 0.45rem; border-radius: 8px;
+  font-size: 0.8rem; background: var(--surface); color: var(--text); border: 1px solid var(--border);
+}
+.collecte-btns button[aria-pressed="true"][data-val="yes"] { background: var(--success); border-color: var(--success); color: var(--accent-ink); }
+.collecte-btns button[aria-pressed="true"][data-val="no"] { background: var(--muted); border-color: var(--muted); color: var(--accent-ink); }
+.collecte-detail { width: 100%; margin-top: 0.25rem; }
+.collecte-detail input { min-height: 2.1rem; font-size: 0.84rem; }
+.hours-grid { display: grid; gap: 0.45rem; margin: 0.5rem 0 0.8rem; }
+.hours-row {
+  display: grid; grid-template-columns: 7rem auto 1fr 1fr; gap: 0.5rem; align-items: center;
+  padding: 0.4rem 0.55rem; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas);
+}
+.hours-row input[type="time"] { min-height: 2.2rem; padding: 0.25rem 0.45rem; }
+@media (max-width: 720px) {
+  .collecte-grid, .hours-row { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* Print is always light, including inside a dark staff session where body.staff overrides the
    root tokens. This block comes last so it wins on equal specificity. */
 @media print {
@@ -772,5 +897,7 @@ details.open-form summary { font-weight: 700; cursor: pointer; min-height: 2.4re
     --accent-contrast: #0f2f5c; --focus: #2459a2; --danger: #9a2f22; --danger-soft: #fdeeea;
     --on-danger: #ffffff; --success: #1d6b41; --success-soft: #e8f5ee; --warning: #735517;
     --warning-soft: #f8f2e5; --on-warning: #ffffff;
+    --green: #15803D; --green-soft: #F0FDF4; --on-green: #ffffff;
+    --orange: #C2410C; --orange-soft: #FFF7ED; --yellow: #A16207; --yellow-soft: #FEFCE8;
   }
 }

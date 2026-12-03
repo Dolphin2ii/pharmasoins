@@ -3,31 +3,48 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#f6f9fc" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0B141B" media="(prefers-color-scheme: dark)">
   <meta name="robots" content="noindex">
   <title>Se connecter — PharmaSoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261128-public-ux">
-  <script src="/theme.js?v=20261126w1"></script>
+  <link rel="stylesheet" href="/intake.css?v=20261201-overhaul">
+  <script src="/theme.js?v=20261201-overhaul"></script>
 </head>
 <body class="discovery">
   <a class="skip" href="#main">Aller au contenu</a>
   <header class="top">
-    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">+</span> PharmaSoins <small>Pharmacie · Québec</small></a>
+    <a class="brand" href="/"><span class="home-cross" aria-hidden="true">+</span><span>PharmaSoins <small>Pharmacie · Québec</small></span></a>
     <nav class="lang" aria-label="Navigation">
-      <a href="/professionnel.html">Professionnel</a>
+      <a href="/inscription">Inscrire ma pharmacie</a>
       <a href="/">Accueil</a>
-      <label class="theme-control"><span class="visually-hidden">Thème</span><select id="theme-select" aria-label="Thème"><option value="system">Comme mon appareil</option><option value="light">Clair</option><option value="dark">Sombre</option></select></label>
+      <button type="button" id="site-lang-toggle" class="site-lang-toggle" aria-label="Switch to English" title="Switch to English" aria-pressed="false"><span data-lang-opt="fr" class="is-active">FR</span><span class="site-lang-sep" aria-hidden="true">/</span><span data-lang-opt="en">EN</span></button><button type="button" id="theme-toggle" class="theme-toggle" aria-label="Passer au mode sombre" title="Passer au mode sombre" aria-pressed="false" data-label-dark="Passer au mode sombre" data-label-light="Passer au mode clair"><svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
     </nav>
   </header>
   <main id="main" class="wrap">
     <p class="eyebrow">Espace professionnel</p>
-    <h1 id="title" tabindex="-1">Se connecter</h1>
-    <p id="phone-unavailable" class="notice" role="note">La connexion par téléphone n’est pas encore disponible.</p>
-    <div class="field">
-      <label for="pharmacy-phone">Numéro de téléphone de la pharmacie</label>
-      <input id="pharmacy-phone" type="tel" inputmode="tel" autocomplete="tel" aria-describedby="phone-unavailable">
-    </div>
-    <p><a href="/staff.html">J’ai déjà un lien d’accès</a></p>
+    <h1 id="title" tabindex="-1">Connexion pharmacie</h1>
+    <p id="connexion-pending" class="banner" role="note" hidden>Une demande de consultation vous attend. Elle sera prête à ajouter à votre pharmacie dès la connexion.</p>
+    <p id="connexion-closed" class="notice" role="note" hidden>La connexion pharmacie n’est pas disponible dans cet environnement.</p>
+    <form id="connexion-form" novalidate hidden>
+      <div class="field">
+        <label for="login-phone">Numéro de téléphone ou courriel</label>
+        <input id="login-phone" type="text" inputmode="tel" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label for="login-password">Mot de passe</label>
+        <input id="login-password" type="password" autocomplete="current-password" required>
+      </div>
+      <p class="error" id="login-error" role="alert" hidden></p>
+      <div class="actions">
+        <button id="login-submit" type="submit" class="primary">Se connecter</button>
+        <a class="button secondary" href="/inscription">Inscrire ma pharmacie</a>
+      </div>
+      <p id="connexion-test-hint" class="hint">Compte de test local : 514-111-1111 — code téléphonique non requis.</p>
+      <p><a href="/inscription">Mot de passe oublié? Inscrivez de nouveau votre pharmacie.</a></p>
+    </form>
   </main>
+  <script type="module" src="/connexion.js?v=20261130-s5a-r4"></script>
+  <script type="module" src="/site-lang.js?v=20261202-v2"></script>
 </body>
 </html>

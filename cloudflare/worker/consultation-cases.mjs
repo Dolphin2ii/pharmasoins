@@ -1,0 +1,1150 @@
+import {
+  buildLocalPharmacyCopy, buildZeroPiiAiBrief, computeDashboardMetrics,
+  formatZeroPiiAiBriefText, projectDashboardCaseJsonLd,
+} from '../../clinical/shared/clinical-metrics.mjs';
+import { sendOpaqueLinkEmail } from './consultation-email.mjs';
+import { pharmacySession } from './consultation-phone.mjs';
+import { currentTerms } from './terms.mjs';
+import { hex, json, sha256 } from './util.mjs';
+
+const STATES = ['received', 'callback', 'done', 'cancelled', 'unreachable'];
+const APPROACHES = ['counter', 'phone', 'assisted', 'web'];
+const URGENCIES = ['urgent', 'semi-urgent', 'non-urgent'];
+const WORKFLOW_STEPS = ['patient_form', 'tech_confirmed', 'pharmacist_eval', 'intervention', 'documentation', 'follow_up', 'completed'];
+const FOLLOWUP_STATUSES = ['pending', 'completed', 'cancelled'];
+const OPENING_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const SLOT_MINUTES = [10, 15, 20, 30, 45, 60];
+const HHMM = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const TOKEN = /^[a-f0-9]{64}$/;
+const FOLLOWUP_ID = /^[A-Za-z0-9-]{8,64}$/;
+const CASE_CODE = /^PS-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+const PATIENT_LINK = /^PAT-[A-Z0-9]{4,64}$/;
+const PUBLIC_ORIGIN = 'https://pharmasoins.ca';
+const refuse = (status, code) => json(status, { ok: false, code });
+const CLAIM_WINDOW_MS = 15 * 60_000;
+const CLAIM_LIMIT = 10;
+
+const DEFAULT_HOURS = {
+  slotMinutes: 30,
+  days: {
+    mon: { open: true, start: '09:00', end: '18:00' },
+    tue: { open: true, start: '09:00', end: '18:00' },
+    wed: { open: true, start: '09:00', end: '18:00' },
+    thu: { open: true, start: '09:00', end: '18:00' },
+    fri: { open: true, start: '09:00', end: '18:00' },
+    sat: { open: true, start: '09:00', end: '17:00' },
+    sun: { open: true, start: '10:00', end: '17:00' },
+  },
+};
+
+function parseOpeningHours(rawJson) {
+  let parsed = null;
+  if (typeof rawJson === 'string' && rawJson) {
+    try { parsed = JSON.parse(rawJson); } catch { parsed = null; }
+  }
+  const days = {};
+  for (const day of OPENING_DAYS) {
+    const fallback = DEFAULT_HOURS.days[day];
+    const src = parsed?.days?.[day];
+    days[day] = {
+      open: typeof src?.open === 'boolean' ? src.open : fallback.open,
+      start: HHMM.test(String(src?.start ?? '')) ? String(src.start) : fallback.start,
+      end: HHMM.test(String(src?.end ?? '')) ? String(src.end) : fallback.end,
+    };
+  }
+  const slotMinutes = SLOT_MINUTES.includes(Number(parsed?.slotMinutes)) ? Number(parsed.slotMinutes) : 30;
+  return { slotMinutes, days };
+}
+
+function validateOpeningHours(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const slotMinutes = input.slotMinutes === undefined ? 30 : Number(input.slotMinutes);
+  if (!SLOT_MINUTES.includes(slotMinutes) || !input.days || typeof input.days !== 'object') return null;
+  const days = {};
+  for (const day of OPENING_DAYS) {
+    const entry = input.days[day];
+    if (!entry || typeof entry !== 'object') return null;
+    const open = entry.open === true;
+    const start = String(entry.start ?? '');
+    const end = String(entry.end ?? '');
+    if (!HHMM.test(start) || !HHMM.test(end)) return null;
+    if (open && start >= end) return null;
+    days[day] = { open, start, end };
+  }
+  return { slotMinutes, days };
+}
+
+const safeJsonObj = (raw) => {
+  if (!raw) return {};
+  try {
+    const val = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return val && typeof val === 'object' && !Array.isArray(val) ? val : {};
+  } catch { return {}; }
+};
+
+const safeJsonArr = (raw) => {
+  if (!raw) return [];
+  try {
+    const val = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return Array.isArray(val) ? val : [];
+  } catch { return []; }
+};
+
+const cleanStr = (val, max) => {
+  if (typeof val !== 'string') return '';
+  const s = val.normalize('NFC').replace(/\s+/g, ' ').trim();
+  return s.slice(0, max);
+};
+
+const normKey = (val) => String(val ?? '')
+  .normalize('NFKD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase()
+  .replace(/\s+/g, ' ')
+  .trim();
+
+const cleanRamq = (val) => String(val ?? '')
+  .normalize('NFKC')
+  .toUpperCase()
+  .replace(/[^A-Z0-9]/g, '');
+
+const intWithin = (value, min, max) => {
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n >= min && n <= max ? n : null;
+};
+
+const numWithin = (value, min, max) => {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= min && n <= max ? Math.round(n * 100) / 100 : null;
+};
+
+const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+function addDaysIso(dateStr, days) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days, 12, 0, 0));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+}
+
+export const CASE_ACTIONS = [
+  'pharmacy-cases', 'pharmacy-case', 'pharmacy-claim', 'pharmacy-state', 'pharmacy-settings', 'pharmacy-terms',
+  'pharmacy-appointment', 'pharmacy-hours', 'pharmacy-case-create', 'pharmacy-case-meta',
+  'pharmacy-followups', 'pharmacy-followup-create', 'pharmacy-followup-update',
+  'pharmacy-case-clinical', 'pharmacy-case-patient-link', 'pharmacy-case-email-summary',
+  'pharmacy-case-ai', 'pharmacy-ai-queue',
+];
+
+export function pharmacyName(id) {
+  return {
+    'fx-qc-founder': 'Pharmacie du Centre',
+    'fx-qc-nord': 'Pharmacie du Nord',
+    'fx-qc-sud': 'Pharmacie du Sud',
+  }[id] ?? 'Pharmacie';
+}
+
+/** Opaque, non-identifying human code derived from the case hash: PS-ABCD-EF12. */
+export function deriveCaseCode(creationHash) {
+  const hash = String(creationHash ?? '');
+  return 'PS-' + hash.slice(0, 4).toUpperCase() + '-' + hash.slice(4, 8).toUpperCase();
+}
+
+/**
+ * Tenant-local, non-reversible patient link. The raw identity key never leaves memory; only the
+ * keyed HMAC (or a salted SHA-256 fallback) is stored. Returns nulls when identity is insufficient.
+ */
+export async function derivePatientLink(deriveHmac, pharmacyId, form) {
+  const tenant = String(pharmacyId ?? '');
+  if (!tenant) return { patientKeyHash: null, patientLinkId: null };
+  const ramq = cleanRamq(form?.identity?.ramq);
+  let rawKey = null;
+  if (ramq.length >= 12) {
+    rawKey = tenant + ':ramq:' + ramq;
+  } else {
+    const first = normKey(form?.identity?.firstName);
+    const last = normKey(form?.identity?.lastName);
+    const dob = String(form?.identity?.dateOfBirth ?? '');
+    if (first && last && DATE_ONLY.test(dob)) {
+      rawKey = tenant + ':namedob:' + first + '|' + last + '|' + dob;
+    }
+  }
+  if (!rawKey) return { patientKeyHash: null, patientLinkId: null };
+  const patientKeyHash = deriveHmac
+    ? await deriveHmac('patient-key', rawKey)
+    : await sha256('patient-key:' + tenant + ':' + rawKey);
+  return { patientKeyHash, patientLinkId: 'PAT-' + patientKeyHash.slice(0, 8).toUpperCase() };
+}
+
+/**
+ * The visible 7-step progress is derived, never stored as the whole truth: explicit stored flags can
+ * only add completion, and patient_form is always true once a case exists.
+ */
+export function computeAutoWorkflowSteps({ row, clinical = {}, followUpCount = 0 }) {
+  const stored = safeJsonObj(row?.workflow_steps_json ?? row?.workflowStepsJson);
+  const done = row?.status === 'done';
+  return {
+    patient_form: true,
+    tech_confirmed: Boolean(clinical.techConfirmedAt || row?.approach === 'assisted' || stored.tech_confirmed === true),
+    pharmacist_eval: Boolean(clinical.evalSavedAt || clinical.evaluation?.assessment || clinical.pl67?.confirmed
+      || stored.pharmacist_eval === true || done),
+    intervention: Boolean(clinical.interventionSavedAt || clinical.intervention?.summary
+      || clinical.intervention?.patientSummary || stored.intervention === true || done),
+    documentation: Boolean(clinical.documentationSavedAt || clinical.documentation?.finalNote
+      || stored.documentation === true || done),
+    follow_up: Boolean(followUpCount > 0 || clinical.noFollowUpRequired === true || stored.follow_up === true),
+    completed: Boolean(done || stored.completed === true),
+  };
+}
+
+export async function callbackDirectory(db) {
+  const terms = await currentTerms();
+  const rows = await db.prepare(`
+    SELECT id, address FROM consultation_pharmacies WHERE callbacks = 1 AND eligible = 1 AND terms_hash = ? ORDER BY address, id
+  `).bind(terms.hash).all();
+  return rows.results.map((row) => ({ ...row, name: pharmacyName(row.id) }));
+}
+
+function validateLocalOrProdOrigin(value) {
+  if (typeof value !== 'string') return null;
+  if (value === PUBLIC_ORIGIN) return value;
+  if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(value)) return value;
+  if (/^https:\/\/192\.168\.\d{1,3}\.\d{1,3}:\d{1,5}$/.test(value)) return value;
+  return null;
+}
+
+async function readClinical(row, cryptoOps) {
+  if (!row?.clinical_ciphertext || !cryptoOps?.open) return {};
+  try {
+    const parsed = JSON.parse(await cryptoOps.open(row.creation_hash + ':clinical', row.clinical_ciphertext));
+    return isObject(parsed) ? parsed : {};
+  } catch { return {}; }
+}
+
+const hasVitals = (clinical) => Array.isArray(clinical?.vitals) && clinical.vitals.length > 0;
+const hasLabs = (clinical) => Array.isArray(clinical?.labs) && clinical.labs.length > 0;
+const hasIntervention = (clinical) => Boolean(clinical?.interventionSavedAt
+  || clinical?.intervention?.summary || clinical?.intervention?.patientSummary);
+
+function workflowContext(row, clinical, followUpCount) {
+  return computeAutoWorkflowSteps({
+    row: { status: row?.status, approach: row?.approach, workflow_steps_json: row?.workflow_steps_json },
+    clinical,
+    followUpCount,
+  });
+}
+
+function dashboardBundle({
+  form, clinical, caseCode, patientLinkId = null, pharmacyId = 'local', status, urgency, approach,
+  workflowSteps, now, notes = [], followUps = [], createdAt = null, updatedAt = null,
+}) {
+  const metrics = computeDashboardMetrics({ form, clinical, now: new Date(now) });
+  const aiBrief = buildZeroPiiAiBrief({ caseCode, patientLinkId, form, clinical, metrics, followUps });
+  const aiBriefText = formatZeroPiiAiBriefText(aiBrief);
+  const dkgJsonLd = projectDashboardCaseJsonLd({
+    caseCode, patientLinkId, pharmacyId, form, status, approach, urgency, workflowSteps, clinical, metrics,
+    followUps, createdAt, updatedAt,
+  });
+  const localCopy = buildLocalPharmacyCopy({ caseCode, form, clinical, metrics, notes, followUps });
+  return { metrics, aiBrief, aiBriefText, dkgJsonLd, localCopy };
+}
+
+/**
+ * Lazily backfills the opaque case code and tenant-local patient link on a row that predates S6.
+ * The UPDATE is COALESCE-based so a concurrent writer's value is never overwritten.
+ */
+async function ensureCaseIdentity(db, row, pharmacyId, openForm, derive) {
+  let form = null;
+  if (row?.ciphertext && openForm) {
+    try { form = await openForm(row); } catch { form = null; }
+  }
+  const caseCode = row?.case_code || deriveCaseCode(row?.creation_hash);
+  const link = form
+    ? await derivePatientLink(derive, pharmacyId, form)
+    : { patientKeyHash: null, patientLinkId: null };
+  try {
+    await db.prepare(`
+      UPDATE consultation_handoffs SET case_code = COALESCE(case_code, ?), patient_link_id = COALESCE(patient_link_id, ?),
+        patient_key_hash = COALESCE(patient_key_hash, ?) WHERE creation_hash = ?
+    `).bind(caseCode, link.patientLinkId, link.patientKeyHash, row.creation_hash).run();
+  } catch { /* backfill is best-effort; the response still carries the derived values */ }
+  return {
+    caseCode: row?.case_code || caseCode,
+    patientLinkId: row?.patient_link_id || link.patientLinkId,
+    patientKeyHash: link.patientKeyHash,
+  };
+}
+
+function sanitizeVitals(input, now) {
+  if (!Array.isArray(input)) return null;
+  const out = [];
+  for (const item of input.slice(0, 50)) {
+    if (!isObject(item)) continue;
+    const kind = item.kind === 'blood-pressure' || item.kind === 'glycemia' ? item.kind : null;
+    const measuredOn = DATE_ONLY.test(String(item.measuredOn ?? '')) ? String(item.measuredOn) : null;
+    if (!kind || !measuredOn) continue;
+    out.push({
+      id: cleanStr(item.id, 64) || crypto.randomUUID(),
+      kind,
+      measuredOn,
+      sbp: kind === 'blood-pressure' ? intWithin(item.sbp, 40, 300) : null,
+      dbp: kind === 'blood-pressure' ? intWithin(item.dbp, 20, 200) : null,
+      pulse: kind === 'blood-pressure' ? intWithin(item.pulse, 20, 300) : null,
+      glycemia: kind === 'glycemia' ? numWithin(item.glycemia, 0.1, 50) : null,
+      note: cleanStr(item.note ?? '', 500) || null,
+      recordedAt: Number.isSafeInteger(item.recordedAt) ? item.recordedAt : now,
+    });
+  }
+  return out;
+}
+
+function sanitizeLabs(input, now) {
+  if (!Array.isArray(input)) return null;
+  const out = [];
+  for (const item of input.slice(0, 100)) {
+    if (!isObject(item)) continue;
+    const analyte = cleanStr(item.analyte, 60);
+    if (!analyte) continue;
+    const value = cleanStr(item.value === undefined || item.value === null ? '' : String(item.value), 40) || null;
+    out.push({
+      id: cleanStr(item.id, 64) || crypto.randomUUID(),
+      analyte,
+      value,
+      unit: cleanStr(item.unit ?? '', 24) || null,
+      collectedOn: DATE_ONLY.test(String(item.collectedOn ?? '')) ? String(item.collectedOn) : null,
+      referenceRange: cleanStr(item.referenceRange ?? '', 80) || null,
+      availability: ['available', 'not-available', 'not-checked'].includes(item.availability)
+        ? item.availability : (value ? 'available' : 'not-checked'),
+      source: item.source === 'dsq' ? 'dsq' : 'manual',
+      recordedAt: Number.isSafeInteger(item.recordedAt) ? item.recordedAt : now,
+    });
+  }
+  return out;
+}
+
+const triState = (value) => (value === true ? true : value === false ? false : null);
+
+function sanitizeEvaluation(input) {
+  if (!isObject(input)) return null;
+  const patch = {};
+  if (Object.hasOwn(input, 'conditions')) patch.conditions = cleanStr(input.conditions, 2000);
+  if (Object.hasOwn(input, 'meds')) patch.meds = cleanStr(input.meds, 2000);
+  if (Object.hasOwn(input, 'assessment')) patch.assessment = cleanStr(input.assessment, 4000);
+  if (Object.hasOwn(input, 'smoker')) patch.smoker = triState(input.smoker);
+  if (Object.hasOwn(input, 'treatedHta')) patch.treatedHta = triState(input.treatedHta);
+  if (Object.hasOwn(input, 'frsModelAcknowledged')) patch.frsModelAcknowledged = input.frsModelAcknowledged === true;
+  if (Object.hasOwn(input, 'pharmInitials')) patch.pharmInitials = cleanStr(input.pharmInitials, 16) || null;
+  return patch;
+}
+
+function sanitizePl67(input) {
+  if (!isObject(input)) return null;
+  const patch = {};
+  if (Object.hasOwn(input, 'activityCategory')) patch.activityCategory = cleanStr(input.activityCategory, 80) || null;
+  if (Object.hasOwn(input, 'serviceDate')) patch.serviceDate = DATE_ONLY.test(String(input.serviceDate ?? '')) ? String(input.serviceDate) : null;
+  if (Object.hasOwn(input, 'authorityBasis')) patch.authorityBasis = cleanStr(input.authorityBasis, 200) || null;
+  if (Object.hasOwn(input, 'coverageBasis')) patch.coverageBasis = Array.isArray(input.coverageBasis)
+    ? input.coverageBasis.slice(0, 10).map((v) => cleanStr(v, 80)).filter(Boolean) : cleanStr(input.coverageBasis, 400) || null;
+  if (Object.hasOwn(input, 'activityRationale')) patch.activityRationale = cleanStr(input.activityRationale, 2000) || null;
+  if (Object.hasOwn(input, 'dimensions')) patch.dimensions = isObject(input.dimensions) ? input.dimensions : null;
+  if (Object.hasOwn(input, 'confirmed')) patch.confirmed = input.confirmed === true;
+  return patch;
+}
+
+function sanitizeIntervention(input) {
+  if (!isObject(input)) return null;
+  const patch = {};
+  if (Object.hasOwn(input, 'actType')) patch.actType = cleanStr(input.actType, 120) || null;
+  if (Object.hasOwn(input, 'summary')) patch.summary = cleanStr(input.summary, 4000) || null;
+  if (Object.hasOwn(input, 'patientSummary')) patch.patientSummary = cleanStr(input.patientSummary, 2000) || null;
+  if (Object.hasOwn(input, 'executedAt')) {
+    patch.executedAt = Number.isSafeInteger(input.executedAt) ? input.executedAt : (cleanStr(input.executedAt, 32) || null);
+  }
+  if (Object.hasOwn(input, 'pharmInitials')) patch.pharmInitials = cleanStr(input.pharmInitials, 16) || null;
+  return patch;
+}
+
+function sanitizeDocumentation(input) {
+  if (!isObject(input)) return null;
+  const patch = {};
+  if (Object.hasOwn(input, 'finalNote')) patch.finalNote = cleanStr(input.finalNote, 8000) || null;
+  if (Object.hasOwn(input, 'documentedAt')) {
+    patch.documentedAt = Number.isSafeInteger(input.documentedAt) ? input.documentedAt : (cleanStr(input.documentedAt, 32) || null);
+  }
+  return patch;
+}
+
+function sanitizeTechBiometrics(input) {
+  if (!isObject(input)) return null;
+  const patch = {};
+  if (Object.hasOwn(input, 'weightKg')) patch.weightKg = numWithin(input.weightKg, 0.5, 500);
+  if (Object.hasOwn(input, 'heightCm')) patch.heightCm = numWithin(input.heightCm, 20, 260);
+  return patch;
+}
+
+async function caseDetailBundle(db, row, pharmacy, form, cryptoOps, now) {
+  const clinical = await readClinical(row, cryptoOps);
+  const linkedFollowUps = await db.prepare(`
+    SELECT id, status, due_on, appointment_at, urgency, ciphertext
+    FROM consultation_followups WHERE pharmacy_id = ? AND case_id = ? ORDER BY due_on ASC
+  `).bind(pharmacy.id, row.creation_hash).all();
+  const workflowSteps = workflowContext(row, clinical, linkedFollowUps.results.length);
+  const caseCode = row.case_code || deriveCaseCode(row.creation_hash);
+  const urgency = URGENCIES.includes(row.urgency) ? row.urgency : 'non-urgent';
+  const approach = APPROACHES.includes(row.approach) ? row.approach : 'web';
+  const followUps = await Promise.all(linkedFollowUps.results.map(async (item) => {
+    let data = {};
+    if (item.ciphertext && cryptoOps?.open) {
+      try { data = JSON.parse(await cryptoOps.open(`${item.id}:followup`, item.ciphertext)); } catch { data = {}; }
+    }
+    return {
+      id: item.id,
+      dueOn: item.due_on,
+      appointmentAt: item.appointment_at ?? null,
+      status: FOLLOWUP_STATUSES.includes(item.status) ? item.status : 'pending',
+      urgency: URGENCIES.includes(item.urgency) ? item.urgency : 'non-urgent',
+      actType: typeof data?.actType === 'string' ? data.actType : null,
+      note: typeof data?.note === 'string' ? data.note : null,
+      rxNumber: typeof data?.rxNumber === 'string' ? data.rxNumber : null,
+      occurrenceIndex: Number.isInteger(data?.occurrenceIndex) ? data.occurrenceIndex : null,
+      plannedCount: Number.isInteger(data?.plannedCount) ? data.plannedCount : null,
+    };
+  }));
+  const asIso = (value) => (typeof value === 'number' ? new Date(value).toISOString() : (typeof value === 'string' ? value : null));
+  const bundle = dashboardBundle({
+    form,
+    clinical,
+    caseCode,
+    patientLinkId: row.patient_link_id ?? null,
+    pharmacyId: pharmacy.id,
+    status: row.status,
+    urgency,
+    approach,
+    workflowSteps,
+    now,
+    notes: safeJsonArr(row.notes_json),
+    followUps,
+    createdAt: asIso(row.created_at),
+    updatedAt: asIso(row.updated_at),
+  });
+  return { clinical, workflowSteps, caseCode, urgency, approach, ...bundle, followUps, linkedFollowUpCount: linkedFollowUps.results.length };
+}
+
+async function patientHistory(db, pharmacy, patientLinkId, currentHash, now, openForm, cryptoOps) {
+  if (!patientLinkId) return [];
+  const rows = await db.prepare(`
+    SELECT creation_hash, case_code, status, urgency, approach, created_at, updated_at, ciphertext, clinical_ciphertext
+    FROM consultation_handoffs
+    WHERE pharmacy_id = ? AND patient_link_id = ? AND creation_hash != ? AND case_expires_at > ?
+    ORDER BY created_at DESC LIMIT 25
+  `).bind(pharmacy.id, patientLinkId, currentHash, now).all();
+  const out = [];
+  for (const item of rows.results) {
+    let itemForm = null;
+    if (item.ciphertext && openForm) {
+      try { itemForm = await openForm(item); } catch { itemForm = null; }
+    }
+    const itemClinical = await readClinical(item, cryptoOps);
+    out.push({
+      id: item.creation_hash,
+      caseCode: item.case_code || deriveCaseCode(item.creation_hash),
+      status: item.status,
+      urgency: URGENCIES.includes(item.urgency) ? item.urgency : 'non-urgent',
+      approach: APPROACHES.includes(item.approach) ? item.approach : 'web',
+      createdAt: item.created_at,
+      updatedAt: item.updated_at,
+      reason: cleanStr(itemForm?.answers?.reason ?? '', 120) || null,
+      interventionAct: cleanStr(itemClinical?.intervention?.actType ?? '', 80) || null,
+      hasInterventionSummary: Boolean(itemClinical?.intervention?.patientSummary),
+    });
+  }
+  return out;
+}
+
+export async function pharmacyCaseAction(action, env, request, body, now, caseExpiresAt, openForm, readAddenda,
+  cryptoOps = null, derive = null) {
+  const db = env.CONSULTATION_DB;
+  const pharmacy = await pharmacySession(request, db, now);
+  if (!pharmacy) return refuse(401, 'pharmacy-signin-required');
+  const terms = await currentTerms();
+  const settings = await db.prepare('SELECT callbacks, terms_hash, opening_hours_json FROM consultation_pharmacies WHERE id = ?')
+    .bind(pharmacy.id).first();
+  if (action === 'pharmacy-terms') return json(200, { ok: true, version: terms.version, hash: terms.hash,
+    accepted: settings.terms_hash === terms.hash, callbacks: settings.callbacks === 1, address: pharmacy.address });
+  if (action === 'pharmacy-hours') {
+    if (body === null) {
+      return json(200, { ok: true, openingHours: parseOpeningHours(settings?.opening_hours_json) });
+    }
+    const valid = validateOpeningHours(body?.openingHours ?? body?.hours ?? body);
+    if (!valid) return refuse(400, 'request-invalid');
+    await db.prepare('UPDATE consultation_pharmacies SET opening_hours_json = ? WHERE id = ?')
+      .bind(JSON.stringify(valid), pharmacy.id).run();
+    return json(200, { ok: true, openingHours: valid });
+  }
+  if (action === 'pharmacy-settings') {
+    if (typeof body?.callbacks !== 'boolean' || (body.accept !== undefined && body.accept !== terms.hash)) {
+      return refuse(400, 'request-invalid');
+    }
+    const accepted = body.accept === terms.hash ? terms.hash : settings.terms_hash;
+    if (body.callbacks && accepted !== terms.hash) return refuse(409, 'terms-required');
+    await db.prepare('UPDATE consultation_pharmacies SET callbacks = ?, terms_hash = ? WHERE id = ?')
+      .bind(Number(body.callbacks), accepted, pharmacy.id).run();
+    return json(200, { ok: true });
+  }
+  if (action === 'pharmacy-claim') {
+    if (typeof body?.ref !== 'string' || !TOKEN.test(body.ref) || body.confirm !== true) return refuse(400, 'request-invalid');
+    if (settings.terms_hash !== terms.hash) return refuse(409, 'terms-required');
+    const refHash = await sha256(body.ref);
+    // A lost response must be retryable by the pharmacy that already owns this active code, before the
+    // failure limiter can ever turn a legitimate idempotent retry into a 429.
+    const owned = await db.prepare(`
+      SELECT creation_hash, case_code, patient_link_id FROM consultation_handoffs
+      WHERE ref_hash = ? AND pharmacy_id = ? AND claimed_ref_hash = ref_hash AND case_expires_at > ?
+        AND ciphertext IS NOT NULL AND revoked = 0
+    `).bind(refHash, pharmacy.id, now).first();
+    if (owned) return json(200, { ok: true, id: owned.creation_hash });
+    const attempts = await db.prepare(`
+      SELECT count(*) AS n FROM consultation_claim_attempts WHERE pharmacy_id = ? AND attempted_at > ?
+    `).bind(pharmacy.id, now - CLAIM_WINDOW_MS).first();
+    if (attempts.n >= CLAIM_LIMIT) return refuse(429, 'rate-limited');
+    const liveSharedRef = `
+      ref_hash = ? AND revoked = 0 AND expires_at > ? AND shared_at IS NOT NULL AND ciphertext IS NOT NULL
+      AND EXISTS (SELECT 1 FROM consultation_pharmacies WHERE id = ? AND eligible = 1 AND terms_hash = ?)
+    `;
+    const refAccess = [refHash, now, pharmacy.id, terms.hash];
+    const changed = await db.prepare(`
+      UPDATE consultation_handoffs SET pharmacy_id = ?, status = 'received', updated_at = ?, case_expires_at = ?,
+        claimed_ref_hash = ref_hash
+      WHERE ${liveSharedRef} AND pharmacy_id IS NULL AND draft_expires_at > ?
+      RETURNING creation_hash, ciphertext, case_code
+    `).bind(pharmacy.id, now, caseExpiresAt, ...refAccess, now).first();
+    if (changed) {
+      await ensureCaseIdentity(db, changed, pharmacy.id, openForm, derive);
+      return json(200, { ok: true, id: changed.creation_hash });
+    }
+    // A concurrent claim can win between the UPDATE and this point. If it was the same pharmacy,
+    // this is a legitimate idempotent retry: return success and do not count a failure.
+    const ownedAfter = await db.prepare(`
+      SELECT creation_hash, case_code, patient_link_id FROM consultation_handoffs
+      WHERE ref_hash = ? AND pharmacy_id = ? AND claimed_ref_hash = ref_hash AND case_expires_at > ?
+        AND ciphertext IS NOT NULL AND revoked = 0
+    `).bind(refHash, pharmacy.id, now).first();
+    if (ownedAfter) return json(200, { ok: true, id: ownedAfter.creation_hash });
+    // Check and insert the failure in one statement so concurrent misses cannot both pass a stale
+    // count and exceed the limit.
+    const recorded = await db.prepare(`
+      INSERT INTO consultation_claim_attempts (pharmacy_id, attempted_at)
+      SELECT ?, ? WHERE (
+        SELECT count(*) FROM consultation_claim_attempts WHERE pharmacy_id = ? AND attempted_at > ?
+      ) < ?
+    `).bind(pharmacy.id, now, pharmacy.id, now - CLAIM_WINDOW_MS, CLAIM_LIMIT).run();
+    if (!recorded.meta.changes) return refuse(429, 'rate-limited');
+    return refuse(409, 'request-closed');
+  }
+  if (action === 'pharmacy-cases') {
+    const rows = await db.prepare(`
+      SELECT creation_hash, status, created_at AS createdAt, updated_at AS updatedAt, callback_requested AS callback,
+        appointment_at AS appointmentAt, approach, urgency, workflow_steps_json AS workflowStepsJson,
+        notes_json AS notesJson, ciphertext, case_code AS caseCode, patient_link_id AS patientLinkId,
+        clinical_ciphertext AS clinicalCiphertext
+      FROM consultation_handoffs WHERE pharmacy_id = ? AND case_expires_at > ?
+      ORDER BY updated_at DESC, creation_hash LIMIT 100
+    `).bind(pharmacy.id, now).all();
+    const counts = await db.prepare(`
+      SELECT case_id AS caseId, count(*) AS n FROM consultation_followups
+      WHERE pharmacy_id = ? AND case_id IS NOT NULL AND status != 'cancelled' GROUP BY case_id
+    `).bind(pharmacy.id).all();
+    const followCounts = new Map(counts.results.map((row) => [row.caseId, Number(row.n)]));
+    const cases = await Promise.all(rows.results.map(async (row) => {
+      let patientName = null;
+      let phone = null;
+      let reason = null;
+      let form = null;
+      if (row.ciphertext && openForm) {
+        try {
+          form = await openForm(row);
+          const idLayer = form?.identity ?? {};
+          patientName = cleanStr(idLayer.fullName || `${idLayer.firstName ?? ''} ${idLayer.lastName ?? ''}`, 80) || null;
+          phone = cleanStr(idLayer.phone ?? '', 40) || null;
+          reason = cleanStr(form?.answers?.reason ?? '', 120) || null;
+        } catch { /* unreadable row keeps summary null */ }
+      }
+      const clinical = await readClinical(row, cryptoOps);
+      const notes = safeJsonArr(row.notesJson);
+      const workflowSteps = workflowContext(row, clinical, followCounts.get(row.creation_hash) ?? 0);
+      return {
+        id: row.creation_hash,
+        caseCode: row.caseCode || deriveCaseCode(row.creation_hash),
+        patientLinkId: row.patientLinkId ?? null,
+        status: row.status,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        callback: row.callback,
+        appointmentAt: row.appointmentAt,
+        approach: APPROACHES.includes(row.approach) ? row.approach : 'web',
+        urgency: URGENCIES.includes(row.urgency) ? row.urgency : 'non-urgent',
+        intent: form?.intent ?? null,
+        workflowSteps,
+        hasVitals: hasVitals(clinical),
+        hasLabs: hasLabs(clinical),
+        hasIntervention: hasIntervention(clinical),
+        notesCount: notes.length,
+        patientName,
+        phone,
+        reason,
+      };
+    }));
+    return json(200, { ok: true, cases });
+  }
+  if (action === 'pharmacy-case-create') {
+    if (!cryptoOps?.seal) return refuse(500, 'unavailable');
+    const firstName = cleanStr(body?.firstName, 60);
+    const lastName = cleanStr(body?.lastName, 60);
+    const phone = cleanStr(body?.phone, 40);
+    if (!firstName || !lastName || !phone) return refuse(400, 'request-invalid');
+    const approach = body?.approach === undefined ? 'counter' : String(body.approach);
+    const urgency = body?.urgency === undefined ? 'non-urgent' : String(body.urgency);
+    if (!APPROACHES.includes(approach) || !URGENCIES.includes(urgency)) return refuse(400, 'request-invalid');
+    const appointmentAt = body?.appointmentAt === undefined || body?.appointmentAt === null ? null : Number(body.appointmentAt);
+    if (appointmentAt !== null && (!Number.isSafeInteger(appointmentAt) || appointmentAt < now - 366 * 86_400_000 || appointmentAt > now + 2 * 366 * 86_400_000)) {
+      return refuse(400, 'request-invalid');
+    }
+    const identity = {
+      firstName, lastName, fullName: `${firstName} ${lastName}`, phone,
+      ...(cleanStr(body?.ramq, 14) ? { ramq: cleanStr(body.ramq, 14).toUpperCase() } : {}),
+      ...(cleanStr(body?.sex, 20) ? { sex: cleanStr(body.sex, 20) } : {}),
+      ...(DATE_ONLY.test(String(body?.dateOfBirth ?? '')) ? { dateOfBirth: String(body.dateOfBirth) } : {}),
+      ...(Number.isFinite(Number(body?.weightKg)) && Number(body?.weightKg) > 0 ? { weightKg: Number(body.weightKg) } : {}),
+      ...(Number.isFinite(Number(body?.heightCm)) && Number(body?.heightCm) > 0 ? { heightCm: Number(body.heightCm) } : {}),
+      ...(cleanStr(body?.allergies, 300) ? { allergies: cleanStr(body.allergies, 300) } : {}),
+      ...(cleanStr(body?.intolerances, 300) ? { intolerances: cleanStr(body.intolerances, 300) } : {}),
+      ...(cleanStr(body?.pregnant, 20) ? { pregnant: cleanStr(body.pregnant, 20) } : {}),
+      ...(cleanStr(body?.breastfeeding, 20) ? { breastfeeding: cleanStr(body.breastfeeding, 20) } : {}),
+    };
+    const rawAnswers = body?.answers && typeof body.answers === 'object' && !Array.isArray(body.answers) ? body.answers : {};
+    const answers = { ...rawAnswers };
+    const reasonText = cleanStr(body?.reason ?? rawAnswers?.reason, 1000);
+    if (reasonText) answers.reason = reasonText;
+    const form = { version: 1, locale: 'fr', intent: 'consultation', identity, answers };
+    const serialized = JSON.stringify(form);
+    const creationHash = hex(crypto.getRandomValues(new Uint8Array(32)));
+    const refHash = await sha256('direct:' + creationHash);
+    const ownerHash = await sha256('pharmacy:' + pharmacy.id + ':' + creationHash);
+    const payloadMac = await sha256(creationHash + ':' + serialized);
+    const ciphertext = await cryptoOps.seal(creationHash, serialized);
+    const caseCode = deriveCaseCode(creationHash);
+    const { patientKeyHash, patientLinkId } = await derivePatientLink(derive, pharmacy.id, form);
+    const initialNote = cleanStr(body?.note, 2000);
+    const notesJson = initialNote ? JSON.stringify([{ text: initialNote, at: now }]) : null;
+    const workflowStepsJson = approach === 'assisted' ? JSON.stringify({ patient_form: true, tech_confirmed: true }) : null;
+    const status = STATES.includes(body?.status) ? body.status : (appointmentAt ? 'callback' : 'received');
+    await db.prepare(`
+      INSERT INTO consultation_handoffs (
+        ref_hash, creation_hash, owner_hash, payload_mac, ciphertext,
+        expires_at, updated_at, revoked, pharmacy_id, status, callback_requested,
+        created_at, shared_at, draft_expires_at, case_expires_at, appointment_at,
+        approach, urgency, workflow_steps_json, notes_json,
+        case_code, patient_link_id, patient_key_hash
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(
+      refHash, creationHash, ownerHash, payloadMac, ciphertext,
+      caseExpiresAt, now, pharmacy.id, status, appointmentAt ? 1 : 0,
+      now, now, caseExpiresAt, caseExpiresAt, appointmentAt,
+      approach, urgency, workflowStepsJson, notesJson,
+      caseCode, patientLinkId, patientKeyHash,
+    ).run();
+    return json(201, { ok: true, id: creationHash, caseCode, patientLinkId });
+  }
+  if (action === 'pharmacy-followups') {
+    if (!cryptoOps?.open) return refuse(500, 'unavailable');
+    const rows = await db.prepare(`
+      SELECT id, pharmacy_id, case_id, status, due_on, appointment_at, urgency, ciphertext, created_at, updated_at
+      FROM consultation_followups WHERE pharmacy_id = ?
+      ORDER BY due_on ASC, created_at ASC LIMIT 200
+    `).bind(pharmacy.id).all();
+    const followUps = await Promise.all(rows.results.map(async (row) => {
+      let data = {};
+      try { data = JSON.parse(await cryptoOps.open(`${row.id}:followup`, row.ciphertext)); } catch { data = {}; }
+      return {
+        id: row.id,
+        caseId: row.case_id ?? null,
+        status: FOLLOWUP_STATUSES.includes(row.status) ? row.status : 'pending',
+        dueOn: row.due_on,
+        appointmentAt: row.appointment_at ?? null,
+        urgency: URGENCIES.includes(row.urgency) ? row.urgency : 'non-urgent',
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        ...data,
+      };
+    }));
+    return json(200, { ok: true, followUps });
+  }
+  if (action === 'pharmacy-ai-queue') {
+    if (body !== null && body !== undefined) return refuse(400, 'request-invalid');
+    const rows = await db.prepare(`
+      SELECT creation_hash, case_code AS caseCode, patient_link_id AS patientLinkId, status, urgency, approach,
+        appointment_at AS appointmentAt, workflow_steps_json AS workflowStepsJson, clinical_ciphertext AS clinicalCiphertext,
+        ciphertext, created_at AS createdAt, updated_at AS updatedAt
+      FROM consultation_handoffs WHERE pharmacy_id = ? AND case_expires_at > ?
+      ORDER BY updated_at DESC, creation_hash LIMIT 100
+    `).bind(pharmacy.id, now).all();
+    const counts = await db.prepare(`
+      SELECT case_id AS caseId, count(*) AS n FROM consultation_followups
+      WHERE pharmacy_id = ? AND case_id IS NOT NULL AND status != 'cancelled' GROUP BY case_id
+    `).bind(pharmacy.id).all();
+    const followCounts = new Map(counts.results.map((row) => [row.caseId, Number(row.n)]));
+    const cases = [];
+    for (const row of rows.results) {
+      const clinical = await readClinical(row, cryptoOps);
+      const workflowSteps = workflowContext(row, clinical, followCounts.get(row.creation_hash) ?? 0);
+      let intent = null;
+      if (row.ciphertext && openForm) {
+        try { intent = (await openForm(row))?.intent ?? null; } catch { intent = null; }
+      }
+      cases.push({
+        id: row.creation_hash,
+        caseCode: row.caseCode || deriveCaseCode(row.creation_hash),
+        patientLinkId: row.patientLinkId ?? null,
+        status: row.status,
+        urgency: URGENCIES.includes(row.urgency) ? row.urgency : 'non-urgent',
+        approach: APPROACHES.includes(row.approach) ? row.approach : 'web',
+        intent,
+        appointmentAt: row.appointmentAt ?? null,
+        workflowSteps,
+        pl67Confirmed: clinical?.pl67?.confirmed === true,
+        pl67Activity: clinical?.pl67?.activityCategory ?? null,
+        hasVitals: hasVitals(clinical),
+        hasLabs: hasLabs(clinical),
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+      });
+    }
+    const followRows = await db.prepare(`
+      SELECT id, case_id AS caseId, status, due_on AS dueOn, appointment_at AS appointmentAt, urgency,
+        created_at AS createdAt, updated_at AS updatedAt
+      FROM consultation_followups WHERE pharmacy_id = ? AND status != 'cancelled'
+      ORDER BY due_on ASC, created_at ASC LIMIT 200
+    `).bind(pharmacy.id).all();
+    const byCaseId = new Map(cases.map((item) => [item.id, item]));
+    const followUps = followRows.results.map((row) => {
+      const parent = row.caseId ? byCaseId.get(row.caseId) : null;
+      return {
+        id: row.id,
+        caseCode: parent?.caseCode ?? null,
+        patientLinkId: parent?.patientLinkId ?? null,
+        status: FOLLOWUP_STATUSES.includes(row.status) ? row.status : 'pending',
+        urgency: URGENCIES.includes(row.urgency) ? row.urgency : 'non-urgent',
+        dueOn: row.dueOn,
+        appointmentAt: row.appointmentAt ?? null,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+      };
+    });
+    const missedPl67Candidates = cases
+      .filter((item) => (item.status === 'done' || item.workflowSteps.intervention === true) && !item.pl67Confirmed)
+      .map((item) => ({
+        id: item.id,
+        caseCode: item.caseCode,
+        patientLinkId: item.patientLinkId,
+        status: item.status,
+        urgency: item.urgency,
+        pl67Confirmed: item.pl67Confirmed,
+        pl67Activity: item.pl67Activity,
+        workflowSteps: item.workflowSteps,
+      }));
+    return json(200, { ok: true, zeroPii: true, cases, followUps, missedPl67Candidates });
+  }
+  if (action === 'pharmacy-case-ai') {
+    if (!isObject(body)) return refuse(400, 'request-invalid');
+    const byCode = typeof body.caseCode === 'string' && CASE_CODE.test(body.caseCode) ? body.caseCode : null;
+    const byId = typeof body.id === 'string' && TOKEN.test(body.id) ? body.id : null;
+    if ((!byCode && !byId) || (byCode && byId)) return refuse(400, 'request-invalid');
+    const row = await db.prepare(`
+      SELECT creation_hash, case_code, patient_link_id, status, urgency, approach, workflow_steps_json,
+        clinical_ciphertext, ciphertext, created_at, updated_at
+      FROM consultation_handoffs
+      WHERE pharmacy_id = ? AND ${byCode ? 'case_code' : 'creation_hash'} = ? AND case_expires_at > ?
+    `).bind(pharmacy.id, byCode ?? byId, now).first();
+    if (!row) return refuse(404, 'request-unavailable');
+    let form = null;
+    if (row.ciphertext && openForm) {
+      try { form = await openForm(row); } catch { form = null; }
+    }
+    const detail = await caseDetailBundle(db, row, pharmacy, form, cryptoOps, now);
+    let linkedCaseCodes = [];
+    if (row.patient_link_id) {
+      const linked = await db.prepare(`
+        SELECT creation_hash, case_code FROM consultation_handoffs
+        WHERE pharmacy_id = ? AND patient_link_id = ? AND creation_hash != ? AND case_expires_at > ?
+        ORDER BY created_at DESC LIMIT 25
+      `).bind(pharmacy.id, row.patient_link_id, row.creation_hash, now).all();
+      linkedCaseCodes = linked.results.map((item) => item.case_code || deriveCaseCode(item.creation_hash));
+    }
+    return json(200, {
+      ok: true,
+      zeroPii: true,
+      caseCode: detail.caseCode,
+      patientLinkId: row.patient_link_id ?? null,
+      status: row.status,
+      approach: detail.approach,
+      urgency: detail.urgency,
+      workflowSteps: detail.workflowSteps,
+      metrics: detail.metrics,
+      aiBrief: detail.aiBrief,
+      aiBriefText: detail.aiBriefText,
+      dkgJsonLd: detail.dkgJsonLd,
+      linkedCaseCodes,
+    });
+  }
+  if (action === 'pharmacy-followup-create') {
+    if (!cryptoOps?.seal) return refuse(500, 'unavailable');
+    const firstName = cleanStr(body?.firstName, 60);
+    const lastName = cleanStr(body?.lastName, 60);
+    const phone = cleanStr(body?.phone, 40);
+    if (!firstName || !lastName || !phone) return refuse(400, 'request-invalid');
+    const firstDueOn = cleanStr(body?.firstDueOn ?? '', 10);
+    if (!DATE_ONLY.test(firstDueOn)) return refuse(400, 'request-invalid');
+    const plannedCount = body?.plannedCount === undefined ? 1 : Number(body.plannedCount);
+    const intervalDays = body?.intervalDays === undefined || body?.intervalDays === null ? 14 : Number(body.intervalDays);
+    if (!Number.isInteger(plannedCount) || plannedCount < 1 || plannedCount > 12) return refuse(400, 'request-invalid');
+    if (plannedCount > 1 && (!Number.isInteger(intervalDays) || intervalDays < 1 || intervalDays > 365)) return refuse(400, 'request-invalid');
+    const urgency = body?.urgency === undefined ? 'non-urgent' : String(body.urgency);
+    if (!URGENCIES.includes(urgency)) return refuse(400, 'request-invalid');
+    const appointmentAt = body?.appointmentAt === undefined || body?.appointmentAt === null ? null : Number(body.appointmentAt);
+    if (appointmentAt !== null && (!Number.isSafeInteger(appointmentAt) || appointmentAt <= 0)) return refuse(400, 'request-invalid');
+    const caseId = typeof body?.caseId === 'string' && TOKEN.test(body.caseId) ? body.caseId : null;
+    const basePayload = {
+      patientFirstName: firstName,
+      patientLastName: lastName,
+      patientPhone: phone,
+      patientRamq: cleanStr(body?.ramq, 14).toUpperCase() || null,
+      rxNumber: cleanStr(body?.rxNumber, 64) || null,
+      rxRef: cleanStr(body?.rxRef, 64) || null,
+      actType: cleanStr(body?.actType, 120) || 'suivi-clinique',
+      intervalDays,
+      plannedCount,
+      initials: cleanStr(body?.initials, 16) || null,
+      note: cleanStr(body?.note, 1000) || null,
+    };
+    const created = [];
+    for (let idx = 0; idx < plannedCount; idx += 1) {
+      const id = crypto.randomUUID();
+      const dueOn = idx === 0 ? firstDueOn : addDaysIso(firstDueOn, idx * intervalDays);
+      const itemAppt = idx === 0 ? appointmentAt : null;
+      const payload = { ...basePayload, occurrenceIndex: idx + 1 };
+      const sealed = await cryptoOps.seal(`${id}:followup`, JSON.stringify(payload));
+      await db.prepare(`
+        INSERT INTO consultation_followups (id, pharmacy_id, case_id, status, due_on, appointment_at, urgency, ciphertext, created_at, updated_at)
+        VALUES (?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)
+      `).bind(id, pharmacy.id, caseId, dueOn, itemAppt, urgency, sealed, now, now).run();
+      created.push({ id, caseId, status: 'pending', dueOn, appointmentAt: itemAppt, urgency, createdAt: now, updatedAt: now, ...payload });
+    }
+    return json(201, { ok: true, followUps: created });
+  }
+  if (action === 'pharmacy-followup-update') {
+    const id = typeof body?.id === 'string' && FOLLOWUP_ID.test(body.id) ? body.id : null;
+    if (!id) return refuse(400, 'request-invalid');
+    const existing = await db.prepare('SELECT id, status, due_on, appointment_at FROM consultation_followups WHERE id = ? AND pharmacy_id = ?')
+      .bind(id, pharmacy.id).first();
+    if (!existing) return refuse(404, 'request-unavailable');
+    const nextStatus = body?.status === undefined ? existing.status : String(body.status);
+    if (!FOLLOWUP_STATUSES.includes(nextStatus)) return refuse(400, 'request-invalid');
+    const nextDue = body?.dueOn === undefined ? existing.due_on : String(body.dueOn);
+    if (!DATE_ONLY.test(nextDue)) return refuse(400, 'request-invalid');
+    const nextAppt = body?.appointmentAt === undefined ? existing.appointment_at : (body.appointmentAt === null ? null : Number(body.appointmentAt));
+    if (nextAppt !== null && (!Number.isSafeInteger(nextAppt) || nextAppt <= 0)) return refuse(400, 'request-invalid');
+    await db.prepare('UPDATE consultation_followups SET status = ?, due_on = ?, appointment_at = ?, updated_at = ? WHERE id = ? AND pharmacy_id = ?')
+      .bind(nextStatus, nextDue, nextAppt, now, id, pharmacy.id).run();
+    return json(200, { ok: true });
+  }
+  if (typeof body?.id !== 'string' || !TOKEN.test(body.id)) return refuse(400, 'request-invalid');
+  if (action === 'pharmacy-case-meta') {
+    // The patient form is the immutable source record: once a case exists it can never be "un-done"
+    // from the dashboard. Every other step, including the new intervention step, remains toggleable.
+    if (body.step === 'patient_form' && body.done === false) return refuse(409, 'patient-form-immutable');
+    const existing = await db.prepare(`
+      SELECT creation_hash, urgency, approach, workflow_steps_json, notes_json
+      FROM consultation_handoffs WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
+    `).bind(body.id, pharmacy.id, now).first();
+    if (!existing) return refuse(404, 'request-unavailable');
+    let nextUrgency = URGENCIES.includes(existing.urgency) ? existing.urgency : 'non-urgent';
+    let nextApproach = APPROACHES.includes(existing.approach) ? existing.approach : 'web';
+    const nextSteps = safeJsonObj(existing.workflow_steps_json);
+    const nextNotes = safeJsonArr(existing.notes_json);
+    if (body.urgency !== undefined) {
+      if (!URGENCIES.includes(body.urgency)) return refuse(400, 'request-invalid');
+      nextUrgency = body.urgency;
+    }
+    if (body.approach !== undefined) {
+      if (!APPROACHES.includes(body.approach)) return refuse(400, 'request-invalid');
+      nextApproach = body.approach;
+    }
+    if (body.step !== undefined) {
+      if (!WORKFLOW_STEPS.includes(body.step) || typeof body.done !== 'boolean') return refuse(400, 'request-invalid');
+      nextSteps[body.step] = body.done;
+    }
+    if (body.note !== undefined) {
+      const noteText = cleanStr(body.note, 2000);
+      if (!noteText) return refuse(400, 'request-invalid');
+      nextNotes.push({ text: noteText, at: now });
+      if (nextNotes.length > 100) nextNotes.shift();
+    }
+    await db.prepare(`
+      UPDATE consultation_handoffs SET urgency = ?, approach = ?, workflow_steps_json = ?, notes_json = ?, updated_at = ?
+      WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
+    `).bind(nextUrgency, nextApproach, JSON.stringify(nextSteps), JSON.stringify(nextNotes), now, body.id, pharmacy.id, now).run();
+    return json(200, { ok: true, urgency: nextUrgency, approach: nextApproach, workflowSteps: nextSteps, notes: nextNotes });
+  }
+  if (action === 'pharmacy-appointment') {
+    const value = body.appointmentAt;
+    // A pharmacy can set or clear only its own case. Keep the date in a plausible window so a typo
+    // cannot push the calendar into an arbitrary year; the case itself remains the privacy boundary.
+    if (value !== null && (!Number.isSafeInteger(value) || value < now - 366 * 86_400_000
+        || value > now + 2 * 366 * 86_400_000)) return refuse(400, 'request-invalid');
+    const updated = await db.prepare(`
+      UPDATE consultation_handoffs SET appointment_at = ?
+      WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
+    `).bind(value, body.id, pharmacy.id, now).run();
+    return updated.meta.changes
+      ? json(200, { ok: true, appointmentAt: value })
+      : refuse(404, 'request-unavailable');
+  }
+  if (action === 'pharmacy-state') {
+    if (!STATES.includes(body.status)) return refuse(400, 'request-invalid');
+    const updated = await db.prepare(`
+      UPDATE consultation_handoffs SET status = ?, updated_at = CASE WHEN status <> ? THEN ? ELSE updated_at END
+      WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
+    `).bind(body.status, body.status, now, body.id, pharmacy.id, now).run();
+    return updated.meta.changes ? json(200, { ok: true }) : refuse(404, 'request-unavailable');
+  }
+  if (action === 'pharmacy-case-clinical') {
+    if (!cryptoOps?.seal || !cryptoOps?.open || !openForm) return refuse(500, 'unavailable');
+    const existing = await db.prepare(`
+      SELECT creation_hash, pharmacy_id, status, approach, urgency, workflow_steps_json, clinical_ciphertext, ciphertext,
+        notes_json, case_code, patient_link_id, created_at, updated_at
+      FROM consultation_handoffs WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
+    `).bind(body.id, pharmacy.id, now).first();
+    if (!existing) return refuse(404, 'request-unavailable');
+    let form = {};
+    try { form = await openForm(existing); } catch { form = {}; }
+    const clinical = await readClinical(existing, cryptoOps);
+    const steps = safeJsonObj(existing.workflow_steps_json);
+    steps.patient_form = true;
+    let changed = false;
+
+    if (Object.hasOwn(body, 'vitals')) {
+      const vitals = sanitizeVitals(body.vitals, now);
+      if (!vitals) return refuse(400, 'request-invalid');
+      clinical.vitals = vitals;
+      changed = true;
+    }
+    if (Object.hasOwn(body, 'labs')) {
+      const labs = sanitizeLabs(body.labs, now);
+      if (!labs) return refuse(400, 'request-invalid');
+      clinical.labs = labs;
+      changed = true;
+    }
+    if (Object.hasOwn(body, 'techBiometrics')) {
+      const bio = sanitizeTechBiometrics(body.techBiometrics);
+      if (!bio) return refuse(400, 'request-invalid');
+      clinical.techBiometrics = { ...(isObject(clinical.techBiometrics) ? clinical.techBiometrics : {}), ...bio };
+      changed = true;
+    }
+    if (body.confirmTech === true) {
+      clinical.techConfirmedAt = now;
+      if (body.techInitials !== undefined) clinical.techInitials = cleanStr(body.techInitials, 16) || null;
+      steps.tech_confirmed = true;
+      changed = true;
+    }
+    if (Object.hasOwn(body, 'evaluation')) {
+      const patch = sanitizeEvaluation(body.evaluation);
+      if (!patch) return refuse(400, 'request-invalid');
+      clinical.evaluation = { ...(isObject(clinical.evaluation) ? clinical.evaluation : {}), ...patch };
+      clinical.evalSavedAt = now;
+      steps.pharmacist_eval = true;
+      changed = true;
+    }
+    if (Object.hasOwn(body, 'pl67')) {
+      const patch = sanitizePl67(body.pl67);
+      if (!patch) return refuse(400, 'request-invalid');
+      clinical.pl67 = { ...(isObject(clinical.pl67) ? clinical.pl67 : {}), ...patch };
+      clinical.evalSavedAt = now;
+      steps.pharmacist_eval = true;
+      changed = true;
+    }
+    if (Object.hasOwn(body, 'intervention')) {
+      const patch = sanitizeIntervention(body.intervention);
+      if (!patch) return refuse(400, 'request-invalid');
+      clinical.intervention = { ...(isObject(clinical.intervention) ? clinical.intervention : {}), ...patch };
+      clinical.interventionSavedAt = now;
+      steps.intervention = true;
+      changed = true;
+    }
+    if (Object.hasOwn(body, 'documentation')) {
+      const patch = sanitizeDocumentation(body.documentation);
+      if (!patch) return refuse(400, 'request-invalid');
+      clinical.documentation = { ...(isObject(clinical.documentation) ? clinical.documentation : {}), ...patch };
+      clinical.documentationSavedAt = now;
+      steps.documentation = true;
+      changed = true;
+    }
+    if (Object.hasOwn(body, 'noFollowUpRequired')) {
+      if (typeof body.noFollowUpRequired !== 'boolean') return refuse(400, 'request-invalid');
+      clinical.noFollowUpRequired = body.noFollowUpRequired;
+      changed = true;
+    }
+    if (!changed) return refuse(400, 'request-invalid');
+
+    const fuRows = await db.prepare(`
+      SELECT status FROM consultation_followups
+      WHERE pharmacy_id = ? AND case_id = ? AND status != 'cancelled'
+    `).bind(pharmacy.id, existing.creation_hash).all();
+    const followUpCount = fuRows.results.length;
+    steps.follow_up = Boolean(clinical.noFollowUpRequired === true || followUpCount > 0);
+
+    const sealed = await cryptoOps.seal(existing.creation_hash + ':clinical', JSON.stringify(clinical));
+    await db.prepare(`
+      UPDATE consultation_handoffs SET clinical_ciphertext = ?, workflow_steps_json = ?, updated_at = ?
+      WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
+    `).bind(sealed, JSON.stringify(steps), now, existing.creation_hash, pharmacy.id, now).run();
+
+    const workflowSteps = computeAutoWorkflowSteps({
+      row: { status: existing.status, approach: existing.approach, workflow_steps_json: JSON.stringify(steps) },
+      clinical,
+      followUpCount,
+    });
+    const caseCode = existing.case_code || deriveCaseCode(existing.creation_hash);
+    const urgency = URGENCIES.includes(existing.urgency) ? existing.urgency : 'non-urgent';
+    const approach = APPROACHES.includes(existing.approach) ? existing.approach : 'web';
+    const asIso = (value) => (typeof value === 'number' ? new Date(value).toISOString() : (typeof value === 'string' ? value : null));
+    const bundle = dashboardBundle({
+      form,
+      clinical,
+      caseCode,
+      patientLinkId: existing.patient_link_id ?? null,
+      pharmacyId: pharmacy.id,
+      status: existing.status,
+      urgency,
+      approach,
+      workflowSteps,
+      now,
+      notes: safeJsonArr(existing.notes_json),
+      followUps: fuRows.results.map((item) => ({ status: item.status })),
+      createdAt: asIso(existing.created_at),
+      updatedAt: asIso(existing.updated_at),
+    });
+    return json(200, {
+      ok: true,
+      clinical,
+      metrics: bundle.metrics,
+      workflowSteps,
+      aiBrief: bundle.aiBrief,
+      aiBriefText: bundle.aiBriefText,
+      dkgJsonLd: bundle.dkgJsonLd,
+      localCopy: bundle.localCopy,
+    });
+  }
+  if (action === 'pharmacy-case-patient-link') {
+    const existing = await db.prepare(`
+      SELECT creation_hash, patient_link_id, patient_key_hash
+      FROM consultation_handoffs WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
+    `).bind(body.id, pharmacy.id, now).first();
+    if (!existing) return refuse(404, 'request-unavailable');
+    let patientLinkId = null;
+    if (body.split === true) {
+      // Explicit split: a case-local opaque id that never joins another dossier automatically.
+      patientLinkId = 'PAT-' + existing.creation_hash.slice(0, 8).toUpperCase();
+      await db.prepare(`
+        UPDATE consultation_handoffs SET patient_link_id = ?, patient_key_hash = NULL, updated_at = ?
+        WHERE creation_hash = ? AND pharmacy_id = ?
+      `).bind(patientLinkId, now, existing.creation_hash, pharmacy.id).run();
+    } else {
+      let targetLink = null;
+      if (typeof body.targetCaseId === 'string' && TOKEN.test(body.targetCaseId)) {
+        const target = await db.prepare(`
+          SELECT creation_hash, patient_link_id FROM consultation_handoffs
+          WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
+        `).bind(body.targetCaseId, pharmacy.id, now).first();
+        if (!target) return refuse(404, 'request-unavailable');
+        targetLink = target.patient_link_id || ('PAT-' + target.creation_hash.slice(0, 8).toUpperCase());
+      } else if (typeof body.targetPatientLinkId === 'string' && PATIENT_LINK.test(body.targetPatientLinkId)) {
+        const target = await db.prepare(`
+          SELECT 1 FROM consultation_handoffs
+          WHERE pharmacy_id = ? AND patient_link_id = ? AND case_expires_at > ? LIMIT 1
+        `).bind(pharmacy.id, body.targetPatientLinkId, now).first();
+        if (!target) return refuse(404, 'request-unavailable');
+        targetLink = body.targetPatientLinkId;
+      } else {
+        return refuse(400, 'request-invalid');
+      }
+      patientLinkId = targetLink;
+      await db.prepare(`
+        UPDATE consultation_handoffs SET patient_link_id = ?, patient_key_hash = NULL, updated_at = ?
+        WHERE creation_hash = ? AND pharmacy_id = ?
+      `).bind(patientLinkId, now, existing.creation_hash, pharmacy.id).run();
+    }
+    return json(200, { ok: true, patientLinkId });
+  }
+  if (action === 'pharmacy-case-email-summary') {
+    if (!openForm) return refuse(500, 'unavailable');
+    const existing = await db.prepare(`
+      SELECT creation_hash, pharmacy_id, status, ciphertext, case_code
+      FROM consultation_handoffs WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
+    `).bind(body.id, pharmacy.id, now).first();
+    if (!existing) return refuse(404, 'request-unavailable');
+    let form = null;
+    try { form = await openForm(existing); } catch { form = null; }
+    const to = form?.identity?.email;
+    if (!to) return refuse(409, 'patient-email-missing');
+    const origin = validateLocalOrProdOrigin(body?.origin) || PUBLIC_ORIGIN;
+    const url = origin + '/remise#case=' + existing.creation_hash;
+    const caseCode = existing.case_code || deriveCaseCode(existing.creation_hash);
+    const result = await sendOpaqueLinkEmail(env, {
+      to,
+      kind: 'summary',
+      url,
+      caseCode,
+      pharmacyName: pharmacyName(pharmacy.id),
+      locale: form?.locale === 'en' ? 'en' : 'fr',
+    });
+    if (!result.ok) return json(result.code === 'email-unavailable' ? 503 : 502, { ok: false, code: result.code });
+    return json(200, { ok: true, sent: true, simulated: result.simulated === true, caseCode });
+  }
+  const row = await db.prepare(`
+    SELECT * FROM consultation_handoffs WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
+  `).bind(body.id, pharmacy.id, now).first();
+  if (!row) return refuse(404, 'request-unavailable');
+  const form = await openForm(row);
+  // Legacy rows are backfilled on first open; COALESCE keeps a concurrent value authoritative.
+  if (!row.case_code || !row.patient_link_id) {
+    const identity = await ensureCaseIdentity(db, row, pharmacy.id, openForm, derive);
+    if (!row.case_code) row.case_code = identity.caseCode;
+    if (!row.patient_link_id) row.patient_link_id = identity.patientLinkId;
+  }
+  const detail = await caseDetailBundle(db, row, pharmacy, form, cryptoOps, now);
+  const history = await patientHistory(db, pharmacy, row.patient_link_id, row.creation_hash, now, openForm, cryptoOps);
+  return json(200, {
+    ok: true,
+    form,
+    status: row.status,
+    callback: Boolean(row.callback_requested),
+    appointmentAt: row.appointment_at ?? null,
+    approach: detail.approach,
+    urgency: detail.urgency,
+    caseCode: detail.caseCode,
+    patientLinkId: row.patient_link_id ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    workflowSteps: detail.workflowSteps,
+    clinical: detail.clinical,
+    notes: safeJsonArr(row.notes_json),
+    addenda: readAddenda ? await readAddenda(row) : [],
+    followUps: detail.followUps,
+    patientHistory: history,
+    metrics: detail.metrics,
+    aiBrief: detail.aiBrief,
+    aiBriefText: detail.aiBriefText,
+    dkgJsonLd: detail.dkgJsonLd,
+    localCopy: detail.localCopy,
+    hasPatientEmail: Boolean(form?.identity?.email),
+  });
+}

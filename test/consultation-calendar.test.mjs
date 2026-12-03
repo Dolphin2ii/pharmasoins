@@ -530,17 +530,21 @@ test('the calendar catalog keys exist in all eight locales and stay unreviewed o
     assert.equal(Object.keys(catalog.calendar).sort().join(','), reference, locale);
     for (const [key, value] of Object.entries(catalog.calendar)) {
       assert.equal(typeof value, 'string', `${locale}:${key}`);
-      assert.ok(value.length > 0, `${locale}:${key}`);
+      if (key !== 'note') assert.ok(value.length > 0, `${locale}:${key}`);
     }
     if (locale !== 'fr' && locale !== 'en') assert.equal(catalog.review, 'draft-machine-unreviewed', locale);
   }
   // The patient-facing limits are stated, in French, without the forbidden word.
   assert.equal(JSON.stringify(CATALOG.fr).includes('conseil'), false);
-  assert.match(CATALOG.fr.calendar.note, /30 minutes/);
-  assert.match(CATALOG.fr.calendar.note, /heure exacte n’est pas garantie/);
+  assert.equal(CATALOG.fr.calendar.note, '');
+  assert.equal(CATALOG.en.calendar.note, '');
+  for (const locale of ['fr', 'en']) {
+    for (const key of ['note', 'startLabel', 'countLabel', 'slotInvalid']) {
+      assert.doesNotMatch(CATALOG[locale].calendar[key], /30 minutes|30-minute|heure exacte|exact time|:00|:30/i, `${locale}:${key}`);
+    }
+  }
   assert.match(CATALOG.fr.calendar.notifyOpenOnly, /page reste ouverte/);
   assert.match(CATALOG.en.calendar.notifyOpenOnly, /only while the page stays open/);
-  assert.match(CATALOG.en.calendar.note, /exact time is not guaranteed/);
 });
 
 test('the collecte status endpoint still has no assistant key after the calendar slice', async (t) => {
@@ -571,4 +575,33 @@ test('the collecte status endpoint still has no assistant key after the calendar
   }
   // The unused hash helper keeps the fixture honest if a future staff route is added here.
   assert.match(hash('x'), /^[a-f0-9]{32}:[a-f0-9]{128}$/);
+});
+
+test('configured 15-minute and 45-minute slot windows align block duration and reject misaligned timestamps', () => {
+  for (const slotMinutes of [15, 45]) {
+    const { service } = fixture();
+    const current = service.staffGetOpeningHours({ pharmacyId: PHARMACY });
+    assert.equal(current.ok, true);
+    const updated = service.staffSetOpeningHours({
+      pharmacyId: PHARMACY,
+      hours: { ...current.openingHours, slotMinutes },
+    });
+    assert.equal(updated.ok, true, JSON.stringify(updated));
+    assert.equal(updated.openingHours.slotMinutes, slotMinutes);
+
+    const aligned = service.staffCreateBlocks({
+      pharmacyId: PHARMACY, staffUser: 'owner', startsAt: BASE, count: 2,
+    });
+    assert.equal(aligned.ok, true, JSON.stringify(aligned));
+    assert.equal(aligned.blocks.length, 2);
+    assert.equal(aligned.blocks[0].endsAt - aligned.blocks[0].startsAt, slotMinutes * 60_000);
+    assert.equal(aligned.blocks[1].startsAt - aligned.blocks[0].startsAt, slotMinutes * 60_000);
+    assert.equal(aligned.blocks[1].endsAt - aligned.blocks[1].startsAt, slotMinutes * 60_000);
+
+    const misaligned = service.staffCreateBlocks({
+      pharmacyId: PHARMACY, staffUser: 'owner', startsAt: BASE + 10 * 60_000, count: 1,
+    });
+    assert.equal(misaligned.ok, false);
+    assert.equal(misaligned.code, 'slot-invalid');
+  }
 });

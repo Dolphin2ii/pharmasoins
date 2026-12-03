@@ -40,6 +40,14 @@ jobs:
         run: node test/relay-intake-browser.mjs
         env:
           SHOT_DIR: ${{ runner.temp }}/shots
+      - name: Standalone consultation browser checks
+        run: node test/consultation-handoff-browser.mjs
+      - name: S4 lifecycle browser checks
+        run: node test/consultation-s4-browser.mjs
+      - name: S5A preview and pharmacy account browser checks
+        run: node test/consultation-s5a-browser.mjs
+      - name: Founder redesign S1/S2 browser checks
+        run: node test/redesign-browser.mjs
       - name: Consultation and staff browser checks
         run: |
           node test/consultation-browser.mjs

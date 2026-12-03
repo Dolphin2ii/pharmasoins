@@ -18,9 +18,9 @@ test('public navigation keeps a way home and no retired writer or Reclamacie sur
   await assert.rejects(fs.access(new URL('../site/writer.html', import.meta.url)));
   await assert.rejects(fs.access(new URL('../site/writer.js', import.meta.url)));
   const professional = await site('professionnel.html');
-  assert.match(professional, /href="\/staff\.html"/);
+  assert.match(professional, /href="\/equipe"/);
   // The local workspace is served by each pharmacy, never by the central Pages site.
-  assert.doesNotMatch(professional, /href="\/consultation\/staff"|href="\/collecte\//);
+  assert.doesNotMatch(professional, /href="\/consultation\/(?:staff|equipe)"|href="\/collecte\//);
   assert.doesNotMatch(professional, /Groupes de travail/);
 });
 
@@ -36,20 +36,20 @@ test('staff language is fr/en only, defaults to French and lives in settings', a
   assert.match(workspace, /consultations\/\$\{current\.consultation\.id\}\/book/);
   // The central page is discovery/redirect only: it has no credential field, no workspace and no
   // local workspace script.
-  const central = await site('staff.html');
+  const central = await site('equipe.html');
   assert.doesNotMatch(central, /type="password"|id="login-panel"|id="workspace"/);
   assert.match(central, /src="\/staff-discovery\.js\?v=[\w-]+"/);
   assert.match(central, /staff-origins/);
 });
 
 test('patient intake has a directory list, a prior-file gate, staged form and a stepped timeline', async () => {
-  const html = await site('intake.html');
+  const html = await site('formulaire.html');
   assert.match(html, /id="search"/);
   assert.doesNotMatch(html, /id="phone"/);
   assert.match(html, /id="view-prior"[\s\S]*name="prior-file"[\s\S]*value="yes"[\s\S]*value="no"[\s\S]*value="unsure"/);
   assert.match(html, /id="stage-review"[\s\S]*id="review-summary"/);
   assert.match(html, /id="tracking-timeline"/);
-  assert.match(html, /id="tracking-safety"/);
+  assert.doesNotMatch(html, /id="tracking-safety"|id="non-urgent-notice"/, 'the 911/811 notice lives only on /patient');
   assert.doesNotMatch(html, /trackingIntro/);
   const script = await site('intake.js');
   assert.match(script, /query = \$\('search'\)\.value\.trim\(\)/);
@@ -63,19 +63,19 @@ test('patient intake has a directory list, a prior-file gate, staged form and a 
 
 test('pharmacy registration is discoverable from the professional and staff pages', async () => {
   const professional = await site('professionnel.html');
-  assert.match(professional, /id="register-link" href="\/register\.html"/);
+  assert.match(professional, /id="register-link" href="\/inscription"/);
   assert.match(professional, /href="\/"/, 'professional page keeps a home path');
-  const staffHtml = await site('staff.html');
-  assert.match(staffHtml, /id="register-link" href="\/register\.html"/);
+  const staffHtml = await site('equipe.html');
+  assert.match(staffHtml, /id="register-link" href="\/inscription"/);
   const localStaff = await site('../clinical/public/consultation/staff.html');
-  assert.match(localStaff, /id="register-link" href="\/register\.html"/);
-  const register = await site('register.html');
+  assert.match(localStaff, /id="register-link" href="\/inscription"/);
+  const register = await site('inscription.html');
   assert.match(register, /id="register-form"/);
   assert.match(register, /examen manuel/i);
-  assert.match(register, /aucun code n’est envoyé automatiquement/i);
+  assert.match(register, /Mode local : simulé — aucun code n’est envoyé/);
   assert.match(register, /class="skip" href="#main"/);
   assert.match(register, /href="\/"/, 'registration page has a home path');
-  assert.match(register, /href="\/staff\.html"/, 'registration page links to staff sign-in');
+  assert.match(register, /href="\/connexion"/, 'registration page links to pharmacy sign-in');
 });
 
 test('llms.txt is valid UTF-8 and describes the current accountless plus central staff reality', async () => {
@@ -83,7 +83,7 @@ test('llms.txt is valid UTF-8 and describes the current accountless plus central
   const text = bytes.toString('utf8');
   assert.equal(Buffer.byteLength(text, 'utf8'), bytes.length);
   assert.doesNotMatch(text, /\uFFFD|\u00C3\u00A9/);
-  assert.match(text, /staff\.html/);
+  assert.match(text, /equipe/);
   assert.match(text, /demande de consultation sans compte/);
   assert.doesNotMatch(text, /\/writer|Dépôt propriétaire|Réclamacie/);
 });
@@ -140,6 +140,6 @@ test('the hosted demo staff origin states its synthetic and hosted-TLS limits', 
   assert.match(html, /Cloudflare Tunnel/);
   assert.match(html, /pas sur un serveur de pharmacie/i);
   assert.match(html, /base SQLite locale/i);
-  assert.match(html, /href="\/consultation\/staff"/);
+  assert.match(html, /href="\/consultation\/equipe"/);
   assert.doesNotMatch(html, /type="password"|recovery|reset code|demo\.staff/i);
 });

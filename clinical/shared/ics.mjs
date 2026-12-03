@@ -44,7 +44,7 @@ export function buildCallbackIcs({ uid, startsAt, endsAt, summary, pharmacyName,
     throw new Error('ics-window-invalid');
   }
   const description = [
-    'Rappel planifié par la pharmacie. Fenêtre de 30 minutes; l’heure exacte n’est pas garantie.',
+    'Rappel planifié par la pharmacie.',
     trackingUrl ? `Suivi de la demande : ${trackingUrl}` : null,
   ].filter(Boolean).join('\n');
   const lines = [
@@ -75,7 +75,7 @@ export function googleCalendarUrl({ startsAt, endsAt, summary, pharmacyName, pha
   }
   const dates = `${utc(start)}/${utc(end)}`;
   const details = [
-    'Rappel planifié par la pharmacie. Fenêtre de 30 minutes.',
+    'Rappel planifié par la pharmacie.',
     trackingUrl ? `Suivi : ${trackingUrl}` : null,
   ].filter(Boolean).join('\n');
   const params = new URLSearchParams({

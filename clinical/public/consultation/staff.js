@@ -1,6 +1,6 @@
-import { CATALOG, LOCALES } from '/consultation/staff-i18n.js?v=20261118w10';
+import { CATALOG, LOCALES } from '/consultation/staff-i18n.js?v=20261201-overhaul';
 // C3/C4 labels live in their own module so the boot catalog keeps its 64 KiB bound.
-import { STAFF_EXTRA } from '/consultation/staff-c34.js?v=20261119c34';
+import { STAFF_EXTRA } from '/consultation/staff-c34.js?v=20261201-overhaul';
 import { STAFF_PL67 } from '/consultation/staff-pl67.js?v=20261126s3';
 // The pharmacist workspace is authored in French and English only. Patient locales stay separate.
 const STAFF_LOCALES = LOCALES.filter((code) => code === 'fr' || code === 'en');
@@ -17,8 +17,56 @@ const setState = (id, value, kind = '') => {
   element.classList.toggle('error', kind === 'error');
   element.classList.toggle('ok', kind === 'ok');
 };
+
+function wireRamqAssist({ ramqInput, dobInput, sexInput, hintNode, choicesHost, apply } = {}) {
+  if (!ramqInput) return;
+  const emit = (patch) => {
+    if (typeof apply === 'function') apply(patch);
+  };
+  const clearChoices = () => {
+    choicesHost?.replaceChildren();
+    if (hintNode) hintNode.textContent = '';
+  };
+  const update = () => {
+    const raw = ramqInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    clearChoices();
+    if (!raw) {
+      emit({ ramq: undefined });
+      return;
+    }
+    const derived = deriveRamq(raw);
+    if (!derived.ok) {
+      emit({ ramq: raw });
+      return;
+    }
+    ramqInput.value = derived.formatted || formatRamq(derived.normalized);
+    if (derived.dob) {
+      if (dobInput) dobInput.value = derived.dob;
+      if (sexInput && !sexInput.value && derived.sex) sexInput.value = derived.sex;
+      emit({ ramq: derived.normalized, dateOfBirth: derived.dob });
+      return;
+    }
+    emit({ ramq: derived.normalized });
+    if (hintNode) hintNode.textContent = c().staff?.ramqAmbiguous ?? 'Deux dates possibles :';
+    if (choicesHost && Array.isArray(derived.centuryCandidates)) {
+      for (const candidate of derived.centuryCandidates) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'secondary';
+        btn.textContent = candidate;
+        btn.addEventListener('click', () => {
+          if (dobInput) dobInput.value = candidate;
+          clearChoices();
+          emit({ ramq: derived.normalized, dateOfBirth: candidate });
+        });
+        choicesHost.append(btn);
+      }
+    }
+  };
+  ramqInput.addEventListener('change', update);
+}
 // Registration, tracking and intake links belong to the central directory: on a pharmacy-local
-// origin a relative `/register.html` is a 404. The server states the central origin.
+// origin a relative `/inscription` is a 404. The server states the central origin.
 const CENTRAL = DEFINITION.relay?.origin || location.origin;
 // Counter labels stay outside the shared catalogs so the eight patient locales are untouched.
 const QUICK_QR = { fr: 'Nouveau code QR (comptoir)', en: 'New counter QR code' };
@@ -31,6 +79,7 @@ let queueStatus = 'all';
 let current = null;
 let blocks = [];
 let scheduleItems = [];
+let scheduleFollowUps = [];
 let queueItems = [];
 let waitingCount = 0;
 let selectedDate = '';
@@ -42,6 +91,10 @@ let monthCursor = '';
 let patientContext = null;
 let previewState = null;
 let selectedSlotId = '';
+let selectedSlotStartsAt = 0;
+let openingHours = null;
+let createMode = 'counter';
+let lastCreatedUrl = '';
 // Derived only from a complete RAMQ typed in the quick form; never guessed when the century is
 // ambiguous (the two explicit buttons then choose it).
 let quickDob = '';
@@ -52,7 +105,7 @@ let poller = null;
 let caseToken = 0;
 let sessionToken = 0;
 let notifyEnabled = false;
-let theme = 'system';
+let theme = 'light';
 let backupReady = false;
 let pendingBackup = null;
 let syncKind = 'checking';
@@ -217,7 +270,6 @@ function applyLanguage() {  document.documentElement.lang = lang;
   byId('queue-search')?.setAttribute('placeholder', c().queue.placeholder);
   text('calendar-eyebrow', c().calendar.eyebrow);
   text('calendar-title', c().calendar.title);
-  text('calendar-note', c().calendar.note);
   text('block-empty', c().calendar.noWindows);
   text('waiting-label', c().staff.waitingList);
   text('date-prev', '‹');
@@ -286,7 +338,7 @@ function applyLanguage() {  document.documentElement.lang = lang;
   // One click from any tab: the counter QR is the primary in-pharmacy action, not a hidden panel.
   text('nav-qr-new', QUICK_QR[lang] ?? QUICK_QR.fr);
   const register = byId('register-link');
-  if (register) register.href = `${CENTRAL}/register.html`;
+  if (register) register.href = `${CENTRAL}/inscription`;
   text('queue-empty', c().queue.empty);
   renderSearchContract();
   text('case-new', c().workflows.newRx);
@@ -419,14 +471,27 @@ function setupLanguages() {
 }
 
 function applyTheme(value) {
-  theme = ['light', 'dark', 'system'].includes(value) ? value : 'system';
+  const isDarkTheme = (value) => {
+    if (value === 'dark') return true;
+    if (value === 'light') return false;
+    return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)')?.matches;
+  };
+  theme = ['light', 'dark', 'system'].includes(value) ? value : 'light';
   document.documentElement.dataset.theme = theme;
   if (byId('theme-select')) byId('theme-select').value = theme;
+  const toggle = byId('theme-toggle');
+  if (toggle) {
+    const dark = isDarkTheme(theme);
+    const label = dark ? (c()?.settings?.themeLight ?? 'Mode clair') : (c()?.settings?.themeDark ?? 'Mode sombre');
+    toggle.setAttribute('aria-pressed', String(dark));
+    toggle.setAttribute('aria-label', label);
+    toggle.setAttribute('title', label);
+  }
 }
 
 function setupTheme() {
   const stored = storage.get('consultation:staff-theme');
-  applyTheme(['light', 'dark', 'system'].includes(stored) ? stored : 'system');
+  applyTheme(['light', 'dark', 'system'].includes(stored) ? stored : 'light');
 }
 
 function renderTabs() {
@@ -464,7 +529,29 @@ function setSync(kind) {
   element.textContent = kind === 'online' ? c().staff.synced : kind === 'offline' ? c().staff.offline : c().staff.connecting;
 }
 
-async function loadQueue() {
+// Many handlers refresh the queue at once (poll, mutation, view switch). Overlapping calls share one
+// in-flight read and trigger a single trailing re-read, so the staff API budget is not spent on duplicates.
+let queueInFlight = null;
+let queueRerun = false;
+function loadQueue() {
+  if (queueInFlight) {
+    queueRerun = true;
+    return queueInFlight;
+  }
+  queueInFlight = (async () => {
+    try {
+      do {
+        queueRerun = false;
+        await loadQueueOnce();
+      } while (queueRerun);
+    } finally {
+      queueInFlight = null;
+    }
+  })();
+  return queueInFlight;
+}
+
+async function loadQueueOnce() {
   const params = new URLSearchParams();
   // The schedule, the waiting list and the history table share one bounded read: every case state the
   // pharmacy can display, filtered by the visible status/channel/search controls.
@@ -486,18 +573,36 @@ async function loadQueue() {
   renderQueue();
   renderSchedule();
   renderHistory();
-  let followUps = result.followUps ?? [];
-  if (followUpFilter !== 'all') {
-    // The search box filters follow-ups too, so the same bounded query travels with the request.
-    const params = new URLSearchParams({ followUp: '1' });
-    if (queueSearch) params.set('q', queueSearch);
-    const children = await api(`/api/staff/queue?${params.toString()}`);
-    followUps = (children.followUps ?? []).filter((item) => (followUpFilter === 'urgent' ? item.priority === 1 : true));
-  }
-  renderFollowUps(followUps);
-  show('followup-list', followUpFilter !== 'all');
-  show('followup-empty', followUpFilter !== 'all' && followUps.length === 0);
+  const fuParams = new URLSearchParams({ followUp: '1' });
+  if (queueSearch) fuParams.set('q', queueSearch);
+  const children = await api(`/api/staff/queue?${fuParams.toString()}`);
+  const allFollowUps = children.ok ? (children.followUps ?? []) : (result.followUps ?? []);
+  scheduleFollowUps = allFollowUps;
+  const visibleFollowUps = followUpFilter === 'urgent'
+    ? allFollowUps.filter((item) => item.priority === 1 || item.urgency === 'urgent')
+    : allFollowUps;
+  renderFollowUps(visibleFollowUps);
+  renderSchedule();
+  show('followup-list', visibleFollowUps.length > 0 || followUpFilter !== 'all');
+  show('followup-empty', followUpFilter !== 'all' && visibleFollowUps.length === 0);
   show('queue-empty', queueItems.length === 0);
+}
+
+function urgencyLabel(urgency, status) {
+  const u = x().urgencies;
+  if (status === 'completed') return u.completed;
+  if (urgency === 'urgent') return u.urgent;
+  if (urgency === 'semi-urgent') return u.semiUrgent;
+  return u.nonUrgent;
+}
+
+function makeUrgencyPill(urgency, status) {
+  const pill = document.createElement('span');
+  pill.className = 'urgency-pill';
+  if (status === 'completed') pill.dataset.status = 'completed';
+  else pill.dataset.urgency = ['urgent', 'semi-urgent', 'non-urgent'].includes(urgency) ? urgency : 'non-urgent';
+  pill.textContent = urgencyLabel(urgency, status);
+  return pill;
 }
 
 // Rendering from the cached list keeps labels in step with a display-language change.
@@ -508,6 +613,7 @@ function renderQueue() {
   for (const item of queueItems) {
     const row = document.createElement('li');
     row.dataset.caseId = item.id;
+    row.dataset.urgency = item.urgency ?? 'non-urgent';
     // The authenticated staff worklist shows the patient's name and a short, bounded description of
     // the request (explicit product requirement), rendered as text nodes. Answers, notes, the
     // transcript and laboratories stay out of this payload; the public and patient views never see it.
@@ -522,11 +628,12 @@ function renderQueue() {
     if (item.patientDescription) identity.append(document.createTextNode(' — '), what);
     const label = document.createElement('span');
     label.className = 'queue-meta';
-    label.textContent = [
-      d().channels[item.channel] ?? item.channel,
+    label.append(makeUrgencyPill(item.urgency, item.status), document.createTextNode(' '));
+    label.append(document.createTextNode([
+      channelLabel(item.channel),
       c().list[item.status] ?? item.status,
       submittedLabel(item.submittedAt ?? item.updatedAt ?? item.createdAt),
-    ].filter(Boolean).join(' · ');
+    ].filter(Boolean).join(' · ')));
     if (item.overdue) {
       const late = document.createElement('span');
       late.className = 'state-badge late';
@@ -682,10 +789,26 @@ function renderFollowUps(items) {
   const today = dateValue(Date.now());
   for (const item of items) {
     const row = document.createElement('li');
+    row.dataset.urgency = item.urgency ?? 'non-urgent';
+    if (item.status === 'completed') row.dataset.status = 'completed';
     const label = document.createElement('span');
     const due = item.dueOn ?? c().followUp.undated;
+    const who = [item.patientFirstName, item.patientLastName].filter(Boolean).join(' ');
+    const occ = item.plannedCount > 1 && item.occurrenceIndex ? ` (#${item.occurrenceIndex}/${item.plannedCount})` : '';
+    const rxText = item.rxNumber ? `Rx ${item.rxNumber}` : '';
+    const prio = c().followUp[`p${item.priority}`] ?? '';
+    const actText = item.actType ? (x().followUpPanel.acts[item.actType] ?? item.actType) : '';
     const group = item.dueOn ? (item.dueOn < today ? c().followUp.overdue : item.dueOn === today ? c().followUp.today : c().followUp.later) : c().followUp.undated;
-    label.textContent = `${due} · ${c().followUp[`p${item.priority}`] ?? item.priority} · ${group} · ${c().kind[item.parentKind] ?? item.parentKind}`;
+    label.append(makeUrgencyPill(item.urgency, item.status), document.createTextNode(' '));
+    label.append(document.createTextNode([
+      due,
+      item.scheduledAt ? torontoTime(item.scheduledAt) : null,
+      who || (c().kind[item.parentKind] ?? c().kind.consultation),
+      actText,
+      rxText,
+      prio,
+      occ ? `${x().followUpPanel.itemBadge}${occ}` : group,
+    ].filter(Boolean).join(' · ')));
     const open = document.createElement('button');
     open.type = 'button';
     open.className = 'secondary';
@@ -718,17 +841,16 @@ function renderFollowUps(items) {
 }
 
 async function bookFollowUp(item) {
-  const bounds = dayBounds(selectedDate || todayValue());
-  const result = await api(`/api/calendar/staff/blocks?from=${bounds.from}&to=${bounds.to}`);
-  if (!result.ok) return setState('followup-message', c().staff.sessionExpired, 'error');
-  const block = (result.blocks ?? []).find((entry) => entry.state === 'open');
-  if (!block) return setState('followup-message', c().calendar.noWindows, 'error');
-  const confirmation = window.confirm(`${c().followUp.book}: ${windowLabel(block)}`);
+  const day = item.dueOn || selectedDate || todayValue();
+  const { slots } = generateAvailableSlots(day);
+  const slot = slots[0];
+  if (!slot) return setState('followup-message', x().openingHours.noSlotsNotice, 'error');
+  const confirmation = window.confirm(`${c().followUp.book}: ${windowLabel(slot)}`);
   if (!confirmation) return;
-  const booked = await api(`/api/staff/follow-ups/${item.id}/book`, { method: 'POST', body: { blockId: block.id } });
-  if (!booked.ok) return setState('followup-message', booked.code === 'slot-taken' ? c().calendar.taken : writeFailed(booked, c().staff.sessionExpired), 'error');
+  const booked = await api(`/api/staff/follow-ups/${item.id}/book`, { method: 'POST', body: { startsAt: slot.startsAt } });
+  if (!booked.ok) return setState('followup-message', ['slot-taken', 'block-unavailable'].includes(booked.code) ? c().calendar.taken : writeFailed(booked, c().staff.sessionExpired), 'error');
   setState('followup-message', c().followUp.booked, 'ok');
-  await loadQueue();
+  await Promise.all([loadQueue(), loadBlocks(), loadMonth()]);
   if (current) await refreshCase();
 }
 
@@ -1005,6 +1127,7 @@ function renderCaseFollowUps() {
 
 // ---- selected case: responsibility, callback, missing information, next action (step 2) ----
 function renderOverview(payload) {
+  if (!byId('overview-list') || !byId('next-action')) return;
   const copy = p().overview;
   const workflow = payload.workflow;
   if (!workflow) return;
@@ -1181,6 +1304,7 @@ function refreshWorksheetMissingSelects() {
 }
 
 function renderWorksheet(payload, { preserveLocal = false } = {}) {
+  if (!byId('ws-service-date') || !byId('ws-activity')) return;
   const copy = worksheetLabel();
   const id = payload.consultation.id;
   const serverPl67 = payload.consultation.clinicalMeta?.pl67;
@@ -1551,7 +1675,58 @@ function addUnresolvedQuestion() {
   renderWorksheet(current, { preserveLocal: true });
 }
 
+function renderProgressSteps(payload) {
+  const host = byId('workflow-progress-list');
+  if (!host || !payload?.consultation) return;
+  const steps = payload.progressSteps ?? [];
+  const stepCopy = x().progress;
+  host.replaceChildren();
+  const firstPendingIdx = steps.findIndex((entry) => !entry.done);
+  steps.forEach((step, idx) => {
+    const item = document.createElement('li');
+    item.className = 'workflow-step';
+    item.dataset.stepId = step.id;
+    const state = step.done ? 'done' : (idx === firstPendingIdx ? 'current' : 'pending');
+    item.dataset.state = state;
+    const dot = document.createElement('span');
+    dot.className = 'workflow-step-dot';
+    dot.textContent = step.done ? '✓' : String(idx + 1);
+    const labelWrap = document.createElement('div');
+    labelWrap.className = 'workflow-step-label';
+    labelWrap.textContent = stepCopy.steps[step.id] ?? step.id;
+    const sub = document.createElement('span');
+    sub.className = 'workflow-step-sub';
+    sub.textContent = step.done ? stepCopy.done : (state === 'current' ? stepCopy.current : stepCopy.pending);
+    labelWrap.append(sub);
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'secondary';
+    toggle.textContent = step.done ? stepCopy.markPending : stepCopy.markDone;
+    toggle.addEventListener('click', () => {
+      void toggleProgressStep(payload.consultation.id, step.id, !step.done);
+    });
+    item.append(dot, labelWrap, toggle);
+    host.append(item);
+  });
+}
+
+async function toggleProgressStep(consultationId, step, done) {
+  const result = await api(`/api/staff/consultations/${consultationId}/progress`, {
+    method: 'POST', body: { step, done },
+  });
+  if (!result.ok) {
+    return setState('progress-message', writeFailed(result, c().staff.sessionExpired), 'error');
+  }
+  setState('progress-message', '', '');
+  if (current?.consultation?.id === consultationId) {
+    current.progressSteps = result.progressSteps;
+    renderProgressSteps(current);
+  }
+  void loadQueue();
+}
+
 function renderCaseExtras(payload) {
+  renderProgressSteps(payload);
   renderOverview(payload);
   renderWorksheet(payload);
   show('worksheet-panel', true);
@@ -1925,8 +2100,13 @@ function defaultBlockStart() {
 }
 
 function renderDaySummary() {
+  const day = selectedDate || todayValue();
+  const { open, slots } = generateAvailableSlots(day);
   const booked = blocks.filter((block) => block.state === 'booked').length;
-  text('day-summary', `${blocks.length} ${c().calendar.windows} · ${booked} ${c().calendar.booked}`);
+  const msg = !open
+    ? `${x().openingHours.closedDayNotice} · ${booked} ${c().calendar.booked}`
+    : `${slots.length} ${c().calendar.windows} · ${booked} ${c().calendar.booked}`;
+  text('day-summary', msg);
 }
 
 function renderBookingOptions() {
@@ -1934,22 +2114,25 @@ function renderBookingOptions() {
   const list = byId('booking-blocks');
   if (!panel || !list) return;
   const consultation = current?.consultation;
-  const open = blocks.filter((block) => block.state === 'open');
-  const showPanel = Boolean(consultation) && consultation.status === 'submitted' && open.length > 0;
-  show('booking-panel', showPanel);
+  const day = selectedDate || todayValue();
+  const { slots } = generateAvailableSlots(day);
+  const canBookOrMove = Boolean(consultation) && ['submitted', 'booked'].includes(consultation.status) && slots.length > 0;
+  show('booking-panel', canBookOrMove);
   list.replaceChildren();
-  if (!showPanel) return;
-  text('booking-note', `${c().calendar.bookingWindow} · ${c().calendar.note}`);
-  for (const block of open) {
+  if (!canBookOrMove) return;
+  text('booking-note', `${torontoLongDay(day)} · ${x().openingHours.note}`);
+  for (const slot of slots) {
     const row = document.createElement('li');
     const label = document.createElement('span');
     label.className = 'slot-window';
-    label.textContent = timeLabel(block);
+    label.textContent = timeLabel(slot);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'secondary';
-    button.textContent = c().followUp.book;
-    button.addEventListener('click', () => { void bookConsultation(block); });
+    button.textContent = consultation.status === 'booked' ? c().calendar.moveHere : c().followUp.book;
+    button.addEventListener('click', () => {
+      void (consultation.status === 'booked' ? moveBooking(slot) : bookConsultation(slot));
+    });
     const actions = document.createElement('span');
     actions.className = 'row';
     actions.append(button);
@@ -1958,53 +2141,23 @@ function renderBookingOptions() {
   }
 }
 
-async function bookConsultation(block) {
+async function bookConsultation(slot) {
   if (!current) return;
   const result = await api(`/api/staff/consultations/${current.consultation.id}/book`, {
-    method: 'POST', body: { blockId: block.id },
+    method: 'POST', body: { startsAt: slot.startsAt },
   });
-  if (!result.ok) return setState('booking-message', result.code === 'slot-taken' ? c().calendar.taken : c().calendar.loadError, 'error');
+  if (!result.ok) {
+    const err = ['slot-taken', 'block-unavailable'].includes(result.code) ? c().calendar.taken : c().calendar.loadError;
+    return setState('booking-message', err, 'error');
+  }
   setState('booking-message', c().calendar.created, 'ok');
-  await Promise.all([loadBlocks(), loadQueue(), refreshCase()]);
+  await Promise.all([loadBlocks(), loadQueue(), loadMonth(), refreshCase()]);
 }
 
 function renderBlocks() {
   const list = byId('block-list');
-  if (!list) return;
-  list.replaceChildren();
-  const movable = Boolean(current) && current.consultation.status === 'booked';
-  for (const block of blocks) {
-    const row = document.createElement('li');
-    const label = document.createElement('span');
-    label.className = 'slot-window';
-    const time = document.createElement('strong');
-    time.textContent = timeLabel(block);
-    const state = document.createElement('span');
-    state.className = `slot-state ${block.state}`;
-    state.textContent = c().calendar[block.state] ?? block.state;
-    label.append(time, state);
-    const actions = document.createElement('span');
-    actions.className = 'row';
-    if (movable && block.state === 'open') {
-      const move = document.createElement('button');
-      move.type = 'button';
-      move.className = 'secondary';
-      move.textContent = c().calendar.moveHere;
-      move.addEventListener('click', () => { void moveBooking(block); });
-      actions.append(move);
-    }
-    if (block.state !== 'cancelled') {
-      const cancel = document.createElement('button');
-      cancel.type = 'button';
-      cancel.className = 'secondary';
-      cancel.textContent = c().calendar.cancelBlock;
-      cancel.addEventListener('click', () => { void cancelBlock(block); });
-      actions.append(cancel);
-    }
-    row.append(label, actions);
-    list.append(row);
-  }
-  show('block-empty', blocks.length === 0);
+  if (list) list.replaceChildren();
+  show('block-empty', false);
   renderDaySummary();
   renderBookingOptions();
 }
@@ -2021,7 +2174,7 @@ async function loadBlocks() {
   blocks = result.blocks ?? [];
   renderBlocks();
   renderSchedule();
-  quickTimeOptions(selectedDate || todayValue());
+  populateTimeSelect('quick-time', selectedDate || todayValue(), selectedSlotStartsAt);
 }
 
 async function createBlocks() {
@@ -2048,14 +2201,19 @@ async function cancelBlock(block) {
   await refreshCase();
 }
 
-async function moveBooking(block) {
+async function moveBooking(slot) {
   if (!current) return;
   const result = await api(`/api/calendar/staff/consultations/${current.consultation.id}/move`, {
-    method: 'POST', body: { blockId: block.id },
+    method: 'POST', body: slot.startsAt ? { startsAt: slot.startsAt } : { blockId: slot.id },
   });
-  if (!result.ok) return setState('calendar-message', calendarError(result.code), 'error');
+  if (!result.ok) {
+    const err = calendarError(result.code);
+    setState('booking-message', err, 'error');
+    return setState('calendar-message', err, 'error');
+  }
+  setState('booking-message', c().calendar.moved, 'ok');
   setState('calendar-message', c().calendar.moved, 'ok');
-  await Promise.all([loadBlocks(), loadWaiting(), refreshCase()]);
+  await Promise.all([loadBlocks(), loadQueue(), loadWaiting(), loadMonth(), refreshCase()]);
 }
 
 function showDay(offsetDays) {
@@ -2196,11 +2354,14 @@ function renderCase(payload) {
   }
   text('case-title', `${c().staff.case} ${consultation.id.slice(0, 8)} — ${statusLabel(consultation.status)}`);
   text('dossier-subtitle', [
-    payload.consultation.privateAnswers?.fullName,
+    payload.consultation.privateAnswers?.fullName
+      ?? [payload.consultation.privateAnswers?.firstName, payload.consultation.privateAnswers?.lastName].filter(Boolean).join(' '),
     payload.consultation.privateAnswers?.phone,
     channelLabel(consultation.channel),
+    urgencyLabel(consultation.urgency, consultation.status),
     payload.booking ? torontoTimeRange(payload.booking.startsAt, payload.booking.endsAt) : '',
   ].filter(Boolean).join(' · '));
+  if (byId('case-urgency')) byId('case-urgency').value = consultation.urgency ?? 'non-urgent';
   setState('case-message', '');
   renderSession(payload);
   renderDocuments(payload);
@@ -3074,9 +3235,7 @@ async function enterWorkspace(result) {
     byId('staff-date').value = selectedDate;
     if (byId('quick-date')) byId('quick-date').value = selectedDate;
   }
-  if (!byId('block-start').value) byId('block-start').value = defaultBlockStart();
   if (poller) clearInterval(poller);
-  // Badge and booking poll while the page is open; that is the whole delivery mechanism.
   // Badge, open case and (when no case is open) the lists poll while the page is open; that is the
   // whole delivery mechanism for a new request or a patient booking.
   poller = setInterval(() => {
@@ -3085,8 +3244,8 @@ async function enterWorkspace(result) {
     else void loadQueue();
   }, 20000);
   setSync('checking');
-  await Promise.all([loadQueue(), loadBadge(), loadBlocks(), loadWaiting(), loadBackupStatus(), loadPublicIntake(), loadMonth()]);
-  quickTimeOptions(selectedDate || todayValue());
+  await Promise.all([loadOpeningHours(), loadQueue(), loadBadge(), loadBlocks(), loadWaiting(), loadBackupStatus(), loadPublicIntake(), loadMonth({ syncToSelected: true })]);
+  populateTimeSelect('quick-time', selectedDate || todayValue());
   setSync('online');
   renderSettings();
   renderSchedule();
@@ -3097,9 +3256,9 @@ async function enterWorkspace(result) {
 }
 
 async function loadPublicIntake() {
-  const result = await api('/api/staff/intake/cases');
   const list = byId('public-intake-list');
   if (!list) return;
+  const result = await api('/api/staff/intake/cases');
   list.replaceChildren();
   const copy = c().staff.publicIntake;
   if (!result.ok) {
@@ -3146,7 +3305,7 @@ async function loadPublicIntake() {
           // Staff copy a fresh read-only link only after an explicit click; it is never in the queue
           // payload. The link carries the key this authenticated connector session proved, so a relay
           // that substitutes its own directory key cannot satisfy it.
-          const url = `${CENTRAL}/intake.html#t=${session.pharmacyId}:${answer.keyId}:${answer.tracking.token}`;
+          const url = `${CENTRAL}/formulaire#t=${session.pharmacyId}:${answer.keyId}:${answer.tracking.token}`;
           try { await navigator.clipboard.writeText(url); } catch { /* manual copy below */ }
         } else if (answer.ok) {
           // Older connector: never fall back to a link without the key binding.
@@ -3308,6 +3467,7 @@ function openSettings() {
   if (typeof dialog.showModal === 'function') dialog.showModal();
   else dialog.setAttribute('open', '');
   renderSettings();
+  void loadOpeningHours();
   void loadBackupStatus();
   void loadProfile();
   void loadReport();
@@ -3343,51 +3503,115 @@ function setSelectOptions(id, entries) {
 // bundled into this page.
 function applyDashboardLanguage() {
   const copy = d();
+  const fu = x().followUpPanel;
+  const cm = x().consultationModal;
+  const am = x().assistedModal;
+  const urg = x().urgencies;
+  const hoursCopy = x().openingHours;
   text('nav-horaire', copy.tabs.horaire);
   text('nav-patients', copy.tabs.patients);
   text('nav-historique', copy.tabs.historique);
   text('calendar-eyebrow', copy.schedule.eyebrow);
   text('calendar-title', copy.schedule.title);
   text('waiting-label', copy.schedule.waiting);
-  text('counter-open', copy.schedule.counter);
-  text('phone-open', copy.schedule.phone);
-  text('blocks-open', copy.schedule.openSlots);
-  text('block-list-title', copy.schedule.blocksTitle);
+  text('counter-open', x().intakeButtons.counter);
+  text('phone-open', x().intakeButtons.phone);
+  text('assisted-open', x().intakeButtons.assisted);
   text('filter-status-label', copy.filters.status);
-  text('filter-channel-label', copy.filters.channel);
+  text('filter-channel-label', x().approach);
+  text('history-channel-col', x().approach);
   text('filter-followup-label', copy.filters.followUp);
   text('filter-all-dates-label', copy.filters.allDates);
-  text('queue-search-label', copy.filters.search);
-  text('queue-search', byId('queue-search')?.value ?? '');
+  text('queue-search-label', c().queue?.search ?? copy.filters.search);
+  text('legend-urgent', urg.urgent);
+  text('legend-semi-urgent', urg.semiUrgent);
+  text('legend-non-urgent', urg.nonUrgent);
+  text('legend-completed', urg.completed);
   setSelectOptions('filter-status', [
     ['all', copy.filters.all], ['submitted', copy.statuses.submitted], ['booked', copy.statuses.booked],
     ['completed', copy.statuses.completed], ['cancelled', copy.statuses.cancelled],
   ]);
   setSelectOptions('filter-channel', [
-    ['all', copy.filters.all], ['counter', copy.channels.counter], ['phone', copy.channels.phone], ['web', copy.channels.web],
+    ['all', copy.filters.all], ['counter', x().approaches.counter], ['phone', x().approaches.phone], ['web', x().approaches.web],
   ]);
   setSelectOptions('filter-followup', [
     ['all', copy.filters.all], ['followup', copy.filters.followups], ['urgent', copy.filters.urgent],
   ]);
   text('schedule-empty', copy.schedule.empty);
   text('open-slot-label', copy.schedule.openSlotsLabel);
-  text('quick-eyebrow', copy.quick.eyebrow);
-  text('quick-title', copy.quick.title);
-  text('quick-channel-label', copy.quick.channel);
-  text('quick-date-label', copy.quick.date);
-  text('quick-time-label', copy.quick.time);
-  text('quick-name-label', copy.quick.name);
-  text('quick-phone-label', copy.quick.phone);
-  text('quick-ramq-label', copy.quick.ramq);
-  text('quick-dob-hint', copy.quick.dobHint);
-  text('quick-reason-label', copy.quick.reason);
-  text('quick-notes-label', copy.quick.notes);
-  text('quick-save', copy.quick.save);
-  text('quick-qr', copy.quick.qr);
-  text('quick-open', copy.quick.open);
-  setSelectOptions('quick-channel', [
-    ['counter', copy.channels.counter], ['phone', copy.channels.phone], ['web', copy.channels.web],
+  text('quick-eyebrow', fu.eyebrow);
+  text('quick-title', fu.title);
+  text('quick-first-name-label', `${fu.firstName} *`);
+  text('quick-last-name-label', `${fu.lastName} *`);
+  text('quick-phone-label', `${fu.phone} *`);
+  text('quick-ramq-label', fu.ramq);
+  text('quick-rx-label', fu.rxNumber);
+  text('quick-rx-ref-label', fu.rxRef);
+  text('quick-act-label', fu.act);
+  text('quick-urgency-label', fu.urgency);
+  text('quick-date-label', fu.date);
+  text('quick-time-label', fu.time);
+  text('quick-interval-label', fu.intervalDays);
+  text('quick-count-label', fu.plannedCount);
+  text('quick-initials-label', fu.initials);
+  text('quick-notes-label', fu.note);
+  text('quick-save', fu.save);
+  setSelectOptions('quick-act-type', [
+    ['suivi-clinique', fu.acts['suivi-clinique']],
+    ['vaccination', fu.acts.vaccination],
+    ['labo', fu.acts.labo],
+    ['autre', fu.acts.autre],
   ]);
+  const urgencyOptions = [['non-urgent', urg.nonUrgent], ['semi-urgent', urg.semiUrgent], ['urgent', urg.urgent]];
+  setSelectOptions('quick-urgency', urgencyOptions);
+  setSelectOptions('case-urgency', urgencyOptions);
+  setSelectOptions('create-urgency', urgencyOptions);
+  setSelectOptions('assisted-urgency', urgencyOptions);
+  text('progress-title', x().progress.title);
+  text('case-urgency-label', urg.label);
+  text('settings-opening-hours', hoursCopy.title);
+  text('settings-opening-hours-note', hoursCopy.note);
+  text('hours-slot-minutes-label', hoursCopy.slotDuration);
+  text('hours-save', hoursCopy.save);
+  text('create-first-name-label', `${cm.firstName} *`);
+  text('create-last-name-label', `${cm.lastName} *`);
+  text('create-phone-label', `${cm.phone} *`);
+  text('create-ramq-label', cm.ramq);
+  text('create-date-label', cm.date);
+  text('create-time-label', cm.time);
+  text('create-urgency-label', cm.urgency);
+  text('create-reason-label', cm.reason);
+  text('create-cancel', cm.cancel);
+  text('create-link-title', cm.linkTitle);
+  text('create-link-copy', cm.copyLink);
+  text('create-title', createMode === 'phone' ? cm.phoneTitle : cm.counterTitle);
+  text('create-submit', createMode === 'phone' ? cm.savePhone : cm.saveCounter);
+  text('assisted-modal-title', am.title);
+  text('assisted-data-title', am.dataTitle);
+  text('assisted-none-all', am.noneAll);
+  text('assisted-first-name-label', `${am.firstName} *`);
+  text('assisted-last-name-label', `${am.lastName} *`);
+  text('assisted-phone-label', `${am.phone} *`);
+  text('assisted-ramq-label', am.ramq);
+  text('assisted-sex-label', `${am.sex} *`);
+  text('assisted-dob-label', `${am.dob} *`);
+  text('assisted-weight-label', am.weight);
+  text('assisted-height-label', am.height);
+  text('assisted-date-label', am.date);
+  text('assisted-time-label', am.time);
+  text('assisted-urgency-label', am.urgency);
+  text('assisted-reason-label', `${am.reason} *`);
+  text('assisted-vitals-title', am.vitalsTitle);
+  text('assisted-sbp-label', am.taSys);
+  text('assisted-dbp-label', am.taDia);
+  text('assisted-pulse-label', am.pulse);
+  text('assisted-glycemia-label', am.glycemia);
+  text('assisted-note-label', am.techNote);
+  text('assisted-consent-label', am.consent);
+  text('assisted-submit', am.save);
+  text('assisted-cancel', am.cancel);
+  renderOpeningHours();
+  if (selectedDate || todayValue()) populateTimeSelect('quick-time', selectedDate || todayValue(), selectedSlotStartsAt);
   byId('month-prev')?.setAttribute('aria-label', copy.month.previous);
   byId('month-next')?.setAttribute('aria-label', copy.month.next);
   text('dossier-eyebrow', copy.dossier.eyebrow);
@@ -3498,22 +3722,215 @@ function appointmentDate(ms) {
   return dateValue(ms);
 }
 
+const DEFAULT_OPENING_HOURS = {
+  slotMinutes: 30,
+  days: {
+    mon: { open: true, start: '09:00', end: '18:00' },
+    tue: { open: true, start: '09:00', end: '18:00' },
+    wed: { open: true, start: '09:00', end: '18:00' },
+    thu: { open: true, start: '09:00', end: '18:00' },
+    fri: { open: true, start: '09:00', end: '18:00' },
+    sat: { open: true, start: '09:00', end: '17:00' },
+    sun: { open: true, start: '10:00', end: '17:00' },
+  },
+};
+const WEEK_DAYS_ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+function torontoWeekdayKey(dateStr) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr ?? ''));
+  if (!match) return 'mon';
+  const day = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12)).getUTCDay();
+  return ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][day];
+}
+
+function timeToMinutes(hhmm) {
+  const match = /^(\d{2}):(\d{2})$/.exec(String(hhmm ?? ''));
+  return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
+}
+
+function generateAvailableSlots(dateStr, hours = openingHours || DEFAULT_OPENING_HOURS, occupied = blocks) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr ?? ''))) return { open: false, slots: [] };
+  const key = torontoWeekdayKey(dateStr);
+  const cfg = hours?.days?.[key];
+  if (!cfg?.open) return { open: false, slots: [] };
+  const step = Number(hours?.slotMinutes || 30);
+  const startMin = timeToMinutes(cfg.start);
+  const endMin = timeToMinutes(cfg.end);
+  if (!Number.isFinite(startMin) || !Number.isFinite(endMin) || step <= 0 || startMin >= endMin) {
+    return { open: false, slots: [] };
+  }
+  const taken = new Set(
+    (occupied ?? []).filter((b) => b.state === 'booked' || b.state === 'held').map((b) => Number(b.startsAt)),
+  );
+  const slots = [];
+  for (let m = startMin; m < endMin; m += step) {
+    const hh = String(Math.floor(m / 60)).padStart(2, '0');
+    const mm = String(m % 60).padStart(2, '0');
+    const ts = torontoEpoch(`${dateStr}T${hh}:${mm}`);
+    if (!Number.isSafeInteger(ts) || taken.has(ts)) continue;
+    slots.push({ startsAt: ts, endsAt: ts + step * 60_000, label: `${hh}:${mm}` });
+  }
+  return { open: true, slots };
+}
+
+function populateTimeSelect(selectId, dateStr, preferredStartsAt = 0) {
+  const select = byId(selectId);
+  if (!select) return;
+  const previous = select.value;
+  const { open, slots } = generateAvailableSlots(dateStr);
+  select.replaceChildren();
+  const blank = document.createElement('option');
+  blank.value = '';
+  blank.textContent = !open ? x().openingHours.closedDayNotice : (slots.length ? '—' : x().openingHours.noSlotsNotice);
+  select.append(blank);
+  for (const slot of slots) {
+    const option = document.createElement('option');
+    option.value = String(slot.startsAt);
+    option.textContent = torontoTime(slot.startsAt);
+    select.append(option);
+  }
+  const target = preferredStartsAt ? String(preferredStartsAt) : previous;
+  if (target && [...select.options].some((o) => o.value === target)) select.value = target;
+  else select.value = '';
+}
+
+async function loadOpeningHours() {
+  const result = await api('/api/staff/opening-hours');
+  if (result.ok && result.openingHours) {
+    openingHours = result.openingHours;
+    renderOpeningHours();
+    renderBlocks();
+    renderSchedule();
+    populateTimeSelect('quick-time', byId('quick-date')?.value || selectedDate || todayValue(), selectedSlotStartsAt);
+  }
+}
+
+function renderOpeningHours() {
+  const host = byId('opening-hours-grid');
+  if (!host) return;
+  const hours = openingHours || DEFAULT_OPENING_HOURS;
+  if (byId('hours-slot-minutes')) byId('hours-slot-minutes').value = String(hours.slotMinutes ?? 30);
+  const dayNames = x().openingHours.days;
+  host.replaceChildren();
+  for (const dayKey of WEEK_DAYS_ORDER) {
+    const cfg = hours.days?.[dayKey] ?? DEFAULT_OPENING_HOURS.days[dayKey];
+    const row = document.createElement('div');
+    row.className = 'hours-row';
+    const label = document.createElement('strong');
+    label.textContent = dayNames[dayKey] ?? dayKey;
+    const toggleWrap = document.createElement('label');
+    toggleWrap.className = 'inline-check';
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.dataset.hoursDay = dayKey;
+    check.checked = Boolean(cfg.open);
+    const span = document.createElement('span');
+    span.textContent = cfg.open ? x().openingHours.open : x().openingHours.closed;
+    check.addEventListener('change', () => {
+      span.textContent = check.checked ? x().openingHours.open : x().openingHours.closed;
+    });
+    toggleWrap.append(check, span);
+    const startInput = document.createElement('input');
+    startInput.type = 'time';
+    startInput.value = cfg.start ?? '09:00';
+    startInput.dataset.hoursStart = dayKey;
+    startInput.setAttribute('aria-label', `${dayNames[dayKey]} ${x().openingHours.open}`);
+    const endInput = document.createElement('input');
+    endInput.type = 'time';
+    endInput.value = cfg.end ?? '18:00';
+    endInput.dataset.hoursEnd = dayKey;
+    endInput.setAttribute('aria-label', `${dayNames[dayKey]} ${x().openingHours.close}`);
+    row.append(label, toggleWrap, startInput, endInput);
+    host.append(row);
+  }
+}
+
+async function saveOpeningHours() {
+  const days = {};
+  for (const dayKey of WEEK_DAYS_ORDER) {
+    const open = Boolean(document.querySelector(`[data-hours-day="${dayKey}"]`)?.checked);
+    const start = document.querySelector(`[data-hours-start="${dayKey}"]`)?.value || '09:00';
+    const end = document.querySelector(`[data-hours-end="${dayKey}"]`)?.value || '18:00';
+    days[dayKey] = { open, start, end };
+  }
+  const slotMinutes = Number(byId('hours-slot-minutes')?.value || 30);
+  const result = await api('/api/staff/opening-hours', { method: 'POST', body: { openingHours: { slotMinutes, days } } });
+  if (!result.ok) {
+    return setState('hours-message', x().openingHours.failed, 'error');
+  }
+  openingHours = result.openingHours;
+  setState('hours-message', x().openingHours.saved, 'ok');
+  renderDaySummary();
+  renderSchedule();
+  populateTimeSelect('quick-time', byId('quick-date')?.value || selectedDate || todayValue(), selectedSlotStartsAt);
+}
+
 // ---- Horaire ----
 function renderSchedule() {
   const list = byId('schedule-list');
   const chips = byId('open-slot-chips');
   if (!list || !chips) return;
-  text('schedule-date-title', torontoLongDay(selectedDate || todayValue()));
   const day = selectedDate || todayValue();
-  const appointments = scheduleItems
+  text('schedule-date-title', torontoLongDay(day));
+  const consultEntries = scheduleItems
     .filter((item) => item.booking && (allDates || appointmentDate(item.booking.startsAt) === day))
-    .sort((left, right) => left.booking.startsAt - right.booking.startsAt);
+    .map((item) => ({ kind: 'consultation', sortAt: item.booking.startsAt, item }));
+  const fuEntries = (scheduleFollowUps ?? [])
+    .filter((item) => item.status === 'pending' && (allDates
+      || (item.booking && appointmentDate(item.booking.startsAt) === day)
+      || item.dueOn === day))
+    .map((item) => ({
+      kind: 'follow-up',
+      sortAt: item.booking?.startsAt ?? item.scheduledAt ?? torontoEpoch(`${item.dueOn || day}T09:00`),
+      item,
+    }));
+  const combined = [...consultEntries, ...fuEntries].sort((a, b) => a.sortAt - b.sortAt);
   list.replaceChildren();
   const nowMs = Date.now();
-  for (const item of appointments) {
+  for (const entry of combined) {
     const row = document.createElement('li');
+    if (entry.kind === 'follow-up') {
+      const fu = entry.item;
+      row.className = 'appointment follow-up-entry';
+      row.dataset.urgency = fu.urgency ?? 'non-urgent';
+      if (fu.status === 'completed') row.dataset.status = 'completed';
+      const time = document.createElement('span');
+      time.className = 'slot-time';
+      time.textContent = fu.booking ? torontoTime(fu.booking.startsAt) : (fu.scheduledAt ? torontoTime(fu.scheduledAt) : (fu.dueOn ?? '—'));
+      const body = document.createElement('span');
+      body.className = 'slot-body';
+      const name = document.createElement('span');
+      name.className = 'slot-name';
+      const who = [fu.patientFirstName, fu.patientLastName].filter(Boolean).join(' ');
+      const occ = fu.plannedCount > 1 && fu.occurrenceIndex ? ` (#${fu.occurrenceIndex}/${fu.plannedCount})` : '';
+      name.textContent = who || (c().kind[fu.parentKind] ?? x().followUpPanel.itemBadge);
+      const meta = document.createElement('span');
+      meta.className = 'slot-meta';
+      const fuBadge = document.createElement('span');
+      fuBadge.className = 'channel-badge phone';
+      fuBadge.textContent = `${x().followUpPanel.itemBadge}${occ}`;
+      meta.append(fuBadge, document.createTextNode(' '), makeUrgencyPill(fu.urgency, fu.status));
+      const desc = [fu.actType ? (x().followUpPanel.acts[fu.actType] ?? fu.actType) : null, fu.rxNumber ? `Rx ${fu.rxNumber}` : null]
+        .filter(Boolean).join(' · ');
+      if (desc) meta.append(document.createTextNode(` · ${desc}`));
+      body.append(name, meta);
+      const actions = document.createElement('span');
+      actions.className = 'row appointment-actions';
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'secondary';
+      open.textContent = d().openCase;
+      open.addEventListener('click', () => { void openCase(fu.consultationId); });
+      actions.append(open);
+      row.append(time, body, actions);
+      list.append(row);
+      continue;
+    }
+    const item = entry.item;
     const late = item.booking.endsAt < nowMs && ['submitted', 'booked'].includes(item.status);
     row.className = `appointment${late ? ' late' : ''}${item.status === 'completed' ? ' done' : ''}`;
+    row.dataset.urgency = item.urgency ?? 'non-urgent';
+    if (item.status === 'completed') row.dataset.status = 'completed';
     const time = document.createElement('span');
     time.className = 'slot-time';
     time.textContent = torontoTime(item.booking.startsAt);
@@ -3530,12 +3947,12 @@ function renderSchedule() {
     const state = document.createElement('span');
     state.className = 'state-badge';
     state.textContent = statusLabel(item.status);
-    meta.append(badge, document.createTextNode(' '), state);
+    meta.append(badge, document.createTextNode(' '), state, document.createTextNode(' '), makeUrgencyPill(item.urgency, item.status));
     if (item.overdue) {
-      const late = document.createElement('span');
-      late.className = 'state-badge late';
-      late.textContent = c().staff.care.overdue;
-      meta.append(document.createTextNode(' '), late);
+      const lateBadge = document.createElement('span');
+      lateBadge.className = 'state-badge late';
+      lateBadge.textContent = c().staff.care.overdue;
+      meta.append(document.createTextNode(' '), lateBadge);
     }
     if (item.patientDescription) meta.append(document.createTextNode(` · ${item.patientDescription}`));
     body.append(name, meta);
@@ -3550,28 +3967,33 @@ function renderSchedule() {
     row.append(time, body, actions);
     list.append(row);
   }
-  show('schedule-empty', appointments.length === 0);
+  show('schedule-empty', combined.length === 0);
 
-  // Open windows for the day, as chips that pre-fill the quick editor.
+  // Open windows derived from pharmacy opening hours, clicking prefills Nouveau suivi time.
   chips.replaceChildren();
-  const open = blocks.filter((block) => block.state === 'open' && dateValue(block.startsAt) === day);
-  for (const block of open) {
+  const { slots } = generateAvailableSlots(day);
+  for (const slot of slots) {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'chip';
-    chip.textContent = torontoTime(block.startsAt);
-    chip.setAttribute('aria-pressed', String(selectedSlotId === block.id));
-    chip.addEventListener('click', () => { selectedSlotId = block.id; renderSchedule(); prefillQuickTime(); });
+    chip.textContent = torontoTime(slot.startsAt);
+    chip.setAttribute('aria-pressed', String(selectedSlotStartsAt === slot.startsAt));
+    chip.addEventListener('click', () => {
+      selectedSlotStartsAt = slot.startsAt;
+      if (byId('quick-date')) byId('quick-date').value = day;
+      populateTimeSelect('quick-time', day, slot.startsAt);
+      renderSchedule();
+    });
     chips.append(chip);
   }
-  show('open-slot-row', open.length > 0);
+  show('open-slot-row', slots.length > 0);
 
-  // Summary: the day's mix, the late count and the next appointment.
+  const appointments = consultEntries.map((e) => e.item);
   const late = appointments.filter((item) => item.booking.endsAt < nowMs && ['submitted', 'booked'].includes(item.status)).length;
   const next = appointments.find((item) => item.booking.startsAt >= nowMs && ['submitted', 'booked'].includes(item.status));
   const channelCount = (channel) => appointments.filter((item) => item.channel === channel).length;
   text('schedule-summary', `${appointments.length} ${d().summary.consultations} · `
-    + `${channelLabel('counter')} ${channelCount('counter')} · ${channelLabel('phone')} ${channelCount('phone')} · ${channelLabel('web')} ${channelCount('web')}`);
+    + `${x().approaches.counter} ${channelCount('counter')} · ${x().approaches.phone} ${channelCount('phone')} · ${x().approaches.web} ${channelCount('web')}`);
   text('schedule-next', `${d().summary.late} (${late}) · ${next
     ? `${d().summary.next}: ${torontoTime(next.booking.startsAt)} ${next.patientName ?? ''}`.trim()
     : d().summary.none}`);
@@ -3584,10 +4006,12 @@ function renderHistory() {
   const sorted = [...scheduleItems].sort((left, right) => String(right.submittedAt ?? right.updatedAt ?? '').localeCompare(String(left.submittedAt ?? left.updatedAt ?? '')));
   for (const item of sorted) {
     const row = document.createElement('tr');
+    row.dataset.urgency = item.urgency ?? 'non-urgent';
+    if (item.status === 'completed') row.dataset.status = 'completed';
     const who = document.createElement('td');
     const name = document.createElement('strong');
     name.textContent = item.patientName ?? c().kind[item.kind] ?? c().kind.consultation;
-    who.append(name);
+    who.append(name, document.createTextNode(' '), makeUrgencyPill(item.urgency, item.status));
     if (item.patientDescription) who.append(document.createElement('span'), document.createTextNode(` ${item.patientDescription}`));
     const when = document.createElement('td');
     when.textContent = item.booking
@@ -3623,7 +4047,7 @@ function renderHistory() {
     print.className = 'secondary';
     print.textContent = d().history.print;
     print.addEventListener('click', () => {
-      window.open(`/consultation/print/${encodeURIComponent(item.id)}`, '_blank', 'noopener');
+      window.open(`/consultation/impression/${encodeURIComponent(item.id)}`, '_blank', 'noopener');
     });
     actions.append(open, follow, print);
     row.append(who, when, channel, status, actions);
@@ -3648,177 +4072,275 @@ function closeWaiting() {
   else dialog.removeAttribute('open');
 }
 
-// ---- quick counter/phone editor ----
-function quickTimeOptions(day) {
-  const select = byId('quick-time');
-  if (!select) return;
-  const previous = select.value;
-  select.replaceChildren();
-  const blank = document.createElement('option');
-  blank.value = '';
-  blank.textContent = '—';
-  select.append(blank);
-  for (const block of blocks.filter((entry) => entry.state === 'open' && dateValue(entry.startsAt) === day)) {
-    const option = document.createElement('option');
-    option.value = block.id;
-    option.textContent = torontoTime(block.startsAt);
-    select.append(option);
-  }
-  if ([...select.options].some((option) => option.value === selectedSlotId)) select.value = selectedSlotId;
-  else if ([...select.options].some((option) => option.value === previous)) select.value = previous;
-  else select.value = '';
-}
-
-// One RAMQ behaviour for the counter form and the technician panel. It formats the number as typed and
-// fills the birth date/sex only when one century is plausible for a living patient. Two explicit buttons
-// are offered when both are plausible; pressing one is the only way a century is chosen.
-function wireRamqAssist({ ramqInput, dobInput, sexInput, hintNode, choicesHost, apply }) {
-  if (!ramqInput) return;
-  const summarize = (derived, dob) => {
-    if (hintNode) {
-      hintNode.textContent = `${derived.formatted} · ${derived.sex}${dob ? ` · ${dob}` : ''}`
-        + `${dob ? ` — ${d().dossier.ramqDerived}` : ''}`;
-    }
-  };
-  const choose = (derived, value) => {
-    apply({ dateOfBirth: value, sex: derived.sex });
-    if (dobInput) dobInput.value = value;
-    if (sexInput) sexInput.value = derived.sex;
-    choicesHost?.replaceChildren();
-    summarize(derived, value);
-  };
-  const refresh = () => {
-    const derived = deriveRamq(ramqInput.value);
-    if (!derived.ok) {
-      choicesHost?.replaceChildren();
-      if (hintNode) hintNode.textContent = '';
-      return;
-    }
-    ramqInput.value = derived.formatted;
-    if (derived.dob) {
-      choose(derived, derived.dob);
-      return;
-    }
-    choicesHost?.replaceChildren();
-    if (!derived.ambiguous || !choicesHost) return;
-    for (const value of derived.centuryCandidates) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'secondary';
-      button.textContent = value;
-      button.addEventListener('click', () => choose(derived, value));
-      choicesHost.append(button);
-    }
-    if (hintNode) hintNode.textContent = `${derived.formatted} · ${derived.sex} — ${d().dossier.ramqAmbiguous}`;
-  };
-  ramqInput.addEventListener('input', () => {
-    const value = ramqInput.value === '' ? undefined : ramqInput.value.toUpperCase();
-    apply({ ramq: value });
-    refresh();
-  });
-  // A value restored from the server (assist draft) is formatted on render without writing a new value.
-  if (ramqInput.value) refresh();
-}
-
-function prefillQuickTime() {  const select = byId('quick-time');
-  if (select && selectedSlotId) select.value = selectedSlotId;
-}
-
-// One click from the schedule: a blank counter consultation, its expiring case-bound QR, and the open
-// dossier so a technician can assist immediately if the patient cannot fill the form.
-async function counterQr() {
-  setView('schedule');
-  setState('quick-message', '');
-  const created = await api('/api/staff/cases', {
-    method: 'POST', body: { locale: lang, kind: 'consultation', channel: 'counter' },
-  });
-  if (!created.ok) return setState('quick-message', writeFailed(created, d().quick.failed), 'error');
-  const invitation = await api(`/api/staff/consultations/${created.consultation.id}/invitations`, { method: 'POST', body: {} });
-  await Promise.all([loadQueue(), loadBlocks()]);
-  await openCase(created.consultation.id);
-  if (!invitation.ok) return setState('invitation-message', writeFailed(invitation, d().quick.failed), 'error');
-  showInvitation(invitation);
-  byId('invitation-output')?.scrollIntoView?.({ block: 'center' });
-  byId('invitation-output')?.focus?.();
-}
-
-function prefillQuick(item, channel) {  selectedSlotId = item?.booking?.blockId ?? '';
-  if (byId('quick-channel')) byId('quick-channel').value = item?.channel ?? channel;
-  if (byId('quick-name')) byId('quick-name').value = item?.patientName ?? '';
-  if (byId('quick-reason')) byId('quick-reason').value = item?.patientDescription ?? '';
-  if (byId('quick-date')) byId('quick-date').value = selectedDate || todayValue();
-  quickTimeOptions(byId('quick-date')?.value || selectedDate || todayValue());
-  setView('schedule');
-  byId('quick-name')?.focus();
-}
-
+// ---- Nouveau suivi (sidebar) & Modales d'ajout (Comptoir / Téléphone / Mode assisté) ----
 function resetQuick() {
-  for (const id of ['quick-name', 'quick-phone', 'quick-ramq', 'quick-reason', 'quick-notes']) {
+  for (const id of ['quick-first-name', 'quick-last-name', 'quick-phone', 'quick-ramq', 'quick-rx', 'quick-rx-ref', 'quick-initials', 'quick-notes']) {
     if (byId(id)) byId(id).value = '';
   }
+  if (byId('quick-act-type')) byId('quick-act-type').value = 'suivi-clinique';
+  if (byId('quick-urgency')) byId('quick-urgency').value = 'non-urgent';
+  if (byId('quick-interval')) byId('quick-interval').value = '14';
+  if (byId('quick-count')) byId('quick-count').value = '1';
   quickDob = '';
   quickSex = '';
   byId('quick-dob-choices')?.replaceChildren();
-  if (byId('quick-dob-hint')) byId('quick-dob-hint').textContent = d().quick.dobHint;
-  selectedSlotId = '';
-  if (byId('quick-date')) byId('quick-date').value = selectedDate || todayValue();
-  quickTimeOptions(byId('quick-date')?.value || selectedDate || todayValue());
+  if (byId('quick-dob-hint')) byId('quick-dob-hint').textContent = '';
+  selectedSlotStartsAt = 0;
+  const day = selectedDate || todayValue();
+  if (byId('quick-date')) byId('quick-date').value = day;
+  populateTimeSelect('quick-time', day);
 }
 
-async function quickCreate({ withQr = false } = {}) {
-  const name = byId('quick-name').value.trim();
-  if (!name) {
-    setState('quick-message', d().quick.needName, 'error');
-    return null;
+async function quickFollowUpSave() {
+  const firstName = byId('quick-first-name')?.value.trim() ?? '';
+  const lastName = byId('quick-last-name')?.value.trim() ?? '';
+  const phone = byId('quick-phone')?.value.trim() ?? '';
+  if (!firstName || !lastName || !phone) {
+    return setState('quick-message', x().followUpPanel.missingRequired, 'error');
   }
-  const button = withQr ? byId('quick-qr') : byId('quick-save');
-  if (button) button.disabled = true;
+  const btn = byId('quick-save');
+  if (btn) btn.disabled = true;
   try {
-    const reason = byId('quick-reason').value.trim();
-    const phone = byId('quick-phone').value.trim();
-    const ramq = byId('quick-ramq').value.trim();
-    const privateAnswers = { fullName: name };
-    if (phone) privateAnswers.phone = phone;
-    if (ramq) privateAnswers.ramq = ramq.toUpperCase();
-    // Only values derived from a complete, unambiguous RAMQ are included; a still-ambiguous century
-    // stays blank until the staff member presses one of the two dates.
-    if (quickDob) privateAnswers.dateOfBirth = quickDob;
-    if (quickSex) privateAnswers.sex = quickSex;
+    setState('quick-message', '');
+    const day = byId('quick-date')?.value || selectedDate || todayValue();
+    const rawTime = byId('quick-time')?.value;
+    const scheduledAt = rawTime ? Number(rawTime) : null;
+    const plannedCount = Number(byId('quick-count')?.value || 1);
+    const intervalDays = plannedCount > 1 ? Number(byId('quick-interval')?.value || 14) : Number(byId('quick-interval')?.value || 14);
+    const body = {
+      locale: lang,
+      firstName,
+      lastName,
+      phone,
+      ramq: byId('quick-ramq')?.value.trim() || null,
+      rxNumber: byId('quick-rx')?.value.trim() || null,
+      rxRef: byId('quick-rx-ref')?.value.trim() || null,
+      actType: byId('quick-act-type')?.value || 'suivi-clinique',
+      urgency: byId('quick-urgency')?.value || 'non-urgent',
+      firstDueOn: day,
+      intervalDays,
+      plannedCount,
+      initials: byId('quick-initials')?.value.trim() || null,
+      note: byId('quick-notes')?.value.trim() || null,
+      ...(scheduledAt ? { scheduledAt } : {}),
+    };
+    const result = await api('/api/staff/follow-ups', { method: 'POST', body });
+    if (!result.ok) {
+      return setState('quick-message', writeFailed(result, x().followUpPanel.failed), 'error');
+    }
+    resetQuick();
+    selectedDate = day;
+    if (byId('staff-date')) byId('staff-date').value = selectedDate;
+    await Promise.all([loadQueue(), loadBlocks(), loadMonth({ syncToSelected: false }), loadBadge()]);
+    setState('quick-message', x().followUpPanel.created, 'ok');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function showDialog(dialog, showFlag) {
+  if (!dialog) return;
+  if (showFlag) {
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+  } else {
+    if (typeof dialog.close === 'function') dialog.close();
+    else dialog.removeAttribute('open');
+  }
+}
+
+function openConsultationModal(mode) {
+  createMode = mode === 'phone' ? 'phone' : 'counter';
+  const cm = x().consultationModal;
+  text('create-title', createMode === 'phone' ? cm.phoneTitle : cm.counterTitle);
+  text('create-submit', createMode === 'phone' ? cm.savePhone : cm.saveCounter);
+  for (const id of ['create-first-name', 'create-last-name', 'create-phone', 'create-ramq', 'create-reason']) {
+    if (byId(id)) byId(id).value = '';
+  }
+  if (byId('create-urgency')) byId('create-urgency').value = 'non-urgent';
+  const day = selectedDate || todayValue();
+  if (byId('create-date')) byId('create-date').value = day;
+  populateTimeSelect('create-time', day);
+  lastCreatedUrl = '';
+  show('create-link-box', false);
+  setState('create-message', '');
+  showDialog(byId('consultation-dialog'), true);
+  byId('create-first-name')?.focus();
+}
+
+async function submitConsultationModal() {
+  const cm = x().consultationModal;
+  const firstName = byId('create-first-name')?.value.trim() ?? '';
+  const lastName = byId('create-last-name')?.value.trim() ?? '';
+  const phone = byId('create-phone')?.value.trim() ?? '';
+  if (!firstName || !lastName || !phone) {
+    return setState('create-message', cm.missingRequired, 'error');
+  }
+  const btn = byId('create-submit');
+  if (btn) btn.disabled = true;
+  try {
+    const ramq = byId('create-ramq')?.value.trim() ?? '';
+    const reason = byId('create-reason')?.value.trim() ?? '';
+    const rawTime = byId('create-time')?.value;
+    const startsAt = rawTime ? Number(rawTime) : null;
     const body = {
       locale: lang,
       kind: 'consultation',
-      channel: byId('quick-channel').value,
+      channel: createMode,
+      urgency: byId('create-urgency')?.value || 'non-urgent',
       publicAnswers: reason ? { reason } : {},
-      privateAnswers,
+      privateAnswers: {
+        firstName, lastName, fullName: `${firstName} ${lastName}`, phone,
+        ...(ramq ? { ramq: ramq.toUpperCase() } : {}),
+      },
+      ...(startsAt ? { startsAt } : {}),
     };
-    const blockId = byId('quick-time').value;
-    if (blockId) body.blockId = blockId;
     const created = await api('/api/staff/cases', { method: 'POST', body });
     if (!created.ok) {
-      setState('quick-message', writeFailed(created, d().quick.failed), 'error');
-      return null;
+      return setState('create-message', writeFailed(created, d().quick.failed), 'error');
     }
-    const notes = byId('quick-notes').value.trim();
-    if (notes) {
-      await api(`/api/staff/consultations/${created.consultation.id}/notes`, { method: 'POST', body: { body: notes } });
-    }
-    setState('quick-message', d().quick.created, 'ok');
-    resetQuick();
-    selectedDate = appointmentDate(created.booking?.startsAt ?? Date.now());
+    const invitation = await api(`/api/staff/consultations/${created.consultation.id}/invitations`, { method: 'POST', body: {} });
+    selectedDate = byId('create-date')?.value || selectedDate || todayValue();
     if (byId('staff-date')) byId('staff-date').value = selectedDate;
-    await Promise.all([loadQueue(), loadBlocks(), loadMonth(), loadBadge()]);
-    if (withQr) {
-      const invitation = await api(`/api/staff/consultations/${created.consultation.id}/invitations`, { method: 'POST', body: {} });
-      await openCase(created.consultation.id);
-      if (!invitation.ok) return created;
+    await Promise.all([loadQueue(), loadBlocks(), loadMonth({ syncToSelected: false }), loadBadge()]);
+    if (createMode === 'phone' && invitation.ok) {
+      lastCreatedUrl = invitation.url;
+      text('create-link-value', invitation.url);
+      show('create-link-box', true);
+      setState('create-message', d().quick.created, 'ok');
+      return;
+    }
+    showDialog(byId('consultation-dialog'), false);
+    await openCase(created.consultation.id);
+    if (invitation.ok) {
       showInvitation(invitation);
       byId('invitation-output')?.scrollIntoView?.({ block: 'center' });
-      return created;
     }
-    await openCase(created.consultation.id);
-    return created;
   } finally {
-    if (button) button.disabled = false;
+    if (btn) btn.disabled = false;
+  }
+}
+
+function setAllTriage(val) {
+  for (const item of document.querySelectorAll('#assisted-triage-grid .collecte-item')) {
+    for (const btn of item.querySelectorAll('button[data-val]')) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.val === val));
+    }
+  }
+}
+
+function openAssistedModal() {
+  for (const id of ['assisted-first-name', 'assisted-last-name', 'assisted-phone', 'assisted-ramq', 'assisted-dob', 'assisted-weight', 'assisted-height', 'assisted-reason', 'assisted-sbp', 'assisted-dbp', 'assisted-pulse', 'assisted-glycemia', 'assisted-note']) {
+    if (byId(id)) byId(id).value = '';
+  }
+  if (byId('assisted-sex')) byId('assisted-sex').value = '';
+  if (byId('assisted-urgency')) byId('assisted-urgency').value = 'non-urgent';
+  if (byId('assisted-consent')) byId('assisted-consent').checked = false;
+  for (const btn of document.querySelectorAll('#assisted-triage-grid button[data-val]')) {
+    btn.setAttribute('aria-pressed', 'false');
+  }
+  const day = selectedDate || todayValue();
+  if (byId('assisted-date')) byId('assisted-date').value = day;
+  populateTimeSelect('assisted-time', day);
+  setState('assisted-message', '');
+  showDialog(byId('assisted-dialog'), true);
+  byId('assisted-first-name')?.focus();
+}
+
+async function submitAssistedModal() {
+  const firstName = byId('assisted-first-name')?.value.trim() ?? '';
+  const lastName = byId('assisted-last-name')?.value.trim() ?? '';
+  const phone = byId('assisted-phone')?.value.trim() ?? '';
+  const sex = byId('assisted-sex')?.value ?? '';
+  const dob = byId('assisted-dob')?.value ?? '';
+  const reason = byId('assisted-reason')?.value.trim() ?? '';
+  const consent = Boolean(byId('assisted-consent')?.checked);
+  if (!firstName || !lastName || !phone || !sex || !dob || !reason) {
+    return setState('assisted-message', d().quick.needName, 'error');
+  }
+  if (!consent) {
+    return setState('assisted-message', c().assist.consentLabel, 'error');
+  }
+  const triageValue = (key) => {
+    const pressed = document.querySelector(`#assisted-triage-grid [data-triage-key="${key}"] button[aria-pressed="true"]`);
+    return pressed?.dataset?.val || null;
+  };
+  const btn = byId('assisted-submit');
+  if (btn) btn.disabled = true;
+  try {
+    const ramq = byId('assisted-ramq')?.value.trim() ?? '';
+    const weight = byId('assisted-weight')?.value ? Number(byId('assisted-weight').value) : undefined;
+    const height = byId('assisted-height')?.value ? Number(byId('assisted-height').value) : undefined;
+    const privateAnswers = {
+      firstName, lastName, fullName: `${firstName} ${lastName}`, phone, sex, dateOfBirth: dob,
+      ...(ramq ? { ramq: ramq.toUpperCase() } : {}),
+      ...(Number.isFinite(weight) ? { weightKg: weight } : {}),
+      ...(Number.isFinite(height) ? { heightCm: height } : {}),
+      ...(triageValue('allergies') === 'no' ? { allergies: 'Aucune' } : {}),
+      ...(triageValue('intolerances') === 'no' ? { intolerances: 'Aucune' } : {}),
+      ...(triageValue('pregnant') ? { pregnant: triageValue('pregnant') } : {}),
+      ...(triageValue('breastfeeding') ? { breastfeeding: triageValue('breastfeeding') } : {}),
+    };
+    const publicAnswers = {
+      reason,
+      ...(triageValue('alreadyConsulted') ? { alreadyConsulted: triageValue('alreadyConsulted') } : {}),
+      ...(triageValue('familyDoctorAware') ? { familyDoctorAware: triageValue('familyDoctorAware') } : {}),
+    };
+    const rawTime = byId('assisted-time')?.value;
+    const startsAt = rawTime ? Number(rawTime) : null;
+    const created = await api('/api/staff/cases', {
+      method: 'POST',
+      body: {
+        locale: lang,
+        kind: 'consultation',
+        channel: 'counter',
+        urgency: byId('assisted-urgency')?.value || 'non-urgent',
+        publicAnswers,
+        privateAnswers,
+        ...(startsAt ? { startsAt } : {}),
+      },
+    });
+    if (!created.ok) {
+      return setState('assisted-message', writeFailed(created, d().quick.failed), 'error');
+    }
+    const id = created.consultation.id;
+    await api(`/api/staff/consultations/${id}/assisted-submit`, {
+      method: 'POST',
+      body: {
+        revision: created.consultation.revision,
+        publicAnswers,
+        privateAnswers,
+        operationId: crypto.randomUUID(),
+        consentDetails: { collection: true, retention: true },
+      },
+    });
+    const note = byId('assisted-note')?.value.trim();
+    if (note) {
+      await api(`/api/staff/consultations/${id}/notes`, { method: 'POST', body: { body: note } });
+    }
+    const sbp = Number(byId('assisted-sbp')?.value);
+    const dbp = Number(byId('assisted-dbp')?.value);
+    const pulse = Number(byId('assisted-pulse')?.value);
+    const glycemia = Number(byId('assisted-glycemia')?.value);
+    if (Number.isFinite(sbp) && sbp > 0 && Number.isFinite(dbp) && dbp > 0) {
+      await api(`/api/staff/consultations/${id}/vitals`, {
+        method: 'POST',
+        body: { kind: 'blood-pressure', measuredOn: todayValue(), sbp, dbp, ...(Number.isFinite(pulse) && pulse > 0 ? { pulse } : {}) },
+      });
+    }
+    if (Number.isFinite(glycemia) && glycemia > 0) {
+      await api(`/api/staff/consultations/${id}/vitals`, {
+        method: 'POST',
+        body: { kind: 'glycemia', measuredOn: todayValue(), glycemia },
+      });
+    }
+    selectedDate = byId('assisted-date')?.value || selectedDate || todayValue();
+    if (byId('staff-date')) byId('staff-date').value = selectedDate;
+    await Promise.all([loadQueue(), loadBlocks(), loadMonth({ syncToSelected: false }), loadBadge()]);
+    showDialog(byId('assisted-dialog'), false);
+    await openCase(id);
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -3827,10 +4349,10 @@ function monthStart(day) {
   return `${day.slice(0, 7)}-01`;
 }
 
-async function loadMonth() {
+async function loadMonth({ syncToSelected = false } = {}) {
   const day = selectedDate || todayValue();
-  const month = monthStart(day);
-  monthCursor = month;
+  if (syncToSelected || !monthCursor) monthCursor = monthStart(day);
+  const month = monthCursor;
   renderMonth(null);
   const result = await api(`/api/calendar/staff/month?month=${encodeURIComponent(month.slice(0, 7))}`);
   if (!result.ok) {
@@ -3889,7 +4411,7 @@ function shiftMonth(delta) {
   const [year, month] = cursor.split('-').map(Number);
   const next = new Date(Date.UTC(year, month - 1 + delta, 1));
   monthCursor = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-01`;
-  void loadMonth();
+  void loadMonth({ syncToSelected: false });
 }
 
 // ---- patients view ----
@@ -4436,18 +4958,17 @@ async function boot() {
     const result = await api('/api/staff/logout', { method: 'POST', body: {} });
     if (result.ok || result.code === 'unauthenticated') leaveWorkspace();
   });
-  byId('add-note').addEventListener('click', addNote);
-  byId('complete-button').addEventListener('click', completeCase);
-  byId('block-create').addEventListener('click', () => { void createBlocks(); });
-  byId('notify-enable').addEventListener('click', () => { void toggleNotifications(); });
-  byId('dossier-back').addEventListener('click', () => { caseToken += 1; current = null; clearPreviewState(); setView('schedule'); void loadQueue(); });
+  byId('add-note')?.addEventListener('click', addNote);
+  byId('complete-button')?.addEventListener('click', completeCase);
+  byId('block-create')?.addEventListener('click', () => { void createBlocks(); });
+  byId('notify-enable')?.addEventListener('click', () => { void toggleNotifications(); });
+  byId('dossier-back')?.addEventListener('click', () => { caseToken += 1; current = null; clearPreviewState(); setView('schedule'); void loadQueue(); });
   // Entering a view re-reads its data, so a booking or a new request appears without a reload.
-  byId('nav-horaire').addEventListener('click', () => { setView('schedule'); void loadQueue(); });
-  byId('nav-patients').addEventListener('click', () => { setView('patients'); void loadPatients(); });
-  byId('nav-historique').addEventListener('click', () => { setView('history'); void loadQueue(); });
-  byId('queue-search').addEventListener('input', () => {
+  byId('nav-horaire')?.addEventListener('click', () => { setView('schedule'); void loadQueue(); });
+  byId('nav-patients')?.addEventListener('click', () => { setView('patients'); void loadPatients(); });
+  byId('nav-historique')?.addEventListener('click', () => { setView('history'); void loadQueue(); });
+  byId('queue-search')?.addEventListener('input', () => {
     queueSearch = byId('queue-search').value;
-    // A real debounce timer: the previous attempt stored the id on a string and cleared nothing.
     if (queueSearchTimer) clearTimeout(queueSearchTimer);
     queueSearchTimer = setTimeout(() => { void loadQueue(); }, 250);
   });
@@ -4473,36 +4994,78 @@ async function boot() {
     allDates = byId('filter-all-dates').checked;
     renderSchedule();
   });
-  byId('counter-open').addEventListener('click', () => { void counterQr(); });
-  byId('phone-open').addEventListener('click', () => {
-    prefillQuick(null, 'phone');
-    byId('quick-name')?.focus();
+  byId('counter-open')?.addEventListener('click', () => { openConsultationModal('counter'); });
+  byId('phone-open')?.addEventListener('click', () => { openConsultationModal('phone'); });
+  byId('assisted-open')?.addEventListener('click', () => { openAssistedModal(); });
+  byId('create-close')?.addEventListener('click', () => showDialog(byId('consultation-dialog'), false));
+  byId('create-cancel')?.addEventListener('click', () => showDialog(byId('consultation-dialog'), false));
+  byId('create-date')?.addEventListener('change', () => {
+    populateTimeSelect('create-time', byId('create-date').value || selectedDate || todayValue());
   });
-  byId('quick-save').addEventListener('click', () => { void quickCreate({ withQr: false }); });
-  byId('quick-qr').addEventListener('click', () => { void quickCreate({ withQr: true }); });
-  byId('quick-open').addEventListener('click', () => { void quickCreate({ withQr: false }); });
-  byId('quick-channel')?.addEventListener('change', () => {
-    if (byId('quick-channel').value !== 'counter') setState('quick-message', '');
+  byId('create-submit')?.addEventListener('click', () => { void submitConsultationModal(); });
+  byId('create-link-copy')?.addEventListener('click', async () => {
+    if (!lastCreatedUrl) return;
+    try {
+      await navigator.clipboard.writeText(lastCreatedUrl);
+      setState('create-message', x().consultationModal.linkCopied, 'ok');
+    } catch {
+      setState('create-message', lastCreatedUrl, 'ok');
+    }
   });
+  byId('assisted-close')?.addEventListener('click', () => showDialog(byId('assisted-dialog'), false));
+  byId('assisted-cancel')?.addEventListener('click', () => showDialog(byId('assisted-dialog'), false));
+  byId('assisted-date')?.addEventListener('change', () => {
+    populateTimeSelect('assisted-time', byId('assisted-date').value || selectedDate || todayValue());
+  });
+  byId('assisted-none-all')?.addEventListener('click', () => { setAllTriage('no'); });
+  for (const btn of document.querySelectorAll('#assisted-triage-grid button[data-val]')) {
+    btn.addEventListener('click', () => {
+      const parent = btn.closest('.collecte-btns');
+      for (const sibling of parent?.querySelectorAll('button[data-val]') ?? []) {
+        sibling.setAttribute('aria-pressed', String(sibling === btn));
+      }
+    });
+  }
+  byId('assisted-submit')?.addEventListener('click', () => { void submitAssistedModal(); });
+  byId('quick-save')?.addEventListener('click', () => { void quickFollowUpSave(); });
   byId('quick-date')?.addEventListener('change', () => {
-    selectedDate = byId('quick-date').value || todayValue();
-    if (byId('staff-date')) byId('staff-date').value = selectedDate;
-    quickTimeOptions(selectedDate);
+    const day = byId('quick-date').value || todayValue();
+    selectedSlotStartsAt = 0;
+    populateTimeSelect('quick-time', day);
   });
-  byId('month-prev').addEventListener('click', () => shiftMonth(-1));
-  byId('month-next').addEventListener('click', () => shiftMonth(1));
-  byId('waiting-close').addEventListener('click', closeWaiting);
-  byId('waiting-open').addEventListener('click', openWaiting);
-  byId('blocks-open').addEventListener('click', () => {
+  byId('month-prev')?.addEventListener('click', () => shiftMonth(-1));
+  byId('month-next')?.addEventListener('click', () => shiftMonth(1));
+  byId('waiting-close')?.addEventListener('click', closeWaiting);
+  byId('waiting-open')?.addEventListener('click', openWaiting);
+  byId('blocks-open')?.addEventListener('click', () => {
     const form = byId('open-form');
+    if (!form) return;
     form.open = !form.open;
-    byId('blocks-open').setAttribute('aria-expanded', String(form.open));
-    if (form.open) byId('block-start').focus();
+    byId('blocks-open')?.setAttribute('aria-expanded', String(form.open));
+    if (form.open) byId('block-start')?.focus();
+  });
+  byId('case-urgency')?.addEventListener('change', async () => {
+    if (!current) return;
+    const urgency = byId('case-urgency').value;
+    const res = await api(`/api/staff/consultations/${current.consultation.id}/urgency`, {
+      method: 'POST', body: { urgency },
+    });
+    if (res.ok) {
+      current.consultation.urgency = res.urgency;
+      renderCase(current);
+      void loadQueue();
+    }
+  });
+  byId('hours-save')?.addEventListener('click', () => { void saveOpeningHours(); });
+  byId('theme-toggle')?.addEventListener('click', () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    storage.set('consultation:staff-theme', theme);
   });
   byId('case-qr').addEventListener('click', () => { void createInvitation(); });
   byId('case-print').addEventListener('click', () => {
     if (!current) return;
-    window.open(`/consultation/print/${encodeURIComponent(current.consultation.id)}`, '_blank', 'noopener');
+    window.open(`/consultation/impression/${encodeURIComponent(current.consultation.id)}`, '_blank', 'noopener');
   });
   byId('assist-toggle').addEventListener('click', () => {
     assistOpen = !assistOpen;
@@ -4541,13 +5104,13 @@ async function boot() {
   byId('assist-save').addEventListener('click', () => { void saveAssist(); });
   byId('assist-submit').addEventListener('click', () => { void submitAssisted(); });
   byId('review-attest').addEventListener('click', () => { void attestReview(); });
-  byId('next-action-save').addEventListener('click', () => { void saveNextAction(); });
-  byId('ws-save').addEventListener('click', () => { void saveWorksheet(); });
-  byId('ws-confirm').addEventListener('click', () => { void saveWorksheet({ confirm: true }); });
-  byId('ws-add-citation').addEventListener('click', addCitation);
-  byId('ws-add-question').addEventListener('click', addUnresolvedQuestion);
-  byId('ws-clarification-save').addEventListener('click', () => { void saveClarification(); });
-  for (const node of byId('worksheet-form').querySelectorAll('input, textarea, select')) {
+  byId('next-action-save')?.addEventListener('click', () => { void saveNextAction(); });
+  byId('ws-save')?.addEventListener('click', () => { void saveWorksheet(); });
+  byId('ws-confirm')?.addEventListener('click', () => { void saveWorksheet({ confirm: true }); });
+  byId('ws-add-citation')?.addEventListener('click', addCitation);
+  byId('ws-add-question')?.addEventListener('click', addUnresolvedQuestion);
+  byId('ws-clarification-save')?.addEventListener('click', () => { void saveClarification(); });
+  for (const node of byId('worksheet-form')?.querySelectorAll('input, textarea, select') ?? []) {
     node.addEventListener('input', markWorksheetDirty);
     node.addEventListener('change', markWorksheetDirty);
   }
@@ -4579,16 +5142,16 @@ async function boot() {
   byId('badge').addEventListener('click', openWaiting);
   byId('date-prev').addEventListener('click', () => showDay(-1));
   byId('date-next').addEventListener('click', () => showDay(1));
-  byId('date-today').addEventListener('click', () => {
+  byId('date-today')?.addEventListener('click', () => {
     selectedDate = todayValue();
     byId('staff-date').value = selectedDate;
     if (byId('quick-date')) byId('quick-date').value = selectedDate;
-    void Promise.all([loadBlocks(), loadMonth()]);
+    void Promise.all([loadBlocks(), loadMonth({ syncToSelected: true })]);
   });
-  byId('staff-date').addEventListener('change', () => {
+  byId('staff-date')?.addEventListener('change', () => {
     selectedDate = byId('staff-date').value || todayValue();
     if (byId('quick-date')) byId('quick-date').value = selectedDate;
-    void Promise.all([loadBlocks(), loadMonth()]);
+    void Promise.all([loadBlocks(), loadMonth({ syncToSelected: true })]);
   });
   byId('settings-open').addEventListener('click', openSettings);
   byId('profile-save').addEventListener('click', () => { void saveProfile(); });

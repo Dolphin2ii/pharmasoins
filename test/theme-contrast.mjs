@@ -133,7 +133,7 @@ export async function auditRenderedContrast(page, {
     'input:not([type="hidden"]):not([type="file"]):not(:disabled)',
     'select:not(:disabled)', 'textarea:not(:disabled)', 'button:not(:disabled)',
     '.chip', '.month-day', '#queue-list li button', '.appointment',
-    '.channel-badge', '.state-badge', '.sync-status', '.slot-state', '.tag', '#theme-select',
+    '.channel-badge', '.state-badge', '.sync-status', '.slot-state', '.tag', '#theme-select', '#theme-toggle',
   ],
 } = {}) {
   return page.evaluate(IN_PAGE, { textMin, uiMin, uiSelectors });

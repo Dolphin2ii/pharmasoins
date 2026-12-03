@@ -55,6 +55,7 @@ export function deriveRamq(value, { now = new Date() } = {}) {
     if (age < 0 || age >= MAX_AGE) continue;
     candidates.push({ year, date: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}` });
   }
+  if (!candidates.length) return { ok: false, code: 'ramq-invalid' };
   return {
     ok: true,
     normalized,

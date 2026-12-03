@@ -214,7 +214,7 @@ export function createConsultationApp({
       'intake-not-found', 'intake-invalid'].includes(result.code)) return 404;
     if (['account-exists', 'reset-invalid', 'note-required', 'not-submittable', 'already-submitted',
       'turn-in-progress', 'submission-conflict', 'operation-conflict', 'operation-already-used',
-      'revision-conflict', 'slot-taken', 'slot-exists', 'hold-expired', 'not-bookable',
+      'revision-conflict', 'slot-taken', 'slot-exists', 'block-unavailable', 'hold-expired', 'not-bookable',
       'interview-complete', 'review-stale', 'review-evidence-missing', 'delete-not-allowed',
       'cancel-not-allowed', 'backup-unavailable', 'restore-unconfirmed', 'document-limit',
       'extension-limit', 'tracking-unavailable', 'analytics-low-count', 'document-storage-full',
@@ -1021,8 +1021,32 @@ export function createConsultationApp({
   })));
   router.post('/api/staff/cases', staffWrite((session, _req, body) => service.staffCreateCase({
     pharmacyId: session.pid, staffUser: session.uid, locale: body.locale,
-    kind: body.kind, channel: body.channel, publicAnswers: body.publicAnswers,
-    privateAnswers: body.privateAnswers, blockId: body.blockId, consent: body.consent,
+    kind: body.kind, channel: body.channel, urgency: body.urgency, publicAnswers: body.publicAnswers,
+    privateAnswers: body.privateAnswers, blockId: body.blockId, startsAt: body.startsAt, consent: body.consent,
+  })));
+
+  router.get('/api/staff/opening-hours', staffRead((session) => service.staffGetOpeningHours({
+    pharmacyId: session.pid,
+  })));
+
+  router.post('/api/staff/opening-hours', staffWrite((session, _req, body) => service.staffSetOpeningHours({
+    pharmacyId: session.pid, hours: body.openingHours ?? body.hours ?? body,
+  }), { pharmacist: true }));
+
+  router.post('/api/staff/consultations/:id/progress', staffWrite((session, req, body) => service.staffUpdateProgressStep({
+    pharmacyId: session.pid, consultationId: req.params.id, step: body.step, done: body.done,
+  })));
+
+  router.post('/api/staff/consultations/:id/urgency', staffWrite((session, req, body) => service.staffSetUrgency({
+    pharmacyId: session.pid, consultationId: req.params.id, urgency: body.urgency,
+  })));
+
+  router.post('/api/staff/follow-ups', staffWrite((session, _req, body) => service.staffCreateStandaloneFollowUp({
+    pharmacyId: session.pid, staffUser: session.uid, locale: body.locale,
+    firstName: body.firstName, lastName: body.lastName, phone: body.phone, ramq: body.ramq,
+    rxNumber: body.rxNumber, rxRef: body.rxRef, actType: body.actType,
+    firstDueOn: body.firstDueOn, intervalDays: body.intervalDays, plannedCount: body.plannedCount,
+    urgency: body.urgency, initials: body.initials, note: body.note, scheduledAt: body.scheduledAt,
   })));
 
   // The complete pharmacy-software copy and the de-identified copy are computed from the same server
@@ -1217,11 +1241,13 @@ export function createConsultationApp({
   }), { pharmacist: true }));
 
   router.post('/api/staff/follow-ups/:id/book', staffWrite((session, req, body) => service.staffBookFollowUp({
-    pharmacyId: session.pid, followUpId: req.params.id, blockId: body.blockId,
+    pharmacyId: session.pid, staffUser: session.uid, followUpId: req.params.id,
+    blockId: body.blockId, startsAt: body.startsAt,
   })));
 
   router.post('/api/staff/consultations/:id/book', staffWrite((session, req, body) => service.staffBookConsultation({
-    pharmacyId: session.pid, consultationId: req.params.id, blockId: body.blockId,
+    pharmacyId: session.pid, staffUser: session.uid, consultationId: req.params.id,
+    blockId: body.blockId, startsAt: body.startsAt,
   })));
 
   // ---- QR invitation for a staff-created new-Rx case ----
@@ -1231,8 +1257,8 @@ export function createConsultationApp({
       pharmacyId: session.pid, consultationId: req.params.id, staffUser: session.uid,
     });
     if (!result.ok) return result;
-    const url = `${origin}/consultation/invite#${result.token}`;
-    return { ...result, path: `/consultation/invite#${result.token}`, url, qrSvg: qrSvg(url) };
+    const url = `${origin}/consultation/invitation#${result.token}`;
+    return { ...result, path: `/consultation/invitation#${result.token}`, url, qrSvg: qrSvg(url) };
   }));
 
   router.post('/api/staff/consultations/:id/invitations/revoke', staffWrite((session, req) => service.staffRevokeInvitation({
@@ -1331,7 +1357,8 @@ export function createConsultationApp({
   })));
 
   router.post('/api/calendar/staff/consultations/:id/move', staffWrite((session, req, body) => service.staffMoveBooking({
-    pharmacyId: session.pid, consultationId: req.params.id, blockId: body.blockId,
+    pharmacyId: session.pid, staffUser: session.uid, consultationId: req.params.id,
+    blockId: body.blockId, startsAt: body.startsAt,
   })));
 
   // ---- QR invitation redemption (phone, no account) ----
@@ -1416,7 +1443,7 @@ ${body}
 </body></html>`;
   }
 
-  router.get('/print/:id', (req, res) => {
+  router.get(['/impression/:id', '/print/:id'], (req, res) => {
     if (rateLimited(req, res, 'patient', patientLimit)) return;
     const requested = isLocale(req.query.lang) ? req.query.lang : null;
     const pharmacyName = (id) => store.getPharmacy(id)?.name ?? '';
@@ -1535,8 +1562,8 @@ ${body}
   }));
   router.get('/', (_req, res) => page(res, 'patient.html'));
   router.get('/patient', (_req, res) => page(res, 'patient.html'));
-  router.get('/staff', (_req, res) => page(res, 'staff.html'));
-  router.get('/invite', (_req, res) => page(res, 'invite.html'));
+  router.get(['/equipe', '/staff'], (_req, res) => page(res, 'staff.html'));
+  router.get(['/invitation', '/invite'], (_req, res) => page(res, 'invite.html'));
 
   router.use((_req, res) => json(res, 404, { ok: false, code: 'not-found' }));
   router.use((error, _req, res, _next) => {
