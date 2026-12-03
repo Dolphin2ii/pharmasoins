@@ -6,18 +6,50 @@ import { PL67_INTENTS } from './pl67.mjs';
 
 export { LOCALES };
 
-const IDENTITY = [
-  ...['firstName', 'lastName', 'phone', 'ramq', 'dateOfBirth', 'address', 'postalCode', 'allergies', 'pregnant', 'dueDate', 'breastfeeding']
-    .map((id) => ({ id, ...PRIVATE_FIELDS[id] })),
-  { id: 'email', kind: 'text', max: 254 },
+const STANDALONE_EXCLUDED_QUESTIONS = new Set(['preferences', 'clsc', 'support']);
+const BINARY_REPRO_VALUES = ['yes', 'no'];
+const STANDALONE_SEX_VALUES = ['female', 'male', 'other'];
+
+function identityFieldsFor({ retainLegacy = false } = {}) {
+  return [
+    ...['firstName', 'lastName', 'phone', 'ramq', 'sex', 'dateOfBirth', 'address', 'postalCode', 'allergies', 'intolerances', 'pregnant', 'dueDate', 'breastfeeding']
+      .map((id) => {
+        const base = PRIVATE_FIELDS[id];
+        if (!retainLegacy && id === 'sex') return { id, kind: 'enum', values: STANDALONE_SEX_VALUES };
+        if (!retainLegacy && (id === 'pregnant' || id === 'breastfeeding')) {
+          return { id, kind: 'enum', values: BINARY_REPRO_VALUES };
+        }
+        return { id, ...base };
+      }),
+    // Optional anthropometrics live in the private layer and are accepted as decimals (see
+    // normalizeLayer); they are never required and never reach the handoff copy.
+    ...['heightCm', 'weightKg'].map((id) => ({ id, ...PRIVATE_FIELDS[id] })),
+    { id: 'email', kind: 'text', max: 254 },
+  ];
+}
+
+const IDENTITY = identityFieldsFor();
+const IDENTITY_REQUIRED = new Set(['firstName', 'lastName', 'phone', 'ramq', 'sex']);
+
+// The patient's own reason category, kept short: five clear options instead of the eight internal
+// PL67 codes. Legacy cases may still carry any of `PL67_INTENTS`, so that list stays the validation
+// authority while the visible options are the five below.
+export const PATIENT_INTENTS = ['symptoms', 'renewal', 'chronic-followup', 'prevention', 'other'];
+// A detail free text is kept only while its parent answer says the condition applies; a stale detail
+// is deleted so it cannot be read as a current statement.
+const STANDALONE_CONDITIONAL_RULES = [
+  { parent: 'smoking', when: ['yes'], detail: 'smokingAmount' },
+  { parent: 'alcohol', when: ['yes'], detail: 'alcoholPerWeek' },
+  { parent: 'otherPharmacy', when: ['yes'], detail: 'otherPharmacyDetails' },
+  { parent: 'medsChanged', when: ['yes'], detail: 'medsChangedDetails' },
+  { parent: 'otcNatural', when: ['yes'], detail: 'otcNaturalDetails' },
 ];
-const IDENTITY_REQUIRED = new Set(['firstName', 'lastName', 'phone', 'ramq']);
 const IDENTITY_HINTS = {};
 const CATEGORY = {
-  fr: 'Catégorie de consultation (facultative)', en: 'Consultation category (optional)',
-  vi: 'Danh mục tư vấn (không bắt buộc)', es: 'Categoría de consulta (opcional)',
-  el: 'Κατηγορία συμβουλευτικής (προαιρετική)', it: 'Categoria della consulenza (facoltativa)',
-  'zh-Hans': '咨询类别（选填）', 'zh-Hant': '諮詢類別（選填）',
+  fr: 'Type de consultation', en: 'Consultation type',
+  vi: 'Loại tư vấn', es: 'Tipo de consulta',
+  el: 'Τύπος συμβουλευτικής', it: 'Tipo di consulenza',
+  'zh-Hans': '咨询类型', 'zh-Hant': '諮詢類型',
 };
 
 export function standaloneDefinition(locale) {
@@ -41,11 +73,17 @@ export function standaloneDefinition(locale) {
         IDENTITY_HINTS[locale]?.[field.id] ?? ''),
       required: IDENTITY_REQUIRED.has(field.id),
     })),
-    questions: CONSULTATION_QUESTIONS.map((field) => localize(field, catalog.questions[field.id].q, catalog.questions[field.id].hint)),
+    questions: CONSULTATION_QUESTIONS
+      .filter((field) => !STANDALONE_EXCLUDED_QUESTIONS.has(field.id))
+      .map((field) => localize(field, catalog.questions[field.id].q, catalog.questions[field.id].hint)),
     intent: {
       label: CATEGORY[locale],
-      values: PL67_INTENTS.map((value) => ({ value, label: copy.intent.values[value] })),
+      values: PATIENT_INTENTS.map((value) => ({ value, label: copy.intent.values[value] ?? value })),
+      // Every legacy code stays renderable for cases stored before the five-option list.
+      allValues: PL67_INTENTS.map((value) => ({ value, label: copy.intent.values[value] ?? value })),
+      blank: copy.intent.blank,
     },
+    conditionalRules: STANDALONE_CONDITIONAL_RULES.map((rule) => ({ ...rule, when: [...rule.when] })),
   };
 }
 
@@ -60,7 +98,18 @@ function normalizeLayer(fields, answers, required) {
     const field = fields.find((item) => item.id === id);
     if (!field) return null;
     if (field.kind === 'enum' && !field.values.includes(value)) return null;
-    if (field.kind === 'number' && (!Number.isInteger(value) || value < field.min || value > field.max)) return null;
+    if (field.kind === 'number') {
+      // Anthropometrics are decimal; the questionnaire's 0–10 intensity stays an integer.
+      if (field.id === 'weightKg' || field.id === 'heightCm') {
+        if (typeof value !== 'number' || !Number.isFinite(value)
+          || value < field.min || value > field.max) return null;
+        normalized[id] = Math.round(value * 10) / 10;
+        continue;
+      }
+      if (!Number.isInteger(value) || value < field.min || value > field.max) return null;
+      normalized[id] = value;
+      continue;
+    }
     if (field.kind === 'text') {
       const cleaned = id === 'email' ? normalizeEmail(value) : normalizeText(value, field.max);
       if (cleaned === null) return null;
@@ -80,7 +129,16 @@ export function normalizeHandoff(body, { retainLegacy = false } = {}) {
   if (!record(body) || !Object.keys(body).every((key) => keys.includes(key) || (retainLegacy && key === 'shareConsent'))
       || !LOCALES.includes(body.locale) || body.storageConsent !== true
       || (body.intent !== null && !PL67_INTENTS.includes(body.intent))) return null;
-  const answers = normalizeLayer(CONSULTATION_QUESTIONS, body.answers, 'reason');
+  const questionFields = retainLegacy
+    ? CONSULTATION_QUESTIONS
+    : CONSULTATION_QUESTIONS.filter((field) => !STANDALONE_EXCLUDED_QUESTIONS.has(field.id));
+  const answers = normalizeLayer(questionFields, body.answers, 'reason');
+  if (!answers) return null;
+  // A detail whose parent is not `yes` is not stored: a stale "which pharmacy?" text must never be
+  // read as a current statement once the parent answer changed.
+  for (const rule of STANDALONE_CONDITIONAL_RULES) {
+    if (!rule.when.includes(answers[rule.parent])) delete answers[rule.detail];
+  }
   if (!record(body.identity)) return null;
   // Legacy single-field names are split for older cases; the form now sends firstName/lastName.
   const raw = { ...body.identity };
@@ -89,10 +147,12 @@ export function normalizeHandoff(body, { retainLegacy = false } = {}) {
     raw.firstName = parts.shift() ?? '';
     raw.lastName = parts.join(' ');
   }
-  const allowed = new Set(IDENTITY.map((field) => field.id));
+  const fields = identityFieldsFor({ retainLegacy });
+  const allowed = new Set(fields.map((field) => field.id));
   const filtered = Object.fromEntries(Object.entries(raw).filter(([key]) => allowed.has(key)));
-  const identity = normalizeLayer(IDENTITY, filtered, 'firstName');
+  const identity = normalizeLayer(fields, filtered, 'firstName');
   if (!answers || !identity || !identity.lastName || !identity.phone) return null;
+  if (!retainLegacy && !identity.sex) return null;
   identity.fullName = normalizeText(`${identity.firstName} ${identity.lastName}`, 120);
   if (!identity.fullName) return null;
   if (!validIsoDate(identity.dateOfBirth)) return null;

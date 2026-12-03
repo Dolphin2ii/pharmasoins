@@ -57,7 +57,7 @@ const clearChallenge = (phone) => runner.db.prepare('DELETE FROM consultation_ph
 function patientForm() {
   return {
     attempt: randomBytes(32).toString('hex'), locale: 'fr', intent: 'prevention', storageConsent: true,
-    identity: { firstName: 'Fictional', lastName: 'Secret Name', phone: '5145550199', ramq: 'ABCD95031500', dateOfBirth: '1995-03-15' },
+    identity: { firstName: 'Fictional', lastName: 'Secret Name', phone: '5145550199', ramq: 'ABCD95031500', sex: 'female', dateOfBirth: '1995-03-15' },
     answers: { reason: 'Fictional free text with Fictional Secret Name and ABCD95031500', course: 'sudden', intensity: 7 },
   };
 }
@@ -298,7 +298,7 @@ async function runPageScript(file, { hash = '', signedIn = false, configAvailabl
     return elements.get(id);
   };
   const links = { register: pageElement(), connexion: pageElement(), signin: pageElement() };
-  links.register.href = '/register';
+  links.register.href = '/inscription';
   links.connexion.href = '/connexion';
   links.signin.href = '/connexion';
   const rewrites = [];
@@ -310,12 +310,12 @@ async function runPageScript(file, { hash = '', signedIn = false, configAvailabl
     createElement: (tag) => pageElement(tag),
     querySelector: (selector) => (selector === '#signin-link a' ? links.signin : null),
     querySelectorAll: (selector) => {
-      if (selector.includes('/register')) return [links.register];
+      if (selector.includes('/inscription')) return [links.register];
       if (selector.includes('/connexion')) return [links.connexion];
       return [];
     },
   };
-  const pathname = { 'remise.js': '/remise', 'connexion.js': '/connexion', 'register.js': '/register', 'tableau.js': '/tableau' }[file];
+  const pathname = { 'remise.js': '/remise', 'connexion.js': '/connexion', 'register.js': '/inscription', 'tableau.js': '/tableau' }[file];
   const location = {
     hash, pathname, search: '',
     replace(url) { replacements.push(url); },
@@ -361,23 +361,23 @@ test('blocked sessionStorage keeps a validated claim reference in page memory an
   const rejectedScan = await runPageScript('remise.js', { hash: '#r=not-a-valid-reference' });
   assert.deepEqual(rejectedScan.replacements, []);
 
-  // connexion: keep the reference, reveal the pending banner and offer /register#r= after scrubbing.
+  // connexion: keep the reference, reveal the pending banner and offer /inscription#r= after scrubbing.
   const connexion = await runPageScript('connexion.js', { hash: '#r=' + CLAIM_REF });
   assert.equal(connexion.probe('pendingRef'), CLAIM_REF);
   assert.equal(connexion.elements.get('connexion-pending').hidden, false);
-  assert.equal(connexion.links.register.href, '/register#r=' + CLAIM_REF);
+  assert.equal(connexion.links.register.href, '/inscription#r=' + CLAIM_REF);
   assert.equal(connexion.rewrites.at(-1), '/connexion');
   const badConnexion = await runPageScript('connexion.js', { hash: '#r=not-a-valid-reference' });
   assert.equal(badConnexion.probe('pendingRef'), null);
   assert.equal(badConnexion.elements.get('connexion-pending')?.hidden ?? true, true);
-  assert.equal(badConnexion.links.register.href, '/register');
+  assert.equal(badConnexion.links.register.href, '/inscription');
 
   // register: keep the reference and hand it to sign-in through /connexion#r=.
   const register = await runPageScript('register.js', { hash: '#r=' + CLAIM_REF });
   assert.equal(register.probe('pendingRef'), CLAIM_REF);
   assert.equal(register.elements.get('register-pending').hidden, false);
   assert.equal(register.links.connexion.href, '/connexion#r=' + CLAIM_REF);
-  assert.equal(register.rewrites.at(-1), '/register');
+  assert.equal(register.rewrites.at(-1), '/inscription');
   const badRegister = await runPageScript('register.js', { hash: '#r=not-a-valid-reference' });
   assert.equal(badRegister.probe('pendingRef'), null);
   assert.equal(badRegister.elements.get('register-pending')?.hidden ?? true, true);
@@ -479,4 +479,277 @@ test('changing intake locale preserves both allergy choices and the detail field
     assert.equal(input.value, 'Synthetic allergy', locale);
     assert.equal(state.privateAnswers.allergies, input.value, locale);
   }
+});
+
+test('Worker places address mode and dashboard overhaul APIs persist encrypted cases, hours, meta and follow-ups in D1', async () => {
+  await runner.set({ CONSULTATION_PHARMACY_MODE: 'isolated-fixtures', PLACES_STUB: '1', GOOGLE_PLACES_API_KEY: '' });
+  const addrSearch = await send('address-search', { query: '1234 Rue Sainte-Catherine', lang: 'fr' });
+  assert.equal(addrSearch.status, 200);
+  const { suggestions } = await addrSearch.json();
+  assert.equal(suggestions[0]?.placeId, 'stub-addr-1');
+  const addrDetail = await send('address-detail', { placeId: 'stub-addr-1' });
+  assert.equal(addrDetail.status, 200);
+  assert.equal((await addrDetail.json()).address.postalCode, 'H3G 1P1');
+  await runner.set({ CONSULTATION_PHARMACY_MODE: 'isolated-fixtures', PLACES_STUB: '', GOOGLE_PLACES_API_KEY: '' });
+
+  // Unauthenticated calls to dashboard overhaul actions fail closed.
+  assert.equal((await send('pharmacy-hours', null)).status, 401);
+  assert.equal((await send('pharmacy-followups', null)).status, 401);
+
+  // Opening hours GET default + POST update + GET persisted.
+  const defaultHoursRes = await send('pharmacy-hours', null, staff);
+  assert.equal(defaultHoursRes.status, 200);
+  const defaultHours = await defaultHoursRes.json();
+  assert.equal(defaultHours.openingHours.slotMinutes, 30);
+
+  const nextHours = {
+    slotMinutes: 45,
+    days: { ...defaultHours.openingHours.days, sun: { open: false, start: '10:00', end: '17:00' } },
+  };
+  const savedHoursRes = await send('pharmacy-hours', { openingHours: nextHours }, staff);
+  assert.equal(savedHoursRes.status, 200);
+  assert.equal((await (await send('pharmacy-hours', null, staff)).json()).openingHours.slotMinutes, 45);
+  assert.equal((await (await send('pharmacy-hours', null, staff)).json()).openingHours.days.sun.open, false);
+
+  // Direct counter/phone/assisted case creation with encrypted payload + appointmentAt + meta updates.
+  const slotMs = Date.now() + 3_600_000;
+  const createdRes = await send('pharmacy-case-create', {
+    firstName: 'Fictional',
+    lastName: 'Comptoir',
+    phone: '5145550188',
+    ramq: 'COMF90010100',
+    sex: 'M',
+    approach: 'assisted',
+    urgency: 'urgent',
+    reason: 'Renouvellement synthétique au comptoir',
+    appointmentAt: slotMs,
+    note: 'Note initiale synthétique',
+  }, staff);
+  assert.equal(createdRes.status, 201);
+  const { id: caseId } = await createdRes.json();
+
+  const detailBefore = await (await send('pharmacy-case', { id: caseId }, staff)).json();
+  assert.equal(detailBefore.ok, true);
+  assert.equal(detailBefore.approach, 'assisted');
+  assert.equal(detailBefore.urgency, 'urgent');
+  assert.equal(detailBefore.workflowSteps.patient_form, true);
+  assert.equal(detailBefore.workflowSteps.tech_confirmed, true);
+  assert.equal(detailBefore.notes[0]?.text, 'Note initiale synthétique');
+  assert.equal(detailBefore.form.identity.firstName, 'Fictional');
+
+  const metaRes = await send('pharmacy-case-meta', {
+    id: caseId,
+    urgency: 'semi-urgent',
+    step: 'pharmacist_eval',
+    done: true,
+    note: 'Évaluation effectuée.',
+  }, staff);
+  assert.equal(metaRes.status, 200);
+  const metaBody = await metaRes.json();
+  assert.equal(metaBody.urgency, 'semi-urgent');
+  assert.equal(metaBody.workflowSteps.pharmacist_eval, true);
+  assert.equal(metaBody.notes.length, 2);
+
+  // Standalone follow-ups (multiple occurrences spaced by intervalDays) + status update.
+  const fuCreate = await send('pharmacy-followup-create', {
+    firstName: 'Fictional',
+    lastName: 'Suivi',
+    phone: '5145550177',
+    rxNumber: 'RX-555',
+    rxRef: 'REF-9',
+    actType: 'Vaccination',
+    firstDueOn: '2026-12-05',
+    intervalDays: 10,
+    plannedCount: 3,
+    urgency: 'urgent',
+    initials: 'AB',
+    note: 'Suivi synthétique chiffré',
+    caseId,
+  }, staff);
+  assert.equal(fuCreate.status, 201);
+  const { followUps: createdFollowUps } = await fuCreate.json();
+  assert.equal(createdFollowUps.length, 3);
+  assert.deepEqual(createdFollowUps.map((f) => f.dueOn), ['2026-12-05', '2026-12-15', '2026-12-25']);
+
+  const listedBefore = await (await send('pharmacy-followups', null, staff)).json();
+  assert.equal(listedBefore.ok, true);
+  assert.equal(listedBefore.followUps.length, 3);
+  assert.equal(listedBefore.followUps[0].rxNumber, 'RX-555');
+
+  const fuUpdate = await send('pharmacy-followup-update', {
+    id: createdFollowUps[0].id,
+    status: 'completed',
+  }, staff);
+  assert.equal(fuUpdate.status, 200);
+  const listedAfter = await (await send('pharmacy-followups', null, staff)).json();
+  assert.equal(listedAfter.followUps.find((f) => f.id === createdFollowUps[0].id)?.status, 'completed');
+});
+
+test('clinical intake extensions, immutable patient_form, 7-step dossier, longitudinal linking, zero-PII AI and email links', async () => {
+  // 1. Config exposes 5 simplified patient intents while accepting all 8 legacy PL67 intents.
+  const cfg = await (await send('config?lang=fr')).json();
+  assert.deepEqual(
+    cfg.definition.intent.values.map((v) => v.value),
+    ['symptoms', 'renewal', 'chronic-followup', 'prevention', 'other'],
+  );
+  assert.equal(cfg.definition.intent.allValues.length, 8);
+
+  // Stale detail text is cleared when its conditional toggle is 'no'.
+  const richForm = {
+    attempt: randomBytes(32).toString('hex'),
+    locale: 'fr',
+    intent: 'adverse-effect', // legacy PL67 intent remains accepted
+    storageConsent: true,
+    identity: {
+      firstName: 'Camille',
+      lastName: 'Clinique',
+      phone: '5145550199',
+      email: 'camille@example.invalid',
+      ramq: 'CLIC85561500',
+      sex: 'female',
+      dateOfBirth: '1985-06-15',
+      heightCm: 165.5,
+      weightKg: 71.2,
+    },
+    answers: {
+      reason: 'Renouvellement et suivi TA pour Camille Clinique (CLIC85561500)',
+      smoking: 'yes',
+      smokingAmount: '5 par jour',
+      alcohol: 'no',
+      alcoholPerWeek: 'ne doit pas survivre',
+      otherPharmacy: 'yes',
+      otherPharmacyDetails: 'Pharmacie Coin',
+      medsChanged: 'yes',
+      medsChangedDetails: 'Nouvel antihypertenseur',
+      otcNatural: 'no',
+      otcNaturalDetails: 'stale detail',
+    },
+  };
+  const created1 = await send('requests', richForm, owner);
+  assert.equal(created1.status, 201);
+  const req1 = await created1.json();
+
+  // Claim case 1 (staff from prior test is already verified and accepted terms).
+  assert.equal((await send('pharmacy-claim', { ref: req1.ref, confirm: true }, staff)).status, 200);
+
+  // 2. patient_form cannot be reopened once submitted.
+  const reopenAttempt = await send('pharmacy-case-meta', { id: req1.caseId, step: 'patient_form', done: false }, staff);
+  assert.equal(reopenAttempt.status, 409);
+  assert.equal((await reopenAttempt.json()).code, 'patient-form-immutable');
+
+  // 3. pharmacy-case-clinical computes live BMI/ClCr/CKD-EPI/FRS and updates 7-step workflow.
+  const techSave = await send('pharmacy-case-clinical', {
+    id: req1.caseId,
+    techBiometrics: { weightKg: 68.0, heightCm: 165.5 },
+    vitals: [{ kind: 'blood-pressure', sbp: 136, dbp: 84, pulse: 72, measuredOn: '2026-12-01' }],
+    labs: [{ analyte: 'Créatinine', value: 78, unit: 'µmol/L', collectedOn: '2026-11-30' }],
+    confirmTech: true,
+    techInitials: 'TP',
+  }, staff);
+  assert.equal(techSave.status, 200);
+  const techBody = await techSave.json();
+  assert.equal(techBody.workflowSteps.patient_form, true);
+  assert.equal(techBody.workflowSteps.tech_confirmed, true);
+  assert.equal(techBody.metrics.bmi.value, 24.8);
+  assert.ok(techBody.metrics.clcr.value > 0);
+  assert.ok(techBody.metrics.egfrCkdEpi.value > 0);
+
+  // Before intervention.patientSummary exists, owner saved() must NOT claim hasInterventionSummary: true.
+  const savedBeforeSummary = await (await send('saved', {}, owner)).json();
+  const entryBefore = savedBeforeSummary.requests.find((r) => r.caseId === req1.caseId);
+  assert.equal(entryBefore.hasInterventionSummary, false);
+
+  // Add pharmacist eval, intervention (split internal vs patient summary), documentation & noFollowUpRequired.
+  const clinSave = await send('pharmacy-case-clinical', {
+    id: req1.caseId,
+    evaluation: { assessment: 'Évaluation interne privée pour Camille Clinique', smoker: true, treatedHta: true, pharmInitials: 'PH' },
+    pl67: { activityCategory: 'chronic-followup', serviceDate: '2026-12-01', confirmed: true },
+    intervention: {
+      actType: 'adaptation',
+      summary: 'Note interne confidentielle: ajustement dose pour CLIC85561500.',
+      patientSummary: 'Poursuivre le nouveau comprimé chaque matin et reprendre la tension dans 2 semaines.',
+    },
+    documentation: { finalNote: 'Documenté au dossier local.' },
+    noFollowUpRequired: true,
+  }, staff);
+  assert.equal(clinSave.status, 200);
+  const clinBody = await clinSave.json();
+  assert.equal(clinBody.workflowSteps.pharmacist_eval, true);
+  assert.equal(clinBody.workflowSteps.intervention, true);
+  assert.equal(clinBody.workflowSteps.documentation, true);
+  assert.equal(clinBody.workflowSteps.follow_up, true);
+
+  // 4. Owner followup & saved now expose sanitized patient summary, 7-step progress, caseCode, and stripped conditional fields.
+  const fuView = await (await send('followup', { caseId: req1.caseId }, owner)).json();
+  assert.match(fuView.caseCode, /^PS-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  assert.equal(fuView.workflowSteps.intervention, true);
+  assert.equal(fuView.interventionSummary.text, 'Poursuivre le nouveau comprimé chaque matin et reprendre la tension dans 2 semaines.');
+  assert.equal(fuView.hasEmail, true);
+  assert.equal(fuView.form.answers.alcoholPerWeek, undefined);
+  assert.equal(fuView.form.answers.otcNaturalDetails, undefined);
+  assert.equal(fuView.form.answers.otherPharmacyDetails, 'Pharmacie Coin');
+  assert.equal(JSON.stringify(fuView.interventionSummary).includes('ajustement dose'), false);
+  assert.equal(JSON.stringify(fuView).includes('Évaluation interne privée'), false);
+
+  const savedAfterSummary = await (await send('saved', {}, owner)).json();
+  const entryAfter = savedAfterSummary.requests.find((r) => r.caseId === req1.caseId);
+  assert.equal(entryAfter.hasInterventionSummary, true);
+
+  // 5. Email receipt & summary simulation + refusal without email.
+  const emailReceipt = await send('email-receipt', { caseId: req1.caseId, origin: 'http://127.0.0.1:8795' }, owner);
+  assert.equal(emailReceipt.status, 200);
+  assert.equal((await emailReceipt.json()).simulated, true);
+  const emailSummary = await send('pharmacy-case-email-summary', { id: req1.caseId, origin: 'http://127.0.0.1:8795' }, staff);
+  assert.equal(emailSummary.status, 200);
+  assert.equal((await emailSummary.json()).simulated, true);
+
+  const noEmailCase = await (await send('requests', patientForm(), owner)).json();
+  const noEmailRes = await send('email-receipt', { caseId: noEmailCase.caseId }, owner);
+  assert.equal(noEmailRes.status, 409);
+  assert.equal((await noEmailRes.json()).code, 'patient-email-missing');
+
+  // 6. Cross-visit longitudinal patientLinkId via shared RAMQ, split & re-link.
+  const visit2Form = {
+    ...richForm,
+    attempt: randomBytes(32).toString('hex'),
+    answers: { reason: 'Deuxième visite de suivi' },
+  };
+  const visit2 = await (await send('requests', visit2Form, owner)).json();
+  assert.equal((await send('pharmacy-claim', { ref: visit2.ref, confirm: true }, staff)).status, 200);
+  const detail2 = await (await send('pharmacy-case', { id: visit2.caseId }, staff)).json();
+  assert.match(detail2.patientLinkId, /^PAT-[A-Z0-9]{8}$/);
+  assert.ok(detail2.patientHistory.some((h) => h.id === req1.caseId && h.caseCode === fuView.caseCode));
+  assert.equal(detail2.metrics?.bmi?.value, 26);
+
+  const splitRes = await (await send('pharmacy-case-patient-link', { id: visit2.caseId, split: true }, staff)).json();
+  assert.equal(splitRes.ok, true);
+  assert.notEqual(splitRes.patientLinkId, detail2.patientLinkId);
+  const afterSplit = await (await send('pharmacy-case', { id: visit2.caseId }, staff)).json();
+  assert.equal(afterSplit.patientHistory.length, 0);
+
+  const relinkRes = await (await send('pharmacy-case-patient-link', { id: visit2.caseId, targetCaseId: req1.caseId }, staff)).json();
+  assert.equal(relinkRes.patientLinkId, detail2.patientLinkId);
+
+  // 7. Zero-PII AI queue & case endpoints (and GET-only queue guard).
+  assert.equal((await send('pharmacy-ai-queue', {}, staff)).status, 404);
+  const aiQueue = await (await send('pharmacy-ai-queue', null, staff)).json();
+  assert.equal(aiQueue.ok, true);
+  assert.equal(aiQueue.zeroPii, true);
+  const aiQueueRaw = JSON.stringify(aiQueue);
+  assert.equal(aiQueueRaw.includes('Camille Clinique'), false);
+  assert.equal(aiQueueRaw.includes('CLIC85561500'), false);
+  assert.equal(aiQueueRaw.includes('camille@example.invalid'), false);
+  // visit2 had no PL-67 confirmation yet; if intervention marked done or closed, it shows in missedPl67Candidates; req1 is confirmed so omitted.
+  assert.equal(aiQueue.missedPl67Candidates.some((c) => c.caseCode === fuView.caseCode), false);
+
+  const aiCase = await (await send('pharmacy-case-ai', { caseCode: fuView.caseCode }, staff)).json();
+  assert.equal(aiCase.ok, true);
+  assert.equal(aiCase.zeroPii, true);
+  assert.equal(aiCase.dkgJsonLd['@graph'][0]['pharm:dkgUal'], null);
+  assert.equal(aiCase.dkgJsonLd['@graph'][0].publishStatus, 'local_only');
+  assert.ok(aiCase.linkedCaseCodes.length >= 1);
+  const aiCaseRaw = JSON.stringify(aiCase);
+  assert.equal(aiCaseRaw.includes('Camille Clinique'), false);
+  assert.equal(aiCaseRaw.includes('CLIC85561500'), false);
+  assert.equal(aiCaseRaw.includes('camille@example.invalid'), false);
 });

@@ -10,6 +10,7 @@ const SHARED = {
   '/relay/v1/ics.js': '../clinical/shared/ics.mjs',
   '/relay/v1/relay-browser.js': '../clinical/shared/relay-browser.mjs',
   '/relay/v1/ramq.js': '../clinical/shared/ramq.mjs',
+  '/relay/v1/clinical-metrics.js': '../clinical/shared/clinical-metrics.mjs',
 };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
 let statusMode = 'ok';
@@ -33,6 +34,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/refused.js') return req.socket.destroy();
     let name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+    if (!path.extname(name)) name = `${name}.html`;
     if (!name || name.includes('/') || name.includes('..')) { res.writeHead(404); return res.end(); }
     const data = await fs.readFile(path.join(ROOT, name));
     res.writeHead(200, { 'content-type': TYPES[path.extname(name)] || 'application/octet-stream', 'content-security-policy': name === 'patient-demo.html' ? "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'none'; font-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'" : '' });
@@ -128,7 +130,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   const { context, page } = await pageAt(width, 900, '/patient.html');
   const bodyText = await page.locator('body').textContent();
   check(`patient ${width}px primary action opens the redesigned intake`,
-    await page.locator('main a.button').first().getAttribute('href') === '/intake.html?lang=fr'
+    await page.locator('main a.button').first().getAttribute('href') === '/formulaire?lang=fr'
       && !/joindre votre pharmacie|Comment joindre|annuaire/i.test(bodyText ?? '')
       && !/Pharmacies disponibles|Pharmacie PharmaSoins|514-555-0142/.test(bodyText ?? ''));
   const cta = await page.locator('.cta-row').boundingBox();
@@ -191,7 +193,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     check(`${route} header nav reaches the three pages and /documents.html`,
       ['/patient.html', '/professionnel.html', '/agent.html', '/documents.html'].every((href) => nav.includes(href)), nav.join(','));
     if (route === '/patient.html') {
-      check('patient primary action opens the redesigned intake', await audiencePage.locator('main a.button').first().getAttribute('href') === '/intake.html?lang=fr');
+      check('patient primary action opens the redesigned intake', await audiencePage.locator('main a.button').first().getAttribute('href') === '/formulaire?lang=fr');
       check('patient secondary action is a discreet requests link', await audiencePage.locator('.cta-row .text-link').getAttribute('href') === '/demandes');
       check('patient page does not repeat dead language links', await audiencePage.locator('.lang-switch a').count() === 0);
       const text = await audiencePage.locator('body').textContent();
@@ -312,13 +314,13 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       status: 200, contentType: 'application/json',
       body: JSON.stringify({ ok: true, pharmacies: [], hasMore: false }),
     }));
-    await page.goto(`${base}/staff.html`, { waitUntil: 'networkidle' });
+    await page.goto(`${base}/equipe.html`, { waitUntil: 'networkidle' });
     const staff = await page.evaluate(() => ({
       overflow: document.documentElement.scrollWidth - innerWidth,
       message: document.querySelector('#staff-message')?.textContent?.trim() ?? '',
       lead: document.querySelector('.lead')?.textContent?.trim() ?? '',
-      regCount: document.querySelectorAll('a[href="/register.html"]').length,
-      regText: document.querySelector('a[href="/register.html"]')?.textContent?.trim() ?? '',
+      regCount: document.querySelectorAll('a[href="/inscription"]').length,
+      regText: document.querySelector('a[href="/inscription"]')?.textContent?.trim() ?? '',
       returnText: document.querySelector('main a[href="/professionnel.html"]')?.textContent?.trim() ?? '',
     }));
     const contrast = await auditRenderedContrast(page);
@@ -417,7 +419,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       }),
     });
   });
-  await page.goto(`${base}/staff.html`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}/equipe.html`, { waitUntil: 'networkidle' });
   const pageOneState = await page.evaluate(() => ({
     cardCount: document.querySelectorAll('#staff-origins li').length,
     moreVisible: !document.getElementById('staff-more')?.hidden,
@@ -438,7 +440,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   }));
   check('staff paginated page 2 reveals pharmacy card, clears message, and hides Afficher plus',
     pageTwoState.cardCount === 1 && pageTwoState.moreHidden && pageTwoState.message === ''
-      && pageTwoState.href === 'https://demo-fictive.example/consultation/staff' && errors.length === 0,
+      && pageTwoState.href === 'https://demo-fictive.example/consultation/equipe' && errors.length === 0,
     JSON.stringify({ pageTwoState, errors }));
   await context.close();
 }
@@ -461,7 +463,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       }),
     });
   });
-  await page.goto(`${base}/staff.html`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}/equipe.html`, { waitUntil: 'networkidle' });
   const pageOneEmpty = await page.evaluate(() => ({
     moreVisible: !document.getElementById('staff-more')?.hidden,
     message: document.getElementById('staff-message')?.textContent?.trim() ?? '',
@@ -506,9 +508,9 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     status: 200, contentType: 'application/json',
     body: JSON.stringify({ ok: true, registration: 'closed-synthetic-only' }),
   }));
-  await page.goto(`${base}/staff.html`, { waitUntil: 'networkidle' });
+  await page.goto(`${base}/equipe.html`, { waitUntil: 'networkidle' });
   await Promise.all([
-    page.waitForURL('**/register.html'),
+    page.waitForURL('**/inscription'),
     page.click('#register-link'),
   ]);
   await page.waitForSelector('#register-form', { state: 'attached' });
@@ -524,7 +526,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
 }
 // #51, #52, #57: accessible >=44x44 tap targets, >=16px notices / >=14px fine print, and clean print chrome across 5 widths.
 for (const width of [320, 390, 768, 1024, 1440]) {
-  for (const route of ['/', '/patient.html', '/professionnel.html', '/agent.html', '/documents.html', '/connexion.html', '/staff.html', '/register.html', '/intake.html?lang=fr']) {
+  for (const route of ['/', '/patient.html', '/professionnel.html', '/agent.html', '/documents.html', '/connexion.html', '/equipe.html', '/inscription.html', '/formulaire.html?lang=fr']) {
     const { context, page, errors } = await pageAt(width, 900, route);
     const ux = await page.evaluate(() => {
       const overflow = document.documentElement.scrollWidth - innerWidth;
@@ -561,7 +563,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
 
 // /intake.html pre-form entry: 5 widths, 8 locales, callable 911/811, contrast, and 3 distinct lookup states.
 {
-  const { context, page, errors } = await pageAt(1440, 900, '/intake.html?lang=fr');
+  const { context, page, errors } = await pageAt(1440, 900, '/formulaire.html?lang=fr');
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const metrics = await page.evaluate(() => ({
@@ -633,7 +635,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
 
 // Fictional browser regression for #50 pagination 503 failure, visible #more-error alert, localization, and retry clearing.
 {
-  const { context, page } = await pageAt(390, 900, '/intake.html?lang=fr');
+  const { context, page } = await pageAt(390, 900, '/formulaire.html?lang=fr');
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
   let offsetTwoCalls = 0;
@@ -718,7 +720,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
 
 // Fictional browser regression for #50 missing verification key: warning preserved, continuation blocked.
 {
-  const { context, page, errors } = await pageAt(390, 900, '/intake.html?lang=fr');
+  const { context, page, errors } = await pageAt(390, 900, '/formulaire.html?lang=fr');
   await context.route('**/relay/v1/directory**', (route) => route.fulfill({
     status: 200, contentType: 'application/json',
     body: JSON.stringify({
@@ -765,7 +767,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   await context.close();
 }
 
-for (const route of ['/patient.html', '/professionnel.html', '/documents.html', '/intake.html?lang=fr']) {
+for (const route of ['/patient.html', '/professionnel.html', '/documents.html', '/formulaire.html?lang=fr']) {
   const { context, page } = await pageAt(390, 900, route);
   if (await page.locator('#theme-toggle').count()) {
     await page.click('#theme-toggle');
@@ -792,7 +794,7 @@ for (const route of ['/patient.html', '/professionnel.html', '/documents.html', 
   check(`${route} 390px print hides interactive chrome and keeps brand/heading on white`,
     printChrome.allChromeHidden && printChrome.brandVisible && printChrome.h1Visible && /255, 255, 255/.test(printChrome.bg),
     JSON.stringify(printChrome));
-  if (route.startsWith('/intake')) {
+  if (route.startsWith('/formulaire')) {
     const field = page.locator('#search');
     const label = page.locator('label[for="search"]');
     const notice = page.locator('#non-urgent-notice');
@@ -807,7 +809,7 @@ for (const route of ['/patient.html', '/professionnel.html', '/documents.html', 
       await safety.isVisible() && (await page.locator('details').count()) === 0
         && /911/.test(await safety.innerText()) && /811/.test(await safety.innerText()));
   }
-  if (route === '/patient.html' || route.startsWith('/intake')) {
+  if (route === '/patient.html' || route.startsWith('/formulaire')) {
     await page.emulateMedia({ media: 'print' });
     for (const format of ['A4', 'Letter']) {
       const pdf = await page.pdf({ format, margin: { top: '12mm', bottom: '12mm', left: '12mm', right: '12mm' } });
@@ -827,7 +829,7 @@ for (const route of ['/patient.html', '/professionnel.html', '/documents.html', 
 
 // W2-01b: public theme matrix. The choice is local to the browser, so a reload is the only input.
 for (const width of [1440, 390, 320]) {
-  for (const route of ['/', '/patient.html', '/professionnel.html', '/register.html']) {
+  for (const route of ['/', '/patient.html', '/professionnel.html', '/inscription.html']) {
     const { context, page, errors } = await pageAt(width, 900, route);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const light = await page.evaluate(() => ({
@@ -1005,7 +1007,7 @@ for (const scenario of ['pending', 'normal', 'delayed', 'failed']) {
     if (scenario === 'delayed') await new Promise((resolve) => setTimeout(resolve, 800));
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
   });
-  await page.goto(`${base}/register.html`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${base}/inscription.html`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(scenario === 'pending' ? 250 : 1200);
   const formHidden = await page.evaluate(() => document.getElementById('register-form')?.hidden !== false);
   const available = scenario === 'normal' || scenario === 'delayed';

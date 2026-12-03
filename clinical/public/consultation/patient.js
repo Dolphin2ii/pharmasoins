@@ -239,7 +239,11 @@ function applyLanguage() {
   text('print-link', c().draft.print);
   text('new-again', c().draft.another);
   text('calendar-title', c().calendar.title);
-  text('calendar-note', c().calendar.note);
+  const calendarNote = byId('calendar-note');
+  if (calendarNote) {
+    calendarNote.textContent = c().calendar.note || '';
+    calendarNote.classList.toggle('hidden', !c().calendar.note);
+  }
   text('calendar-refresh', c().calendar.refresh);
   text('booking-cancel', c().calendar.cancelBooking);
   text('notify-enable', c().calendar.notifyEnable);
@@ -623,7 +627,7 @@ function renderStage() {
     renderReview();
     renderPrivateFields();
     show('private-fieldset', true);
-    byId('draft-print-link').href = `/consultation/print/${state.consultation.id}?lang=${state.lang}`;
+    byId('draft-print-link').href = `/consultation/impression/${state.consultation.id}?lang=${state.lang}`;
     renderPharmacies();
   }
 }
@@ -1019,7 +1023,7 @@ function renderSubmitted() {
   show('submitted-panel', true);
   show('list-panel', false);
   const link = byId('print-link');
-  link.href = `/consultation/print/${state.consultation.id}?lang=${state.lang}`;
+  link.href = `/consultation/impression/${state.consultation.id}?lang=${state.lang}`;
   text('submitted-title', `${c().draft.submittedTitle} — ${c().list[state.consultation.status] ?? state.consultation.status}`);
   show('calendar-panel', state.consultation.status === 'submitted' || state.consultation.status === 'booked');
 }

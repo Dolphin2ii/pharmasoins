@@ -3,7 +3,8 @@ import { LOCALES, normalizeHandoff, record, standaloneDefinition } from '../../c
 import { constantTimeEqual, hex, json, readJson, sha256 } from './util.mjs';
 import { isolatedPharmacyEnabled, phoneAction, purgePharmacySessions } from './consultation-phone.mjs';
 import { placesDetail, placesEnabled, placesSearch } from './consultation-places.mjs';
-import { CASE_ACTIONS, callbackDirectory, pharmacyCaseAction, pharmacyName } from './consultation-cases.mjs';
+import { CASE_ACTIONS, callbackDirectory, computeAutoWorkflowSteps, deriveCaseCode, derivePatientLink, pharmacyCaseAction, pharmacyName } from './consultation-cases.mjs';
+import { sendOpaqueLinkEmail } from './consultation-email.mjs';
 import { currentTerms } from './terms.mjs';
 
 const ORIGIN = 'https://pharmasoins.ca';
@@ -52,6 +53,16 @@ function ownerCookie(request) {
     .filter((part) => part.startsWith(COOKIE + '='));
   const value = matches[0]?.slice(COOKIE.length + 1) ?? '';
   return matches.length === 1 && TOKEN.test(value) ? value : null;
+}
+
+// The email link may be previewed on a loopback/LAN origin during local development, but anything
+// else is refused so a blended origin can never be put into an email.
+function localOrProdOrigin(value) {
+  if (typeof value !== 'string' || !value) return null;
+  if (value === ORIGIN) return value;
+  if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(value)) return value;
+  if (/^https:\/\/192\.168\.\d{1,3}\.\d{1,3}:\d{1,5}$/.test(value)) return value;
+  return null;
 }
 
 function scope(env) {
@@ -105,6 +116,10 @@ async function create(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseEx
   const creationHash = await sha256(body.attempt);
   const ownerHash = await sha256(owner);
   const serialized = JSON.stringify(form);
+  const caseCode = deriveCaseCode(creationHash);
+  const { patientKeyHash, patientLinkId } = callbackPharmacy
+    ? await derivePatientLink(derive, callbackPharmacy, form)
+    : { patientKeyHash: null, patientLinkId: null };
   const payloadMac = await derive('form', creationHash + ':' + serialized + (callbackPharmacy ? ':' + callbackPharmacy : ''));
   const receipt = draw(ref);
   const db = env.CONSULTATION_DB;
@@ -114,8 +129,9 @@ async function create(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseEx
   const written = await db.prepare(`
     INSERT INTO consultation_handoffs (ref_hash, creation_hash, owner_hash, payload_mac, ciphertext,
       expires_at, updated_at, pharmacy_id, status, callback_requested, ref_ciphertext,
-      created_at, shared_at, draft_expires_at, case_expires_at)
-    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      created_at, shared_at, draft_expires_at, case_expires_at,
+      case_code, patient_link_id, patient_key_hash)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
     WHERE (SELECT count(*) FROM consultation_handoffs WHERE COALESCE(case_expires_at, draft_expires_at) > ?) < 100
       AND (? IS NULL OR EXISTS (
         SELECT 1 FROM consultation_pharmacies WHERE id = ? AND eligible = 1 AND callbacks = 1 AND terms_hash = ?
@@ -123,7 +139,7 @@ async function create(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseEx
     ON CONFLICT(creation_hash) DO NOTHING
   `).bind(refHash, creationHash, ownerHash, payloadMac, ciphertext, qrExpiresAt, now, callbackPharmacy ?? null,
     callbackPharmacy ? 'received' : 'prepared', Number(Boolean(callbackPharmacy)), refCiphertext, now, now,
-    draftExpiresAt, callbackPharmacy ? caseExpiresAt : null, now,
+    draftExpiresAt, callbackPharmacy ? caseExpiresAt : null, caseCode, patientLinkId, patientKeyHash, now,
     callbackPharmacy ?? null, callbackPharmacy ?? null, termsHash).run();
   const saved = await db.prepare('SELECT * FROM consultation_handoffs WHERE creation_hash = ?').bind(creationHash).first();
   if (!saved) return callbackPharmacy ? fail(409, 'callback-unavailable') : fail(429, 'rate-limited');
@@ -168,20 +184,32 @@ async function replace(db, env, previous, previousHash, ownerHash, now) {
 async function saved(db, env, ownerHash, now) {
   const rows = await db.prepare(`
     SELECT creation_hash, status, created_at, updated_at, expires_at, ref_ciphertext, revoked,
-      case_expires_at, draft_expires_at, pharmacy_id
+      case_expires_at, draft_expires_at, pharmacy_id, case_code, appointment_at, clinical_ciphertext
     FROM consultation_handoffs
     WHERE owner_hash = ? AND COALESCE(case_expires_at, draft_expires_at) > ? AND ciphertext IS NOT NULL
     ORDER BY created_at DESC, creation_hash
   `).bind(ownerHash, now).all();
-  const requests = await Promise.all(rows.results.map(async (row) => ({
-    caseId: row.creation_hash,
-    ref: !row.revoked && row.expires_at > now && row.ref_ciphertext
-      ? await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash + ':ref', row.ref_ciphertext, true) : null,
-    state: row.status, createdAt: row.created_at, updatedAt: row.updated_at,
-    claimed: Boolean(row.pharmacy_id),
-    qrExpiresAt: row.expires_at, availableUntil: row.case_expires_at ?? row.draft_expires_at,
-    pharmacy: await receivedPharmacy(db, row.pharmacy_id),
-  })));
+  const requests = await Promise.all(rows.results.map(async (row) => {
+    let hasInterventionSummary = false;
+    if (row.clinical_ciphertext) {
+      try {
+        const clinical = JSON.parse(await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash + ':clinical', row.clinical_ciphertext, true));
+        hasInterventionSummary = Boolean(clinical?.intervention?.patientSummary);
+      } catch { hasInterventionSummary = false; }
+    }
+    return {
+      caseId: row.creation_hash,
+      caseCode: row.case_code || deriveCaseCode(row.creation_hash),
+      ref: !row.revoked && row.expires_at > now && row.ref_ciphertext
+        ? await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash + ':ref', row.ref_ciphertext, true) : null,
+      state: row.status, createdAt: row.created_at, updatedAt: row.updated_at,
+      claimed: Boolean(row.pharmacy_id),
+      appointmentAt: row.appointment_at ?? null,
+      hasInterventionSummary,
+      qrExpiresAt: row.expires_at, availableUntil: row.case_expires_at ?? row.draft_expires_at,
+      pharmacy: await receivedPharmacy(db, row.pharmacy_id),
+    };
+  }));
   return json(200, { ok: true, requests });
 }
 
@@ -221,10 +249,10 @@ async function edit(ownerHash, env, body, now) {
   const refCiphertext = await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash + ':ref', ref);
   const changed = await db.prepare(`
     UPDATE consultation_handoffs SET ref_hash = ?, prior_ref_hash = ref_hash, payload_mac = ?, ciphertext = ?,
-      ref_ciphertext = ?, updated_at = ?
+      ref_ciphertext = ?, case_code = COALESCE(case_code, ?), updated_at = ?
     WHERE creation_hash = ? AND owner_hash = ? AND pharmacy_id IS NULL AND revoked = 0
       AND expires_at > ? AND draft_expires_at > ?
-  `).bind(refHash, payloadMac, ciphertext, refCiphertext, now, caseId, ownerHash, now, now).run();
+  `).bind(refHash, payloadMac, ciphertext, refCiphertext, deriveCaseCode(row.creation_hash), now, caseId, ownerHash, now, now).run();
   if (!changed.meta.changes) return fail(409, 'request-closed');
   return json(200, { ok: true, ref, expiresAt: row.expires_at, ...draw(ref) });
 }
@@ -378,6 +406,11 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   if ((pharmacy || recovery) && !isolatedPharmacyEnabled(env)) return fail(404, 'handoff-disabled');
   const db = env.CONSULTATION_DB;
   const openForm = async (row) => JSON.parse(await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash, row.ciphertext, true));
+  const cryptoOps = {
+    seal: (aad, plain) => crypt(env.CONSULTATION_ENCRYPTION_KEY, aad, plain, false),
+    open: (aad, cipher) => crypt(env.CONSULTATION_ENCRYPTION_KEY, aad, cipher, true),
+  };
+  const derive = await signer(env);
   if (request.method === 'GET') {
     if (directory) return json(200, { ok: true, pharmacies: isolatedPharmacyEnabled(env) ? await callbackDirectory(db) : [] });
     if (action === 'pharmacy-config') {
@@ -385,12 +418,16 @@ export async function handleConsultation(request, env, url, path, now = Date.now
         places: { enabled: placesEnabled(env), stub: env.PLACES_STUB === '1' } });
     }
     if (action === 'pharmacy-self') return phoneAction(action, env, env.CONSULTATION_DB, null, request, now, end);
-    if (action === 'pharmacy-terms' || action === 'pharmacy-cases') {
-      return pharmacyCaseAction(action, env, request, null, now, caseExpiresAt, openForm, (row) => readAddenda(env, row.creation_hash));
+    if (['pharmacy-terms', 'pharmacy-cases', 'pharmacy-hours', 'pharmacy-followups', 'pharmacy-ai-queue'].includes(action)) {
+      return pharmacyCaseAction(action, env, request, null, now, caseExpiresAt, openForm, (row) => readAddenda(env, row.creation_hash), cryptoOps, derive);
     }
     if (action === 'config') {
       const requested = url.searchParams.get('lang');
-      return json(200, { ok: true, definition: standaloneDefinition(LOCALES.includes(requested) ? requested : 'fr') });
+      return json(200, {
+        ok: true,
+        definition: standaloneDefinition(LOCALES.includes(requested) ? requested : 'fr'),
+        places: { enabled: placesEnabled(env), stub: env.PLACES_STUB === '1' },
+      });
     }
     return fail(404, 'not-found');
   }
@@ -399,15 +436,18 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   if (request.headers.get('origin') !== ORIGIN || (fetchSite && fetchSite !== 'same-origin')) return fail(403, 'origin-refused');
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') return fail(400, 'request-invalid');
   const pharmacyWrite = ['pharmacy-start', 'pharmacy-verify', 'pharmacy-signin', 'pharmacy-signout'].includes(action);
-  const caseWrite = cases && action !== 'pharmacy-terms' && action !== 'pharmacy-cases';
-  if (!pharmacyWrite && !caseWrite && !recovery
+  const caseWrite = cases && !['pharmacy-terms', 'pharmacy-cases', 'pharmacy-followups', 'pharmacy-ai-queue'].includes(action);
+  const publicPlaces = ['address-search', 'address-detail'].includes(action);
+  if (!pharmacyWrite && !caseWrite && !recovery && !publicPlaces
       && !['session', 'requests', 'patient', 'revoke', 'replace', 'saved', 'followup', 'edit', 'delete',
-        'addendum', 'archive', 'renew', 'pharmacy-address-search', 'pharmacy-address-detail'].includes(action)) return fail(404, 'not-found');
+        'addendum', 'archive', 'renew', 'email-receipt', 'pharmacy-address-search', 'pharmacy-address-detail'].includes(action)) return fail(404, 'not-found');
   const body = await readJson(request, 32 * 1024);
-  if (action === 'pharmacy-address-search') return placesSearch(env, body);
+  if (action === 'address-search') return placesSearch(env, body, fetch, { mode: 'address' });
+  if (action === 'address-detail') return placesDetail(env, body);
+  if (action === 'pharmacy-address-search') return placesSearch(env, body, fetch, { mode: 'pharmacy' });
   if (action === 'pharmacy-address-detail') return placesDetail(env, body);
   if (pharmacyWrite) return phoneAction(action, env, env.CONSULTATION_DB, body, request, now, end);
-  if (caseWrite) return pharmacyCaseAction(action, env, request, body, now, caseExpiresAt, openForm, (row) => readAddenda(env, row.creation_hash));
+  if (caseWrite) return pharmacyCaseAction(action, env, request, body, now, caseExpiresAt, openForm, (row) => readAddenda(env, row.creation_hash), cryptoOps, derive);
   const owner = ownerCookie(request);
   if (action === 'session') {
     if (!record(body) || Object.keys(body).length) return fail(400, 'request-invalid');
@@ -420,8 +460,35 @@ export async function handleConsultation(request, env, url, path, now = Date.now
     });
   }
   if (!owner) return fail(403, 'patient-access-required');
-  if (action === 'requests') return create(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseExpiresAt);
   const ownerHash = await sha256(owner);
+  if (action === 'email-receipt') {
+    if (!record(body)) return fail(400, 'request-invalid');
+    const keys = Object.keys(body);
+    if (!keys.every((key) => ['caseId', 'origin'].includes(key)) || typeof body.caseId !== 'string' || !TOKEN.test(body.caseId)) {
+      return fail(400, 'request-invalid');
+    }
+    const requested = body.origin === undefined || body.origin === null ? ORIGIN : localOrProdOrigin(body.origin);
+    if (!requested) return fail(400, 'request-invalid');
+    const receiptRow = await db.prepare('SELECT * FROM consultation_handoffs WHERE creation_hash = ?').bind(body.caseId).first();
+    if (!receiptRow?.ciphertext || !constantTimeEqual(receiptRow.owner_hash, ownerHash)) return fail(403, 'patient-access-required');
+    if ((receiptRow.case_expires_at ?? receiptRow.draft_expires_at) <= now) return fail(410, 'expired');
+    const receiptForm = await openForm(receiptRow);
+    const to = receiptForm?.identity?.email;
+    if (!to) return fail(409, 'patient-email-missing');
+    // /remise#case= doubles as the QR page while unclaimed and the tracking/summary page once claimed.
+    const url = requested + '/remise#case=' + receiptRow.creation_hash;
+    const sent = await sendOpaqueLinkEmail(env, {
+      to,
+      kind: 'receipt',
+      url,
+      caseCode: receiptRow.case_code || deriveCaseCode(receiptRow.creation_hash),
+      pharmacyName: receiptRow.pharmacy_id ? pharmacyName(receiptRow.pharmacy_id) : null,
+      locale: receiptForm?.locale === 'en' ? 'en' : 'fr',
+    });
+    if (!sent.ok) return fail(sent.code === 'email-unavailable' ? 503 : 502, sent.code);
+    return json(200, { ok: true, sent: true, simulated: sent.simulated === true, caseCode: receiptRow.case_code || deriveCaseCode(receiptRow.creation_hash) });
+  }
+  if (action === 'requests') return create(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseExpiresAt);
   if (action === 'edit') return record(body) ? edit(ownerHash, env, body, now) : fail(400, 'request-invalid');
   if (action === 'delete') return record(body) ? remove(ownerHash, env, body, now) : fail(400, 'request-invalid');
   if (action === 'addendum') return record(body) ? addendum(ownerHash, env, body, now) : fail(400, 'request-invalid');
@@ -457,10 +524,65 @@ export async function handleConsultation(request, env, url, path, now = Date.now
     const activeRef = active
       ? await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash + ':ref', row.ref_ciphertext, true)
       : null;
+    let clinical = {};
+    if (row.clinical_ciphertext) {
+      try {
+        const parsed = JSON.parse(await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash + ':clinical', row.clinical_ciphertext, true));
+        clinical = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+      } catch { clinical = {}; }
+    }
+    const followUpRows = await db.prepare(`
+      SELECT id, status, due_on, appointment_at, urgency, ciphertext
+      FROM consultation_followups WHERE case_id = ? AND status != 'cancelled' ORDER BY due_on ASC
+    `).bind(row.creation_hash).all();
+    const workflowSteps = computeAutoWorkflowSteps({ row, clinical, followUpCount: followUpRows.results.length });
+    const followUps = await Promise.all(followUpRows.results.map(async (item) => {
+      let data = {};
+      try {
+        data = JSON.parse(await crypt(env.CONSULTATION_ENCRYPTION_KEY, `${item.id}:followup`, item.ciphertext, true));
+      } catch { data = {}; }
+      return {
+        id: item.id,
+        dueOn: item.due_on,
+        appointmentAt: item.appointment_at ?? null,
+        actType: typeof data?.actType === 'string' ? data.actType : null,
+        status: ['pending', 'completed', 'cancelled'].includes(item.status) ? item.status : 'pending',
+        occurrenceIndex: Number.isInteger(data?.occurrenceIndex) ? data.occurrenceIndex : null,
+        plannedCount: Number.isInteger(data?.plannedCount) ? data.plannedCount : null,
+      };
+    }));
+    let waitPosition = null;
+    if (row.pharmacy_id && ['received', 'callback'].includes(row.status)) {
+      const waiting = await db.prepare(`
+        SELECT creation_hash, urgency, appointment_at, created_at FROM consultation_handoffs
+        WHERE pharmacy_id = ? AND status IN ('received', 'callback') AND case_expires_at > ?
+      `).bind(row.pharmacy_id, now).all();
+      const rank = { urgent: 0, 'semi-urgent': 1, 'non-urgent': 2 };
+      const sorted = waiting.results.slice().sort((left, right) =>
+        (rank[left.urgency] ?? 2) - (rank[right.urgency] ?? 2)
+        || (left.appointment_at === null ? 1 : 0) - (right.appointment_at === null ? 1 : 0)
+        || ((left.appointment_at ?? 0) - (right.appointment_at ?? 0))
+        || (left.created_at - right.created_at)
+        || String(left.creation_hash).localeCompare(String(right.creation_hash)));
+      const index = sorted.findIndex((item) => item.creation_hash === row.creation_hash);
+      if (index >= 0) waitPosition = { position: index + 1, totalWaiting: sorted.length };
+    }
     return json(200, { ok: true, caseId: row.creation_hash,
-      status: { state: row.status, updatedAt: row.updated_at }, history: history.results, form,
+      caseCode: row.case_code || deriveCaseCode(row.creation_hash),
+      status: { state: row.status, updatedAt: row.updated_at },
+      appointmentAt: row.appointment_at ?? null,
+      history: history.results, form,
       pharmacy: await receivedPharmacy(db, row.pharmacy_id),
       addenda: await readAddenda(env, row.creation_hash),
+      workflowSteps,
+      waitPosition,
+      interventionSummary: clinical?.intervention?.patientSummary ? {
+        text: clinical.intervention.patientSummary,
+        actType: clinical.intervention.actType ?? null,
+        recordedAt: clinical.interventionSavedAt ?? null,
+      } : null,
+      followUps,
+      hasEmail: Boolean(form?.identity?.email),
       qrExpiresAt: row.expires_at, availableUntil: row.case_expires_at ?? row.draft_expires_at,
       revoked: Boolean(row.revoked), expired: row.expires_at <= now,
       ...(activeRef ? { ref: activeRef, qr: draw(activeRef) } : {}) });

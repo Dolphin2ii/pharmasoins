@@ -281,12 +281,13 @@ export function createIntakeService({
     const blocked = openCase(resolved.row);
     if (blocked) return blocked;
     const nowMs = now().getTime();
+    const stepMs = (store.getOpeningHours?.(pharmacy.id)?.slotMinutes ?? 30) * 60_000;
     const open = store.listOpenBlocks(pharmacy.id, nowMs, MAX_SLOTS)
       .filter((slot) => slot.startsAt <= nowMs + SLOT_WINDOW_MS);
     return {
       ok: true,
       timezone: pharmacy.timezone ?? 'America/Toronto',
-      slots: open.map((slot) => ({ id: slot.id, startsAt: slot.startsAt, endsAt: slot.startsAt + SLOT_MS })),
+      slots: open.map((slot) => ({ id: slot.id, startsAt: slot.startsAt, endsAt: slot.startsAt + stepMs })),
     };
   }
 
@@ -554,7 +555,8 @@ export function createIntakeService({
           pharmacyId: pharmacy.id, blockId: block.id, consultationId, at, nowMs: now().getTime(),
         })) {
           if (!store.setConsultationStatus(consultationId, 'booked', at)) throw new Error('intake-commit-failed');
-          booking = { booked: true, startsAt: block.startsAt, endsAt: block.startsAt + SLOT_MS, conflict: false };
+          const stepMs = (store.getOpeningHours?.(pharmacy.id)?.slotMinutes ?? 30) * 60_000;
+          booking = { booked: true, startsAt: block.startsAt, endsAt: block.startsAt + stepMs, conflict: false };
         }
       }
       store.addNotification({

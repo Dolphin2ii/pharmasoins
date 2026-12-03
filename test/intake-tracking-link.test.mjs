@@ -106,7 +106,7 @@ function harness({
     addEventListener: () => {},
     documentElement: { lang: 'fr', dataset: {} }, body: createNode(),
   };
-  const location = { origin: 'https://relay.example', pathname: '/intake.html', search: '', hash: '' };
+  const location = { origin: 'https://relay.example', pathname: '/formulaire', search: '', hash: '' };
   const history = { replaceState: (_state, _title, url) => { location.hash = ''; location.url = url; } };
   const sealed = [];
   const requests = [];
@@ -1052,7 +1052,7 @@ test('the receipt tracking link and a #t= fragment both open the read-only track
   assert.ok(firstDirectoryCalls >= 1, 'the fragment opened tracking instead of only changing the address bar');
 
   // Clicking the receipt link itself works even when the fragment is already the current one.
-  const href = `https://relay.example/intake.html#t=a:${genuine.keyId}:${token}`;
+  const href = `https://relay.example/formulaire#t=a:${genuine.keyId}:${token}`;
   let prevented = false;
   h.nodes.get('tracking-link')._listeners.get('click')({
     currentTarget: { getAttribute: () => href },

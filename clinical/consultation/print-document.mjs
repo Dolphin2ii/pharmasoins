@@ -37,8 +37,7 @@ export function renderPrintBody({
 <main>
 <p><strong>${escapeHtml(c.print.pharmacy)}:</strong> ${escapeHtml(pharmacyName)}</p>
 <p><strong>${escapeHtml(c.print.date)}:</strong> ${escapeHtml(submittedAt)}</p>
-${booking ? `<p><strong>${escapeHtml(c.calendar.bookingWindow)}:</strong> ${escapeHtml(formatWindow(locale, booking))}</p>
-<p class="notice">${escapeHtml(c.calendar.note)}</p>` : ''}
+${booking ? `<p><strong>${escapeHtml(c.calendar.bookingWindow)}:</strong> ${escapeHtml(formatWindow(locale, booking))}</p>${c.calendar.note ? `\n<p class="notice">${escapeHtml(c.calendar.note)}</p>` : ''}` : ''}
 <p class="notice">${escapeHtml(c.print.unverified)}</p>
 ${assisted ? `<p class="notice">${escapeHtml(c.print.assistNote)}</p>` : ''}
 ${redFlags ? `<section class="red-flags"><h2>${escapeHtml(c.print.redFlags)}</h2><ul>${redFlags}</ul></section>` : ''}

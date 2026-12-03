@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#f6f9fc" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0B141B" media="(prefers-color-scheme: dark)">
   <meta name="color-scheme" content="light dark">
   <meta name="robots" content="noindex, nofollow">
   <title>Formulaire — PharmaSoins</title>
@@ -11,7 +13,7 @@
 </head>
 <body class="invite">
   <a class="skip" href="#main" id="skip-link">Aller au contenu</a>
-  <a class="home-link" href="/">Accueil</a>
+  <nav aria-label="Navigation"><a class="home-link" href="/">Accueil</a></nav>
   <header class="page-head">
     <div>
       <p class="eyebrow" id="invite-eyebrow">PharmaSoins</p>
@@ -27,7 +29,7 @@
     <section class="panel" id="status-panel" aria-labelledby="status-title">
       <h2 id="status-title" tabindex="-1">Ouverture du formulaire</h2>
       <p class="muted" id="status-note" role="status" aria-live="polite"></p>
-      <p><a id="open-standalone" href="/intake?lang=fr" hidden>Ouvrir le formulaire</a></p>
+      <p><a id="open-standalone" href="/formulaire?lang=fr" hidden>Ouvrir le formulaire</a></p>
       <div class="row"><button type="button" class="secondary hidden" id="retry">Réessayer</button></div>
     </section>
 

@@ -16,14 +16,17 @@ test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 test('the static build produces every public page and generated module', () => {
   for (const file of [
-    'index.html', 'intake.html', 'intake.js', 'intake.css', 'connexion.html', 'staff.html', 'staff-discovery.js',
-    'register.html', 'register.js', 'invite.html', 'invite-central.js', 'documents.html', 'llms.txt',
-    'demo-origin.html', 'demo-origin.css', 'remise.html', 'remise.js', 'consultation-handoff.js',
+    'index.html', 'formulaire.html', 'intake.js', 'intake.css', 'connexion.html', 'equipe.html', 'staff-discovery.js',
+    'inscription.html', 'register.js', 'invitation.html', 'invite-central.js', 'documents.html', 'llms.txt',
+    'demo-origin.html', 'demo-origin.css', 'remise.html', 'remise.js', 'consultation-handoff.js', 'don.html', 'don.js', 'site-lang.js', '_redirects',
   ]) assert.ok(exists(file), file);
+  const redirects = read('_redirects');
+  assert.ok(redirects.includes('/soutenir /don 308'), redirects);
+  assert.ok(redirects.includes('/soutenir.html /don 308'), redirects);
   // The nginx include is deployment configuration, not a public asset.
   assert.equal(exists('nginx-mcp.conf'), false);
   for (const file of [
-    'relay/v1/envelope.js', 'relay/v1/ics.js', 'relay/v1/relay-browser.js', 'relay/v1/ramq.js',
+    'relay/v1/envelope.js', 'relay/v1/ics.js', 'relay/v1/relay-browser.js', 'relay/v1/ramq.js', 'relay/v1/clinical-metrics.js',
     'relay/v1/central/i18n.js', 'relay/v1/central/definition.js',
     'relay/v1/central/consultation.css', 'relay/v1/central/invite-workspace.js',
   ]) assert.ok(exists(file), file);
@@ -56,7 +59,7 @@ test('_headers carries the strict policy and never caches a page', () => {
   for (const line of ['X-Frame-Options: DENY', 'X-Content-Type-Options: nosniff', 'Referrer-Policy: no-referrer']) {
     assert.ok(headers.includes(line), line);
   }
-  for (const page of ['/intake.html', '/connexion.html', '/staff.html', '/register.html', '/invite.html', '/remise', '/remise.html', '/', '/intake']) {
+  for (const page of ['/formulaire.html', '/connexion.html', '/equipe.html', '/inscription.html', '/invitation.html', '/remise', '/remise.html', '/', '/formulaire']) {
     const block = headers.slice(headers.indexOf(`\n${page}\n`));
     assert.match(block.split('\n\n')[0], /Cache-Control: no-store/, page);
   }
@@ -65,8 +68,8 @@ test('_headers carries the strict policy and never caches a page', () => {
 
 test('_routes.json keeps the CDN modules out of the API proxy function', () => {
   const routes = JSON.parse(read('_routes.json'));
-  assert.deepEqual(routes.include, ['/relay/v1/*', '/mcp', '/status']);
-  for (const file of ['/relay/v1/envelope.js', '/relay/v1/ramq.js']) {
+  assert.deepEqual(routes.include, ['/relay/v1/*', '/mcp', '/status', '/api/donate/*']);
+  for (const file of ['/relay/v1/envelope.js', '/relay/v1/ramq.js', '/relay/v1/clinical-metrics.js']) {
     assert.ok(routes.exclude.includes(file), file);
   }
   // The central modules are one whole prefix; nothing under it is an API route.
@@ -207,8 +210,8 @@ test('the CI workflow is least-privilege and runs the documented checks without 
 
 test('the public pages are copied byte-for-byte into the static build', () => {
   for (const file of [
-    'intake.html', 'intake.js', 'patient.html', 'register.html', 'register.js',
-    'documents.html', 'staff.html', 'invite.html',
+    'formulaire.html', 'intake.js', 'patient.html', 'inscription.html', 'register.js',
+    'documents.html', 'equipe.html', 'invitation.html',
   ]) {
     assert.equal(read(file), fs.readFileSync(new URL(`../site/${file}`, import.meta.url), 'utf8'), file);
   }

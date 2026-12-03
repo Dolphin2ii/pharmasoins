@@ -31,7 +31,7 @@ export const INTAKE_COPY = {
       blank: 'Ne pas préciser',
       hint: 'Cette catégorie aide la pharmacie à orienter la demande. Votre texte libre reste le motif principal.',
       values: {
-        symptoms: 'Symptômes ou condition commune', prevention: 'Prévention',
+        symptoms: 'Symptômes', prevention: 'Prévention ou vaccination',
         'chronic-followup': 'Suivi de maladie chronique', renewal: 'Renouvellement',
         'adverse-effect': 'Effet indésirable', administration: 'Administration',
         other: 'Autre', unknown: 'Je ne sais pas',
@@ -116,7 +116,7 @@ export const INTAKE_COPY = {
       blank: 'Prefer not to specify',
       hint: 'This category helps the pharmacy orient the request. Your free text remains the main reason.',
       values: {
-        symptoms: 'Symptoms or common condition', prevention: 'Prevention',
+        symptoms: 'Symptoms', prevention: 'Prevention or vaccination',
         'chronic-followup': 'Chronic disease follow-up', renewal: 'Renewal',
         'adverse-effect': 'Adverse effect', administration: 'Administration',
         other: 'Other', unknown: 'I do not know',
@@ -187,7 +187,7 @@ const drafts = {
     identityTitle: 'Thông tin liên hệ', identityNote: 'Nhà thuốc dùng thông tin này để gọi lại. Không gửi cho trợ lý.',
     required: 'Trường này là bắt buộc.', reasonTitle: 'Lý do tư vấn', symptomsTitle: 'Mô tả triệu chứng', otherInfoTitle: 'Thông tin khác', detailsTitle: 'Chi tiết',
     reviewDraftNotice: 'Câu trả lời của bạn được lưu dưới dạng bản nháp mã hóa tại nhà thuốc đã chọn. Không có gì được gửi cho đến khi bạn nhấn « Gửi đến nhà thuốc ».',
-    intent: { label: 'Lý do đến khám (không bắt buộc)', blank: 'Không muốn nêu rõ', hint: 'Danh mục này giúp nhà thuốc định hướng yêu cầu. Nội dung bạn tự viết vẫn là lý do chính.', values: { symptoms: 'Triệu chứng hoặc bệnh thông thường', prevention: 'Phòng ngừa', 'chronic-followup': 'Theo dõi bệnh mạn tính', renewal: 'Gia hạn', 'adverse-effect': 'Tác dụng phụ', administration: 'Dùng thuốc', other: 'Khác', unknown: 'Tôi không biết' } },
+    intent: { label: 'Lý do đến khám (không bắt buộc)', blank: 'Không muốn nêu rõ', hint: 'Danh mục này giúp nhà thuốc định hướng yêu cầu. Nội dung bạn tự viết vẫn là lý do chính.', values: { symptoms: 'Triệu chứng', prevention: 'Phòng ngừa hoặc tiêm chủng', 'chronic-followup': 'Theo dõi bệnh mạn tính', renewal: 'Gia hạn', 'adverse-effect': 'Tác dụng phụ', administration: 'Dùng thuốc', other: 'Khác', unknown: 'Tôi không biết' } },
     review: 'Xem lại câu trả lời', save: 'Lưu bản nháp', saving: 'Đang lưu…', saved: 'Đã lưu bản nháp.',
     saveError: 'Không lưu được. Thử lại.', submit: 'Gửi đến nhà thuốc', submitting: 'Đang gửi…',
     submitted: 'Đã gửi yêu cầu', submittedNote: 'Hệ thống nhà thuốc đã nhận yêu cầu. Nhân viên có thể chưa đọc hoặc xem xét. Giữ liên kết theo dõi bên dưới. Khẩn cấp: 911; nếu không có xác nhận, hãy gọi nhà thuốc.',
@@ -222,7 +222,7 @@ const drafts = {
     identityTitle: 'Sus datos de contacto', identityNote: 'La farmacia los usa para devolverle la llamada. No se envían al asistente.',
     required: 'Este campo es obligatorio.', reasonTitle: 'Motivo de la consulta', symptomsTitle: 'Descripción de los síntomas', otherInfoTitle: 'Otra información', detailsTitle: 'Detalles',
     reviewDraftNotice: 'Sus respuestas se guardan como borrador cifrado en la farmacia elegida. Nada se envía hasta que pulse «Enviar a la farmacia».',
-    intent: { label: 'Motivo de la visita (facultativo)', blank: 'Prefiero no precisarlo', hint: 'Esta categoría ayuda a la farmacia a orientar la solicitud. Su texto libre sigue siendo el motivo principal.', values: { symptoms: 'Síntomas o afección común', prevention: 'Prevención', 'chronic-followup': 'Seguimiento de enfermedad crónica', renewal: 'Renovación', 'adverse-effect': 'Efecto adverso', administration: 'Administración', other: 'Otro', unknown: 'No lo sé' } },
+    intent: { label: 'Motivo de la visita (facultativo)', blank: 'Prefiero no precisarlo', hint: 'Esta categoría ayuda a la farmacia a orientar la solicitud. Su texto libre sigue siendo el motivo principal.', values: { symptoms: 'Síntomas', prevention: 'Prevención o vacunación', 'chronic-followup': 'Seguimiento de enfermedad crónica', renewal: 'Renovación', 'adverse-effect': 'Efecto adverso', administration: 'Administración', other: 'Otro', unknown: 'No lo sé' } },
     review: 'Revisar mis respuestas', save: 'Guardar borrador', saving: 'Guardando…', saved: 'Borrador guardado.',
     saveError: 'No se pudo guardar. Inténtelo de nuevo.', submit: 'Enviar a la farmacia', submitting: 'Enviando…',
     submitted: 'Solicitud enviada', submittedNote: 'El sistema de la farmacia recibió su solicitud. Es posible que el personal aún no la haya leído ni revisado. Guarde el enlace de seguimiento. Urgencia: 911; si no recibe confirmación, llame a la farmacia.',
@@ -257,7 +257,7 @@ const drafts = {
     identityTitle: 'Στοιχεία επικοινωνίας', identityNote: 'Το φαρμακείο τα χρησιμοποιεί για να σας καλέσει. Δεν αποστέλλονται στον βοηθό.',
     required: 'Το πεδίο είναι υποχρεωτικό.', reasonTitle: 'Αιτία συμβουλευτικής', symptomsTitle: 'Περιγραφή συμπτωμάτων', otherInfoTitle: 'Άλλες πληροφορίες', detailsTitle: 'Λεπτομέρειες',
     reviewDraftNotice: 'Οι απαντήσεις σας αποθηκεύονται ως κρυπτογραφημένο πρόχειρο στο επιλεγμένο φαρμακείο. Τίποτα δεν αποστέλλεται πριν πατήσετε «Αποστολή στο φαρμακείο».',
-    intent: { label: 'Λόγος επίσκεψης (προαιρετικό)', blank: 'Προτιμώ να μην το προσδιορίσω', hint: 'Αυτή η κατηγορία βοηθά το φαρμακείο να κατευθύνει το αίτημα. Το ελεύθερο κείμενό σας παραμένει ο κύριος λόγος.', values: { symptoms: 'Συμπτώματα ή κοινή πάθηση', prevention: 'Πρόληψη', 'chronic-followup': 'Παρακολούθηση χρόνιας νόσου', renewal: 'Ανανέωση', 'adverse-effect': 'Ανεπιθύμητη ενέργεια', administration: 'Χορήγηση', other: 'Άλλο', unknown: 'Δεν γνωρίζω' } },
+    intent: { label: 'Λόγος επίσκεψης (προαιρετικό)', blank: 'Προτιμώ να μην το προσδιορίσω', hint: 'Αυτή η κατηγορία βοηθά το φαρμακείο να κατευθύνει το αίτημα. Το ελεύθερο κείμενό σας παραμένει ο κύριος λόγος.', values: { symptoms: 'Συμπτώματα', prevention: 'Πρόληψη ή εμβολιασμός', 'chronic-followup': 'Παρακολούθηση χρόνιας νόσου', renewal: 'Ανανέωση', 'adverse-effect': 'Ανεπιθύμητη ενέργεια', administration: 'Χορήγηση', other: 'Άλλο', unknown: 'Δεν γνωρίζω' } },
     review: 'Έλεγχος των απαντήσεών μου', save: 'Αποθήκευση προχείρου', saving: 'Αποθήκευση…', saved: 'Το πρόχειρο αποθηκεύτηκε.',
     saveError: 'Η αποθήκευση απέτυχε. Δοκιμάστε ξανά.', submit: 'Αποστολή στο φαρμακείο', submitting: 'Αποστολή…',
     submitted: 'Το αίτημα στάλθηκε', submittedNote: 'Το σύστημα του φαρμακείου έλαβε το αίτημα. Μπορεί να μην το έχει διαβάσει ή εξετάσει ακόμη προσωπικό. Κρατήστε τον σύνδεσμο. Επείγον: 911· αν δεν λάβετε επιβεβαίωση, τηλεφωνήστε στο φαρμακείο.',
@@ -292,7 +292,7 @@ const drafts = {
     identityTitle: 'I tuoi contatti', identityNote: 'La farmacia li usa per richiamarti. Non vengono inviati all’assistente.',
     required: 'Campo obbligatorio.', reasonTitle: 'Motivo della consulenza', symptomsTitle: 'Descrizione dei sintomi', otherInfoTitle: 'Altre informazioni', detailsTitle: 'Dettagli',
     reviewDraftNotice: 'Le tue risposte sono salvate come bozza cifrata presso la farmacia scelta. Nulla viene inviato finché non premi «Invia alla farmacia».',
-    intent: { label: 'Motivo della visita (facoltativo)', blank: 'Preferisco non precisarlo', hint: 'Questa categoria aiuta la farmacia a orientare la richiesta. Il testo libero resta il motivo principale.', values: { symptoms: 'Sintomi o condizione comune', prevention: 'Prevenzione', 'chronic-followup': 'Follow-up di malattia cronica', renewal: 'Rinnovo', 'adverse-effect': 'Effetto avverso', administration: 'Somministrazione', other: 'Altro', unknown: 'Non lo so' } },
+    intent: { label: 'Motivo della visita (facoltativo)', blank: 'Preferisco non precisarlo', hint: 'Questa categoria aiuta la farmacia a orientare la richiesta. Il testo libero resta il motivo principale.', values: { symptoms: 'Sintomi', prevention: 'Prevenzione o vaccinazione', 'chronic-followup': 'Follow-up di malattia cronica', renewal: 'Rinnovo', 'adverse-effect': 'Effetto avverso', administration: 'Somministrazione', other: 'Altro', unknown: 'Non lo so' } },
     review: 'Rivedi le mie risposte', save: 'Salva bozza', saving: 'Salvataggio…', saved: 'Bozza salvata.',
     saveError: 'Salvataggio non riuscito. Riprova.', submit: 'Invia alla farmacia', submitting: 'Invio…',
     submitted: 'Richiesta inviata', submittedNote: 'Il sistema della farmacia ha ricevuto la richiesta. Il personale potrebbe non averla ancora letta o esaminata. Conserva il link di monitoraggio. Emergenza: 911; se non ricevi conferma, chiama la farmacia.',
@@ -327,7 +327,7 @@ const drafts = {
     identityTitle: '您的联系方式', identityNote: '药房用于回电。不会发送给助理。',
     required: '此项为必填。', reasonTitle: '咨询原因', symptomsTitle: '症状描述', otherInfoTitle: '其他信息', detailsTitle: '详情',
     reviewDraftNotice: '您的回答会作为加密草稿保存在所选药房。在您按下“发送至药房”之前，不会发送任何内容。',
-    intent: { label: '就诊原因（可选）', blank: '不愿说明', hint: '此类别帮助药房了解请求方向。您填写的文字仍是主要原因。', values: { symptoms: '症状或常见病症', prevention: '预防', 'chronic-followup': '慢性病随访', renewal: '续药', 'adverse-effect': '不良反应', administration: '给药', other: '其他', unknown: '我不知道' } },
+    intent: { label: '就诊原因（可选）', blank: '不愿说明', hint: '此类别帮助药房了解请求方向。您填写的文字仍是主要原因。', values: { symptoms: '症状', prevention: '预防或疫苗接种', 'chronic-followup': '慢性病随访', renewal: '续药', 'adverse-effect': '不良反应', administration: '给药', other: '其他', unknown: '我不知道' } },
     review: '核对我的回答', save: '保存草稿', saving: '保存中…', saved: '草稿已保存。',
     saveError: '无法保存。请重试。', submit: '发送给药房', submitting: '发送中…',
     submitted: '请求已发送', submittedNote: '药房系统已收到您的请求。工作人员尚未一定阅读或审核。请保留下方的跟踪链接。紧急情况：911；如果没有确认，请致电药房。',
@@ -362,7 +362,7 @@ const drafts = {
     identityTitle: '您的聯絡方式', identityNote: '藥局用於回電。不會傳送給助理。',
     required: '此欄必填。', reasonTitle: '諮詢原因', symptomsTitle: '症狀描述', otherInfoTitle: '其他資訊', detailsTitle: '詳情',
     reviewDraftNotice: '您的回答會作為加密草稿保存在所選藥局。在您按下「傳送至藥局」之前，不會傳送任何內容。',
-    intent: { label: '就診原因（選填）', blank: '不願說明', hint: '此類別協助藥局了解請求方向。您填寫的文字仍是主要原因。', values: { symptoms: '症狀或常見病症', prevention: '預防', 'chronic-followup': '慢性病追蹤', renewal: '續藥', 'adverse-effect': '不良反應', administration: '給藥', other: '其他', unknown: '我不知道' } },
+    intent: { label: '就診原因（選填）', blank: '不願說明', hint: '此類別協助藥局了解請求方向。您填寫的文字仍是主要原因。', values: { symptoms: '症狀', prevention: '預防或疫苗接種', 'chronic-followup': '慢性病追蹤', renewal: '續藥', 'adverse-effect': '不良反應', administration: '給藥', other: '其他', unknown: '我不知道' } },
     review: '核對我的回答', save: '儲存草稿', saving: '儲存中…', saved: '草稿已儲存。',
     saveError: '無法儲存。請重試。', submit: '傳送給藥局', submitting: '傳送中…',
     submitted: '請求已傳送', submittedNote: '藥局系統已收到您的請求。工作人員尚未一定閱讀或審核。請保留下方的追蹤連結。緊急情況：911；如果沒有確認，請致電藥局。',
@@ -396,6 +396,85 @@ if (missing.length) throw new Error('intake copy incomplete');
 
 for (const [locale, copy] of Object.entries(drafts)) {
   INTAKE_COPY[locale] = { ...copy, translation: 'draft-machine-unreviewed' };
+}
+
+const UX_ADDONS = {
+  fr: {
+    intoleranceNone: 'Aucune intolérance connue',
+    intoleranceYes: 'Oui, préciser',
+    intolerancePlaceholder: 'Précisez vos intolérances',
+    finishEditing: 'Terminer',
+    backToReview: 'Retour à la révision',
+    addressAutocompleteHint: 'Commencez à saisir votre adresse pour recevoir des suggestions.',
+    sexPlaceholder: 'Choisir',
+  },
+  en: {
+    intoleranceNone: 'No known intolerance',
+    intoleranceYes: 'Yes, specify',
+    intolerancePlaceholder: 'Specify your intolerances',
+    finishEditing: 'Finish',
+    backToReview: 'Back to review',
+    addressAutocompleteHint: 'Start typing your address to see suggestions.',
+    sexPlaceholder: 'Choose',
+  },
+  vi: {
+    intoleranceNone: 'Không có bất dung nạp',
+    intoleranceYes: 'Có, ghi rõ',
+    intolerancePlaceholder: 'Ghi rõ bất dung nạp',
+    finishEditing: 'Hoàn tất',
+    backToReview: 'Quay lại xem lại',
+    addressAutocompleteHint: 'Bắt đầu nhập địa chỉ để xem gợi ý.',
+    sexPlaceholder: 'Chọn',
+  },
+  es: {
+    intoleranceNone: 'Sin intolerancia conocida',
+    intoleranceYes: 'Sí, precisar',
+    intolerancePlaceholder: 'Especifique sus intolerancias',
+    finishEditing: 'Terminar',
+    backToReview: 'Volver a la revisión',
+    addressAutocompleteHint: 'Empiece a escribir su dirección para ver sugerencias.',
+    sexPlaceholder: 'Elegir',
+  },
+  el: {
+    intoleranceNone: 'Καμία γνωστή δυσανεξία',
+    intoleranceYes: 'Ναι, διευκρινίστε',
+    intolerancePlaceholder: 'Διευκρινίστε τις δυσανεξίες',
+    finishEditing: 'Ολοκλήρωση',
+    backToReview: 'Επιστροφή στον έλεγχο',
+    addressAutocompleteHint: 'Πληκτρολογήστε τη διεύθυνση για προτάσεις.',
+    sexPlaceholder: 'Επιλογή',
+  },
+  it: {
+    intoleranceNone: 'Nessuna intolleranza nota',
+    intoleranceYes: 'Sì, specificare',
+    intolerancePlaceholder: 'Specifica le intolleranze',
+    finishEditing: 'Termina',
+    backToReview: 'Torna alla verifica',
+    addressAutocompleteHint: 'Inizia a digitare l’indirizzo per vedere i suggerimenti.',
+    sexPlaceholder: 'Scegli',
+  },
+  'zh-Hans': {
+    intoleranceNone: '无已知不耐受',
+    intoleranceYes: '是，请说明',
+    intolerancePlaceholder: '请说明您的不耐受情况',
+    finishEditing: '完成',
+    backToReview: '返回核对',
+    addressAutocompleteHint: '输入地址以查看建议。',
+    sexPlaceholder: '选择',
+  },
+  'zh-Hant': {
+    intoleranceNone: '無已知不耐受',
+    intoleranceYes: '是，請說明',
+    intolerancePlaceholder: '請說明您的不耐受情況',
+    finishEditing: '完成',
+    backToReview: '返回核對',
+    addressAutocompleteHint: '輸入地址以查看建議。',
+    sexPlaceholder: '選擇',
+  },
+};
+
+for (const [locale, addons] of Object.entries(UX_ADDONS)) {
+  INTAKE_COPY[locale] = { ...INTAKE_COPY[locale], ...addons };
 }
 
 export const INTAKE_LOCALES = Object.keys(INTAKE_COPY);

@@ -48,7 +48,7 @@ const call = (now, action, body, cookie = owner, overrides) =>
 function form(reason = 'Fictional reason') {
   return {
     attempt: randomBytes(32).toString('hex'), locale: 'fr', intent: null, storageConsent: true,
-    identity: { firstName: 'Fictional', lastName: 'Patient', phone: '5145550199', ramq: 'ABCD95031500', dateOfBirth: '1995-03-15' },
+    identity: { firstName: 'Fictional', lastName: 'Patient', phone: '5145550199', ramq: 'ABCD95031500', sex: 'female', dateOfBirth: '1995-03-15' },
     answers: { reason },
   };
 }
@@ -368,7 +368,7 @@ function pregnantForm(dueDate) {
     attempt: randomBytes(32).toString('hex'), locale: 'fr', intent: null, storageConsent: true,
     identity: {
       firstName: 'Fictional', lastName: 'Patient', phone: '5145550199', ramq: 'ABCD95031500',
-      dateOfBirth: '1995-03-15', pregnant: 'yes',
+      sex: 'female', dateOfBirth: '1995-03-15', pregnant: 'yes',
     },
     answers: { reason: 'Fictional reason' },
   };

@@ -11,13 +11,13 @@ const shared = path.join(root, 'clinical/public/consultation');
 const site = path.join(root, 'site');
 
 // Staff sign-in moved to the pharmacy's own origin; the central page is a discovery/redirect shell
-// authored in site/staff.html and is deliberately not generated from the local workspace.
+// authored in site/equipe.html and is deliberately not generated from the local workspace.
 let invite = fs.readFileSync(path.join(shared, 'invite.html'), 'utf8');
 invite = invite.replace('<script type="module" src="/consultation/assets/invite.js"></script>', '<script type="module" src="/invite-central.js"></script>');
 invite = invite.replace('<link rel="stylesheet" href="/consultation/assets/consultation.css">',
   '<link rel="stylesheet" href="/relay/v1/central/consultation.css">');
 if (!invite.includes('/relay/v1/central/consultation.css')) throw new Error('central-invite-stylesheet-not-rewritten');
-fs.writeFileSync(path.join(site, 'invite.html'), invite);
+fs.writeFileSync(path.join(site, 'invitation.html'), invite);
 
 // The shared workspace scripts are generated, never edited, so the central variants cannot drift
 // from the local ones. Their only difference is the two module imports resolved under the relay path.

@@ -123,7 +123,7 @@ test('public copy keeps clinical limits honest without the retired writer or Rec
 
 test('public branding is PharmaSoins on pharmasoins.ca while the clinical graph id stays aipharmagent', async () => {
   const read = (name) => fs.readFile(new URL(`../site/${name}`, import.meta.url), 'utf8');
-  const pages = ['index', 'patient', 'professionnel', 'agent', 'documents', 'comment', 'demo-origin', 'intake', 'staff', 'register', 'invite', 'patient-demo'];
+  const pages = ['index', 'patient', 'professionnel', 'agent', 'documents', 'comment', 'demo-origin', 'formulaire', 'equipe', 'inscription', 'invitation', 'patient-demo'];
   for (const name of pages) {
     const html = await read(`${name}.html`);
     assert.doesNotMatch(html, /AI PharmAgent/, name);
@@ -227,7 +227,7 @@ test('home offers patient and pharmacist choices on the same lane and keeps the 
   }
   assert.match(patient, /<h1 id="title">Préparez votre consultation\.<\/h1>/);
   assert.doesNotMatch(patient, /joindre votre pharmacie|Comment joindre|joindre-pharmacie|annuaire/i);
-  assert.match(patient, /href="\/intake\.html\?lang=fr">Remplir le formulaire/);
+  assert.match(patient, /href="\/formulaire\?lang=fr">Remplir le formulaire/);
   assert.match(patient, /href="\/demandes">Mes demandes/);
   const mainStart = patient.indexOf('<main');
   const ctaPos = patient.indexOf('class="cta-row"');
@@ -261,12 +261,12 @@ test('home offers patient and pharmacist choices on the same lane and keeps the 
   assert.doesNotMatch(demoHtml, /<(?:form|input)\b|contenteditable/i);
   assert.doesNotMatch(demoJs, /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|sendBeacon)\b/);
   // The professional entry point opens the centralized staff path; the local workspace is pharmacy-hosted.
-  assert.match(professionnel, /class="button" href="\/connexion\.html">Se connecter</);
-  assert.match(professionnel, /id="register-link" href="\/register\.html">Inscrire ma pharmacie</);
+  assert.match(professionnel, /class="button" href="\/connexion">Se connecter</);
+  assert.match(professionnel, /id="register-link" href="\/inscription">Inscrire ma pharmacie</);
   assert.match(professionnel, /L’inscription en ligne n’est pas disponible/);
-  assert.match(professionnel, /<a href="\/staff\.html">J’ai déjà un lien d’accès<\/a>/);
-  assert.doesNotMatch(professionnel, /class="button[^"]*" href="\/staff\.html"/);
-  assert.doesNotMatch(professionnel, /href="\/consultation\/staff"/);
+  assert.match(professionnel, /<a href="\/equipe">J’ai déjà un lien d’accès<\/a>/);
+  assert.doesNotMatch(professionnel, /class="button[^"]*" href="\/equipe"/);
+  assert.doesNotMatch(professionnel, /href="\/consultation\/(?:staff|equipe)"/);
   assert.doesNotMatch(professionnel, /reclamacie\.com|Réclamacie/i);
   assert.doesNotMatch(professionnel, /essai|fictif|démonstration|synthétique/i);
   // The page's above-fold purpose is the pharmacist workspace, not the source inventory.

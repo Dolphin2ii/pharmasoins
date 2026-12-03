@@ -11,7 +11,7 @@ document.documentElement.lang = locale;
 document.title = copy.saved + ' — PharmaSoins';
 $('saved-title').textContent = copy.saved;
 $('prepare').textContent = copy.prepare;
-$('prepare').href = followupUrl('/intake', locale);
+$('prepare').href = followupUrl('/formulaire', locale);
 $('recover').textContent = copy.recover;
 $('drafts-title').textContent = copy.draftsTitle;
 $('drafts-note').textContent = copy.draftsNote;
@@ -19,10 +19,27 @@ $('sent-title').textContent = copy.sentTitle;
 $('sent-note').textContent = copy.sentNote;
 $('empty-message').textContent = copy.emptyTwo;
 $('fill-form').textContent = copy.fillForm;
-$('fill-form').href = followupUrl('/intake', locale);
+$('fill-form').href = followupUrl('/formulaire', locale);
 
 const proof = new URLSearchParams(location.hash.slice(1)).get('recuperer');
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+
+// Compact YYYY-MM-DD HHhMM in Quebec time: no seconds, and stable between browsers.
+function compactStamp(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  try {
+    const day = new Intl.DateTimeFormat('fr-CA', {
+      timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(date);
+    const time = new Intl.DateTimeFormat('fr-CA', {
+      timeZone: 'America/Toronto', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).format(date).replace(/\s+/g, '').replace(':', 'h');
+    return day + ' ' + time;
+  } catch {
+    return followupDate(value, locale);
+  }
+}
 
 function renderDraft() {
   const draft = readDraft();
@@ -35,7 +52,7 @@ function renderDraft() {
   const when = document.createElement('small');
   when.textContent = ' · ' + copy.lastModified + ' ' + followupDate(draft.savedAt, locale);
   const link = document.createElement('a');
-  link.href = followupUrl('/intake', locale, '&reprendre=1');
+  link.href = followupUrl('/formulaire', locale, '&reprendre=1');
   link.textContent = copy.continueDraft;
   const remove = document.createElement('button');
   remove.type = 'button';
@@ -62,13 +79,22 @@ async function renderSent() {
     const link = document.createElement('a');
     link.className = 'request-followup';
     link.href = followupUrl('/remise', locale, '#case=' + entry.caseId);
-    link.textContent = copy.request + ' ' + entry.caseId.slice(0, 10).toUpperCase() + ' · '
-      + followupDate(entry.createdAt, locale) + ' · ' + statusLabel(copy, entry.state)
+    const reference = entry.caseCode || entry.caseId.slice(0, 10).toUpperCase();
+    link.textContent = copy.request + ' ' + reference + ' · ' + compactStamp(entry.createdAt) + ' · '
+      + statusLabel(copy, entry.state)
+      + (entry.appointmentAt ? ' · ' + copy.confirmedAppt + ' · ' + compactStamp(entry.appointmentAt) : '')
       + (entry.pharmacy ? ' · ' + entry.pharmacy.name : '');
     item.append(link);
     const deadline = document.createElement('small');
     deadline.textContent = copy.availableUntil + ' ' + followupDate(entry.availableUntil, locale);
     item.append(' · ', deadline);
+    if (entry.hasInterventionSummary) {
+      const badge = document.createElement('span');
+      badge.className = 'urgency-pill';
+      badge.dataset.status = 'completed';
+      badge.textContent = copy.interventionBadge;
+      item.append(' ', badge);
+    }
     $('requests').append(item);
   }
   return entries.length;

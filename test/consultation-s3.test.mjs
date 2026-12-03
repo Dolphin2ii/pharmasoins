@@ -1,4 +1,4 @@
-// Slice S3 identity rules: conditional RAMQ, mandatory name/phone, no-card fallback, no stored sex.
+// Slice S3 + overhaul identity rules: conditional RAMQ, mandatory name/phone/sex, explicit intolerances, no-card fallback.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -9,18 +9,17 @@ import { needsIdentityConfirmation, renderAnswers } from '../site/consultation-d
 const base = () => ({
   locale: 'fr', intent: null, storageConsent: true,
   answers: { reason: 'Motif synthétique' },
-  identity: { fullName: 'Camille Exemple', phone: '5145550199', ramq: 'ABCD95031500', dateOfBirth: '1995-03-15' },
+  identity: { fullName: 'Camille Exemple', phone: '5145550199', ramq: 'ABCD95031500', sex: 'female', dateOfBirth: '1995-03-15' },
 });
 
-test('valid RAMQ identity requires name, phone and a confirmed birth date, and never stores sex', () => {
+test('valid RAMQ identity requires name, phone, explicit sex and a confirmed birth date', () => {
   const normalized = normalizeHandoff(base());
   assert.ok(normalized);
   assert.equal(normalized.identity.ramq, 'ABCD95031500');
   assert.equal(normalized.identity.dateOfBirth, '1995-03-15');
-  assert.equal(Object.hasOwn(normalized.identity, 'sex'), false);
-  const withSex = normalizeHandoff({ ...base(), identity: { ...base().identity, sex: 'female' } });
-  assert.ok(withSex);
-  assert.equal(Object.hasOwn(withSex.identity, 'sex'), false);
+  assert.equal(normalized.identity.sex, 'female');
+  assert.equal(normalizeHandoff({ ...base(), identity: { ...base().identity, sex: '' } }), null);
+  assert.equal(normalizeHandoff({ ...base(), identity: { ...base().identity, sex: 'undisclosed' } }), null);
   assert.equal(normalizeHandoff({ ...base(), identity: { ...base().identity, phone: '' } }), null);
   assert.equal(normalizeHandoff({ ...base(), identity: { ...base().identity, fullName: '' } }), null);
   assert.equal(normalizeHandoff({ ...base(), identity: { ...base().identity, dateOfBirth: '' } }), null);
@@ -54,7 +53,7 @@ test('an ambiguous century asks for a choice and is never guessed', () => {
 });
 
 test('without a RAMQ card the birth date, address and postal code are required', () => {
-  const noCard = { ...base(), identity: { fullName: 'Camille Exemple', phone: '5145550199', dateOfBirth: '1985-03-12', address: '1 rue Fictive', postalCode: 'h1a1a1' } };
+  const noCard = { ...base(), identity: { fullName: 'Camille Exemple', phone: '5145550199', sex: 'female', dateOfBirth: '1985-03-12', address: '1 rue Fictive', postalCode: 'h1a1a1' } };
   const normalized = normalizeHandoff(noCard);
   assert.ok(normalized);
   assert.equal(normalized.identity.postalCode, 'H1A 1A1');
@@ -70,17 +69,17 @@ test('without a RAMQ card the birth date, address and postal code are required',
   assert.ok(normalizeHandoff({ ...base(), identity: { ...base().identity, address: '', postalCode: '' } }));
 });
 
-test('every locale exposes the S3 identity fields and localizes them without redundant hints', () => {  for (const locale of ['fr', 'en', 'vi', 'zh-Hans', 'zh-Hant', 'es', 'el', 'it']) {
+test('every locale exposes the S3+overhaul identity fields and localizes them cleanly', () => {
+  for (const locale of ['fr', 'en', 'vi', 'zh-Hans', 'zh-Hant', 'es', 'el', 'it']) {
     const definition = standaloneDefinition(locale);
     const ids = definition.identity.map((field) => field.id);
-    for (const id of ['firstName', 'lastName', 'phone', 'ramq', 'dateOfBirth', 'address', 'postalCode', 'allergies', 'dueDate']) assert.ok(ids.includes(id), `${locale}:${id}`);
-    assert.equal(ids.includes('sex'), false, locale);
+    for (const id of ['firstName', 'lastName', 'phone', 'ramq', 'sex', 'dateOfBirth', 'address', 'postalCode', 'allergies', 'intolerances', 'dueDate']) assert.ok(ids.includes(id), `${locale}:${id}`);
     assert.equal(ids.includes('priorFile'), false, locale);
     assert.equal(ids.includes('fullName'), false, `${locale}:fullName is derived`);
     assert.equal(ids.includes('limitations'), false, `${locale}:limitations is retired`);
     const required = definition.identity.filter((field) => field.required).map((field) => field.id).sort();
-    assert.deepEqual(required, ['firstName', 'lastName', 'phone', 'ramq'], locale);
-    for (const id of ['phone', 'ramq', 'dateOfBirth', 'address', 'postalCode', 'allergies']) {
+    assert.deepEqual(required, ['firstName', 'lastName', 'phone', 'ramq', 'sex'], locale);
+    for (const id of ['phone', 'ramq', 'dateOfBirth', 'address', 'postalCode', 'allergies', 'intolerances']) {
       assert.equal(definition.identity.find((field) => field.id === id).hint, '', `${locale}:${id} hint`);
     }
     const postal = definition.identity.find((field) => field.id === 'postalCode');
@@ -89,6 +88,7 @@ test('every locale exposes the S3 identity fields and localizes them without red
   }
   const fr = standaloneDefinition('fr');
   assert.equal(fr.identity.find((field) => field.id === 'allergies').label, 'Allergies');
+  assert.equal(fr.identity.find((field) => field.id === 'intolerances').label, 'Intolérances');
   assert.equal(fr.identity.find((field) => field.id === 'firstName').label, 'Prénom');
   assert.equal(fr.identity.find((field) => field.id === 'lastName').label, 'Nom');
   assert.equal(fr.identity.find((field) => field.id === 'dueDate').label, 'Date d’accouchement prévue');
@@ -96,10 +96,10 @@ test('every locale exposes the S3 identity fields and localizes them without red
   assert.equal(fr.identity.find((field) => field.id === 'ramq').hint, '');
 });
 
-test('pending legacy answers cannot reintroduce a derived sex and the unused formatter import is gone', async () => {
+test('explicit sex is preserved across pending answers and unused formatter import is gone', async () => {
   const source = await fs.readFile(new URL('../site/intake.js', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /formatRamq/);
-  assert.match(source, /function adoptPendingAnswers\(pending\) \{[\s\S]*?delete state\.privateAnswers\.sex/);
+  assert.match(source, /function adoptPendingAnswers\(pending\) \{[\s\S]*?state\.privateAnswers = \{ \.\.\.\(pending\.privateAnswers \?\? \{\}\) \}/);
 });
 
 test('patient display masks RAMQ and localizes DOB while pharmacist display keeps the grouped number', () => {

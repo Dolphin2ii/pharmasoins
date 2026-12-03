@@ -439,7 +439,7 @@ test('staff authentication is pharmacy-local and the relay carries no staff oper
   })).status, 400);
   assert.equal((await fetch(`${context.relayOrigin}/staff-central.js`)).status, 404);
   assert.equal((await fetch(`${context.relayOrigin}/relay/v1/central/staff-workspace.js`)).status, 404);
-  const staffPage = await (await fetch(`${context.relayOrigin}/staff.html`)).text();
+  const staffPage = await (await fetch(`${context.relayOrigin}/equipe`)).text();
   assert.doesNotMatch(staffPage, /<input[^>]+type="password"/i);
   assert.doesNotMatch(staffPage, /central-gate/);
   assert.match(staffPage, /staff-discovery\.js/);
@@ -531,8 +531,8 @@ test('the central pages share one origin without touching local workspace routes
   assert.equal(client.synthetic, false, 'an HTTPS-style deployment keeps the verified-required gate');
 
   // Staff sign-in is not published centrally; the QR invite shell still shares the relay origin.
-  assert.equal((await fetch(`${context.relayOrigin}/staff.html`)).status, 200);
-  const invite = await (await fetch(`${context.relayOrigin}/invite.html`)).text();
+  assert.equal((await fetch(`${context.relayOrigin}/equipe`)).status, 200);
+  const invite = await (await fetch(`${context.relayOrigin}/invitation`)).text();
   assert.match(invite, /\/relay\/v1\/central\/consultation\.css/);
   assert.match(invite, /src="\/invite-central\.js"/);
   const i18n = await (await fetch(`${context.relayOrigin}/relay/v1/central/i18n.js`)).text();

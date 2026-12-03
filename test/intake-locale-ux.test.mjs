@@ -50,14 +50,14 @@ test('every data-i18n key used by the intake page exists in all eight patient lo
   const context = vm.createContext({});
   vm.runInContext(source, context, { filename: 'intake.js' });
   const STATIC = vm.runInContext('STATIC', context);
-  const html = await fs.readFile(new URL('../site/intake.html', import.meta.url), 'utf8');
+  const html = await fs.readFile(new URL('../site/formulaire.html', import.meta.url), 'utf8');
   const keys = new Set();
   for (const match of html.matchAll(/data-i18n(?:-placeholder|-aria-label)?="([^"]+)"/g)) keys.add(match[1]);
   // The prior/pending views and the stage buttons are the specific regression surface.
   for (const key of ['priorTitle', 'priorLegend', 'priorYes', 'priorNo', 'priorUnsure', 'priorContinue',
     'pendingTitle', 'pendingRetry', 'expiredRestart', 'pendingHoldNote', 'stageBack', 'stageNext',
-    'searchPlaceholder', 'searchHint', 'homeLabel', 'pharmacistLink']) {
-    assert.equal(keys.has(key), true, `intake.html is missing data-i18n="${key}"`);
+    'searchPlaceholder', 'searchHint', 'pharmacistLink']) {
+    assert.equal(keys.has(key), true, `formulaire.html is missing data-i18n="${key}"`);
   }
   for (const locale of LOCALES) {
     assert.ok(STATIC[locale], locale);
@@ -81,7 +81,7 @@ test('every data-i18n key used by the intake page exists in all eight patient lo
 });
 
 test('intake no longer carries the pre-entry validation banner; the no-real-data notice stays in Documents', async () => {
-  const html = await fs.readFile(new URL('../site/intake.html', import.meta.url), 'utf8');
+  const html = await fs.readFile(new URL('../site/formulaire.html', import.meta.url), 'utf8');
   assert.doesNotMatch(html, /validationNotice|validation-notice/);
   for (const locale of LOCALES) {
     assert.equal(INTAKE_COPY[locale].validationNotice, undefined, locale);
@@ -93,7 +93,7 @@ test('intake no longer carries the pre-entry validation banner; the no-real-data
   assert.match(documents, /Aucune donnée réelle/);
   assert.ok(documents.indexOf('Aucune donnée réelle') > documents.indexOf('id="confidentialite"'),
     'the no-real-data notice lives only inside the privacy section');
-  assert.match(patient, /Remplissez le formulaire en quelques minutes[\s\S]*href="\/intake\.html\?lang=fr"/);
+  assert.match(patient, /Remplissez le formulaire en quelques minutes[\s\S]*href="\/formulaire\?lang=fr"/);
 });
 
 test('the final QR banner warns in all eight locales and never claims exclusive pharmacy access', () => {

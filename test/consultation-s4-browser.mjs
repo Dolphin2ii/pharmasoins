@@ -63,7 +63,7 @@ const valueOf = (cookie) => cookie.split('=')[1];
 function form(reason = 'Fictional S4 browser reason') {
   return {
     attempt: token(), locale: 'fr', intent: null, storageConsent: true,
-    identity: { firstName: 'Fictional', lastName: 'Browser', phone: '5145550199', ramq, dateOfBirth: '1995-03-15' },
+    identity: { firstName: 'Fictional', lastName: 'Browser', sex: 'female', phone: '5145550199', ramq, dateOfBirth: '1995-03-15' },
     answers: { reason },
   };
 }
@@ -93,13 +93,14 @@ async function fillIdentity(page) {
   await page.locator('#private-lastName').fill('Browser');
   await page.locator('#private-phone').fill('5145550199');
   await page.locator('#private-ramq').fill(ramq);
+  await page.locator('#private-sex').selectOption('female');
 }
 
 try {
   // 1. Draft save and resume; no saved-contact key is ever written.
   const owner = await context({ width: 390, height: 844 });
   const page = await owner.newPage();
-  await page.goto(origin + '/intake?lang=fr');
+  await page.goto(origin + '/formulaire?lang=fr');
   await page.locator('#private-firstName').waitFor();
   await page.waitForTimeout(800);
   assert.equal(await page.evaluate(() => localStorage.getItem('ps_consultation_draft_v1')), null, 'a blank open creates no ghost draft');
@@ -122,13 +123,14 @@ try {
   assert.equal(parsed.stage, 1);
   assert.equal(stored.contact, null);
 
-  await page.goto(origin + '/intake?lang=fr&reprendre=1');
+  await page.goto(origin + '/formulaire?lang=fr&reprendre=1');
   await page.waitForFunction(() => /Étape 2 sur 5/.test(document.querySelector('#step-count').textContent));
   assert.equal(await page.locator('#private-firstName').inputValue(), 'Fictional');
   assert.equal(await page.locator('#private-lastName').inputValue(), 'Browser');
   assert.match(await page.locator('#draft-notice').innerText(), /RAMQ n’est pas enregistré/);
   await page.locator('#stage-back').click();
   await page.locator('#private-ramq').fill(ramq);
+  await page.locator('#private-sex').selectOption('female');
   await page.locator('#stage-next').click();
   await page.locator('#stage-1').waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('ps_consultation_contact_v1')), null);
@@ -136,7 +138,7 @@ try {
 
   // 2. A submitted request appears in the sent list and links to its case view.
   const requestPage = await owner.newPage();
-  await requestPage.goto(origin + '/intake?lang=fr');
+  await requestPage.goto(origin + '/formulaire?lang=fr');
   await fillIdentity(requestPage);
   await requestPage.locator('#stage-next').click();
   await requestPage.locator('#public-reason').fill('Fictional sent reason');
@@ -149,7 +151,7 @@ try {
   assert.equal(receipt.status(), 201);
   await requestPage.locator('#handoff-link').waitFor();
   assert.equal(await requestPage.locator('#receipt-patient-actions').isVisible(), true);
-  assert.match(await requestPage.locator('#receipt-edit').getAttribute('href'), /^\/intake\?modifier=[a-f0-9]{64}$/);
+  assert.match(await requestPage.locator('#receipt-edit').getAttribute('href'), /^\/formulaire\?modifier=[a-f0-9]{64}$/);
   assert.match(await requestPage.locator('#receipt-view').getAttribute('href'), /^\/remise#case=[a-f0-9]{64}$/);
   const href = await requestPage.locator('#handoff-link').getAttribute('href');
   await requestPage.goto(origin + '/demandes?lang=fr');
@@ -260,7 +262,7 @@ try {
   const claimedEditContext = await context();
   await claimedEditContext.addCookies([{ name: '__Host-ps_consultation_owner', value: claimed.ownerToken, domain: 'pharmasoins.ca', path: '/', secure: true, httpOnly: true, sameSite: 'Strict' }]);
   const claimedEditPage = await claimedEditContext.newPage();
-  await claimedEditPage.goto(origin + '/intake?lang=fr&modifier=' + claimed.caseId);
+  await claimedEditPage.goto(origin + '/formulaire?lang=fr&modifier=' + claimed.caseId);
   await claimedEditPage.waitForFunction(() => document.querySelector('#edit-notice').textContent.includes('reçue par la pharmacie'));
   assert.equal(await claimedEditPage.locator('#private-firstName').inputValue(), '');
   await claimedEditContext.close();
@@ -298,7 +300,7 @@ try {
   await dashboard.waitForFunction(() => document.querySelector('#appointment-status').textContent.includes('enregistré'));
   await dashboard.locator('button[data-panel="schedule"]').click();
   await dashboard.waitForFunction(() => document.querySelectorAll('#schedule-list li').length === 1);
-  assert.match(await dashboard.locator('#day-summary').innerText(), /1 rendez-vous/);
+  assert.match(await dashboard.locator('#day-summary').innerText(), /1 élément\(s\)/);
   assert.ok(await dashboard.locator('#month-grid .day-count').count() >= 1);
   await staffContext.close();
 

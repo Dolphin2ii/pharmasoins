@@ -13,7 +13,7 @@ function offerStandalone() {
   if (!link) return;
   const lang = $('language')?.value || 'fr';
   link.textContent = openStandalone[lang] || openStandalone.fr;
-  link.href = '/intake?lang=' + encodeURIComponent(lang);
+  link.href = '/formulaire?lang=' + encodeURIComponent(lang);
   link.hidden = false;
 }
 $('language')?.addEventListener('change', () => {

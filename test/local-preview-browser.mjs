@@ -20,7 +20,7 @@ const engines = [
   ...(origin === loopback ? [['Firefox mobile viewport', firefox, {}, 390]] : []),
 ];
 
-for (const page of ['/', '/patient', '/intake', '/remise', '/professionnel', '/connexion', '/documents', '/agent', '/invite']) {
+for (const page of ['/', '/patient', '/formulaire', '/remise', '/professionnel', '/connexion', '/documents', '/agent', '/invitation']) {
   const response = await fetch(origin + page);
   assert.equal(response.status, 200, page);
   assert.equal(response.headers.get('content-security-policy'), CSP, page);

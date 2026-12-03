@@ -98,7 +98,7 @@ const NEW_RX = {
 };
 
 test('the central staff discovery page is a clean Québec-French document with real pharmacy cards', () => {
-  const html = site('site/staff.html');
+  const html = site('site/equipe.html');
   assert.match(html, /<html lang="fr-CA">/);
   assert.match(html, /href="\/intake\.css\?v=[\w-]+"/);
   assert.doesNotMatch(html, /class="shell"/, 'no two-column dashboard grid on a discovery page');
@@ -108,7 +108,7 @@ test('the central staff discovery page is a clean Québec-French document with r
   assert.match(html, /<nav class="lang"[^>]*>[\s\S]*Patient[\s\S]*Pharmacien[\s\S]*Accueil/);
   assert.match(html, /class="pharmacy-cards" id="staff-origins"/, 'cards, not a bare link list');
   assert.match(html, /id="staff-retry"/);
-  assert.match(html, /class="button secondary" id="register-link" href="\/register\.html"/);
+  assert.match(html, /class="button secondary" id="register-link" href="\/inscription"/);
   assert.match(html, /src="\/staff-discovery\.js\?v=[\w-]+"/);
 
   const script = site('site/staff-discovery.js');
@@ -143,9 +143,12 @@ test('the staff login card states its French labels before any script runs, with
   assert.match(html, /id="nav-horaire"[^>]*aria-pressed="true"[^>]*>Horaire</);
   assert.match(html, /id="nav-patients"[^>]*>Patients</);
   assert.match(html, /id="nav-historique"[^>]*>Historique</);
-  assert.match(html, /id="counter-open">\+ Consultation \(comptoir \/ QR\)</);
-  assert.match(html, /id="phone-open">\+ Consultation \(téléphone\)</);
-  assert.match(html, /id="blocks-open"[^>]*>\+ Ouvrir des plages</);
+  assert.match(html, /id="counter-open">Consultation comptoir</);
+  assert.match(html, /id="phone-open">Téléphone</);
+  assert.match(html, /id="assisted-open">Mode assisté</);
+  assert.match(html, /id="quick-panel"/);
+  assert.match(html, /id="workflow-progress-panel"/);
+  assert.match(html, /id="theme-toggle"/);
   assert.match(html, /id="month-grid"/);
   assert.match(html, /id="dossier-view"/);
   assert.match(html, /id="patient-rail"|class="patient-rail"/);
@@ -162,13 +165,13 @@ test('the staff login card states its French labels before any script runs, with
   const js = site('clinical/public/consultation/staff.js');
   assert.match(js, /from '\/consultation\/staff-i18n\.js\?v=[\w-]+'/);
   assert.match(js, /DEFINITION\.relay\?\.origin \|\| location\.origin/);
-  assert.match(js, /register\.href = `\$\{CENTRAL\}\/register\.html`/);
-  assert.match(js, /\$\{CENTRAL\}\/intake\.html#t=/, 'tracking links point at the central directory');
+  assert.match(js, /register\.href = `\$\{CENTRAL\}\/inscription`/);
+  assert.match(js, /\$\{CENTRAL\}\/formulaire#t=/, 'tracking links point at the central directory');
   assert.match(js, /let queueSearchTimer = null;/);
   assert.match(js, /clearTimeout\(queueSearchTimer\)/);
   assert.doesNotMatch(js, /queueSearch\._timer/);
   assert.match(js, /AbortSignal\.timeout\(20_000\)/);
-  assert.match(js, /async function counterQr\(\)/);
+  assert.match(js, /function openConsultationModal\(mode\)/);
   assert.match(js, /copyPreview\(true\)/, 'the deidentified copy is a separate action');
   assert.match(js, /function setView\(next\)/);
 
@@ -213,7 +216,7 @@ test('definition states the central origin; assets are bounded-cache, pages and 
     assert.equal(definition.response.headers.get('cache-control'), 'no-store');
     assert.match(definition.data, new RegExp(`relay":\\{"origin":"${RELAY.replaceAll('.', '\\.')}"`));
 
-    const page = await call(context.base, '/consultation/staff');
+    const page = await call(context.base, '/consultation/equipe');
     assert.equal(page.response.status, 200);
     assert.equal(page.response.headers.get('cache-control'), 'no-store');
 
@@ -244,7 +247,7 @@ test('one-click counter QR: create, issue, redeem form-only, submit, then pharma
       method: 'POST', cookie: staff.cookie, csrf: staff.csrf, body: {},
     });
     assert.equal(invitation.response.status, 200, JSON.stringify(invitation.data));
-    assert.match(invitation.data.url, new RegExp(`^${ORIGIN.replaceAll('.', '\\.')}/consultation/invite#`));
+    assert.match(invitation.data.url, new RegExp(`^${ORIGIN.replaceAll('.', '\\.')}/consultation/invitation#`));
     assert.match(invitation.data.qrSvg, /^data:image\/svg\+xml;base64,/);
     assert.ok(invitation.data.expiresAt);
 

@@ -21,13 +21,13 @@ test('the participation conditions are labelled a draft and never claim legal va
     assert.doesNotMatch(text, /Loi 25 conforme|Loi 25 compliant|entièrement conforme|certifié/i);
     assert.doesNotMatch(text, /renonciation totale|waive all liability|libère de toute responsabilité/i);
   }
-  assert.match(page, /href="\/register\.html"/);
-  assert.match(page, /href="\/intake\.html\?lang=fr"/);
+  assert.match(page, /href="\/inscription"/);
+  assert.match(page, /href="\/formulaire\?lang=fr"/);
 });
 
 test('the patient notice appears once on /patient and never repeats inside the intake', () => {
   const patient = read('site/patient.html');
-  const html = read('site/intake.html');
+  const html = read('site/formulaire.html');
   const script = read('site/intake.js');
   const notice = patient.indexOf('class="safety"');
   assert.ok(notice > 0, 'the notice is present on /patient');
@@ -42,7 +42,7 @@ test('the patient notice appears once on /patient and never repeats inside the i
 });
 
 test('registration requires explicit, unpreselected terms and authority acknowledgements', () => {
-  const html = read('site/register.html');
+  const html = read('site/inscription.html');
   for (const id of ['r-terms', 'r-authority']) {
     assert.match(html, new RegExp(`<input type="checkbox" id="${id}"`));
     assert.doesNotMatch(html, new RegExp(`id="${id}"[^>]*checked`));

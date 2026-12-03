@@ -1,0 +1,130 @@
+// Opaque-link email helper for the consultation handoff.
+//
+// STRICT ZERO-PHI: this module only ever composes a message from a recipient address, a validated
+// https link, an opaque case code, an optional pharmacy display name and a locale. It has no
+// parameter that can carry a patient name, RAMQ, date of birth, phone, symptoms, medications,
+// answers, notes or any other clinical detail, and nothing clinical can reach this function through
+// an accidental spread. The email therefore never becomes a second copy of the dossier.
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const LINK = /^https?:\/\//;
+const FALLBACK_FROM = 'PharmaSoins <noreply@pharmasoins.ca>';
+const ENDPOINT = 'https://api.resend.com/emails';
+
+const COPY = {
+  fr: {
+    receipt: {
+      subject: (code) => `Votre lien sécurisé PharmaSoins — ${code}`,
+      lead: (code) => `Votre demande de consultation ${code} est enregistrée.`,
+      action: 'Ouvrez le lien sécurisé ci-dessous pour retrouver votre code QR, l’état de votre demande, le résumé de l’intervention et vos suivis :',
+    },
+    summary: {
+      subject: (code) => `Votre résumé de consultation PharmaSoins — ${code}`,
+      lead: (code) => `Le résumé de votre consultation ${code} est disponible.`,
+      action: 'Ouvrez le lien sécurisé ci-dessous pour consulter l’état de votre demande, le résumé de l’intervention et vos suivis :',
+    },
+    pharmacy: (name) => `Pharmacie : ${name}`,
+    safety: 'Pour une urgence, composez le 911. Pour un avis infirmier, appelez Info-Santé 811, option 1.',
+    privacy: 'Ce courriel ne contient aucun renseignement clinique. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.',
+    greeting: 'Bonjour,',
+  },
+  en: {
+    receipt: {
+      subject: (code) => `Your secure PharmaSoins link — ${code}`,
+      lead: (code) => `Your consultation request ${code} has been recorded.`,
+      action: 'Open the secure link below to view your QR code, your request status, the intervention summary and your follow-ups:',
+    },
+    summary: {
+      subject: (code) => `Your PharmaSoins consultation summary — ${code}`,
+      lead: (code) => `The summary of your consultation ${code} is available.`,
+      action: 'Open the secure link below to view your request status, the intervention summary and your follow-ups:',
+    },
+    pharmacy: (name) => `Pharmacy: ${name}`,
+    safety: 'For an emergency, call 911. For nurse advice, call Info-Santé 811, option 1.',
+    privacy: 'This email contains no clinical information. If you did not make this request, ignore this message.',
+    greeting: 'Hello,',
+  },
+};
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[char]);
+}
+
+export function emailConfigured(env) {
+  return typeof env?.RESEND_API_KEY === 'string' && env.RESEND_API_KEY.trim().length >= 10;
+}
+
+export function emailFrom(env) {
+  return typeof env?.RESEND_FROM === 'string' && env.RESEND_FROM.trim() ? env.RESEND_FROM.trim() : FALLBACK_FROM;
+}
+
+function compose({ kind, url, caseCode, pharmacyName, locale }) {
+  const copy = COPY[locale === 'en' ? 'en' : 'fr'];
+  const chosen = kind === 'summary' ? copy.summary : copy.receipt;
+  const subject = chosen.subject(caseCode);
+  const lines = [
+    copy.greeting,
+    '',
+    chosen.lead(caseCode),
+    chosen.action,
+    url,
+    ...(pharmacyName ? ['', copy.pharmacy(pharmacyName)] : []),
+    '',
+    copy.safety,
+    copy.privacy,
+  ];
+  const text = lines.join('\n');
+  const html = [
+    '<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;line-height:1.5;color:#12212b;max-width:560px">',
+    `<p>${escapeHtml(copy.greeting)}</p>`,
+    `<p>${escapeHtml(chosen.lead(caseCode))}</p>`,
+    `<p>${escapeHtml(chosen.action)}</p>`,
+    `<p><a href="${escapeHtml(url)}" style="color:#0b6e6e">${escapeHtml(url)}</a></p>`,
+    ...(pharmacyName ? [`<p>${escapeHtml(copy.pharmacy(pharmacyName))}</p>`] : []),
+    `<p style="color:#5a6b74">${escapeHtml(copy.safety)}</p>`,
+    `<p style="color:#5a6b74;font-size:13px">${escapeHtml(copy.privacy)}</p>`,
+    '</div>',
+  ].join('');
+  return { subject, text, html };
+}
+
+/**
+ * Send one opaque-link email. Returns a discriminated result and never throws on a provider failure.
+ * Accepts only { to, kind, url, caseCode, pharmacyName, locale } — anything else is ignored.
+ */
+export async function sendOpaqueLinkEmail(env, {
+  to, kind = 'receipt', url, caseCode, pharmacyName = null, locale = 'fr',
+} = {}, fetchImpl = fetch) {
+  if (typeof to !== 'string' || !EMAIL.test(to.trim())) return { ok: false, code: 'email-invalid' };
+  if (typeof url !== 'string' || !LINK.test(url)) return { ok: false, code: 'email-invalid' };
+  const code = String(caseCode ?? '').trim().slice(0, 64);
+  if (!code) return { ok: false, code: 'email-invalid' };
+  const recipient = to.trim();
+  const pharmacy = typeof pharmacyName === 'string' && pharmacyName.trim() ? pharmacyName.trim().slice(0, 120) : null;
+  const { subject, text, html } = compose({ kind, url, caseCode: code, pharmacyName: pharmacy, locale });
+
+  if (!emailConfigured(env)) {
+    if (env?.CONSULTATION_PHARMACY_MODE === 'isolated-fixtures') {
+      return { ok: true, simulated: true, to: recipient, from: emailFrom(env), subject, url, caseCode: code };
+    }
+    return { ok: false, code: 'email-unavailable' };
+  }
+
+  let payload = null;
+  try {
+    const res = await fetchImpl(ENDPOINT, {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer ' + env.RESEND_API_KEY.trim(),
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ from: emailFrom(env), to: [recipient], subject, text, html }),
+    });
+    if (!res?.ok) return { ok: false, code: 'email-failed' };
+    try { payload = await res.json(); } catch { payload = null; }
+  } catch {
+    return { ok: false, code: 'email-failed' };
+  }
+  return { ok: true, simulated: false, id: payload?.id ?? null };
+}

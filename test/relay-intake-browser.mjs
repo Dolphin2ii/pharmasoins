@@ -50,7 +50,7 @@ const browser = await chromium.launch({ executablePath: CHROME, args: ['--no-san
 // Drives the public flow to the final review without submitting, for the pending-recovery checks.
 async function openPublicForm(page, pharmacyPhone) {
   await page.evaluate(() => sessionStorage.removeItem('aipharmagent.tracking.active')).catch(() => {});
-  await page.goto(`${origin}/intake.html?lang=fr`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${origin}/formulaire?lang=fr`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#view-lookup:not([hidden])');
   await page.fill('#search', pharmacyPhone);
   await page.click('#lookup-submit');
@@ -73,7 +73,7 @@ async function openPublicForm(page, pharmacyPhone) {
 // autosave first. Used for the "form expires after review, press Send" regression.
 async function openSavedPublicForm(page, pharmacyPhone) {
   await page.evaluate(() => sessionStorage.removeItem('aipharmagent.tracking.active')).catch(() => {});
-  await page.goto(`${origin}/intake.html?lang=fr`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${origin}/formulaire?lang=fr`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#view-lookup:not([hidden])');
   await page.fill('#search', pharmacyPhone);
   await page.click('#lookup-submit');
@@ -138,7 +138,7 @@ function noOverflow(page, label) {
 try {
   const { context, page } = await newPage(1440, 1000);
   const pageOps = recordOperations(page);
-  await page.goto(`${origin}/intake.html?lang=fr`, { waitUntil: 'networkidle' });
+  await page.goto(`${origin}/formulaire?lang=fr`, { waitUntil: 'networkidle' });
   eq(await page.locator('#lookup-title').textContent(), 'Formulaire', 'French title');
   check(await page.locator('#search').isVisible(), 'pharmacy search is visible');
   check(await page.locator('#search-hint').isVisible(), 'search hint is visible');
@@ -175,7 +175,7 @@ try {
         body: JSON.stringify({ ok: true, pharmacies: [], hasMore: false }),
       });
     });
-    await stateCheck.page.goto(`${origin}/intake.html?lang=fr`, { waitUntil: 'domcontentloaded' });
+    await stateCheck.page.goto(`${origin}/formulaire?lang=fr`, { waitUntil: 'domcontentloaded' });
     await stateCheck.page.fill('#search', '');
     await stateCheck.page.click('#lookup-submit');
     await stateCheck.page.waitForSelector('#lookup-error:not([hidden])');
@@ -254,7 +254,7 @@ try {
   await page.waitForSelector('#view-receipt:not([hidden])', { timeout: 20_000 });
   check((await page.locator('#receipt-title').textContent()).includes('Demande envoyée'), 'receipt is shown');
   const trackingHref = await page.getAttribute('#tracking-link', 'href');
-  check(/\/intake\.html#t=pharmacie-fictive:[a-f0-9]{32}:[A-Za-z0-9_-]{40,128}$/.test(trackingHref), 'tracking link carries the key id and a separate capability in the fragment');
+  check(/\/formulaire#t=pharmacie-fictive:[a-f0-9]{32}:[A-Za-z0-9_-]{40,128}$/.test(trackingHref), 'tracking link carries the key id and a separate capability in the fragment');
   check(trackingHref.includes(`#t=pharmacie-fictive:${primaryStatus.identity.keyCode.replace(/-/g, '').toLowerCase()}:`), 'tracking link carries the key the intake session authenticated');
   await page.screenshot({ path: path.join(SHOT_DIR, 'intake-receipt-1440.png'), fullPage: true });
   await page.click('#tracking-link');
@@ -305,7 +305,7 @@ try {
 
   // Mobile form layout and dark mode.
   const mobile = await newPage(390, 844, { colorScheme: 'dark' });
-  await mobile.page.goto(`${origin}/intake.html?lang=fr`, { waitUntil: 'networkidle' });
+  await mobile.page.goto(`${origin}/formulaire?lang=fr`, { waitUntil: 'networkidle' });
   await mobile.page.click('#theme-toggle');
   await mobile.page.waitForSelector('html[data-theme="dark"]');
   await noOverflow(mobile.page, 'lookup 390 dark');
@@ -314,22 +314,22 @@ try {
 
   // Central discovery page: it publishes the pharmacy's own origin and holds no credential field.
   const discovery = await context.newPage();
-  await discovery.goto(`${origin}/staff.html`, { waitUntil: 'domcontentloaded' });
+  await discovery.goto(`${origin}/equipe`, { waitUntil: 'domcontentloaded' });
   await discovery.waitForSelector('#staff-origins a', { timeout: 15_000 });
   check((await discovery.locator('input[type="password"]').count()) === 0, 'central staff discovery has no password field');
-  check((await discovery.locator('#staff-origins a').first().getAttribute('href')) === `${connectorOrigin}/consultation/staff`, 'central staff discovery links to the pharmacy origin');
+  check((await discovery.locator('#staff-origins a').first().getAttribute('href')) === `${connectorOrigin}/consultation/equipe`, 'central staff discovery links to the pharmacy origin');
   await discovery.close();
 
   // Staff authentication is the pharmacy's own application reached at its own origin; the central
   // site only publishes a discovery link, so this browser never touches a relay staff envelope.
   const staffPage = await context.newPage();
   staffPage.on('pageerror', (error) => failures.push(`staff pageerror: ${error.message}`));
-  await staffPage.goto(`${connectorOrigin}/consultation/staff`, { waitUntil: 'domcontentloaded' });
+  await staffPage.goto(`${connectorOrigin}/consultation/equipe`, { waitUntil: 'domcontentloaded' });
   await staffPage.waitForSelector('#login-panel:not(.hidden)', { timeout: 20_000 });
   const registerHref = await staffPage.getAttribute('#register-link', 'href');
   // The CTA must name the central directory origin (configured relay), never a relative path that
   // 404s on a pharmacy-local host; without a relay it falls back to the page's own origin.
-  eq(registerHref, `${origin}/register.html`, 'local staff sign-in exposes the registration CTA on the central directory');
+  eq(registerHref, `${origin}/inscription`, 'local staff sign-in exposes the registration CTA on the central directory');
   check((await staffPage.locator('#central-gate').count()) === 0, 'the local staff page has no central gate');
   check((await staffPage.locator('#reset-toggle').count()) === 1, 'the local page offers the forgotten-password path');
   check((await staffPage.locator('#reset-note').count()) === 1, 'the reset path states the local procedure');
@@ -371,7 +371,7 @@ try {
     method: 'POST', body: {},
   });
   const inviteUrl = String(rxInvitation.url ?? '');
-  check(new RegExp(`^${connectorOrigin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/consultation/invite#[A-Za-z0-9_-]{40,128}$`).test(inviteUrl), 'QR link is case-bound on the pharmacy-local origin');
+  check(new RegExp(`^${connectorOrigin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/consultation/invitation#[A-Za-z0-9_-]{40,128}$`).test(inviteUrl), 'QR link is case-bound on the pharmacy-local origin');
   const qrPage = await context.newPage();
   qrPage.on('pageerror', (error) => failures.push(`qr pageerror: ${error.message}`));
   await qrPage.goto(inviteUrl, { waitUntil: 'domcontentloaded' });
@@ -414,7 +414,7 @@ try {
     method: 'POST', body: {},
   });
   const directory = await (await fetch(`${origin}/relay/v1/directory/pharmacie-fictive`)).json();
-  const centralUrl = `${origin}/invite.html#t=pharmacie-fictive:${directory.pharmacy.key.keyId}:${centralInvitation.token}`;
+  const centralUrl = `${origin}/invitation#t=pharmacie-fictive:${directory.pharmacy.key.keyId}:${centralInvitation.token}`;
   const centralPage = await context.newPage();
   centralPage.on('pageerror', (error) => failures.push(`central qr pageerror: ${error.message}`));
   await centralPage.goto(centralUrl, { waitUntil: 'domcontentloaded' });
@@ -437,14 +437,11 @@ try {
   // ---- capability-scoped open windows and atomic booking ----
   await staffPage.setViewportSize({ width: 1440, height: 1000 });
   const tomorrow = new Date(Date.now() + 86_400_000);
-  const pad = (value) => String(value).padStart(2, '0');
-  const blockValue = `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}T10:00`;
-  await staffPage.click('#blocks-open');
-  await staffPage.waitForSelector('#open-form[open]');
-  await staffPage.fill('#block-start', blockValue);
-  await staffPage.fill('#block-count', '1');
-  await staffPage.click('#block-create');
-  await staffPage.waitForFunction(() => document.querySelectorAll('#block-list li').length >= 1, null, { timeout: 20_000 });
+  tomorrow.setUTCHours(15, 0, 0, 0);
+  const createdSlot = await staffApi(staffPage, '/api/calendar/staff/blocks', {
+    method: 'POST', body: { startsAt: tomorrow.getTime(), count: 1 },
+  });
+  check(createdSlot.ok && createdSlot.blocks?.length === 1, 'staff creates one open callback window');
 
   const slotPage = await context.newPage();
   slotPage.on('pageerror', (error) => failures.push(`slot pageerror: ${error.message}`));
@@ -477,7 +474,11 @@ try {
     (await (await fetch('/consultation/api/calendar/staff/blocks')).json()).blocks ?? []
   ));
   check(blocks.some((block) => block.state === 'booked'), 'the chosen window is booked', JSON.stringify(blocks.map((block) => block.state)));
+  const blockDay = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(tomorrow);
   await staffPage.click('#nav-horaire');
+  await staffPage.fill('#staff-date', blockDay);
   await staffPage.waitForFunction(() => /Planifiée/.test(document.querySelector('#schedule-list')?.textContent ?? ''), null, { timeout: 20_000 });
   check(/Planifiée/.test(await staffPage.textContent('#schedule-list')), 'the staff schedule shows the booked consultation');
 
@@ -553,7 +554,7 @@ try {
   const isolated = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'fr-CA' });
   const pageB = await isolated.newPage();
   pageB.on('pageerror', (error) => failures.push(`pharmacy B pageerror: ${error.message}`));
-  await pageB.goto(`${second.connectorOrigin}/consultation/staff`, { waitUntil: 'domcontentloaded' });
+  await pageB.goto(`${second.connectorOrigin}/consultation/equipe`, { waitUntil: 'domcontentloaded' });
   await pageB.waitForSelector('#login-panel:not(.hidden)', { timeout: 20_000 });
   await pageB.fill('#username', 'tech');
   await pageB.fill('#password', password);
@@ -612,7 +613,7 @@ try {
   // pretending to reject it. Staff and invitation flows above/below keep the independent rejection.
   {
     const { forged, forgedPage: visitor, ops } = await forgedPage({ ...attacker.key, keyId: genuine.key.keyId });
-    await visitor.goto(`${origin}/intake.html`, { waitUntil: 'domcontentloaded' });
+    await visitor.goto(`${origin}/formulaire.html`, { waitUntil: 'domcontentloaded' });
     await visitor.fill('#search', genuine.phone);
     await visitor.click('#lookup-submit');
     await visitor.waitForSelector('#view-confirm:not([hidden])');
@@ -624,7 +625,7 @@ try {
   }
   {
     const { forged, forgedPage: visitor, ops } = await forgedPage(attacker.key);
-    await visitor.goto(`${origin}/intake.html`, { waitUntil: 'domcontentloaded' });
+    await visitor.goto(`${origin}/formulaire.html`, { waitUntil: 'domcontentloaded' });
     await visitor.fill('#search', genuine.phone);
     await visitor.click('#lookup-submit');
     await visitor.waitForSelector('#view-confirm:not([hidden])');
@@ -697,7 +698,7 @@ try {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#view-receipt:not([hidden])', { timeout: 30_000 });
     eq(await count(), before + 1, 'reconciliation reuses the same submission, never a duplicate');
-    check(/\/intake\.html#t=pharmacie-fictive:[a-f0-9]{32}:[A-Za-z0-9_-]{40,128}$/.test(await page.getAttribute('#tracking-link', 'href')), 'the reconciled receipt carries an exact tracking link');
+    check(/\/formulaire#t=pharmacie-fictive:[a-f0-9]{32}:[A-Za-z0-9_-]{40,128}$/.test(await page.getAttribute('#tracking-link', 'href')), 'the reconciled receipt carries an exact tracking link');
   }
 
   // Expired form reached from the final review without a refresh: the connector proves nothing was
@@ -779,7 +780,7 @@ try {
     const page = await context.newPage();
     const themeRequests = [];
     page.on('request', (request) => themeRequests.push(request.url()));
-    await page.goto(`${origin}/intake.html`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${origin}/formulaire.html`, { waitUntil: 'domcontentloaded' });
     const themeStart = themeRequests.length;
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
 

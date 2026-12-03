@@ -9,7 +9,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_CORE || '/tmp/opencode/
 const CHROME = process.env.CHROME_PATH || '/root/.cache/ms-playwright/chromium-1228/chrome-linux64/chrome';
 const ROOT = fileURLToPath(new URL('../site/', import.meta.url));
 const pageFiles = {
-  '/register.html': ['register.html', 'text/html; charset=utf-8'],
+  '/inscription.html': ['inscription.html', 'text/html; charset=utf-8'],
   '/register.js': ['register.js', 'text/javascript; charset=utf-8'],
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
 };
@@ -51,7 +51,7 @@ async function open({ latitude = 45.50169999, longitude = -73.56739999, accuracy
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto(`${origin}/register.html`);
+  await page.goto(`${origin}/inscription.html`);
   await page.fill('#r-name', 'Pharmacie Fictive Géo');
   await page.fill('#r-address', '1 rue Test');
   await page.fill('#r-city', 'Montréal');

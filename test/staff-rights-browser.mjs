@@ -36,6 +36,7 @@ const freePort = await new Promise((resolve) => {
 const origin = `http://127.0.0.1:${freePort}`;
 const app = express();
 app.use('/consultation', createConsultationApp({
+  staffLimit: 5000, loginLimit: 200, // this long multi-session scenario shares one client IP; rate limiting is covered elsewhere
   store, service: createConsultationService({ store }),
   staffAccounts: Object.fromEntries([...Object.values(USERS).map((username) => [
     username, { pharmacyId: 'pharmacie-ui', hash: passwordHash, role: 'pharmacist' },
@@ -55,7 +56,7 @@ try {
   for (const width of [1440, 390]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto(`${base}/consultation/staff`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${base}/consultation/equipe`, { waitUntil: 'domcontentloaded' });
     await page.fill('#username', USERS[width]);
     await page.fill('#password', 'synthetic-ui-pass-1');
     await page.click('#login-submit');
@@ -121,7 +122,7 @@ try {
 
   // Technician sees the worksheet but cannot save or confirm it; clarification remains available.
   const techPage = await browser.newPage({ viewport: { width: 390, height: 900 } });
-  await techPage.goto(`${base}/consultation/staff`, { waitUntil: 'domcontentloaded' });
+  await techPage.goto(`${base}/consultation/equipe`, { waitUntil: 'domcontentloaded' });
   await techPage.fill('#username', 'tech-ui');
   await techPage.fill('#password', 'synthetic-ui-pass-1');
   await techPage.click('#login-submit');
@@ -152,7 +153,7 @@ try {
   pharmPage.on('response', async (response) => {
     if (response.url().includes('/worksheet/confirm')) confirmError = await response.text().catch(() => '');
   });
-  await pharmPage.goto(`${base}/consultation/staff`, { waitUntil: 'domcontentloaded' });
+  await pharmPage.goto(`${base}/consultation/equipe`, { waitUntil: 'domcontentloaded' });
   await pharmPage.fill('#username', 'pharm-ui');
   await pharmPage.fill('#password', 'synthetic-ui-pass-1');
   await pharmPage.click('#login-submit');
@@ -296,13 +297,13 @@ try {
   const ctx2 = await browser.newContext({ viewport: { width: 390, height: 900 } });
   const page1 = await ctx1.newPage();
   const page2 = await ctx2.newPage();
-  await page1.goto(`${base}/consultation/staff`, { waitUntil: 'domcontentloaded' });
+  await page1.goto(`${base}/consultation/equipe`, { waitUntil: 'domcontentloaded' });
   await page1.fill('#username', 'pharm-ui');
   await page1.fill('#password', 'synthetic-ui-pass-1');
   await page1.click('#login-submit');
   await page1.waitForSelector('#workspace:not(.hidden)', { timeout: 15000 });
 
-  await page2.goto(`${base}/consultation/staff`, { waitUntil: 'domcontentloaded' });
+  await page2.goto(`${base}/consultation/equipe`, { waitUntil: 'domcontentloaded' });
   await page2.fill('#username', 'pharm-ui-2');
   await page2.fill('#password', 'synthetic-ui-pass-1');
   await page2.click('#login-submit');
@@ -456,7 +457,7 @@ try {
   // 4c. Late clarification response (technician) after Case A -> Case B leaves Case B clarification intact.
   const ctxTech = await browser.newContext({ viewport: { width: 390, height: 900 } });
   const lateTechPage = await ctxTech.newPage();
-  await lateTechPage.goto(`${base}/consultation/staff`, { waitUntil: 'domcontentloaded' });
+  await lateTechPage.goto(`${base}/consultation/equipe`, { waitUntil: 'domcontentloaded' });
   await lateTechPage.fill('#username', 'tech-ui');
   await lateTechPage.fill('#password', 'synthetic-ui-pass-1');
   await lateTechPage.click('#login-submit');

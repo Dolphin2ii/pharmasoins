@@ -6,7 +6,8 @@ Référentiel de pharmacie au Québec en construction. Le MCP est gratuit, authe
 
 - Site : https://pharmasoins.ca/
 - Parcours patient : https://pharmasoins.ca/patient.html
-- Espace pharmacien : https://pharmasoins.ca/staff.html
+- Formulaire : https://pharmasoins.ca/formulaire
+- Espace pharmacien : https://pharmasoins.ca/equipe
 - Documents et limites : https://pharmasoins.ca/documents.html
 - Serveur MCP : https://pharmasoins.ca/mcp
 - Transport : Streamable HTTP
@@ -61,9 +62,15 @@ Une synthèse, une note ou un plan de suivi doit préciser les renseignements ma
 
 Le site propose une demande de consultation sans compte : le patient choisit une pharmacie publiée, répond à la question du dossier existant, remplit un formulaire chiffré et conserve un lien de suivi en lecture seule. L’annuaire de la plateforme associe la pharmacie à sa clé publique; ce n’est pas une vérification indépendante de cette clé, et la page le dit. Pendant la saisie, un brouillon est sauvegardé automatiquement sous forme chiffrée vers la pharmacie choisie; aucune demande n’est soumise avant la confirmation explicite du patient, et le parcours ne fournit pas de conseil clinique personnalisé.
 
-L’espace pharmacien n’est pas authentifié à cette adresse : la page centrale de découverte indique l’adresse propre de chaque pharmacie publiée, et le navigateur s’y connecte directement en HTTPS. Le mot de passe est vérifié sur le serveur de la pharmacie, qui conserve aussi les dossiers, les sessions et les sauvegardes. Le relais central ne reçoit ni mot de passe, ni session, ni dossier; il ne voit que des enveloppes chiffrées pour les demandes sans compte et les formulaires QR en pharmacie. Les fenêtres de rappel sont des blocs de 30 minutes selon les disponibilités de la pharmacie; l’heure exacte de l’appel n’est pas garantie. Les alertes de navigateur ne fonctionnent que si la page de suivi reste ouverte; il n’y a ni notification poussée, ni courriel, ni SMS. Un mot de passe oublié se réinitialise avec un code remis par l’administrateur de la pharmacie; aucun courriel n’est envoyé par la plateforme.
+L’espace pharmacien n’est pas authentifié à cette adresse : la page centrale de découverte indique l’adresse propre de chaque pharmacie publiée, et le navigateur s’y connecte directement en HTTPS. Le mot de passe est vérifié sur le serveur de la pharmacie, qui conserve aussi les dossiers, les sessions et les sauvegardes. Le relais central ne reçoit ni mot de passe, ni session, ni dossier; il ne voit que des enveloppes chiffrées pour les demandes sans compte et les formulaires QR en pharmacie. Les fenêtres de rappel sont des plages horaires configurées par chaque pharmacie (10 à 60 minutes) selon ses disponibilités. Les alertes de navigateur ne fonctionnent que si la page de suivi reste ouverte; il n’y a ni notification poussée, ni courriel, ni SMS. Un mot de passe oublié se réinitialise avec un code remis par l’administrateur de la pharmacie; aucun courriel n’est envoyé par la plateforme.
 
 Aucune pharmacie réelle n’est activée pour les patients dans cet environnement, et aucune préparation clinique de production n’est revendiquée. L’absence de frais de plateforme envisagée ne garantit pas la gratuité des soins ou des médicaments.
+
+## Espace pharmacie dépersonnalisé (OpenBot / MCP)
+
+L’usage d’outils d’IA dans l’espace pharmacie est 100 % optionnel : une équipe qui ne connecte aucun outil conserve toutes les fonctionnalités. Quand un outil est branché, la règle est stricte : zéro donnée nominative. Les dossiers ne sont exposés que par des codes opaques `PS-XXXX-XXXX` (dossier) et `PAT-XXXXXXXX` (lien patient) — jamais de nom, de numéro d’assurance maladie, de date de naissance, de téléphone, de courriel ou d’adresse.
+
+Trois modes ouverts et sans dépendance à un fournisseur existent : l’aperçu `Copier pour IA` du tableau de bord, qui produit un résumé structurel déjà épuré; le format sémantique JSON-LD (`pharm:caseCode`, `pharm:patientLinkId`, `pharm:dkgUal`), qui sert de mémoire de cas auditable et respectueuse de la vie privée; et le pont MCP local `scripts/pharmacy-mcp.mjs` relié au graphe SQLite local `scripts/pharmacy-graph.mjs` sur le poste de la pharmacie, qui expose `list_deidentified_cases`, `get_deidentified_case`, `audit_missed_pl67_claims`, `list_open_slots`, `sync_local_case_graph`, `query_patient_graph`, `search_case_graph` et `export_graph_jsonld` aux clients compatibles (OpenBot, ChatGPT, Claude Desktop, Cursor). Le serveur public `https://pharmasoins.ca/mcp` reste exclusivement réservé aux références cliniques partagées; aucune donnée de consultation patient n’y transite. Le pont local se lie à l’espace pharmacie avec un cookie de personnel fourni en privé; si un champ nominatif apparaît malgré tout, la réponse ou l’indexation est refusée plutôt que transmise. Aucun de ces modes n’est requis et aucun ne remplace la validation du pharmacien.
 
 ## Actes, rendez-vous et facturation
 

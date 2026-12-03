@@ -51,7 +51,7 @@ try {
   await runner.set({ CONSULTATION_MODE: 'off' });
   const closed = await context({ width: 390, height: 844 });
   const gate = await closed.newPage();
-  await gate.goto(origin + '/intake');
+  await gate.goto(origin + '/formulaire');
   await gate.waitForLoadState('networkidle');
   assert.equal(await gate.locator('#view-closed').isVisible(), true);
   assert.equal(await gate.locator('#view-form').isVisible(), false);
@@ -76,6 +76,7 @@ try {
     await page.locator('#private-lastName').fill('Browser');
     await page.locator('#private-phone').fill('5145550199');
     await page.locator('#private-ramq').fill('ABCD95031500');
+    await page.locator('#private-sex').selectOption('female');
     await page.locator('#stage-next').click();
     await page.locator('#stage-next').click();
     assert.equal(await page.locator('#public-reason').getAttribute('aria-invalid'), 'true');
@@ -99,11 +100,12 @@ try {
     assert.equal(await page.locator('#handoff-submit').isVisible(), true);
     // Two tabs start with no owner cookie, then submit different requests together.
     const sibling = await owner.newPage();
-    await sibling.goto(origin + '/intake?lang=fr');
+    await sibling.goto(origin + '/formulaire?lang=fr');
     await sibling.locator('#private-firstName').fill('Fictional');
     await sibling.locator('#private-lastName').fill('Second Tab');
     await sibling.locator('#private-phone').fill('5145550199');
     await sibling.locator('#private-ramq').fill('ABCD95031500');
+    await sibling.locator('#private-sex').selectOption('female');
     await sibling.locator('#stage-next').click();
     await sibling.locator('#public-reason').fill('Fictional sibling request');
     for (let stage = 1; stage < 4; stage += 1) await sibling.locator('#stage-next').click();
@@ -164,9 +166,9 @@ try {
     await page.locator('#revoke').click();
     await page.locator('#patient-details').waitFor({ state: 'hidden' });
     const stale = await owner.newPage();
-    await stale.goto(origin + '/invite');
+    await stale.goto(origin + '/invitation');
     await stale.locator('#open-standalone').waitFor();
-    assert.equal(await stale.locator('#open-standalone').getAttribute('href'), '/intake?lang=fr');
+    assert.equal(await stale.locator('#open-standalone').getAttribute('href'), '/formulaire?lang=fr');
     await owner.close();
     console.log('PASS standalone intake and scanned QR at ' + viewport.width + 'px');
   }

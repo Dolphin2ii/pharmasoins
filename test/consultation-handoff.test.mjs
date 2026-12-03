@@ -12,7 +12,7 @@ after(async () => { await runner?.mf.dispose(); });
 const makeForm = () => ({
   attempt: randomBytes(32).toString('hex'),
   locale: 'zh-Hant', intent: null, storageConsent: true,
-  identity: { firstName: 'Fictional', lastName: 'Name', phone: '5145550199', ramq: 'ABCD95031500', dateOfBirth: '1995-03-15' },
+  identity: { firstName: 'Fictional', lastName: 'Name', phone: '5145550199', ramq: 'ABCD95031500', sex: 'female', dateOfBirth: '1995-03-15' },
   answers: { reason: 'Fictional question', intensity: 0 },
 });
 
@@ -149,7 +149,11 @@ test('eight locales share the questionnaire, and the scoped callback directory i
     const response = await send('config?lang=' + lang);
     assert.equal(response.status, 200);
     const { definition } = await response.json();
-    assert.equal(definition.identity.filter((field) => field.required).length, 4);
+    assert.equal(definition.identity.filter((field) => field.required).length, 5);
+    assert.ok(definition.identity.find((field) => field.id === 'intolerances'));
+    assert.equal(definition.questions.find((field) => field.id === 'preferences'), undefined);
+    assert.equal(definition.questions.find((field) => field.id === 'clsc'), undefined);
+    assert.equal(definition.questions.find((field) => field.id === 'support'), undefined);
     assert.ok(definition.questions.find((field) => field.id === 'reason' && field.required));
     for (const field of [...definition.identity, ...definition.questions]) assert.ok(field.label, field.id);
     const address = definition.identity.find((field) => field.id === 'address');

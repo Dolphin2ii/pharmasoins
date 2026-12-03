@@ -23,6 +23,7 @@ test('the calendar file is UTC, escaped, folded and free of clinical data', () =
   // No answers, no name, no token by default.
   assert.equal(ics.includes('Patient'), false);
   assert.equal(ics.includes('#t='), false);
+  assert.doesNotMatch(ics.replace(/\r\n /g, ''), /30 minutes|heure exacte/i);
   for (const line of ics.split('\r\n')) {
     if (Buffer.byteLength(line, 'utf8') > 75) {
       assert.ok(line.startsWith(' '), 'every over-long line is a folded continuation');
@@ -31,8 +32,8 @@ test('the calendar file is UTC, escaped, folded and free of clinical data', () =
 });
 
 test('the tracking link is included only when explicitly requested', () => {
-  const withLink = buildCallbackIcs({ ...WINDOW, trackingUrl: 'https://aipharmagent.com/intake.html#t=pharmacie:secret' });
-  assert.match(withLink.replace(/\r\n /g, ''), /Suivi de la demande : https:\/\/aipharmagent\.com\/intake\.html#t=pharmacie:secret/);
+  const withLink = buildCallbackIcs({ ...WINDOW, trackingUrl: 'https://aipharmagent.com/formulaire#t=pharmacie:secret' });
+  assert.match(withLink.replace(/\r\n /g, ''), /Suivi de la demande : https:\/\/aipharmagent\.com\/formulaire#t=pharmacie:secret/);
   const without = buildCallbackIcs(WINDOW);
   assert.equal(without.includes('#t='), false);
 });
@@ -43,6 +44,7 @@ test('Google Calendar links carry the same window and no clinical detail', () =>
   assert.equal(url.searchParams.get('dates'), '20261116T150000Z/20261116T153000Z');
   assert.match(url.searchParams.get('text'), /Rappel/);
   assert.equal(url.searchParams.get('details').includes('Patient'), false);
+  assert.doesNotMatch(url.searchParams.get('details'), /30 minutes|heure exacte/i);
 });
 
 test('an invalid or inverted window is refused', () => {

@@ -20,7 +20,7 @@ if (location.hash) history.replaceState(null, '', location.pathname + location.s
 if (pendingRef) {
   $('connexion-pending').hidden = false;
   // The signup path must not drop the pending claim when storage is unavailable.
-  for (const link of document.querySelectorAll('a[href="/register"]')) link.href = '/register#r=' + pendingRef;
+  for (const link of document.querySelectorAll('a[href="/inscription"]')) link.href = '/inscription#r=' + pendingRef;
 }
 let fixtures = false;
 

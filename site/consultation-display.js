@@ -6,8 +6,25 @@ export const consultationStates = {
   unreachable: 'Pharmacie non joignable',
 };
 
+const TORONTO_ZONE = 'America/Toronto';
+const SEX_LABELS = { female: 'Féminin', f: 'Féminin', male: 'Masculin', m: 'Masculin', other: 'Autre' };
+
 export function needsIdentityConfirmation(form) {
   return !form?.identity?.address;
+}
+
+/**
+ * Compact, unambiguous staff timestamp: `YYYY-MM-DD HHhMM` in America/Toronto (24-hour clock, no
+ * seconds). Returns an empty string for anything that is not a usable date.
+ */
+export function formatCompactDateTime(value) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: TORONTO_ZONE, hourCycle: 'h23',
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+  }).formatToParts(date).map((part) => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}h${parts.minute}`;
 }
 
 export function renderAddenda(host, addenda = [], locale = 'fr', prefix = 'Ajout du') {
@@ -45,7 +62,9 @@ export function renderAnswers(host, form, definition, options = {}) {
     value.textContent = display;
     host.append(term, value);
   };
-  const intent = definition.intent.values.find((option) => option.value === form.intent);
+  // Legacy cases may still carry an internal PL67 intent code, so the wider list stays renderable.
+  const intentValues = definition.intent.allValues ?? definition.intent.values;
+  const intent = intentValues.find((option) => option.value === form.intent);
   if (intent) show(definition.intent.label, intent.label);
   for (const [fields, answers] of [[definition.identity, form.identity], [definition.questions, form.answers]]) {
     for (const field of fields) {
@@ -58,4 +77,164 @@ export function renderAnswers(host, form, definition, options = {}) {
   if (identity.fullName && !identity.firstName && !identity.lastName) {
     show(definition.fullNameLabel ?? definition.privateLabels?.fullName ?? 'Nom complet', identity.fullName);
   }
+}
+
+function node(tag, className, value) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (value !== undefined && value !== null && value !== '') element.textContent = String(value);
+  return element;
+}
+
+const isFilled = (value) => value !== undefined && value !== null && String(value).trim() !== '';
+const hasFinding = (value) => isFilled(value) && !/^(aucune?|none)$/i.test(String(value).trim());
+
+function groupedRamq(value) {
+  const raw = String(value ?? '').replace(/\s+/g, '').toUpperCase();
+  if (!raw) return '';
+  return raw.length === 12 ? `${raw.slice(0, 4)} ${raw.slice(4, 8)} ${raw.slice(8)}` : raw;
+}
+
+function longDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value ?? ''))) return '';
+  const date = new Date(`${value}T00:00:00Z`);
+  if (!Number.isFinite(date.getTime())) return '';
+  return new Intl.DateTimeFormat('fr-CA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date);
+}
+
+function ageFromDob(dob) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dob ?? ''));
+  if (!match) return null;
+  const today = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: TORONTO_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date()).map((part) => [part.type, part.value]));
+  let age = Number(today.year) - Number(match[1]);
+  if (Number(today.month) < Number(match[2])
+    || (Number(today.month) === Number(match[2]) && Number(today.day) < Number(match[3]))) age -= 1;
+  return age >= 0 && age <= 120 ? age : null;
+}
+
+const sexLabel = (value) => SEX_LABELS[String(value ?? '').toLowerCase()] ?? '';
+
+/**
+ * Clinical-grade, scannable summary of the immutable patient form for the pharmacist workspace.
+ *
+ * Built exclusively with safe DOM APIs (never innerHTML): the patient's free text is displayed as
+ * text, so a stored answer can never inject markup into the staff page. Returns the identity facts it
+ * resolved so the caller can reuse them.
+ */
+export function renderPharmacistSummary(host, form = {}, definition = {}, extra = {}) {
+  host.replaceChildren();
+  const identity = form?.identity ?? {};
+  const answers = form?.answers ?? {};
+  const questions = Array.isArray(definition?.questions) ? definition.questions : [];
+  const questionFor = (id) => questions.find((field) => field.id === id) ?? null;
+  const labelFor = (id, fallback) => questionFor(id)?.label ?? fallback ?? id;
+  const answerLabel = (id, value) => questionFor(id)?.values?.find((option) => option.value === value)?.label ?? String(value ?? '');
+
+  const intentValues = definition?.intent?.allValues ?? definition?.intent?.values ?? [];
+  const intentRaw = form?.intent ?? form?.reportedIntent ?? null;
+  const intent = Array.isArray(intentValues) ? intentValues.find((option) => option.value === intentRaw) : null;
+  const name = [identity.firstName, identity.lastName].filter(Boolean).join(' ').trim()
+    || String(identity.fullName ?? '').trim() || 'Patient';
+  const dob = identity.dateOfBirth ?? '';
+  const age = Number.isFinite(extra?.age) ? extra.age
+    : typeof extra?.calculateAge === 'function' ? extra.calculateAge(dob) : ageFromDob(dob);
+  const weight = Number(identity.weightKg);
+  const height = Number(identity.heightCm);
+  const hasWeight = Number.isFinite(weight) && weight > 0;
+  const hasHeight = Number.isFinite(height) && height > 0;
+  const bmi = hasWeight && hasHeight ? Math.round((weight / ((height / 100) ** 2)) * 10) / 10 : null;
+  const bmiCategory = bmi === null ? ''
+    : bmi < 18.5 ? 'maigreur' : bmi < 25 ? 'normal' : bmi < 30 ? 'embonpoint' : 'obésité';
+
+  // ---- 1. Header strip -------------------------------------------------------------------------
+  const card = node('section', 'summary-patient-card');
+  const head = node('div', 'summary-patient-head');
+  head.append(node('h3', 'summary-patient-name', name));
+  if (Number.isFinite(age)) head.append(node('span', 'summary-badge summary-badge-age', `${age} ans`));
+  const sex = sexLabel(identity.sex);
+  if (sex) head.append(node('span', 'summary-badge summary-badge-sex', sex));
+  if (intent) head.append(node('span', 'summary-type-pill', intent.label));
+  if (isFilled(extra?.caseCode)) head.append(node('span', 'summary-case-code', extra.caseCode));
+  head.append(node('span', 'summary-readonly', 'Formulaire original · Lecture seule'));
+  card.append(head);
+
+  const meta = node('div', 'summary-meta');
+  const addMeta = (label, value) => {
+    if (!isFilled(value)) return;
+    const item = node('span', 'summary-meta-item');
+    item.append(node('b', 'summary-meta-label', label), node('span', 'summary-meta-value', value));
+    meta.append(item);
+  };
+  addMeta('RAMQ :', groupedRamq(identity.ramq));
+  addMeta('DDN :', longDate(dob));
+  addMeta('Tél :', identity.phone);
+  addMeta('Courriel :', identity.email);
+  addMeta('Adresse :', [identity.address, identity.postalCode].filter(Boolean).join(', '));
+  addMeta('Taille / Poids :', [hasHeight ? `${height} cm` : null, hasWeight ? `${weight} kg` : null].filter(Boolean).join(' / '));
+  if (bmi !== null) addMeta('IMC :', `${bmi} kg/m² (${bmiCategory})`);
+  if (meta.children.length) card.append(meta);
+  host.append(card);
+
+  // ---- 2. Safety & habits strip ---------------------------------------------------------------
+  const strip = node('div', 'summary-alerts-strip');
+  const addChip = (alert, label, value) => {
+    const chip = node('span', 'safety-chip');
+    chip.dataset.alert = alert;
+    chip.append(node('b', 'safety-chip-label', label), node('span', 'safety-chip-value', value));
+    strip.append(chip);
+  };
+  addChip(hasFinding(identity.allergies) ? 'high' : 'ok', 'Allergies', hasFinding(identity.allergies) ? String(identity.allergies) : 'Aucune');
+  addChip(hasFinding(identity.intolerances) ? 'warn' : 'ok', 'Intolérances', hasFinding(identity.intolerances) ? String(identity.intolerances) : 'Aucune');
+  if (identity.pregnant === 'yes') {
+    addChip('high', 'Grossesse', `Oui${isFilled(identity.dueDate) ? ` · DPA ${longDate(identity.dueDate) || identity.dueDate}` : ''}`);
+  }
+  if (identity.breastfeeding === 'yes') addChip('warn', 'Allaitement', 'Oui');
+  const withDetail = (id, detailId, base) => {
+    const value = isFilled(base) ? answerLabel(id, base) : 'Non précisé';
+    return isFilled(answers[detailId]) ? `${value} · ${answers[detailId]}` : value;
+  };
+  addChip(answers.smoking === 'yes' ? 'warn' : 'ok', 'Tabac', withDetail('smoking', 'smokingAmount', answers.smoking));
+  addChip(answers.alcohol === 'yes' ? 'warn' : 'ok', 'Alcool', withDetail('alcohol', 'alcoholPerWeek', answers.alcohol));
+  addChip(answers.otherPharmacy === 'yes' ? 'warn' : 'ok', 'Autre pharmacie', withDetail('otherPharmacy', 'otherPharmacyDetails', answers.otherPharmacy));
+  addChip(answers.medsChanged === 'yes' ? 'warn' : 'ok', 'Rx cessés/modifiés', withDetail('medsChanged', 'medsChangedDetails', answers.medsChanged));
+  addChip(answers.otcNatural === 'yes' ? 'warn' : 'ok', 'MVL / naturels', withDetail('otcNatural', 'otcNaturalDetails', answers.otcNatural));
+  host.append(strip);
+
+  // ---- 3. Reason & clinical history ------------------------------------------------------------
+  const hma = node('section', 'summary-hma-card');
+  const reasonBox = node('div', 'summary-hma-reason');
+  reasonBox.append(node('span', 'summary-hma-label', 'Motif principal'), node('p', 'summary-hma-text', isFilled(answers.reason) ? String(answers.reason) : 'Non précisé'));
+  hma.append(reasonBox);
+
+  const metaChips = node('div', 'summary-hma-meta');
+  const addMetaChip = (label, value) => {
+    if (!isFilled(value)) return;
+    const chip = node('span', 'summary-meta-chip');
+    chip.append(node('b', 'summary-meta-label', `${label} :`), node('span', 'summary-meta-value', value));
+    metaChips.append(chip);
+  };
+  if (answers.forSelf === 'self') addMetaChip('Pour', 'moi');
+  else if (answers.forSelf === 'other') addMetaChip('Pour', 'une autre personne');
+  addMetaChip('Début', answers.onset);
+  if (isFilled(answers.course)) addMetaChip('Évolution', answerLabel('course', answers.course));
+  if (isFilled(answers.intensity) && Number.isFinite(Number(answers.intensity))) addMetaChip('Intensité', `${answers.intensity}/10`);
+  if (isFilled(answers.alreadyConsulted)) addMetaChip('Déjà consulté', answerLabel('alreadyConsulted', answers.alreadyConsulted));
+  if (isFilled(answers.familyDoctorAware)) addMetaChip('Médecin informé', answerLabel('familyDoctorAware', answers.familyDoctorAware));
+  if (metaChips.children.length) hma.append(metaChips);
+
+  const grid = node('div', 'summary-qa-grid');
+  for (const id of ['location', 'quality', 'onsetCircumstances', 'aggravating', 'relieving', 'associated',
+    'product', 'productRecommendedBy', 'tried', 'labs', 'other']) {
+    const value = answers[id];
+    if (!isFilled(value)) continue;
+    const item = node('div', 'summary-qa-item');
+    item.append(node('span', 'summary-qa-key', labelFor(id)), node('span', 'summary-qa-value', Array.isArray(value) ? value.join(', ') : String(value)));
+    grid.append(item);
+  }
+  if (grid.children.length) hma.append(grid);
+  host.append(hma);
+
+  return { name, age, bmi, intent: intent?.label ?? null };
 }
