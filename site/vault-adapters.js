@@ -1,0 +1,703 @@
+// Storage and sync adapters for the zero-install Pharmacy Vault.
+// All adapters share one contract so the vault engine runs identically over:
+//   1. SharedDirectoryAdapter (Chrome/Edge File System Access API on a LAN share or synced folder)
+//   2. LanVaultAdapter (optional zero-workstation-install local LAN server + SSE push)
+//   3. BrowserOnlyAdapter (IndexedDB fallback)
+//   4. MemoryVaultAdapter (deterministic multi-workstation tests)
+
+const MONTH_DIR_RE = /^\d{4}-\d{2}$/;
+const SAFE_FILE_RE = /^[A-Za-z0-9._-]+\.(?:enc|json)$/;
+const HANDLE_DB = 'pharmasoins_vault_handles_v1';
+const CACHE_DB = 'pharmasoins_vault_cache_v1';
+const BROWSER_DB = 'pharmasoins_vault_browser_v1';
+
+function assertRelEventPath(relPath) {
+  const parts = String(relPath ?? '').split('/');
+  if (parts.length !== 2 || !MONTH_DIR_RE.test(parts[0]) || !SAFE_FILE_RE.test(parts[1])) {
+    throw new Error('vault-path-invalid');
+  }
+  return parts;
+}
+
+function assertFileName(name) {
+  const clean = String(name ?? '');
+  if (!SAFE_FILE_RE.test(clean) || clean.includes('..') || clean.includes('/') || clean.includes('\\')) {
+    throw new Error('vault-path-invalid');
+  }
+  return clean;
+}
+
+function openIdb(dbName, stores) {
+  if (typeof globalThis.indexedDB?.open !== 'function') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const req = globalThis.indexedDB.open(dbName, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        for (const store of stores) {
+          if (!db.objectStoreNames.contains(store)) db.createObjectStore(store);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbGet(dbName, store, key) {
+  const db = await openIdb(dbName, [store]);
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(store, 'readonly');
+      const req = tx.objectStore(store).get(key);
+      req.onsuccess = () => resolve(req.result ?? null);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbSet(dbName, store, key, value) {
+  const db = await openIdb(dbName, [store]);
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(store, 'readwrite');
+      tx.objectStore(store).put(value, key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+async function idbDelete(dbName, store, key) {
+  const db = await openIdb(dbName, [store]);
+  if (!db) return false;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(store, 'readwrite');
+      tx.objectStore(store).delete(key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+async function idbEntries(dbName, store) {
+  const db = await openIdb(dbName, [store]);
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(store, 'readonly');
+      const objStore = tx.objectStore(store);
+      const out = [];
+      const req = objStore.openCursor();
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (cursor) {
+          out.push([cursor.key, cursor.value]);
+          cursor.continue();
+        } else {
+          resolve(out);
+        }
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export function hasDirectoryPickerSupport() {
+  return typeof globalThis.showDirectoryPicker === 'function';
+}
+
+export async function loadSavedDirectoryHandle(slot = 'vault') {
+  return idbGet(HANDLE_DB, 'handles', slot);
+}
+
+export async function saveDirectoryHandle(handle, slot = 'vault') {
+  return idbSet(HANDLE_DB, 'handles', slot, handle);
+}
+
+export async function clearSavedDirectoryHandle(slot = 'vault') {
+  return idbDelete(HANDLE_DB, 'handles', slot);
+}
+
+export async function loadEncryptedCache(vaultId) {
+  if (!vaultId) return null;
+  return idbGet(CACHE_DB, 'caches', `vault:${vaultId}`);
+}
+
+export async function saveEncryptedCache(vaultId, sealed) {
+  if (!vaultId || !sealed) return false;
+  return idbSet(CACHE_DB, 'caches', `vault:${vaultId}`, sealed);
+}
+
+async function ensureDir(rootHandle, segments, create) {
+  let current = rootHandle;
+  for (const segment of segments) {
+    current = await current.getDirectoryHandle(segment, { create });
+  }
+  return current;
+}
+
+async function readJsonFromHandle(dirHandle, fileName) {
+  try {
+    const fileHandle = await dirHandle.getFileHandle(fileName, { create: false });
+    const file = await fileHandle.getFile();
+    return JSON.parse(await file.text());
+  } catch (err) {
+    if (err?.name === 'NotFoundError') return null;
+    throw err;
+  }
+}
+
+async function writeJsonToHandle(dirHandle, fileName, obj) {
+  const fileHandle = await dirHandle.getFileHandle(fileName, { create: true });
+  const writable = await fileHandle.createWritable();
+  try {
+    await writable.write(JSON.stringify(obj));
+    await writable.close();
+  } catch (err) {
+    try { await writable.abort(); } catch { /* ignore */ }
+    throw err;
+  }
+}
+
+/**
+ * Option 1 adapter: Chrome/Edge File System Access API pointed directly at a shared pharmacy folder.
+ * UI reads/searches stay fast in memory / local encrypted IndexedDB while the folder receives only
+ * immutable ~1 KB encrypted event files and periodic compacted snapshots.
+ */
+export class SharedDirectoryAdapter {
+  constructor(handle) {
+    if (!handle) throw new Error('directory-handle-required');
+    this.kind = 'directory';
+    this.handle = handle;
+    this.label = `Dossier partagé · ${handle.name || 'PharmaSoins'}`;
+  }
+
+  async reconnect() {
+    if (typeof this.handle.queryPermission !== 'function') return true;
+    const opts = { mode: 'readwrite' };
+    if ((await this.handle.queryPermission(opts)) === 'granted') return true;
+    if (typeof this.handle.requestPermission === 'function') {
+      return (await this.handle.requestPermission(opts)) === 'granted';
+    }
+    return false;
+  }
+
+  async readMeta() {
+    return readJsonFromHandle(this.handle, 'vault.meta.json');
+  }
+
+  async writeMeta(meta) {
+    await ensureDir(this.handle, ['events'], true);
+    await ensureDir(this.handle, ['snapshots'], true);
+    await ensureDir(this.handle, ['inbox'], true);
+    await writeJsonToHandle(this.handle, 'vault.meta.json', meta);
+  }
+
+  async listEventFiles(months = null) {
+    let eventsDir;
+    try {
+      eventsDir = await this.handle.getDirectoryHandle('events', { create: false });
+    } catch (err) {
+      if (err?.name === 'NotFoundError') return [];
+      throw err;
+    }
+    const targetMonths = [];
+    if (Array.isArray(months)) {
+      for (const m of months) if (MONTH_DIR_RE.test(String(m ?? ''))) targetMonths.push(String(m));
+    } else {
+      for await (const [name, entry] of eventsDir.entries()) {
+        if (entry?.kind === 'directory' && MONTH_DIR_RE.test(name)) targetMonths.push(name);
+      }
+    }
+    targetMonths.sort();
+    const out = [];
+    for (const month of targetMonths) {
+      let monthDir;
+      try {
+        monthDir = await eventsDir.getDirectoryHandle(month, { create: false });
+      } catch (err) {
+        if (err?.name === 'NotFoundError') continue;
+        throw err;
+      }
+      const names = [];
+      for await (const [name, entry] of monthDir.entries()) {
+        if (entry?.kind === 'file' && SAFE_FILE_RE.test(name)) names.push(`${month}/${name}`);
+      }
+      names.sort();
+      out.push(...names);
+    }
+    return out;
+  }
+
+  async readEventFile(relPath) {
+    const [month, file] = assertRelEventPath(relPath);
+    let monthDir;
+    try {
+      monthDir = await ensureDir(this.handle, ['events', month], false);
+    } catch (err) {
+      if (err?.name === 'NotFoundError') return null;
+      throw err;
+    }
+    return readJsonFromHandle(monthDir, file);
+  }
+
+  async writeEventFile(relPath, obj) {
+    const [month, file] = assertRelEventPath(relPath);
+    const monthDir = await ensureDir(this.handle, ['events', month], true);
+    try {
+      await monthDir.getFileHandle(file, { create: false });
+      return; // Events are immutable; skip rewriting existing file.
+    } catch (err) {
+      if (err?.name !== 'NotFoundError') throw err;
+    }
+    await writeJsonToHandle(monthDir, file, obj);
+  }
+
+  async readLatestSnapshot() {
+    let dir;
+    try {
+      dir = await this.handle.getDirectoryHandle('snapshots', { create: false });
+    } catch (err) {
+      if (err?.name === 'NotFoundError') return null;
+      throw err;
+    }
+    return readJsonFromHandle(dir, 'latest.snapshot.enc');
+  }
+
+  async writeLatestSnapshot(obj) {
+    const dir = await ensureDir(this.handle, ['snapshots'], true);
+    await writeJsonToHandle(dir, 'latest.snapshot.enc', obj);
+  }
+
+  async listInboxFiles() {
+    let dir;
+    try {
+      dir = await this.handle.getDirectoryHandle('inbox', { create: false });
+    } catch (err) {
+      if (err?.name === 'NotFoundError') return [];
+      throw err;
+    }
+    const out = [];
+    for await (const [name, entry] of dir.entries()) {
+      if (entry?.kind === 'file' && SAFE_FILE_RE.test(name)) out.push(name);
+    }
+    out.sort();
+    return out;
+  }
+
+  async readInboxFile(name) {
+    const clean = assertFileName(name);
+    let dir;
+    try {
+      dir = await this.handle.getDirectoryHandle('inbox', { create: false });
+    } catch (err) {
+      if (err?.name === 'NotFoundError') return null;
+      throw err;
+    }
+    return readJsonFromHandle(dir, clean);
+  }
+
+  async writeInboxFile(name, obj) {
+    const clean = assertFileName(name);
+    const dir = await this.handle.getDirectoryHandle('inbox', { create: true });
+    await writeJsonToHandle(dir, clean, obj);
+  }
+
+  async deleteInboxFile(name) {
+    const clean = assertFileName(name);
+    try {
+      const dir = await this.handle.getDirectoryHandle('inbox', { create: false });
+      await dir.removeEntry(clean);
+    } catch (err) {
+      if (err?.name !== 'NotFoundError') throw err;
+    }
+  }
+}
+
+/**
+ * Write-only inbox adapter for Windows/Surface kiosk tablets using a shared folder.
+ * Never reads or lists pharmacy events, snapshots, or metadata.
+ */
+export class SharedInboxAdapter {
+  constructor(handle) {
+    if (!handle) throw new Error('directory-handle-required');
+    this.kind = 'folder-inbox';
+    this.handle = handle;
+  }
+
+  async reconnect() {
+    if (typeof this.handle.queryPermission !== 'function') return true;
+    const opts = { mode: 'readwrite' };
+    if ((await this.handle.queryPermission(opts)) === 'granted') return true;
+    if (typeof this.handle.requestPermission === 'function') {
+      return (await this.handle.requestPermission(opts)) === 'granted';
+    }
+    return false;
+  }
+
+  async writeInboxSubmission(fileName, envelope) {
+    const clean = assertFileName(fileName);
+    const targetDir = this.handle.name === 'inbox'
+      ? this.handle
+      : await this.handle.getDirectoryHandle('inbox', { create: true });
+    await writeJsonToHandle(targetDir, clean, envelope);
+  }
+}
+
+/**
+ * Option 2 adapter: connects to a pharmacy's local LAN Vault server (`scripts/pharmacy-vault-server.mjs`)
+ * over same-origin `/api/vault/*` endpoints + Server-Sent Events for sub-second sync across workstations and iPads.
+ */
+export class LanVaultAdapter {
+  constructor({ baseUrl = '', label = 'Serveur local LAN' } = {}) {
+    this.kind = 'lan';
+    this.baseUrl = String(baseUrl || '').replace(/\/+$/, '');
+    this.label = label;
+  }
+
+  static async detect(baseUrl = '') {
+    const base = String(baseUrl || '').replace(/\/+$/, '');
+    try {
+      const res = await fetch(`${base}/api/vault/health`, { cache: 'no-store' });
+      if (!res.ok) return { available: false };
+      const data = await res.json();
+      if (!data?.ok) return { available: false };
+      return { available: true, ...data };
+    } catch {
+      return { available: false };
+    }
+  }
+
+  async reconnect() {
+    const health = await LanVaultAdapter.detect(this.baseUrl);
+    return health.available === true;
+  }
+
+  async requestJson(path, options = {}) {
+    const res = await fetch(`${this.baseUrl}/api/vault${path}`, {
+      cache: 'no-store',
+      ...options,
+      headers: {
+        ...(options.body ? { 'content-type': 'application/json' } : {}),
+        ...(options.headers ?? {}),
+      },
+    });
+    if (res.status === 404) return null;
+    if (!res.ok) {
+      let code = `http-${res.status}`;
+      try {
+        const body = await res.json();
+        if (body?.code) code = body.code;
+      } catch { /* ignore */ }
+      throw new Error(code);
+    }
+    return res.json();
+  }
+
+  async readMeta() {
+    const data = await this.requestJson('/meta');
+    return data?.meta ?? null;
+  }
+
+  async writeMeta(meta) {
+    await this.requestJson('/meta', { method: 'PUT', body: JSON.stringify(meta) });
+  }
+
+  async listEventFiles(months = null) {
+    const query = Array.isArray(months) && months.length
+      ? `?months=${encodeURIComponent(months.join(','))}`
+      : '';
+    const data = await this.requestJson(`/events${query}`);
+    return Array.isArray(data?.files) ? data.files : [];
+  }
+
+  async readEventFile(relPath) {
+    const [month, file] = assertRelEventPath(relPath);
+    const data = await this.requestJson(`/events/${month}/${encodeURIComponent(file)}`);
+    return data?.sealed ?? null;
+  }
+
+  async writeEventFile(relPath, obj) {
+    const [month, file] = assertRelEventPath(relPath);
+    await this.requestJson(`/events/${month}/${encodeURIComponent(file)}`, {
+      method: 'PUT',
+      body: JSON.stringify(obj),
+    });
+  }
+
+  async readLatestSnapshot() {
+    const data = await this.requestJson('/snapshot');
+    return data?.snapshot ?? null;
+  }
+
+  async writeLatestSnapshot(obj) {
+    await this.requestJson('/snapshot', { method: 'PUT', body: JSON.stringify(obj) });
+  }
+
+  async listInboxFiles() {
+    const data = await this.requestJson('/inbox');
+    return Array.isArray(data?.files) ? data.files : [];
+  }
+
+  async readInboxFile(name) {
+    const clean = assertFileName(name);
+    const data = await this.requestJson(`/inbox/${encodeURIComponent(clean)}`);
+    return data?.envelope ?? null;
+  }
+
+  async writeInboxFile(name, obj) {
+    const clean = assertFileName(name);
+    await this.requestJson(`/inbox/${encodeURIComponent(clean)}`, {
+      method: 'PUT',
+      body: JSON.stringify(obj),
+    });
+  }
+
+  async deleteInboxFile(name) {
+    const clean = assertFileName(name);
+    await fetch(`${this.baseUrl}/api/vault/inbox/${encodeURIComponent(clean)}`, {
+      method: 'DELETE',
+      cache: 'no-store',
+    });
+  }
+
+  subscribe(onChange) {
+    if (typeof globalThis.EventSource !== 'function' || typeof onChange !== 'function') return () => {};
+    let closed = false;
+    let source = null;
+    const connect = () => {
+      if (closed) return;
+      source = new globalThis.EventSource(`${this.baseUrl}/api/vault/stream`);
+      const notify = () => { if (!closed) onChange(); };
+      source.addEventListener('event', notify);
+      source.addEventListener('snapshot', notify);
+      source.addEventListener('inbox', notify);
+      source.addEventListener('meta', notify);
+      source.onerror = () => {
+        if (closed) return;
+        source?.close();
+        setTimeout(() => { if (!closed) connect(); }, 3000);
+      };
+    };
+    connect();
+    return () => {
+      closed = true;
+      source?.close();
+    };
+  }
+}
+
+/**
+ * Browser-local IndexedDB adapter for evaluation / single-PC setups (upgradeable at any time via export/restore).
+ * Uses BroadcastChannel to keep multiple open tabs on the same browser synchronized in real time.
+ */
+export class BrowserOnlyAdapter {
+  constructor(namespace = 'default') {
+    this.kind = 'browser';
+    this.namespace = String(namespace || 'default');
+    this.label = 'Ce navigateur (IndexedDB local)';
+    this.mem = new Map();
+    this.channel = typeof globalThis.BroadcastChannel === 'function'
+      ? new globalThis.BroadcastChannel(`pharmasoins-vault:${this.namespace}`)
+      : null;
+  }
+
+  keyFor(kind, sub = '') {
+    return `${this.namespace}:${kind}:${sub}`;
+  }
+
+  async putItem(key, value) {
+    this.mem.set(key, structuredClone(value));
+    await idbSet(BROWSER_DB, 'kv', key, value);
+    this.channel?.postMessage({ type: 'changed', key });
+  }
+
+  async getItem(key) {
+    const stored = await idbGet(BROWSER_DB, 'kv', key);
+    if (stored !== null && stored !== undefined) return stored;
+    return this.mem.has(key) ? structuredClone(this.mem.get(key)) : null;
+  }
+
+  async delItem(key) {
+    this.mem.delete(key);
+    await idbDelete(BROWSER_DB, 'kv', key);
+    this.channel?.postMessage({ type: 'changed', key });
+  }
+
+  async listKeysWithPrefix(prefix) {
+    const idbRows = await idbEntries(BROWSER_DB, 'kv');
+    const keys = new Set();
+    if (idbRows) {
+      for (const [key] of idbRows) if (typeof key === 'string' && key.startsWith(prefix)) keys.add(key);
+    }
+    for (const key of this.mem.keys()) if (key.startsWith(prefix)) keys.add(key);
+    return [...keys].sort();
+  }
+
+  async reconnect() { return true; }
+  async readMeta() { return this.getItem(this.keyFor('meta')); }
+  async writeMeta(meta) { return this.putItem(this.keyFor('meta'), meta); }
+
+  async listEventFiles(months = null) {
+    const prefix = this.keyFor('event', '');
+    const keys = await this.listKeysWithPrefix(prefix);
+    const filterSet = Array.isArray(months) ? new Set(months) : null;
+    const files = [];
+    for (const key of keys) {
+      const rel = key.slice(prefix.length);
+      const [month] = rel.split('/');
+      if (!filterSet || filterSet.has(month)) files.push(rel);
+    }
+    return files.sort();
+  }
+
+  async readEventFile(relPath) {
+    assertRelEventPath(relPath);
+    return this.getItem(this.keyFor('event', relPath));
+  }
+
+  async writeEventFile(relPath, obj) {
+    assertRelEventPath(relPath);
+    const existing = await this.readEventFile(relPath);
+    if (existing) return;
+    await this.putItem(this.keyFor('event', relPath), obj);
+  }
+
+  async readLatestSnapshot() { return this.getItem(this.keyFor('snapshot')); }
+  async writeLatestSnapshot(obj) { return this.putItem(this.keyFor('snapshot'), obj); }
+
+  async listInboxFiles() {
+    const prefix = this.keyFor('inbox', '');
+    const keys = await this.listKeysWithPrefix(prefix);
+    return keys.map((k) => k.slice(prefix.length)).sort();
+  }
+
+  async readInboxFile(name) {
+    const clean = assertFileName(name);
+    return this.getItem(this.keyFor('inbox', clean));
+  }
+
+  async writeInboxFile(name, obj) {
+    const clean = assertFileName(name);
+    await this.putItem(this.keyFor('inbox', clean), obj);
+  }
+
+  async deleteInboxFile(name) {
+    const clean = assertFileName(name);
+    await this.delItem(this.keyFor('inbox', clean));
+  }
+
+  subscribe(onChange) {
+    if (!this.channel || typeof onChange !== 'function') return () => {};
+    const handler = () => onChange();
+    this.channel.addEventListener('message', handler);
+    return () => this.channel.removeEventListener('message', handler);
+  }
+}
+
+/**
+ * In-memory shared store adapter for multi-workstation Node tests.
+ */
+export function createSharedMemoryStore() {
+  return {
+    meta: null,
+    events: new Map(),
+    snapshot: null,
+    inbox: new Map(),
+    listeners: new Set(),
+    notify() {
+      for (const fn of this.listeners) {
+        try { fn(); } catch { /* ignore */ }
+      }
+    },
+  };
+}
+
+export class MemoryVaultAdapter {
+  constructor(store = createSharedMemoryStore(), label = 'Memory') {
+    this.kind = 'memory';
+    this.store = store;
+    this.label = label;
+  }
+
+  async reconnect() { return true; }
+  async readMeta() { return this.store.meta ? structuredClone(this.store.meta) : null; }
+  async writeMeta(meta) {
+    this.store.meta = structuredClone(meta);
+    this.store.notify();
+  }
+
+  async listEventFiles(months = null) {
+    const filterSet = Array.isArray(months) ? new Set(months) : null;
+    const files = [];
+    for (const rel of this.store.events.keys()) {
+      const [month] = rel.split('/');
+      if (!filterSet || filterSet.has(month)) files.push(rel);
+    }
+    return files.sort();
+  }
+
+  async readEventFile(relPath) {
+    assertRelEventPath(relPath);
+    const val = this.store.events.get(relPath);
+    return val ? structuredClone(val) : null;
+  }
+
+  async writeEventFile(relPath, obj) {
+    assertRelEventPath(relPath);
+    if (!this.store.events.has(relPath)) {
+      this.store.events.set(relPath, structuredClone(obj));
+      this.store.notify();
+    }
+  }
+
+  async readLatestSnapshot() {
+    return this.store.snapshot ? structuredClone(this.store.snapshot) : null;
+  }
+
+  async writeLatestSnapshot(obj) {
+    this.store.snapshot = structuredClone(obj);
+    this.store.notify();
+  }
+
+  async listInboxFiles() {
+    return [...this.store.inbox.keys()].sort();
+  }
+
+  async readInboxFile(name) {
+    const clean = assertFileName(name);
+    const val = this.store.inbox.get(clean);
+    return val ? structuredClone(val) : null;
+  }
+
+  async writeInboxFile(name, obj) {
+    const clean = assertFileName(name);
+    this.store.inbox.set(clean, structuredClone(obj));
+    this.store.notify();
+  }
+
+  async deleteInboxFile(name) {
+    const clean = assertFileName(name);
+    if (this.store.inbox.delete(clean)) this.store.notify();
+  }
+
+  subscribe(onChange) {
+    if (typeof onChange !== 'function') return () => {};
+    this.store.listeners.add(onChange);
+    return () => this.store.listeners.delete(onChange);
+  }
+}

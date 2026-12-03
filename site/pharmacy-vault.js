@@ -1,0 +1,1162 @@
+// Encrypted client-side Pharmacy Vault engine with event-sourced sync, deterministic
+// multi-workstation merging, kiosk inbox ingestion, encrypted backups/restores, and
+// a drop-in dispatcher for site/tableau.js. Zero external imports for Node & browser parity.
+
+const DEFAULT_HOURS = {
+  slotMinutes: 30,
+  days: {
+    mon: { open: true, start: '09:00', end: '18:00' },
+    tue: { open: true, start: '09:00', end: '18:00' },
+    wed: { open: true, start: '09:00', end: '18:00' },
+    thu: { open: true, start: '09:00', end: '18:00' },
+    fri: { open: true, start: '09:00', end: '18:00' },
+    sat: { open: true, start: '09:00', end: '17:00' },
+    sun: { open: true, start: '10:00', end: '17:00' },
+  },
+};
+
+const STATES = new Set(['received', 'callback', 'done', 'cancelled', 'unreachable']);
+const APPROACHES = new Set(['counter', 'phone', 'assisted', 'tablet', 'web']);
+const URGENCIES = new Set(['urgent', 'semi-urgent', 'non-urgent']);
+const FOLLOWUP_STATUSES = new Set(['pending', 'completed', 'cancelled']);
+const WORKFLOW_STEPS = new Set([
+  'patient_form', 'tech_confirmed', 'pharmacist_eval', 'intervention', 'documentation', 'follow_up', 'completed',
+]);
+const PL67_STATES = new Set(['unknown', 'needs-information', 'pharmacist-confirmed', 'not-applicable']);
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const TERMS_VERSION = '2026-11-20-draft-1';
+const TERMS_HASH = 'vault-terms-2026-11-20-draft-1';
+
+const clone = (v) => structuredClone(v);
+const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+const cleanStr = (v, max = 500) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
+
+function randomHex(bytes = 8) {
+  const arr = crypto.getRandomValues(new Uint8Array(bytes));
+  return [...arr].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function monthKey(ms) {
+  const d = new Date(ms);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function recentMonths(now = Date.now()) {
+  const d = new Date(now);
+  const curr = monthKey(now);
+  const prevDate = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1));
+  const prev = monthKey(prevDate.getTime());
+  return prev === curr ? [curr] : [prev, curr];
+}
+
+function addDaysIso(isoDate, days) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
+}
+
+function parseEventIdFromFilename(relPath) {
+  const slash = relPath.lastIndexOf('/');
+  const base = slash >= 0 ? relPath.slice(slash + 1) : relPath;
+  const under = base.lastIndexOf('_');
+  if (under < 0 || !base.endsWith('.enc')) return null;
+  return base.slice(under + 1, -4);
+}
+
+function deriveCaseCode(id) {
+  const h = String(id ?? '').replace(/[^a-f0-9]/gi, '').toUpperCase().padEnd(8, '0');
+  return `PS-${h.slice(0, 4)}-${h.slice(4, 8)}`;
+}
+
+function computeWorkflowSteps(c, followUpCount = 0) {
+  const stored = isObj(c.workflowSteps) ? c.workflowSteps : {};
+  const clinical = isObj(c.clinical) ? c.clinical : {};
+  const done = c.status === 'done';
+  return {
+    patient_form: true,
+    tech_confirmed: Boolean(clinical.techConfirmedAt || c.approach === 'assisted' || stored.tech_confirmed === true),
+    pharmacist_eval: Boolean(clinical.evalSavedAt || clinical.evaluation?.assessment || clinical.pl67?.confirmed
+      || stored.pharmacist_eval === true || done),
+    intervention: Boolean(clinical.interventionSavedAt || clinical.intervention?.summary
+      || clinical.intervention?.patientSummary || stored.intervention === true || done),
+    documentation: Boolean(clinical.documentationSavedAt || clinical.documentation?.finalNote
+      || stored.documentation === true || done),
+    follow_up: Boolean(followUpCount > 0 || clinical.noFollowUpRequired === true || stored.follow_up === true),
+    completed: Boolean(done || stored.completed === true),
+  };
+}
+
+let cachedModules = null;
+async function defaultBrowserModules() {
+  if (cachedModules) return cachedModules;
+  const [cryptoMod, metricsMod, defMod] = await Promise.all([
+    import('/relay/v1/vault-crypto.js'),
+    import('/relay/v1/clinical-metrics.js'),
+    import('/relay/v1/central/handoff-definition.js'),
+  ]);
+  cachedModules = {
+    crypto: cryptoMod,
+    metrics: metricsMod,
+    definitions: defMod.STANDALONE_DEFINITIONS,
+  };
+  return cachedModules;
+}
+
+export class PharmacyVault {
+  constructor({
+    adapter,
+    meta,
+    vmk,
+    inboxPrivateJwk,
+    unlockedWith = 'passphrase',
+    modules,
+    deviceId = randomHex(6),
+    compactThreshold = 40,
+    idleTimeoutMs = 20 * 60_000,
+    onStatus = null,
+    onChange = null,
+    onInboxReceived = null,
+    onLock = null,
+  }) {
+    if (!adapter || !meta || !vmk || !inboxPrivateJwk || !modules?.crypto) {
+      throw new Error('vault-init-invalid');
+    }
+    this.adapter = adapter;
+    this.meta = meta;
+    this.vmk = vmk;
+    this.inboxPrivateJwk = inboxPrivateJwk;
+    this.unlockedWith = unlockedWith;
+    this.modules = modules;
+    this.crypto = modules.crypto;
+    this.metricsMod = modules.metrics ?? null;
+    this.definitions = modules.definitions ?? null;
+    this.deviceId = deviceId;
+    this.compactThreshold = compactThreshold;
+    this.idleTimeoutMs = idleTimeoutMs;
+
+    this.onStatus = onStatus;
+    this.onChange = onChange;
+    this.onInboxReceived = onInboxReceived;
+    this.onLock = onLock;
+
+    this.cases = new Map();
+    this.followUps = new Map();
+    this.openingHours = clone(DEFAULT_HOURS);
+    this.settings = { acceptedTermsHash: TERMS_HASH, callbacks: false };
+    this.kiosk = clone(meta.kiosk ?? { enabled: false, mode: 'qr', pairingTokenHash: null, lanUrl: '', updatedAt: null });
+    this.seenEventIds = new Set();
+    this.ingestedSubmissions = new Set();
+    this.auditLog = [];
+    this.revision = 0;
+    this.uncompactedCount = 0;
+    this.snapshotCreatedAt = 0;
+    this.restoredAt = 0;
+    this.loadedSnapshotId = null;
+    this.lastSyncedAt = null;
+    this.syncState = 'syncing';
+    this.syncError = null;
+    this.locked = false;
+
+    this._syncInFlight = null;
+    this._syncQueued = false;
+    this._pollTimer = null;
+    this._unsubAdapter = null;
+    this._idleTimer = null;
+    this._visHandler = null;
+    this._onlineHandler = null;
+  }
+
+  static async create({
+    adapter,
+    pharmacy,
+    passphrase,
+    iterations,
+    modules = null,
+    deviceId,
+    compactThreshold,
+    idleTimeoutMs,
+    onStatus,
+    onChange,
+    onInboxReceived,
+    onLock,
+  }) {
+    const resolved = modules ?? await defaultBrowserModules();
+    const { meta, vmk, inboxPrivateJwk, recoveryKey } = await resolved.crypto.createVaultMeta({
+      pharmacy, passphrase, iterations,
+    });
+    await adapter.writeMeta(meta);
+    const vault = new PharmacyVault({
+      adapter, meta, vmk, inboxPrivateJwk, unlockedWith: 'passphrase',
+      modules: resolved, deviceId, compactThreshold, idleTimeoutMs,
+      onStatus, onChange, onInboxReceived, onLock,
+    });
+    vault.setStatus('synced');
+    return { vault, recoveryKey };
+  }
+
+  static async unlock({
+    adapter,
+    secret,
+    modules = null,
+    deviceId,
+    compactThreshold,
+    idleTimeoutMs,
+    onStatus,
+    onChange,
+    onInboxReceived,
+    onLock,
+  }) {
+    const resolved = modules ?? await defaultBrowserModules();
+    const meta = await adapter.readMeta();
+    if (!meta) throw new Error('vault-not-initialized');
+    const { vmk, inboxPrivateJwk, unlockedWith } = await resolved.crypto.unlockVaultMeta(meta, secret);
+    const vault = new PharmacyVault({
+      adapter, meta, vmk, inboxPrivateJwk, unlockedWith,
+      modules: resolved, deviceId, compactThreshold, idleTimeoutMs,
+      onStatus, onChange, onInboxReceived, onLock,
+    });
+    await vault.syncNow({ initial: true });
+    return vault;
+  }
+
+  setStatus(state, error = null) {
+    this.syncState = this.locked ? 'locked' : state;
+    this.syncError = error;
+    if (state === 'synced') this.lastSyncedAt = Date.now();
+    this.onStatus?.({
+      state: this.syncState,
+      error: this.syncError,
+      lastSyncedAt: this.lastSyncedAt,
+      revision: this.revision,
+      cases: this.cases.size,
+      followUps: this.followUps.size,
+      adapterKind: this.adapter.kind,
+      adapterLabel: this.adapter.label,
+    });
+  }
+
+  touchActivity() {
+    if (this.locked || this.idleTimeoutMs <= 0) return;
+    if (this._idleTimer) clearTimeout(this._idleTimer);
+    this._idleTimer = setTimeout(() => {
+      this.lock('idle-timeout');
+    }, this.idleTimeoutMs);
+  }
+
+  lock(reason = 'manual') {
+    if (this.locked) return;
+    this.locked = true;
+    this.stopSyncLoop();
+    if (this._idleTimer) {
+      clearTimeout(this._idleTimer);
+      this._idleTimer = null;
+    }
+    this.vmk = null;
+    this.inboxPrivateJwk = null;
+    this.cases.clear();
+    this.followUps.clear();
+    this.setStatus('locked');
+    this.onLock?.(reason);
+  }
+
+  exportPlainState({ snapshotId = this.loadedSnapshotId, restoredAt = this.restoredAt } = {}) {
+    return {
+      v: 1,
+      snapshotId: snapshotId || randomHex(8),
+      restoredAt: restoredAt || 0,
+      revision: this.revision,
+      createdAt: Date.now(),
+      seenEventIds: [...this.seenEventIds],
+      ingestedSubmissions: [...this.ingestedSubmissions],
+      openingHours: clone(this.openingHours),
+      settings: clone(this.settings),
+      kiosk: clone(this.kiosk),
+      cases: [...this.cases.values()].map(clone),
+      followUps: [...this.followUps.values()].map(clone),
+      auditLog: clone(this.auditLog.slice(-500)),
+    };
+  }
+
+  loadSnapshotObject(snap) {
+    if (!snap || typeof snap !== 'object') return;
+    this.cases = new Map((snap.cases ?? []).map((c) => [c.id, clone(c)]));
+    this.followUps = new Map((snap.followUps ?? []).map((f) => [f.id, clone(f)]));
+    if (isObj(snap.openingHours)) this.openingHours = clone(snap.openingHours);
+    if (isObj(snap.settings)) this.settings = clone(snap.settings);
+    if (isObj(snap.kiosk)) this.kiosk = clone(snap.kiosk);
+    this.seenEventIds = new Set(Array.isArray(snap.seenEventIds) ? snap.seenEventIds : []);
+    this.ingestedSubmissions = new Set(Array.isArray(snap.ingestedSubmissions) ? snap.ingestedSubmissions : []);
+    this.auditLog = Array.isArray(snap.auditLog) ? clone(snap.auditLog) : [];
+    this.revision = Number.isInteger(snap.revision) ? snap.revision : 0;
+    this.snapshotCreatedAt = Number(snap.createdAt ?? 0);
+    this.restoredAt = Number(snap.restoredAt ?? 0);
+    this.loadedSnapshotId = snap.snapshotId ?? null;
+    this.uncompactedCount = 0;
+  }
+
+  recordAudit(event) {
+    this.auditLog.push({
+      ts: event.ts,
+      deviceId: event.deviceId,
+      type: event.type,
+      entityId: event.entityId ?? null,
+    });
+    if (this.auditLog.length > 1000) this.auditLog.splice(0, this.auditLog.length - 1000);
+  }
+
+  /**
+   * Apply a single event idempotently to in-memory state. Concurrent edits on different devices to
+   * different sections of the same dossier merge rather than overwriting each other.
+   */
+  applyEvent(event, { fromRemote = false } = {}) {
+    if (!event || !event.id || this.seenEventIds.has(event.id)) return false;
+    this.seenEventIds.add(event.id);
+    if (event.id !== 'boot') {
+      this.revision += 1;
+      this.uncompactedCount += 1;
+    }
+    this.recordAudit(event);
+
+    const p = event.payload ?? {};
+    switch (event.type) {
+      case 'case.upsert': {
+        const incoming = p.case;
+        if (!incoming?.id) break;
+        if (incoming.submissionId) this.ingestedSubmissions.add(incoming.submissionId);
+        const existing = this.cases.get(incoming.id);
+        if (!existing) {
+          this.cases.set(incoming.id, clone(incoming));
+        } else {
+          existing.updatedAt = Math.max(existing.updatedAt ?? 0, incoming.updatedAt ?? event.ts);
+          if (!existing.patientLinkId && incoming.patientLinkId) existing.patientLinkId = incoming.patientLinkId;
+        }
+        break;
+      }
+      case 'case.meta': {
+        const c = this.cases.get(p.id);
+        if (!c) break;
+        if (p.urgency && URGENCIES.has(p.urgency)) c.urgency = p.urgency;
+        if (p.approach && APPROACHES.has(p.approach)) c.approach = p.approach;
+        if (p.step && WORKFLOW_STEPS.has(p.step) && typeof p.done === 'boolean') {
+          c.workflowSteps = { ...(c.workflowSteps ?? {}), [p.step]: p.done };
+        }
+        if (p.note && p.note.text) {
+          c.notes = Array.isArray(c.notes) ? c.notes : [];
+          const dup = c.notes.some((n) => (p.note.id && n.id === p.note.id) || (n.at === p.note.at && n.text === p.note.text));
+          if (!dup) c.notes.push(clone(p.note));
+        }
+        c.updatedAt = Math.max(c.updatedAt ?? 0, event.ts);
+        break;
+      }
+      case 'case.clinical': {
+        const c = this.cases.get(p.id);
+        if (!c) break;
+        c.clinical = isObj(c.clinical) ? c.clinical : {};
+        if (p.vitals !== undefined) c.clinical.vitals = clone(p.vitals);
+        if (p.labs !== undefined) c.clinical.labs = clone(p.labs);
+        if (isObj(p.techBiometrics)) c.clinical.techBiometrics = { ...(c.clinical.techBiometrics ?? {}), ...clone(p.techBiometrics) };
+        if (p.techConfirmedAt !== undefined) c.clinical.techConfirmedAt = p.techConfirmedAt;
+        if (p.techInitials !== undefined) c.clinical.techInitials = p.techInitials;
+        if (isObj(p.evaluation)) c.clinical.evaluation = { ...(c.clinical.evaluation ?? {}), ...clone(p.evaluation) };
+        if (p.evalSavedAt !== undefined) c.clinical.evalSavedAt = p.evalSavedAt;
+        if (isObj(p.pl67)) c.clinical.pl67 = { ...(c.clinical.pl67 ?? {}), ...clone(p.pl67) };
+        if (isObj(p.intervention)) c.clinical.intervention = { ...(c.clinical.intervention ?? {}), ...clone(p.intervention) };
+        if (p.interventionSavedAt !== undefined) c.clinical.interventionSavedAt = p.interventionSavedAt;
+        if (isObj(p.documentation)) c.clinical.documentation = { ...(c.clinical.documentation ?? {}), ...clone(p.documentation) };
+        if (p.documentationSavedAt !== undefined) c.clinical.documentationSavedAt = p.documentationSavedAt;
+        if (p.noFollowUpRequired !== undefined) c.clinical.noFollowUpRequired = Boolean(p.noFollowUpRequired);
+        if (isObj(p.workflowSteps)) c.workflowSteps = { ...(c.workflowSteps ?? {}), ...p.workflowSteps };
+        c.updatedAt = Math.max(c.updatedAt ?? 0, event.ts);
+        break;
+      }
+      case 'case.state': {
+        const c = this.cases.get(p.id);
+        if (!c || !STATES.has(p.status)) break;
+        if (c.status !== p.status) c.updatedAt = Math.max(c.updatedAt ?? 0, event.ts);
+        c.status = p.status;
+        break;
+      }
+      case 'case.appointment': {
+        const c = this.cases.get(p.id);
+        if (!c) break;
+        c.appointmentAt = p.appointmentAt ?? null;
+        c.callback = p.appointmentAt !== null && p.appointmentAt !== undefined;
+        c.updatedAt = Math.max(c.updatedAt ?? 0, event.ts);
+        break;
+      }
+      case 'case.patientLink': {
+        const c = this.cases.get(p.id);
+        if (!c || typeof p.patientLinkId !== 'string') break;
+        c.patientLinkId = p.patientLinkId;
+        c.updatedAt = Math.max(c.updatedAt ?? 0, event.ts);
+        break;
+      }
+      case 'followup.upsert': {
+        for (const item of p.followUps ?? []) {
+          if (item?.id && !this.followUps.has(item.id)) this.followUps.set(item.id, clone(item));
+        }
+        break;
+      }
+      case 'followup.update': {
+        const f = this.followUps.get(p.id);
+        if (!f) break;
+        if (p.status && FOLLOWUP_STATUSES.has(p.status)) f.status = p.status;
+        if (p.dueOn && DATE_ONLY.test(p.dueOn)) f.dueOn = p.dueOn;
+        if (p.appointmentAt !== undefined) f.appointmentAt = p.appointmentAt;
+        f.updatedAt = Math.max(f.updatedAt ?? 0, event.ts);
+        break;
+      }
+      case 'hours.set': {
+        if (isObj(p.openingHours)) this.openingHours = clone(p.openingHours);
+        break;
+      }
+      case 'settings.set': {
+        if (typeof p.callbacks === 'boolean') this.settings.callbacks = p.callbacks;
+        if (typeof p.acceptedTermsHash === 'string') this.settings.acceptedTermsHash = p.acceptedTermsHash;
+        break;
+      }
+      case 'kiosk.set': {
+        if (isObj(p.kiosk)) this.kiosk = clone(p.kiosk);
+        break;
+      }
+      default:
+        break;
+    }
+    return fromRemote;
+  }
+
+  async appendEvent(type, entityId, payload) {
+    if (this.locked) throw new Error('vault-locked');
+    this.touchActivity();
+    const ts = Date.now();
+    const id = randomHex(8);
+    const event = { id, ts, deviceId: this.deviceId, type, entityId, payload };
+    const relPath = `${monthKey(ts)}/${String(ts).padStart(15, '0')}_${this.deviceId}_${id}.enc`;
+    const sealed = await this.crypto.sealEvent(this.vmk, this.meta.vaultId, event);
+    this.setStatus('syncing');
+    await this.adapter.writeEventFile(relPath, sealed);
+    this.applyEvent(event, { fromRemote: false });
+    if (this.uncompactedCount >= this.compactThreshold) {
+      await this.compactNow({ quiet: true });
+    }
+    this.setStatus('synced');
+    return event;
+  }
+
+  async compactNow({ quiet = false } = {}) {
+    if (this.locked) return;
+    if (!quiet) this.setStatus('syncing');
+    const snap = this.exportPlainState();
+    const sealed = await this.crypto.sealSnapshot(this.vmk, this.meta.vaultId, snap);
+    await this.adapter.writeLatestSnapshot(sealed);
+    this.uncompactedCount = 0;
+    this.snapshotCreatedAt = snap.createdAt;
+    if (!quiet) this.setStatus('synced');
+  }
+
+  async derivePatientLink(form) {
+    const idLayer = form?.identity ?? {};
+    const ramq = cleanStr(idLayer.ramq, 14).replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    let raw = null;
+    if (ramq.length >= 12) {
+      raw = `${this.meta.vaultId}:ramq:${ramq}`;
+    } else {
+      const first = cleanStr(idLayer.firstName, 60).toLowerCase();
+      const last = cleanStr(idLayer.lastName, 60).toLowerCase();
+      const dob = String(idLayer.dateOfBirth ?? '');
+      if (first && last && DATE_ONLY.test(dob)) {
+        raw = `${this.meta.vaultId}:namedob:${first}|${last}|${dob}`;
+      }
+    }
+    if (!raw) return null;
+    const h = await this.crypto.sha256Hex(raw);
+    return `PAT-${h.slice(0, 8).toUpperCase()}`;
+  }
+
+  async ingestInboxFiles() {
+    const inboxNames = await this.adapter.listInboxFiles();
+    const received = [];
+    for (const name of inboxNames) {
+      const sealed = await this.adapter.readInboxFile(name);
+      if (!sealed) continue;
+      let submission;
+      try {
+        submission = await this.crypto.openInboxSubmission(this.inboxPrivateJwk, this.meta.vaultId, sealed);
+      } catch {
+        continue; // Ignore corrupt/unrelated inbox artifact safely.
+      }
+      const submissionId = String(submission.submissionId);
+      const caseId = await this.crypto.sha256Hex(`case:${submissionId}`);
+      if (!this.ingestedSubmissions.has(submissionId) && !this.cases.has(caseId)) {
+        const form = submission.form ?? {};
+        const now = Date.now();
+        const patientLinkId = await this.derivePatientLink(form);
+        const newCase = {
+          id: caseId,
+          submissionId,
+          caseCode: deriveCaseCode(caseId),
+          patientLinkId,
+          status: 'received',
+          approach: submission.approach && APPROACHES.has(submission.approach) ? submission.approach : 'tablet',
+          urgency: URGENCIES.has(submission.urgency) ? submission.urgency : 'non-urgent',
+          callback: false,
+          appointmentAt: null,
+          form,
+          clinical: {},
+          notes: [],
+          workflowSteps: { patient_form: true },
+          createdAt: submission.sentAt ? Date.parse(submission.sentAt) || now : now,
+          updatedAt: now,
+        };
+        await this.appendEvent('case.upsert', caseId, { case: newCase });
+        received.push(newCase);
+      }
+      await this.adapter.deleteInboxFile(name);
+    }
+    return received;
+  }
+
+  async syncNow({ initial = false } = {}) {
+    if (this.locked) return { changed: false, received: [] };
+    if (this._syncInFlight) {
+      this._syncQueued = true;
+      return this._syncInFlight;
+    }
+    this._syncInFlight = (async () => {
+      this.setStatus('syncing');
+      let changed = false;
+      let restored = false;
+      let received = [];
+      try {
+        // 1. Check for a newer remote snapshot (initial open or remote restore/compaction).
+        const sealedSnap = await this.adapter.readLatestSnapshot();
+        if (sealedSnap && sealedSnap.revision > this.revision) {
+          const snap = await this.crypto.openSnapshot(this.vmk, this.meta.vaultId, sealedSnap);
+          const wasEmpty = this.revision === 0 && this.cases.size === 0;
+          this.loadSnapshotObject(snap);
+          changed = true;
+          if (!wasEmpty) restored = true;
+        }
+
+        // 2. Pull any unseen encrypted events (full scan on first sync without snapshot, recent months afterward).
+        const months = initial && this.revision === 0 ? null : recentMonths();
+        const files = await this.adapter.listEventFiles(months);
+        const unseen = files.filter((relPath) => {
+          const id = parseEventIdFromFilename(relPath);
+          return !id || !this.seenEventIds.has(id);
+        });
+        if (unseen.length > 0) {
+          const loaded = [];
+          for (const relPath of unseen) {
+            const sealed = await this.adapter.readEventFile(relPath);
+            if (!sealed) continue;
+            try {
+              const ev = await this.crypto.openEvent(this.vmk, this.meta.vaultId, sealed);
+              loaded.push(ev);
+            } catch { /* skip unreadable event */ }
+          }
+          loaded.sort((a, b) => (a.ts - b.ts) || String(a.deviceId).localeCompare(String(b.deviceId)) || String(a.id).localeCompare(String(b.id)));
+          for (const ev of loaded) {
+            if (ev.type === 'snapshot.restore' && ev.payload?.snapshotId && ev.payload.snapshotId !== this.loadedSnapshotId) {
+              const newerSnap = await this.adapter.readLatestSnapshot();
+              if (newerSnap) {
+                const opened = await this.crypto.openSnapshot(this.vmk, this.meta.vaultId, newerSnap);
+                this.loadSnapshotObject(opened);
+                changed = true;
+                restored = true;
+              }
+            }
+            if (this.restoredAt && ev.ts < this.restoredAt) {
+              this.seenEventIds.add(ev.id);
+              continue;
+            }
+            if (this.applyEvent(ev, { fromRemote: true })) changed = true;
+          }
+        }
+
+        // 3. Process any encrypted iPad / kiosk inbox drops.
+        received = await this.ingestInboxFiles();
+        if (received.length > 0) changed = true;
+
+        this.setStatus('synced');
+        if (changed) {
+          this.onChange?.({ reason: restored ? 'restore' : (received.length ? 'inbox' : 'sync'), received });
+          for (const item of received) this.onInboxReceived?.(item);
+        }
+        return { changed, received };
+      } catch (err) {
+        this.setStatus('offline', err?.message || 'sync-failed');
+        return { changed: false, received: [], error: err };
+      } finally {
+        this._syncInFlight = null;
+        if (this._syncQueued && !this.locked) {
+          this._syncQueued = false;
+          queueMicrotask(() => { void this.syncNow(); });
+        }
+      }
+    })();
+    return this._syncInFlight;
+  }
+
+  startSyncLoop(intervalMs = 3000) {
+    this.stopSyncLoop();
+    this.touchActivity();
+    if (typeof this.adapter.subscribe === 'function') {
+      this._unsubAdapter = this.adapter.subscribe(() => { void this.syncNow(); });
+    }
+    this._pollTimer = setInterval(() => {
+      if (this.locked) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void this.syncNow();
+    }, intervalMs);
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      this._visHandler = () => {
+        if (!document.hidden && !this.locked) void this.syncNow();
+      };
+      document.addEventListener('visibilitychange', this._visHandler);
+    }
+    if (typeof globalThis.addEventListener === 'function') {
+      this._onlineHandler = () => { if (!this.locked) void this.syncNow(); };
+      globalThis.addEventListener('online', this._onlineHandler);
+    }
+  }
+
+  stopSyncLoop() {
+    if (this._pollTimer) { clearInterval(this._pollTimer); this._pollTimer = null; }
+    if (this._unsubAdapter) { try { this._unsubAdapter(); } catch { /* ignore */ } this._unsubAdapter = null; }
+    if (this._visHandler && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this._visHandler);
+      this._visHandler = null;
+    }
+    if (this._onlineHandler && typeof globalThis.removeEventListener === 'function') {
+      globalThis.removeEventListener('online', this._onlineHandler);
+      this._onlineHandler = null;
+    }
+  }
+
+  async exportBackup(backupPassphrase, iterations) {
+    if (this.locked) throw new Error('vault-locked');
+    this.touchActivity();
+    const opts = Number.isInteger(iterations) ? iterations : undefined;
+    const backup = await this.crypto.exportEncryptedBackup(this.exportPlainState(), this.meta, backupPassphrase, opts);
+    return JSON.stringify(backup, null, 2);
+  }
+
+  async previewBackup(jsonText, backupPassphrase) {
+    const obj = typeof jsonText === 'string' ? JSON.parse(jsonText) : jsonText;
+    return this.crypto.inspectAndOpenBackup(obj, backupPassphrase);
+  }
+
+  async restoreBackup(jsonText, backupPassphrase) {
+    if (this.locked) throw new Error('vault-locked');
+    this.touchActivity();
+    const { state } = await this.previewBackup(jsonText, backupPassphrase);
+    const nextRevision = Math.max(this.revision + 1, Number(state.revision ?? 0) + 1);
+    const snapshotId = randomHex(8);
+    const restoredAt = Date.now();
+    this.cases = new Map((state.cases ?? []).map((c) => [c.id, clone(c)]));
+    this.followUps = new Map((state.followUps ?? []).map((f) => [f.id, clone(f)]));
+    if (isObj(state.openingHours)) this.openingHours = clone(state.openingHours);
+    if (isObj(state.settings)) this.settings = clone(state.settings);
+    this.ingestedSubmissions = new Set(Array.isArray(state.ingestedSubmissions) ? state.ingestedSubmissions : []);
+    this.revision = nextRevision;
+    this.restoredAt = restoredAt;
+    this.loadedSnapshotId = snapshotId;
+    this.uncompactedCount = 0;
+
+    const snap = this.exportPlainState({ snapshotId, restoredAt });
+    const sealedSnap = await this.crypto.sealSnapshot(this.vmk, this.meta.vaultId, snap);
+    this.setStatus('syncing');
+    await this.adapter.writeLatestSnapshot(sealedSnap);
+    await this.appendEvent('snapshot.restore', null, { targetRevision: nextRevision, snapshotId });
+    this.onChange?.({ reason: 'restore', local: true, received: [] });
+    return { revision: nextRevision, cases: this.cases.size, followUps: this.followUps.size };
+  }
+
+  async changePassphrase(currentSecret, newPassphrase, iterations) {
+    if (this.locked) throw new Error('vault-locked');
+    const updated = await this.crypto.changeVaultPassphrase(this.meta, currentSecret, newPassphrase, iterations);
+    this.meta = updated;
+    await this.adapter.writeMeta(updated);
+    return true;
+  }
+
+  async configureKiosk({ enabled, mode, lanUrl = '', rotateToken = false }) {
+    if (this.locked) throw new Error('vault-locked');
+    const safeMode = ['lan', 'folder', 'qr'].includes(mode) ? mode : 'qr';
+    let pairingToken = null;
+    let pairingTokenHash = this.meta.kiosk?.pairingTokenHash ?? null;
+    if (safeMode === 'lan' && (rotateToken || !pairingTokenHash)) {
+      pairingToken = randomHex(24);
+      pairingTokenHash = await this.crypto.sha256Hex(pairingToken);
+    }
+    const kiosk = {
+      enabled: Boolean(enabled),
+      mode: safeMode,
+      lanUrl: String(lanUrl ?? '').trim().replace(/\/+$/, ''),
+      pairingTokenHash,
+      updatedAt: Date.now(),
+    };
+    this.kiosk = kiosk;
+    this.meta = { ...this.meta, kiosk };
+    await this.adapter.writeMeta(this.meta);
+    await this.appendEvent('kiosk.set', null, { kiosk });
+    return { kiosk, pairingToken };
+  }
+
+  buildKioskPairingUrl({ origin, mode, lanUrl = '', pairingToken = '' }) {
+    const targetOrigin = (mode === 'lan' && lanUrl ? lanUrl : origin).replace(/\/+$/, '');
+    const pub = this.crypto.encodePublicKeyCompact(this.meta.inboxIdentity.publicJwk);
+    const params = new URLSearchParams();
+    params.set('mode', mode);
+    params.set('v', this.meta.vaultId);
+    params.set('pk', pub);
+    params.set('pn', this.meta.pharmacy.name);
+    if (mode === 'lan' && pairingToken) params.set('kt', pairingToken);
+    return `${targetOrigin}/formulaire?kiosk=1#${params.toString()}`;
+  }
+
+  caseFollowUps(caseId) {
+    return [...this.followUps.values()].filter((f) => f.caseId === caseId);
+  }
+
+  buildCaseBundle(c) {
+    const now = Date.now();
+    const followUps = this.caseFollowUps(c.id);
+    const activeFollowUps = followUps.filter((f) => f.status !== 'cancelled').length;
+    const workflowSteps = computeWorkflowSteps(c, activeFollowUps);
+    const clinical = isObj(c.clinical) ? c.clinical : {};
+    const m = this.metricsMod;
+    const metrics = m ? m.computeDashboardMetrics({ form: c.form, clinical, now: new Date(now) }) : null;
+    const aiBrief = m ? m.buildZeroPiiAiBrief({
+      caseCode: c.caseCode, patientLinkId: c.patientLinkId, form: c.form, clinical, metrics, followUps,
+    }) : null;
+    const aiBriefText = m && aiBrief ? m.formatZeroPiiAiBriefText(aiBrief) : '';
+    const dkgJsonLd = m ? m.projectDashboardCaseJsonLd({
+      caseCode: c.caseCode, patientLinkId: c.patientLinkId, pharmacyId: this.meta.vaultId,
+      form: c.form, status: c.status, approach: c.approach, urgency: c.urgency,
+      workflowSteps, clinical, metrics, followUps,
+      createdAt: new Date(c.createdAt ?? now).toISOString(),
+      updatedAt: new Date(c.updatedAt ?? now).toISOString(),
+    }) : null;
+    const localCopy = m ? m.buildLocalPharmacyCopy({
+      caseCode: c.caseCode, form: c.form, clinical, metrics, notes: c.notes ?? [], followUps,
+    }) : '';
+    const history = [...this.cases.values()]
+      .filter((other) => other.id !== c.id && c.patientLinkId && other.patientLinkId === c.patientLinkId)
+      .sort((a, b) => (b.updatedAt ?? b.createdAt) - (a.updatedAt ?? a.createdAt))
+      .map((other) => ({
+        id: other.id,
+        caseCode: other.caseCode,
+        createdAt: other.createdAt,
+        updatedAt: other.updatedAt,
+        reason: other.form?.answers?.reason ?? null,
+      }));
+    return { followUps, workflowSteps, metrics, aiBrief, aiBriefText, dkgJsonLd, localCopy, history };
+  }
+
+  /**
+   * Drop-in dispatcher mirroring the Cloudflare Worker /tableau API contract so site/tableau.js
+   * works seamlessly in zero-install vault mode.
+   */
+  async dispatch(action, payload) {
+    if (this.locked) return { ok: false, code: 'vault-locked' };
+    this.touchActivity();
+    const now = Date.now();
+    const body = payload ?? {};
+
+    if (action.startsWith('config')) {
+      const lang = new URLSearchParams(action.split('?')[1] ?? '').get('lang') || 'fr';
+      if (!this.definitions) {
+        const defMod = await import('/relay/v1/central/handoff-definition.js');
+        this.definitions = defMod.STANDALONE_DEFINITIONS;
+      }
+      return {
+        ok: true,
+        definition: this.definitions[lang] ?? this.definitions.fr,
+        places: { enabled: false, stub: false },
+      };
+    }
+
+    if (action === 'pharmacy-self') {
+      return {
+        ok: true,
+        mode: 'vault',
+        pharmacy: {
+          id: this.meta.vaultId,
+          name: this.meta.pharmacy.name,
+          address: this.meta.pharmacy.address || this.meta.pharmacy.name,
+          phone: this.meta.pharmacy.phone || '—',
+        },
+      };
+    }
+
+    if (action === 'pharmacy-terms') {
+      return {
+        ok: true,
+        version: TERMS_VERSION,
+        hash: TERMS_HASH,
+        accepted: this.settings.acceptedTermsHash === TERMS_HASH,
+        callbacks: Boolean(this.settings.callbacks),
+        address: this.meta.pharmacy.address || this.meta.pharmacy.name,
+      };
+    }
+
+    if (action === 'pharmacy-settings') {
+      await this.appendEvent('settings.set', null, {
+        callbacks: Boolean(body.callbacks),
+        acceptedTermsHash: body.accept === TERMS_HASH ? TERMS_HASH : this.settings.acceptedTermsHash,
+      });
+      return { ok: true };
+    }
+
+    if (action === 'pharmacy-hours') {
+      if (payload === undefined || payload === null) {
+        return { ok: true, openingHours: clone(this.openingHours) };
+      }
+      const next = body.openingHours ?? body;
+      if (!isObj(next)) return { ok: false, code: 'request-invalid' };
+      await this.appendEvent('hours.set', null, { openingHours: next });
+      return { ok: true, openingHours: clone(this.openingHours) };
+    }
+
+    if (action === 'pharmacy-cases') {
+      const list = [...this.cases.values()]
+        .sort((a, b) => (b.updatedAt ?? b.createdAt) - (a.updatedAt ?? a.createdAt))
+        .map((c) => {
+          const idLayer = c.form?.identity ?? {};
+          const clinical = c.clinical ?? {};
+          const activeFu = this.caseFollowUps(c.id).filter((f) => f.status !== 'cancelled').length;
+          return {
+            id: c.id,
+            caseCode: c.caseCode,
+            patientLinkId: c.patientLinkId ?? null,
+            status: c.status,
+            createdAt: c.createdAt,
+            updatedAt: c.updatedAt,
+            callback: Boolean(c.callback),
+            appointmentAt: c.appointmentAt ?? null,
+            approach: c.approach ?? 'web',
+            urgency: c.urgency ?? 'non-urgent',
+            intent: c.form?.intent ?? null,
+            workflowSteps: computeWorkflowSteps(c, activeFu),
+            hasVitals: Array.isArray(clinical.vitals) && clinical.vitals.length > 0,
+            hasLabs: Array.isArray(clinical.labs) && clinical.labs.length > 0,
+            hasIntervention: Boolean(clinical.interventionSavedAt || clinical.intervention?.summary || clinical.intervention?.patientSummary),
+            notesCount: Array.isArray(c.notes) ? c.notes.length : 0,
+            patientName: cleanStr(idLayer.fullName || `${idLayer.firstName ?? ''} ${idLayer.lastName ?? ''}`, 80) || null,
+            phone: cleanStr(idLayer.phone ?? '', 40) || null,
+            reason: cleanStr(c.form?.answers?.reason ?? '', 120) || null,
+          };
+        });
+      return { ok: true, cases: list };
+    }
+
+    if (action === 'pharmacy-case') {
+      const c = this.cases.get(body.id);
+      if (!c) return { ok: false, code: 'request-unavailable' };
+      const b = this.buildCaseBundle(c);
+      return {
+        ok: true,
+        form: clone(c.form),
+        status: c.status,
+        callback: Boolean(c.callback),
+        appointmentAt: c.appointmentAt ?? null,
+        approach: c.approach ?? 'web',
+        urgency: c.urgency ?? 'non-urgent',
+        caseCode: c.caseCode,
+        patientLinkId: c.patientLinkId ?? null,
+        createdAt: c.createdAt,
+        updatedAt: c.updatedAt,
+        workflowSteps: b.workflowSteps,
+        clinical: clone(c.clinical ?? {}),
+        notes: clone(c.notes ?? []),
+        addenda: clone(c.addenda ?? []),
+        followUps: b.followUps,
+        patientHistory: b.history,
+        metrics: b.metrics,
+        aiBrief: b.aiBrief,
+        aiBriefText: b.aiBriefText,
+        dkgJsonLd: b.dkgJsonLd,
+        localCopy: b.localCopy,
+        hasPatientEmail: Boolean(c.form?.identity?.email),
+      };
+    }
+
+    if (action === 'pharmacy-case-create') {
+      const firstName = cleanStr(body.firstName, 60);
+      const lastName = cleanStr(body.lastName, 60);
+      const phone = cleanStr(body.phone, 40);
+      if (!firstName || !lastName || !phone) return { ok: false, code: 'request-invalid' };
+      const approach = body.approach && APPROACHES.has(body.approach) ? body.approach : 'counter';
+      const urgency = body.urgency && URGENCIES.has(body.urgency) ? body.urgency : 'non-urgent';
+      const appointmentAt = body.appointmentAt ?? null;
+      const identity = {
+        firstName, lastName, fullName: `${firstName} ${lastName}`, phone,
+        ...(cleanStr(body.ramq, 14) ? { ramq: cleanStr(body.ramq, 14).toUpperCase() } : {}),
+        ...(cleanStr(body.sex, 20) ? { sex: cleanStr(body.sex, 20) } : {}),
+        ...(DATE_ONLY.test(String(body.dateOfBirth ?? '')) ? { dateOfBirth: String(body.dateOfBirth) } : {}),
+        ...(Number.isFinite(Number(body.weightKg)) && Number(body.weightKg) > 0 ? { weightKg: Number(body.weightKg) } : {}),
+        ...(Number.isFinite(Number(body.heightCm)) && Number(body.heightCm) > 0 ? { heightCm: Number(body.heightCm) } : {}),
+        ...(cleanStr(body.allergies, 300) ? { allergies: cleanStr(body.allergies, 300) } : {}),
+        ...(cleanStr(body.intolerances, 300) ? { intolerances: cleanStr(body.intolerances, 300) } : {}),
+        ...(cleanStr(body.pregnant, 20) ? { pregnant: cleanStr(body.pregnant, 20) } : {}),
+        ...(cleanStr(body.breastfeeding, 20) ? { breastfeeding: cleanStr(body.breastfeeding, 20) } : {}),
+      };
+      const rawAnswers = isObj(body.answers) ? { ...body.answers } : {};
+      const reason = cleanStr(body.reason ?? rawAnswers.reason, 1000);
+      if (reason) rawAnswers.reason = reason;
+      const form = { version: 1, locale: 'fr', intent: 'consultation', identity, answers: rawAnswers };
+      const id = randomHex(32);
+      const caseCode = deriveCaseCode(id);
+      const patientLinkId = await this.derivePatientLink(form);
+      const noteText = cleanStr(body.note, 2000);
+      const newCase = {
+        id,
+        caseCode,
+        patientLinkId,
+        status: appointmentAt ? 'callback' : 'received',
+        approach,
+        urgency,
+        callback: Boolean(appointmentAt),
+        appointmentAt,
+        form,
+        clinical: {},
+        notes: noteText ? [{ id: randomHex(8), text: noteText, at: now }] : [],
+        workflowSteps: approach === 'assisted' ? { patient_form: true, tech_confirmed: true } : { patient_form: true },
+        createdAt: now,
+        updatedAt: now,
+      };
+      await this.appendEvent('case.upsert', id, { case: newCase });
+      return { ok: true, id, caseCode, patientLinkId };
+    }
+
+    if (action === 'pharmacy-claim') {
+      const ref = String(body.ref ?? '').trim();
+      const kind = this.crypto.parseQrPayloadKind(ref);
+      let decoded;
+      let sourceKind = 'web';
+      let id;
+      try {
+        if (kind === 'pin-qr') {
+          const pin = String(body.pin ?? '').trim();
+          if (!pin) return { ok: false, code: 'pin-required' };
+          decoded = await this.crypto.decodePinQr(ref, pin);
+          id = await this.crypto.sha256Hex(`pinqr:${ref}`);
+        } else if (kind === 'vault-qr') {
+          decoded = await this.crypto.decodeVaultQr(ref, this.inboxPrivateJwk, this.meta.vaultId);
+          id = await this.crypto.sha256Hex(`vaultqr:${decoded.submissionId}`);
+          sourceKind = 'tablet';
+        } else {
+          return { ok: false, code: 'request-closed' };
+        }
+      } catch (err) {
+        return { ok: false, code: err?.message || 'claim-failed' };
+      }
+      if (this.cases.has(id)) return { ok: true, id };
+      const form = decoded.form ?? {};
+      const patientLinkId = await this.derivePatientLink(form);
+      const newCase = {
+        id,
+        caseCode: deriveCaseCode(id),
+        patientLinkId,
+        status: 'received',
+        approach: sourceKind,
+        urgency: 'non-urgent',
+        callback: false,
+        appointmentAt: null,
+        form,
+        clinical: {},
+        notes: [],
+        workflowSteps: { patient_form: true },
+        createdAt: decoded.createdAt ? Date.parse(decoded.createdAt) || now : now,
+        updatedAt: now,
+      };
+      await this.appendEvent('case.upsert', id, { case: newCase });
+      return { ok: true, id };
+    }
+
+    if (action === 'pharmacy-case-meta') {
+      const c = this.cases.get(body.id);
+      if (!c) return { ok: false, code: 'request-unavailable' };
+      if (body.step === 'patient_form' && body.done === false) return { ok: false, code: 'patient-form-immutable' };
+      const note = body.note ? { id: randomHex(8), text: cleanStr(body.note, 2000), at: now } : undefined;
+      await this.appendEvent('case.meta', c.id, {
+        id: c.id,
+        urgency: body.urgency,
+        approach: body.approach,
+        step: body.step,
+        done: body.done,
+        ...(note?.text ? { note } : {}),
+      });
+      const updated = this.cases.get(c.id);
+      return {
+        ok: true,
+        urgency: updated.urgency,
+        approach: updated.approach,
+        workflowSteps: computeWorkflowSteps(updated, this.caseFollowUps(updated.id).filter((f) => f.status !== 'cancelled').length),
+        notes: clone(updated.notes ?? []),
+      };
+    }
+
+    if (action === 'pharmacy-state') {
+      const c = this.cases.get(body.id);
+      if (!c || !STATES.has(body.status)) return { ok: false, code: 'request-invalid' };
+      await this.appendEvent('case.state', c.id, { id: c.id, status: body.status });
+      return { ok: true };
+    }
+
+    if (action === 'pharmacy-appointment') {
+      const c = this.cases.get(body.id);
+      if (!c) return { ok: false, code: 'request-unavailable' };
+      await this.appendEvent('case.appointment', c.id, { id: c.id, appointmentAt: body.appointmentAt ?? null });
+      return { ok: true, appointmentAt: body.appointmentAt ?? null };
+    }
+
+    if (action === 'pharmacy-case-clinical') {
+      const c = this.cases.get(body.id);
+      if (!c) return { ok: false, code: 'request-unavailable' };
+      const patch = { id: c.id };
+      const wf = {};
+      if (Array.isArray(body.vitals)) patch.vitals = body.vitals;
+      if (Array.isArray(body.labs)) patch.labs = body.labs;
+      if (isObj(body.techBiometrics)) patch.techBiometrics = body.techBiometrics;
+      if (body.techInitials !== undefined) patch.techInitials = cleanStr(body.techInitials, 16) || null;
+      if (body.confirmTech === true) {
+        patch.techConfirmedAt = now;
+        wf.tech_confirmed = true;
+      }
+      if (isObj(body.evaluation)) {
+        patch.evaluation = body.evaluation;
+        patch.evalSavedAt = now;
+        wf.pharmacist_eval = true;
+      }
+      if (isObj(body.pl67)) {
+        const dims = {};
+        for (const [k, v] of Object.entries(body.pl67.dimensions ?? {})) {
+          dims[k] = { state: PL67_STATES.has(v?.state) ? v.state : 'unknown' };
+        }
+        patch.pl67 = {
+          activityCategory: body.pl67.activityCategory ?? null,
+          serviceDate: body.pl67.serviceDate ?? null,
+          authorityBasis: cleanStr(body.pl67.authorityBasis, 1000),
+          coverageBasis: cleanStr(body.pl67.coverageBasis, 1000),
+          activityRationale: cleanStr(body.pl67.activityRationale, 2000),
+          dimensions: dims,
+          confirmed: Boolean(body.pl67.confirmed),
+        };
+      }
+      if (isObj(body.intervention)) {
+        patch.intervention = body.intervention;
+        patch.interventionSavedAt = now;
+        wf.intervention = true;
+      }
+      if (isObj(body.documentation)) {
+        patch.documentation = body.documentation;
+        patch.documentationSavedAt = now;
+        wf.documentation = true;
+      }
+      if (body.noFollowUpRequired === true) {
+        patch.noFollowUpRequired = true;
+        wf.follow_up = true;
+      }
+      if (Object.keys(wf).length) patch.workflowSteps = wf;
+      await this.appendEvent('case.clinical', c.id, patch);
+      const updated = this.cases.get(c.id);
+      const b = this.buildCaseBundle(updated);
+      return {
+        ok: true,
+        clinical: clone(updated.clinical ?? {}),
+        metrics: b.metrics,
+        workflowSteps: b.workflowSteps,
+        aiBrief: b.aiBrief,
+        aiBriefText: b.aiBriefText,
+        dkgJsonLd: b.dkgJsonLd,
+        localCopy: b.localCopy,
+      };
+    }
+
+    if (action === 'pharmacy-case-patient-link') {
+      const c = this.cases.get(body.id);
+      if (!c) return { ok: false, code: 'request-unavailable' };
+      let patientLinkId;
+      if (body.split === true) {
+        patientLinkId = `PAT-${c.id.slice(0, 8).toUpperCase()}`;
+      } else if (body.targetCaseId) {
+        const target = this.cases.get(body.targetCaseId);
+        if (!target) return { ok: false, code: 'request-unavailable' };
+        patientLinkId = target.patientLinkId || `PAT-${target.id.slice(0, 8).toUpperCase()}`;
+      } else {
+        return { ok: false, code: 'request-invalid' };
+      }
+      await this.appendEvent('case.patientLink', c.id, { id: c.id, patientLinkId });
+      return { ok: true, patientLinkId };
+    }
+
+    if (action === 'pharmacy-followups') {
+      const followUps = [...this.followUps.values()]
+        .sort((a, b) => String(a.dueOn ?? '').localeCompare(String(b.dueOn ?? '')) || (a.createdAt - b.createdAt))
+        .map(clone);
+      return { ok: true, followUps };
+    }
+
+    if (action === 'pharmacy-followup-create') {
+      const firstName = cleanStr(body.firstName, 60);
+      const lastName = cleanStr(body.lastName, 60);
+      const phone = cleanStr(body.phone, 40);
+      if (!firstName || !lastName || !phone || !DATE_ONLY.test(String(body.firstDueOn ?? ''))) {
+        return { ok: false, code: 'request-invalid' };
+      }
+      const plannedCount = body.plannedCount === undefined ? 1 : Number(body.plannedCount);
+      const intervalDays = body.intervalDays === undefined || body.intervalDays === null ? 14 : Number(body.intervalDays);
+      const urgency = URGENCIES.has(body.urgency) ? body.urgency : 'non-urgent';
+      const caseId = body.caseId && this.cases.has(body.caseId) ? body.caseId : null;
+      const created = [];
+      for (let i = 0; i < plannedCount; i += 1) {
+        const id = randomHex(16);
+        const dueOn = i === 0 ? body.firstDueOn : addDaysIso(body.firstDueOn, i * intervalDays);
+        const appointmentAt = i === 0 ? (body.appointmentAt ?? null) : null;
+        created.push({
+          id,
+          caseId,
+          status: 'pending',
+          dueOn,
+          appointmentAt,
+          urgency,
+          createdAt: now,
+          updatedAt: now,
+          patientFirstName: firstName,
+          patientLastName: lastName,
+          patientPhone: phone,
+          patientRamq: cleanStr(body.ramq, 14).toUpperCase() || null,
+          rxNumber: cleanStr(body.rxNumber, 64) || null,
+          rxRef: cleanStr(body.rxRef, 64) || null,
+          actType: cleanStr(body.actType, 120) || 'suivi-clinique',
+          intervalDays,
+          plannedCount,
+          occurrenceIndex: i + 1,
+          initials: cleanStr(body.initials, 16) || null,
+          note: cleanStr(body.note, 1000) || null,
+        });
+      }
+      await this.appendEvent('followup.upsert', caseId, { followUps: created });
+      return { ok: true, followUps: created };
+    }
+
+    if (action === 'pharmacy-followup-update') {
+      const f = this.followUps.get(body.id);
+      if (!f) return { ok: false, code: 'request-unavailable' };
+      await this.appendEvent('followup.update', f.id, {
+        id: f.id, status: body.status, dueOn: body.dueOn, appointmentAt: body.appointmentAt,
+      });
+      return { ok: true };
+    }
+
+    if (action === 'pharmacy-signout') {
+      this.lock('signout');
+      return { ok: true };
+    }
+
+    return { ok: false, code: 'action-unsupported' };
+  }
+}

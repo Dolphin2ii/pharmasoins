@@ -1879,3 +1879,198 @@ button.site-lang-toggle:hover {
   .top .lang a { padding: 0.5rem 0.4rem; min-width: 0; white-space: nowrap; }
   .top .lang .site-lang-toggle { min-width: 52px; padding: 0 6px; }
 }
+
+/* ---- Zero-install encrypted Pharmacy Vault & Kiosk mode ---- */
+.topbar-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.85rem;
+  min-width: 0;
+}
+.sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  border: 1px solid var(--ps-line);
+  background: var(--ps-canvas);
+  color: var(--ps-ink);
+  white-space: nowrap;
+}
+.sync-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--ps-green);
+  flex: none;
+}
+.sync-pill.is-synced {
+  background: var(--ps-green-bg);
+  border-color: color-mix(in srgb, var(--ps-green) 45%, var(--ps-line));
+  color: var(--ps-green);
+}
+.sync-pill.is-syncing {
+  background: var(--ps-blue-050);
+  border-color: var(--ps-blue-600);
+  color: var(--ps-blue-700);
+}
+.sync-pill.is-syncing .sync-dot {
+  background: var(--ps-blue-600);
+  animation: ps-sync-pulse 1.1s ease-in-out infinite;
+}
+.sync-pill.is-offline {
+  background: var(--ps-warn-bg);
+  border-color: var(--ps-warn-border);
+  color: var(--ps-warn);
+}
+.sync-pill.is-offline .sync-dot { background: var(--ps-warn); }
+@keyframes ps-sync-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sync-pill.is-syncing .sync-dot { animation: none; }
+}
+
+.vault-gate {
+  margin-top: 1rem;
+  max-width: 100%;
+}
+.vault-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
+  gap: 0.65rem;
+  margin: 1rem 0;
+}
+.vault-mode-grid button {
+  width: 100%;
+  min-height: 48px;
+}
+.vault-auth-panel {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--ps-line);
+}
+.recovery-code {
+  display: block;
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--ps-border-ui);
+  background: var(--ps-canvas);
+  color: var(--ps-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  user-select: all;
+}
+.vault-backup-row, .vault-restore-box, .vault-pw-box {
+  margin-top: 0.85rem;
+}
+.vault-restore-box, .vault-pw-box {
+  padding-top: 0.85rem;
+  border-top: 1px dashed var(--ps-line);
+}
+.vault-restore-box h4, .vault-pw-box h4 {
+  margin: 0 0 0.5rem;
+}
+.kiosk-pairing-card {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 14px;
+  background: var(--ps-canvas);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.65rem;
+  max-width: 100%;
+}
+.kiosk-cmd {
+  max-width: 100%;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--ps-line);
+  background: var(--ps-surface);
+  color: var(--ps-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: pre-wrap;
+  margin: 0;
+}
+.claim-scanner {
+  margin-top: 0.85rem;
+  max-width: 420px;
+}
+.claim-scanner video {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--ps-line);
+  background: #000;
+}
+
+.kiosk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.9rem;
+  padding: 0.65rem 0.95rem;
+  margin-bottom: 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--ps-line);
+  background: var(--ps-blue-050);
+  color: var(--ps-ink);
+}
+body.kiosk-mode .top nav.lang a[href="/patient.html"],
+body.kiosk-mode .top nav.lang a[href="/demandes"],
+body.kiosk-mode .top nav.lang a[href="/"] {
+  display: none;
+}
+.handoff-pin-box {
+  margin: 0.75rem 0 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 2px solid var(--ps-blue-600);
+  background: var(--ps-blue-050);
+  text-align: center;
+}
+.handoff-pin-code {
+  margin: 0.2rem 0 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--ps-ink);
+}
+.kiosk-sent-box {
+  margin: 0.85rem 0;
+  padding: 1.25rem;
+  border-radius: 14px;
+  border: 2px solid color-mix(in srgb, var(--ps-green) 55%, var(--ps-line));
+  background: var(--ps-green-bg);
+  color: var(--ps-ink);
+}
+.kiosk-sent-box h2 {
+  margin-top: 0;
+  color: var(--ps-green);
+}
+@media (max-width: 760px) {
+  .vault-mode-grid { grid-template-columns: minmax(0, 1fr); }
+  .vault-backup-row .field-aligned { margin-top: 0.25rem; }
+}
+@media print {
+  .sync-pill, #vault-lock, #vault-gate, #vault-storage-section, #vault-kiosk-section, .claim-scanner {
+    display: none !important;
+  }
+}

@@ -802,6 +802,10 @@ const state = {
   slotsFor: null,
   slotsLoading: false,
   preferredBlockId: '',
+  kiosk: null,
+  offlineQr: false,
+  staticDefinitions: null,
+  standaloneBound: false,
 };
 
 function randomId(prefix = '') {
@@ -826,8 +830,10 @@ function sessionDelete(key) {
 }
 
 function preferredLocale() {
-  const fromUrl = new URLSearchParams(location.search).get('lang');
+  const params = new URLSearchParams(location.search);
+  const fromUrl = params.get('lang');
   if (LOCALES.includes(fromUrl)) return fromUrl;
+  if (params.get('kiosk') === '1') return 'fr';
   const stored = storageGet('aipharmagent.intake.lang');
   if (LOCALES.includes(stored)) return stored;
   const siteLang = storageGet('pharmasoins:lang');
@@ -892,11 +898,26 @@ function setLocale(locale, { persist = true } = {}) {
   if (state.receiptRef) paintReceiptActions();
 }
 
+async function loadStaticDefinitions() {
+  if (!state.staticDefinitions) {
+    const mod = await import('/relay/v1/central/handoff-definition.js');
+    state.staticDefinitions = mod.STANDALONE_DEFINITIONS;
+  }
+  return state.staticDefinitions;
+}
+
 // A language switch while the form is open is a normal patient action. The connector stores the new
 // case language and returns the localized strings; answers, private answers and the current stage stay
 // exactly where they are, and the final submit uses the newest locale.
 async function switchLocale(locale) {
   if (!LOCALES.includes(locale)) return;
+  if (state.standalone && (state.kiosk || state.offlineQr)) {
+    const defs = await loadStaticDefinitions();
+    state.definition = defs[locale] ?? defs.fr;
+    setLocale(locale, { persist: !state.kiosk });
+    if ($('view-handoff').hidden) renderStage({ focusHeading: false });
+    return;
+  }
   if (state.standalone) {
     const version = ++state.selectionGeneration;
     const result = await handoffFetch('config?lang=' + encodeURIComponent(locale));
@@ -2331,7 +2352,7 @@ function paintStandalone() {
   handoff.paint();
 }
 
-function startStandalone(definition) {
+function startStandalone(definition, { offlineMode = null, customSubmit = null } = {}) {
   state.standalone = true;
   state.definition = definition;
   state.receiptHasEmail = false;
@@ -2340,7 +2361,7 @@ function startStandalone(definition) {
   state.editLoading = Boolean(state.editCaseId);
   state.editUnavailable = false;
   const resumeDraft = new URLSearchParams(location.search).get('reprendre') === '1';
-  if (!state.editCaseId) {
+  if (!state.kiosk && !state.editCaseId) {
     const draft = resumeDraft ? readDraft() : null;
     if (draft) {
       state.answers = draft.answers ?? {};
@@ -2352,6 +2373,8 @@ function startStandalone(definition) {
     }
   }
   handoff = bindHandoff({
+    offlineMode,
+    customSubmit,
     getForm: () => ({
       locale: state.locale, intent: state.intent, answers: state.answers,
       identity: { ...state.privateAnswers },
@@ -2359,11 +2382,11 @@ function startStandalone(definition) {
     showReceipt: (receipt, form) => {
       clearTimeout(state.saveTimer);
       state.saveTimer = null;
-      clearDraft();
+      if (!state.kiosk) clearDraft();
       // Read the email flag before privateAnswers is cleared: the receipt decides whether to offer
       // emailing the case link, and the server re-reads the encrypted form when sending.
       state.receiptHasEmail = Boolean(form?.identity?.email);
-      state.receiptRef = receipt.ref;
+      state.receiptRef = receipt.ref ?? null;
       state.receiptCaseId = receipt.caseId ?? null;
       state.resumedDraft = false;
       state.visitedReview = false;
@@ -2378,6 +2401,7 @@ function startStandalone(definition) {
       view('handoff');
       paintLocalNotices();
       paintReceiptActions();
+      if (state.kiosk) scheduleKioskAutoReset(receipt.kind);
     },
     edit: () => { state.stage = 0; renderStage(); },
     getEditCaseId: () => state.editCaseId,
@@ -2385,13 +2409,217 @@ function startStandalone(definition) {
   });
   for (const id of ['standalone-intro', 'handoff-review']) $(id).hidden = false;
   for (const id of ['review-draft-notice', 'legacy-consent']) $(id).hidden = true;
-  $('handoff-email-send')?.addEventListener('click', () => { void sendReceiptEmail(); });
+  if (!state.standaloneBound) {
+    state.standaloneBound = true;
+    $('handoff-email-send')?.addEventListener('click', () => { void sendReceiptEmail(); });
+  }
   for (const node of document.querySelectorAll('[data-legacy-form]')) node.hidden = true;
-  setLocale(state.locale);
+  setLocale(state.locale, { persist: !state.kiosk });
   view('form', { focusHeading: false });
   renderStage({ focusHeading: false });
   paintLocalNotices();
   if (state.editCaseId) void loadEditCase();
+}
+
+function clearKioskTimers() {
+  if (state.kiosk?.countdownTimer) {
+    clearInterval(state.kiosk.countdownTimer);
+    state.kiosk.countdownTimer = null;
+  }
+  if (state.kiosk?.idleTimer) {
+    clearTimeout(state.kiosk.idleTimer);
+    state.kiosk.idleTimer = null;
+  }
+}
+
+function resetKioskForNextPatient() {
+  if (!state.kiosk) return;
+  clearKioskTimers();
+  clearTimeout(state.saveTimer);
+  state.saveTimer = null;
+  state.resumedDraft = false;
+  state.visitedReview = false;
+  state.answers = {};
+  state.privateAnswers = {};
+  state.noRamq = false;
+  state.intent = null;
+  state.editCaseId = null;
+  state.editUnavailable = false;
+  state.receiptRef = null;
+  state.receiptCaseId = null;
+  state.receiptHasEmail = false;
+  state.stage = 0;
+  handoff?.reset?.();
+  if ($('kiosk-reset-countdown')) $('kiosk-reset-countdown').textContent = '';
+  renderFormLabels();
+  $('review-summary').replaceChildren();
+  if (state.kiosk.initialLocale && state.locale !== state.kiosk.initialLocale) {
+    void switchLocale(state.kiosk.initialLocale);
+  }
+  view('form', { focusHeading: false });
+  renderStage({ focusHeading: false });
+  paintLocalNotices();
+}
+
+function scheduleKioskAutoReset(receiptKind) {
+  clearKioskTimers();
+  if (!state.kiosk) return;
+  if (receiptKind === 'kiosk-direct') {
+    let remaining = 5;
+    const renderCountdown = () => {
+      if ($('kiosk-reset-countdown')) {
+        $('kiosk-reset-countdown').textContent = `Nouveau formulaire prêt dans ${remaining} s…`;
+      }
+    };
+    renderCountdown();
+    state.kiosk.countdownTimer = setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        resetKioskForNextPatient();
+      } else {
+        renderCountdown();
+      }
+    }, 1000);
+  } else if (receiptKind === 'vault-qr') {
+    state.kiosk.idleTimer = setTimeout(() => resetKioskForNextPatient(), 180_000);
+  }
+}
+
+function parseKioskFromLocation() {
+  const params = new URLSearchParams(location.search);
+  if (params.get('kiosk') !== '1') return null;
+  const rawHash = (location.hash || '').replace(/^#/, '');
+  const hash = new URLSearchParams(rawHash);
+  const mode = hash.get('mode');
+  const vaultId = hash.get('v');
+  const publicKeyCompact = hash.get('pk');
+  const pharmacyName = hash.get('pn');
+  const token = hash.get('kt') || '';
+  history.replaceState(null, '', `${location.pathname}?kiosk=1`);
+  if (!['lan', 'folder', 'qr'].includes(mode) || !vaultId || !publicKeyCompact || !pharmacyName) {
+    return { invalid: true };
+  }
+  if (mode === 'lan' && !token) return { invalid: true };
+  return { invalid: false, mode, vaultId, publicKeyCompact, pharmacyName, token };
+}
+
+async function startKioskMode(kioskConfig) {
+  state.kiosk = {
+    ...kioskConfig,
+    initialLocale: state.locale,
+    inboxAdapter: null,
+    countdownTimer: null,
+    idleTimer: null,
+  };
+  document.body?.classList?.add('kiosk-mode');
+  if ($('kiosk-header-bar')) $('kiosk-header-bar').hidden = false;
+  if ($('kiosk-pharmacy-name')) $('kiosk-pharmacy-name').textContent = kioskConfig.pharmacyName;
+  if ($('kiosk-status-badge')) {
+    $('kiosk-status-badge').textContent = kioskConfig.mode === 'lan'
+      ? 'Envoi chiffré direct (LAN)'
+      : kioskConfig.mode === 'folder'
+        ? 'Dossier partagé à connecter'
+        : 'Mode kiosque QR';
+  }
+  const lanInsecure = kioskConfig.mode === 'lan' && !globalThis.crypto?.subtle;
+  if (lanInsecure && $('banner')) {
+    $('banner').textContent = 'Chiffrement indisponible sur HTTP non sécurisé. Lancez le serveur local avec --https pour utiliser un iPad sur le réseau local.';
+    $('banner').hidden = false;
+  }
+  if (kioskConfig.mode === 'folder') {
+    const connectBtn = $('kiosk-connect-inbox');
+    if (connectBtn) connectBtn.hidden = false;
+    try {
+      const { loadSavedDirectoryHandle, saveDirectoryHandle, SharedInboxAdapter } = await import('/vault-adapters.js');
+      const saved = await loadSavedDirectoryHandle('kiosk-inbox');
+      if (saved && typeof saved.queryPermission === 'function' && (await saved.queryPermission({ mode: 'readwrite' })) === 'granted') {
+        state.kiosk.inboxAdapter = new SharedInboxAdapter(saved);
+        if ($('kiosk-status-badge')) $('kiosk-status-badge').textContent = `Dossier connecté · ${saved.name || 'inbox'}`;
+      }
+      connectBtn?.addEventListener('click', async () => {
+        try {
+          const handle = await globalThis.showDirectoryPicker({ id: 'pharmasoins-kiosk-inbox', mode: 'readwrite' });
+          await saveDirectoryHandle(handle, 'kiosk-inbox');
+          state.kiosk.inboxAdapter = new SharedInboxAdapter(handle);
+          if ($('kiosk-status-badge')) $('kiosk-status-badge').textContent = `Dossier connecté · ${handle.name || 'inbox'}`;
+        } catch {
+          showLive('Connexion au dossier annulée.');
+        }
+      });
+    } catch { /* folder API unavailable */ }
+  }
+  $('kiosk-next-patient')?.addEventListener('click', resetKioskForNextPatient);
+  $('kiosk-qr-done')?.addEventListener('click', resetKioskForNextPatient);
+  const defs = await loadStaticDefinitions();
+  const def = defs[state.locale] ?? defs.fr;
+  startStandalone(def, {
+    offlineMode: `kiosk-${kioskConfig.mode}`,
+    customSubmit: async (form) => {
+      if (kioskConfig.mode === 'lan' && !globalThis.crypto?.subtle) {
+        return { ok: false, message: 'Chiffrement indisponible sur HTTP non sécurisé.' };
+      }
+      const { decodePublicKeyCompact, sealInboxSubmission, encodeVaultQr } = await import('/relay/v1/vault-crypto.js');
+      const recipientPublicJwk = decodePublicKeyCompact(kioskConfig.publicKeyCompact);
+      if (kioskConfig.mode === 'lan') {
+        const envelope = await sealInboxSubmission(recipientPublicJwk, kioskConfig.vaultId, {
+          form, approach: 'tablet', urgency: 'non-urgent',
+        });
+        const response = await fetch('/api/vault/inbox', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: `Bearer ${kioskConfig.token}`,
+          },
+          body: JSON.stringify(envelope),
+        });
+        if (!response.ok) return { ok: false, message: 'Envoi refusé par le serveur local de la pharmacie.' };
+        return { ok: true, kind: 'kiosk-direct', heading: `Demande envoyée à ${kioskConfig.pharmacyName}` };
+      }
+      if (kioskConfig.mode === 'folder') {
+        if (!state.kiosk.inboxAdapter || !(await state.kiosk.inboxAdapter.reconnect())) {
+          return { ok: false, message: 'Connectez le dossier de réception avant d’envoyer.' };
+        }
+        const envelope = await sealInboxSubmission(recipientPublicJwk, kioskConfig.vaultId, {
+          form, approach: 'tablet', urgency: 'non-urgent',
+        });
+        await state.kiosk.inboxAdapter.writeInboxSubmission(`${String(Date.now()).padStart(15, '0')}_${envelope.submissionId}.inbox.enc`, envelope);
+        return { ok: true, kind: 'kiosk-direct', heading: `Demande envoyée à ${kioskConfig.pharmacyName}` };
+      }
+      const payload = await encodeVaultQr(form, recipientPublicJwk, kioskConfig.vaultId);
+      const { qrMatrixAuto } = await import('/relay/v1/qr.js');
+      return {
+        ok: true,
+        kind: 'vault-qr',
+        payload,
+        matrix: qrMatrixAuto(payload).rows,
+        pharmacyName: kioskConfig.pharmacyName,
+      };
+    },
+  });
+}
+
+async function startOfflinePinQr() {
+  state.offlineQr = true;
+  if ($('lang')) $('lang').disabled = false;
+  const defs = await loadStaticDefinitions();
+  const def = defs[state.locale] ?? defs.fr;
+  startStandalone(def, {
+    offlineMode: 'pin-qr',
+    customSubmit: async (form) => {
+      const [{ encodePinQr }, { qrMatrixAuto }] = await Promise.all([
+        import('/relay/v1/vault-crypto.js'),
+        import('/relay/v1/qr.js'),
+      ]);
+      const { payload, pin } = await encodePinQr(form);
+      return {
+        ok: true,
+        kind: 'pin-qr',
+        payload,
+        pin,
+        matrix: qrMatrixAuto(payload).rows,
+      };
+    },
+  });
 }
 
 async function loadEditCase() {
@@ -2437,7 +2665,7 @@ function hasDraftContent() {
 }
 
 function persistDraft({ announce = false } = {}) {
-  if (!state.standalone || state.editCaseId || state.editUnavailable) return;
+  if (!state.standalone || state.kiosk || state.editCaseId || state.editUnavailable) return;
   if (!$('view-handoff').hidden) return;
   if (!hasDraftContent()) return;
   saveDraft({
@@ -2450,6 +2678,12 @@ function persistDraft({ announce = false } = {}) {
 
 function paintLocalNotices() {
   if (!state.standalone) return;
+  if (state.kiosk) {
+    if ($('draft-notice')) $('draft-notice').hidden = true;
+    if ($('clear-draft')) $('clear-draft').hidden = true;
+    if ($('edit-notice')) $('edit-notice').hidden = true;
+    return;
+  }
   const draft = state.editCaseId ? null : readDraft();
   const notice = $('draft-notice');
   if (notice) {
@@ -2740,7 +2974,7 @@ function renderStage({ focusHeading = true } = {}) {
   $('stage-next').hidden = state.stage === last;
   if ($('stage-finish')) $('stage-finish').hidden = !state.visitedReview || state.stage === last;
   $('save').hidden = state.standalone || state.stage === last;
-  $('save-later').hidden = !state.standalone || Boolean(state.editCaseId) || state.editUnavailable;
+  $('save-later').hidden = !state.standalone || Boolean(state.editCaseId) || state.editUnavailable || Boolean(state.kiosk);
   $('submit').hidden = state.standalone || state.stage !== last;
   if (state.stage === last) {
     stageSummary();
@@ -2917,7 +3151,7 @@ function updateExpiry() {
 function scheduleSave() {
   clearTimeout(state.saveTimer);
   if (state.standalone) {
-    if (!$('view-handoff').hidden || !hasDraftContent()) return;
+    if (state.kiosk || !$('view-handoff').hidden || !hasDraftContent()) return;
     state.saveTimer = setTimeout(() => persistDraft(), 400);
     return;
   }
@@ -3793,6 +4027,26 @@ async function init() {
   });
   const intakeForm = $('intake-form');
   intakeForm.addEventListener('submit', (event) => event.preventDefault());
+  $('offline-qr-open')?.addEventListener('click', () => { void startOfflinePinQr(); });
+
+  const kiosk = parseKioskFromLocation();
+  if (kiosk) {
+    if (kiosk.invalid) {
+      closedHandoff();
+      if ($('banner')) {
+        $('banner').textContent = 'Lien de tablette invalide ou incomplet. Scannez de nouveau le code QR de jumelage dans le Tableau de la pharmacie.';
+        $('banner').hidden = false;
+      }
+      return;
+    }
+    await startKioskMode(kiosk);
+    return;
+  }
+  if (new URLSearchParams(location.search).get('mode') === 'qr') {
+    await startOfflinePinQr();
+    return;
+  }
+
   const config = await loadClientConfig();
   const activeTracking = takeTrackingFromHash() ?? takeActiveTracking();
   const pending = readPendingSubmit();

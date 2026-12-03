@@ -27,7 +27,8 @@ test('the static build produces every public page and generated module', () => {
   assert.equal(exists('nginx-mcp.conf'), false);
   for (const file of [
     'relay/v1/envelope.js', 'relay/v1/ics.js', 'relay/v1/relay-browser.js', 'relay/v1/ramq.js', 'relay/v1/clinical-metrics.js',
-    'relay/v1/central/i18n.js', 'relay/v1/central/definition.js',
+    'relay/v1/qr.js', 'relay/v1/vault-crypto.js',
+    'relay/v1/central/i18n.js', 'relay/v1/central/definition.js', 'relay/v1/central/handoff-definition.js',
     'relay/v1/central/consultation.css', 'relay/v1/central/invite-workspace.js',
   ]) assert.ok(exists(file), file);
   // The pharmacy-local workspace is served by each pharmacy, so the CDN must not ship its modules.
@@ -47,10 +48,14 @@ test('the generated page modules are valid JavaScript with the relay contract', 
   assert.deepEqual(definition.DEFINITION.locales, i18n.LOCALES);
   assert.ok(Array.isArray(definition.DEFINITION.questions));
   assert.equal(typeof definition.DEFINITION.opening?.fr, 'string');
-  // The static modules keep their relative-free browser import graph: envelope.js has no imports and
-  // relay-browser.js imports only the CDN path the page loads.
+  // The static modules keep their relative-free browser import graph: standalone modules have no
+  // imports and relay-browser.js imports only the CDN path the page loads.
   assert.doesNotMatch(read('relay/v1/envelope.js'), /^import /m);
+  assert.doesNotMatch(read('relay/v1/vault-crypto.js'), /^import /m);
+  assert.doesNotMatch(read('relay/v1/qr.js'), /^import /m);
   assert.match(read('relay/v1/relay-browser.js'), /from '\/relay\/v1\/envelope\.js'/);
+  const handoffDefs = await import(pathToFileURL(path.join(built, 'relay/v1/central/handoff-definition.js')).href);
+  assert.equal(typeof handoffDefs.STANDALONE_DEFINITIONS?.fr?.copy?.title, 'string');
 });
 
 test('_headers carries the strict policy and never caches a page', () => {

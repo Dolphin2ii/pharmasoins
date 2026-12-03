@@ -23,6 +23,11 @@
     </nav>
   </header>
   <main id="main" class="wrap">
+    <div id="kiosk-header-bar" class="kiosk-bar" hidden>
+      <strong id="kiosk-pharmacy-name"></strong>
+      <span id="kiosk-status-badge" class="muted small"></span>
+      <button type="button" id="kiosk-connect-inbox" class="secondary" hidden>Connecter le dossier de réception</button>
+    </div>
     <div class="intake-preferences">
       <label class="lang"><span data-i18n="language">Langue</span>
         <select id="lang" autocomplete="off"></select>
@@ -34,6 +39,9 @@
     <section id="view-closed" class="step-card" aria-labelledby="closed-title" hidden>
       <h1 id="closed-title" tabindex="-1">Demande de consultation</h1>
       <p id="closed-message">L’envoi en ligne n’est pas disponible.</p>
+      <div class="actions">
+        <button type="button" id="offline-qr-open" class="primary">Remplir hors ligne (code QR chiffré)</button>
+      </div>
     </section>
 
     <section id="view-lookup" class="step-card" aria-labelledby="lookup-title" hidden>
@@ -184,10 +192,25 @@
         <p id="receipt-qr-expiry"></p>
         <p id="handoff-qr-notice" class="note"></p>
         <p id="handoff-code-notice" class="note"></p>
+        <div id="handoff-pin-box" class="handoff-pin-box" hidden>
+          <p id="handoff-pin-label" class="eyebrow">NIP à présenter au comptoir</p>
+          <p id="handoff-pin-code" class="handoff-pin-code"></p>
+        </div>
         <canvas id="handoff-qr" class="handoff-qr" role="img"></canvas>
-        <p><a id="handoff-link" class="handoff-link"></a></p>
+        <p id="handoff-link-row"><a id="handoff-link" class="handoff-link"></a></p>
         <button type="button" class="secondary" id="handoff-copy"></button>
         <p id="handoff-copy-result" role="status"></p>
+        <div class="actions" id="kiosk-qr-actions" hidden>
+          <button type="button" id="kiosk-qr-done" class="primary">Terminé — patient suivant</button>
+        </div>
+      </div>
+      <div id="kiosk-sent-box" class="kiosk-sent-box" hidden>
+        <h2 id="kiosk-sent-title">Demande transmise à la pharmacie</h2>
+        <p id="kiosk-sent-note" class="lead">Vos réponses chiffrées ont été envoyées directement au tableau de la pharmacie.</p>
+        <p id="kiosk-reset-countdown" class="muted"></p>
+        <div class="actions">
+          <button type="button" id="kiosk-next-patient" class="primary">Patient suivant</button>
+        </div>
       </div>
       <p><a id="open-receipt-followup"></a></p>
       <div id="handoff-email-box" class="email-receipt-row" hidden>

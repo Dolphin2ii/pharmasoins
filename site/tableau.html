@@ -25,15 +25,68 @@
     <p id="closed">Connectez-vous pour accéder au tableau.</p>
     <p id="signin-link"><a href="/connexion">Se connecter</a></p>
 
+    <section id="vault-gate" class="dashboard-card vault-gate" aria-labelledby="vault-gate-title" hidden>
+      <p class="eyebrow">100 % web · Sans installation · Chiffrement local</p>
+      <h2 id="vault-gate-title">Coffre chiffré de la pharmacie</h2>
+      <p class="muted">Aucune donnée patient n’est stockée sur PharmaSoins.ca. Connectez votre dossier partagé ou le serveur local de votre pharmacie pour synchroniser tous vos postes.</p>
+      <div class="vault-mode-grid">
+        <button type="button" id="vault-pick-dir" class="primary">Connecter un dossier partagé chiffré</button>
+        <button type="button" id="vault-reconnect-dir" class="secondary" hidden>Reconnecter le dossier mémorisé</button>
+        <button type="button" id="vault-use-lan" class="secondary" hidden>Serveur local de la pharmacie (LAN)</button>
+        <button type="button" id="vault-use-browser" class="secondary">Ouvrir dans ce navigateur (local / essai)</button>
+      </div>
+      <p id="vault-backend-badge" class="note" hidden></p>
+
+      <div id="vault-auth-panel" class="vault-auth-panel" hidden>
+        <form id="vault-create-form" novalidate hidden>
+          <h3>Créer un nouveau coffre chiffré</h3>
+          <div class="two-columns">
+            <div class="field"><label for="vault-create-name">Nom de la pharmacie *</label><input id="vault-create-name" maxlength="120" required></div>
+            <div class="field"><label for="vault-create-phone">Téléphone</label><input id="vault-create-phone" type="tel" maxlength="40"></div>
+          </div>
+          <div class="field"><label for="vault-create-address">Adresse</label><input id="vault-create-address" maxlength="240"></div>
+          <div class="two-columns">
+            <div class="field"><label for="vault-create-passphrase">Phrase secrète (12 caractères min.) *</label><input id="vault-create-passphrase" type="password" autocomplete="new-password" minlength="12" required></div>
+            <div class="field"><label for="vault-create-confirm">Confirmer la phrase secrète *</label><input id="vault-create-confirm" type="password" autocomplete="new-password" minlength="12" required></div>
+          </div>
+          <div class="actions"><button type="submit" id="vault-create-submit" class="primary">Créer le coffre chiffré</button></div>
+        </form>
+
+        <div id="vault-recovery-panel" class="note" hidden>
+          <h3>Clé de récupération (à conserver en lieu sûr)</h3>
+          <p>Cette clé permet de déverrouiller vos dossiers chiffrés et sauvegardes si la phrase secrète est perdue. Elle ne s’affiche qu’une seule fois.</p>
+          <p><code id="vault-recovery-key" class="recovery-code"></code></p>
+          <div class="actions"><button type="button" id="vault-recovery-copy" class="secondary">Copier la clé</button></div>
+          <p><label><input type="checkbox" id="vault-recovery-ack"> J’ai noté ou imprimé cette clé de récupération.</label></p>
+          <div class="actions"><button type="button" id="vault-recovery-continue" class="primary" disabled>Ouvrir le tableau</button></div>
+        </div>
+
+        <form id="vault-unlock-form" novalidate hidden>
+          <h3>Déverrouiller le coffre</h3>
+          <p id="vault-unlock-pharmacy" class="pharmacy"></p>
+          <div class="field">
+            <label for="vault-unlock-secret">Phrase secrète ou clé de récupération (PS-…)</label>
+            <input id="vault-unlock-secret" type="password" autocomplete="current-password" required>
+          </div>
+          <div class="actions"><button type="submit" id="vault-unlock-submit" class="primary">Déverrouiller le tableau</button></div>
+        </form>
+      </div>
+      <p id="vault-gate-message" class="status" role="status" aria-live="polite"></p>
+    </section>
+
     <div id="dashboard" hidden>
       <div class="dashboard-topbar">
-        <p id="address" class="muted"></p>
+        <div class="topbar-identity">
+          <p id="address" class="muted"></p>
+          <span id="vault-sync-pill" class="sync-pill is-synced" role="status" aria-live="polite" hidden><span class="sync-dot" aria-hidden="true"></span><span id="vault-sync-text">Synchronisé</span></span>
+        </div>
         <nav class="view-tabs" aria-label="Tableau">
           <button type="button" class="tab" data-panel="schedule" aria-pressed="true">Horaire</button>
           <button type="button" class="tab" data-panel="cases" aria-pressed="false">Consultations</button>
           <button type="button" class="tab" data-panel="claim" aria-pressed="false">Ajouter une demande</button>
           <button type="button" class="tab" data-panel="history" aria-pressed="false">Historique</button>
           <button type="button" class="tab" data-panel="settings" aria-pressed="false">Paramètres</button>
+          <button id="vault-lock" type="button" class="secondary" hidden>Verrouiller</button>
           <button id="signout" type="button" class="secondary">Se déconnecter</button>
         </nav>
       </div>
@@ -84,6 +137,7 @@
                   <option value="counter">Comptoir</option>
                   <option value="phone">Téléphone</option>
                   <option value="assisted">Assisté</option>
+                  <option value="tablet">Tablette</option>
                   <option value="web">En ligne</option>
                 </select>
               </div>
@@ -650,10 +704,22 @@
         <p><a href="/conditions">Conditions de participation</a> · <span class="terms-version"></span></p>
         <p><label><input type="checkbox" id="claim-terms"> J’accepte les conditions de participation.</label></p>
         <div class="field">
-          <label for="claim-ref">Code de la demande</label>
-          <input type="text" id="claim-ref" maxlength="64" autocomplete="off" spellcheck="false">
+          <label for="claim-ref">Code de la demande ou contenu du QR</label>
+          <input type="text" id="claim-ref" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Code 64 car., PSQ1:… ou PSV1:…">
         </div>
-        <button type="button" id="claim-confirm" class="primary">Ajouter à ma pharmacie</button>
+        <div class="field" id="claim-pin-field" hidden>
+          <label for="claim-pin">NIP du patient (6 chiffres pour QR hors ligne)</label>
+          <input type="text" id="claim-pin" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="ex. 482910">
+        </div>
+        <div class="actions">
+          <button type="button" id="claim-confirm" class="primary">Ajouter à ma pharmacie</button>
+          <button type="button" id="claim-scan-btn" class="secondary" hidden>Scanner avec la caméra</button>
+        </div>
+        <div id="claim-scanner-box" class="claim-scanner" hidden>
+          <video id="claim-scanner-video" autoplay playsinline muted></video>
+          <div class="actions"><button type="button" id="claim-scan-stop" class="secondary">Arrêter la caméra</button></div>
+        </div>
+        <p id="claim-status" class="status" role="status" aria-live="polite"></p>
       </section>
 
       <section id="history-panel" class="dashboard-card" hidden>
@@ -674,6 +740,77 @@
       <section id="settings-panel" class="dashboard-card" hidden>
         <h2>Paramètres</h2>
         <p id="profile-phone"></p>
+
+        <section class="form-section" id="vault-storage-section" hidden>
+          <h3>Coffre chiffré, synchronisation &amp; sauvegardes</h3>
+          <p id="vault-storage-meta" class="muted small"></p>
+          <div class="actions">
+            <button type="button" id="vault-sync-now" class="secondary">Synchroniser maintenant</button>
+            <button type="button" id="vault-compact-now" class="secondary">Compacter l’instantané</button>
+          </div>
+          <div class="two-columns vault-backup-row">
+            <div class="field">
+              <label for="vault-export-passphrase">Phrase secrète de sauvegarde (12 car. min.)</label>
+              <input id="vault-export-passphrase" type="password" autocomplete="new-password" minlength="12">
+            </div>
+            <div class="field field-aligned">
+              <button type="button" id="vault-export-backup" class="primary">Télécharger une sauvegarde chiffrée</button>
+            </div>
+          </div>
+          <div class="vault-restore-box">
+            <h4>Restaurer une sauvegarde chiffrée (<code>.psbackup.enc</code>)</h4>
+            <div class="two-columns">
+              <div class="field"><label for="vault-restore-file">Fichier de sauvegarde</label><input id="vault-restore-file" type="file" accept=".enc,.json"></div>
+              <div class="field"><label for="vault-restore-passphrase">Phrase secrète de la sauvegarde</label><input id="vault-restore-passphrase" type="password" autocomplete="current-password"></div>
+            </div>
+            <div class="actions">
+              <button type="button" id="vault-restore-preview" class="secondary">Vérifier la sauvegarde</button>
+              <button type="button" id="vault-restore-confirm" class="primary" hidden>Restaurer cette sauvegarde</button>
+            </div>
+            <p id="vault-restore-summary" class="note" hidden></p>
+          </div>
+          <div class="vault-pw-box">
+            <h4>Changer la phrase secrète du coffre</h4>
+            <div class="two-columns">
+              <div class="field"><label for="vault-pw-current">Phrase secrète actuelle (ou clé PS-…)</label><input id="vault-pw-current" type="password" autocomplete="current-password"></div>
+              <div class="field"><label for="vault-pw-next">Nouvelle phrase secrète (12 car. min.)</label><input id="vault-pw-next" type="password" autocomplete="new-password"></div>
+            </div>
+            <div class="actions"><button type="button" id="vault-pw-change" class="secondary">Mettre à jour la phrase secrète</button></div>
+          </div>
+          <p class="status" id="vault-settings-message" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="form-section" id="vault-kiosk-section" hidden>
+          <h3>Mode tablette / kiosque (iPad / Surface)</h3>
+          <p class="muted small">Permet aux patients de remplir le formulaire sur une tablette au comptoir avec envoi chiffré direct ou QR spécifique à votre pharmacie.</p>
+          <p><label><input type="checkbox" id="kiosk-enabled"> Activer le mode tablette / kiosque pour cette pharmacie</label></p>
+          <div class="two-columns">
+            <div class="field">
+              <label for="kiosk-transport">Mode de liaison tablette</label>
+              <select id="kiosk-transport">
+                <option value="lan">Serveur local LAN — iPad / Surface (envoi direct sans QR)</option>
+                <option value="folder">Dossier partagé — Surface / Windows (sans serveur, envoi direct sans QR)</option>
+                <option value="qr">iPad sans serveur — QR chiffré pour cette pharmacie</option>
+              </select>
+            </div>
+            <div class="field" id="kiosk-lan-field">
+              <label for="kiosk-lan-url">URL locale du serveur (LAN / iPad)</label>
+              <input id="kiosk-lan-url" type="url" placeholder="https://192.168.1.50:8796">
+            </div>
+          </div>
+          <div class="actions">
+            <button type="button" id="kiosk-save" class="primary">Enregistrer et générer le jumelage</button>
+            <button type="button" id="kiosk-rotate-token" class="secondary">Régénérer le jeton kiosque</button>
+          </div>
+          <div id="kiosk-pairing-box" class="kiosk-pairing-card" hidden>
+            <canvas id="kiosk-pairing-qr" class="handoff-qr" role="img" aria-label="Code QR de jumelage tablette"></canvas>
+            <p><a id="kiosk-pairing-link" class="handoff-link" target="_blank" rel="noopener noreferrer"></a></p>
+            <div class="actions"><button type="button" id="kiosk-copy-link" class="secondary">Copier le lien tablette</button></div>
+            <p class="muted small" id="kiosk-lan-command-hint" hidden>Pour recevoir les formulaires directement depuis un iPad sur votre réseau local (HTTPS), exécutez sur un poste de la pharmacie :</p>
+            <pre id="kiosk-lan-command" class="kiosk-cmd" hidden tabindex="0"></pre>
+          </div>
+          <p class="status" id="kiosk-message" role="status" aria-live="polite"></p>
+        </section>
 
         <section class="form-section" id="opening-hours-section">
           <h3>Heures d’ouverture de la pharmacie</h3>

@@ -1,4 +1,4 @@
-import { handoffFetch } from '/consultation-handoff.js';
+import { drawHandoff, handoffFetch } from '/consultation-handoff.js';
 import { LAB_PANELS, computeDashboardMetrics, calculateAge, buildZeroPiiAiBrief, formatZeroPiiAiBriefText, parseWeightInput, parseHeightInput, formatWeightDual, formatHeightDual } from '/relay/v1/clinical-metrics.js';
 import { consultationStates, needsIdentityConfirmation, renderAddenda, renderAnswers, renderPharmacistSummary, formatCompactDateTime } from '/consultation-display.js';
 
@@ -13,12 +13,13 @@ if (location.hash) history.replaceState(null, '', location.pathname + location.s
 
 const TORONTO = 'America/Toronto';
 const closed = new Set(['done', 'cancelled', 'unreachable']);
-const APPROACH_LABELS = { counter: 'Comptoir', phone: 'Téléphone', assisted: 'Assisté', web: 'En ligne' };
+const APPROACH_LABELS = { counter: 'Comptoir', phone: 'Téléphone', assisted: 'Assisté', tablet: 'Tablette', web: 'En ligne' };
 const APPROACH_FORM_LABELS = {
   web: 'Rempli en ligne',
   counter: 'Rempli au comptoir',
   phone: 'Rempli par téléphone',
   assisted: 'Rempli au comptoir (mode assisté)',
+  tablet: 'Rempli sur tablette (kiosque)',
 };
 const URGENCY_LABELS = { urgent: 'Urgent', 'semi-urgent': 'Semi-urgent', 'non-urgent': 'Non urgent' };
 const URGENCY_ORDER = { urgent: 0, 'semi-urgent': 1, 'non-urgent': 2 };
@@ -69,6 +70,18 @@ let createMode = 'counter';
 let selectedSlotStartsAt = 0;
 let caseUrgencyFilter = 'all';
 let activeLabPanel = null;
+let activeVault = null;
+let dashboardBound = false;
+let vaultGateBound = false;
+let vaultModules = null;
+let selectedAdapter = null;
+let currentKioskToken = null;
+let pendingRestore = null;
+let scanStream = null;
+let scanActive = false;
+let syncRefreshQueue = Promise.resolve();
+
+const api = (action, payload) => (activeVault ? activeVault.dispatch(action, payload) : handoffFetch(action, payload));
 
 const pad = (value) => String(value).padStart(2, '0');
 const dayKey = (date) => {
@@ -390,7 +403,7 @@ function renderOpeningHours() {
 }
 
 async function settings() {
-  terms = await handoffFetch('pharmacy-terms');
+  terms = await api('pharmacy-terms');
   if (!terms.ok) return;
   if ($('callbacks')) $('callbacks').checked = terms.callbacks;
   if ($('claim-terms')) $('claim-terms').checked = terms.accepted;
@@ -399,7 +412,7 @@ async function settings() {
 }
 
 async function loadHours() {
-  const reply = await handoffFetch('pharmacy-hours');
+  const reply = await api('pharmacy-hours');
   if (reply?.ok && reply.openingHours) {
     openingHours = reply.openingHours;
     renderOpeningHours();
@@ -408,7 +421,7 @@ async function loadHours() {
 }
 
 async function loadCases() {
-  const reply = await handoffFetch('pharmacy-cases');
+  const reply = await api('pharmacy-cases');
   if (!reply.ok) {
     allCases = [];
     result('Consultations indisponibles.');
@@ -419,7 +432,7 @@ async function loadCases() {
 }
 
 async function loadFollowUps() {
-  const reply = await handoffFetch('pharmacy-followups');
+  const reply = await api('pharmacy-followups');
   allFollowUps = reply?.ok ? (reply.followUps ?? []) : [];
 }
 
@@ -627,7 +640,7 @@ function renderSchedule() {
         completeBtn.className = 'secondary';
         completeBtn.textContent = 'Compléter';
         completeBtn.addEventListener('click', async () => {
-          const r = await handoffFetch('pharmacy-followup-update', { id: fu.id, status: 'completed' });
+          const r = await api('pharmacy-followup-update', { id: fu.id, status: 'completed' });
           if (r?.ok) {
             await loadFollowUps();
             renderMonth();
@@ -842,7 +855,7 @@ function renderMetricsPreview(reply = selectedCase) {
   renderCalcScores(reply);
   if ($('ai-brief-preview')) $('ai-brief-preview').textContent = reply?.aiBriefText ?? reply?.aiBrief?.text ?? '';
   if ($('dkg-jsonld-preview')) $('dkg-jsonld-preview').textContent = reply?.dkgJsonLd ? JSON.stringify(reply.dkgJsonLd, null, 2) : '';
-  if ($('email-summary-btn')) $('email-summary-btn').hidden = !reply?.hasPatientEmail;
+  if ($('email-summary-btn')) $('email-summary-btn').hidden = Boolean(activeVault) || !reply?.hasPatientEmail;
 }
 
 // ---- technician collection: vitals, labs ------------------------------------------------------
@@ -1001,7 +1014,7 @@ async function clinicalFetch(payload, messageId = 'result') {
     return null;
   }
   const id = selected;
-  const reply = await handoffFetch('pharmacy-case-clinical', { id, ...payload });
+  const reply = await api('pharmacy-case-clinical', { id, ...payload });
   if (!reply?.ok) {
     text(messageId, 'Enregistrement impossible.');
     return null;
@@ -1203,7 +1216,7 @@ async function addCaseFollowUp() {
   if (!firstName || !lastName || !phone) return text('case-fu-message', 'Identité du patient incomplète.');
   const firstDueOn = $('case-fu-date')?.value;
   if (!firstDueOn) return text('case-fu-message', 'Choisissez la date du suivi.');
-  const reply = await handoffFetch('pharmacy-followup-create', {
+  const reply = await api('pharmacy-followup-create', {
     firstName,
     lastName,
     phone,
@@ -1247,10 +1260,15 @@ async function openCase(id) {
   selected = id;
   if ($('case-detail')) $('case-detail').hidden = true;
   $('case-answers')?.replaceChildren();
-  const reply = await handoffFetch('pharmacy-case', { id });
+  const reply = await api('pharmacy-case', { id });
   if (selected !== id) return;
-  if (!reply.ok) return result('Cette consultation est indisponible.');
-  const details = await handoffFetch('config?lang=fr');
+  if (!reply.ok) {
+    selected = null;
+    selectedCase = null;
+    if ($('case-detail')) $('case-detail').hidden = true;
+    return result('Cette consultation est indisponible.');
+  }
+  const details = await api('config?lang=fr');
   if (selected !== id || !details.ok) return;
   selectedCase = reply;
   const definition = details.definition;
@@ -1342,7 +1360,7 @@ async function openCase(id) {
 
 async function saveSettings(accept, callbacks) {
   if (!terms?.ok) return false;
-  const reply = await handoffFetch('pharmacy-settings', { callbacks, ...(accept ? { accept: terms.hash } : {}) });
+  const reply = await api('pharmacy-settings', { callbacks, ...(accept ? { accept: terms.hash } : {}) });
   if (reply.ok) await settings();
   return reply.ok;
 }
@@ -1392,24 +1410,370 @@ async function refreshAll() {
   renderSchedule();
   renderHistory();
   populateSlotSelect('quick-time', $('quick-date')?.value || selectedDay, selectedSlotStartsAt);
+  if (activeVault) renderVaultStorageMeta();
 }
 
-async function init() {
-  const signup = document.querySelector('#signin-link a');
-  if (pending && signup) signup.href += '#r=' + pending;
-  const reply = await handoffFetch('pharmacy-self');
-  if (!reply.ok) return;
+function isEditingInsideCaseDetail() {
+  const detail = $('case-detail');
+  if (!detail || detail.hidden) return false;
+  const active = document.activeElement;
+  if (!active || !detail.contains?.(active)) return false;
+  const tag = active.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
+function updateClaimPinVisibility() {
+  const pinField = $('claim-pin-field');
+  if (!pinField) return;
+  const val = ($('claim-ref')?.value ?? '').trim();
+  pinField.hidden = !val.startsWith('PSQ1:');
+}
+
+function stopClaimScanner() {
+  scanActive = false;
+  if (scanStream) {
+    for (const track of scanStream.getTracks?.() ?? []) track.stop?.();
+    scanStream = null;
+  }
+  const video = $('claim-scanner-video');
+  if (video && 'srcObject' in video) video.srcObject = null;
+  if ($('claim-scanner-box')) $('claim-scanner-box').hidden = true;
+}
+
+function renderVaultStorageMeta(status = null) {
+  if (!activeVault) return;
+  const s = status ?? {
+    revision: activeVault.revision,
+    cases: activeVault.cases.size,
+    followUps: activeVault.followUps.size,
+    lastSyncedAt: activeVault.lastSyncedAt,
+    adapterLabel: activeVault.adapter?.label,
+  };
+  const when = s.lastSyncedAt ? timeLabel(new Date(s.lastSyncedAt)) : '—';
+  text('vault-storage-meta', `${s.adapterLabel ?? activeVault.adapter?.label ?? 'Coffre'} · Révision ${s.revision ?? 0} · ${s.cases ?? 0} consultation(s) · ${s.followUps ?? 0} suivi(s) · Dernière synchro ${when}`);
+}
+
+function updateVaultSyncUi(status) {
+  const pill = $('vault-sync-pill');
+  const syncText = $('vault-sync-text');
+  if (!pill || !syncText) return;
+  pill.classList?.remove('is-synced', 'is-syncing', 'is-offline');
+  if (status?.state === 'syncing') {
+    pill.classList?.add('is-syncing');
+    syncText.textContent = 'Synchronisation…';
+  } else if (status?.state === 'offline' || status?.state === 'error') {
+    pill.classList?.add('is-offline');
+    syncText.textContent = 'Synchronisation interrompue';
+  } else {
+    pill.classList?.add('is-synced');
+    syncText.textContent = 'Synchronisé';
+  }
+  renderVaultStorageMeta(status);
+}
+
+function handleVaultChange(event) {
+  syncRefreshQueue = syncRefreshQueue.then(async () => {
+    if (!activeVault || activeVault.locked) return;
+    await refreshAll();
+    if (selected && !isEditingInsideCaseDetail() && !document.querySelector?.('dialog[open]')) {
+      await openCase(selected);
+    }
+    if (event?.reason === 'restore' && !event?.local) {
+      await settings();
+      await loadHours();
+      await renderKioskSettings();
+      text('vault-settings-message', 'Coffre mis à jour suite à une restauration.');
+    }
+  });
+}
+
+async function renderKioskPairing() {
+  if (!activeVault || !vaultModules?.qrMatrixAuto) return;
+  const kiosk = activeVault.kiosk ?? {};
+  const box = $('kiosk-pairing-box');
+  if (!box) return;
+  if (!kiosk.enabled) {
+    box.hidden = true;
+    return;
+  }
+  if (kiosk.mode === 'lan' && !currentKioskToken) {
+    box.hidden = true;
+    text('kiosk-message', 'Cliquez sur « Enregistrer et générer le jumelage » ou « Régénérer le jeton kiosque » pour afficher le QR.');
+    return;
+  }
+  const url = activeVault.buildKioskPairingUrl({
+    origin: location.origin,
+    mode: kiosk.mode,
+    lanUrl: kiosk.lanUrl || (activeVault.adapter?.kind === 'lan' ? location.origin : ''),
+    pairingToken: currentKioskToken || '',
+  });
+  const canvas = $('kiosk-pairing-qr');
+  if (canvas) {
+    const matrix = vaultModules.qrMatrixAuto(url).rows;
+    drawHandoff(canvas, matrix);
+  }
+  const link = $('kiosk-pairing-link');
+  if (link) {
+    link.href = url;
+    link.textContent = url;
+  }
+  if ($('kiosk-lan-command-hint')) $('kiosk-lan-command-hint').hidden = kiosk.mode !== 'lan';
+  if ($('kiosk-lan-command')) {
+    $('kiosk-lan-command').hidden = kiosk.mode !== 'lan';
+    $('kiosk-lan-command').textContent = 'npm run vault:server -- --https --dir "<dossier-du-coffre>"';
+  }
+  box.hidden = false;
+}
+
+async function renderKioskSettings() {
+  if (!activeVault) return;
+  const kiosk = activeVault.kiosk ?? {};
+  if ($('kiosk-enabled')) $('kiosk-enabled').checked = Boolean(kiosk.enabled);
+  const mode = ['lan', 'folder', 'qr'].includes(kiosk.mode) ? kiosk.mode : 'lan';
+  if ($('kiosk-transport')) $('kiosk-transport').value = mode;
+  if ($('kiosk-lan-url')) {
+    $('kiosk-lan-url').value = kiosk.lanUrl || (activeVault.adapter?.kind === 'lan' ? location.origin : '');
+  }
+  if ($('kiosk-lan-field')) $('kiosk-lan-field').hidden = mode !== 'lan';
+  await renderKioskPairing();
+}
+
+async function saveKioskConfig(rotateToken = false) {
+  if (!activeVault) return;
+  const enabled = Boolean($('kiosk-enabled')?.checked);
+  const mode = $('kiosk-transport')?.value || 'lan';
+  const lanUrl = $('kiosk-lan-url')?.value.trim() || (mode === 'lan' && activeVault.adapter?.kind === 'lan' ? location.origin : '');
+  if (mode === 'lan' && lanUrl && !/^https?:\/\//i.test(lanUrl)) {
+    return text('kiosk-message', 'Indiquez une URL locale valide commençant par https:// ou http://.');
+  }
+  const res = await activeVault.configureKiosk({
+    enabled,
+    mode,
+    lanUrl,
+    rotateToken: rotateToken || (mode === 'lan' && !currentKioskToken),
+  });
+  if (res?.pairingToken) currentKioskToken = res.pairingToken;
+  await renderKioskPairing();
+  text('kiosk-message', enabled
+    ? (rotateToken ? 'Nouveau jeton kiosque généré. Re-scannez le QR sur vos tablettes.' : 'Mode tablette enregistré.')
+    : 'Mode tablette désactivé.');
+}
+
+async function loadVaultModules() {
+  if (!vaultModules) {
+    const [adapters, engine, qr] = await Promise.all([
+      import('/vault-adapters.js'),
+      import('/pharmacy-vault.js'),
+      import('/relay/v1/qr.js'),
+    ]);
+    vaultModules = { ...adapters, ...engine, ...qr };
+  }
+  return vaultModules;
+}
+
+async function prepareAdapter(adapter) {
+  selectedAdapter = adapter;
+  text('vault-gate-message', '');
+  if ($('vault-backend-badge')) {
+    $('vault-backend-badge').textContent = adapter.label;
+    $('vault-backend-badge').hidden = false;
+  }
+  if ($('vault-auth-panel')) $('vault-auth-panel').hidden = false;
+  if ($('vault-recovery-panel')) $('vault-recovery-panel').hidden = true;
+  if ($('vault-recovery-key')) $('vault-recovery-key').textContent = '';
+  const meta = await adapter.readMeta();
+  if (meta) {
+    if ($('vault-create-form')) $('vault-create-form').hidden = true;
+    if ($('vault-unlock-form')) $('vault-unlock-form').hidden = false;
+    text('vault-unlock-pharmacy', `${meta.pharmacy?.name ?? ''}${meta.pharmacy?.address ? ` · ${meta.pharmacy.address}` : ''}`);
+    if ($('vault-unlock-secret')) $('vault-unlock-secret').value = '';
+    $('vault-unlock-secret')?.focus?.();
+  } else {
+    if ($('vault-unlock-form')) $('vault-unlock-form').hidden = true;
+    if ($('vault-create-form')) $('vault-create-form').hidden = false;
+    $('vault-create-name')?.focus?.();
+  }
+}
+
+async function handleVaultLock(reason = 'manual') {
+  stopClaimScanner();
+  const prevAdapter = activeVault?.adapter ?? selectedAdapter;
+  activeVault = null;
+  currentKioskToken = null;
+  pendingRestore = null;
+  allCases = [];
+  allFollowUps = [];
+  selected = null;
+  selectedCase = null;
+  if ($('case-detail')) $('case-detail').hidden = true;
+  $('case-answers')?.replaceChildren();
+  $('case-list')?.replaceChildren();
+  $('schedule-list')?.replaceChildren();
+  $('history-list')?.replaceChildren();
+  if ($('vault-restore-summary')) $('vault-restore-summary').hidden = true;
+  if ($('vault-restore-confirm')) $('vault-restore-confirm').hidden = true;
+  if ($('dashboard')) $('dashboard').hidden = true;
+  if ($('vault-sync-pill')) $('vault-sync-pill').hidden = true;
+  if ($('vault-lock')) $('vault-lock').hidden = true;
+  if ($('vault-gate')) $('vault-gate').hidden = false;
+  if (prevAdapter) {
+    try { await prepareAdapter(prevAdapter); } catch { /* stay on gate */ }
+  }
+  text('vault-gate-message', reason === 'idle-timeout'
+    ? 'Session verrouillée automatiquement après inactivité.'
+    : 'Coffre verrouillé.');
+}
+
+async function initVaultGate() {
   if ($('closed')) $('closed').hidden = true;
   if ($('signin-link')) $('signin-link').hidden = true;
-  text('address', reply.pharmacy.address);
-  text('profile-phone', reply.pharmacy.phone);
-  if ($('claim-ref')) $('claim-ref').value = pending;
-  if ($('staff-date')) $('staff-date').value = selectedDay;
-  if ($('quick-date')) $('quick-date').value = selectedDay;
-  $('case-state')?.replaceChildren?.(...Object.entries(consultationStates).map(([value, label]) => new Option(label, value)));
+  if ($('vault-gate')) $('vault-gate').hidden = false;
+
+  const mods = await loadVaultModules();
+  const {
+    SharedDirectoryAdapter, LanVaultAdapter, BrowserOnlyAdapter, PharmacyVault,
+    hasDirectoryPickerSupport, loadSavedDirectoryHandle, saveDirectoryHandle,
+  } = mods;
+
+  if (!vaultGateBound) {
+    vaultGateBound = true;
+    if (!hasDirectoryPickerSupport() && $('vault-pick-dir')) {
+      $('vault-pick-dir').disabled = true;
+      text('vault-gate-message', 'Pour connecter un dossier partagé directement sans serveur, utilisez Chrome ou Edge. En alternative, utilisez le mode navigateur local ou le serveur local LAN.');
+    }
+    $('vault-pick-dir')?.addEventListener('click', async () => {
+      try {
+        const handle = await globalThis.showDirectoryPicker({ id: 'pharmasoins-vault', mode: 'readwrite' });
+        await saveDirectoryHandle(handle, 'vault');
+        await prepareAdapter(new SharedDirectoryAdapter(handle));
+      } catch (err) {
+        if (err?.name !== 'AbortError') text('vault-gate-message', 'Impossible d’ouvrir le dossier sélectionné.');
+      }
+    });
+    $('vault-use-lan')?.addEventListener('click', () => {
+      void prepareAdapter(new LanVaultAdapter());
+    });
+    $('vault-use-browser')?.addEventListener('click', () => {
+      void prepareAdapter(new BrowserOnlyAdapter());
+    });
+    $('vault-recovery-copy')?.addEventListener('click', () => {
+      void copyText($('vault-recovery-key')?.textContent ?? '', 'vault-gate-message', 'Clé de récupération copiée.');
+    });
+    $('vault-recovery-ack')?.addEventListener('change', () => {
+      if ($('vault-recovery-continue')) $('vault-recovery-continue').disabled = !$('vault-recovery-ack')?.checked;
+    });
+    $('vault-recovery-continue')?.addEventListener('click', async () => {
+      if (!activeVault) return;
+      if ($('vault-recovery-key')) $('vault-recovery-key').textContent = '';
+      if ($('vault-recovery-panel')) $('vault-recovery-panel').hidden = true;
+      activeVault.startSyncLoop(3000);
+      await launchDashboard(activeVault.meta.pharmacy);
+    });
+    $('vault-create-form')?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!selectedAdapter) return;
+      const name = $('vault-create-name')?.value.trim() ?? '';
+      const phone = $('vault-create-phone')?.value.trim() ?? '';
+      const address = $('vault-create-address')?.value.trim() ?? '';
+      const passphrase = $('vault-create-passphrase')?.value ?? '';
+      const confirm = $('vault-create-confirm')?.value ?? '';
+      if (!name) return text('vault-gate-message', 'Le nom de la pharmacie est requis.');
+      if (passphrase.length < 12) return text('vault-gate-message', 'La phrase secrète doit compter au moins 12 caractères.');
+      if (passphrase !== confirm) return text('vault-gate-message', 'Les phrases secrètes ne correspondent pas.');
+      if ($('vault-create-submit')) $('vault-create-submit').disabled = true;
+      text('vault-gate-message', 'Création du coffre chiffré…');
+      try {
+        const { vault, recoveryKey } = await PharmacyVault.create({
+          adapter: selectedAdapter,
+          pharmacy: { name, phone, address },
+          passphrase,
+          onStatus: updateVaultSyncUi,
+          onChange: handleVaultChange,
+          onInboxReceived: (item) => result(`Nouvelle demande reçue depuis la tablette (${item.caseCode ?? 'kiosque'}).`),
+          onLock: (reason) => { void handleVaultLock(reason); },
+        });
+        activeVault = vault;
+        if ($('vault-create-passphrase')) $('vault-create-passphrase').value = '';
+        if ($('vault-create-confirm')) $('vault-create-confirm').value = '';
+        if ($('vault-create-form')) $('vault-create-form').hidden = true;
+        if ($('vault-recovery-key')) $('vault-recovery-key').textContent = recoveryKey;
+        if ($('vault-recovery-ack')) $('vault-recovery-ack').checked = false;
+        if ($('vault-recovery-continue')) $('vault-recovery-continue').disabled = true;
+        if ($('vault-recovery-panel')) $('vault-recovery-panel').hidden = false;
+        text('vault-gate-message', '');
+      } catch {
+        text('vault-gate-message', 'Impossible de créer le coffre chiffré.');
+      } finally {
+        if ($('vault-create-submit')) $('vault-create-submit').disabled = false;
+      }
+    });
+    $('vault-unlock-form')?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!selectedAdapter) return;
+      const secret = $('vault-unlock-secret')?.value ?? '';
+      if (!secret) return text('vault-gate-message', 'Entrez la phrase secrète ou la clé de récupération.');
+      if ($('vault-unlock-submit')) $('vault-unlock-submit').disabled = true;
+      text('vault-gate-message', 'Déverrouillage en cours…');
+      try {
+        const reconnected = await selectedAdapter.reconnect();
+        if (!reconnected) throw new Error('adapter-unavailable');
+        const vault = await PharmacyVault.unlock({
+          adapter: selectedAdapter,
+          secret,
+          onStatus: updateVaultSyncUi,
+          onChange: handleVaultChange,
+          onInboxReceived: (item) => result(`Nouvelle demande reçue depuis la tablette (${item.caseCode ?? 'kiosque'}).`),
+          onLock: (reason) => { void handleVaultLock(reason); },
+        });
+        activeVault = vault;
+        if ($('vault-unlock-secret')) $('vault-unlock-secret').value = '';
+        text('vault-gate-message', '');
+        activeVault.startSyncLoop(3000);
+        await launchDashboard(activeVault.meta.pharmacy);
+      } catch {
+        text('vault-gate-message', 'Phrase secrète ou clé de récupération invalide.');
+      } finally {
+        if ($('vault-unlock-submit')) $('vault-unlock-submit').disabled = false;
+      }
+    });
+  }
+
+  try {
+    const savedHandle = await loadSavedDirectoryHandle('vault');
+    if (savedHandle && $('vault-reconnect-dir')) {
+      $('vault-reconnect-dir').textContent = `Reconnecter : ${savedHandle.name || 'dossier mémorisé'}`;
+      $('vault-reconnect-dir').hidden = false;
+      $('vault-reconnect-dir').onclick = async () => {
+        try {
+          const adapter = new SharedDirectoryAdapter(savedHandle);
+          const ok = await adapter.reconnect();
+          if (!ok) return text('vault-gate-message', 'Autorisation du dossier refusée.');
+          await prepareAdapter(adapter);
+        } catch {
+          text('vault-gate-message', 'Impossible de reconnecter ce dossier.');
+        }
+      };
+    }
+  } catch { /* IndexedDB handle store optional */ }
+
+  try {
+    const lan = await LanVaultAdapter.detect();
+    if (lan.available) {
+      if ($('vault-use-lan')) $('vault-use-lan').hidden = false;
+      await prepareAdapter(new LanVaultAdapter());
+    }
+  } catch { /* LAN server not running */ }
+}
+
+function bindDashboardOnce() {
+  if (dashboardBound) return;
+  dashboardBound = true;
 
   setupSplitter();
   wireBioRows();
+  document.addEventListener?.('pointerdown', () => activeVault?.touchActivity?.());
+  document.addEventListener?.('keydown', () => activeVault?.touchActivity?.());
+
   for (const button of document.querySelectorAll('[data-panel]')) {
     button.addEventListener('click', () => panel(button.dataset.panel));
   }
@@ -1436,7 +1800,7 @@ async function init() {
   wireUrgencyGroup('case-urgency-group', async (urgency) => {
     if (!selected) return;
     const id = selected;
-    const r = await handoffFetch('pharmacy-case-meta', { id, urgency });
+    const r = await api('pharmacy-case-meta', { id, urgency });
     if (r?.ok) {
       if (selectedCase && selected === id) selectedCase = { ...selectedCase, urgency };
       await refreshAll();
@@ -1540,7 +1904,7 @@ async function init() {
       return text('create-message', 'Prénom, nom et téléphone sont requis.');
     }
     const rawTime = $('create-time')?.value;
-    const reply = await handoffFetch('pharmacy-case-create', {
+    const reply = await api('pharmacy-case-create', {
       firstName, lastName, phone,
       ramq: $('create-ramq')?.value.trim() || undefined,
       approach: createMode,
@@ -1616,7 +1980,7 @@ async function init() {
       if (value) answers[key] = value;
     }
     const rawTime = $('assisted-time')?.value;
-    const reply = await handoffFetch('pharmacy-case-create', {
+    const reply = await api('pharmacy-case-create', {
       firstName, lastName, phone, sex, dateOfBirth: dob, reason,
       ramq: $('assisted-ramq')?.value.trim() || undefined,
       heightCm: bioHeightCm('assisted-height') ?? undefined,
@@ -1655,7 +2019,7 @@ async function init() {
     }
     const day = $('quick-date')?.value || selectedDay;
     const rawTime = $('quick-time')?.value;
-    const reply = await handoffFetch('pharmacy-followup-create', {
+    const reply = await api('pharmacy-followup-create', {
       firstName, lastName, phone,
       ramq: $('quick-ramq')?.value.trim() || undefined,
       rxNumber: $('quick-rx')?.value.trim() || undefined,
@@ -1682,18 +2046,75 @@ async function init() {
     text('quick-message', 'Suivi(s) planifié(s).');
   });
 
-  // Existing claim + state + appointment + meta + hours
+  // Claim panel (relay ref + offline PIN QR + vault QR + camera scanner)
+  $('claim-ref')?.addEventListener('input', updateClaimPinVisibility);
+  if (typeof globalThis.BarcodeDetector === 'function' && globalThis.navigator?.mediaDevices?.getUserMedia && $('claim-scan-btn')) {
+    $('claim-scan-btn').hidden = false;
+    $('claim-scan-btn').addEventListener('click', async () => {
+      stopClaimScanner();
+      text('claim-status', '');
+      try {
+        scanStream = await globalThis.navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const video = $('claim-scanner-video');
+        if (video) video.srcObject = scanStream;
+        if ($('claim-scanner-box')) $('claim-scanner-box').hidden = false;
+        const detector = new globalThis.BarcodeDetector({ formats: ['qr_code'] });
+        scanActive = true;
+        const tick = async () => {
+          if (!scanActive || !video) return;
+          try {
+            if (video.readyState >= 2) {
+              const found = await detector.detect(video);
+              const raw = found?.[0]?.rawValue?.trim();
+              if (raw) {
+                if ($('claim-ref')) $('claim-ref').value = raw;
+                updateClaimPinVisibility();
+                stopClaimScanner();
+                text('claim-status', 'Code QR lu. Vérifiez le NIP si requis puis confirmez.');
+                return;
+              }
+            }
+          } catch { /* ignore transient frame read errors */ }
+          if (scanActive) globalThis.setTimeout?.(tick, 250);
+        };
+        globalThis.setTimeout?.(tick, 250);
+      } catch {
+        stopClaimScanner();
+        text('claim-status', 'Impossible d’accéder à la caméra.');
+      }
+    });
+    $('claim-scan-stop')?.addEventListener('click', stopClaimScanner);
+  }
+
   onClick('claim-confirm', async () => {
     if (!terms?.ok) return result('Conditions indisponibles.');
     if (!$('claim-terms')?.checked) return result('Acceptez les conditions de participation.');
     if (!terms.accepted && !await saveSettings(true, terms.callbacks)) return result('Conditions indisponibles.');
-    const reply = await handoffFetch('pharmacy-claim', { ref: $('claim-ref')?.value.trim() ?? '', confirm: true });
+    const ref = $('claim-ref')?.value.trim() ?? '';
+    const pin = $('claim-pin')?.value.trim() ?? '';
+    const reply = await api('pharmacy-claim', { ref, ...(pin ? { pin } : {}), confirm: true });
     if (reply?.ok !== true) {
-      const unavailable = ['intake-unavailable', 'relay-unavailable', 'relay-binding-missing'].includes(reply?.code);
-      const refused = reply?.ok === false && typeof reply.code === 'string' && !unavailable;
-      return result(refused ? 'Cette demande ne peut pas être ajoutée.' : 'Impossible de confirmer l’ajout. Réessayez.');
+      const code = reply?.code;
+      const customMsg = {
+        'pin-required': 'Entrez le NIP à 6 chiffres fourni par le patient.',
+        'pin-qr-decrypt-failed': 'NIP invalide ou code QR corrompu.',
+        'vault-qr-wrong-pharmacy': 'Ce code QR est destiné à une autre pharmacie.',
+        'qr-format-invalid': 'Format de code QR invalide.',
+      }[code];
+      if (customMsg) {
+        text('claim-status', customMsg);
+        return result(customMsg, true);
+      }
+      const unavailable = ['intake-unavailable', 'relay-unavailable', 'relay-binding-missing'].includes(code);
+      const refused = reply?.ok === false && typeof code === 'string' && !unavailable;
+      const msg = refused ? 'Cette demande ne peut pas être ajoutée.' : 'Impossible de confirmer l’ajout. Réessayez.';
+      text('claim-status', msg);
+      return result(msg);
     }
     if ($('claim-ref')) $('claim-ref').value = '';
+    if ($('claim-pin')) $('claim-pin').value = '';
+    updateClaimPinVisibility();
+    text('claim-status', '');
     history.replaceState(null, '', location.pathname);
     if ($('case-group')) $('case-group').value = 'open';
     panel('cases');
@@ -1716,7 +2137,7 @@ async function init() {
       days[key] = { open, start, end };
     }
     const slotMinutes = Number($('hours-slot-minutes')?.value || 30);
-    const reply = await handoffFetch('pharmacy-hours', { openingHours: { slotMinutes, days } });
+    const reply = await api('pharmacy-hours', { openingHours: { slotMinutes, days } });
     if (!reply?.ok) return text('hours-message', 'Impossible d’enregistrer les heures.');
     openingHours = reply.openingHours;
     renderSchedule();
@@ -1724,11 +2145,122 @@ async function init() {
     text('hours-message', 'Heures d’ouverture enregistrées.');
   });
 
+  // Vault storage, backups, restore, passphrase & kiosk settings
+  $('vault-lock')?.addEventListener('click', () => activeVault?.lock('manual'));
+  onClick('vault-sync-now', async () => {
+    if (!activeVault) return;
+    await activeVault.syncNow();
+    await refreshAll();
+    text('vault-settings-message', 'Synchronisation terminée.');
+  });
+  onClick('vault-compact-now', async () => {
+    if (!activeVault) return;
+    await activeVault.compactNow();
+    renderVaultStorageMeta();
+    text('vault-settings-message', 'Instantané chiffré compacté.');
+  });
+  onClick('vault-export-backup', async () => {
+    if (!activeVault) return;
+    const pass = $('vault-export-passphrase')?.value ?? '';
+    if (pass.length < 12) {
+      return text('vault-settings-message', 'La phrase secrète de sauvegarde doit compter au moins 12 caractères.');
+    }
+    text('vault-settings-message', 'Génération de la sauvegarde chiffrée…');
+    try {
+      const jsonText = await activeVault.exportBackup(pass);
+      const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `pharmasoins-backup-${dayKey(new Date())}.psbackup.enc`;
+      document.body?.append?.(anchor);
+      anchor.click?.();
+      anchor.remove?.();
+      globalThis.setTimeout?.(() => URL.revokeObjectURL(url), 10_000);
+      if ($('vault-export-passphrase')) $('vault-export-passphrase').value = '';
+      text('vault-settings-message', 'Sauvegarde chiffrée téléchargée.');
+    } catch {
+      text('vault-settings-message', 'Impossible de générer la sauvegarde.');
+    }
+  });
+  onClick('vault-restore-preview', async () => {
+    if (!activeVault) return;
+    const file = $('vault-restore-file')?.files?.[0];
+    const pass = $('vault-restore-passphrase')?.value ?? '';
+    if (!file) return text('vault-settings-message', 'Sélectionnez un fichier de sauvegarde .psbackup.enc.');
+    if (!pass) return text('vault-settings-message', 'Entrez la phrase secrète de la sauvegarde.');
+    try {
+      const fileText = await file.text();
+      const summary = await activeVault.previewBackup(fileText, pass);
+      pendingRestore = { fileText, pass };
+      const h = summary?.header ?? {};
+      const casesCount = h.counts?.cases ?? summary?.state?.cases?.length ?? 0;
+      const followUpsCount = h.counts?.followUps ?? summary?.state?.followUps?.length ?? 0;
+      if ($('vault-restore-summary')) {
+        $('vault-restore-summary').textContent = `Sauvegarde vérifiée (SHA-256) · ${h.pharmacy?.name ?? 'Pharmacie'} · ${casesCount} consultation(s) · ${followUpsCount} suivi(s) · Créée le ${compactWhen(h.exportedAt)}`;
+        $('vault-restore-summary').hidden = false;
+      }
+      if ($('vault-restore-confirm')) $('vault-restore-confirm').hidden = false;
+      text('vault-settings-message', '');
+    } catch {
+      pendingRestore = null;
+      if ($('vault-restore-confirm')) $('vault-restore-confirm').hidden = true;
+      if ($('vault-restore-summary')) $('vault-restore-summary').hidden = true;
+      text('vault-settings-message', 'Sauvegarde invalide ou phrase secrète incorrecte.');
+    }
+  });
+  onClick('vault-restore-confirm', async () => {
+    if (!activeVault || !pendingRestore) return;
+    try {
+      const res = await activeVault.restoreBackup(pendingRestore.fileText, pendingRestore.pass);
+      pendingRestore = null;
+      if ($('vault-restore-file')) $('vault-restore-file').value = '';
+      if ($('vault-restore-passphrase')) $('vault-restore-passphrase').value = '';
+      if ($('vault-restore-summary')) $('vault-restore-summary').hidden = true;
+      if ($('vault-restore-confirm')) $('vault-restore-confirm').hidden = true;
+      if (selected) {
+        selected = null;
+        selectedCase = null;
+        if ($('case-detail')) $('case-detail').hidden = true;
+      }
+      await refreshAll();
+      await settings();
+      await loadHours();
+      text('vault-settings-message', `Restauration terminée (${res.cases} dossier(s), révision ${res.revision}).`);
+    } catch {
+      text('vault-settings-message', 'Impossible de restaurer cette sauvegarde.');
+    }
+  });
+  onClick('vault-pw-change', async () => {
+    if (!activeVault) return;
+    const current = $('vault-pw-current')?.value ?? '';
+    const next = $('vault-pw-next')?.value ?? '';
+    if (!current || next.length < 12) {
+      return text('vault-settings-message', 'Indiquez le secret actuel et une nouvelle phrase secrète d’au moins 12 caractères.');
+    }
+    try {
+      await activeVault.changePassphrase(current, next);
+      if ($('vault-pw-current')) $('vault-pw-current').value = '';
+      if ($('vault-pw-next')) $('vault-pw-next').value = '';
+      text('vault-settings-message', 'Phrase secrète du coffre mise à jour.');
+    } catch {
+      text('vault-settings-message', 'Secret actuel invalide.');
+    }
+  });
+  $('kiosk-transport')?.addEventListener('change', () => {
+    if ($('kiosk-lan-field')) $('kiosk-lan-field').hidden = $('kiosk-transport').value !== 'lan';
+  });
+  onClick('kiosk-save', () => saveKioskConfig(false));
+  onClick('kiosk-rotate-token', () => saveKioskConfig(true));
+  $('kiosk-copy-link')?.addEventListener('click', () => {
+    void copyText($('kiosk-pairing-link')?.href ?? '', 'kiosk-message', 'Lien tablette copié.');
+  });
+
   onClick('save-case-note', async () => {
     if (!selected) return;
     const note = $('case-note-input')?.value.trim() ?? '';
     if (!note) return;
-    const r = await handoffFetch('pharmacy-case-meta', { id: selected, note });
+    const r = await api('pharmacy-case-meta', { id: selected, note });
     if (r?.ok) {
       if ($('case-note-input')) $('case-note-input').value = '';
       renderCaseNotes(r.notes ?? []);
@@ -1752,13 +2284,13 @@ async function init() {
   onClick('copy-ai-btn', () => copyText(selectedCase?.aiBriefText ?? selectedCase?.aiBrief?.text ?? '', 'doc-message', 'Brief IA sans données nominatives copié.'));
   onClick('email-summary-btn', async () => {
     if (!selected) return;
-    const reply = await handoffFetch('pharmacy-case-email-summary', { id: selected, origin: location.origin });
+    const reply = await api('pharmacy-case-email-summary', { id: selected, origin: location.origin });
     text('doc-message', reply?.ok ? 'Lien résumé envoyé au patient.' : 'Envoi impossible.');
   });
   onClick('patient-split-btn', async () => {
     if (!selected) return;
     const id = selected;
-    const reply = await handoffFetch('pharmacy-case-patient-link', { id, split: true });
+    const reply = await api('pharmacy-case-patient-link', { id, split: true });
     if (reply?.ok) {
       await refreshAll();
       await openCase(id);
@@ -1769,7 +2301,7 @@ async function init() {
     const targetCaseId = $('patient-link-select')?.value;
     if (!selected || !targetCaseId) return result('Choisissez un dossier à associer.', true);
     const id = selected;
-    const reply = await handoffFetch('pharmacy-case-patient-link', { id, targetCaseId });
+    const reply = await api('pharmacy-case-patient-link', { id, targetCaseId });
     if (reply?.ok) {
       await refreshAll();
       await openCase(id);
@@ -1786,7 +2318,7 @@ async function init() {
     if (!selected) return result('Choisissez une consultation.', true);
     const id = selected;
     const status = $('case-state')?.value;
-    const reply = await handoffFetch('pharmacy-state', { id, status });
+    const reply = await api('pharmacy-state', { id, status });
     if (reply.ok) {
       const group = $('case-group')?.value ?? 'open';
       const mismatched = group !== 'all' && closed.has(status) !== (group === 'closed');
@@ -1809,7 +2341,7 @@ async function init() {
 
   const saveAppointment = async (appointmentAt, success, failure) => {
     if (!selected) return result('Choisissez une consultation.', true);
-    const reply = await handoffFetch('pharmacy-appointment', { id: selected, appointmentAt });
+    const reply = await api('pharmacy-appointment', { id: selected, appointmentAt });
     if (!reply.ok) return result(failure, true);
     await refreshAll();
     text('appointment-status', success);
@@ -1828,16 +2360,65 @@ async function init() {
     await saveAppointment(null, 'Rendez-vous retiré.', 'Impossible de retirer le rendez-vous.');
   });
   onClick('signout', async () => {
-    if ((await handoffFetch('pharmacy-signout', {})).ok) location.assign('/connexion');
+    if (activeVault) {
+      activeVault.lock('signout');
+      return;
+    }
+    if ((await api('pharmacy-signout', {})).ok) location.assign('/connexion');
   });
+}
+
+async function launchDashboard(pharmacy) {
+  bindDashboardOnce();
+  if ($('closed')) $('closed').hidden = true;
+  if ($('signin-link')) $('signin-link').hidden = true;
+  if ($('vault-gate')) $('vault-gate').hidden = true;
+
+  const isVault = Boolean(activeVault);
+  if ($('vault-sync-pill')) $('vault-sync-pill').hidden = !isVault;
+  if ($('vault-lock')) $('vault-lock').hidden = !isVault;
+  if ($('vault-storage-section')) $('vault-storage-section').hidden = !isVault;
+  if ($('vault-kiosk-section')) $('vault-kiosk-section').hidden = !isVault;
+  if ($('signout')) $('signout').hidden = isVault;
+
+  text('address', pharmacy?.address || pharmacy?.name || '');
+  text('profile-phone', pharmacy?.phone || '—');
+  if ($('claim-ref')) $('claim-ref').value = pending;
+  updateClaimPinVisibility();
+  if ($('staff-date')) $('staff-date').value = selectedDay;
+  if ($('quick-date')) $('quick-date').value = selectedDay;
+  $('case-state')?.replaceChildren?.(...Object.entries(consultationStates).map(([value, label]) => new Option(label, value)));
 
   await Promise.all([settings(), loadHours(), loadCases(), loadFollowUps()]);
   renderMonth();
   renderSchedule();
   renderHistory();
   listCases();
+  if (isVault) {
+    updateVaultSyncUi({
+      state: activeVault.syncState,
+      lastSyncedAt: activeVault.lastSyncedAt,
+      revision: activeVault.revision,
+      cases: activeVault.cases.size,
+      followUps: activeVault.followUps.size,
+      adapterLabel: activeVault.adapter?.label,
+    });
+    await renderKioskSettings();
+  }
   if ($('dashboard')) $('dashboard').hidden = false;
   panel(pending ? 'claim' : 'schedule');
+}
+
+async function init() {
+  const signup = document.querySelector('#signin-link a');
+  if (pending && signup) signup.href += '#r=' + pending;
+  const reply = await handoffFetch('pharmacy-self');
+  if (!reply.ok) {
+    if (typeof globalThis.location?.protocol !== 'string' || !globalThis.location.protocol.startsWith('http')) return;
+    await initVaultGate();
+    return;
+  }
+  await launchDashboard(reply.pharmacy);
 }
 
 void init();

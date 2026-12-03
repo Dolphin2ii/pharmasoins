@@ -1,0 +1,375 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { qrMatrixAuto } from '../clinical/qr.mjs';
+import * as vaultCrypto from '../clinical/shared/vault-crypto.mjs';
+import * as clinicalMetrics from '../clinical/shared/clinical-metrics.mjs';
+import { standaloneDefinition } from '../clinical/consultation/handoff-definition.mjs';
+import { createSharedMemoryStore, MemoryVaultAdapter } from '../site/vault-adapters.js';
+import { PharmacyVault } from '../site/pharmacy-vault.js';
+import { buildPages, CSP } from '../scripts/build-pages.mjs';
+import { startVaultServer } from '../scripts/pharmacy-vault-server.mjs';
+
+const require = createRequire(import.meta.url);
+let jsQR = null;
+for (const candidate of [process.env.JSQR_MODULE, 'jsqr'].filter(Boolean)) {
+  try {
+    jsQR = require(candidate);
+    break;
+  } catch { /* optional outside browser CI job */ }
+}
+
+const SAMPLE_FORM = {
+  version: 1,
+  locale: 'fr',
+  intent: 'symptoms',
+  identity: {
+    firstName: 'Camille',
+    lastName: 'Fictive',
+    phone: '5145550199',
+    ramq: 'FICC91041012',
+    sex: 'female',
+    dateOfBirth: '1991-04-10',
+  },
+  answers: {
+    reason: 'Douleur gorge depuis 2 jours',
+    forSelf: 'yes',
+    intensity: 6,
+  },
+};
+
+function decodeMatrixWithJsQr(rows) {
+  const quiet = 4;
+  const scale = 4;
+  const n = rows.length;
+  const dim = (n + quiet * 2) * scale;
+  const rgba = new Uint8ClampedArray(dim * dim * 4).fill(255);
+  for (let y = 0; y < n; y += 1) {
+    for (let x = 0; x < n; x += 1) {
+      if (rows[y][x] !== '1') continue;
+      for (let dy = 0; dy < scale; dy += 1) {
+        for (let dx = 0; dx < scale; dx += 1) {
+          const px = ((y + quiet) * scale + dy) * dim + ((x + quiet) * scale + dx);
+          rgba[px * 4] = 0;
+          rgba[px * 4 + 1] = 0;
+          rgba[px * 4 + 2] = 0;
+        }
+      }
+    }
+  }
+  return jsQR(rgba, dim, dim, { inversionAttempts: 'dontInvert' })?.data ?? null;
+}
+
+test('qrMatrixAuto selects compact valid versions for small, medium and large payloads', () => {
+  for (const size of [120, 600, 1400]) {
+    const payload = `PSV1:${'A'.repeat(size - 5)}`;
+    const qr = qrMatrixAuto(payload);
+    assert.ok(qr && Array.isArray(qr.rows) && qr.rows.length >= 57, `expected matrix >= 57 for ${size}`);
+    assert.equal(qr.rows.length, qr.size);
+    assert.equal(qr.rows.length, qr.rows[0].length, 'square QR matrix');
+    for (const row of qr.rows) assert.match(row, /^[01]+$/);
+    if (jsQR) {
+      assert.equal(decodeMatrixWithJsQr(qr.rows), payload, `jsQR round-trip for ${size} bytes`);
+    }
+  }
+  assert.throws(() => qrMatrixAuto('X'.repeat(3000)));
+});
+
+test('vault-crypto handles key derivation, sealing, backups, ECDH inbox and offline QRs', async () => {
+  assert.equal(vaultCrypto.DEFAULT_KDF_ITERATIONS, 600_000);
+  const FAST_KDF = 10_000;
+
+  const created = await vaultCrypto.createVaultMeta({
+    pharmacy: { name: 'Pharmacie Fictive Nord', address: '100 Rue Test', phone: '5145550101' },
+    passphrase: 'secret-passphrase-2026',
+    iterations: FAST_KDF,
+  });
+  assert.equal(created.meta.format, 'pharmasoins-vault-meta');
+  assert.match(created.recoveryKey, /^PS-[A-Z0-9-]+$/);
+
+  const unlockedPass = await vaultCrypto.unlockVaultMeta(created.meta, 'secret-passphrase-2026');
+  assert.equal(unlockedPass.unlockedWith, 'passphrase');
+
+  // Normalized recovery key (spaces + lowercase) also unlocks.
+  const messyRecovery = ` ${created.recoveryKey.toLowerCase().replace(/-/g, ' ')} `;
+  const unlockedRecovery = await vaultCrypto.unlockVaultMeta(created.meta, messyRecovery);
+  assert.equal(unlockedRecovery.unlockedWith, 'recovery');
+
+  await assert.rejects(() => vaultCrypto.unlockVaultMeta(created.meta, 'wrong-passphrase-2026'), /vault-unlock-failed/);
+
+  // Passphrase rotation invalidates the old passphrase while keeping access intact.
+  const rotatedMeta = await vaultCrypto.changeVaultPassphrase(created.meta, created.recoveryKey, 'new-passphrase-2026', FAST_KDF);
+  await assert.rejects(() => vaultCrypto.unlockVaultMeta(rotatedMeta, 'secret-passphrase-2026'), /vault-unlock-failed/);
+  const reunlocked = await vaultCrypto.unlockVaultMeta(rotatedMeta, 'new-passphrase-2026');
+  assert.equal(reunlocked.unlockedWith, 'passphrase');
+
+  // Event & snapshot AES-GCM sealing + tamper resistance.
+  const ev = { id: 'ev001', ts: 1700000000000, deviceId: 'dev1', type: 'case.state', entityId: 'c1', payload: { id: 'c1', status: 'done' } };
+  const sealedEv = await vaultCrypto.sealEvent(unlockedPass.vmk, created.meta.vaultId, ev);
+  assert.deepEqual(await vaultCrypto.openEvent(unlockedPass.vmk, created.meta.vaultId, sealedEv), ev);
+  await assert.rejects(() => vaultCrypto.openEvent(unlockedPass.vmk, created.meta.vaultId, { ...sealedEv, ts: sealedEv.ts + 1 }));
+
+  const snap = { v: 1, revision: 3, cases: [{ id: 'c1' }] };
+  const sealedSnap = await vaultCrypto.sealSnapshot(unlockedPass.vmk, created.meta.vaultId, snap);
+  assert.deepEqual(await vaultCrypto.openSnapshot(unlockedPass.vmk, created.meta.vaultId, sealedSnap), snap);
+  await assert.rejects(() => vaultCrypto.openSnapshot(unlockedPass.vmk, created.meta.vaultId, { ...sealedSnap, revision: 4 }));
+
+  // Encrypted backup export, SHA-256 verification and corruption detection.
+  const backupObj = await vaultCrypto.exportEncryptedBackup({ revision: 3, cases: [{ id: 'c1' }], followUps: [] }, created.meta, 'backup-pass-2026', FAST_KDF);
+  const openedBackup = await vaultCrypto.inspectAndOpenBackup(backupObj, 'backup-pass-2026');
+  assert.equal(openedBackup.header.counts.cases, 1);
+  assert.equal(openedBackup.state.cases[0].id, 'c1');
+  await assert.rejects(() => vaultCrypto.inspectAndOpenBackup(backupObj, 'wrong-backup-pass'), /backup-decrypt-failed/);
+  await assert.rejects(() => vaultCrypto.inspectAndOpenBackup({ ...backupObj, sha256: '0'.repeat(64) }, 'backup-pass-2026'));
+
+  // ECDH P-256 kiosk inbox submission sealing.
+  const compactPub = vaultCrypto.encodePublicKeyCompact(created.meta.inboxIdentity.publicJwk);
+  const decodedPub = vaultCrypto.decodePublicKeyCompact(compactPub);
+  const inboxEnv = await vaultCrypto.sealInboxSubmission(decodedPub, created.meta.vaultId, { form: SAMPLE_FORM, approach: 'tablet' });
+  const inboxPlain = await vaultCrypto.openInboxSubmission(created.inboxPrivateJwk, created.meta.vaultId, inboxEnv);
+  assert.equal(inboxPlain.form.identity.firstName, 'Camille');
+  await assert.rejects(() => vaultCrypto.openInboxSubmission(created.inboxPrivateJwk, 'wrong'.padEnd(32, '0'), inboxEnv));
+
+  // Walk-in offline PIN QR (`PSQ1:...`) and serverless pharmacy-locked QR (`PSV1:...`).
+  const pinQr = await vaultCrypto.encodePinQr(SAMPLE_FORM, { pin: '482910', iterations: FAST_KDF });
+  assert.equal(vaultCrypto.parseQrPayloadKind(pinQr.payload), 'pin-qr');
+  const pinDecoded = await vaultCrypto.decodePinQr(pinQr.payload, '482910');
+  assert.equal(pinDecoded.form.answers.reason, SAMPLE_FORM.answers.reason);
+  await assert.rejects(() => vaultCrypto.decodePinQr(pinQr.payload, '000000'), /pin-qr-decrypt-failed/);
+
+  const vaultQr = await vaultCrypto.encodeVaultQr(SAMPLE_FORM, decodedPub, created.meta.vaultId);
+  assert.equal(vaultCrypto.parseQrPayloadKind(vaultQr), 'vault-qr');
+  const vaultDecoded = await vaultCrypto.decodeVaultQr(vaultQr, created.inboxPrivateJwk, created.meta.vaultId);
+  assert.equal(vaultDecoded.form.identity.lastName, 'Fictive');
+  const otherVault = await vaultCrypto.createVaultMeta({ pharmacy: { name: 'Autre' }, passphrase: 'other-passphrase-2026', iterations: FAST_KDF });
+  await assert.rejects(() => vaultCrypto.decodeVaultQr(vaultQr, otherVault.inboxPrivateJwk, created.meta.vaultId), /vault-qr-wrong-pharmacy/);
+});
+
+test('PharmacyVault merges concurrent sections, deduplicates kiosk inbox drops and restores snapshots cleanly', async () => {
+  const store = createSharedMemoryStore();
+  const modules = {
+    crypto: vaultCrypto,
+    metrics: clinicalMetrics,
+    definitions: { fr: standaloneDefinition('fr') },
+  };
+  const FAST_KDF = 10_000;
+
+  const adapter1 = new MemoryVaultAdapter(store, 'Poste 1');
+  const adapter2 = new MemoryVaultAdapter(store, 'Poste 2');
+  const { vault: v1 } = await PharmacyVault.create({
+    adapter: adapter1,
+    pharmacy: { name: 'Pharmacie Multi-Postes', address: '123 Rue Principale', phone: '5145550100' },
+    passphrase: 'pharmacy-vault-2026',
+    iterations: FAST_KDF,
+    modules,
+    deviceId: 'ws1',
+    compactThreshold: 50,
+    idleTimeoutMs: 0,
+  });
+  const v2 = await PharmacyVault.unlock({
+    adapter: adapter2,
+    secret: 'pharmacy-vault-2026',
+    modules,
+    deviceId: 'ws2',
+    compactThreshold: 50,
+    idleTimeoutMs: 0,
+  });
+
+  // 1. Workstation 1 creates a case; Workstation 2 receives it.
+  const created = await v1.dispatch('pharmacy-case-create', {
+    firstName: 'Marc', lastName: 'Concurrent', phone: '5145550111',
+    sex: 'male', dateOfBirth: '1980-02-02', ramq: 'CONM80020212', reason: 'Suivi tension',
+  });
+  assert.equal(created.ok, true);
+  await v2.syncNow();
+  assert.equal(v2.cases.has(created.id), true);
+
+  // 2. Concurrent edits to different dossier sections preserve both changes after sync.
+  await v1.dispatch('pharmacy-case-clinical', {
+    id: created.id,
+    vitals: [{ id: 'vit-1', kind: 'blood-pressure', measuredOn: '2026-12-01', sbp: 132, dbp: 84 }],
+    confirmTech: true,
+    techInitials: 'TC',
+  });
+  await v2.dispatch('pharmacy-case-clinical', {
+    id: created.id,
+    evaluation: { assessment: 'Ajustement envisagé', pharmInitials: 'PH' },
+    pl67: { activityCategory: 'chronic-followup', confirmed: true, dimensions: {} },
+  });
+  await Promise.all([v1.syncNow(), v2.syncNow()]);
+  await Promise.all([v1.syncNow(), v2.syncNow()]);
+
+  for (const v of [v1, v2]) {
+    const c = await v.dispatch('pharmacy-case', { id: created.id });
+    assert.equal(c.clinical.techInitials, 'TC');
+    assert.equal(c.clinical.vitals.length, 1);
+    assert.equal(c.clinical.evaluation.pharmInitials, 'PH');
+    assert.equal(c.clinical.pl67.confirmed, true);
+    assert.equal(c.workflowSteps.tech_confirmed, true);
+    assert.equal(c.workflowSteps.pharmacist_eval, true);
+  }
+
+  // 3. Simultaneous inbox ingestion on both workstations deduplicates to 1 tablet case.
+  const pub = vaultCrypto.decodePublicKeyCompact(vaultCrypto.encodePublicKeyCompact(v1.meta.inboxIdentity.publicJwk));
+  const envelope = await vaultCrypto.sealInboxSubmission(pub, v1.meta.vaultId, {
+    form: SAMPLE_FORM, approach: 'tablet', urgency: 'semi-urgent',
+  });
+  await adapter1.writeInboxFile(`1700000000001_${envelope.submissionId}.inbox.enc`, envelope);
+  await Promise.all([v1.syncNow(), v2.syncNow()]);
+  await Promise.all([v1.syncNow(), v2.syncNow()]);
+  assert.equal(v1.cases.size, 2);
+  assert.equal(v2.cases.size, 2);
+  assert.equal((await adapter1.listInboxFiles()).length, 0);
+  const tabletCase = [...v2.cases.values()].find((c) => c.approach === 'tablet');
+  assert.equal(tabletCase?.form?.identity?.firstName, 'Camille');
+
+  // 4. Offline PIN QR (`PSQ1:`) and vault QR (`PSV1:`) claim actions.
+  const pinQr = await vaultCrypto.encodePinQr(
+    { ...SAMPLE_FORM, identity: { ...SAMPLE_FORM.identity, firstName: 'SansReseau' } },
+    { pin: '135790', iterations: FAST_KDF },
+  );
+  assert.equal((await v1.dispatch('pharmacy-claim', { ref: pinQr.payload })).code, 'pin-required');
+  assert.equal((await v1.dispatch('pharmacy-claim', { ref: pinQr.payload, pin: '999999' })).code, 'pin-qr-decrypt-failed');
+  const pinClaimed = await v1.dispatch('pharmacy-claim', { ref: pinQr.payload, pin: '135790', confirm: true });
+  assert.equal(pinClaimed.ok, true);
+  await v2.syncNow();
+  assert.equal(v2.cases.size, 3);
+
+  // 5. Compaction + cold Workstation 3 load + encrypted backup export & restore propagation.
+  const backupJson = await v1.exportBackup('restore-secret-2026', FAST_KDF);
+  const extra = await v1.dispatch('pharmacy-case-create', { firstName: 'Extra', lastName: 'Case', phone: '5145550198' });
+  assert.equal(extra.ok, true);
+  await v2.syncNow();
+  assert.equal(v2.cases.size, 4);
+
+  await v1.restoreBackup(backupJson, 'restore-secret-2026');
+  await v2.syncNow();
+  assert.equal(v1.cases.size, 3);
+  assert.equal(v2.cases.size, 3);
+  assert.equal(v2.cases.has(extra.id), false);
+
+  await v1.compactNow();
+  const v3 = await PharmacyVault.unlock({
+    adapter: new MemoryVaultAdapter(store, 'Poste 3'),
+    secret: 'pharmacy-vault-2026',
+    modules,
+    deviceId: 'ws3',
+    idleTimeoutMs: 0,
+  });
+  assert.equal(v3.cases.size, 3);
+
+  v1.lock('test');
+  v2.lock('test');
+  v3.lock('test');
+});
+
+test('pharmacy-vault-server serves CSP-compliant pages, syncs vault files, streams SSE and enforces kiosk isolation', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'vault-srv-test-'));
+  const distDir = path.join(root, 'dist');
+  const vaultDir = path.join(root, 'vault');
+  buildPages({ outDir: distDir });
+  const srv = await startVaultServer({ dir: vaultDir, distDir, port: 0, host: '127.0.0.1' });
+
+  const abortSse = new AbortController();
+  let sseText = '';
+  const sseDone = (async () => {
+    const res = await fetch(`${srv.origin}/api/vault/stream`, { signal: abortSse.signal });
+    assert.equal(res.status, 200);
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        sseText += decoder.decode(value, { stream: true });
+        if (sseText.includes('event: inbox')) break;
+      }
+    } catch { /* aborted at end */ }
+  })();
+
+  try {
+    const pageRes = await fetch(`${srv.origin}/tableau`);
+    assert.equal(pageRes.status, 200);
+    assert.equal(pageRes.headers.get('content-security-policy'), CSP);
+    assert.equal(pageRes.headers.get('x-frame-options'), 'DENY');
+
+    const health = await (await fetch(`${srv.origin}/api/vault/health`)).json();
+    assert.equal(health.ok, true);
+    assert.equal(health.mode, 'lan-vault');
+    assert.equal(health.hasMeta, false);
+
+    const created = await vaultCrypto.createVaultMeta({
+      pharmacy: { name: 'Pharmacie Serveur' },
+      passphrase: 'server-passphrase-2026',
+      iterations: 10_000,
+    });
+    const kioskSecret = 'kiosk-bearer-token-2026';
+    const meta = {
+      ...created.meta,
+      kiosk: {
+        enabled: true,
+        mode: 'lan',
+        pairingTokenHash: crypto.createHash('sha256').update(kioskSecret).digest('hex'),
+        updatedAt: Date.now(),
+      },
+    };
+    const putMeta = await fetch(`${srv.origin}/api/vault/meta`, {
+      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(meta),
+    });
+    assert.equal(putMeta.status, 200);
+
+    // Encrypted event & snapshot round-trip.
+    const sealedEv = await vaultCrypto.sealEvent(created.vmk, meta.vaultId, {
+      id: 'ev_srv_1', ts: 1700000000000, deviceId: 'dev1', type: 'settings.set', entityId: null, payload: { callbacks: true },
+    });
+    assert.equal((await fetch(`${srv.origin}/api/vault/events/2026-12/1700000000000_dev1_ev_srv_1.enc`, {
+      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sealedEv),
+    })).status, 201);
+    const listEv = await (await fetch(`${srv.origin}/api/vault/events`)).json();
+    assert.deepEqual(listEv.files, ['2026-12/1700000000000_dev1_ev_srv_1.enc']);
+
+    const sealedSnap = await vaultCrypto.sealSnapshot(created.vmk, meta.vaultId, { v: 1, revision: 1, cases: [] });
+    assert.equal((await fetch(`${srv.origin}/api/vault/snapshot`, {
+      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sealedSnap),
+    })).status, 200);
+    const manifest = await (await fetch(`${srv.origin}/api/vault/manifest`)).json();
+    assert.equal(manifest.hasSnapshot, true);
+
+    // Kiosk dropbox security checks: rejects missing/wrong token, rejects plaintext, blocks GET with kiosk token.
+    const pub = created.meta.inboxIdentity.publicJwk;
+    const sealedInbox = await vaultCrypto.sealInboxSubmission(pub, meta.vaultId, { form: SAMPLE_FORM, approach: 'tablet' });
+    assert.equal((await fetch(`${srv.origin}/api/vault/inbox`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sealedInbox),
+    })).status, 401);
+    assert.equal((await fetch(`${srv.origin}/api/vault/inbox`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${kioskSecret}` },
+      body: JSON.stringify({ form: SAMPLE_FORM }),
+    })).status, 400);
+    assert.equal((await fetch(`${srv.origin}/api/vault/events`, {
+      headers: { authorization: `Bearer ${kioskSecret}` },
+    })).status, 403);
+    assert.equal((await fetch(`${srv.origin}/api/vault/inbox`, {
+      headers: { authorization: `Bearer ${kioskSecret}` },
+    })).status, 403);
+    assert.equal((await fetch(`${srv.origin}/api/vault/inbox`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${kioskSecret}` },
+      body: JSON.stringify(sealedInbox),
+    })).status, 201);
+
+    await sseDone;
+    assert.match(sseText, /event: ready/);
+    assert.match(sseText, /event: meta/);
+    assert.match(sseText, /event: inbox/);
+  } finally {
+    abortSse.abort();
+    await sseDone.catch(() => {});
+    await srv.close();
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
