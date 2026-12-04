@@ -380,6 +380,17 @@ $('register-open-dashboard')?.addEventListener('click', () => {
   location.assign('/tableau' + pendingSuffix);
 });
 
+async function checkWorkerRelay() {
+  try {
+    const cc = await fetch('/relay/v1/client-config', { cache: 'no-store' });
+    if (!cc.ok) return false;
+    const json = await cc.json().catch(() => null);
+    return Boolean(json && (json.ok === true || typeof json.pharmacyIntake === 'boolean'));
+  } catch {
+    return false;
+  }
+}
+
 async function init() {
   fetch('/relay/v1/terms', { cache: 'no-store', signal: AbortSignal.timeout(10_000) })
     .then((response) => response.ok ? response.json() : null)
@@ -387,31 +398,22 @@ async function init() {
       if (answer?.terms?.version) $('terms-version').textContent = answer.terms.version;
     })
     .catch(() => { /* the form still validates locally */ });
-  const config = await handoffFetch('pharmacy-config');
+  const [config, hasWorkerRelay] = await Promise.all([
+    handoffFetch('pharmacy-config'),
+    checkWorkerRelay(),
+  ]);
   if (config.ok) {
     initPlaces(config.places);
     showForm();
     return;
   }
-  if (!String(location?.protocol ?? '').startsWith('http')) {
+  if (!String(location?.protocol ?? '').startsWith('http') || hasWorkerRelay) {
     show($('register-closed'));
     return;
   }
-  let hasWorkerRelay = false;
-  try {
-    const cc = await fetch('/relay/v1/client-config', { cache: 'no-store' });
-    if (cc.ok) {
-      const json = await cc.json().catch(() => null);
-      if (json && (json.ok === true || typeof json.pharmacyIntake === 'boolean')) hasWorkerRelay = true;
-    }
-  } catch { /* no Cloudflare worker */ }
   try {
     const { detectVaultState } = await import('/vault-adapters.js');
     vaultContext = await detectVaultState();
-    if (hasWorkerRelay && !vaultContext?.lan?.available) {
-      show($('register-closed'));
-      return;
-    }
     vaultMode = true;
     const channelField = $('r-channel')?.closest?.('.field');
     if (channelField) channelField.hidden = true;

@@ -229,8 +229,22 @@ $('reset-confirm-form')?.addEventListener?.('submit', async (event) => {
   failReset('Ce lien est invalide ou expiré. Demandez un nouveau lien.');
 });
 
+async function checkWorkerRelay() {
+  try {
+    const cc = await fetch('/relay/v1/client-config', { cache: 'no-store' });
+    if (!cc.ok) return false;
+    const json = await cc.json().catch(() => null);
+    return Boolean(json && (json.ok === true || typeof json.pharmacyIntake === 'boolean'));
+  } catch {
+    return false;
+  }
+}
+
 async function init() {
-  const config = await handoffFetch('pharmacy-config');
+  const [config, hasWorkerRelay] = await Promise.all([
+    handoffFetch('pharmacy-config'),
+    checkWorkerRelay(),
+  ]);
   if (config.ok) {
     fixtures = config.fixtures === true;
     if ($('connexion-vault-hint')) $('connexion-vault-hint').hidden = true;
@@ -238,25 +252,13 @@ async function init() {
     else showSigninForm();
     return;
   }
-  if (!String(location?.protocol ?? '').startsWith('http')) {
+  if (!String(location?.protocol ?? '').startsWith('http') || hasWorkerRelay) {
     $('connexion-closed').hidden = false;
     return;
   }
-  let hasWorkerRelay = false;
-  try {
-    const cc = await fetch('/relay/v1/client-config', { cache: 'no-store' });
-    if (cc.ok) {
-      const json = await cc.json().catch(() => null);
-      if (json && (json.ok === true || typeof json.pharmacyIntake === 'boolean')) hasWorkerRelay = true;
-    }
-  } catch { /* no Cloudflare worker */ }
   try {
     const { detectVaultState } = await import('/vault-adapters.js');
     const state = await detectVaultState();
-    if (hasWorkerRelay && !state?.lan?.available) {
-      $('connexion-closed').hidden = false;
-      return;
-    }
     vaultMode = true;
     if ($('connexion-vault-hint')) {
       $('connexion-vault-hint').textContent = state.hasMeta
