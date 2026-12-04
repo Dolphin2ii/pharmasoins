@@ -352,6 +352,62 @@
                   </section>
                 </section>
 
+                <section class="dossier-section panel ai-clinical-panel" id="ai-clinical-panel" tabindex="-1" aria-labelledby="ai-panel-title">
+                  <div class="ai-panel-top">
+                    <h4 id="ai-panel-title">Décision rapide</h4>
+                    <button type="button" id="ai-analyze-btn" class="secondary compact-btn">Régénérer</button>
+                  </div>
+                  <p class="ai-privacy-badge" id="ai-privacy-pill">Jamais envoyé à l’IA : nom, RAMQ, tél., courriel, photo</p>
+                  <p id="ai-panel-status" class="small muted" role="status" aria-live="polite"></p>
+
+                  <div id="ai-decision-card" class="ai-decision-card" hidden>
+                    <div class="ai-triage-row">
+                      <span id="ai-triage-pill" class="ai-triage-pill" data-triage="pharmacy-treatable"></span>
+                      <span id="ai-source-badge" class="section-role-badge"></span>
+                    </div>
+                    <p id="ai-decision-headline" class="ai-decision-headline"></p>
+                    <p id="ai-decision-rationale" class="small muted"></p>
+                    <div id="ai-attention-box" class="ai-attention-box" hidden>
+                      <h5>Points d’attention</h5>
+                      <ul id="ai-attention-list"></ul>
+                    </div>
+                    <div id="ai-scores-box" class="ai-scores-box" hidden></div>
+                  </div>
+
+                  <details id="ai-explainer-details" class="clinixio-details ai-explainer-details" open hidden>
+                    <summary>Explication du raisonnement IA</summary>
+                    <div class="ai-explainer-body">
+                      <h5>Faits cliniques utilisés</h5>
+                      <ul id="ai-facts-list"></ul>
+                      <h5>Étapes d’analyse</h5>
+                      <ol id="ai-reasoning-list"></ol>
+                      <div id="ai-missing-wrap" hidden>
+                        <h5>Données à confirmer</h5>
+                        <ul id="ai-missing-list"></ul>
+                      </div>
+                      <p id="ai-disclaimer" class="small muted"></p>
+                    </div>
+                  </details>
+
+                  <div id="ai-plan-card" class="ai-plan-card" hidden>
+                    <h5>Plan rapide</h5>
+                    <div id="ai-plan-list" class="ai-plan-list"></div>
+                    <div class="ai-plan-add-row">
+                      <input id="ai-plan-custom-input" type="text" maxlength="160" placeholder="Ajouter une action au plan…" aria-label="Ajouter une action au plan">
+                      <button type="button" id="ai-plan-custom-add" class="secondary compact-btn">Ajouter</button>
+                    </div>
+                    <div class="actions">
+                      <button type="button" id="ai-document-plan-btn" class="primary">Documenter ce plan →</button>
+                    </div>
+                    <p id="ai-plan-status" class="small muted" role="status" aria-live="polite"></p>
+                  </div>
+
+                  <div id="ai-references-card" class="ai-references-card" hidden>
+                    <h5>Références vérifiées</h5>
+                    <ul id="ai-references-list" class="ai-ref-list"></ul>
+                  </div>
+                </section>
+
                 <section class="dossier-section dossier-section-tech" id="section-tech-intake" tabindex="-1" aria-labelledby="section-tech-intake-title">
                   <div class="dossier-section-head">
                     <h4 id="section-tech-intake-title">Validation Technicien(ne) / ATP</h4>
@@ -456,23 +512,22 @@
                     </div>
                   </div>
 
-                  <div class="tech-subhead-row">
-                    <h5>Laboratoires</h5>
-                    <span id="lab-save-status" class="lab-save-status" role="status" aria-live="polite"></span>
-                  </div>
-                  <div class="chips" id="lab-panels"></div>
-                  <div class="lab-toolbar">
-                    <div class="field">
-                      <label for="lab-search">Recherche</label>
-                      <input id="lab-search" type="search" autocomplete="off" placeholder="Créatinine, HbA1c, TSH…">
+                  <details id="tech-labs-details" class="details-compact">
+                    <summary id="tech-labs-summary"><span id="tech-labs-summary-label">Laboratoires</span> <span id="lab-save-status" class="lab-save-status" role="status" aria-live="polite"></span></summary>
+                    <div class="chips" id="lab-panels"></div>
+                    <div class="lab-toolbar">
+                      <div class="field">
+                        <label for="lab-search">Recherche</label>
+                        <input id="lab-search" type="search" autocomplete="off" placeholder="Créatinine, HbA1c, TSH…">
+                      </div>
+                      <div class="field">
+                        <label for="lab-date">Date de l’analyse</label>
+                        <input id="lab-date" type="text" inputmode="numeric" maxlength="10" placeholder="AAAA-MM-JJ" data-smart-date="1" autocomplete="off">
+                      </div>
                     </div>
-                    <div class="field">
-                      <label for="lab-date">Date de l’analyse</label>
-                      <input id="lab-date" type="text" inputmode="numeric" maxlength="10" placeholder="AAAA-MM-JJ" data-smart-date="1" autocomplete="off">
-                    </div>
-                  </div>
-                  <div class="table-wrap" id="lab-panel-body"></div>
-                  <ul id="labs-list" class="vitals-list labs-summary-list"></ul>
+                    <div class="table-wrap" id="lab-panel-body"></div>
+                    <ul id="labs-list" class="vitals-list labs-summary-list"></ul>
+                  </details>
 
                   <div class="tech-confirm-stack">
                     <div class="field">
@@ -752,67 +807,10 @@
                 </section>
               </div>
 
-              <aside class="dossier-rail-col">
-                <section class="panel ai-clinical-panel" id="ai-clinical-panel" aria-labelledby="ai-panel-title">
-                  <div class="ai-panel-top">
-                    <h4 id="ai-panel-title">Décision rapide</h4>
-                    <button type="button" id="ai-analyze-btn" class="secondary compact-btn">Régénérer</button>
-                  </div>
-                  <p class="ai-privacy-badge" id="ai-privacy-pill">Jamais envoyé à l’IA : nom, RAMQ, tél., courriel, photo</p>
-                  <p id="ai-panel-status" class="small muted" role="status" aria-live="polite"></p>
-
-                  <div id="ai-decision-card" class="ai-decision-card" hidden>
-                    <div class="ai-triage-row">
-                      <span id="ai-triage-pill" class="ai-triage-pill" data-triage="pharmacy-treatable"></span>
-                      <span id="ai-source-badge" class="section-role-badge"></span>
-                    </div>
-                    <p id="ai-decision-headline" class="ai-decision-headline"></p>
-                    <p id="ai-decision-rationale" class="small muted"></p>
-                    <div id="ai-attention-box" class="ai-attention-box" hidden>
-                      <h5>Points d’attention</h5>
-                      <ul id="ai-attention-list"></ul>
-                    </div>
-                    <div id="ai-scores-box" class="ai-scores-box" hidden></div>
-                  </div>
-
-                  <details id="ai-explainer-details" class="clinixio-details ai-explainer-details" open hidden>
-                    <summary>Explication du raisonnement IA</summary>
-                    <div class="ai-explainer-body">
-                      <h5>Faits cliniques utilisés</h5>
-                      <ul id="ai-facts-list"></ul>
-                      <h5>Étapes d’analyse</h5>
-                      <ol id="ai-reasoning-list"></ol>
-                      <div id="ai-missing-wrap" hidden>
-                        <h5>Données à confirmer</h5>
-                        <ul id="ai-missing-list"></ul>
-                      </div>
-                      <p id="ai-disclaimer" class="small muted"></p>
-                    </div>
-                  </details>
-
-                  <div id="ai-plan-card" class="ai-plan-card" hidden>
-                    <h5>Plan rapide</h5>
-                    <div id="ai-plan-list" class="ai-plan-list"></div>
-                    <div class="ai-plan-add-row">
-                      <input id="ai-plan-custom-input" type="text" maxlength="160" placeholder="Ajouter une action au plan…" aria-label="Ajouter une action au plan">
-                      <button type="button" id="ai-plan-custom-add" class="secondary compact-btn">Ajouter</button>
-                    </div>
-                    <div class="actions">
-                      <button type="button" id="ai-document-plan-btn" class="primary">Documenter ce plan →</button>
-                    </div>
-                    <p id="ai-plan-status" class="small muted" role="status" aria-live="polite"></p>
-                  </div>
-
-                  <div id="ai-references-card" class="ai-references-card" hidden>
-                    <h5>Références vérifiées</h5>
-                    <ul id="ai-references-list" class="ai-ref-list"></ul>
-                  </div>
-                </section>
-
-                <aside class="panel workflow-rail dossier-rail" id="workflow-progress-panel" aria-labelledby="progress-title">
-                  <h4 id="progress-title">Progression</h4>
-                  <ol class="workflow-progress" id="workflow-progress-list"></ol>
-                </aside>
+              <aside class="panel workflow-rail dossier-rail" id="workflow-progress-panel" aria-labelledby="progress-title">
+                <h4 id="progress-title">Progression</h4>
+                <ol class="workflow-progress" id="workflow-progress-list"></ol>
+                <button type="button" id="workflow-jump-ai" class="secondary compact-btn workflow-ai-jump">Décision rapide / Plan</button>
               </aside>
             </div>
           </div>

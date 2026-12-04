@@ -198,17 +198,21 @@ function stripJsonFences(text) {
  * Call OpenCode Go chat completions endpoint using DeepSeek V4.1 Flash (reasoning_effort: 'low').
  * Returns parsed JSON object or null when unconfigured / unreachable / invalid.
  */
-export async function callOpenCodeGo({ env, messages, maxTokens = 1400, fetchImpl = fetch } = {}) {
+export async function callOpenCodeGo({ env, messages, maxTokens = 4000, fetchImpl = fetch } = {}) {
   const apiKey = typeof env?.OPENCODE_GO_API_KEY === 'string' ? env.OPENCODE_GO_API_KEY.trim() : '';
   if (apiKey.length < 8) return null;
   const baseUrl = String(env?.OPENCODE_GO_BASE_URL || OPENCODE_GO_DEFAULT_BASE_URL).trim().replace(/\/+$/, '');
   const model = String(env?.OPENCODE_GO_MODEL || OPENCODE_GO_DEFAULT_MODEL).trim() || OPENCODE_GO_DEFAULT_MODEL;
+  const sessionId = typeof globalThis.crypto?.randomUUID === 'function'
+    ? `ses_${globalThis.crypto.randomUUID().replace(/-/g, '')}`
+    : `ses_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
   try {
     const res = await fetchImpl(`${baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${apiKey}`,
         'content-type': 'application/json',
+        'x-opencode-session': sessionId,
       },
       body: JSON.stringify({
         model,
@@ -218,7 +222,7 @@ export async function callOpenCodeGo({ env, messages, maxTokens = 1400, fetchImp
         response_format: { type: 'json_object' },
         messages,
       }),
-      signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(15_000) : undefined,
+      signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(35_000) : undefined,
     });
     if (!res?.ok) return null;
     const payload = await res.json().catch(() => null);
@@ -523,8 +527,8 @@ export async function generateAdaptiveQuestions(input = {}, { env = null, fetchI
     : 'Ces questions préparent l’évaluation du pharmacien et ne remplacent pas un avis clinique.';
 
   const systemPrompt = locale === 'en'
-    ? 'You are a Quebec clinical pharmacist designing focused, high-yield patient intake questions. Output STRICT JSON only with keys: topicLabel (string), questions (array of 5-9 items). Each item has: id, group ("red_flags"|"clinical"|"context"|"tried"), label (patient-friendly question in English), type ("yesno"|"single"|"multi"|"text"|"scale"), optional redFlagIf ("yes" for red_flags), and options (for single/multi: array of {value, label}). Start with key red flag exclusions first.'
-    : 'Tu es un pharmacien clinicien au Québec qui prépare des questions d’anamnèse ciblées en français simple et respectueux. Réponds UNIQUEMENT en JSON valide avec les clés : topicLabel (string court) et questions (tableau de 5 à 9 questions). Chaque item : id, group ("red_flags"|"clinical"|"context"|"tried"), label (question claire au voussoiement), type ("yesno"|"single"|"multi"|"text"|"scale"), redFlagIf ("yes" si group==="red_flags"), options (pour single/multi : [{value, label}]). Commence toujours par écarter les signaux d’alarme pertinents, puis les critères cliniques (ex. Centor, critères PL 31/67), le contexte, puis les mesures déjà essayées.';
+    ? 'You are a Quebec clinical pharmacist. Output STRICT compact JSON only with keys: topicLabel (short string) and questions (5 to 7 short focused questions). Each question item: id, group ("red_flags"|"clinical"|"context"|"tried"), label (patient-friendly), type ("yesno"|"single"|"multi"|"text"|"scale"), redFlagIf ("yes" if group==="red_flags"), options (for single/multi: [{value, label}]). Red flags first, then clinical criteria, context, tried.'
+    : 'Tu es un pharmacien clinicien au Québec. Réponds UNIQUEMENT en JSON compact valide avec topicLabel (string court) et questions (5 à 7 questions courtes : id, group ("red_flags"|"clinical"|"context"|"tried"), label, type ("yesno"|"single"|"multi"|"text"|"scale"), redFlagIf ("yes" si red_flags), options ([{value, label}] pour single/multi)). Signes d’alarme d’abord, puis critères cliniques, contexte, mesures essayées.';
 
   const userPrompt = JSON.stringify({
     category,
@@ -535,7 +539,7 @@ export async function generateAdaptiveQuestions(input = {}, { env = null, fetchI
   const aiReply = await callOpenCodeGo({
     env,
     fetchImpl,
-    maxTokens: 1100,
+    maxTokens: 4000,
     messages: [
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },
@@ -866,7 +870,7 @@ export async function analyzeConsultation(input = {}, { env = null, fetchImpl = 
   const aiReply = await callOpenCodeGo({
     env,
     fetchImpl,
-    maxTokens: 1600,
+    maxTokens: 4000,
     messages: [
       { role: 'system', content: systemPrompt },
       {

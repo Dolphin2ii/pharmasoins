@@ -2152,9 +2152,20 @@ function renderAdaptiveQuestions() {
       const group = document.createElement('div');
       group.className = 'toggle-group ai-scale-group';
       group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', q.label || (lang === 'en' ? 'Intensity 0 to 10' : 'Intensité de 0 à 10'));
+      const readout = document.createElement('p');
+      readout.className = 'ai-scale-value small';
+      readout.setAttribute('aria-live', 'polite');
       const buttons = [];
       const syncScale = () => {
-        for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.value === String(state.aiQuestionsAnswers[q.id] ?? '')));
+        const cur = String(state.aiQuestionsAnswers[q.id] ?? '').trim();
+        const matchedDigit = /^(\d{1,2})(?:\s*\/\s*10)?$/.exec(cur)?.[1] ?? '';
+        for (const b of buttons) {
+          b.setAttribute('aria-pressed', String(b.dataset.value === matchedDigit));
+        }
+        readout.textContent = matchedDigit !== ''
+          ? (lang === 'en' ? `Selected intensity: ${matchedDigit} / 10` : `Intensité sélectionnée : ${matchedDigit} / 10`)
+          : '';
       };
       for (let n = 0; n <= 10; n += 1) {
         const btn = document.createElement('button');
@@ -2173,7 +2184,7 @@ function renderAdaptiveQuestions() {
         group.append(btn);
       }
       syncScale();
-      card.append(group);
+      card.append(group, readout);
     } else {
       const rawOptions = Array.isArray(q.options) && q.options.length
         ? q.options

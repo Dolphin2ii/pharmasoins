@@ -135,7 +135,7 @@ test('analyzeConsultation computes Centor/McIsaac score, escalates red flags, an
 test('OpenCode Go integration uses zero-PII outbound payload and drops hallucinated URLs', async () => {
   const capturedBodies = [];
   const mockFetch = async (url, init) => {
-    capturedBodies.push({ url, body: JSON.parse(init.body) });
+    capturedBodies.push({ url, headers: init.headers || {}, body: JSON.parse(init.body) });
     return new Response(JSON.stringify({
       choices: [{
         message: {
@@ -191,6 +191,7 @@ test('OpenCode Go integration uses zero-PII outbound payload and drops hallucina
   assert.equal(capturedBodies[0].url, 'https://opencode.ai/zen/go/v1/chat/completions');
   assert.equal(capturedBodies[0].body.model, 'deepseek-v4.1-flash');
   assert.equal(capturedBodies[0].body.reasoning_effort, 'low');
+  assert.match(String(capturedBodies[0].headers['x-opencode-session'] ?? ''), /^ses_[a-z0-9]+$/i);
 
   const wireText = JSON.stringify(capturedBodies[0].body);
   assert.doesNotMatch(wireText, /JeanSecret/);

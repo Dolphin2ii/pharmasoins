@@ -1231,6 +1231,11 @@ button.toggle-pill[aria-pressed="true"] {
   border-color: var(--ps-blue-600);
   color: var(--accent-ink);
 }
+button.toggle-pill[aria-pressed="true"]:hover {
+  background: var(--ps-blue-700);
+  border-color: var(--ps-blue-700);
+  color: var(--accent-ink);
+}
 .check-inline {
   display: flex;
   align-items: center;
@@ -1639,7 +1644,25 @@ button.theme-toggle:focus-visible {
 .case-card-btn[data-urgency="semi-urgent"] { border-left-color: var(--ps-orange); }
 .case-card-btn[data-urgency="non-urgent"] { border-left-color: var(--ps-yellow); }
 .case-card-btn[data-urgency="closed"] { border-left-color: var(--ps-green); }
-.case-card-btn:hover { background: var(--ps-blue-050); border-color: var(--ps-blue-600); }
+.case-card-btn:hover { background: var(--ps-blue-050); border-color: var(--ps-blue-600); color: var(--ps-ink); }
+.case-card-btn:focus-visible,
+.case-card-btn.is-active,
+.case-card-btn.is-active:hover { color: var(--ps-ink); }
+.case-card-btn:hover .case-card-name,
+.case-card-btn.is-active .case-card-name { color: var(--ps-ink); }
+#cases-panel.has-open-case .case-list { position: relative; }
+#cases-panel.has-open-case .case-list li.is-active-row {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
 #cases-panel.has-open-case .case-card-btn:not(.is-active) { opacity: 0.76; }
 #cases-panel.has-open-case .case-card-btn:not(.is-active):hover { opacity: 1; }
 .case-card-btn.is-active {
@@ -1649,7 +1672,7 @@ button.theme-toggle:focus-visible {
 }
 .case-card-open-tag {
   font-size: 0.72rem; font-weight: 700; padding: 0.08rem 0.48rem;
-  border-radius: 999px; background: var(--ps-blue-600); color: #fff;
+  border-radius: 999px; background: var(--ps-blue-600); color: var(--accent-ink);
 }
 .case-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; width: 100%; }
 .case-card-name { font-size: 1rem; }
@@ -1669,12 +1692,22 @@ button.theme-toggle:focus-visible {
 }
 
 /* Open dossier container visually attached below the selected card. */
+@keyframes caseDetailUnfold {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 #case-detail {
   margin-top: 0.9rem;
   padding: 0.9rem 1rem 1.05rem;
   border: 2px solid color-mix(in srgb, var(--ps-blue-600) 48%, var(--ps-line));
   border-radius: 16px;
   background: var(--ps-canvas);
+}
+#case-detail:not([hidden]) {
+  animation: caseDetailUnfold 180ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  #case-detail:not([hidden]) { animation: none; }
 }
 .case-detail-context-bar {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
@@ -1697,11 +1730,8 @@ button.ghost:hover {
 
 /* Two-column dossier: traceable sections left, sticky auto-detected progress rail right. */
 .dossier-grid {
-  display: grid; grid-template-columns: minmax(0, 1fr) 370px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 250px;
   gap: 1rem; align-items: start; margin-top: 0.85rem;
-}
-.dossier-rail-col {
-  min-width: 0; display: flex; flex-direction: column; gap: 0.85rem;
 }
 .dossier-main { min-width: 0; display: flex; flex-direction: column; gap: 0.85rem; }
 .dossier-section {
@@ -1735,14 +1765,14 @@ button.ghost:hover {
 .workflow-step { grid-template-columns: 1.8rem minmax(0, 1fr); }
 .workflow-step-nav {
   display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem;
-  width: 100%; min-height: 0; padding: 0.1rem 0;
+  width: 100%; min-height: 0; padding: 0.2rem 0.35rem; border-radius: 8px;
   border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
-.workflow-step-nav:hover { background: transparent; color: var(--ps-blue-700); }
-.workflow-step button.workflow-step-nav { min-height: 0; padding: 0.1rem 0; font-size: inherit; }
+.workflow-step-nav:hover { background: var(--ps-blue-050); color: var(--ps-blue-700); }
+.workflow-step button.workflow-step-nav { min-height: 0; padding: 0.2rem 0.35rem; font-size: inherit; }
+.workflow-ai-jump { width: 100%; margin-top: 0.6rem; justify-content: center; }
 @media (max-width: 1080px) {
   .dossier-grid { grid-template-columns: minmax(0, 1fr); }
-  .dossier-rail-col { order: -1; }
   .workflow-rail, .dossier-rail {
     position: sticky; top: 0; z-index: 5; order: -1;
     background: var(--ps-surface); border-radius: 12px;
@@ -1764,8 +1794,20 @@ button.ghost:hover {
   border: 1px solid var(--ps-line); border-radius: 14px; background: var(--ps-surface);
   padding: 0.85rem 1rem;
 }
-.summary-patient-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.55rem; }
+.summary-patient-head { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.55rem; }
 .summary-patient-name { margin: 0; font-size: 1.15rem; }
+#case-detail #case-answers .summary-patient-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
 .summary-badge, .summary-case-code, .summary-readonly {
   font-size: 0.75rem; font-weight: 700; padding: 0.12rem 0.55rem; border-radius: 999px;
   border: 1px solid var(--ps-line); background: var(--ps-canvas); color: var(--ps-muted);
@@ -3237,6 +3279,7 @@ button.tab[aria-pressed="true"] .tab-badge {
 .category-card:hover {
   border-color: var(--accent);
   background: var(--accent-soft);
+  color: var(--ink);
 }
 .category-card[aria-checked="true"] {
   border-color: var(--accent);
@@ -3310,6 +3353,7 @@ button.tab[aria-pressed="true"] .tab-badge {
 .ai-question-group-tag.is-redflag { color: var(--danger); }
 .ai-question-label { margin: 0 0 0.5rem; font-weight: 600; color: var(--ink); }
 .ai-scale-group .toggle-pill { min-width: 2.35rem; padding: 0.3rem 0.45rem; }
+.ai-scale-value { margin: 0.4rem 0 0; font-weight: 600; color: var(--ps-blue-700); min-height: 1.2em; }
 .warning-callout {
   border: 1.5px solid var(--warn-border);
   background: var(--warn-bg);

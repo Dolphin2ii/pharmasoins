@@ -178,6 +178,41 @@ try {
   });
   assert.equal(await staffPage.locator('#cases-badge').isVisible(), false);
 
+  // Verify unwrapped layout: no duplicate visible patient card or summary heading, labs collapsed, Progression right rail separate & clickable.
+  const layoutCheck = await staffPage.evaluate(() => {
+    const aiPanel = document.getElementById('ai-clinical-panel');
+    const progPanel = document.getElementById('workflow-progress-panel');
+    const mainCol = document.querySelector('.dossier-main');
+    const activeRow = document.querySelector('#case-list li.is-active-row');
+    const dupSummaryName = document.querySelector('#case-detail #case-answers .summary-patient-name');
+    const aiRect = aiPanel?.getBoundingClientRect();
+    const progRect = progPanel?.getBoundingClientRect();
+    const mainRect = mainCol?.getBoundingClientRect();
+    return {
+      labsOpen: document.getElementById('tech-labs-details')?.open,
+      aiContainsProg: Boolean(aiPanel && progPanel && aiPanel.contains(progPanel)),
+      progContainsAi: Boolean(aiPanel && progPanel && progPanel.contains(aiPanel)),
+      aiInsideMain: Boolean(mainCol && aiPanel && mainCol.contains(aiPanel)),
+      progRightOfMain: Boolean(progRect && mainRect && progRect.left >= mainRect.right - 2),
+      activeRowHeight: activeRow ? activeRow.getBoundingClientRect().height : -1,
+      dupNameHeight: dupSummaryName ? dupSummaryName.getBoundingClientRect().height : -1,
+    };
+  });
+  assert.equal(layoutCheck.labsOpen, false);
+  assert.equal(layoutCheck.aiContainsProg, false);
+  assert.equal(layoutCheck.progContainsAi, false);
+  assert.equal(layoutCheck.aiInsideMain, true);
+  assert.equal(layoutCheck.progRightOfMain, true);
+  assert.ok(layoutCheck.activeRowHeight >= 0 && layoutCheck.activeRowHeight <= 2, `active card row should collapse vertically, got ${layoutCheck.activeRowHeight}`);
+  assert.ok(layoutCheck.dupNameHeight >= 0 && layoutCheck.dupNameHeight <= 2, `duplicate patient name in summary should stay visually collapsed, got ${layoutCheck.dupNameHeight}`);
+
+  // Clicking Progression rail navigates quickly to dossier sections; Labs open only when summary is clicked.
+  for (const label of ['Formulaire patient', 'Validation Tech / ATP', 'Validation pharmacien', 'Intervention']) {
+    await staffPage.locator('#workflow-progress-panel button', { hasText: label }).click();
+  }
+  await staffPage.locator('#tech-labs-summary').click();
+  assert.equal(await staffPage.locator('#tech-labs-details').evaluate((el) => el.open), true);
+
   // Verify photo viewer modal inside #case-answers.
   await staffPage.locator('.summary-photo-card button').click();
   await staffPage.locator('#summary-photo-modal[open]').waitFor();
@@ -219,10 +254,38 @@ try {
   await staffPage.locator('#toolbox-close').click();
   await staffPage.locator('#toolbox-dialog[open]').waitFor({ state: 'detached' });
 
-  // 5. Autonomous unclaimed flow -> non-PII /remise Aperçu never leaks name, RAMQ, or photo.
+  // Verify consultation card hover contrast in both light and dark modes (no invisible white-on-light or black-on-dark).
+  await staffPage.locator('#case-detail-close').click();
+  await staffPage.locator('#case-detail').waitFor({ state: 'hidden' });
+  const checkCardHoverContrast = async (themeMode) => {
+    await staffPage.evaluate((mode) => {
+      document.documentElement.dataset.theme = mode;
+    }, themeMode);
+    const card = staffPage.locator('#case-list .case-card-btn').first();
+    await card.hover();
+    const styles = await staffPage.evaluate(() => {
+      const btn = document.querySelector('#case-list .case-card-btn');
+      const name = btn?.querySelector('.case-card-name');
+      return {
+        bg: getComputedStyle(btn).backgroundColor,
+        btnColor: getComputedStyle(btn).color,
+        nameColor: getComputedStyle(name).color,
+      };
+    });
+    const parseRgb = (s) => (/rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(s) || []).slice(1, 4).map(Number);
+    const lum = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const bgLum = lum(parseRgb(styles.bg));
+    const fgLum = lum(parseRgb(styles.nameColor));
+    assert.ok(Math.abs(bgLum - fgLum) >= 90, `${themeMode} card hover contrast too low: bg=${styles.bg} name=${styles.nameColor}`);
+  };
+  await checkCardHoverContrast('light');
+  await checkCardHoverContrast('dark');
+  await staffPage.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+
+  // 5. Autonomous flow with 0-10 scale intensity persistence -> non-PII /remise Aperçu never leaks name, RAMQ, or photo.
   const autoPage = await patientCtx.newPage();
   await autoPage.goto(`${origin}/formulaire`);
-  await autoPage.locator('#public-reason').fill('Éruption cutanée bras');
+  await autoPage.locator('#public-reason').fill('Douleur au dos depuis 3 jours');
   await autoPage.locator('#intake-photo-input').setInputFiles({
     name: 'rash.png',
     mimeType: 'image/png',
@@ -231,7 +294,12 @@ try {
   await autoPage.locator('#intake-photo-preview-wrap').waitFor({ state: 'visible' });
   await autoPage.locator('#stage-next').click();
   await autoPage.locator('#ai-questions-host .ai-question-card').first().waitFor({ state: 'visible' });
-  await autoPage.locator('#ai-questions-host button.toggle-pill').first().click();
+  const scaleCard = autoPage.locator('#ai-questions-host .ai-question-card', { has: autoPage.locator('.ai-scale-group') });
+  assert.equal(await scaleCard.count(), 1);
+  const pill7 = scaleCard.locator('.ai-scale-group button[data-value="7"]');
+  await pill7.click();
+  assert.equal(await pill7.getAttribute('aria-pressed'), 'true');
+  assert.match(await scaleCard.locator('.ai-scale-value').innerText(), /7 \/ 10/);
   await autoPage.locator('#stage-next').click();
   await autoPage.locator('#stage-next').click();
   await autoPage.locator('#private-firstName').fill('Autonome');
@@ -240,6 +308,8 @@ try {
   await autoPage.locator('#private-ramq').fill('PRIA90010100');
   await autoPage.locator('#private-sex').selectOption('other');
   await autoPage.locator('#stage-next').click();
+  await autoPage.locator('#stage-review').waitFor({ state: 'visible' });
+  assert.match(await autoPage.locator('#review-summary').innerText(), /7\/10/);
   await autoPage.locator('#storage-consent').check();
   await autoPage.locator('#handoff-submit').click();
   await autoPage.locator('#handoff-link').waitFor({ state: 'visible' });
@@ -252,7 +322,7 @@ try {
   const apercuHtml = await visitorPage.locator('#apercu-panel').innerHTML();
   const apercuText = await visitorPage.locator('#apercu-panel').innerText();
   assert.match(apercuText, /Consultation/);
-  assert.match(apercuText, /Éruption cutanée bras/);
+  assert.match(apercuText, /Douleur au dos depuis 3 jours/);
   assert.doesNotMatch(apercuText, /Autonome|Privee|PRIA90010100|5145550199/);
   assert.doesNotMatch(apercuHtml, /data:image\//);
 

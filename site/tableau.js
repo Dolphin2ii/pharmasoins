@@ -752,6 +752,7 @@ function listCases() {
     button.dataset.caseId = item.id;
     button.dataset.urgency = closed.has(item.status) ? 'closed' : (URGENCY_LABELS[item.urgency] ? item.urgency : 'non-urgent');
     const isActive = item.id === selected;
+    row.classList?.toggle('is-active-row', isActive && detailOpen);
     if (isActive) {
       button.classList?.add('is-active');
       button.setAttribute('aria-current', 'true');
@@ -1522,6 +1523,9 @@ function updateLabPanelCounts() {
 }
 
 function renderLabs(labs = []) {
+  if ($('tech-labs-summary-label')) {
+    $('tech-labs-summary-label').textContent = labs.length ? `Laboratoires (${labs.length})` : 'Laboratoires';
+  }
   const host = $('labs-list');
   if (!host) return;
   host.replaceChildren();
@@ -2255,6 +2259,7 @@ async function openCase(id) {
   if ($('vital-date') && !$('vital-date').value) $('vital-date').value = today;
   if ($('lab-date')) $('lab-date').value = today;
   if ($('lab-search')) $('lab-search').value = '';
+  if ($('tech-labs-details')) $('tech-labs-details').open = false;
   setLabSaveStatus('', '');
   renderVitals(Array.isArray(clinical.vitals) ? clinical.vitals : []);
   renderLabs(Array.isArray(clinical.labs) ? clinical.labs : []);
@@ -2309,6 +2314,7 @@ async function openCase(id) {
   if ($('case-detail')) $('case-detail').hidden = false;
   $('cases-panel')?.classList?.add('has-open-case');
   listCases();
+  $('case-detail')?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
   void requestAiAnalysisForSelected();
 }
 
@@ -3314,6 +3320,7 @@ function bindDashboardOnce() {
     listCases();
   });
   $('case-detail-close')?.addEventListener('click', () => void closeCaseDetail());
+  $('workflow-jump-ai')?.addEventListener('click', () => focusSection('ai-clinical-panel'));
 
   setUrgencyGroup('case-urgency-group', 'non-urgent');
   wireUrgencyGroup('case-urgency-group', async (urgency) => {

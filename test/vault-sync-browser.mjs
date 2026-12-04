@@ -427,7 +427,10 @@ try {
   await ws1.locator('#vital-add').click();
   await ws1.waitForFunction(() => /TA 145\/90 mmHg/.test(document.getElementById('vitals-list')?.textContent ?? ''));
 
-  // Labs 5-col table, auto-save across panel switch, #lab-date propagation.
+  // Labs minimized by default; open on demand -> 5-col table, auto-save across panel switch, #lab-date propagation.
+  assert.equal(await ws1.locator('#tech-labs-details').evaluate((el) => el.open), false);
+  await ws1.locator('#tech-labs-summary').click();
+  assert.equal(await ws1.locator('#tech-labs-details').evaluate((el) => el.open), true);
   const labHeaders = await ws1.locator('#lab-panel-body thead th').allTextContents();
   assert.deepEqual(labHeaders, ['Analyte', 'Valeur', 'Unité', 'Valeurs de référence', 'Date']);
   assert.equal(await ws1.locator('#lab-panel-body .lab-add').count(), 0);
