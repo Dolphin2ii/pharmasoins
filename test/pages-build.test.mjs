@@ -216,7 +216,7 @@ test('the CI workflow is least-privilege and runs the documented checks without 
 test('the public pages are copied byte-for-byte into the static build', () => {
   for (const file of [
     'formulaire.html', 'intake.js', 'patient.html', 'inscription.html', 'register.js',
-    'documents.html', 'equipe.html', 'invitation.html',
+    'documents.html', 'faq.html', 'equipe.html', 'invitation.html',
   ]) {
     assert.equal(read(file), fs.readFileSync(new URL(`../site/${file}`, import.meta.url), 'utf8'), file);
   }
@@ -282,4 +282,13 @@ test('the MCP proxy forwards the session and protocol-version response headers',
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test('the faq route gets strict no-store security headers and built output', () => {
+  const headers = read('_headers');
+  assert.match(headers, /^\/faq$/m);
+  assert.match(headers, /^\/faq\.html$/m);
+  const faq = read('faq.html');
+  assert.match(faq, /<link rel="canonical" href="https:\/\/pharmasoins\.ca\/faq\.html">/);
+  assert.match(faq, /data-cookie-preferences="inline"/);
 });

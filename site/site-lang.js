@@ -13,6 +13,7 @@ export const SITE_PAGE_EN = Object.freeze({
     navPharmacist: 'Pharmacist',
     navTech: 'Technical tools',
     navDocs: 'Documents',
+    navFaq: 'FAQ',
     footerAbout: 'About',
     footerPrivacy: 'Privacy',
     footerTerms: 'Terms',
@@ -181,6 +182,63 @@ export const SITE_PAGE_EN = Object.freeze({
     navConsult: 'Request a consultation',
     title: 'Pharmacy participation terms',
   },
+  faq: {
+    pageTitle: 'Frequently asked questions (FAQ) | PharmaSoins',
+    pageDescription: 'Frequently asked questions about PharmaSoins: patient QR code requests, pharmacy dashboard, Law 67, Law 25, cookies, and security.',
+    navAria: 'FAQ categories',
+    eyebrow: 'Help and compliance',
+    title: 'Frequently asked questions',
+    lede: 'Quick answers about QR code requests, the pharmacy dashboard, Quebec regulatory safeguards (Law 67, Law 25), security, and cookie preferences.',
+    chipGeneral: 'General',
+    chipPatients: 'Patients',
+    chipPharmacies: 'Pharmacists & teams',
+    chipVaccination: 'Vaccination & follow-ups',
+    chipPrivacy: 'Privacy & cookies',
+    hGeneral: 'General',
+    q1: 'What is PharmaSoins?',
+    a1: 'PharmaSoins is a platform designed for community pharmacy in Quebec. It helps patients clearly structure clinical, renewal, or follow-up requests before arriving at the counter, and gives pharmacy teams a clear, encrypted workflow queue with zero complex installation.',
+    q2: 'Does PharmaSoins replace my pharmacist’s assessment or medical care?',
+    a2: 'No. PharmaSoins organizes helpful information to support the discussion with your pharmacist. Clinical assessment, the decision to perform an authorized service, reimbursement eligibility, and claims always remain with the qualified professional and the pharmacy’s official systems.',
+    q3: 'Is the service available in French and English?',
+    a3: 'Yes. Public pages, the patient request form, and the pharmacy dashboard include an FR / EN toggle in the header to switch languages immediately.',
+    q4: 'What should I do in a medical emergency?',
+    a4: 'In an emergency, call 911 immediately or go to the nearest emergency department. For non-urgent health needs requiring prompt guidance, you can also call Info-Santé 811.',
+    hPatients: 'Patients',
+    q5: 'How do I submit a request with PharmaSoins?',
+    a5: 'Open the Patient space or scan the QR code displayed at your pharmacy, complete the step-by-step form from your phone or computer, and then show your request QR code at the counter (or send it directly if your pharmacy is already registered).',
+    q6: 'My pharmacy does not use PharmaSoins yet — can I still show them my QR code?',
+    a6: 'Yes. Even if your pharmacy does not yet have a PharmaSoins account, they can read a preview of your request from your QR code. To manage full follow-ups and use the complete dashboard, the pharmacy can create an account with no strings attached.',
+    q7: 'Do I need to create an account or remember a password?',
+    a7: 'No. Patients do not need to create an account or set a password to prepare a request and generate their QR code.',
+    q8: 'Is a draft of my form saved on my device?',
+    a8: 'On standard request pages, a temporary local browser draft keeps your answers for up to 7 days without ever storing your RAMQ health insurance number. Demonstration mode stores nothing in browser storage.',
+    hPharmacies: 'Pharmacists and pharmacy teams',
+    q9: 'How can my pharmacy activate its dashboard and receive follow-ups?',
+    a9: 'Register your pharmacy from the Pharmacy space, then sign in to the dashboard. You can print your pharmacy’s QR code on standard letter paper, a pharmacy label, or receipt tape, or enter a follow-up directly in assisted mode at the counter.',
+    q10: 'Do we need to install heavy software on Windows workstations at the pharmacy?',
+    a10: 'No. PharmaSoins runs directly in a modern web browser (zero-install architecture). Your team can work from the browser and manage an encrypted local vault without deploying desktop installers.',
+    q11: 'How are Law 67 and OPQ, INESSS, and RAMQ sources handled?',
+    a11: 'The worksheet separates the pharmacist’s clinical decision, authorized activities (including expanded scope under Law 67), coverage criteria, and claim status. Displayed reference excerpts are not automated clinical validation, and PharmaSoins never submits claims to RAMQ.',
+    q12: 'Can I edit my pharmacy’s contact details and opening hours?',
+    a12: 'Yes. In the Settings tab of the pharmacy dashboard, you can update the contact details and opening hours provided during registration.',
+    hVaccination: 'Vaccination and clinical follow-ups',
+    q13: 'How is vaccination organized in the pharmacy dashboard?',
+    a13: 'Vaccination has its own dedicated tab in the pharmacy dashboard alongside Schedule, Consultations, and Add a request, keeping vaccination distinct from general clinical follow-ups.',
+    q14: 'Do displayed coverage criteria guarantee reimbursement?',
+    a14: 'No. Actual coverage for a service, vaccine, or prescription always depends on the pharmacist’s complete clinical review at the counter and verification with RAMQ or your private insurer.',
+    hPrivacy: 'Privacy, security, and cookies',
+    q15: 'How is my information protected under Quebec’s Law 25?',
+    a15: 'PharmaSoins applies data minimization and uses end-to-end encryption for requests sent over the secure relay. You can review our full data handling practices and your rights at any time in our Privacy Policy.',
+    btnPrivacyPolicy: 'Read the privacy policy',
+    q16: 'Which cookies do you use and how can I change my preferences?',
+    a16: 'We use essential cookies required for website operation, security, language and theme selection, and saving your preferences. Only with your consent do we use non-essential cookies to analyze site usage and improve your experience. You can accept all cookies, decline non-essential cookies, or update your choices at any time.',
+    q17: 'How can I contact the PharmaSoins team?',
+    a17Prefix: 'For questions about the platform, privacy protection, or partnering with your pharmacy, write to',
+    ctaTitle: 'Ready to use PharmaSoins?',
+    ctaBody: 'Prepare a patient request or set up your pharmacy workspace in minutes.',
+    ctaPatient: 'Patient space',
+    ctaPharmacy: 'Pharmacy space',
+  },
 });
 
 function setText(el, enText, lang) {
@@ -223,11 +281,13 @@ function applySharedChrome(lang) {
     ['header nav a[href="/professionnel.html"]', s.navPharmacist],
     ['header nav a[href="/agent.html"]', s.navTech],
     ['header nav a[href="/documents.html"]', s.navDocs],
+    ['header nav a[href="/faq.html"]', s.navFaq],
     ['header nav a[href="/inscription"]', SITE_PAGE_EN.connexion.register],
     ['header nav a[href="/connexion"]', SITE_PAGE_EN.professionnel.signIn],
     ['footer a[href="/"]', s.navHome],
     ['footer a[href="/#a-propos"]', s.footerAbout],
     ['footer a[href="/documents.html"]', s.navDocs],
+    ['footer a[href="/faq.html"]', s.navFaq],
     ['footer a[href="/documents.html#confidentialite"]', s.footerPrivacy],
     ['footer a[href="#confidentialite"]', s.footerPrivacy],
     ['footer a[href="/conditions.html"]', s.footerTerms],
@@ -383,12 +443,25 @@ function applyConditionsPage(lang) {
   setText(document.getElementById('terms-title'), c.title, lang);
 }
 
+function applyFaqPage(lang) {
+  const c = SITE_PAGE_EN.faq;
+  setDocTitle(c.pageTitle, lang);
+  setAttr(document.querySelector('meta[name="description"]'), 'content', c.pageDescription, lang);
+  setAttr(document.querySelector('[data-faq-nav]'), 'aria-label', c.navAria, lang);
+  for (const node of document.querySelectorAll('[data-faq]')) {
+    const key = node.dataset.faq;
+    if (key && Object.hasOwn(c, key)) setText(node, c[key], lang);
+  }
+}
+
 export function applySitePageLanguage(lang) {
   if (typeof document === 'undefined') return;
   const active = lang === 'en' ? 'en' : 'fr';
   applySharedChrome(active);
   if (document.body?.classList.contains('landing-page')) {
     applyLanding(active);
+  } else if (document.body?.classList.contains('faq-page')) {
+    applyFaqPage(active);
   } else if (document.body?.classList.contains('patient-page')) {
     applyPatientPage(active);
   } else if (document.getElementById('register-link') && document.getElementById('technical-heading')) {
