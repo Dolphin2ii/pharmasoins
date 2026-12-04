@@ -87,7 +87,28 @@ function node(tag, className, value) {
 }
 
 const isFilled = (value) => value !== undefined && value !== null && String(value).trim() !== '';
-const hasFinding = (value) => isFilled(value) && !/^(aucune?|none)$/i.test(String(value).trim());
+const NONE_EXACT = new Set([
+  'aucun', 'aucune', 'aucune connue', 'aucun connu', 'aucune allergie', 'aucune allergie connue',
+  'aucune intolerance', 'aucune intolerance connue', 'aucune allergie rapportee', 'aucune intolerance rapportee',
+  'none', 'no', 'non', 'no known intolerance', 'no known allergy', 'no known allergies', 'n/a', 'na', 'ras', 'rien',
+  'khong co', 'sin intolerancia conocida', 'ninguna', 'καμια γνωστη δυσανεξια', 'κανενα',
+  'nessuna intolleranza nota', 'nessuna', '无已知不耐受', '无', '無已知不耐受', '無',
+]);
+const normalizeDisplayWord = (value) => String(value ?? '')
+  .normalize('NFKD')
+  .replace(/\p{M}/gu, '')
+  .toLowerCase()
+  .replace(/\s+/g, ' ')
+  .trim();
+const hasFinding = (value) => {
+  if (!isFilled(value)) return false;
+  const norm = normalizeDisplayWord(value);
+  if (NONE_EXACT.has(norm)) return false;
+  if (/^(?:aucune?|none|no known|sin|nessuna)(?:\s+(?:allergie|intolerance|intolerances|reaction|allergy|allergies|intolleranza|conocida|connue|known|nota|rapportee|declaree))*\s*$/i.test(norm)) {
+    return false;
+  }
+  return true;
+};
 
 function groupedRamq(value) {
   const raw = String(value ?? '').replace(/\s+/g, '').toUpperCase();
@@ -185,8 +206,16 @@ export function renderPharmacistSummary(host, form = {}, definition = {}, extra 
     chip.append(node('b', 'safety-chip-label', label), node('span', 'safety-chip-value', value));
     strip.append(chip);
   };
-  addChip(hasFinding(identity.allergies) ? 'high' : 'ok', 'Allergies', hasFinding(identity.allergies) ? String(identity.allergies) : 'Aucune');
-  addChip(hasFinding(identity.intolerances) ? 'warn' : 'ok', 'Intolérances', hasFinding(identity.intolerances) ? String(identity.intolerances) : 'Aucune');
+  addChip(
+    hasFinding(identity.allergies) ? 'high' : (isFilled(identity.allergies) ? 'ok' : 'missing'),
+    'Allergies',
+    isFilled(identity.allergies) ? String(identity.allergies) : 'Non précisé',
+  );
+  addChip(
+    hasFinding(identity.intolerances) ? 'warn' : (isFilled(identity.intolerances) ? 'ok' : 'missing'),
+    'Intolérances',
+    isFilled(identity.intolerances) ? String(identity.intolerances) : 'Non précisé',
+  );
   if (identity.pregnant === 'yes') {
     addChip('high', 'Grossesse', `Oui${isFilled(identity.dueDate) ? ` · DPA ${longDate(identity.dueDate) || identity.dueDate}` : ''}`);
   }
@@ -195,11 +224,12 @@ export function renderPharmacistSummary(host, form = {}, definition = {}, extra 
     const value = isFilled(base) ? answerLabel(id, base) : 'Non précisé';
     return isFilled(answers[detailId]) ? `${value} · ${answers[detailId]}` : value;
   };
-  addChip(answers.smoking === 'yes' ? 'warn' : 'ok', 'Tabac', withDetail('smoking', 'smokingAmount', answers.smoking));
-  addChip(answers.alcohol === 'yes' ? 'warn' : 'ok', 'Alcool', withDetail('alcohol', 'alcoholPerWeek', answers.alcohol));
-  addChip(answers.otherPharmacy === 'yes' ? 'warn' : 'ok', 'Autre pharmacie', withDetail('otherPharmacy', 'otherPharmacyDetails', answers.otherPharmacy));
-  addChip(answers.medsChanged === 'yes' ? 'warn' : 'ok', 'Rx cessés/modifiés', withDetail('medsChanged', 'medsChangedDetails', answers.medsChanged));
-  addChip(answers.otcNatural === 'yes' ? 'warn' : 'ok', 'MVL / naturels', withDetail('otcNatural', 'otcNaturalDetails', answers.otcNatural));
+  const habitAlert = (val) => (!isFilled(val) ? 'missing' : (val === 'yes' ? 'warn' : 'ok'));
+  addChip(habitAlert(answers.smoking), 'Tabac', withDetail('smoking', 'smokingAmount', answers.smoking));
+  addChip(habitAlert(answers.alcohol), 'Alcool', withDetail('alcohol', 'alcoholPerWeek', answers.alcohol));
+  addChip(habitAlert(answers.otherPharmacy), 'Autre pharmacie', withDetail('otherPharmacy', 'otherPharmacyDetails', answers.otherPharmacy));
+  addChip(habitAlert(answers.medsChanged), 'Rx cessés/modifiés', withDetail('medsChanged', 'medsChangedDetails', answers.medsChanged));
+  addChip(habitAlert(answers.otcNatural), 'MVL / naturels', withDetail('otcNatural', 'otcNaturalDetails', answers.otcNatural));
   host.append(strip);
 
   // ---- 3. Reason & clinical history ------------------------------------------------------------

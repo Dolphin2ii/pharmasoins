@@ -165,7 +165,11 @@ async function logOtp(result, derivationKey) {
 
 // Simulated transactional email is appended to a local file so the flow can be inspected without a
 // live Resend account. Only a timestamp and the route are recorded: no recipient, subject or body.
-const EMAIL_LOG_PATHS = new Set(['/relay/v1/handoff/email-receipt', '/relay/v1/handoff/pharmacy-case-email-summary']);
+const EMAIL_LOG_PATHS = new Set([
+  '/relay/v1/handoff/email-receipt',
+  '/relay/v1/handoff/pharmacy-case-email-summary',
+  '/relay/v1/handoff/pharmacy-password-reset-request',
+]);
 
 async function logSimulatedEmail(result, pathname) {
   try {
@@ -334,6 +338,7 @@ async function serve({ replace = false } = {}) {
     GOOGLE_PLACES_API_KEY: placesKey,
     RESEND_API_KEY: resendKey,
     RESEND_FROM: resendFrom,
+    RESEND_CONTACT_FROM: process.env.RESEND_CONTACT_FROM || '',
     CONSULTATION_FIXTURE_DRAFT_MINUTES: process.env.LOCAL_PREVIEW_DRAFT_MINUTES || '2880',
     CONSULTATION_FIXTURE_CASE_MINUTES: process.env.LOCAL_PREVIEW_CASE_MINUTES || '10080',
     CONSULTATION_FIXTURE_RECOVERY_MINUTES: process.env.LOCAL_PREVIEW_RECOVERY_MINUTES || '15',

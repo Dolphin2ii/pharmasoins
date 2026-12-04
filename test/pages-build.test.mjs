@@ -16,7 +16,7 @@ test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 test('the static build produces every public page and generated module', () => {
   for (const file of [
-    'index.html', 'formulaire.html', 'intake.js', 'intake.css', 'connexion.html', 'equipe.html', 'staff-discovery.js',
+    'index.html', 'formulaire.html', 'intake.js', 'intake.css', 'date-input.js', 'connexion.html', 'equipe.html', 'staff-discovery.js',
     'inscription.html', 'register.js', 'invitation.html', 'invite-central.js', 'documents.html', 'llms.txt',
     'demo-origin.html', 'demo-origin.css', 'remise.html', 'remise.js', 'consultation-handoff.js', 'don.html', 'don.js', 'site-lang.js', '_redirects',
   ]) assert.ok(exists(file), file);

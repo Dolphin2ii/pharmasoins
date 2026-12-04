@@ -1288,7 +1288,9 @@ button.tab[aria-pressed="true"] {
   border-radius: 12px; padding: 0.45rem; margin: 0.75rem 0;
 }
 .date-nav button { min-height: 38px; padding: 0.25rem 0.75rem; }
+.date-nav .smart-date-wrap,
 .date-nav input[type="date"] { min-height: 38px; width: auto; flex: 1; min-width: 10rem; max-width: 14rem; }
+.date-nav .smart-date-wrap input { min-height: 38px; }
 .filter-bar {
   display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
   gap: 0.6rem; margin: 0.6rem 0; padding: 0.7rem;
@@ -1361,9 +1363,26 @@ button.tab[aria-pressed="true"] {
   font-size: 0.82rem; background: var(--ps-surface); color: var(--ps-ink); border: 1px solid var(--ps-line);
 }
 .collecte-btns button[aria-pressed="true"][data-val="yes"] { background: var(--ps-teal-600); border-color: var(--ps-teal-600); color: #fff; }
+.collecte-btns button[aria-pressed="true"][data-val="former"] { background: var(--ps-blue-600); border-color: var(--ps-blue-600); color: #fff; }
 .collecte-btns button[aria-pressed="true"][data-val="no"] { background: var(--ps-muted); border-color: var(--ps-muted); color: #fff; }
 .collecte-detail { width: 100%; margin-top: 0.25rem; }
 .collecte-detail input { min-height: 36px; font-size: 0.86rem; }
+.assisted-direct-note { margin: 0.25rem 0 0.75rem; }
+.assisted-section-title { margin: 1rem 0 0.45rem; font-size: 1rem; color: var(--ps-ink); }
+.assisted-details-box {
+  margin: 0.65rem 0;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 12px;
+  background: var(--ps-canvas);
+}
+.assisted-details-box summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--ps-blue-700);
+}
+.assisted-details-box[open] summary { margin-bottom: 0.65rem; }
 
 .dashboard-wrap .right-sidebar { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
 .dashboard-wrap .two-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
@@ -1401,13 +1420,15 @@ dialog.staff-modal {
   border: 1px solid var(--ps-line); border-radius: 16px; padding: 1.25rem;
   background: var(--ps-surface); color: var(--ps-ink); box-shadow: var(--ps-shadow);
 }
+dialog.staff-modal.assisted-modal { width: min(56rem, calc(100vw - 1.5rem)); }
+dialog.staff-modal .two-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
 dialog.staff-modal::backdrop { background: rgba(11, 20, 27, 0.55); }
 @media (max-width: 1180px) {
   .dashboard-wrap .schedule-layout { grid-template-columns: minmax(0, 1fr); }
   .dashboard-wrap .splitter { display: none; }
 }
 @media (max-width: 720px) {
-  .filter-bar, .collecte-grid, .dashboard-wrap .two-columns, .hours-row { grid-template-columns: minmax(0, 1fr); }
+  .filter-bar, .collecte-grid, .dashboard-wrap .two-columns, dialog.staff-modal .two-columns, .hours-row { grid-template-columns: minmax(0, 1fr); }
   .appointment-item { grid-template-columns: 4rem minmax(0, 1fr); }
 }
 
@@ -1552,10 +1573,30 @@ button.theme-toggle:focus-visible {
   border-color: var(--ps-yellow); color: var(--ps-yellow);
 }
 .urgency-pills-compact .urgency-choice-btn { min-height: 34px; font-size: 0.8rem; padding: 0.2rem 0.6rem; }
-#case-urgency-filter { margin: 0 0 0.75rem; }
+
+/* Cases queue header, unified filter/search toolbar & visual active-case binding. */
+.cases-head-bar {
+  display: flex; flex-direction: column; gap: 0.65rem; margin-bottom: 0.8rem;
+}
+.cases-head-bar h2 { margin: 0; }
+.cases-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) repeat(3, minmax(0, 0.82fr));
+  gap: 0.55rem; align-items: end; padding: 0.65rem 0.75rem;
+  background: var(--ps-canvas); border: 1px solid var(--ps-line); border-radius: 12px;
+}
+.cases-toolbar .field { margin: 0; min-width: 0; }
+.cases-toolbar label { font-size: 0.8rem; margin-bottom: 0.2rem; }
+.cases-toolbar input, .cases-toolbar select { min-height: 38px; font-size: 0.88rem; }
+@media (max-width: 900px) {
+  .cases-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .cases-toolbar { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* Queue cards: urgency color on the left border, compact scannable meta. */
-.case-list { gap: 0.55rem; }
+.case-list { gap: 0.5rem; }
 .case-list li { border: 0; padding: 0; background: transparent; }
 .case-card-btn {
   display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem;
@@ -1563,12 +1604,24 @@ button.theme-toggle:focus-visible {
   padding: 0.7rem 0.95rem 0.75rem;
   border: 1px solid var(--ps-line); border-left: 6px solid var(--ps-blue-600);
   border-radius: 12px; background: var(--ps-surface); color: var(--ps-ink);
+  transition: border-color 120ms ease, background-color 120ms ease, opacity 120ms ease;
 }
 .case-card-btn[data-urgency="urgent"] { border-left-color: var(--ps-danger); }
 .case-card-btn[data-urgency="semi-urgent"] { border-left-color: var(--ps-orange); }
 .case-card-btn[data-urgency="non-urgent"] { border-left-color: var(--ps-yellow); }
 .case-card-btn[data-urgency="closed"] { border-left-color: var(--ps-green); }
 .case-card-btn:hover { background: var(--ps-blue-050); border-color: var(--ps-blue-600); }
+#cases-panel.has-open-case .case-card-btn:not(.is-active) { opacity: 0.76; }
+#cases-panel.has-open-case .case-card-btn:not(.is-active):hover { opacity: 1; }
+.case-card-btn.is-active {
+  background: var(--ps-blue-050);
+  border-color: var(--ps-blue-600);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ps-blue-600) 22%, transparent);
+}
+.case-card-open-tag {
+  font-size: 0.72rem; font-weight: 700; padding: 0.08rem 0.48rem;
+  border-radius: 999px; background: var(--ps-blue-600); color: #fff;
+}
 .case-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; width: 100%; }
 .case-card-name { font-size: 1rem; }
 .case-card-time {
@@ -1586,6 +1639,33 @@ button.theme-toggle:focus-visible {
   border-color: color-mix(in srgb, var(--ps-blue-600) 35%, var(--ps-line));
 }
 
+/* Open dossier container visually attached below the selected card. */
+#case-detail {
+  margin-top: 0.9rem;
+  padding: 0.9rem 1rem 1.05rem;
+  border: 2px solid color-mix(in srgb, var(--ps-blue-600) 48%, var(--ps-line));
+  border-radius: 16px;
+  background: var(--ps-canvas);
+}
+.case-detail-context-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 0.5rem 0.8rem; padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--ps-line);
+}
+.case-detail-identity {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem 0.65rem; min-width: 0;
+}
+.case-detail-identity strong { font-size: 1.08rem; color: var(--ps-ink); }
+.compact-btn {
+  min-height: 34px !important; padding: 0.25rem 0.75rem !important; font-size: 0.82rem !important;
+}
+button.ghost {
+  background: transparent; color: var(--ps-muted); border: 1px solid transparent;
+}
+button.ghost:hover {
+  background: var(--ps-surface); color: var(--ps-ink); border-color: var(--ps-line);
+}
+
 /* Two-column dossier: traceable sections left, sticky auto-detected progress rail right. */
 .dossier-grid {
   display: grid; grid-template-columns: minmax(0, 1fr) 256px;
@@ -1596,7 +1676,25 @@ button.theme-toggle:focus-visible {
   border: 1px solid var(--ps-line); border-radius: 14px; background: var(--ps-surface);
   padding: 1rem 1.1rem; scroll-margin-top: 84px;
 }
+.dossier-section-tech { border-left: 4px solid var(--ps-teal-600); }
+.dossier-section-pharm { border-left: 4px solid var(--ps-blue-600); }
+.dossier-section-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 0.4rem 0.75rem; margin-bottom: 0.5rem;
+}
 .dossier-section h4 { margin: 0 0 0.35rem; }
+.dossier-section-head h4 { margin: 0; }
+.section-role-badge {
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase;
+  padding: 0.14rem 0.55rem; border-radius: 999px;
+  border: 1px solid var(--ps-line); background: var(--ps-canvas); color: var(--ps-muted);
+}
+.section-role-badge[data-role="tech"] {
+  background: var(--ps-teal-050); border-color: var(--ps-teal-600); color: var(--ps-teal-ink);
+}
+.section-role-badge[data-role="pharmacist"] {
+  background: var(--ps-blue-050); border-color: var(--ps-blue-600); color: var(--ps-blue-700);
+}
 .dossier-section h5 { margin: 1rem 0 0.4rem; font-size: 0.95rem; color: var(--ps-ink); }
 .dossier-section h5:first-of-type { margin-top: 0.5rem; }
 .dossier-section.section-flash { box-shadow: 0 0 0 3px var(--ps-blue-600); }
@@ -1671,6 +1769,86 @@ button.theme-toggle:focus-visible {
   background: var(--ps-green-bg); border-color: color-mix(in srgb, var(--ps-green) 45%, var(--ps-line));
   color: var(--ps-green);
 }
+.safety-chip[data-alert="missing"] {
+  background: var(--ps-canvas); border-color: var(--ps-line); border-style: dashed; color: var(--ps-muted);
+}
+
+/* Compact Tech / ATP validation alert box, urgency row, complements, biometrics & vitals toggle. */
+.tech-validation-alerts {
+  margin: 0.45rem 0 0.7rem; padding: 0.55rem 0.75rem;
+  border-radius: 10px; border: 1px solid var(--ps-warn-border); background: var(--ps-warn-bg);
+  font-size: 0.84rem; color: var(--ps-ink);
+}
+.tech-validation-alerts[hidden] { display: none; }
+.validation-alert-line { margin: 0; color: var(--ps-warn); }
+.tech-missing-list {
+  margin: 0.3rem 0 0; padding-left: 1.15rem; display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem;
+}
+.tech-missing-list[hidden] { display: none; }
+.validation-alert-line:not([hidden]) + .tech-missing-list:not([hidden]) { margin-top: 0.4rem; }
+.tech-urgency-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.85rem;
+  margin: 0.45rem 0 0.65rem; padding: 0.45rem 0.65rem;
+  border: 1px solid var(--ps-line); border-radius: 10px; background: var(--ps-canvas);
+}
+.tech-urgency-row .field-label-inline { margin: 0; font-weight: 700; font-size: 0.84rem; }
+.tech-urgency-row .urgency-pills-group { margin: 0; }
+.tech-subhead-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 0.45rem 0.75rem; margin: 0.85rem 0 0.35rem;
+}
+.tech-subhead-row h5 { margin: 0; }
+.details-compact {
+  margin: 0.55rem 0 0.75rem; border: 1px solid var(--ps-line); border-radius: 10px;
+  background: var(--ps-canvas); padding: 0.5rem 0.75rem;
+}
+.details-compact summary {
+  cursor: pointer; font-weight: 700; font-size: 0.86rem; color: var(--ps-ink); list-style-position: inside;
+}
+.details-compact[open] summary { margin-bottom: 0.55rem; }
+.bio-compact-row {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem;
+}
+.compact-toggle-group { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; margin: 0; }
+.compact-toggle-group .toggle-pill { min-height: 32px; padding: 0.2rem 0.7rem; font-size: 0.8rem; }
+.vitals-entry-row {
+  display: flex; flex-wrap: wrap; align-items: end; gap: 0.55rem;
+  padding: 0.55rem 0.65rem; border: 1px solid var(--ps-line); border-radius: 10px;
+  background: var(--ps-canvas);
+}
+.vitals-entry-row > .field { margin: 0; flex: 1 1 8.5rem; min-width: 0; }
+.vitals-bp-fields {
+  display: flex; flex-wrap: wrap; gap: 0.5rem; flex: 2 1 16rem; min-width: 0;
+}
+.vitals-bp-fields[hidden], #vital-glycemia-field[hidden] { display: none !important; }
+.vitals-bp-fields .field { margin: 0; flex: 1 1 5rem; min-width: 0; }
+.vitals-entry-row .vitals-note-field { flex: 1.5 1 10rem; }
+.vitals-entry-row .field-aligned { flex: 0 0 auto; }
+.vitals-entry-row input { min-height: 36px; font-size: 0.88rem; }
+
+/* Smart YYYYMMDD -> YYYY-MM-DD date input with subtle inline picker button. */
+.smart-date-wrap {
+  position: relative; display: flex; align-items: center; width: 100%; min-width: 0;
+}
+.smart-date-wrap > input[data-smart-date] {
+  width: 100%; padding-right: 2.35rem; font-variant-numeric: tabular-nums;
+}
+.smart-date-wrap > input[data-date-invalid="true"] {
+  border-color: var(--ps-danger) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ps-danger) 18%, transparent);
+}
+.smart-date-picker-btn {
+  position: absolute; right: 0.3rem; top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.85rem; height: 1.85rem; min-height: 0 !important; min-width: 0 !important;
+  padding: 0 !important; border-radius: 7px; border: 0;
+  background: transparent; color: var(--ps-muted); cursor: pointer;
+}
+.smart-date-picker-btn:hover { background: var(--ps-blue-050); color: var(--ps-blue-700); }
+.smart-date-native {
+  position: absolute; right: 0; bottom: 0; width: 1px; height: 1px;
+  opacity: 0; pointer-events: none; min-height: 0 !important; padding: 0 !important; border: 0 !important;
+}
 .summary-hma-card {
   border: 1px solid var(--ps-line); border-radius: 14px; background: var(--ps-surface);
   padding: 0.85rem 1rem;
@@ -1718,21 +1896,69 @@ button.theme-toggle:focus-visible {
 .calc-kpi-value { font-size: 1.05rem; font-weight: 700; color: var(--ps-ink); font-variant-numeric: tabular-nums; }
 .calc-kpi-note { font-size: 0.72rem; color: var(--ps-muted); }
 
-/* Labs quick-entry table, vitals list and de-identified previews. */
-.table-wrap { overflow-x: auto; border: 1px solid var(--ps-line); border-radius: 10px; margin: 0.4rem 0 0.7rem; }
-.lab-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 44rem; }
+/* Labs toolbar, Reclamacie-style 5-column auto-saving table, vitals & evaluation helpers. */
+.lab-toolbar {
+  display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 11.5rem);
+  gap: 0.6rem; align-items: end; margin: 0.35rem 0 0.45rem;
+}
+.lab-toolbar .field { margin: 0; min-width: 0; }
+.lab-toolbar input { min-height: 38px; font-size: 0.88rem; }
+.lab-save-status { font-size: 0.78rem; font-weight: 600; color: var(--ps-muted); }
+.lab-save-status[data-state="saving"] { color: var(--ps-blue-700); }
+.lab-save-status[data-state="saved"] { color: var(--ps-green); }
+.lab-save-status[data-state="error"] { color: var(--ps-danger); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--ps-line); border-radius: 10px; margin: 0.35rem 0 0.65rem; }
+.lab-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 30rem; }
 .lab-table th, .lab-table td {
-  padding: 0.35rem 0.45rem; border-bottom: 1px solid var(--ps-line);
+  padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--ps-line);
   text-align: left; vertical-align: middle;
 }
 .lab-table th {
   background: var(--ps-canvas); font-size: 0.72rem; text-transform: uppercase;
   letter-spacing: 0.04em; color: var(--ps-muted);
 }
-.lab-table input, .lab-table select { min-height: 34px; font-size: 0.8rem; padding: 0.2rem 0.4rem; }
+.lab-table input { min-height: 34px; font-size: 0.82rem; padding: 0.2rem 0.45rem; }
 .lab-table .lab-analyte { font-weight: 600; color: var(--ps-ink); white-space: nowrap; }
 .lab-table .lab-unit { color: var(--ps-muted); white-space: nowrap; }
-.lab-table .lab-add { min-height: 34px; padding: 0.1rem 0.6rem; }
+.lab-table .lab-ref { color: var(--ps-muted); font-size: 0.78rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lab-table .lab-value-input { max-width: 6.5rem; font-variant-numeric: tabular-nums; }
+.lab-table .lab-value-input.is-out-of-range {
+  border-color: var(--ps-warn-border); background: var(--ps-warn-bg); font-weight: 700;
+}
+.lab-table td .smart-date-wrap { max-width: 10.5rem; }
+.labs-summary-list { margin-top: 0.35rem; }
+.tech-confirm-stack {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; margin-top: 0.75rem;
+}
+.tech-confirm-stack .field { margin: 0; }
+.tech-confirm-stack .actions { margin: 0; }
+.initials-input {
+  width: 7.5rem !important; max-width: 100%; min-height: 38px !important;
+  text-align: center; text-transform: uppercase; font-weight: 700; letter-spacing: 0.04em;
+}
+.frs-hta-check {
+  display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.35rem;
+  font-size: 0.78rem; font-weight: 600; color: var(--ps-ink); cursor: pointer;
+}
+.frs-hta-check input[type="checkbox"] {
+  width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--ps-blue-600);
+}
+.eval-label-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 0.4rem 0.65rem; margin-bottom: 0.3rem;
+}
+.eval-label-row label { margin: 0; }
+.eval-template-bar { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+button.chip.template-chip {
+  min-height: 30px; padding: 0.14rem 0.6rem; font-size: 0.78rem;
+}
+.eval-template-confirm {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem;
+  margin: 0.3rem 0 0.45rem; padding: 0.45rem 0.65rem;
+  border-radius: 10px; border: 1px solid var(--ps-warn-border); background: var(--ps-warn-bg);
+  font-size: 0.82rem; color: var(--ps-ink);
+}
+.eval-template-confirm[hidden] { display: none; }
 .vitals-list { list-style: none; margin: 0.35rem 0 0.6rem; padding: 0; display: grid; gap: 0.4rem; }
 .vitals-list .vital-row {
   display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
@@ -1859,7 +2085,9 @@ button.site-lang-toggle:hover {
 @media print {
   .top, .view-tabs, .date-nav, .filter-bar, .urgency-legend, .right-sidebar, .splitter,
   .workflow-rail, .dossier-rail, .actions, .doc-actions, .skip, #open-slot-row,
-  #schedule-empty, #case-list, .theme-toggle, .site-lang-toggle, #result { display: none !important; }
+  #schedule-empty, #case-list, .cases-head-bar, #case-detail-close,
+  .eval-template-bar, .eval-template-confirm, .smart-date-picker-btn,
+  .theme-toggle, .site-lang-toggle, #result { display: none !important; }
   .dashboard-wrap, .dossier-grid, .dossier-main { display: block !important; max-width: none !important; padding: 0 !important; }
   .dossier-section {
     break-inside: avoid; border: 1px solid #b8c4d2; border-radius: 0;
@@ -2107,9 +2335,209 @@ body.kiosk-mode .top nav.lang a[href="/"] {
   margin-top: 0;
   color: var(--ps-green);
 }
+button.link-button {
+  background: transparent;
+  border: 0;
+  padding: 0.35rem 0;
+  min-height: 40px;
+  color: var(--ps-blue-700);
+  text-decoration: underline;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+button.link-button:hover { color: var(--ps-ink); background: transparent; }
+
+.qr-format-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 0.65rem 0 0.35rem;
+}
+.qr-format-btn {
+  text-align: left;
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid var(--ps-line);
+  background: var(--ps-canvas);
+  color: var(--ps-ink);
+  cursor: pointer;
+}
+.qr-format-btn strong {
+  display: block;
+  font-size: 0.88rem;
+  line-height: 1.25;
+}
+.qr-format-btn span {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--ps-muted);
+  margin-top: 0.15rem;
+}
+.qr-format-btn[aria-checked="true"] {
+  border-color: var(--ps-blue-600);
+  box-shadow: inset 0 0 0 1px var(--ps-blue-600);
+  background: var(--ps-blue-050);
+}
+.qr-preview-stage {
+  margin: 0.65rem 0;
+  padding: 0.9rem;
+  border: 1px dashed var(--ps-line);
+  border-radius: 12px;
+  background: var(--ps-canvas);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow-x: auto;
+}
+.patient-qr-sheet {
+  background: #ffffff;
+  color: #111827;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  box-sizing: border-box;
+}
+.patient-qr-sheet p,
+.patient-qr-sheet h3,
+.patient-qr-sheet ol {
+  margin: 0;
+}
+.qr-sheet-brand {
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #0b57d0;
+}
+.qr-sheet-pharmacy {
+  font-weight: 700;
+  font-size: 0.96rem;
+  line-height: 1.25;
+}
+.qr-sheet-phone {
+  font-size: 0.82rem;
+  color: #374151;
+}
+.qr-sheet-phone:empty { display: none; }
+.qr-sheet-canvas {
+  display: block;
+  background: #ffffff;
+  image-rendering: pixelated;
+}
+.qr-sheet-url {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.76rem;
+  color: #374151;
+  word-break: break-all;
+}
+.qr-sheet-emergency {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #111827;
+}
+.patient-qr-sheet[data-print-format="letter"] {
+  width: 100%;
+  max-width: 440px;
+  padding: 1.25rem;
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+  text-align: center;
+}
+.patient-qr-sheet[data-print-format="letter"] .qr-sheet-head {
+  display: grid;
+  gap: 0.15rem;
+}
+.patient-qr-sheet[data-print-format="letter"] .qr-sheet-canvas {
+  width: 200px;
+  height: 200px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+}
+.patient-qr-sheet[data-print-format="letter"] .qr-sheet-copy {
+  display: grid;
+  gap: 0.45rem;
+  justify-items: center;
+}
+.patient-qr-sheet[data-print-format="letter"] .qr-sheet-heading {
+  font-size: 1rem;
+  line-height: 1.3;
+}
+.patient-qr-sheet[data-print-format="letter"] .qr-sheet-steps {
+  text-align: left;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.84rem;
+  color: #1f2937;
+}
+.patient-qr-sheet[data-print-format="letter"] .qr-sheet-compact-note {
+  display: none;
+}
+
+.patient-qr-sheet[data-print-format="label"] {
+  width: 340px;
+  max-width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1.5px solid #111827;
+  border-radius: 6px;
+  display: grid;
+  grid-template-columns: 98px minmax(0, 1fr);
+  grid-template-areas: "code head" "code copy";
+  gap: 0.2rem 0.7rem;
+  align-items: center;
+  text-align: left;
+}
+.patient-qr-sheet[data-print-format="label"] .qr-sheet-head { grid-area: head; }
+.patient-qr-sheet[data-print-format="label"] .qr-sheet-code { grid-area: code; }
+.patient-qr-sheet[data-print-format="label"] .qr-sheet-copy { grid-area: copy; display: grid; gap: 0.2rem; }
+.patient-qr-sheet[data-print-format="label"] .qr-sheet-brand,
+.patient-qr-sheet[data-print-format="label"] .qr-sheet-heading,
+.patient-qr-sheet[data-print-format="label"] .qr-sheet-steps { display: none; }
+.patient-qr-sheet[data-print-format="label"] .qr-sheet-pharmacy { font-size: 0.86rem; }
+.patient-qr-sheet[data-print-format="label"] .qr-sheet-phone { font-size: 0.74rem; }
+.patient-qr-sheet[data-print-format="label"] .qr-sheet-canvas { width: 96px; height: 96px; }
+.patient-qr-sheet[data-print-format="label"] .qr-sheet-compact-note { font-size: 0.78rem; line-height: 1.25; font-weight: 600; }
+.patient-qr-sheet[data-print-format="label"] .qr-sheet-url { font-size: 0.7rem; }
+.patient-qr-sheet[data-print-format="label"] .qr-sheet-emergency { font-size: 0.68rem; }
+
+.patient-qr-sheet[data-print-format="receipt"] {
+  width: 280px;
+  max-width: 100%;
+  padding: 0.9rem 0.65rem;
+  border-radius: 2px;
+  border-top: 2px dashed #111827;
+  border-bottom: 2px dashed #111827;
+  display: grid;
+  gap: 0.45rem;
+  justify-items: center;
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.patient-qr-sheet[data-print-format="receipt"] .qr-sheet-head {
+  display: grid;
+  gap: 0.1rem;
+}
+.patient-qr-sheet[data-print-format="receipt"] .qr-sheet-brand { color: #111827; }
+.patient-qr-sheet[data-print-format="receipt"] .qr-sheet-heading,
+.patient-qr-sheet[data-print-format="receipt"] .qr-sheet-steps { display: none; }
+.patient-qr-sheet[data-print-format="receipt"] .qr-sheet-canvas { width: 164px; height: 164px; }
+.patient-qr-sheet[data-print-format="receipt"] .qr-sheet-copy { display: grid; gap: 0.35rem; justify-items: center; }
+.patient-qr-sheet[data-print-format="receipt"] .qr-sheet-compact-note { font-size: 0.8rem; font-weight: 700; line-height: 1.3; }
+.patient-qr-sheet[data-print-format="receipt"] .qr-sheet-url { font-size: 0.72rem; }
+.patient-qr-sheet[data-print-format="receipt"] .qr-sheet-emergency { font-size: 0.72rem; border-top: 1px dashed #9ca3af; padding-top: 0.35rem; width: 100%; }
+
+.qr-direct-link-row {
+  word-break: break-all;
+}
+.patient-qr-print-sheet[hidden] { display: none; }
+
 @media (max-width: 760px) {
-  .vault-mode-grid { grid-template-columns: minmax(0, 1fr); }
+  .vault-mode-grid, .qr-format-group { grid-template-columns: minmax(0, 1fr); }
   .vault-backup-row .field-aligned { margin-top: 0.25rem; }
+  .bio-compact-row, .lab-toolbar { grid-template-columns: minmax(0, 1fr); }
+  .case-detail-context-bar { align-items: flex-start; }
 }
 @media print {
   .sync-pill, #vault-lock, #vault-gate, #vault-storage-section, #vault-kiosk-section, .claim-scanner {
@@ -2143,5 +2571,86 @@ body.kiosk-mode .top nav.lang a[href="/"] {
   body.print-poster #poster-card .actions,
   body.print-poster #poster-message {
     display: none !important;
+  }
+  body.print-patient-qr > *:not(#patient-qr-print-sheet) {
+    display: none !important;
+  }
+  body.print-patient-qr {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  body.print-patient-qr #patient-qr-print-sheet {
+    display: block !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  body.print-patient-qr .patient-qr-print-img {
+    display: block;
+    background: #ffffff;
+    image-rendering: pixelated;
+  }
+  body.print-patient-qr[data-qr-print-format="letter"] #patient-qr-print-sheet {
+    max-width: 6.5in;
+    margin: 0.5in auto;
+    padding: 0.4in;
+    border: 1pt solid #000000;
+    text-align: center;
+  }
+  body.print-patient-qr[data-qr-print-format="letter"] .patient-qr-print-img {
+    width: 230px;
+    height: 230px;
+    margin: 0.75rem auto;
+  }
+  body.print-patient-qr[data-qr-print-format="letter"] .qr-sheet-steps {
+    text-align: left;
+    max-width: 4.8in;
+    margin: 0.65rem auto;
+    padding-left: 1.25rem;
+    font-size: 11pt;
+    line-height: 1.45;
+  }
+  body.print-patient-qr[data-qr-print-format="label"] #patient-qr-print-sheet {
+    width: 86mm;
+    max-width: 100%;
+    padding: 2.5mm;
+    border: 0.5pt solid #000000;
+    display: grid !important;
+    grid-template-columns: 28mm minmax(0, 1fr);
+    gap: 2.5mm;
+    align-items: center;
+    text-align: left;
+  }
+  body.print-patient-qr[data-qr-print-format="label"] .patient-qr-print-img {
+    width: 28mm;
+    height: 28mm;
+  }
+  body.print-patient-qr[data-qr-print-format="label"] .qr-print-text {
+    display: grid;
+    gap: 1mm;
+    font-size: 8.5pt;
+    line-height: 1.2;
+  }
+  body.print-patient-qr[data-qr-print-format="receipt"] #patient-qr-print-sheet {
+    width: 72mm;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 3mm 2mm;
+    text-align: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    border-top: 1pt dashed #000000;
+    border-bottom: 1pt dashed #000000;
+  }
+  body.print-patient-qr[data-qr-print-format="receipt"] .patient-qr-print-img {
+    width: 44mm;
+    height: 44mm;
+    margin: 2.5mm auto;
+  }
+  body.print-patient-qr[data-qr-print-format="receipt"] .qr-print-text {
+    display: grid;
+    gap: 1.5mm;
+    font-size: 8.5pt;
+    line-height: 1.3;
   }
 }

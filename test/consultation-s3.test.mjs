@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { deriveRamq, normalizeRamq } from '../clinical/shared/ramq.mjs';
 import { normalizeHandoff, standaloneDefinition } from '../clinical/consultation/handoff-definition.mjs';
-import { needsIdentityConfirmation, renderAnswers } from '../site/consultation-display.js';
+import { needsIdentityConfirmation, renderAnswers, renderPharmacistSummary } from '../site/consultation-display.js';
 
 const base = () => ({
   locale: 'fr', intent: null, storageConsent: true,
@@ -126,6 +126,55 @@ test('patient display masks RAMQ and localizes DOB while pharmacist display keep
     assert.doesNotMatch(staff, /ABCD •••• 1234/);
     assert.equal(needsIdentityConfirmation({ identity: {} }), true);
     assert.equal(needsIdentityConfirmation({ identity: { address: '1 rue Fictive' } }), false);
+  } finally {
+    globalThis.document = previous;
+  }
+});
+
+test('renderPharmacistSummary classifies negative intolerances as ok and missing answers as missing', () => {
+  const makeNode = (tag) => ({
+    tag,
+    className: '',
+    textContent: '',
+    dataset: {},
+    children: [],
+    replaceChildren(...children) { this.children = children; },
+    append(...children) { this.children.push(...children); },
+  });
+  const walk = (n, out = []) => {
+    out.push(n);
+    for (const c of n.children ?? []) walk(c, out);
+    return out;
+  };
+  const previous = globalThis.document;
+  globalThis.document = { createElement: (tag) => makeNode(tag) };
+  try {
+    const host = makeNode('div');
+    const definition = {
+      intent: { label: 'Catégorie', values: [] },
+      identity: [],
+      questions: [
+        { id: 'smoking', label: 'Tabac', choices: [{ value: 'yes', label: 'Oui' }, { value: 'no', label: 'Non' }] },
+        { id: 'alcohol', label: 'Alcool', choices: [{ value: 'yes', label: 'Oui' }, { value: 'no', label: 'Non' }] },
+      ],
+    };
+    renderPharmacistSummary(host, {
+      identity: {
+        firstName: 'Jean',
+        lastName: 'Test',
+        allergies: 'Pénicilline',
+        intolerances: 'Aucune intolérance connue',
+      },
+      answers: { smoking: 'no' },
+    }, definition, { caseCode: 'PS-0001-0002', age: 40 });
+
+    const chips = walk(host).filter((n) => n.className === 'safety-chip');
+    const byLabel = new Map(chips.map((c) => [c.children[0].textContent, c]));
+    assert.equal(byLabel.get('Allergies').dataset.alert, 'high');
+    assert.equal(byLabel.get('Intolérances').dataset.alert, 'ok');
+    assert.equal(byLabel.get('Tabac').dataset.alert, 'ok');
+    assert.equal(byLabel.get('Alcool').dataset.alert, 'missing');
+    assert.equal(byLabel.get('Alcool').children[1].textContent, 'Non précisé');
   } finally {
     globalThis.document = previous;
   }

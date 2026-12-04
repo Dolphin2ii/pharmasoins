@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Tableau de la pharmacie — PharmaSoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261202-clinical">
+  <link rel="stylesheet" href="/intake.css?v=20261204-v6">
   <script src="/theme.js?v=20261202-clinical"></script>
 </head>
 <body class="consultation-dashboard">
@@ -101,15 +101,14 @@
                 <p class="schedule-date-title" id="schedule-date-title"></p>
               </div>
               <div class="intake-mode-actions">
-                <button type="button" class="primary" id="counter-open">Consultation comptoir</button>
-                <button type="button" class="secondary" id="phone-open">Téléphone</button>
+                <button type="button" class="primary" id="qr-print-open">Code QR patient</button>
                 <button type="button" class="secondary" id="assisted-open">Mode assisté</button>
               </div>
             </div>
 
             <div class="date-nav" aria-label="Navigation par date">
               <button type="button" class="secondary" id="date-prev" aria-label="Jour précédent">‹</button>
-              <input type="date" id="staff-date" aria-label="Date sélectionnée">
+              <input type="text" inputmode="numeric" maxlength="10" placeholder="AAAA-MM-JJ" data-smart-date="1" autocomplete="off" id="staff-date" aria-label="Date sélectionnée">
               <button type="button" class="secondary" id="date-next" aria-label="Jour suivant">›</button>
               <button type="button" class="secondary" id="date-today">Aujourd’hui</button>
             </div>
@@ -172,14 +171,13 @@
             <p class="muted" id="schedule-empty" hidden></p>
 
             <div id="open-slot-row">
-              <span class="muted small">Créneaux disponibles (selon vos heures d’ouverture)</span>
+              <span class="muted small">Créneaux disponibles</span>
               <div class="chips" id="open-slot-chips"></div>
             </div>
           </section>
 
           <aside class="right-sidebar" aria-label="Nouveau suivi et calendrier">
             <section class="dashboard-card" id="quick-panel" aria-labelledby="quick-title">
-              <p class="eyebrow">Suivis cliniques</p>
               <h2 id="quick-title">Nouveau suivi</h2>
               <form id="quick-form" novalidate>
                 <div class="two-columns">
@@ -223,18 +221,18 @@
                     </select>
                   </div>
                   <div class="field">
-                    <span class="field-label-inline">Urgence</span>
-                    <div id="quick-urgency-group" class="urgency-pills-group urgency-pills-compact" role="radiogroup" aria-label="Urgence du suivi">
-                      <button type="button" class="urgency-choice-btn" data-urgency-choice="non-urgent" role="radio" aria-checked="true">Non urgent</button>
-                      <button type="button" class="urgency-choice-btn" data-urgency-choice="semi-urgent" role="radio" aria-checked="false">Semi-urgent</button>
-                      <button type="button" class="urgency-choice-btn" data-urgency-choice="urgent" role="radio" aria-checked="false">Urgent</button>
-                    </div>
+                    <label for="quick-urgency">Urgence</label>
+                    <select id="quick-urgency">
+                      <option value="non-urgent" selected>Non urgent</option>
+                      <option value="semi-urgent">Semi-urgent</option>
+                      <option value="urgent">Urgent</option>
+                    </select>
                   </div>
                 </div>
                 <div class="two-columns">
                   <div class="field">
                     <label for="quick-date">Date</label>
-                    <input type="date" id="quick-date">
+                    <input type="text" inputmode="numeric" maxlength="10" placeholder="AAAA-MM-JJ" data-smart-date="1" autocomplete="off" id="quick-date">
                   </div>
                   <div class="field">
                     <label for="quick-time">Heure disponible</label>
@@ -286,55 +284,59 @@
 
       <section id="cases-panel" hidden>
         <div class="dashboard-card">
-          <div class="dashboard-topbar">
+          <div class="cases-head-bar">
             <h2>Consultations</h2>
-            <div class="field">
-              <label for="case-group">Filtrer</label>
-              <select id="case-group">
-                <option value="open">Ouvertes</option>
-                <option value="closed">Fermées</option>
-                <option value="all">Toutes</option>
-              </select>
+            <div class="cases-toolbar">
+              <div class="field cases-search-field">
+                <label for="case-search">Rechercher</label>
+                <input id="case-search" type="search" autocomplete="off" placeholder="Nom, motif, symptôme, produit, RAMQ…">
+              </div>
+              <div class="field">
+                <label for="case-group">Filtrer</label>
+                <select id="case-group">
+                  <option value="open">Ouvertes</option>
+                  <option value="closed">Fermées</option>
+                  <option value="all">Toutes</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="case-urgency-filter">Urgence</label>
+                <select id="case-urgency-filter">
+                  <option value="all" selected>Toutes</option>
+                  <option value="urgent">Urgent</option>
+                  <option value="semi-urgent">Semi-urgent</option>
+                  <option value="non-urgent">Non urgent</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="case-sort">Trier par</label>
+                <select id="case-sort">
+                  <option value="urgency" selected>Urgence</option>
+                  <option value="recent">Plus récentes</option>
+                  <option value="oldest">Plus anciennes</option>
+                </select>
+              </div>
             </div>
-            <div class="field">
-              <label for="case-sort">Trier par</label>
-              <select id="case-sort">
-                <option value="urgency" selected>Urgence</option>
-                <option value="recent">Plus récentes</option>
-                <option value="oldest">Plus anciennes</option>
-              </select>
-            </div>
-          </div>
-          <div id="case-urgency-filter" class="urgency-pills-group" role="group" aria-label="Filtrer par urgence">
-            <button type="button" class="urgency-choice-btn" data-urgency-filter="all" aria-pressed="true">Toutes</button>
-            <button type="button" class="urgency-choice-btn" data-urgency-filter="urgent" data-urgency-choice="urgent" aria-pressed="false">Urgent</button>
-            <button type="button" class="urgency-choice-btn" data-urgency-filter="semi-urgent" data-urgency-choice="semi-urgent" aria-pressed="false">Semi-urgent</button>
-            <button type="button" class="urgency-choice-btn" data-urgency-filter="non-urgent" data-urgency-choice="non-urgent" aria-pressed="false">Non urgent</button>
           </div>
           <ul id="case-list" class="list case-list"></ul>
 
           <div id="case-detail" hidden>
-            <div class="dashboard-topbar case-detail-head">
-              <div>
-                <h3>Dossier de consultation</h3>
-                <p class="muted small">Le dossier se complète du formulaire patient à la fermeture.</p>
+            <div class="case-detail-context-bar">
+              <div class="case-detail-identity">
+                <strong id="case-detail-title"></strong>
+                <span id="case-detail-urgency-badge" class="urgency-pill" data-urgency="non-urgent">Non urgent</span>
+                <span class="muted small" id="case-approach-label"></span>
               </div>
-              <div class="field">
-                <span class="field-label-inline">Urgence</span>
-                <div id="case-urgency-group" class="urgency-pills-group" role="radiogroup" aria-label="Urgence du dossier">
-                  <button type="button" class="urgency-choice-btn" data-urgency-choice="non-urgent" role="radio" aria-checked="true">Non urgent</button>
-                  <button type="button" class="urgency-choice-btn" data-urgency-choice="semi-urgent" role="radio" aria-checked="false">Semi-urgent</button>
-                  <button type="button" class="urgency-choice-btn" data-urgency-choice="urgent" role="radio" aria-checked="false">Urgent</button>
-                </div>
-              </div>
+              <button type="button" id="case-detail-close" class="secondary compact-btn">Fermer</button>
             </div>
 
             <div class="dossier-grid">
               <div class="dossier-main">
-                <section class="dossier-section" id="section-patient-form" tabindex="-1" aria-labelledby="section-patient-form-title">
-                  <h4 id="section-patient-form-title">Formulaire patient</h4>
-                  <p class="muted small" id="case-approach-label"></p>
-                  <p id="identity-alert" class="banner" role="note" hidden><strong>Identité à confirmer</strong> — Le patient n’a pas fourni son adresse. Vérifiez son identité.</p>
+                <section class="dossier-section dossier-section-patient" id="section-patient-form" tabindex="-1" aria-labelledby="section-patient-form-title">
+                  <div class="dossier-section-head">
+                    <h4 id="section-patient-form-title">Formulaire patient</h4>
+                    <span class="section-role-badge" data-role="readonly">Lecture seule</span>
+                  </div>
                   <div id="case-answers" class="pharmacist-summary"></div>
                   <section id="case-addenda-block" hidden aria-labelledby="case-addenda-title">
                     <h5 id="case-addenda-title">Ajouts datés</h5>
@@ -342,8 +344,60 @@
                   </section>
                 </section>
 
-                <section class="dossier-section" id="section-tech-intake" tabindex="-1" aria-labelledby="section-tech-intake-title">
-                  <h4 id="section-tech-intake-title">Collecte technicien</h4>
+                <section class="dossier-section dossier-section-tech" id="section-tech-intake" tabindex="-1" aria-labelledby="section-tech-intake-title">
+                  <div class="dossier-section-head">
+                    <h4 id="section-tech-intake-title">Validation Technicien(ne) / ATP</h4>
+                    <span class="section-role-badge" data-role="tech">Tech / ATP</span>
+                  </div>
+
+                  <div id="tech-validation-alerts" class="tech-validation-alerts" hidden>
+                    <p id="identity-alert" class="validation-alert-line" role="note" hidden><strong>Identité à confirmer</strong> — Le patient n’a pas fourni son adresse. Vérifiez son identité.</p>
+                    <ul id="tech-missing-list" class="tech-missing-list" hidden></ul>
+                  </div>
+
+                  <div class="tech-urgency-row">
+                    <span class="field-label-inline">Urgence</span>
+                    <div id="case-urgency-group" class="urgency-pills-group urgency-pills-compact" role="radiogroup" aria-label="Urgence du dossier">
+                      <button type="button" class="urgency-choice-btn" data-urgency-choice="non-urgent" role="radio" aria-checked="true">Non urgent</button>
+                      <button type="button" class="urgency-choice-btn" data-urgency-choice="semi-urgent" role="radio" aria-checked="false">Semi-urgent</button>
+                      <button type="button" class="urgency-choice-btn" data-urgency-choice="urgent" role="radio" aria-checked="false">Urgent</button>
+                    </div>
+                  </div>
+
+                  <div class="tech-subhead-row">
+                    <h5>Vérifications cliniques (Tech / ATP)</h5>
+                    <button type="button" id="tech-complements-none-missing" class="secondary compact-btn">Non aux éléments manquants</button>
+                  </div>
+                  <div class="collecte-grid" id="tech-complements-grid"></div>
+                  <p class="status small" id="tech-complements-status" role="status" aria-live="polite"></p>
+
+                  <details id="tech-biometrics-details" class="details-compact">
+                    <summary id="tech-biometrics-summary">Biométrie (Poids / Taille)</summary>
+                    <div class="bio-compact-row">
+                      <div class="field">
+                        <label for="tech-weight">Poids (kg ou lb)</label>
+                        <input id="tech-weight" type="text" inputmode="decimal" maxlength="32" placeholder="ex. 72 kg ou 160 lb">
+                        <div class="bio-unit-row" data-bio-for="tech-weight" data-bio-kind="weight">
+                          <span class="bio-unit-pills">
+                            <button type="button" class="bio-unit-pill" data-bio-unit="kg" aria-pressed="false">kg</button>
+                            <button type="button" class="bio-unit-pill" data-bio-unit="lb" aria-pressed="false">lb</button>
+                          </span>
+                          <span class="bio-unit-live" id="tech-weight-live"></span>
+                        </div>
+                      </div>
+                      <div class="field">
+                        <label for="tech-height">Taille (cm, pi/po ou po)</label>
+                        <input id="tech-height" type="text" inputmode="decimal" maxlength="32" placeholder="ex. 175 cm, 5'10&quot; ou 69 po">
+                        <div class="bio-unit-row" data-bio-for="tech-height" data-bio-kind="height">
+                          <span class="bio-unit-pills">
+                            <button type="button" class="bio-unit-pill" data-bio-unit="cm" aria-pressed="false">cm</button>
+                            <button type="button" class="bio-unit-pill" data-bio-unit="in" aria-pressed="false">pi/po</button>
+                          </span>
+                          <span class="bio-unit-live" id="tech-height-live"></span>
+                        </div>
+                      </div>
+                    </div>
+                  </details>
 
                   <h5>Notes du personnel</h5>
                   <ul id="case-notes-list" class="list"></ul>
@@ -353,121 +407,87 @@
                   </div>
                   <button type="button" id="save-case-note" class="secondary">Ajouter la note</button>
 
-                  <h5>Biométrie complémentaire</h5>
-                  <div class="field-row biometrics">
-                    <div class="field">
-                      <label for="tech-weight">Poids (kg ou lb)</label>
-                      <input id="tech-weight" type="text" inputmode="decimal" maxlength="32" placeholder="ex. 72 kg ou 160 lb">
-                      <div class="bio-unit-row" data-bio-for="tech-weight" data-bio-kind="weight">
-                        <span class="bio-unit-pills">
-                          <button type="button" class="bio-unit-pill" data-bio-unit="kg" aria-pressed="false">kg</button>
-                          <button type="button" class="bio-unit-pill" data-bio-unit="lb" aria-pressed="false">lb</button>
-                        </span>
-                        <span class="bio-unit-live" id="tech-weight-live"></span>
-                      </div>
+                  <div class="tech-subhead-row">
+                    <h5>Signes vitaux</h5>
+                    <div id="vital-kind-group" class="toggle-group compact-toggle-group" role="radiogroup" aria-label="Type de signe vital">
+                      <button type="button" class="toggle-pill" data-vital-kind="blood-pressure" role="radio" aria-checked="true" aria-pressed="true">Tension artérielle</button>
+                      <button type="button" class="toggle-pill" data-vital-kind="glycemia" role="radio" aria-checked="false" aria-pressed="false">Glycémie</button>
                     </div>
-                    <div class="field">
-                      <label for="tech-height">Taille (cm, pi/po ou po)</label>
-                      <input id="tech-height" type="text" inputmode="decimal" maxlength="32" placeholder="ex. 175 cm, 5'10&quot; ou 69 po">
-                      <div class="bio-unit-row" data-bio-for="tech-height" data-bio-kind="height">
-                        <span class="bio-unit-pills">
-                          <button type="button" class="bio-unit-pill" data-bio-unit="cm" aria-pressed="false">cm</button>
-                          <button type="button" class="bio-unit-pill" data-bio-unit="in" aria-pressed="false">pi/po</button>
-                        </span>
-                        <span class="bio-unit-live" id="tech-height-live"></span>
-                      </div>
-                    </div>
+                    <input type="hidden" id="vital-kind" value="blood-pressure">
                   </div>
-
-                  <h5>Signes vitaux</h5>
                   <ul id="vitals-list" class="vitals-list"></ul>
-                  <div class="field-row vitals">
-                    <div class="field">
-                      <label for="vital-kind">Type</label>
-                      <select id="vital-kind">
-                        <option value="blood-pressure">Tension artérielle</option>
-                        <option value="glycemia">Glycémie</option>
-                      </select>
-                    </div>
+                  <div class="vitals-entry-row">
                     <div class="field">
                       <label for="vital-date">Date</label>
-                      <input type="date" id="vital-date">
+                      <input type="text" inputmode="numeric" maxlength="10" placeholder="AAAA-MM-JJ" data-smart-date="1" autocomplete="off" id="vital-date">
                     </div>
-                    <div class="field">
-                      <label for="vital-sbp">TAS (mmHg)</label>
-                      <input id="vital-sbp" type="number" min="40" max="300" inputmode="numeric">
+                    <div class="vitals-bp-fields" id="vital-bp-fields">
+                      <div class="field">
+                        <label for="vital-sbp">TAs (mmHg)</label>
+                        <input id="vital-sbp" type="number" min="40" max="300" inputmode="numeric">
+                      </div>
+                      <div class="field">
+                        <label for="vital-dbp">TAd (mmHg)</label>
+                        <input id="vital-dbp" type="number" min="20" max="200" inputmode="numeric">
+                      </div>
+                      <div class="field">
+                        <label for="vital-pulse">Pouls</label>
+                        <input id="vital-pulse" type="number" min="20" max="300" inputmode="numeric">
+                      </div>
                     </div>
-                    <div class="field">
-                      <label for="vital-dbp">TAD (mmHg)</label>
-                      <input id="vital-dbp" type="number" min="20" max="200" inputmode="numeric">
-                    </div>
-                    <div class="field">
-                      <label for="vital-pulse">Pouls</label>
-                      <input id="vital-pulse" type="number" min="20" max="300" inputmode="numeric">
-                    </div>
-                    <div class="field">
+                    <div class="field" id="vital-glycemia-field" hidden>
                       <label for="vital-glycemia">Glycémie (mmol/L)</label>
                       <input id="vital-glycemia" type="number" min="0.1" max="50" step="0.1" inputmode="decimal">
                     </div>
-                    <div class="field">
+                    <div class="field vitals-note-field">
                       <label for="vital-note">Note</label>
                       <input id="vital-note" maxlength="500">
                     </div>
+                    <div class="field field-aligned">
+                      <button type="button" id="vital-add" class="secondary">Ajouter</button>
+                    </div>
                   </div>
-                  <button type="button" id="vital-add" class="secondary">Ajouter le signe vital</button>
 
-                  <h5>Laboratoires (8 panneaux Québec)</h5>
+                  <div class="tech-subhead-row">
+                    <h5>Laboratoires</h5>
+                    <span id="lab-save-status" class="lab-save-status" role="status" aria-live="polite"></span>
+                  </div>
                   <div class="chips" id="lab-panels"></div>
-                  <div class="field">
-                    <label for="lab-search">Rechercher un analyte</label>
-                    <input id="lab-search" type="search" autocomplete="off" placeholder="Créatinine, HbA1c, TSH…">
+                  <div class="lab-toolbar">
+                    <div class="field">
+                      <label for="lab-search">Recherche</label>
+                      <input id="lab-search" type="search" autocomplete="off" placeholder="Créatinine, HbA1c, TSH…">
+                    </div>
+                    <div class="field">
+                      <label for="lab-date">Date de l’analyse</label>
+                      <input id="lab-date" type="text" inputmode="numeric" maxlength="10" placeholder="AAAA-MM-JJ" data-smart-date="1" autocomplete="off">
+                    </div>
                   </div>
                   <div class="table-wrap" id="lab-panel-body"></div>
-                  <ul id="labs-list" class="vitals-list"></ul>
+                  <ul id="labs-list" class="vitals-list labs-summary-list"></ul>
 
-                  <div class="field-row tech-confirm-row">
+                  <div class="tech-confirm-stack">
                     <div class="field">
-                      <label for="tech-initials">Initiales du technicien</label>
-                      <input id="tech-initials" maxlength="16" autocomplete="off">
+                      <label for="tech-initials">Initiales du technicien(ne) / ATP</label>
+                      <input id="tech-initials" class="initials-input" maxlength="8" autocomplete="off" placeholder="ex. AB">
                     </div>
-                    <div class="field field-aligned">
-                      <button type="button" id="tech-confirm-btn" class="primary">Confirmer et transmettre au pharmacien</button>
+                    <div class="actions">
+                      <button type="button" id="tech-confirm-btn" class="primary">Confirmer</button>
                     </div>
                   </div>
                   <p class="status" id="tech-message" role="status" aria-live="polite"></p>
                 </section>
 
-                <section class="dossier-section" id="section-pharmacist-eval" tabindex="-1" aria-labelledby="section-pharmacist-eval-title">
-                  <h4 id="section-pharmacist-eval-title">Évaluation du pharmacien</h4>
-                  <h5>Calculs cliniques automatiques</h5>
+                <section class="dossier-section dossier-section-pharm" id="section-pharmacist-eval" tabindex="-1" aria-labelledby="section-pharmacist-eval-title">
+                  <div class="dossier-section-head">
+                    <h4 id="section-pharmacist-eval-title">Validation pharmacien</h4>
+                    <span class="section-role-badge" data-role="pharmacist">Pharmacien</span>
+                  </div>
+                  <h5>Calculs cliniques</h5>
                   <div class="calc-kpi-grid" id="calc-scores-grid"></div>
 
-                  <h5>Paramètres FRS &amp; évaluation</h5>
-                  <div class="field-row eval">
-                    <div class="field">
-                      <label for="eval-smoker">Tabagisme</label>
-                      <select id="eval-smoker">
-                        <option value="unknown">Inconnu</option>
-                        <option value="yes">Oui</option>
-                        <option value="no">Non</option>
-                      </select>
-                    </div>
-                    <div class="field">
-                      <label for="eval-treated-hta">HTA traitée</label>
-                      <select id="eval-treated-hta">
-                        <option value="unknown">Inconnu</option>
-                        <option value="no">Non</option>
-                        <option value="yes">Oui</option>
-                      </select>
-                    </div>
-                    <div class="field">
-                      <label for="eval-pharm-initials">Initiales du pharmacien</label>
-                      <input id="eval-pharm-initials" maxlength="16" autocomplete="off">
-                    </div>
-                  </div>
-                  <label class="check-inline"><input type="checkbox" id="eval-frs-ack"> J’ai vérifié le modèle FRS transcrit (non validé localement) avant d’afficher un pourcentage de risque.</label>
                   <div class="field">
-                    <label for="eval-conditions">Conditions / problèmes actifs</label>
+                    <label for="eval-conditions">Conditions de santé</label>
                     <textarea id="eval-conditions" rows="2" maxlength="2000"></textarea>
                   </div>
                   <div class="field">
@@ -475,8 +495,27 @@
                     <textarea id="eval-meds" rows="2" maxlength="2000"></textarea>
                   </div>
                   <div class="field">
-                    <label for="eval-assessment">Évaluation clinique</label>
-                    <textarea id="eval-assessment" rows="3" maxlength="4000"></textarea>
+                    <div class="eval-label-row">
+                      <label for="eval-assessment">Évaluation clinique</label>
+                      <div id="eval-template-bar" class="eval-template-bar" role="group" aria-label="Modèles de note clinique">
+                        <button type="button" class="chip template-chip" data-eval-template="soap" aria-pressed="false">SOAP</button>
+                        <button type="button" class="chip template-chip" data-eval-template="plan-de-soins" aria-pressed="false">Plan de soins</button>
+                        <button type="button" class="chip template-chip" data-eval-template="dap" aria-pressed="false">DAP</button>
+                        <button type="button" class="chip template-chip" data-eval-template="condition-mineure" aria-pressed="false">Condition mineure</button>
+                        <button type="button" class="chip template-chip" data-eval-template="ajustement" aria-pressed="false">Ajustement</button>
+                      </div>
+                    </div>
+                    <div id="eval-template-confirm" class="eval-template-confirm" hidden>
+                      <span>L’évaluation contient déjà du texte.</span>
+                      <button type="button" id="eval-tpl-replace" class="secondary compact-btn">Remplacer</button>
+                      <button type="button" id="eval-tpl-append" class="secondary compact-btn">Ajouter à la suite</button>
+                      <button type="button" id="eval-tpl-cancel" class="ghost compact-btn">Annuler</button>
+                    </div>
+                    <textarea id="eval-assessment" rows="8" maxlength="4000"></textarea>
+                  </div>
+                  <div class="field">
+                    <label for="eval-pharm-initials">Initiales du pharmacien</label>
+                    <input id="eval-pharm-initials" class="initials-input" maxlength="8" autocomplete="off" placeholder="ex. PH">
                   </div>
 
                   <details class="details-card" id="pl67-details">
@@ -498,7 +537,7 @@
                       </div>
                       <div class="field">
                         <label for="pl67-service-date">Date du service</label>
-                        <input id="pl67-service-date" type="date">
+                        <input id="pl67-service-date" type="text" inputmode="numeric" maxlength="10" placeholder="AAAA-MM-JJ" data-smart-date="1" autocomplete="off">
                       </div>
                     </div>
                     <div class="field">
@@ -558,8 +597,11 @@
                   <p class="status" id="eval-message" role="status" aria-live="polite"></p>
                 </section>
 
-                <section class="dossier-section" id="section-intervention" tabindex="-1" aria-labelledby="section-intervention-title">
-                  <h4 id="section-intervention-title">Intervention</h4>
+                <section class="dossier-section dossier-section-pharm" id="section-intervention" tabindex="-1" aria-labelledby="section-intervention-title">
+                  <div class="dossier-section-head">
+                    <h4 id="section-intervention-title">Intervention</h4>
+                    <span class="section-role-badge" data-role="pharmacist">Pharmacien</span>
+                  </div>
                   <div class="field">
                     <label for="intervention-act">Acte</label>
                     <select id="intervention-act">
@@ -623,7 +665,7 @@
                     </div>
                     <div class="field">
                       <label for="case-fu-date">Première date</label>
-                      <input type="date" id="case-fu-date">
+                      <input type="text" inputmode="numeric" maxlength="10" placeholder="AAAA-MM-JJ" data-smart-date="1" autocomplete="off" id="case-fu-date">
                     </div>
                     <div class="field">
                       <label for="case-fu-interval">Intervalle (jours)</label>
@@ -691,7 +733,7 @@
               </div>
 
               <aside class="panel workflow-rail dossier-rail" id="workflow-progress-panel" aria-labelledby="progress-title">
-                <h4 id="progress-title">Progression du dossier</h4>
+                <h4 id="progress-title">Progression</h4>
                 <ol class="workflow-progress" id="workflow-progress-list"></ol>
               </aside>
             </div>
@@ -853,125 +895,235 @@
     </div>
   </main>
 
-  <dialog id="consultation-dialog" class="staff-modal" aria-labelledby="create-title">
+  <dialog id="patient-qr-dialog" class="staff-modal patient-qr-modal" aria-labelledby="patient-qr-title">
     <div class="dashboard-topbar">
-      <h2 id="create-title">Consultation comptoir</h2>
-      <button type="button" class="secondary" id="create-close" aria-label="Fermer">×</button>
+      <h2 id="patient-qr-title">Code QR — Formulaire patient</h2>
+      <button type="button" class="secondary" id="patient-qr-close" aria-label="Fermer">×</button>
     </div>
-    <form id="create-form" novalidate>
-      <div class="two-columns">
-        <div class="field">
-          <label for="create-first-name">Prénom *</label>
-          <input id="create-first-name" autocomplete="off" maxlength="60" required>
+    <p class="muted small">Choisissez le format d’impression. Le patient scanne ce code QR avec son téléphone et remplit le formulaire lui-même.</p>
+    <div id="qr-format-group" class="qr-format-group" role="radiogroup" aria-label="Format d’impression">
+      <button type="button" class="qr-format-btn" data-qr-format="letter" role="radio" aria-checked="true">
+        <strong>Papier standard</strong>
+        <span>8,5 × 11 po · feuille comptoir</span>
+      </button>
+      <button type="button" class="qr-format-btn" data-qr-format="label" role="radio" aria-checked="false">
+        <strong>Étiquette pharmacie</strong>
+        <span>Compact · imprimante d’étiquettes</span>
+      </button>
+      <button type="button" class="qr-format-btn" data-qr-format="receipt" role="radio" aria-checked="false">
+        <strong>Reçu de caisse</strong>
+        <span>Rouleau thermique 80 mm</span>
+      </button>
+    </div>
+    <p class="hint" id="patient-qr-format-hint"></p>
+    <div class="qr-preview-stage">
+      <div id="patient-qr-sheet" class="patient-qr-sheet" data-print-format="letter">
+        <div class="qr-sheet-head">
+          <p class="qr-sheet-brand">PharmaSoins</p>
+          <p class="qr-sheet-pharmacy" id="patient-qr-pharmacy-name"></p>
+          <p class="qr-sheet-phone" id="patient-qr-pharmacy-phone"></p>
         </div>
-        <div class="field">
-          <label for="create-last-name">Nom *</label>
-          <input id="create-last-name" autocomplete="off" maxlength="60" required>
+        <div class="qr-sheet-code">
+          <canvas id="patient-qr-canvas" class="qr-sheet-canvas" role="img" aria-label="Code QR du formulaire patient"></canvas>
         </div>
-      </div>
-      <div class="two-columns">
-        <div class="field">
-          <label for="create-phone">Téléphone *</label>
-          <input id="create-phone" type="tel" autocomplete="off" maxlength="40" required>
-        </div>
-        <div class="field">
-          <label for="create-ramq">RAMQ (facultatif)</label>
-          <input id="create-ramq" autocomplete="off" maxlength="14">
-        </div>
-      </div>
-      <div class="two-columns">
-        <div class="field">
-          <label for="create-date">Date</label>
-          <input type="date" id="create-date">
-        </div>
-        <div class="field">
-          <label for="create-time">Heure disponible</label>
-          <select id="create-time"><option value="">—</option></select>
-        </div>
-      </div>
-      <div class="two-columns">
-        <div class="field">
-          <span class="field-label-inline">Urgence</span>
-          <div id="create-urgency-group" class="urgency-pills-group urgency-pills-compact" role="radiogroup" aria-label="Urgence de la consultation">
-            <button type="button" class="urgency-choice-btn" data-urgency-choice="non-urgent" role="radio" aria-checked="true">Non urgent</button>
-            <button type="button" class="urgency-choice-btn" data-urgency-choice="semi-urgent" role="radio" aria-checked="false">Semi-urgent</button>
-            <button type="button" class="urgency-choice-btn" data-urgency-choice="urgent" role="radio" aria-checked="false">Urgent</button>
-          </div>
-        </div>
-        <div class="field">
-          <label for="create-reason">Motif</label>
-          <input id="create-reason" maxlength="1000">
+        <div class="qr-sheet-copy">
+          <h3 class="qr-sheet-heading" id="patient-qr-headline">Scannez pour remplir le formulaire de consultation</h3>
+          <ol class="qr-sheet-steps" id="patient-qr-steps">
+            <li>Ouvrez l’appareil photo de votre téléphone.</li>
+            <li>Scannez ce code QR pour ouvrir le formulaire sécurisé.</li>
+            <li>Remplissez vos renseignements, puis présentez le code ou votre nom au comptoir.</li>
+          </ol>
+          <p class="qr-sheet-compact-note" id="patient-qr-compact-note">Scannez avec votre téléphone pour accéder au formulaire patient.</p>
+          <p class="qr-sheet-url" id="patient-qr-url-caption"></p>
+          <p class="qr-sheet-emergency">Urgence : 911 · Info-Santé : 811, option 1</p>
         </div>
       </div>
-      <div class="actions">
-        <button type="button" id="create-submit" class="primary">Créer la consultation</button>
-        <button type="button" id="create-cancel" class="secondary">Annuler</button>
-      </div>
-      <p class="status" id="create-message" role="status" aria-live="polite"></p>
-    </form>
+    </div>
+    <p class="small muted qr-direct-link-row">Lien direct : <a id="patient-qr-link" class="handoff-link" target="_blank" rel="noopener noreferrer"></a></p>
+    <div class="actions">
+      <button type="button" id="patient-qr-print" class="primary">Imprimer</button>
+      <button type="button" id="patient-qr-download" class="secondary">Télécharger PNG</button>
+      <button type="button" id="patient-qr-copy" class="secondary">Copier le lien</button>
+      <button type="button" id="patient-qr-cancel" class="secondary">Fermer</button>
+    </div>
+    <p class="note" id="patient-qr-message" role="status" aria-live="polite"></p>
   </dialog>
 
-  <dialog id="assisted-dialog" class="staff-modal" aria-labelledby="assisted-modal-title">
+  <dialog id="assisted-dialog" class="staff-modal assisted-modal" aria-labelledby="assisted-modal-title">
     <div class="dashboard-topbar">
       <h2 id="assisted-modal-title">Mode assisté — Collecte clinique</h2>
       <button type="button" class="secondary" id="assisted-close" aria-label="Fermer">×</button>
     </div>
     <form id="assisted-form" novalidate>
+      <p class="muted small assisted-direct-note">Formulaire équivalent au formulaire patient, rempli au comptoir. Enregistrement direct dans Consultations (sans code QR).</p>
+
+      <h3 class="assisted-section-title">1. Coordonnées et sécurité du patient</h3>
       <div class="two-columns">
-        <div class="field"><label for="assisted-first-name">Prénom *</label><input id="assisted-first-name" maxlength="60" required></div>
-        <div class="field"><label for="assisted-last-name">Nom *</label><input id="assisted-last-name" maxlength="60" required></div>
-        <div class="field"><label for="assisted-phone">Téléphone *</label><input id="assisted-phone" type="tel" maxlength="40" required></div>
-        <div class="field"><label for="assisted-ramq">RAMQ</label><input id="assisted-ramq" maxlength="14"></div>
+        <div class="field"><label for="assisted-first-name">Prénom *</label><input id="assisted-first-name" autocomplete="off" maxlength="60" required></div>
+        <div class="field"><label for="assisted-last-name">Nom *</label><input id="assisted-last-name" autocomplete="off" maxlength="60" required></div>
+        <div class="field"><label for="assisted-phone">Téléphone *</label><input id="assisted-phone" type="tel" autocomplete="off" maxlength="40" required></div>
+        <div class="field"><label for="assisted-email">Courriel</label><input id="assisted-email" type="email" autocomplete="off" maxlength="254" placeholder="patient@exemple.com"></div>
         <div class="field">
-          <label for="assisted-sex">Sexe *</label>
-          <select id="assisted-sex"><option value="">Choisir</option><option value="female">Féminin</option><option value="male">Masculin</option><option value="other">Autre</option></select>
-        </div>
-        <div class="field"><label for="assisted-dob">Date de naissance *</label><input id="assisted-dob" type="date" required></div>
-        <div class="field"><label for="assisted-height">Taille (cm, pi/po ou po)</label><input id="assisted-height" type="text" inputmode="decimal" maxlength="32" placeholder="ex. 175 cm, 5'10&quot; ou 69 po"><div class="bio-unit-row" data-bio-for="assisted-height" data-bio-kind="height"><span class="bio-unit-pills"><button type="button" class="bio-unit-pill" data-bio-unit="cm" aria-pressed="false">cm</button><button type="button" class="bio-unit-pill" data-bio-unit="in" aria-pressed="false">pi/po</button></span><span class="bio-unit-live" id="assisted-height-live"></span></div></div>
-        <div class="field"><label for="assisted-weight">Poids (kg ou lb)</label><input id="assisted-weight" type="text" inputmode="decimal" maxlength="32" placeholder="ex. 72 kg ou 160 lb"><div class="bio-unit-row" data-bio-for="assisted-weight" data-bio-kind="weight"><span class="bio-unit-pills"><button type="button" class="bio-unit-pill" data-bio-unit="kg" aria-pressed="false">kg</button><button type="button" class="bio-unit-pill" data-bio-unit="lb" aria-pressed="false">lb</button></span><span class="bio-unit-live" id="assisted-weight-live"></span></div></div>
-        <div class="field"><label for="assisted-date">Date</label><input id="assisted-date" type="date"></div>
-        <div class="field"><label for="assisted-time">Heure disponible</label><select id="assisted-time"><option value="">—</option></select></div>
-        <div class="field">
-          <span class="field-label-inline">Urgence</span>
-          <div id="assisted-urgency-group" class="urgency-pills-group urgency-pills-compact" role="radiogroup" aria-label="Urgence de la collecte">
-            <button type="button" class="urgency-choice-btn" data-urgency-choice="non-urgent" role="radio" aria-checked="true">Non urgent</button>
-            <button type="button" class="urgency-choice-btn" data-urgency-choice="semi-urgent" role="radio" aria-checked="false">Semi-urgent</button>
-            <button type="button" class="urgency-choice-btn" data-urgency-choice="urgent" role="radio" aria-checked="false">Urgent</button>
+          <label for="assisted-ramq">Numéro d’assurance maladie (RAMQ)</label>
+          <input id="assisted-ramq" autocomplete="off" maxlength="14" placeholder="ABCD 1234 5678">
+          <div class="identity-derived" id="assisted-ramq-century" hidden>
+            <p class="hint" id="assisted-ramq-century-text"></p>
+            <div class="row" id="assisted-ramq-century-choices" role="group" aria-labelledby="assisted-ramq-century-text"></div>
           </div>
         </div>
-        <div class="field"><label for="assisted-reason">Motif *</label><input id="assisted-reason" maxlength="1000" required></div>
+        <div class="field"><label for="assisted-dob">Date de naissance *</label><input id="assisted-dob" type="text" inputmode="numeric" maxlength="10" placeholder="AAAA-MM-JJ" data-smart-date="1" autocomplete="off" required></div>
+        <div class="field">
+          <label for="assisted-sex">Sexe *</label>
+          <select id="assisted-sex" required><option value="">Choisir</option><option value="female">Féminin</option><option value="male">Masculin</option><option value="other">Autre</option></select>
+        </div>
+        <div class="field"><label for="assisted-postal">Code postal</label><input id="assisted-postal" autocomplete="off" maxlength="12" placeholder="H2X 1Y4"></div>
       </div>
+      <div class="field"><label for="assisted-address">Adresse</label><input id="assisted-address" autocomplete="off" maxlength="300"></div>
+      <div class="two-columns">
+        <div class="field"><label for="assisted-height">Taille (cm, pi/po ou po)</label><input id="assisted-height" type="text" inputmode="decimal" maxlength="32" placeholder="ex. 175 cm, 5'10&quot; ou 69 po"><div class="bio-unit-row" data-bio-for="assisted-height" data-bio-kind="height"><span class="bio-unit-pills"><button type="button" class="bio-unit-pill" data-bio-unit="cm" aria-pressed="false">cm</button><button type="button" class="bio-unit-pill" data-bio-unit="in" aria-pressed="false">pi/po</button></span><span class="bio-unit-live" id="assisted-height-live"></span></div></div>
+        <div class="field"><label for="assisted-weight">Poids (kg ou lb)</label><input id="assisted-weight" type="text" inputmode="decimal" maxlength="32" placeholder="ex. 72 kg ou 160 lb"><div class="bio-unit-row" data-bio-for="assisted-weight" data-bio-kind="weight"><span class="bio-unit-pills"><button type="button" class="bio-unit-pill" data-bio-unit="kg" aria-pressed="false">kg</button><button type="button" class="bio-unit-pill" data-bio-unit="lb" aria-pressed="false">lb</button></span><span class="bio-unit-live" id="assisted-weight-live"></span></div></div>
+      </div>
+
+      <h3 class="assisted-section-title">2. Motif et histoire de la consultation</h3>
+      <div class="two-columns">
+        <div class="field">
+          <label for="assisted-intent">Type de consultation</label>
+          <select id="assisted-intent">
+            <option value="">Ne pas préciser</option>
+            <option value="symptoms">Symptômes</option>
+            <option value="renewal">Renouvellement</option>
+            <option value="chronic-followup">Suivi de maladie chronique</option>
+            <option value="prevention">Prévention ou vaccination</option>
+            <option value="other">Autre</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="assisted-for-self">Cette demande est-elle pour le patient ?</label>
+          <select id="assisted-for-self">
+            <option value="">—</option>
+            <option value="self">Pour moi / le patient</option>
+            <option value="other">Pour une autre personne</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label for="assisted-reason">Motif principal de la consultation *</label><textarea id="assisted-reason" rows="2" maxlength="1000" required></textarea></div>
+      <div class="two-columns">
+        <div class="field"><label for="assisted-product">Produit ou médicament concerné</label><input id="assisted-product" maxlength="300"></div>
+        <div class="field" id="assisted-product-rec-wrap" hidden><label for="assisted-product-rec">Qui a recommandé ce produit ?</label><input id="assisted-product-rec" maxlength="200"></div>
+        <div class="field"><label for="assisted-onset">Depuis quand la situation dure-t-elle ?</label><input id="assisted-onset" maxlength="200" placeholder="ex. depuis 3 jours"></div>
+        <div class="field">
+          <label for="assisted-course">Comment a-t-elle commencé ?</label>
+          <select id="assisted-course">
+            <option value="">—</option>
+            <option value="sudden">Soudain</option>
+            <option value="progressive">Progressif</option>
+            <option value="unknown">Ne sait pas</option>
+          </select>
+        </div>
+      </div>
+      <details id="assisted-symptoms-details" class="assisted-details-box">
+        <summary>Description détaillée des symptômes et contexte (facultatif)</summary>
+        <div class="two-columns">
+          <div class="field"><label for="assisted-location">Où se situe le problème ?</label><input id="assisted-location" maxlength="200"></div>
+          <div class="field"><label for="assisted-quality">Comment décririez-vous ce que vous ressentez ?</label><input id="assisted-quality" maxlength="200"></div>
+          <div class="field"><label for="assisted-intensity">Intensité (0 à 10)</label><input id="assisted-intensity" type="number" min="0" max="10" step="1"></div>
+          <div class="field"><label for="assisted-onset-circumstances">Circonstances de début</label><input id="assisted-onset-circumstances" maxlength="300"></div>
+          <div class="field"><label for="assisted-aggravating">Qu’est-ce qui aggrave ?</label><input id="assisted-aggravating" maxlength="300"></div>
+          <div class="field"><label for="assisted-relieving">Qu’est-ce qui soulage ?</label><input id="assisted-relieving" maxlength="300"></div>
+          <div class="field"><label for="assisted-associated">Symptômes associés</label><input id="assisted-associated" maxlength="1000" placeholder="Fièvre, essoufflement, douleur…"></div>
+          <div class="field"><label for="assisted-labs">Valeurs ou résultats pertinents</label><input id="assisted-labs" maxlength="500" placeholder="Pression artérielle, glycémie…"></div>
+        </div>
+        <div class="field"><label for="assisted-tried">Traitements déjà essayés (dose, durée, effet)</label><textarea id="assisted-tried" rows="2" maxlength="1000"></textarea></div>
+        <div class="field"><label for="assisted-other">Autres renseignements pour le pharmacien</label><textarea id="assisted-other" rows="2" maxlength="1000"></textarea></div>
+      </details>
+
       <div class="dashboard-topbar">
-        <h3>Collecte de données</h3>
+        <h3 class="assisted-section-title">3. Sécurité, triage et habitudes de vie</h3>
         <button type="button" id="assisted-none-all" class="secondary">Non à tout</button>
       </div>
       <div class="collecte-grid" id="assisted-triage-grid">
-        <div class="collecte-item" data-triage-key="allergies"><span>Allergies connues</span><span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span></div>
-        <div class="collecte-item" data-triage-key="intolerances"><span>Intolérances</span><span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span></div>
-        <div class="collecte-item" data-triage-key="pregnant"><span>Enceinte</span><span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span></div>
-        <div class="collecte-item" data-triage-key="breastfeeding"><span>Allaitement</span><span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span></div>
-        <div class="collecte-item" data-triage-key="alreadyConsulted"><span>Déjà consulté</span><span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span></div>
-        <div class="collecte-item" data-triage-key="familyDoctorAware"><span>Médecin informé</span><span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span></div>
+        <div class="collecte-item" data-triage-key="allergies">
+          <span>Allergies connues</span>
+          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+          <div class="collecte-detail" hidden><input id="assisted-allergies-detail" maxlength="1000" placeholder="Précisez les allergies…"></div>
+        </div>
+        <div class="collecte-item" data-triage-key="intolerances">
+          <span>Intolérances</span>
+          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+          <div class="collecte-detail" hidden><input id="assisted-intolerances-detail" maxlength="1000" placeholder="Précisez les intolérances…"></div>
+        </div>
+        <div class="collecte-item" data-triage-key="pregnant">
+          <span>Enceinte</span>
+          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+          <div class="collecte-detail" hidden><input id="assisted-due-date" type="text" inputmode="numeric" maxlength="10" placeholder="DPA (AAAA-MM-JJ)" data-smart-date="1" autocomplete="off"></div>
+        </div>
+        <div class="collecte-item" data-triage-key="breastfeeding">
+          <span>Allaitement</span>
+          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+        </div>
+        <div class="collecte-item" data-triage-key="alreadyConsulted">
+          <span>Déjà consulté</span>
+          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+        </div>
+        <div class="collecte-item" data-triage-key="familyDoctorAware">
+          <span>Médecin informé</span>
+          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+        </div>
       </div>
-      <h3>Habitudes de vie</h3>
       <div class="collecte-grid" id="assisted-lifestyle-grid">
-        <div class="collecte-item" data-triage-key="smoking"><span>Tabac</span><span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span></div>
-        <div class="collecte-item" data-triage-key="alcohol"><span>Alcool</span><span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span></div>
-        <div class="collecte-item" data-triage-key="otherPharmacy"><span>Autre pharmacie</span><span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span></div>
-        <div class="collecte-item" data-triage-key="medsChanged"><span>Rx modifiés</span><span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span></div>
-        <div class="collecte-item" data-triage-key="otcNatural"><span>MVL / naturels</span><span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span></div>
+        <div class="collecte-item" data-triage-key="smoking">
+          <span>Tabac</span>
+          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="former" aria-pressed="false">Ancien</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+          <div class="collecte-detail" hidden><input id="assisted-smoking-amount" maxlength="100" placeholder="Combien par jour ou par semaine ?"></div>
+        </div>
+        <div class="collecte-item" data-triage-key="alcohol">
+          <span>Alcool</span>
+          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+          <div class="collecte-detail" hidden><input id="assisted-alcohol-per-week" maxlength="100" placeholder="Consommations par semaine"></div>
+        </div>
+        <div class="collecte-item" data-triage-key="otherPharmacy">
+          <span>Autre pharmacie</span>
+          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+          <div class="collecte-detail" hidden><input id="assisted-other-pharmacy-details" maxlength="500" placeholder="Lesquels ou à quelle pharmacie ?"></div>
+        </div>
+        <div class="collecte-item" data-triage-key="medsChanged">
+          <span>Rx cessés / modifiés</span>
+          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+          <div class="collecte-detail" hidden><input id="assisted-meds-changed-details" maxlength="500" placeholder="Précisez les médicaments"></div>
+        </div>
+        <div class="collecte-item" data-triage-key="otcNatural">
+          <span>MVL / naturels</span>
+          <span class="collecte-btns"><button type="button" data-val="yes" aria-pressed="false">Oui</button><button type="button" data-val="no" aria-pressed="false">Non</button></span>
+          <div class="collecte-detail" hidden><input id="assisted-otc-natural-details" maxlength="500" placeholder="Précisez les MVL ou produits naturels"></div>
+        </div>
       </div>
-      <div class="field"><label for="assisted-note">Note tech</label><textarea id="assisted-note" rows="2" maxlength="1000"></textarea></div>
+
+      <h3 class="assisted-section-title">4. Planification pharmacie (sans code QR)</h3>
+      <div class="two-columns">
+        <div class="field"><label for="assisted-date">Date</label><input id="assisted-date" type="text" inputmode="numeric" maxlength="10" placeholder="AAAA-MM-JJ" data-smart-date="1" autocomplete="off"></div>
+        <div class="field"><label for="assisted-time">Heure disponible</label><select id="assisted-time"><option value="">—</option></select></div>
+        <div class="field">
+          <label for="assisted-urgency">Urgence</label>
+          <select id="assisted-urgency">
+            <option value="non-urgent" selected>Non urgent</option>
+            <option value="semi-urgent">Semi-urgent</option>
+            <option value="urgent">Urgent</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label for="assisted-note">Note tech (facultatif)</label><textarea id="assisted-note" rows="2" maxlength="1000"></textarea></div>
       <label class="check-inline"><input type="checkbox" id="assisted-consent"> Le patient consent verbalement à la collecte et au dossier.</label>
       <div class="actions">
-        <button type="button" id="assisted-submit" class="primary">Enregistrer la collecte</button>
+        <button type="button" id="assisted-submit" class="primary">Enregistrer dans les consultations</button>
         <button type="button" id="assisted-cancel" class="secondary">Annuler</button>
       </div>
       <p class="status" id="assisted-message" role="status" aria-live="polite"></p>
     </form>
   </dialog>
 
-  <script type="module" src="/tableau.js?v=20261202-clinical"></script>
-  <script type="module" src="/site-lang.js?v=20261203-v3"></script>
+  <section id="patient-qr-print-sheet" class="patient-qr-print-sheet" hidden aria-hidden="true"></section>
+
+  <script type="module" src="/tableau.js?v=20261204-v6"></script>
+  <script type="module" src="/site-lang.js?v=20261204-v6"></script>
 </body>
 </html>

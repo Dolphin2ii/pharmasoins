@@ -191,13 +191,14 @@ test('PharmacyVault merges concurrent sections, deduplicates kiosk inbox drops a
   // 2. Concurrent edits to different dossier sections preserve both changes after sync.
   await v1.dispatch('pharmacy-case-clinical', {
     id: created.id,
+    techComplements: { smoking: 'yes', allergies: 'Aucune allergie connue', intolerances: 'Aucune intolérance connue' },
     vitals: [{ id: 'vit-1', kind: 'blood-pressure', measuredOn: '2026-12-01', sbp: 132, dbp: 84 }],
     confirmTech: true,
     techInitials: 'TC',
   });
   await v2.dispatch('pharmacy-case-clinical', {
     id: created.id,
-    evaluation: { assessment: 'Ajustement envisagé', pharmInitials: 'PH' },
+    evaluation: { assessment: 'Ajustement envisagé', template: 'soap', pharmInitials: 'PH' },
     pl67: { activityCategory: 'chronic-followup', confirmed: true, dimensions: {} },
   });
   await Promise.all([v1.syncNow(), v2.syncNow()]);
@@ -206,11 +207,18 @@ test('PharmacyVault merges concurrent sections, deduplicates kiosk inbox drops a
   for (const v of [v1, v2]) {
     const c = await v.dispatch('pharmacy-case', { id: created.id });
     assert.equal(c.clinical.techInitials, 'TC');
+    assert.equal(c.clinical.techComplements.smoking, 'yes');
     assert.equal(c.clinical.vitals.length, 1);
     assert.equal(c.clinical.evaluation.pharmInitials, 'PH');
+    assert.equal(c.clinical.evaluation.template, 'soap');
     assert.equal(c.clinical.pl67.confirmed, true);
     assert.equal(c.workflowSteps.tech_confirmed, true);
     assert.equal(c.workflowSteps.pharmacist_eval, true);
+    const listed = await v.dispatch('pharmacy-cases', {});
+    const row = listed.cases.find((item) => item.id === created.id);
+    assert.ok(row?.searchText?.includes('Marc Concurrent'));
+    assert.ok(row?.searchText?.includes('Suivi tension'));
+    assert.ok(row?.searchText?.includes('Ajustement envisagé'));
   }
 
   // 3. Simultaneous inbox ingestion on both workstations deduplicates to 1 tablet case.

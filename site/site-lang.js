@@ -145,8 +145,7 @@ export const SITE_PAGE_EN = Object.freeze({
     passwordLabel: 'Password',
     submit: 'Sign in',
     register: 'Register my pharmacy',
-    testHint: 'Local test account: 514-111-1111 — phone code not required.',
-    forgot: 'Forgot password? Register your pharmacy again.',
+    forgot: 'Forgot password?',
   },
   inscription: {
     pageTitle: 'Register my pharmacy — PharmaSoins',
@@ -170,8 +169,7 @@ export const SITE_PAGE_EN = Object.freeze({
     signOut: 'Sign out',
     scheduleEyebrow: 'Appointments · Consultations',
     scheduleTitle: 'Schedule',
-    counterOpen: 'Counter consultation',
-    phoneOpen: 'Phone',
+    qrPrintOpen: 'Patient QR code',
     assistedOpen: 'Assisted mode',
     today: 'Today',
     searchLabel: 'Search',
@@ -345,8 +343,7 @@ function applyConnexionPage(lang) {
   setText(document.querySelector('label[for="login-password"]'), c.passwordLabel, lang);
   setText(document.getElementById('login-submit'), c.submit, lang);
   setText(document.querySelector('#connexion-form .actions a[href^="/inscription"]'), c.register, lang);
-  setText(document.getElementById('connexion-test-hint'), c.testHint, lang);
-  setText(document.querySelector('#connexion-form > p:last-of-type a'), c.forgot, lang);
+  setText(document.getElementById('forgot-password-toggle'), c.forgot, lang);
 }
 
 function applyInscriptionPage(lang) {
@@ -371,8 +368,7 @@ function applyTableauPage(lang) {
   setText(document.getElementById('signout'), c.signOut, lang);
   setText(document.querySelector('#schedule-panel .eyebrow'), c.scheduleEyebrow, lang);
   setText(document.getElementById('schedule-title'), c.scheduleTitle, lang);
-  setText(document.getElementById('counter-open'), c.counterOpen, lang);
-  setText(document.getElementById('phone-open'), c.phoneOpen, lang);
+  setText(document.getElementById('qr-print-open'), c.qrPrintOpen, lang);
   setText(document.getElementById('assisted-open'), c.assistedOpen, lang);
   setText(document.getElementById('date-today'), c.today, lang);
   setText(document.querySelector('label[for="queue-search"]'), c.searchLabel, lang);

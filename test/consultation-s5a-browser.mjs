@@ -158,11 +158,35 @@ try {
   await signin.locator('#login-submit').click();
   await signin.waitForURL((url) => url.pathname === '/tableau');
   await signin.locator('#dashboard').waitFor();
-  assert.equal(await signin.locator('#counter-open').isVisible(), true);
-  assert.equal(await signin.locator('#phone-open').isVisible(), true);
+  assert.equal(await signin.locator('#counter-open').count(), 0);
+  assert.equal(await signin.locator('#phone-open').count(), 0);
+  assert.equal(await signin.locator('#qr-print-open').isVisible(), true);
   assert.equal(await signin.locator('#assisted-open').isVisible(), true);
   assert.equal(await signin.locator('#quick-panel').isVisible(), true);
+  assert.equal(await signin.locator('#quick-panel .eyebrow').count(), 0);
+  assert.equal(await signin.locator('#quick-urgency').evaluate((node) => node.tagName), 'SELECT');
+  assert.deepEqual(
+    await signin.locator('#quick-urgency option').allInnerTexts(),
+    ['Non urgent', 'Semi-urgent', 'Urgent'],
+  );
+  assert.doesNotMatch(await signin.locator('#open-slot-row').innerText(), /selon vos heures/i);
   assert.equal(await signin.locator('#month-calendar').isVisible(), true);
+
+  // Printable Patient QR dialog + 3 format switches (Papier standard, Étiquette pharmacie, Reçu).
+  await signin.locator('#qr-print-open').click();
+  await signin.locator('#patient-qr-dialog[open]').waitFor();
+  await signin.waitForFunction(() => {
+    const c = document.getElementById('patient-qr-canvas');
+    return Boolean(c && c.width > 0 && c.height > 0);
+  });
+  assert.equal(await signin.locator('#patient-qr-sheet').getAttribute('data-print-format'), 'letter');
+  assert.match(await signin.locator('#patient-qr-link').getAttribute('href'), /\/formulaire/);
+  await signin.locator('#qr-format-group button[data-qr-format="label"]').click();
+  assert.equal(await signin.locator('#patient-qr-sheet').getAttribute('data-print-format'), 'label');
+  await signin.locator('#qr-format-group button[data-qr-format="receipt"]').click();
+  assert.equal(await signin.locator('#patient-qr-sheet').getAttribute('data-print-format'), 'receipt');
+  await signin.locator('#patient-qr-close').click();
+  await signin.locator('#patient-qr-dialog[open]').waitFor({ state: 'detached' });
 
   // Calendar < / > navigation updates and stays on target month.
   const monthBefore = (await signin.locator('#month-title').innerText()).trim();
@@ -172,23 +196,46 @@ try {
   await signin.locator('#month-prev').click();
   assert.equal((await signin.locator('#month-title').innerText()).trim(), monthBefore);
 
-  // Mode assisté + "Non à tout" -> creates case and displays 6-step progress bar.
+  // Mode assisté (patient-equivalent form) + "Non à tout" -> creates case directly in Consultations (no QR).
   await signin.locator('#assisted-open').click();
   await signin.locator('#assisted-dialog[open]').waitFor();
   await signin.locator('#assisted-first-name').fill('Camille');
   await signin.locator('#assisted-last-name').fill('Tableau');
   await signin.locator('#assisted-phone').fill('5145550144');
+  await signin.locator('#assisted-email').fill('camille@example.com');
   await signin.locator('#assisted-sex').selectOption('female');
   await signin.locator('#assisted-dob').fill('1991-04-10');
+  await signin.locator('#assisted-address').fill('100 Rue Exemple');
+  await signin.locator('#assisted-postal').fill('h2x1y4');
+  await signin.locator('#assisted-intent').selectOption('symptoms');
+  assert.equal(await signin.locator('#assisted-symptoms-details').evaluate((el) => el.open), true);
   await signin.locator('#assisted-reason').fill('Collecte tableau unifiée');
+  await signin.locator('#assisted-product').fill('Acétaminophène');
+  assert.equal(await signin.locator('#assisted-product-rec-wrap').isVisible(), true);
+  await signin.locator('#assisted-product-rec').fill('Pharmacien');
+  await signin.locator('#assisted-onset').fill('Depuis 2 jours');
+  await signin.locator('#assisted-course').selectOption('progressive');
+  await signin.locator('#assisted-intensity').fill('6');
   await signin.locator('#assisted-none-all').click();
   assert.equal(
     await signin.locator('#assisted-triage-grid button[data-val="no"][aria-pressed="true"]').count(),
     6,
   );
+  await signin.locator('#assisted-triage-grid [data-triage-key="allergies"] button[data-val="yes"]').click();
+  await signin.locator('#assisted-allergies-detail').waitFor({ state: 'visible' });
+  await signin.locator('#assisted-allergies-detail').fill('Pénicilline');
+  await signin.locator('#assisted-lifestyle-grid [data-triage-key="smoking"] button[data-val="yes"]').click();
+  await signin.locator('#assisted-smoking-amount').waitFor({ state: 'visible' });
+  await signin.locator('#assisted-smoking-amount').fill('5 cig/jour');
   await signin.locator('#assisted-consent').check();
   await signin.locator('#assisted-submit').click();
   await signin.locator('#case-detail').waitFor({ state: 'visible' });
+  const summaryText = await signin.locator('#case-answers').innerText();
+  assert.match(summaryText, /Symptômes/);
+  assert.match(summaryText, /camille@example\.com/);
+  assert.match(summaryText, /100 Rue Exemple, H2X 1Y4/);
+  assert.match(summaryText, /Pénicilline/);
+  assert.match(summaryText, /5 cig\/jour/);
   assert.equal(await signin.locator('#workflow-progress-list li').count(), 7);
   assert.equal(await signin.locator('#workflow-progress-list button', { hasText: 'Rouvrir' }).count(), 0);
   const railText = await signin.locator('#workflow-progress-list').innerText();
@@ -216,6 +263,7 @@ try {
   await signin.locator('#quick-last-name').fill('Suivi');
   await signin.locator('#quick-phone').fill('5145550133');
   await signin.locator('#quick-rx').fill('RX-102');
+  await signin.locator('#quick-urgency').selectOption('urgent');
   await signin.locator('#quick-count').fill('2');
   await signin.locator('#quick-save').click();
   await signin.waitForFunction(() => /Suivi\(s\) planifié\(s\)/.test(document.getElementById('quick-message')?.textContent ?? ''));

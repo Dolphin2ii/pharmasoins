@@ -1,4 +1,6 @@
 import { normalizePhone } from '../../clinical/shared/phone.mjs';
+import { sendPasswordResetEmail } from './consultation-email.mjs';
+import { verifyPharmacyWithPlaces } from './consultation-places.mjs';
 import { matchPharmacyPhone, PHONE_FIXTURES } from './consultation-phone-source.mjs';
 import { constantTimeEqual, hex, isObject, json, sha256 } from './util.mjs';
 
@@ -6,6 +8,9 @@ export const STAFF_COOKIE = '__Host-ps_consultation_staff';
 const CHALLENGE_TTL = 10 * 60 * 1000;
 const SESSION_TTL = 8 * 60 * 60 * 1000;
 const IDLE_TTL = 20 * 60 * 1000;
+const RESET_TTL = 30 * 60 * 1000;
+const RESET_COOLDOWN_MS = 60 * 1000;
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const RESEND_MS = 45_000;
 const MAX_OTP_ATTEMPTS = 5;
 const MAX_SIGNIN_FAILURES = 5;
@@ -89,8 +94,10 @@ function normalizeBranch(value) {
   const province = text(value.province, 2).toUpperCase() === 'QC' ? 'QC' : '';
   const postalCode = String(value.postalCode ?? '').toUpperCase().replace(/\s+/g, '');
   const postal = postalCode.replace(/^(.{3})(.{3})$/, '$1 $2');
+  const placeId = typeof value.placeId === 'string' && /^[A-Za-z0-9_-]{5,300}$/.test(value.placeId)
+    ? value.placeId : null;
   if (!name || !street || !city || !province || !QC_POSTAL.test(postal)) return null;
-  return { name, street, city, province, postalCode: postal, address: `${street}, ${city}, ${province} ${postal}` };
+  return { name, street, city, province, postalCode: postal, address: `${street}, ${city}, ${province} ${postal}`, ...(placeId ? { placeId } : {}) };
 }
 
 function demoPhones(env) {
@@ -98,7 +105,7 @@ function demoPhones(env) {
   return new Set(String(env.LOCAL_PREVIEW_DEMO_PHONES ?? '').split(',').map(normalizePhone).filter(Boolean));
 }
 
-function sourceMatch(env, phone, branch, channel, now) {
+async function sourceMatch(env, phone, branch, channel, now, fetchImpl = fetch) {
   const known = PHONE_FIXTURES.find((entry) => entry.phone === phone);
   const demo = demoPhones(env).has(phone);
   const records = demo ? [...PHONE_FIXTURES, {
@@ -113,7 +120,11 @@ function sourceMatch(env, phone, branch, channel, now) {
   }] : PHONE_FIXTURES;
   const branchId = demo ? `fx-demo-${phone}` : known?.branchId;
   const address = branch?.address ?? known?.address;
-  return matchPharmacyPhone({ phone, branchId, address }, { now, records });
+  const fixtureMatch = matchPharmacyPhone({ phone, branchId, address }, { now, records });
+  if (fixtureMatch.outcome === 'match' || fixtureMatch.reason !== 'unknown' || !branch) {
+    return fixtureMatch;
+  }
+  return (await verifyPharmacyWithPlaces(env, { ...branch, phone }, fetchImpl)) ?? fixtureMatch;
 }
 
 export function sessionCookie(request, name) {
@@ -146,6 +157,7 @@ export async function purgePharmacySessions(db, now) {
     db.prepare('DELETE FROM consultation_staff_sessions WHERE expires_at <= ? OR last_seen_at <= ?')
       .bind(now, now - IDLE_TTL),
     db.prepare('DELETE FROM consultation_signin_attempts WHERE attempted_at <= ?').bind(now - SIGNIN_WINDOW),
+    db.prepare('DELETE FROM consultation_password_resets WHERE expires_at <= ? OR used_at IS NOT NULL').bind(now),
   ]);
 }
 
@@ -224,7 +236,7 @@ async function begin(env, db, body, now, end) {
     const problem = passwordProblem(body.password);
     if (problem) return refuse(400, problem);
     if (body.authority !== true || !text(body.applicantName, 160) || !text(body.email, 254)) return refuse(400, 'request-invalid');
-    const match = sourceMatch(env, phone, branch, channel, now);
+    const match = await sourceMatch(env, phone, branch, channel, now);
     if (match.outcome !== 'match') return refuse(422, 'manual-review', { evidence: match });
     if (account?.eligible) return refuse(409, 'pharmacy-exists');
     if (account && account.password_hash) {
@@ -239,7 +251,7 @@ async function begin(env, db, body, now, end) {
     const passwordHash = await derivePassword(body.password, salt);
     const evidence = JSON.stringify({
       branchId: match.branchId, address: match.address, phone, sourceLocator: match.sourceLocator,
-      permission: match.permission, verifiedAt: now, outcome: match.outcome, rule: 's5a-fixture-v1',
+      permission: match.permission, verifiedAt: now, outcome: match.outcome, rule: match.rule || 's5a-fixture-v1',
       authority: true,
     });
     try {
@@ -263,13 +275,13 @@ async function begin(env, db, body, now, end) {
       if (/unique/i.test(String(error?.message ?? ''))) return refuse(409, 'email-in-use');
       throw error;
     }
-    const channelUsed = channel === 'sms' && match.line === 'sms' ? 'sms' : 'voice';
+    const channelUsed = channel === 'sms' && (match.line === 'sms' || match.rule === 'google-places-pharmacy-v1') ? 'sms' : 'voice';
     const challenge = await issueChallenge(env, db, phone, 'signup', match, channelUsed, now, end);
     if (!challenge) return refuse(429, 'wait-before-resend');
     return json(200, { ok: true, ...challenge, branch: { name: branch.name, address: match.address }, phone });
   }
 
-  const match = sourceMatch(env, phone, branch, channel, now);
+  const match = await sourceMatch(env, phone, branch, channel, now);
   if (match.outcome !== 'match') return refuse(422, 'manual-review', { evidence: match });
   if (account && !account.eligible && body.flow === 'signin') return refuse(403, 'pharmacy-signin-required');
   if (Boolean(account) !== (body.flow === 'signin')) return refuse(409, account ? 'pharmacy-exists' : 'signup-required');
@@ -355,10 +367,101 @@ async function signin(env, db, body, now, end) {
   return sessionResponse(account, session.session, session.expires, now);
 }
 
+function resetOriginFor(value) {
+  if (typeof value !== 'string' || !value) return 'https://pharmasoins.ca';
+  if (value === 'https://pharmasoins.ca') return value;
+  if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(value)) return value;
+  if (/^https:\/\/192\.168\.\d{1,3}\.\d{1,3}:\d{1,5}$/.test(value)) return value;
+  return null;
+}
+
+export async function requestPasswordReset(env, db, body, now, fetchImpl = fetch) {
+  const allowed = new Set(['identifier', 'origin', 'locale']);
+  if (!isObject(body) || !Object.keys(body).every((key) => allowed.has(key)) || typeof body.identifier !== 'string') {
+    return refuse(400, 'request-invalid');
+  }
+  const raw = body.identifier.trim().slice(0, 254);
+  if (!raw) return refuse(400, 'request-invalid');
+  const origin = body.origin === undefined || body.origin === null
+    ? 'https://pharmasoins.ca' : resetOriginFor(body.origin);
+  if (!origin) return refuse(400, 'request-invalid');
+
+  const phone = normalizePhone(raw);
+  const emailLookup = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(raw) ? raw.toLowerCase() : null;
+  if (!phone && !emailLookup) return json(200, { ok: true });
+
+  const account = phone
+    ? await db.prepare(`SELECT id, name, email FROM consultation_pharmacies WHERE phone = ? AND eligible = 1`).bind(phone).first()
+    : await db.prepare(`SELECT id, name, email FROM consultation_pharmacies WHERE lower(email) = ? AND eligible = 1`).bind(emailLookup).first();
+  if (!account || typeof account.email !== 'string' || !EMAIL_SHAPE.test(account.email.trim())) {
+    return json(200, { ok: true });
+  }
+
+  const recent = await db.prepare(`
+    SELECT max(issued_at) AS last FROM consultation_password_resets WHERE pharmacy_id = ? AND used_at IS NULL
+  `).bind(account.id).first();
+  if (Number(recent?.last ?? 0) > now - RESET_COOLDOWN_MS) {
+    return json(200, { ok: true });
+  }
+
+  const resetToken = token();
+  const tokenHash = await sha256(resetToken);
+  await db.prepare('DELETE FROM consultation_password_resets WHERE pharmacy_id = ? AND used_at IS NULL').bind(account.id).run();
+  await db.prepare(`
+    INSERT INTO consultation_password_resets (token_hash, pharmacy_id, issued_at, expires_at, used_at)
+    VALUES (?, ?, ?, ?, NULL)
+  `).bind(tokenHash, account.id, now, now + RESET_TTL).run();
+
+  const sent = await sendPasswordResetEmail(env, {
+    to: account.email.trim(),
+    url: `${origin}/connexion#reset=${resetToken}`,
+    pharmacyName: account.name ?? null,
+    locale: body.locale === 'en' ? 'en' : 'fr',
+  }, fetchImpl);
+  if (!sent.ok) {
+    await db.prepare('DELETE FROM consultation_password_resets WHERE token_hash = ?').bind(tokenHash).run();
+    return refuse(sent.code === 'email-unavailable' ? 503 : 502, sent.code);
+  }
+  return json(200, { ok: true, simulated: sent.simulated === true });
+}
+
+export async function confirmPasswordReset(env, db, body, now) {
+  const allowed = new Set(['token', 'password']);
+  if (!isObject(body) || !Object.keys(body).every((key) => allowed.has(key)) || !TOKEN.test(body.token ?? '')) {
+    return refuse(400, 'request-invalid');
+  }
+  const problem = passwordProblem(body.password);
+  if (problem) return refuse(400, problem);
+
+  const tokenHash = await sha256(body.token);
+  const row = await db.prepare(`
+    SELECT token_hash, pharmacy_id FROM consultation_password_resets
+    WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?
+  `).bind(tokenHash, now).first();
+  if (!row) return refuse(403, 'reset-invalid');
+
+  const consumed = await db.prepare(`
+    UPDATE consultation_password_resets SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?
+  `).bind(now, tokenHash, now).run();
+  if (!consumed.meta.changes) return refuse(403, 'reset-invalid');
+
+  const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+  const passwordHash = await derivePassword(body.password, salt);
+  await db.batch([
+    db.prepare(`UPDATE consultation_pharmacies SET password_hash = ?, password_salt = ?, password_kdf = ? WHERE id = ?`)
+      .bind(passwordHash, salt, PASSWORD_KDF, row.pharmacy_id),
+    db.prepare(`DELETE FROM consultation_staff_sessions WHERE pharmacy_id = ?`).bind(row.pharmacy_id),
+    db.prepare(`DELETE FROM consultation_signin_attempts WHERE pharmacy_id = ?`).bind(row.pharmacy_id),
+  ]);
+  return json(200, { ok: true });
+}
+
 export async function phoneAction(action, env, db, body, request, now, end) {
   if (action === 'pharmacy-start') return begin(env, db, body, now, end);
   if (action === 'pharmacy-verify') return verify(env, db, body, now, end);
   if (action === 'pharmacy-signin') return signin(env, db, body, now, end);
+  if (action === 'pharmacy-password-reset-request') return requestPasswordReset(env, db, body, now);
+  if (action === 'pharmacy-password-reset-confirm') return confirmPasswordReset(env, db, body, now);
   const pharmacy = await pharmacySession(request, db, now);
   if (!pharmacy) return refuse(401, 'pharmacy-signin-required');
   if (action === 'pharmacy-self') {

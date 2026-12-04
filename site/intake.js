@@ -11,6 +11,7 @@ import { actualKeyId, normalizeKeyId } from '/relay/v1/relay-browser.js';
 import { buildCallbackIcs, googleCalendarUrl } from '/relay/v1/ics.js';
 import { deriveRamq } from '/relay/v1/ramq.js';
 import { parseWeightInput, parseHeightInput, formatWeightDual, formatHeightDual } from '/relay/v1/clinical-metrics.js';
+import { enhanceDateInput } from '/date-input.js';
 import { handoffCopy } from '/consultation-handoff-copy.js';
 import { bindHandoff, closedHandoff, drawHandoff, handoffFetch } from '/consultation-handoff.js';
 import { clearDraft, readContact, readDraft, saveDraft, saveLocalHandoff } from '/consultation-local.js';
@@ -1717,8 +1718,12 @@ function buildControl({ field, value, onInput, idPrefix }) {
     if (value !== undefined && value !== null) control.value = String(value);
   } else if (idPrefix === 'private' && DATE_FIELDS.has(field.id)) {
     control = document.createElement('input');
-    control.type = 'date';
+    control.type = 'text';
+    control.inputMode = 'numeric';
+    control.maxLength = 10;
+    control.placeholder = 'AAAA-MM-JJ';
     control.className = 'date-single';
+    control.dataset.smartDate = '1';
     if (value !== undefined && value !== null) control.value = String(value);
   } else if ((field.max ?? 0) > 240 && field.id !== 'email' && !SINGLE_LINE_FIELDS.has(field.id)) {
     control = document.createElement('textarea');
@@ -1740,6 +1745,9 @@ function buildControl({ field, value, onInput, idPrefix }) {
   if (autocomplete && 'autocomplete' in control) control.autocomplete = autocomplete;
   if (field.id === 'phone') control.inputMode = 'tel';
   if (field.id === 'postalCode') control.inputMode = 'text';
+  if (idPrefix === 'private' && DATE_FIELDS.has(field.id) && typeof enhanceDateInput === 'function') {
+    enhanceDateInput(control);
+  }
   if (!TOGGLE_ENUMS.has(field.id)) {
     control.addEventListener('input', () => onInput(control));
     control.addEventListener('change', () => onInput(control));
@@ -1765,6 +1773,9 @@ function fieldNode({ field, value, onInput, idPrefix, required }) {
   error.hidden = true;
   control.setAttribute('aria-describedby', [field.hint ? hint.id ||= `${control.id}-hint` : null, error.id].filter(Boolean).join(' '));
   wrap.append(label, control, hint, error);
+  if (idPrefix === 'private' && DATE_FIELDS.has(field.id) && typeof enhanceDateInput === 'function') {
+    enhanceDateInput(control);
+  }
   state.controls[control.id] = { control, error, field, required, layer: idPrefix };
   return wrap;
 }

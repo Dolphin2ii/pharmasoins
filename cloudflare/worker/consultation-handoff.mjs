@@ -401,6 +401,7 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   const action = path.slice(PREFIX.length);
   const cases = CASE_ACTIONS.includes(action);
   const pharmacy = cases || ['pharmacy-config', 'pharmacy-self', 'pharmacy-start', 'pharmacy-verify', 'pharmacy-signin', 'pharmacy-signout',
+    'pharmacy-password-reset-request', 'pharmacy-password-reset-confirm',
     'pharmacy-address-search', 'pharmacy-address-detail'].includes(action);
   const recovery = action === 'recover' || action === 'redeem';
   if ((pharmacy || recovery) && !isolatedPharmacyEnabled(env)) return fail(404, 'handoff-disabled');
@@ -435,7 +436,10 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   const fetchSite = request.headers.get('sec-fetch-site');
   if (request.headers.get('origin') !== ORIGIN || (fetchSite && fetchSite !== 'same-origin')) return fail(403, 'origin-refused');
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') return fail(400, 'request-invalid');
-  const pharmacyWrite = ['pharmacy-start', 'pharmacy-verify', 'pharmacy-signin', 'pharmacy-signout'].includes(action);
+  const pharmacyWrite = [
+    'pharmacy-start', 'pharmacy-verify', 'pharmacy-signin', 'pharmacy-signout',
+    'pharmacy-password-reset-request', 'pharmacy-password-reset-confirm',
+  ].includes(action);
   const caseWrite = cases && !['pharmacy-terms', 'pharmacy-cases', 'pharmacy-followups', 'pharmacy-ai-queue'].includes(action);
   const publicPlaces = ['address-search', 'address-detail'].includes(action);
   if (!pharmacyWrite && !caseWrite && !recovery && !publicPlaces

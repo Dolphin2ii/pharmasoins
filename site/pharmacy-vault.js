@@ -24,6 +24,26 @@ const WORKFLOW_STEPS = new Set([
 ]);
 const PL67_STATES = new Set(['unknown', 'needs-information', 'pharmacist-confirmed', 'not-applicable']);
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const ASSISTED_INTENTS = new Set(['symptoms', 'renewal', 'chronic-followup', 'prevention', 'other', 'consultation']);
+const ASSISTED_ANSWER_ENUMS = {
+  forSelf: ['self', 'other'],
+  alreadyConsulted: ['yes', 'no', 'unknown'],
+  familyDoctorAware: ['yes', 'no', 'unknown'],
+  course: ['sudden', 'progressive', 'unknown'],
+  smoking: ['no', 'yes', 'former'],
+  alcohol: ['no', 'yes'],
+  otherPharmacy: ['no', 'yes'],
+  medsChanged: ['no', 'yes'],
+  otcNatural: ['no', 'yes'],
+};
+const ASSISTED_ANSWER_TEXT = {
+  reason: 1000, product: 300, productRecommendedBy: 200, onset: 200,
+  location: 200, quality: 200, onsetCircumstances: 300, aggravating: 300,
+  relieving: 300, associated: 1000, labs: 500, tried: 1000,
+  smokingAmount: 100, alcoholPerWeek: 100, otherPharmacyDetails: 500,
+  medsChangedDetails: 500, otcNaturalDetails: 500, other: 1000,
+};
+const EMAIL_BASIC = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const TERMS_VERSION = '2026-11-20-draft-1';
 const TERMS_HASH = 'vault-terms-2026-11-20-draft-1';
 
@@ -66,6 +86,40 @@ function parseEventIdFromFilename(relPath) {
 function deriveCaseCode(id) {
   const h = String(id ?? '').replace(/[^a-f0-9]/gi, '').toUpperCase().padEnd(8, '0');
   return `PS-${h.slice(0, 4)}-${h.slice(4, 8)}`;
+}
+
+function buildCaseSearchText(c) {
+  const parts = [c?.caseCode, c?.id];
+  const pushVals = (obj) => {
+    if (!obj || typeof obj !== 'object') return;
+    for (const val of Object.values(obj)) {
+      if (typeof val === 'string' && val.trim()) parts.push(val);
+      else if (typeof val === 'number' && Number.isFinite(val)) parts.push(String(val));
+      else if (Array.isArray(val)) {
+        for (const entry of val) {
+          if (typeof entry === 'string') parts.push(entry);
+          else if (entry && typeof entry === 'object') pushVals(entry);
+        }
+      }
+    }
+  };
+  pushVals(c?.form?.identity);
+  pushVals(c?.form?.answers);
+  pushVals(c?.clinical?.techComplements);
+  pushVals(c?.clinical?.evaluation);
+  pushVals(c?.clinical?.intervention);
+  pushVals(c?.clinical?.documentation);
+  for (const n of Array.isArray(c?.notes) ? c.notes : []) {
+    if (n?.text) parts.push(n.text);
+  }
+  for (const l of Array.isArray(c?.clinical?.labs) ? c.clinical.labs : []) {
+    if (l?.analyte) parts.push(l.analyte);
+    if (l?.value) parts.push(String(l.value));
+  }
+  for (const v of Array.isArray(c?.clinical?.vitals) ? c.clinical.vitals : []) {
+    if (v?.note) parts.push(v.note);
+  }
+  return parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().slice(0, 6000);
 }
 
 function computeWorkflowSteps(c, followUpCount = 0) {
@@ -355,6 +409,7 @@ export class PharmacyVault {
         if (p.vitals !== undefined) c.clinical.vitals = clone(p.vitals);
         if (p.labs !== undefined) c.clinical.labs = clone(p.labs);
         if (isObj(p.techBiometrics)) c.clinical.techBiometrics = { ...(c.clinical.techBiometrics ?? {}), ...clone(p.techBiometrics) };
+        if (isObj(p.techComplements)) c.clinical.techComplements = { ...(c.clinical.techComplements ?? {}), ...clone(p.techComplements) };
         if (p.techConfirmedAt !== undefined) c.clinical.techConfirmedAt = p.techConfirmedAt;
         if (p.techInitials !== undefined) c.clinical.techInitials = p.techInitials;
         if (isObj(p.evaluation)) c.clinical.evaluation = { ...(c.clinical.evaluation ?? {}), ...clone(p.evaluation) };
@@ -859,6 +914,7 @@ export class PharmacyVault {
             patientName: cleanStr(idLayer.fullName || `${idLayer.firstName ?? ''} ${idLayer.lastName ?? ''}`, 80) || null,
             phone: cleanStr(idLayer.phone ?? '', 40) || null,
             reason: cleanStr(c.form?.answers?.reason ?? '', 120) || null,
+            searchText: buildCaseSearchText(c),
           };
         });
       return { ok: true, cases: list };
@@ -903,22 +959,61 @@ export class PharmacyVault {
       const approach = body.approach && APPROACHES.has(body.approach) ? body.approach : 'counter';
       const urgency = body.urgency && URGENCIES.has(body.urgency) ? body.urgency : 'non-urgent';
       const appointmentAt = body.appointmentAt ?? null;
+      const cleanEmail = cleanStr(body.email, 254).toLowerCase();
+      const compactPostal = cleanStr(body.postalCode, 12).toUpperCase().replace(/\s+/g, '');
+      const postalCode = /^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(compactPostal)
+        ? `${compactPostal.slice(0, 3)} ${compactPostal.slice(3)}`
+        : cleanStr(body.postalCode, 12);
+      const weightVal = Number(body.weightKg);
+      const heightVal = Number(body.heightCm);
+      const pregnant = ['yes', 'no', 'not-applicable', 'undisclosed'].includes(String(body.pregnant ?? ''))
+        ? String(body.pregnant) : '';
+      const breastfeeding = ['yes', 'no', 'not-applicable', 'undisclosed'].includes(String(body.breastfeeding ?? ''))
+        ? String(body.breastfeeding) : '';
+      const dueDate = pregnant === 'yes' && DATE_ONLY.test(String(body.dueDate ?? ''))
+        ? String(body.dueDate) : '';
+      const allergies = cleanStr(body.allergies, 1000);
+      const intolerances = cleanStr(body.intolerances, 1000);
+      const address = cleanStr(body.address, 300);
       const identity = {
         firstName, lastName, fullName: `${firstName} ${lastName}`, phone,
+        ...(cleanEmail && EMAIL_BASIC.test(cleanEmail) ? { email: cleanEmail } : {}),
         ...(cleanStr(body.ramq, 14) ? { ramq: cleanStr(body.ramq, 14).toUpperCase() } : {}),
         ...(cleanStr(body.sex, 20) ? { sex: cleanStr(body.sex, 20) } : {}),
         ...(DATE_ONLY.test(String(body.dateOfBirth ?? '')) ? { dateOfBirth: String(body.dateOfBirth) } : {}),
-        ...(Number.isFinite(Number(body.weightKg)) && Number(body.weightKg) > 0 ? { weightKg: Number(body.weightKg) } : {}),
-        ...(Number.isFinite(Number(body.heightCm)) && Number(body.heightCm) > 0 ? { heightCm: Number(body.heightCm) } : {}),
-        ...(cleanStr(body.allergies, 300) ? { allergies: cleanStr(body.allergies, 300) } : {}),
-        ...(cleanStr(body.intolerances, 300) ? { intolerances: cleanStr(body.intolerances, 300) } : {}),
-        ...(cleanStr(body.pregnant, 20) ? { pregnant: cleanStr(body.pregnant, 20) } : {}),
-        ...(cleanStr(body.breastfeeding, 20) ? { breastfeeding: cleanStr(body.breastfeeding, 20) } : {}),
+        ...(address ? { address } : {}),
+        ...(postalCode ? { postalCode } : {}),
+        ...(Number.isFinite(weightVal) && weightVal > 0 && weightVal <= 400 ? { weightKg: Math.round(weightVal * 10) / 10 } : {}),
+        ...(Number.isFinite(heightVal) && heightVal > 0 && heightVal <= 300 ? { heightCm: Math.round(heightVal * 10) / 10 } : {}),
+        ...(allergies ? { allergies } : {}),
+        ...(intolerances ? { intolerances } : {}),
+        ...(pregnant ? { pregnant } : {}),
+        ...(dueDate ? { dueDate } : {}),
+        ...(breastfeeding ? { breastfeeding } : {}),
       };
-      const rawAnswers = isObj(body.answers) ? { ...body.answers } : {};
+      const rawAnswers = isObj(body.answers) ? body.answers : {};
+      const answers = {};
+      for (const [key, allowed] of Object.entries(ASSISTED_ANSWER_ENUMS)) {
+        if (typeof rawAnswers[key] === 'string' && allowed.includes(rawAnswers[key])) answers[key] = rawAnswers[key];
+      }
+      for (const [key, max] of Object.entries(ASSISTED_ANSWER_TEXT)) {
+        const cleaned = cleanStr(rawAnswers[key], max);
+        if (cleaned) answers[key] = cleaned;
+      }
+      if (rawAnswers.intensity !== undefined && rawAnswers.intensity !== null && rawAnswers.intensity !== '') {
+        const intensity = Number(rawAnswers.intensity);
+        if (Number.isInteger(intensity) && intensity >= 0 && intensity <= 10) answers.intensity = intensity;
+      }
       const reason = cleanStr(body.reason ?? rawAnswers.reason, 1000);
-      if (reason) rawAnswers.reason = reason;
-      const form = { version: 1, locale: 'fr', intent: 'consultation', identity, answers: rawAnswers };
+      if (reason) answers.reason = reason;
+      if (!answers.product) delete answers.productRecommendedBy;
+      if (answers.smoking !== 'yes') delete answers.smokingAmount;
+      if (answers.alcohol !== 'yes') delete answers.alcoholPerWeek;
+      if (answers.otherPharmacy !== 'yes') delete answers.otherPharmacyDetails;
+      if (answers.medsChanged !== 'yes') delete answers.medsChangedDetails;
+      if (answers.otcNatural !== 'yes') delete answers.otcNaturalDetails;
+      const intent = ASSISTED_INTENTS.has(String(body.intent ?? '')) ? String(body.intent) : 'consultation';
+      const form = { version: 1, locale: 'fr', intent, identity, answers };
       const id = randomHex(32);
       const caseCode = deriveCaseCode(id);
       const patientLinkId = await this.derivePatientLink(form);
@@ -1034,6 +1129,7 @@ export class PharmacyVault {
       if (Array.isArray(body.vitals)) patch.vitals = body.vitals;
       if (Array.isArray(body.labs)) patch.labs = body.labs;
       if (isObj(body.techBiometrics)) patch.techBiometrics = body.techBiometrics;
+      if (isObj(body.techComplements)) patch.techComplements = body.techComplements;
       if (body.techInitials !== undefined) patch.techInitials = cleanStr(body.techInitials, 16) || null;
       if (body.confirmTech === true) {
         patch.techConfirmedAt = now;

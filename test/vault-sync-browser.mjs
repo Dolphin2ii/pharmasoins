@@ -83,6 +83,14 @@ try {
   const walkinOverflow = await walkin.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(walkinOverflow <= 0, `/formulaire overflows at 390px by ${walkinOverflow}px`);
 
+  // Verify smart date auto-formatting (19850315 -> 1985-03-15) on /formulaire DOB before submitting.
+  await walkin.locator('#private-noRamq').check();
+  await walkin.locator('#private-dateOfBirth').click();
+  await walkin.locator('#private-dateOfBirth').pressSequentially('19850315');
+  assert.equal(await walkin.locator('#private-dateOfBirth').inputValue(), '1985-03-15');
+  await walkin.locator('#private-dateOfBirth').fill('');
+  await walkin.locator('#private-noRamq').uncheck();
+
   await submitPatientOfflineForm(walkin, {
     url: `${srv.origin}/formulaire`,
     firstName: 'Nadia', lastName: 'HorsLigne', phone: '5145550188', ramq: 'HORN94061500', sex: 'female',
@@ -241,19 +249,38 @@ try {
   const ws2Overflow = await ws2.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(ws2Overflow <= 0, `/tableau overflows at 390px by ${ws2Overflow}px`);
 
-  // 5. Workstation 1 creates a counter case -> Workstation 2 shows it automatically without reload.
+  // 5. Workstation 1 creates an assisted case -> Workstation 2 shows it automatically without reload.
   await ws1.locator('button[data-panel="schedule"]').click();
-  await ws1.locator('#counter-open').click();
-  await ws1.locator('#consultation-dialog[open]').waitFor();
-  await ws1.locator('#create-first-name').fill('Camille');
-  await ws1.locator('#create-last-name').fill('Synchronisée');
-  await ws1.locator('#create-phone').fill('5145550199');
-  await ws1.locator('#create-reason').fill('Douleur oreille');
-  await ws1.locator('#create-submit').click();
+  await ws1.locator('#assisted-open').click();
+  await ws1.locator('#assisted-dialog[open]').waitFor();
+  await ws1.locator('#assisted-first-name').fill('Camille');
+  await ws1.locator('#assisted-last-name').fill('Synchronisée');
+  await ws1.locator('#assisted-phone').fill('5145550199');
+  await ws1.locator('#assisted-sex').selectOption('female');
+  await ws1.locator('#assisted-dob').fill('1992-06-14');
+  await ws1.locator('#assisted-reason').fill('Douleur oreille');
+  await ws1.locator('#assisted-consent').check();
+  await ws1.locator('#assisted-submit').click();
   await ws1.locator('#case-detail').waitFor({ state: 'visible' });
 
   await ws2.locator('button[data-panel="cases"]').click();
   await ws2.waitForFunction(() => /Camille Synchronisée/.test(document.getElementById('case-list')?.textContent ?? ''));
+
+  // 5b. Printable patient QR dialog on Schedule offers all 3 print formats with Vault waiting-room URL.
+  await ws1.locator('button[data-panel="schedule"]').click();
+  await ws1.locator('#qr-print-open').click();
+  await ws1.locator('#patient-qr-dialog[open]').waitFor();
+  await ws1.waitForFunction(() => {
+    const c = document.getElementById('patient-qr-canvas');
+    return Boolean(c && c.width > 0 && c.height > 0);
+  });
+  assert.match(await ws1.locator('#patient-qr-link').getAttribute('href'), /\/formulaire#mode=qr&patient=1/);
+  await ws1.locator('#qr-format-group button[data-qr-format="label"]').click();
+  assert.equal(await ws1.locator('#patient-qr-sheet').getAttribute('data-print-format'), 'label');
+  await ws1.locator('#qr-format-group button[data-qr-format="receipt"]').click();
+  assert.equal(await ws1.locator('#patient-qr-sheet').getAttribute('data-print-format'), 'receipt');
+  await ws1.locator('#patient-qr-close').click();
+  await ws1.locator('#patient-qr-dialog[open]').waitFor({ state: 'detached' });
 
   // 6. Waiting-room Poster QR (`PSV1:`, zero PIN): verify poster in Settings -> phone submit -> URL claim.
   await ws1.locator('button[data-panel="settings"]').click();
@@ -313,6 +340,7 @@ try {
   await fillStageZeroPatient(ipad, {
     firstName: 'Léo', lastName: 'Tablette', phone: '5145550177', ramq: 'TABL92051200', sex: 'male',
   });
+  assert.equal(await ipad.locator('#private-intolerances-choice button[data-value="none"]').getAttribute('aria-pressed'), 'true');
   await ipad.locator('#stage-next').click();
   await ipad.locator('#public-reason').fill('Fièvre tablette');
   for (let i = 1; i < 4; i += 1) await ipad.locator('#stage-next').click();
@@ -336,6 +364,136 @@ try {
   await ws1.waitForFunction(() => /Léo Tablette/.test(document.getElementById('case-list')?.textContent ?? ''));
   await ws2.waitForFunction(() => /Léo Tablette/.test(document.getElementById('case-list')?.textContent ?? ''));
 
+  // 7b. Verify clinical workflow overhaul (items 1-20) across desktop (ws1) and mobile 390px (ws2).
+  assert.equal(await ws1.locator('select#case-urgency-filter').count(), 1);
+  assert.equal(await ws1.locator('select#case-urgency-filter').inputValue(), 'all');
+  await ws1.locator('#case-search').fill('Toux persistante');
+  await ws1.waitForFunction(() => /Nadia HorsLigne/.test(document.getElementById('case-list')?.textContent ?? '')
+    && !/Léo Tablette/.test(document.getElementById('case-list')?.textContent ?? ''));
+  await ws1.locator('#case-search').fill('');
+  await ws1.waitForFunction(() => /Léo Tablette/.test(document.getElementById('case-list')?.textContent ?? ''));
+
+  await ws1.locator('#case-list .case-card-btn', { hasText: 'Léo Tablette' }).click();
+  await ws1.locator('#case-detail').waitFor({ state: 'visible' });
+  await ws1.waitForFunction(() => document.querySelector('.case-card-btn.is-active')?.textContent?.includes('Léo Tablette'));
+  assert.equal(await ws1.evaluate(() => document.getElementById('cases-panel')?.classList.contains('has-open-case')), true);
+  assert.match(await ws1.locator('#case-detail-title').innerText(), /Léo Tablette/);
+
+  const detailHeadings = await ws1.locator('#case-detail').innerText();
+  assert.doesNotMatch(detailHeadings, /Dossier de consultation|Collecte technicien|Évaluation du pharmacien|Conditions \/ problèmes actifs|Progression du dossier/);
+  assert.match(detailHeadings, /Validation Technicien\(ne\) \/ ATP/);
+  assert.match(detailHeadings, /Validation pharmacien/);
+  assert.match(detailHeadings, /Calculs cliniques/);
+  assert.match(detailHeadings, /Conditions de santé/);
+  assert.equal((await ws1.locator('#progress-title').innerText()).trim(), 'Progression');
+
+  // Identity alert moved inside #section-tech-intake; "Aucune intolérance connue" chip is green (ok).
+  assert.equal(await ws1.locator('#section-tech-intake #identity-alert').isVisible(), true);
+  assert.equal(await ws1.locator('#section-tech-intake #case-urgency-group').isVisible(), true);
+  const intolChipAlert = await ws1.locator('#case-answers .safety-chip', { hasText: 'Intolérances' }).getAttribute('data-alert');
+  assert.equal(intolChipAlert, 'ok');
+
+  // Urgency change inside Tech validation updates context bar badge.
+  await ws1.locator('#case-urgency-group button[data-urgency-choice="semi-urgent"]').click();
+  assert.equal(await ws1.locator('#case-detail-urgency-badge').innerText(), 'Semi-urgent');
+
+  // Tech clinical complements ("Non aux éléments manquants" + smoking Oui for FRS) & collapsible biometrics.
+  await ws1.locator('#tech-complements-none-missing').click();
+  await ws1.waitForFunction(() => /Vérifications enregistrées/.test(document.getElementById('tech-complements-status')?.textContent ?? ''));
+  await ws1.locator('#tech-complements-grid [data-tech-comp-key="smoking"] button[data-val="yes"]').click();
+  await ws1.waitForFunction(() => /Vérifications enregistrées/.test(document.getElementById('tech-complements-status')?.textContent ?? ''));
+
+  assert.equal(await ws1.locator('#tech-biometrics-details').evaluate((el) => el.open), true);
+  await ws1.locator('#tech-weight').fill('110');
+  await ws1.locator('#tech-weight').dispatchEvent('change');
+  await ws1.locator('#tech-height').fill('175');
+  await ws1.locator('#tech-height').dispatchEvent('change');
+
+  // 1-click vital toggle: BP (TAs/TAd) <-> Glycemia, plus smart date formatting.
+  assert.equal(await ws1.locator('#vital-bp-fields').isVisible(), true);
+  assert.equal(await ws1.locator('#vital-glycemia-field').isVisible(), false);
+  assert.match(await ws1.locator('label[for="vital-sbp"]').innerText(), /TAs \(mmHg\)/);
+  assert.match(await ws1.locator('label[for="vital-dbp"]').innerText(), /TAd \(mmHg\)/);
+  await ws1.locator('#vital-kind-group button[data-vital-kind="glycemia"]').click();
+  assert.equal(await ws1.locator('#vital-glycemia-field').isVisible(), true);
+  assert.equal(await ws1.locator('#vital-bp-fields').isVisible(), false);
+  await ws1.locator('#vital-kind-group button[data-vital-kind="blood-pressure"]').click();
+  await ws1.locator('#vital-date').fill('');
+  await ws1.locator('#vital-date').pressSequentially('20261201');
+  assert.equal(await ws1.locator('#vital-date').inputValue(), '2026-12-01');
+  await ws1.locator('#vital-sbp').fill('145');
+  await ws1.locator('#vital-dbp').fill('90');
+  await ws1.locator('#vital-add').click();
+  await ws1.waitForFunction(() => /TA 145\/90 mmHg/.test(document.getElementById('vitals-list')?.textContent ?? ''));
+
+  // Labs 5-col table, auto-save across panel switch, #lab-date propagation.
+  const labHeaders = await ws1.locator('#lab-panel-body thead th').allTextContents();
+  assert.deepEqual(labHeaders, ['Analyte', 'Valeur', 'Unité', 'Valeurs de référence', 'Date']);
+  assert.equal(await ws1.locator('#lab-panel-body .lab-add').count(), 0);
+  await ws1.locator('#lab-panel-body input[aria-label="Valeur Plaq"]').fill('220');
+  await ws1.waitForFunction(() => document.getElementById('lab-save-status')?.dataset?.state === 'saved');
+
+  await ws1.locator('#lab-panels button[data-panel="lipidique"]').click();
+  await ws1.locator('#lab-panel-body input[aria-label="Valeur Chol"]').fill('6.2');
+  await ws1.locator('#lab-panel-body input[aria-label="Valeur HDL"]').fill('1.1');
+  await ws1.waitForFunction(() => document.getElementById('lab-save-status')?.dataset?.state === 'saved');
+
+  await ws1.locator('#lab-panels button[data-panel="fsc"]').click();
+  assert.equal(await ws1.locator('#lab-panel-body input[aria-label="Valeur Plaq"]').inputValue(), '220');
+  assert.match(await ws1.locator('#lab-panels button[data-panel="fsc"]').innerText(), /\(1\)/);
+
+  await ws1.locator('#lab-date').fill('');
+  await ws1.locator('#lab-date').pressSequentially('20261125');
+  assert.equal(await ws1.locator('#lab-date').inputValue(), '2026-11-25');
+  assert.equal(await ws1.locator('#lab-panel-body input[aria-label="Date Plaq"]').inputValue(), '2026-11-25');
+  await ws1.waitForFunction(() => /2026-11-25/.test(document.getElementById('labs-list')?.textContent ?? '')
+    && document.getElementById('lab-save-status')?.dataset?.state === 'saved');
+
+  // Automatic FRS without ack/smoker dropdowns + inline HTA checkbox + extended clinical KPIs.
+  assert.equal(await ws1.locator('#eval-smoker').count(), 0);
+  assert.equal(await ws1.locator('#eval-frs-ack').count(), 0);
+  assert.equal(await ws1.locator('input[type="checkbox"]#eval-treated-hta').count(), 1);
+  await ws1.waitForFunction(() => /\d/.test(
+    Array.from(document.querySelectorAll('#calc-scores-grid .calc-kpi-card'))
+      .find((c) => c.textContent?.includes('FRS 10 ans'))?.querySelector('.calc-kpi-value')?.textContent ?? '',
+  ));
+  const frsUnchecked = await ws1.locator('.calc-kpi-card', { hasText: 'FRS 10 ans' }).locator('.calc-kpi-value').innerText();
+  await ws1.locator('#eval-treated-hta').check();
+  const frsChecked = await ws1.locator('.calc-kpi-card', { hasText: 'FRS 10 ans' }).locator('.calc-kpi-value').innerText();
+  assert.notEqual(frsChecked, frsUnchecked);
+  assert.match(await ws1.locator('#calc-scores-grid').innerText(), /Poids idéal \(Devine\)/i);
+  assert.match(await ws1.locator('#calc-scores-grid').innerText(), /Cholestérol non-HDL/i);
+  assert.match(await ws1.locator('#calc-scores-grid').innerText(), /PAM \(TA moyenne\)/i);
+
+  // Tech confirm + OPQ evaluation templates with non-destructive confirmation.
+  await ws1.locator('#tech-initials').fill('AB');
+  await ws1.locator('#tech-confirm-btn').click();
+  await ws1.waitForFunction(() => /transmise au pharmacien/.test(document.getElementById('tech-message')?.textContent ?? ''));
+
+  await ws1.locator('#eval-template-bar button[data-eval-template="soap"]').click();
+  assert.match(await ws1.locator('#eval-assessment').inputValue(), /S — SUBJECTIF[\s\S]*O — OBJECTIF/);
+  await ws1.locator('#eval-assessment').fill('Note clinique existante');
+  await ws1.locator('#eval-template-bar button[data-eval-template="dap"]').click();
+  await ws1.locator('#eval-template-confirm').waitFor({ state: 'visible' });
+  await ws1.locator('#eval-tpl-append').click();
+  assert.match(await ws1.locator('#eval-assessment').inputValue(), /^Note clinique existante[\s\S]*D — DONNÉES/);
+  await ws1.locator('#eval-save-btn').click();
+  await ws1.waitForFunction(() => /Évaluation enregistrée/.test(document.getElementById('eval-message')?.textContent ?? ''));
+
+  const detailOverflowDesktop = await ws1.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  assert.ok(detailOverflowDesktop <= 0, `/tableau open dossier overflows at 1440px by ${detailOverflowDesktop}px`);
+
+  await ws1.locator('#case-detail-close').click();
+  assert.equal(await ws1.locator('#case-detail').isVisible(), false);
+  assert.equal(await ws1.evaluate(() => document.getElementById('cases-panel')?.classList.contains('has-open-case')), false);
+
+  // Mobile (390px) open dossier layout check + zero overflow.
+  await ws2.locator('#case-list .case-card-btn', { hasText: 'Léo Tablette' }).click();
+  await ws2.locator('#case-detail').waitFor({ state: 'visible' });
+  const detailOverflowMobile = await ws2.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  assert.ok(detailOverflowMobile <= 0, `/tableau open dossier overflows at 390px by ${detailOverflowMobile}px`);
+  await ws2.locator('#case-detail-close').click();
+
   // 8. Encrypted backup `.psbackup.enc` export, extra mutation, then verify + restore across workstations.
   await ws1.locator('button[data-panel="settings"]').click();
   await ws1.locator('#vault-storage-section').waitFor({ state: 'visible' });
@@ -351,12 +509,16 @@ try {
   assert.equal(backupJson.counts.cases, 5);
 
   await ws1.locator('button[data-panel="schedule"]').click();
-  await ws1.locator('#counter-open').click();
-  await ws1.locator('#consultation-dialog[open]').waitFor();
-  await ws1.locator('#create-first-name').fill('Temporaire');
-  await ws1.locator('#create-last-name').fill('Effacée');
-  await ws1.locator('#create-phone').fill('5145550122');
-  await ws1.locator('#create-submit').click();
+  await ws1.locator('#assisted-open').click();
+  await ws1.locator('#assisted-dialog[open]').waitFor();
+  await ws1.locator('#assisted-first-name').fill('Temporaire');
+  await ws1.locator('#assisted-last-name').fill('Effacée');
+  await ws1.locator('#assisted-phone').fill('5145550122');
+  await ws1.locator('#assisted-sex').selectOption('female');
+  await ws1.locator('#assisted-dob').fill('1990-02-02');
+  await ws1.locator('#assisted-reason').fill('Test restauration');
+  await ws1.locator('#assisted-consent').check();
+  await ws1.locator('#assisted-submit').click();
   await ws1.locator('#case-detail').waitFor({ state: 'visible' });
   await ws2.waitForFunction(() => /Temporaire Effacée/.test(document.getElementById('case-list')?.textContent ?? ''));
 

@@ -10,6 +10,26 @@ import { hex, json, sha256 } from './util.mjs';
 const STATES = ['received', 'callback', 'done', 'cancelled', 'unreachable'];
 const APPROACHES = ['counter', 'phone', 'assisted', 'web'];
 const URGENCIES = ['urgent', 'semi-urgent', 'non-urgent'];
+const ASSISTED_INTENTS = ['symptoms', 'renewal', 'chronic-followup', 'prevention', 'other', 'consultation'];
+const ASSISTED_ANSWER_ENUMS = {
+  forSelf: ['self', 'other'],
+  alreadyConsulted: ['yes', 'no', 'unknown'],
+  familyDoctorAware: ['yes', 'no', 'unknown'],
+  course: ['sudden', 'progressive', 'unknown'],
+  smoking: ['no', 'yes', 'former'],
+  alcohol: ['no', 'yes'],
+  otherPharmacy: ['no', 'yes'],
+  medsChanged: ['no', 'yes'],
+  otcNatural: ['no', 'yes'],
+};
+const ASSISTED_ANSWER_TEXT = {
+  reason: 1000, product: 300, productRecommendedBy: 200, onset: 200,
+  location: 200, quality: 200, onsetCircumstances: 300, aggravating: 300,
+  relieving: 300, associated: 1000, labs: 500, tried: 1000,
+  smokingAmount: 100, alcoholPerWeek: 100, otherPharmacyDetails: 500,
+  medsChangedDetails: 500, otcNaturalDetails: 500, other: 1000,
+};
+const EMAIL_BASIC = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const WORKFLOW_STEPS = ['patient_form', 'tech_confirmed', 'pharmacist_eval', 'intervention', 'documentation', 'follow_up', 'completed'];
 const FOLLOWUP_STATUSES = ['pending', 'completed', 'cancelled'];
 const OPENING_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -322,6 +342,62 @@ function sanitizeLabs(input, now) {
 }
 
 const triState = (value) => (value === true ? true : value === false ? false : null);
+const EVAL_TEMPLATES = new Set(['soap', 'plan-de-soins', 'dap', 'condition-mineure', 'ajustement', '']);
+
+function sanitizeTechComplements(input) {
+  if (!isObject(input)) return null;
+  const patch = {};
+  const yesNo = (v) => (v === 'yes' || v === 'no' ? v : (v === null || v === '' ? null : undefined));
+  const smokingVal = (v) => (['yes', 'no', 'former'].includes(v) ? v : (v === null || v === '' ? null : undefined));
+  for (const key of ['allergies', 'intolerances']) {
+    if (Object.hasOwn(input, key)) patch[key] = input[key] === null ? null : (cleanStr(input[key], 500) || null);
+  }
+  if (Object.hasOwn(input, 'smoking')) {
+    const v = smokingVal(input.smoking);
+    if (v !== undefined) patch.smoking = v;
+  }
+  for (const key of ['alcohol', 'otherPharmacy', 'medsChanged', 'otcNatural']) {
+    if (Object.hasOwn(input, key)) {
+      const v = yesNo(input[key]);
+      if (v !== undefined) patch[key] = v;
+    }
+  }
+  for (const [key, max] of [
+    ['smokingAmount', 100], ['alcoholPerWeek', 100],
+    ['otherPharmacyDetails', 500], ['medsChangedDetails', 500], ['otcNaturalDetails', 500],
+  ]) {
+    if (Object.hasOwn(input, key)) patch[key] = input[key] === null ? null : (cleanStr(input[key], max) || null);
+  }
+  return patch;
+}
+
+function buildWorkerCaseSearchText({ caseCode, creationHash, form, clinical, notes }) {
+  const parts = [caseCode, creationHash];
+  const pushVals = (obj) => {
+    if (!obj || typeof obj !== 'object') return;
+    for (const val of Object.values(obj)) {
+      if (typeof val === 'string' && val.trim()) parts.push(val);
+      else if (typeof val === 'number' && Number.isFinite(val)) parts.push(String(val));
+    }
+  };
+  pushVals(form?.identity);
+  pushVals(form?.answers);
+  pushVals(clinical?.techComplements);
+  pushVals(clinical?.evaluation);
+  pushVals(clinical?.intervention);
+  pushVals(clinical?.documentation);
+  for (const n of Array.isArray(notes) ? notes : []) {
+    if (n?.text) parts.push(n.text);
+  }
+  for (const l of Array.isArray(clinical?.labs) ? clinical.labs : []) {
+    if (l?.analyte) parts.push(l.analyte);
+    if (l?.value) parts.push(String(l.value));
+  }
+  for (const v of Array.isArray(clinical?.vitals) ? clinical.vitals : []) {
+    if (v?.note) parts.push(v.note);
+  }
+  return parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().slice(0, 6000);
+}
 
 function sanitizeEvaluation(input) {
   if (!isObject(input)) return null;
@@ -329,6 +405,10 @@ function sanitizeEvaluation(input) {
   if (Object.hasOwn(input, 'conditions')) patch.conditions = cleanStr(input.conditions, 2000);
   if (Object.hasOwn(input, 'meds')) patch.meds = cleanStr(input.meds, 2000);
   if (Object.hasOwn(input, 'assessment')) patch.assessment = cleanStr(input.assessment, 4000);
+  if (Object.hasOwn(input, 'template')) {
+    const tpl = cleanStr(input.template ?? '', 40);
+    if (EVAL_TEMPLATES.has(tpl)) patch.template = tpl || null;
+  }
   if (Object.hasOwn(input, 'smoker')) patch.smoker = triState(input.smoker);
   if (Object.hasOwn(input, 'treatedHta')) patch.treatedHta = triState(input.treatedHta);
   if (Object.hasOwn(input, 'frsModelAcknowledged')) patch.frsModelAcknowledged = input.frsModelAcknowledged === true;
@@ -571,9 +651,10 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       const clinical = await readClinical(row, cryptoOps);
       const notes = safeJsonArr(row.notesJson);
       const workflowSteps = workflowContext(row, clinical, followCounts.get(row.creation_hash) ?? 0);
+      const caseCode = row.caseCode || deriveCaseCode(row.creation_hash);
       return {
         id: row.creation_hash,
-        caseCode: row.caseCode || deriveCaseCode(row.creation_hash),
+        caseCode,
         patientLinkId: row.patientLinkId ?? null,
         status: row.status,
         createdAt: row.createdAt,
@@ -591,6 +672,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
         patientName,
         phone,
         reason,
+        searchText: buildWorkerCaseSearchText({ caseCode, creationHash: row.creation_hash, form, clinical, notes }),
       };
     }));
     return json(200, { ok: true, cases });
@@ -608,23 +690,61 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     if (appointmentAt !== null && (!Number.isSafeInteger(appointmentAt) || appointmentAt < now - 366 * 86_400_000 || appointmentAt > now + 2 * 366 * 86_400_000)) {
       return refuse(400, 'request-invalid');
     }
+    const cleanEmail = cleanStr(body?.email, 254).toLowerCase();
+    const compactPostal = cleanStr(body?.postalCode, 12).toUpperCase().replace(/\s+/g, '');
+    const postalCode = /^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(compactPostal)
+      ? `${compactPostal.slice(0, 3)} ${compactPostal.slice(3)}`
+      : cleanStr(body?.postalCode, 12);
+    const weightVal = Number(body?.weightKg);
+    const heightVal = Number(body?.heightCm);
+    const pregnant = ['yes', 'no', 'not-applicable', 'undisclosed'].includes(String(body?.pregnant ?? ''))
+      ? String(body.pregnant) : '';
+    const breastfeeding = ['yes', 'no', 'not-applicable', 'undisclosed'].includes(String(body?.breastfeeding ?? ''))
+      ? String(body.breastfeeding) : '';
+    const dueDate = pregnant === 'yes' && DATE_ONLY.test(String(body?.dueDate ?? ''))
+      ? String(body.dueDate) : '';
+    const allergies = cleanStr(body?.allergies, 1000);
+    const intolerances = cleanStr(body?.intolerances, 1000);
+    const address = cleanStr(body?.address, 300);
     const identity = {
       firstName, lastName, fullName: `${firstName} ${lastName}`, phone,
+      ...(cleanEmail && EMAIL_BASIC.test(cleanEmail) ? { email: cleanEmail } : {}),
       ...(cleanStr(body?.ramq, 14) ? { ramq: cleanStr(body.ramq, 14).toUpperCase() } : {}),
       ...(cleanStr(body?.sex, 20) ? { sex: cleanStr(body.sex, 20) } : {}),
       ...(DATE_ONLY.test(String(body?.dateOfBirth ?? '')) ? { dateOfBirth: String(body.dateOfBirth) } : {}),
-      ...(Number.isFinite(Number(body?.weightKg)) && Number(body?.weightKg) > 0 ? { weightKg: Number(body.weightKg) } : {}),
-      ...(Number.isFinite(Number(body?.heightCm)) && Number(body?.heightCm) > 0 ? { heightCm: Number(body.heightCm) } : {}),
-      ...(cleanStr(body?.allergies, 300) ? { allergies: cleanStr(body.allergies, 300) } : {}),
-      ...(cleanStr(body?.intolerances, 300) ? { intolerances: cleanStr(body.intolerances, 300) } : {}),
-      ...(cleanStr(body?.pregnant, 20) ? { pregnant: cleanStr(body.pregnant, 20) } : {}),
-      ...(cleanStr(body?.breastfeeding, 20) ? { breastfeeding: cleanStr(body.breastfeeding, 20) } : {}),
+      ...(address ? { address } : {}),
+      ...(postalCode ? { postalCode } : {}),
+      ...(Number.isFinite(weightVal) && weightVal > 0 && weightVal <= 400 ? { weightKg: Math.round(weightVal * 10) / 10 } : {}),
+      ...(Number.isFinite(heightVal) && heightVal > 0 && heightVal <= 300 ? { heightCm: Math.round(heightVal * 10) / 10 } : {}),
+      ...(allergies ? { allergies } : {}),
+      ...(intolerances ? { intolerances } : {}),
+      ...(pregnant ? { pregnant } : {}),
+      ...(dueDate ? { dueDate } : {}),
+      ...(breastfeeding ? { breastfeeding } : {}),
     };
     const rawAnswers = body?.answers && typeof body.answers === 'object' && !Array.isArray(body.answers) ? body.answers : {};
-    const answers = { ...rawAnswers };
+    const answers = {};
+    for (const [key, allowed] of Object.entries(ASSISTED_ANSWER_ENUMS)) {
+      if (typeof rawAnswers[key] === 'string' && allowed.includes(rawAnswers[key])) answers[key] = rawAnswers[key];
+    }
+    for (const [key, max] of Object.entries(ASSISTED_ANSWER_TEXT)) {
+      const cleaned = cleanStr(rawAnswers[key], max);
+      if (cleaned) answers[key] = cleaned;
+    }
+    if (rawAnswers.intensity !== undefined && rawAnswers.intensity !== null && rawAnswers.intensity !== '') {
+      const intensity = Number(rawAnswers.intensity);
+      if (Number.isInteger(intensity) && intensity >= 0 && intensity <= 10) answers.intensity = intensity;
+    }
     const reasonText = cleanStr(body?.reason ?? rawAnswers?.reason, 1000);
     if (reasonText) answers.reason = reasonText;
-    const form = { version: 1, locale: 'fr', intent: 'consultation', identity, answers };
+    if (!answers.product) delete answers.productRecommendedBy;
+    if (answers.smoking !== 'yes') delete answers.smokingAmount;
+    if (answers.alcohol !== 'yes') delete answers.alcoholPerWeek;
+    if (answers.otherPharmacy !== 'yes') delete answers.otherPharmacyDetails;
+    if (answers.medsChanged !== 'yes') delete answers.medsChangedDetails;
+    if (answers.otcNatural !== 'yes') delete answers.otcNaturalDetails;
+    const intent = ASSISTED_INTENTS.includes(String(body?.intent ?? '')) ? String(body.intent) : 'consultation';
+    const form = { version: 1, locale: 'fr', intent, identity, answers };
     const serialized = JSON.stringify(form);
     const creationHash = hex(crypto.getRandomValues(new Uint8Array(32)));
     const refHash = await sha256('direct:' + creationHash);
@@ -947,6 +1067,12 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       const bio = sanitizeTechBiometrics(body.techBiometrics);
       if (!bio) return refuse(400, 'request-invalid');
       clinical.techBiometrics = { ...(isObject(clinical.techBiometrics) ? clinical.techBiometrics : {}), ...bio };
+      changed = true;
+    }
+    if (Object.hasOwn(body, 'techComplements')) {
+      const comp = sanitizeTechComplements(body.techComplements);
+      if (!comp) return refuse(400, 'request-invalid');
+      clinical.techComplements = { ...(isObject(clinical.techComplements) ? clinical.techComplements : {}), ...comp };
       changed = true;
     }
     if (body.confirmTech === true) {

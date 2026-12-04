@@ -4,6 +4,9 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import { sha256 } from '../cloudflare/worker/util.mjs';
+import { sendPasswordResetEmail } from '../cloudflare/worker/consultation-email.mjs';
+import { requestPasswordReset, confirmPasswordReset } from '../cloudflare/worker/consultation-phone.mjs';
+import { placesSearch, placesDetail, verifyPharmacyWithPlaces } from '../cloudflare/worker/consultation-places.mjs';
 import { renderAnswers } from '../site/consultation-display.js';
 import { LOCALES, standaloneDefinition } from '../clinical/consultation/handoff-definition.mjs';
 import { consultationWorker, fixtureOtp, origin, prefix } from './helpers/consultation-handoff.mjs';
@@ -517,12 +520,29 @@ test('Worker places address mode and dashboard overhaul APIs persist encrypted c
     firstName: 'Fictional',
     lastName: 'Comptoir',
     phone: '5145550188',
+    email: 'Fictional@Example.COM',
     ramq: 'COMF90010100',
-    sex: 'M',
+    sex: 'female',
+    dateOfBirth: '1990-01-01',
+    address: '100 Rue Exemple',
+    postalCode: 'h2x1y4',
+    intent: 'symptoms',
+    allergies: 'Pénicilline',
+    pregnant: 'yes',
+    dueDate: '2026-10-15',
     approach: 'assisted',
     urgency: 'urgent',
     reason: 'Renouvellement synthétique au comptoir',
     appointmentAt: slotMs,
+    answers: {
+      product: 'Ibuprofène',
+      productRecommendedBy: 'Médecin',
+      smoking: 'no',
+      smokingAmount: 'should-be-dropped',
+      alcohol: 'yes',
+      alcoholPerWeek: '2/sem',
+      intensity: 6,
+    },
     note: 'Note initiale synthétique',
   }, staff);
   assert.equal(createdRes.status, 201);
@@ -535,7 +555,16 @@ test('Worker places address mode and dashboard overhaul APIs persist encrypted c
   assert.equal(detailBefore.workflowSteps.patient_form, true);
   assert.equal(detailBefore.workflowSteps.tech_confirmed, true);
   assert.equal(detailBefore.notes[0]?.text, 'Note initiale synthétique');
+  assert.equal(detailBefore.form.intent, 'symptoms');
   assert.equal(detailBefore.form.identity.firstName, 'Fictional');
+  assert.equal(detailBefore.form.identity.email, 'fictional@example.com');
+  assert.equal(detailBefore.form.identity.postalCode, 'H2X 1Y4');
+  assert.equal(detailBefore.form.identity.allergies, 'Pénicilline');
+  assert.equal(detailBefore.form.identity.dueDate, '2026-10-15');
+  assert.equal(detailBefore.form.answers.product, 'Ibuprofène');
+  assert.equal(detailBefore.form.answers.alcoholPerWeek, '2/sem');
+  assert.equal(detailBefore.form.answers.intensity, 6);
+  assert.equal(detailBefore.form.answers.smokingAmount, undefined);
 
   const metaRes = await send('pharmacy-case-meta', {
     id: caseId,
@@ -752,4 +781,152 @@ test('clinical intake extensions, immutable patient_form, 7-step dossier, longit
   assert.equal(aiCaseRaw.includes('Camille Clinique'), false);
   assert.equal(aiCaseRaw.includes('CLIC85561500'), false);
   assert.equal(aiCaseRaw.includes('camille@example.invalid'), false);
+});
+
+test('Google Places autocomplete falls back to searchText for street addresses and verifyPharmacyWithPlaces matches operational QC pharmacies by phone', async () => {
+  const fakeEnv = { GOOGLE_PLACES_API_KEY: 'test-key-with-at-least-20-chars', PLACES_STUB: '' };
+  const samplePlace = {
+    id: 'ChIJRealPharmacy1',
+    displayName: { text: 'Pharmaprix Centre' },
+    formattedAddress: '390 Rue Sainte-Catherine Ouest, Montréal, QC H3B 1A1, Canada',
+    nationalPhoneNumber: '(514) 555-0177',
+    primaryType: 'pharmacy',
+    types: ['pharmacy', 'health', 'point_of_interest', 'establishment'],
+    businessStatus: 'OPERATIONAL',
+    googleMapsUri: 'https://maps.google.com/?cid=123',
+    addressComponents: [
+      { longText: '390', types: ['street_number'] },
+      { longText: 'Rue Sainte-Catherine Ouest', types: ['route'] },
+      { longText: 'Montréal', types: ['locality'] },
+      { shortText: 'QC', types: ['administrative_area_level_1'] },
+      { longText: 'H3B 1A1', types: ['postal_code'] },
+    ],
+  };
+  const calls = [];
+  const fetchMock = async (url, init = {}) => {
+    calls.push({ url, method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : null });
+    if (url.endsWith(':autocomplete')) return Response.json({ suggestions: [] });
+    if (url.endsWith(':searchText')) return Response.json({ places: [samplePlace] });
+    if (url.includes('/places/ChIJRealPharmacy1')) return Response.json(samplePlace);
+    return new Response('not found', { status: 404 });
+  };
+
+  // Autocomplete returning [] for a street address falls back to searchText(includedType:'pharmacy').
+  const searchRes = await placesSearch(fakeEnv, { query: '390 Rue Sainte-Catherine Montreal' }, fetchMock);
+  assert.equal(searchRes.status, 200);
+  const searchJson = await searchRes.json();
+  assert.equal(searchJson.suggestions[0].placeId, 'ChIJRealPharmacy1');
+  assert.match(searchJson.suggestions[0].text, /Pharmaprix Centre/);
+
+  // Place detail returns both structured address and place phone/name metadata.
+  const detailRes = await placesDetail(fakeEnv, { placeId: 'ChIJRealPharmacy1' }, fetchMock);
+  assert.equal(detailRes.status, 200);
+  const detailJson = await detailRes.json();
+  assert.equal(detailJson.address.postalCode, 'H3B 1A1');
+  assert.equal(detailJson.place.phone, '5145550177');
+  assert.equal(detailJson.place.isPharmacy, true);
+
+  // Matching QC operational pharmacy + matching phone verifies deterministically (zero AI).
+  const okMatch = await verifyPharmacyWithPlaces(fakeEnv, {
+    name: 'Pharmaprix Centre', street: '390 Rue Sainte-Catherine Ouest', city: 'Montréal',
+    province: 'QC', postalCode: 'H3B 1A1', phone: '514-555-0177', placeId: 'ChIJRealPharmacy1',
+  }, fetchMock);
+  assert.equal(okMatch.outcome, 'match');
+  assert.equal(okMatch.rule, 'google-places-pharmacy-v1');
+
+  // Wrong phone refuses match -> manual review.
+  const wrongPhone = await verifyPharmacyWithPlaces(fakeEnv, {
+    name: 'Pharmaprix Centre', street: '390 Rue Sainte-Catherine Ouest', city: 'Montréal',
+    province: 'QC', postalCode: 'H3B 1A1', phone: '514-555-9999', placeId: 'ChIJRealPharmacy1',
+  }, fetchMock);
+  assert.equal(wrongPhone.outcome, 'manual-review');
+  assert.equal(wrongPhone.reason, 'google-places-no-phone-match');
+
+  // Non-pharmacy place or permanently closed place refuses match.
+  const nonPharmacyFetch = async () => Response.json({ places: [{ ...samplePlace, primaryType: 'restaurant', types: ['restaurant'] }] });
+  const badType = await verifyPharmacyWithPlaces(fakeEnv, {
+    name: 'Cafe', street: '390 Rue Sainte-Catherine Ouest', city: 'Montréal',
+    province: 'QC', postalCode: 'H3B 1A1', phone: '514-555-0177',
+  }, nonPharmacyFetch);
+  assert.equal(badType.outcome, 'manual-review');
+
+  const closedFetch = async () => Response.json({ places: [{ ...samplePlace, businessStatus: 'CLOSED_PERMANENTLY' }] });
+  const closedRes = await verifyPharmacyWithPlaces(fakeEnv, {
+    name: 'Pharmaprix Centre', street: '390 Rue Sainte-Catherine Ouest', city: 'Montréal',
+    province: 'QC', postalCode: 'H3B 1A1', phone: '514-555-0177',
+  }, closedFetch);
+  assert.equal(closedRes.outcome, 'manual-review');
+});
+
+test('password reset sends from contact@pharmasoins.ca, enforces single-use reset, and hides 514-111-1111 test hint', async () => {
+  // 1. UI copy no longer leaks 514-111-1111 hint or "Inscrivez de nouveau votre pharmacie".
+  const [connHtml, langJs] = await Promise.all([
+    fs.readFile(new URL('../site/connexion.html', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../site/site-lang.js', import.meta.url), 'utf8'),
+  ]);
+  assert.doesNotMatch(connHtml, /514-111-1111|Inscrivez de nouveau votre pharmacie/);
+  assert.doesNotMatch(langJs, /514-111-1111|Register your pharmacy again/);
+  assert.match(connHtml, /contact@pharmasoins\.ca/);
+  assert.match(connHtml, /id="forgot-password-toggle"/);
+
+  // 2. Resend payload uses PharmaSoins <contact@pharmasoins.ca> by default.
+  const sentEmails = [];
+  const emailRes = await sendPasswordResetEmail(
+    { RESEND_API_KEY: 're_test_key_123456' },
+    { to: 'shared-address@example.invalid', url: 'https://pharmasoins.ca/connexion#reset=' + 'a'.repeat(64), pharmacyName: 'Pharmacie Fictive Voix', locale: 'fr' },
+    async (url, init) => {
+      sentEmails.push({ url, body: JSON.parse(init.body) });
+      return Response.json({ id: 'email_1' });
+    },
+  );
+  assert.equal(emailRes.ok, true);
+  assert.equal(sentEmails[0].body.from, 'PharmaSoins <contact@pharmasoins.ca>');
+  assert.deepEqual(sentEmails[0].body.to, ['shared-address@example.invalid']);
+
+  // 3. Unknown identifier still answers 200 without minting any token (anti-enumeration).
+  const unknownRes = await send('pharmacy-password-reset-request', { identifier: 'nobody@example.invalid', origin });
+  assert.equal(unknownRes.status, 200);
+  const resetCount = await runner.db.prepare('SELECT count(*) AS n FROM consultation_password_resets').first();
+  assert.equal(resetCount.n, 0);
+
+  // 4. Known verified pharmacy account receives reset link from contact@pharmasoins.ca and resets password once.
+  await clearChallenge('5145550109');
+  const smsSignup = await signup({
+    phone: '5145550109',
+    email: 'reset-sms@example.invalid',
+    branch: { name: 'Pharmacie Fictive SMS', street: '375 Rue Fictive', city: 'Montréal', province: 'QC', postalCode: 'H2X 1A4' },
+  });
+  assert.equal((await verify(smsSignup.challenge)).status, 200);
+
+  const deliveries = [];
+  const reqRes = await requestPasswordReset(
+    { RESEND_API_KEY: 're_test_key_123456' },
+    runner.db,
+    { identifier: 'reset-sms@example.invalid', origin, locale: 'fr' },
+    Date.now(),
+    async (_url, init) => {
+      deliveries.push(JSON.parse(init.body));
+      return Response.json({ id: 'email_2' });
+    },
+  );
+  assert.equal(reqRes.status, 200);
+  assert.equal(deliveries.length, 1);
+  assert.equal(deliveries[0].from, 'PharmaSoins <contact@pharmasoins.ca>');
+  assert.deepEqual(deliveries[0].to, ['reset-sms@example.invalid']);
+  const match = /#reset=([a-f0-9]{64})/.exec(deliveries[0].text);
+  assert.ok(match, 'reset link token embedded in email');
+  const token = match[1];
+
+  // Confirm reset sets the new password and invalidates prior sessions.
+  const confirmRes = await send('pharmacy-password-reset-confirm', { token, password: 'fictional-secret-phrase-2026' });
+  assert.equal(confirmRes.status, 200);
+
+  // Old password is refused, new password succeeds, and replaying the reset token fails closed.
+  const oldSignin = await send('pharmacy-signin', { phone: '5145550109', password: 'fictional-pass-2026' });
+  assert.equal(oldSignin.status, 401);
+  const newSignin = await send('pharmacy-signin', { phone: 'reset-sms@example.invalid', password: 'fictional-secret-phrase-2026' });
+  assert.equal(newSignin.status, 200);
+  const replay = await confirmPasswordReset({}, runner.db, { token, password: 'another-secret-phrase-2026' }, Date.now());
+  assert.equal(replay.status, 403);
+  assert.equal((await replay.json()).code, 'reset-invalid');
 });

@@ -8,6 +8,7 @@
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const LINK = /^https?:\/\//;
 const FALLBACK_FROM = 'PharmaSoins <noreply@pharmasoins.ca>';
+const CONTACT_FROM = 'PharmaSoins <contact@pharmasoins.ca>';
 const ENDPOINT = 'https://api.resend.com/emails';
 
 const COPY = {
@@ -57,6 +58,11 @@ export function emailConfigured(env) {
 
 export function emailFrom(env) {
   return typeof env?.RESEND_FROM === 'string' && env.RESEND_FROM.trim() ? env.RESEND_FROM.trim() : FALLBACK_FROM;
+}
+
+export function contactEmailFrom(env) {
+  return typeof env?.RESEND_CONTACT_FROM === 'string' && env.RESEND_CONTACT_FROM.trim()
+    ? env.RESEND_CONTACT_FROM.trim() : CONTACT_FROM;
 }
 
 function compose({ kind, url, caseCode, pharmacyName, locale }) {
@@ -120,6 +126,73 @@ export async function sendOpaqueLinkEmail(env, {
         'content-type': 'application/json',
       },
       body: JSON.stringify({ from: emailFrom(env), to: [recipient], subject, text, html }),
+    });
+    if (!res?.ok) return { ok: false, code: 'email-failed' };
+    try { payload = await res.json(); } catch { payload = null; }
+  } catch {
+    return { ok: false, code: 'email-failed' };
+  }
+  return { ok: true, simulated: false, id: payload?.id ?? null };
+}
+
+const RESET_COPY = {
+  fr: {
+    subject: 'Réinitialisation de votre mot de passe — PharmaSoins',
+    greeting: 'Bonjour,',
+    lead: (name) => name
+      ? `Une réinitialisation de mot de passe a été demandée pour le compte pharmacie ${name}.`
+      : 'Une réinitialisation de mot de passe a été demandée pour votre compte pharmacie PharmaSoins.',
+    action: 'Utilisez le lien ci-dessous dans les 30 prochaines minutes pour choisir un nouveau mot de passe :',
+    ignore: 'Si vous n’êtes pas à l’origine de cette demande, vous pouvez ignorer ce courriel : votre mot de passe actuel reste inchangé.',
+  },
+  en: {
+    subject: 'Reset your PharmaSoins password',
+    greeting: 'Hello,',
+    lead: (name) => name
+      ? `A password reset was requested for pharmacy account ${name}.`
+      : 'A password reset was requested for your PharmaSoins pharmacy account.',
+    action: 'Open the link below within the next 30 minutes to choose a new password:',
+    ignore: 'If you did not request this reset, you may ignore this email and your current password will stay unchanged.',
+  },
+};
+
+export async function sendPasswordResetEmail(env, {
+  to, url, pharmacyName = null, locale = 'fr',
+} = {}, fetchImpl = fetch) {
+  if (typeof to !== 'string' || !EMAIL.test(to.trim())) return { ok: false, code: 'email-invalid' };
+  if (typeof url !== 'string' || !LINK.test(url)) return { ok: false, code: 'email-invalid' };
+  const recipient = to.trim();
+  const pharmacy = typeof pharmacyName === 'string' && pharmacyName.trim() ? pharmacyName.trim().slice(0, 120) : null;
+  const copy = RESET_COPY[locale === 'en' ? 'en' : 'fr'];
+  const subject = copy.subject;
+  const text = [copy.greeting, '', copy.lead(pharmacy), copy.action, url, '', copy.ignore].join('\n');
+  const html = [
+    '<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;line-height:1.5;color:#12212b;max-width:560px">',
+    `<p>${escapeHtml(copy.greeting)}</p>`,
+    `<p>${escapeHtml(copy.lead(pharmacy))}</p>`,
+    `<p>${escapeHtml(copy.action)}</p>`,
+    `<p><a href="${escapeHtml(url)}" style="color:#0b6e6e">Réinitialiser le mot de passe / Reset password</a></p>`,
+    `<p style="color:#5a6b74;font-size:13px">${escapeHtml(copy.ignore)}</p>`,
+    '</div>',
+  ].join('');
+  const from = contactEmailFrom(env);
+
+  if (!emailConfigured(env)) {
+    if (env?.CONSULTATION_PHARMACY_MODE === 'isolated-fixtures') {
+      return { ok: true, simulated: true, to: recipient, from, subject, url };
+    }
+    return { ok: false, code: 'email-unavailable' };
+  }
+
+  let payload = null;
+  try {
+    const res = await fetchImpl(ENDPOINT, {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer ' + env.RESEND_API_KEY.trim(),
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ from, to: [recipient], subject, text, html }),
     });
     if (!res?.ok) return { ok: false, code: 'email-failed' };
     try { payload = await res.json(); } catch { payload = null; }

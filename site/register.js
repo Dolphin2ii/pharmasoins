@@ -36,6 +36,7 @@ attachPhoneFormatting('r-fax');
 
 let addressTimer;
 let addressSearchSeq = 0;
+let selectedPlaceId = null;
 
 async function searchAddress() {
   clearTimeout(addressTimer);
@@ -79,10 +80,13 @@ async function searchAddress() {
         status.textContent = 'Cette adresse n’a pas pu être remplie. Entrez-la manuellement.';
         return;
       }
+      selectedPlaceId = suggestion.placeId || null;
       $('r-street').value = detail.address.street;
       $('r-city').value = detail.address.city;
       $('r-postal').value = detail.address.postalCode;
       $('r-province').value = 'QC';
+      if (detail.place?.name && !$('r-name').value.trim()) $('r-name').value = detail.place.name;
+      if (detail.place?.phone && !$('r-phone').value.trim()) $('r-phone').value = formatPhone(detail.place.phone);
       list.hidden = true;
       status.textContent = 'Adresse remplie. Vérifiez la rue, la ville et le code postal.';
       $('r-street').focus();
@@ -100,12 +104,16 @@ function initPlaces(places) {
   const input = $('address-search');
   input.addEventListener('input', () => {
     clearTimeout(addressTimer);
+    addressSearchSeq += 1;
     addressTimer = setTimeout(() => { void searchAddress(); }, 350);
   });
   $('address-search-button').addEventListener('click', () => {
     clearTimeout(addressTimer);
     void searchAddress();
   });
+  for (const id of ['r-street', 'r-city', 'r-postal']) {
+    $(id)?.addEventListener('input', () => { selectedPlaceId = null; });
+  }
   if (places.stub) $('address-search-status').textContent = 'Mode local : suggestions d’adresse fictives.';
 }
 
@@ -304,6 +312,7 @@ form.addEventListener('submit', async (event) => {
     branch: {
       name: $('r-name').value.trim(), street: $('r-street').value.trim(), city: $('r-city').value.trim(),
       province: $('r-province').value, postalCode: $('r-postal').value.trim(),
+      ...(selectedPlaceId ? { placeId: selectedPlaceId } : {}),
     },
     email: $('r-email').value.trim(), fax: $('r-fax').value.trim(),
     password: $('r-password').value, applicantName: $('r-applicant').value.trim(),

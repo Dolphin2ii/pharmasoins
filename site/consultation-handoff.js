@@ -218,6 +218,10 @@ export function bindHandoff({
     const result = await handoffFetch('directory');
     pharmacies = result.ok ? result.pharmacies : [];
     selection.replaceChildren(new Option('', ''), ...pharmacies.map(({ id, name, address }) => new Option(name + ' · ' + address, id)));
+    const presetPharmacy = new URLSearchParams(location.search).get('pharmacy');
+    if (presetPharmacy && pharmacies.some((entry) => entry.id === presetPharmacy) && !selection.value) {
+      selection.value = presetPharmacy;
+    }
     listed = true;
     loading = false;
     paint();
