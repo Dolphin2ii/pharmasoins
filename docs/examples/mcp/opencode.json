@@ -1,0 +1,9 @@
+{
+  "mcp": {
+    "pharmasoins": {
+      "type": "remote",
+      "url": "https://pharmasoins.ca/mcp",
+      "enabled": true
+    }
+  }
+}
