@@ -1,0 +1,92 @@
+{
+  "schemaVersion": "pharmasoins-protocol-v1",
+  "id": "example-pl67-minor-ailment-template",
+  "title": {
+    "fr": "Modèle de protocole clinique PL 67 (gabarit communautaire)",
+    "en": "PL 67 Clinical Protocol Template (Community Starter)"
+  },
+  "framework": "PL67",
+  "verificationStatus": "draft-template",
+  "effectiveDate": "2026-12-04",
+  "summary": {
+    "fr": "Gabarit de démonstration pour structurer les questions ciblées, drapeaux rouges déterministes et liste de vérification PL 67 sans donnée patient ni contenu tiers protégé.",
+    "en": "Starter template demonstrating targeted intake questions, deterministic red flags, and PL 67 checklist structure without patient PII or copyrighted text."
+  },
+  "citations": [
+    {
+      "id": "opq-pl67-ref",
+      "authority": "OPQ",
+      "title": "Ordre des pharmaciens du Québec — Documentation des activités professionnelles",
+      "url": "https://www.opq.org/",
+      "publishedDate": "2026-12-04"
+    }
+  ],
+  "intakeQuestions": [
+    {
+      "id": "severe_pain_or_vision_loss",
+      "type": "boolean",
+      "label": {
+        "fr": "Douleur sévère, baisse soudaine de vision ou détresse aiguë ?",
+        "en": "Severe pain, sudden vision loss, or acute distress?"
+      }
+    },
+    {
+      "id": "pediatric_weight_kg",
+      "type": "number",
+      "label": {
+        "fr": "Poids approximatif de l’enfant (kg)",
+        "en": "Approximate child weight (kg)"
+      },
+      "showWhen": { "ageMax": 17 }
+    },
+    {
+      "id": "persistent_days",
+      "type": "number",
+      "label": {
+        "fr": "Nombre de jours depuis le début des symptômes",
+        "en": "Days since symptom onset"
+      }
+    }
+  ],
+  "redFlags": [
+    {
+      "code": "acute-urgent-symptom",
+      "severity": "urgent-911",
+      "label": {
+        "fr": "Symptôme d’alarme aigu — évaluation médicale urgente requise",
+        "en": "Acute red flag symptom — urgent medical evaluation required"
+      },
+      "when": { "questionId": "severe_pain_or_vision_loss", "equals": true },
+      "citationRef": "opq-pl67-ref"
+    },
+    {
+      "code": "prolonged-course-72h",
+      "severity": "refer-md-same-day",
+      "label": {
+        "fr": "Symptômes persistants (>= 7 jours) nécessitant réévaluation médicale",
+        "en": "Persistent symptoms (>= 7 days) requiring medical reassessment"
+      },
+      "when": { "questionId": "persistent_days", "gte": 7 },
+      "citationRef": "opq-pl67-ref"
+    }
+  ],
+  "pl67Checklist": [
+    {
+      "id": "confirm-indication",
+      "label": {
+        "fr": "Confirmer l’indication clinique et les critères réglementaires en vigueur",
+        "en": "Confirm clinical indication and active regulatory criteria"
+      },
+      "citationRef": "opq-pl67-ref"
+    }
+  ],
+  "actionTemplates": [
+    {
+      "id": "document-local-dossier",
+      "label": {
+        "fr": "Consigner l’évaluation et la décision dans le dossier local chiffré",
+        "en": "Document assessment and decision in local encrypted record"
+      }
+    }
+  ]
+}
