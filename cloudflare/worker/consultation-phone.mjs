@@ -1,7 +1,8 @@
 import { normalizePhone } from '../../clinical/shared/phone.mjs';
-import { sendPasswordResetEmail } from './consultation-email.mjs';
+import { sendPasswordResetEmail, sendSignupConfirmationEmail } from './consultation-email.mjs';
 import { verifyPharmacyWithPlaces } from './consultation-places.mjs';
 import { matchPharmacyPhone, PHONE_FIXTURES } from './consultation-phone-source.mjs';
+import { currentTerms } from './terms.mjs';
 import { constantTimeEqual, hex, isObject, json, sha256 } from './util.mjs';
 
 export const STAFF_COOKIE = '__Host-ps_consultation_staff';
@@ -154,6 +155,7 @@ export async function pharmacySession(request, db, now) {
 
 export function publicPharmacyProfile(pharmacy) {
   if (!pharmacy) return null;
+  const rawPhone = String(pharmacy.phone ?? '');
   return {
     id: pharmacy.id,
     name: pharmacy.name ?? '',
@@ -162,7 +164,7 @@ export function publicPharmacyProfile(pharmacy) {
     province: pharmacy.province || 'QC',
     postalCode: pharmacy.postal_code ?? pharmacy.postalCode ?? '',
     address: pharmacy.address ?? '',
-    phone: pharmacy.phone ?? '',
+    phone: /^email:/i.test(rawPhone) ? '' : rawPhone,
     fax: pharmacy.fax ?? '',
     email: pharmacy.email ?? '',
     applicantName: pharmacy.applicant_name ?? pharmacy.applicantName ?? '',
@@ -178,6 +180,7 @@ export async function purgePharmacySessions(db, now) {
       .bind(now, now - IDLE_TTL),
     db.prepare('DELETE FROM consultation_signin_attempts WHERE attempted_at <= ?').bind(now - SIGNIN_WINDOW),
     db.prepare('DELETE FROM consultation_password_resets WHERE expires_at <= ? OR used_at IS NOT NULL').bind(now),
+    db.prepare('DELETE FROM consultation_email_confirmations WHERE expires_at <= ? OR confirmed_at IS NOT NULL').bind(now),
   ]);
 }
 
@@ -192,9 +195,14 @@ async function createSession(db, pharmacyId, now, end) {
 // Only public pharmacy fields leave the Worker. Sign-in used to pass the raw account row through and
 // would have returned password_hash and password_salt to the browser.
 function sessionResponse(pharmacy, session, expires, now, extra = {}) {
+  const rawPhone = String(pharmacy.phone ?? '');
   const publicPharmacy = {
-    id: pharmacy.id, phone: pharmacy.phone, address: pharmacy.address, name: pharmacy.name,
-    verification_status: pharmacy.verification_status, phone_control: pharmacy.phone_control,
+    id: pharmacy.id,
+    phone: /^email:/i.test(rawPhone) ? '' : rawPhone,
+    address: pharmacy.address ?? '',
+    name: pharmacy.name ?? '',
+    verification_status: pharmacy.verification_status,
+    phone_control: pharmacy.phone_control,
   };
   return json(200, { ok: true, pharmacy: publicPharmacy, ...extra }, {
     'set-cookie': STAFF_COOKIE + '=' + session + '; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='
@@ -476,9 +484,139 @@ export async function confirmPasswordReset(env, db, body, now) {
   return json(200, { ok: true });
 }
 
+const EMAIL_CONFIRM_TTL_MS = 24 * 60 * 60 * 1000;
+
+function formatPendingQueryParam(pendingRef) {
+  const val = String(pendingRef ?? '').trim();
+  if (!val) return '';
+  if (/^[a-f0-9]{64}$/.test(val)) return '&r=' + val;
+  if (val.startsWith('PSQ1:')) return '&q=' + encodeURIComponent(val);
+  if (val.startsWith('PSV1:')) return '&v=' + encodeURIComponent(val);
+  return '';
+}
+
+export async function signupByEmail(env, db, body, now, end, fetchImpl = fetch) {
+  const allowed = new Set(['email', 'password', 'pharmacyName', 'termsVersion', 'authority', 'origin', 'pendingRef', 'locale']);
+  if (!isObject(body) || !Object.keys(body).every((k) => allowed.has(k))) return refuse(400, 'request-invalid');
+  const email = text(body.email, 254).toLowerCase();
+  if (!email || !EMAIL_SHAPE.test(email)) return refuse(400, 'email-invalid');
+  const problem = passwordProblem(body.password);
+  if (problem) return refuse(400, problem);
+  const origin = body.origin === undefined || body.origin === null ? 'https://pharmasoins.ca' : resetOriginFor(body.origin);
+  if (!origin) return refuse(400, 'request-invalid');
+  const pharmacyName = text(body.pharmacyName ?? '', 160) || 'Ma pharmacie';
+  const termsVersion = text(body.termsVersion ?? '', 80) || null;
+  const authorityConfirmedAt = body.authority === true ? now : null;
+  const locale = body.locale === 'en' ? 'en' : 'fr';
+
+  const existing = await db.prepare(`
+    SELECT id, eligible, name FROM consultation_pharmacies WHERE lower(email) = lower(?)
+  `).bind(email).first();
+  if (existing?.eligible) return refuse(409, 'email-in-use');
+
+  const pharmacyId = existing?.id || ('ph-' + token().slice(0, 16));
+  if (existing?.id) {
+    const recent = await db.prepare(`
+      SELECT max(issued_at) AS last FROM consultation_email_confirmations
+      WHERE pharmacy_id = ? AND confirmed_at IS NULL
+    `).bind(existing.id).first();
+    if (Number(recent?.last ?? 0) > now - RESEND_MS) return refuse(429, 'wait-before-resend');
+  }
+
+  const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+  const passwordHash = await derivePassword(body.password, salt);
+  if (existing?.id) {
+    await db.prepare(`
+      UPDATE consultation_pharmacies
+      SET name = ?, password_hash = ?, password_salt = ?, password_kdf = ?,
+          verification_status = 'email-pending', terms_version = COALESCE(?, terms_version),
+          authority_confirmed_at = COALESCE(?, authority_confirmed_at)
+      WHERE id = ? AND eligible = 0
+    `).bind(pharmacyName, passwordHash, salt, PASSWORD_KDF, termsVersion, authorityConfirmedAt, pharmacyId).run();
+  } else {
+    try {
+      await db.prepare(`
+        INSERT INTO consultation_pharmacies
+          (id, phone, address, created_at, eligible, name, province, email,
+           password_hash, password_salt, password_kdf, verification_status, phone_control, terms_version, authority_confirmed_at)
+        VALUES (?, ?, '', ?, 0, ?, 'QC', ?, ?, ?, ?, 'email-pending', 'unverified', ?, ?)
+      `).bind(pharmacyId, `email:${email}`, now, pharmacyName, email, passwordHash, salt, PASSWORD_KDF, termsVersion, authorityConfirmedAt).run();
+    } catch (error) {
+      if (/unique/i.test(String(error?.message ?? ''))) return refuse(409, 'email-in-use');
+      throw error;
+    }
+  }
+
+  const confirmToken = token();
+  const tokenHash = await sha256(confirmToken);
+  const expiresAt = Math.min(end, now + EMAIL_CONFIRM_TTL_MS);
+  await db.prepare('DELETE FROM consultation_email_confirmations WHERE pharmacy_id = ? AND confirmed_at IS NULL').bind(pharmacyId).run();
+  await db.prepare(`
+    INSERT INTO consultation_email_confirmations (token_hash, pharmacy_id, email, issued_at, expires_at, confirmed_at)
+    VALUES (?, ?, ?, ?, ?, NULL)
+  `).bind(tokenHash, pharmacyId, email, now, expiresAt).run();
+
+  const confirmUrl = `${origin}/inscription#confirm=${confirmToken}${formatPendingQueryParam(body.pendingRef)}`;
+  const sent = await sendSignupConfirmationEmail(env, {
+    to: email,
+    url: confirmUrl,
+    pharmacyName,
+    locale,
+  }, fetchImpl);
+  if (!sent.ok) {
+    await db.prepare('DELETE FROM consultation_email_confirmations WHERE token_hash = ?').bind(tokenHash).run();
+    return refuse(sent.code === 'email-unavailable' ? 503 : 502, sent.code);
+  }
+  return json(200, {
+    ok: true,
+    pendingConfirmation: true,
+    email,
+    pharmacyId,
+    simulated: sent.simulated === true,
+    ...(sent.simulated === true ? { devConfirmUrl: confirmUrl } : {}),
+  });
+}
+
+export async function confirmSignupEmail(env, db, body, now, end) {
+  const allowed = new Set(['token']);
+  if (!isObject(body) || !Object.keys(body).every((k) => allowed.has(k)) || !TOKEN.test(body.token ?? '')) {
+    return refuse(400, 'request-invalid');
+  }
+  const tokenHash = await sha256(body.token);
+  const row = await db.prepare(`
+    SELECT token_hash, pharmacy_id, email FROM consultation_email_confirmations
+    WHERE token_hash = ? AND confirmed_at IS NULL AND expires_at > ?
+  `).bind(tokenHash, now).first();
+  if (!row) return refuse(403, 'confirmation-invalid');
+
+  const consumed = await db.prepare(`
+    UPDATE consultation_email_confirmations SET confirmed_at = ?
+    WHERE token_hash = ? AND confirmed_at IS NULL AND expires_at > ?
+  `).bind(now, tokenHash, now).run();
+  if (!consumed.meta.changes) return refuse(403, 'confirmation-invalid');
+
+  const terms = await currentTerms();
+  await db.prepare(`
+    UPDATE consultation_pharmacies
+    SET eligible = 1, verification_status = 'email-verified', terms_hash = COALESCE(terms_hash, ?)
+    WHERE id = ?
+  `).bind(terms.hash, row.pharmacy_id).run();
+
+  const pharmacy = await db.prepare(`
+    SELECT id, phone, address, name, email, verification_status, phone_control
+    FROM consultation_pharmacies WHERE id = ? AND eligible = 1
+  `).bind(row.pharmacy_id).first();
+  if (!pharmacy) return refuse(403, 'confirmation-invalid');
+
+  const session = await createSession(db, pharmacy.id, now, end);
+  return sessionResponse(pharmacy, session.session, session.expires, now, { confirmed: true });
+}
+
 export async function phoneAction(action, env, db, body, request, now, end) {
   if (action === 'pharmacy-start') return begin(env, db, body, now, end);
   if (action === 'pharmacy-verify') return verify(env, db, body, now, end);
+  if (action === 'pharmacy-signup-email') return signupByEmail(env, db, body, now, end);
+  if (action === 'pharmacy-confirm-email') return confirmSignupEmail(env, db, body, now, end);
   if (action === 'pharmacy-signin') return signin(env, db, body, now, end);
   if (action === 'pharmacy-password-reset-request') return requestPasswordReset(env, db, body, now);
   if (action === 'pharmacy-password-reset-confirm') return confirmPasswordReset(env, db, body, now);

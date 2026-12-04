@@ -14,8 +14,28 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildPages, CSP } from './build-pages.mjs';
+import { generateAdaptiveQuestions, analyzeConsultation } from '../clinical/shared/ai-clinical.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+function loadLocalEnv(rootDir) {
+  for (const name of ['.env', '.dev.vars']) {
+    let text;
+    try { text = fs.readFileSync(path.join(rootDir, name), 'utf8'); } catch { continue; }
+    for (const raw of text.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line || line.startsWith('#')) continue;
+      const match = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+      if (!match) continue;
+      const [, key, rest] = match;
+      let value = rest.trim();
+      const quote = value[0];
+      if ((quote === '"' || quote === "'") && value.length >= 2 && value.endsWith(quote)) value = value.slice(1, -1);
+      else value = value.replace(/\s+#.*$/, '').trim();
+      if (process.env[key] === undefined) process.env[key] = value;
+    }
+  }
+}
 const MONTH_DIR_RE = /^\d{4}-\d{2}$/;
 const SAFE_FILE_RE = /^[A-Za-z0-9._-]+\.(?:enc|json)$/;
 const SUBMISSION_ID_RE = /^[a-f0-9]{16,64}$/;
@@ -285,6 +305,30 @@ export async function startVaultServer(rawOptions = {}) {
     const reqUrl = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
     const pathname = reqUrl.pathname;
 
+    if (pathname === '/api/ai/questions' || pathname === '/api/ai/analyze') {
+      if (req.method !== 'POST') return sendJson(res, 405, { ok: false, code: 'method-not-allowed' });
+      const originHdr = req.headers.origin;
+      const hostHdr = req.headers.host;
+      if (originHdr) {
+        let originOk = false;
+        try { originOk = Boolean(hostHdr && new URL(originHdr).host === hostHdr); } catch { originOk = false; }
+        if (!originOk) return sendJson(res, 403, { ok: false, code: 'origin-refused' });
+      }
+      let body;
+      try { body = await readJsonBody(req, 64 * 1024); } catch (err) {
+        return sendJson(res, err.message === 'payload-too-large' ? 413 : 400, { ok: false, code: err.message });
+      }
+      const env = {
+        OPENCODE_GO_API_KEY: process.env.OPENCODE_GO_API_KEY || '',
+        OPENCODE_GO_BASE_URL: process.env.OPENCODE_GO_BASE_URL || '',
+        OPENCODE_GO_MODEL: process.env.OPENCODE_GO_MODEL || '',
+      };
+      const result = pathname === '/api/ai/questions'
+        ? await generateAdaptiveQuestions(body ?? {}, { env })
+        : await analyzeConsultation(body ?? {}, { env });
+      return sendJson(res, 200, result);
+    }
+
     if (!pathname.startsWith('/api/vault/')) {
       return serveStatic(req, res, pathname);
     }
@@ -532,6 +576,7 @@ export async function startVaultServer(rawOptions = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  loadLocalEnv(ROOT);
   const cliOpts = parseCliArgs(process.argv.slice(2));
   const started = await startVaultServer(cliOpts);
   console.log(`PharmaSoins Vault LAN Server (${started.https ? 'HTTPS' : 'HTTP'})`);

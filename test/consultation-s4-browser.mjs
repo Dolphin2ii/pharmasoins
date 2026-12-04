@@ -101,13 +101,18 @@ try {
   const owner = await context({ width: 390, height: 844 });
   const page = await owner.newPage();
   await page.goto(origin + '/formulaire?lang=fr');
-  await page.locator('#private-firstName').waitFor();
+  await page.locator('#public-reason').waitFor();
   await page.waitForTimeout(800);
   assert.equal(await page.evaluate(() => localStorage.getItem('ps_consultation_draft_v1')), null, 'a blank open creates no ghost draft');
   assert.equal(await page.locator('#save-contact-field').count(), 0, 'the saved-contact block is gone');
-  await fillIdentity(page);
+  await page.locator('#public-reason').fill('Mal de tête brouillon');
   await page.locator('#stage-next').click();
   await page.locator('#stage-1').waitFor();
+  await page.locator('#stage-next').click();
+  await page.locator('#stage-2').waitFor();
+  await page.locator('#stage-next').click();
+  await page.locator('#stage-3').waitFor();
+  await fillIdentity(page);
   await page.locator('#save-later').click();
   await page.waitForFunction(() => document.querySelector('#draft-notice').textContent.includes('partagé'));
   await page.waitForTimeout(700);
@@ -120,29 +125,30 @@ try {
   assert.equal(parsed.identity.ramq, undefined);
   assert.equal(parsed.identity.sex, undefined);
   assert.equal(parsed.identity.firstName, 'Fictional');
-  assert.equal(parsed.stage, 1);
+  assert.equal(parsed.stage, 3);
   assert.equal(stored.contact, null);
 
   await page.goto(origin + '/formulaire?lang=fr&reprendre=1');
-  await page.waitForFunction(() => /Étape 2 sur 5/.test(document.querySelector('#step-count').textContent));
+  await page.waitForFunction(() => /Étape 4 sur 5/.test(document.querySelector('#step-count').textContent));
   assert.equal(await page.locator('#private-firstName').inputValue(), 'Fictional');
   assert.equal(await page.locator('#private-lastName').inputValue(), 'Browser');
   assert.match(await page.locator('#draft-notice').innerText(), /RAMQ n’est pas enregistré/);
-  await page.locator('#stage-back').click();
   await page.locator('#private-ramq').fill(ramq);
   await page.locator('#private-sex').selectOption('female');
   await page.locator('#stage-next').click();
-  await page.locator('#stage-1').waitFor();
+  await page.locator('#stage-review').waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('ps_consultation_contact_v1')), null);
   await page.close();
 
   // 2. A submitted request appears in the sent list and links to its case view.
   const requestPage = await owner.newPage();
   await requestPage.goto(origin + '/formulaire?lang=fr');
+  await requestPage.locator('#public-reason').fill('Fictional sent reason');
+  await requestPage.locator('#stage-next').click();
+  await requestPage.locator('#stage-next').click();
+  await requestPage.locator('#stage-next').click();
   await fillIdentity(requestPage);
   await requestPage.locator('#stage-next').click();
-  await requestPage.locator('#public-reason').fill('Fictional sent reason');
-  for (let stage = 1; stage < 4; stage += 1) await requestPage.locator('#stage-next').click();
   await requestPage.locator('#storage-consent').check();
   const [receipt] = await Promise.all([
     requestPage.waitForResponse((response) => response.url().endsWith('/handoff/requests')),
@@ -183,12 +189,14 @@ try {
   await editContext.addCookies([{ name: '__Host-ps_consultation_owner', value: edit.ownerToken, domain: 'pharmasoins.ca', path: '/', secure: true, httpOnly: true, sameSite: 'Strict' }]);
   const editPage = await openCase(editContext, edit);
   await editPage.locator('#edit-answers').click();
+  await editPage.locator('#public-reason').waitFor();
+  await editPage.waitForFunction(() => document.querySelector('#public-reason')?.value?.length > 0);
+  await editPage.locator('#public-reason').fill('Fictional edited reason');
+  for (let stage = 0; stage < 3; stage += 1) await editPage.locator('#stage-next').click();
   await editPage.locator('#private-firstName').waitFor();
   await editPage.waitForFunction(() => document.querySelector('#private-firstName')?.value === 'Fictional');
   assert.equal(await editPage.locator('#private-lastName').inputValue(), 'Browser');
   await editPage.locator('#stage-next').click();
-  await editPage.locator('#public-reason').fill('Fictional edited reason');
-  for (let stage = 1; stage < 4; stage += 1) await editPage.locator('#stage-next').click();
   await editPage.locator('#storage-consent').check();
   const [edited] = await Promise.all([
     editPage.waitForResponse((response) => response.url().endsWith('/handoff/edit')),
@@ -264,7 +272,7 @@ try {
   const claimedEditPage = await claimedEditContext.newPage();
   await claimedEditPage.goto(origin + '/formulaire?lang=fr&modifier=' + claimed.caseId);
   await claimedEditPage.waitForFunction(() => document.querySelector('#edit-notice').textContent.includes('reçue par la pharmacie'));
-  assert.equal(await claimedEditPage.locator('#private-firstName').inputValue(), '');
+  assert.equal(await claimedEditPage.locator('#public-reason').inputValue(), '');
   await claimedEditContext.close();
 
   const staffContext = await context();

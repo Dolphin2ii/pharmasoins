@@ -56,7 +56,7 @@ export function closedHandoff() {
 
 export function bindHandoff({
   getForm, showReceipt, edit, editCaseId, getEditCaseId, validateBeforeSubmit,
-  customSubmit = null, offlineMode = null,
+  customSubmit = null, offlineMode = null, getDirectPharmacy = null,
 }) {
   let listed = false;
   let loading = false;
@@ -69,7 +69,8 @@ export function bindHandoff({
   let pharmacies = [];
   const selection = $('callback-pharmacy');
   const currentEdit = () => (typeof getEditCaseId === 'function' ? getEditCaseId() : editCaseId);
-  const chosen = () => (offlineMode || currentEdit()) ? '' : ($('callback-toggle').checked ? selection.value : '');
+  const directPharmacy = () => (offlineMode || currentEdit() || typeof getDirectPharmacy !== 'function' ? null : getDirectPharmacy());
+  const chosen = () => (offlineMode || currentEdit() || directPharmacy()) ? '' : ($('callback-toggle').checked ? selection.value : '');
   const duringSubmit = ['lang', 'stage-back', 'edit-handoff', 'storage-consent',
     'visit-toggle', 'callback-toggle', 'callback-pharmacy'];
 
@@ -92,6 +93,7 @@ export function bindHandoff({
     $('handoff-code-notice').textContent = copy.codeNoHealth;
     $('handoff-code-notice').hidden = offline;
     const editing = Boolean(currentEdit());
+    const direct = directPharmacy();
     const visitLabel = $('visit-toggle')?.closest('label');
     const callbackLabel = $('callback-toggle')?.closest('label');
     if (offline) {
@@ -100,6 +102,14 @@ export function bindHandoff({
       $('callback-toggle').checked = false;
       $('callback-picker').hidden = true;
       $('handoff-submit').textContent = directOffline ? 'Envoyer à la pharmacie' : copy.create;
+    } else if (direct?.id) {
+      if (visitLabel) visitLabel.hidden = true;
+      if (callbackLabel) callbackLabel.hidden = true;
+      $('callback-toggle').checked = false;
+      $('callback-picker').hidden = true;
+      $('handoff-submit').textContent = locale === 'en'
+        ? `Send directly to ${direct.name || 'the pharmacy'}`
+        : `Envoyer directement à ${direct.name || 'la pharmacie'}`;
     } else {
       if (visitLabel) visitLabel.hidden = false;
       $('callback-toggle').disabled = editing;
@@ -112,7 +122,7 @@ export function bindHandoff({
     }
     $('form-error').textContent = failed ? (customFailure || copy.createFailed) : '';
     $('handoff-choices').hidden = !$('storage-consent').checked;
-    if (!offline) {
+    if (!offline && !direct?.id) {
       $('callback-picker').hidden = !$('callback-toggle').checked;
       $('callback-picker').setAttribute('aria-busy', String(loading));
       $('callback-message').textContent = listed && pharmacies.length === 0 ? copy.empty : '';
@@ -121,13 +131,39 @@ export function bindHandoff({
       if (selection.options.length) selection.options[0].textContent = followup.pickPrompt;
     }
     $('handoff-submit').disabled = busy || !$('storage-consent').checked
-      || (!offline && $('callback-toggle').checked && (loading || (pharmacies.length > 0 && !chosen())));
+      || (!offline && !direct?.id && $('callback-toggle').checked && (loading || (pharmacies.length > 0 && !chosen())));
     if (receipt) {
       if ($('handoff-pin-box')) $('handoff-pin-box').hidden = true;
       if ($('kiosk-sent-box')) $('kiosk-sent-box').hidden = true;
+      if ($('direct-sent-box')) $('direct-sent-box').hidden = true;
       if ($('kiosk-qr-actions')) $('kiosk-qr-actions').hidden = true;
       if ($('handoff-link-row')) $('handoff-link-row').hidden = false;
-      if (receipt.kind === 'kiosk-direct') {
+      if (receipt.directPharmacy) {
+        const dp = receipt.directPharmacy;
+        $('handoff-heading').textContent = locale === 'en'
+          ? 'Request sent directly to your pharmacy'
+          : 'Demande transmise directement à la pharmacie';
+        $('qr-result').hidden = true;
+        $('callback-receipt').hidden = true;
+        $('callback-unscheduled').hidden = true;
+        $('receipt-fallback').hidden = true;
+        $('handoff-updated').hidden = true;
+        if ($('direct-sent-box')) {
+          $('direct-sent-box').hidden = false;
+          if ($('direct-sent-note')) {
+            $('direct-sent-note').textContent = locale === 'en'
+              ? `Your confidential dossier was delivered to ${dp.name}${dp.address ? ` (${dp.address})` : ''}.`
+              : `Votre dossier confidentiel a été transmis à ${dp.name}${dp.address ? ` (${dp.address})` : ''}.`;
+          }
+          if ($('direct-sent-code')) {
+            $('direct-sent-code').textContent = receipt.caseCode
+              ? (locale === 'en' ? `Reference: ${receipt.caseCode}` : `Référence : ${receipt.caseCode}`)
+              : '';
+          }
+        }
+        $('open-receipt-followup').textContent = followup.saved;
+        $('open-receipt-followup').href = followupUrl('/demandes', locale);
+      } else if (receipt.kind === 'kiosk-direct') {
         $('handoff-heading').textContent = receipt.heading || 'Demande transmise à la pharmacie';
         $('qr-result').hidden = true;
         $('callback-receipt').hidden = true;
@@ -203,6 +239,7 @@ export function bindHandoff({
     $('qr-result').hidden = true;
     if ($('handoff-pin-box')) $('handoff-pin-box').hidden = true;
     if ($('kiosk-sent-box')) $('kiosk-sent-box').hidden = true;
+    if ($('direct-sent-box')) $('direct-sent-box').hidden = true;
     if ($('kiosk-qr-actions')) $('kiosk-qr-actions').hidden = true;
     if ($('handoff-download-qr')) $('handoff-download-qr').hidden = true;
     if ($('handoff-copy')) $('handoff-copy').hidden = false;
@@ -232,7 +269,9 @@ export function bindHandoff({
     if (validateBeforeSubmit && !validateBeforeSubmit()) return;
     const editId = currentEdit();
     const form = { ...getForm(), storageConsent: true };
-    if (chosen()) form.callbackPharmacy = chosen();
+    const direct = directPharmacy();
+    if (direct?.id && !editId) form.targetPharmacy = direct.id;
+    else if (chosen()) form.callbackPharmacy = chosen();
     const snapshot = JSON.stringify(form);
     if (snapshot !== previousPayload) {
       attempt = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => n.toString(16).padStart(2, '0')).join('');

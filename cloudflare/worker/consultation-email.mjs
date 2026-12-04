@@ -201,3 +201,69 @@ export async function sendPasswordResetEmail(env, {
   }
   return { ok: true, simulated: false, id: payload?.id ?? null };
 }
+
+const SIGNUP_CONFIRM_COPY = {
+  fr: {
+    subject: 'Confirmez votre compte pharmacie — PharmaSoins',
+    greeting: 'Bonjour,',
+    lead: (name) => name
+      ? `Activez votre espace pharmacie PharmaSoins pour ${name} en confirmant votre adresse courriel :`
+      : 'Activez votre espace pharmacie PharmaSoins en confirmant votre adresse courriel :',
+    cta: 'Confirmer mon courriel et ouvrir le tableau de bord',
+    ignore: 'Ce lien est valide 24 heures. Si vous n’avez pas demandé d’inscription, ignorez ce message.',
+  },
+  en: {
+    subject: 'Confirm your PharmaSoins pharmacy account',
+    greeting: 'Hello,',
+    lead: (name) => name
+      ? `Activate your PharmaSoins workspace for ${name} by confirming your email address:`
+      : 'Activate your PharmaSoins workspace by confirming your email address:',
+    cta: 'Confirm email and open dashboard',
+    ignore: 'This link expires in 24 hours. If you did not sign up, ignore this message.',
+  },
+};
+
+export async function sendSignupConfirmationEmail(env, {
+  to, url, pharmacyName = null, locale = 'fr',
+} = {}, fetchImpl = fetch) {
+  if (typeof to !== 'string' || !EMAIL.test(to.trim())) return { ok: false, code: 'email-invalid' };
+  if (typeof url !== 'string' || !LINK.test(url)) return { ok: false, code: 'email-invalid' };
+  const recipient = to.trim();
+  const pharmacy = typeof pharmacyName === 'string' && pharmacyName.trim() ? pharmacyName.trim().slice(0, 120) : null;
+  const copy = SIGNUP_CONFIRM_COPY[locale === 'en' ? 'en' : 'fr'];
+  const subject = copy.subject;
+  const text = [copy.greeting, '', copy.lead(pharmacy), url, '', copy.ignore].join('\n');
+  const html = [
+    '<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;line-height:1.5;color:#12212b;max-width:560px">',
+    `<p>${escapeHtml(copy.greeting)}</p>`,
+    `<p>${escapeHtml(copy.lead(pharmacy))}</p>`,
+    `<p><a href="${escapeHtml(url)}" style="display:inline-block;padding:10px 16px;background:#0b6e6e;color:#fff;text-decoration:none;border-radius:6px">${escapeHtml(copy.cta)}</a></p>`,
+    `<p style="color:#5a6b74;font-size:13px">${escapeHtml(copy.ignore)}</p>`,
+    '</div>',
+  ].join('');
+  const from = contactEmailFrom(env);
+
+  if (!emailConfigured(env)) {
+    if (env?.CONSULTATION_PHARMACY_MODE === 'isolated-fixtures') {
+      return { ok: true, simulated: true, to: recipient, from, subject, url };
+    }
+    return { ok: false, code: 'email-unavailable' };
+  }
+
+  let payload = null;
+  try {
+    const res = await fetchImpl(ENDPOINT, {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer ' + env.RESEND_API_KEY.trim(),
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ from, to: [recipient], subject, text, html }),
+    });
+    if (!res?.ok) return { ok: false, code: 'email-failed' };
+    try { payload = await res.json(); } catch { payload = null; }
+  } catch {
+    return { ok: false, code: 'email-failed' };
+  }
+  return { ok: true, simulated: false, id: payload?.id ?? null };
+}

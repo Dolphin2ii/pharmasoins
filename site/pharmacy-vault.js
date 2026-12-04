@@ -517,6 +517,7 @@ export class PharmacyVault {
         if (isObj(p.documentation)) c.clinical.documentation = { ...(c.clinical.documentation ?? {}), ...clone(p.documentation) };
         if (p.documentationSavedAt !== undefined) c.clinical.documentationSavedAt = p.documentationSavedAt;
         if (p.noFollowUpRequired !== undefined) c.clinical.noFollowUpRequired = Boolean(p.noFollowUpRequired);
+        if (p.pharmacistClarification !== undefined) c.clinical.pharmacistClarification = p.pharmacistClarification;
         if (isObj(p.workflowSteps)) c.workflowSteps = { ...(c.workflowSteps ?? {}), ...p.workflowSteps };
         c.updatedAt = Math.max(c.updatedAt ?? 0, event.ts);
         break;
@@ -1334,6 +1335,9 @@ export class PharmacyVault {
       if (body.noFollowUpRequired === true) {
         patch.noFollowUpRequired = true;
         wf.follow_up = true;
+      }
+      if (Object.hasOwn(body, 'pharmacistClarification')) {
+        patch.pharmacistClarification = cleanStr(body.pharmacistClarification ?? '', 2000) || null;
       }
       if (Object.keys(wf).length) patch.workflowSteps = wf;
       await this.appendEvent('case.clinical', c.id, patch);

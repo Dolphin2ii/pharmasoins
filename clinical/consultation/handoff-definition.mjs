@@ -122,6 +122,66 @@ function normalizeLayer(fields, answers, required) {
   return Object.fromEntries(Object.entries(normalized).sort(([a], [b]) => a.localeCompare(b)));
 }
 
+const INTAKE_CATEGORIES = new Set(['consultation', 'voyage', 'vaccination']);
+const QA_GROUPS = new Set(['red_flags', 'clinical', 'context', 'tried']);
+const PHOTO_DATA_URL_RE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]{16,220000}$/;
+
+function extractAdaptiveAnswers(rawAnswers) {
+  if (!record(rawAnswers)) return null;
+  const { category, dynamicQa, photoAttachment, dictationUsed, ...rest } = rawAnswers;
+  const extra = {};
+  if (category !== undefined && category !== null && category !== '') {
+    const cleanCat = typeof category === 'string' ? category.trim().toLowerCase() : '';
+    if (!INTAKE_CATEGORIES.has(cleanCat)) return null;
+    extra.category = cleanCat;
+  }
+  if (dynamicQa !== undefined) {
+    if (!Array.isArray(dynamicQa) || dynamicQa.length > 25) return null;
+    const cleaned = [];
+    for (const item of dynamicQa) {
+      if (!record(item)) return null;
+      const question = normalizeText(item.question ?? '', 260);
+      const rawAns = Array.isArray(item.answer)
+        ? item.answer.map((part) => String(part ?? '')).join(', ')
+        : String(item.answer ?? '');
+      const answer = normalizeText(rawAns, 500);
+      if (question === null || answer === null) return null;
+      if (!question && !answer) continue;
+      const id = normalizeText(String(item.id ?? `q${cleaned.length + 1}`), 64) || `q${cleaned.length + 1}`;
+      cleaned.push({
+        id,
+        group: QA_GROUPS.has(item.group) ? item.group : 'clinical',
+        question,
+        answer: answer || '—',
+        isRedFlag: Boolean(item.isRedFlag),
+      });
+    }
+    if (cleaned.length) extra.dynamicQa = cleaned;
+  }
+  if (photoAttachment !== undefined && photoAttachment !== null) {
+    if (!record(photoAttachment) || typeof photoAttachment.dataUrl !== 'string'
+      || !PHOTO_DATA_URL_RE.test(photoAttachment.dataUrl)) {
+      return null;
+    }
+    const mimeMatch = /^data:(image\/(?:jpeg|png|webp));base64,/.exec(photoAttachment.dataUrl);
+    extra.photoAttachment = {
+      dataUrl: photoAttachment.dataUrl,
+      mimeType: mimeMatch?.[1] ?? 'image/jpeg',
+      ...(Number.isInteger(photoAttachment.width) && photoAttachment.width > 0 && photoAttachment.width <= 4096
+        ? { width: photoAttachment.width } : {}),
+      ...(Number.isInteger(photoAttachment.height) && photoAttachment.height > 0 && photoAttachment.height <= 4096
+        ? { height: photoAttachment.height } : {}),
+      ...(Number.isInteger(photoAttachment.bytes) && photoAttachment.bytes > 0 && photoAttachment.bytes <= 250_000
+        ? { bytes: photoAttachment.bytes } : {}),
+    };
+  }
+  if (dictationUsed !== undefined) {
+    if (typeof dictationUsed !== 'boolean') return null;
+    if (dictationUsed) extra.dictationUsed = true;
+  }
+  return { rest, extra };
+}
+
 export function normalizeHandoff(body, { retainLegacy = false } = {}) {
   const keys = ['locale', 'intent', 'storageConsent', 'answers', 'identity', 'attempt'];
   // Retained cases created before S5A can still carry the removed shareConsent flag. Accept it only
@@ -132,8 +192,13 @@ export function normalizeHandoff(body, { retainLegacy = false } = {}) {
   const questionFields = retainLegacy
     ? CONSULTATION_QUESTIONS
     : CONSULTATION_QUESTIONS.filter((field) => !STANDALONE_EXCLUDED_QUESTIONS.has(field.id));
-  const answers = normalizeLayer(questionFields, body.answers, 'reason');
-  if (!answers) return null;
+  const splitAnswers = extractAdaptiveAnswers(body.answers);
+  if (!splitAnswers) return null;
+  const baseAnswers = normalizeLayer(questionFields, splitAnswers.rest, 'reason');
+  if (!baseAnswers) return null;
+  const answers = Object.fromEntries(
+    Object.entries({ ...baseAnswers, ...splitAnswers.extra }).sort(([a], [b]) => a.localeCompare(b)),
+  );
   // A detail whose parent is not `yes` is not stored: a stale "which pharmacy?" text must never be
   // read as a current statement once the parent answer changed.
   for (const rule of STANDALONE_CONDITIONAL_RULES) {

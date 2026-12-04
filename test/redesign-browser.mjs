@@ -85,7 +85,7 @@ try {
       await page.waitForLoadState('domcontentloaded');
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       assert.ok(overflow <= 0, `${path} overflows at ${width}px by ${overflow}px`);
-      if (path === '/formulaire') await page.locator('#private-firstName').waitFor();
+      if (path === '/formulaire') await page.locator('#public-reason').waitFor();
       const toggle = page.locator('#theme-toggle');
       assert.equal(await toggle.count(), 1, `${path} has one theme toggle at ${width}px`);
       assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light',
@@ -165,7 +165,7 @@ try {
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(`intake ${width}: ${error.message}`));
     await page.goto(origin + '/formulaire?lang=fr');
-    await page.locator('#private-firstName').waitFor();
+    await page.locator('#public-reason').waitFor();
     assert.equal(await page.locator('h1#form-title').innerText(), 'Demande de consultation');
     assert.equal(await page.locator('#non-urgent-notice').count(), 0);
     assert.equal(await page.locator('#form-safety').count(), 0);
@@ -178,7 +178,7 @@ try {
     assert.equal(await page.locator('#progress-fill').evaluate((node) => node.style.width), '20%');
     if (width === 390) {
       const stack = await page.locator('#form-progress').boundingBox();
-      const field = await page.locator('#private-firstName').boundingBox();
+      const field = await page.locator('#public-reason').boundingBox();
       assert.ok(stack.height <= 64, `mobile progress bar is compact (${Math.round(stack.height)}px)`);
       assert.ok(field.y < 700, `first field sits inside the initial viewport (y=${Math.round(field.y)})`);
     }
@@ -187,6 +187,23 @@ try {
     assert.equal(await page.locator('#theme-toggle').count(), 1);
     assert.equal(await page.locator('#lang').count(), 1);
 
+    await page.locator('#public-reason').fill('Motif synthétique');
+    await page.locator('#stage-next').click();
+    await page.locator('#stage-1').waitFor();
+    assert.equal(await page.locator('#public-preferences').count(), 0);
+    assert.equal(await page.locator('#public-clsc').count(), 0);
+    assert.equal(await page.locator('#public-support').count(), 0);
+    await page.locator('#intake-classic-symptoms summary').click();
+    assert.equal(await page.locator('#public-productRecommendedBy').isVisible(), false);
+    await page.locator('#public-product').fill('Acétaminophène');
+    assert.equal(await page.locator('#public-productRecommendedBy').isVisible(), true);
+    await page.locator('#stage-next').click();
+    await page.locator('#stage-2').waitFor();
+    assert.equal(await page.locator('#private-intolerances-choice button[data-value="none"]').getAttribute('aria-pressed'), 'true');
+    await page.locator('#private-intolerances-choice button[data-value="yes"]').click();
+    assert.equal(await page.locator('#private-intolerances').isVisible(), true);
+    await page.locator('#stage-next').click();
+    await page.locator('#stage-3').waitFor();
     await page.locator('#private-firstName').fill('Camille');
     await page.locator('#private-lastName').fill('Exemple');
     await page.locator('#private-phone').fill('5145550199');
@@ -197,19 +214,7 @@ try {
     assert.equal(await page.locator('#private-sex-error').isVisible(), true);
     await page.locator('#private-sex').selectOption('male');
     await page.locator('#private-email').fill('invented@example.invalid');
-    assert.equal(await page.locator('#private-intolerances-choice button[data-value="none"]').getAttribute('aria-pressed'), 'true');
-    await page.locator('#private-intolerances-choice button[data-value="yes"]').click();
-    assert.equal(await page.locator('#private-intolerances').isVisible(), true);
     await page.locator('#stage-next').click();
-    await page.locator('#stage-next').click();
-    assert.equal(await page.locator('#public-preferences').count(), 0);
-    assert.equal(await page.locator('#public-clsc').count(), 0);
-    assert.equal(await page.locator('#public-support').count(), 0);
-    assert.equal(await page.locator('#public-productRecommendedBy').isVisible(), false);
-    await page.locator('#public-product').fill('Acétaminophène');
-    assert.equal(await page.locator('#public-productRecommendedBy').isVisible(), true);
-    await page.locator('#public-reason').fill('Motif synthétique');
-    for (let stage = 1; stage < 4; stage += 1) await page.locator('#stage-next').click();
     await page.locator('#stage-review').waitFor();
     assert.equal(await page.locator('#step-count').getAttribute('aria-valuenow'), '5');
     assert.match(await page.locator('#step-count').innerText(), /Étape 5 sur 5/);
@@ -220,9 +225,9 @@ try {
 
     // A visited step is a button that jumps back without losing answers, and Terminer jumps back to review.
     const back = page.locator('#form-progress li[data-done="true"] button').first();
-    assert.match(await back.getAttribute('aria-label'), /Vos coordonnées/);
+    assert.match(await back.getAttribute('aria-label'), /Motif et catégorie/);
     await back.click();
-    assert.equal(await page.locator('#private-firstName').inputValue(), 'Camille');
+    assert.equal(await page.locator('#public-reason').inputValue(), 'Motif synthétique');
     assert.equal(await page.locator('#stage-0').isVisible(), true);
     assert.equal(await page.locator('#step-count').getAttribute('aria-valuenow'), '1');
     assert.equal(await page.locator('#stage-finish').isVisible(), true);
@@ -253,7 +258,7 @@ try {
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(`intake en: ${error.message}`));
     await page.goto(origin + '/formulaire?lang=en');
-    await page.locator('#private-firstName').waitFor();
+    await page.locator('#public-reason').waitFor();
     assert.equal((await page.locator('.skip').innerText()).trim(), 'Skip to content');
     const themeToggle = page.locator('#theme-toggle');
     assert.equal(await themeToggle.getAttribute('aria-label'), 'Theme : Dark');
@@ -268,12 +273,20 @@ try {
   }
 
   // Identity edge cases: required name/phone, ambiguous century confirmation, mask and no-card branch.
+  async function gotoIdentityStep(page) {
+    await page.locator('#public-reason').waitFor();
+    await page.locator('#public-reason').fill('Motif test identité');
+    await page.locator('#stage-next').click();
+    await page.locator('#stage-next').click();
+    await page.locator('#stage-next').click();
+    await page.locator('#private-firstName').waitFor();
+  }
   {
     const context = await browser.newContext({ viewport: { width: 390, height: 900 } });
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(`identity: ${error.message}`));
     await page.goto(origin + '/formulaire?lang=fr');
-    await page.locator('#private-firstName').waitFor();
+    await gotoIdentityStep(page);
     assert.equal(await page.locator('#private-ramq').getAttribute('aria-describedby'), 'private-ramq-error');
     await page.locator('#stage-next').click();
     assert.equal(await page.locator('#private-firstName-error').innerText(), 'Indiquez votre nom.');
@@ -296,7 +309,7 @@ try {
     assert.equal(await page.locator('#private-ramq').inputValue(), 'ABCD20011500');
     await page.locator('#private-sex').selectOption('female');
     await page.locator('#stage-next').click();
-    assert.equal(await page.locator('#stage-1').isVisible(), true);
+    assert.equal(await page.locator('#stage-review').isVisible(), true);
     await context.close();
   }
   {
@@ -304,7 +317,7 @@ try {
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(`no-card: ${error.message}`));
     await page.goto(origin + '/formulaire?lang=fr');
-    await page.locator('#private-firstName').waitFor();
+    await gotoIdentityStep(page);
     await page.locator('#private-noRamq').check();
     assert.equal(await page.locator('#private-ramq').isHidden(), true);
     await page.locator('#private-firstName').fill('Camille');
@@ -319,7 +332,7 @@ try {
     await page.locator('#private-address').fill('1 rue Fictive');
     await page.locator('#private-postalCode').fill('H1A1A1');
     await page.locator('#stage-next').click();
-    assert.equal(await page.locator('#stage-1').isVisible(), true);
+    assert.equal(await page.locator('#stage-review').isVisible(), true);
     await context.close();
   }
 
@@ -329,7 +342,7 @@ try {
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(`invalid-ramq: ${error.message}`));
     await page.goto(origin + '/formulaire?lang=fr');
-    await page.locator('#private-firstName').waitFor();
+    await gotoIdentityStep(page);
     await page.locator('#private-firstName').fill('Camille');
     await page.locator('#private-lastName').fill('Exemple');
     await page.locator('#private-phone').fill('5145550199');
@@ -355,6 +368,11 @@ try {
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(`sex ${locale}: ${error.message}`));
     await page.goto(`${origin}/formulaire?lang=${locale}`);
+    await page.locator('#public-reason').waitFor();
+    await page.locator('#public-reason').fill('Symptom check');
+    await page.locator('#stage-next').click();
+    await page.locator('#stage-next').click();
+    await page.locator('#stage-next').click();
     await page.locator('#private-firstName').waitFor();
     await page.locator('#private-firstName').fill('Camille');
     await page.locator('#private-lastName').fill('Exemple');

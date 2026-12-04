@@ -83,14 +83,26 @@
         </div>
         <nav class="view-tabs" aria-label="Tableau">
           <button type="button" class="tab" data-panel="schedule" aria-pressed="true">Horaire</button>
-          <button type="button" class="tab" data-panel="cases" aria-pressed="false">Consultations</button>
+          <button type="button" class="tab" data-panel="cases" aria-pressed="false">Consultations <span id="cases-badge" class="tab-badge" hidden>0</span></button>
           <button type="button" class="tab" data-panel="vaccination" aria-pressed="false">Vaccination</button>
           <button type="button" class="tab" data-panel="claim" aria-pressed="false">Ajouter une demande</button>
           <button type="button" class="tab" data-panel="history" aria-pressed="false">Historique</button>
           <button type="button" class="tab" data-panel="settings" aria-pressed="false">Paramètres</button>
+          <button id="toolbox-open" type="button" class="secondary">Boîte à outils</button>
           <button id="vault-lock" type="button" class="secondary" hidden>Verrouiller</button>
           <button id="signout" type="button" class="secondary">Se déconnecter</button>
         </nav>
+      </div>
+
+      <div id="incoming-toast" class="incoming-toast" role="status" aria-live="polite" hidden>
+        <div class="incoming-toast-body">
+          <strong id="incoming-toast-title">Nouvelle demande reçue</strong>
+          <p id="incoming-toast-detail" class="small muted"></p>
+        </div>
+        <div class="incoming-toast-actions">
+          <button type="button" id="incoming-toast-open" class="primary">Ouvrir</button>
+          <button type="button" id="incoming-toast-dismiss" class="secondary" aria-label="Fermer la notification">×</button>
+        </div>
       </div>
 
       <section id="schedule-panel" hidden>
@@ -482,6 +494,18 @@
                   <h5>Calculs cliniques</h5>
                   <div class="calc-kpi-grid" id="calc-scores-grid"></div>
 
+                  <div class="field pharmacist-clarification-box">
+                    <div class="eval-label-row">
+                      <label for="pharmacist-clarification">Précision du pharmacien (complète l’analyse IA)</label>
+                      <div class="actions">
+                        <button type="button" id="pharmacist-dictate-btn" class="secondary compact-btn">Dicter</button>
+                        <button type="button" id="pharmacist-reanalyze-btn" class="secondary compact-btn">Actualiser l’analyse IA</button>
+                      </div>
+                    </div>
+                    <textarea id="pharmacist-clarification" rows="2" maxlength="2000" placeholder="ex. Fièvre confirmée à 38,6 °C au thermomètre, patient préfère éviter les comprimés…"></textarea>
+                    <span id="pharmacist-dictate-status" class="small muted" role="status" aria-live="polite"></span>
+                  </div>
+
                   <div class="field">
                     <label for="eval-conditions">Conditions de santé</label>
                     <textarea id="eval-conditions" rows="2" maxlength="2000"></textarea>
@@ -728,9 +752,67 @@
                 </section>
               </div>
 
-              <aside class="panel workflow-rail dossier-rail" id="workflow-progress-panel" aria-labelledby="progress-title">
-                <h4 id="progress-title">Progression</h4>
-                <ol class="workflow-progress" id="workflow-progress-list"></ol>
+              <aside class="dossier-rail-col">
+                <section class="panel ai-clinical-panel" id="ai-clinical-panel" aria-labelledby="ai-panel-title">
+                  <div class="ai-panel-top">
+                    <h4 id="ai-panel-title">Décision rapide</h4>
+                    <button type="button" id="ai-analyze-btn" class="secondary compact-btn">Régénérer</button>
+                  </div>
+                  <p class="ai-privacy-badge" id="ai-privacy-pill">Jamais envoyé à l’IA : nom, RAMQ, tél., courriel, photo</p>
+                  <p id="ai-panel-status" class="small muted" role="status" aria-live="polite"></p>
+
+                  <div id="ai-decision-card" class="ai-decision-card" hidden>
+                    <div class="ai-triage-row">
+                      <span id="ai-triage-pill" class="ai-triage-pill" data-triage="pharmacy-treatable"></span>
+                      <span id="ai-source-badge" class="section-role-badge"></span>
+                    </div>
+                    <p id="ai-decision-headline" class="ai-decision-headline"></p>
+                    <p id="ai-decision-rationale" class="small muted"></p>
+                    <div id="ai-attention-box" class="ai-attention-box" hidden>
+                      <h5>Points d’attention</h5>
+                      <ul id="ai-attention-list"></ul>
+                    </div>
+                    <div id="ai-scores-box" class="ai-scores-box" hidden></div>
+                  </div>
+
+                  <details id="ai-explainer-details" class="clinixio-details ai-explainer-details" open hidden>
+                    <summary>Explication du raisonnement IA</summary>
+                    <div class="ai-explainer-body">
+                      <h5>Faits cliniques utilisés</h5>
+                      <ul id="ai-facts-list"></ul>
+                      <h5>Étapes d’analyse</h5>
+                      <ol id="ai-reasoning-list"></ol>
+                      <div id="ai-missing-wrap" hidden>
+                        <h5>Données à confirmer</h5>
+                        <ul id="ai-missing-list"></ul>
+                      </div>
+                      <p id="ai-disclaimer" class="small muted"></p>
+                    </div>
+                  </details>
+
+                  <div id="ai-plan-card" class="ai-plan-card" hidden>
+                    <h5>Plan rapide</h5>
+                    <div id="ai-plan-list" class="ai-plan-list"></div>
+                    <div class="ai-plan-add-row">
+                      <input id="ai-plan-custom-input" type="text" maxlength="160" placeholder="Ajouter une action au plan…" aria-label="Ajouter une action au plan">
+                      <button type="button" id="ai-plan-custom-add" class="secondary compact-btn">Ajouter</button>
+                    </div>
+                    <div class="actions">
+                      <button type="button" id="ai-document-plan-btn" class="primary">Documenter ce plan →</button>
+                    </div>
+                    <p id="ai-plan-status" class="small muted" role="status" aria-live="polite"></p>
+                  </div>
+
+                  <div id="ai-references-card" class="ai-references-card" hidden>
+                    <h5>Références vérifiées</h5>
+                    <ul id="ai-references-list" class="ai-ref-list"></ul>
+                  </div>
+                </section>
+
+                <aside class="panel workflow-rail dossier-rail" id="workflow-progress-panel" aria-labelledby="progress-title">
+                  <h4 id="progress-title">Progression</h4>
+                  <ol class="workflow-progress" id="workflow-progress-list"></ol>
+                </aside>
               </aside>
             </div>
           </div>
@@ -992,6 +1074,8 @@
       <button type="button" id="patient-qr-print" class="primary">Imprimer</button>
       <button type="button" id="patient-qr-download" class="secondary">Télécharger PNG</button>
       <button type="button" id="patient-qr-copy" class="secondary">Copier le lien</button>
+      <button type="button" id="patient-qr-email" class="secondary">Envoyer par courriel</button>
+      <button type="button" id="patient-qr-sms" class="secondary">Envoyer par SMS</button>
       <button type="button" id="patient-qr-cancel" class="secondary">Fermer</button>
     </div>
     <p class="note" id="patient-qr-message" role="status" aria-live="polite"></p>
@@ -1170,6 +1254,56 @@
   </dialog>
 
   <section id="patient-qr-print-sheet" class="patient-qr-print-sheet" hidden aria-hidden="true"></section>
+
+  <dialog id="toolbox-dialog" class="staff-modal toolbox-modal" aria-labelledby="toolbox-modal-title">
+    <div class="dashboard-topbar">
+      <h2 id="toolbox-modal-title">Boîte à outils clinique (Québec)</h2>
+      <button type="button" class="secondary" id="toolbox-close" aria-label="Fermer">×</button>
+    </div>
+    <p class="small muted">Références officielles vérifiées (INSPQ, OPQ, RAMQ, INESSS, Santé Québec) et signets locaux de votre pharmacie.</p>
+    <div class="toolbox-toolbar">
+      <div class="field">
+        <label for="toolbox-search">Rechercher un protocole, un outil ou une référence</label>
+        <input id="toolbox-search" type="search" maxlength="160" placeholder="ex. Streptocoque, otite, Paxlovid, carnet, INSPQ…">
+      </div>
+      <div class="field">
+        <label for="toolbox-access-filter">Accès</label>
+        <select id="toolbox-access-filter">
+          <option value="all">Tous</option>
+          <option value="public">Accès libre</option>
+          <option value="free-account-required">Compte gratuit / professionnel</option>
+        </select>
+      </div>
+    </div>
+    <div id="toolbox-categories" class="toolbox-categories" role="tablist" aria-label="Catégories de la boîte à outils"></div>
+    <p id="toolbox-count" class="small muted" role="status" aria-live="polite"></p>
+    <ul id="toolbox-results" class="toolbox-results"></ul>
+    <details id="toolbox-add-details" class="clinixio-details">
+      <summary>Ajouter un repère local à « Vos références »</summary>
+      <div class="two-columns toolbox-custom-grid">
+        <div class="field">
+          <label for="toolbox-custom-title">Titre *</label>
+          <input id="toolbox-custom-title" maxlength="120" placeholder="ex. Protocole interne strep pharmacie">
+        </div>
+        <div class="field">
+          <label for="toolbox-custom-authority">Source / Organisme *</label>
+          <input id="toolbox-custom-authority" maxlength="80" placeholder="ex. INSPQ / Équipe clinique">
+        </div>
+        <div class="field">
+          <label for="toolbox-custom-url">Lien HTTPS *</label>
+          <input id="toolbox-custom-url" type="url" maxlength="300" placeholder="https://www.inspq.qc.ca/...">
+        </div>
+        <div class="field">
+          <label for="toolbox-custom-summary">Note courte</label>
+          <input id="toolbox-custom-summary" maxlength="200" placeholder="Repère utile au comptoir">
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" id="toolbox-custom-add-btn" class="primary">Enregistrer dans Vos références</button>
+      </div>
+      <p id="toolbox-custom-status" class="small muted" role="status" aria-live="polite"></p>
+    </details>
+  </dialog>
 
   <script type="module" src="/tableau.js?v=20261204-v6"></script>
   <script type="module" src="/site-lang.js?v=20261204-v6"></script>

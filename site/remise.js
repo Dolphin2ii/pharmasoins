@@ -194,9 +194,22 @@ function renderApercuData(preview, pendingRef, hashKey = 'r', { allowVault = fal
   };
   const a = preview?.answers ?? {};
   const ctx = preview?.clinicalContext ?? {};
+  const categoryLabels = { consultation: 'Consultation', voyage: langKey === 'en' ? 'Travel health' : 'Santé voyage', vaccination: 'Vaccination' };
   addRow(langKey === 'en' ? 'Reference' : 'Référence', preview?.caseCode);
+  if (a.category && categoryLabels[a.category]) {
+    addRow(langKey === 'en' ? 'Clinical category' : 'Catégorie clinique', categoryLabels[a.category]);
+  }
   addRow(followup.fieldCategory || (langKey === 'en' ? 'Category' : 'Catégorie'), intents[preview?.intent] || preview?.intent);
   addRow(langKey === 'en' ? 'Reason' : 'Motif de consultation', a.reason);
+  if (Array.isArray(a.dynamicQa)) {
+    for (const qa of a.dynamicQa) {
+      if (!qa?.question || !qa?.answer) continue;
+      const flag = qa.isRedFlag && /^(oui|yes)\b/i.test(String(qa.answer))
+        ? (langKey === 'en' ? ' [Attention]' : ' [Drapeau rouge]')
+        : '';
+      addRow(qa.question, `${qa.answer}${flag}`);
+    }
+  }
   addRow(langKey === 'en' ? 'Onset' : 'Début', a.onset);
   addRow(followup.fieldCourse || (langKey === 'en' ? 'Course' : 'Évolution'), courses[a.course] || a.course);
   addRow(followup.fieldIntensity || (langKey === 'en' ? 'Intensity' : 'Intensité'),

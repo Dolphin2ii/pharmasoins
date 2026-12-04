@@ -37,6 +37,7 @@ const NO_STORE_PATHS = [...new Set(HTML_PAGES.flatMap((page) => {
 const STATIC_MODULE_PATHS = [
   '/relay/v1/envelope.js', '/relay/v1/ics.js', '/relay/v1/relay-browser.js', '/relay/v1/ramq.js',
   '/relay/v1/clinical-metrics.js', '/relay/v1/qr.js', '/relay/v1/vault-crypto.js', '/relay/v1/vaccination-domain.js',
+  '/relay/v1/references-catalog.js', '/relay/v1/protocols.js',
 ];
 
 // The generic QR landing must not be indexed; the header rides in its no-store block below.
@@ -59,6 +60,9 @@ export function buildPages({ root = ROOT, outDir = path.join(ROOT, 'dist') } = {
     ['clinical/qr.mjs', 'relay/v1/qr.js'],
     ['clinical/shared/vault-crypto.mjs', 'relay/v1/vault-crypto.js'],
     ['clinical/shared/vaccination-domain.mjs', 'relay/v1/vaccination-domain.js'],
+    ['clinical/shared/references-catalog.mjs', 'relay/v1/references-catalog.js'],
+    ['clinical/shared/protocols.mjs', 'relay/v1/protocols.js'],
+    ['protocols/references-catalog.json', 'references-catalog.json'],
     ['clinical/public/consultation/consultation.css', 'relay/v1/central/consultation.css'],
     ['site/central-invite.js', 'relay/v1/central/invite-workspace.js'],
   ];
@@ -85,7 +89,7 @@ export function buildPages({ root = ROOT, outDir = path.join(ROOT, 'dist') } = {
   ].join('\n'));
   write(outDir, '_routes.json', `${JSON.stringify({
     version: 1,
-    include: ['/relay/v1/*', '/mcp', '/status', '/api/donate/*'],
+    include: ['/relay/v1/*', '/mcp', '/status', '/api/donate/*', '/api/ai/*'],
     exclude: [...STATIC_MODULE_PATHS, '/relay/v1/central/*'],
   }, null, 2)}\n`);
   return outDir;

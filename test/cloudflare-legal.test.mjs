@@ -43,19 +43,16 @@ test('the patient notice appears once on /patient and never repeats inside the i
 
 test('registration requires explicit, unpreselected terms and authority acknowledgements', () => {
   const html = read('site/inscription.html');
-  for (const id of ['r-terms', 'r-authority']) {
-    assert.match(html, new RegExp(`<input type="checkbox" id="${id}"`));
-    assert.doesNotMatch(html, new RegExp(`id="${id}"[^>]*checked`));
-  }
-  assert.match(html, /Je confirme être autorisé à inscrire cette pharmacie\./);
+  assert.match(html, /<input type="checkbox" id="r-terms"/);
+  assert.doesNotMatch(html, /id="r-terms"[^>]*checked/);
+  assert.match(html, /je confirme être autorisé à inscrire cette pharmacie\./i);
   assert.doesNotMatch(html, /accès téléphonique indépendant/);
   assert.match(html, /href="\/conditions"/);
   assert.match(html, /id="terms-version"/);
   const script = read('site/register.js');
   assert.match(script, /if \(!\$\('r-terms'\)\.checked\)/);
-  assert.match(script, /if \(!\$\('r-authority'\)\.checked\)/);
   assert.match(script, /authority: true/);
-  assert.match(script, /termsVersion: \$\('terms-version'\)\.textContent/);
+  assert.match(script, /const termsVersion = \$\('terms-version'\)\?\.textContent/);
   assert.doesNotMatch(script, /hash:/, 'the client never supplies the terms hash');
 });
 

@@ -63,6 +63,10 @@ export function renderAnswers(host, form, definition, options = {}) {
     host.append(term, value);
   };
   // Legacy cases may still carry an internal PL67 intent code, so the wider list stays renderable.
+  const categoryLabels = { consultation: 'Consultation', voyage: 'Santé voyage', vaccination: 'Vaccination' };
+  if (form.answers?.category && categoryLabels[form.answers.category]) {
+    show(options.locale === 'en' ? 'Clinical category' : 'Catégorie clinique', categoryLabels[form.answers.category]);
+  }
   const intentValues = definition.intent.allValues ?? definition.intent.values;
   const intent = intentValues.find((option) => option.value === form.intent);
   if (intent) show(definition.intent.label, intent.label);
@@ -70,6 +74,13 @@ export function renderAnswers(host, form, definition, options = {}) {
     for (const field of fields) {
       const answer = answers[field.id];
       if (answer !== undefined) show(field.label, field.values?.find((option) => option.value === answer)?.label ?? answer, field.id);
+    }
+  }
+  if (Array.isArray(form.answers?.dynamicQa)) {
+    for (const qa of form.answers.dynamicQa) {
+      if (!qa?.question || !qa?.answer) continue;
+      const flag = qa.isRedFlag && /^(oui|yes)\b/i.test(String(qa.answer)) ? ' [Drapeau rouge]' : '';
+      show(qa.question, `${qa.answer}${flag}`);
     }
   }
   // Legacy cases stored one name field. Show it once instead of a silent blank when no split name exists.
@@ -176,6 +187,10 @@ export function renderPharmacistSummary(host, form = {}, definition = {}, extra 
   if (Number.isFinite(age)) head.append(node('span', 'summary-badge summary-badge-age', `${age} ans`));
   const sex = sexLabel(identity.sex);
   if (sex) head.append(node('span', 'summary-badge summary-badge-sex', sex));
+  const categoryLabels = { consultation: 'Consultation', voyage: 'Santé voyage', vaccination: 'Vaccination' };
+  if (answers.category && categoryLabels[answers.category]) {
+    head.append(node('span', 'summary-type-pill', categoryLabels[answers.category]));
+  }
   if (intent) head.append(node('span', 'summary-type-pill', intent.label));
   if (isFilled(extra?.caseCode)) head.append(node('span', 'summary-case-code', extra.caseCode));
   head.append(node('span', 'summary-readonly', 'Formulaire original · Lecture seule'));
@@ -236,6 +251,9 @@ export function renderPharmacistSummary(host, form = {}, definition = {}, extra 
   const hma = node('section', 'summary-hma-card');
   const reasonBox = node('div', 'summary-hma-reason');
   reasonBox.append(node('span', 'summary-hma-label', 'Motif principal'), node('p', 'summary-hma-text', isFilled(answers.reason) ? String(answers.reason) : 'Non précisé'));
+  if (answers.dictationUsed) {
+    reasonBox.append(node('span', 'summary-readonly', 'Saisie par dictée vocale'));
+  }
   hma.append(reasonBox);
 
   const metaChips = node('div', 'summary-hma-meta');
@@ -264,6 +282,78 @@ export function renderPharmacistSummary(host, form = {}, definition = {}, extra 
     grid.append(item);
   }
   if (grid.children.length) hma.append(grid);
+  if (Array.isArray(answers.dynamicQa) && answers.dynamicQa.length) {
+    const dynWrap = node('div', 'summary-dynamic-qa');
+    dynWrap.append(node('p', 'summary-hma-label', 'Questions ciblées'));
+    const dynGrid = node('div', 'summary-qa-grid');
+    for (const qa of answers.dynamicQa) {
+      if (!qa?.question) continue;
+      const answerStr = String(qa.answer ?? '—');
+      const flagged = Boolean(qa.isRedFlag) && /^(oui|yes)\b/i.test(answerStr);
+      const item = node('div', flagged ? 'summary-qa-item is-redflag' : 'summary-qa-item');
+      item.append(node('span', 'summary-qa-key', qa.question));
+      const valNode = node('span', 'summary-qa-value', answerStr);
+      if (flagged) {
+        valNode.append(' ', node('span', 'summary-redflag-badge', 'Drapeau rouge'));
+      }
+      item.append(valNode);
+      dynGrid.append(item);
+    }
+    if (dynGrid.children.length) {
+      dynWrap.append(dynGrid);
+      hma.append(dynWrap);
+    }
+  }
+
+  const photoUrl = answers.photoAttachment?.dataUrl;
+  if (typeof photoUrl === 'string' && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]{16,220000}$/.test(photoUrl)) {
+    const photoCard = node('div', 'summary-photo-card');
+    photoCard.append(node('p', 'summary-hma-label', 'Photo jointe par le patient (jamais envoyée à l’IA)'));
+    const row = node('div', 'summary-photo-row');
+    const thumb = document.createElement('img');
+    thumb.className = 'summary-photo-thumb';
+    thumb.src = photoUrl;
+    thumb.alt = 'Photo clinique transmise par le patient';
+    const zoomBtn = document.createElement('button');
+    zoomBtn.type = 'button';
+    zoomBtn.className = 'secondary';
+    zoomBtn.textContent = 'Agrandir la photo';
+    zoomBtn.addEventListener('click', () => {
+      if (typeof document?.createElement !== 'function' || !document.body) return;
+      let dlg = document.getElementById('summary-photo-modal');
+      if (!dlg) {
+        dlg = document.createElement('dialog');
+        dlg.id = 'summary-photo-modal';
+        dlg.className = 'qr-modal summary-photo-modal';
+        const head = node('div', 'qr-modal-head');
+        head.append(node('h3', '', 'Photo jointe par le patient'));
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'secondary';
+        closeBtn.textContent = 'Fermer';
+        closeBtn.addEventListener('click', () => {
+          if (typeof dlg.close === 'function') dlg.close();
+          else dlg.removeAttribute('open');
+        });
+        head.append(closeBtn);
+        const fullImg = document.createElement('img');
+        fullImg.id = 'summary-photo-full';
+        fullImg.className = 'summary-photo-full';
+        fullImg.alt = 'Photo clinique en grand format';
+        const note = node('p', 'small muted', 'Image stockée localement et chiffrée — jamais transmise à un service d’IA externe.');
+        dlg.append(head, fullImg, note);
+        document.body.append(dlg);
+      }
+      const fullImg = document.getElementById('summary-photo-full');
+      if (fullImg) fullImg.src = photoUrl;
+      if (typeof dlg.showModal === 'function') dlg.showModal();
+      else dlg.setAttribute('open', '');
+    });
+    row.append(thumb, zoomBtn);
+    photoCard.append(row);
+    hma.append(photoCard);
+  }
+
   host.append(hma);
 
   return { name, age, bmi, intent: intent?.label ?? null };

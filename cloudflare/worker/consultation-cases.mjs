@@ -2,6 +2,7 @@ import {
   buildLocalPharmacyCopy, buildZeroPiiAiBrief, computeDashboardMetrics,
   formatZeroPiiAiBriefText, projectDashboardCaseJsonLd,
 } from '../../clinical/shared/clinical-metrics.mjs';
+import { analyzeConsultation } from '../../clinical/shared/ai-clinical.mjs';
 import { normalizePhone } from '../../clinical/shared/phone.mjs';
 import { sendOpaqueLinkEmail } from './consultation-email.mjs';
 import { pharmacySession, publicPharmacyProfile } from './consultation-phone.mjs';
@@ -154,7 +155,7 @@ export const CASE_ACTIONS = [
   'pharmacy-appointment', 'pharmacy-hours', 'pharmacy-profile', 'pharmacy-case-create', 'pharmacy-case-meta',
   'pharmacy-followups', 'pharmacy-followup-create', 'pharmacy-followup-update',
   'pharmacy-case-clinical', 'pharmacy-case-patient-link', 'pharmacy-case-email-summary',
-  'pharmacy-case-ai', 'pharmacy-ai-queue',
+  'pharmacy-case-ai', 'pharmacy-ai-queue', 'pharmacy-ai-analyze',
   ...VACCINATION_ACTIONS,
 ];
 
@@ -972,6 +973,38 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       linkedCaseCodes,
     });
   }
+  if (action === 'pharmacy-ai-analyze') {
+    let payload = null;
+    if (typeof body?.id === 'string' && TOKEN.test(body.id)) {
+      const existing = await db.prepare(`
+        SELECT creation_hash, pharmacy_id, ciphertext, clinical_ciphertext
+        FROM consultation_handoffs WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
+      `).bind(body.id, pharmacy.id, now).first();
+      if (!existing) return refuse(404, 'request-unavailable');
+      let form = {};
+      if (existing.ciphertext && openForm) {
+        try { form = await openForm(existing); } catch { form = {}; }
+      }
+      let clinical = {};
+      if (existing.clinical_ciphertext && cryptoOps?.open) {
+        try { clinical = safeJsonObj(await cryptoOps.open(existing.creation_hash + ':clinical', existing.clinical_ciphertext)); } catch { clinical = {}; }
+      }
+      payload = {
+        form,
+        clinical,
+        pharmacistClarification: body?.pharmacistClarification ?? clinical?.pharmacistClarification ?? '',
+      };
+    } else if (body?.clinical && typeof body.clinical === 'object') {
+      payload = {
+        ...body.clinical,
+        pharmacistClarification: body?.pharmacistClarification ?? body.clinical?.pharmacistClarification ?? '',
+      };
+    } else {
+      return refuse(400, 'request-invalid');
+    }
+    const analysis = await analyzeConsultation(payload, { env });
+    return json(200, analysis);
+  }
   if (action === 'pharmacy-followup-create') {
     if (!cryptoOps?.seal) return refuse(500, 'unavailable');
     const firstName = cleanStr(body?.firstName, 60);
@@ -1175,6 +1208,13 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     if (Object.hasOwn(body, 'noFollowUpRequired')) {
       if (typeof body.noFollowUpRequired !== 'boolean') return refuse(400, 'request-invalid');
       clinical.noFollowUpRequired = body.noFollowUpRequired;
+      changed = true;
+    }
+    if (Object.hasOwn(body, 'pharmacistClarification')) {
+      if (body.pharmacistClarification !== null && typeof body.pharmacistClarification !== 'string') {
+        return refuse(400, 'request-invalid');
+      }
+      clinical.pharmacistClarification = cleanStr(body.pharmacistClarification ?? '', 2000) || null;
       changed = true;
     }
     if (!changed) return refuse(400, 'request-invalid');

@@ -96,6 +96,7 @@
       <h1 id="form-title" tabindex="-1" data-i18n="formTitle">Demande de consultation</h1>
       <div id="standalone-intro" hidden>
         <p id="consultation-intro" class="lead"></p>
+        <p id="direct-pharmacy-banner" class="banner direct-pharmacy-banner" role="status" hidden></p>
         <p id="edit-notice" class="banner" role="note" hidden></p>
       </div>
       <p id="form-pharmacy" class="pharmacy"></p>
@@ -116,18 +117,53 @@
           <h2 id="stage-0-title" tabindex="-1" data-i18n="identityTitle">Vos coordonnées</h2>
           <p class="note" data-legacy-form data-i18n="identityNote"></p>
           <div id="identity-fields"></div>
+          <div id="clinixio-step0-host" hidden>
+            <div id="intake-category-cards" class="category-cards" role="radiogroup" aria-label="Catégorie de consultation"></div>
+            <div id="clinixio-reason-slot"></div>
+            <div class="intake-assist-bar">
+              <button type="button" id="intake-dictate-btn" class="secondary">Dicter</button>
+              <label class="button secondary intake-photo-label" for="intake-photo-input">
+                Ajouter une photo
+                <input id="intake-photo-input" type="file" accept="image/*" hidden>
+              </label>
+              <span id="intake-dictate-status" class="small muted" role="status" aria-live="polite"></span>
+            </div>
+            <div id="intake-photo-preview-wrap" class="intake-photo-preview" hidden>
+              <img id="intake-photo-thumb" class="intake-photo-thumb" alt="Aperçu de la photo jointe">
+              <div class="intake-photo-meta-col">
+                <span id="intake-photo-meta" class="small muted"></span>
+                <p class="small muted">Photo transmise uniquement au pharmacien — jamais envoyée à l’IA.</p>
+                <button type="button" id="intake-photo-remove" class="ghost">Retirer la photo</button>
+              </div>
+            </div>
+          </div>
         </section>
         <section class="stage" id="stage-1" aria-labelledby="stage-1-title" hidden>
           <h2 id="stage-1-title" tabindex="-1" data-i18n="reasonTitle">Motif de la consultation</h2>
           <div id="intent-field"></div>
           <div id="question-fields-1"></div>
+          <div id="clinixio-step1-host" hidden>
+            <div class="ai-questions-head">
+              <span class="ai-privacy-badge">Confidentiel : aucune donnée personnelle envoyée à l’IA</span>
+              <button type="button" id="ai-questions-refresh" class="ghost">Actualiser les questions</button>
+            </div>
+            <p id="ai-questions-status" class="small muted" role="status" aria-live="polite"></p>
+            <div id="intake-redflag-alert" class="warning-callout" role="alert" hidden></div>
+            <div id="ai-questions-host"></div>
+            <details id="intake-classic-symptoms" class="clinixio-details">
+              <summary id="intake-classic-symptoms-summary">Précisions complémentaires (facultatif)</summary>
+              <div id="clinixio-extra-symptoms"></div>
+            </details>
+          </div>
         </section>
         <section class="stage" id="stage-2" aria-labelledby="stage-2-title" hidden>
           <h2 id="stage-2-title" tabindex="-1" data-i18n="symptomsTitle">Description des symptômes</h2>
+          <div id="safety-fields" hidden></div>
           <div id="question-fields-2"></div>
         </section>
         <section class="stage" id="stage-3" aria-labelledby="stage-3-title" hidden>
           <h2 id="stage-3-title" tabindex="-1" data-i18n="otherInfoTitle">Autres renseignements</h2>
+          <div id="clinixio-identity-slot" hidden></div>
           <div id="question-fields-3"></div>
         </section>
         <section class="stage" id="stage-review" aria-labelledby="stage-review-title" hidden>
@@ -208,6 +244,11 @@
         <div class="actions" id="kiosk-qr-actions" hidden>
           <button type="button" id="kiosk-qr-done" class="primary">Terminé — patient suivant</button>
         </div>
+      </div>
+      <div id="direct-sent-box" class="kiosk-sent-box" hidden>
+        <h2 id="direct-sent-title">Demande transmise directement à la pharmacie</h2>
+        <p id="direct-sent-note" class="lead"></p>
+        <p id="direct-sent-code" class="summary-case-code"></p>
       </div>
       <div id="kiosk-sent-box" class="kiosk-sent-box" hidden>
         <h2 id="kiosk-sent-title">Demande transmise à la pharmacie</h2>

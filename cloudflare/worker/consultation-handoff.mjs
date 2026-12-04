@@ -1,4 +1,5 @@
 import { qrMatrix } from '../../clinical/qr.mjs';
+import { generateAdaptiveQuestions } from '../../clinical/shared/ai-clinical.mjs';
 import { LOCALES, normalizeHandoff, record, standaloneDefinition } from '../../clinical/consultation/handoff-definition.mjs';
 import { constantTimeEqual, hex, json, readJson, sha256 } from './util.mjs';
 import { isolatedPharmacyEnabled, phoneAction, purgePharmacySessions } from './consultation-phone.mjs';
@@ -104,13 +105,27 @@ function fixtureMinutes(value, min, max) {
 
 async function create(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseExpiresAt, parseOptions = {}) {
   if (!record(body)) return fail(400, 'request-invalid');
-  const { callbackPharmacy, ...answers } = body;
+  const { callbackPharmacy, targetPharmacy, ...answers } = body;
   if (callbackPharmacy !== undefined && (!isolatedPharmacyEnabled(env)
       || typeof callbackPharmacy !== 'string' || !/^[a-z0-9-]{1,63}$/.test(callbackPharmacy))) {
     return fail(400, 'request-invalid');
   }
+  if (targetPharmacy !== undefined && (!isolatedPharmacyEnabled(env)
+      || typeof targetPharmacy !== 'string' || !/^[a-z0-9-]{1,63}$/.test(targetPharmacy))) {
+    return fail(400, 'request-invalid');
+  }
+  if (callbackPharmacy && targetPharmacy) return fail(400, 'request-invalid');
   const form = normalizeHandoff(answers, parseOptions);
   if (!form || typeof body.attempt !== 'string' || !TOKEN.test(body.attempt)) return fail(400, 'request-invalid');
+  const db = env.CONSULTATION_DB;
+  let directTargetRow = null;
+  if (targetPharmacy) {
+    directTargetRow = await db.prepare(`
+      SELECT id, name, address FROM consultation_pharmacies WHERE id = ? AND eligible = 1
+    `).bind(targetPharmacy).first();
+    if (!directTargetRow) return fail(409, 'pharmacy-unavailable');
+  }
+  const assignedPharmacyId = callbackPharmacy ?? targetPharmacy ?? null;
   const derive = await signer(env);
   const ref = await derive('ref', body.attempt);
   const refHash = await sha256(ref);
@@ -118,12 +133,11 @@ async function create(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseEx
   const ownerHash = await sha256(owner);
   const serialized = JSON.stringify(form);
   const caseCode = deriveCaseCode(creationHash);
-  const { patientKeyHash, patientLinkId } = callbackPharmacy
-    ? await derivePatientLink(derive, callbackPharmacy, form)
+  const { patientKeyHash, patientLinkId } = assignedPharmacyId
+    ? await derivePatientLink(derive, assignedPharmacyId, form)
     : { patientKeyHash: null, patientLinkId: null };
-  const payloadMac = await derive('form', creationHash + ':' + serialized + (callbackPharmacy ? ':' + callbackPharmacy : ''));
+  const payloadMac = await derive('form', creationHash + ':' + serialized + (assignedPharmacyId ? ':' + assignedPharmacyId : ''));
   const receipt = draw(ref);
-  const db = env.CONSULTATION_DB;
   const ciphertext = await crypt(env.CONSULTATION_ENCRYPTION_KEY, creationHash, serialized);
   const refCiphertext = await crypt(env.CONSULTATION_ENCRYPTION_KEY, creationHash + ':ref', ref);
   const termsHash = callbackPharmacy ? (await currentTerms()).hash : null;
@@ -138,17 +152,22 @@ async function create(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseEx
         SELECT 1 FROM consultation_pharmacies WHERE id = ? AND eligible = 1 AND callbacks = 1 AND terms_hash = ?
       ))
     ON CONFLICT(creation_hash) DO NOTHING
-  `).bind(refHash, creationHash, ownerHash, payloadMac, ciphertext, qrExpiresAt, now, callbackPharmacy ?? null,
-    callbackPharmacy ? 'received' : 'prepared', Number(Boolean(callbackPharmacy)), refCiphertext, now, now,
-    draftExpiresAt, callbackPharmacy ? caseExpiresAt : null, caseCode, patientLinkId, patientKeyHash, now,
+  `).bind(refHash, creationHash, ownerHash, payloadMac, ciphertext, qrExpiresAt, now, assignedPharmacyId,
+    assignedPharmacyId ? 'received' : 'prepared', Number(Boolean(callbackPharmacy)), refCiphertext, now, now,
+    draftExpiresAt, assignedPharmacyId ? caseExpiresAt : null, caseCode, patientLinkId, patientKeyHash, now,
     callbackPharmacy ?? null, callbackPharmacy ?? null, termsHash).run();
   const saved = await db.prepare('SELECT * FROM consultation_handoffs WHERE creation_hash = ?').bind(creationHash).first();
   if (!saved) return callbackPharmacy ? fail(409, 'callback-unavailable') : fail(429, 'rate-limited');
   if (!saved.ciphertext || !constantTimeEqual(saved.owner_hash, ownerHash) || saved.ref_hash !== refHash || !constantTimeEqual(saved.payload_mac, payloadMac)
       || saved.revoked || saved.expires_at <= now) return fail(409, 'request-closed');
   return json(written.meta.changes ? 201 : 200, {
-    ok: true, ref, caseId: saved.creation_hash, expiresAt: saved.expires_at, ...receipt,
+    ok: true, ref, caseId: saved.creation_hash, caseCode: saved.case_code || caseCode, expiresAt: saved.expires_at, ...receipt,
     callback: saved.callback_requested ? await receivedPharmacy(db, saved.pharmacy_id) : null,
+    directPharmacy: directTargetRow ? {
+      id: directTargetRow.id,
+      name: directTargetRow.name || pharmacyName(directTargetRow.id),
+      address: directTargetRow.address || '',
+    } : null,
   });
 }
 
@@ -406,7 +425,17 @@ async function previewByRef(env, body, now) {
       createdAt: row.created_at,
       qrExpiresAt: row.expires_at,
       answers: {
+        category: form?.answers?.category ?? null,
         reason: form?.answers?.reason ?? null,
+        dynamicQa: Array.isArray(form?.answers?.dynamicQa)
+          ? form.answers.dynamicQa.slice(0, 25).map((qa) => ({
+              id: qa?.id ?? '',
+              group: qa?.group ?? 'clinical',
+              question: qa?.question ?? '',
+              answer: qa?.answer ?? '',
+              isRedFlag: Boolean(qa?.isRedFlag),
+            }))
+          : null,
         onset: form?.answers?.onset ?? null,
         course: form?.answers?.course ?? null,
         intensity: form?.answers?.intensity ?? null,
@@ -444,7 +473,8 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   const caseExpiresAt = caseMinutes ? Math.min(end, now + caseMinutes * 60_000) : end;
   const action = path.slice(PREFIX.length);
   const cases = CASE_ACTIONS.includes(action);
-  const pharmacy = cases || ['pharmacy-config', 'pharmacy-self', 'pharmacy-start', 'pharmacy-verify', 'pharmacy-signin', 'pharmacy-signout',
+  const pharmacy = cases || ['pharmacy-config', 'pharmacy-public', 'pharmacy-self', 'pharmacy-start', 'pharmacy-verify',
+    'pharmacy-signup-email', 'pharmacy-confirm-email', 'pharmacy-signin', 'pharmacy-signout',
     'pharmacy-password-reset-request', 'pharmacy-password-reset-confirm',
     'pharmacy-address-search', 'pharmacy-address-detail'].includes(action);
   const recovery = action === 'recover' || action === 'redeem';
@@ -461,6 +491,24 @@ export async function handleConsultation(request, env, url, path, now = Date.now
     if (action === 'pharmacy-config') {
       return json(200, { ok: true, fixtures: isolatedPharmacyEnabled(env),
         places: { enabled: placesEnabled(env), stub: env.PLACES_STUB === '1' } });
+    }
+    if (action === 'pharmacy-public') {
+      const id = String(url.searchParams.get('id') ?? '').trim();
+      if (!/^[a-z0-9-]{1,63}$/.test(id)) return fail(400, 'request-invalid');
+      const row = await db.prepare(`
+        SELECT id, name, address, phone FROM consultation_pharmacies WHERE id = ? AND eligible = 1
+      `).bind(id).first();
+      if (!row) return fail(404, 'pharmacy-unavailable');
+      const rawPhone = String(row.phone ?? '');
+      return json(200, {
+        ok: true,
+        pharmacy: {
+          id: row.id,
+          name: row.name || pharmacyName(row.id),
+          address: row.address || '',
+          phone: /^email:/i.test(rawPhone) ? '' : rawPhone,
+        },
+      });
     }
     if (action === 'pharmacy-self') return phoneAction(action, env, env.CONSULTATION_DB, null, request, now, end);
     if (['pharmacy-terms', 'pharmacy-cases', 'pharmacy-hours', 'pharmacy-profile', 'pharmacy-followups', 'pharmacy-ai-queue',
@@ -482,18 +530,35 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   if (request.headers.get('origin') !== ORIGIN || (fetchSite && fetchSite !== 'same-origin')) return fail(403, 'origin-refused');
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') return fail(400, 'request-invalid');
   const pharmacyWrite = [
-    'pharmacy-start', 'pharmacy-verify', 'pharmacy-signin', 'pharmacy-signout',
+    'pharmacy-start', 'pharmacy-verify', 'pharmacy-signup-email', 'pharmacy-confirm-email', 'pharmacy-signin', 'pharmacy-signout',
     'pharmacy-password-reset-request', 'pharmacy-password-reset-confirm',
   ].includes(action);
   const caseWrite = cases && !['pharmacy-terms', 'pharmacy-cases', 'pharmacy-followups', 'pharmacy-ai-queue',
     'pharmacy-vaccination-bootstrap', 'pharmacy-vaccination-manifest', 'pharmacy-vaccination-backup-status'].includes(action);
   const publicPlaces = ['address-search', 'address-detail'].includes(action);
   if (!pharmacyWrite && !caseWrite && !recovery && !publicPlaces
-      && !['session', 'preview', 'requests', 'patient', 'revoke', 'replace', 'saved', 'followup', 'edit', 'delete',
+      && !['session', 'preview', 'ai-questions', 'requests', 'patient', 'revoke', 'replace', 'saved', 'followup', 'edit', 'delete',
         'addendum', 'archive', 'renew', 'email-receipt', 'pharmacy-address-search', 'pharmacy-address-detail'].includes(action)) return fail(404, 'not-found');
-  const maxBody = action === 'pharmacy-vaccination-backup-restore' ? 4 * 1024 * 1024 : 32 * 1024;
+  const hasPhotoCap = action === 'requests' || action === 'pharmacy-assisted-intake';
+  const maxBody = action === 'pharmacy-vaccination-backup-restore'
+    ? 4 * 1024 * 1024
+    : (hasPhotoCap ? 256 * 1024 : (action === 'pharmacy-ai-analyze' ? 64 * 1024 : 32 * 1024));
   const body = await readJson(request, maxBody);
+  if (hasPhotoCap && record(body)) {
+    const rawPhoto = body?.answers?.photoAttachment;
+    const hasValidPhoto = record(rawPhoto) && typeof rawPhoto.dataUrl === 'string'
+      && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]{16,220000}$/.test(rawPhoto.dataUrl);
+    let trimmed = body;
+    if (hasValidPhoto) {
+      const { photoAttachment: _ignoredPhoto, ...restAnswers } = body.answers;
+      trimmed = { ...body, answers: restAnswers };
+    }
+    if (new TextEncoder().encode(JSON.stringify(trimmed)).length > 32 * 1024) {
+      return fail(413, 'body-too-large');
+    }
+  }
   if (action === 'preview') return previewByRef(env, body, now);
+  if (action === 'ai-questions') return json(200, await generateAdaptiveQuestions(body ?? {}, { env }));
   if (action === 'address-search') return placesSearch(env, body, fetch, { mode: 'address' });
   if (action === 'address-detail') return placesDetail(env, body);
   if (action === 'pharmacy-address-search') return placesSearch(env, body, fetch, { mode: 'pharmacy' });

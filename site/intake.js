@@ -809,6 +809,11 @@ const state = {
   offlineQr: false,
   staticDefinitions: null,
   standaloneBound: false,
+  directPharmacy: null,
+  aiQuestions: [],
+  aiQuestionsKey: '',
+  aiQuestionsLoading: false,
+  aiQuestionsAnswers: {},
 };
 
 function randomId(prefix = '') {
@@ -929,6 +934,7 @@ async function switchLocale(locale) {
       state.placesEnabled = Boolean(result.places?.enabled);
       state.placesStub = Boolean(result.places?.stub);
       state.definition = result.definition;
+      state.aiQuestionsKey = '';
       setLocale(locale);
       if ($('view-handoff').hidden) renderStage({ focusHeading: false });
     } else {
@@ -1801,8 +1807,490 @@ function conditionalRules() {
 }
 
 function stageForQuestion(id) {
+  if (state.standalone) {
+    if (id === 'reason') return 0;
+    if (['smoking', 'smokingAmount', 'alcohol', 'alcoholPerWeek', 'otherPharmacy', 'otherPharmacyDetails',
+      'medsChanged', 'medsChangedDetails', 'otcNatural', 'otcNaturalDetails'].includes(id)) {
+      return 2;
+    }
+    return 1;
+  }
   const index = QUESTION_STAGES.findIndex((group) => group.includes(id));
   return index === -1 ? 3 : index + 1;
+}
+
+const STANDALONE_STAGE_TITLES = {
+  fr: ['Motif et catégorie', 'Questions ciblées', 'Allergies, sécurité et habitudes', 'Identité et RAMQ', 'Relire et envoyer'],
+  en: ['Reason & category', 'Targeted questions', 'Allergies, safety & habits', 'Identity & RAMQ', 'Review & send'],
+};
+
+const STANDALONE_SAFETY_IDS = new Set(['allergies', 'intolerances', 'pregnant', 'dueDate', 'breastfeeding', 'heightCm', 'weightKg']);
+
+const INTAKE_CATEGORIES = [
+  {
+    id: 'consultation',
+    intent: 'symptoms',
+    fr: { title: 'Consultation', desc: 'Symptômes, affection mineure ou renouvellement' },
+    en: { title: 'Consultation', desc: 'Symptoms, minor ailment or prescription review' },
+  },
+  {
+    id: 'voyage',
+    intent: 'prevention',
+    fr: { title: 'Santé voyage', desc: 'Destination, prévention et conseils avant le départ' },
+    en: { title: 'Travel health', desc: 'Destination, prevention and pre-trip advice' },
+  },
+  {
+    id: 'vaccination',
+    intent: 'prevention',
+    fr: { title: 'Vaccination', desc: 'Vaccins recommandés, rappels ou immunisation' },
+    en: { title: 'Vaccination', desc: 'Recommended vaccines, boosters or immunization' },
+  },
+];
+
+function paintDirectPharmacyBanner() {
+  const banner = $('direct-pharmacy-banner');
+  if (!banner) return;
+  const dp = state.directPharmacy;
+  if (!state.standalone || !dp?.id || state.kiosk || state.editCaseId) {
+    banner.hidden = true;
+    banner.textContent = '';
+    return;
+  }
+  const en = state.locale === 'en';
+  const addr = dp.address ? ` · ${dp.address}` : '';
+  banner.textContent = en
+    ? `Direct delivery: your request will go straight to ${dp.name || dp.id}${addr}.`
+    : `Envoi direct : votre demande sera transmise directement à ${dp.name || dp.id}${addr}.`;
+  banner.hidden = false;
+}
+
+async function resolveDirectPharmacyFromUrl() {
+  const raw = new URLSearchParams(location.search).get('pharmacy')?.trim() || '';
+  if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(raw) || state.kiosk || state.editCaseId) {
+    state.directPharmacy = null;
+    paintDirectPharmacyBanner();
+    return null;
+  }
+  const res = await handoffFetch('pharmacy-public?id=' + encodeURIComponent(raw));
+  if (res?.ok && res.pharmacy?.id) {
+    state.directPharmacy = res.pharmacy;
+  } else {
+    state.directPharmacy = null;
+  }
+  paintDirectPharmacyBanner();
+  handoff?.paint?.();
+  return state.directPharmacy;
+}
+
+function renderCategoryCards() {
+  const host = $('intake-category-cards');
+  if (!host || !state.standalone) return;
+  host.replaceChildren();
+  const lang = state.locale === 'en' ? 'en' : 'fr';
+  const selectedCat = state.answers.category || 'consultation';
+  if (!state.answers.category) state.answers.category = selectedCat;
+  for (const cat of INTAKE_CATEGORIES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'category-card';
+    btn.dataset.category = cat.id;
+    btn.setAttribute('role', 'radio');
+    btn.setAttribute('aria-checked', String(selectedCat === cat.id));
+    const title = document.createElement('strong');
+    title.className = 'category-card-title';
+    title.textContent = cat[lang].title;
+    const desc = document.createElement('span');
+    desc.className = 'category-card-desc';
+    desc.textContent = cat[lang].desc;
+    btn.append(title, desc);
+    btn.addEventListener('click', () => {
+      state.answers.category = cat.id;
+      state.aiQuestionsKey = '';
+      if (!state.intent || ['symptoms', 'prevention'].includes(state.intent)) {
+        state.intent = cat.intent;
+        if ($('public-intent')) $('public-intent').value = cat.intent;
+      }
+      state.dirty = true;
+      scheduleSave();
+      renderCategoryCards();
+    });
+    host.append(btn);
+  }
+}
+
+function paintIntakePhotoPreview() {
+  const wrap = $('intake-photo-preview-wrap');
+  const thumb = $('intake-photo-thumb');
+  const meta = $('intake-photo-meta');
+  if (!wrap) return;
+  const photo = state.answers.photoAttachment;
+  if (!photo?.dataUrl) {
+    wrap.hidden = true;
+    if (thumb) thumb.removeAttribute('src');
+    if (meta) meta.textContent = '';
+    return;
+  }
+  if (thumb) thumb.src = photo.dataUrl;
+  if (meta) {
+    const kb = photo.bytes ? Math.max(1, Math.round(photo.bytes / 1024)) : Math.max(1, Math.round(photo.dataUrl.length / 1024));
+    meta.textContent = `${photo.width || '?'}×${photo.height || '?'} px · ~${kb} Ko`;
+  }
+  wrap.hidden = false;
+}
+
+async function compressIntakePhoto(file) {
+  const readAsDataUrl = (blob) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('read-failed'));
+    reader.readAsDataURL(blob);
+  });
+  const sourceUrl = await readAsDataUrl(file);
+  const img = await new Promise((resolve, reject) => {
+    const node = new Image();
+    node.onload = () => resolve(node);
+    node.onerror = () => reject(new Error('image-decode-failed'));
+    node.src = sourceUrl;
+  });
+  const maxDim = 800;
+  const ratio = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+  const width = Math.max(1, Math.round((img.width || 800) * ratio));
+  const height = Math.max(1, Math.round((img.height || 600) * ratio));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('canvas-unavailable');
+  ctx.drawImage(img, 0, 0, width, height);
+  let dataUrl = '';
+  for (const quality of [0.72, 0.58, 0.44, 0.34]) {
+    dataUrl = canvas.toDataURL('image/jpeg', quality);
+    if (dataUrl.length <= 210_000) break;
+  }
+  if (dataUrl.length > 218_000) throw new Error('photo-too-large');
+  return {
+    dataUrl,
+    mimeType: 'image/jpeg',
+    width,
+    height,
+    bytes: Math.round((dataUrl.split(',')[1]?.length ?? 0) * 0.75),
+  };
+}
+
+function bindClinixioStep0Tools() {
+  const dictateBtn = $('intake-dictate-btn');
+  const dictateStatus = $('intake-dictate-status');
+  if (dictateBtn && !dictateBtn.dataset.bound) {
+    dictateBtn.dataset.bound = '1';
+    let recognition = null;
+    dictateBtn.addEventListener('click', () => {
+      const Ctor = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+      if (!Ctor) {
+        if (dictateStatus) {
+          dictateStatus.textContent = state.locale === 'en'
+            ? 'Voice dictation is not supported on this browser.'
+            : 'La dictée vocale n’est pas disponible sur ce navigateur.';
+        }
+        return;
+      }
+      if (recognition) {
+        recognition.stop();
+        recognition = null;
+        dictateBtn.textContent = state.locale === 'en' ? 'Dictate' : 'Dicter';
+        if (dictateStatus) dictateStatus.textContent = '';
+        return;
+      }
+      recognition = new Ctor();
+      recognition.lang = state.locale === 'en' ? 'en-CA' : 'fr-CA';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      dictateBtn.textContent = state.locale === 'en' ? 'Stop' : 'Arrêter';
+      if (dictateStatus) dictateStatus.textContent = state.locale === 'en' ? 'Listening…' : 'Écoute en cours…';
+      recognition.onresult = (event) => {
+        const transcript = String(event?.results?.[0]?.[0]?.transcript ?? '').trim();
+        const reasonInput = $('public-reason');
+        if (transcript && reasonInput) {
+          const prev = String(reasonInput.value ?? '').trim();
+          reasonInput.value = prev ? `${prev} ${transcript}` : transcript;
+          state.answers.reason = reasonInput.value;
+          state.answers.dictationUsed = true;
+          reasonInput.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      };
+      recognition.onerror = () => {
+        if (dictateStatus) dictateStatus.textContent = state.locale === 'en' ? 'Dictation stopped.' : 'Dictée interrompue.';
+      };
+      recognition.onend = () => {
+        recognition = null;
+        dictateBtn.textContent = state.locale === 'en' ? 'Dictate' : 'Dicter';
+      };
+      try {
+        recognition.start();
+      } catch {
+        recognition = null;
+        dictateBtn.textContent = state.locale === 'en' ? 'Dictate' : 'Dicter';
+      }
+    });
+  }
+  const photoInput = $('intake-photo-input');
+  if (photoInput && !photoInput.dataset.bound) {
+    photoInput.dataset.bound = '1';
+    photoInput.addEventListener('change', async () => {
+      const file = photoInput.files?.[0];
+      if (!file) return;
+      try {
+        const compressed = await compressIntakePhoto(file);
+        state.answers.photoAttachment = compressed;
+        state.dirty = true;
+        paintIntakePhotoPreview();
+        scheduleSave();
+      } catch {
+        showError($('form-error'), state.locale === 'en'
+          ? 'Could not attach image. Please choose a smaller JPEG or PNG.'
+          : 'Impossible de joindre cette image. Choisissez une photo plus petite.');
+      } finally {
+        photoInput.value = '';
+      }
+    });
+  }
+  const photoRemove = $('intake-photo-remove');
+  if (photoRemove && !photoRemove.dataset.bound) {
+    photoRemove.dataset.bound = '1';
+    photoRemove.addEventListener('click', () => {
+      delete state.answers.photoAttachment;
+      if (photoInput) photoInput.value = '';
+      state.dirty = true;
+      paintIntakePhotoPreview();
+      scheduleSave();
+    });
+  }
+  const refreshBtn = $('ai-questions-refresh');
+  if (refreshBtn && !refreshBtn.dataset.bound) {
+    refreshBtn.dataset.bound = '1';
+    refreshBtn.addEventListener('click', () => {
+      void loadAdaptiveQuestionsForStage1({ force: true });
+    });
+  }
+}
+
+function syncDynamicQaAnswersArray() {
+  const out = [];
+  for (const q of state.aiQuestions ?? []) {
+    const val = state.aiQuestionsAnswers[q.id];
+    if (val === undefined || val === null || val === '' || (Array.isArray(val) && !val.length)) continue;
+    const answerStr = Array.isArray(val) ? val.join(', ') : String(val);
+    out.push({
+      id: q.id,
+      group: q.group || 'clinical',
+      question: q.label,
+      answer: answerStr,
+      isRedFlag: Boolean(q.redFlagIf),
+    });
+  }
+  if (out.length) state.answers.dynamicQa = out;
+  else delete state.answers.dynamicQa;
+  updateRedFlagAlert();
+}
+
+function updateRedFlagAlert() {
+  const alertBox = $('intake-redflag-alert');
+  if (!alertBox) return;
+  const triggered = (state.aiQuestions ?? []).some((q) => {
+    if (!q.redFlagIf) return false;
+    const val = state.aiQuestionsAnswers[q.id];
+    const normalized = String(val ?? '').trim().toLowerCase();
+    return normalized === String(q.redFlagIf).trim().toLowerCase() || /^(oui|yes)\b/i.test(normalized);
+  });
+  if (!triggered) {
+    alertBox.hidden = true;
+    alertBox.textContent = '';
+    return;
+  }
+  alertBox.textContent = state.locale === 'en'
+    ? 'Attention: you reported a warning sign. A pharmacist will prioritize review. For urgent chest pain or breathing difficulty, call 911 or 811.'
+    : 'Attention : vous avez signalé un symptôme à surveiller rapidement. En cas de détresse urgente ou de difficulté à respirer, appelez le 911 ou Info-Santé 811.';
+  alertBox.hidden = false;
+}
+
+const QA_GROUP_LABELS = {
+  fr: { red_flags: 'Signes à vérifier', clinical: 'Symptômes ciblés', context: 'Contexte', tried: 'Mesures essayées' },
+  en: { red_flags: 'Warning checks', clinical: 'Targeted symptoms', context: 'Context', tried: 'Tried so far' },
+};
+
+function renderAdaptiveQuestions() {
+  const host = $('ai-questions-host');
+  if (!host || !state.standalone) return;
+  host.replaceChildren();
+  const lang = state.locale === 'en' ? 'en' : 'fr';
+  for (const q of state.aiQuestions ?? []) {
+    const card = document.createElement('div');
+    card.className = 'ai-question-card';
+    card.dataset.questionId = q.id;
+    const tag = document.createElement('span');
+    tag.className = q.redFlagIf ? 'ai-question-group-tag is-redflag' : 'ai-question-group-tag';
+    tag.textContent = QA_GROUP_LABELS[lang]?.[q.group] || QA_GROUP_LABELS[lang].clinical;
+    const label = document.createElement('p');
+    label.className = 'ai-question-label';
+    label.textContent = q.label;
+    card.append(tag, label);
+
+    if (q.type === 'text') {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 300;
+      input.placeholder = q.placeholder || '';
+      input.value = String(state.aiQuestionsAnswers[q.id] ?? '');
+      input.addEventListener('input', () => {
+        if (input.value.trim()) state.aiQuestionsAnswers[q.id] = input.value.trim();
+        else delete state.aiQuestionsAnswers[q.id];
+        syncDynamicQaAnswersArray();
+        state.dirty = true;
+        scheduleSave();
+      });
+      card.append(input);
+    } else if (q.type === 'scale') {
+      const group = document.createElement('div');
+      group.className = 'toggle-group ai-scale-group';
+      group.setAttribute('role', 'group');
+      const buttons = [];
+      const syncScale = () => {
+        for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.value === String(state.aiQuestionsAnswers[q.id] ?? '')));
+      };
+      for (let n = 0; n <= 10; n += 1) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'toggle-pill';
+        btn.dataset.value = String(n);
+        btn.textContent = String(n);
+        btn.addEventListener('click', () => {
+          state.aiQuestionsAnswers[q.id] = `${n}/10`;
+          syncScale();
+          syncDynamicQaAnswersArray();
+          state.dirty = true;
+          scheduleSave();
+        });
+        buttons.push(btn);
+        group.append(btn);
+      }
+      syncScale();
+      card.append(group);
+    } else {
+      const rawOptions = Array.isArray(q.options) && q.options.length
+        ? q.options
+        : (lang === 'en' ? [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] : [{ value: 'yes', label: 'Oui' }, { value: 'no', label: 'Non' }]);
+      const options = rawOptions.map((opt) => (typeof opt === 'object' && opt !== null
+        ? { value: String(opt.value ?? opt.label ?? ''), label: String(opt.label ?? opt.value ?? '') }
+        : { value: String(opt), label: String(opt) }));
+      const isMulti = q.type === 'multi';
+      const group = document.createElement('div');
+      group.className = 'toggle-group';
+      group.setAttribute('role', 'group');
+      const buttons = [];
+      const syncBtns = () => {
+        const cur = state.aiQuestionsAnswers[q.id];
+        for (const b of buttons) {
+          const v = b.dataset.value;
+          const lbl = b.dataset.label;
+          const active = isMulti
+            ? (Array.isArray(cur) && (cur.includes(lbl) || cur.includes(v)))
+            : (cur === lbl || cur === v);
+          b.setAttribute('aria-pressed', String(active));
+        }
+      };
+      for (const opt of options) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'toggle-pill';
+        btn.dataset.value = opt.value;
+        btn.dataset.label = opt.label;
+        btn.textContent = opt.label;
+        btn.addEventListener('click', () => {
+          const storedVal = opt.label;
+          if (isMulti) {
+            const existing = Array.isArray(state.aiQuestionsAnswers[q.id]) ? [...state.aiQuestionsAnswers[q.id]] : [];
+            const idx = existing.indexOf(storedVal);
+            if (idx >= 0) existing.splice(idx, 1);
+            else existing.push(storedVal);
+            if (existing.length) state.aiQuestionsAnswers[q.id] = existing;
+            else delete state.aiQuestionsAnswers[q.id];
+          } else {
+            if (state.aiQuestionsAnswers[q.id] === storedVal) delete state.aiQuestionsAnswers[q.id];
+            else state.aiQuestionsAnswers[q.id] = storedVal;
+          }
+          syncBtns();
+          syncDynamicQaAnswersArray();
+          state.dirty = true;
+          scheduleSave();
+        });
+        buttons.push(btn);
+        group.append(btn);
+      }
+      syncBtns();
+      card.append(group);
+    }
+    host.append(card);
+  }
+  updateRedFlagAlert();
+}
+
+async function fetchAiQuestionsPayload(payload) {
+  const relayReply = await handoffFetch('ai-questions', payload);
+  if (relayReply?.ok && Array.isArray(relayReply.questions)) return relayReply;
+  try {
+    const resp = await fetch('/api/ai/questions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify(payload),
+    });
+    const parsed = await resp.json();
+    if (parsed?.ok && Array.isArray(parsed.questions)) return parsed;
+  } catch { /* fallback handled below */ }
+  return null;
+}
+
+async function loadAdaptiveQuestionsForStage1({ force = false } = {}) {
+  if (!state.standalone) return;
+  const motif = String(state.answers.reason ?? '').trim();
+  const category = state.answers.category || 'consultation';
+  const locale = state.locale === 'en' ? 'en' : 'fr';
+  const key = `${locale}|${category}|${motif}`;
+  if (!force && state.aiQuestionsKey === key && state.aiQuestions.length) {
+    renderAdaptiveQuestions();
+    return;
+  }
+  state.aiQuestionsLoading = true;
+  if ($('ai-questions-status')) {
+    $('ai-questions-status').textContent = locale === 'en'
+      ? 'Tailoring clinical questions…'
+      : 'Préparation des questions ciblées…';
+  }
+  const res = await fetchAiQuestionsPayload({ locale, category, motif });
+  if (state.aiQuestionsKey === key && !force) {
+    state.aiQuestionsLoading = false;
+    return;
+  }
+  state.aiQuestionsLoading = false;
+  state.aiQuestionsKey = key;
+  if (res?.questions?.length) {
+    state.aiQuestions = res.questions;
+    if (Array.isArray(state.answers.dynamicQa)) {
+      for (const qa of state.answers.dynamicQa) {
+        if (qa?.id && qa.answer && state.aiQuestionsAnswers[qa.id] === undefined) {
+          state.aiQuestionsAnswers[qa.id] = qa.answer;
+        }
+      }
+    }
+    if ($('ai-questions-status')) {
+      $('ai-questions-status').textContent = res.topicLabel
+        ? (locale === 'en' ? `Protocol: ${res.topicLabel}` : `Volet clinique : ${res.topicLabel}`)
+        : '';
+    }
+  } else {
+    state.aiQuestions = [];
+    if ($('ai-questions-status')) $('ai-questions-status').textContent = '';
+  }
+  renderAdaptiveQuestions();
 }
 
 // Standalone identity controls: name, phone and explicit sex choice are always required.
@@ -2284,14 +2772,119 @@ function renderIntent() {
   host.append(field);
 }
 
+function syncStandaloneSexVisibility() {
+  if (!state.standalone) return;
+  const isMale = state.privateAnswers?.sex === 'male';
+  for (const id of ['pregnant', 'breastfeeding']) {
+    const control = $(`private-${id}`);
+    const field = control?.closest?.('.field');
+    if (field) field.hidden = isMale;
+    if (isMale) {
+      delete state.privateAnswers[id];
+      if (control) control.value = '';
+    }
+  }
+  if (isMale) {
+    delete state.privateAnswers.dueDate;
+    const due = $('private-dueDate');
+    if (due) due.value = '';
+    const dueField = due?.closest?.('.field');
+    if (dueField) dueField.hidden = true;
+  }
+}
+
 function renderFormLabels() {
   if (!state.definition) return;
-  renderIntent();
   const identity = state.standalone
     ? state.definition.identity.filter((field) => field.id !== 'priorFile')
     : state.definition.identity;
+
+  if (state.standalone) {
+    if ($('clinixio-step0-host')) $('clinixio-step0-host').hidden = false;
+    if ($('clinixio-step1-host')) $('clinixio-step1-host').hidden = false;
+    if ($('safety-fields')) $('safety-fields').hidden = false;
+    if ($('clinixio-identity-slot')) $('clinixio-identity-slot').hidden = false;
+    const identityHost = $('identity-fields');
+    if (identityHost && $('clinixio-identity-slot') && identityHost.parentElement !== $('clinixio-identity-slot')) {
+      $('clinixio-identity-slot').append(identityHost);
+    }
+    const intentHost = $('intent-field');
+    const q1Host = $('question-fields-1');
+    if (intentHost && $('clinixio-reason-slot') && intentHost.parentElement !== $('clinixio-reason-slot')) {
+      $('clinixio-reason-slot').append(intentHost);
+    }
+    if (q1Host && $('clinixio-reason-slot') && q1Host.parentElement !== $('clinixio-reason-slot')) {
+      $('clinixio-reason-slot').append(q1Host);
+    }
+    renderCategoryCards();
+    renderIntent();
+    const safetyFields = identity.filter((field) => STANDALONE_SAFETY_IDS.has(field.id));
+    const adminIdentityFields = identity.filter((field) => !STANDALONE_SAFETY_IDS.has(field.id));
+    renderInto('safety-fields', safetyFields, state.privateAnswers, 'private', true);
+    renderInto('identity-fields', adminIdentityFields, state.privateAnswers, 'private', true);
+    decorateIdentityFields();
+    syncStandaloneSexVisibility();
+    $('private-sex')?.addEventListener('change', syncStandaloneSexVisibility);
+    bindClinixioStep0Tools();
+    paintIntakePhotoPreview();
+    paintDirectPharmacyBanner();
+
+    const buckets = [[], [], [], []];
+    for (const field of state.definition.questions) {
+      buckets[stageForQuestion(field.id)]?.push(field);
+    }
+    const renderQuestionList = (container, fields) => {
+      if (!container) return;
+      container.replaceChildren();
+      for (const field of fields) {
+        container.append(fieldNode({
+          field: field.id === 'reason'
+            ? { ...field, label: handoffCopy(state.locale).consultationReason } : field,
+          value: state.answers[field.id], idPrefix: 'public', required: Boolean(field.required),
+          onInput: (control) => {
+            const value = control.value === '' ? undefined : (field.kind === 'number' ? Number(control.value) : control.value);
+            if (value === undefined || (field.kind === 'number' && !Number.isFinite(value))) delete state.answers[field.id];
+            else state.answers[field.id] = value;
+            control.removeAttribute('aria-invalid');
+            state.controls[control.id]?.error.setAttribute('hidden', '');
+            if (field.id === 'product') syncProductFollowUp();
+            if (conditionalRules().some((rule) => rule.parent === field.id)) {
+              syncConditionalQuestions({ focusParent: value === 'yes' ? field.id : null });
+            }
+            state.dirty = true;
+            if (!state.submitting) state.submissionId = null;
+            scheduleSave();
+          },
+        }));
+      }
+    };
+    renderQuestionList($('question-fields-1'), buckets[0]);
+    renderQuestionList($('clinixio-extra-symptoms'), buckets[1]);
+    renderQuestionList($('question-fields-2'), buckets[2]);
+    if ($('question-fields-3')) $('question-fields-3').replaceChildren();
+    syncProductFollowUp();
+    syncConditionalQuestions();
+    return;
+  }
+
+  if ($('clinixio-step0-host')) $('clinixio-step0-host').hidden = true;
+  if ($('clinixio-step1-host')) $('clinixio-step1-host').hidden = true;
+  if ($('safety-fields')) { $('safety-fields').hidden = true; $('safety-fields').replaceChildren(); }
+  if ($('clinixio-identity-slot')) $('clinixio-identity-slot').hidden = true;
+  const identityHost = $('identity-fields');
+  if (identityHost && $('stage-0') && identityHost.parentElement !== $('stage-0')) {
+    $('stage-0').append(identityHost);
+  }
+  const intentHost = $('intent-field');
+  const q1Host = $('question-fields-1');
+  if (intentHost && $('stage-1') && intentHost.parentElement !== $('stage-1')) {
+    $('stage-1').append(intentHost);
+  }
+  if (q1Host && $('stage-1') && q1Host.parentElement !== $('stage-1')) {
+    $('stage-1').append(q1Host);
+  }
+  renderIntent();
   renderInto('identity-fields', identity, state.privateAnswers, 'private', true);
-  if (state.standalone) decorateIdentityFields();
   const buckets = [null, [], [], [], []];
   for (const field of state.definition.questions) buckets[stageForQuestion(field.id)]?.push(field);
   for (const [index, fields] of buckets.entries()) {
@@ -2300,8 +2893,7 @@ function renderFormLabels() {
     container.replaceChildren();
     for (const field of fields) {
       container.append(fieldNode({
-        field: state.standalone && field.id === 'reason'
-          ? { ...field, label: handoffCopy(state.locale).consultationReason } : field,
+        field,
         value: state.answers[field.id], idPrefix: 'public', required: Boolean(field.required),
         onInput: (control) => {
           const value = control.value === '' ? undefined : (field.kind === 'number' ? Number(control.value) : control.value);
@@ -2388,6 +2980,7 @@ function startStandalone(definition, { offlineMode = null, customSubmit = null }
   handoff = bindHandoff({
     offlineMode,
     customSubmit,
+    getDirectPharmacy: () => state.directPharmacy,
     getForm: () => ({
       locale: state.locale, intent: state.intent, answers: state.answers,
       identity: { ...state.privateAnswers },
@@ -2429,6 +3022,9 @@ function startStandalone(definition, { offlineMode = null, customSubmit = null }
       state.visitedReview = false;
       state.answers = {};
       state.privateAnswers = {};
+      state.aiQuestions = [];
+      state.aiQuestionsKey = '';
+      state.aiQuestionsAnswers = {};
       state.noRamq = false;
       state.intent = null;
       state.editCaseId = null;
@@ -2455,6 +3051,10 @@ function startStandalone(definition, { offlineMode = null, customSubmit = null }
       const prev = state.lastSubmittedForm;
       state.answers = { ...(prev.answers ?? {}) };
       state.privateAnswers = { ...(prev.identity ?? {}) };
+      state.aiQuestionsKey = '';
+      state.aiQuestionsAnswers = Object.fromEntries(
+        (prev.answers?.dynamicQa ?? []).map((qa) => [qa.id, qa.answer]),
+      );
       state.intent = prev.intent ?? null;
       state.noRamq = !state.privateAnswers.ramq;
       state.visitedReview = true;
@@ -2472,6 +3072,7 @@ function startStandalone(definition, { offlineMode = null, customSubmit = null }
   renderStage({ focusHeading: false });
   paintLocalNotices();
   if (state.editCaseId) void loadEditCase();
+  if (!state.kiosk && !state.editCaseId) void resolveDirectPharmacyFromUrl();
 }
 
 function clearKioskTimers() {
@@ -2494,6 +3095,9 @@ function resetKioskForNextPatient() {
   state.visitedReview = false;
   state.answers = {};
   state.privateAnswers = {};
+  state.aiQuestions = [];
+  state.aiQuestionsKey = '';
+  state.aiQuestionsAnswers = {};
   state.noRamq = false;
   state.intent = null;
   state.editCaseId = null;
@@ -2852,13 +3456,35 @@ function stageSummary() {
   list.replaceChildren();
   const fields = [...(state.definition?.identity ?? []), ...(state.definition?.questions ?? [])];
   let any = false;
+  if (state.standalone && state.answers?.category) {
+    any = true;
+    const catMeta = INTAKE_CATEGORIES.find((c) => c.id === state.answers.category);
+    const dt = document.createElement('dt');
+    dt.textContent = state.locale === 'en' ? 'Category' : 'Catégorie clinique';
+    const dd = document.createElement('dd');
+    dd.textContent = catMeta?.[state.locale === 'en' ? 'en' : 'fr']?.title ?? state.answers.category;
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'secondary edit-answer';
+    edit.dataset.editId = 'category';
+    edit.textContent = t('editAnswer');
+    edit.addEventListener('click', () => {
+      state.lastEdited = 'category';
+      state.stage = 0;
+      renderStage();
+    });
+    dd.append(' ', edit);
+    list.append(dt, dd);
+  }
   for (const field of fields) {
     const isPrivate = state.definition.identity.some((entry) => entry.id === field.id);
     const layer = isPrivate ? state.privateAnswers : state.answers;
     const value = layer[field.id];
     if (value === undefined || value === '') continue;
     any = true;
-    const fieldStage = isPrivate ? 0 : stageForQuestion(field.id);
+    const fieldStage = isPrivate
+      ? (state.standalone ? (STANDALONE_SAFETY_IDS.has(field.id) ? 2 : 3) : 0)
+      : stageForQuestion(field.id);
     const dt = document.createElement('dt');
     const copy = state.standalone ? handoffCopy(state.locale) : null;
     dt.textContent = field.id === 'reason' ? copy?.consultationReason ?? field.label : field.label;
@@ -2884,6 +3510,33 @@ function stageSummary() {
     dd.append(' ', edit);
     list.append(dt, dd);
   }
+  if (state.standalone && Array.isArray(state.answers?.dynamicQa)) {
+    for (const qa of state.answers.dynamicQa) {
+      any = true;
+      const dt = document.createElement('dt');
+      dt.textContent = qa.question;
+      const dd = document.createElement('dd');
+      dd.textContent = qa.answer;
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'secondary edit-answer';
+      edit.textContent = t('editAnswer');
+      edit.addEventListener('click', () => {
+        state.stage = 1;
+        renderStage();
+      });
+      dd.append(' ', edit);
+      list.append(dt, dd);
+    }
+  }
+  if (state.standalone && state.answers?.photoAttachment?.dataUrl) {
+    any = true;
+    const dt = document.createElement('dt');
+    dt.textContent = state.locale === 'en' ? 'Attached photo' : 'Photo jointe';
+    const dd = document.createElement('dd');
+    dd.textContent = state.locale === 'en' ? 'Included (encrypted for pharmacist only)' : 'Jointe (transmise chiffrée au pharmacien)';
+    list.append(dt, dd);
+  }
   if (state.intent && state.definition?.intent) {
     any = true;
     const dt = document.createElement('dt');
@@ -2898,7 +3551,7 @@ function stageSummary() {
     edit.textContent = t('editAnswer');
     edit.addEventListener('click', () => {
       state.lastEdited = 'intent';
-      state.stage = 1;
+      state.stage = state.standalone ? 0 : 1;
       renderStage();
       $('public-intent')?.focus?.();
     });
@@ -3027,8 +3680,17 @@ function renderStage({ focusHeading = true } = {}) {
   if (progress) progress.replaceChildren();
   const fill = $('progress-fill');
   if (fill?.style) fill.style.width = `${((state.stage + 1) / ALL_STAGES) * 100}%`;
-  const labels = [t('identityTitle'), t('reasonTitle'), t('symptomsTitle'), t('otherInfoTitle'),
-    state.standalone ? handoffCopy(state.locale).review : t('reviewTitle')];
+  const labels = state.standalone
+    ? (STANDALONE_STAGE_TITLES[state.locale === 'en' ? 'en' : 'fr'])
+    : [t('identityTitle'), t('reasonTitle'), t('symptomsTitle'), t('otherInfoTitle'), t('reviewTitle')];
+  if (state.standalone) {
+    for (let i = 0; i < 4; i += 1) {
+      const h = $(`stage-${i}-title`);
+      if (h) h.textContent = labels[i];
+    }
+    if ($('stage-review-title')) $('stage-review-title').textContent = labels[4];
+    if (state.stage === 1) void loadAdaptiveQuestionsForStage1();
+  }
   const count = $('step-count');
   const stepText = (STEP_COUNTER[state.locale] ?? STEP_COUNTER.fr).replace('{n}', String(state.stage + 1));
   if (count) {
@@ -3182,12 +3844,15 @@ function validateIdentityForSubmit() {
     return false;
   }
   const previous = state.stage;
-  state.stage = 0;
-  renderStage();
-  const valid = validateStage();
-  if (!valid) {
-    showLive(t('identityRequired'));
-    return false;
+  const stagesToCheck = state.standalone ? [2, 3] : [0];
+  for (const stageIndex of stagesToCheck) {
+    state.stage = stageIndex;
+    renderStage();
+    const valid = validateStage();
+    if (!valid) {
+      showLive(t('identityRequired'));
+      return false;
+    }
   }
   state.stage = previous;
   renderStage();

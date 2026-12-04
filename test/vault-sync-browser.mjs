@@ -63,10 +63,12 @@ try {
   }) {
     await page.goto(url);
     await page.locator('#view-form').waitFor({ state: 'visible' });
+    await page.locator('#public-reason').fill(reason);
+    await page.locator('#stage-next').click();
+    await page.locator('#stage-next').click();
+    await page.locator('#stage-next').click();
     await fillStageZeroPatient(page, { firstName, lastName, phone, ramq, sex });
     await page.locator('#stage-next').click();
-    await page.locator('#public-reason').fill(reason);
-    for (let i = 1; i < 4; i += 1) await page.locator('#stage-next').click();
     await page.locator('#storage-consent').check();
     await page.locator('#handoff-submit').click();
     await page.locator('#qr-result').waitFor({ state: 'visible' });
@@ -84,6 +86,10 @@ try {
   assert.ok(walkinOverflow <= 0, `/formulaire overflows at 390px by ${walkinOverflow}px`);
 
   // Verify smart date auto-formatting (19850315 -> 1985-03-15) on /formulaire DOB before submitting.
+  await walkin.locator('#public-reason').fill('Test date');
+  await walkin.locator('#stage-next').click();
+  await walkin.locator('#stage-next').click();
+  await walkin.locator('#stage-next').click();
   await walkin.locator('#private-noRamq').check();
   await walkin.locator('#private-dateOfBirth').click();
   await walkin.locator('#private-dateOfBirth').pressSequentially('19850315');
@@ -119,10 +125,9 @@ try {
   // Edit answers in-memory and re-submit.
   await walkin.locator('#receipt-edit').click();
   await walkin.locator('#view-form').waitFor({ state: 'visible' });
-  await walkin.locator('#stage-next').click();
   assert.equal(await walkin.locator('#public-reason').inputValue(), 'Toux sèche');
   await walkin.locator('#public-reason').fill('Toux persistante');
-  for (let i = 1; i < 4; i += 1) await walkin.locator('#stage-next').click();
+  for (let i = 0; i < 4; i += 1) await walkin.locator('#stage-next').click();
   await walkin.locator('#storage-consent').check();
   await walkin.locator('#handoff-submit').click();
   await walkin.locator('#qr-result').waitFor({ state: 'visible' });
@@ -168,17 +173,11 @@ try {
   const regOverflow = await ws1.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(regOverflow <= 0, `/inscription overflows at 1440px by ${regOverflow}px`);
 
-  await ws1.locator('#r-name').fill('Pharmacie Test Sync');
-  await ws1.locator('#r-street').fill('100 Rue Test');
-  await ws1.locator('#r-city').fill('Montréal');
-  await ws1.locator('#r-postal').fill('H2X 1Y4');
-  await ws1.locator('#r-phone').fill('5145550100');
   await ws1.locator('#r-email').fill('pharma@test.example');
   await ws1.locator('#r-password').fill(PASS);
   await ws1.locator('#r-password-confirm').fill(PASS);
-  await ws1.locator('#r-applicant').fill('Dre Jeanne Pharmacienne');
+  await ws1.locator('#r-name').fill('Pharmacie Test Sync');
   await ws1.locator('#r-terms').check();
-  await ws1.locator('#r-authority').check();
   await ws1.locator('#register-submit').click();
 
   await ws1.locator('#register-recovery-box').waitFor({ state: 'visible' });
@@ -222,7 +221,7 @@ try {
   await scanPage.locator('#connexion-form').waitFor({ state: 'visible' });
   assert.match(scanPage.url(), /\/connexion/);
   await scanPage.locator('#connexion-pending').waitFor({ state: 'visible' });
-  await scanPage.locator('#login-phone').fill('514-555-0100');
+  await scanPage.locator('#login-phone').fill('pharma@test.example');
   await scanPage.locator('#login-password').fill(PASS);
   await scanPage.locator('#login-submit').click();
 
@@ -337,13 +336,15 @@ try {
   const ipadOverflow = await ipad.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(ipadOverflow <= 0, `kiosk /formulaire overflows at 768px by ${ipadOverflow}px`);
 
+  await ipad.locator('#public-reason').fill('Fièvre tablette');
+  await ipad.locator('#stage-next').click();
+  await ipad.locator('#stage-next').click();
+  assert.equal(await ipad.locator('#private-intolerances-choice button[data-value="none"]').getAttribute('aria-pressed'), 'true');
+  await ipad.locator('#stage-next').click();
   await fillStageZeroPatient(ipad, {
     firstName: 'Léo', lastName: 'Tablette', phone: '5145550177', ramq: 'TABL92051200', sex: 'male',
   });
-  assert.equal(await ipad.locator('#private-intolerances-choice button[data-value="none"]').getAttribute('aria-pressed'), 'true');
   await ipad.locator('#stage-next').click();
-  await ipad.locator('#public-reason').fill('Fièvre tablette');
-  for (let i = 1; i < 4; i += 1) await ipad.locator('#stage-next').click();
   await ipad.locator('#storage-consent').check();
   await ipad.locator('#handoff-submit').click();
 
@@ -356,7 +357,7 @@ try {
 
   await ipad.locator('#kiosk-next-patient').click();
   await ipad.locator('#view-form').waitFor({ state: 'visible' });
-  assert.equal(await ipad.locator('#private-firstName').inputValue(), '');
+  assert.equal(await ipad.locator('#public-reason').inputValue(), '');
   await ipadCtx.close();
 
   // Both workstations receive the iPad patient automatically via inbox + sync.

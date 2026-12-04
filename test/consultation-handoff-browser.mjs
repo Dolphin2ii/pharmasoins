@@ -65,19 +65,11 @@ try {
     await page.goto(origin + '/patient.html');
     await page.evaluate(() => localStorage.setItem('aipharmagent.intake.lang', 'it'));
     await page.getByRole('link', { name: 'Remplir le formulaire' }).click();
-    await page.locator('#private-firstName').waitFor();
+    await page.locator('#public-reason').waitFor();
     assert.equal(await page.locator('#lang').inputValue(), 'fr');
     assert.equal(await page.locator('#lang option').count(), 8);
     assert.equal(await page.locator('#view-lookup').isVisible(), false);
     assert.equal(await page.locator('#callback-toggle').isVisible(), false);
-    await page.locator('#stage-next').click();
-    assert.equal(await page.locator('#private-firstName').getAttribute('aria-invalid'), 'true');
-    await page.locator('#private-firstName').fill('Fictional');
-    await page.locator('#private-lastName').fill('Browser');
-    await page.locator('#private-phone').fill('5145550199');
-    await page.locator('#private-ramq').fill('ABCD95031500');
-    await page.locator('#private-sex').selectOption('female');
-    await page.locator('#stage-next').click();
     await page.locator('#stage-next').click();
     assert.equal(await page.locator('#public-reason').getAttribute('aria-invalid'), 'true');
     await page.locator('#public-reason').fill('Fictional example');
@@ -88,7 +80,18 @@ try {
     assert.equal(await page.locator('#public-intent').inputValue(), 'prevention');
     await page.locator('#lang').selectOption('fr');
     await page.waitForFunction(() => document.documentElement.lang === 'fr');
-    for (let stage = 1; stage < 4; stage += 1) await page.locator('#stage-next').click();
+    await page.locator('#stage-next').click();
+    await page.locator('#stage-next').click();
+    await page.locator('#stage-next').click();
+    await page.locator('#private-firstName').waitFor();
+    await page.locator('#stage-next').click();
+    assert.equal(await page.locator('#private-firstName').getAttribute('aria-invalid'), 'true');
+    await page.locator('#private-firstName').fill('Fictional');
+    await page.locator('#private-lastName').fill('Browser');
+    await page.locator('#private-phone').fill('5145550199');
+    await page.locator('#private-ramq').fill('ABCD95031500');
+    await page.locator('#private-sex').selectOption('female');
+    await page.locator('#stage-next').click();
     await page.locator('#stage-review').waitFor();
     assert.match(await page.locator('#review-summary').innerText(), /Fictional/);
     assert.match(await page.locator('#review-summary').innerText(), /Browser/);
@@ -101,14 +104,16 @@ try {
     // Two tabs start with no owner cookie, then submit different requests together.
     const sibling = await owner.newPage();
     await sibling.goto(origin + '/formulaire?lang=fr');
+    await sibling.locator('#public-reason').fill('Fictional sibling request');
+    await sibling.locator('#stage-next').click();
+    await sibling.locator('#stage-next').click();
+    await sibling.locator('#stage-next').click();
     await sibling.locator('#private-firstName').fill('Fictional');
     await sibling.locator('#private-lastName').fill('Second Tab');
     await sibling.locator('#private-phone').fill('5145550199');
     await sibling.locator('#private-ramq').fill('ABCD95031500');
     await sibling.locator('#private-sex').selectOption('female');
     await sibling.locator('#stage-next').click();
-    await sibling.locator('#public-reason').fill('Fictional sibling request');
-    for (let stage = 1; stage < 4; stage += 1) await sibling.locator('#stage-next').click();
     await sibling.locator('#storage-consent').check();
     const receipts = await Promise.all([page, sibling].map(async (tab) => {
       const [response] = await Promise.all([

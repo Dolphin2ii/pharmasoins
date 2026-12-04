@@ -421,7 +421,17 @@ function applyTableauPage(lang) {
   setText(document.querySelector('#signin-link a'), c.signIn, lang);
   for (const btn of document.querySelectorAll('.view-tabs .tab')) {
     const key = btn.dataset.panel;
-    if (key && c.tabs[key]) setText(btn, c.tabs[key], lang);
+    if (!key || !c.tabs[key]) continue;
+    const badge = btn.querySelector('.tab-badge');
+    if (badge) {
+      const firstText = [...btn.childNodes].find((n) => n.nodeType === 3);
+      if (firstText) {
+        if (!frTextCache.has(btn)) frTextCache.set(btn, firstText.nodeValue.trim());
+        firstText.nodeValue = `${lang === 'en' ? c.tabs[key] : frTextCache.get(btn)} `;
+      }
+    } else {
+      setText(btn, c.tabs[key], lang);
+    }
   }
   setText(document.getElementById('signout'), c.signOut, lang);
   setText(document.querySelector('#schedule-panel .eyebrow'), c.scheduleEyebrow, lang);

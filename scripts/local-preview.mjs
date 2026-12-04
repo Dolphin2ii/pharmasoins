@@ -16,6 +16,8 @@ import { onRequest as pagesProxy } from '../functions/relay/v1/[[path]].js';
 import { onRequest as pagesStatus } from '../functions/status.js';
 import { onRequest as pagesMcp } from '../functions/mcp.js';
 import { onRequest as pagesDonateCheckout } from '../functions/api/donate/checkout.js';
+import { onRequest as pagesAiQuestions } from '../functions/api/ai/questions.js';
+import { onRequest as pagesAiAnalyze } from '../functions/api/ai/analyze.js';
 import { qrMatrix } from '../clinical/qr.mjs';
 import { purgeConsultations } from '../cloudflare/worker/consultation-handoff.mjs';
 
@@ -146,7 +148,7 @@ async function bodyOf(request) {
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > 128 * 1024) throw new Error('request-too-large');
+    if (size > 512 * 1024) throw new Error('request-too-large');
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
@@ -169,6 +171,7 @@ const EMAIL_LOG_PATHS = new Set([
   '/relay/v1/handoff/email-receipt',
   '/relay/v1/handoff/pharmacy-case-email-summary',
   '/relay/v1/handoff/pharmacy-password-reset-request',
+  '/relay/v1/handoff/pharmacy-signup-email',
 ]);
 
 async function logSimulatedEmail(result, pathname) {
@@ -322,6 +325,14 @@ async function serve({ replace = false } = {}) {
   const placesStub = process.env.LOCAL_PREVIEW_PLACES_STUB === '1' || !placesKey;
   const resendKey = process.env.RESEND_API_KEY || '';
   const resendFrom = process.env.RESEND_FROM || '';
+  const openCodeGoKey = process.env.OPENCODE_GO_API_KEY || '';
+  const openCodeGoBaseUrl = process.env.OPENCODE_GO_BASE_URL || '';
+  const openCodeGoModel = process.env.OPENCODE_GO_MODEL || '';
+  const aiEnv = {
+    OPENCODE_GO_API_KEY: openCodeGoKey,
+    OPENCODE_GO_BASE_URL: openCodeGoBaseUrl,
+    OPENCODE_GO_MODEL: openCodeGoModel,
+  };
   const donateEnv = {
     PUBLIC_ORIGIN: ORIGIN,
     STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY || '',
@@ -344,9 +355,15 @@ async function serve({ replace = false } = {}) {
     CONSULTATION_FIXTURE_RECOVERY_MINUTES: process.env.LOCAL_PREVIEW_RECOVERY_MINUTES || '15',
     LOCAL_PREVIEW_DEMO_PHONES: process.env.LOCAL_PREVIEW_DEMO_PHONES || '',
     CONSULTATION_EXPIRES_AT: new Date(Date.now() + 2 * 24 * 3600_000).toISOString().replace(/\.\d{3}Z$/, 'Z'),
+    OPENCODE_GO_API_KEY: openCodeGoKey,
+    OPENCODE_GO_BASE_URL: openCodeGoBaseUrl,
+    OPENCODE_GO_MODEL: openCodeGoModel,
   });
   console.log(placesStub ? 'Places: local stub (set GOOGLE_PLACES_API_KEY to test live lookup)' : 'Places: live (Google Places key loaded)');
   console.log(resendKey.trim().length >= 10 ? 'Email: live (Resend key loaded)' : 'Email: simulated (set RESEND_API_KEY and optional RESEND_FROM for live mail)');
+  console.log(openCodeGoKey.trim().length >= 8
+    ? `AI: live OpenCode Go (${openCodeGoModel || 'deepseek-v4.1-flash'})`
+    : 'AI: local deterministic protocols (set OPENCODE_GO_API_KEY in .env for live DeepSeek V4.1 Flash)');
   console.log(
     donateEnv.STRIPE_SECRET_KEY.trim().length >= 10
       ? 'Stripe: checkout API (secret key loaded)'
@@ -416,6 +433,19 @@ async function serve({ replace = false } = {}) {
           body: write ? await bodyOf(request) : undefined,
         });
         return await send(response, await pagesDonateCheckout({ request: donateRequest, env: donateEnv }), request.method);
+      }
+      if (pathname === '/api/ai/questions' || pathname === '/api/ai/analyze') {
+        const aiHeaders = new Headers();
+        for (const [name, value] of Object.entries(request.headers)) {
+          if (value !== undefined && name !== 'host') aiHeaders.set(name, value);
+        }
+        const aiRequest = new Request(ORIGIN + url.pathname + url.search, {
+          method: request.method,
+          headers: aiHeaders,
+          body: write ? await bodyOf(request) : undefined,
+        });
+        const aiHandler = pathname === '/api/ai/questions' ? pagesAiQuestions : pagesAiAnalyze;
+        return await send(response, await aiHandler({ request: aiRequest, env: aiEnv }), request.method);
       }
       const headers = new Headers();
       for (const [name, value] of Object.entries(request.headers)) {

@@ -36,7 +36,7 @@ async function context(viewport = { width: 1440, height: 900 }) {
     const file = path.join(out, path.extname(requested) ? requested : requested + '.html');
     try {
       const body = await fs.readFile(file);
-      const type = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' }[path.extname(file)] || 'application/octet-stream';
+      const type = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json' }[path.extname(file)] || 'application/octet-stream';
       return route.fulfill({ body, contentType: type + '; charset=utf-8', headers: { 'content-security-policy': CSP } });
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
@@ -105,55 +105,44 @@ try {
   await guest.locator('#connexion-pending').waitFor({ state: 'visible' });
   await guestContext.close();
 
-  // 3. Registration, branch rendering and OTP.
+  // 3. Simplified email-only registration + confirmation link, plus fixture pharmacy seed for phone sign-in.
   const registerContext = await context({ width: 390, height: 844 });
   const register = await registerContext.newPage();
   await register.goto(origin + '/inscription');
   await register.locator('#register-form').waitFor();
-  await register.locator('#r-name').fill('Pharmacie Fictive Nord');
-  await register.locator('#r-street').fill('100 Rue Fictive');
-  await register.locator('#r-city').fill('Montréal');
-  await register.locator('#r-postal').fill('H2X 1A1');
-  await register.locator('#r-phone').fill('51455501999');
-  assert.equal(await register.locator('#r-phone').inputValue(), '514-555-01999');
-  await register.locator('#r-phone').fill('5145550100');
-  await register.locator('#r-email').fill('fictional@example.invalid');
+  await register.locator('#r-email').fill('fictional.email@example.invalid');
   await register.locator('#r-password').fill('fictional-pass-2026');
   await register.locator('#r-password-confirm').fill('fictional-pass-2026');
-  await register.locator('#r-applicant').fill('Fictional Applicant');
+  await register.locator('#r-name').fill('Pharmacie Fictive Email');
   await register.locator('#r-terms').check();
-  await register.locator('#r-authority').check();
   await register.locator('#register-submit').click();
-  await register.locator('#register-verification').waitFor();
-  assert.ok(lastChallenge);
-  const verifyBranch = await register.locator('#verify-branch').innerText();
-  assert.match(verifyBranch, /100 Rue Fictive, Montréal, QC H2X 1A1/);
-  assert.doesNotMatch(verifyBranch, /undefined/);
-  assert.match(await register.locator('#verify-local').innerText(), /simulé/);
-  await register.locator('#verify-code').fill(await fixtureOtp(SECRET, lastChallenge));
-  await register.locator('#verify-confirm').click();
-  await register.locator('#register-success').waitFor();
+  await register.locator('#register-email-sent').waitFor({ state: 'visible' });
+  assert.match(await register.locator('#email-sent-desc').innerText(), /fictional\.email@example\.invalid/);
+  await register.locator('#dev-confirm-link').click();
+  await register.waitForURL((url) => url.pathname === '/tableau');
+  await register.locator('#dashboard').waitFor();
   await registerContext.close();
 
-  // 4. The isolated 514-111-1111 bypass still creates a session without OTP.
-  const bypassContext = await context({ width: 390, height: 844 });
-  const bypass = await bypassContext.newPage();
-  await bypass.goto(origin + '/inscription');
-  await bypass.locator('#register-form').waitFor();
-  await bypass.locator('#r-name').fill('Pharmacie Test Local');
-  await bypass.locator('#r-street').fill('1 Rue Locale');
-  await bypass.locator('#r-city').fill('Montréal');
-  await bypass.locator('#r-postal').fill('H2X 1A1');
-  await bypass.locator('#r-phone').fill('5141111111');
-  await bypass.locator('#r-email').fill('local-test@example.invalid');
-  await bypass.locator('#r-password').fill('fictional-pass-2026');
-  await bypass.locator('#r-password-confirm').fill('fictional-pass-2026');
-  await bypass.locator('#r-applicant').fill('Local Tester');
-  await bypass.locator('#r-terms').check();
-  await bypass.locator('#r-authority').check();
-  await bypass.locator('#register-submit').click();
-  await bypass.locator('#register-success').waitFor();
-  await bypassContext.close();
+  // Seed legacy phone-verified pharmacy fixture for Section 5 & Section 7 phone+password sign-in tests.
+  const startRes = await api('pharmacy-start', {
+    phone: '5145550100',
+    flow: 'signup',
+    channel: 'voice',
+    branch: { name: 'Pharmacie Fictive Nord', street: '100 Rue Fictive', city: 'Montréal', province: 'QC', postalCode: 'H2X 1A1' },
+    email: 'fictional@example.invalid',
+    password: 'fictional-pass-2026',
+    applicantName: 'Fictional Applicant',
+    authority: true,
+    termsVersion: '2026-11-20-draft-1',
+  });
+  assert.equal(startRes.status, 200);
+  const startJson = await startRes.json();
+  const verifyRes = await api('pharmacy-verify', {
+    challenge: startJson.challenge,
+    code: await fixtureOtp(SECRET, startJson.challenge),
+    authorized: true,
+  });
+  assert.equal(verifyRes.status, 200);
 
   // 5. Sign-in, unified /tableau overhaul workflow, and a signed-in QR scan land on the tableau claim panel.
   const second = await (await api('requests', form(), owner)).json();
@@ -394,22 +383,28 @@ try {
   const intakeContext = await context({ width: 390, height: 844 });
   const intake = await intakeContext.newPage();
   await intake.goto(origin + '/formulaire?lang=fr');
+  await intake.locator('#public-reason').waitFor();
+  assert.equal(await intake.locator('#public-intent option').count(), 6);
+  await intake.locator('#public-reason').fill('Fictional receipt reason');
+  await intake.locator('#stage-next').click();
+  await intake.locator('#stage-1').waitFor();
+  await intake.locator('#stage-next').click();
+  await intake.locator('#stage-2').waitFor();
+  await intake.locator('#private-heightCm').fill("5'10\"");
+  assert.match(await intake.locator('#private-heightCm-bio-live').innerText(), /177,8 cm/);
+  await intake.locator('#private-weightKg').fill('165 lb');
+  assert.match(await intake.locator('#private-weightKg-bio-live').innerText(), /74,8 kg/);
+  await intake.locator('#stage-next').click();
+  await intake.locator('#stage-3').waitFor();
   await intake.locator('#private-firstName').fill('Fictional');
   await intake.locator('#private-lastName').fill('Preview');
   await intake.locator('#private-phone').fill('5145550199');
   await intake.locator('#private-ramq').fill('ABCD95031500');
   await intake.locator('#private-sex').selectOption('male');
-  await intake.locator('#private-heightCm').fill("5'10\"");
-  assert.match(await intake.locator('#private-heightCm-bio-live').innerText(), /177,8 cm/);
-  await intake.locator('#private-weightKg').fill('165 lb');
-  assert.match(await intake.locator('#private-weightKg-bio-live').innerText(), /74,8 kg/);
   await intake.locator('#private-address').fill('1234 Rue');
   await intake.waitForTimeout(350);
   assert.equal(await intake.locator('#private-address-suggestions').count(), 0);
   await intake.locator('#stage-next').click();
-  assert.equal(await intake.locator('#public-intent option').count(), 6);
-  await intake.locator('#public-reason').fill('Fictional receipt reason');
-  for (let stage = 1; stage < 4; stage += 1) await intake.locator('#stage-next').click();
   await intake.locator('#storage-consent').check();
   const [receipt] = await Promise.all([
     intake.waitForResponse((response) => response.url().endsWith('/handoff/requests')),
@@ -481,6 +476,10 @@ try {
   const allergyContext = await context({ width: 390, height: 844 });
   const allergy = await allergyContext.newPage();
   await allergy.goto(origin + '/formulaire?lang=fr');
+  await allergy.locator('#public-reason').waitFor();
+  await allergy.locator('#public-reason').fill('Test allergies');
+  await allergy.locator('#stage-next').click();
+  await allergy.locator('#stage-next').click();
   await allergy.locator('#private-allergies-choice').waitFor();
   assert.equal(await allergy.locator('#private-allergies-choice button[data-value="none"]').getAttribute('aria-pressed'), 'true');
   assert.equal(await allergy.locator('#private-allergies').isVisible(), false);
