@@ -1,0 +1,43 @@
+name: Bug Report
+description: Report a bug on pharmasoins.ca, the local pharmacy app, or the MCP server
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "**Important:** Never include real patient names, RAMQ numbers, prescriptions, screenshots with patient data, or API tokens."
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue clearly (FR or EN).
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce (synthetic data only)
+      placeholder: |
+        1. Open /tableau on local preview
+        2. Click ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Component
+      options:
+        - Patient portal & form (/formulaire, /remise)
+        - Pharmacist dashboard & local vault (/tableau)
+        - Public directory & Workers
+        - PharmaSoins context graph & MCP (/mcp)
+        - Build / CI / Windows or Linux setup
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Privacy check
+      options:
+        - label: I confirm this report contains zero real patient information and zero secrets.
+          required: true

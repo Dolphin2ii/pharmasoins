@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pharmasoins.ca/schemas/clinical-protocol.schema.json",
+  "title": "PharmaSoins Clinical Protocol",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "title",
+    "framework",
+    "verificationStatus",
+    "effectiveDate",
+    "citations",
+    "intakeQuestions",
+    "redFlags",
+    "pl67Checklist",
+    "actionTemplates"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "pharmasoins-protocol-v1" },
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+    "title": { "$ref": "#/$defs/localizedText" },
+    "framework": { "type": "string", "enum": ["PL67", "PL41", "PL31", "general"] },
+    "verificationStatus": {
+      "type": "string",
+      "enum": ["draft-template", "community-proposed", "pharmacist-verified"]
+    },
+    "effectiveDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "summary": { "$ref": "#/$defs/localizedText" },
+    "citations": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/citation" }
+    },
+    "intakeQuestions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/intakeQuestion" }
+    },
+    "redFlags": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/redFlag" }
+    },
+    "pl67Checklist": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+          "label": { "$ref": "#/$defs/localizedText" },
+          "citationRef": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "actionTemplates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+          "label": { "$ref": "#/$defs/localizedText" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "localizedText": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fr", "en"],
+      "properties": {
+        "fr": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "en": { "type": "string", "minLength": 2, "maxLength": 500 }
+      }
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["authority", "title", "url", "publishedDate"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "authority": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "url": { "type": "string", "pattern": "^https://[^\\s]+$" },
+        "publishedDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+      }
+    },
+    "intakeQuestion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "label"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+        "type": { "type": "string", "enum": ["boolean", "number", "text", "single-select"] },
+        "label": { "$ref": "#/$defs/localizedText" },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value", "label"],
+            "properties": {
+              "value": { "type": "string", "minLength": 1 },
+              "label": { "$ref": "#/$defs/localizedText" }
+            }
+          }
+        },
+        "showWhen": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ageMin": { "type": "number", "minimum": 0 },
+            "ageMax": { "type": "number", "minimum": 0 },
+            "sex": {
+              "type": "array",
+              "items": { "type": "string", "enum": ["female", "male", "other", "undisclosed"] }
+            }
+          }
+        }
+      }
+    },
+    "redFlag": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "severity", "label", "when", "citationRef"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+        "severity": {
+          "type": "string",
+          "enum": ["urgent-911", "refer-md-same-day", "refer-md-72h", "pharmacist-caution"]
+        },
+        "label": { "$ref": "#/$defs/localizedText" },
+        "when": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["questionId"],
+          "properties": {
+            "questionId": { "type": "string", "minLength": 1 },
+            "equals": { "type": ["boolean", "string", "number"] },
+            "in": { "type": "array", "minItems": 1, "items": { "type": ["string", "number", "boolean"] } },
+            "gte": { "type": "number" },
+            "lte": { "type": "number" }
+          }
+        },
+        "citationRef": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

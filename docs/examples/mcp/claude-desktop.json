@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "pharmasoins": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://pharmasoins.ca/mcp"
+      ]
+    }
+  }
+}

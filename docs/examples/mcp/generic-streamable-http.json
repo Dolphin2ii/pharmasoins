@@ -1,0 +1,8 @@
+{
+  "_note": "Reference contract (pseudoconfig), not a drop-in client file.",
+  "name": "pharmasoins",
+  "transport": "streamable-http",
+  "url": "https://pharmasoins.ca/mcp",
+  "expectedContextGraphId": "aipharmagent",
+  "readOnly": true
+}

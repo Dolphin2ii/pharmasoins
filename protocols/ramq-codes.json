@@ -1,0 +1,146 @@
+{
+  "schemaVersion": "pharmasoins-ramq-v1",
+  "updatedAt": "2026-12-04",
+  "codes": [
+    {
+      "code": "O",
+      "category": "service-exception",
+      "label": {
+        "fr": "Code O — Vérifier l’admissibilité RAMQ officielle",
+        "en": "Code O — Verify official RAMQ eligibility"
+      },
+      "summary": {
+        "fr": "Entrée de référence pour le code O ; les conditions exactes d’application et honoraires doivent être validés directement depuis le Manuel des pharmaciens de la RAMQ.",
+        "en": "Reference placeholder for RAMQ code O; verify exact billing criteria and fees directly in the official RAMQ Pharmacists Manual."
+      },
+      "verificationStatus": "needs-official-verification",
+      "effectiveDate": "2026-12-04",
+      "conditions": [
+        "Vérifier l’entente RAMQ / AQPP en vigueur à la date du service"
+      ],
+      "exclusions": [
+        "Ne pas soumettre sans justification documentée au dossier pharmacie"
+      ],
+      "citations": [
+        {
+          "authority": "RAMQ",
+          "title": "Manuel des pharmaciens et communications professionnelles",
+          "url": "https://www.ramq.gouv.qc.ca/fr/professionnels/pharmaciens",
+          "publishedDate": "2026-12-04"
+        }
+      ]
+    },
+    {
+      "code": "N",
+      "category": "service-exception",
+      "label": {
+        "fr": "Code N — Vérifier l’admissibilité RAMQ officielle",
+        "en": "Code N — Verify official RAMQ eligibility"
+      },
+      "summary": {
+        "fr": "Entrée de référence pour le code N ; les critères exacts et honoraires doivent être complétés par PR à partir des manuels RAMQ.",
+        "en": "Reference placeholder for RAMQ code N; exact criteria and fees to be completed via PR from official RAMQ manuals."
+      },
+      "verificationStatus": "needs-official-verification",
+      "effectiveDate": "2026-12-04",
+      "conditions": [
+        "Vérifier l’entente RAMQ / AQPP en vigueur à la date du service"
+      ],
+      "exclusions": [
+        "Ne pas soumettre sans justification documentée au dossier pharmacie"
+      ],
+      "citations": [
+        {
+          "authority": "RAMQ",
+          "title": "Portail pharmaciens RAMQ",
+          "url": "https://www.ramq.gouv.qc.ca/fr/professionnels/pharmaciens",
+          "publishedDate": "2026-12-04"
+        }
+      ]
+    },
+    {
+      "code": "6",
+      "category": "service-exception",
+      "label": {
+        "fr": "Code 6 — Vérifier l’admissibilité RAMQ officielle",
+        "en": "Code 6 — Verify official RAMQ eligibility"
+      },
+      "summary": {
+        "fr": "Entrée de référence pour le code 6 ; à valider avec les textes RAMQ / AQPP à jour.",
+        "en": "Reference placeholder for RAMQ code 6; verify with current RAMQ / AQPP texts."
+      },
+      "verificationStatus": "needs-official-verification",
+      "effectiveDate": "2026-12-04",
+      "conditions": [
+        "Vérifier l’entente RAMQ / AQPP en vigueur à la date du service"
+      ],
+      "exclusions": [
+        "Documentation requise au dossier local"
+      ],
+      "citations": [
+        {
+          "authority": "RAMQ",
+          "title": "Portail pharmaciens RAMQ",
+          "url": "https://www.ramq.gouv.qc.ca/fr/professionnels/pharmaciens",
+          "publishedDate": "2026-12-04"
+        }
+      ]
+    },
+    {
+      "code": "P",
+      "category": "service-exception",
+      "label": {
+        "fr": "Code P — Vérifier l’admissibilité RAMQ officielle",
+        "en": "Code P — Verify official RAMQ eligibility"
+      },
+      "summary": {
+        "fr": "Entrée de référence pour le code P ; critères officiels à vérifier et compléter par PR.",
+        "en": "Reference placeholder for RAMQ code P; official criteria to be verified and completed via PR."
+      },
+      "verificationStatus": "needs-official-verification",
+      "effectiveDate": "2026-12-04",
+      "conditions": [
+        "Vérifier l’entente RAMQ / AQPP en vigueur à la date du service"
+      ],
+      "exclusions": [
+        "Documentation requise au dossier local"
+      ],
+      "citations": [
+        {
+          "authority": "RAMQ",
+          "title": "Portail pharmaciens RAMQ",
+          "url": "https://www.ramq.gouv.qc.ca/fr/professionnels/pharmaciens",
+          "publishedDate": "2026-12-04"
+        }
+      ]
+    },
+    {
+      "code": "G",
+      "category": "service-exception",
+      "label": {
+        "fr": "Code G — Vérifier l’admissibilité RAMQ officielle",
+        "en": "Code G — Verify official RAMQ eligibility"
+      },
+      "summary": {
+        "fr": "Entrée de référence pour le code G ; critères officiels à vérifier et compléter par PR.",
+        "en": "Reference placeholder for RAMQ code G; official criteria to be verified and completed via PR."
+      },
+      "verificationStatus": "needs-official-verification",
+      "effectiveDate": "2026-12-04",
+      "conditions": [
+        "Vérifier l’entente RAMQ / AQPP en vigueur à la date du service"
+      ],
+      "exclusions": [
+        "Documentation requise au dossier local"
+      ],
+      "citations": [
+        {
+          "authority": "OPQ",
+          "title": "Ordre des pharmaciens du Québec — Activités professionnelles",
+          "url": "https://www.opq.org/",
+          "publishedDate": "2026-12-04"
+        }
+      ]
+    }
+  ]
+}

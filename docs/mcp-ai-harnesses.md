@@ -1,0 +1,123 @@
+# Connect Any AI Harness to the PharmaSoins Context Graph (`/mcp`)
+
+The **PharmaSoins context graph** (`aipharmagent`) is exposed as a **public, free, read-only, auditable Model Context Protocol (MCP)** endpoint over **Streamable HTTP**. Any pharmacy, developer, or researcher can connect it to their preferred AI client—or fork and self-host the entire stack—while keeping **all patient files strictly local on the pharmacy's work computer**.
+
+---
+
+## Connection Contract
+
+- **Public endpoint:** `https://pharmasoins.ca/mcp` (or `http://127.0.0.1:27133/mcp` for a local/forked instance with `AIPHARM_MCP_HOST=127.0.0.1`)
+- **Transport:** Streamable HTTP (`HTTP`)
+- **Authentication:** No token required for public read-only access (public limits apply: **60 reads/min per client, 8 concurrent**). Optional `Authorization: Bearer` header for a dedicated reader token (`AIPHARM_READER_TOKEN`) or owner `stage_source` writes (`AIPHARM_OWNER_TOKEN`). **Not OAuth.** Never commit tokens to Git or paste them in public chats.
+- **Expected graph ID:** Always call `graph_info` first and verify `contextGraphId === "aipharmagent"`.
+- **Authoritative setup file:** [site/llms.txt](../site/llms.txt)
+
+## Read-Only MCP Tools (`server.mjs`)
+
+1. `graph_info` — Confirm server connection and verify `contextGraphId === "aipharmagent"`.
+2. `list_topics` — Discover indexed topics and collector freshness.
+3. `search_evidence` — Search source-backed clinical excerpts in Shared Working Memory (SWM).
+4. `get_evidence` — Retrieve one evidence entity with `sourceQuote`, `sourceDocument`, provenance, and verification status.
+5. `search_catalog` — Search indexed guides, laws, standards, and clinical PDFs by title, topic, or source.
+6. `get_document` — Retrieve full catalog metadata, official PDF/HTML URLs, and linked claims for a document URI.
+7. `search_products` — Look up Santé Canada DPD product records (DIN/DPD, Open Government Licence – Canada v2.0).
+8. `search_graph` — Bounded diagnostic triple lookup in SWM.
+
+---
+
+## Harness Configuration Examples
+
+All configuration files in [`docs/examples/mcp/`](examples/mcp/) contain zero secrets and point to `https://pharmasoins.ca/mcp`.
+
+### Claude Code
+See [`docs/examples/mcp/claude-code.json`](examples/mcp/claude-code.json):
+```json
+{
+  "mcpServers": {
+    "pharmasoins": {
+      "type": "http",
+      "url": "https://pharmasoins.ca/mcp"
+    }
+  }
+}
+```
+Or via CLI:
+```bash
+claude mcp add --transport http pharmasoins https://pharmasoins.ca/mcp
+```
+
+### Claude Desktop (Stock Stdio Bridge)
+Stock Claude Desktop `claude_desktop_config.json` launches local stdio commands (`command`/`args`) rather than native remote `url` entries. Use `mcp-remote` as shown in [`docs/examples/mcp/claude-desktop.json`](examples/mcp/claude-desktop.json):
+```json
+{
+  "mcpServers": {
+    "pharmasoins": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://pharmasoins.ca/mcp"]
+    }
+  }
+}
+```
+
+### OpenCode / OpenChamber
+See [`docs/examples/mcp/opencode.json`](examples/mcp/opencode.json):
+```json
+{
+  "mcp": {
+    "pharmasoins": {
+      "type": "remote",
+      "url": "https://pharmasoins.ca/mcp",
+      "enabled": true
+    }
+  }
+}
+```
+
+### Cursor
+See [`docs/examples/mcp/cursor.json`](examples/mcp/cursor.json) (standard Cursor remote entry using `url`, without a `type` field):
+```json
+{
+  "mcpServers": {
+    "pharmasoins": {
+      "url": "https://pharmasoins.ca/mcp"
+    }
+  }
+}
+```
+
+### Reference Contract (Pseudoconfig for Custom Streamable HTTP Clients)
+See [`docs/examples/mcp/generic-streamable-http.json`](examples/mcp/generic-streamable-http.json). **Note:** This file is a reference specification showing the expected endpoint, transport, and `expectedContextGraphId` check—it is **not** a drop-in client config file.
+
+---
+
+## Self-Hosting / Local Fork Startup
+
+By default, `server.mjs` binds `AIPHARM_MCP_HOST=172.18.0.1` and port `AIPHARM_MCP_PORT=27133`. When running a fork locally on loopback:
+
+```bash
+# Required env vars in private .env or process environment (never commit real tokens):
+#   DKG_API_TOKEN=<your-dkg-node-token>
+#   AIPHARM_MCP_HOST=127.0.0.1
+#   AIPHARM_MCP_PORT=27133
+#   AIPHARM_PUBLIC_READ=true        # optional (defaults to true; or set AIPHARM_READER_TOKEN)
+AIPHARM_MCP_HOST=127.0.0.1 AIPHARM_MCP_PORT=27133 node --env-file=.env server.mjs
+```
+
+Then point any client URL above from `https://pharmasoins.ca/mcp` to `http://127.0.0.1:27133/mcp`.
+
+---
+
+## Analyzing Patient Files Locally Without Leaving Your Work Computer
+
+To analyze a consultation file or review an algorithm safely:
+
+1. **Keep patient records strictly local:** Open the patient profile or encrypted local record (`PharmacyVault` / workstation folder) **only inside local tools or a local model on your own hardware** if sending raw file contents.
+2. **Send zero patient identifiers to `/mcp`:** Query the **PharmaSoins context graph** only with **general, non-identifying clinical terms** (e.g., `"pharyngite streptocoque criteres PL 67"`, `"warfarine suivi INR INESSS"`, `"conjonctivite bacterienne porteurs lentilles"`).
+3. **Inspect provenance every time:** Keep exact `sourceQuote`, `sourceDocument` / official URL, effective date, and verification status (`"automatically curated; not human verified"` vs. pharmacist-verified).
+
+## Catalog Metadata Indexing vs. Local PDFs
+
+The **PharmaSoins context graph** separates **public metadata discovery** from **third-party PDF hosting**:
+
+- Public tools (`search_catalog`, `get_document`) index **document titles, authorities, categories, topics, and official URLs** so any AI harness can immediately locate the exact official source page or PDF needed for a clinical decision.
+- Third-party documents that require a member login or carry no-republication/no-modification restrictions are **indexed by title, authority, and official URL** only—full downloaded PDFs remain on the pharmacist's local work computer and are never redistributed publicly on PharmaSoins servers without explicit authorization from the publisher.
