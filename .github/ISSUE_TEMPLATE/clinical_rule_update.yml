@@ -1,0 +1,50 @@
+name: Clinical Rule / RAMQ Update
+description: For Québec pharmacists — propose a verified PL 67 / PL 41 / PL 31 protocol or RAMQ billing rule update
+title: "[Clinical / RAMQ]: "
+labels: ["enhancement", "help wanted"]
+body:
+  - type: markdown
+    attributes:
+      value: "Cite only primary official sources (INESSS, OPQ, RAMQ, Santé Canada, LégisQuébec). Never paste full copyrighted third-party documents or any patient case data."
+  - type: dropdown
+    id: category
+    attributes:
+      label: Scope
+      options:
+        - PL 67 — Minor ailment / new clinical activity
+        - PL 41 / PL 31 — Algorithm or follow-up check
+        - RAMQ Billing Code (O, N, 6, P, G, PL 67)
+        - Red flag / Patient intake screening question
+        - Translation / French clinical terminology
+    validations:
+      required: true
+  - type: input
+    id: source_url
+    attributes:
+      label: Primary official citation URL (HTTPS)
+      placeholder: "https://www.inesss.qc.ca/..."
+    validations:
+      required: true
+  - type: input
+    id: effective_date
+    attributes:
+      label: Effective date / publication date (YYYY-MM-DD)
+      placeholder: "2026-12-04"
+    validations:
+      required: true
+  - type: textarea
+    id: change_summary
+    attributes:
+      label: Exact rule / structured change needed (in your own words)
+      description: Describe the eligibility rule, red flag trigger, dosage boundary, or billing condition clearly.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Attribution & privacy verification
+      options:
+        - label: Based strictly on primary official sources listed above (no wholesale copyrighted copy-paste).
+          required: true
+        - label: Contains zero real patient identifiers or transcripts.
+          required: true

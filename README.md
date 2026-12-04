@@ -1,23 +1,32 @@
 # PharmaSoins
 
-Quebec pharmacy source intake, structured candidate extraction, and read-only shared graph access. Graph ID is fixed to `aipharmagent`; no marketing graph access, on-site chat, chain registration, or verified-memory publication.
+**Gratuit à perpétuité · Open source (Apache 2.0) · Zéro donnée patient sur nos serveurs · Auditable et forkable.**
 
-## Live entry points
+PharmaSoins est une plateforme québécoise libre pour la pratique clinique en pharmacie (accueil patient par code QR, tri clinique et calculateurs déterministes, coffre chiffré local sur le poste de travail de la pharmacie, et **PharmaSoins context graph** public et traçable accessible via MCP).
 
-The intended public host is `https://pharmasoins.ca`; it is not provisioned yet, so treat these as the target entry points rather than a live claim. `https://aipharmagent.com` is the current working deployment.
+## Architecture de souveraineté locale
 
-- `https://pharmasoins.ca/` — copyable client setup and authentication limitations.
-- `https://pharmasoins.ca/llms.txt` — machine-readable setup contract.
-- `https://pharmasoins.ca/mcp` — public read-only Streamable HTTP MCP (rate-limited per client; optional bearer token for dedicated reader or owner staging); read tools `graph_info`, `list_topics`, `search_evidence`, `get_evidence`, `search_catalog`, `get_document`, `search_products`, and bounded diagnostic `search_graph`. Separate owner token additionally exposes `stage_source` for text/official links.
-- Public source intake is the authenticated MCP `stage_source` tool or the CLI (`scripts/intake.mjs`); the old browser `/writer` page is retired and the API refuses any other path. Limit: manual files up to 50 MiB, remote downloads and text up to 8 MiB.
+- **Site Web public (`https://pharmasoins.ca`) :** Héberge uniquement l’interface publique, l’annuaire **public** des pharmacies participantes (nom, téléphone, télécopieur, adresse, heures d’ouverture) et un relais chiffré de bout en bout à courte durée de vie — **aucun dossier patient n’est jamais stocké sur les serveurs PharmaSoins**, et aucune donnée n’est vendue ni utilisée pour entraîner une IA.
+- **Poste de travail de la pharmacie (100 % local) :** Les dossiers patients, évaluations cliniques et sauvegardes restent chiffrés localement sur l’ordinateur ou le dossier partagé contrôlé par la pharmacie. Voir [l’architecture de souveraineté locale](docs/local-sovereignty-architecture.md).
+- **Serveur MCP public du PharmaSoins context graph (`/mcp`) :** Accès public en lecture seule (Streamable HTTP, graphe `aipharmagent`) connectant n’importe quel harnais IA (Claude, OpenCode, OpenChamber, Cursor, clients locaux Ollama, etc.) à des sources québécoises traçables et vérifiables — sans jamais envoyer de données nominatives.
 
-Reader and owner tokens plus the writer password hash live only in private `.env`. Never distribute owner/node credentials. This service uses bearer authentication, **not OAuth**; clients without bearer-header support cannot connect directly.
+## Live & Fork Entry Points
 
-Daemon access uses one explicit `DKG_API_TOKEN` from private `.env`; there is no generic `~/.dkg/auth.token` fallback. By owner authorization, that value is the existing node-operator token shared with the `tracabot` node. It is shared node administration, not a per-graph credential: the hardcoded `aipharmagent` graph is an application constraint, not server-enforced isolation. Anyone holding it can act as node operator, so it stays out of clients, logs and Git and is not copied elsewhere. The exception does not authorize reuse of TRACaBot services, configuration, application tokens or graph data.
+- `https://pharmasoins.ca/` — Public portal, setup instructions, and architecture overview.
+- `https://pharmasoins.ca/patient.html` & `/formulaire` — Patient consultation intake & QR handoff.
+- `https://pharmasoins.ca/equipe` & `/tableau` — Pharmacy workspace & local encrypted workflow.
+- `https://pharmasoins.ca/llms.txt` — Machine-readable setup contract for AI clients.
+- `https://pharmasoins.ca/mcp` — Public read-only Streamable HTTP MCP (`graph_info`, `list_topics`, `search_evidence`, `get_evidence`, `search_catalog`, `get_document`, `search_products`, and bounded diagnostic `search_graph`; optional bearer token for dedicated reader or owner `stage_source`).
+- Owner source intake uses authenticated `stage_source` or CLI (`scripts/intake.mjs`); limit: manual files up to 50 MiB, remote downloads and text up to 8 MiB.
+- See [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) to fork, audit, run locally, or contribute clinical protocols and translations.
+
+Reader and owner tokens plus the writer password hash live only in private `.env`. Never distribute owner/node credentials. This service uses bearer authentication for privileged roles (public read access on `/mcp` needs no token), **not OAuth**.
+
+Daemon access uses one explicit `DKG_API_TOKEN` from private `.env`; there is no generic `~/.dkg/auth.token` fallback. Anyone holding it can act as node operator, so it stays out of clients, logs and Git and is not copied elsewhere.
 
 ## Development continuity
 
-Start with [AGENTS.md](AGENTS.md), [development memory](docs/dev-memory.md) and the [feature inventory](docs/features.md). Keep these curated local notes outside clinical intake; update them after meaningful work. No DKG development mirror or backup is configured by these files. The source repository is private; a private Git repository is not a backup of excluded private originals, patient data, credentials or runtime state.
+Start with [AGENTS.md](AGENTS.md), [development memory](docs/dev-memory.md) and the [feature inventory](docs/features.md). Keep these curated local notes outside clinical intake; update them after meaningful work. No DKG development mirror or backup is configured by these files. This repository is built for open auditing and forkability; any Git clone or fork is not a backup of excluded private originals, patient data, credentials or runtime state.
 
 ## Local setup
 

@@ -1,0 +1,28 @@
+name: Feature Request
+description: Propose an improvement aligned with free, open-source, local-first pharmacy workflows
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem in daily pharmacy workflow
+      description: What clinical, operational, or auditability problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed open-source solution
+      description: How should it work while keeping server costs at $0 and patient data on the pharmacy's work computer?
+    validations:
+      required: true
+  - type: checkboxes
+    id: architecture
+    attributes:
+      label: Architecture alignment
+      options:
+        - label: Patient data remains strictly on the pharmacy's local computer (never persisted on central servers or sent for AI training).
+          required: true
+        - label: Does not require paid vendor lock-in or mandatory cloud AI subscriptions.
+          required: true
