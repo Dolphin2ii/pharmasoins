@@ -333,6 +333,18 @@ async function runPageScript(file, { hash = '', signedIn = false, configAvailabl
   const handoffFetch = async (action) => {
     if (action === 'pharmacy-config') return { ok: configAvailable, fixtures: true };
     if (action === 'pharmacy-self') return { ok: signedIn, pharmacy: { address: '1 rue Fictive', phone: '5145550100' } };
+    if (action === 'preview') {
+      return {
+        ok: true,
+        preview: {
+          locale: 'fr',
+          intent: 'symptoms',
+          caseCode: 'PS-TEST-0001',
+          answers: { reason: 'Motif apercu', intensity: 5 },
+          clinicalContext: {},
+        },
+      };
+    }
     if (action === 'pharmacy-cases' || action === 'pharmacy-terms') return { ok: false };
     return { ok: false };
   };
@@ -356,13 +368,18 @@ async function runPageScript(file, { hash = '', signedIn = false, configAvailabl
 }
 
 test('blocked sessionStorage keeps a validated claim reference in page memory and the handoff links', async () => {
-  // remise: the scan redirect target carries the reference itself when it cannot be stored.
+  // remise: guest scan reveals non-PII apercu and carries the reference on signup/signin links without sessionStorage.
   const guestScan = await runPageScript('remise.js', { hash: '#r=' + CLAIM_REF });
-  assert.deepEqual(guestScan.replacements, ['/connexion#r=' + CLAIM_REF]);
+  assert.equal(guestScan.elements.get('apercu-panel').hidden, false);
+  assert.equal(guestScan.elements.get('apercu-answers').hidden, false);
+  assert.equal(guestScan.elements.get('apercu-signin').href, '/connexion#r=' + CLAIM_REF);
+  assert.equal(guestScan.elements.get('apercu-signup').href, '/inscription#r=' + CLAIM_REF);
+  assert.deepEqual(guestScan.replacements, []);
   const signedInScan = await runPageScript('remise.js', { hash: '#r=' + CLAIM_REF, signedIn: true });
   assert.deepEqual(signedInScan.replacements, ['/tableau#r=' + CLAIM_REF]);
   const rejectedScan = await runPageScript('remise.js', { hash: '#r=not-a-valid-reference' });
   assert.deepEqual(rejectedScan.replacements, []);
+  assert.notEqual(rejectedScan.elements.get('apercu-panel')?.hidden, false);
 
   // connexion: keep the reference, reveal the pending banner and offer /inscription#r= after scrubbing.
   const connexion = await runPageScript('connexion.js', { hash: '#r=' + CLAIM_REF });
@@ -929,4 +946,262 @@ test('password reset sends from contact@pharmasoins.ca, enforces single-use rese
   const replay = await confirmPasswordReset({}, runner.db, { token, password: 'another-secret-phrase-2026' }, Date.now());
   assert.equal(replay.status, 403);
   assert.equal((await replay.json()).code, 'reset-invalid');
+});
+
+test('unclaimed preview returns non-PII clinical apercu, pharmacy-profile updates editable fields, and RAMQ-only follow-ups work', async () => {
+  // 1. Create a fresh patient consultation and inspect public read-only preview.
+  const form = patientForm();
+  form.answers.reason = 'Toux sèche depuis 3 jours';
+  const created = await (await send('requests', form, owner)).json();
+  assert.equal(created.ok, true);
+
+  const previewRes = await send('preview', { ref: created.ref });
+  assert.equal(previewRes.status, 200);
+  const previewBody = await previewRes.json();
+  assert.equal(previewBody.ok, true);
+  assert.equal(previewBody.preview.intent, 'prevention');
+  assert.equal(previewBody.preview.answers.intensity, 7);
+  assert.equal(previewBody.preview.identity, undefined);
+  const rawPreview = JSON.stringify(previewBody.preview);
+  assert.equal(rawPreview.includes('5145550199'), false);
+  assert.equal(rawPreview.includes('ABCD95031500'), false);
+  assert.equal(rawPreview.includes('identity'), false);
+
+  // Claiming locks preview out with 409 already-claimed.
+  const claimRes = await send('pharmacy-claim', { ref: created.ref, confirm: true }, staff);
+  assert.equal(claimRes.status, 200);
+  const claimedPreview = await send('preview', { ref: created.ref });
+  assert.equal(claimedPreview.status, 409);
+  assert.equal((await claimedPreview.json()).code, 'already-claimed');
+
+  // Revoked request refuses preview with 410.
+  const revokedReq = await (await send('requests', patientForm(), owner)).json();
+  assert.equal((await send('revoke', { ref: revokedReq.ref }, owner)).status, 200);
+  const revokedPreview = await send('preview', { ref: revokedReq.ref });
+  assert.equal(revokedPreview.status, 410);
+
+  // 2. pharmacy-self & pharmacy-profile read/update all editable fields and reflect in receivedPharmacy.
+  const getProfileRes = await send('pharmacy-profile', null, staff);
+  assert.equal(getProfileRes.status, 200);
+  const currentProf = (await getProfileRes.json()).pharmacy;
+  assert.ok(currentProf.name);
+  assert.ok(currentProf.postalCode);
+
+  const badPostalRes = await send('pharmacy-profile', { ...currentProf, postalCode: 'INVALID' }, staff);
+  assert.equal(badPostalRes.status, 400);
+
+  const dupEmailRes = await send('pharmacy-profile', { ...currentProf, email: 'reset-sms@example.invalid' }, staff);
+  assert.equal(dupEmailRes.status, 409);
+
+  const updatedRes = await send('pharmacy-profile', {
+    ...currentProf,
+    name: 'Pharmacie Éditée Sud',
+    street: '450 Rue Éditée',
+    city: 'Québec',
+    postalCode: 'g1r 2b3',
+    fax: '4185550199',
+    applicantName: 'Dre Sophie Éditée',
+  }, staff);
+  assert.equal(updatedRes.status, 200);
+  const updatedBody = await updatedRes.json();
+  assert.equal(updatedBody.pharmacy.name, 'Pharmacie Éditée Sud');
+  assert.equal(updatedBody.pharmacy.postalCode, 'G1R 2B3');
+  assert.equal(updatedBody.pharmacy.fax, '4185550199');
+  assert.equal(updatedBody.pharmacy.applicantName, 'Dre Sophie Éditée');
+
+  const selfRes = await (await send('pharmacy-self', null, staff)).json();
+  assert.equal(selfRes.pharmacy.name, 'Pharmacie Éditée Sud');
+
+  const ownerCheck = await (await send('followup', { caseId: created.caseId }, owner)).json();
+  assert.equal(ownerCheck.pharmacy.name, 'Pharmacie Éditée Sud');
+  assert.match(ownerCheck.pharmacy.address, /450 Rue Éditée, Québec, QC G1R 2B3/);
+
+  // 3. RAMQ-only follow-up creation succeeds without firstName/lastName/phone, and legacy name+phone still works.
+  const ramqOnly = await send('pharmacy-followup-create', {
+    ramq: 'TEST80010101',
+    firstName: '',
+    lastName: '',
+    phone: '',
+    rxNumber: 'RX-700',
+    urgency: 'urgent',
+    actType: 'suivi-clinique',
+    firstDueOn: '2026-12-10',
+    plannedCount: 1,
+  }, staff);
+  assert.equal(ramqOnly.status, 201);
+  const ramqJson = await ramqOnly.json();
+  assert.equal(ramqJson.followUps[0].patientRamq, 'TEST80010101');
+  assert.equal(ramqJson.followUps[0].rxRef, null);
+
+  const missingBoth = await send('pharmacy-followup-create', {
+    ramq: 'AB',
+    firstName: '',
+    lastName: '',
+    phone: '',
+    firstDueOn: '2026-12-10',
+    plannedCount: 1,
+  }, staff);
+  assert.equal(missingBoth.status, 400);
+});
+
+test('Worker vaccination endpoints persist encrypted records, enforce concurrency, Shingrix 2nd dose, waitlist, and backup/restore', async () => {
+  const statusRes = await (await send('pharmacy-vaccination-backup-status', null, staff)).json();
+  assert.equal(statusRes.ok, true);
+  assert.equal(statusRes.configured, true);
+
+  const manifest1 = await (await send('pharmacy-vaccination-manifest', null, staff)).json();
+  const manifest2 = await (await send('pharmacy-vaccination-manifest', null, staff)).json();
+  assert.equal(manifest1.updatedAt, manifest2.updatedAt);
+
+  const boot1 = await (await send('pharmacy-vaccination-bootstrap', null, staff)).json();
+  assert.equal(boot1.ok, true);
+  assert.deepEqual(boot1.appointments, []);
+
+  // Save pharmacist settings + active vaccine lot, and reject stale baseUpdatedAt with 409.
+  const saveSettings = await send('pharmacy-vaccination-settings', {
+    settings: {
+      pharmacistName: 'Dre Claire Vaccin',
+      licenseNumber: '98765',
+      vaccineLots: [{ id: 'lot-fluviral', vaccine: 'grippe', product: 'regulier', lot: 'FLUV-2026', current: true, active: true }],
+    },
+    baseUpdatedAt: boot1.settingsUpdatedAt,
+  }, staff);
+  assert.equal(saveSettings.status, 200);
+  const settingsJson = await saveSettings.json();
+  assert.equal(settingsJson.settings.pharmacistName, 'Dre Claire Vaccin');
+  assert.equal(settingsJson.settings.vaccineLots.length, 1);
+
+  const staleSettings = await send('pharmacy-vaccination-settings', {
+    settings: { pharmacistName: 'Stale', licenseNumber: '111' },
+    baseUpdatedAt: boot1.settingsUpdatedAt,
+  }, staff);
+  assert.equal(staleSettings.status, 409);
+
+  // Create Shingrix dose 1 appointment & check D1 ciphertext-at-rest (zero plaintext PII).
+  const apptId = 'appt-' + randomBytes(6).toString('hex');
+  const saveAppt = await send('pharmacy-vaccination-appointment-save', {
+    id: apptId,
+    baseRevision: 0,
+    appointment: {
+      id: apptId,
+      date: '2026-12-12',
+      time: '10:00',
+      name: 'Fictional Vacc Patient',
+      phone: '514-555-0188',
+      ramq: 'VACP60050101',
+      birthDate: '1960-05-01',
+      vaccines: { grippe: true, zona: true },
+      vaccineDetails: { grippeProduct: 'regulier', shingrixDose: '1' },
+      status: 'planifie',
+      notes: 'Note sensible confid',
+    },
+  }, staff);
+  assert.equal(saveAppt.status, 200);
+  const savedAppt = (await saveAppt.json()).appointment;
+  assert.equal(savedAppt.revision, 1);
+
+  const d1Row = await runner.db.prepare('SELECT ciphertext FROM consultation_vaccination_appointments WHERE appointment_id = ?').bind(apptId).first();
+  assert.ok(d1Row.ciphertext.length > 20);
+  assert.equal(d1Row.ciphertext.includes('Fictional Vacc Patient'), false);
+  assert.equal(d1Row.ciphertext.includes('VACP60050101'), false);
+
+  // Stale revision update fails with 409 conflict.
+  const staleAppt = await send('pharmacy-vaccination-appointment-save', {
+    id: apptId,
+    baseRevision: 0,
+    appointment: { ...savedAppt, status: 'present' },
+  }, staff);
+  assert.equal(staleAppt.status, 409);
+
+  // Schedule Shingrix 2nd dose.
+  const secondDose = await send('pharmacy-vaccination-shingrix-second', {
+    id: apptId,
+    baseRevision: 1,
+  }, staff);
+  assert.equal(secondDose.status, 200);
+  const secondJson = await secondDose.json();
+  assert.equal(secondJson.appointment.vaccineDetails.shingrixDose, '2');
+
+  // Create interest, link/schedule to an appointment, then return to interest.
+  const intId = 'int-' + randomBytes(6).toString('hex');
+  const saveInt = await send('pharmacy-vaccination-interest-save', {
+    id: intId,
+    baseRevision: 0,
+    interest: {
+      id: intId,
+      name: 'Liste Attente Patient',
+      phone: '514-555-0177',
+      ramq: 'LIST75010101',
+      birthDate: '1975-01-01',
+      vaccines: { covid: true },
+      status: 'a_appeler',
+    },
+  }, staff);
+  assert.equal(saveInt.status, 200);
+
+  const scheduledId = 'appt-' + randomBytes(6).toString('hex');
+  const scheduleFromInt = await send('pharmacy-vaccination-appointment-save', {
+    id: scheduledId,
+    baseRevision: 0,
+    interestId: intId,
+    interestRevision: 1,
+    appointment: {
+      id: scheduledId,
+      date: '2026-12-14',
+      time: '11:00',
+      name: 'Liste Attente Patient',
+      phone: '514-555-0177',
+      ramq: 'LIST75010101',
+      birthDate: '1975-01-01',
+      vaccines: { covid: true },
+      status: 'planifie',
+    },
+  }, staff);
+  assert.equal(scheduleFromInt.status, 200);
+
+  const returned = await send('pharmacy-vaccination-return-interest', {
+    id: scheduledId,
+    baseRevision: 1,
+    interestId: intId,
+    interestRevision: 2,
+    appointment: (await scheduleFromInt.json()).appointment,
+  }, staff);
+  assert.equal(returned.status, 200);
+  assert.equal((await returned.json()).interest.status, 'a_appeler');
+
+  // Bulk pre-immunization review & encrypted backup export/restore.
+  const bulk = await send('pharmacy-vaccination-bulk-review', {
+    pharmacistName: 'Dre Claire Vaccin',
+    licenseNumber: '98765',
+  }, staff);
+  assert.equal(bulk.status, 200);
+  assert.ok((await bulk.json()).appointments >= 2);
+
+  const exported = await (await send('pharmacy-vaccination-backup-export', {}, staff)).json();
+  assert.equal(exported.ok, true);
+  assert.equal(exported.envelope.format, 'pharmasoins-vaccination-encrypted');
+
+  // Delete one appointment then preview & confirm replace-restore to bring everything back.
+  assert.equal((await send('pharmacy-vaccination-appointment-delete', {
+    id: secondJson.appointment.id,
+    baseRevision: secondJson.appointment.revision + 1,
+  }, staff)).status, 200);
+
+  const previewRestore = await send('pharmacy-vaccination-backup-restore', {
+    envelope: exported.envelope,
+    preview: true,
+    replace: true,
+  }, staff);
+  assert.equal(previewRestore.status, 200);
+  assert.ok((await previewRestore.json()).appointments >= 2);
+
+  const confirmRestore = await send('pharmacy-vaccination-backup-restore', {
+    envelope: exported.envelope,
+    confirm: true,
+    replace: true,
+  }, staff);
+  assert.equal(confirmRestore.status, 200);
+
+  const bootAfter = await (await send('pharmacy-vaccination-bootstrap', null, staff)).json();
+  assert.ok(bootAfter.appointments.some((a) => a.id === secondJson.appointment.id));
 });

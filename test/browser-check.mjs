@@ -298,7 +298,9 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     check(`professionnel ${width}px production entry and four-state separation`,
       pro.overflow <= 1
         && pro.title === 'Espace pharmacie'
-        && pro.body.includes('L’inscription en ligne n’est pas disponible.')
+        && pro.body.includes('Inscrivez votre pharmacie ou connectez-vous')
+        && !pro.body.includes('J’ai déjà un lien d’accès')
+        && !pro.body.includes('L’inscription en ligne n’est pas disponible')
         && !/essai|fictif|démonstration|synthétique/i.test(pro.body)
         && pro.body.includes('ne transmet aucune demande à la Régie de l’assurance maladie du Québec (RAMQ)')
         && errors.length === 0,

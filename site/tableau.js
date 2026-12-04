@@ -44,7 +44,7 @@ const APPROACH_FORM_LABELS = {
 };
 const URGENCY_LABELS = { urgent: 'Urgent', 'semi-urgent': 'Semi-urgent', 'non-urgent': 'Non urgent' };
 const URGENCY_ORDER = { urgent: 0, 'semi-urgent': 1, 'non-urgent': 2 };
-const ACT_LABELS = { 'suivi-clinique': 'Suivi clinique', vaccination: 'Vaccination', labo: 'Labo', autre: 'Autre' };
+const ACT_LABELS = { 'suivi-clinique': 'Suivi clinique', labo: 'Labo', autre: 'Autre' };
 const PROGRESS_STEPS = [
   { id: 'patient_form', label: 'Formulaire patient', target: 'section-patient-form' },
   { id: 'tech_confirmed', label: 'Validation Tech / ATP', target: 'section-tech-intake' },
@@ -132,7 +132,27 @@ let scanStream = null;
 let scanActive = false;
 let syncRefreshQueue = Promise.resolve();
 
+let vaccModulePromise = null;
+let vaccController = null;
 const api = (action, payload) => (activeVault ? activeVault.dispatch(action, payload) : handoffFetch(action, payload));
+
+async function ensureVaccinationMounted() {
+  if (vaccController) return vaccController;
+  const host = $('vaccination-panel');
+  if (!host || typeof globalThis.location?.protocol !== 'string' || !globalThis.location.protocol.startsWith('http')) {
+    return null;
+  }
+  if (!vaccModulePromise) vaccModulePromise = import('/vaccination-view.js');
+  const mod = await vaccModulePromise;
+  if (!vaccController && mod?.mountVaccinationView) {
+    vaccController = mod.mountVaccinationView(host, {
+      api,
+      getRole: () => 'pharmacist',
+      isVisible: () => Boolean($('vaccination-panel') && !$('vaccination-panel').hidden),
+    });
+  }
+  return vaccController;
+}
 
 const pad = (value) => String(value).padStart(2, '0');
 const dayKey = (date) => {
@@ -297,12 +317,22 @@ function result(msg, focus = false) {
 }
 
 function panel(name) {
-  for (const id of ['schedule', 'cases', 'claim', 'history', 'settings']) {
+  for (const id of ['schedule', 'cases', 'vaccination', 'claim', 'history', 'settings']) {
     const node = $(`${id}-panel`);
     if (node) node.hidden = id !== name;
   }
   for (const button of document.querySelectorAll('[data-panel]')) {
     button.setAttribute('aria-pressed', String(button.dataset.panel === name));
+  }
+  if (name === 'settings' && !$('opening-hours-grid')?.children?.length) {
+    renderOpeningHours();
+  }
+  if (name === 'vaccination') {
+    void ensureVaccinationMounted().then((ctrl) => {
+      if ($('vaccination-panel') && !$('vaccination-panel').hidden) ctrl?.activate?.();
+    });
+  } else {
+    vaccController?.deactivate?.();
   }
 }
 
@@ -433,18 +463,61 @@ function renderOpeningHours() {
     check.checked = Boolean(cfg.open);
     const span = document.createElement('span');
     span.textContent = cfg.open ? 'Ouvert' : 'Fermée';
-    check.addEventListener('change', () => { span.textContent = check.checked ? 'Ouvert' : 'Fermée'; });
-    checkWrap.append(check, span);
     const startInput = document.createElement('input');
     startInput.type = 'time';
     startInput.value = cfg.start ?? '09:00';
     startInput.dataset.hoursStart = key;
+    startInput.disabled = !cfg.open;
     const endInput = document.createElement('input');
     endInput.type = 'time';
     endInput.value = cfg.end ?? '18:00';
     endInput.dataset.hoursEnd = key;
+    endInput.disabled = !cfg.open;
+    check.addEventListener('change', () => {
+      span.textContent = check.checked ? 'Ouvert' : 'Fermée';
+      startInput.disabled = !check.checked;
+      endInput.disabled = !check.checked;
+    });
+    checkWrap.append(check, span);
     row.append(nameEl, checkWrap, startInput, endInput);
     host.append(row);
+  }
+}
+
+function parseAddressFallback(address) {
+  const raw = String(address ?? '').trim();
+  const match = /^([^,]+),\s*([^,]+),\s*QC\s+([A-Z]\d[A-Z]\s?\d[A-Z]\d)$/i.exec(raw);
+  if (!match) return { street: raw, city: '', postalCode: '' };
+  const compact = match[3].toUpperCase().replace(/\s+/g, '');
+  return {
+    street: match[1].trim(),
+    city: match[2].trim(),
+    postalCode: compact.length === 6 ? `${compact.slice(0, 3)} ${compact.slice(3)}` : match[3].trim(),
+  };
+}
+
+function populatePharmacyProfile(pharmacy) {
+  if (!pharmacy) return;
+  currentPharmacy = { ...(currentPharmacy ?? {}), ...pharmacy };
+  text('address', pharmacy.address || pharmacy.name || '');
+  text('profile-phone', pharmacy.phone ? `Téléphone : ${pharmacy.phone}` : '—');
+  const fallback = (!pharmacy.street || !pharmacy.city || !pharmacy.postalCode)
+    ? parseAddressFallback(pharmacy.address) : {};
+  if ($('profile-name')) $('profile-name').value = pharmacy.name || '';
+  if ($('profile-applicant')) $('profile-applicant').value = pharmacy.applicantName || '';
+  if ($('profile-street')) $('profile-street').value = pharmacy.street || fallback.street || '';
+  if ($('profile-city')) $('profile-city').value = pharmacy.city || fallback.city || '';
+  if ($('profile-province')) $('profile-province').value = pharmacy.province || 'QC';
+  if ($('profile-postal')) $('profile-postal').value = pharmacy.postalCode || fallback.postalCode || '';
+  if ($('profile-phone-input')) $('profile-phone-input').value = pharmacy.phone || '';
+  if ($('profile-fax')) $('profile-fax').value = pharmacy.fax || '';
+  if ($('profile-email')) $('profile-email').value = pharmacy.email || '';
+}
+
+async function loadProfile() {
+  const reply = await api('pharmacy-profile');
+  if (reply?.ok && reply.pharmacy) {
+    populatePharmacyProfile(reply.pharmacy);
   }
 }
 
@@ -461,9 +534,9 @@ async function loadHours() {
   const reply = await api('pharmacy-hours');
   if (reply?.ok && reply.openingHours) {
     openingHours = reply.openingHours;
-    renderOpeningHours();
-    populateSlotSelect('quick-time', $('quick-date')?.value || selectedDay, selectedSlotStartsAt);
   }
+  renderOpeningHours();
+  populateSlotSelect('quick-time', $('quick-date')?.value || selectedDay, selectedSlotStartsAt);
 }
 
 async function loadCases() {
@@ -670,7 +743,7 @@ function renderSchedule() {
       if (!allDates && fuDay !== selectedDay) return false;
       if (statusFilter === 'done' && fu.status !== 'completed') return false;
       if (['urgent', 'semi-urgent', 'non-urgent'].includes(urgencyFilter) && fu.urgency !== urgencyFilter) return false;
-      return matchSearch([fu.patientFirstName, fu.patientLastName, fu.patientPhone, fu.rxNumber, fu.actType]);
+      return matchSearch([fu.patientRamq, fu.patientFirstName, fu.patientLastName, fu.patientPhone, fu.rxNumber, fu.actType]);
     }).map((fu) => ({
       kind: 'followup',
       sortAt: Number.isFinite(fu.appointmentAt) ? fu.appointmentAt : torontoEpoch(`${fu.dueOn}T09:00`),
@@ -703,13 +776,15 @@ function renderSchedule() {
       const body = document.createElement('div');
       const title = document.createElement('strong');
       const occ = fu.plannedCount > 1 && fu.occurrenceIndex ? ` (#${fu.occurrenceIndex}/${fu.plannedCount})` : '';
-      title.textContent = `${fu.patientFirstName ?? ''} ${fu.patientLastName ?? ''}`.trim() || 'Suivi clinique';
+      const fullName = `${fu.patientFirstName ?? ''} ${fu.patientLastName ?? ''}`.trim();
+      title.textContent = fullName || fu.patientRamq || 'Suivi clinique';
       const meta = document.createElement('div');
       meta.className = 'slot-meta';
       meta.append(makeUrgencyPill(fu.urgency, fu.status === 'completed'), document.createTextNode(' '));
       meta.append(document.createTextNode([
         `Suivi${occ}`,
         ACT_LABELS[fu.actType] ?? fu.actType,
+        fu.patientRamq && fullName ? `RAMQ ${fu.patientRamq}` : null,
         fu.rxNumber ? `Rx ${fu.rxNumber}` : null,
       ].filter(Boolean).join(' · ')));
       body.append(title, meta);
@@ -2217,6 +2292,9 @@ function handleVaultChange(event) {
       await renderKioskSettings();
       text('vault-settings-message', 'Coffre mis à jour suite à une restauration.');
     }
+    if ($('vaccination-panel') && !$('vaccination-panel').hidden) {
+      void vaccController?.refresh?.();
+    }
   });
 }
 
@@ -2479,6 +2557,7 @@ async function prepareAdapter(adapter) {
 
 async function handleVaultLock(reason = 'manual') {
   stopClaimScanner();
+  vaccController?.reset?.();
   const prevAdapter = activeVault?.adapter ?? selectedAdapter;
   activeVault = null;
   currentKioskToken = null;
@@ -3018,19 +3097,21 @@ function bindDashboardOnce() {
     populateSlotSelect('quick-time', val || selectedDay, 0);
   });
   onClick('quick-save', async () => {
+    const ramq = ($('quick-ramq')?.value.trim() ?? '').replace(/\s+/g, '').toUpperCase();
     const firstName = $('quick-first-name')?.value.trim() ?? '';
     const lastName = $('quick-last-name')?.value.trim() ?? '';
     const phone = $('quick-phone')?.value.trim() ?? '';
-    if (!firstName || !lastName || !phone) {
-      return text('quick-message', 'Prénom, nom et téléphone sont requis.');
+    if (ramq.length < 4 && (!firstName || !lastName || !phone)) {
+      return text('quick-message', 'Indiquez le numéro RAMQ du patient (ou prénom, nom et téléphone).');
     }
     const day = $('quick-date')?.value || selectedDay;
     const rawTime = $('quick-time')?.value;
     const reply = await api('pharmacy-followup-create', {
-      firstName, lastName, phone,
-      ramq: $('quick-ramq')?.value.trim() || undefined,
+      ...(firstName ? { firstName } : {}),
+      ...(lastName ? { lastName } : {}),
+      ...(phone ? { phone } : {}),
+      ...(ramq ? { ramq } : {}),
       rxNumber: $('quick-rx')?.value.trim() || undefined,
-      rxRef: $('quick-rx-ref')?.value.trim() || undefined,
       actType: $('quick-act-type')?.value || 'suivi-clinique',
       urgency: $('quick-urgency')?.value || 'non-urgent',
       firstDueOn: day,
@@ -3041,7 +3122,7 @@ function bindDashboardOnce() {
       appointmentAt: rawTime ? Number(rawTime) : null,
     });
     if (!reply?.ok) return text('quick-message', 'Planification impossible.');
-    for (const id of ['quick-first-name', 'quick-last-name', 'quick-phone', 'quick-ramq', 'quick-rx', 'quick-rx-ref', 'quick-initials', 'quick-notes']) {
+    for (const id of ['quick-ramq', 'quick-rx', 'quick-first-name', 'quick-last-name', 'quick-phone', 'quick-initials', 'quick-notes']) {
       if ($(id)) $(id).value = '';
     }
     if ($('quick-count')) $('quick-count').value = '1';
@@ -3130,6 +3211,33 @@ function bindDashboardOnce() {
     result('Demande ajoutée.', true);
   });
 
+  onClick('profile-save', async () => {
+    text('profile-message', '');
+    const payload = {
+      name: $('profile-name')?.value.trim() ?? '',
+      applicantName: $('profile-applicant')?.value.trim() ?? '',
+      street: $('profile-street')?.value.trim() ?? '',
+      city: $('profile-city')?.value.trim() ?? '',
+      province: $('profile-province')?.value || 'QC',
+      postalCode: $('profile-postal')?.value.trim() ?? '',
+      phone: $('profile-phone-input')?.value.trim() ?? '',
+      fax: $('profile-fax')?.value.trim() ?? '',
+      email: $('profile-email')?.value.trim() ?? '',
+    };
+    const reply = await api('pharmacy-profile', payload);
+    if (!reply?.ok) {
+      const errMap = {
+        'phone-in-use': 'Ce numéro de téléphone est déjà associé à un autre compte.',
+        'email-in-use': 'Ce courriel est déjà associé à un autre compte.',
+        'request-invalid': 'Vérifiez le nom, l’adresse complète (QC, code postal A1A 1A1), le téléphone et le courriel.',
+      };
+      return text('profile-message', errMap[reply?.code] ?? 'Impossible d’enregistrer les informations.');
+    }
+    populatePharmacyProfile(reply.pharmacy);
+    text('profile-message', 'Informations de la pharmacie enregistrées.');
+    result('Informations de la pharmacie enregistrées.', true);
+  });
+
   onClick('save-settings', async () => {
     const saved = await saveSettings($('settings-terms')?.checked, $('callbacks')?.checked);
     result(saved ? 'Paramètres enregistrés.' : 'Acceptez les conditions de participation.', true);
@@ -3141,12 +3249,16 @@ function bindDashboardOnce() {
       const open = Boolean(document.querySelector(`[data-hours-day="${key}"]`)?.checked);
       const start = document.querySelector(`[data-hours-start="${key}"]`)?.value || '09:00';
       const end = document.querySelector(`[data-hours-end="${key}"]`)?.value || '18:00';
+      if (open && start >= end) {
+        return text('hours-message', 'L’heure de fermeture doit être postérieure à l’heure d’ouverture.');
+      }
       days[key] = { open, start, end };
     }
     const slotMinutes = Number($('hours-slot-minutes')?.value || 30);
     const reply = await api('pharmacy-hours', { openingHours: { slotMinutes, days } });
     if (!reply?.ok) return text('hours-message', 'Impossible d’enregistrer les heures.');
     openingHours = reply.openingHours;
+    renderOpeningHours();
     renderSchedule();
     populateSlotSelect('quick-time', $('quick-date')?.value || selectedDay, selectedSlotStartsAt);
     text('hours-message', 'Heures d’ouverture enregistrées.');
@@ -3443,6 +3555,7 @@ function bindDashboardOnce() {
     await saveAppointment(null, 'Rendez-vous retiré.', 'Impossible de retirer le rendez-vous.');
   });
   onClick('signout', async () => {
+    vaccController?.reset?.();
     if (activeVault) {
       activeVault.lock('signout');
       return;
@@ -3465,15 +3578,15 @@ async function launchDashboard(pharmacy) {
   if ($('vault-kiosk-section')) $('vault-kiosk-section').hidden = !isVault;
   if ($('signout')) $('signout').hidden = isVault;
 
-  text('address', pharmacy?.address || pharmacy?.name || '');
-  text('profile-phone', pharmacy?.phone || '—');
+  populatePharmacyProfile(pharmacy);
+  renderOpeningHours();
   if ($('claim-ref')) $('claim-ref').value = pending;
   updateClaimPinVisibility();
   if ($('staff-date')) $('staff-date').value = selectedDay;
   if ($('quick-date')) $('quick-date').value = selectedDay;
   $('case-state')?.replaceChildren?.(...Object.entries(consultationStates).map(([value, label]) => new Option(label, value)));
 
-  await Promise.all([settings(), loadHours(), loadCases(), loadFollowUps()]);
+  await Promise.all([settings(), loadProfile(), loadHours(), loadCases(), loadFollowUps()]);
   renderMonth();
   renderSchedule();
   renderHistory();

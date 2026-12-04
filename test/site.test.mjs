@@ -264,8 +264,9 @@ test('home offers patient and pharmacist choices on the same lane and keeps the 
   // The professional entry point opens the centralized staff path; the local workspace is pharmacy-hosted.
   assert.match(professionnel, /class="button" href="\/connexion">Se connecter</);
   assert.match(professionnel, /id="register-link" href="\/inscription">Inscrire ma pharmacie</);
-  assert.match(professionnel, /L’inscription en ligne n’est pas disponible/);
-  assert.match(professionnel, /<a href="\/equipe">J’ai déjà un lien d’accès<\/a>/);
+  assert.match(professionnel, /Inscrivez votre pharmacie ou connectez-vous pour accéder au tableau de bord et assurer les suivis/);
+  assert.doesNotMatch(professionnel, /L’inscription en ligne n’est pas disponible/);
+  assert.doesNotMatch(professionnel, /J’ai déjà un lien d’accès/);
   assert.doesNotMatch(professionnel, /class="button[^"]*" href="\/equipe"/);
   assert.doesNotMatch(professionnel, /href="\/consultation\/(?:staff|equipe)"/);
   assert.doesNotMatch(professionnel, /reclamacie\.com|Réclamacie/i);

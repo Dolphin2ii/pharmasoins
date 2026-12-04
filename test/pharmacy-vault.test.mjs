@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { qrMatrixAuto } from '../clinical/qr.mjs';
 import * as vaultCrypto from '../clinical/shared/vault-crypto.mjs';
 import * as clinicalMetrics from '../clinical/shared/clinical-metrics.mjs';
+import * as vaccDomain from '../clinical/shared/vaccination-domain.mjs';
 import { standaloneDefinition } from '../clinical/consultation/handoff-definition.mjs';
 import { createSharedMemoryStore, MemoryVaultAdapter } from '../site/vault-adapters.js';
 import { PharmacyVault } from '../site/pharmacy-vault.js';
@@ -467,4 +468,146 @@ test('extractQrPayload, waiting-room PSV1 URLs, URL-wrapped claims and extended 
   assert.equal(vault.cases.size, 2);
 
   vault.lock('test');
+});
+
+test('PharmacyVault syncs editable pharmacy profile, RAMQ-only follow-ups, and encrypted vaccination state across workstations', async () => {
+  const store = createSharedMemoryStore();
+  const modules = {
+    crypto: vaultCrypto,
+    metrics: clinicalMetrics,
+    definitions: { fr: standaloneDefinition('fr') },
+    vaccDomain,
+  };
+  const FAST_KDF = 10_000;
+  const adapterA = new MemoryVaultAdapter(store, 'Poste A');
+  const adapterB = new MemoryVaultAdapter(store, 'Poste B');
+
+  const { vault: vaultA } = await PharmacyVault.create({
+    adapter: adapterA,
+    pharmacy: {
+      name: 'Pharmacie Vacc Vault',
+      street: '10 Rue Principale',
+      city: 'Montréal',
+      province: 'QC',
+      postalCode: 'H2X 1A1',
+      phone: '514-555-0140',
+      email: 'vacc@quartier.example',
+      applicantName: 'Dre Alice Vault',
+    },
+    passphrase: 'vault-vacc-pass-2026',
+    iterations: FAST_KDF,
+    modules,
+    deviceId: 'ws-vacc-a',
+    idleTimeoutMs: 0,
+  });
+
+  const vaultB = await PharmacyVault.unlock({
+    adapter: adapterB,
+    secret: 'vault-vacc-pass-2026',
+    modules,
+    deviceId: 'ws-vacc-b',
+    idleTimeoutMs: 0,
+  });
+
+  // 1. Editable profile syncs to workstation B.
+  const profGet = await vaultA.dispatch('pharmacy-profile');
+  assert.equal(profGet.ok, true);
+  assert.equal(profGet.pharmacy.name, 'Pharmacie Vacc Vault');
+  const profSave = await vaultA.dispatch('pharmacy-profile', {
+    ...profGet.pharmacy,
+    name: 'Pharmacie Éditée Vault',
+    fax: '5145550141',
+    postalCode: 'h3b 2y5',
+  });
+  assert.equal(profSave.ok, true);
+  assert.equal(profSave.pharmacy.postalCode, 'H3B 2Y5');
+
+  await vaultB.syncNow();
+  assert.equal((await vaultB.dispatch('pharmacy-profile')).pharmacy.name, 'Pharmacie Éditée Vault');
+
+  // 2. RAMQ-only follow-up succeeds without name/phone.
+  const ramqFu = await vaultA.dispatch('pharmacy-followup-create', {
+    ramq: 'VAUL90010101',
+    rxNumber: 'RX-901',
+    urgency: 'semi-urgent',
+    firstDueOn: '2026-12-15',
+    plannedCount: 1,
+  });
+  assert.equal(ramqFu.ok, true);
+  assert.equal(ramqFu.followUps[0].patientRamq, 'VAUL90010101');
+
+  // 3. Vaccination workflow sync + conflict + encrypted backup/restore across workstations.
+  assert.equal((await vaultA.dispatch('pharmacy-vaccination-backup-status')).configured, true);
+  const bootA = await vaultA.dispatch('pharmacy-vaccination-bootstrap');
+  assert.equal(bootA.ok, true);
+
+  const setSave = await vaultA.dispatch('pharmacy-vaccination-settings', {
+    settings: {
+      pharmacistName: 'Dr Vault Vacc',
+      licenseNumber: '554433',
+      vaccineLots: [{ id: 'lot-v1', vaccine: 'zona', product: '', lot: 'SHING-26', current: true, active: true }],
+    },
+    baseUpdatedAt: bootA.settingsUpdatedAt,
+  });
+  assert.equal(setSave.ok, true);
+
+  const apptSave = await vaultA.dispatch('pharmacy-vaccination-appointment-save', {
+    id: 'appt-v1',
+    baseRevision: 0,
+    appointment: {
+      id: 'appt-v1',
+      date: '2026-12-16',
+      time: '09:30',
+      name: 'Patient Vault Vacc',
+      phone: '514-555-0166',
+      ramq: 'VPVL62020202',
+      birthDate: '1962-02-02',
+      vaccines: { zona: true },
+      vaccineDetails: { shingrixDose: '1' },
+      status: 'planifie',
+    },
+  });
+  assert.equal(apptSave.ok, true);
+
+  const stale = await vaultA.dispatch('pharmacy-vaccination-appointment-save', {
+    id: 'appt-v1',
+    baseRevision: 0,
+    appointment: { ...apptSave.appointment, status: 'present' },
+  });
+  assert.equal(stale.ok, false);
+  assert.equal(stale.code, 'conflict');
+
+  const secondDose = await vaultA.dispatch('pharmacy-vaccination-shingrix-second', {
+    id: 'appt-v1',
+    baseRevision: 1,
+  });
+  assert.equal(secondDose.ok, true);
+
+  await vaultB.syncNow();
+  const bootB = await vaultB.dispatch('pharmacy-vaccination-bootstrap');
+  assert.equal(bootB.settings.pharmacistName, 'Dr Vault Vacc');
+  assert.equal(bootB.appointments.length, 2);
+
+  // Encrypted backup export & replace-restore on Workstation A propagates to B.
+  const exported = await vaultA.dispatch('pharmacy-vaccination-backup-export', {});
+  assert.equal(exported.ok, true);
+  assert.equal(exported.envelope.format, 'pharmasoins-vaccination-encrypted');
+
+  assert.equal((await vaultA.dispatch('pharmacy-vaccination-appointment-delete', {
+    id: secondDose.appointment.id,
+    baseRevision: secondDose.appointment.revision,
+  })).ok, true);
+
+  const restored = await vaultA.dispatch('pharmacy-vaccination-backup-restore', {
+    envelope: exported.envelope,
+    confirm: true,
+    replace: true,
+  });
+  assert.equal(restored.ok, true);
+
+  await vaultB.syncNow();
+  assert.equal((await vaultB.dispatch('pharmacy-vaccination-bootstrap')).appointments.length, 2);
+
+  vaultA.lock('test');
+  vaultB.lock('test');
 });

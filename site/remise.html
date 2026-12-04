@@ -26,6 +26,26 @@
     <section class="step-card" aria-labelledby="handoff-title">
       <h1 id="handoff-title">Demande de consultation</h1>
       <p id="message" role="status" tabindex="-1"></p>
+      <section id="apercu-panel" hidden aria-labelledby="apercu-banner">
+        <p id="apercu-banner" class="banner" role="note"></p>
+        <p id="apercu-subtext" class="note"></p>
+        <div id="apercu-pin-box" hidden>
+          <div class="field">
+            <label for="apercu-pin-input">NIP à 6 chiffres fourni par le patient</label>
+            <input id="apercu-pin-input" type="text" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="ex. 482910">
+          </div>
+          <div class="actions">
+            <button type="button" id="apercu-pin-unlock" class="secondary">Afficher l’aperçu</button>
+          </div>
+          <p id="apercu-pin-status" class="note" role="status" aria-live="polite"></p>
+        </div>
+        <dl id="apercu-answers" class="review" hidden></dl>
+        <div class="actions" id="apercu-actions">
+          <a id="apercu-signup" class="button primary" href="/inscription">Créer un compte pharmacie et assurer le suivi</a>
+          <a id="apercu-signin" class="button secondary" href="/connexion">J’ai déjà un compte — Se connecter</a>
+          <a id="apercu-vault" class="button secondary" href="/tableau" hidden>Ouvrir le tableau local (sans compte serveur)</a>
+        </div>
+      </section>
       <section id="patient-details" hidden>
         <p id="patient-emergency" class="safety" role="note"></p>
         <h2 id="prepared-status" tabindex="-1"></h2>

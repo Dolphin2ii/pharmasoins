@@ -88,13 +88,21 @@ try {
   await page.locator('#patient-details').waitFor();
   await ownerContext.close();
 
-  // 2. A signed-out QR scan goes straight to the pharmacy sign-in with the claim reference pending.
+  // 2. A signed-out QR scan displays the read-only non-PII apercu before letting the pharmacy sign in or sign up.
+  const guestReq = await (await api('requests', form(), owner)).json();
+  assert.equal(guestReq.ok, true);
   const guestContext = await context({ width: 1440, height: 900 });
   const guest = await guestContext.newPage();
-  await guest.goto(origin + '/remise?lang=fr#r=' + created.ref);
+  await guest.goto(origin + '/remise?lang=fr#r=' + guestReq.ref);
+  await guest.locator('#apercu-panel').waitFor({ state: 'visible' });
+  const apercuText = await guest.locator('#apercu-panel').innerText();
+  assert.match(apercuText, /Fictional secret reason/);
+  assert.match(apercuText, /7 \/ 10/);
+  assert.doesNotMatch(apercuText, /5145550199|514-555-0199|ABCD95031500|Fictional Secret\b/);
+  assert.equal(await guest.locator('#apercu-signup').isVisible(), true);
+  await guest.locator('#apercu-signin').click();
   await guest.waitForURL((url) => url.pathname === '/connexion');
-  await guest.locator('#connexion-pending').waitFor();
-  assert.equal(await guest.locator('#connexion-pending').isVisible(), true);
+  await guest.locator('#connexion-pending').waitFor({ state: 'visible' });
   await guestContext.close();
 
   // 3. Registration, branch rendering and OTP.
@@ -257,11 +265,11 @@ try {
   await signin.locator('#intervention-save-btn').click();
   await signin.waitForFunction(() => document.querySelector('#workflow-progress-list li:nth-child(4)')?.getAttribute('data-state') === 'done');
 
-  // Nouveau suivi + Paramètres heures d'ouverture.
+  // Nouveau suivi (RAMQ primary ID, no Rx Ref #, no Vaccination actType) + Paramètres editable profile & hours + Vaccination tab.
   await signin.locator('button[data-panel="schedule"]').click();
-  await signin.locator('#quick-first-name').fill('Jean');
-  await signin.locator('#quick-last-name').fill('Suivi');
-  await signin.locator('#quick-phone').fill('5145550133');
+  assert.equal(await signin.locator('#quick-rx-ref').count(), 0);
+  assert.equal(await signin.locator('#quick-act-type option[value="vaccination"]').count(), 0);
+  await signin.locator('#quick-ramq').fill('SUIV90010101');
   await signin.locator('#quick-rx').fill('RX-102');
   await signin.locator('#quick-urgency').selectOption('urgent');
   await signin.locator('#quick-count').fill('2');
@@ -269,10 +277,88 @@ try {
   await signin.waitForFunction(() => /Suivi\(s\) planifié\(s\)/.test(document.getElementById('quick-message')?.textContent ?? ''));
 
   await signin.locator('button[data-panel="settings"]').click();
+  await signin.locator('#pharmacy-profile-section').waitFor({ state: 'visible' });
+  assert.equal(await signin.locator('#profile-name').inputValue(), 'Pharmacie Fictive Nord');
+  await signin.locator('#profile-name').fill('Pharmacie Fictive Modifiée');
+  await signin.locator('#profile-save').click();
+  await signin.waitForFunction(() => /enregistrées/i.test(document.getElementById('profile-message')?.textContent ?? ''));
+
   await signin.locator('#opening-hours-section').waitFor({ state: 'visible' });
   await signin.locator('#hours-slot-minutes').selectOption('45');
+  await signin.locator('#opening-hours-grid .hours-row input[type="checkbox"]').first().uncheck();
+  assert.equal(await signin.locator('#opening-hours-grid .hours-row input[type="time"]').first().isDisabled(), true);
   await signin.locator('#hours-save').click();
   await signin.waitForFunction(() => /enregistrées/i.test(document.getElementById('hours-message')?.textContent ?? ''));
+
+  // Switch to Vaccination tab, configure lot/pharmacist, create appointment, test triage/PIQ/Shingrix 2nd dose/waitlist/stats, and reload.
+  await signin.locator('button[data-panel="vaccination"]').click();
+  await signin.locator('#vaccination-panel').waitFor({ state: 'visible' });
+  await signin.waitForFunction(() => document.querySelector('#vacc-syncStatus')?.classList.contains('online'));
+
+  await signin.locator('#vacc-scheduleDate').fill('2026-12-14');
+  await signin.locator('#vacc-btnNew').click();
+
+  await signin.locator('#vacc-btnSettings').click();
+  await signin.locator('#vacc-settingsDialog[open]').waitFor();
+  await signin.locator('#vacc-btnSaveSettings:not([disabled])').waitFor();
+  await signin.locator('#vacc-lotVaccine').selectOption('grippe');
+  await signin.locator('#vacc-lotNumber').fill('FLUV-QC-26');
+  await Promise.all([
+    signin.waitForResponse((res) => res.url().endsWith('/handoff/pharmacy-vaccination-settings') && res.request().method() === 'POST'),
+    signin.locator('#vacc-btnAddLot').click(),
+  ]);
+  await signin.waitForFunction(() => /FLUV-QC-26/.test(document.getElementById('vacc-vaccineLots')?.textContent ?? ''));
+  await signin.locator('#vacc-pharmacistName').fill('Dre Anne Vaccination');
+  await signin.locator('#vacc-licenseNumber').fill('246810');
+  await signin.locator('#vacc-btnSaveSettings').click();
+  await signin.waitForFunction(() => /Paramètres sauvegardés/i.test(document.getElementById('vacc-toast')?.textContent ?? ''));
+  await signin.locator('#vacc-btnCloseSettings').click();
+
+  await signin.locator('#vacc-patientName').fill('Jeanne Shingrix');
+  await signin.locator('#vacc-phone').fill('5145550177');
+  await signin.locator('#vacc-ramq').fill('SHIJ60510101');
+  await signin.locator('#vacc-vaccineGrippe').check();
+  await signin.locator('#vacc-grippeProduct').selectOption('regulier');
+  await signin.locator('#vacc-vaccineZona').check();
+  await signin.locator('#vacc-shingrixDose').selectOption('1');
+  await signin.locator('#vacc-btnPreImmunization').click();
+  await signin.locator('#vacc-clinicalDialog[open]').waitFor();
+  await signin.locator('#vacc-clinicalInformationGiven').check();
+  await signin.locator('#vacc-clinicalForm button[type="submit"]').click();
+  await signin.locator('#vacc-clinicalDialog[open]').waitFor({ state: 'detached' });
+  await signin.locator('#vacc-btnSave').click();
+  await signin.waitForFunction(() => /Jeanne Shingrix/.test(document.getElementById('vacc-schedule')?.textContent ?? ''));
+
+  await signin.locator('#vacc-schedule .vacc-quick-vaccine').first().click();
+  await signin.waitForFunction(() => document.querySelector('#vacc-schedule .vacc-quick-vaccine.is-active') !== null);
+  await signin.locator('#vacc-schedule .vacc-shingrix-second-dose').first().click();
+  await signin.waitForFunction(() => /2e dose|Shingrix/i.test(document.getElementById('vacc-toast')?.textContent ?? ''));
+
+  await signin.locator('#vacc-btnOpenInterests').click();
+  await signin.locator('#vacc-interestListDialog[open]').waitFor();
+  await signin.locator('#vacc-btnNewInterest').click();
+  await signin.locator('#vacc-interestDialog[open]').waitFor();
+  await signin.locator('#vacc-interestName').fill('Paul Liste');
+  await signin.locator('#vacc-interestPhone').fill('5145550166');
+  await signin.locator('#vacc-interestRamq').fill('LISP70010101');
+  await signin.locator('#vacc-interestVaccineCovid').check();
+  await signin.locator('#vacc-btnSaveInterest').click();
+  await signin.waitForFunction(() => /Paul Liste/.test(document.getElementById('vacc-interestList')?.textContent ?? ''));
+  await signin.locator('#vacc-btnCloseInterestList').click();
+
+  await signin.locator('#vacc-btnStats').click();
+  await signin.locator('#vacc-statsDialog[open]').waitFor();
+  assert.match(await signin.locator('#vacc-activeTotal').innerText(), /[12]/);
+  await signin.locator('#vacc-btnCloseStats').click();
+
+  // Reload and confirm Paramètres & Vaccination both persisted.
+  await signin.reload();
+  await signin.locator('#dashboard').waitFor({ state: 'visible' });
+  await signin.locator('button[data-panel="settings"]').click();
+  assert.equal(await signin.locator('#profile-name').inputValue(), 'Pharmacie Fictive Modifiée');
+  assert.equal(await signin.locator('#hours-slot-minutes').inputValue(), '45');
+  await signin.locator('button[data-panel="vaccination"]').click();
+  await signin.waitForFunction(() => /Jeanne Shingrix/.test(document.getElementById('vacc-schedule')?.textContent ?? ''));
 
   await signin.goto(origin + '/remise?lang=fr#r=' + second.ref);
   await signin.waitForURL((url) => url.pathname === '/tableau');
@@ -351,6 +437,10 @@ try {
   });
   const blocked = await blockedContext.newPage();
   await blocked.goto(origin + '/remise?lang=fr#r=' + blockedRef);
+  await blocked.locator('#apercu-panel').waitFor({ state: 'visible' });
+  assert.equal(await blocked.locator('#apercu-signin').getAttribute('href'), '/connexion#r=' + blockedRef);
+  assert.equal(await blocked.locator('#apercu-signup').getAttribute('href'), '/inscription#r=' + blockedRef);
+  await blocked.locator('#apercu-signin').click();
   await blocked.waitForURL((url) => url.pathname === '/connexion');
   await blocked.locator('#connexion-form').waitFor();
   await blocked.waitForFunction(() => location.hash === '' && !document.getElementById('connexion-pending').hidden);

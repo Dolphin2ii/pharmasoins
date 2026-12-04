@@ -139,7 +139,8 @@ export async function pharmacySession(request, db, now) {
   const raw = sessionCookie(request, STAFF_COOKIE);
   if (!raw) return null;
   const row = await db.prepare(`
-    SELECT p.id, p.phone, p.address, p.name, p.verification_status, p.phone_control, s.token_hash
+    SELECT p.id, p.phone, p.address, p.name, p.street, p.city, p.province, p.postal_code,
+      p.email, p.fax, p.applicant_name, p.verification_status, p.phone_control, s.token_hash
     FROM consultation_staff_sessions AS s
     JOIN consultation_pharmacies AS p ON p.id = s.pharmacy_id
     WHERE s.token_hash = ? AND s.expires_at > ? AND p.eligible = 1
@@ -149,6 +150,25 @@ export async function pharmacySession(request, db, now) {
     CASE WHEN last_seen_at IS NULL OR last_seen_at < ? THEN ? ELSE last_seen_at END WHERE token_hash = ?`)
     .bind(now, now, row.token_hash).run();
   return row;
+}
+
+export function publicPharmacyProfile(pharmacy) {
+  if (!pharmacy) return null;
+  return {
+    id: pharmacy.id,
+    name: pharmacy.name ?? '',
+    street: pharmacy.street ?? '',
+    city: pharmacy.city ?? '',
+    province: pharmacy.province || 'QC',
+    postalCode: pharmacy.postal_code ?? pharmacy.postalCode ?? '',
+    address: pharmacy.address ?? '',
+    phone: pharmacy.phone ?? '',
+    fax: pharmacy.fax ?? '',
+    email: pharmacy.email ?? '',
+    applicantName: pharmacy.applicant_name ?? pharmacy.applicantName ?? '',
+    verificationStatus: pharmacy.verification_status ?? pharmacy.verificationStatus ?? 'verified',
+    phoneControl: pharmacy.phone_control ?? pharmacy.phoneControl ?? 'unverified',
+  };
 }
 
 export async function purgePharmacySessions(db, now) {
@@ -465,10 +485,7 @@ export async function phoneAction(action, env, db, body, request, now, end) {
   const pharmacy = await pharmacySession(request, db, now);
   if (!pharmacy) return refuse(401, 'pharmacy-signin-required');
   if (action === 'pharmacy-self') {
-    return json(200, { ok: true, pharmacy: {
-      id: pharmacy.id, address: pharmacy.address, phone: pharmacy.phone, name: pharmacy.name,
-      verificationStatus: pharmacy.verification_status, phoneControl: pharmacy.phone_control,
-    } });
+    return json(200, { ok: true, pharmacy: publicPharmacyProfile(pharmacy) });
   }
   if (!isObject(body) || Object.keys(body).length) return refuse(400, 'request-invalid');
   await db.prepare('DELETE FROM consultation_staff_sessions WHERE token_hash = ?').bind(pharmacy.token_hash).run();

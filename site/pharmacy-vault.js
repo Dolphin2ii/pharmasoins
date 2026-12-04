@@ -143,17 +143,73 @@ function computeWorkflowSteps(c, followUpCount = 0) {
 let cachedModules = null;
 async function defaultBrowserModules() {
   if (cachedModules) return cachedModules;
-  const [cryptoMod, metricsMod, defMod] = await Promise.all([
+  const [cryptoMod, metricsMod, defMod, vaccMod] = await Promise.all([
     import('/relay/v1/vault-crypto.js'),
     import('/relay/v1/clinical-metrics.js'),
     import('/relay/v1/central/handoff-definition.js'),
+    import('/relay/v1/vaccination-domain.js'),
   ]);
   cachedModules = {
     crypto: cryptoMod,
     metrics: metricsMod,
     definitions: defMod.STANDALONE_DEFINITIONS,
+    vaccDomain: vaccMod,
   };
   return cachedModules;
+}
+
+const VACC_BACKUP_FORMAT = 'pharmasoins-vaccination-encrypted';
+
+function createDefaultVaccinationState() {
+  return {
+    schemaVersion: 6,
+    manifestUpdatedAt: '1970-01-01T00:00:00.000Z',
+    settings: { pharmacistName: '', licenseNumber: '' },
+    settingsUpdatedAt: '',
+    appointments: {},
+    interests: {},
+  };
+}
+
+function parseVaccRevision(value) {
+  if (typeof value === 'number') return Number.isSafeInteger(value) && value >= 0 ? value : null;
+  if (typeof value === 'string' && /^(0|[1-9]\d*)$/.test(value)) {
+    const rev = Number(value);
+    return Number.isSafeInteger(rev) ? rev : null;
+  }
+  return null;
+}
+
+function mergeVaccRecords(targetMapObj, incomingMapObj) {
+  if (!isObj(incomingMapObj)) return;
+  for (const [id, rec] of Object.entries(incomingMapObj)) {
+    if (!id || !isObj(rec)) continue;
+    const prev = targetMapObj[id];
+    const nextRev = Number(rec.revision || 0);
+    const prevRev = Number(prev?.revision || 0);
+    if (!prev || nextRev > prevRev || (nextRev === prevRev && String(rec.updatedAt || '') > String(prev.updatedAt || ''))) {
+      targetMapObj[id] = clone(rec);
+    }
+  }
+}
+
+function mapVaccError(error) {
+  if (error?.code === 'BAD_REQUEST') {
+    return { ok: false, code: 'bad_request', message: error.message };
+  }
+  if (error?.code === 'CONFLICT') {
+    return {
+      ok: false,
+      code: 'conflict',
+      message: error.message,
+      ...(error.remoteRevision !== undefined ? { remoteRevision: error.remoteRevision } : {}),
+      ...(error.remoteUpdatedAt !== undefined ? { remoteUpdatedAt: error.remoteUpdatedAt } : {}),
+    };
+  }
+  if (error?.code === 'GONE') {
+    return { ok: false, code: 'gone', message: error.message };
+  }
+  throw error;
 }
 
 export class PharmacyVault {
@@ -184,6 +240,7 @@ export class PharmacyVault {
     this.crypto = modules.crypto;
     this.metricsMod = modules.metrics ?? null;
     this.definitions = modules.definitions ?? null;
+    this.vaccDomain = modules.vaccDomain ?? null;
     this.deviceId = deviceId;
     this.compactThreshold = compactThreshold;
     this.idleTimeoutMs = idleTimeoutMs;
@@ -196,7 +253,29 @@ export class PharmacyVault {
     this.cases = new Map();
     this.followUps = new Map();
     this.openingHours = clone(DEFAULT_HOURS);
+    const parsedAddr = (() => {
+      const m = /^(.+?),\s*([^,]+?)(?:,\s*([A-Za-z]{2}))?\s+([GHJ]\d[A-Z]\s?\d[A-Z]\d)$/i.exec(cleanStr(meta.pharmacy?.address, 300));
+      return m ? {
+        street: cleanStr(m[1], 200),
+        city: cleanStr(m[2], 120),
+        province: (m[3] || 'QC').toUpperCase(),
+        postalCode: `${m[4].replace(/\s+/g, '').slice(0, 3)} ${m[4].replace(/\s+/g, '').slice(3)}`.toUpperCase(),
+      } : {};
+    })();
+    this.profile = {
+      name: cleanStr(meta.pharmacy?.name, 160),
+      street: cleanStr(meta.pharmacy?.street, 200) || parsedAddr.street || '',
+      city: cleanStr(meta.pharmacy?.city, 120) || parsedAddr.city || '',
+      province: cleanStr(meta.pharmacy?.province || parsedAddr.province || 'QC', 2).toUpperCase() || 'QC',
+      postalCode: cleanStr(meta.pharmacy?.postalCode, 12) || parsedAddr.postalCode || '',
+      address: cleanStr(meta.pharmacy?.address, 300),
+      phone: cleanStr(meta.pharmacy?.phone, 40),
+      fax: cleanStr(meta.pharmacy?.fax, 40),
+      email: cleanStr(meta.pharmacy?.email, 254),
+      applicantName: cleanStr(meta.pharmacy?.applicantName, 160),
+    };
     this.settings = { acceptedTermsHash: TERMS_HASH, callbacks: false };
+    this.vaccination = createDefaultVaccinationState();
     this.kiosk = clone(meta.kiosk ?? { enabled: false, mode: 'qr', pairingTokenHash: null, lanUrl: '', updatedAt: null });
     this.seenEventIds = new Set();
     this.ingestedSubmissions = new Set();
@@ -322,9 +401,11 @@ export class PharmacyVault {
       createdAt: Date.now(),
       seenEventIds: [...this.seenEventIds],
       ingestedSubmissions: [...this.ingestedSubmissions],
+      profile: clone(this.profile),
       openingHours: clone(this.openingHours),
       settings: clone(this.settings),
       kiosk: clone(this.kiosk),
+      vaccination: clone(this.vaccination),
       cases: [...this.cases.values()].map(clone),
       followUps: [...this.followUps.values()].map(clone),
       auditLog: clone(this.auditLog.slice(-500)),
@@ -335,9 +416,25 @@ export class PharmacyVault {
     if (!snap || typeof snap !== 'object') return;
     this.cases = new Map((snap.cases ?? []).map((c) => [c.id, clone(c)]));
     this.followUps = new Map((snap.followUps ?? []).map((f) => [f.id, clone(f)]));
+    if (isObj(snap.profile)) {
+      this.profile = { ...this.profile, ...clone(snap.profile) };
+      this.meta.pharmacy = { ...this.meta.pharmacy, ...this.profile };
+    }
     if (isObj(snap.openingHours)) this.openingHours = clone(snap.openingHours);
     if (isObj(snap.settings)) this.settings = clone(snap.settings);
     if (isObj(snap.kiosk)) this.kiosk = clone(snap.kiosk);
+    if (isObj(snap.vaccination)) {
+      const def = createDefaultVaccinationState();
+      this.vaccination = {
+        ...def,
+        ...clone(snap.vaccination),
+        settings: isObj(snap.vaccination.settings) ? clone(snap.vaccination.settings) : def.settings,
+        appointments: isObj(snap.vaccination.appointments) ? clone(snap.vaccination.appointments) : {},
+        interests: isObj(snap.vaccination.interests) ? clone(snap.vaccination.interests) : {},
+      };
+    } else {
+      this.vaccination = createDefaultVaccinationState();
+    }
     this.seenEventIds = new Set(Array.isArray(snap.seenEventIds) ? snap.seenEventIds : []);
     this.ingestedSubmissions = new Set(Array.isArray(snap.ingestedSubmissions) ? snap.ingestedSubmissions : []);
     this.auditLog = Array.isArray(snap.auditLog) ? clone(snap.auditLog) : [];
@@ -465,6 +562,13 @@ export class PharmacyVault {
         if (isObj(p.openingHours)) this.openingHours = clone(p.openingHours);
         break;
       }
+      case 'profile.set': {
+        if (isObj(p.profile)) {
+          this.profile = { ...this.profile, ...clone(p.profile) };
+          this.meta.pharmacy = { ...this.meta.pharmacy, ...clone(p.profile) };
+        }
+        break;
+      }
       case 'settings.set': {
         if (typeof p.callbacks === 'boolean') this.settings.callbacks = p.callbacks;
         if (typeof p.acceptedTermsHash === 'string') this.settings.acceptedTermsHash = p.acceptedTermsHash;
@@ -472,6 +576,31 @@ export class PharmacyVault {
       }
       case 'kiosk.set': {
         if (isObj(p.kiosk)) this.kiosk = clone(p.kiosk);
+        break;
+      }
+      case 'vacc.sync': {
+        if (p.replace === true && isObj(p.state)) {
+          const def = createDefaultVaccinationState();
+          this.vaccination = {
+            ...def,
+            ...clone(p.state),
+            settings: isObj(p.state.settings) ? clone(p.state.settings) : def.settings,
+            appointments: isObj(p.state.appointments) ? clone(p.state.appointments) : {},
+            interests: isObj(p.state.interests) ? clone(p.state.interests) : {},
+          };
+          break;
+        }
+        if (typeof p.manifestUpdatedAt === 'string'
+            && (!this.vaccination.manifestUpdatedAt || p.manifestUpdatedAt > this.vaccination.manifestUpdatedAt)) {
+          this.vaccination.manifestUpdatedAt = p.manifestUpdatedAt;
+        }
+        if (isObj(p.settings) && typeof p.settingsUpdatedAt === 'string'
+            && p.settingsUpdatedAt > (this.vaccination.settingsUpdatedAt || '')) {
+          this.vaccination.settings = clone(p.settings);
+          this.vaccination.settingsUpdatedAt = p.settingsUpdatedAt;
+        }
+        mergeVaccRecords(this.vaccination.appointments, p.appointments);
+        mergeVaccRecords(this.vaccination.interests, p.interests);
         break;
       }
       default:
@@ -851,11 +980,48 @@ export class PharmacyVault {
         mode: 'vault',
         pharmacy: {
           id: this.meta.vaultId,
-          name: this.meta.pharmacy.name,
-          address: this.meta.pharmacy.address || this.meta.pharmacy.name,
-          phone: this.meta.pharmacy.phone || '—',
+          ...clone(this.profile),
+          address: this.profile.address || this.profile.name,
+          phone: this.profile.phone || '',
         },
       };
+    }
+
+    if (action === 'pharmacy-profile') {
+      if (payload === undefined || payload === null) {
+        return {
+          ok: true,
+          pharmacy: {
+            id: this.meta.vaultId,
+            ...clone(this.profile),
+            address: this.profile.address || this.profile.name,
+          },
+        };
+      }
+      const name = cleanStr(body.name, 160);
+      const street = cleanStr(body.street, 200);
+      const city = cleanStr(body.city, 120);
+      const province = cleanStr(body.province || 'QC', 2).toUpperCase();
+      const compactPostal = cleanStr(body.postalCode, 12).toUpperCase().replace(/\s+/g, '');
+      const postalCode = /^[GHJ]\d[A-Z]\d[A-Z]\d$/.test(compactPostal)
+        ? `${compactPostal.slice(0, 3)} ${compactPostal.slice(3)}`
+        : '';
+      const rawPhone = cleanStr(body.phone, 40).replace(/\D/g, '');
+      const phone = rawPhone.length === 11 && rawPhone.startsWith('1') ? rawPhone.slice(1) : rawPhone;
+      const fax = cleanStr(body.fax, 40);
+      const email = cleanStr(body.email, 254).toLowerCase();
+      if (email && !EMAIL_BASIC.test(email)) return { ok: false, code: 'request-invalid' };
+      const applicantName = cleanStr(body.applicantName, 160);
+      const fallbackAddress = cleanStr(body.address ?? this.profile.address, 300);
+      const hasStructured = Boolean(street && city && province === 'QC' && postalCode);
+      if (!name || (!hasStructured && !fallbackAddress) || phone.length !== 10) {
+        return { ok: false, code: 'request-invalid' };
+      }
+      const address = hasStructured ? `${street}, ${city}, ${province} ${postalCode}` : fallbackAddress;
+      const nextProfile = { name, street, city, province, postalCode, address, phone, fax, email, applicantName };
+      await this.appendEvent('profile.set', null, { profile: nextProfile });
+      await this.adapter.writeMeta?.(this.meta).catch(() => {});
+      return { ok: true, pharmacy: { id: this.meta.vaultId, ...clone(this.profile) } };
     }
 
     if (action === 'pharmacy-terms') {
@@ -865,7 +1031,7 @@ export class PharmacyVault {
         hash: TERMS_HASH,
         accepted: this.settings.acceptedTermsHash === TERMS_HASH,
         callbacks: Boolean(this.settings.callbacks),
-        address: this.meta.pharmacy.address || this.meta.pharmacy.name,
+        address: this.profile.address || this.profile.name,
       };
     }
 
@@ -1213,7 +1379,9 @@ export class PharmacyVault {
       const firstName = cleanStr(body.firstName, 60);
       const lastName = cleanStr(body.lastName, 60);
       const phone = cleanStr(body.phone, 40);
-      if (!firstName || !lastName || !phone || !DATE_ONLY.test(String(body.firstDueOn ?? ''))) {
+      const ramq = cleanStr(body.ramq, 14).replace(/\s+/g, '').toUpperCase();
+      const hasNamePhone = Boolean(firstName && lastName && phone);
+      if ((ramq.length < 4 && !hasNamePhone) || !DATE_ONLY.test(String(body.firstDueOn ?? ''))) {
         return { ok: false, code: 'request-invalid' };
       }
       const plannedCount = body.plannedCount === undefined ? 1 : Number(body.plannedCount);
@@ -1234,12 +1402,12 @@ export class PharmacyVault {
           urgency,
           createdAt: now,
           updatedAt: now,
-          patientFirstName: firstName,
-          patientLastName: lastName,
-          patientPhone: phone,
-          patientRamq: cleanStr(body.ramq, 14).toUpperCase() || null,
+          patientFirstName: firstName || null,
+          patientLastName: lastName || null,
+          patientPhone: phone || null,
+          patientRamq: ramq || null,
           rxNumber: cleanStr(body.rxNumber, 64) || null,
-          rxRef: cleanStr(body.rxRef, 64) || null,
+          rxRef: null,
           actType: cleanStr(body.actType, 120) || 'suivi-clinique',
           intervalDays,
           plannedCount,
@@ -1261,11 +1429,220 @@ export class PharmacyVault {
       return { ok: true };
     }
 
+    if (typeof action === 'string' && action.startsWith('pharmacy-vaccination-')) {
+      return await this.dispatchVaccination(action, payload);
+    }
+
     if (action === 'pharmacy-signout') {
       this.lock('signout');
       return { ok: true };
     }
 
     return { ok: false, code: 'action-unsupported' };
+  }
+
+  async appendVaccDiff(before, after, entityId = null) {
+    const delta = { manifestUpdatedAt: after.manifestUpdatedAt };
+    if (after.settingsUpdatedAt !== before.settingsUpdatedAt
+        || JSON.stringify(after.settings) !== JSON.stringify(before.settings)) {
+      delta.settings = after.settings;
+      delta.settingsUpdatedAt = after.settingsUpdatedAt;
+    }
+    const apptDiff = {};
+    for (const [id, rec] of Object.entries(after.appointments)) {
+      const prev = before.appointments[id];
+      if (!prev || Number(prev.revision) !== Number(rec.revision) || Boolean(prev.deleted) !== Boolean(rec.deleted)
+          || prev.updatedAt !== rec.updatedAt || JSON.stringify(prev.vaccineDetails) !== JSON.stringify(rec.vaccineDetails)) {
+        apptDiff[id] = rec;
+      }
+    }
+    if (Object.keys(apptDiff).length) delta.appointments = apptDiff;
+    const intDiff = {};
+    for (const [id, rec] of Object.entries(after.interests)) {
+      const prev = before.interests[id];
+      if (!prev || Number(prev.revision) !== Number(rec.revision) || Boolean(prev.deleted) !== Boolean(rec.deleted)
+          || prev.status !== rec.status || prev.updatedAt !== rec.updatedAt
+          || JSON.stringify(prev.vaccineDetails) !== JSON.stringify(rec.vaccineDetails)) {
+        intDiff[id] = rec;
+      }
+    }
+    if (Object.keys(intDiff).length) delta.interests = intDiff;
+    await this.appendEvent('vacc.sync', entityId, delta);
+  }
+
+  async dispatchVaccination(action, payload) {
+    if (action === 'pharmacy-vaccination-backup-status') {
+      return { ok: true, configured: true, encryptedAtRest: true };
+    }
+    if (!this.vaccDomain && typeof globalThis.location?.protocol === 'string'
+        && globalThis.location.protocol.startsWith('http')) {
+      const mods = await defaultBrowserModules();
+      this.vaccDomain = mods.vaccDomain ?? null;
+    }
+    if (!this.vaccDomain?.VaccinationMemoryStore) {
+      return { ok: false, code: 'unavailable', message: 'Module de vaccination indisponible.' };
+    }
+    const body = isObj(payload) ? payload : {};
+    const hasBody = isObj(payload) && Object.keys(payload).length > 0;
+    try {
+      const store = new this.vaccDomain.VaccinationMemoryStore(this.meta.vaultId, clone(this.vaccination));
+      const before = store.toPlainState();
+
+      if (action === 'pharmacy-vaccination-bootstrap') {
+        return { ok: true, ...store.bootstrap() };
+      }
+      if (action === 'pharmacy-vaccination-manifest') {
+        return { ok: true, ...store.getManifest() };
+      }
+      if (action === 'pharmacy-vaccination-settings') {
+        if (!hasBody || (payload.settings === undefined && payload.baseUpdatedAt === undefined)) {
+          return { ok: true, ...store.getSettings() };
+        }
+        const res = store.putSettings(body.settings, body.baseUpdatedAt);
+        await this.appendVaccDiff(before, store.toPlainState(), 'settings');
+        return { ok: true, ...res };
+      }
+      if (action === 'pharmacy-vaccination-appointment-save') {
+        const appointment = body.appointment ?? body;
+        const id = String(body.id || appointment?.id || '');
+        const expected = parseVaccRevision(body.baseRevision ?? appointment?.revision ?? 0);
+        if (!id || expected === null) {
+          return { ok: false, code: 'bad_request', message: 'Identifiant ou révision invalide' };
+        }
+        let link = null;
+        if (body.interestId !== undefined && body.interestId !== null && body.interestId !== '') {
+          if (typeof body.interestId !== 'string' || body.interestId.length > 100) {
+            return { ok: false, code: 'bad_request', message: 'Identifiant de liste d’attente invalide' };
+          }
+          const interestRevision = parseVaccRevision(body.interestRevision);
+          if (interestRevision === null) {
+            return { ok: false, code: 'bad_request', message: 'Révision de liste d’attente requise et valide' };
+          }
+          link = { id: body.interestId, expectedRevision: interestRevision };
+        }
+        const res = store.putAppointment(appointment, id, expected, link);
+        await this.appendVaccDiff(before, store.toPlainState(), id);
+        return { ok: true, ...res };
+      }
+      if (action === 'pharmacy-vaccination-appointment-delete') {
+        const id = String(body.id || '');
+        const expected = parseVaccRevision(body.baseRevision);
+        if (!id || expected === null) {
+          return { ok: false, code: 'bad_request', message: 'Identifiant ou révision invalide' };
+        }
+        const res = store.deleteAppointment(id, expected);
+        await this.appendVaccDiff(before, store.toPlainState(), id);
+        return { ok: true, ...res };
+      }
+      if (action === 'pharmacy-vaccination-shingrix-second') {
+        const id = String(body.id || '');
+        const expected = parseVaccRevision(body.baseRevision);
+        if (!id || expected === null) {
+          return { ok: false, code: 'bad_request', message: 'Identifiant ou révision invalide' };
+        }
+        const res = store.scheduleShingrixSecondDose(id, expected);
+        await this.appendVaccDiff(before, store.toPlainState(), id);
+        return { ok: true, ...res };
+      }
+      if (action === 'pharmacy-vaccination-return-interest') {
+        const id = String(body.id || '');
+        const expected = parseVaccRevision(body.baseRevision);
+        if (!id || expected === null) {
+          return { ok: false, code: 'bad_request', message: 'Identifiant ou révision invalide' };
+        }
+        if (body.interestId !== undefined && (typeof body.interestId !== 'string' || !body.interestId || body.interestId.length > 100)) {
+          return { ok: false, code: 'bad_request', message: 'Identifiant de liste d’attente invalide' };
+        }
+        const interestRevision = body.interestRevision === undefined ? undefined : parseVaccRevision(body.interestRevision);
+        if (interestRevision === null) {
+          return { ok: false, code: 'bad_request', message: 'Révision de liste d’attente invalide' };
+        }
+        const res = store.returnAppointmentToInterest(body.appointment ?? body, id, expected, {
+          id: body.interestId,
+          expectedRevision: interestRevision,
+        });
+        await this.appendVaccDiff(before, store.toPlainState(), id);
+        return { ok: true, ...res };
+      }
+      if (action === 'pharmacy-vaccination-interest-save') {
+        const interest = body.interest ?? body;
+        const id = String(body.id || interest?.id || '');
+        const expected = parseVaccRevision(body.baseRevision ?? interest?.revision ?? 0);
+        if (!id || expected === null) {
+          return { ok: false, code: 'bad_request', message: 'Identifiant ou révision invalide' };
+        }
+        const res = store.putInterest(interest, id, expected);
+        await this.appendVaccDiff(before, store.toPlainState(), id);
+        return { ok: true, ...res };
+      }
+      if (action === 'pharmacy-vaccination-interest-delete') {
+        const id = String(body.id || '');
+        const expected = parseVaccRevision(body.baseRevision);
+        if (!id || expected === null) {
+          return { ok: false, code: 'bad_request', message: 'Identifiant ou révision invalide' };
+        }
+        const res = store.deleteInterest(id, expected);
+        await this.appendVaccDiff(before, store.toPlainState(), id);
+        return { ok: true, ...res };
+      }
+      if (action === 'pharmacy-vaccination-bulk-review') {
+        const res = store.bulkReviewPreImmunization(body);
+        await this.appendVaccDiff(before, store.toPlainState(), null);
+        return { ok: true, ...res };
+      }
+      if (action === 'pharmacy-vaccination-backup-export') {
+        const exportData = store.exportPayload();
+        const sealed = await this.crypto.sealSnapshot(this.vmk, this.meta.vaultId, {
+          revision: 0,
+          createdAt: exportData.exportedAt || new Date().toISOString(),
+          payload: exportData,
+        });
+        const stamp = String(exportData.exportedAt || new Date().toISOString()).replace(/[:.]/g, '-');
+        return {
+          ok: true,
+          filename: `vaccination-${this.meta.vaultId.slice(0, 12)}-${stamp}.json`,
+          envelope: { format: VACC_BACKUP_FORMAT, version: 1, cipher: sealed },
+        };
+      }
+      if (action === 'pharmacy-vaccination-backup-restore') {
+        const envObj = body.envelope;
+        if (!envObj || envObj.format !== VACC_BACKUP_FORMAT || envObj.version !== 1 || !isObj(envObj.cipher)) {
+          return { ok: false, code: 'backup-invalid', message: 'Sauvegarde chiffrée invalide ou créée pour une autre pharmacie.' };
+        }
+        let restorePayload;
+        try {
+          const opened = await this.crypto.openSnapshot(this.vmk, this.meta.vaultId, envObj.cipher);
+          restorePayload = opened?.payload;
+          if (!isObj(restorePayload)) throw new Error('invalid');
+        } catch {
+          return { ok: false, code: 'backup-invalid', message: 'Sauvegarde chiffrée invalide ou créée pour une autre pharmacie.' };
+        }
+        const replace = body.replace === true;
+        store.validateBackupPayload(restorePayload, { replace });
+        if (body.preview === true) {
+          return {
+            ok: true,
+            preview: true,
+            appointments: restorePayload.appointments.length,
+            interests: restorePayload.interests.length,
+            exportedAt: typeof restorePayload.exportedAt === 'string' ? restorePayload.exportedAt : null,
+          };
+        }
+        if (body.confirm !== true) {
+          return { ok: false, code: 'restore-unconfirmed', message: 'Confirmation explicite requise.' };
+        }
+        const res = store.importPayload(restorePayload, { replace });
+        const nextState = store.toPlainState();
+        if (replace) {
+          await this.appendEvent('vacc.sync', null, { replace: true, state: nextState });
+        } else {
+          await this.appendVaccDiff(before, nextState, null);
+        }
+        return { ok: true, ...res, exportedAt: typeof restorePayload.exportedAt === 'string' ? restorePayload.exportedAt : null };
+      }
+      return { ok: false, code: 'action-unsupported' };
+    } catch (error) {
+      return mapVaccError(error);
+    }
   }
 }

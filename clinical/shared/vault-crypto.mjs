@@ -255,6 +255,10 @@ export async function createVaultMeta({ pharmacy, passphrase, iterations = DEFAU
     createdAt: new Date().toISOString(),
     pharmacy: {
       name: pharmacy.name.trim().slice(0, 120),
+      ...(pharmacy.street ? { street: String(pharmacy.street).trim().slice(0, 200) } : {}),
+      ...(pharmacy.city ? { city: String(pharmacy.city).trim().slice(0, 120) } : {}),
+      ...(pharmacy.province ? { province: String(pharmacy.province).trim().slice(0, 2).toUpperCase() } : {}),
+      ...(pharmacy.postalCode ? { postalCode: String(pharmacy.postalCode).trim().slice(0, 12).toUpperCase() } : {}),
       address: String(pharmacy.address ?? '').trim().slice(0, 240),
       phone: String(pharmacy.phone ?? '').trim().slice(0, 40),
       fax: String(pharmacy.fax ?? '').trim().slice(0, 40),

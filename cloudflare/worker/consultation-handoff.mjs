@@ -4,6 +4,7 @@ import { constantTimeEqual, hex, json, readJson, sha256 } from './util.mjs';
 import { isolatedPharmacyEnabled, phoneAction, purgePharmacySessions } from './consultation-phone.mjs';
 import { placesDetail, placesEnabled, placesSearch } from './consultation-places.mjs';
 import { CASE_ACTIONS, callbackDirectory, computeAutoWorkflowSteps, deriveCaseCode, derivePatientLink, pharmacyCaseAction, pharmacyName } from './consultation-cases.mjs';
+import { VACCINATION_GET_ACTIONS } from './consultation-vaccination.mjs';
 import { sendOpaqueLinkEmail } from './consultation-email.mjs';
 import { currentTerms } from './terms.mjs';
 
@@ -378,8 +379,51 @@ async function recover(db, row, form, ownerHash, now, recoveryMinutes) {
 
 async function receivedPharmacy(db, id) {
   if (!id) return null;
-  const row = await db.prepare('SELECT address FROM consultation_pharmacies WHERE id = ?').bind(id).first();
-  return row ? { name: pharmacyName(id), address: row.address } : null;
+  const row = await db.prepare('SELECT name, address FROM consultation_pharmacies WHERE id = ?').bind(id).first();
+  return row ? { name: row.name || pharmacyName(id), address: row.address } : null;
+}
+
+async function previewByRef(env, body, now) {
+  if (!record(body) || Object.keys(body).length !== 1
+      || typeof body.ref !== 'string' || !TOKEN.test(body.ref)) {
+    return fail(400, 'request-invalid');
+  }
+  const row = await env.CONSULTATION_DB.prepare(`
+    SELECT creation_hash, case_code, pharmacy_id, revoked, expires_at, created_at, ciphertext
+    FROM consultation_handoffs WHERE ref_hash = ?
+  `).bind(await sha256(body.ref)).first();
+  if (!row?.ciphertext) return fail(404, 'request-closed');
+  if (row.revoked) return fail(410, 'revoked');
+  if (row.expires_at <= now) return fail(410, 'expired');
+  if (row.pharmacy_id) return fail(409, 'already-claimed');
+  const form = JSON.parse(await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash, row.ciphertext, true));
+  return json(200, {
+    ok: true,
+    preview: {
+      locale: form?.locale === 'en' ? 'en' : 'fr',
+      intent: form?.intent ?? null,
+      caseCode: row.case_code || deriveCaseCode(row.creation_hash),
+      createdAt: row.created_at,
+      qrExpiresAt: row.expires_at,
+      answers: {
+        reason: form?.answers?.reason ?? null,
+        onset: form?.answers?.onset ?? null,
+        course: form?.answers?.course ?? null,
+        intensity: form?.answers?.intensity ?? null,
+        location: form?.answers?.location ?? null,
+        quality: form?.answers?.quality ?? null,
+        associated: form?.answers?.associated ?? null,
+        tried: form?.answers?.tried ?? null,
+        product: form?.answers?.product ?? null,
+      },
+      clinicalContext: {
+        allergies: form?.identity?.allergies || form?.answers?.allergies || null,
+        intolerances: form?.identity?.intolerances || form?.answers?.intolerances || null,
+        pregnant: form?.identity?.pregnant ?? null,
+        breastfeeding: form?.identity?.breastfeeding ?? null,
+      },
+    },
+  });
 }
 
 export async function handleConsultation(request, env, url, path, now = Date.now()) {
@@ -419,7 +463,8 @@ export async function handleConsultation(request, env, url, path, now = Date.now
         places: { enabled: placesEnabled(env), stub: env.PLACES_STUB === '1' } });
     }
     if (action === 'pharmacy-self') return phoneAction(action, env, env.CONSULTATION_DB, null, request, now, end);
-    if (['pharmacy-terms', 'pharmacy-cases', 'pharmacy-hours', 'pharmacy-followups', 'pharmacy-ai-queue'].includes(action)) {
+    if (['pharmacy-terms', 'pharmacy-cases', 'pharmacy-hours', 'pharmacy-profile', 'pharmacy-followups', 'pharmacy-ai-queue',
+      ...VACCINATION_GET_ACTIONS].includes(action)) {
       return pharmacyCaseAction(action, env, request, null, now, caseExpiresAt, openForm, (row) => readAddenda(env, row.creation_hash), cryptoOps, derive);
     }
     if (action === 'config') {
@@ -440,12 +485,15 @@ export async function handleConsultation(request, env, url, path, now = Date.now
     'pharmacy-start', 'pharmacy-verify', 'pharmacy-signin', 'pharmacy-signout',
     'pharmacy-password-reset-request', 'pharmacy-password-reset-confirm',
   ].includes(action);
-  const caseWrite = cases && !['pharmacy-terms', 'pharmacy-cases', 'pharmacy-followups', 'pharmacy-ai-queue'].includes(action);
+  const caseWrite = cases && !['pharmacy-terms', 'pharmacy-cases', 'pharmacy-followups', 'pharmacy-ai-queue',
+    'pharmacy-vaccination-bootstrap', 'pharmacy-vaccination-manifest', 'pharmacy-vaccination-backup-status'].includes(action);
   const publicPlaces = ['address-search', 'address-detail'].includes(action);
   if (!pharmacyWrite && !caseWrite && !recovery && !publicPlaces
-      && !['session', 'requests', 'patient', 'revoke', 'replace', 'saved', 'followup', 'edit', 'delete',
+      && !['session', 'preview', 'requests', 'patient', 'revoke', 'replace', 'saved', 'followup', 'edit', 'delete',
         'addendum', 'archive', 'renew', 'email-receipt', 'pharmacy-address-search', 'pharmacy-address-detail'].includes(action)) return fail(404, 'not-found');
-  const body = await readJson(request, 32 * 1024);
+  const maxBody = action === 'pharmacy-vaccination-backup-restore' ? 4 * 1024 * 1024 : 32 * 1024;
+  const body = await readJson(request, maxBody);
+  if (action === 'preview') return previewByRef(env, body, now);
   if (action === 'address-search') return placesSearch(env, body, fetch, { mode: 'address' });
   if (action === 'address-detail') return placesDetail(env, body);
   if (action === 'pharmacy-address-search') return placesSearch(env, body, fetch, { mode: 'pharmacy' });

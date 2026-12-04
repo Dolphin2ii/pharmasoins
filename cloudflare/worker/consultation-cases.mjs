@@ -2,8 +2,10 @@ import {
   buildLocalPharmacyCopy, buildZeroPiiAiBrief, computeDashboardMetrics,
   formatZeroPiiAiBriefText, projectDashboardCaseJsonLd,
 } from '../../clinical/shared/clinical-metrics.mjs';
+import { normalizePhone } from '../../clinical/shared/phone.mjs';
 import { sendOpaqueLinkEmail } from './consultation-email.mjs';
-import { pharmacySession } from './consultation-phone.mjs';
+import { pharmacySession, publicPharmacyProfile } from './consultation-phone.mjs';
+import { handleVaccinationAction, VACCINATION_ACTIONS } from './consultation-vaccination.mjs';
 import { currentTerms } from './terms.mjs';
 import { hex, json, sha256 } from './util.mjs';
 
@@ -149,10 +151,11 @@ function addDaysIso(dateStr, days) {
 
 export const CASE_ACTIONS = [
   'pharmacy-cases', 'pharmacy-case', 'pharmacy-claim', 'pharmacy-state', 'pharmacy-settings', 'pharmacy-terms',
-  'pharmacy-appointment', 'pharmacy-hours', 'pharmacy-case-create', 'pharmacy-case-meta',
+  'pharmacy-appointment', 'pharmacy-hours', 'pharmacy-profile', 'pharmacy-case-create', 'pharmacy-case-meta',
   'pharmacy-followups', 'pharmacy-followup-create', 'pharmacy-followup-update',
   'pharmacy-case-clinical', 'pharmacy-case-patient-link', 'pharmacy-case-email-summary',
   'pharmacy-case-ai', 'pharmacy-ai-queue',
+  ...VACCINATION_ACTIONS,
 ];
 
 export function pharmacyName(id) {
@@ -548,6 +551,9 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
   const terms = await currentTerms();
   const settings = await db.prepare('SELECT callbacks, terms_hash, opening_hours_json FROM consultation_pharmacies WHERE id = ?')
     .bind(pharmacy.id).first();
+  if (VACCINATION_ACTIONS.includes(action)) {
+    return handleVaccinationAction(action, db, pharmacy, body, cryptoOps);
+  }
   if (action === 'pharmacy-terms') return json(200, { ok: true, version: terms.version, hash: terms.hash,
     accepted: settings.terms_hash === terms.hash, callbacks: settings.callbacks === 1, address: pharmacy.address });
   if (action === 'pharmacy-hours') {
@@ -559,6 +565,57 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     await db.prepare('UPDATE consultation_pharmacies SET opening_hours_json = ? WHERE id = ?')
       .bind(JSON.stringify(valid), pharmacy.id).run();
     return json(200, { ok: true, openingHours: valid });
+  }
+  if (action === 'pharmacy-profile') {
+    if (body === null) {
+      return json(200, { ok: true, pharmacy: publicPharmacyProfile(pharmacy) });
+    }
+    const name = cleanStr(body?.name, 160);
+    const street = cleanStr(body?.street, 200);
+    const city = cleanStr(body?.city, 120);
+    const province = cleanStr(body?.province || 'QC', 2).toUpperCase();
+    const compactPostal = cleanStr(body?.postalCode, 12).toUpperCase().replace(/\s+/g, '');
+    const postalCode = /^[GHJ]\d[A-Z]\d[A-Z]\d$/.test(compactPostal)
+      ? `${compactPostal.slice(0, 3)} ${compactPostal.slice(3)}`
+      : '';
+    const phone = normalizePhone(body?.phone ?? '');
+    const fax = cleanStr(body?.fax, 40) || null;
+    const rawEmail = cleanStr(body?.email, 254).toLowerCase();
+    if (rawEmail && !EMAIL_BASIC.test(rawEmail)) return refuse(400, 'request-invalid');
+    const email = rawEmail || null;
+    const applicantName = cleanStr(body?.applicantName, 160) || null;
+    if (!name || !street || !city || province !== 'QC' || !postalCode || !phone) {
+      return refuse(400, 'request-invalid');
+    }
+    const phoneTaken = await db.prepare('SELECT id FROM consultation_pharmacies WHERE phone = ? AND id <> ?')
+      .bind(phone, pharmacy.id).first();
+    if (phoneTaken) return refuse(409, 'phone-in-use');
+    if (email) {
+      const emailTaken = await db.prepare('SELECT id FROM consultation_pharmacies WHERE lower(email) = lower(?) AND id <> ?')
+        .bind(email, pharmacy.id).first();
+      if (emailTaken) return refuse(409, 'email-in-use');
+    }
+    const address = `${street}, ${city}, ${province} ${postalCode}`;
+    try {
+      await db.prepare(`
+        UPDATE consultation_pharmacies
+        SET name = ?, street = ?, city = ?, province = ?, postal_code = ?, address = ?,
+          phone = ?, fax = ?, email = ?, applicant_name = ?
+        WHERE id = ?
+      `).bind(name, street, city, province, postalCode, address, phone, fax, email, applicantName, pharmacy.id).run();
+    } catch (error) {
+      const msg = String(error?.message ?? '');
+      if (/unique/i.test(msg)) {
+        return refuse(409, /email/i.test(msg) ? 'email-in-use' : 'phone-in-use');
+      }
+      throw error;
+    }
+    const updated = await db.prepare(`
+      SELECT id, phone, address, name, street, city, province, postal_code, email, fax, applicant_name,
+        verification_status, phone_control
+      FROM consultation_pharmacies WHERE id = ?
+    `).bind(pharmacy.id).first();
+    return json(200, { ok: true, pharmacy: publicPharmacyProfile(updated) });
   }
   if (action === 'pharmacy-settings') {
     if (typeof body?.callbacks !== 'boolean' || (body.accept !== undefined && body.accept !== terms.hash)) {
@@ -920,7 +977,9 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     const firstName = cleanStr(body?.firstName, 60);
     const lastName = cleanStr(body?.lastName, 60);
     const phone = cleanStr(body?.phone, 40);
-    if (!firstName || !lastName || !phone) return refuse(400, 'request-invalid');
+    const ramq = cleanStr(body?.ramq, 14).replace(/\s+/g, '').toUpperCase();
+    const hasNamePhone = Boolean(firstName && lastName && phone);
+    if (ramq.length < 4 && !hasNamePhone) return refuse(400, 'request-invalid');
     const firstDueOn = cleanStr(body?.firstDueOn ?? '', 10);
     if (!DATE_ONLY.test(firstDueOn)) return refuse(400, 'request-invalid');
     const plannedCount = body?.plannedCount === undefined ? 1 : Number(body.plannedCount);
@@ -933,12 +992,12 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     if (appointmentAt !== null && (!Number.isSafeInteger(appointmentAt) || appointmentAt <= 0)) return refuse(400, 'request-invalid');
     const caseId = typeof body?.caseId === 'string' && TOKEN.test(body.caseId) ? body.caseId : null;
     const basePayload = {
-      patientFirstName: firstName,
-      patientLastName: lastName,
-      patientPhone: phone,
-      patientRamq: cleanStr(body?.ramq, 14).toUpperCase() || null,
+      patientFirstName: firstName || null,
+      patientLastName: lastName || null,
+      patientPhone: phone || null,
+      patientRamq: ramq || null,
       rxNumber: cleanStr(body?.rxNumber, 64) || null,
-      rxRef: cleanStr(body?.rxRef, 64) || null,
+      rxRef: null,
       actType: cleanStr(body?.actType, 120) || 'suivi-clinique',
       intervalDays,
       plannedCount,

@@ -64,7 +64,7 @@ if (app) void connect();
 const summary = id('pharmacy-access-summary');
 if (summary) void handoffFetch('pharmacy-config').then(async (reply) => {
   if (reply.ok) {
-    summary.textContent = 'Numéro de téléphone de la pharmacie requis pour continuer.';
+    summary.textContent = 'Inscrivez votre pharmacie ou connectez-vous avec le numéro de téléphone de votre pharmacie.';
     return;
   }
   if (String(location?.protocol ?? '').startsWith('http')) {

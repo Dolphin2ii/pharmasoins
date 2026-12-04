@@ -130,11 +130,15 @@ try {
 
     const visitor = await context(viewport);
     const scan = await visitor.newPage();
-    let scanPosts = 0;
-    scan.on('request', (request) => { if (request.method() === 'POST') scanPosts += 1; });
     await scan.goto(href);
+    await scan.locator('#apercu-panel').waitFor({ state: 'visible' });
+    const apercu = await scan.locator('#apercu-panel').innerText();
+    assert.match(apercu, /Fictional example/);
+    assert.doesNotMatch(apercu, /5145550199|514-555-0199|ABCD95031500/);
+    assert.equal(await scan.locator('#answers').isVisible(), false);
+    assert.equal(await scan.locator('#apercu-signup').isVisible(), true);
+    await scan.locator('#apercu-signin').click();
     await scan.waitForURL((url) => url.pathname === '/connexion');
-    assert.equal(scanPosts, 0);
     assert.equal(await scan.locator('#connexion-pending').isVisible(), true);
     assert.equal(await scan.locator('#answers').count(), 0);
     await visitor.close();

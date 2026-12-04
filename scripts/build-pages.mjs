@@ -36,7 +36,7 @@ const NO_STORE_PATHS = [...new Set(HTML_PAGES.flatMap((page) => {
 // The static modules under /relay/v1/ must not be answered by the API proxy function.
 const STATIC_MODULE_PATHS = [
   '/relay/v1/envelope.js', '/relay/v1/ics.js', '/relay/v1/relay-browser.js', '/relay/v1/ramq.js',
-  '/relay/v1/clinical-metrics.js', '/relay/v1/qr.js', '/relay/v1/vault-crypto.js',
+  '/relay/v1/clinical-metrics.js', '/relay/v1/qr.js', '/relay/v1/vault-crypto.js', '/relay/v1/vaccination-domain.js',
 ];
 
 // The generic QR landing must not be indexed; the header rides in its no-store block below.
@@ -58,6 +58,7 @@ export function buildPages({ root = ROOT, outDir = path.join(ROOT, 'dist') } = {
     ['clinical/shared/clinical-metrics.mjs', 'relay/v1/clinical-metrics.js'],
     ['clinical/qr.mjs', 'relay/v1/qr.js'],
     ['clinical/shared/vault-crypto.mjs', 'relay/v1/vault-crypto.js'],
+    ['clinical/shared/vaccination-domain.mjs', 'relay/v1/vaccination-domain.js'],
     ['clinical/public/consultation/consultation.css', 'relay/v1/central/consultation.css'],
     ['site/central-invite.js', 'relay/v1/central/invite-workspace.js'],
   ];

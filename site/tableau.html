@@ -6,6 +6,7 @@
   <meta name="robots" content="noindex">
   <title>Tableau de la pharmacie — PharmaSoins</title>
   <link rel="stylesheet" href="/intake.css?v=20261204-v6">
+  <link rel="stylesheet" href="/vaccination.css?v=20261204-v1">
   <script src="/theme.js?v=20261202-clinical"></script>
 </head>
 <body class="consultation-dashboard">
@@ -83,6 +84,7 @@
         <nav class="view-tabs" aria-label="Tableau">
           <button type="button" class="tab" data-panel="schedule" aria-pressed="true">Horaire</button>
           <button type="button" class="tab" data-panel="cases" aria-pressed="false">Consultations</button>
+          <button type="button" class="tab" data-panel="vaccination" aria-pressed="false">Vaccination</button>
           <button type="button" class="tab" data-panel="claim" aria-pressed="false">Ajouter une demande</button>
           <button type="button" class="tab" data-panel="history" aria-pressed="false">Historique</button>
           <button type="button" class="tab" data-panel="settings" aria-pressed="false">Paramètres</button>
@@ -94,11 +96,16 @@
       <section id="schedule-panel" hidden>
         <div class="schedule-layout">
           <section class="dashboard-card schedule-main" aria-labelledby="schedule-title">
-            <div class="dashboard-topbar">
-              <div>
-                <p class="eyebrow">Rendez-vous · Consultations</p>
+            <div class="schedule-head-bar">
+              <div class="schedule-head-title">
                 <h2 id="schedule-title">Horaire</h2>
                 <p class="schedule-date-title" id="schedule-date-title"></p>
+              </div>
+              <div class="date-nav" aria-label="Navigation par date">
+                <button type="button" class="secondary" id="date-prev" aria-label="Jour précédent">‹</button>
+                <input type="text" inputmode="numeric" maxlength="10" placeholder="AAAA-MM-JJ" data-smart-date="1" autocomplete="off" id="staff-date" aria-label="Date sélectionnée">
+                <button type="button" class="secondary" id="date-next" aria-label="Jour suivant">›</button>
+                <button type="button" class="secondary" id="date-today">Aujourd’hui</button>
               </div>
               <div class="intake-mode-actions">
                 <button type="button" class="primary" id="qr-print-open">Code QR patient</button>
@@ -106,18 +113,13 @@
               </div>
             </div>
 
-            <div class="date-nav" aria-label="Navigation par date">
-              <button type="button" class="secondary" id="date-prev" aria-label="Jour précédent">‹</button>
-              <input type="text" inputmode="numeric" maxlength="10" placeholder="AAAA-MM-JJ" data-smart-date="1" autocomplete="off" id="staff-date" aria-label="Date sélectionnée">
-              <button type="button" class="secondary" id="date-next" aria-label="Jour suivant">›</button>
-              <button type="button" class="secondary" id="date-today">Aujourd’hui</button>
-            </div>
-
             <div class="filter-bar">
-              <div class="field">
-                <label for="queue-search">Rechercher</label>
-                <input id="queue-search" type="search" autocomplete="off" placeholder="Patient, motif, Rx…">
-                <label class="inline-check small"><input type="checkbox" id="filter-all-dates"> Toutes les dates</label>
+              <div class="field filter-search-field">
+                <div class="filter-search-head">
+                  <label for="queue-search">Rechercher</label>
+                  <label class="inline-check small"><input type="checkbox" id="filter-all-dates"> Toutes les dates</label>
+                </div>
+                <input id="queue-search" type="search" autocomplete="off" placeholder="Patient, RAMQ, motif, Rx…">
               </div>
               <div class="field">
                 <label for="filter-status">Statut</label>
@@ -159,14 +161,15 @@
               </div>
             </div>
 
-            <div class="urgency-legend" aria-label="Légende d’urgence">
-              <span class="urgency-pill" data-urgency="urgent">Urgent</span>
-              <span class="urgency-pill" data-urgency="semi-urgent">Semi-urgent</span>
-              <span class="urgency-pill" data-urgency="non-urgent">Non urgent</span>
-              <span class="urgency-pill" data-status="completed">Complété</span>
+            <div class="schedule-meta-row">
+              <div class="urgency-legend" aria-label="Légende d’urgence">
+                <span class="urgency-pill" data-urgency="urgent">Urgent</span>
+                <span class="urgency-pill" data-urgency="semi-urgent">Semi-urgent</span>
+                <span class="urgency-pill" data-urgency="non-urgent">Non urgent</span>
+                <span class="urgency-pill" data-status="completed">Complété</span>
+              </div>
+              <p class="eyebrow" id="day-summary"></p>
             </div>
-
-            <p class="eyebrow" id="day-summary"></p>
             <ol class="schedule-list" id="schedule-list"></ol>
             <p class="muted" id="schedule-empty" hidden></p>
 
@@ -182,32 +185,32 @@
               <form id="quick-form" novalidate>
                 <div class="two-columns">
                   <div class="field">
-                    <label for="quick-first-name">Prénom *</label>
-                    <input id="quick-first-name" autocomplete="off" maxlength="60" required>
+                    <label for="quick-ramq">RAMQ *</label>
+                    <input id="quick-ramq" autocomplete="off" maxlength="14" placeholder="ABCD 1234 5678">
                   </div>
-                  <div class="field">
-                    <label for="quick-last-name">Nom *</label>
-                    <input id="quick-last-name" autocomplete="off" maxlength="60" required>
-                  </div>
-                </div>
-                <div class="two-columns">
-                  <div class="field">
-                    <label for="quick-phone">Téléphone *</label>
-                    <input id="quick-phone" type="tel" autocomplete="off" maxlength="40" required>
-                  </div>
-                  <div class="field">
-                    <label for="quick-ramq">RAMQ (facultatif)</label>
-                    <input id="quick-ramq" autocomplete="off" maxlength="14">
-                  </div>
-                </div>
-                <div class="two-columns">
                   <div class="field">
                     <label for="quick-rx">Rx #</label>
                     <input id="quick-rx" autocomplete="off" maxlength="64">
                   </div>
+                </div>
+                <div class="two-columns">
                   <div class="field">
-                    <label for="quick-rx-ref">Rx Ref #</label>
-                    <input id="quick-rx-ref" autocomplete="off" maxlength="64">
+                    <label for="quick-first-name">Prénom (facultatif)</label>
+                    <input id="quick-first-name" autocomplete="off" maxlength="60">
+                  </div>
+                  <div class="field">
+                    <label for="quick-last-name">Nom (facultatif)</label>
+                    <input id="quick-last-name" autocomplete="off" maxlength="60">
+                  </div>
+                </div>
+                <div class="two-columns">
+                  <div class="field">
+                    <label for="quick-phone">Téléphone (facultatif)</label>
+                    <input id="quick-phone" type="tel" autocomplete="off" maxlength="40">
+                  </div>
+                  <div class="field">
+                    <label for="quick-initials">Initiales</label>
+                    <input id="quick-initials" autocomplete="off" maxlength="16">
                   </div>
                 </div>
                 <div class="two-columns">
@@ -215,7 +218,6 @@
                     <label for="quick-act-type">Acte</label>
                     <select id="quick-act-type">
                       <option value="suivi-clinique">Suivi clinique</option>
-                      <option value="vaccination">Vaccination</option>
                       <option value="labo">Labo</option>
                       <option value="autre">Autre</option>
                     </select>
@@ -249,15 +251,9 @@
                     <input id="quick-count" type="number" min="1" max="12" value="1">
                   </div>
                 </div>
-                <div class="two-columns">
-                  <div class="field">
-                    <label for="quick-initials">Initiales</label>
-                    <input id="quick-initials" autocomplete="off" maxlength="16">
-                  </div>
-                  <div class="field">
-                    <label for="quick-notes">Note</label>
-                    <input id="quick-notes" maxlength="1000">
-                  </div>
+                <div class="field">
+                  <label for="quick-notes">Note</label>
+                  <input id="quick-notes" maxlength="1000">
                 </div>
                 <div class="actions">
                   <button type="button" id="quick-save" class="primary">Planifier le suivi</button>
@@ -741,6 +737,8 @@
         </div>
       </section>
 
+      <section id="vaccination-panel" class="vacc-workspace" aria-label="Clinique de vaccination" hidden></section>
+
       <section id="claim-panel" class="dashboard-card" hidden>
         <h2>Ajouter une demande</h2>
         <p><a href="/conditions">Conditions de participation</a> · <span class="terms-version"></span></p>
@@ -781,7 +779,57 @@
 
       <section id="settings-panel" class="dashboard-card" hidden>
         <h2>Paramètres</h2>
-        <p id="profile-phone"></p>
+        <p id="profile-phone" class="muted small"></p>
+
+        <section class="form-section" id="pharmacy-profile-section">
+          <h3>Informations de la pharmacie</h3>
+          <div class="two-columns">
+            <div class="field">
+              <label for="profile-name">Nom de la pharmacie *</label>
+              <input id="profile-name" maxlength="160" autocomplete="organization">
+            </div>
+            <div class="field">
+              <label for="profile-applicant">Nom du pharmacien / responsable</label>
+              <input id="profile-applicant" maxlength="160" autocomplete="name">
+            </div>
+          </div>
+          <div class="field">
+            <label for="profile-street">Rue *</label>
+            <input id="profile-street" maxlength="200" autocomplete="street-address">
+          </div>
+          <div class="field-grid profile-address-grid">
+            <div class="field">
+              <label for="profile-city">Ville *</label>
+              <input id="profile-city" maxlength="120" autocomplete="address-level2">
+            </div>
+            <div class="field">
+              <label for="profile-province">Province *</label>
+              <select id="profile-province"><option value="QC" selected>Québec</option></select>
+            </div>
+            <div class="field field-postal">
+              <label for="profile-postal">Code postal *</label>
+              <input id="profile-postal" maxlength="7" autocomplete="postal-code" placeholder="A1A 1A1">
+            </div>
+          </div>
+          <div class="two-columns">
+            <div class="field">
+              <label for="profile-phone-input">Téléphone principal *</label>
+              <input id="profile-phone-input" type="tel" inputmode="tel" maxlength="40" autocomplete="tel">
+            </div>
+            <div class="field">
+              <label for="profile-fax">Télécopieur</label>
+              <input id="profile-fax" type="tel" inputmode="tel" maxlength="40" autocomplete="tel">
+            </div>
+          </div>
+          <div class="field">
+            <label for="profile-email">Courriel principal</label>
+            <input id="profile-email" type="email" maxlength="254" autocomplete="email">
+          </div>
+          <div class="actions">
+            <button type="button" id="profile-save" class="primary">Enregistrer les informations</button>
+          </div>
+          <p class="status" id="profile-message" role="status" aria-live="polite"></p>
+        </section>
 
         <section class="form-section" id="vault-storage-section" hidden>
           <h3>Coffre chiffré, synchronisation &amp; sauvegardes</h3>

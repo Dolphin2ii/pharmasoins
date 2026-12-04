@@ -75,6 +75,19 @@ function clearQr() {
 
 function clearDetails() {
   $('patient-details').hidden = true;
+  if ($('apercu-panel')) $('apercu-panel').hidden = true;
+  if ($('apercu-pin-box')) $('apercu-pin-box').hidden = true;
+  if ($('apercu-pin-input')) $('apercu-pin-input').value = '';
+  if ($('apercu-pin-status')) $('apercu-pin-status').textContent = '';
+  if ($('apercu-answers')) {
+    $('apercu-answers').replaceChildren();
+    $('apercu-answers').hidden = true;
+  }
+  if ($('apercu-banner')) $('apercu-banner').textContent = '';
+  if ($('apercu-subtext')) $('apercu-subtext').textContent = '';
+  if ($('apercu-signup')) { $('apercu-signup').hidden = false; $('apercu-signup').href = '/inscription'; }
+  if ($('apercu-signin')) { $('apercu-signin').hidden = false; $('apercu-signin').href = '/connexion'; }
+  if ($('apercu-vault')) { $('apercu-vault').hidden = true; $('apercu-vault').href = '/tableau'; }
   $('patient-actions').hidden = true;
   $('replacement').hidden = true;
   $('new-code-block').hidden = true;
@@ -114,6 +127,96 @@ function clearDetails() {
   $('addendum-text').value = '';
 }
 
+const APERCU_INTENTS = {
+  fr: {
+    symptoms: 'Nouveaux symptômes ou malaise',
+    renewal: 'Renouvellement / modification d’ordonnance',
+    'chronic-followup': 'Suivi d’une condition chronique',
+    prevention: 'Prévention ou vaccination',
+    other: 'Autre demande',
+  },
+  en: {
+    symptoms: 'New symptoms or discomfort',
+    renewal: 'Prescription renewal / change',
+    'chronic-followup': 'Chronic condition follow-up',
+    prevention: 'Prevention or vaccination',
+    other: 'Other request',
+  },
+};
+
+const APERCU_COURSE = {
+  fr: { sudden: 'Apparition soudaine', progressive: 'Apparition progressive', unknown: 'Inconnue' },
+  en: { sudden: 'Sudden onset', progressive: 'Gradual onset', unknown: 'Unknown' },
+};
+
+const APERCU_BINARY = {
+  fr: { yes: 'Oui', no: 'Non', 'not-applicable': 'Sans objet', undisclosed: 'Non précisé' },
+  en: { yes: 'Yes', no: 'No', 'not-applicable': 'Not applicable', undisclosed: 'Not specified' },
+};
+
+function bindApercuLinks(pendingRef, hashKey, { allowVault = false, signupVisible = true } = {}) {
+  const hashSuffix = `#${hashKey}=${encodeURIComponent(pendingRef)}`;
+  const wire = (node, base) => {
+    if (!node) return;
+    node.href = base + hashSuffix;
+    node.onclick = () => {
+      try { sessionStorage.setItem('ps_pending_claim_ref', pendingRef); } catch { /* storage blocked */ }
+    };
+  };
+  if ($('apercu-signup')) $('apercu-signup').hidden = !signupVisible;
+  if ($('apercu-vault')) $('apercu-vault').hidden = !allowVault;
+  wire($('apercu-signup'), '/inscription');
+  wire($('apercu-signin'), '/connexion');
+  wire($('apercu-vault'), '/tableau');
+}
+
+function renderApercuData(preview, pendingRef, hashKey = 'r', { allowVault = false } = {}) {
+  const panel = $('apercu-panel');
+  if (!panel) return;
+  const langKey = locale === 'en' ? 'en' : 'fr';
+  const intents = APERCU_INTENTS[langKey];
+  const courses = APERCU_COURSE[langKey];
+  const binaries = APERCU_BINARY[langKey];
+  $('apercu-banner').textContent = followup.previewBanner || 'Aperçu partiel. La demande n’a pas été acceptée.';
+  $('apercu-subtext').textContent = followup.previewSubtext || '';
+  if ($('apercu-signup')) $('apercu-signup').textContent = followup.claimCta || 'Créer un compte pharmacie et assurer le suivi';
+  if ($('apercu-signin')) $('apercu-signin').textContent = followup.claimSignin || 'J’ai déjà un compte — Se connecter';
+
+  const list = $('apercu-answers');
+  list.replaceChildren();
+  const addRow = (label, val) => {
+    if (val === undefined || val === null || val === '') return;
+    const dt = document.createElement('dt');
+    dt.textContent = label;
+    const dd = document.createElement('dd');
+    dd.textContent = String(val);
+    list.append(dt, dd);
+  };
+  const a = preview?.answers ?? {};
+  const ctx = preview?.clinicalContext ?? {};
+  addRow(langKey === 'en' ? 'Reference' : 'Référence', preview?.caseCode);
+  addRow(followup.fieldCategory || (langKey === 'en' ? 'Category' : 'Catégorie'), intents[preview?.intent] || preview?.intent);
+  addRow(langKey === 'en' ? 'Reason' : 'Motif de consultation', a.reason);
+  addRow(langKey === 'en' ? 'Onset' : 'Début', a.onset);
+  addRow(followup.fieldCourse || (langKey === 'en' ? 'Course' : 'Évolution'), courses[a.course] || a.course);
+  addRow(followup.fieldIntensity || (langKey === 'en' ? 'Intensity' : 'Intensité'),
+    Number.isInteger(a.intensity) ? `${a.intensity} / 10` : null);
+  addRow(langKey === 'en' ? 'Location' : 'Localisation', a.location);
+  addRow(langKey === 'en' ? 'Characteristics' : 'Caractéristiques', a.quality);
+  addRow(langKey === 'en' ? 'Associated symptoms' : 'Symptômes associés', a.associated);
+  addRow(langKey === 'en' ? 'Tried so far' : 'Mesures essayées', a.tried);
+  addRow(langKey === 'en' ? 'Product in question' : 'Produit concerné', a.product);
+  addRow(langKey === 'en' ? 'Allergies' : 'Allergies', ctx.allergies);
+  addRow(langKey === 'en' ? 'Intolerances' : 'Intolérances', ctx.intolerances);
+  addRow(langKey === 'en' ? 'Pregnancy' : 'Grossesse', binaries[ctx.pregnant] || null);
+  addRow(langKey === 'en' ? 'Breastfeeding' : 'Allaitement', binaries[ctx.breastfeeding] || null);
+  list.hidden = !list.children.length;
+
+  bindApercuLinks(pendingRef, hashKey, { allowVault, signupVisible: true });
+  panel.hidden = false;
+  $('apercu-banner').focus?.();
+}
+
 async function openQrScan(qrValue, qrKind) {
   const nav = navigation;
   const hashKey = qrKind === 'vault-qr' ? 'v' : 'q';
@@ -143,6 +246,45 @@ async function openQrScan(qrValue, qrKind) {
     if (nav !== navigation) return;
     const vaultState = await detectVaultState();
     if (nav !== navigation) return;
+    if (qrKind === 'pin-qr' && !vaultState.lan?.available && !vaultState.hasMeta && $('apercu-panel')) {
+      $('apercu-banner').textContent = followup.previewBanner || 'Aperçu partiel. La demande n’a pas été acceptée.';
+      $('apercu-subtext').textContent = followup.previewSubtext || '';
+      $('apercu-pin-box').hidden = false;
+      $('apercu-answers').hidden = true;
+      bindApercuLinks(qrValue, 'q', { allowVault: true, signupVisible: true });
+      $('apercu-panel').hidden = false;
+      $('apercu-pin-unlock').onclick = async () => {
+        const pin = ($('apercu-pin-input')?.value ?? '').trim();
+        if (!pin) {
+          $('apercu-pin-status').textContent = 'Entrez le NIP à 6 chiffres fourni par le patient.';
+          return;
+        }
+        $('apercu-pin-unlock').disabled = true;
+        try {
+          const { decodePinQr } = await import('/relay/v1/vault-crypto.js');
+          const decoded = await decodePinQr(qrValue, pin);
+          if (nav !== navigation) return;
+          const form = decoded?.form ?? {};
+          $('apercu-pin-status').textContent = '';
+          renderApercuData({
+            locale: form.locale === 'en' ? 'en' : 'fr',
+            intent: form.intent ?? null,
+            answers: form.answers ?? {},
+            clinicalContext: {
+              allergies: form.identity?.allergies || form.answers?.allergies || null,
+              intolerances: form.identity?.intolerances || form.answers?.intolerances || null,
+              pregnant: form.identity?.pregnant ?? null,
+              breastfeeding: form.identity?.breastfeeding ?? null,
+            },
+          }, qrValue, 'q', { allowVault: true });
+        } catch {
+          $('apercu-pin-status').textContent = 'NIP invalide ou code QR illisible.';
+        } finally {
+          if ($('apercu-pin-unlock')) $('apercu-pin-unlock').disabled = false;
+        }
+      };
+      return;
+    }
     forwardTo(vaultState.hasMeta ? '/connexion' : '/inscription');
   } catch {
     $('message').textContent = copy.professionalClosed;
@@ -218,13 +360,32 @@ async function openScan(scanRef) {
   }
   const account = await handoffFetch('pharmacy-self');
   if (nav !== navigation) return;
-  const target = account.ok ? '/tableau' : '/connexion';
-  try {
-    sessionStorage.setItem('ps_pending_claim_ref', scanRef);
-    location.replace(target);
-  } catch {
-    location.replace(target + '#r=' + scanRef);
+  if (account.ok) {
+    try {
+      sessionStorage.setItem('ps_pending_claim_ref', scanRef);
+      location.replace('/tableau');
+    } catch {
+      location.replace('/tableau#r=' + scanRef);
+    }
+    return;
   }
+  const preview = await handoffFetch('preview', { ref: scanRef });
+  if (nav !== navigation) return;
+  if (preview.ok && preview.preview && $('apercu-panel')) {
+    renderApercuData(preview.preview, scanRef, 'r', { allowVault: false });
+    return;
+  }
+  if (preview.code === 'already-claimed' && $('apercu-panel')) {
+    $('message').textContent = 'Cette demande est déjà prise en charge. Connectez-vous si elle appartient à votre pharmacie.';
+    $('apercu-answers').hidden = true;
+    $('apercu-banner').textContent = followup.claimedLocked || '';
+    $('apercu-subtext').textContent = '';
+    bindApercuLinks(scanRef, 'r', { allowVault: false, signupVisible: false });
+    $('apercu-panel').hidden = false;
+    $('message').focus?.();
+    return;
+  }
+  say(preview.code);
 }
 
 async function openCase(id) {

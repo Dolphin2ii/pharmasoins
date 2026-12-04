@@ -111,8 +111,7 @@ export const SITE_PAGE_EN = Object.freeze({
     lede: 'Review requests, add a clarification, and schedule a callback.',
     signIn: 'Sign in',
     register: 'Register my pharmacy',
-    accessNote: 'Online registration is not available.',
-    accessLink: 'I already have an access link',
+    accessNote: 'Register your pharmacy or sign in to access the pharmacist dashboard and manage follow-ups.',
     step1Title: 'Requests and callbacks',
     step1Desc: 'View incoming requests and schedule a callback.',
     step2Title: 'Worksheet',
@@ -299,7 +298,6 @@ function applyProfessionnelPage(lang) {
   setText(document.querySelector('.cta-row a[href="/connexion"]'), c.signIn, lang);
   setText(document.getElementById('register-link'), c.register, lang);
   setText(document.getElementById('pharmacy-access-summary'), c.accessNote, lang);
-  setText(document.querySelector('.home-intro a[href="/equipe"]'), c.accessLink, lang);
   const cards = document.querySelectorAll('#espace .flow-step');
   if (cards[0]) {
     setText(cards[0].querySelector('h2'), c.step1Title, lang);
