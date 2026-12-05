@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+
+Disallow: /tableau
+Disallow: /demandes
+Disallow: /remise
+Disallow: /invitation
+Disallow: /relay/
+Disallow: /api/
+Disallow: /mcp
+Disallow: /status
+
+Sitemap: https://pharmasoins.ca/sitemap.xml

@@ -11,7 +11,7 @@ import { buildPages, CSP } from '../scripts/build-pages.mjs';
 import { consultationWorker, origin as workerOrigin } from './helpers/consultation-handoff.mjs';
 
 const pages = ['/', '/patient', '/formulaire', '/documents', '/remise', '/demandes', '/professionnel',
-  '/inscription', '/connexion', '/tableau', '/agent', '/conditions', '/equipe', '/comment'];
+  '/inscription', '/connexion', '/tableau', '/agent', '/conditions', '/equipe'];
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
