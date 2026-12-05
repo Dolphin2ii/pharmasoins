@@ -162,13 +162,14 @@ export const SITE_PAGE_EN = Object.freeze({
     tabs: {
       schedule: 'Schedule',
       cases: 'Consultations',
-      claim: 'Add a request',
+      claim: 'Add a consultation request',
       history: 'History',
       settings: 'Settings',
     },
     signOut: 'Sign out',
     scheduleEyebrow: 'Appointments · Consultations',
     scheduleTitle: 'Schedule',
+    claimHeading: 'Add a consultation request',
     qrPrintOpen: 'Patient QR code',
     assistedOpen: 'Assisted mode',
     today: 'Today',
@@ -436,6 +437,7 @@ function applyTableauPage(lang) {
   setText(document.getElementById('signout'), c.signOut, lang);
   setText(document.querySelector('#schedule-panel .eyebrow'), c.scheduleEyebrow, lang);
   setText(document.getElementById('schedule-title'), c.scheduleTitle, lang);
+  setText(document.getElementById('claim-heading'), c.claimHeading, lang);
   setText(document.getElementById('qr-print-open'), c.qrPrintOpen, lang);
   setText(document.getElementById('assisted-open'), c.assistedOpen, lang);
   setText(document.getElementById('date-today'), c.today, lang);

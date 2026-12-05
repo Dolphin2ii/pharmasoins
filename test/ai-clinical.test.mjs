@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   AI_PRIVACY_NOTICE,
   analyzeConsultation,
+  assistConsultation,
   generateAdaptiveQuestions,
   scrubClinicalPayloadForAi,
   scrubTextForAi,
@@ -203,4 +204,112 @@ test('OpenCode Go integration uses zero-PII outbound payload and drops hallucina
 
   assert.ok(result.references.every((r) => catalogUrls.has(r.url)));
   assert.equal(result.references.some((r) => /evil\.invalid/.test(r.url)), false);
+  assert.ok(result.decisionRapide.headline.length <= 95);
+  assert.ok(result.decisionRapide.rationale.length <= 240);
+  assert.ok(result.claimability && typeof result.claimability.rule === 'string');
+});
+
+test('analyzeConsultation emits compact Décision rapide and AQPP claimability RAG across rules', async () => {
+  const strep = await analyzeConsultation({
+    form: {
+      locale: 'fr',
+      identity: { dateOfBirth: '1992-07-10', sex: 'female' },
+      answers: { category: 'consultation', reason: 'Mal de gorge intense et fièvre depuis 24h' },
+    },
+  });
+  assert.ok(strep.decisionRapide.headline.length <= 95);
+  assert.ok(strep.decisionRapide.rationale.length <= 240);
+  assert.ok(strep.decisionRapide.attentionPoints.length <= 3);
+  assert.ok(strep.planRapide.length >= 3 && strep.planRapide.length <= 4);
+  assert.equal(strep.claimability.rule, 'Règle 30');
+  assert.equal(strep.claimability.status, 'potentially-claimable');
+  assert.match(strep.claimability.disclaimer, /pharmacien/i);
+
+  const vacc = await analyzeConsultation({
+    form: {
+      locale: 'fr',
+      identity: { dateOfBirth: '1960-02-01', sex: 'male' },
+      answers: { category: 'vaccination', reason: 'Vaccination zona Shingrix et grippe' },
+    },
+  });
+  assert.equal(vacc.claimability.rule, 'Règle 42');
+  assert.notEqual(vacc.claimability.rule, 'Règle 31');
+});
+
+test('assistConsultation supports all 5 zero-PII clinical modes deterministically and via mocked OpenCode Go', async () => {
+  const secretForm = {
+    locale: 'fr',
+    intent: 'symptoms',
+    identity: {
+      firstName: 'SecretPatient',
+      lastName: 'NomConfidentiel',
+      ramq: 'SECP90010100',
+      dateOfBirth: '1990-01-01',
+      phone: '514-555-7777',
+      email: 'secret@example.com',
+      address: '999 Rue Privée',
+      sex: 'female',
+      allergies: 'Sulfamides',
+    },
+    answers: {
+      category: 'consultation',
+      reason: 'Brûlure urinaire pour SecretPatient SECP90010100 tel 514-555-7777',
+    },
+  };
+
+  for (const mode of ['tech-guidance', 'evaluation', 'intervention', 'documentation', 'followup']) {
+    const out = await assistConsultation({
+      mode,
+      template: 'soap',
+      form: secretForm,
+      evalNotes: 'Cystite aiguë simple chez SecretPatient.',
+      interventionNotes: 'Traitement prescrit après DSQ.',
+    });
+    assert.equal(out.ok, true, mode);
+    assert.equal(out.source, 'protocol-local', mode);
+    assert.equal(out.privacyNotice, AI_PRIVACY_NOTICE, mode);
+    const dumped = JSON.stringify(out);
+    assert.doesNotMatch(dumped, /SecretPatient/);
+    assert.doesNotMatch(dumped, /NomConfidentiel/);
+    assert.doesNotMatch(dumped, /SECP90010100/);
+    assert.doesNotMatch(dumped, /1990-01-01/);
+    assert.doesNotMatch(dumped, /514-555-7777/);
+    assert.doesNotMatch(dumped, /secret@example\.com/);
+    assert.doesNotMatch(dumped, /999 Rue Privée/);
+  }
+
+  const captured = [];
+  const mockFetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    captured.push(body);
+    return new Response(JSON.stringify({
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            actType: 'minor-ailment',
+            internalNotes: 'Prescription triméthoprime-sulfaméthoxazole évitée vu allergie sulfamides.',
+            patientSummary: 'Hydratation et traitement sécuritaire remis. Consulter si fièvre ou douleur lombaire.',
+          }),
+        },
+      }],
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  const liveInt = await assistConsultation({
+    mode: 'intervention',
+    form: secretForm,
+    interventionNotes: 'Option sans sulfa choisie pour SecretPatient',
+  }, { env: { OPENCODE_GO_API_KEY: 'sk-test-opencode-key-1234' }, fetchImpl: mockFetch });
+  assert.equal(liveInt.ok, true);
+  assert.equal(liveInt.source, 'opencode-go');
+  assert.equal(liveInt.actType, 'minor-ailment');
+  const wire = JSON.stringify(captured[0]);
+  assert.doesNotMatch(wire, /SecretPatient/);
+  assert.doesNotMatch(wire, /SECP90010100/);
+  assert.doesNotMatch(wire, /514-555-7777/);
+  assert.doesNotMatch(wire, /secret@example\.com/);
+  assert.doesNotMatch(wire, /999 Rue Privée/);
+
+  const bad = await assistConsultation({ mode: 'unknown-mode' });
+  assert.equal(bad.ok, false);
+  assert.equal(bad.code, 'mode-invalid');
 });

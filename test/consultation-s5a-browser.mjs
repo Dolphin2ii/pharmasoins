@@ -133,7 +133,7 @@ try {
     password: 'fictional-pass-2026',
     applicantName: 'Fictional Applicant',
     authority: true,
-    termsVersion: '2026-11-20-draft-1',
+    termsVersion: '2026-12-04-v1',
   });
   assert.equal(startRes.status, 200);
   const startJson = await startRes.json();
@@ -161,11 +161,9 @@ try {
   assert.equal(await signin.locator('#assisted-open').isVisible(), true);
   assert.equal(await signin.locator('#quick-panel').isVisible(), true);
   assert.equal(await signin.locator('#quick-panel .eyebrow').count(), 0);
-  assert.equal(await signin.locator('#quick-urgency').evaluate((node) => node.tagName), 'SELECT');
-  assert.deepEqual(
-    await signin.locator('#quick-urgency option').allInnerTexts(),
-    ['Non urgent', 'Semi-urgent', 'Urgent'],
-  );
+  assert.equal(await signin.locator('#quick-urgent-toggle').evaluate((node) => node.tagName), 'BUTTON');
+  assert.equal(await signin.locator('#quick-urgent-toggle').getAttribute('aria-pressed'), 'false');
+  assert.equal(await signin.locator('#quick-urgency').inputValue(), 'non-urgent');
   assert.doesNotMatch(await signin.locator('#open-slot-row').innerText(), /selon vos heures/i);
   assert.equal(await signin.locator('#month-calendar').isVisible(), true);
 
@@ -182,6 +180,9 @@ try {
   assert.equal(await signin.locator('#patient-qr-sheet').getAttribute('data-print-format'), 'label');
   await signin.locator('#qr-format-group button[data-qr-format="receipt"]').click();
   assert.equal(await signin.locator('#patient-qr-sheet').getAttribute('data-print-format'), 'receipt');
+  const receiptLabel = await signin.locator('#qr-format-group button[data-qr-format="receipt"]').innerText();
+  assert.match(receiptLabel, /Reçu Rx/);
+  assert.match(receiptLabel, /Zebra ZD421/);
   await signin.locator('#patient-qr-close').click();
   await signin.locator('#patient-qr-dialog[open]').waitFor({ state: 'detached' });
 
@@ -193,25 +194,37 @@ try {
   await signin.locator('#month-prev').click();
   assert.equal((await signin.locator('#month-title').innerText()).trim(), monthBefore);
 
-  // Mode assisté (patient-equivalent form) + "Non à tout" -> creates case directly in Consultations (no QR).
+  // Mode assisté (RAMQ+phone primary ID, no date/time slot section, red missing validation) -> Consultations.
   await signin.locator('#assisted-open').click();
   await signin.locator('#assisted-dialog[open]').waitFor();
+  assert.equal((await signin.locator('#assisted-modal-title').innerText()).trim(), 'Mode assisté');
+  assert.equal(await signin.locator('#assisted-date').count(), 0);
+  assert.equal(await signin.locator('#assisted-time').count(), 0);
+  await signin.locator('#assisted-submit').click();
+  await signin.locator('#assisted-missing-alert').waitFor({ state: 'visible' });
+  assert.equal(await signin.locator('#assisted-ramq').getAttribute('aria-invalid'), 'true');
+  assert.equal(await signin.locator('#assisted-phone').getAttribute('aria-invalid'), 'true');
+  assert.equal(await signin.locator('#assisted-reason').getAttribute('aria-invalid'), 'true');
+  await signin.locator('#assisted-no-ramq').check();
   await signin.locator('#assisted-first-name').fill('Camille');
   await signin.locator('#assisted-last-name').fill('Tableau');
   await signin.locator('#assisted-phone').fill('5145550144');
-  await signin.locator('#assisted-email').fill('camille@example.com');
+  assert.equal(await signin.locator('#assisted-phone').inputValue(), '(514) 555-0144');
   await signin.locator('#assisted-sex').selectOption('female');
   await signin.locator('#assisted-dob').fill('1991-04-10');
+  await signin.locator('#assisted-extra-id-details summary').click();
+  await signin.locator('#assisted-email').fill('camille@example.com');
   await signin.locator('#assisted-address').fill('100 Rue Exemple');
   await signin.locator('#assisted-postal').fill('h2x1y4');
-  await signin.locator('#assisted-intent').selectOption('symptoms');
-  assert.equal(await signin.locator('#assisted-symptoms-details').evaluate((el) => el.open), true);
+  await signin.locator('#assisted-intent-pills button[data-assisted-intent="consultation"]').click();
   await signin.locator('#assisted-reason').fill('Collecte tableau unifiée');
   await signin.locator('#assisted-product').fill('Acétaminophène');
   assert.equal(await signin.locator('#assisted-product-rec-wrap').isVisible(), true);
   await signin.locator('#assisted-product-rec').fill('Pharmacien');
   await signin.locator('#assisted-onset').fill('Depuis 2 jours');
   await signin.locator('#assisted-course').selectOption('progressive');
+  await signin.locator('#assisted-symptoms-details summary').click();
+  assert.equal(await signin.locator('#assisted-symptoms-details').evaluate((el) => el.open), true);
   await signin.locator('#assisted-intensity').fill('6');
   await signin.locator('#assisted-none-all').click();
   assert.equal(
@@ -228,7 +241,7 @@ try {
   await signin.locator('#assisted-submit').click();
   await signin.locator('#case-detail').waitFor({ state: 'visible' });
   const summaryText = await signin.locator('#case-answers').innerText();
-  assert.match(summaryText, /Symptômes/);
+  assert.match(summaryText, /Consultation/);
   assert.match(summaryText, /camille@example\.com/);
   assert.match(summaryText, /100 Rue Exemple, H2X 1Y4/);
   assert.match(summaryText, /Pénicilline/);
@@ -241,9 +254,13 @@ try {
   assert.equal((await signin.locator('label[for="case-group"]').innerText()).trim(), 'Filtrer');
   assert.equal(await signin.locator('#case-sort').inputValue(), 'urgency');
 
-  await signin.locator('#case-urgency-group button[data-urgency-choice="semi-urgent"]').click();
-  await signin.waitForFunction(() => document.querySelector('#case-urgency-group button[data-urgency-choice="semi-urgent"]')?.getAttribute('aria-checked') === 'true');
+  await signin.locator('#case-urgent-toggle').click();
+  await signin.waitForFunction(() => document.getElementById('case-urgent-toggle')?.getAttribute('aria-pressed') === 'true');
+  assert.equal((await signin.locator('#case-detail-urgency-badge').innerText()).trim(), 'Urgent');
 
+  assert.equal(await signin.locator('#tech-vitals-details').evaluate((el) => el.open), false);
+  await signin.locator('#tech-vitals-summary').click();
+  assert.equal(await signin.locator('#tech-vitals-details').evaluate((el) => el.open), true);
   await signin.locator('#vital-date').fill('2026-12-01');
   await signin.locator('#vital-sbp').fill('128');
   await signin.locator('#vital-dbp').fill('82');
@@ -254,13 +271,15 @@ try {
   await signin.locator('#intervention-save-btn').click();
   await signin.waitForFunction(() => document.querySelector('#workflow-progress-list li:nth-child(4)')?.getAttribute('data-state') === 'done');
 
-  // Nouveau suivi (RAMQ primary ID, no Rx Ref #, no Vaccination actType) + Paramètres editable profile & hours + Vaccination tab.
+  // Nouveau suivi (RAMQ live-formatted primary ID, binary Urgent toggle, no Vaccination actType)
   await signin.locator('button[data-panel="schedule"]').click();
   assert.equal(await signin.locator('#quick-rx-ref').count(), 0);
   assert.equal(await signin.locator('#quick-act-type option[value="vaccination"]').count(), 0);
   await signin.locator('#quick-ramq').fill('SUIV90010101');
+  assert.equal(await signin.locator('#quick-ramq').inputValue(), 'SUIV 9001 0101');
   await signin.locator('#quick-rx').fill('RX-102');
-  await signin.locator('#quick-urgency').selectOption('urgent');
+  await signin.locator('#quick-urgent-toggle').click();
+  assert.equal(await signin.locator('#quick-urgent-toggle').getAttribute('aria-pressed'), 'true');
   await signin.locator('#quick-count').fill('2');
   await signin.locator('#quick-save').click();
   await signin.waitForFunction(() => /Suivi\(s\) planifié\(s\)/.test(document.getElementById('quick-message')?.textContent ?? ''));
@@ -352,11 +371,15 @@ try {
   await signin.goto(origin + '/remise?lang=fr#r=' + second.ref);
   await signin.waitForURL((url) => url.pathname === '/tableau');
   await signin.locator('#claim-ref').waitFor();
+  assert.equal((await signin.locator('#claim-heading').innerText()).trim(), 'Ajouter une demande de consultation');
+  assert.equal(await signin.locator('label:has(#claim-terms) a[href="/conditions"]').count(), 1);
   assert.equal(await signin.locator('#claim-ref').inputValue(), second.ref);
   assert.equal(await signin.locator('#claim-panel').isVisible(), true);
   await signin.locator('#claim-terms').check();
   await signin.locator('#claim-confirm').click();
   await signin.locator('#case-detail').waitFor({ state: 'visible' });
+  assert.equal(await signin.locator('#pl67-details').count(), 0);
+  assert.equal(await signin.locator('#dkg-preview-details').count(), 0);
   await signin.locator('#intervention-patient-summary').fill('Conseil visible côté patient');
   await signin.locator('#intervention-save-btn').click();
   await signin.waitForFunction(() => /enregistrée/i.test(document.getElementById('intervention-message')?.textContent ?? ''));

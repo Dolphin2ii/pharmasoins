@@ -1,6 +1,7 @@
 import { downloadQrPng, drawHandoff, handoffFetch } from '/consultation-handoff.js';
 import { LAB_PANELS, computeDashboardMetrics, calculateAge, buildZeroPiiAiBrief, formatZeroPiiAiBriefText, parseWeightInput, parseHeightInput, formatWeightDual, formatHeightDual, isValidIsoDate } from '/relay/v1/clinical-metrics.js';
 import { deriveRamq } from '/relay/v1/ramq.js';
+import { formatLiveRamq, formatLivePhone, attachLiveFormatter } from '/relay/v1/input-format.js';
 import { consultationStates, needsIdentityConfirmation, renderAddenda, renderAnswers, renderPharmacistSummary, formatCompactDateTime } from '/consultation-display.js';
 import { enhanceDateInput, enhanceAllDateInputs } from '/date-input.js';
 
@@ -70,13 +71,16 @@ const EVAL_TEMPLATE_LABELS = {
   'condition-mineure': 'Condition mineure',
   ajustement: 'Ajustement',
 };
-const PL67_DIMENSIONS = [
-  { id: 'clinicalJudgment', select: 'pl67-dim-clinical' },
-  { id: 'professionalAuthority', select: 'pl67-dim-authority' },
-  { id: 'reimbursementEligibility', select: 'pl67-dim-reimbursement' },
-  { id: 'claimSubmissionPayment', select: 'pl67-dim-claim' },
-];
-const PL67_STATES = ['unknown', 'needs-information', 'pharmacist-confirmed', 'not-applicable'];
+const INTERVENTION_ACT_LABELS = {
+  consultation: 'Consultation pharmacien',
+  adaptation: 'Ajustement / modification de thérapie',
+  prolongation: 'Prolongation d’ordonnance',
+  'minor-ailment': 'Condition mineure / prophylaxie',
+  'otc-recommendation': 'Recommandation MVL',
+  referral: 'Référence médicale',
+  vaccination: 'Vaccination',
+  other: 'Autre acte clinique',
+};
 const WEEK_DAYS = [
   { key: 'mon', label: 'Lundi' }, { key: 'tue', label: 'Mardi' }, { key: 'wed', label: 'Mercredi' },
   { key: 'thu', label: 'Jeudi' }, { key: 'fri', label: 'Vendredi' }, { key: 'sat', label: 'Samedi' },
@@ -327,7 +331,7 @@ function result(msg, focus = false) {
   const el = $('result');
   if (!el) return;
   el.textContent = msg;
-  if (focus) el.focus?.();
+  if (focus) el.focus?.({ preventScroll: true });
 }
 
 function panel(name) {
@@ -349,6 +353,9 @@ function panel(name) {
   } else {
     vaccController?.deactivate?.();
   }
+  if (typeof globalThis.scrollTo === 'function') {
+    globalThis.scrollTo({ top: 0, behavior: 'auto' });
+  }
 }
 
 function showModal(dialog, open) {
@@ -368,16 +375,61 @@ function makeUrgencyPill(urgency, isCompleted = false) {
   if (isCompleted) {
     pill.dataset.status = 'completed';
     pill.textContent = 'Complété';
+  } else if (urgency === 'urgent' || urgency === 'semi-urgent') {
+    pill.dataset.urgency = urgency;
+    pill.textContent = URGENCY_LABELS[urgency];
   } else {
-    const level = URGENCY_LABELS[urgency] ? urgency : 'non-urgent';
-    pill.dataset.urgency = level;
-    pill.textContent = URGENCY_LABELS[level];
+    pill.hidden = true;
   }
   return pill;
 }
 
+function setUrgentToggle(btnId, hiddenInputId, urgency) {
+  const isUrgent = urgency === 'urgent';
+  const btn = $(btnId);
+  if (btn) btn.setAttribute('aria-pressed', String(isUrgent));
+  if (hiddenInputId && $(hiddenInputId)) $(hiddenInputId).value = isUrgent ? 'urgent' : 'non-urgent';
+}
+
+function markTableauFieldInvalid(node, invalid) {
+  if (!node) return;
+  const wrap = node.closest?.('.field') ?? node.closest?.('.consent');
+  if (invalid) {
+    node.setAttribute?.('aria-invalid', 'true');
+    wrap?.classList?.add('field-invalid');
+  } else {
+    node.removeAttribute?.('aria-invalid');
+    wrap?.classList?.remove('field-invalid');
+  }
+}
+
+function updateDetailUrgencyBadge(urgency, isCompleted = false) {
+  const badge = $('case-detail-urgency-badge');
+  if (!badge) return;
+  if (isCompleted) {
+    badge.hidden = false;
+    badge.dataset.status = 'completed';
+    delete badge.dataset.urgency;
+    badge.textContent = 'Complété';
+  } else if (urgency === 'urgent' || urgency === 'semi-urgent') {
+    badge.hidden = false;
+    delete badge.dataset.status;
+    badge.dataset.urgency = urgency;
+    badge.textContent = URGENCY_LABELS[urgency];
+  } else {
+    delete badge.dataset.status;
+    delete badge.dataset.urgency;
+    badge.textContent = '';
+    badge.hidden = true;
+  }
+}
+
 // ---- 1-click color-coded urgency radiogroup -------------------------------------------------
 function setUrgencyGroup(groupId, urgency) {
+  if (groupId === 'case-urgency-group') {
+    setUrgentToggle('case-urgent-toggle', null, urgency);
+    return;
+  }
   const level = URGENCY_LABELS[urgency] ? urgency : 'non-urgent';
   const group = $(groupId);
   if (!group) return;
@@ -698,21 +750,6 @@ async function loadFollowUps() {
   allFollowUps = reply?.ok ? (reply.followUps ?? []) : [];
 }
 
-function updateDetailUrgencyBadge(urgency, isCompleted = false) {
-  const badge = $('case-detail-urgency-badge');
-  if (!badge) return;
-  if (isCompleted) {
-    badge.dataset.status = 'completed';
-    delete badge.dataset.urgency;
-    badge.textContent = 'Complété';
-  } else {
-    const level = URGENCY_LABELS[urgency] ? urgency : 'non-urgent';
-    delete badge.dataset.status;
-    badge.dataset.urgency = level;
-    badge.textContent = URGENCY_LABELS[level];
-  }
-}
-
 function listCases() {
   const listEl = $('case-list');
   if (!listEl) return;
@@ -725,7 +762,9 @@ function listCases() {
   listEl.replaceChildren();
 
   let shown = allCases.filter(({ status }) => (group === 'all' ? true : closed.has(status) === (group === 'closed')));
-  if (caseUrgencyFilter !== 'all') {
+  if (caseUrgencyFilter === 'urgent') {
+    shown = shown.filter((item) => (item.urgency ?? 'non-urgent') === 'urgent');
+  } else if (caseUrgencyFilter !== 'all') {
     shown = shown.filter((item) => (item.urgency ?? 'non-urgent') === caseUrgencyFilter);
   }
   if (tokens.length) {
@@ -1157,7 +1196,7 @@ function renderTechValidationAlerts(reply = selectedCase) {
   if (missingList) {
     missingList.replaceChildren();
     if (missing.length) {
-      for (const label of missing) missingList.append(el('li', '', `À vérifier : ${label}`));
+      for (const label of missing) missingList.append(el('li', '', label));
     }
     missingList.hidden = missing.length === 0;
   }
@@ -1376,15 +1415,16 @@ function renderCalcScores(reply = selectedCase) {
   const frsCategoryLabel = { low: 'Risque faible (<10%)', intermediate: 'Risque intermédiaire (10–19%)', high: 'Risque élevé (≥20%)' }[metrics?.frs?.category] ?? null;
 
   const cards = [
-    { label: 'Âge', value: format(metrics?.age, 'ans'), note: metrics?.age === null || metrics?.age === undefined ? 'Date de naissance exacte requise' : 'Calculé selon DDN' },
-    { label: 'IMC (BMI)', value: format(bmi?.value, 'kg/m²'), note: bmiCategory ?? 'Poids et taille requis' },
-    { label: 'ClCr (Cockcroft-Gault)', value: format(metrics?.clcr?.value, 'mL/min'), note: clcrNote },
-    { label: 'DFG / DFGe', value: format(egfr ?? labDfge, 'mL/min/1,73m²'), note: dfgParts.join(' · ') },
+    { label: 'Âge', value: format(metrics?.age, 'ans'), short: metrics?.age === null || metrics?.age === undefined ? 'À compléter' : 'Calculé', info: metrics?.age === null || metrics?.age === undefined ? 'Requis : date de naissance exacte.' : 'Calculé selon la date de naissance au dossier.' },
+    { label: 'IMC (BMI)', value: format(bmi?.value, 'kg/m²'), short: bmiCategory ?? 'À compléter', info: bmiCategory ? `Catégorie : ${bmiCategory} (poids/taille²).` : 'Requis : poids et taille.' },
+    { label: 'ClCr (Cockcroft-Gault)', value: format(metrics?.clcr?.value, 'mL/min'), short: metrics?.clcrAdjusted?.value ? `Ajustée ${metrics.clcrAdjusted.value}` : (metrics?.clcr?.value ? 'Adulte' : 'À compléter'), info: clcrNote },
+    { label: 'DFG / DFGe', value: format(egfr ?? labDfge, 'mL/min/1,73m²'), short: ckdStage ? `Stade ${ckdStage}` : (egfr || labDfge ? 'Calculé' : 'À compléter'), info: dfgParts.join(' · ') },
     {
       id: 'frs',
       label: 'FRS 10 ans',
       value: format(metrics?.frs?.score, '%'),
-      note: frsCategoryLabel ?? frsMissingNote(metrics?.frs?.missing ?? []),
+      short: frsCategoryLabel ?? 'Données manquantes',
+      info: frsCategoryLabel ? `Score cardiovasculaire Framingham 10 ans : ${frsCategoryLabel}.` : frsMissingNote(metrics?.frs?.missing ?? []),
     },
   ];
 
@@ -1392,43 +1432,58 @@ function renderCalcScores(reply = selectedCase) {
     cards.push({
       label: 'Poids idéal (Devine)',
       value: format(metrics.ibw.value, 'kg'),
-      note: metrics.ibw.adjBwKg ? `Poids ajusté : ${metrics.ibw.adjBwKg} kg` : 'Selon taille et sexe',
+      short: metrics.ibw.adjBwKg ? `Ajusté ${metrics.ibw.adjBwKg} kg` : 'Devine',
+      info: metrics.ibw.adjBwKg ? `Poids ajusté : ${metrics.ibw.adjBwKg} kg` : 'Formule de Devine selon taille et sexe.',
     });
   }
   if (metrics?.bsa?.value) {
-    cards.push({ label: 'Surface corporelle (BSA)', value: format(metrics.bsa.value, 'm²'), note: 'Formule de Mosteller' });
+    cards.push({ label: 'Surface corporelle', value: format(metrics.bsa.value, 'm²'), short: 'Mosteller', info: 'Surface corporelle calculée par formule de Mosteller.' });
   }
   if (metrics?.nonHdl?.value !== null && metrics?.nonHdl?.value !== undefined) {
     cards.push({
       label: 'Cholestérol non-HDL',
       value: format(metrics.nonHdl.value, 'mmol/L'),
-      note: metrics.nonHdl.cholHdlRatio ? `Ratio Chol/HDL : ${metrics.nonHdl.cholHdlRatio}` : 'Chol total − HDL',
+      short: metrics.nonHdl.cholHdlRatio ? `Ratio ${metrics.nonHdl.cholHdlRatio}` : 'Calculé',
+      info: metrics.nonHdl.cholHdlRatio ? `Ratio Chol/HDL : ${metrics.nonHdl.cholHdlRatio}` : 'Cholestérol total − HDL.',
     });
   }
   if (metrics?.map?.value) {
     cards.push({
-      label: 'PAM (TA moyenne)',
+      label: 'PAM',
       value: format(metrics.map.value, 'mmHg'),
-      note: metrics.map.pulsePressure !== null && metrics.map.pulsePressure !== undefined ? `Pression pulsée : ${metrics.map.pulsePressure} mmHg` : 'Dernière TA valide',
+      short: metrics.map.pulsePressure !== null && metrics.map.pulsePressure !== undefined ? `PP ${metrics.map.pulsePressure}` : 'TA moy.',
+      info: metrics.map.pulsePressure !== null && metrics.map.pulsePressure !== undefined ? `Pression pulsée : ${metrics.map.pulsePressure} mmHg (dernière TA valide).` : 'Pression artérielle moyenne.',
     });
   }
   if (metrics?.correctedCalcium?.value) {
-    cards.push({ label: 'Calcium corrigé', value: format(metrics.correctedCalcium.value, 'mmol/L'), note: 'Selon albumine (g/L)' });
+    cards.push({ label: 'Calcium corrigé', value: format(metrics.correctedCalcium.value, 'mmol/L'), short: 'Albumine', info: 'Calcium corrigé selon l’albumine (g/L).' });
   }
   if (metrics?.fib4?.value !== null && metrics?.fib4?.value !== undefined) {
     const fibCat = { low: 'Faible (<1,30)', indeterminate: 'Indéterminé', high: 'Élevé (>2,67)' }[metrics.fib4.category] ?? '';
-    cards.push({ label: 'Score FIB-4', value: String(metrics.fib4.value), note: fibCat || 'Âge, AST, ALT, Plaq' });
+    cards.push({ label: 'Score FIB-4', value: String(metrics.fib4.value), short: fibCat || 'Calculé', info: 'Calculé avec âge, AST, ALT et plaquettes.' });
   }
   if (metrics?.eag?.value) {
-    cards.push({ label: 'Glycémie moyenne (eAG)', value: format(metrics.eag.value, 'mmol/L'), note: 'Estimée selon HbA1c' });
+    cards.push({ label: 'eAG', value: format(metrics.eag.value, 'mmol/L'), short: 'HbA1c', info: 'Glycémie moyenne estimée selon HbA1c.' });
   }
   if (metrics?.correctedSodium?.value) {
-    cards.push({ label: 'Sodium corrigé', value: format(metrics.correctedSodium.value, 'mmol/L'), note: 'Formule de Katz' });
+    cards.push({ label: 'Sodium corrigé', value: format(metrics.correctedSodium.value, 'mmol/L'), short: 'Katz', info: 'Formule de Katz selon glycémie.' });
   }
 
   for (const card of cards) {
     const box = el('div', 'calc-kpi-card');
-    box.append(el('span', 'calc-kpi-label', card.label), el('span', 'calc-kpi-value', card.value), el('span', 'calc-kpi-note', card.note));
+    const head = el('div', 'calc-kpi-head');
+    head.append(el('span', 'calc-kpi-label', card.label));
+    if (card.info) {
+      const wrap = el('span', 'calc-info-wrap');
+      const infoBtn = el('button', 'calc-info-btn', 'i');
+      infoBtn.type = 'button';
+      infoBtn.setAttribute('aria-label', `Détails ${card.label} : ${card.info}`);
+      const pop = el('span', 'calc-info-popover', card.info);
+      pop.setAttribute('role', 'tooltip');
+      wrap.append(infoBtn, pop);
+      head.append(wrap);
+    }
+    box.append(head, el('span', 'calc-kpi-value', card.value), el('span', 'calc-kpi-note', card.short || ''));
     if (card.id === 'frs') {
       const htaWrap = document.createElement('label');
       htaWrap.className = 'frs-hta-check';
@@ -1444,6 +1499,7 @@ function renderCalcScores(reply = selectedCase) {
         };
         renderCalcScores(selectedCase);
         void clinicalFetch({
+          calcOnly: true,
           evaluation: { treatedHta: htaCheck.checked, frsModelAcknowledged: true },
         }, 'eval-message', { quiet: true });
       });
@@ -1457,13 +1513,13 @@ function renderCalcScores(reply = selectedCase) {
 function renderMetricsPreview(reply = selectedCase) {
   renderCalcScores(reply);
   if ($('ai-brief-preview')) $('ai-brief-preview').textContent = reply?.aiBriefText ?? reply?.aiBrief?.text ?? '';
-  if ($('dkg-jsonld-preview')) $('dkg-jsonld-preview').textContent = reply?.dkgJsonLd ? JSON.stringify(reply.dkgJsonLd, null, 2) : '';
   if ($('email-summary-btn')) $('email-summary-btn').hidden = Boolean(activeVault) || !reply?.hasPatientEmail;
 }
 
 // ---- technician collection: vitals, labs ------------------------------------------------------
 function renderVitals(vitals = []) {
   const host = $('vitals-list');
+  text('vital-count-badge', vitals.length ? `(${vitals.length})` : '');
   if (!host) return;
   host.replaceChildren();
   if (!vitals.length) {
@@ -2003,21 +2059,68 @@ function applyEvaluationTemplate(key) {
   else commitEvaluationTemplate(key, 'replace');
 }
 
-function pl67Payload() {
-  const dimensions = {};
-  for (const dimension of PL67_DIMENSIONS) {
-    const node = $(dimension.select);
-    dimensions[dimension.id] = { state: PL67_STATES.includes(node?.value) ? node.value : 'unknown' };
+function addIsoDays(dateStr, days) {
+  const base = /^\d{4}-\d{2}-\d{2}$/.test(String(dateStr ?? '')) ? dateStr : dayKey(new Date());
+  const [y, m, d] = base.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + Number(days || 0), 12, 0, 0));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+}
+
+async function callZeroPiiAssist(mode, extra = {}, caseObj = selectedCase) {
+  if (!caseObj && !Object.keys(extra).length) return null;
+  const clar = ($('pharmacist-clarification')?.value ?? caseObj?.clinical?.pharmacistClarification ?? '').trim();
+  if (!activeVault && selected) {
+    const reply = await handoffFetch('pharmacy-ai-assist', {
+      id: selected,
+      mode,
+      pharmacistClarification: clar,
+      metrics: metricsFor(caseObj),
+      ...extra,
+    });
+    if (reply?.ok) return reply;
   }
-  return {
-    activityCategory: $('pl67-activity')?.value || null,
-    serviceDate: $('pl67-service-date')?.value || null,
-    authorityBasis: $('pl67-authority-basis')?.value ?? '',
-    coverageBasis: $('pl67-coverage-basis')?.value ?? '',
-    activityRationale: $('pl67-rationale')?.value ?? '',
-    dimensions,
-    confirmed: Boolean($('pl67-confirmed')?.checked),
-  };
+  if (typeof fetch !== 'function') return null;
+  try {
+    const base = caseObj ? buildZeroPiiCasePayloadForAi(caseObj, clar) : {};
+    const resp = await fetch('/api/ai/assist', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify({ ...base, mode, metrics: metricsFor(caseObj), ...extra }),
+    });
+    if (resp.ok) return await resp.json();
+  } catch { /* fallback null */ }
+  return null;
+}
+
+function renderTechGuidance(reply) {
+  const box = $('tech-ai-guidance');
+  const chips = $('tech-ai-guidance-chips');
+  if (!box) return;
+  if (!reply?.ok) {
+    box.hidden = true;
+    return;
+  }
+  text('tech-ai-guidance-summary', reply.summary || '');
+  text('tech-ai-guidance-rationale', reply.rationale || '');
+  if (chips) {
+    chips.replaceChildren();
+    for (const v of Array.isArray(reply.suggestedVitals) ? reply.suggestedVitals : []) {
+      chips.append(el('li', '', `Signe vital : ${v}`));
+    }
+    for (const l of Array.isArray(reply.suggestedLabs) ? reply.suggestedLabs : []) {
+      chips.append(el('li', '', `Labo DSQ : ${l}`));
+    }
+    chips.hidden = chips.children.length === 0;
+  }
+  box.hidden = false;
+}
+
+async function requestTechGuidanceForSelected(caseObj = selectedCase) {
+  if (!caseObj || !$('tech-ai-guidance')) return;
+  const caseId = selected;
+  const reply = await callZeroPiiAssist('tech-guidance', {}, caseObj);
+  if (selected === caseId && reply?.ok) renderTechGuidance(reply);
 }
 
 async function saveEvaluation() {
@@ -2027,21 +2130,19 @@ async function saveEvaluation() {
       treatedHta: Boolean($('eval-treated-hta')?.checked),
       frsModelAcknowledged: true,
       template: activeEvalTemplate || null,
-      conditions: $('eval-conditions')?.value ?? '',
-      meds: $('eval-meds')?.value ?? '',
       assessment: $('eval-assessment')?.value ?? '',
       pharmInitials: $('eval-pharm-initials')?.value.trim() || null,
     },
-    pl67: pl67Payload(),
     ...(($('pharmacist-clarification') ? { pharmacistClarification: $('pharmacist-clarification').value ?? '' } : {})),
   }, 'eval-message');
   if (reply) text('eval-message', 'Évaluation enregistrée.');
 }
 
 async function saveIntervention() {
+  const actType = $('intervention-act')?.value || 'consultation';
   const reply = await clinicalFetch({
     intervention: {
-      actType: $('intervention-act')?.value || null,
+      actType,
       summary: $('intervention-summary')?.value ?? '',
       patientSummary: $('intervention-patient-summary')?.value ?? '',
     },
@@ -2115,22 +2216,38 @@ async function addCaseFollowUp() {
   const firstName = identity.firstName?.trim() || identity.fullName?.split(/\s+/)[0] || '';
   const lastName = identity.lastName?.trim() || identity.fullName?.split(/\s+/).slice(1).join(' ') || '';
   const phone = identity.phone?.trim() ?? '';
-  if (!firstName || !lastName || !phone) return text('case-fu-message', 'Identité du patient incomplète.');
-  const firstDueOn = $('case-fu-date')?.value;
-  if (!firstDueOn) return text('case-fu-message', 'Choisissez la date du suivi.');
-  const reply = await api('pharmacy-followup-create', {
-    firstName,
-    lastName,
-    phone,
-    ramq: identity.ramq || undefined,
+  const ramq = String(identity.ramq ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  const alertBox = $('case-fu-missing-alert');
+  if (!phone && ramq.length < 4 && (!firstName || !lastName)) {
+    if (alertBox) { alertBox.textContent = 'Identité ou téléphone/RAMQ manquant au dossier.'; alertBox.hidden = false; }
+    return text('case-fu-message', 'Identité du patient incomplète.');
+  }
+  const dateInput = $('case-fu-date');
+  const firstDueOn = dateInput?.value?.trim() ?? '';
+  if (!firstDueOn || !validIsoDate(firstDueOn)) {
+    markTableauFieldInvalid(dateInput, true);
+    if (alertBox) { alertBox.textContent = 'Indiquez une première date valide (AAAA-MM-JJ) en rouge.'; alertBox.hidden = false; }
+    dateInput?.focus?.();
+    return text('case-fu-message', 'Choisissez la date du suivi.');
+  }
+  markTableauFieldInvalid(dateInput, false);
+  if (alertBox) alertBox.hidden = true;
+  const payload = {
+    id: selected,
+    caseId: selected,
+    ...(firstName ? { firstName } : {}),
+    ...(lastName ? { lastName } : {}),
+    ...(phone ? { phone } : {}),
+    ...(ramq ? { ramq } : {}),
     actType: $('case-fu-act')?.value || 'suivi-clinique',
-    urgency: selectedCase.urgency ?? 'non-urgent',
+    urgency: selectedCase.urgency === 'urgent' ? 'urgent' : 'non-urgent',
     firstDueOn,
     intervalDays: Number($('case-fu-interval')?.value || 14),
     plannedCount: Number($('case-fu-count')?.value || 1),
     note: $('case-fu-note')?.value.trim() || undefined,
-    caseId: selected,
-  });
+  };
+  let reply = await api('pharmacy-followup-create-by-case', payload);
+  if (!reply?.ok) reply = await api('pharmacy-followup-create', payload);
   if (!reply?.ok) return text('case-fu-message', 'Planification impossible.');
   text('case-fu-message', 'Suivi planifié.');
   if ($('case-fu-note')) $('case-fu-note').value = '';
@@ -2214,7 +2331,10 @@ async function openCase(id) {
   const definition = details.definition;
   const identity = reply.form?.identity ?? {};
   const clinical = reply.clinical ?? {};
-  const patientLabel = [identity.firstName, identity.lastName].filter(Boolean).join(' ') || reply.patientName || 'Dossier';
+  const patientLabel = [identity.firstName, identity.lastName].filter(Boolean).join(' ')
+    || reply.patientName
+    || (identity.ramq && typeof formatLiveRamq === 'function' ? formatLiveRamq(identity.ramq) : identity.ramq)
+    || 'Dossier';
 
   text('case-detail-title', patientLabel);
   updateDetailUrgencyBadge(reply.urgency ?? 'non-urgent', reply.status === 'done');
@@ -2260,6 +2380,12 @@ async function openCase(id) {
   if ($('lab-date')) $('lab-date').value = today;
   if ($('lab-search')) $('lab-search').value = '';
   if ($('tech-labs-details')) $('tech-labs-details').open = false;
+  if ($('tech-vitals-details')) $('tech-vitals-details').open = false;
+  if ($('tech-ai-guidance')) $('tech-ai-guidance').hidden = true;
+  if ($('followup-ai-box')) $('followup-ai-box').hidden = true;
+  if ($('followup-ai-apply-btn')) $('followup-ai-apply-btn').hidden = true;
+  if ($('case-fu-missing-alert')) $('case-fu-missing-alert').hidden = true;
+  markTableauFieldInvalid($('case-fu-date'), false);
   setLabSaveStatus('', '');
   renderVitals(Array.isArray(clinical.vitals) ? clinical.vitals : []);
   renderLabs(Array.isArray(clinical.labs) ? clinical.labs : []);
@@ -2269,31 +2395,20 @@ async function openCase(id) {
 
   // 2. Validation pharmacien
   const evaluation = clinical.evaluation ?? {};
-  const pl67 = clinical.pl67 ?? {};
   activeEvalTemplate = evaluation.template ?? '';
   lastAppliedTemplateText = '';
   pendingTemplateKey = '';
   if ($('eval-template-confirm')) $('eval-template-confirm').hidden = true;
   updateEvalTemplateButtons(activeEvalTemplate);
-  if ($('eval-conditions')) $('eval-conditions').value = evaluation.conditions ?? '';
-  if ($('eval-meds')) $('eval-meds').value = evaluation.meds ?? '';
   if ($('eval-assessment')) $('eval-assessment').value = evaluation.assessment ?? '';
   if ($('eval-pharm-initials')) $('eval-pharm-initials').value = evaluation.pharmInitials ?? '';
-  if ($('pl67-activity')) $('pl67-activity').value = pl67.activityCategory ?? '';
-  if ($('pl67-service-date')) $('pl67-service-date').value = pl67.serviceDate ?? '';
-  if ($('pl67-authority-basis')) $('pl67-authority-basis').value = pl67.authorityBasis ?? '';
-  if ($('pl67-coverage-basis')) $('pl67-coverage-basis').value = Array.isArray(pl67.coverageBasis) ? pl67.coverageBasis.join(', ') : (pl67.coverageBasis ?? '');
-  for (const dimension of PL67_DIMENSIONS) {
-    const node = $(dimension.select);
-    if (node) node.value = PL67_STATES.includes(pl67.dimensions?.[dimension.id]?.state) ? pl67.dimensions[dimension.id].state : 'unknown';
-  }
-  if ($('pl67-rationale')) $('pl67-rationale').value = pl67.activityRationale ?? '';
-  if ($('pl67-confirmed')) $('pl67-confirmed').checked = pl67.confirmed === true;
   text('eval-message', '');
 
   // 3. Intervention + documentation
   const intervention = clinical.intervention ?? {};
-  if ($('intervention-act')) $('intervention-act').value = intervention.actType ?? 'consultation';
+  const actVal = intervention.actType && INTERVENTION_ACT_LABELS[intervention.actType] ? intervention.actType : 'consultation';
+  if ($('intervention-act')) $('intervention-act').value = actVal;
+  text('intervention-inferred-badge', `Acte déduit : ${INTERVENTION_ACT_LABELS[actVal]}`);
   if ($('intervention-summary')) $('intervention-summary').value = intervention.summary ?? '';
   if ($('intervention-patient-summary')) $('intervention-patient-summary').value = intervention.patientSummary ?? '';
   text('intervention-message', '');
@@ -2311,11 +2426,15 @@ async function openCase(id) {
   text('ai-plan-status', '');
 
   text('appointment-status', '');
-  if ($('case-detail')) $('case-detail').hidden = false;
+  if ($('case-detail')) {
+    $('case-detail').hidden = false;
+    if (typeof $('case-detail').scrollTop === 'number') $('case-detail').scrollTop = 0;
+  }
   $('cases-panel')?.classList?.add('has-open-case');
   listCases();
-  $('case-detail')?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+  if (typeof globalThis.scrollTo === 'function') globalThis.scrollTo({ top: 0, behavior: 'auto' });
   void requestAiAnalysisForSelected();
+  void requestTechGuidanceForSelected(reply);
 }
 
 const TRIAGE_FALLBACK_LABELS = {
@@ -2458,6 +2577,28 @@ function renderAiAnalysis(analysis, caseId = selected) {
 
   renderAiPlanChecklist();
   if ($('ai-plan-card')) $('ai-plan-card').hidden = false;
+
+  const claimBox = $('ai-claimability-box');
+  const claim = analysis?.claimability ?? null;
+  if (claimBox && claim && (claim.rule || claim.statusLabel)) {
+    const pill = $('ai-claimability-status-pill');
+    if (pill) {
+      pill.dataset.claimStatus = claim.status || 'verify-criteria';
+      pill.textContent = claim.statusLabel || 'Critères à vérifier au comptoir';
+    }
+    text('ai-claimability-rule', [claim.rule, claim.title].filter(Boolean).join(' — '));
+    text('ai-claimability-rationale', claim.rationale || '');
+    const condHost = $('ai-claimability-conditions');
+    const conds = Array.isArray(claim.conditionsToVerify) ? claim.conditionsToVerify.filter(Boolean) : [];
+    if (condHost) {
+      condHost.replaceChildren(...conds.map((c) => el('li', '', c)));
+      condHost.hidden = conds.length === 0;
+    }
+    text('ai-claimability-disclaimer', claim.disclaimer || '');
+    claimBox.hidden = false;
+  } else if (claimBox) {
+    claimBox.hidden = true;
+  }
 
   const refsList = $('ai-references-list');
   const refs = Array.isArray(analysis?.references) ? analysis.references : [];
@@ -2886,7 +3027,7 @@ function renderWaitingRoomPoster() {
 const QR_FORMAT_HINTS = {
   letter: 'Papier Lettre 8,5 × 11 po — idéal pour le comptoir ou la salle d’attente.',
   label: 'Étiquette pharmacie compacte (~86 × 48 mm) — format horizontal pour imprimante thermique d’étiquettes.',
-  receipt: 'Reçu thermique 80 mm — format étroit centré pour imprimante de caisse.',
+  receipt: 'Reçu Rx — rouleau thermique Zebra ZD421 (80 mm) centré pour imprimante pharmacie.',
 };
 
 async function loadQrMatrixAuto() {
@@ -3322,16 +3463,19 @@ function bindDashboardOnce() {
   $('case-detail-close')?.addEventListener('click', () => void closeCaseDetail());
   $('workflow-jump-ai')?.addEventListener('click', () => focusSection('ai-clinical-panel'));
 
-  setUrgencyGroup('case-urgency-group', 'non-urgent');
-  wireUrgencyGroup('case-urgency-group', async (urgency) => {
+  setUrgentToggle('case-urgent-toggle', null, 'non-urgent');
+  $('case-urgent-toggle')?.addEventListener('click', async () => {
     if (!selected) return;
     const id = selected;
+    const isPressed = $('case-urgent-toggle')?.getAttribute('aria-pressed') === 'true';
+    const urgency = isPressed ? 'non-urgent' : 'urgent';
+    setUrgentToggle('case-urgent-toggle', null, urgency);
     updateDetailUrgencyBadge(urgency, selectedCase?.status === 'done');
     const r = await api('pharmacy-case-meta', { id, urgency });
     if (r?.ok) {
       if (selectedCase && selected === id) selectedCase = { ...selectedCase, urgency };
       await refreshAll();
-      result('Urgence mise à jour.');
+      result('Priorité mise à jour.');
     }
   });
 
@@ -3439,7 +3583,13 @@ function bindDashboardOnce() {
     if (targetId) void openCase(targetId);
   });
 
-  // Mode assisté (équivalent formulaire patient, enregistrement direct dans Consultations sans QR)
+  // Mode assisté (RAMQ + téléphone en priorité, questions ciblées IA zéro PII, suppression étape 4)
+  let assistedAiQuestions = [];
+  let assistedAiAnswers = {};
+  let assistedAiSeq = 0;
+  let assistedAiTimer = null;
+  let assistedPlacesTimer = null;
+
   const assistedValOf = (key) => {
     const item = document.querySelector(`#assisted-triage-grid [data-triage-key="${key}"], #assisted-lifestyle-grid [data-triage-key="${key}"]`);
     if (!item || item.hidden) return undefined;
@@ -3472,6 +3622,19 @@ function bindDashboardOnce() {
     if ($('assisted-product-rec-wrap')) $('assisted-product-rec-wrap').hidden = !hasProduct;
     if (!hasProduct && $('assisted-product-rec')) $('assisted-product-rec').value = '';
   };
+  const syncAssistedIdentityMode = () => {
+    const noRamq = Boolean($('assisted-no-ramq')?.checked);
+    if ($('assisted-fallback-identity')) $('assisted-fallback-identity').hidden = !noRamq;
+    if ($('assisted-dob-wrap') && noRamq) $('assisted-dob-wrap').hidden = false;
+    if ($('assisted-ramq')) {
+      $('assisted-ramq').disabled = noRamq;
+      if (noRamq) {
+        $('assisted-ramq').value = '';
+        markTableauFieldInvalid($('assisted-ramq'), false);
+        if ($('assisted-ramq-century')) $('assisted-ramq-century').hidden = true;
+      }
+    }
+  };
   const applyAssistedRamq = () => {
     const centuryBox = $('assisted-ramq-century');
     const choices = $('assisted-ramq-century-choices');
@@ -3484,9 +3647,11 @@ function bindDashboardOnce() {
     if (!derived?.ok) return;
     if (derived.dob) {
       if ($('assisted-dob')) $('assisted-dob').value = derived.dob;
+      if ($('assisted-dob-wrap')) $('assisted-dob-wrap').hidden = false;
       return;
     }
     if (derived.centuryCandidates?.length && centuryBox && choices) {
+      if ($('assisted-dob-wrap')) $('assisted-dob-wrap').hidden = false;
       text('assisted-ramq-century-text', `${derived.formatted} — Choisissez la date de naissance :`);
       for (const candidate of derived.centuryCandidates) {
         const btn = el('button', 'secondary', candidate);
@@ -3500,6 +3665,156 @@ function bindDashboardOnce() {
       centuryBox.hidden = false;
     }
   };
+  const setAssistedIntentPill = (intentVal) => {
+    const chosen = intentVal || 'consultation';
+    if ($('assisted-intent')) $('assisted-intent').value = chosen;
+    for (const pill of document.querySelectorAll('#assisted-intent-pills button[data-assisted-intent]') ?? []) {
+      pill.setAttribute('aria-checked', String(pill.dataset.assistedIntent === chosen));
+    }
+  };
+  const assistedAiCategory = (intentVal) => (intentVal === 'vaccination' ? 'vaccination' : 'consultation');
+  const renderAssistedAiQuestions = () => {
+    const wrap = $('assisted-ai-wrap');
+    const list = $('assisted-ai-list');
+    if (!wrap || !list) return;
+    list.replaceChildren();
+    if (!assistedAiQuestions.length) {
+      wrap.hidden = true;
+      return;
+    }
+    wrap.hidden = false;
+    for (const q of assistedAiQuestions.slice(0, 6)) {
+      const row = el('div', 'assisted-ai-q');
+      const label = el('label', '', q.label || q.question || '');
+      row.append(label);
+      if (q.type === 'text' || (!q.options?.length && q.type !== 'yesno')) {
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.maxLength = 300;
+        inp.placeholder = q.placeholder || 'Réponse…';
+        inp.value = String(assistedAiAnswers[q.id] ?? '');
+        inp.addEventListener('input', () => {
+          assistedAiAnswers[q.id] = inp.value;
+        });
+        row.append(inp);
+      } else {
+        const opts = q.options?.length ? q.options : [
+          { value: 'yes', label: 'Oui' },
+          { value: 'no', label: 'Non' },
+          { value: 'unknown', label: 'Inconnu' },
+        ];
+        const btns = el('div', 'assisted-ai-btns');
+        for (const opt of opts) {
+          const btn = el('button', '', opt.label);
+          btn.type = 'button';
+          btn.setAttribute('aria-pressed', String(assistedAiAnswers[q.id] === opt.label || assistedAiAnswers[q.id] === opt.value));
+          btn.addEventListener('click', () => {
+            assistedAiAnswers[q.id] = opt.label;
+            for (const sib of btns.querySelectorAll('button')) {
+              sib.setAttribute('aria-pressed', String(sib === btn));
+            }
+          });
+          btns.append(btn);
+        }
+        row.append(btns);
+      }
+      list.append(row);
+    }
+  };
+  const loadAssistedAiQuestions = async () => {
+    if (typeof fetch !== 'function' && typeof handoffFetch !== 'function') return;
+    const motif = ($('assisted-reason')?.value ?? '').trim();
+    const intent = $('assisted-intent')?.value || 'consultation';
+    const category = assistedAiCategory(intent);
+    const seq = ++assistedAiSeq;
+    if (!motif && intent === 'consultation') {
+      if ($('assisted-ai-wrap')) $('assisted-ai-wrap').hidden = true;
+      return;
+    }
+    if ($('assisted-ai-wrap')) $('assisted-ai-wrap').hidden = false;
+    text('assisted-ai-status', 'Préparation des questions ciblées sans données personnelles…');
+    let res = null;
+    try {
+      if (typeof fetch === 'function') {
+        const resp = await fetch('/api/ai/questions', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          cache: 'no-store',
+          body: JSON.stringify({ locale: 'fr', category, motif }),
+        });
+        if (resp.ok) res = await resp.json();
+      }
+      if ((!res || !res.ok) && typeof handoffFetch === 'function') {
+        res = await handoffFetch('ai-questions', { locale: 'fr', category, motif });
+      }
+    } catch { res = null; }
+    if (seq !== assistedAiSeq) return;
+    if (res?.ok && Array.isArray(res.questions) && res.questions.length) {
+      assistedAiQuestions = res.questions;
+      text('assisted-ai-status', res.topicLabel ? `Volet clinique : ${res.topicLabel}` : '');
+      renderAssistedAiQuestions();
+    } else {
+      text('assisted-ai-status', '');
+    }
+  };
+
+  if (typeof attachLiveFormatter === 'function') {
+    attachLiveFormatter($('assisted-ramq'), formatLiveRamq, {
+      onFormatted: () => {
+        markTableauFieldInvalid($('assisted-ramq'), false);
+        applyAssistedRamq();
+      },
+    });
+    attachLiveFormatter($('assisted-phone'), formatLivePhone, {
+      onFormatted: () => markTableauFieldInvalid($('assisted-phone'), false),
+    });
+    attachLiveFormatter($('quick-ramq'), formatLiveRamq, {
+      onFormatted: () => markTableauFieldInvalid($('quick-ramq'), false),
+    });
+    attachLiveFormatter($('quick-phone'), formatLivePhone, {
+      onFormatted: () => markTableauFieldInvalid($('quick-phone'), false),
+    });
+  } else {
+    $('assisted-ramq')?.addEventListener('input', applyAssistedRamq);
+  }
+
+  $('assisted-address')?.addEventListener('input', () => {
+    const sugBox = $('assisted-places-suggestions');
+    if (!sugBox) return;
+    const q = ($('assisted-address')?.value ?? '').trim();
+    if (assistedPlacesTimer) globalThis.clearTimeout?.(assistedPlacesTimer);
+    if (q.length < 4 || activeVault || typeof handoffFetch !== 'function') {
+      sugBox.hidden = true;
+      sugBox.replaceChildren();
+      return;
+    }
+    assistedPlacesTimer = globalThis.setTimeout?.(async () => {
+      try {
+        const res = await handoffFetch('places-autocomplete', { input: q, locale: 'fr' });
+        const list = Array.isArray(res?.suggestions) ? res.suggestions : [];
+        if (!list.length) { sugBox.hidden = true; return; }
+        sugBox.replaceChildren();
+        for (const s of list.slice(0, 5)) {
+          const b = el('button', 'places-suggestion-btn', s.text || s.description || '');
+          b.type = 'button';
+          b.addEventListener('click', async () => {
+            sugBox.hidden = true;
+            if (s.placeId) {
+              const det = await handoffFetch('places-details', { placeId: s.placeId });
+              if (det?.ok && det.address) {
+                if ($('assisted-address')) $('assisted-address').value = det.address;
+                if (det.postalCode && $('assisted-postal')) $('assisted-postal').value = det.postalCode;
+                return;
+              }
+            }
+            if ($('assisted-address')) $('assisted-address').value = s.text || s.description || '';
+          });
+          sugBox.append(b);
+        }
+        sugBox.hidden = false;
+      } catch { sugBox.hidden = true; }
+    }, 320);
+  });
 
   $('assisted-open')?.addEventListener('click', () => {
     for (const id of [
@@ -3511,15 +3826,30 @@ function bindDashboardOnce() {
       'assisted-relieving', 'assisted-associated', 'assisted-labs', 'assisted-tried',
       'assisted-other', 'assisted-note',
     ]) {
-      if ($(id)) { $(id).value = ''; delete $(id).dataset.unitOverride; }
+      if ($(id)) {
+        $(id).value = '';
+        delete $(id).dataset.unitOverride;
+        markTableauFieldInvalid($(id), false);
+      }
     }
+    markTableauFieldInvalid($('assisted-consent'), false);
+    if ($('assisted-missing-alert')) $('assisted-missing-alert').hidden = true;
     refreshBioPreviews();
-    for (const id of ['assisted-sex', 'assisted-intent', 'assisted-for-self', 'assisted-course']) {
+    for (const id of ['assisted-sex', 'assisted-for-self', 'assisted-course']) {
       if ($(id)) $(id).value = '';
     }
-    if ($('assisted-urgency')) $('assisted-urgency').value = 'non-urgent';
+    if ($('assisted-no-ramq')) $('assisted-no-ramq').checked = false;
+    if ($('assisted-dob-wrap')) $('assisted-dob-wrap').hidden = true;
+    syncAssistedIdentityMode();
+    setAssistedIntentPill('consultation');
+    assistedAiQuestions = [];
+    assistedAiAnswers = {};
+    if ($('assisted-ai-wrap')) $('assisted-ai-wrap').hidden = true;
+    $('assisted-ai-list')?.replaceChildren?.();
+    setUrgentToggle('assisted-urgent-toggle', 'assisted-urgency', 'non-urgent');
     if ($('assisted-consent')) $('assisted-consent').checked = false;
     if ($('assisted-symptoms-details')) $('assisted-symptoms-details').open = false;
+    if ($('assisted-extra-id-details')) $('assisted-extra-id-details').open = false;
     if ($('assisted-ramq-century')) $('assisted-ramq-century').hidden = true;
     $('assisted-ramq-century-choices')?.replaceChildren?.();
     for (const item of document.querySelectorAll('#assisted-triage-grid .collecte-item, #assisted-lifestyle-grid .collecte-item')) {
@@ -3527,25 +3857,39 @@ function bindDashboardOnce() {
     }
     syncAssistedReproductiveVisibility();
     syncAssistedProductFollowUp();
-    if ($('assisted-date')) $('assisted-date').value = selectedDay;
-    populateSlotSelect('assisted-time', selectedDay, 0);
     text('assisted-message', '');
     showModal($('assisted-dialog'), true);
-    $('assisted-first-name')?.focus?.();
+    $('assisted-ramq')?.focus?.();
   });
-  $('assisted-ramq')?.addEventListener('input', applyAssistedRamq);
+  $('assisted-no-ramq')?.addEventListener('change', syncAssistedIdentityMode);
   $('assisted-sex')?.addEventListener('change', syncAssistedReproductiveVisibility);
-  $('assisted-intent')?.addEventListener('change', () => {
-    if ($('assisted-intent')?.value === 'symptoms' && $('assisted-symptoms-details')) {
-      $('assisted-symptoms-details').open = true;
-    }
+  for (const pill of document.querySelectorAll('#assisted-intent-pills button[data-assisted-intent]') ?? []) {
+    pill.addEventListener('click', () => {
+      setAssistedIntentPill(pill.dataset.assistedIntent);
+      if (['cou', 'consultation'].includes(pill.dataset.assistedIntent) && $('assisted-symptoms-details')) {
+        $('assisted-symptoms-details').open = false;
+      }
+      void loadAssistedAiQuestions();
+    });
+  }
+  $('assisted-urgent-toggle')?.addEventListener('click', () => {
+    const active = $('assisted-urgent-toggle')?.getAttribute('aria-pressed') === 'true';
+    setUrgentToggle('assisted-urgent-toggle', 'assisted-urgency', active ? 'non-urgent' : 'urgent');
   });
+  $('quick-urgent-toggle')?.addEventListener('click', () => {
+    const active = $('quick-urgent-toggle')?.getAttribute('aria-pressed') === 'true';
+    setUrgentToggle('quick-urgent-toggle', 'quick-urgency', active ? 'non-urgent' : 'urgent');
+  });
+  $('assisted-ai-refresh')?.addEventListener('click', () => void loadAssistedAiQuestions());
+  $('assisted-reason')?.addEventListener('input', () => {
+    markTableauFieldInvalid($('assisted-reason'), false);
+    if (assistedAiTimer) globalThis.clearTimeout?.(assistedAiTimer);
+    assistedAiTimer = globalThis.setTimeout?.(() => { void loadAssistedAiQuestions(); }, 450);
+  });
+  for (const id of ['assisted-first-name', 'assisted-last-name', 'assisted-dob', 'assisted-consent']) {
+    $(id)?.addEventListener(id === 'assisted-consent' ? 'change' : 'input', () => markTableauFieldInvalid($(id), false));
+  }
   $('assisted-product')?.addEventListener('input', syncAssistedProductFollowUp);
-  $('assisted-date')?.addEventListener('change', () => {
-    const val = ($('assisted-date').value ?? '').trim();
-    if (val && !validIsoDate(val)) return;
-    populateSlotSelect('assisted-time', val || selectedDay, 0);
-  });
   $('assisted-close')?.addEventListener('click', () => showModal($('assisted-dialog'), false));
   $('assisted-cancel')?.addEventListener('click', () => showModal($('assisted-dialog'), false));
   $('assisted-none-all')?.addEventListener('click', () => {
@@ -3560,26 +3904,76 @@ function bindDashboardOnce() {
     });
   }
   onClick('assisted-submit', async () => {
+    const noRamq = Boolean($('assisted-no-ramq')?.checked);
+    const ramqRaw = ($('assisted-ramq')?.value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     const firstName = $('assisted-first-name')?.value.trim() ?? '';
     const lastName = $('assisted-last-name')?.value.trim() ?? '';
     const phone = $('assisted-phone')?.value.trim() ?? '';
     const sex = $('assisted-sex')?.value ?? '';
     const dob = ($('assisted-dob')?.value ?? '').trim();
     const reason = $('assisted-reason')?.value.trim() ?? '';
-    if (!firstName || !lastName || !phone || !sex || !dob || !reason) {
-      return text('assisted-message', 'Tous les champs obligatoires sont requis.');
+
+    const invalidNodes = [];
+    if (!noRamq && ramqRaw.length < 12) {
+      markTableauFieldInvalid($('assisted-ramq'), true);
+      invalidNodes.push($('assisted-ramq'));
+    } else {
+      markTableauFieldInvalid($('assisted-ramq'), false);
     }
-    if (!validIsoDate(dob)) {
-      return text('assisted-message', 'Date de naissance invalide (AAAA-MM-JJ).');
+    if (noRamq) {
+      for (const node of [$('assisted-first-name'), $('assisted-last-name')]) {
+        if (!node?.value?.trim()) { markTableauFieldInvalid(node, true); invalidNodes.push(node); }
+        else markTableauFieldInvalid(node, false);
+      }
+      if (!validIsoDate(dob)) {
+        markTableauFieldInvalid($('assisted-dob'), true);
+        invalidNodes.push($('assisted-dob'));
+      } else {
+        markTableauFieldInvalid($('assisted-dob'), false);
+      }
+    } else if (dob && !validIsoDate(dob)) {
+      markTableauFieldInvalid($('assisted-dob'), true);
+      invalidNodes.push($('assisted-dob'));
+    } else {
+      markTableauFieldInvalid($('assisted-dob'), false);
     }
+    if (!phone || phone.replace(/\D/g, '').length < 7) {
+      markTableauFieldInvalid($('assisted-phone'), true);
+      invalidNodes.push($('assisted-phone'));
+    } else {
+      markTableauFieldInvalid($('assisted-phone'), false);
+    }
+    if (!reason) {
+      markTableauFieldInvalid($('assisted-reason'), true);
+      invalidNodes.push($('assisted-reason'));
+    } else {
+      markTableauFieldInvalid($('assisted-reason'), false);
+    }
+    if (!$('assisted-consent')?.checked) {
+      markTableauFieldInvalid($('assisted-consent'), true);
+      invalidNodes.push($('assisted-consent'));
+    } else {
+      markTableauFieldInvalid($('assisted-consent'), false);
+    }
+
+    const alertBox = $('assisted-missing-alert');
+    if (invalidNodes.length) {
+      if (alertBox) {
+        alertBox.textContent = `Veuillez compléter les ${invalidNodes.length} champ(s) obligatoire(s) en rouge.`;
+        alertBox.hidden = false;
+      }
+      invalidNodes[0]?.focus?.();
+      return text('assisted-message', 'Veuillez compléter les champs obligatoires surlignés en rouge.');
+    }
+    if (alertBox) alertBox.hidden = true;
+
     const pregnant = assistedValOf('pregnant');
     const dueDate = ($('assisted-due-date')?.value ?? '').trim();
     if (pregnant === 'yes' && dueDate && !validIsoDate(dueDate)) {
+      markTableauFieldInvalid($('assisted-due-date'), true);
       return text('assisted-message', 'Date d’accouchement prévue invalide (AAAA-MM-JJ).');
     }
-    if (!$('assisted-consent')?.checked) {
-      return text('assisted-message', 'Confirmez le consentement verbal.');
-    }
+
     const answers = {};
     for (const [id, key] of [
       ['assisted-for-self', 'forSelf'],
@@ -3614,6 +4008,16 @@ function bindDashboardOnce() {
       const value = assistedValOf(key);
       if (value) answers[key] = value;
     }
+    const dynamicQa = assistedAiQuestions
+      .map((q) => ({
+        id: q.id,
+        question: q.label || q.question,
+        answer: assistedAiAnswers[q.id] ?? '',
+        isRedFlag: q.group === 'red_flags' || Boolean(q.redFlagIf),
+      }))
+      .filter((item) => item.question && item.answer);
+    if (dynamicQa.length) answers.dynamicQa = dynamicQa;
+
     const allergyState = assistedValOf('allergies');
     const allergyDetail = $('assisted-allergies-detail')?.value.trim() ?? '';
     const allergies = allergyState === 'no' ? 'Aucune allergie connue'
@@ -3622,19 +4026,23 @@ function bindDashboardOnce() {
     const intoleranceDetail = $('assisted-intolerances-detail')?.value.trim() ?? '';
     const intolerances = intoleranceState === 'no' ? 'Aucune intolérance connue'
       : intoleranceState === 'yes' ? (intoleranceDetail || 'Intolérance(s) à préciser') : undefined;
-    const rawTime = $('assisted-time')?.value;
+
     const reply = await api('pharmacy-case-create', {
-      firstName, lastName, phone, sex, dateOfBirth: dob, reason,
+      ...(firstName ? { firstName } : {}),
+      ...(lastName ? { lastName } : {}),
+      phone,
+      ...(sex ? { sex } : {}),
+      ...(validIsoDate(dob) ? { dateOfBirth: dob } : {}),
+      reason,
       email: $('assisted-email')?.value.trim() || undefined,
-      ramq: $('assisted-ramq')?.value.trim() || undefined,
+      ramq: (!noRamq && ramqRaw) ? ramqRaw : undefined,
       address: $('assisted-address')?.value.trim() || undefined,
       postalCode: $('assisted-postal')?.value.trim() || undefined,
       heightCm: bioHeightCm('assisted-height') ?? undefined,
       weightKg: bioWeightKg('assisted-weight') ?? undefined,
-      intent: $('assisted-intent')?.value || undefined,
+      intent: $('assisted-intent')?.value || 'consultation',
       approach: 'assisted',
-      urgency: $('assisted-urgency')?.value || 'non-urgent',
-      appointmentAt: rawTime ? Number(rawTime) : null,
+      urgency: $('assisted-urgency')?.value === 'urgent' ? 'urgent' : 'non-urgent',
       allergies,
       intolerances,
       pregnant,
@@ -3645,17 +4053,16 @@ function bindDashboardOnce() {
     });
     if (!reply?.ok) return text('assisted-message', 'Enregistrement impossible.');
     showModal($('assisted-dialog'), false);
-    selectedDay = $('assisted-date')?.value || selectedDay;
-    if ($('staff-date')) $('staff-date').value = selectedDay;
     await refreshAll();
     panel('cases');
     await openCase(reply.id);
-    result('Collecte enregistrée dans Consultations.', true);
+    result('Consultation enregistrée dans Consultations.', true);
   });
 
   // Nouveau suivi (sidebar)
   $('quick-date')?.addEventListener('change', () => {
     const val = ($('quick-date').value ?? '').trim();
+    markTableauFieldInvalid($('quick-date'), false);
     if (val && !validIsoDate(val)) return;
     selectedSlotStartsAt = 0;
     populateSlotSelect('quick-time', val || selectedDay, 0);
@@ -3666,9 +4073,20 @@ function bindDashboardOnce() {
     const lastName = $('quick-last-name')?.value.trim() ?? '';
     const phone = $('quick-phone')?.value.trim() ?? '';
     if (ramq.length < 4 && (!firstName || !lastName || !phone)) {
+      markTableauFieldInvalid($('quick-ramq'), ramq.length < 4);
+      markTableauFieldInvalid($('quick-phone'), !phone && ramq.length < 4);
+      $('quick-ramq')?.focus?.();
       return text('quick-message', 'Indiquez le numéro RAMQ du patient (ou prénom, nom et téléphone).');
     }
+    markTableauFieldInvalid($('quick-ramq'), false);
+    markTableauFieldInvalid($('quick-phone'), false);
     const day = $('quick-date')?.value || selectedDay;
+    if (!validIsoDate(day)) {
+      markTableauFieldInvalid($('quick-date'), true);
+      $('quick-date')?.focus?.();
+      return text('quick-message', 'Date invalide (AAAA-MM-JJ).');
+    }
+    markTableauFieldInvalid($('quick-date'), false);
     const rawTime = $('quick-time')?.value;
     const reply = await api('pharmacy-followup-create', {
       ...(firstName ? { firstName } : {}),
@@ -3677,7 +4095,7 @@ function bindDashboardOnce() {
       ...(ramq ? { ramq } : {}),
       rxNumber: $('quick-rx')?.value.trim() || undefined,
       actType: $('quick-act-type')?.value || 'suivi-clinique',
-      urgency: $('quick-urgency')?.value || 'non-urgent',
+      urgency: $('quick-urgency')?.value === 'urgent' ? 'urgent' : 'non-urgent',
       firstDueOn: day,
       intervalDays: Number($('quick-interval')?.value || 14),
       plannedCount: Number($('quick-count')?.value || 1),
@@ -3690,7 +4108,7 @@ function bindDashboardOnce() {
       if ($(id)) $(id).value = '';
     }
     if ($('quick-count')) $('quick-count').value = '1';
-    if ($('quick-urgency')) $('quick-urgency').value = 'non-urgent';
+    setUrgentToggle('quick-urgent-toggle', 'quick-urgency', 'non-urgent');
     selectedSlotStartsAt = 0;
     selectedDay = day;
     if ($('staff-date')) $('staff-date').value = day;
@@ -4077,6 +4495,122 @@ function bindDashboardOnce() {
 
   $('ai-analyze-btn')?.addEventListener('click', () => {
     void requestAiAnalysisForSelected();
+  });
+  $('tech-ai-refresh-btn')?.addEventListener('click', () => {
+    void requestTechGuidanceForSelected(selectedCase);
+  });
+  $('eval-ai-generate-btn')?.addEventListener('click', async () => {
+    if (!selected || !selectedCase) return;
+    const btn = $('eval-ai-generate-btn');
+    if (btn) btn.disabled = true;
+    text('eval-message', 'Rédaction clinique IA sans PII en cours…');
+    try {
+      const selectedPlan = currentAiPlanItems.filter((p) => p.selected !== false);
+      const reply = await callZeroPiiAssist('evaluation', {
+        template: activeEvalTemplate || 'soap',
+        evalNotes: $('eval-assessment')?.value ?? '',
+        selectedPlan,
+      }, selectedCase);
+      if (reply?.ok && reply.text && $('eval-assessment')) {
+        $('eval-assessment').value = reply.text;
+        activeEvalTemplate = reply.template || activeEvalTemplate || 'soap';
+        updateEvalTemplateButtons(activeEvalTemplate);
+        text('eval-message', 'Ébauche générée sans PII — révisez avant d’enregistrer.');
+      } else {
+        text('eval-message', 'Impossible de générer l’ébauche IA.');
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+  $('intervention-ai-draft-btn')?.addEventListener('click', async () => {
+    if (!selected || !selectedCase) return;
+    const btn = $('intervention-ai-draft-btn');
+    if (btn) btn.disabled = true;
+    text('intervention-message', 'Rédaction du résumé patient sans PII…');
+    try {
+      const selectedPlan = currentAiPlanItems.filter((p) => p.selected !== false);
+      const reply = await callZeroPiiAssist('intervention', {
+        evalNotes: $('eval-assessment')?.value ?? '',
+        interventionNotes: $('intervention-summary')?.value ?? '',
+        selectedPlan,
+      }, selectedCase);
+      if (reply?.ok) {
+        const actVal = reply.actType && INTERVENTION_ACT_LABELS[reply.actType] ? reply.actType : 'consultation';
+        if ($('intervention-act')) $('intervention-act').value = actVal;
+        text('intervention-inferred-badge', `Acte déduit : ${reply.actLabel || INTERVENTION_ACT_LABELS[actVal]}`);
+        if ($('intervention-summary') && !$('intervention-summary').value.trim() && reply.internalNotes) {
+          $('intervention-summary').value = reply.internalNotes;
+        }
+        if ($('intervention-patient-summary') && reply.patientSummary) {
+          $('intervention-patient-summary').value = reply.patientSummary;
+        }
+        text('intervention-message', 'Résumé patient et acte suggérés (sans PII).');
+      } else {
+        text('intervention-message', 'Impossible de générer le résumé patient.');
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+  $('doc-ai-generate-btn')?.addEventListener('click', async () => {
+    if (!selected || !selectedCase) return;
+    const btn = $('doc-ai-generate-btn');
+    if (btn) btn.disabled = true;
+    text('doc-message', 'Génération de la note ERP sans PII…');
+    try {
+      const reply = await callZeroPiiAssist('documentation', {
+        evalNotes: $('eval-assessment')?.value ?? '',
+        interventionNotes: $('intervention-summary')?.value ?? '',
+        actType: $('intervention-act')?.value ?? 'consultation',
+      }, selectedCase);
+      if (reply?.ok && reply.finalNote && $('doc-final-note')) {
+        $('doc-final-note').value = reply.finalNote;
+        text('doc-message', 'Note ERP générée sans PII — prête à copier-coller.');
+      } else {
+        text('doc-message', 'Impossible de générer la note ERP.');
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+  $('doc-copy-erp-btn')?.addEventListener('click', () => {
+    void copyText($('doc-final-note')?.value ?? '', 'doc-message', 'Note ERP copiée dans le presse-papiers.');
+  });
+  $('followup-ai-suggest-btn')?.addEventListener('click', async () => {
+    if (!selected || !selectedCase) return;
+    const btn = $('followup-ai-suggest-btn');
+    if (btn) btn.disabled = true;
+    text('case-fu-message', 'Analyse du suivi recommandé sans PII…');
+    try {
+      const reply = await callZeroPiiAssist('followup', {
+        evalNotes: $('eval-assessment')?.value ?? '',
+        interventionNotes: $('intervention-summary')?.value ?? '',
+      }, selectedCase);
+      if (reply?.ok) {
+        if ($('case-fu-act') && reply.actType) $('case-fu-act').value = reply.actType;
+        if ($('case-fu-date')) {
+          $('case-fu-date').value = addIsoDays(dayKey(new Date()), reply.firstDueInDays || 7);
+          markTableauFieldInvalid($('case-fu-date'), false);
+        }
+        if ($('case-fu-interval')) $('case-fu-interval').value = String(reply.intervalDays || 14);
+        if ($('case-fu-count')) $('case-fu-count').value = String(reply.plannedCount || 1);
+        if ($('case-fu-note') && reply.note) $('case-fu-note').value = reply.note;
+        if ($('followup-ai-box')) $('followup-ai-box').hidden = false;
+        text('followup-ai-rationale', `${reply.recommended ? 'Suivi recommandé' : 'Suivi conditionnel'} : ${reply.rationale || ''}`);
+        if ($('followup-ai-apply-btn')) $('followup-ai-apply-btn').hidden = false;
+        text('case-fu-message', 'Suggestion IA chargée dans le formulaire ci-dessous.');
+      } else {
+        text('case-fu-message', 'Suggestion indisponible.');
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+  $('followup-ai-apply-btn')?.addEventListener('click', () => void addCaseFollowUp());
+  $('case-fu-date')?.addEventListener('input', () => {
+    markTableauFieldInvalid($('case-fu-date'), false);
+    if ($('case-fu-missing-alert')) $('case-fu-missing-alert').hidden = true;
   });
   $('pharmacist-reanalyze-btn')?.addEventListener('click', async () => {
     if (selected) {

@@ -10,6 +10,7 @@ const SHARED = {
   '/relay/v1/ics.js': '../clinical/shared/ics.mjs',
   '/relay/v1/relay-browser.js': '../clinical/shared/relay-browser.mjs',
   '/relay/v1/ramq.js': '../clinical/shared/ramq.mjs',
+  '/relay/v1/input-format.js': '../clinical/shared/input-format.mjs',
   '/relay/v1/clinical-metrics.js': '../clinical/shared/clinical-metrics.mjs',
 };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };

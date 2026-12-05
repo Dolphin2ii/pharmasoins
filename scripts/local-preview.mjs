@@ -18,6 +18,7 @@ import { onRequest as pagesMcp } from '../functions/mcp.js';
 import { onRequest as pagesDonateCheckout } from '../functions/api/donate/checkout.js';
 import { onRequest as pagesAiQuestions } from '../functions/api/ai/questions.js';
 import { onRequest as pagesAiAnalyze } from '../functions/api/ai/analyze.js';
+import { onRequest as pagesAiAssist } from '../functions/api/ai/assist.js';
 import { qrMatrix } from '../clinical/qr.mjs';
 import { purgeConsultations } from '../cloudflare/worker/consultation-handoff.mjs';
 
@@ -434,7 +435,7 @@ async function serve({ replace = false } = {}) {
         });
         return await send(response, await pagesDonateCheckout({ request: donateRequest, env: donateEnv }), request.method);
       }
-      if (pathname === '/api/ai/questions' || pathname === '/api/ai/analyze') {
+      if (pathname === '/api/ai/questions' || pathname === '/api/ai/analyze' || pathname === '/api/ai/assist') {
         const aiHeaders = new Headers();
         for (const [name, value] of Object.entries(request.headers)) {
           if (value !== undefined && name !== 'host') aiHeaders.set(name, value);
@@ -444,7 +445,9 @@ async function serve({ replace = false } = {}) {
           headers: aiHeaders,
           body: write ? await bodyOf(request) : undefined,
         });
-        const aiHandler = pathname === '/api/ai/questions' ? pagesAiQuestions : pagesAiAnalyze;
+        const aiHandler = pathname === '/api/ai/questions'
+          ? pagesAiQuestions
+          : (pathname === '/api/ai/assist' ? pagesAiAssist : pagesAiAnalyze);
         return await send(response, await aiHandler({ request: aiRequest, env: aiEnv }), request.method);
       }
       const headers = new Headers();

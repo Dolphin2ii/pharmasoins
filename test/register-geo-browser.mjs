@@ -48,7 +48,7 @@ const server = http.createServer(async (req, res) => {
   };
 
   if (req.method === 'GET' && pathname === '/relay/v1/terms') {
-    return json(200, { ok: true, terms: { version: '2026-11-20-draft-1' } });
+    return json(200, { ok: true, terms: { version: '2026-12-04-v1' } });
   }
   if (req.method === 'GET' && pathname === '/relay/v1/client-config') {
     return json(200, { ok: true, pharmacyIntake: false });

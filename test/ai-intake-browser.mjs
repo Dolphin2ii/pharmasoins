@@ -5,6 +5,7 @@ import path from 'node:path';
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE || 'playwright');
 import { onRequest as onAiQuestions } from '../functions/api/ai/questions.js';
 import { onRequest as onAiAnalyze } from '../functions/api/ai/analyze.js';
+import { onRequest as onAiAssist } from '../functions/api/ai/assist.js';
 import { buildPages, CSP } from '../scripts/build-pages.mjs';
 import { consultationWorker, origin } from './helpers/consultation-handoff.mjs';
 
@@ -19,6 +20,7 @@ const browser = await chromium.launch({
   args: ['--no-sandbox'],
 });
 const errors = [];
+const aiPayloads = [];
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -37,17 +39,25 @@ async function openContext(viewport = { width: 1440, height: 900 }) {
     const req = route.request();
     const url = new URL(req.url());
     if (url.origin !== origin) return route.abort();
-    if (url.pathname === '/api/ai/questions' || url.pathname === '/api/ai/analyze') {
-      const fn = url.pathname === '/api/ai/questions' ? onAiQuestions : onAiAnalyze;
+    if (url.pathname === '/api/ai/questions' || url.pathname === '/api/ai/analyze' || url.pathname === '/api/ai/assist') {
+      const rawBody = req.postData() || '';
+      if (rawBody) aiPayloads.push({ path: url.pathname, body: rawBody });
+      const fn = url.pathname === '/api/ai/questions'
+        ? onAiQuestions
+        : (url.pathname === '/api/ai/assist' ? onAiAssist : onAiAnalyze);
       const result = await fn({
-        request: new Request(url, { method: req.method(), headers: await req.allHeaders(), body: req.postData() || undefined }),
+        request: new Request(url, { method: req.method(), headers: await req.allHeaders(), body: rawBody || undefined }),
         env: {},
       });
       return route.fulfill({ status: result.status, headers: Object.fromEntries(result.headers), body: await result.text() });
     }
     if (url.pathname.startsWith('/relay/v1/handoff/') || url.pathname === '/relay/v1/client-config' || url.pathname === '/relay/v1/terms') {
+      const rawBody = req.postData() || '';
+      if (rawBody && /\/(?:ai-questions|pharmacy-ai-(?:analyze|assist))$/.test(url.pathname)) {
+        aiPayloads.push({ path: url.pathname, body: rawBody });
+      }
       const result = await runner.proxy(new Request(url, {
-        method: req.method(), headers: await req.allHeaders(), body: req.postData() || undefined,
+        method: req.method(), headers: await req.allHeaders(), body: rawBody || undefined,
       }));
       return route.fulfill({ status: result.status, headers: Object.fromEntries(result.headers), body: await result.text() });
     }
@@ -178,18 +188,20 @@ try {
   });
   assert.equal(await staffPage.locator('#cases-badge').isVisible(), false);
 
-  // Verify unwrapped layout: no duplicate visible patient card or summary heading, labs collapsed, Progression right rail separate & clickable.
+  // Verify unwrapped layout: #ai-clinical-panel inside #section-pharmacist-eval, scroll-to-top on open, labs collapsed, Progression right rail separate & clickable.
   const layoutCheck = await staffPage.evaluate(() => {
     const aiPanel = document.getElementById('ai-clinical-panel');
+    const pharmEval = document.getElementById('section-pharmacist-eval');
     const progPanel = document.getElementById('workflow-progress-panel');
     const mainCol = document.querySelector('.dossier-main');
     const activeRow = document.querySelector('#case-list li.is-active-row');
     const dupSummaryName = document.querySelector('#case-detail #case-answers .summary-patient-name');
-    const aiRect = aiPanel?.getBoundingClientRect();
     const progRect = progPanel?.getBoundingClientRect();
     const mainRect = mainCol?.getBoundingClientRect();
     return {
+      scrollY: window.scrollY,
       labsOpen: document.getElementById('tech-labs-details')?.open,
+      aiInsidePharmEval: Boolean(pharmEval && aiPanel && pharmEval.contains(aiPanel)),
       aiContainsProg: Boolean(aiPanel && progPanel && aiPanel.contains(progPanel)),
       progContainsAi: Boolean(aiPanel && progPanel && progPanel.contains(aiPanel)),
       aiInsideMain: Boolean(mainCol && aiPanel && mainCol.contains(aiPanel)),
@@ -198,7 +210,9 @@ try {
       dupNameHeight: dupSummaryName ? dupSummaryName.getBoundingClientRect().height : -1,
     };
   });
+  assert.ok(layoutCheck.scrollY <= 8, `expected openCase scrollY <= 8, got ${layoutCheck.scrollY}`);
   assert.equal(layoutCheck.labsOpen, false);
+  assert.equal(layoutCheck.aiInsidePharmEval, true);
   assert.equal(layoutCheck.aiContainsProg, false);
   assert.equal(layoutCheck.progContainsAi, false);
   assert.equal(layoutCheck.aiInsideMain, true);
@@ -220,16 +234,20 @@ try {
   await staffPage.locator('#summary-photo-modal button').click();
   await staffPage.locator('#summary-photo-modal[open]').waitFor({ state: 'detached' });
 
-  // Verify AI right rail panel.
+  // Verify Tech AI guidance, Pharmacist Decision Rapide & AQPP Claimability box, and workflow AI buttons.
+  await staffPage.locator('#tech-ai-guidance').waitFor({ state: 'visible' });
   await staffPage.locator('#ai-decision-card').waitFor({ state: 'visible' });
-  assert.match(await staffPage.locator('#ai-privacy-pill').innerText(), /Jamais envoyé à l’IA/);
+  assert.match(await staffPage.locator('#ai-privacy-pill').innerText(), /Zéro PII|Jamais envoyé/);
   assert.match(await staffPage.locator('#ai-scores-box').innerText(), /McIsaac|Centor/);
   assert.match(await staffPage.locator('#ai-attention-box').innerText(), /Pénicilline/);
+  await staffPage.locator('#ai-claimability-box').waitFor({ state: 'visible' });
+  assert.match(await staffPage.locator('#ai-claimability-rule').innerText(), /Règle|AQPP/i);
+  assert.match(await staffPage.locator('#ai-claimability-disclaimer').innerText(), /vérif/i);
   assert.ok((await staffPage.locator('#ai-references-list li a').count()) >= 1);
   const firstRefHref = await staffPage.locator('#ai-references-list li a').first().getAttribute('href');
   assert.match(firstRefHref ?? '', /^https:\/\//);
 
-  // Custom plan item + Pharmacist clarification + Document plan.
+  // Custom plan item + Pharmacist clarification + Document plan + AI draft/intervention/ERP doc/1-click follow-up.
   await staffPage.locator('#ai-plan-custom-input').fill('Effectuer test strep rapide');
   await staffPage.locator('#ai-plan-custom-add').click();
   await staffPage.locator('#pharmacist-clarification').fill('Exsudat blanc visible à l’examen.');
@@ -238,6 +256,23 @@ try {
   await staffPage.locator('#ai-document-plan-btn').click();
   assert.match(await staffPage.locator('#eval-assessment').inputValue(), /Décision rapide/);
   assert.match(await staffPage.locator('#intervention-summary').inputValue(), /Effectuer test strep rapide/);
+
+  await staffPage.locator('#eval-ai-generate-btn').click();
+  await staffPage.waitForFunction(() => /Ébauche générée sans PII/.test(document.getElementById('eval-message')?.textContent ?? ''));
+  assert.ok((await staffPage.locator('#eval-assessment').inputValue()).length > 20);
+
+  await staffPage.locator('#intervention-ai-draft-btn').click();
+  await staffPage.waitForFunction(() => /Acte déduit/.test(document.getElementById('intervention-inferred-badge')?.textContent ?? '')
+    && (document.getElementById('intervention-patient-summary')?.value ?? '').trim().length > 10);
+
+  await staffPage.locator('#doc-ai-generate-btn').click();
+  await staffPage.waitForFunction(() => (document.getElementById('doc-final-note')?.value ?? '').includes('[Patient]'));
+  assert.doesNotMatch(await staffPage.locator('#doc-final-note').inputValue(), /Léa|Tremblay|TREL92051200/);
+
+  await staffPage.locator('#followup-ai-suggest-btn').click();
+  await staffPage.locator('#followup-ai-apply-btn').waitFor({ state: 'visible' });
+  await staffPage.locator('#followup-ai-apply-btn').click();
+  await staffPage.waitForFunction(() => (document.getElementById('case-followups-list')?.children?.length ?? 0) >= 1);
 
   // Boîte à outils search + Vos références local bookmark add & remove.
   await staffPage.locator('#toolbox-open').click();
@@ -325,6 +360,14 @@ try {
   assert.match(apercuText, /Douleur au dos depuis 3 jours/);
   assert.doesNotMatch(apercuText, /Autonome|Privee|PRIA90010100|5145550199/);
   assert.doesNotMatch(apercuHtml, /data:image\//);
+
+  assert.ok(aiPayloads.length >= 4, `expected captured AI endpoint calls, got ${aiPayloads.length}`);
+  const combinedAiPayloads = aiPayloads.map((p) => `${p.path}:${p.body}`).join('\n');
+  assert.doesNotMatch(
+    combinedAiPayloads,
+    /Léa|Tremblay|TREL92051200|5145550133|Autonome|Privee|PRIA90010100|5145550199|data:image\//i,
+    'zero patient PII or base64 photo ever sent to AI endpoints',
+  );
 
   assert.deepEqual(errors, []);
   console.log('PASS ai-intake-browser: email signup, dual QR, 5-step Clinixio flow, live alert, Décision rapide, Boîte à outils & non-PII Aperçu');

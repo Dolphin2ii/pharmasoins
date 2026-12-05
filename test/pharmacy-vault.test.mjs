@@ -401,7 +401,7 @@ test('extractQrPayload, waiting-room PSV1 URLs, URL-wrapped claims and extended 
       fax: '514-555-0191',
       email: 'equipe@quartier.example',
       applicantName: 'Dre Claire Tremblay',
-      termsVersion: '2026-11-20-draft-1',
+      termsVersion: '2026-12-04-v1',
     },
     passphrase: 'pharmacy-url-qr-pass-2026',
     iterations: FAST_KDF,
@@ -413,7 +413,7 @@ test('extractQrPayload, waiting-room PSV1 URLs, URL-wrapped claims and extended 
   assert.equal(vault.meta.pharmacy.fax, '514-555-0191');
   assert.equal(vault.meta.pharmacy.email, 'equipe@quartier.example');
   assert.equal(vault.meta.pharmacy.applicantName, 'Dre Claire Tremblay');
-  assert.equal(vault.meta.pharmacy.termsVersion, '2026-11-20-draft-1');
+  assert.equal(vault.meta.pharmacy.termsVersion, '2026-12-04-v1');
 
   const posterUrl = vault.buildWaitingRoomUrl({ origin: 'http://127.0.0.1:8796' });
   const parsedPoster = new URL(posterUrl);
@@ -607,6 +607,62 @@ test('PharmacyVault syncs editable pharmacy profile, RAMQ-only follow-ups, and e
 
   await vaultB.syncNow();
   assert.equal((await vaultB.dispatch('pharmacy-vaccination-bootstrap')).appointments.length, 2);
+
+  // 4. RAMQ+phone case creation (cou intent + dynamicQa), calcOnly treatedHta non-completion, and follow-up by id/caseCode.
+  const ramqOnlyCase = await vaultA.dispatch('pharmacy-case-create', {
+    intent: 'cou',
+    urgency: 'urgent',
+    ramq: 'VAUL91020304',
+    phone: '5145550177',
+    reason: 'Douleur cervicale aiguë',
+    answers: {
+      dynamicQa: [
+        { id: 'cou_trauma', question: 'Traumatisme récent?', answer: 'no' },
+        { id: 'cou_intensity', question: 'Intensité?', answer: '7' },
+      ],
+    },
+  });
+  assert.equal(ramqOnlyCase.ok, true);
+  const ramqCasesList = await vaultA.dispatch('pharmacy-cases');
+  const ramqOnlySummary = ramqCasesList.cases.find((item) => item.id === ramqOnlyCase.id);
+  assert.equal(ramqOnlySummary?.patientName, 'VAUL 9102 0304');
+  const ramqOnlyView = await vaultA.dispatch('pharmacy-case', { id: ramqOnlyCase.id });
+  assert.equal(ramqOnlyView.ok, true);
+  assert.equal(ramqOnlyView.urgency, 'urgent');
+  assert.equal(ramqOnlyView.form.intent, 'cou');
+  assert.equal(ramqOnlyView.form.answers.dynamicQa.length, 2);
+
+  const calcOnlyEval = await vaultA.dispatch('pharmacy-case-clinical', {
+    id: ramqOnlyCase.id,
+    evaluation: { treatedHta: true },
+    calcOnly: true,
+  });
+  assert.equal(calcOnlyEval.ok, true);
+  const afterCalcEval = await vaultA.dispatch('pharmacy-case', { id: ramqOnlyCase.id });
+  assert.equal(afterCalcEval.clinical?.evaluation?.treatedHta, true);
+  assert.equal(Boolean(afterCalcEval.workflowSteps?.pharmacist_eval), false);
+
+  const fuById = await vaultA.dispatch('pharmacy-followup-create-by-case', {
+    id: ramqOnlyCase.id,
+    firstDueOn: '2026-12-18',
+    plannedCount: 2,
+    intervalDays: 7,
+    note: 'Contrôle douleur cervicale',
+  });
+  assert.equal(fuById.ok, true);
+  assert.equal(fuById.followUps.length, 2);
+  const afterFu1 = await vaultA.dispatch('pharmacy-case', { id: ramqOnlyCase.id });
+  assert.equal(afterFu1.followUps.length, 2);
+  assert.equal(Boolean(afterFu1.workflowSteps?.follow_up), true);
+
+  const fuByCode = await vaultA.dispatch('pharmacy-followup-create-by-case', {
+    caseCode: ramqOnlyCase.caseCode,
+    firstDueOn: '2026-12-20',
+    plannedCount: 1,
+    note: 'Suivi supplémentaire par code',
+  });
+  assert.equal(fuByCode.ok, true);
+  assert.equal((await vaultA.dispatch('pharmacy-case', { id: ramqOnlyCase.id })).followUps.length, 3);
 
   vaultA.lock('test');
   vaultB.lock('test');

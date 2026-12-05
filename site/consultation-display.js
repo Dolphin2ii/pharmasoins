@@ -166,9 +166,16 @@ export function renderPharmacistSummary(host, form = {}, definition = {}, extra 
 
   const intentValues = definition?.intent?.allValues ?? definition?.intent?.values ?? [];
   const intentRaw = form?.intent ?? form?.reportedIntent ?? null;
+  const extraIntents = {
+    cou: 'COU — Condition mineure / urgence',
+    vaccination: 'Vaccination',
+    consultation: 'Consultation générale',
+    'chronic-followup': 'Suivi clinique',
+  };
   const intent = Array.isArray(intentValues) ? intentValues.find((option) => option.value === intentRaw) : null;
+  const intentLabelText = intent?.label || extraIntents[intentRaw] || '';
   const name = [identity.firstName, identity.lastName].filter(Boolean).join(' ').trim()
-    || String(identity.fullName ?? '').trim() || 'Patient';
+    || String(identity.fullName ?? '').trim() || groupedRamq(identity.ramq) || 'Patient';
   const dob = identity.dateOfBirth ?? '';
   const age = Number.isFinite(extra?.age) ? extra.age
     : typeof extra?.calculateAge === 'function' ? extra.calculateAge(dob) : ageFromDob(dob);
@@ -187,11 +194,11 @@ export function renderPharmacistSummary(host, form = {}, definition = {}, extra 
   if (Number.isFinite(age)) head.append(node('span', 'summary-badge summary-badge-age', `${age} ans`));
   const sex = sexLabel(identity.sex);
   if (sex) head.append(node('span', 'summary-badge summary-badge-sex', sex));
-  const categoryLabels = { consultation: 'Consultation', voyage: 'Santé voyage', vaccination: 'Vaccination' };
+  const categoryLabels = { consultation: 'Consultation', voyage: 'Santé voyage', vaccination: 'Vaccination', cou: 'COU' };
   if (answers.category && categoryLabels[answers.category]) {
     head.append(node('span', 'summary-type-pill', categoryLabels[answers.category]));
   }
-  if (intent) head.append(node('span', 'summary-type-pill', intent.label));
+  if (intentLabelText && intentLabelText !== categoryLabels[answers.category]) head.append(node('span', 'summary-type-pill', intentLabelText));
   if (isFilled(extra?.caseCode)) head.append(node('span', 'summary-case-code', extra.caseCode));
   head.append(node('span', 'summary-readonly', 'Formulaire original · Lecture seule'));
   card.append(head);

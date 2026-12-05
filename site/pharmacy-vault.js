@@ -24,7 +24,7 @@ const WORKFLOW_STEPS = new Set([
 ]);
 const PL67_STATES = new Set(['unknown', 'needs-information', 'pharmacist-confirmed', 'not-applicable']);
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-const ASSISTED_INTENTS = new Set(['symptoms', 'renewal', 'chronic-followup', 'prevention', 'other', 'consultation']);
+const ASSISTED_INTENTS = new Set(['symptoms', 'renewal', 'chronic-followup', 'prevention', 'other', 'consultation', 'cou', 'vaccination']);
 const ASSISTED_ANSWER_ENUMS = {
   forSelf: ['self', 'other'],
   alreadyConsulted: ['yes', 'no', 'unknown'],
@@ -44,8 +44,8 @@ const ASSISTED_ANSWER_TEXT = {
   medsChangedDetails: 500, otcNaturalDetails: 500, other: 1000,
 };
 const EMAIL_BASIC = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const TERMS_VERSION = '2026-11-20-draft-1';
-const TERMS_HASH = 'vault-terms-2026-11-20-draft-1';
+const TERMS_VERSION = '2026-12-04-v1';
+const TERMS_HASH = 'vault-terms-2026-12-04-v1';
 
 const clone = (v) => structuredClone(v);
 const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -1078,7 +1078,11 @@ export class PharmacyVault {
             hasLabs: Array.isArray(clinical.labs) && clinical.labs.length > 0,
             hasIntervention: Boolean(clinical.interventionSavedAt || clinical.intervention?.summary || clinical.intervention?.patientSummary),
             notesCount: Array.isArray(c.notes) ? c.notes.length : 0,
-            patientName: cleanStr(idLayer.fullName || `${idLayer.firstName ?? ''} ${idLayer.lastName ?? ''}`, 80) || null,
+            patientName: cleanStr(idLayer.fullName || `${idLayer.firstName ?? ''} ${idLayer.lastName ?? ''}`, 80)
+              || (() => {
+                const rawR = String(idLayer.ramq ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+                return rawR.length >= 8 ? rawR.replace(/(.{4})(?=.)/g, '$1 ').trim() : null;
+              })(),
             phone: cleanStr(idLayer.phone ?? '', 40) || null,
             reason: cleanStr(c.form?.answers?.reason ?? '', 120) || null,
             searchText: buildCaseSearchText(c),
@@ -1122,7 +1126,10 @@ export class PharmacyVault {
       const firstName = cleanStr(body.firstName, 60);
       const lastName = cleanStr(body.lastName, 60);
       const phone = cleanStr(body.phone, 40);
-      if (!firstName || !lastName || !phone) return { ok: false, code: 'request-invalid' };
+      const ramqRaw = cleanStr(body.ramq, 20).toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const hasNamePhone = Boolean(firstName && lastName && phone);
+      const hasRamqPhone = Boolean(ramqRaw.length >= 12 && phone);
+      if (!hasNamePhone && !hasRamqPhone) return { ok: false, code: 'request-invalid' };
       const approach = body.approach && APPROACHES.has(body.approach) ? body.approach : 'counter';
       const urgency = body.urgency && URGENCIES.has(body.urgency) ? body.urgency : 'non-urgent';
       const appointmentAt = body.appointmentAt ?? null;
@@ -1142,10 +1149,14 @@ export class PharmacyVault {
       const allergies = cleanStr(body.allergies, 1000);
       const intolerances = cleanStr(body.intolerances, 1000);
       const address = cleanStr(body.address, 300);
+      const fullName = [firstName, lastName].filter(Boolean).join(' ').trim();
       const identity = {
-        firstName, lastName, fullName: `${firstName} ${lastName}`, phone,
+        ...(firstName ? { firstName } : {}),
+        ...(lastName ? { lastName } : {}),
+        ...(fullName ? { fullName } : {}),
+        phone,
         ...(cleanEmail && EMAIL_BASIC.test(cleanEmail) ? { email: cleanEmail } : {}),
-        ...(cleanStr(body.ramq, 14) ? { ramq: cleanStr(body.ramq, 14).toUpperCase() } : {}),
+        ...(ramqRaw ? { ramq: ramqRaw.slice(0, 12) } : {}),
         ...(cleanStr(body.sex, 20) ? { sex: cleanStr(body.sex, 20) } : {}),
         ...(DATE_ONLY.test(String(body.dateOfBirth ?? '')) ? { dateOfBirth: String(body.dateOfBirth) } : {}),
         ...(address ? { address } : {}),
@@ -1173,6 +1184,18 @@ export class PharmacyVault {
       }
       const reason = cleanStr(body.reason ?? rawAnswers.reason, 1000);
       if (reason) answers.reason = reason;
+      if (Array.isArray(rawAnswers.dynamicQa) && rawAnswers.dynamicQa.length) {
+        const cleanQa = rawAnswers.dynamicQa
+          .slice(0, 25)
+          .map((item) => ({
+            id: cleanStr(item?.id ?? '', 64) || undefined,
+            question: cleanStr(item?.question ?? '', 300),
+            answer: cleanStr(String(item?.answer ?? ''), 500),
+            isRedFlag: Boolean(item?.isRedFlag),
+          }))
+          .filter((item) => item.question && item.answer);
+        if (cleanQa.length) answers.dynamicQa = cleanQa;
+      }
       if (!answers.product) delete answers.productRecommendedBy;
       if (answers.smoking !== 'yes') delete answers.smokingAmount;
       if (answers.alcohol !== 'yes') delete answers.alcoholPerWeek;
@@ -1303,9 +1326,13 @@ export class PharmacyVault {
         wf.tech_confirmed = true;
       }
       if (isObj(body.evaluation)) {
-        patch.evaluation = body.evaluation;
-        patch.evalSavedAt = now;
-        wf.pharmacist_eval = true;
+        const evalKeys = Object.keys(body.evaluation);
+        const isCalcOnlyEval = body.calcOnly === true || evalKeys.every((k) => k === 'treatedHta' || k === 'frsModelAcknowledged');
+        patch.evaluation = { ...(isObj(c.clinical?.evaluation) ? c.clinical.evaluation : {}), ...body.evaluation };
+        if (!isCalcOnlyEval) {
+          patch.evalSavedAt = now;
+          wf.pharmacist_eval = true;
+        }
       }
       if (isObj(body.pl67)) {
         const dims = {};
@@ -1422,6 +1449,69 @@ export class PharmacyVault {
       }
       await this.appendEvent('followup.upsert', caseId, { followUps: created });
       return { ok: true, followUps: created };
+    }
+
+    if (action === 'pharmacy-followup-create-by-case') {
+      const wantedCode = typeof body.caseCode === 'string' ? body.caseCode.trim().toUpperCase() : '';
+      const c = (body.id && this.cases.get(body.id))
+        || (wantedCode ? [...this.cases.values()].find((item) => String(item.caseCode ?? '').toUpperCase() === wantedCode) : null);
+      if (!c) return { ok: false, code: 'request-unavailable' };
+      if (!DATE_ONLY.test(String(body.firstDueOn ?? ''))) return { ok: false, code: 'request-invalid' };
+      const plannedCount = body.plannedCount === undefined ? 1 : Number(body.plannedCount);
+      const intervalDays = body.intervalDays === undefined || body.intervalDays === null ? 14 : Number(body.intervalDays);
+      if (!Number.isInteger(plannedCount) || plannedCount < 1 || plannedCount > 12) return { ok: false, code: 'request-invalid' };
+      const urgency = URGENCIES.has(body.urgency) ? body.urgency : 'non-urgent';
+      const idLayer = c.form?.identity ?? {};
+      const created = [];
+      for (let i = 0; i < plannedCount; i += 1) {
+        const id = randomHex(16);
+        const dueOn = i === 0 ? body.firstDueOn : addDaysIso(body.firstDueOn, i * intervalDays);
+        const appointmentAt = i === 0 ? (body.appointmentAt ?? null) : null;
+        created.push({
+          id,
+          caseId: c.id,
+          status: 'pending',
+          dueOn,
+          appointmentAt,
+          urgency,
+          createdAt: now,
+          updatedAt: now,
+          patientFirstName: cleanStr(idLayer.firstName, 60) || null,
+          patientLastName: cleanStr(idLayer.lastName, 60) || null,
+          patientPhone: cleanStr(idLayer.phone, 40) || null,
+          patientRamq: cleanStr(idLayer.ramq, 14).replace(/\s+/g, '').toUpperCase() || null,
+          rxNumber: cleanStr(body.rxNumber, 64) || null,
+          rxRef: null,
+          actType: cleanStr(body.actType, 120) || 'suivi-clinique',
+          intervalDays,
+          plannedCount,
+          occurrenceIndex: i + 1,
+          initials: cleanStr(body.initials, 16) || null,
+          note: cleanStr(body.note, 1000) || null,
+        });
+      }
+      await this.appendEvent('followup.upsert', c.id, { followUps: created });
+      return {
+        ok: true,
+        caseId: c.id,
+        caseCode: c.caseCode,
+        createdIds: created.map((f) => f.id),
+        followUps: created.map((f) => ({
+          id: f.id,
+          caseId: f.caseId,
+          status: f.status,
+          dueOn: f.dueOn,
+          appointmentAt: f.appointmentAt,
+          urgency: f.urgency,
+          actType: f.actType,
+          intervalDays: f.intervalDays,
+          plannedCount: f.plannedCount,
+          occurrenceIndex: f.occurrenceIndex,
+          note: f.note,
+          createdAt: f.createdAt,
+          updatedAt: f.updatedAt,
+        })),
+      };
     }
 
     if (action === 'pharmacy-followup-update') {

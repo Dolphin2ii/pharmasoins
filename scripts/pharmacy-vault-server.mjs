@@ -14,7 +14,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildPages, CSP } from './build-pages.mjs';
-import { generateAdaptiveQuestions, analyzeConsultation } from '../clinical/shared/ai-clinical.mjs';
+import { generateAdaptiveQuestions, analyzeConsultation, assistConsultation } from '../clinical/shared/ai-clinical.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -305,7 +305,7 @@ export async function startVaultServer(rawOptions = {}) {
     const reqUrl = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
     const pathname = reqUrl.pathname;
 
-    if (pathname === '/api/ai/questions' || pathname === '/api/ai/analyze') {
+    if (pathname === '/api/ai/questions' || pathname === '/api/ai/analyze' || pathname === '/api/ai/assist') {
       if (req.method !== 'POST') return sendJson(res, 405, { ok: false, code: 'method-not-allowed' });
       const originHdr = req.headers.origin;
       const hostHdr = req.headers.host;
@@ -325,8 +325,10 @@ export async function startVaultServer(rawOptions = {}) {
       };
       const result = pathname === '/api/ai/questions'
         ? await generateAdaptiveQuestions(body ?? {}, { env })
-        : await analyzeConsultation(body ?? {}, { env });
-      return sendJson(res, 200, result);
+        : (pathname === '/api/ai/assist'
+          ? await assistConsultation(body ?? {}, { env })
+          : await analyzeConsultation(body ?? {}, { env }));
+      return sendJson(res, result?.code === 'mode-invalid' ? 400 : 200, result);
     }
 
     if (!pathname.startsWith('/api/vault/')) {

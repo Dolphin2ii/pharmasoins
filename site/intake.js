@@ -11,6 +11,7 @@ import { actualKeyId, normalizeKeyId } from '/relay/v1/relay-browser.js';
 import { buildCallbackIcs, googleCalendarUrl } from '/relay/v1/ics.js';
 import { deriveRamq } from '/relay/v1/ramq.js';
 import { parseWeightInput, parseHeightInput, formatWeightDual, formatHeightDual } from '/relay/v1/clinical-metrics.js';
+import { formatLiveRamq, formatLivePhone, attachLiveFormatter } from '/relay/v1/input-format.js';
 import { enhanceDateInput } from '/date-input.js';
 import { handoffCopy } from '/consultation-handoff-copy.js';
 import { bindHandoff, closedHandoff, drawHandoff, handoffFetch } from '/consultation-handoff.js';
@@ -1667,6 +1668,7 @@ function attachBiometricUnitHelpers() {
         if (parsed.ok && !parsed.empty) state.privateAnswers[fieldId] = parsed.canonical;
         else delete state.privateAnswers[fieldId];
         control.removeAttribute('aria-invalid');
+        control.closest?.('.field')?.classList?.remove('field-invalid');
         state.controls[control.id]?.error?.setAttribute('hidden', '');
         syncBiometricUi(control, parsed);
         state.dirty = true;
@@ -2323,6 +2325,7 @@ function attachIntakeIdentityControls() {
   const ramqField = ramq.closest('.field');
   const dobField = dob?.closest('.field');
   let initializing = true;
+  let lastRamqRaw = '';
   const markDirty = () => {
     if (initializing) return;
     state.dirty = true;
@@ -2333,10 +2336,7 @@ function attachIntakeIdentityControls() {
     const error = state.controls[`private-${id}`]?.error;
     if (error) { error.textContent = message || ''; error.hidden = !message; }
     const control = $(`private-${id}`);
-    if (control) {
-      if (message) control.setAttribute('aria-invalid', 'true');
-      else control.removeAttribute('aria-invalid');
-    }
+    markControlInvalid(control, Boolean(message));
   };
   const setRequired = (id, required) => {
     const entry = state.controls[`private-${id}`];
@@ -2378,6 +2378,7 @@ function attachIntakeIdentityControls() {
   }
 
   const applyRamq = (raw) => {
+    lastRamqRaw = raw;
     delete state.privateAnswers.dateOfBirth;
     if (dob) dob.value = '';
     centuryLine.textContent = '';
@@ -2440,6 +2441,7 @@ function attachIntakeIdentityControls() {
     setRequired('address', noCard);
     setRequired('postalCode', noCard);
     if (noCard) {
+      lastRamqRaw = '';
       if (reset || state.privateAnswers.ramq) {
         delete state.privateAnswers.ramq;
         delete state.privateAnswers.dateOfBirth;
@@ -2452,29 +2454,37 @@ function attachIntakeIdentityControls() {
         delete state.privateAnswers.dateOfBirth;
         if (dob) dob.value = '';
       }
-      if (state.privateAnswers.ramq) ramq.value = state.privateAnswers.ramq;
+      if (state.privateAnswers.ramq) ramq.value = formatLiveRamq(state.privateAnswers.ramq);
     }
     markDirty();
   };
 
-  ramq.addEventListener('input', () => {
-    applyRamq(ramq.value.toUpperCase().replace(/[^A-Z0-9]/g, ''));
-  });
-  ramq.addEventListener('change', () => {
-    const raw = ramq.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const syncRamqFromFormatted = (formatted) => {
+    const raw = String(formatted ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     const derived = deriveRamq(raw);
-    if (derived.ok && derived.ambiguous && choices.childElementCount
-      && state.privateAnswers.ramq === derived.normalized) return;
+    if (raw === lastRamqRaw && (!derived.ok || !derived.ambiguous || state.privateAnswers.dateOfBirth || choices.childElementCount > 0)) {
+      if (derived.ok && !toggle.checked) state.privateAnswers.ramq = derived.normalized;
+      return;
+    }
     applyRamq(raw);
+  };
+  attachLiveFormatter(ramq, formatLiveRamq, { onFormatted: syncRamqFromFormatted });
+  ramq.addEventListener('change', () => {
+    ramq.value = formatLiveRamq(ramq.value);
+    syncRamqFromFormatted(ramq.value);
   });
   toggle.checked = state.noRamq === true;
   toggle.addEventListener('change', () => applyMode({ reset: true }));
   if (state.privateAnswers.ramq && !state.noRamq) {
     const result = deriveRamq(state.privateAnswers.ramq);
-    ramq.value = state.privateAnswers.ramq;
-    if (result.ok && result.dob && !state.privateAnswers.dateOfBirth) {
-      state.privateAnswers.dateOfBirth = result.dob;
-      if (dob) dob.value = result.dob;
+    ramq.value = formatLiveRamq(state.privateAnswers.ramq);
+    if (result.ok) {
+      state.privateAnswers.ramq = result.normalized;
+      if (result.dob && !state.privateAnswers.dateOfBirth) {
+        state.privateAnswers.dateOfBirth = result.dob;
+        if (dob) dob.value = result.dob;
+      }
+      if (result.dob || state.privateAnswers.dateOfBirth) lastRamqRaw = result.normalized;
     }
   }
   applyMode();
@@ -2684,29 +2694,16 @@ function attachIntoleranceChoice() {
 function attachPhoneFormat() {
   const phone = $('private-phone');
   if (!phone) return;
-  const format = (raw) => {
-    let digits = String(raw).replace(/\D/g, '');
-    if (digits.length === 11 && digits.startsWith('1')) digits = digits.slice(1);
-    // Keep an over-long number as typed so validation can refuse it; truncating an 11-digit value
-    // that does not start with 1 would silently turn it into a different, valid-looking number.
-    if (digits.length > 6) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
-    if (digits.length > 3) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
-    return digits;
-  };
-  phone.value = format(phone.value);
+  phone.value = formatLivePhone(phone.value);
   state.privateAnswers.phone = phone.value || undefined;
-  phone.addEventListener('input', () => {
-    const position = phone.selectionStart ?? phone.value.length;
-    const digitsBefore = phone.value.slice(0, position).replace(/\D/g, '').length;
-    phone.value = format(phone.value);
-    let seen = 0;
-    let cursor = 0;
-    while (cursor < phone.value.length && seen < digitsBefore) {
-      if (/\d/.test(phone.value[cursor])) seen += 1;
-      cursor += 1;
-    }
-    phone.setSelectionRange(cursor, cursor);
-    state.privateAnswers.phone = phone.value || undefined;
+  attachLiveFormatter(phone, formatLivePhone, {
+    onFormatted: (formatted) => {
+      state.privateAnswers.phone = formatted || undefined;
+      if (formatted) {
+        markControlInvalid(phone, false);
+        state.controls[phone.id]?.error?.setAttribute('hidden', '');
+      }
+    },
   });
 }
 
@@ -2857,6 +2854,7 @@ function renderFormLabels() {
             if (value === undefined || (field.kind === 'number' && !Number.isFinite(value))) delete state.answers[field.id];
             else state.answers[field.id] = value;
             control.removeAttribute('aria-invalid');
+        control.closest?.('.field')?.classList?.remove('field-invalid');
             state.controls[control.id]?.error.setAttribute('hidden', '');
             if (field.id === 'product') syncProductFollowUp();
             if (conditionalRules().some((rule) => rule.parent === field.id)) {
@@ -2911,6 +2909,7 @@ function renderFormLabels() {
           if (value === undefined || (field.kind === 'number' && !Number.isFinite(value))) delete state.answers[field.id];
           else state.answers[field.id] = value;
           control.removeAttribute('aria-invalid');
+        control.closest?.('.field')?.classList?.remove('field-invalid');
           state.controls[control.id]?.error.setAttribute('hidden', '');
           if (field.id === 'product') syncProductFollowUp();
           if (conditionalRules().some((rule) => rule.parent === field.id)) {
@@ -3775,9 +3774,22 @@ function validIdentityDate(value) {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
+function markControlInvalid(control, invalid) {
+  if (!control) return;
+  const field = control.closest?.('.field') ?? control.closest?.('.consent');
+  if (invalid) {
+    control.setAttribute('aria-invalid', 'true');
+    field?.classList?.add('field-invalid');
+  } else {
+    control.removeAttribute('aria-invalid');
+    field?.classList?.remove('field-invalid');
+  }
+}
+
 function validateStage() {
   // Only the current stage is checked on "Continue"; hidden required fields are checked at submit.
   let firstInvalid = null;
+  let invalidCount = 0;
   for (const entry of Object.values(state.controls)) {
     const panel = entry.control.closest('.stage');
     if (panel && panel.hidden) continue;
@@ -3833,11 +3845,24 @@ function validateStage() {
     }
     entry.error.textContent = invalid ? (message || t('required')) : '';
     entry.error.hidden = !invalid;
+    markControlInvalid(entry.control, invalid);
     if (invalid) {
-      entry.control.setAttribute('aria-invalid', 'true');
+      invalidCount += 1;
       firstInvalid ??= entry.control;
+    }
+  }
+  const formError = $('form-error');
+  if (formError) {
+    if (invalidCount > 0) {
+      formError.className = 'error form-missing-alert';
+      formError.textContent = state.locale === 'en'
+        ? `Please complete ${invalidCount} highlighted required field(s).`
+        : `Veuillez remplir ${invalidCount} champ(s) obligatoire(s) en rouge.`;
+      formError.hidden = false;
     } else {
-      entry.control.removeAttribute('aria-invalid');
+      formError.className = 'error';
+      formError.textContent = '';
+      formError.hidden = true;
     }
   }
   firstInvalid?.focus();
@@ -3891,6 +3916,7 @@ function renderInto(containerId, fields, target, prefix, isPrivate) {
           else target[field.id] = value;
         }
         control.removeAttribute('aria-invalid');
+        control.closest?.('.field')?.classList?.remove('field-invalid');
         state.controls[control.id]?.error.setAttribute('hidden', '');
         state.dirty = true;
         if (!state.submitting) state.submissionId = null;
@@ -4232,20 +4258,20 @@ function validateForm() {
     const empty = value === undefined || value === null || value === '';
     entry.error.textContent = empty ? t('required') : '';
     entry.error.hidden = !empty;
+    markControlInvalid(entry.control, empty);
     if (empty) {
-      entry.control.setAttribute('aria-invalid', 'true');
       if (!firstInvalid) {
         firstInvalid = entry.control;
         firstStage = entry.layer === 'private' ? 0 : stageForQuestion(entry.field.id);
       }
-    } else {
-      entry.control.removeAttribute('aria-invalid');
     }
   }
   if (!$('consent').checked) {
+    markControlInvalid($('consent'), true);
     showError($('form-error'), t('consentRequired'));
     if (!firstInvalid) { firstInvalid = $('consent'); firstStage = ALL_STAGES - 1; }
   } else {
+    markControlInvalid($('consent'), false);
     showError($('form-error'), '');
   }
   if (firstInvalid) {

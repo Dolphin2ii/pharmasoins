@@ -252,6 +252,7 @@ try {
   await ws1.locator('button[data-panel="schedule"]').click();
   await ws1.locator('#assisted-open').click();
   await ws1.locator('#assisted-dialog[open]').waitFor();
+  await ws1.locator('#assisted-no-ramq').check();
   await ws1.locator('#assisted-first-name').fill('Camille');
   await ws1.locator('#assisted-last-name').fill('Synchronisée');
   await ws1.locator('#assisted-phone').fill('5145550199');
@@ -385,18 +386,18 @@ try {
   assert.match(detailHeadings, /Validation Technicien\(ne\) \/ ATP/);
   assert.match(detailHeadings, /Validation pharmacien/);
   assert.match(detailHeadings, /Calculs cliniques/);
-  assert.match(detailHeadings, /Conditions de santé/);
+  assert.match(detailHeadings, /Précision du pharmacien/);
   assert.equal((await ws1.locator('#progress-title').innerText()).trim(), 'Progression');
 
-  // Identity alert moved inside #section-tech-intake; "Aucune intolérance connue" chip is green (ok).
+  // Identity alert moved inside #section-tech-intake; "Aucune intolérance connue" chip is green (ok); binary Urgent toggle works.
   assert.equal(await ws1.locator('#section-tech-intake #identity-alert').isVisible(), true);
-  assert.equal(await ws1.locator('#section-tech-intake #case-urgency-group').isVisible(), true);
+  assert.equal(await ws1.locator('#section-tech-intake #case-urgent-toggle').isVisible(), true);
   const intolChipAlert = await ws1.locator('#case-answers .safety-chip', { hasText: 'Intolérances' }).getAttribute('data-alert');
   assert.equal(intolChipAlert, 'ok');
 
   // Urgency change inside Tech validation updates context bar badge.
-  await ws1.locator('#case-urgency-group button[data-urgency-choice="semi-urgent"]').click();
-  assert.equal(await ws1.locator('#case-detail-urgency-badge').innerText(), 'Semi-urgent');
+  await ws1.locator('#case-urgent-toggle').click();
+  assert.equal(await ws1.locator('#case-detail-urgency-badge').innerText(), 'Urgent');
 
   // Tech clinical complements ("Non aux éléments manquants" + smoking Oui for FRS) & collapsible biometrics.
   await ws1.locator('#tech-complements-none-missing').click();
@@ -410,7 +411,10 @@ try {
   await ws1.locator('#tech-height').fill('175');
   await ws1.locator('#tech-height').dispatchEvent('change');
 
-  // 1-click vital toggle: BP (TAs/TAd) <-> Glycemia, plus smart date formatting.
+  // Signes vitaux minimized by default; open -> 1-click vital toggle: BP (TAs/TAd) <-> Glycemia, plus smart date formatting.
+  assert.equal(await ws1.locator('#tech-vitals-details').evaluate((el) => el.open), false);
+  await ws1.locator('#tech-vitals-summary').click();
+  assert.equal(await ws1.locator('#tech-vitals-details').evaluate((el) => el.open), true);
   assert.equal(await ws1.locator('#vital-bp-fields').isVisible(), true);
   assert.equal(await ws1.locator('#vital-glycemia-field').isVisible(), false);
   assert.match(await ws1.locator('label[for="vital-sbp"]').innerText(), /TAs \(mmHg\)/);
@@ -453,21 +457,33 @@ try {
   await ws1.waitForFunction(() => /2026-11-25/.test(document.getElementById('labs-list')?.textContent ?? '')
     && document.getElementById('lab-save-status')?.dataset?.state === 'saved');
 
-  // Automatic FRS without ack/smoker dropdowns + inline HTA checkbox + extended clinical KPIs.
+  // Automatic FRS without ack/smoker dropdowns + inline HTA checkbox (calcOnly: never completes pharmacist_eval) + (i) popovers + removed legacy panels.
   assert.equal(await ws1.locator('#eval-smoker').count(), 0);
   assert.equal(await ws1.locator('#eval-frs-ack').count(), 0);
+  assert.equal(await ws1.locator('#eval-conditions').count(), 0);
+  assert.equal(await ws1.locator('#eval-meds').count(), 0);
+  assert.equal(await ws1.locator('#pl67-details').count(), 0);
+  assert.equal(await ws1.locator('#dkg-preview-details').count(), 0);
+  assert.ok((await ws1.locator('#calc-scores-grid .calc-info-btn').count()) >= 1);
+  assert.ok((await ws1.locator('#calc-scores-grid .calc-info-popover').count()) >= 1);
   assert.equal(await ws1.locator('input[type="checkbox"]#eval-treated-hta').count(), 1);
   await ws1.waitForFunction(() => /\d/.test(
     Array.from(document.querySelectorAll('#calc-scores-grid .calc-kpi-card'))
       .find((c) => c.textContent?.includes('FRS 10 ans'))?.querySelector('.calc-kpi-value')?.textContent ?? '',
   ));
+  const evalBeforeHta = await ws1.locator('#workflow-progress-list li:nth-child(3)').getAttribute('data-state');
+  assert.notEqual(evalBeforeHta, 'done');
   const frsUnchecked = await ws1.locator('.calc-kpi-card', { hasText: 'FRS 10 ans' }).locator('.calc-kpi-value').innerText();
   await ws1.locator('#eval-treated-hta').check();
+  await ws1.waitForTimeout(150);
   const frsChecked = await ws1.locator('.calc-kpi-card', { hasText: 'FRS 10 ans' }).locator('.calc-kpi-value').innerText();
   assert.notEqual(frsChecked, frsUnchecked);
+  assert.notEqual(await ws1.locator('#workflow-progress-list li:nth-child(3)').getAttribute('data-state'), 'done');
   assert.match(await ws1.locator('#calc-scores-grid').innerText(), /Poids idéal \(Devine\)/i);
   assert.match(await ws1.locator('#calc-scores-grid').innerText(), /Cholestérol non-HDL/i);
-  assert.match(await ws1.locator('#calc-scores-grid').innerText(), /PAM \(TA moyenne\)/i);
+  assert.match(await ws1.locator('#calc-scores-grid').innerText(), /\bPAM\b[\s\S]*mmHg/i);
+  await ws1.locator('.calc-kpi-card', { hasText: 'PAM' }).locator('.calc-info-btn').hover();
+  assert.equal(await ws1.locator('.calc-kpi-card', { hasText: 'PAM' }).locator('.calc-info-popover').isVisible(), true);
 
   // Tech confirm + OPQ evaluation templates with non-destructive confirmation.
   await ws1.locator('#tech-initials').fill('AB');
@@ -515,6 +531,7 @@ try {
   await ws1.locator('button[data-panel="schedule"]').click();
   await ws1.locator('#assisted-open').click();
   await ws1.locator('#assisted-dialog[open]').waitFor();
+  await ws1.locator('#assisted-no-ramq').check();
   await ws1.locator('#assisted-first-name').fill('Temporaire');
   await ws1.locator('#assisted-last-name').fill('Effacée');
   await ws1.locator('#assisted-phone').fill('5145550122');

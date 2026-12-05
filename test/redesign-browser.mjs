@@ -294,8 +294,11 @@ try {
     await page.locator('#private-lastName').fill('Exemple');
     await page.locator('#stage-next').click();
     assert.equal(await page.locator('#private-phone-error').innerText(), 'Indiquez votre numéro de téléphone.');
+    assert.equal(await page.locator('#private-phone').getAttribute('aria-invalid'), 'true');
+    assert.equal(await page.locator('#private-phone').evaluate((el) => el.closest('.field')?.classList.contains('field-invalid') ?? false), true);
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'private-phone');
     await page.locator('#private-phone').fill('5145550199');
+    assert.equal(await page.locator('#private-phone').inputValue(), '(514) 555-0199');
     await page.locator('#private-ramq').fill('ABCD00001500');
     assert.equal(await page.locator('#private-ramq-error').innerText(), 'Vérifiez votre numéro RAMQ.');
     assert.doesNotMatch(await page.locator('#private-ramq-error').innerText(), /0000/);
@@ -306,7 +309,7 @@ try {
     assert.match(await page.locator('#private-ramq-century').innerText(), /Deux dates sont possibles avec ce numéro/);
     await page.locator('#private-ramq-century .row button').first().click();
     assert.equal(await page.locator('#private-dateOfBirth').inputValue(), '1920-01-15');
-    assert.equal(await page.locator('#private-ramq').inputValue(), 'ABCD20011500');
+    assert.equal(await page.locator('#private-ramq').inputValue(), 'ABCD 2001 1500');
     await page.locator('#private-sex').selectOption('female');
     await page.locator('#stage-next').click();
     assert.equal(await page.locator('#stage-review').isVisible(), true);

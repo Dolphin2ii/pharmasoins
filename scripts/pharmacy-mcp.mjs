@@ -32,6 +32,7 @@ const SLOT_MINUTES = 30;
 const QUEUE_PATH = '/relay/v1/handoff/pharmacy-ai-queue';
 const CASE_PATH = '/relay/v1/handoff/pharmacy-case-ai';
 const HOURS_PATH = '/relay/v1/handoff/pharmacy-hours';
+const FOLLOWUP_CREATE_PATH = '/relay/v1/handoff/pharmacy-followup-create-by-case';
 
 // Nominative fields that must never cross this bridge, compared on a normalized key so firstName,
 // first_name and FIRST NAME are all caught.
@@ -493,6 +494,42 @@ export function createPharmacyMcpServer(options = {}) {
       openSlots: slots.length,
       slots,
       privacy: 'Times only; no patient identity is returned.',
+    });
+  });
+
+  server.registerTool('create_case_followup', {
+    description: 'Schedule follow-up reminder(s) for an existing consultation case using its opaque caseCode (PS-XXXX-XXXX) or id. Zero PII is passed to or returned from this tool.',
+    inputSchema: {
+      caseCode: z.string().regex(/^PS-[A-Z0-9]{4}-[A-Z0-9]{4}$/).optional(),
+      id: z.string().regex(/^[a-f0-9]{64}$/i).optional(),
+      firstDueOn: z.string().regex(DATE_RE),
+      plannedCount: z.number().int().min(1).max(12).optional(),
+      intervalDays: z.number().int().min(1).max(365).optional(),
+      actType: z.enum(['suivi-clinique', 'vaccination', 'labo', 'autre']).optional(),
+      urgency: z.enum(['urgent', 'non-urgent']).optional(),
+      note: z.string().max(1000).optional(),
+    },
+  }, async ({ caseCode, id, firstDueOn, plannedCount = 1, intervalDays = 14, actType = 'suivi-clinique', urgency = 'non-urgent', note }) => {
+    if (!caseCode && !id) throw new Error('Provide caseCode or id');
+    if (!validIsoDate(firstDueOn)) throw new Error('firstDueOn must be a real calendar date in YYYY-MM-DD');
+    const body = {
+      ...(caseCode ? { caseCode } : {}),
+      ...(id ? { id } : {}),
+      firstDueOn,
+      plannedCount,
+      intervalDays,
+      actType,
+      urgency,
+      ...(note ? { note } : {}),
+    };
+    const payload = sanitize(await client.request(FOLLOWUP_CREATE_PATH, { method: 'POST', body }), 'create_case_followup');
+    return json({
+      ok: true,
+      caseCode: payload.caseCode ?? caseCode ?? null,
+      caseId: payload.caseId ?? id ?? null,
+      createdIds: Array.isArray(payload.createdIds) ? payload.createdIds : [],
+      followUps: Array.isArray(payload.followUps) ? payload.followUps : [],
+      privacy: 'Zero-PII follow-up metadata only.',
     });
   });
 

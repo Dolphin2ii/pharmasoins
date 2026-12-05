@@ -36,7 +36,7 @@ function profile(overrides = {}) {
     phone: '5145550100', flow: 'signup', channel: 'voice',
     branch: { name: 'Pharmacie Fictive Nord', street: '100 Rue Fictive', city: 'Montréal', province: 'QC', postalCode: 'H2X 1A1' },
     email: 'fictional@example.invalid', fax: '', password: 'fictional-pass-2026', applicantName: 'Fictional Applicant',
-    authority: true, termsVersion: '2026-11-20-draft-1', ...overrides,
+    authority: true, termsVersion: '2026-12-04-v1', ...overrides,
   };
 }
 
@@ -706,6 +706,16 @@ test('clinical intake extensions, immutable patient_form, 7-step dossier, longit
   assert.equal(entryBefore.hasInterventionSummary, false);
 
   // Add pharmacist eval, intervention (split internal vs patient summary), documentation & noFollowUpRequired.
+  // Verify checking HTA traitée only (calcOnly) NEVER completes Validation pharmacien prematurely.
+  const htaCalcRes = await send('pharmacy-case-clinical', {
+    id: req1.caseId,
+    evaluation: { treatedHta: true, frsModelAcknowledged: true },
+    calcOnly: true,
+  }, staff);
+  assert.equal(htaCalcRes.status, 200);
+  const htaCalcBody = await htaCalcRes.json();
+  assert.equal(htaCalcBody.workflowSteps.pharmacist_eval, false);
+
   const clinSave = await send('pharmacy-case-clinical', {
     id: req1.caseId,
     evaluation: { assessment: 'Évaluation interne privée pour Camille Clinique', smoker: true, treatedHta: true, pharmInitials: 'PH' },
@@ -798,6 +808,44 @@ test('clinical intake extensions, immutable patient_form, 7-step dossier, longit
   assert.equal(aiCaseRaw.includes('Camille Clinique'), false);
   assert.equal(aiCaseRaw.includes('CLIC85561500'), false);
   assert.equal(aiCaseRaw.includes('camille@example.invalid'), false);
+
+  // 8. RAMQ + Téléphone only Mode assisté creation + zero-PII pharmacy-ai-assist + zero-PII followup-create-by-case.
+  const quickAssistedRes = await send('pharmacy-case-create', {
+    ramq: 'ABVD 1234 2345',
+    phone: '(514) 555-0199',
+    intent: 'cou',
+    approach: 'assisted',
+    urgency: 'urgent',
+    reason: 'Pharyngite aiguë (ABVD 1234 2345)',
+    answers: { dynamicQa: [{ id: 'q1', question: 'Fièvre ?', answer: 'Oui', isRedFlag: false }] },
+  }, staff);
+  assert.equal(quickAssistedRes.status, 201);
+  const quickAssisted = await quickAssistedRes.json();
+  assert.match(quickAssisted.caseCode, /^PS-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+
+  const assistOut = await (await send('pharmacy-ai-assist', {
+    id: quickAssisted.id,
+    mode: 'tech-guidance',
+  }, staff)).json();
+  assert.equal(assistOut.ok, true);
+  assert.equal(JSON.stringify(assistOut).includes('ABVD 1234 2345'), false);
+  assert.equal(JSON.stringify(assistOut).includes('514-555-0199'), false);
+
+  const fuByCase = await (await send('pharmacy-followup-create-by-case', {
+    caseCode: quickAssisted.caseCode,
+    firstDueOn: '2026-12-10',
+    plannedCount: 2,
+    intervalDays: 14,
+    actType: 'suivi-clinique',
+    urgency: 'urgent',
+    note: 'Contrôle à 72h',
+  }, staff)).json();
+  assert.equal(fuByCase.ok, true);
+  assert.equal(fuByCase.followUps.length, 2);
+  assert.equal(fuByCase.followUps[0].caseId, quickAssisted.id);
+  const fuRaw = JSON.stringify(fuByCase);
+  assert.equal(fuRaw.includes('ABVD12342345'), false);
+  assert.equal(fuRaw.includes('514-555-0199'), false);
 });
 
 test('Google Places autocomplete falls back to searchText for street addresses and verifyPharmacyWithPlaces matches operational QC pharmacies by phone', async () => {

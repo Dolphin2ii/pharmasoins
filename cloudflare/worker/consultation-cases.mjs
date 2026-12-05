@@ -2,7 +2,7 @@ import {
   buildLocalPharmacyCopy, buildZeroPiiAiBrief, computeDashboardMetrics,
   formatZeroPiiAiBriefText, projectDashboardCaseJsonLd,
 } from '../../clinical/shared/clinical-metrics.mjs';
-import { analyzeConsultation } from '../../clinical/shared/ai-clinical.mjs';
+import { analyzeConsultation, assistConsultation } from '../../clinical/shared/ai-clinical.mjs';
 import { normalizePhone } from '../../clinical/shared/phone.mjs';
 import { sendOpaqueLinkEmail } from './consultation-email.mjs';
 import { pharmacySession, publicPharmacyProfile } from './consultation-phone.mjs';
@@ -13,7 +13,7 @@ import { hex, json, sha256 } from './util.mjs';
 const STATES = ['received', 'callback', 'done', 'cancelled', 'unreachable'];
 const APPROACHES = ['counter', 'phone', 'assisted', 'web'];
 const URGENCIES = ['urgent', 'semi-urgent', 'non-urgent'];
-const ASSISTED_INTENTS = ['symptoms', 'renewal', 'chronic-followup', 'prevention', 'other', 'consultation'];
+const ASSISTED_INTENTS = ['symptoms', 'renewal', 'chronic-followup', 'prevention', 'other', 'consultation', 'cou', 'vaccination'];
 const ASSISTED_ANSWER_ENUMS = {
   forSelf: ['self', 'other'],
   alreadyConsulted: ['yes', 'no', 'unknown'],
@@ -155,7 +155,8 @@ export const CASE_ACTIONS = [
   'pharmacy-appointment', 'pharmacy-hours', 'pharmacy-profile', 'pharmacy-case-create', 'pharmacy-case-meta',
   'pharmacy-followups', 'pharmacy-followup-create', 'pharmacy-followup-update',
   'pharmacy-case-clinical', 'pharmacy-case-patient-link', 'pharmacy-case-email-summary',
-  'pharmacy-case-ai', 'pharmacy-ai-queue', 'pharmacy-ai-analyze',
+  'pharmacy-case-ai', 'pharmacy-ai-queue', 'pharmacy-ai-analyze', 'pharmacy-ai-assist',
+  'pharmacy-followup-create-by-case',
   ...VACCINATION_ACTIONS,
 ];
 
@@ -440,6 +441,7 @@ function sanitizeIntervention(input) {
   if (Object.hasOwn(input, 'actType')) patch.actType = cleanStr(input.actType, 120) || null;
   if (Object.hasOwn(input, 'summary')) patch.summary = cleanStr(input.summary, 4000) || null;
   if (Object.hasOwn(input, 'patientSummary')) patch.patientSummary = cleanStr(input.patientSummary, 2000) || null;
+  if (Object.hasOwn(input, 'aiDrafted')) patch.aiDrafted = input.aiDrafted === true;
   if (Object.hasOwn(input, 'executedAt')) {
     patch.executedAt = Number.isSafeInteger(input.executedAt) ? input.executedAt : (cleanStr(input.executedAt, 32) || null);
   }
@@ -451,6 +453,7 @@ function sanitizeDocumentation(input) {
   if (!isObject(input)) return null;
   const patch = {};
   if (Object.hasOwn(input, 'finalNote')) patch.finalNote = cleanStr(input.finalNote, 8000) || null;
+  if (Object.hasOwn(input, 'aiGenerated')) patch.aiGenerated = input.aiGenerated === true;
   if (Object.hasOwn(input, 'documentedAt')) {
     patch.documentedAt = Number.isSafeInteger(input.documentedAt) ? input.documentedAt : (cleanStr(input.documentedAt, 32) || null);
   }
@@ -701,7 +704,9 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
         try {
           form = await openForm(row);
           const idLayer = form?.identity ?? {};
-          patientName = cleanStr(idLayer.fullName || `${idLayer.firstName ?? ''} ${idLayer.lastName ?? ''}`, 80) || null;
+          const ramqRaw = cleanStr(idLayer.ramq ?? '', 20).toUpperCase().replace(/[^A-Z0-9]/g, '');
+          const ramqFormatted = ramqRaw ? ramqRaw.replace(/(.{4})(?=.)/g, '$1 ').trim() : '';
+          patientName = cleanStr(idLayer.fullName || `${idLayer.firstName ?? ''} ${idLayer.lastName ?? ''}`, 80) || ramqFormatted || null;
           phone = cleanStr(idLayer.phone ?? '', 40) || null;
           reason = cleanStr(form?.answers?.reason ?? '', 120) || null;
         } catch { /* unreadable row keeps summary null */ }
@@ -740,7 +745,10 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     const firstName = cleanStr(body?.firstName, 60);
     const lastName = cleanStr(body?.lastName, 60);
     const phone = cleanStr(body?.phone, 40);
-    if (!firstName || !lastName || !phone) return refuse(400, 'request-invalid');
+    const ramq = cleanRamq(body?.ramq).slice(0, 12);
+    const hasNamePhone = Boolean(firstName && lastName && phone);
+    const hasRamqPhone = Boolean(ramq.length >= 12 && phone);
+    if (!hasNamePhone && !hasRamqPhone) return refuse(400, 'request-invalid');
     const approach = body?.approach === undefined ? 'counter' : String(body.approach);
     const urgency = body?.urgency === undefined ? 'non-urgent' : String(body.urgency);
     if (!APPROACHES.includes(approach) || !URGENCIES.includes(urgency)) return refuse(400, 'request-invalid');
@@ -764,10 +772,14 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     const allergies = cleanStr(body?.allergies, 1000);
     const intolerances = cleanStr(body?.intolerances, 1000);
     const address = cleanStr(body?.address, 300);
+    const fullName = [firstName, lastName].filter(Boolean).join(' ').trim();
     const identity = {
-      firstName, lastName, fullName: `${firstName} ${lastName}`, phone,
+      ...(firstName ? { firstName } : {}),
+      ...(lastName ? { lastName } : {}),
+      ...(fullName ? { fullName } : {}),
+      phone,
       ...(cleanEmail && EMAIL_BASIC.test(cleanEmail) ? { email: cleanEmail } : {}),
-      ...(cleanStr(body?.ramq, 14) ? { ramq: cleanStr(body.ramq, 14).toUpperCase() } : {}),
+      ...(ramq ? { ramq } : {}),
       ...(cleanStr(body?.sex, 20) ? { sex: cleanStr(body.sex, 20) } : {}),
       ...(DATE_ONLY.test(String(body?.dateOfBirth ?? '')) ? { dateOfBirth: String(body.dateOfBirth) } : {}),
       ...(address ? { address } : {}),
@@ -795,6 +807,18 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     }
     const reasonText = cleanStr(body?.reason ?? rawAnswers?.reason, 1000);
     if (reasonText) answers.reason = reasonText;
+    if (Array.isArray(rawAnswers.dynamicQa) && rawAnswers.dynamicQa.length) {
+      const cleanQa = rawAnswers.dynamicQa
+        .slice(0, 25)
+        .map((item) => ({
+          id: cleanStr(item?.id ?? '', 64) || undefined,
+          question: cleanStr(item?.question ?? '', 300),
+          answer: cleanStr(String(item?.answer ?? ''), 500),
+          isRedFlag: Boolean(item?.isRedFlag),
+        }))
+        .filter((item) => item.question && item.answer);
+      if (cleanQa.length) answers.dynamicQa = cleanQa;
+    }
     if (!answers.product) delete answers.productRecommendedBy;
     if (answers.smoking !== 'yes') delete answers.smokingAmount;
     if (answers.alcohol !== 'yes') delete answers.alcoholPerWeek;
@@ -1005,6 +1029,57 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     const analysis = await analyzeConsultation(payload, { env });
     return json(200, analysis);
   }
+  if (action === 'pharmacy-ai-assist') {
+    const mode = cleanStr(body?.mode, 32).toLowerCase();
+    if (!['tech-guidance', 'evaluation', 'intervention', 'documentation', 'followup'].includes(mode)) {
+      return refuse(400, 'request-invalid');
+    }
+    let payload = null;
+    if (typeof body?.id === 'string' && TOKEN.test(body.id)) {
+      const existing = await db.prepare(`
+        SELECT creation_hash, pharmacy_id, ciphertext, clinical_ciphertext, notes_json
+        FROM consultation_handoffs WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
+      `).bind(body.id, pharmacy.id, now).first();
+      if (!existing) return refuse(404, 'request-unavailable');
+      let form = {};
+      if (existing.ciphertext && openForm) {
+        try { form = await openForm(existing); } catch { form = {}; }
+      }
+      let clinical = {};
+      if (existing.clinical_ciphertext && cryptoOps?.open) {
+        try { clinical = safeJsonObj(await cryptoOps.open(existing.creation_hash + ':clinical', existing.clinical_ciphertext)); } catch { clinical = {}; }
+      }
+      payload = {
+        mode,
+        locale: body?.locale ?? form?.locale ?? 'fr',
+        form,
+        clinical,
+        notes: safeJsonArr(existing.notes_json),
+        pharmacistClarification: body?.pharmacistClarification ?? clinical?.pharmacistClarification ?? '',
+        evalNotes: body?.evalNotes ?? clinical?.evaluation?.assessment ?? '',
+        interventionNotes: body?.interventionNotes ?? clinical?.intervention?.summary ?? '',
+        template: body?.template ?? clinical?.evaluation?.template ?? 'soap',
+        selectedPlan: Array.isArray(body?.selectedPlan) ? body.selectedPlan : undefined,
+        metrics: body?.metrics,
+      };
+    } else if (body?.clinical && typeof body.clinical === 'object') {
+      payload = {
+        ...body.clinical,
+        mode,
+        locale: body?.locale ?? body.clinical?.locale ?? 'fr',
+        pharmacistClarification: body?.pharmacistClarification ?? body.clinical?.pharmacistClarification ?? '',
+        evalNotes: body?.evalNotes ?? '',
+        interventionNotes: body?.interventionNotes ?? '',
+        template: body?.template ?? 'soap',
+        selectedPlan: Array.isArray(body?.selectedPlan) ? body.selectedPlan : undefined,
+        metrics: body?.metrics ?? body.clinical?.metrics,
+      };
+    } else {
+      return refuse(400, 'request-invalid');
+    }
+    const assisted = await assistConsultation(payload, { env });
+    return json(assisted?.code === 'mode-invalid' ? 400 : 200, assisted);
+  }
   if (action === 'pharmacy-followup-create') {
     if (!cryptoOps?.seal) return refuse(500, 'unavailable');
     const firstName = cleanStr(body?.firstName, 60);
@@ -1051,6 +1126,89 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       created.push({ id, caseId, status: 'pending', dueOn, appointmentAt: itemAppt, urgency, createdAt: now, updatedAt: now, ...payload });
     }
     return json(201, { ok: true, followUps: created });
+  }
+  if (action === 'pharmacy-followup-create-by-case') {
+    if (!cryptoOps?.seal || !openForm) return refuse(500, 'unavailable');
+    const rawId = typeof body?.id === 'string' && TOKEN.test(body.id) ? body.id : null;
+    const rawCode = typeof body?.caseCode === 'string' && /^PS-[A-Z0-9]{4}-[A-Z0-9]{4}$/i.test(body.caseCode.trim())
+      ? body.caseCode.trim().toUpperCase() : null;
+    if (!rawId && !rawCode) return refuse(400, 'request-invalid');
+    const firstDueOn = cleanStr(body?.firstDueOn ?? '', 10);
+    if (!DATE_ONLY.test(firstDueOn)) return refuse(400, 'request-invalid');
+    const plannedCount = body?.plannedCount === undefined ? 1 : Number(body.plannedCount);
+    const intervalDays = body?.intervalDays === undefined || body?.intervalDays === null ? 14 : Number(body.intervalDays);
+    if (!Number.isInteger(plannedCount) || plannedCount < 1 || plannedCount > 12) return refuse(400, 'request-invalid');
+    if (plannedCount > 1 && (!Number.isInteger(intervalDays) || intervalDays < 1 || intervalDays > 365)) return refuse(400, 'request-invalid');
+    const urgency = body?.urgency === undefined ? 'non-urgent' : String(body.urgency);
+    if (!URGENCIES.includes(urgency)) return refuse(400, 'request-invalid');
+    const appointmentAt = body?.appointmentAt === undefined || body?.appointmentAt === null ? null : Number(body.appointmentAt);
+    if (appointmentAt !== null && (!Number.isSafeInteger(appointmentAt) || appointmentAt <= 0)) return refuse(400, 'request-invalid');
+    const existing = rawId
+      ? await db.prepare(`
+          SELECT creation_hash, pharmacy_id, ciphertext, case_code
+          FROM consultation_handoffs WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
+        `).bind(rawId, pharmacy.id, now).first()
+      : await db.prepare(`
+          SELECT creation_hash, pharmacy_id, ciphertext, case_code
+          FROM consultation_handoffs WHERE pharmacy_id = ? AND case_code = ? AND case_expires_at > ?
+        `).bind(pharmacy.id, rawCode, now).first();
+    if (!existing) return refuse(404, 'request-unavailable');
+    const caseId = existing.creation_hash;
+    let form = {};
+    try { form = await openForm(existing); } catch { form = {}; }
+    const idLayer = form?.identity ?? {};
+    const firstName = cleanStr(idLayer.firstName ?? '', 60);
+    const lastName = cleanStr(idLayer.lastName ?? '', 60);
+    const phone = cleanStr(idLayer.phone ?? '', 40);
+    const ramq = cleanRamq(idLayer.ramq ?? '').slice(0, 12);
+    if (!phone && ramq.length < 4 && (!firstName || !lastName)) return refuse(409, 'patient-identity-missing');
+    const basePayload = {
+      patientFirstName: firstName || null,
+      patientLastName: lastName || null,
+      patientPhone: phone || null,
+      patientRamq: ramq || null,
+      rxNumber: cleanStr(body?.rxNumber, 64) || null,
+      rxRef: null,
+      actType: cleanStr(body?.actType, 120) || 'suivi-clinique',
+      intervalDays,
+      plannedCount,
+      initials: cleanStr(body?.initials, 16) || null,
+      note: cleanStr(body?.note, 1000) || null,
+    };
+    const createdMeta = [];
+    for (let idx = 0; idx < plannedCount; idx += 1) {
+      const id = crypto.randomUUID();
+      const dueOn = idx === 0 ? firstDueOn : addDaysIso(firstDueOn, idx * intervalDays);
+      const itemAppt = idx === 0 ? appointmentAt : null;
+      const payload = { ...basePayload, occurrenceIndex: idx + 1 };
+      const sealed = await cryptoOps.seal(`${id}:followup`, JSON.stringify(payload));
+      await db.prepare(`
+        INSERT INTO consultation_followups (id, pharmacy_id, case_id, status, due_on, appointment_at, urgency, ciphertext, created_at, updated_at)
+        VALUES (?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)
+      `).bind(id, pharmacy.id, caseId, dueOn, itemAppt, urgency, sealed, now, now).run();
+      createdMeta.push({
+        id,
+        caseId,
+        status: 'pending',
+        dueOn,
+        appointmentAt: itemAppt,
+        urgency,
+        actType: basePayload.actType,
+        intervalDays,
+        plannedCount,
+        occurrenceIndex: idx + 1,
+        note: basePayload.note,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    return json(201, {
+      ok: true,
+      caseId,
+      caseCode: existing.case_code || deriveCaseCode(existing.creation_hash),
+      createdIds: createdMeta.map((item) => item.id),
+      followUps: createdMeta,
+    });
   }
   if (action === 'pharmacy-followup-update') {
     const id = typeof body?.id === 'string' && FOLLOWUP_ID.test(body.id) ? body.id : null;
@@ -1176,9 +1334,13 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     if (Object.hasOwn(body, 'evaluation')) {
       const patch = sanitizeEvaluation(body.evaluation);
       if (!patch) return refuse(400, 'request-invalid');
+      const patchKeys = Object.keys(patch);
+      const isCalcOnlyEval = body.calcOnly === true || patchKeys.every((k) => k === 'treatedHta' || k === 'frsModelAcknowledged');
       clinical.evaluation = { ...(isObject(clinical.evaluation) ? clinical.evaluation : {}), ...patch };
-      clinical.evalSavedAt = now;
-      steps.pharmacist_eval = true;
+      if (!isCalcOnlyEval) {
+        clinical.evalSavedAt = now;
+        steps.pharmacist_eval = true;
+      }
       changed = true;
     }
     if (Object.hasOwn(body, 'pl67')) {

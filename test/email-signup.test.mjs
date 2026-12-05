@@ -28,7 +28,7 @@ test('email-only signup confirms single-use link, signs in, masks placeholder ph
     email,
     password,
     pharmacyName: 'Pharmacie Quartier Direct',
-    termsVersion: '2026-11-20-draft-1',
+    termsVersion: '2026-12-04-v1',
     origin,
     locale: 'fr',
   });

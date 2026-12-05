@@ -5,6 +5,15 @@
 
 import { REFERENCES_CATALOG } from './references-catalog-data.mjs';
 import { searchReferences } from './references-catalog.mjs';
+import { AQPP_DISCLAIMER, matchAqppClaimabilityRules } from './aqpp-claimability-data.mjs';
+export {
+  assistConsultation,
+  generateTechGuidance,
+  generateEvaluationDraft,
+  generateInterventionDraft,
+  generateDocumentationDraft,
+  generateFollowUpSuggestion,
+} from './ai-workflow-assist.mjs';
 
 export const AI_PRIVACY_NOTICE = 'Jamais envoyé à l’IA : nom, RAMQ, téléphone, courriel, adresse et photos.';
 export const OPENCODE_GO_DEFAULT_BASE_URL = 'https://opencode.ai/zen/go/v1';
@@ -242,7 +251,7 @@ function fold(str) {
     .toLowerCase();
 }
 
-function detectConsultationTopic(motif, category) {
+export function detectConsultationTopic(motif, category) {
   if (category === 'voyage') return 'voyage';
   if (category === 'vaccination') return 'vaccination';
   const m = fold(motif);
@@ -572,7 +581,7 @@ export async function generateAdaptiveQuestions(input = {}, { env = null, fetchI
   };
 }
 
-function gatherCandidateCatalogReferences(scrubbed, topic) {
+export function gatherCandidateCatalogReferences(scrubbed, topic) {
   const queriesByTopic = {
     pharyngitis: ['pharyngite', 'streptocoque', 'INESSS', 'gorge'],
     uti: ['infection urinaire', 'cystite', 'INESSS', 'condition mineure'],
@@ -725,7 +734,7 @@ const TRIAGE_LABELS = {
   },
 };
 
-function deterministicAnalysis(scrubbed, topic, signals, candidateRefs) {
+function deterministicAnalysis(scrubbed, topic, signals, candidateRefs, aqppCandidates = []) {
   const isEn = scrubbed.locale === 'en';
   const hasRedFlag = signals.redFlagsPresent.length > 0;
   let triage = hasRedFlag ? 'medical-referral' : 'further-assessment';
@@ -737,46 +746,46 @@ function deterministicAnalysis(scrubbed, topic, signals, candidateRefs) {
       .test(fold(signals.redFlagsPresent.join(' ')));
     triage = severeEmergency ? 'emergency-911' : 'medical-referral';
     headline = severeEmergency
-      ? (isEn ? 'Emergency red flag — refer to urgent care / 911 immediately' : 'Drapeau rouge urgent — orientation immédiate (911 / urgence)')
+      ? (isEn ? 'Emergency red flag — refer to urgent care / 911 immediately' : 'Drapeau rouge — orientation immédiate (911 / urgence)')
       : (isEn ? 'Warning signs reported — prompt medical assessment' : 'Signaux d’alarme présents — orientation médicale');
     rationale = isEn
-      ? `Patient reported ${signals.redFlagsPresent.length} red-flag sign(s). Confirm urgency at the counter/phone before any OTC or minor-ailment management.`
-      : `Le patient a signalé ${signals.redFlagsPresent.length} signal(aux) d’alarme (${signals.redFlagsPresent[0]}). Confirmer la sévérité avant toute prise en charge autonome.`;
+      ? `Patient reported ${signals.redFlagsPresent.length} red-flag sign(s). Confirm severity immediately before management.`
+      : `${signals.redFlagsPresent.length} signal(aux) d’alarme signalé(s). Confirmer la sévérité avant toute prise en charge.`;
   } else if (topic === 'pharyngitis') {
     const scoreVal = Number(signals.scores[0]?.value ?? 0);
     if (scoreVal <= 1) {
       triage = 'pharmacy-treatable';
       headline = isEn ? 'Likely viral pharyngitis (low Centor score)' : 'Pharyngite aiguë probablement virale';
       rationale = isEn
-        ? 'Absence of red flags and low Centor/McIsaac score suggest viral origin; symptomatic relief and safety netting are usually appropriate after allergy/profile verification.'
-        : 'Absence de signaux d’alarme et score de Centor faible en faveur d’une origine non bactérienne ne nécessitant pas d’antibiothérapie d’emblée. Valider allergies et dossier médicament.';
+        ? 'Low Centor/McIsaac score and no red flags; symptomatic relief and safety netting after profile verification.'
+        : 'Score de Centor faible sans signal d’alarme : mesures de confort et validation allergies/DSQ.';
     } else {
       triage = 'further-assessment';
-      headline = isEn ? 'Possible bacterial pharyngitis — rapid strep test indicated' : 'Pharyngite à évaluer — test streptococcique (RADT) indiqué';
+      headline = isEn ? 'Possible strep pharyngitis — rapid strep test indicated' : 'Pharyngite à évaluer — test streptococcique (RADT) indiqué';
       rationale = isEn
-        ? 'Centor/McIsaac criteria support performing an on-site rapid streptococcal test under Quebec protocol before considering antibiotic prescribing.'
-        : 'Les critères de Centor/McIsaac orientent vers un test rapide antigénique (streptocoque A) selon le protocole québécois avant toute décision d’antibiothérapie.';
+        ? 'Centor/McIsaac score supports an on-site rapid strep test under Quebec protocol before prescribing.'
+        : 'Critères de Centor/McIsaac en faveur d’un test rapide antigénique (RADT) selon le protocole québécois.';
     }
   } else if (topic === 'voyage') {
     triage = 'pharmacy-treatable';
-    headline = isEn ? 'Travel health pre-departure consultation' : 'Consultation Santé voyage — planification pré-départ';
+    headline = isEn ? 'Travel health pre-departure consultation' : 'Santé voyage — évaluation pré-départ';
     rationale = isEn
-      ? 'Review destination risks, vaccine intervals, malaria chemoprophylaxis and traveler’s diarrhea self-treatment eligibility based on medical profile.'
-      : 'Vérifier les recommandations sanitaires selon la destination, le carnet vaccinal et la prophylaxie (paludisme, diarrhée du voyageur, mal d’altitude) au regard du dossier.';
+      ? 'Review destination risks, vaccine intervals and chemoprophylaxis eligibility against profile.'
+      : 'Valider risques selon destination, carnet vaccinal et prophylaxie admissible au dossier.';
   } else if (topic === 'vaccination') {
     triage = 'pharmacy-treatable';
-    headline = isEn ? 'Vaccination eligibility & PIQ screening' : 'Vérification d’admissibilité vaccinale (PIQ)';
+    headline = isEn ? 'Vaccination eligibility & PIQ screening' : 'Admissibilité vaccinale et dépistage (PIQ)';
     rationale = isEn
-      ? 'Confirm vaccine schedule against PIQ / Quebec immunization registry and verify precautions (anticoagulants, acute illness, allergy history).'
-      : 'Valider l’historique au registre vaccinal du Québec (PIQ), l’intervalle entre les doses et les précautions (anticoagulants, allergies, état aigu).';
+      ? 'Verify Quebec immunization registry, dose intervals and clinical precautions (anticoagulants, allergies).'
+      : 'Vérifier registre vaccinal (PIQ), intervalles entre doses et précautions cliniques.';
   } else {
     triage = 'further-assessment';
     headline = isEn
       ? `Targeted assessment: ${scrubbed.motif || topic}`
       : `Évaluation ciblée : ${scrubbed.motif || topic}`;
     rationale = isEn
-      ? 'No red flags reported on initial questionnaire. Complete targeted clinical history, check Quebec medication profile (DSQ) and confirm PL 31 / PL 67 scope.'
-      : 'Aucun signal d’alarme immédiat rapporté au questionnaire initial. Compléter la collecte avec le profil pharmacologique (DSQ) et vérifier l’admissibilité PL 31 / PL 67.';
+      ? 'No immediate red flags. Complete DSQ profile review, verify allergies and confirm PL 31 / PL 67 scope.'
+      : 'Aucun signal d’alarme immédiat. Valider DSQ, allergies et encadrement clinique (PL 31 / PL 67).';
   }
 
   const factsUsed = [
@@ -793,7 +802,7 @@ function deterministicAnalysis(scrubbed, topic, signals, candidateRefs) {
     signals.scores.length
       ? `2. Score clinique : ${signals.scores.map((s) => `${s.label} = ${s.value} (${s.interpretation})`).join(' ; ')}.`
       : `2. Contexte thérapeutique : profil clinique examiné pour ${scrubbed.category}.`,
-    `3. Conduite clinique : croiser avec les allergies, le dossier médicament (DSQ) et les lignes directrices québécoises (INESSS / OPQ / PIQ).`,
+    '3. Conduite clinique : croiser avec les allergies, le dossier médicament (DSQ) et les lignes directrices québécoises (INESSS / OPQ / PIQ).',
   ];
 
   const missingInfo = [];
@@ -804,33 +813,63 @@ function deterministicAnalysis(scrubbed, topic, signals, candidateRefs) {
 
   const planRapide = hasRedFlag
     ? [
-        { id: 'plan_1', category: 'Triage', label: 'Évaluer immédiatement les signaux d’alarme et orienter vers le médecin / urgence si confirmés', detail: signals.redFlagsPresent[0] || '', selected: true },
-        { id: 'plan_2', category: 'Vérification', label: 'Confirmer les allergies et la médication actuelle au DSQ avant tout conseil', detail: '', selected: true },
-        { id: 'plan_3', category: 'Documentation', label: 'Consigner l’orientation et les signes de retour donnés au patient', detail: '', selected: true },
+        { id: 'plan_1', category: 'Triage', label: 'Évaluer immédiatement les signaux d’alarme et orienter (911/urgence si confirmé)', detail: cleanStr(signals.redFlagsPresent[0] || '', 95), selected: true },
+        { id: 'plan_2', category: 'Vérification', label: 'Confirmer allergies et médication active au DSQ avant tout conseil', detail: '', selected: true },
+        { id: 'plan_3', category: 'Documentation', label: 'Consigner l’orientation et les consignes de retour remises', detail: '', selected: true },
       ]
     : [
-        { id: 'plan_1', category: 'Évaluation', label: 'Valider le dossier pharmacologique complet (DSQ) et les allergies/intolérances', detail: '', selected: true },
-        { id: 'plan_2', category: 'Décision', label: topic === 'pharyngitis' && Number(signals.scores[0]?.value ?? 0) > 1 ? 'Réaliser le test rapide de dépistage streptococcique (RADT) selon protocole INESSS' : 'Confirmer les options non pharmacologiques et pharmacologiques (MVL ou prescription PL 31 / PL 67)', detail: '', selected: true },
-        { id: 'plan_3', category: 'Conseils', label: 'Remettre les consignes de soulagement, signaux d’alarme de réévaluation (48-72 h) et suivi', detail: '', selected: true },
+        { id: 'plan_1', category: 'Évaluation', label: 'Valider profil DSQ complet, allergies et intolérances', detail: '', selected: true },
+        { id: 'plan_2', category: 'Décision', label: topic === 'pharyngitis' && Number(signals.scores[0]?.value ?? 0) > 1 ? 'Réaliser le test rapide streptococcique (RADT) selon protocole INESSS' : 'Confirmer options non pharm. et pharm. (MVL ou PL 31 / PL 67)', detail: '', selected: true },
+        { id: 'plan_3', category: 'Conseils', label: 'Remettre consignes, signaux d’alarme (48-72 h) et suivi requis', detail: '', selected: true },
       ];
 
   const patientSummaryLines = [
     scrubbed.motif ? `Motif : ${scrubbed.motif}` : null,
-    scrubbed.dynamicQa.slice(0, 5).map((q) => `• ${q.question} : ${q.answer}`).join('\n') || null,
+    scrubbed.dynamicQa.slice(0, 4).map((q) => `• ${q.question} : ${q.answer}`).join('\n') || null,
     scrubbed.tried ? `Déjà essayé : ${scrubbed.tried}` : null,
   ].filter(Boolean);
+
+  const topAqpp = aqppCandidates[0] ?? {
+    rule: 'Règle 41',
+    title: 'Demande de consultation pharmacologique',
+    defaultStatus: 'verify-criteria',
+    conditionsToVerify: ['Vérifier l’admissibilité RGAM et l’inscription au dossier selon l’acte posé.'],
+    exclusions: [],
+    sourceRef: 'AQPP–MSSS',
+  };
+  const claimStatus = topAqpp.defaultStatus || 'verify-criteria';
+  const CLAIM_LABELS = {
+    'potentially-claimable': isEn ? 'Potentially claimable (AQPP/RAMQ)' : 'Potentiellement réclamable (AQPP/RAMQ)',
+    'verify-criteria': isEn ? 'Criteria to verify at counter' : 'Critères à vérifier au comptoir',
+    'non-claimable': isEn ? 'Generally non-claimable RGAM' : 'Généralement non réclamable RGAM',
+  };
 
   return {
     decisionRapide: {
       triage,
       triageLabel: TRIAGE_LABELS[scrubbed.locale][triage],
-      headline,
-      rationale,
-      attentionPoints: signals.attentionPoints,
+      headline: cleanStr(headline, 95),
+      rationale: cleanStr(rationale, 240),
+      attentionPoints: signals.attentionPoints.map((x) => cleanStr(x, 120)).slice(0, 3),
       scores: signals.scores,
     },
+    claimability: {
+      status: claimStatus,
+      statusLabel: CLAIM_LABELS[claimStatus] || CLAIM_LABELS['verify-criteria'],
+      rule: topAqpp.rule,
+      title: topAqpp.title,
+      rationale: cleanStr(topAqpp.matchReason || `${topAqpp.rule} — ${topAqpp.title}`, 220),
+      conditionsToVerify: (topAqpp.conditionsToVerify ?? []).slice(0, 4),
+      exclusions: (topAqpp.exclusions ?? []).slice(0, 3),
+      sourceRef: topAqpp.sourceRef || 'AQPP–MSSS',
+      disclaimer: AQPP_DISCLAIMER,
+    },
     patientSummary: patientSummaryLines.join('\n'),
-    planRapide,
+    planRapide: planRapide.slice(0, 4).map((p) => ({
+      ...p,
+      label: cleanStr(p.label, 110),
+      detail: cleanStr(p.detail, 100),
+    })),
     explainer: {
       factsUsed,
       reasoningSteps,
@@ -844,16 +883,16 @@ function deterministicAnalysis(scrubbed, topic, signals, candidateRefs) {
 }
 
 /**
- * Generate Décision rapide, Plan rapide, verified official references and transparent explainer
- * for a pharmacist dossier. Scrubs ALL PII locally before any AI call and validates every cited URL
- * against protocols/references-catalog.json.
+ * Generate Décision rapide, Plan rapide, AQPP/RAMQ claimability RAG, verified official references
+ * and transparent explainer for a pharmacist dossier. Scrubs ALL PII locally before any AI call.
  */
 export async function analyzeConsultation(input = {}, { env = null, fetchImpl = fetch } = {}) {
   const scrubbed = scrubClinicalPayloadForAi(input);
   const topic = detectConsultationTopic(scrubbed.motif, scrubbed.category);
   const signals = computeClinicalSignals(scrubbed, topic);
   const candidateRefs = gatherCandidateCatalogReferences(scrubbed, topic);
-  const fallback = deterministicAnalysis(scrubbed, topic, signals, candidateRefs);
+  const aqppCandidates = matchAqppClaimabilityRules(scrubbed, topic);
+  const fallback = deterministicAnalysis(scrubbed, topic, signals, candidateRefs, aqppCandidates);
 
   const catalogOptions = candidateRefs.map((r) => ({
     id: r.id,
@@ -864,13 +903,13 @@ export async function analyzeConsultation(input = {}, { env = null, fetchImpl = 
   }));
 
   const systemPrompt = scrubbed.locale === 'en'
-    ? 'You are assisting a Quebec community pharmacist. You receive strictly de-identified clinical facts and an allowlisted catalog of official references. Output STRICT JSON only with keys: patientSummary (concise string), decisionRapide ({ triage: "pharmacy-treatable"|"further-assessment"|"medical-referral"|"emergency-911", headline, rationale, attentionPoints: string[] }), planRapide (array of { id, category, label, detail }), explainer ({ factsUsed: string[], reasoningSteps: string[], missingInfo: string[] }), references (array of { id, whyRelevant } referencing ONLY ids from catalogCandidates; never invent URLs).'
-    : 'Tu assistes un pharmacien communautaire au Québec (cadre OPQ / INESSS / PL 31 / PL 67). Tu reçois UNIQUEMENT des faits cliniques dépersonnalisés et une liste fermée de références officielles autorisées (`catalogCandidates`). Réponds UNIQUEMENT en JSON valide avec les clés : patientSummary (résumé structuré concis en français), decisionRapide ({ triage: "pharmacy-treatable"|"further-assessment"|"medical-referral"|"emergency-911", headline, rationale, attentionPoints: string[] }), planRapide (3 à 5 actions { id, category, label, detail }), explainer ({ factsUsed: string[], reasoningSteps: string[], missingInfo: string[] }), references ([{ id, whyRelevant }] en choisissant UNIQUEMENT des `id` présents dans catalogCandidates, sans jamais inventer d’URL).';
+    ? 'You assist a Quebec community pharmacist. From de-identified clinical facts, closed `catalogCandidates` and `aqppCandidates`, output STRICT JSON ONLY: patientSummary (concise string), decisionRapide ({ triage: "pharmacy-treatable"|"further-assessment"|"medical-referral"|"emergency-911", headline (<=90 chars), rationale (1-2 crisp sentences, <=220 chars), attentionPoints (max 3 short strings) }), claimability ({ status: "potentially-claimable"|"verify-criteria"|"non-claimable", rule, title, rationale (<=200 chars), conditionsToVerify (max 3 strings) }), planRapide (3-4 short items { id, category, label (<=105 chars), detail (<=95 chars) }), explainer ({ factsUsed, reasoningSteps, missingInfo }), references ([{ id, whyRelevant }] choosing ONLY ids from catalogCandidates).'
+    : 'Tu assistes un pharmacien communautaire au Québec (INESSS / OPQ / AQPP-MSSS / PL 67). Tu reçois UNIQUEMENT des faits dépersonnalisés, `catalogCandidates` (Boîte à outils) et `aqppCandidates` (règles AQPP/RAMQ). Sois TRÈS CONCIS dans Décision rapide. Réponds UNIQUEMENT en JSON valide : patientSummary (court résumé), decisionRapide ({ triage: "pharmacy-treatable"|"further-assessment"|"medical-referral"|"emergency-911", headline (max 90 car.), rationale (1-2 phrases courtes max 220 car.), attentionPoints (max 3 points brefs) }), claimability ({ status: "potentially-claimable"|"verify-criteria"|"non-claimable", rule (ex. "Règle 30"), title, rationale (max 200 car.), conditionsToVerify (max 3 conditions brèves) }), planRapide (3 à 4 actions { id, category, label (max 105 car.), detail (max 95 car.) }), explainer ({ factsUsed, reasoningSteps, missingInfo }), references ([{ id, whyRelevant }] en choisissant UNIQUEMENT des `id` de catalogCandidates).';
 
   const aiReply = await callOpenCodeGo({
     env,
     fetchImpl,
-    maxTokens: 4000,
+    maxTokens: 3200,
     messages: [
       { role: 'system', content: systemPrompt },
       {
@@ -879,39 +918,80 @@ export async function analyzeConsultation(input = {}, { env = null, fetchImpl = 
           clinicalFacts: scrubbed,
           computedSignals: signals,
           catalogCandidates: catalogOptions,
+          aqppCandidates: aqppCandidates.map((r) => ({
+            rule: r.rule,
+            title: r.title,
+            category: r.category,
+            defaultStatus: r.defaultStatus,
+            conditionsToVerify: r.conditionsToVerify,
+            exclusions: r.exclusions,
+          })),
         }),
       },
     ],
   });
 
+  const VALID_CLAIM_STATUS = new Set(['potentially-claimable', 'verify-criteria', 'non-claimable']);
   if (aiReply && isObj(aiReply.decisionRapide)) {
     const rawTriage = String(aiReply.decisionRapide.triage ?? '').trim();
     const triage = TRIAGE_LEVELS.has(rawTriage) ? rawTriage : fallback.decisionRapide.triage;
     const planItems = Array.isArray(aiReply.planRapide) && aiReply.planRapide.length
-      ? aiReply.planRapide.slice(0, 7).filter(isObj).map((p, idx) => ({
+      ? aiReply.planRapide.slice(0, 4).filter(isObj).map((p, idx) => ({
           id: cleanStr(String(p.id || `plan_${idx + 1}`), 48) || `plan_${idx + 1}`,
           category: cleanStr(String(p.category || 'Action'), 40),
-          label: cleanStr(String(p.label || ''), 280),
-          detail: cleanStr(String(p.detail || ''), 300),
+          label: cleanStr(String(p.label || ''), 110),
+          detail: cleanStr(String(p.detail || ''), 100),
           selected: true,
         })).filter((p) => p.label)
       : fallback.planRapide;
+
+    const rawClaim = isObj(aiReply.claimability) ? aiReply.claimability : null;
+    const matchedAqpp = rawClaim?.rule
+      ? aqppCandidates.find((r) => fold(r.rule) === fold(rawClaim.rule))
+      : null;
+    const claimStatus = VALID_CLAIM_STATUS.has(String(rawClaim?.status ?? '').trim())
+      ? String(rawClaim.status).trim()
+      : (matchedAqpp?.defaultStatus || fallback.claimability.status);
+    const CLAIM_LABELS_MAP = scrubbed.locale === 'en'
+      ? {
+          'potentially-claimable': 'Potentially claimable (AQPP/RAMQ)',
+          'verify-criteria': 'Criteria to verify at counter',
+          'non-claimable': 'Generally non-claimable RGAM',
+        }
+      : {
+          'potentially-claimable': 'Potentiellement réclamable (AQPP/RAMQ)',
+          'verify-criteria': 'Critères à vérifier au comptoir',
+          'non-claimable': 'Généralement non réclamable RGAM',
+        };
 
     return {
       ok: true,
       source: 'opencode-go',
       model: String(env?.OPENCODE_GO_MODEL || OPENCODE_GO_DEFAULT_MODEL),
       privacyNotice: AI_PRIVACY_NOTICE,
-      patientSummary: cleanStr(String(aiReply.patientSummary || fallback.patientSummary), 2000) || fallback.patientSummary,
+      patientSummary: cleanStr(String(aiReply.patientSummary || fallback.patientSummary), 1200) || fallback.patientSummary,
       decisionRapide: {
         triage,
         triageLabel: TRIAGE_LABELS[scrubbed.locale][triage],
-        headline: cleanStr(String(aiReply.decisionRapide.headline || fallback.decisionRapide.headline), 180),
-        rationale: cleanStr(String(aiReply.decisionRapide.rationale || fallback.decisionRapide.rationale), 900),
+        headline: cleanStr(String(aiReply.decisionRapide.headline || fallback.decisionRapide.headline), 95),
+        rationale: cleanStr(String(aiReply.decisionRapide.rationale || fallback.decisionRapide.rationale), 240),
         attentionPoints: Array.isArray(aiReply.decisionRapide.attentionPoints)
-          ? aiReply.decisionRapide.attentionPoints.map((x) => cleanStr(String(x), 180)).filter(Boolean).slice(0, 6)
+          ? aiReply.decisionRapide.attentionPoints.map((x) => cleanStr(String(x), 120)).filter(Boolean).slice(0, 3)
           : fallback.decisionRapide.attentionPoints,
         scores: signals.scores,
+      },
+      claimability: {
+        status: claimStatus,
+        statusLabel: CLAIM_LABELS_MAP[claimStatus] || fallback.claimability.statusLabel,
+        rule: cleanStr(String(rawClaim?.rule || matchedAqpp?.rule || fallback.claimability.rule), 60),
+        title: cleanStr(String(rawClaim?.title || matchedAqpp?.title || fallback.claimability.title), 140),
+        rationale: cleanStr(String(rawClaim?.rationale || fallback.claimability.rationale), 240),
+        conditionsToVerify: Array.isArray(rawClaim?.conditionsToVerify) && rawClaim.conditionsToVerify.length
+          ? rawClaim.conditionsToVerify.map((x) => cleanStr(String(x), 140)).filter(Boolean).slice(0, 4)
+          : fallback.claimability.conditionsToVerify,
+        exclusions: matchedAqpp?.exclusions ?? fallback.claimability.exclusions,
+        sourceRef: matchedAqpp?.sourceRef || fallback.claimability.sourceRef,
+        disclaimer: AQPP_DISCLAIMER,
       },
       planRapide: planItems.length ? planItems : fallback.planRapide,
       explainer: {
