@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { deriveRamq, normalizeRamq } from '../clinical/shared/ramq.mjs';
 import { normalizeHandoff, standaloneDefinition } from '../clinical/consultation/handoff-definition.mjs';
-import { needsIdentityConfirmation, renderAnswers } from '../site/consultation-display.js';
+import { consultationStates, needsIdentityConfirmation, renderAnswers, renderPharmacistSummary } from '../site/consultation-display.js';
 
 const base = () => ({
   locale: 'fr', intent: null, storageConsent: true,
@@ -126,6 +126,183 @@ test('patient display masks RAMQ and localizes DOB while pharmacist display keep
     assert.doesNotMatch(staff, /ABCD •••• 1234/);
     assert.equal(needsIdentityConfirmation({ identity: {} }), true);
     assert.equal(needsIdentityConfirmation({ identity: { address: '1 rue Fictive' } }), false);
+  } finally {
+    globalThis.document = previous;
+  }
+});
+
+test('renderPharmacistSummary classifies negative intolerances as ok and missing answers as missing', () => {
+  const makeNode = (tag) => ({
+    tag,
+    className: '',
+    textContent: '',
+    dataset: {},
+    children: [],
+    replaceChildren(...children) { this.children = children; },
+    append(...children) { this.children.push(...children); },
+  });
+  const walk = (n, out = []) => {
+    out.push(n);
+    for (const c of n.children ?? []) walk(c, out);
+    return out;
+  };
+  const previous = globalThis.document;
+  globalThis.document = { createElement: (tag) => makeNode(tag) };
+  try {
+    const host = makeNode('div');
+    const definition = {
+      intent: { label: 'Catégorie', values: [] },
+      identity: [],
+      questions: [
+        { id: 'smoking', label: 'Tabac', choices: [{ value: 'yes', label: 'Oui' }, { value: 'no', label: 'Non' }] },
+        { id: 'alcohol', label: 'Alcool', choices: [{ value: 'yes', label: 'Oui' }, { value: 'no', label: 'Non' }] },
+      ],
+    };
+    renderPharmacistSummary(host, {
+      identity: {
+        firstName: 'Jean',
+        lastName: 'Test',
+        allergies: 'Pénicilline',
+        intolerances: 'Aucune intolérance connue',
+      },
+      answers: { smoking: 'no' },
+    }, definition, { caseCode: 'PS-0001-0002', age: 40 });
+
+    const chips = walk(host).filter((n) => n.className === 'safety-chip');
+    const byLabel = new Map(chips.map((c) => [c.children[0].textContent, c]));
+    assert.equal(byLabel.get('Allergies').dataset.alert, 'high');
+    assert.equal(byLabel.get('Intolérances').dataset.alert, 'ok');
+    assert.equal(byLabel.get('Tabac').dataset.alert, 'ok');
+    assert.equal(byLabel.get('Alcool').dataset.alert, 'missing');
+    assert.equal(byLabel.get('Alcool').children[1].textContent, 'Non précisé');
+  } finally {
+    globalThis.document = previous;
+  }
+});
+
+test('the shared consultation states include the explicit refused and terminal states', () => {
+  assert.equal(consultationStates.refused, 'Refusée par la pharmacie');
+  assert.equal(consultationStates.received, 'Reçue par la pharmacie');
+  assert.equal(consultationStates.done, 'Terminée');
+  assert.deepEqual(
+    Object.keys(consultationStates).sort(),
+    ['callback', 'cancelled', 'done', 'received', 'refused', 'unreachable'],
+  );
+});
+
+test('masked patient display omits DOB, masks phone digits, names and RAMQ', () => {
+  const node = (tag) => ({ tag, children: [], textContent: '', replaceChildren(...children) { this.children = children; }, append(...children) { this.children.push(...children); } });
+  const previous = globalThis.document;
+  globalThis.document = { createElement: (tag) => node(tag) };
+  try {
+    const definition = {
+      intent: { label: 'Catégorie', values: [] },
+      identity: [
+        { id: 'firstName', label: 'Prénom' },
+        { id: 'lastName', label: 'Nom' },
+        { id: 'phone', label: 'Téléphone' },
+        { id: 'dateOfBirth', label: 'Date de naissance' },
+        { id: 'ramq', label: 'RAMQ' },
+      ],
+      questions: [],
+      fullNameLabel: 'Nom complet',
+    };
+    const form = {
+      identity: {
+        firstName: 'Jean', lastName: 'Tremblay', phone: '514-555-0142',
+        dateOfBirth: '1995-03-15', ramq: 'ABCD95031500',
+      },
+      answers: {},
+    };
+    const host = node('dl');
+    renderAnswers(host, form, definition, { maskRamq: true, maskIdentity: true, locale: 'fr' });
+    const text = host.children.map((entry) => entry.textContent).join('|');
+    // The birth date label and value are completely absent from the patient view.
+    assert.equal(host.children.some((entry) => entry.textContent === 'Date de naissance'), false);
+    assert.equal(text.includes('1995'), false);
+    assert.equal(text.includes('15 mars 1995'), false);
+    // Each name word keeps only its first character.
+    assert.match(text, /J••••/);
+    assert.match(text, /T••••/);
+    assert.doesNotMatch(text, /Jean|Tremblay/);
+    // Only the final two phone digits remain, original separators preserved.
+    assert.match(text, /•••-•••-••42/);
+    assert.doesNotMatch(text, /514-555-0142/);
+    // RAMQ stays grouped but hides the birth segment.
+    assert.match(text, /ABCD •••• 1500/);
+    assert.doesNotMatch(text, /ABCD95031500|ABCD 9503 1500/);
+
+    // Legacy single-field cases mask the derived full name the same way.
+    const legacy = { identity: { fullName: 'Camille Exemple' }, answers: {} };
+    const legacyHost = node('dl');
+    renderAnswers(legacyHost, legacy, definition, { maskRamq: true, maskIdentity: true, locale: 'fr' });
+    const legacyText = legacyHost.children.map((entry) => entry.textContent).join('|');
+    assert.match(legacyText, /C•••• E••••/);
+    assert.doesNotMatch(legacyText, /Camille|Exemple/);
+  } finally {
+    globalThis.document = previous;
+  }
+});
+
+test('negative intolerance tokens classify as ok and translated overlays keep the original text collapsible', () => {
+  const makeNode = (tag) => ({
+    tag,
+    className: '',
+    textContent: '',
+    dataset: {},
+    children: [],
+    replaceChildren(...children) { this.children = children; },
+    append(...children) { this.children.push(...children); },
+  });
+  const walk = (n, out = []) => {
+    out.push(n);
+    for (const c of n.children ?? []) walk(c, out);
+    return out;
+  };
+  const previous = globalThis.document;
+  globalThis.document = { createElement: (tag) => makeNode(tag) };
+  try {
+    const definition = { intent: { label: 'Catégorie', values: [] }, identity: [], questions: [] };
+
+    // Every locale form of "no" is treated as an explicit negative, never as a finding.
+    for (const token of ['khong', 'οχι', 'Non', 'No']) {
+      const host = makeNode('div');
+      renderPharmacistSummary(host, { identity: { intolerances: token }, answers: {} }, definition, { caseCode: 'PS-0001-0002', age: 40 });
+      const chip = walk(host).find((n) => n.className === 'safety-chip' && n.children[0]?.textContent === 'Intolérances');
+      assert.ok(chip, token);
+      assert.equal(chip.dataset.alert, 'ok', token);
+      assert.equal(chip.children[1].textContent, token);
+    }
+
+    const host = makeNode('div');
+    renderPharmacistSummary(host, {
+      identity: { allergies: 'Pénicilline', intolerances: 'Aucune intolérance connue' },
+      answers: { reason: 'Motif original en français' },
+    }, definition, {
+      caseCode: 'PS-0001-0002',
+      age: 40,
+      locale: 'en',
+      translated: {
+        sourceLocale: 'fr',
+        targetLocale: 'en',
+        motif: 'Original reason in English',
+        clinicalTexts: { allergies: 'Penicillin', intolerances: 'No known intolerance' },
+      },
+    });
+    const all = walk(host);
+    const chips = all.filter((n) => n.className === 'safety-chip');
+    const byLabel = new Map(chips.map((chip) => [chip.children[0].textContent, chip]));
+    assert.equal(byLabel.get('Allergies').children[1].textContent, 'Penicillin');
+    assert.equal(byLabel.get('Intolerances').children[1].textContent, 'No known intolerance');
+    assert.equal(all.some((n) => n.textContent === 'Original reason in English'), true);
+    assert.equal(all.some((n) => n.className === 'summary-translation-badge' && /Translated from: fr/.test(n.textContent)), true);
+
+    const details = all.find((n) => n.tag === 'details' && n.className === 'translation-original');
+    assert.ok(details, 'collapsible original text block');
+    assert.equal(details.children[0].tag, 'summary');
+    assert.equal(details.children[0].textContent, 'Original text');
+    const originalText = walk(details).map((n) => n.textContent).join('|');
+    assert.match(originalText, /Motif original en français/);
   } finally {
     globalThis.document = previous;
   }

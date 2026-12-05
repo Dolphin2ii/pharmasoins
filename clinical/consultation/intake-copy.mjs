@@ -400,7 +400,7 @@ for (const [locale, copy] of Object.entries(drafts)) {
 
 const UX_ADDONS = {
   fr: {
-    intoleranceNone: 'Aucune intolérance connue',
+    intoleranceNone: 'Non',
     intoleranceYes: 'Oui, préciser',
     intolerancePlaceholder: 'Précisez vos intolérances',
     finishEditing: 'Terminer',
@@ -409,7 +409,7 @@ const UX_ADDONS = {
     sexPlaceholder: 'Choisir',
   },
   en: {
-    intoleranceNone: 'No known intolerance',
+    intoleranceNone: 'No',
     intoleranceYes: 'Yes, specify',
     intolerancePlaceholder: 'Specify your intolerances',
     finishEditing: 'Finish',
@@ -418,7 +418,7 @@ const UX_ADDONS = {
     sexPlaceholder: 'Choose',
   },
   vi: {
-    intoleranceNone: 'Không có bất dung nạp',
+    intoleranceNone: 'Không',
     intoleranceYes: 'Có, ghi rõ',
     intolerancePlaceholder: 'Ghi rõ bất dung nạp',
     finishEditing: 'Hoàn tất',
@@ -427,7 +427,7 @@ const UX_ADDONS = {
     sexPlaceholder: 'Chọn',
   },
   es: {
-    intoleranceNone: 'Sin intolerancia conocida',
+    intoleranceNone: 'No',
     intoleranceYes: 'Sí, precisar',
     intolerancePlaceholder: 'Especifique sus intolerancias',
     finishEditing: 'Terminar',
@@ -436,7 +436,7 @@ const UX_ADDONS = {
     sexPlaceholder: 'Elegir',
   },
   el: {
-    intoleranceNone: 'Καμία γνωστή δυσανεξία',
+    intoleranceNone: 'Όχι',
     intoleranceYes: 'Ναι, διευκρινίστε',
     intolerancePlaceholder: 'Διευκρινίστε τις δυσανεξίες',
     finishEditing: 'Ολοκλήρωση',
@@ -445,7 +445,7 @@ const UX_ADDONS = {
     sexPlaceholder: 'Επιλογή',
   },
   it: {
-    intoleranceNone: 'Nessuna intolleranza nota',
+    intoleranceNone: 'No',
     intoleranceYes: 'Sì, specificare',
     intolerancePlaceholder: 'Specifica le intolleranze',
     finishEditing: 'Termina',
@@ -454,7 +454,7 @@ const UX_ADDONS = {
     sexPlaceholder: 'Scegli',
   },
   'zh-Hans': {
-    intoleranceNone: '无已知不耐受',
+    intoleranceNone: '无',
     intoleranceYes: '是，请说明',
     intolerancePlaceholder: '请说明您的不耐受情况',
     finishEditing: '完成',
@@ -463,7 +463,7 @@ const UX_ADDONS = {
     sexPlaceholder: '选择',
   },
   'zh-Hant': {
-    intoleranceNone: '無已知不耐受',
+    intoleranceNone: '無',
     intoleranceYes: '是，請說明',
     intolerancePlaceholder: '請說明您的不耐受情況',
     finishEditing: '完成',

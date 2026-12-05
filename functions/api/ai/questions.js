@@ -1,0 +1,60 @@
+// Cloudflare Pages Function: generate adaptive zero-PII follow-up questions
+// for the Clinixio-style patient intake using OpenCode Go (DeepSeek V4.1 Flash) or local protocols.
+import { generateAdaptiveQuestions } from '../../../clinical/shared/ai-clinical.mjs';
+
+const SECURITY_HEADERS = {
+  'cache-control': 'no-store',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'no-referrer',
+};
+const MAX_BODY_BYTES = 32 * 1024;
+
+function json(status, payload) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', ...SECURITY_HEADERS },
+  });
+}
+
+async function readBoundedJson(request, limit) {
+  const len = Number(request.headers.get('content-length') ?? 0);
+  if (Number.isFinite(len) && len > limit) throw new Error('body-too-large');
+  if (!request.body) throw new Error('body-invalid');
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      try { await reader.cancel(); } catch { /* ignore */ }
+      throw new Error('body-too-large');
+    }
+    chunks.push(value);
+  }
+  const buf = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) { buf.set(c, off); off += c.byteLength; }
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(buf));
+}
+
+export const onRequest = async ({ request, env }) => {
+  if (request.method !== 'POST') {
+    return json(405, { ok: false, code: 'method-not-allowed' });
+  }
+  const reqOrigin = request.headers.get('origin');
+  const urlOrigin = new URL(request.url).origin;
+  if (reqOrigin && reqOrigin !== urlOrigin) {
+    return json(403, { ok: false, code: 'origin-refused' });
+  }
+  let body;
+  try {
+    body = await readBoundedJson(request, MAX_BODY_BYTES);
+  } catch (err) {
+    return json(err?.message === 'body-too-large' ? 413 : 400, { ok: false, code: err?.message || 'body-invalid' });
+  }
+  const result = await generateAdaptiveQuestions(body, { env });
+  return json(200, result);
+};

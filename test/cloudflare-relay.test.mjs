@@ -198,9 +198,10 @@ test('a real-activation policy is refused even with an otherwise valid operator 
   } finally { await strict.mf.dispose(); }
 });
 
-test('the terms are an immutable draft and a stale or substituted acceptance is refused', async () => {
+test('the terms are an operational v1 and a stale or substituted acceptance is refused', async () => {
   const current = await terms();
-  assert.equal(current.status, 'draft-pending-quebec-legal-review');
+  assert.equal(current.status, 'active');
+  assert.equal(current.legalReview?.state, 'operational-v1');
   assert.match(current.hash, /^[a-f0-9]{64}$/);
   const again = await terms();
   assert.equal(again.hash, current.hash);
@@ -253,8 +254,8 @@ test('the terms are an immutable draft and a stale or substituted acceptance is 
 test('server-side terms version is bound to the exact presented payload and no hash is trusted from the client', async () => {
   const current = await terms();
   const raw = JSON.stringify(current).toLowerCase();
-  // The draft explicitly disclaims legal validation and a total waiver.
-  assert.match(raw, /non validée/);
+  // Operational v1 preserves Québec mandatory law and states no guaranteed deadline.
+  assert.match(raw, /loi 25/);
   assert.match(raw, /préjudice corporel/);
   assert.match(raw, /faute lourde/);
   assert.match(raw, /aucun délai/);

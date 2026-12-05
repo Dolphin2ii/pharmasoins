@@ -2,15 +2,39 @@ import {
   buildLocalPharmacyCopy, buildZeroPiiAiBrief, computeDashboardMetrics,
   formatZeroPiiAiBriefText, projectDashboardCaseJsonLd,
 } from '../../clinical/shared/clinical-metrics.mjs';
-import { sendOpaqueLinkEmail } from './consultation-email.mjs';
-import { pharmacySession } from './consultation-phone.mjs';
+import { analyzeConsultation, assistConsultation } from '../../clinical/shared/ai-clinical.mjs';
+import { normalizePhone } from '../../clinical/shared/phone.mjs';
+import { emailConfigured, sendDirectLinkEmail, sendOpaqueLinkEmail } from './consultation-email.mjs';
+import { smsConfigured, sendDirectLinkSms } from './consultation-sms.mjs';
+import { pharmacySession, publicPharmacyProfile } from './consultation-phone.mjs';
+import { handleVaccinationAction, VACCINATION_ACTIONS } from './consultation-vaccination.mjs';
 import { currentTerms } from './terms.mjs';
 import { hex, json, sha256 } from './util.mjs';
 
-const STATES = ['received', 'callback', 'done', 'cancelled', 'unreachable'];
+const STATES = ['received', 'callback', 'done', 'cancelled', 'unreachable', 'refused'];
 const APPROACHES = ['counter', 'phone', 'assisted', 'web'];
 const URGENCIES = ['urgent', 'semi-urgent', 'non-urgent'];
-const WORKFLOW_STEPS = ['patient_form', 'tech_confirmed', 'pharmacist_eval', 'intervention', 'documentation', 'follow_up', 'completed'];
+const ASSISTED_INTENTS = ['symptoms', 'renewal', 'chronic-followup', 'prevention', 'other', 'consultation', 'cou', 'vaccination', 'nouveau-dossier'];
+const ASSISTED_ANSWER_ENUMS = {
+  forSelf: ['self', 'other'],
+  alreadyConsulted: ['yes', 'no', 'unknown'],
+  familyDoctorAware: ['yes', 'no', 'unknown'],
+  course: ['sudden', 'progressive', 'unknown'],
+  smoking: ['no', 'yes', 'former'],
+  alcohol: ['no', 'yes'],
+  otherPharmacy: ['no', 'yes'],
+  medsChanged: ['no', 'yes'],
+  otcNatural: ['no', 'yes'],
+};
+const ASSISTED_ANSWER_TEXT = {
+  reason: 1000, product: 300, productRecommendedBy: 200, onset: 200,
+  location: 200, quality: 200, onsetCircumstances: 300, aggravating: 300,
+  relieving: 300, associated: 1000, labs: 500, tried: 1000,
+  smokingAmount: 100, alcoholPerWeek: 100, otherPharmacyDetails: 500,
+  medsChangedDetails: 500, otcNaturalDetails: 500, other: 1000,
+};
+const EMAIL_BASIC = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const WORKFLOW_STEPS = ['patient_form', 'tech_confirmed', 'pharmacist_eval', 'intervention', 'follow_up', 'completed'];
 const FOLLOWUP_STATUSES = ['pending', 'completed', 'cancelled'];
 const OPENING_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const SLOT_MINUTES = [10, 15, 20, 30, 45, 60];
@@ -24,6 +48,12 @@ const PUBLIC_ORIGIN = 'https://pharmasoins.ca';
 const refuse = (status, code) => json(status, { ok: false, code });
 const CLAIM_WINDOW_MS = 15 * 60_000;
 const CLAIM_LIMIT = 10;
+const DIRECT_LINK_COOLDOWN_MS = 60_000;
+const DIRECT_LINK_DEST_WINDOW_MS = 15 * 60_000;
+const DIRECT_LINK_DEST_LIMIT = 3;
+const DIRECT_LINK_PHARMACY_WINDOW_MS = 60 * 60_000;
+const DIRECT_LINK_SMS_HOURLY = 40;
+const DIRECT_LINK_EMAIL_HOURLY = 60;
 
 const DEFAULT_HOURS = {
   slotMinutes: 30,
@@ -128,11 +158,14 @@ function addDaysIso(dateStr, days) {
 }
 
 export const CASE_ACTIONS = [
-  'pharmacy-cases', 'pharmacy-case', 'pharmacy-claim', 'pharmacy-state', 'pharmacy-settings', 'pharmacy-terms',
-  'pharmacy-appointment', 'pharmacy-hours', 'pharmacy-case-create', 'pharmacy-case-meta',
+  'pharmacy-cases', 'pharmacy-case', 'pharmacy-claim', 'pharmacy-refuse-ref', 'pharmacy-state', 'pharmacy-settings', 'pharmacy-terms',
+  'pharmacy-appointment', 'pharmacy-hours', 'pharmacy-profile', 'pharmacy-case-create', 'pharmacy-case-meta',
   'pharmacy-followups', 'pharmacy-followup-create', 'pharmacy-followup-update',
   'pharmacy-case-clinical', 'pharmacy-case-patient-link', 'pharmacy-case-email-summary',
-  'pharmacy-case-ai', 'pharmacy-ai-queue',
+  'pharmacy-direct-link-status', 'pharmacy-send-direct-link',
+  'pharmacy-case-ai', 'pharmacy-ai-queue', 'pharmacy-ai-analyze', 'pharmacy-ai-assist',
+  'pharmacy-followup-create-by-case',
+  ...VACCINATION_ACTIONS,
 ];
 
 export function pharmacyName(id) {
@@ -176,22 +209,33 @@ export async function derivePatientLink(deriveHmac, pharmacyId, form) {
 }
 
 /**
- * The visible 7-step progress is derived, never stored as the whole truth: explicit stored flags can
+ * Legacy rows stored a separate `documentation` flag. It now belongs to the single `intervention`
+ * step: merge it forward on read so old payloads never expose a step the 6-step UI does not know,
+ * and so toggling intervention off cannot be resurrected by a stale documentation flag.
+ */
+function normalizeWorkflowSteps(raw) {
+  const steps = safeJsonObj(raw);
+  if (steps.documentation === true) steps.intervention = true;
+  delete steps.documentation;
+  return steps;
+}
+
+/**
+ * The visible 6-step progress is derived, never stored as the whole truth: explicit stored flags can
  * only add completion, and patient_form is always true once a case exists.
  */
 export function computeAutoWorkflowSteps({ row, clinical = {}, followUpCount = 0 }) {
-  const stored = safeJsonObj(row?.workflow_steps_json ?? row?.workflowStepsJson);
+  const stored = normalizeWorkflowSteps(row?.workflow_steps_json ?? row?.workflowStepsJson);
   const done = row?.status === 'done';
   return {
     patient_form: true,
-    tech_confirmed: Boolean(clinical.techConfirmedAt || row?.approach === 'assisted' || stored.tech_confirmed === true),
+    tech_confirmed: Boolean(clinical.techConfirmedAt || row?.approach === 'assisted' || stored.tech_confirmed === true || done),
     pharmacist_eval: Boolean(clinical.evalSavedAt || clinical.evaluation?.assessment || clinical.pl67?.confirmed
       || stored.pharmacist_eval === true || done),
-    intervention: Boolean(clinical.interventionSavedAt || clinical.intervention?.summary
-      || clinical.intervention?.patientSummary || stored.intervention === true || done),
-    documentation: Boolean(clinical.documentationSavedAt || clinical.documentation?.finalNote
-      || stored.documentation === true || done),
-    follow_up: Boolean(followUpCount > 0 || clinical.noFollowUpRequired === true || stored.follow_up === true),
+    intervention: Boolean(clinical.interventionSavedAt || clinical.intervention?.summary || clinical.intervention?.patientSummary
+      || clinical.documentationSavedAt || clinical.documentation?.finalNote
+      || stored.intervention === true || stored.documentation === true || done),
+    follow_up: Boolean(followUpCount > 0 || clinical.noFollowUpRequired === true || stored.follow_up === true || done),
     completed: Boolean(done || stored.completed === true),
   };
 }
@@ -231,6 +275,30 @@ function workflowContext(row, clinical, followUpCount) {
     clinical,
     followUpCount,
   });
+}
+
+/**
+ * Keeps the stored step mirror in `consultation_handoffs` aligned with the follow-up table so a
+ * patient polling /remise#case= sees `follow_up` flip in the same request that schedules it.
+ */
+async function persistFollowUpStep(db, pharmacyId, caseId, now) {
+  if (!caseId) return;
+  const row = await db.prepare(`
+    SELECT workflow_steps_json FROM consultation_handoffs
+    WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
+  `).bind(caseId, pharmacyId, now).first();
+  if (!row) return;
+  const steps = normalizeWorkflowSteps(row.workflow_steps_json);
+  steps.patient_form = true;
+  const count = await db.prepare(`
+    SELECT COUNT(*) AS n FROM consultation_followups
+    WHERE pharmacy_id = ? AND case_id = ? AND status != 'cancelled'
+  `).bind(pharmacyId, caseId).first();
+  steps.follow_up = Number(count?.n) > 0;
+  await db.prepare(`
+    UPDATE consultation_handoffs SET workflow_steps_json = ?, updated_at = ?
+    WHERE creation_hash = ? AND pharmacy_id = ?
+  `).bind(JSON.stringify(steps), now, caseId, pharmacyId).run();
 }
 
 function dashboardBundle({
@@ -322,6 +390,62 @@ function sanitizeLabs(input, now) {
 }
 
 const triState = (value) => (value === true ? true : value === false ? false : null);
+const EVAL_TEMPLATES = new Set(['soap', 'plan-de-soins', 'dap', 'condition-mineure', 'ajustement', '']);
+
+function sanitizeTechComplements(input) {
+  if (!isObject(input)) return null;
+  const patch = {};
+  const yesNo = (v) => (v === 'yes' || v === 'no' ? v : (v === null || v === '' ? null : undefined));
+  const smokingVal = (v) => (['yes', 'no', 'former'].includes(v) ? v : (v === null || v === '' ? null : undefined));
+  for (const key of ['allergies', 'intolerances']) {
+    if (Object.hasOwn(input, key)) patch[key] = input[key] === null ? null : (cleanStr(input[key], 500) || null);
+  }
+  if (Object.hasOwn(input, 'smoking')) {
+    const v = smokingVal(input.smoking);
+    if (v !== undefined) patch.smoking = v;
+  }
+  for (const key of ['alcohol', 'otherPharmacy', 'medsChanged', 'otcNatural']) {
+    if (Object.hasOwn(input, key)) {
+      const v = yesNo(input[key]);
+      if (v !== undefined) patch[key] = v;
+    }
+  }
+  for (const [key, max] of [
+    ['smokingAmount', 100], ['alcoholPerWeek', 100],
+    ['otherPharmacyDetails', 500], ['medsChangedDetails', 500], ['otcNaturalDetails', 500],
+  ]) {
+    if (Object.hasOwn(input, key)) patch[key] = input[key] === null ? null : (cleanStr(input[key], max) || null);
+  }
+  return patch;
+}
+
+function buildWorkerCaseSearchText({ caseCode, creationHash, form, clinical, notes }) {
+  const parts = [caseCode, creationHash];
+  const pushVals = (obj) => {
+    if (!obj || typeof obj !== 'object') return;
+    for (const val of Object.values(obj)) {
+      if (typeof val === 'string' && val.trim()) parts.push(val);
+      else if (typeof val === 'number' && Number.isFinite(val)) parts.push(String(val));
+    }
+  };
+  pushVals(form?.identity);
+  pushVals(form?.answers);
+  pushVals(clinical?.techComplements);
+  pushVals(clinical?.evaluation);
+  pushVals(clinical?.intervention);
+  pushVals(clinical?.documentation);
+  for (const n of Array.isArray(notes) ? notes : []) {
+    if (n?.text) parts.push(n.text);
+  }
+  for (const l of Array.isArray(clinical?.labs) ? clinical.labs : []) {
+    if (l?.analyte) parts.push(l.analyte);
+    if (l?.value) parts.push(String(l.value));
+  }
+  for (const v of Array.isArray(clinical?.vitals) ? clinical.vitals : []) {
+    if (v?.note) parts.push(v.note);
+  }
+  return parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().slice(0, 6000);
+}
 
 function sanitizeEvaluation(input) {
   if (!isObject(input)) return null;
@@ -329,6 +453,10 @@ function sanitizeEvaluation(input) {
   if (Object.hasOwn(input, 'conditions')) patch.conditions = cleanStr(input.conditions, 2000);
   if (Object.hasOwn(input, 'meds')) patch.meds = cleanStr(input.meds, 2000);
   if (Object.hasOwn(input, 'assessment')) patch.assessment = cleanStr(input.assessment, 4000);
+  if (Object.hasOwn(input, 'template')) {
+    const tpl = cleanStr(input.template ?? '', 40);
+    if (EVAL_TEMPLATES.has(tpl)) patch.template = tpl || null;
+  }
   if (Object.hasOwn(input, 'smoker')) patch.smoker = triState(input.smoker);
   if (Object.hasOwn(input, 'treatedHta')) patch.treatedHta = triState(input.treatedHta);
   if (Object.hasOwn(input, 'frsModelAcknowledged')) patch.frsModelAcknowledged = input.frsModelAcknowledged === true;
@@ -356,6 +484,7 @@ function sanitizeIntervention(input) {
   if (Object.hasOwn(input, 'actType')) patch.actType = cleanStr(input.actType, 120) || null;
   if (Object.hasOwn(input, 'summary')) patch.summary = cleanStr(input.summary, 4000) || null;
   if (Object.hasOwn(input, 'patientSummary')) patch.patientSummary = cleanStr(input.patientSummary, 2000) || null;
+  if (Object.hasOwn(input, 'aiDrafted')) patch.aiDrafted = input.aiDrafted === true;
   if (Object.hasOwn(input, 'executedAt')) {
     patch.executedAt = Number.isSafeInteger(input.executedAt) ? input.executedAt : (cleanStr(input.executedAt, 32) || null);
   }
@@ -367,6 +496,7 @@ function sanitizeDocumentation(input) {
   if (!isObject(input)) return null;
   const patch = {};
   if (Object.hasOwn(input, 'finalNote')) patch.finalNote = cleanStr(input.finalNote, 8000) || null;
+  if (Object.hasOwn(input, 'aiGenerated')) patch.aiGenerated = input.aiGenerated === true;
   if (Object.hasOwn(input, 'documentedAt')) {
     patch.documentedAt = Number.isSafeInteger(input.documentedAt) ? input.documentedAt : (cleanStr(input.documentedAt, 32) || null);
   }
@@ -379,6 +509,24 @@ function sanitizeTechBiometrics(input) {
   if (Object.hasOwn(input, 'weightKg')) patch.weightKg = numWithin(input.weightKg, 0.5, 500);
   if (Object.hasOwn(input, 'heightCm')) patch.heightCm = numWithin(input.heightCm, 20, 260);
   return patch;
+}
+
+// Screenshots are transient AI input only: bounded, image-only data URLs. They are never written to
+// D1, notes, clinical ciphertext or logs, and the AI prompt carries them beside the scrubbed text.
+const AI_IMAGE_DATA_URL = /^data:image\/(?:png|jpeg|jpg|webp);base64,/;
+const AI_IMAGE_MAX_COUNT = 4;
+const AI_IMAGE_MAX_CHARS = 950_000;
+
+function sanitizeAiImages(input) {
+  if (!Array.isArray(input)) return undefined;
+  const images = [];
+  for (const item of input) {
+    if (images.length >= AI_IMAGE_MAX_COUNT) break;
+    if (typeof item !== 'string' || item.length > AI_IMAGE_MAX_CHARS) continue;
+    if (!AI_IMAGE_DATA_URL.test(item)) continue;
+    images.push(item);
+  }
+  return images.length ? images : undefined;
 }
 
 async function caseDetailBundle(db, row, pharmacy, form, cryptoOps, now) {
@@ -468,8 +616,22 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
   const terms = await currentTerms();
   const settings = await db.prepare('SELECT callbacks, terms_hash, opening_hours_json FROM consultation_pharmacies WHERE id = ?')
     .bind(pharmacy.id).first();
+  if (VACCINATION_ACTIONS.includes(action)) {
+    return handleVaccinationAction(action, db, pharmacy, body, cryptoOps);
+  }
   if (action === 'pharmacy-terms') return json(200, { ok: true, version: terms.version, hash: terms.hash,
     accepted: settings.terms_hash === terms.hash, callbacks: settings.callbacks === 1, address: pharmacy.address });
+  if (action === 'pharmacy-direct-link-status') {
+    const simulatedFallback = env?.CONSULTATION_PHARMACY_MODE === 'isolated-fixtures';
+    const emailMode = emailConfigured(env) ? 'live' : (simulatedFallback ? 'simulated' : 'unavailable');
+    const smsMode = smsConfigured(env) ? 'live' : (simulatedFallback ? 'simulated' : 'unavailable');
+    return json(200, {
+      ok: true,
+      shortPath: '/p/' + encodeURIComponent(pharmacy.id),
+      email: { ready: emailMode !== 'unavailable', mode: emailMode, provider: 'resend' },
+      sms: { ready: smsMode !== 'unavailable', mode: smsMode, provider: 'telnyx' },
+    });
+  }
   if (action === 'pharmacy-hours') {
     if (body === null) {
       return json(200, { ok: true, openingHours: parseOpeningHours(settings?.opening_hours_json) });
@@ -479,6 +641,57 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     await db.prepare('UPDATE consultation_pharmacies SET opening_hours_json = ? WHERE id = ?')
       .bind(JSON.stringify(valid), pharmacy.id).run();
     return json(200, { ok: true, openingHours: valid });
+  }
+  if (action === 'pharmacy-profile') {
+    if (body === null) {
+      return json(200, { ok: true, pharmacy: publicPharmacyProfile(pharmacy) });
+    }
+    const name = cleanStr(body?.name, 160);
+    const street = cleanStr(body?.street, 200);
+    const city = cleanStr(body?.city, 120);
+    const province = cleanStr(body?.province || 'QC', 2).toUpperCase();
+    const compactPostal = cleanStr(body?.postalCode, 12).toUpperCase().replace(/\s+/g, '');
+    const postalCode = /^[GHJ]\d[A-Z]\d[A-Z]\d$/.test(compactPostal)
+      ? `${compactPostal.slice(0, 3)} ${compactPostal.slice(3)}`
+      : '';
+    const phone = normalizePhone(body?.phone ?? '');
+    const fax = cleanStr(body?.fax, 40) || null;
+    const rawEmail = cleanStr(body?.email, 254).toLowerCase();
+    if (rawEmail && !EMAIL_BASIC.test(rawEmail)) return refuse(400, 'request-invalid');
+    const email = rawEmail || null;
+    const applicantName = cleanStr(body?.applicantName, 160) || null;
+    if (!name || !street || !city || province !== 'QC' || !postalCode || !phone) {
+      return refuse(400, 'request-invalid');
+    }
+    const phoneTaken = await db.prepare('SELECT id FROM consultation_pharmacies WHERE phone = ? AND id <> ?')
+      .bind(phone, pharmacy.id).first();
+    if (phoneTaken) return refuse(409, 'phone-in-use');
+    if (email) {
+      const emailTaken = await db.prepare('SELECT id FROM consultation_pharmacies WHERE lower(email) = lower(?) AND id <> ?')
+        .bind(email, pharmacy.id).first();
+      if (emailTaken) return refuse(409, 'email-in-use');
+    }
+    const address = `${street}, ${city}, ${province} ${postalCode}`;
+    try {
+      await db.prepare(`
+        UPDATE consultation_pharmacies
+        SET name = ?, street = ?, city = ?, province = ?, postal_code = ?, address = ?,
+          phone = ?, fax = ?, email = ?, applicant_name = ?
+        WHERE id = ?
+      `).bind(name, street, city, province, postalCode, address, phone, fax, email, applicantName, pharmacy.id).run();
+    } catch (error) {
+      const msg = String(error?.message ?? '');
+      if (/unique/i.test(msg)) {
+        return refuse(409, /email/i.test(msg) ? 'email-in-use' : 'phone-in-use');
+      }
+      throw error;
+    }
+    const updated = await db.prepare(`
+      SELECT id, phone, address, name, street, city, province, postal_code, email, fax, applicant_name,
+        verification_status, phone_control
+      FROM consultation_pharmacies WHERE id = ?
+    `).bind(pharmacy.id).first();
+    return json(200, { ok: true, pharmacy: publicPharmacyProfile(updated) });
   }
   if (action === 'pharmacy-settings') {
     if (typeof body?.callbacks !== 'boolean' || (body.accept !== undefined && body.accept !== terms.hash)) {
@@ -540,6 +753,32 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     if (!recorded.meta.changes) return refuse(429, 'rate-limited');
     return refuse(409, 'request-closed');
   }
+  if (action === 'pharmacy-refuse-ref') {
+    // An explicit pharmacist refusal is not a silent drop: the case is claimed into the refusing
+    // pharmacy, marked `refused`, and the patient sees that state plus this pharmacy's coordinates.
+    if (typeof body?.ref !== 'string' || !TOKEN.test(body.ref)) return refuse(400, 'request-invalid');
+    if (body.confirm !== undefined && body.confirm !== true) return refuse(400, 'request-invalid');
+    if (settings.terms_hash !== terms.hash) return refuse(409, 'terms-required');
+    const refHash = await sha256(body.ref);
+    const owned = await db.prepare(`
+      SELECT creation_hash FROM consultation_handoffs
+      WHERE ref_hash = ? AND pharmacy_id = ? AND claimed_ref_hash = ref_hash AND status = 'refused'
+        AND case_expires_at > ? AND ciphertext IS NOT NULL AND revoked = 0
+    `).bind(refHash, pharmacy.id, now).first();
+    if (owned) return json(200, { ok: true, id: owned.creation_hash, status: 'refused' });
+    const changed = await db.prepare(`
+      UPDATE consultation_handoffs SET pharmacy_id = ?, status = 'refused', updated_at = ?,
+        case_expires_at = ?, claimed_ref_hash = ref_hash, appointment_at = NULL
+      WHERE ref_hash = ? AND pharmacy_id IS NULL AND revoked = 0 AND expires_at > ? AND draft_expires_at > ?
+        AND shared_at IS NOT NULL AND ciphertext IS NOT NULL
+      RETURNING creation_hash, ciphertext, case_code
+    `).bind(pharmacy.id, now, caseExpiresAt, refHash, now, now).first();
+    if (changed) {
+      await ensureCaseIdentity(db, changed, pharmacy.id, openForm, derive);
+      return json(200, { ok: true, id: changed.creation_hash, status: 'refused' });
+    }
+    return refuse(409, 'request-closed');
+  }
   if (action === 'pharmacy-cases') {
     const rows = await db.prepare(`
       SELECT creation_hash, status, created_at AS createdAt, updated_at AS updatedAt, callback_requested AS callback,
@@ -558,22 +797,27 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       let patientName = null;
       let phone = null;
       let reason = null;
+      let category = null;
       let form = null;
       if (row.ciphertext && openForm) {
         try {
           form = await openForm(row);
           const idLayer = form?.identity ?? {};
-          patientName = cleanStr(idLayer.fullName || `${idLayer.firstName ?? ''} ${idLayer.lastName ?? ''}`, 80) || null;
+          const ramqRaw = cleanStr(idLayer.ramq ?? '', 20).toUpperCase().replace(/[^A-Z0-9]/g, '');
+          const ramqFormatted = ramqRaw ? ramqRaw.replace(/(.{4})(?=.)/g, '$1 ').trim() : '';
+          patientName = cleanStr(idLayer.fullName || `${idLayer.firstName ?? ''} ${idLayer.lastName ?? ''}`, 80) || ramqFormatted || null;
           phone = cleanStr(idLayer.phone ?? '', 40) || null;
           reason = cleanStr(form?.answers?.reason ?? '', 120) || null;
+          category = cleanStr(form?.answers?.category ?? form?.intent ?? '', 40) || null;
         } catch { /* unreadable row keeps summary null */ }
       }
       const clinical = await readClinical(row, cryptoOps);
       const notes = safeJsonArr(row.notesJson);
       const workflowSteps = workflowContext(row, clinical, followCounts.get(row.creation_hash) ?? 0);
+      const caseCode = row.caseCode || deriveCaseCode(row.creation_hash);
       return {
         id: row.creation_hash,
-        caseCode: row.caseCode || deriveCaseCode(row.creation_hash),
+        caseCode,
         patientLinkId: row.patientLinkId ?? null,
         status: row.status,
         createdAt: row.createdAt,
@@ -583,6 +827,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
         approach: APPROACHES.includes(row.approach) ? row.approach : 'web',
         urgency: URGENCIES.includes(row.urgency) ? row.urgency : 'non-urgent',
         intent: form?.intent ?? null,
+        category,
         workflowSteps,
         hasVitals: hasVitals(clinical),
         hasLabs: hasLabs(clinical),
@@ -591,6 +836,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
         patientName,
         phone,
         reason,
+        searchText: buildWorkerCaseSearchText({ caseCode, creationHash: row.creation_hash, form, clinical, notes }),
       };
     }));
     return json(200, { ok: true, cases });
@@ -600,7 +846,10 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     const firstName = cleanStr(body?.firstName, 60);
     const lastName = cleanStr(body?.lastName, 60);
     const phone = cleanStr(body?.phone, 40);
-    if (!firstName || !lastName || !phone) return refuse(400, 'request-invalid');
+    const ramq = cleanRamq(body?.ramq).slice(0, 12);
+    const hasNamePhone = Boolean(firstName && lastName && phone);
+    const hasRamqPhone = Boolean(ramq.length >= 12 && phone);
+    if (!hasNamePhone && !hasRamqPhone) return refuse(400, 'request-invalid');
     const approach = body?.approach === undefined ? 'counter' : String(body.approach);
     const urgency = body?.urgency === undefined ? 'non-urgent' : String(body.urgency);
     if (!APPROACHES.includes(approach) || !URGENCIES.includes(urgency)) return refuse(400, 'request-invalid');
@@ -608,23 +857,77 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     if (appointmentAt !== null && (!Number.isSafeInteger(appointmentAt) || appointmentAt < now - 366 * 86_400_000 || appointmentAt > now + 2 * 366 * 86_400_000)) {
       return refuse(400, 'request-invalid');
     }
+    const cleanEmail = cleanStr(body?.email, 254).toLowerCase();
+    const compactPostal = cleanStr(body?.postalCode, 12).toUpperCase().replace(/\s+/g, '');
+    const postalCode = /^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(compactPostal)
+      ? `${compactPostal.slice(0, 3)} ${compactPostal.slice(3)}`
+      : cleanStr(body?.postalCode, 12);
+    const weightVal = Number(body?.weightKg);
+    const heightVal = Number(body?.heightCm);
+    const pregnant = ['yes', 'no', 'not-applicable', 'undisclosed'].includes(String(body?.pregnant ?? ''))
+      ? String(body.pregnant) : '';
+    const breastfeeding = ['yes', 'no', 'not-applicable', 'undisclosed'].includes(String(body?.breastfeeding ?? ''))
+      ? String(body.breastfeeding) : '';
+    const dueDate = pregnant === 'yes' && DATE_ONLY.test(String(body?.dueDate ?? ''))
+      ? String(body.dueDate) : '';
+    const allergies = cleanStr(body?.allergies, 1000);
+    const intolerances = cleanStr(body?.intolerances, 1000);
+    const address = cleanStr(body?.address, 300);
+    const fullName = [firstName, lastName].filter(Boolean).join(' ').trim();
     const identity = {
-      firstName, lastName, fullName: `${firstName} ${lastName}`, phone,
-      ...(cleanStr(body?.ramq, 14) ? { ramq: cleanStr(body.ramq, 14).toUpperCase() } : {}),
+      ...(firstName ? { firstName } : {}),
+      ...(lastName ? { lastName } : {}),
+      ...(fullName ? { fullName } : {}),
+      phone,
+      ...(cleanEmail && EMAIL_BASIC.test(cleanEmail) ? { email: cleanEmail } : {}),
+      ...(ramq ? { ramq } : {}),
       ...(cleanStr(body?.sex, 20) ? { sex: cleanStr(body.sex, 20) } : {}),
       ...(DATE_ONLY.test(String(body?.dateOfBirth ?? '')) ? { dateOfBirth: String(body.dateOfBirth) } : {}),
-      ...(Number.isFinite(Number(body?.weightKg)) && Number(body?.weightKg) > 0 ? { weightKg: Number(body.weightKg) } : {}),
-      ...(Number.isFinite(Number(body?.heightCm)) && Number(body?.heightCm) > 0 ? { heightCm: Number(body.heightCm) } : {}),
-      ...(cleanStr(body?.allergies, 300) ? { allergies: cleanStr(body.allergies, 300) } : {}),
-      ...(cleanStr(body?.intolerances, 300) ? { intolerances: cleanStr(body.intolerances, 300) } : {}),
-      ...(cleanStr(body?.pregnant, 20) ? { pregnant: cleanStr(body.pregnant, 20) } : {}),
-      ...(cleanStr(body?.breastfeeding, 20) ? { breastfeeding: cleanStr(body.breastfeeding, 20) } : {}),
+      ...(address ? { address } : {}),
+      ...(postalCode ? { postalCode } : {}),
+      ...(Number.isFinite(weightVal) && weightVal > 0 && weightVal <= 400 ? { weightKg: Math.round(weightVal * 10) / 10 } : {}),
+      ...(Number.isFinite(heightVal) && heightVal > 0 && heightVal <= 300 ? { heightCm: Math.round(heightVal * 10) / 10 } : {}),
+      ...(allergies ? { allergies } : {}),
+      ...(intolerances ? { intolerances } : {}),
+      ...(pregnant ? { pregnant } : {}),
+      ...(dueDate ? { dueDate } : {}),
+      ...(breastfeeding ? { breastfeeding } : {}),
     };
     const rawAnswers = body?.answers && typeof body.answers === 'object' && !Array.isArray(body.answers) ? body.answers : {};
-    const answers = { ...rawAnswers };
+    const answers = {};
+    for (const [key, allowed] of Object.entries(ASSISTED_ANSWER_ENUMS)) {
+      if (typeof rawAnswers[key] === 'string' && allowed.includes(rawAnswers[key])) answers[key] = rawAnswers[key];
+    }
+    for (const [key, max] of Object.entries(ASSISTED_ANSWER_TEXT)) {
+      const cleaned = cleanStr(rawAnswers[key], max);
+      if (cleaned) answers[key] = cleaned;
+    }
+    if (rawAnswers.intensity !== undefined && rawAnswers.intensity !== null && rawAnswers.intensity !== '') {
+      const intensity = Number(rawAnswers.intensity);
+      if (Number.isInteger(intensity) && intensity >= 0 && intensity <= 10) answers.intensity = intensity;
+    }
     const reasonText = cleanStr(body?.reason ?? rawAnswers?.reason, 1000);
     if (reasonText) answers.reason = reasonText;
-    const form = { version: 1, locale: 'fr', intent: 'consultation', identity, answers };
+    if (Array.isArray(rawAnswers.dynamicQa) && rawAnswers.dynamicQa.length) {
+      const cleanQa = rawAnswers.dynamicQa
+        .slice(0, 25)
+        .map((item) => ({
+          id: cleanStr(item?.id ?? '', 64) || undefined,
+          question: cleanStr(item?.question ?? '', 300),
+          answer: cleanStr(String(item?.answer ?? ''), 500),
+          isRedFlag: Boolean(item?.isRedFlag),
+        }))
+        .filter((item) => item.question && item.answer);
+      if (cleanQa.length) answers.dynamicQa = cleanQa;
+    }
+    if (!answers.product) delete answers.productRecommendedBy;
+    if (answers.smoking !== 'yes') delete answers.smokingAmount;
+    if (answers.alcohol !== 'yes') delete answers.alcoholPerWeek;
+    if (answers.otherPharmacy !== 'yes') delete answers.otherPharmacyDetails;
+    if (answers.medsChanged !== 'yes') delete answers.medsChangedDetails;
+    if (answers.otcNatural !== 'yes') delete answers.otcNaturalDetails;
+    const intent = ASSISTED_INTENTS.includes(String(body?.intent ?? '')) ? String(body.intent) : 'consultation';
+    const form = { version: 1, locale: 'fr', intent, identity, answers };
     const serialized = JSON.stringify(form);
     const creationHash = hex(crypto.getRandomValues(new Uint8Array(32)));
     const refHash = await sha256('direct:' + creationHash);
@@ -697,8 +1000,13 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       const clinical = await readClinical(row, cryptoOps);
       const workflowSteps = workflowContext(row, clinical, followCounts.get(row.creation_hash) ?? 0);
       let intent = null;
+      let category = null;
       if (row.ciphertext && openForm) {
-        try { intent = (await openForm(row))?.intent ?? null; } catch { intent = null; }
+        try {
+          const opened = await openForm(row);
+          intent = opened?.intent ?? null;
+          category = cleanStr(opened?.answers?.category ?? opened?.intent ?? '', 40) || null;
+        } catch { intent = null; category = null; }
       }
       cases.push({
         id: row.creation_hash,
@@ -708,6 +1016,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
         urgency: URGENCIES.includes(row.urgency) ? row.urgency : 'non-urgent',
         approach: APPROACHES.includes(row.approach) ? row.approach : 'web',
         intent,
+        category,
         appointmentAt: row.appointmentAt ?? null,
         workflowSteps,
         pl67Confirmed: clinical?.pl67?.confirmed === true,
@@ -795,12 +1104,113 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       linkedCaseCodes,
     });
   }
+  if (action === 'pharmacy-ai-analyze') {
+    const images = sanitizeAiImages(body?.images);
+    let payload = null;
+    if (typeof body?.id === 'string' && TOKEN.test(body.id)) {
+      const existing = await db.prepare(`
+        SELECT creation_hash, pharmacy_id, ciphertext, clinical_ciphertext
+        FROM consultation_handoffs WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
+      `).bind(body.id, pharmacy.id, now).first();
+      if (!existing) return refuse(404, 'request-unavailable');
+      let form = {};
+      if (existing.ciphertext && openForm) {
+        try { form = await openForm(existing); } catch { form = {}; }
+      }
+      let clinical = {};
+      if (existing.clinical_ciphertext && cryptoOps?.open) {
+        try { clinical = safeJsonObj(await cryptoOps.open(existing.creation_hash + ':clinical', existing.clinical_ciphertext)); } catch { clinical = {}; }
+      }
+      payload = {
+        form,
+        clinical,
+        pharmacistClarification: body?.pharmacistClarification ?? clinical?.pharmacistClarification ?? '',
+        ...(images ? { images } : {}),
+      };
+    } else if (body?.clinical && typeof body.clinical === 'object') {
+      payload = {
+        ...body.clinical,
+        pharmacistClarification: body?.pharmacistClarification ?? body.clinical?.pharmacistClarification ?? '',
+        ...(images ? { images } : {}),
+      };
+    } else {
+      return refuse(400, 'request-invalid');
+    }
+    const analysis = await analyzeConsultation(payload, { env });
+    return json(200, analysis);
+  }
+  if (action === 'pharmacy-ai-assist') {
+    const mode = cleanStr(body?.mode, 32).toLowerCase();
+    if (!['tech-guidance', 'evaluation', 'intervention', 'documentation', 'followup', 'ingest-data'].includes(mode)) {
+      return refuse(400, 'request-invalid');
+    }
+    // Vision payloads stay in memory for this call only. `ingest-data` is the technician/pharmacist
+    // screenshot ingestion mode; role/text identify the upload slot without storing the image.
+    const images = sanitizeAiImages(body?.images);
+    const ingestRole = cleanStr(body?.role, 32).toLowerCase() || undefined;
+    const ingestText = cleanStr(body?.text, 8000) || undefined;
+    let payload = null;
+    if (typeof body?.id === 'string' && TOKEN.test(body.id)) {
+      const existing = await db.prepare(`
+        SELECT creation_hash, pharmacy_id, ciphertext, clinical_ciphertext, notes_json
+        FROM consultation_handoffs WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
+      `).bind(body.id, pharmacy.id, now).first();
+      if (!existing) return refuse(404, 'request-unavailable');
+      let form = {};
+      if (existing.ciphertext && openForm) {
+        try { form = await openForm(existing); } catch { form = {}; }
+      }
+      let clinical = {};
+      if (existing.clinical_ciphertext && cryptoOps?.open) {
+        try { clinical = safeJsonObj(await cryptoOps.open(existing.creation_hash + ':clinical', existing.clinical_ciphertext)); } catch { clinical = {}; }
+      }
+      payload = {
+        mode,
+        locale: body?.locale ?? form?.locale ?? 'fr',
+        form,
+        clinical,
+        notes: safeJsonArr(existing.notes_json),
+        pharmacistClarification: body?.pharmacistClarification ?? clinical?.pharmacistClarification ?? '',
+        evalNotes: body?.evalNotes ?? clinical?.evaluation?.assessment ?? '',
+        interventionNotes: body?.interventionNotes ?? clinical?.intervention?.summary ?? '',
+        template: body?.template ?? clinical?.evaluation?.template ?? 'soap',
+        selectedPlan: Array.isArray(body?.selectedPlan) ? body.selectedPlan : undefined,
+        metrics: body?.metrics,
+        naturalRequest: cleanStr(body?.naturalRequest, 600) || undefined,
+        role: ingestRole,
+        text: ingestText,
+        images,
+      };
+    } else if (body?.clinical && typeof body.clinical === 'object') {
+      payload = {
+        ...body.clinical,
+        mode,
+        locale: body?.locale ?? body.clinical?.locale ?? 'fr',
+        pharmacistClarification: body?.pharmacistClarification ?? body.clinical?.pharmacistClarification ?? '',
+        evalNotes: body?.evalNotes ?? '',
+        interventionNotes: body?.interventionNotes ?? '',
+        template: body?.template ?? 'soap',
+        selectedPlan: Array.isArray(body?.selectedPlan) ? body.selectedPlan : undefined,
+        metrics: body?.metrics ?? body.clinical?.metrics,
+        naturalRequest: cleanStr(body?.naturalRequest, 600) || undefined,
+        role: ingestRole,
+        text: ingestText,
+        images,
+      };
+    } else {
+      return refuse(400, 'request-invalid');
+    }
+    const assisted = await assistConsultation(payload, { env });
+    return json(assisted?.code === 'mode-invalid' ? 400 : 200, assisted);
+  }
   if (action === 'pharmacy-followup-create') {
     if (!cryptoOps?.seal) return refuse(500, 'unavailable');
     const firstName = cleanStr(body?.firstName, 60);
     const lastName = cleanStr(body?.lastName, 60);
     const phone = cleanStr(body?.phone, 40);
-    if (!firstName || !lastName || !phone) return refuse(400, 'request-invalid');
+    const ramq = cleanStr(body?.ramq, 14).replace(/\s+/g, '').toUpperCase();
+    const hasNamePhone = Boolean(firstName && lastName && phone);
+    if (ramq.length < 4 && !hasNamePhone) return refuse(400, 'request-invalid');
     const firstDueOn = cleanStr(body?.firstDueOn ?? '', 10);
     if (!DATE_ONLY.test(firstDueOn)) return refuse(400, 'request-invalid');
     const plannedCount = body?.plannedCount === undefined ? 1 : Number(body.plannedCount);
@@ -813,12 +1223,12 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     if (appointmentAt !== null && (!Number.isSafeInteger(appointmentAt) || appointmentAt <= 0)) return refuse(400, 'request-invalid');
     const caseId = typeof body?.caseId === 'string' && TOKEN.test(body.caseId) ? body.caseId : null;
     const basePayload = {
-      patientFirstName: firstName,
-      patientLastName: lastName,
-      patientPhone: phone,
-      patientRamq: cleanStr(body?.ramq, 14).toUpperCase() || null,
+      patientFirstName: firstName || null,
+      patientLastName: lastName || null,
+      patientPhone: phone || null,
+      patientRamq: ramq || null,
       rxNumber: cleanStr(body?.rxNumber, 64) || null,
-      rxRef: cleanStr(body?.rxRef, 64) || null,
+      rxRef: null,
       actType: cleanStr(body?.actType, 120) || 'suivi-clinique',
       intervalDays,
       plannedCount,
@@ -838,12 +1248,99 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       `).bind(id, pharmacy.id, caseId, dueOn, itemAppt, urgency, sealed, now, now).run();
       created.push({ id, caseId, status: 'pending', dueOn, appointmentAt: itemAppt, urgency, createdAt: now, updatedAt: now, ...payload });
     }
-    return json(201, { ok: true, followUps: created });
+    await persistFollowUpStep(db, pharmacy.id, caseId, now);
+    return json(201, { ok: true, id: created[0]?.id ?? null, followUp: created[0] ?? null, followUps: created });
+  }
+  if (action === 'pharmacy-followup-create-by-case') {
+    if (!cryptoOps?.seal || !openForm) return refuse(500, 'unavailable');
+    const rawId = typeof body?.id === 'string' && TOKEN.test(body.id) ? body.id : null;
+    const rawCode = typeof body?.caseCode === 'string' && /^PS-[A-Z0-9]{4}-[A-Z0-9]{4}$/i.test(body.caseCode.trim())
+      ? body.caseCode.trim().toUpperCase() : null;
+    if (!rawId && !rawCode) return refuse(400, 'request-invalid');
+    const firstDueOn = cleanStr(body?.firstDueOn ?? '', 10);
+    if (!DATE_ONLY.test(firstDueOn)) return refuse(400, 'request-invalid');
+    const plannedCount = body?.plannedCount === undefined ? 1 : Number(body.plannedCount);
+    const intervalDays = body?.intervalDays === undefined || body?.intervalDays === null ? 14 : Number(body.intervalDays);
+    if (!Number.isInteger(plannedCount) || plannedCount < 1 || plannedCount > 12) return refuse(400, 'request-invalid');
+    if (plannedCount > 1 && (!Number.isInteger(intervalDays) || intervalDays < 1 || intervalDays > 365)) return refuse(400, 'request-invalid');
+    const urgency = body?.urgency === undefined ? 'non-urgent' : String(body.urgency);
+    if (!URGENCIES.includes(urgency)) return refuse(400, 'request-invalid');
+    const appointmentAt = body?.appointmentAt === undefined || body?.appointmentAt === null ? null : Number(body.appointmentAt);
+    if (appointmentAt !== null && (!Number.isSafeInteger(appointmentAt) || appointmentAt <= 0)) return refuse(400, 'request-invalid');
+    const existing = rawId
+      ? await db.prepare(`
+          SELECT creation_hash, pharmacy_id, ciphertext, case_code
+          FROM consultation_handoffs WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
+        `).bind(rawId, pharmacy.id, now).first()
+      : await db.prepare(`
+          SELECT creation_hash, pharmacy_id, ciphertext, case_code
+          FROM consultation_handoffs WHERE pharmacy_id = ? AND case_code = ? AND case_expires_at > ?
+        `).bind(pharmacy.id, rawCode, now).first();
+    if (!existing) return refuse(404, 'request-unavailable');
+    const caseId = existing.creation_hash;
+    let form = {};
+    try { form = await openForm(existing); } catch { form = {}; }
+    const idLayer = form?.identity ?? {};
+    const firstName = cleanStr(idLayer.firstName ?? '', 60);
+    const lastName = cleanStr(idLayer.lastName ?? '', 60);
+    const phone = cleanStr(idLayer.phone ?? '', 40);
+    const ramq = cleanRamq(idLayer.ramq ?? '').slice(0, 12);
+    if (!phone && ramq.length < 4 && (!firstName || !lastName)) return refuse(409, 'patient-identity-missing');
+    const basePayload = {
+      patientFirstName: firstName || null,
+      patientLastName: lastName || null,
+      patientPhone: phone || null,
+      patientRamq: ramq || null,
+      rxNumber: cleanStr(body?.rxNumber, 64) || null,
+      rxRef: null,
+      actType: cleanStr(body?.actType, 120) || 'suivi-clinique',
+      intervalDays,
+      plannedCount,
+      initials: cleanStr(body?.initials, 16) || null,
+      note: cleanStr(body?.note, 1000) || null,
+    };
+    const createdMeta = [];
+    for (let idx = 0; idx < plannedCount; idx += 1) {
+      const id = crypto.randomUUID();
+      const dueOn = idx === 0 ? firstDueOn : addDaysIso(firstDueOn, idx * intervalDays);
+      const itemAppt = idx === 0 ? appointmentAt : null;
+      const payload = { ...basePayload, occurrenceIndex: idx + 1 };
+      const sealed = await cryptoOps.seal(`${id}:followup`, JSON.stringify(payload));
+      await db.prepare(`
+        INSERT INTO consultation_followups (id, pharmacy_id, case_id, status, due_on, appointment_at, urgency, ciphertext, created_at, updated_at)
+        VALUES (?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)
+      `).bind(id, pharmacy.id, caseId, dueOn, itemAppt, urgency, sealed, now, now).run();
+      createdMeta.push({
+        id,
+        caseId,
+        status: 'pending',
+        dueOn,
+        appointmentAt: itemAppt,
+        urgency,
+        actType: basePayload.actType,
+        intervalDays,
+        plannedCount,
+        occurrenceIndex: idx + 1,
+        note: basePayload.note,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    await persistFollowUpStep(db, pharmacy.id, caseId, now);
+    return json(201, {
+      ok: true,
+      caseId,
+      caseCode: existing.case_code || deriveCaseCode(existing.creation_hash),
+      id: createdMeta[0]?.id ?? null,
+      followUp: createdMeta[0] ?? null,
+      createdIds: createdMeta.map((item) => item.id),
+      followUps: createdMeta,
+    });
   }
   if (action === 'pharmacy-followup-update') {
     const id = typeof body?.id === 'string' && FOLLOWUP_ID.test(body.id) ? body.id : null;
     if (!id) return refuse(400, 'request-invalid');
-    const existing = await db.prepare('SELECT id, status, due_on, appointment_at FROM consultation_followups WHERE id = ? AND pharmacy_id = ?')
+    const existing = await db.prepare('SELECT id, case_id, status, due_on, appointment_at FROM consultation_followups WHERE id = ? AND pharmacy_id = ?')
       .bind(id, pharmacy.id).first();
     if (!existing) return refuse(404, 'request-unavailable');
     const nextStatus = body?.status === undefined ? existing.status : String(body.status);
@@ -854,7 +1351,81 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     if (nextAppt !== null && (!Number.isSafeInteger(nextAppt) || nextAppt <= 0)) return refuse(400, 'request-invalid');
     await db.prepare('UPDATE consultation_followups SET status = ?, due_on = ?, appointment_at = ?, updated_at = ? WHERE id = ? AND pharmacy_id = ?')
       .bind(nextStatus, nextDue, nextAppt, now, id, pharmacy.id).run();
+    await persistFollowUpStep(db, pharmacy.id, existing.case_id, now);
     return json(200, { ok: true });
+  }
+  if (action === 'pharmacy-send-direct-link') {
+    const channel = body?.channel === 'sms' || body?.channel === 'email' ? body.channel : null;
+    if (!channel) return refuse(400, 'channel-invalid');
+    const rawDest = typeof body?.destination === 'string' ? body.destination.trim() : '';
+    let normalizedDest = null;
+    if (channel === 'email') {
+      const lowered = rawDest.toLowerCase();
+      if (!lowered || lowered.length > 160 || !EMAIL_BASIC.test(lowered)) return refuse(400, 'email-invalid');
+      normalizedDest = lowered;
+    } else {
+      normalizedDest = normalizePhone(rawDest);
+      if (!normalizedDest) return refuse(400, 'phone-invalid');
+    }
+
+    const destHash = derive
+      ? await derive('direct-link', `${pharmacy.id}:${channel}:${normalizedDest}`)
+      : await sha256(`direct-link:${pharmacy.id}:${channel}:${normalizedDest}`);
+    const latestDest = await db.prepare(`
+      SELECT sent_at AS sentAt FROM consultation_direct_link_sends
+      WHERE pharmacy_id = ? AND channel = ? AND dest_hash = ?
+      ORDER BY sent_at DESC LIMIT 1
+    `).bind(pharmacy.id, channel, destHash).first();
+    if (latestDest && Number(latestDest.sentAt) > now - DIRECT_LINK_COOLDOWN_MS) {
+      const retryAfterSec = Math.max(1, Math.ceil((Number(latestDest.sentAt) + DIRECT_LINK_COOLDOWN_MS - now) / 1000));
+      return json(429, { ok: false, code: 'recipient-rate-limited', retryAfterSec });
+    }
+    const destCount = await db.prepare(`
+      SELECT count(*) AS n, min(sent_at) AS oldest FROM consultation_direct_link_sends
+      WHERE pharmacy_id = ? AND channel = ? AND dest_hash = ? AND sent_at > ?
+    `).bind(pharmacy.id, channel, destHash, now - DIRECT_LINK_DEST_WINDOW_MS).first();
+    if (Number(destCount?.n ?? 0) >= DIRECT_LINK_DEST_LIMIT) {
+      const oldest = Number(destCount?.oldest ?? now);
+      const retryAfterSec = Math.max(1, Math.ceil((oldest + DIRECT_LINK_DEST_WINDOW_MS - now) / 1000));
+      return json(429, { ok: false, code: 'recipient-rate-limited', retryAfterSec });
+    }
+    const hourlyLimit = channel === 'sms' ? DIRECT_LINK_SMS_HOURLY : DIRECT_LINK_EMAIL_HOURLY;
+    const pharmacyCount = await db.prepare(`
+      SELECT count(*) AS n, min(sent_at) AS oldest FROM consultation_direct_link_sends
+      WHERE pharmacy_id = ? AND channel = ? AND sent_at > ?
+    `).bind(pharmacy.id, channel, now - DIRECT_LINK_PHARMACY_WINDOW_MS).first();
+    if (Number(pharmacyCount?.n ?? 0) >= hourlyLimit) {
+      const oldest = Number(pharmacyCount?.oldest ?? now);
+      const retryAfterSec = Math.max(1, Math.ceil((oldest + DIRECT_LINK_PHARMACY_WINDOW_MS - now) / 1000));
+      return json(429, { ok: false, code: 'pharmacy-rate-limited', retryAfterSec });
+    }
+
+    const origin = validateLocalOrProdOrigin(body?.origin) || PUBLIC_ORIGIN;
+    const locale = body?.locale === 'en' ? 'en' : 'fr';
+    const url = `${origin}/p/${encodeURIComponent(pharmacy.id)}${locale === 'en' ? '?l=en' : ''}`;
+    const displayName = cleanStr(pharmacy.name ?? '', 120) || pharmacyName(pharmacy.id);
+    const sendResult = channel === 'sms'
+      ? await sendDirectLinkSms(env, { to: normalizedDest, url, pharmacyName: displayName, locale })
+      : await sendDirectLinkEmail(env, { to: normalizedDest, url, pharmacyName: displayName, locale });
+    if (!sendResult?.ok) {
+      const status = String(sendResult?.code ?? '').endsWith('-unavailable')
+        ? 503
+        : (String(sendResult?.code ?? '').endsWith('-invalid') ? 400 : 502);
+      return json(status, { ok: false, code: sendResult?.code || `${channel}-failed` });
+    }
+    await db.prepare(`
+      INSERT INTO consultation_direct_link_sends (pharmacy_id, channel, dest_hash, sent_at)
+      VALUES (?, ?, ?, ?)
+    `).bind(pharmacy.id, channel, destHash, now).run();
+    return json(200, {
+      ok: true,
+      sent: true,
+      channel,
+      provider: channel === 'sms' ? 'telnyx' : 'resend',
+      simulated: sendResult.simulated === true,
+      url,
+      ...(channel === 'sms' ? { segments: sendResult.segments ?? 1, gsm7: sendResult.gsm7 === true } : {}),
+    });
   }
   if (typeof body?.id !== 'string' || !TOKEN.test(body.id)) return refuse(400, 'request-invalid');
   if (action === 'pharmacy-case-meta') {
@@ -862,13 +1433,13 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     // from the dashboard. Every other step, including the new intervention step, remains toggleable.
     if (body.step === 'patient_form' && body.done === false) return refuse(409, 'patient-form-immutable');
     const existing = await db.prepare(`
-      SELECT creation_hash, urgency, approach, workflow_steps_json, notes_json
+      SELECT creation_hash, status, urgency, approach, workflow_steps_json, notes_json, clinical_ciphertext
       FROM consultation_handoffs WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
     `).bind(body.id, pharmacy.id, now).first();
     if (!existing) return refuse(404, 'request-unavailable');
     let nextUrgency = URGENCIES.includes(existing.urgency) ? existing.urgency : 'non-urgent';
     let nextApproach = APPROACHES.includes(existing.approach) ? existing.approach : 'web';
-    const nextSteps = safeJsonObj(existing.workflow_steps_json);
+    const nextSteps = normalizeWorkflowSteps(existing.workflow_steps_json);
     const nextNotes = safeJsonArr(existing.notes_json);
     if (body.urgency !== undefined) {
       if (!URGENCIES.includes(body.urgency)) return refuse(400, 'request-invalid');
@@ -879,8 +1450,10 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       nextApproach = body.approach;
     }
     if (body.step !== undefined) {
-      if (!WORKFLOW_STEPS.includes(body.step) || typeof body.done !== 'boolean') return refuse(400, 'request-invalid');
-      nextSteps[body.step] = body.done;
+      // `documentation` is the legacy seventh step; accept it as an alias for `intervention`.
+      const step = body.step === 'documentation' ? 'intervention' : body.step;
+      if (!WORKFLOW_STEPS.includes(step) || typeof body.done !== 'boolean') return refuse(400, 'request-invalid');
+      nextSteps[step] = body.done;
     }
     if (body.note !== undefined) {
       const noteText = cleanStr(body.note, 2000);
@@ -892,7 +1465,12 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       UPDATE consultation_handoffs SET urgency = ?, approach = ?, workflow_steps_json = ?, notes_json = ?, updated_at = ?
       WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
     `).bind(nextUrgency, nextApproach, JSON.stringify(nextSteps), JSON.stringify(nextNotes), now, body.id, pharmacy.id, now).run();
-    return json(200, { ok: true, urgency: nextUrgency, approach: nextApproach, workflowSteps: nextSteps, notes: nextNotes });
+    const clinical = await readClinical(existing, cryptoOps);
+    const workflowSteps = computeAutoWorkflowSteps({
+      row: { status: existing.status, approach: nextApproach, workflow_steps_json: JSON.stringify(nextSteps) },
+      clinical,
+    });
+    return json(200, { ok: true, urgency: nextUrgency, approach: nextApproach, workflowSteps, notes: nextNotes });
   }
   if (action === 'pharmacy-appointment') {
     const value = body.appointmentAt;
@@ -910,11 +1488,27 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
   }
   if (action === 'pharmacy-state') {
     if (!STATES.includes(body.status)) return refuse(400, 'request-invalid');
-    const updated = await db.prepare(`
-      UPDATE consultation_handoffs SET status = ?, updated_at = CASE WHEN status <> ? THEN ? ELSE updated_at END
+    const existing = await db.prepare(`
+      SELECT status, approach, workflow_steps_json FROM consultation_handoffs
       WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
-    `).bind(body.status, body.status, now, body.id, pharmacy.id, now).run();
-    return updated.meta.changes ? json(200, { ok: true }) : refuse(404, 'request-unavailable');
+    `).bind(body.id, pharmacy.id, now).first();
+    if (!existing) return refuse(404, 'request-unavailable');
+    const steps = normalizeWorkflowSteps(existing.workflow_steps_json);
+    steps.patient_form = true;
+    const updated = await db.prepare(`
+      UPDATE consultation_handoffs SET status = ?, workflow_steps_json = ?,
+        updated_at = CASE WHEN status <> ? THEN ? ELSE updated_at END,
+        appointment_at = CASE WHEN ? = 'refused' THEN NULL ELSE appointment_at END
+      WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
+    `).bind(body.status, JSON.stringify(steps), body.status, now, body.status, body.id, pharmacy.id, now).run();
+    return updated.meta.changes
+      ? json(200, {
+          ok: true,
+          workflowSteps: computeAutoWorkflowSteps({
+            row: { status: body.status, approach: existing.approach, workflow_steps_json: JSON.stringify(steps) },
+          }),
+        })
+      : refuse(404, 'request-unavailable');
   }
   if (action === 'pharmacy-case-clinical') {
     if (!cryptoOps?.seal || !cryptoOps?.open || !openForm) return refuse(500, 'unavailable');
@@ -927,7 +1521,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     let form = {};
     try { form = await openForm(existing); } catch { form = {}; }
     const clinical = await readClinical(existing, cryptoOps);
-    const steps = safeJsonObj(existing.workflow_steps_json);
+    const steps = normalizeWorkflowSteps(existing.workflow_steps_json);
     steps.patient_form = true;
     let changed = false;
 
@@ -949,6 +1543,12 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       clinical.techBiometrics = { ...(isObject(clinical.techBiometrics) ? clinical.techBiometrics : {}), ...bio };
       changed = true;
     }
+    if (Object.hasOwn(body, 'techComplements')) {
+      const comp = sanitizeTechComplements(body.techComplements);
+      if (!comp) return refuse(400, 'request-invalid');
+      clinical.techComplements = { ...(isObject(clinical.techComplements) ? clinical.techComplements : {}), ...comp };
+      changed = true;
+    }
     if (body.confirmTech === true) {
       clinical.techConfirmedAt = now;
       if (body.techInitials !== undefined) clinical.techInitials = cleanStr(body.techInitials, 16) || null;
@@ -958,9 +1558,13 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     if (Object.hasOwn(body, 'evaluation')) {
       const patch = sanitizeEvaluation(body.evaluation);
       if (!patch) return refuse(400, 'request-invalid');
+      const patchKeys = Object.keys(patch);
+      const isCalcOnlyEval = body.calcOnly === true || patchKeys.every((k) => k === 'treatedHta' || k === 'frsModelAcknowledged');
       clinical.evaluation = { ...(isObject(clinical.evaluation) ? clinical.evaluation : {}), ...patch };
-      clinical.evalSavedAt = now;
-      steps.pharmacist_eval = true;
+      if (!isCalcOnlyEval) {
+        clinical.evalSavedAt = now;
+        steps.pharmacist_eval = true;
+      }
       changed = true;
     }
     if (Object.hasOwn(body, 'pl67')) {
@@ -984,12 +1588,20 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       if (!patch) return refuse(400, 'request-invalid');
       clinical.documentation = { ...(isObject(clinical.documentation) ? clinical.documentation : {}), ...patch };
       clinical.documentationSavedAt = now;
-      steps.documentation = true;
+      // Final documentation is part of the single intervention step in the 6-step workflow.
+      steps.intervention = true;
       changed = true;
     }
     if (Object.hasOwn(body, 'noFollowUpRequired')) {
       if (typeof body.noFollowUpRequired !== 'boolean') return refuse(400, 'request-invalid');
       clinical.noFollowUpRequired = body.noFollowUpRequired;
+      changed = true;
+    }
+    if (Object.hasOwn(body, 'pharmacistClarification')) {
+      if (body.pharmacistClarification !== null && typeof body.pharmacistClarification !== 'string') {
+        return refuse(400, 'request-invalid');
+      }
+      clinical.pharmacistClarification = cleanStr(body.pharmacistClarification ?? '', 2000) || null;
       changed = true;
     }
     if (!changed) return refuse(400, 'request-invalid');
@@ -1130,6 +1742,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     appointmentAt: row.appointment_at ?? null,
     approach: detail.approach,
     urgency: detail.urgency,
+    category: cleanStr(form?.answers?.category ?? form?.intent ?? '', 40) || null,
     caseCode: detail.caseCode,
     patientLinkId: row.patient_link_id ?? null,
     createdAt: row.created_at,

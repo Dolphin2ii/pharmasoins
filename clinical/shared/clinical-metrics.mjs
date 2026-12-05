@@ -97,13 +97,25 @@ export function unitIsMmolar(value) {
   return MMOL.has(normalizeUnit(value));
 }
 
-const asDateOnly = (value) => {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+export function isValidIsoDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [year, month, day] = value.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
-    ? value : null;
-};
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+/**
+ * Progressive ISO-date formatter: turns `20260101` into `2026-01-01` as the user types or pastes,
+ * while ignoring non-digit separators and capping at 8 digits.
+ */
+export function formatSmartDateInput(raw) {
+  const digits = String(raw ?? '').replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 4) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+  return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
+}
+
+const asDateOnly = (value) => (isValidIsoDate(value) ? value : null);
 
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
 
@@ -212,6 +224,203 @@ export function calculateEgfrCkdEpi2021({
   const value = Math.round(142 * Math.pow(Math.min(scr / kappa, 1), alpha)
     * Math.pow(Math.max(scr / kappa, 1), -1.200) * Math.pow(0.9938, age) * sexFactor);
   return { value, unit: 'mL/min/1.73m2', formula: 'ckd-epi-2021', collectedOn: date, missing: [] };
+}
+
+export function ckdStageFromEgfr(value) {
+  if (!isNumber(value) || value < 0) return null;
+  if (value >= 90) return 'G1';
+  if (value >= 60) return 'G2';
+  if (value >= 45) return 'G3a';
+  if (value >= 30) return 'G3b';
+  if (value >= 15) return 'G4';
+  return 'G5';
+}
+
+const round2 = (value) => Math.round(value * 100) / 100;
+const unitIsEnzymeUL = (value) => {
+  const u = normalizeUnit(value);
+  return u === 'u/l' || u === 'ui/l';
+};
+const unitIsPlatelets10e9L = (value) => {
+  const u = normalizeUnit(value);
+  return u === 'x10^9/l' || u === '10^9/l';
+};
+const unitIsGramsPerLitre = (value) => normalizeUnit(value) === 'g/l';
+const unitIsPercent = (value) => normalizeUnit(value) === '%';
+
+/**
+ * Devine Ideal Body Weight (adults >= 18 y, height >= 152 cm) and Adjusted Body Weight (+0.4 factor
+ * when actual weight exceeds 120% of IBW).
+ */
+export function calculateIdealAndAdjustedWeight({ age, sex, weightKg, heightCm } = {}) {
+  const missing = [];
+  if (!Number.isInteger(age) || age < 18 || age > 120) missing.push('age-invalid');
+  if (sex !== 'female' && sex !== 'male') missing.push('sex-required');
+  const height = Number(heightCm);
+  if (!isNumber(height) || height < 152 || height > 260) missing.push('height-invalid');
+  if (missing.length) {
+    return { value: null, ibwKg: null, adjBwKg: null, isObeseOver120Pct: false, unit: 'kg', missing };
+  }
+  const heightIn = height / CM_PER_IN;
+  const ibwKg = round1((sex === 'male' ? 50 : 45.5) + 2.3 * (heightIn - 60));
+  const weight = Number(weightKg);
+  const hasWeight = isNumber(weight) && weight >= 1 && weight <= 400;
+  const isObeseOver120Pct = hasWeight && weight > 1.2 * ibwKg;
+  const adjBwKg = isObeseOver120Pct ? round1(ibwKg + 0.4 * (weight - ibwKg)) : null;
+  return {
+    value: ibwKg,
+    ibwKg,
+    adjBwKg,
+    isObeseOver120Pct,
+    unit: 'kg',
+    missing: [],
+    details: { formula: 'devine', age, sex, heightCm: height, ...(hasWeight ? { weightKg: weight } : {}) },
+  };
+}
+
+/** Mosteller body surface area in m², 2 decimals. */
+export function calculateBsaMosteller({ weightKg, heightCm } = {}) {
+  const missing = [];
+  const weight = Number(weightKg);
+  if (!isNumber(weight) || weight < 1 || weight > 400) missing.push('weight-invalid');
+  const height = Number(heightCm);
+  if (!isNumber(height) || height < 30 || height > 260) missing.push('height-invalid');
+  if (missing.length) return { value: null, unit: 'm2', missing };
+  const value = round2(Math.sqrt((height * weight) / 3600));
+  return { value, unit: 'm2', formula: 'mosteller', missing: [] };
+}
+
+/** Non-HDL cholesterol (mmol/L) and Chol/HDL ratio from dated SI lipid results. */
+export function calculateNonHdl({
+  cholTotalMmol, hdlMmol, cholUnit = 'mmol/L', hdlUnit = 'mmol/L', cholDate, hdlDate,
+} = {}) {
+  const missing = [];
+  const chol = Number(cholTotalMmol);
+  if (!isNumber(chol) || chol < 1 || chol > 20) missing.push('cholesterol-invalid');
+  const hdl = Number(hdlMmol);
+  if (!isNumber(hdl) || hdl < 0.1 || hdl > 5) missing.push('hdl-invalid');
+  if (!unitIsMmolar(cholUnit)) missing.push('chol-unit-unsupported');
+  if (!unitIsMmolar(hdlUnit)) missing.push('hdl-unit-unsupported');
+  const cDate = asDateOnly(cholDate);
+  if (!cDate) missing.push('cholesterol-date-required');
+  const hDate = asDateOnly(hdlDate);
+  if (!hDate) missing.push('hdl-date-required');
+  if (!missing.length && chol < hdl) missing.push('chol-less-than-hdl');
+  if (missing.length) return { value: null, cholHdlRatio: null, unit: 'mmol/L', missing };
+  return {
+    value: round2(chol - hdl),
+    cholHdlRatio: round1(chol / hdl),
+    unit: 'mmol/L',
+    collectedOn: cDate >= hDate ? cDate : hDate,
+    missing: [],
+  };
+}
+
+/** Mean arterial pressure ((SBP + 2*DBP)/3) and pulse pressure (SBP - DBP) in mmHg. */
+export function calculateMap({ sbp, dbp, measuredOn } = {}) {
+  const missing = [];
+  const systolic = Number(sbp);
+  const diastolic = Number(dbp);
+  if (!isNumber(systolic) || systolic < 60 || systolic > 260) missing.push('sbp-invalid');
+  if (!isNumber(diastolic) || diastolic < 20 || diastolic > 200) missing.push('dbp-invalid');
+  if (!missing.length && systolic <= diastolic) missing.push('bp-inverted');
+  const date = asDateOnly(measuredOn);
+  if (!date) missing.push('bp-date-required');
+  if (missing.length) return { value: null, pulsePressure: null, unit: 'mmHg', measuredOn: null, missing };
+  return {
+    value: Math.round((systolic + 2 * diastolic) / 3),
+    pulsePressure: Math.round(systolic - diastolic),
+    unit: 'mmHg',
+    measuredOn: date,
+    missing: [],
+  };
+}
+
+/** Albumin-corrected total calcium in SI units: Ca (mmol/L) + 0.02 * (40 - Albumin (g/L)). */
+export function calculateCorrectedCalciumSi({
+  calciumMmol, albuminGL, calciumUnit = 'mmol/L', albuminUnit = 'g/L', calciumDate, albuminDate,
+} = {}) {
+  const missing = [];
+  const ca = Number(calciumMmol);
+  const alb = Number(albuminGL);
+  if (!isNumber(ca) || ca < 0.5 || ca > 6) missing.push('calcium-invalid');
+  if (!isNumber(alb) || alb < 5 || alb > 80) missing.push('albumin-invalid');
+  if (!unitIsMmolar(calciumUnit)) missing.push('calcium-unit-unsupported');
+  if (!unitIsGramsPerLitre(albuminUnit)) missing.push('albumin-unit-unsupported');
+  const caDate = asDateOnly(calciumDate);
+  if (!caDate) missing.push('calcium-date-required');
+  const albDate = asDateOnly(albuminDate);
+  if (!albDate) missing.push('albumin-date-required');
+  if (missing.length) return { value: null, unit: 'mmol/L', missing };
+  return {
+    value: round2(ca + 0.02 * (40 - alb)),
+    unit: 'mmol/L',
+    details: { calciumMmol: ca, albuminGL: alb, calciumDate: caDate, albuminDate: albDate },
+    missing: [],
+  };
+}
+
+/** FIB-4 liver fibrosis screening index: (Age * AST) / (Platelets * sqrt(ALT)). */
+export function calculateFib4({
+  age, astUL, altUL, platelets10e9L, astUnit = 'U/L', altUnit = 'U/L', plateletsUnit = 'x10^9/L',
+  astDate, altDate, pltDate,
+} = {}) {
+  const missing = [];
+  if (!Number.isInteger(age) || age < 18 || age > 120) missing.push('age-invalid');
+  const ast = Number(astUL);
+  const alt = Number(altUL);
+  const plt = Number(platelets10e9L);
+  if (!isNumber(ast) || ast < 1 || ast > 5000) missing.push('ast-invalid');
+  if (!isNumber(alt) || alt < 1 || alt > 5000) missing.push('alt-invalid');
+  if (!isNumber(plt) || plt < 5 || plt > 2000) missing.push('platelets-invalid');
+  if (!unitIsEnzymeUL(astUnit)) missing.push('ast-unit-unsupported');
+  if (!unitIsEnzymeUL(altUnit)) missing.push('alt-unit-unsupported');
+  if (!unitIsPlatelets10e9L(plateletsUnit)) missing.push('platelets-unit-unsupported');
+  if (!asDateOnly(astDate)) missing.push('ast-date-required');
+  if (!asDateOnly(altDate)) missing.push('alt-date-required');
+  if (!asDateOnly(pltDate)) missing.push('platelets-date-required');
+  if (missing.length) return { value: null, category: null, missing };
+  const value = round2((age * ast) / (plt * Math.sqrt(alt)));
+  const lowCutoff = age >= 65 ? 2.0 : 1.3;
+  const category = value < lowCutoff ? 'low' : value > 2.67 ? 'high' : 'indeterminate';
+  return { value, category, ageAdjustedCutoff: age >= 65, missing: [] };
+}
+
+/** Estimated average glucose (mmol/L) from HbA1c (%): 1.59 * HbA1c - 2.59 (ADAG SI). */
+export function calculateEstimatedAvgGlucose({ hba1cPct, hba1cUnit = '%', collectedOn } = {}) {
+  const missing = [];
+  const a1c = Number(hba1cPct);
+  if (!isNumber(a1c) || a1c < 2 || a1c > 25) missing.push('hba1c-invalid');
+  if (!unitIsPercent(hba1cUnit)) missing.push('hba1c-unit-unsupported');
+  const date = asDateOnly(collectedOn);
+  if (!date) missing.push('hba1c-date-required');
+  if (missing.length) return { value: null, unit: 'mmol/L', hba1cPct: null, collectedOn: null, missing };
+  return { value: round1(1.59 * a1c - 2.59), unit: 'mmol/L', hba1cPct: a1c, collectedOn: date, missing: [] };
+}
+
+/** Katz SI glucose-corrected sodium (mmol/L) when glucose > 10 mmol/L: Na + 0.3 * (Glucose - 5.5). */
+export function calculateCorrectedSodium({
+  sodiumMmol, glucoseMmol, sodiumUnit = 'mmol/L', glucoseUnit = 'mmol/L', sodiumDate, glucoseDate,
+} = {}) {
+  const missing = [];
+  const na = Number(sodiumMmol);
+  const glu = Number(glucoseMmol);
+  if (!isNumber(na) || na < 90 || na > 200) missing.push('sodium-invalid');
+  if (!isNumber(glu) || glu < 1 || glu > 80) missing.push('glucose-invalid');
+  if (!unitIsMmolar(sodiumUnit)) missing.push('sodium-unit-unsupported');
+  if (!unitIsMmolar(glucoseUnit)) missing.push('glucose-unit-unsupported');
+  const naDate = asDateOnly(sodiumDate);
+  if (!naDate) missing.push('sodium-date-required');
+  const gluDate = asDateOnly(glucoseDate);
+  if (!gluDate) missing.push('glucose-date-required');
+  if (!missing.length && glu <= 10) missing.push('glucose-not-hyperglycemic');
+  if (missing.length) return { value: null, unit: 'mmol/L', missing };
+  return {
+    value: round1(na + 0.3 * (glu - 5.5)),
+    unit: 'mmol/L',
+    details: { sodiumMmol: na, glucoseMmol: glu, sodiumDate: naDate, glucoseDate: gluDate },
+    missing: [],
+  };
 }
 
 // Framingham age bands, points and risk tables. This is a transcription of the published Framingham
@@ -398,11 +607,14 @@ export function computeDashboardMetrics({ form, clinical = {}, now = new Date() 
   const identity = form?.identity ?? {};
   const answers = form?.answers ?? {};
   const meta = clinical ?? {};
+  const techComp = meta.techComplements && typeof meta.techComplements === 'object' ? meta.techComplements : {};
   const age = calculateAge(identity.dateOfBirth, now);
   const sex = identity.sex === 'female' || identity.sex === 'male' ? identity.sex : null;
   const weightKg = positiveNumber(meta.techBiometrics?.weightKg) ?? positiveNumber(identity.weightKg);
   const heightCm = positiveNumber(meta.techBiometrics?.heightCm) ?? positiveNumber(identity.heightCm);
   const bmi = calculateBmi({ weightKg, heightCm });
+  const ibw = calculateIdealAndAdjustedWeight({ age, sex, weightKg, heightCm });
+  const bsa = calculateBsaMosteller({ weightKg, heightCm });
 
   const vitals = Array.isArray(meta.vitals) ? meta.vitals : [];
   const labs = Array.isArray(meta.labs) ? meta.labs : [];
@@ -412,6 +624,12 @@ export function computeDashboardMetrics({ form, clinical = {}, now = new Date() 
     age, sex, weightKg, creatinineUmol: creatinine?.value,
     creatinineUnit: creatinine?.unit ?? 'umol/L', collectedOn: creatinine?.collectedOn,
   });
+  const clcrAdjusted = ibw.isObeseOver120Pct && ibw.adjBwKg
+    ? calculateClCr({
+      age, sex, weightKg: ibw.adjBwKg, creatinineUmol: creatinine?.value,
+      creatinineUnit: creatinine?.unit ?? 'umol/L', collectedOn: creatinine?.collectedOn,
+    })
+    : { value: null, unit: 'mL/min', missing: ['not-applicable'] };
   const egfrCkdEpi = calculateEgfrCkdEpi2021({
     age, sex, creatinineUmol: creatinine?.value,
     creatinineUnit: creatinine?.unit ?? 'umol/L', collectedOn: creatinine?.collectedOn,
@@ -421,30 +639,83 @@ export function computeDashboardMetrics({ form, clinical = {}, now = new Date() 
   const dfge = labDfge
     ? { value: labDfge.value, unit: labDfge.unit || 'mL/min/1.73m2', collectedOn: labDfge.collectedOn }
     : { value: null, unit: 'mL/min/1.73m2', missing: ['dfge-missing'] };
+  const ckdStage = ckdStageFromEgfr(egfrCkdEpi.value ?? dfge.value);
 
   const chol = labNumber(labs, 'chol_total', { unitCheck: unitIsMmolar });
   const hdl = labNumber(labs, 'hdl', { unitCheck: unitIsMmolar });
   const ldl = labNumber(labs, 'ldl', { unitCheck: unitIsMmolar });
+  const nonHdlComputed = calculateNonHdl({
+    cholTotalMmol: chol?.value, hdlMmol: hdl?.value,
+    cholUnit: chol?.unit ?? 'mmol/L', hdlUnit: hdl?.unit ?? 'mmol/L',
+    cholDate: chol?.collectedOn, hdlDate: hdl?.collectedOn,
+  });
+  const labNonHdl = nonHdlComputed.value === null ? labNumber(labs, 'non_hdl', { unitCheck: unitIsMmolar }) : null;
+  const nonHdl = nonHdlComputed.value !== null
+    ? nonHdlComputed
+    : labNonHdl
+      ? { value: labNonHdl.value, cholHdlRatio: null, unit: 'mmol/L', collectedOn: labNonHdl.collectedOn, missing: [] }
+      : nonHdlComputed;
+
   const latestBp = latestBy(vitals.filter((row) => row?.kind === BLOOD_PRESSURE_KIND
     && Number(row.sbp) >= 60 && Number(row.sbp) <= 260), (row) => row.measuredOn);
+  const map = latestBp
+    ? calculateMap({ sbp: latestBp.sbp, dbp: latestBp.dbp, measuredOn: latestBp.measuredOn })
+    : { value: null, pulsePressure: null, unit: 'mmHg', measuredOn: null, missing: ['bp-missing'] };
 
-  // An explicit clinical boolean wins; otherwise the questionnaire answer is used. An unanswered
-  // smoking question keeps Framingham unavailable instead of silently using the non-smoker column.
-  const smoker = typeof meta.evaluation?.smoker === 'boolean'
-    ? meta.evaluation.smoker
-    : answers.smoking === 'yes' ? true
-      : answers.smoking === 'no' || answers.smoking === 'former' ? false : null;
-  const treatedHta = meta.evaluation?.treatedHta === true ? true
-    : meta.evaluation?.treatedHta === false ? false : null;
+  const ca = labNumber(labs, 'ca', { unitCheck: unitIsMmolar });
+  const alb = labNumber(labs, 'albumine', { unitCheck: unitIsGramsPerLitre });
+  const correctedCalcium = calculateCorrectedCalciumSi({
+    calciumMmol: ca?.value, albuminGL: alb?.value,
+    calciumUnit: ca?.unit ?? 'mmol/L', albuminUnit: alb?.unit ?? 'g/L',
+    calciumDate: ca?.collectedOn, albuminDate: alb?.collectedOn,
+  });
+
+  const ast = labNumber(labs, 'ast', { unitCheck: unitIsEnzymeUL });
+  const alt = labNumber(labs, 'alt', { unitCheck: unitIsEnzymeUL });
+  const plt = labNumber(labs, 'plt', { unitCheck: unitIsPlatelets10e9L });
+  const fib4 = calculateFib4({
+    age, astUL: ast?.value, altUL: alt?.value, platelets10e9L: plt?.value,
+    astUnit: ast?.unit ?? 'U/L', altUnit: alt?.unit ?? 'U/L', plateletsUnit: plt?.unit ?? 'x10^9/L',
+    astDate: ast?.collectedOn, altDate: alt?.collectedOn, pltDate: plt?.collectedOn,
+  });
+
+  const hba1c = labNumber(labs, 'hba1c', { unitCheck: unitIsPercent });
+  const eag = calculateEstimatedAvgGlucose({
+    hba1cPct: hba1c?.value, hba1cUnit: hba1c?.unit ?? '%', collectedOn: hba1c?.collectedOn,
+  });
+
+  const na = labNumber(labs, 'na', { unitCheck: unitIsMmolar });
+  const gluBio = labNumber(labs, 'glucose', { unitCheck: unitIsMmolar });
+  const gluDiab = labNumber(labs, 'glycemie', { unitCheck: unitIsMmolar });
+  const latestGlucose = latestBy([gluBio, gluDiab].filter(Boolean), (row) => row.collectedOn);
+  const correctedSodium = calculateCorrectedSodium({
+    sodiumMmol: na?.value, glucoseMmol: latestGlucose?.value,
+    sodiumUnit: na?.unit ?? 'mmol/L', glucoseUnit: latestGlucose?.unit ?? 'mmol/L',
+    sodiumDate: na?.collectedOn, glucoseDate: latestGlucose?.collectedOn,
+  });
+
+  // Smoking flows from Validation Tech / ATP complements or the patient form (or explicit boolean
+  // if provided); treatedHta defaults to false unless checked by the pharmacist inside the FRS card.
+  const smokingChoice = techComp.smoking ?? answers.smoking;
+  const smoker = techComp.smoking === 'yes' ? true
+    : (techComp.smoking === 'no' || techComp.smoking === 'former') ? false
+      : typeof meta.evaluation?.smoker === 'boolean' ? meta.evaluation.smoker
+        : smokingChoice === 'yes' ? true
+          : (smokingChoice === 'no' || smokingChoice === 'former') ? false : null;
+  const treatedHta = meta.evaluation?.treatedHta === true;
 
   const frs = calculateFrs({
     age, sex, cholTotalMmol: chol?.value, hdlMmol: hdl?.value, ldlMmol: ldl?.value,
     sbp: latestBp ? Number(latestBp.sbp) : null, smoker, treatedHta,
     cholDate: chol?.collectedOn, hdlDate: hdl?.collectedOn, bpDate: latestBp?.measuredOn,
-    modelAcknowledged: meta.evaluation?.frsModelAcknowledged === true,
+    modelAcknowledged: true,
   });
 
-  return { age, sex, weightKg, heightCm, bmi, clcr, dfge, egfrCkdEpi, frs };
+  return {
+    age, sex, weightKg, heightCm, bmi, ibw, bsa,
+    clcr, clcrAdjusted, dfge, egfrCkdEpi, ckdStage,
+    frs, nonHdl, map, correctedCalcium, fib4, eag, correctedSodium,
+  };
 }
 
 // ---- zero-PII projections ----
@@ -575,7 +846,10 @@ const followUpCounts = (followUps) => {
   };
 };
 
-const METRIC_KEYS = ['bmi', 'clcr', 'dfge', 'egfrCkdEpi', 'frs'];
+const METRIC_KEYS = [
+  'bmi', 'ibw', 'bsa', 'clcr', 'clcrAdjusted', 'dfge', 'egfrCkdEpi', 'ckdStage',
+  'frs', 'nonHdl', 'map', 'correctedCalcium', 'fib4', 'eag', 'correctedSodium',
+];
 
 /**
  * Build the AI-facing brief for one case: structure and codes only, never an identifier.
@@ -589,14 +863,27 @@ export function buildZeroPiiAiBrief({
   caseCode, patientLinkId = null, form, clinical = {}, metrics = null, followUps = [],
 } = {}) {
   const identity = form?.identity ?? {};
-  const answers = form?.answers ?? {};
+  const rawAnswers = form?.answers ?? {};
   const meta = clinical ?? {};
+  const techComp = meta.techComplements && typeof meta.techComplements === 'object' ? meta.techComplements : {};
+  const answers = { ...rawAnswers };
+  for (const key of [
+    'smoking', 'smokingAmount', 'alcohol', 'alcoholPerWeek',
+    'otherPharmacy', 'otherPharmacyDetails', 'medsChanged', 'medsChangedDetails',
+    'otcNatural', 'otcNaturalDetails',
+  ]) {
+    if (techComp[key] !== undefined && techComp[key] !== null && String(techComp[key]).trim() !== '') {
+      answers[key] = techComp[key];
+    }
+  }
+  const mergedAllergies = textValue(techComp.allergies).trim() ? techComp.allergies : identity.allergies;
+  const mergedIntolerances = textValue(techComp.intolerances).trim() ? techComp.intolerances : identity.intolerances;
   const resolved = metrics ?? computeDashboardMetrics({ form, clinical: meta });
 
   const clinicalFlags = {
-    allergiesPresent: Boolean(textValue(identity.allergies).trim()),
-    allergiesDetail: cleanText(identity.allergies, identity),
-    intolerancesPresent: Boolean(textValue(identity.intolerances).trim()),
+    allergiesPresent: Boolean(textValue(mergedAllergies).trim()),
+    allergiesDetail: cleanText(mergedAllergies, identity),
+    intolerancesPresent: Boolean(textValue(mergedIntolerances).trim()),
     pregnant: typeof identity.pregnant === 'string' ? identity.pregnant : null,
     breastfeeding: typeof identity.breastfeeding === 'string' ? identity.breastfeeding : null,
   };
@@ -688,12 +975,27 @@ export function formatZeroPiiAiBriefText(brief = {}) {
 
   const metrics = brief.metrics ?? {};
   add('IMC', pairText(metrics.bmi));
+  if (metrics.ibw?.value) {
+    add('Poids idéal (Devine)', `${metrics.ibw.value} kg${metrics.ibw.adjBwKg ? ` | ajusté ${metrics.ibw.adjBwKg} kg` : ''}`);
+  }
+  add('BSA (Mosteller)', metrics.bsa?.value ? `${metrics.bsa.value} m2` : null);
   add('ClCr (Cockcroft-Gault)', briefNumber(metrics.clcr, metrics.clcr?.unit));
+  if (metrics.clcrAdjusted?.value) add('ClCr (poids ajusté)', `${metrics.clcrAdjusted.value} ${metrics.clcrAdjusted.unit}`);
   add('DFGe déclaré', briefNumber(metrics.dfge, metrics.dfge?.unit));
-  add('DFGe CKD-EPI 2021', briefNumber(metrics.egfrCkdEpi, metrics.egfrCkdEpi?.unit));
+  add('DFGe CKD-EPI 2021', metrics.egfrCkdEpi?.value !== null && metrics.egfrCkdEpi?.value !== undefined
+    ? `${metrics.egfrCkdEpi.value} ${metrics.egfrCkdEpi.unit}${metrics.ckdStage ? ` (${metrics.ckdStage})` : ''}`
+    : 'non disponible');
   const frs = metrics.frs;
   add('FRS 10 ans', frs && frs.score !== null && frs.score !== undefined
     ? `${frs.score} % (${frs.category})` : 'non disponible');
+  if (metrics.nonHdl?.value !== null && metrics.nonHdl?.value !== undefined) {
+    add('Non-HDL', `${metrics.nonHdl.value} mmol/L${metrics.nonHdl.cholHdlRatio ? ` | ratio ${metrics.nonHdl.cholHdlRatio}` : ''}`);
+  }
+  if (metrics.map?.value) add('PAM', `${metrics.map.value} mmHg (PP ${metrics.map.pulsePressure} mmHg)`);
+  if (metrics.correctedCalcium?.value) add('Calcium corrigé', `${metrics.correctedCalcium.value} mmol/L`);
+  if (metrics.fib4?.value !== null && metrics.fib4?.value !== undefined) add('FIB-4', `${metrics.fib4.value} (${metrics.fib4.category})`);
+  if (metrics.eag?.value) add('Glycémie moyenne estimée', `${metrics.eag.value} mmol/L`);
+  if (metrics.correctedSodium?.value) add('Sodium corrigé', `${metrics.correctedSodium.value} mmol/L`);
 
   const clinical = brief.clinical ?? {};
   const flags = [
@@ -844,8 +1146,21 @@ export function buildLocalPharmacyCopy({
   caseCode, form, clinical = {}, metrics = null, notes = [], followUps = [],
 } = {}) {
   const identity = form?.identity ?? {};
-  const answers = form?.answers ?? {};
+  const rawAnswers = form?.answers ?? {};
   const meta = clinical ?? {};
+  const techComp = meta.techComplements && typeof meta.techComplements === 'object' ? meta.techComplements : {};
+  const answers = { ...rawAnswers };
+  for (const key of [
+    'smoking', 'smokingAmount', 'alcohol', 'alcoholPerWeek',
+    'otherPharmacy', 'otherPharmacyDetails', 'medsChanged', 'medsChangedDetails',
+    'otcNatural', 'otcNaturalDetails',
+  ]) {
+    if (techComp[key] !== undefined && techComp[key] !== null && String(techComp[key]).trim() !== '') {
+      answers[key] = techComp[key];
+    }
+  }
+  const mergedAllergies = textValue(techComp.allergies).trim() ? techComp.allergies : identity.allergies;
+  const mergedIntolerances = textValue(techComp.intolerances).trim() ? techComp.intolerances : identity.intolerances;
   const resolved = metrics ?? computeDashboardMetrics({ form, clinical: meta });
   const lines = [];
   const add = (label, value) => {
@@ -866,8 +1181,8 @@ export function buildLocalPharmacyCopy({
   add('Code postal', identity.postalCode);
   add('Personne à joindre en cas d\'urgence', identity.emergencyContact);
   add('Médecin traitant', identity.physician);
-  add('Allergies', identity.allergies);
-  add('Intolérances', identity.intolerances);
+  add('Allergies', mergedAllergies);
+  add('Intolérances', mergedIntolerances);
   add('Grossesse', identity.pregnant);
   add('Date d\'accouchement prévue', identity.dueDate);
   add('Allaitement', identity.breastfeeding);
@@ -885,18 +1200,29 @@ export function buildLocalPharmacyCopy({
   const bmi = resolved?.bmi;
   add('IMC', bmi?.value === null || bmi?.value === undefined ? 'Non disponible'
     : `${bmi.value} ${bmi.unit}${bmi.category ? ` (${bmi.category})` : ''}`);
+  if (resolved?.ibw?.value) add('Poids idéal (Devine)', `${resolved.ibw.value} kg${resolved.ibw.adjBwKg ? ` | ajusté ${resolved.ibw.adjBwKg} kg` : ''}`);
+  if (resolved?.bsa?.value) add('BSA (Mosteller)', `${resolved.bsa.value} m2`);
   const clcr = resolved?.clcr;
   add('ClCr (Cockcroft-Gault)', clcr?.value === null || clcr?.value === undefined ? 'Non disponible'
     : `${clcr.value} ${clcr.unit}`);
+  if (resolved?.clcrAdjusted?.value) add('ClCr (poids ajusté)', `${resolved.clcrAdjusted.value} ${resolved.clcrAdjusted.unit}`);
   const dfge = resolved?.dfge;
   add('DFGe', dfge?.value === null || dfge?.value === undefined ? 'Non disponible'
     : `${dfge.value} ${dfge.unit}${dfge.collectedOn ? ` (${dfge.collectedOn})` : ''}`);
   const egfr = resolved?.egfrCkdEpi;
   add('DFGe CKD-EPI 2021', egfr?.value === null || egfr?.value === undefined ? 'Non disponible'
-    : `${egfr.value} ${egfr.unit}${egfr.collectedOn ? ` (${egfr.collectedOn})` : ''}`);
+    : `${egfr.value} ${egfr.unit}${resolved?.ckdStage ? ` [${resolved.ckdStage}]` : ''}${egfr.collectedOn ? ` (${egfr.collectedOn})` : ''}`);
   const frs = resolved?.frs;
   add('FRS 10 ans', frs?.score === null || frs?.score === undefined ? 'Non disponible'
     : `${frs.score} % (${frs.category}) — ${frs.points} points`);
+  if (resolved?.nonHdl?.value !== null && resolved?.nonHdl?.value !== undefined) {
+    add('Non-HDL', `${resolved.nonHdl.value} mmol/L${resolved.nonHdl.cholHdlRatio ? ` | ratio ${resolved.nonHdl.cholHdlRatio}` : ''}`);
+  }
+  if (resolved?.map?.value) add('PAM', `${resolved.map.value} mmHg (PP ${resolved.map.pulsePressure} mmHg)`);
+  if (resolved?.correctedCalcium?.value) add('Calcium corrigé', `${resolved.correctedCalcium.value} mmol/L`);
+  if (resolved?.fib4?.value !== null && resolved?.fib4?.value !== undefined) add('FIB-4', `${resolved.fib4.value} (${resolved.fib4.category})`);
+  if (resolved?.eag?.value) add('Glycémie moyenne estimée (eAG)', `${resolved.eag.value} mmol/L`);
+  if (resolved?.correctedSodium?.value) add('Sodium corrigé', `${resolved.correctedSodium.value} mmol/L`);
 
   lines.push('', 'SIGNES VITAUX');
   const vitals = Array.isArray(meta.vitals) ? meta.vitals : [];

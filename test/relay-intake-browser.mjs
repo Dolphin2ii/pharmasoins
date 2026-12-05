@@ -213,7 +213,7 @@ try {
   await page.fill('#search', phone.replace(/(\d{3})(\d{3})(\d{4})/, '($1) $2-$3'));
   await page.focus('#search');
   await page.keyboard.press('Enter');
-  await page.waitForSelector('#view-confirm:not([hidden])');
+  await page.waitForSelector('#view-confirm:not([hidden]), #view-prior:not([hidden])');
   check((await page.locator('#pharmacy-list').textContent()).includes('Pharmacie fictive du test'), 'pharmacy is confirmed');
   check((await page.locator('#fingerprint').textContent()).includes('cette plateforme publie'), 'directory key trust is explained without claiming independent verification');
   check(await page.locator('#key-code').count() === 0, 'no manual key code is asked for');
@@ -644,9 +644,9 @@ try {
     check((await page.locator('.skip').count()) === 1, 'registration page exposes a skip link');
     check((await page.locator('a[href="/"]').count()) >= 1, 'registration page has a home path');
     check((await page.locator('#register-form').count()) === 1, 'registration form is present');
-    check((await page.locator('#r-name').count()) === 1 && (await page.locator('#r-phone').count()) === 1
-      && (await page.locator('#r-password').count()) === 1 && (await page.locator('#r-authority').count()) === 1,
-    'registration exposes pharmacy, contact and authority fields');
+    check((await page.locator('#r-name').count()) === 1 && (await page.locator('#r-email').count()) === 1
+      && (await page.locator('#r-password').count()) === 1 && (await page.locator('#r-terms').count()) === 1,
+    'registration exposes pharmacy, email, password and terms fields');
     check(await page.locator('#register-closed').isVisible(), 'registration stays closed without a handoff config');
     await registerContext.close();
   }

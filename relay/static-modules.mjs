@@ -5,9 +5,12 @@ import {
   CASE_KINDS, CONSULTATION_QUESTIONS, LOCALES, NEW_RX_FORM_VERSION, NEW_RX_QUESTIONS,
   PRIVATE_FIELDS, STATIC_QUESTION_ORDER, STATUSES,
 } from '../clinical/consultation/schema.mjs';
+import { standaloneDefinition } from '../clinical/consultation/handoff-definition.mjs';
 import { TURN_CAP, loadInstructions } from '../clinical/consultation/assistant.mjs';
 
 export const i18nSource = () => `export const CATALOG = ${JSON.stringify(CATALOG)};\nexport const LOCALES = ${JSON.stringify(LOCALES)};\n`;
+
+export const handoffDefinitionSource = () => `export const STANDALONE_DEFINITIONS = ${JSON.stringify(Object.fromEntries(LOCALES.map((loc) => [loc, standaloneDefinition(loc)])))};\n`;
 
 export const definitionSource = () => {
   const definition = {

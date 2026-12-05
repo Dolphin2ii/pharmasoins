@@ -1,5 +1,5 @@
 import { handoffFetch } from '/consultation-handoff.js';
-import { clearDraft, readContact, readDraft } from '/consultation-local.js';
+import { clearDraft, deleteLocalHandoff, readContact, readDraft, readLocalHandoffs } from '/consultation-local.js';
 import { followupCopy, followupDate, followupUrl, preferredFollowupLocale, statusLabel } from '/consultation-followup-copy.js';
 
 const $ = (id) => document.getElementById(id);
@@ -74,6 +74,27 @@ async function renderSent() {
   const reply = await handoffFetch('saved', {});
   $('requests').replaceChildren();
   const entries = reply.ok ? reply.requests : [];
+  const locals = readLocalHandoffs();
+  for (const local of locals) {
+    const item = document.createElement('li');
+    const link = document.createElement('a');
+    link.className = 'request-followup';
+    link.href = followupUrl('/remise', locale, '#local=' + encodeURIComponent(local.id));
+    const pinText = local.pin ? ' · NIP ' + String(local.pin).replace(/^(\d{3})(\d{3})$/, '$1 $2') : '';
+    const reasonText = local.reason ? ' · ' + local.reason : '';
+    const pharmText = local.pharmacyName ? ' · ' + local.pharmacyName : '';
+    link.textContent = `${copy.request}${reasonText} · ${compactStamp(local.createdAt)}${pinText}${pharmText}`;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'link';
+    remove.textContent = 'Supprimer';
+    remove.addEventListener('click', async () => {
+      deleteLocalHandoff(local.id);
+      await render();
+    });
+    item.append(link, ' · ', remove);
+    $('requests').append(item);
+  }
   for (const entry of entries) {
     const item = document.createElement('li');
     const link = document.createElement('a');
@@ -85,9 +106,28 @@ async function renderSent() {
       + (entry.appointmentAt ? ' · ' + copy.confirmedAppt + ' · ' + compactStamp(entry.appointmentAt) : '')
       + (entry.pharmacy ? ' · ' + entry.pharmacy.name : '');
     item.append(link);
-    const deadline = document.createElement('small');
-    deadline.textContent = copy.availableUntil + ' ' + followupDate(entry.availableUntil, locale);
-    item.append(' · ', deadline);
+    const available = entry.availableUntil ? new Date(entry.availableUntil) : null;
+    if (available && Number.isFinite(available.getTime())) {
+      const deadline = document.createElement('small');
+      deadline.textContent = copy.availableUntil + ' ' + followupDate(entry.availableUntil, locale);
+      item.append(' · ', deadline);
+    }
+    if (entry.pharmacy) {
+      const pharmacyBadge = document.createElement('span');
+      pharmacyBadge.className = 'urgency-pill';
+      pharmacyBadge.dataset.status = entry.state === 'refused'
+        ? 'refused'
+        : (entry.hasInterventionSummary || entry.state === 'done' ? 'completed' : 'pending');
+      pharmacyBadge.textContent = copy.pharmacyDossier;
+      item.append(' ', pharmacyBadge);
+    }
+    if (entry.state === 'refused') {
+      const refusedBadge = document.createElement('span');
+      refusedBadge.className = 'urgency-pill';
+      refusedBadge.dataset.status = 'refused';
+      refusedBadge.textContent = copy.statusRefused;
+      item.append(' ', refusedBadge);
+    }
     if (entry.hasInterventionSummary) {
       const badge = document.createElement('span');
       badge.className = 'urgency-pill';
@@ -97,7 +137,7 @@ async function renderSent() {
     }
     $('requests').append(item);
   }
-  return entries.length;
+  return entries.length + locals.length;
 }
 
 async function render() {

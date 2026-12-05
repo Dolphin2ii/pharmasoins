@@ -91,3 +91,89 @@ test('mergeLocalReferences filters unsafe URLs/PII, namespaces IDs, and preserve
   assert.equal(localItem.accessType, 'free-account-required');
   assert.equal(localItem.isPdf, true);
 });
+
+test('catalog covers 100+ references across all 7 categories with SQHA, INESSS PMN and APPSQ chronic toolboxes', () => {
+  assert.ok(
+    CATALOG.references.length >= 100,
+    `Expected >= 100 references for the Phase-2 Boîte à outils, got ${CATALOG.references.length}`,
+  );
+
+  const categoryIds = CATALOG.categories.map((category) => category.id);
+  assert.deepEqual(
+    [...new Set(CATALOG.references.map((ref) => ref.category))].sort(),
+    [...categoryIds].sort(),
+    'every declared category must contain at least one reference',
+  );
+
+  const byId = new Map(CATALOG.references.map((ref) => [ref.id, ref]));
+  const requiredIds = [
+    'sqha-hta-lignes-directrices',
+    'inesss-pmn-ordonnances-associees',
+    'inesss-protocole-medical-national-hta',
+    'appsq-boite-a-outils-hta',
+    'appsq-boite-a-outils-dm',
+    'appsq-boite-a-outils-dlp',
+    'appsq-boite-a-outils-hypot4',
+  ];
+  for (const id of requiredIds) {
+    assert.ok(byId.has(id), `missing required Phase-2 reference: ${id}`);
+    assert.ok(byId.get(id).title.length >= 3, `${id} must carry a usable title`);
+  }
+
+  assert.equal(byId.get('sqha-hta-lignes-directrices').authority, 'SQHA');
+  assert.equal(byId.get('inesss-pmn-ordonnances-associees').authority, 'INESSS');
+  assert.equal(byId.get('inesss-protocole-medical-national-hta').authority, 'INESSS');
+
+  // APPSQ chronic-care toolboxes belong to the clinical-tools category.
+  for (const id of [
+    'appsq-boite-a-outils-hta',
+    'appsq-boite-a-outils-dm',
+    'appsq-boite-a-outils-dlp',
+    'appsq-boite-a-outils-hypot4',
+  ]) {
+    assert.equal(byId.get(id).category, 'outils-cliniques', `${id} must live in outils-cliniques`);
+    assert.equal(byId.get(id).authority, 'APPSQ');
+  }
+});
+
+test('cleaned ABCPQ titles keep proper capitalization, accents and typographic apostrophes for all 46 entries', () => {
+  const abcpq = CATALOG.references.filter((ref) => ref.id.startsWith('abcpq-'));
+  assert.equal(abcpq.length, 46, 'the ABCPQ PL 41/PL 31/PL 67 algorithmes set must contain 46 entries');
+
+  for (const ref of abcpq) {
+    assert.equal(ref.authority, 'ABCPQ', `${ref.id} authority`);
+    assert.match(ref.title, /\s\(ABCPQ\)$/, `${ref.id} title suffix`);
+    assert.doesNotMatch(ref.title, /'/, `${ref.id} must use a typographic apostrophe, not a straight quote`);
+    assert.doesNotMatch(ref.title, / {2,}/, `${ref.id} has doubled spaces`);
+    assert.equal(ref.title, ref.title.trim(), `${ref.id} title must be trimmed`);
+
+    const stem = ref.title.replace(/\s\(ABCPQ\)$/, '');
+    assert.ok(stem.length >= 2, `${ref.id} title stem`);
+    assert.match(stem[0], /\p{Lu}/u, `${ref.id} title must start with an uppercase letter`);
+  }
+
+  const lyme = abcpq.find((ref) => ref.id === 'abcpq-algo-maladie-de-lyme');
+  assert.equal(lyme.title, 'Maladie de Lyme (ABCPQ)', 'Lyme title must be cleaned and properly capitalized');
+
+  const conjunctivitis = abcpq.find((ref) => ref.id === 'abcpq-pl67-conjonctivite-bacterienne');
+  assert.equal(conjunctivitis.title, 'Conjonctivite bactérienne (ABCPQ)', 'accents must be preserved');
+});
+
+test('hypertension search stays on hypertension sources and excludes Warfarine/INR and Hypolipémiants', () => {
+  const hits = searchReferences(CATALOG, { query: 'hypertension' });
+  assert.ok(hits.length >= 3, `expected several hypertension references, got ${hits.length}`);
+
+  const ids = hits.map((ref) => ref.id);
+  assert.ok(ids.includes('sqha-hta-lignes-directrices'), 'SQHA HTA guideline must surface');
+  assert.ok(ids.includes('inesss-protocole-medical-national-hta'), 'INESSS HTA protocol must surface');
+  assert.ok(!ids.includes('inesss-protocole-medical-national-warfarine'), 'Warfarine must not surface for HTA');
+  assert.ok(!ids.includes('inesss-protocole-medical-national-hypolipemiants'), 'Hypolipémiants must not surface for HTA');
+  assert.ok(!ids.includes('appsq-boite-a-outils-anticoag'), 'anticoagulation toolbox must not surface for HTA');
+
+  const haystack = hits
+    .map((ref) => [ref.id, ref.title, ref.authority, ref.category, ...(ref.tags || [])].join(' '))
+    .join(' ');
+  assert.doesNotMatch(haystack, /warfarine|warfarin/i, 'Warfarine/INR references leaked into HTA results');
+  assert.doesNotMatch(haystack, /\binr\b/i, 'INR references leaked into HTA results');
+  assert.doesNotMatch(haystack, /hypolip[ée]miants?|hypolipemiants?/i, 'Hypolipémiants references leaked into HTA results');
+});

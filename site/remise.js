@@ -4,6 +4,8 @@ import { renderAddenda, renderAnswers } from '/consultation-display.js';
 import { followupCopy, followupDate, followupUrl, preferredFollowupLocale, statusLabel } from '/consultation-followup-copy.js';
 
 const $ = (id) => document.getElementById(id);
+// The pharmacy viewer's own FR / EN choice, not the patient's 8-language intake locale.
+let viewLang = detectViewLang();
 const locale = preferredFollowupLocale();
 document.documentElement.lang = locale;
 const copy = handoffCopy(locale);
@@ -31,8 +33,8 @@ const messages = {
 
 const say = (code) => { $('message').textContent = messages[code] || copy.invalid; };
 const buttons = ['replace', 'revoke', 'recover-request', 'delete-form', 'addendum-add', 'create-new-code'];
-const PROGRESS_STEPS = ['patient_form', 'tech_confirmed', 'pharmacist_eval', 'intervention', 'documentation', 'follow_up', 'completed'];
-const PROGRESS_COPY = ['stepForm', 'stepTech', 'stepEval', 'stepIntervention', 'stepDoc', 'stepFollowup', 'stepDone'];
+const PROGRESS_STEPS = ['patient_form', 'tech_confirmed', 'pharmacist_eval', 'intervention', 'follow_up', 'completed'];
+const PROGRESS_COPY = ['stepForm', 'stepTech', 'stepEval', 'stepIntervention', 'stepFollowup', 'stepDone'];
 
 function whenText(value) {
   if (value === undefined || value === null || value === '') return '';
@@ -67,7 +69,8 @@ function clearQr() {
   $('replacement').hidden = true;
   $('replacement-link').removeAttribute('href');
   $('replacement-link').textContent = '';
-  $('replacement-note').textContent = '';
+  if ($('replacement-link-label')) $('replacement-link-label').textContent = '';
+  if ($('replacement-note')) $('replacement-note').textContent = '';
   $('show-code').textContent = '';
   $('copy-status').textContent = '';
   $('replacement-qr').width = 0;
@@ -75,9 +78,38 @@ function clearQr() {
 
 function clearDetails() {
   $('patient-details').hidden = true;
+  if ($('apercu-panel')) $('apercu-panel').hidden = true;
+  if ($('apercu-pin-box')) $('apercu-pin-box').hidden = true;
+  if ($('apercu-pin-input')) $('apercu-pin-input').value = '';
+  if ($('apercu-pin-status')) $('apercu-pin-status').textContent = '';
+  if ($('apercu-answers')) {
+    $('apercu-answers').replaceChildren();
+    $('apercu-answers').hidden = true;
+  }
+  if ($('apercu-banner')) $('apercu-banner').textContent = '';
+  if ($('apercu-subtext')) $('apercu-subtext').textContent = '';
+  if ($('apercu-translation-status')) {
+    $('apercu-translation-status').hidden = true;
+    $('apercu-translation-status').textContent = '';
+  }
+  if ($('apercu-translation-original')) {
+    $('apercu-translation-original').hidden = true;
+    $('apercu-translation-original').open = false;
+    $('apercu-translation-original').querySelector('dl')?.replaceChildren();
+  }
+  resetApercuState();
+  if ($('apercu-signup')) { $('apercu-signup').hidden = false; $('apercu-signup').href = '/inscription'; }
+  if ($('apercu-signin')) { $('apercu-signin').hidden = false; $('apercu-signin').href = '/connexion'; }
+  if ($('apercu-vault')) { $('apercu-vault').hidden = true; $('apercu-vault').href = '/tableau'; }
   $('patient-actions').hidden = true;
   $('replacement').hidden = true;
   $('new-code-block').hidden = true;
+  if ($('patient-refused-alert')) $('patient-refused-alert').hidden = true;
+  if ($('patient-refused-title')) $('patient-refused-title').textContent = '';
+  if ($('patient-refused-body')) $('patient-refused-body').textContent = '';
+  if ($('replacement-link-label')) $('replacement-link-label').textContent = '';
+  if ($('apercu-refuse')) { $('apercu-refuse').hidden = true; $('apercu-refuse').disabled = false; }
+  if ($('apercu-trust-note')) $('apercu-trust-note').textContent = '';
   $('addendum-block').hidden = true;
   $('addenda-block').hidden = true;
   $('patient-tracking-card').hidden = true;
@@ -107,7 +139,702 @@ function clearDetails() {
   $('replacement-link').removeAttribute('href');
   $('replacement-link').textContent = '';
   $('replacement-qr').width = 0;
+  if ($('local-receipt')) $('local-receipt').hidden = true;
+  if ($('local-pin-box')) $('local-pin-box').hidden = true;
+  if ($('local-copy-status')) $('local-copy-status').textContent = '';
+  if ($('local-qr')) $('local-qr').width = 0;
   $('addendum-text').value = '';
+}
+
+const APERCU_INTENTS = {
+  fr: {
+    symptoms: 'Nouveaux symptômes ou malaise',
+    renewal: 'Renouvellement / modification d’ordonnance',
+    'chronic-followup': 'Suivi d’une condition chronique',
+    prevention: 'Prévention ou vaccination',
+    other: 'Autre demande',
+  },
+  en: {
+    symptoms: 'New symptoms or discomfort',
+    renewal: 'Prescription renewal / change',
+    'chronic-followup': 'Chronic condition follow-up',
+    prevention: 'Prevention or vaccination',
+    other: 'Other request',
+  },
+};
+
+const APERCU_COURSE = {
+  fr: { sudden: 'Apparition soudaine', progressive: 'Apparition progressive', unknown: 'Inconnue' },
+  en: { sudden: 'Sudden onset', progressive: 'Gradual onset', unknown: 'Unknown' },
+};
+
+const APERCU_BINARY = {
+  fr: { yes: 'Oui', no: 'Non', 'not-applicable': 'Sans objet', undisclosed: 'Non précisé' },
+  en: { yes: 'Yes', no: 'No', 'not-applicable': 'Not applicable', undisclosed: 'Not specified' },
+};
+
+// Labels for the pharmacy viewer's aperçu. Deliberately independent of the patient's intake
+// language: the person reading the preview may work in the other official language.
+const APERCU_LABELS = {
+  fr: {
+    translating: 'Traduction du texte clinique…',
+    translatedFrom: 'Traduit de :',
+    originalSummary: 'Voir le texte original',
+    reference: 'Référence',
+    clinicalCategory: 'Catégorie clinique',
+    category: 'Catégorie',
+    reason: 'Motif de consultation',
+    onset: 'Début',
+    course: 'Évolution',
+    intensity: 'Intensité',
+    location: 'Localisation',
+    characteristics: 'Caractéristiques',
+    associated: 'Symptômes associés',
+    tried: 'Mesures essayées',
+    product: 'Produit concerné',
+    allergies: 'Allergies',
+    intolerances: 'Intolérances',
+    pregnancy: 'Grossesse',
+    breastfeeding: 'Allaitement',
+    redFlag: '[Drapeau rouge]',
+    newFile: 'Nouveau dossier',
+    consultation: 'Consultation',
+    voyage: 'Santé voyage',
+    vaccination: 'Vaccination',
+    cou: 'Contraception orale d’urgence',
+  },
+  en: {
+    translating: 'Translating clinical text…',
+    translatedFrom: 'Translated from:',
+    originalSummary: 'View original text',
+    reference: 'Reference',
+    clinicalCategory: 'Clinical category',
+    category: 'Category',
+    reason: 'Reason',
+    onset: 'Onset',
+    course: 'Course',
+    intensity: 'Intensity',
+    location: 'Location',
+    characteristics: 'Characteristics',
+    associated: 'Associated symptoms',
+    tried: 'Tried so far',
+    product: 'Product in question',
+    allergies: 'Allergies',
+    intolerances: 'Intolerances',
+    pregnancy: 'Pregnancy',
+    breastfeeding: 'Breastfeeding',
+    redFlag: '[Attention]',
+    newFile: 'New patient file',
+    consultation: 'Consultation',
+    voyage: 'Travel health',
+    vaccination: 'Vaccination',
+    cou: 'Emergency oral contraception',
+  },
+};
+
+// Translation state. The original preview is always retained so the source text can be shown in a
+// collapsible <details> and so switching the viewer language can re-request cleanly.
+const apercu = {
+  preview: null,
+  pendingRef: null,
+  hashKey: 'r',
+  allowVault: false,
+  translation: null,
+  translatedSource: null,
+  translationKey: null,
+  loading: false,
+  error: false,
+  requestSeq: 0,
+};
+
+function resetApercuState() {
+  apercu.preview = null;
+  apercu.pendingRef = null;
+  apercu.hashKey = 'r';
+  apercu.allowVault = false;
+  apercu.translation = null;
+  apercu.translatedSource = null;
+  apercu.translationKey = null;
+  apercu.loading = false;
+  apercu.error = false;
+  apercu.requestSeq += 1;
+}
+
+function detectViewLang() {
+  try {
+    const site = globalThis.window?.pharmasoinsSiteLang?.get?.();
+    if (site === 'en' || site === 'fr') return site;
+  } catch { /* display only */ }
+  try {
+    const saved = localStorage.getItem('pharmasoins:lang');
+    if (saved === 'en' || saved === 'fr') return saved;
+  } catch { /* storage blocked */ }
+  const html = String(document.documentElement.lang || '').toLowerCase();
+  return html.startsWith('en') ? 'en' : 'fr';
+}
+
+function normalizeApercuLocale(value) {
+  return value === 'en' ? 'en' : 'fr';
+}
+
+function apercuSourceLocale() {
+  return normalizeApercuLocale(apercu.preview?.locale);
+}
+
+function apercuSourceLabel(source, target) {
+  if (target === 'en') return source === 'fr' ? 'French' : 'English';
+  return source === 'en' ? 'anglais' : 'français';
+}
+
+function ensureApercuTranslationNodes() {
+  const panel = $('apercu-panel');
+  if (!panel) return {};
+  let status = $('apercu-translation-status');
+  if (!status) {
+    status = document.createElement('p');
+    status.id = 'apercu-translation-status';
+    status.className = 'note';
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    status.hidden = true;
+    panel.insertBefore(status, $('apercu-pin-box') || $('apercu-answers') || $('apercu-actions') || null);
+  }
+  let details = $('apercu-translation-original');
+  if (!details) {
+    details = document.createElement('details');
+    details.id = 'apercu-translation-original';
+    details.className = 'panel';
+    details.hidden = true;
+    const summary = document.createElement('summary');
+    const body = document.createElement('dl');
+    body.className = 'review';
+    details.append(summary, body);
+    panel.insertBefore(details, $('apercu-actions') || null);
+  }
+  return { status, details };
+}
+
+function paintApercuTranslation() {
+  const { status, details } = ensureApercuTranslationNodes();
+  if (!status || !details) return;
+  const labels = APERCU_LABELS[viewLang] ?? APERCU_LABELS.fr;
+  const source = apercu.translatedSource || apercuSourceLocale();
+  if (apercu.loading) {
+    status.hidden = false;
+    status.textContent = labels.translating;
+    details.hidden = true;
+    return;
+  }
+  if (!apercu.translation) {
+    status.hidden = true;
+    status.textContent = '';
+    details.hidden = true;
+    return;
+  }
+  status.hidden = false;
+  status.textContent = labels.translatedFrom + ' ' + apercuSourceLabel(source, viewLang);
+  const summary = details.querySelector('summary');
+  if (summary) summary.textContent = labels.originalSummary + ' (' + apercuSourceLabel(source, viewLang) + ')';
+  const list = details.querySelector('dl');
+  if (list) {
+    list.replaceChildren();
+    const original = apercu.preview ?? {};
+    const originalAnswers = original.answers ?? {};
+    const originalCtx = original.clinicalContext ?? {};
+    const addOriginal = (label, value) => {
+      if (value === undefined || value === null || value === '') return;
+      const dt = document.createElement('dt');
+      dt.textContent = label;
+      const dd = document.createElement('dd');
+      dd.textContent = String(value);
+      list.append(dt, dd);
+    };
+    addOriginal(labels.reason, typeof original.motif === 'string' ? original.motif : originalAnswers.reason);
+    const originalQa = Array.isArray(original.dynamicQa) ? original.dynamicQa : originalAnswers.dynamicQa;
+    if (Array.isArray(originalQa)) {
+      for (const qa of originalQa) {
+        if (!qa?.question || qa?.answer === undefined || qa?.answer === null || qa?.answer === '') continue;
+        addOriginal(qa.question, qa.answer);
+      }
+    }
+    addOriginal(labels.onset, originalAnswers.onset);
+    addOriginal(labels.course, originalAnswers.course);
+    addOriginal(labels.intensity, originalAnswers.intensity);
+    addOriginal(labels.location, originalAnswers.location);
+    addOriginal(labels.characteristics, originalAnswers.quality);
+    addOriginal(labels.associated, originalAnswers.associated);
+    addOriginal(labels.tried, originalAnswers.tried);
+    addOriginal(labels.product, originalAnswers.product);
+    addOriginal(labels.allergies, originalCtx.allergies);
+    addOriginal(labels.intolerances, originalCtx.intolerances);
+  }
+  details.hidden = false;
+}
+
+function mergeApercuTranslation(preview, translation) {
+  const answers = { ...(preview?.answers ?? {}) };
+  const ctx = { ...(preview?.clinicalContext ?? {}) };
+  const texts = translation?.clinicalTexts && typeof translation.clinicalTexts === 'object'
+    && !Array.isArray(translation.clinicalTexts) ? translation.clinicalTexts : {};
+  const text = (value) => (typeof value === 'string' && value.trim() ? value : '');
+  const motif = text(translation?.motif) || text(texts.reason);
+  if (motif) answers.reason = motif;
+  for (const field of ['onset', 'location', 'quality', 'associated', 'tried', 'product']) {
+    const value = text(texts[field]);
+    if (value) answers[field] = value;
+  }
+  for (const field of ['allergies', 'intolerances']) {
+    const value = text(texts[field]);
+    if (value) ctx[field] = value;
+  }
+  if (Array.isArray(translation?.dynamicQa)) {
+    const source = Array.isArray(answers.dynamicQa) ? answers.dynamicQa : [];
+    const translated = translation.dynamicQa;
+    const byId = new Map(translated.filter((qa) => qa?.id).map((qa) => [String(qa.id), qa]));
+    const mergeQa = (base, qa) => {
+      const answer = text(qa?.answer);
+      return {
+        ...base,
+        id: base?.id ?? qa?.id ?? '',
+        group: qa?.group ?? base?.group ?? 'clinical',
+        question: text(qa?.question) || base?.question || '',
+        answer: answer && answer !== '—' ? answer : (base?.answer || ''),
+        isRedFlag: Boolean(qa?.isRedFlag ?? base?.isRedFlag),
+      };
+    };
+    answers.dynamicQa = [
+      ...source.map((base, index) => mergeQa(
+        base,
+        (base?.id && byId.get(String(base.id))) || translated[index] || {},
+      )),
+      ...translated.slice(source.length).map((qa) => mergeQa({}, qa)),
+    ];
+  }
+  return { ...preview, answers, clinicalContext: ctx };
+}
+
+function buildApercuTranslationPayload(sourceLocale) {
+  const preview = apercu.preview ?? {};
+  const answers = preview.answers ?? {};
+  const ctx = preview.clinicalContext ?? {};
+  const explicit = preview.clinicalTexts && typeof preview.clinicalTexts === 'object'
+    && !Array.isArray(preview.clinicalTexts) ? preview.clinicalTexts : {};
+  const text = (...values) => {
+    const found = values.find((value) => typeof value === 'string' && value.trim());
+    return found ? found.trim().slice(0, 4000) : '';
+  };
+  const motif = text(preview.motif, answers.reason, explicit.reason);
+  const qaSource = Array.isArray(preview.dynamicQa) ? preview.dynamicQa
+    : (Array.isArray(answers.dynamicQa) ? answers.dynamicQa : []);
+  const dynamicQa = qaSource.slice(0, 25).map((qa) => {
+    const entry = {
+      question: String(qa?.question ?? '').slice(0, 2000),
+      answer: String(qa?.answer ?? '').slice(0, 4000),
+    };
+    if (qa?.id !== undefined && qa?.id !== null && String(qa.id)) entry.id = String(qa.id);
+    if (qa?.group) entry.group = String(qa.group).slice(0, 32);
+    if (qa?.isRedFlag) entry.isRedFlag = true;
+    return entry;
+  }).filter((qa) => qa.question || qa.answer);
+  // Whitelist clinical free text only. Identity fields (name, RAMQ, DOB, phone, email, address)
+  // are never read here, so they can never be sent even if the preview object grows new fields.
+  const clinicalTexts = {};
+  const setText = (key, value) => {
+    const clean = text(value);
+    if (clean) clinicalTexts[key] = clean;
+  };
+  setText('reason', motif);
+  setText('onset', text(explicit.onset, answers.onset));
+  setText('location', text(explicit.location, answers.location));
+  setText('quality', text(explicit.quality, answers.quality));
+  setText('associated', text(explicit.associated, answers.associated));
+  setText('tried', text(explicit.tried, answers.tried));
+  setText('product', text(explicit.product, answers.product));
+  setText('allergies', text(explicit.allergies, ctx.allergies));
+  setText('intolerances', text(explicit.intolerances, ctx.intolerances));
+  return { sourceLocale, targetLocale: viewLang, motif, dynamicQa, clinicalTexts };
+}
+
+function hasTranslatableContent(payload) {
+  return Boolean(payload?.motif || payload?.dynamicQa?.length || Object.keys(payload?.clinicalTexts ?? {}).length);
+}
+
+async function requestApercuTranslation(payload) {
+  const body = JSON.stringify(payload);
+  for (const endpoint of ['/relay/v1/handoff/ai-translate', '/api/ai/translate']) {
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        cache: 'no-store',
+        headers: { 'content-type': 'application/json' },
+        body,
+      });
+      if (!response.ok) continue;
+      const data = await response.json().catch(() => null);
+      if (data?.ok && data.translated) return data;
+    } catch { /* try the next endpoint */ }
+  }
+  return null;
+}
+
+function extractApercuTranslation(data) {
+  const raw = data?.translated;
+  let body = null;
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    body = raw.translated && typeof raw.translated === 'object' && !Array.isArray(raw.translated)
+      ? raw.translated : raw;
+  } else if (data?.translation && typeof data.translation === 'object' && !Array.isArray(data.translation)) {
+    body = data.translation;
+  } else if (data?.motif || data?.dynamicQa || data?.clinicalTexts) {
+    body = data;
+  }
+  if (!body) return null;
+  const clinicalTexts = body.clinicalTexts && typeof body.clinicalTexts === 'object'
+    && !Array.isArray(body.clinicalTexts) ? body.clinicalTexts : {};
+  const motif = typeof body.motif === 'string' ? body.motif : '';
+  const dynamicQa = Array.isArray(body.dynamicQa) ? body.dynamicQa : null;
+  if (!motif && !dynamicQa && !Object.keys(clinicalTexts).length) return null;
+  return { motif, dynamicQa, clinicalTexts };
+}
+
+function repaintApercu() {
+  if (!apercu.preview) return;
+  renderApercuData(apercu.preview, apercu.pendingRef, apercu.hashKey, {
+    allowVault: apercu.allowVault,
+    preserveState: true,
+  });
+}
+
+async function maybeTranslateApercu() {
+  if (!apercu.preview) return;
+  const sourceLocale = apercuSourceLocale();
+  const key = sourceLocale + '>' + viewLang;
+  if (sourceLocale === viewLang) {
+    apercu.requestSeq += 1;
+    const changed = Boolean(apercu.translation || apercu.loading || apercu.error);
+    apercu.translation = null;
+    apercu.translatedSource = null;
+    apercu.translationKey = key;
+    apercu.loading = false;
+    apercu.error = false;
+    if (changed) repaintApercu();
+    else paintApercuTranslation();
+    return;
+  }
+  if (apercu.translationKey === key && (apercu.translation || apercu.loading || apercu.error)) return;
+  apercu.translationKey = key;
+  apercu.translation = null;
+  apercu.translatedSource = null;
+  apercu.loading = true;
+  apercu.error = false;
+  const request = ++apercu.requestSeq;
+  paintApercuTranslation();
+  const payload = buildApercuTranslationPayload(sourceLocale);
+  if (!hasTranslatableContent(payload)) {
+    apercu.loading = false;
+    paintApercuTranslation();
+    return;
+  }
+  const data = await requestApercuTranslation(payload);
+  if (request !== apercu.requestSeq || apercu.translationKey !== key) return;
+  apercu.loading = false;
+  const translated = extractApercuTranslation(data);
+  if (translated) {
+    apercu.translation = translated;
+    apercu.translatedSource = sourceLocale;
+    repaintApercu();
+  } else {
+    apercu.error = true;
+    paintApercuTranslation();
+  }
+}
+
+function updateViewLang(next) {
+  const target = next === 'en' ? 'en' : 'fr';
+  if (target === viewLang) return;
+  viewLang = target;
+  if (!apercu.preview) return;
+  apercu.requestSeq += 1;
+  apercu.translation = null;
+  apercu.translatedSource = null;
+  apercu.translationKey = null;
+  apercu.loading = false;
+  apercu.error = false;
+  repaintApercu();
+  void maybeTranslateApercu();
+}
+
+function bindApercuLinks(pendingRef, hashKey, { allowVault = false, signupVisible = true } = {}) {
+  const hashSuffix = `#${hashKey}=${encodeURIComponent(pendingRef)}`;
+  const wire = (node, base) => {
+    if (!node) return;
+    node.href = base + hashSuffix;
+    node.onclick = () => {
+      try { sessionStorage.setItem('ps_pending_claim_ref', pendingRef); } catch { /* storage blocked */ }
+    };
+  };
+  if ($('apercu-signup')) $('apercu-signup').hidden = !signupVisible;
+  if ($('apercu-vault')) $('apercu-vault').hidden = !allowVault;
+  wire($('apercu-signup'), '/inscription');
+  wire($('apercu-signin'), '/connexion');
+  wire($('apercu-vault'), '/tableau');
+}
+
+// Only a signed-in pharmacy may decline a request it is looking at through the #r= scan route. The
+// check fails closed on 401 / network errors so the patient-facing preview never shows the button.
+async function syncApercuRefuse(pendingRef, hashKey) {
+  const btn = $('apercu-refuse');
+  if (!btn) return;
+  const refuseCopy = followupCopy(viewLang);
+  btn.textContent = refuseCopy.apercuRefuse || 'Refuser la consultation';
+  btn.hidden = true;
+  btn.disabled = false;
+  btn.onclick = null;
+  if (hashKey !== 'r' || !pendingRef) return;
+  let self = null;
+  try { self = await handoffFetch('pharmacy-self'); } catch { self = null; }
+  if (!self?.ok) return;
+  if (apercu.pendingRef !== pendingRef || apercu.hashKey !== hashKey) return;
+  btn.hidden = false;
+  btn.onclick = async () => {
+    const confirmFn = typeof globalThis.confirm === 'function' ? globalThis.confirm : () => true;
+    if (!confirmFn(refuseCopy.apercuRefuseConfirm)) return;
+    btn.disabled = true;
+    for (const id of ['apercu-signup', 'apercu-signin']) {
+      const node = $(id);
+      if (!node) continue;
+      node.hidden = true;
+      node.setAttribute?.('aria-disabled', 'true');
+    }
+    let result = null;
+    try { result = await handoffFetch('pharmacy-refuse-ref', { ref: pendingRef }); } catch { result = null; }
+    if (result?.ok) {
+      btn.hidden = true;
+      if ($('apercu-subtext')) $('apercu-subtext').textContent = refuseCopy.apercuRefuseDone;
+      if ($('message')) $('message').textContent = refuseCopy.apercuRefuseDone;
+      return;
+    }
+    btn.disabled = false;
+    for (const id of ['apercu-signup', 'apercu-signin']) {
+      const node = $(id);
+      if (node) node.hidden = false;
+    }
+  };
+}
+
+function renderApercuData(preview, pendingRef, hashKey = 'r', { allowVault = false, preserveState = false } = {}) {
+  const panel = $('apercu-panel');
+  if (!panel) return;
+  if (!preserveState) {
+    apercu.preview = preview;
+    apercu.pendingRef = pendingRef;
+    apercu.hashKey = hashKey;
+    apercu.allowVault = allowVault;
+    apercu.translation = null;
+    apercu.translatedSource = null;
+    apercu.translationKey = null;
+    apercu.loading = false;
+    apercu.error = false;
+    apercu.requestSeq += 1;
+  }
+  const langKey = viewLang;
+  const labels = APERCU_LABELS[langKey] ?? APERCU_LABELS.fr;
+  const viewerFollowup = followupCopy(langKey);
+  const intents = APERCU_INTENTS[langKey];
+  const courses = APERCU_COURSE[langKey];
+  const binaries = APERCU_BINARY[langKey];
+  const view = apercu.translation ? mergeApercuTranslation(preview, apercu.translation) : preview;
+  $('apercu-banner').textContent = viewerFollowup.previewBanner || 'Aperçu partiel. La demande n’a pas été acceptée.';
+  $('apercu-subtext').textContent = viewerFollowup.previewSubtext || '';
+  if ($('apercu-signup')) $('apercu-signup').textContent = viewerFollowup.claimCta || 'Créer un compte pharmacie et assurer le suivi';
+  if ($('apercu-signin')) $('apercu-signin').textContent = viewerFollowup.claimSignin || 'J’ai déjà un compte — Se connecter';
+  if ($('apercu-trust-note')) $('apercu-trust-note').textContent = viewerFollowup.apercuTrustNote || '';
+
+  const list = $('apercu-answers');
+  list.replaceChildren();
+  const addRow = (label, val) => {
+    if (val === undefined || val === null || val === '') return;
+    const dt = document.createElement('dt');
+    dt.textContent = label;
+    const dd = document.createElement('dd');
+    dd.textContent = String(val);
+    list.append(dt, dd);
+  };
+  const a = view?.answers ?? {};
+  const ctx = view?.clinicalContext ?? {};
+  const categoryLabels = {
+    consultation: labels.consultation,
+    voyage: labels.voyage,
+    vaccination: labels.vaccination,
+    cou: labels.cou,
+    'nouveau-dossier': labels.newFile,
+  };
+  addRow(labels.reference, view?.caseCode);
+  const category = a.category ?? view?.category;
+  if (category && categoryLabels[category]) {
+    addRow(labels.clinicalCategory, categoryLabels[category]);
+  }
+  addRow(labels.category, intents[view?.intent] || view?.intent);
+  addRow(labels.reason, a.reason);
+  if (Array.isArray(a.dynamicQa)) {
+    for (const qa of a.dynamicQa) {
+      if (!qa?.question || !qa?.answer) continue;
+      const flag = qa.isRedFlag && /^(oui|yes)\b/i.test(String(qa.answer)) ? ` ${labels.redFlag}` : '';
+      addRow(qa.question, `${qa.answer}${flag}`);
+    }
+  }
+  addRow(labels.onset, a.onset);
+  addRow(labels.course, courses[a.course] || a.course);
+  addRow(labels.intensity, Number.isInteger(a.intensity) ? `${a.intensity} / 10` : null);
+  addRow(labels.location, a.location);
+  addRow(labels.characteristics, a.quality);
+  addRow(labels.associated, a.associated);
+  addRow(labels.tried, a.tried);
+  addRow(labels.product, a.product);
+  addRow(labels.allergies, ctx.allergies);
+  addRow(labels.intolerances, ctx.intolerances);
+  addRow(labels.pregnancy, binaries[ctx.pregnant] || null);
+  addRow(labels.breastfeeding, binaries[ctx.breastfeeding] || null);
+  list.hidden = !list.children.length;
+
+  bindApercuLinks(pendingRef, hashKey, { allowVault, signupVisible: true });
+  panel.hidden = false;
+  paintApercuTranslation();
+  if (!preserveState) void maybeTranslateApercu();
+  $('apercu-banner').focus?.();
+  void syncApercuRefuse(pendingRef, hashKey);
+}
+
+async function openQrScan(qrValue, qrKind) {
+  const nav = navigation;
+  const hashKey = qrKind === 'vault-qr' ? 'v' : 'q';
+  const forwardTo = (basePath) => {
+    try {
+      sessionStorage.setItem('ps_pending_claim_ref', qrValue);
+      location.replace(basePath);
+    } catch {
+      location.replace(`${basePath}#${hashKey}=${encodeURIComponent(qrValue)}`);
+    }
+  };
+  const config = await handoffFetch('pharmacy-config');
+  if (nav !== navigation) return;
+  if (config.ok) {
+    const account = await handoffFetch('pharmacy-self');
+    if (nav !== navigation) return;
+    forwardTo(account.ok ? '/tableau' : '/connexion');
+    return;
+  }
+  if (!String(location?.protocol ?? '').startsWith('http')) {
+    $('message').textContent = copy.professionalClosed;
+    $('message').focus?.();
+    return;
+  }
+  try {
+    const { detectVaultState } = await import('/vault-adapters.js');
+    if (nav !== navigation) return;
+    const vaultState = await detectVaultState();
+    if (nav !== navigation) return;
+    if (qrKind === 'pin-qr' && !vaultState.lan?.available && !vaultState.hasMeta && $('apercu-panel')) {
+      $('apercu-banner').textContent = followup.previewBanner || 'Aperçu partiel. La demande n’a pas été acceptée.';
+      $('apercu-subtext').textContent = followup.previewSubtext || '';
+      $('apercu-pin-box').hidden = false;
+      $('apercu-answers').hidden = true;
+      bindApercuLinks(qrValue, 'q', { allowVault: true, signupVisible: true });
+      $('apercu-panel').hidden = false;
+      $('apercu-pin-unlock').onclick = async () => {
+        const pin = ($('apercu-pin-input')?.value ?? '').trim();
+        if (!pin) {
+          $('apercu-pin-status').textContent = 'Entrez le NIP à 6 chiffres fourni par le patient.';
+          return;
+        }
+        $('apercu-pin-unlock').disabled = true;
+        try {
+          const { decodePinQr } = await import('/relay/v1/vault-crypto.js');
+          const decoded = await decodePinQr(qrValue, pin);
+          if (nav !== navigation) return;
+          const form = decoded?.form ?? {};
+          $('apercu-pin-status').textContent = '';
+          renderApercuData({
+            locale: form.locale === 'en' ? 'en' : 'fr',
+            intent: form.intent ?? null,
+            answers: form.answers ?? {},
+            clinicalContext: {
+              allergies: form.identity?.allergies || form.answers?.allergies || null,
+              intolerances: form.identity?.intolerances || form.answers?.intolerances || null,
+              pregnant: form.identity?.pregnant ?? null,
+              breastfeeding: form.identity?.breastfeeding ?? null,
+            },
+          }, qrValue, 'q', { allowVault: true });
+        } catch {
+          $('apercu-pin-status').textContent = 'NIP invalide ou code QR illisible.';
+        } finally {
+          if ($('apercu-pin-unlock')) $('apercu-pin-unlock').disabled = false;
+        }
+      };
+      return;
+    }
+    forwardTo(vaultState.hasMeta ? '/connexion' : '/inscription');
+  } catch {
+    $('message').textContent = copy.professionalClosed;
+    $('message').focus?.();
+  }
+}
+
+async function openLocalReceipt(localId) {
+  const nav = navigation;
+  if (!String(location?.protocol ?? '').startsWith('http')) {
+    say('invalid');
+    return;
+  }
+  try {
+    const [{ deleteLocalHandoff, getLocalHandoff }, { qrMatrixAuto }, { downloadQrPng }] = await Promise.all([
+      import('/consultation-local.js'),
+      import('/relay/v1/qr.js'),
+      import('/consultation-handoff.js'),
+    ]);
+    if (nav !== navigation) return;
+    const entry = getLocalHandoff(localId);
+    if (!entry) { say('invalid'); return; }
+    $('local-receipt').hidden = false;
+    $('local-heading').textContent = entry.kind === 'pin-qr'
+      ? 'Présentez ce code QR et ce NIP au comptoir'
+      : 'Présentez ce code QR au comptoir';
+    const stamp = whenText(entry.createdAt);
+    $('local-meta').textContent = [entry.reason, stamp, entry.pharmacyName].filter(Boolean).join(' · ');
+    const qrTarget = entry.url || entry.payload;
+    drawHandoff($('local-qr'), qrMatrixAuto(qrTarget).rows);
+    $('local-qr').setAttribute('aria-label', copy.qrLabel);
+    if (entry.kind === 'pin-qr' && entry.pin) {
+      $('local-pin-box').hidden = false;
+      $('local-pin-code').textContent = String(entry.pin).replace(/^(\d{3})(\d{3})$/, '$1 $2');
+    } else {
+      $('local-pin-box').hidden = true;
+    }
+    $('local-requests').href = followupUrl('/demandes', locale);
+    $('local-new').href = followupUrl('/formulaire', locale);
+    $('local-download').onclick = () => {
+      const fileName = entry.kind === 'vault-qr' ? 'pharmasoins-comptoir-qr.png' : 'pharmasoins-demande-qr.png';
+      downloadQrPng($('local-qr'), fileName);
+    };
+    $('local-copy').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(qrTarget);
+        $('local-copy-status').textContent = copy.copied;
+      } catch {
+        $('local-copy-status').textContent = '';
+      }
+    };
+    $('local-delete').onclick = () => {
+      deleteLocalHandoff(entry.id);
+      $('local-receipt').hidden = true;
+      history.replaceState(null, '', location.pathname + location.search);
+      $('message').textContent = followup.deleted;
+      $('message').focus?.();
+    };
+    $('local-heading').focus?.();
+  } catch {
+    say('invalid');
+  }
 }
 
 async function openScan(scanRef) {
@@ -121,13 +848,32 @@ async function openScan(scanRef) {
   }
   const account = await handoffFetch('pharmacy-self');
   if (nav !== navigation) return;
-  const target = account.ok ? '/tableau' : '/connexion';
-  try {
-    sessionStorage.setItem('ps_pending_claim_ref', scanRef);
-    location.replace(target);
-  } catch {
-    location.replace(target + '#r=' + scanRef);
+  if (account.ok) {
+    try {
+      sessionStorage.setItem('ps_pending_claim_ref', scanRef);
+      location.replace('/tableau');
+    } catch {
+      location.replace('/tableau#r=' + scanRef);
+    }
+    return;
   }
+  const preview = await handoffFetch('preview', { ref: scanRef });
+  if (nav !== navigation) return;
+  if (preview.ok && preview.preview && $('apercu-panel')) {
+    renderApercuData(preview.preview, scanRef, 'r', { allowVault: false });
+    return;
+  }
+  if (preview.code === 'already-claimed' && $('apercu-panel')) {
+    $('message').textContent = 'Cette demande est déjà prise en charge. Connectez-vous si elle appartient à votre pharmacie.';
+    $('apercu-answers').hidden = true;
+    $('apercu-banner').textContent = followup.claimedLocked || '';
+    $('apercu-subtext').textContent = '';
+    bindApercuLinks(scanRef, 'r', { allowVault: false, signupVisible: false });
+    $('apercu-panel').hidden = false;
+    $('message').focus?.();
+    return;
+  }
+  say(preview.code);
 }
 
 async function openCase(id) {
@@ -156,11 +902,20 @@ function updateReference() {
   const valid = (key) => /^[a-f0-9]{64}$/.test(fragment.get(key) ?? '') ? fragment.get(key) : null;
   ref = valid('r');
   caseId = ref ? null : valid('case');
+  const qRaw = (fragment.get('q') ?? '').trim();
+  const vRaw = (fragment.get('v') ?? '').trim();
+  const qrValue = (!ref && !caseId)
+    ? (qRaw.startsWith('PSQ1:') ? qRaw : (vRaw.startsWith('PSV1:') ? vRaw : null))
+    : null;
+  const qrKind = qrValue?.startsWith('PSV1:') ? 'vault-qr' : (qrValue ? 'pin-qr' : null);
+  const localId = (!ref && !caseId && !qrValue) ? (fragment.get('local') ?? '').trim() || null : null;
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   for (const id of buttons) $(id).disabled = false;
   $('message').textContent = '';
   if (ref) { void openScan(ref); return; }
   if (caseId) { void openCase(caseId); return; }
+  if (qrValue) { void openQrScan(qrValue, qrKind); return; }
+  if (localId) { void openLocalReceipt(localId); return; }
   say('invalid');
 }
 
@@ -218,7 +973,7 @@ async function action(name, done, payload = ref ? { ref } : { caseId }) {
 }
 
 function trackingSignature(data) {
-  const steps = PROGRESS_STEPS.map((key) => (data?.workflowSteps?.[key] === true ? '1' : '0')).join('');
+  const steps = PROGRESS_STEPS.map((key) => (progressStepDone(data?.workflowSteps, key) ? '1' : '0')).join('');
   const fus = Array.isArray(data?.followUps)
     ? data.followUps.map((f) => `${f.id ?? ''}:${f.status ?? ''}:${f.dueOn ?? ''}`).join(',')
     : '';
@@ -233,7 +988,15 @@ function trackingSignature(data) {
 }
 
 function isCaseTerminal(data) {
-  return Boolean(data?.expired || data?.revoked || ['done', 'cancelled', 'unreachable'].includes(data?.status?.state));
+  return Boolean(data?.expired || data?.revoked || ['done', 'cancelled', 'refused', 'unreachable'].includes(data?.status?.state));
+}
+
+// Legacy records saved the pharmacist's intervention under `documentation`. The unified six-step
+// contract folds that work into `intervention`, so older dossiers still show the right progress.
+function progressStepDone(workflowSteps, key) {
+  if (!workflowSteps) return false;
+  if (workflowSteps[key] === true) return true;
+  return key === 'intervention' && workflowSteps.intervention !== true && workflowSteps.documentation === true;
 }
 
 function syncNotifyUi(data) {
@@ -241,7 +1004,10 @@ function syncNotifyUi(data) {
   const btn = $('patient-notify-btn');
   const status = $('patient-notify-status');
   if (!box || !btn || !status) return;
-  if (typeof Notification !== 'function' || !caseId || isCaseTerminal(data)) {
+  // Never surface "notifications blocked" clutter: hide the whole row when the browser has no
+  // Notification API, permission is denied, or a claimed case is already terminal.
+  if (typeof Notification === 'undefined' || !caseId || Notification.permission === 'denied'
+    || (claimed && isCaseTerminal(data))) {
     box.hidden = true;
     return;
   }
@@ -250,10 +1016,6 @@ function syncNotifyUi(data) {
     btn.textContent = followup.notifyActive;
     btn.disabled = true;
     status.textContent = followup.notifyHintOpenTab;
-  } else if (Notification.permission === 'denied') {
-    btn.textContent = followup.notifyEnable;
-    btn.disabled = true;
-    status.textContent = followup.notifyDenied;
   } else {
     btn.textContent = followup.notifyEnable;
     btn.disabled = false;
@@ -261,13 +1023,16 @@ function syncNotifyUi(data) {
   }
 }
 
-function emitTrackingNotification(prevAppt, prevSummary, nextData) {
-  if (typeof Notification !== 'function' || Notification.permission !== 'granted') return;
-  const body = !prevSummary && nextData?.interventionSummary?.text
-    ? followup.notifySummaryReady
-    : (!prevAppt && nextData?.appointmentAt
-      ? followup.notifyApptConfirmed
-      : `${followup.notifyUpdated} ${statusLabel(followup, nextData?.status?.state)}`);
+function emitTrackingNotification(prevAppt, prevSummary, nextData, prevState = lastTrackState) {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  const refusedNow = nextData?.status?.state === 'refused' && prevState !== 'refused';
+  const body = refusedNow
+    ? followup.refusedNotification
+    : (!prevSummary && nextData?.interventionSummary?.text
+      ? followup.notifySummaryReady
+      : (!prevAppt && nextData?.appointmentAt
+        ? followup.notifyApptConfirmed
+        : `${followup.notifyUpdated} ${statusLabel(followup, nextData?.status?.state)}`));
   try {
     new Notification('PharmaSoins', {
       body,
@@ -289,8 +1054,9 @@ async function pollTrackingUpdate() {
   if (lastTrackSignature !== null && nextSig !== lastTrackSignature) {
     const prevAppt = lastApptAt;
     const prevSummary = lastHasSummary;
+    const prevState = lastTrackState;
     await openPatient(next, nav, { preserveFocus: true });
-    if (nav === navigation) emitTrackingNotification(prevAppt, prevSummary, next);
+    if (nav === navigation) emitTrackingNotification(prevAppt, prevSummary, next, prevState);
   }
 }
 
@@ -304,13 +1070,23 @@ async function openPatient(data, before, { preserveFocus = false } = {}) {
   if (!localized.ok) return say(localized.code);
   if (data.caseId) caseId = data.caseId;
   claimed = Boolean(pharmacy);
+  const refused = status?.state === 'refused';
   $('message').textContent = '';
+  $('handoff-title').textContent = followup.patientOverviewTitle;
   const statusLine = ({ state, updatedAt }) => statusLabel(followup, state) + ' · ' + followupDate(updatedAt, locale);
   $('prepared-status').textContent = statusLine(status);
   paintEmergency($('patient-emergency'));
   const receiving = $('receiving-pharmacy');
   receiving.hidden = !pharmacy;
   if (pharmacy) receiving.textContent = followup.pharmacy + ' · ' + pharmacy.name + ' · ' + pharmacy.address;
+  const refusedAlert = $('patient-refused-alert');
+  if (refusedAlert) {
+    refusedAlert.hidden = !refused;
+    if (refused) {
+      $('patient-refused-title').textContent = followup.refusedTitle;
+      $('patient-refused-body').textContent = followup.refusedBody;
+    }
+  }
   // Tracking: the case reference, a confirmed appointment or a ranked waitlist position, then the
   // seven workflow steps. The first unfinished step is the current one.
   const caseBadge = $('patient-case-code');
@@ -330,27 +1106,36 @@ async function openPatient(data, before, { preserveFocus = false } = {}) {
   const progressList = $('patient-progress-list');
   progressList.replaceChildren();
   if (workflowSteps) {
-    const done = PROGRESS_STEPS.map((key) => workflowSteps[key] === true);
+    const done = PROGRESS_STEPS.map((key) => progressStepDone(workflowSteps, key));
     const current = done.findIndex((value) => !value);
     PROGRESS_STEPS.forEach((key, index) => {
       const item = document.createElement('li');
-      item.textContent = followup[PROGRESS_COPY[index]];
+      const nodeMark = document.createElement('span');
+      nodeMark.className = 'step-node';
+      const caption = document.createElement('span');
+      caption.className = 'step-caption';
+      caption.textContent = followup[PROGRESS_COPY[index]];
+      item.append(nodeMark, caption);
       item.dataset.state = done[index] ? 'done' : index === current ? 'current' : 'pending';
+      if (refused && index === current) item.dataset.state = 'refused';
       progressList.append(item);
     });
   }
   $('patient-tracking-card').hidden = !(caseCode || claimed || workflowSteps);
-  if (interventionSummary?.text) {
-    $('intervention-summary-title').textContent = followup.interventionTitle;
-    $('print-patient-summary').textContent = followup.interventionPrint;
-    $('intervention-summary-meta').textContent = [
-      interventionSummary.actType,
-      interventionSummary.recordedAt ? whenText(interventionSummary.recordedAt) : null,
-    ].filter(Boolean).join(' · ');
-    $('intervention-summary-text').textContent = interventionSummary.text;
-    $('intervention-summary-block').hidden = false;
-  } else {
-    $('intervention-summary-block').hidden = true;
+  const completed = status?.state === 'done' || progressStepDone(workflowSteps, 'completed');
+  $('intervention-summary-title').textContent = followup.interventionTitle;
+  $('print-patient-summary').textContent = followup.interventionPrint;
+  if ($('copy-patient-summary')) $('copy-patient-summary').textContent = followup.copySummaryBtn;
+  if ($('copy-patient-summary-status')) $('copy-patient-summary-status').textContent = '';
+  $('intervention-summary-meta').textContent = [
+    interventionSummary?.actType,
+    interventionSummary?.recordedAt ? whenText(interventionSummary.recordedAt) : null,
+  ].filter(Boolean).join(' · ');
+  $('intervention-summary-text').textContent = interventionSummary?.text ?? '';
+  $('intervention-summary-block').hidden = !interventionSummary?.text;
+  if ($('completed-access-note')) {
+    $('completed-access-note').hidden = !completed;
+    $('completed-access-note').textContent = completed ? followup.completedAccessNote : '';
   }
   const followupsList = $('patient-followups-list');
   followupsList.replaceChildren();
@@ -373,12 +1158,17 @@ async function openPatient(data, before, { preserveFocus = false } = {}) {
   $('email-receipt-box').hidden = !(data.hasEmail && caseId);
   $('email-receipt-btn').textContent = followup.emailSend;
   $('email-receipt-status').textContent = '';
-  $('followup-expiry').textContent = followup.availableUntil + ' ' + followupDate(availableUntil, locale);
-  $('qr-validity').textContent = data.ref ? followup.validUntil + ' ' + followupDate(qrExpiresAt, locale) : '';
-  $('code-notice').textContent = data.ref ? followup.codeNoHealth : '';
+  if ($('followup-expiry')) { $('followup-expiry').hidden = true; $('followup-expiry').textContent = ''; }
+  // One concise availability line replaces the old duplicate QR/expiry notices.
+  $('qr-validity').textContent = claimed
+    ? followup.claimedTrackNote.replace('{pharmacy}', pharmacy.name)
+    : (data.ref
+      ? followup.qrValidTrackNote.replace('{date}', followupDate(qrExpiresAt, locale))
+      : followup.qrValidTrackNote.replace('{date}', followupDate(availableUntil, locale)));
+  if ($('code-notice')) $('code-notice').textContent = '';
   $('claimed-notice').hidden = !claimed;
   $('claimed-notice').textContent = claimed ? followup.claimedNotice : '';
-  $('new-request').hidden = !claimed;
+  $('new-request').hidden = !(claimed || refused);
   $('new-request').textContent = followup.newRequest;
   $('new-request').href = '/formulaire?lang=' + encodeURIComponent(locale);
   $('patient-actions').hidden = claimed;
@@ -392,7 +1182,7 @@ async function openPatient(data, before, { preserveFocus = false } = {}) {
     return item;
   }));
   timeline.hidden = !historyEntries.length;
-  renderAnswers($('answers'), form, localized.definition, { maskRamq: true, locale });
+  renderAnswers($('answers'), form, localized.definition, { maskRamq: true, maskIdentity: true, locale });
   renderAddenda($('addenda'), addenda, locale, followup.addendumPrefix);
   $('addenda-block').hidden = !addenda.length;
   $('addendum-block').hidden = !claimed;
@@ -409,7 +1199,7 @@ async function openPatient(data, before, { preserveFocus = false } = {}) {
   lastHasSummary = Boolean(data?.interventionSummary?.text);
   syncNotifyUi(data);
   if (caseId && !isCaseTerminal(data) && !pollTimer && typeof setInterval === 'function') {
-    pollTimer = setInterval(() => { void pollTrackingUpdate(); }, 30_000);
+    pollTimer = setInterval(() => { void pollTrackingUpdate(); }, 15_000);
   } else if ((!caseId || isCaseTerminal(data)) && pollTimer) {
     if (typeof clearInterval === 'function') clearInterval(pollTimer);
     pollTimer = null;
@@ -418,11 +1208,12 @@ async function openPatient(data, before, { preserveFocus = false } = {}) {
     ref = data.ref;
     $('replacement').hidden = false;
     $('show-code').textContent = copy.show;
+    if ($('replacement-link-label')) $('replacement-link-label').textContent = followup.linkLabel || 'Lien pour accéder à votre formulaire :';
     $('replacement-link').href = data.qr.url;
     $('replacement-link').textContent = data.qr.url;
-    $('replacement-note').textContent = copy.qrNotice;
+    if ($('replacement-note')) $('replacement-note').textContent = '';
     $('replacement-qr').setAttribute('aria-label', copy.qrLabel);
-    drawHandoff($('replacement-qr'), data.qr.matrix);
+    drawHandoff($('replacement-qr'), data.qr.matrix, { withLogo: true });
   }
 }
 
@@ -438,8 +1229,10 @@ $('delete-form').title = followup.deleteConfirm;
 $('edit-answers').textContent = followup.editAnswers;
 $('new-code-storage-label').textContent = copy.storage;
 $('addendum-text').placeholder = followup.addendumPlaceholder;
-$('saved-link').textContent = followup.saved;
-$('saved-link').href = followupUrl('/demandes', locale);
+if ($('saved-link')) {
+  $('saved-link').textContent = followup.saved;
+  $('saved-link').href = followupUrl('/demandes', locale);
+}
 $('recover-request').textContent = followup.makeRecovery;
 $('replace').textContent = copy.replaceCode;
 $('revoke').textContent = copy.revokeCode;
@@ -448,7 +1241,24 @@ $('patient-followups-title').textContent = followup.followupsTitle;
 $('print-patient-summary').textContent = followup.interventionPrint;
 $('email-receipt-btn').textContent = followup.emailSend;
 $('print-patient-summary').addEventListener('click', () => {
-  try { window.print(); } catch { /* printing unavailable in this browser */ }
+  try { globalThis.print?.(); } catch { /* printing unavailable in this browser */ }
+});
+$('copy-patient-summary')?.addEventListener('click', async () => {
+  const status = $('copy-patient-summary-status');
+  const text = [
+    $('intervention-summary-title')?.textContent,
+    $('intervention-summary-meta')?.textContent,
+    $('intervention-summary-text')?.textContent,
+  ].filter(Boolean).join('\n\n');
+  if (!text) return;
+  try {
+    if (!globalThis.navigator?.clipboard?.writeText) throw new Error('clipboard unavailable');
+    await globalThis.navigator.clipboard.writeText(text);
+    if (status) status.textContent = followup.copySummaryDone;
+  } catch {
+    if (status) status.textContent = '';
+    $('intervention-summary-text')?.focus?.();
+  }
 });
 $('email-receipt-btn').addEventListener('click', async () => {
   if (!caseId) return;
@@ -474,6 +1284,12 @@ $('patient-notify-btn')?.addEventListener('click', () => {
 document.addEventListener?.('visibilitychange', () => {
   if (document.visibilityState === 'visible' && caseId) void pollTrackingUpdate();
 });
+// theme.js dispatches this when the site FR / EN toggle changes on pages that expose it.
+if (typeof window !== 'undefined') {
+  window.addEventListener?.('pharmasoins:langchange', (event) => {
+    updateViewLang(event?.detail?.lang);
+  });
+}
 updateReference();
 addEventListener('hashchange', updateReference);
 $('recover-request').addEventListener('click', () => void action('recover', ({ proof }) => {
@@ -599,11 +1415,12 @@ $('replace').addEventListener('click', () => void action('replace', (result) => 
     + (caseId ? '#case=' + caseId : '#r=' + ref));
   $('replacement').hidden = false;
   $('show-code').textContent = copy.show;
+  if ($('replacement-link-label')) $('replacement-link-label').textContent = followup.linkLabel || 'Lien pour accéder à votre formulaire :';
   $('replacement-link').href = result.url;
   $('replacement-link').textContent = result.url;
-  $('replacement-note').textContent = copy.qrNotice;
+  if ($('replacement-note')) $('replacement-note').textContent = '';
   $('replacement-qr').setAttribute('aria-label', copy.qrLabel);
-  drawHandoff($('replacement-qr'), result.matrix);
+  drawHandoff($('replacement-qr'), result.matrix, { withLogo: true });
   $('show-code').focus();
 }));
 $('copy-replacement').textContent = copy.copyLink;

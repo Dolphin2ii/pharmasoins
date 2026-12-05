@@ -1,0 +1,1892 @@
+/* Scoped vaccination workspace and dialogs for PharmaSoins /tableau.
+   Uses self-contained WCAG AA light & dark tokens matching consultation.css and intake.css. */
+
+#vaccination-panel {
+  --surface: #ffffff;
+  --surface-sunken: #f3f6f8;
+  --text: #182c46;
+  --text-muted: #526176;
+  --border: #9db0c6;
+  --border-subtle: #d8e2ec;
+  --accent: #2459a2;
+  --accent-contrast: #1b447e;
+  --accent-ink: #ffffff;
+  --accent-soft: #eaf1fa;
+  --danger: #a1291b;
+  --danger-soft: #fdeeea;
+  --on-danger: #ffffff;
+  --success: #166534;
+  --success-soft: #dcfce7;
+  --warning: #92400e;
+  --warning-soft: #fef3c7;
+  --overlay: rgba(15, 23, 42, 0.56);
+  --radius: 12px;
+  --radius-lg: 16px;
+  --shadow: 0 2px 10px rgba(24, 44, 70, 0.06);
+  --shadow-strong: 0 18px 42px rgba(15, 23, 42, 0.22);
+  color: var(--text);
+  display: grid;
+  gap: 0.85rem;
+}
+
+:root[data-theme="dark"] #vaccination-panel {
+  --surface: #16202f;
+  --surface-sunken: #0e1622;
+  --text: #e6eef6;
+  --text-muted: #b6c2d0;
+  --border: #4a607a;
+  --border-subtle: #2b3a49;
+  --accent: #8fbcf2;
+  --accent-contrast: #cde2fc;
+  --accent-ink: #0b1524;
+  --accent-soft: #1d2c42;
+  --danger: #ffb4a2;
+  --danger-soft: #3a2321;
+  --on-danger: #230907;
+  --success: #86efac;
+  --success-soft: #123c29;
+  --warning: #fde68a;
+  --warning-soft: #3b2d0b;
+  --overlay: rgba(3, 7, 18, 0.72);
+  --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+  --shadow-strong: 0 20px 44px rgba(0, 0, 0, 0.55);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] #vaccination-panel {
+    --surface: #16202f;
+    --surface-sunken: #0e1622;
+    --text: #e6eef6;
+    --text-muted: #b6c2d0;
+    --border: #4a607a;
+    --border-subtle: #2b3a49;
+    --accent: #8fbcf2;
+    --accent-contrast: #cde2fc;
+    --accent-ink: #0b1524;
+    --accent-soft: #1d2c42;
+    --danger: #ffb4a2;
+    --danger-soft: #3a2321;
+    --on-danger: #230907;
+    --success: #86efac;
+    --success-soft: #123c29;
+    --warning: #fde68a;
+    --warning-soft: #3b2d0b;
+    --overlay: rgba(3, 7, 18, 0.72);
+    --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+    --shadow-strong: 0 20px 44px rgba(0, 0, 0, 0.55);
+  }
+}
+
+#vaccination-panel[hidden],
+#vaccination-panel [hidden],
+#vaccination-panel .hidden {
+  display: none !important;
+}
+
+#vaccination-panel .eyebrow {
+  color: var(--accent-contrast);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  margin: 0 0 0.2rem;
+  text-transform: uppercase;
+}
+
+#vaccination-panel button {
+  font: inherit;
+  min-height: 2.35rem;
+}
+
+#vaccination-panel button.compact {
+  font-size: 0.82rem;
+  min-height: 2.05rem;
+  padding: 0.32rem 0.68rem;
+}
+
+#vaccination-panel button.primary {
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: var(--accent-ink);
+}
+
+#vaccination-panel button.primary:hover {
+  background: var(--accent-contrast);
+  border-color: var(--accent-contrast);
+  color: var(--accent-ink);
+}
+
+#vaccination-panel button.secondary {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+#vaccination-panel button.secondary:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+#vaccination-panel button.icon-button,
+#vaccination-panel button.close-button {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  display: inline-flex;
+  font-size: 1.15rem;
+  font-weight: 700;
+  height: 2.25rem;
+  justify-content: center;
+  line-height: 1;
+  min-height: 2.25rem;
+  padding: 0;
+  width: 2.25rem;
+}
+
+#vaccination-panel button.icon-button:hover,
+#vaccination-panel button.close-button:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+#vaccination-panel .vacc-subbar {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+}
+
+#vaccination-panel .vacc-subbar-title h2 {
+  font-size: 1.2rem;
+  margin: 0;
+}
+
+#vaccination-panel .vacc-subbar-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+#vaccination-panel .vacc-sync-status {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.35rem 0.7rem;
+}
+
+#vaccination-panel .vacc-sync-status.online {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+#vaccination-panel .vacc-sync-status.checking {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+#vaccination-panel .vacc-sync-status.offline {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+#vaccination-panel .vacc-shell {
+  --vacc-calendar-height: 180px;
+  align-items: start;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr) 430px;
+}
+
+#vaccination-panel .vacc-schedule-panel,
+#vaccination-panel .vacc-editor-panel {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+#vaccination-panel .vacc-schedule-panel {
+  min-width: 0;
+  padding: 1rem;
+}
+
+#vaccination-panel .vacc-right-sidebar {
+  align-self: start;
+  display: grid;
+  gap: 0.35rem;
+  grid-template-rows: minmax(0, 1fr) 24px var(--vacc-calendar-height);
+  height: calc(100dvh - 110px);
+  position: sticky;
+  top: 5.2rem;
+}
+
+#vaccination-panel .vacc-editor-panel {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.85rem;
+}
+
+#vaccination-panel .vacc-right-sidebar .vacc-month-calendar {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-height: 0;
+  padding: 0.45rem;
+}
+
+#vaccination-panel .vacc-calendar-resizer {
+  align-items: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  color: var(--text-muted);
+  cursor: ns-resize;
+  display: flex;
+  height: 24px;
+  justify-content: center;
+  touch-action: none;
+  user-select: none;
+}
+
+#vaccination-panel .vacc-calendar-resizer span {
+  font-size: 1.1rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+#vaccination-panel .vacc-calendar-resizer:hover,
+#vaccination-panel .vacc-calendar-resizer:focus-visible {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+#vaccination-panel .vacc-schedule-heading,
+#vaccination-panel .vacc-editor-head,
+#vaccination-panel .vacc-date-nav,
+#vaccination-panel .vacc-summary-row,
+#vaccination-panel .vacc-form-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
+
+#vaccination-panel .vacc-schedule-heading h3,
+#vaccination-panel .vacc-editor-head h3,
+#vaccination-panel .vacc-editor-head h2 {
+  margin: 0;
+}
+
+#vaccination-panel .vacc-schedule-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+#vaccination-panel .vacc-date-nav {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  justify-content: flex-start;
+  margin-top: 0.85rem;
+  padding: 0.45rem;
+}
+
+#vaccination-panel .vacc-date-nav input {
+  flex: 1 1 180px;
+  max-width: 220px;
+}
+
+#vaccination-panel .vacc-filters {
+  display: grid;
+  gap: 0.65rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 0.75rem;
+}
+
+#vaccination-panel .vacc-filters > label,
+#vaccination-panel .vacc-filters > .vacc-search-field {
+  display: grid;
+  gap: 0.28rem;
+  min-width: 0;
+}
+
+#vaccination-panel .vacc-filters label,
+#vaccination-panel dialog label,
+#vaccination-panel .vacc-editor-panel label {
+  color: var(--text-muted);
+  display: grid;
+  font-size: 0.82rem;
+  font-weight: 600;
+  gap: 0.25rem;
+}
+
+#vaccination-panel input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+#vaccination-panel select,
+#vaccination-panel textarea {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: inherit;
+  min-height: 2.35rem;
+  min-width: 0;
+  padding: 0.45rem 0.65rem;
+  width: 100%;
+}
+
+#vaccination-panel .vacc-search-label {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  justify-content: space-between;
+}
+
+#vaccination-panel .vacc-search-scope {
+  align-items: center;
+  color: var(--text) !important;
+  display: inline-flex !important;
+  font-size: 0.78rem;
+  gap: 0.3rem;
+  white-space: nowrap;
+}
+
+#vaccination-panel .vacc-search-scope input,
+#vaccination-panel .vacc-vaccine-options input,
+#vaccination-panel .vacc-triage-check input {
+  min-height: 0;
+  width: auto;
+}
+
+#vaccination-panel .vacc-global-search-panel {
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+}
+
+#vaccination-panel .vacc-global-search-head {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+#vaccination-panel .vacc-global-search-note,
+#vaccination-panel #vacc-globalSearchCount {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  margin: 0.35rem 0 0.6rem;
+}
+
+#vaccination-panel .vacc-global-search-results {
+  display: grid;
+  gap: 0.45rem;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+#vaccination-panel .vacc-global-search-result {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  display: grid;
+  gap: 0.2rem;
+  justify-items: start;
+  padding: 0.6rem 0.75rem;
+  text-align: left;
+  width: 100%;
+}
+
+#vaccination-panel .vacc-global-search-result:hover {
+  border-color: var(--accent);
+}
+
+#vaccination-panel .vacc-global-search-vaccines {
+  font-weight: 700;
+}
+
+#vaccination-panel .vacc-global-search-notes {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+#vaccination-panel .vacc-interest-trigger {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.45rem;
+}
+
+#vaccination-panel .vacc-interest-count {
+  align-items: center;
+  background: var(--accent);
+  border-radius: 999px;
+  color: var(--accent-ink);
+  display: inline-flex;
+  font-size: 0.75rem;
+  font-weight: 800;
+  justify-content: center;
+  min-height: 1.4rem;
+  min-width: 1.4rem;
+  padding: 0 0.4rem;
+}
+
+#vaccination-panel .vacc-summary-row {
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  margin-top: 0.85rem;
+  padding: 0 0.15rem 0.65rem;
+}
+
+#vaccination-panel .vacc-summary-row strong {
+  color: var(--text);
+}
+
+#vaccination-panel .vacc-day-summary,
+#vaccination-panel .vacc-followup-summary {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+}
+
+#vaccination-panel .vacc-overdue-button {
+  background: var(--warning-soft);
+  border: 1px solid var(--warning);
+  color: var(--warning);
+}
+
+#vaccination-panel .vacc-overdue-button.up-to-date {
+  background: var(--success-soft);
+  border-color: var(--success);
+  color: var(--success);
+}
+
+#vaccination-panel .vacc-future-summary {
+  background: var(--accent-soft);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  color: var(--accent-contrast) !important;
+  padding: 0.25rem 0.65rem;
+  white-space: nowrap;
+}
+
+#vaccination-panel .vacc-day-inventory,
+#vaccination-panel .vacc-interest-inventory {
+  display: grid;
+  gap: 0.35rem;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin-top: 0.65rem;
+}
+
+#vaccination-panel .vacc-interest-inventory {
+  border-bottom: 1px solid var(--border-subtle);
+  margin-top: 0;
+  padding: 0.55rem 1rem;
+}
+
+#vaccination-panel .vacc-day-inventory span,
+#vaccination-panel .vacc-interest-inventory span {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  padding: 0.35rem 0.35rem;
+  text-align: center;
+}
+
+#vaccination-panel .vacc-day-inventory strong,
+#vaccination-panel .vacc-interest-inventory strong {
+  color: var(--text);
+  display: block;
+  font-size: 1rem;
+}
+
+#vaccination-panel .vacc-day-inventory-note,
+#vaccination-panel .vacc-interest-inventory-note {
+  background: transparent !important;
+  border: 0 !important;
+  grid-column: 1 / -1;
+  padding: 0 !important;
+  text-align: left !important;
+}
+
+#vaccination-panel .vacc-schedule {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 0.75rem;
+}
+
+#vaccination-panel .vacc-slot {
+  display: grid;
+  gap: 0.65rem;
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+
+#vaccination-panel .vacc-slot-time {
+  color: var(--accent-contrast);
+  font-size: 0.95rem;
+  font-weight: 800;
+  padding-top: 0.75rem;
+  text-align: center;
+}
+
+#vaccination-panel .vacc-slot-cards {
+  display: grid;
+  gap: 0.5rem;
+}
+
+#vaccination-panel .vacc-appointment-card {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-left: 5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem;
+}
+
+#vaccination-panel .vacc-appointment-card[data-status="present"] {
+  background: var(--accent-soft);
+  border-left-color: var(--accent);
+}
+
+#vaccination-panel .vacc-appointment-card[data-status="vaccine"] {
+  background: var(--success-soft);
+  border-left-color: var(--success);
+}
+
+#vaccination-panel .vacc-appointment-card[data-status="absent"],
+#vaccination-panel .vacc-appointment-card[data-status="annule"] {
+  background: var(--danger-soft);
+  border-left-color: var(--danger);
+}
+
+#vaccination-panel .vacc-appointment-main {
+  align-items: start;
+  display: flex;
+  gap: 0.7rem;
+  justify-content: space-between;
+}
+
+#vaccination-panel .vacc-patient-name {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 1rem;
+  font-weight: 800;
+  gap: 0.45rem;
+}
+
+#vaccination-panel .vacc-call-number {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+#vaccination-panel .vacc-call-number span {
+  color: var(--accent-contrast);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+#vaccination-panel .vacc-call-number input {
+  font-size: 1.15rem;
+  font-weight: 800;
+  min-height: 2rem;
+  padding: 0.1rem 0.35rem;
+  text-align: center;
+  width: 4.2rem;
+}
+
+#vaccination-panel .vacc-patient-meta {
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  gap: 0.35rem 0.8rem;
+  margin-top: 0.25rem;
+}
+
+#vaccination-panel .vacc-patient-nam {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font: inherit;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.78rem;
+  min-height: 0;
+  padding: 0.1rem 0.4rem;
+}
+
+#vaccination-panel .vacc-patient-notes {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+#vaccination-panel .vacc-badges {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  justify-content: end;
+  max-width: 55%;
+}
+
+#vaccination-panel .vacc-vaccine-badge-group {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+#vaccination-panel .vacc-vaccine-label {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 0.82rem;
+  min-height: 2.1rem;
+  padding: 0.25rem 0.55rem;
+  text-align: left;
+}
+
+#vaccination-panel .vacc-vaccine-label:hover .vacc-vaccine-product {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#vaccination-panel .vacc-vaccine-product {
+  display: block;
+  font-weight: 750;
+}
+
+#vaccination-panel .vacc-vaccine-check {
+  font-weight: 900;
+}
+
+/* Vaccine pills — explicit high-contrast pairings in light and dark themes */
+#vaccination-panel .vacc-vaccine-label.vacc-vaccine-grippe {
+  background: #fef08a;
+  border-color: #715600;
+  color: #3b2d00;
+}
+
+#vaccination-panel .vacc-vaccine-label.vacc-vaccine-fluad {
+  background: #b91c1c;
+  border-color: #7f1d1d;
+  color: #ffffff;
+}
+
+#vaccination-panel .vacc-vaccine-label.vacc-vaccine-fluzone {
+  background: #86198f;
+  border-color: #581c87;
+  color: #ffffff;
+}
+
+#vaccination-panel .vacc-vaccine-label.vacc-vaccine-covid {
+  background: #1d4ed8;
+  border-color: #1e3a8a;
+  color: #ffffff;
+}
+
+#vaccination-panel .vacc-vaccine-label.vacc-vaccine-pneumonie {
+  background: #fed7aa;
+  border-color: #9a3412;
+  color: #431407;
+}
+
+#vaccination-panel .vacc-vaccine-label.vacc-vaccine-zona {
+  background: #ede9fe;
+  border-color: #6d28d9;
+  color: #4c1d95;
+}
+
+#vaccination-panel .vacc-vaccine-label.vacc-vaccine-vrs {
+  background: #166534;
+  border-color: #14532d;
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] #vaccination-panel .vacc-vaccine-label.vacc-vaccine-grippe {
+  background: #423308;
+  border-color: #facc15;
+  color: #fde68a;
+}
+
+:root[data-theme="dark"] #vaccination-panel .vacc-vaccine-label.vacc-vaccine-fluad {
+  background: #5c1419;
+  border-color: #f87171;
+  color: #fecaca;
+}
+
+:root[data-theme="dark"] #vaccination-panel .vacc-vaccine-label.vacc-vaccine-fluzone {
+  background: #4f1747;
+  border-color: #e879f9;
+  color: #f5d0fe;
+}
+
+:root[data-theme="dark"] #vaccination-panel .vacc-vaccine-label.vacc-vaccine-covid {
+  background: #172e5c;
+  border-color: #60a5fa;
+  color: #bfdbfe;
+}
+
+:root[data-theme="dark"] #vaccination-panel .vacc-vaccine-label.vacc-vaccine-pneumonie {
+  background: #4a2308;
+  border-color: #fb923c;
+  color: #fed7aa;
+}
+
+:root[data-theme="dark"] #vaccination-panel .vacc-vaccine-label.vacc-vaccine-zona {
+  background: #371b59;
+  border-color: #c084fc;
+  color: #e9d5ff;
+}
+
+:root[data-theme="dark"] #vaccination-panel .vacc-vaccine-label.vacc-vaccine-vrs {
+  background: #123c29;
+  border-color: #4ade80;
+  color: #bbf7d0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] #vaccination-panel .vacc-vaccine-label.vacc-vaccine-grippe {
+    background: #423308;
+    border-color: #facc15;
+    color: #fde68a;
+  }
+  :root[data-theme="system"] #vaccination-panel .vacc-vaccine-label.vacc-vaccine-fluad {
+    background: #5c1419;
+    border-color: #f87171;
+    color: #fecaca;
+  }
+  :root[data-theme="system"] #vaccination-panel .vacc-vaccine-label.vacc-vaccine-fluzone {
+    background: #4f1747;
+    border-color: #e879f9;
+    color: #f5d0fe;
+  }
+  :root[data-theme="system"] #vaccination-panel .vacc-vaccine-label.vacc-vaccine-covid {
+    background: #172e5c;
+    border-color: #60a5fa;
+    color: #bfdbfe;
+  }
+  :root[data-theme="system"] #vaccination-panel .vacc-vaccine-label.vacc-vaccine-pneumonie {
+    background: #4a2308;
+    border-color: #fb923c;
+    color: #fed7aa;
+  }
+  :root[data-theme="system"] #vaccination-panel .vacc-vaccine-label.vacc-vaccine-zona {
+    background: #371b59;
+    border-color: #c084fc;
+    color: #e9d5ff;
+  }
+  :root[data-theme="system"] #vaccination-panel .vacc-vaccine-label.vacc-vaccine-vrs {
+    background: #123c29;
+    border-color: #4ade80;
+    color: #bbf7d0;
+  }
+}
+
+#vaccination-panel .vacc-injection-arm {
+  display: flex;
+  gap: 0.25rem;
+  justify-content: center;
+}
+
+#vaccination-panel .vacc-arm-button {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 0.72rem;
+  min-height: 26px;
+  min-width: 34px;
+  padding: 0.12rem 0.35rem;
+}
+
+#vaccination-panel .vacc-arm-button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 800;
+}
+
+#vaccination-panel .vacc-vaccine-lot {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  max-width: 8.5rem;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+#vaccination-panel .vacc-card-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.6rem;
+}
+
+#vaccination-panel .vacc-card-actions button {
+  font-size: 0.78rem;
+  min-height: 2.15rem;
+  padding: 0.3rem 0.6rem;
+}
+
+#vaccination-panel .vacc-quick-present {
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  color: var(--accent-contrast);
+}
+
+#vaccination-panel .vacc-quick-vaccine {
+  background: var(--success-soft);
+  border: 1px solid var(--border);
+  color: var(--success);
+}
+
+#vaccination-panel .vacc-quick-absent,
+#vaccination-panel .vacc-danger {
+  background: var(--danger-soft);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+}
+
+#vaccination-panel .vacc-card-actions .vacc-quick-present.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+#vaccination-panel .vacc-card-actions .vacc-quick-vaccine.is-active {
+  background: var(--success);
+  border-color: var(--success);
+  color: var(--accent-ink);
+}
+
+:root[data-theme="dark"] #vaccination-panel .vacc-card-actions .vacc-quick-vaccine.is-active {
+  color: #0b1524;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] #vaccination-panel .vacc-card-actions .vacc-quick-vaccine.is-active {
+    color: #0b1524;
+  }
+}
+
+#vaccination-panel .vacc-card-actions .vacc-quick-absent.is-active {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--on-danger);
+}
+
+#vaccination-panel .vacc-card-actions .secondary.is-active {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+#vaccination-panel .vacc-badge {
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 750;
+  padding: 0.22rem 0.5rem;
+}
+
+#vaccination-panel .vacc-badge.vaccine {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+#vaccination-panel .vacc-badge.eligibility.covered {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+#vaccination-panel .vacc-badge.eligibility.recommended,
+#vaccination-panel .vacc-badge.eligibility.not-needed,
+#vaccination-panel .vacc-badge.vacc-status.planifie {
+  background: var(--accent-soft);
+  color: var(--accent-contrast);
+}
+
+#vaccination-panel .vacc-badge.eligibility.not-covered,
+#vaccination-panel .vacc-badge.vacc-status.absent,
+#vaccination-panel .vacc-badge.vacc-status.annule {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+#vaccination-panel .vacc-badge.eligibility.verify {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+#vaccination-panel .vacc-empty {
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  padding: 2rem 1rem;
+  text-align: center;
+}
+
+/* Editor form and calendar */
+#vaccination-panel .vacc-when-card {
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin: 0.65rem 0 0.45rem;
+  padding: 0.65rem;
+}
+
+#vaccination-panel .vacc-when-card legend {
+  color: var(--accent-contrast);
+  font-size: 0.82rem;
+  font-weight: 800;
+  padding: 0 0.3rem;
+}
+
+#vaccination-panel .vacc-two-columns {
+  display: grid;
+  gap: 0.55rem;
+  grid-template-columns: 1fr 1fr;
+}
+
+#vaccination-panel .vacc-form-section {
+  border-bottom: 1px solid var(--border-subtle);
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.6rem 0;
+}
+
+#vaccination-panel .vacc-form-section h4,
+#vaccination-panel .vacc-form-section h3 {
+  margin: 0;
+}
+
+#vaccination-panel .vacc-section-title {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+#vaccination-panel .vacc-pre-immunization-button {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+#vaccination-panel .vacc-vaccine-info-button {
+  align-items: center;
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--accent-contrast);
+  display: inline-flex;
+  font-family: Georgia, serif;
+  font-size: 0.82rem;
+  font-weight: 900;
+  height: 28px;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0;
+  width: 28px;
+}
+
+#vaccination-panel .vacc-vaccine-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+#vaccination-panel .vacc-vaccine-options > label,
+#vaccination-panel .vacc-manual-vaccine > label:first-child {
+  align-items: center;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  color: var(--text);
+  display: inline-flex;
+  font-size: 0.82rem;
+  gap: 0.35rem;
+  padding: 0.35rem 0.55rem;
+}
+
+#vaccination-panel .vacc-manual-vaccine {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+#vaccination-panel .vacc-manual-dose {
+  font-size: 0.72rem;
+}
+
+#vaccination-panel .vacc-manual-dose select {
+  font-size: 0.78rem;
+  min-height: 1.9rem;
+  padding: 0.2rem 0.4rem;
+  width: auto;
+}
+
+#vaccination-panel .vacc-vaccine-triage {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  padding: 0.6rem;
+}
+
+#vaccination-panel .vacc-vaccine-triage summary {
+  color: var(--text);
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+#vaccination-panel .vacc-triage-content,
+#vaccination-panel .vacc-triage-vaccine,
+#vaccination-panel .vacc-triage-results {
+  display: grid;
+  gap: 0.45rem;
+}
+
+#vaccination-panel .vacc-triage-content {
+  margin-top: 0.5rem;
+}
+
+#vaccination-panel .vacc-triage-instruction,
+#vaccination-panel .vacc-field-hint {
+  color: var(--text-muted);
+  display: block;
+  font-size: 0.78rem;
+  margin: 0;
+}
+
+#vaccination-panel .vacc-field-hint:empty,
+#vaccination-panel #vacc-appointmentSlotHint:empty {
+  display: none;
+}
+
+#vaccination-panel .vacc-clinical-questions {
+  display: grid;
+  gap: 0.35rem;
+  grid-template-columns: 1fr 1fr;
+}
+
+#vaccination-panel .vacc-triage-check {
+  align-items: start;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  color: var(--text) !important;
+  display: flex !important;
+  font-size: 0.78rem;
+  font-weight: 600;
+  gap: 0.4rem;
+  line-height: 1.3;
+  padding: 0.45rem;
+}
+
+#vaccination-panel .vacc-triage-result {
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--border);
+  border-radius: 8px;
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.45rem 0.6rem;
+}
+
+#vaccination-panel .vacc-triage-result strong {
+  font-size: 0.8rem;
+}
+
+#vaccination-panel .vacc-triage-result span {
+  font-size: 0.76rem;
+}
+
+#vaccination-panel .vacc-triage-result.covered {
+  background: var(--success-soft);
+  border-left-color: var(--success);
+  color: var(--success);
+}
+
+#vaccination-panel .vacc-triage-result.recommended,
+#vaccination-panel .vacc-triage-result.not-needed {
+  background: var(--accent-soft);
+  border-left-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+#vaccination-panel .vacc-triage-result.not-covered {
+  background: var(--danger-soft);
+  border-left-color: var(--danger);
+  color: var(--danger);
+}
+
+#vaccination-panel .vacc-triage-result.verify {
+  background: var(--warning-soft);
+  border-left-color: var(--warning);
+  color: var(--warning);
+}
+
+#vaccination-panel #vacc-appointmentForm .vacc-form-actions {
+  display: grid;
+  gap: 0.45rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-top: 0.75rem;
+}
+
+#vaccination-panel #vacc-saveState {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  grid-column: 1 / -1;
+}
+
+#vaccination-panel .vacc-form-error {
+  background: var(--danger-soft);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  color: var(--danger);
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-top: 0.65rem;
+  padding: 0.6rem 0.75rem;
+}
+
+/* Month calendar */
+#vaccination-panel .vacc-month-calendar-head {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+#vaccination-panel .vacc-month-calendar-head strong {
+  font-size: 0.85rem;
+  text-transform: capitalize;
+}
+
+#vaccination-panel .vacc-month-weekdays,
+#vaccination-panel .vacc-month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+#vaccination-panel .vacc-month-weekdays {
+  color: var(--text-muted);
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding: 0.15rem 0;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+#vaccination-panel .vacc-month-grid {
+  gap: 2px;
+  grid-auto-rows: minmax(0, 1fr);
+}
+
+#vaccination-panel .vacc-month-day {
+  align-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--text);
+  display: flex;
+  font-size: 0.72rem;
+  justify-content: center;
+  min-height: 0;
+  padding: 0;
+  position: relative;
+}
+
+#vaccination-panel .vacc-month-day:hover {
+  background: var(--surface-sunken);
+  border-color: var(--border);
+}
+
+#vaccination-panel .vacc-month-day.outside {
+  color: var(--text-muted);
+}
+
+#vaccination-panel .vacc-month-day.today {
+  border-color: var(--accent);
+}
+
+#vaccination-panel .vacc-month-day.selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+#vaccination-panel .vacc-month-day-count {
+  align-items: center;
+  background: var(--warning-soft);
+  border-radius: 999px;
+  color: var(--warning);
+  display: flex;
+  font-size: 0.56rem;
+  font-weight: 900;
+  height: 14px;
+  justify-content: center;
+  min-width: 14px;
+  padding: 0 2px;
+  position: absolute;
+  right: 1px;
+  top: 1px;
+}
+
+#vaccination-panel .vacc-month-day.selected .vacc-month-day-count {
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* Dialogs */
+#vaccination-panel dialog {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-strong);
+  color: var(--text);
+  max-height: 90dvh;
+  max-width: min(1080px, calc(100vw - 2rem));
+  padding: 1rem;
+  width: calc(100vw - 2rem);
+}
+
+#vaccination-panel dialog::backdrop {
+  background: var(--overlay);
+  backdrop-filter: blur(3px);
+}
+
+#vaccination-panel .vacc-interest-list-dialog {
+  height: min(760px, 90dvh);
+  padding: 0;
+}
+
+#vaccination-panel .vacc-interest-registry {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+#vaccination-panel .vacc-registry-head {
+  align-items: center;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+}
+
+#vaccination-panel .vacc-registry-head-actions {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+}
+
+#vaccination-panel .vacc-interest-tools {
+  align-items: end;
+  background: var(--surface-sunken);
+  display: grid;
+  gap: 0.55rem;
+  grid-template-columns: minmax(200px, 1fr) repeat(4, minmax(120px, 170px));
+  padding: 0.65rem 1rem;
+}
+
+#vaccination-panel .vacc-registry-summary {
+  align-items: center;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  display: flex;
+  font-size: 0.78rem;
+  gap: 0.6rem;
+  padding: 0.45rem 1rem;
+}
+
+#vaccination-panel .vacc-registry-summary strong {
+  color: var(--text);
+}
+
+#vaccination-panel .vacc-interest-table-head,
+#vaccination-panel .vacc-interest-row {
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: minmax(150px, 1.1fr) 135px 42px minmax(130px, 0.9fr) minmax(130px, 1fr) 95px minmax(220px, auto);
+}
+
+#vaccination-panel .vacc-interest-table-head {
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 0.45rem 1rem;
+  text-transform: uppercase;
+}
+
+#vaccination-panel .vacc-interest-list {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+#vaccination-panel .vacc-interest-row {
+  align-items: center;
+  border-bottom: 1px solid var(--border-subtle);
+  min-height: 54px;
+  padding: 0.45rem 1rem;
+}
+
+#vaccination-panel .vacc-interest-row.is-scheduled {
+  background: var(--success-soft);
+}
+
+#vaccination-panel .vacc-interest-identity {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+#vaccination-panel .vacc-interest-identity strong {
+  align-items: center;
+  display: flex;
+  gap: 0.35rem;
+}
+
+#vaccination-panel .vacc-interest-check {
+  align-items: center;
+  background: var(--success);
+  border-radius: 999px;
+  color: var(--accent-ink);
+  display: inline-flex;
+  font-size: 0.72rem;
+  height: 1.15rem;
+  justify-content: center;
+  width: 1.15rem;
+}
+
+#vaccination-panel .vacc-interest-identity > span,
+#vaccination-panel .vacc-interest-created,
+#vaccination-panel .vacc-interest-age,
+#vaccination-panel .vacc-interest-note {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
+#vaccination-panel .vacc-interest-note {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+#vaccination-panel .vacc-interest-ramq {
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+#vaccination-panel .vacc-interest-vaccines {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+#vaccination-panel .vacc-interest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  justify-content: flex-end;
+}
+
+#vaccination-panel .vacc-interest-empty {
+  color: var(--text-muted);
+  padding: 1rem;
+  text-align: center;
+}
+
+#vaccination-panel .vacc-schedule-interest-dialog,
+#vaccination-panel .vacc-interest-dialog,
+#vaccination-panel .vacc-vaccine-info-dialog,
+#vaccination-panel .vacc-clinical-dialog,
+#vaccination-panel .vacc-settings-dialog {
+  max-width: 760px;
+}
+
+#vaccination-panel .vacc-schedule-slot-board {
+  display: grid;
+  gap: 0.3rem;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  margin: 0.65rem 0;
+  max-height: 46dvh;
+  overflow: auto;
+}
+
+#vaccination-panel .vacc-schedule-slot {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  display: grid;
+  gap: 0.08rem;
+  min-height: 44px;
+  padding: 0.22rem;
+  text-align: center;
+}
+
+#vaccination-panel .vacc-schedule-slot:not(:disabled):hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+#vaccination-panel .vacc-schedule-slot-time {
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+#vaccination-panel .vacc-schedule-slot-count,
+#vaccination-panel .vacc-schedule-slot-names {
+  color: var(--text-muted);
+  font-size: 0.62rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Stats dashboard */
+#vaccination-panel .vacc-stats-head {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+#vaccination-panel .vacc-stats-note {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+#vaccination-panel .vacc-stats-metrics {
+  display: grid;
+  gap: 0.55rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+#vaccination-panel .vacc-stats-metric {
+  background: var(--accent-soft);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.7rem;
+}
+
+#vaccination-panel .vacc-stats-metric strong {
+  color: var(--accent-contrast);
+  font-size: 1.35rem;
+}
+
+#vaccination-panel .vacc-stats-metric span {
+  font-size: 0.78rem;
+}
+
+#vaccination-panel .vacc-stats-section {
+  margin-top: 1rem;
+}
+
+#vaccination-panel .vacc-stats-table-wrap {
+  overflow-x: auto;
+}
+
+#vaccination-panel .vacc-stats-table {
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  width: 100%;
+}
+
+#vaccination-panel .vacc-stats-table th,
+#vaccination-panel .vacc-stats-table td {
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0.5rem;
+  text-align: left;
+}
+
+#vaccination-panel .vacc-stats-table th {
+  background: var(--surface-sunken);
+}
+
+#vaccination-panel .vacc-stats-bars {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.65rem;
+}
+
+#vaccination-panel .vacc-stats-bar-row {
+  align-items: center;
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: 120px 1fr 1fr;
+}
+
+#vaccination-panel .vacc-stats-bar {
+  height: 14px;
+  width: 100%;
+}
+
+/* Vaccine info, clinical dialog & settings */
+#vaccination-panel .vacc-vaccine-info-intro,
+#vaccination-panel .vacc-settings-intro {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  margin: 0.45rem 0 0.75rem;
+}
+
+#vaccination-panel .vacc-vaccine-info-grid {
+  display: grid;
+  gap: 0.65rem;
+  grid-template-columns: 1fr 1fr;
+}
+
+#vaccination-panel .vacc-vaccine-info-grid article,
+#vaccination-panel .vacc-settings-tools article {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  padding: 0.75rem;
+}
+
+#vaccination-panel .vacc-settings-tools {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: 1fr 1fr;
+}
+
+#vaccination-panel .vacc-settings-tools article {
+  display: grid;
+  gap: 0.6rem;
+}
+
+#vaccination-panel .vacc-settings-tools h4 {
+  margin: 0;
+}
+
+#vaccination-panel .vacc-settings-tools p {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  margin: 0;
+}
+
+#vaccination-panel .vacc-vaccine-info-note {
+  background: var(--warning-soft);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  color: var(--warning);
+  font-size: 0.78rem;
+  margin: 0.75rem 0 0;
+  padding: 0.55rem 0.75rem;
+}
+
+#vaccination-panel .vacc-clinical-reviewer {
+  background: var(--accent-soft);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  color: var(--accent-contrast);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  padding: 0.6rem 0.75rem;
+  white-space: pre-wrap;
+}
+
+#vaccination-panel .vacc-clinical-answers {
+  display: grid;
+  gap: 0.6rem;
+}
+
+#vaccination-panel .vacc-clinical-answer {
+  border-bottom: 1px solid var(--border-subtle);
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  padding-bottom: 0.6rem;
+}
+
+#vaccination-panel .vacc-clinical-consent {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.8rem 0;
+  padding: 0.75rem;
+}
+
+#vaccination-panel .vacc-settings-lots {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  padding: 0.8rem;
+}
+
+#vaccination-panel .vacc-lot-add {
+  align-items: end;
+  display: grid;
+  gap: 0.45rem;
+  grid-template-columns: minmax(7rem, 0.8fr) minmax(7rem, 0.8fr) minmax(8rem, 1.2fr) auto;
+  margin-top: 0.65rem;
+}
+
+#vaccination-panel .vacc-lot-add:has(#vacc-lotProductWrap.hidden) {
+  grid-template-columns: minmax(7rem, 1fr) minmax(8rem, 1.2fr) auto;
+}
+
+#vaccination-panel .vacc-lot-groups,
+#vaccination-panel .vacc-lot-group {
+  display: grid;
+  gap: 0.35rem;
+}
+
+#vaccination-panel .vacc-lot-group h4 {
+  font-size: 0.82rem;
+  margin: 0.4rem 0 0;
+}
+
+#vaccination-panel .vacc-lot-row {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  display: grid;
+  gap: 0.45rem;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  padding: 0.35rem 0.55rem;
+}
+
+#vaccination-panel .vacc-lot-row.is-current {
+  border-color: var(--accent);
+}
+
+#vaccination-panel .vacc-lot-row.is-hidden .vacc-lot-text {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+#vaccination-panel .vacc-restore-preview {
+  background: var(--warning-soft);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius);
+  color: var(--text);
+  margin-top: 0.7rem;
+  padding: 0.75rem;
+}
+
+#vaccination-panel .vacc-restore-preview p {
+  margin: 0 0 0.6rem;
+}
+
+#vaccination-panel .vacc-toast {
+  background: var(--accent-contrast);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  bottom: 1rem;
+  color: var(--surface);
+  left: 50%;
+  opacity: 0;
+  padding: 0.6rem 0.95rem;
+  pointer-events: none;
+  position: fixed;
+  transform: translate(-50%, 20px);
+  transition: 0.2s ease;
+  z-index: 60;
+}
+
+#vaccination-panel .vacc-toast.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+#vaccination-panel .vacc-schedule-shortcuts {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  box-shadow: var(--shadow-strong);
+  display: flex;
+  gap: 0.35rem;
+  left: 50%;
+  max-width: calc(100% - 1rem);
+  padding: 0.35rem;
+  position: fixed;
+  transform: translateX(-50%);
+  z-index: 25;
+}
+
+body.has-schedule-shortcuts {
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+}
+
+body.has-schedule-shortcuts #vaccination-panel .vacc-toast {
+  bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+}
+
+#vaccination-panel .vacc-interest-print {
+  display: none;
+}
+
+@media print {
+  #vaccination-panel .vacc-schedule-shortcuts {
+    display: none !important;
+  }
+  body.has-schedule-shortcuts {
+    padding-bottom: 0;
+  }
+  body.vacc-printing-interests header.top,
+  body.vacc-printing-interests #auth,
+  body.vacc-printing-interests .wrap.dashboard-wrap > h1,
+  body.vacc-printing-interests #dashboard > :not(#vaccination-panel),
+  body.vacc-printing-interests #vaccination-panel > :not(#vacc-interestPrint) {
+    display: none !important;
+  }
+  body.vacc-printing-interests,
+  body.vacc-printing-interests main,
+  body.vacc-printing-interests #dashboard,
+  body.vacc-printing-interests #vaccination-panel {
+    background: #ffffff !important;
+    color: #000000 !important;
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  body.vacc-printing-interests #vacc-interestPrint {
+    color: #000000 !important;
+    display: block !important;
+  }
+  body.vacc-printing-interests #vacc-interestPrint h1 {
+    font-size: 16pt;
+    margin: 0 0 0.25rem;
+  }
+  body.vacc-printing-interests #vacc-interestPrint table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+  body.vacc-printing-interests #vacc-interestPrint th,
+  body.vacc-printing-interests #vacc-interestPrint td {
+    border-bottom: 1px solid #888888;
+    font-size: 10pt;
+    padding: 0.28rem 0.35rem;
+    text-align: left;
+    vertical-align: top;
+  }
+}
+
+@media (max-width: 1000px) {
+  #vaccination-panel .vacc-shell {
+    grid-template-columns: 1fr;
+    padding-bottom: calc(var(--vacc-calendar-height, 180px) + 50px);
+  }
+  #vaccination-panel .vacc-right-sidebar {
+    grid-template-rows: auto;
+    height: auto;
+    position: static;
+  }
+  #vaccination-panel .vacc-calendar-resizer {
+    background: var(--surface);
+    bottom: calc(var(--vacc-calendar-height, 180px) + 0.5rem);
+    position: fixed;
+    right: 0.5rem;
+    width: 260px;
+    z-index: 16;
+  }
+  #vaccination-panel .vacc-right-sidebar .vacc-month-calendar {
+    bottom: 0.5rem;
+    height: var(--vacc-calendar-height, 180px);
+    position: fixed;
+    right: 0.5rem;
+    width: 260px;
+    z-index: 15;
+  }
+  #vaccination-panel .vacc-editor-panel {
+    display: none;
+    max-height: none;
+    overflow: visible;
+    position: static;
+  }
+  #vaccination-panel .vacc-editor-panel.open {
+    display: block;
+  }
+  #vaccination-panel .vacc-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #vaccination-panel .vacc-search-field {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  #vaccination-panel .vacc-filters,
+  #vaccination-panel .vacc-two-columns,
+  #vaccination-panel .vacc-clinical-questions,
+  #vaccination-panel .vacc-clinical-answer,
+  #vaccination-panel .vacc-vaccine-info-grid,
+  #vaccination-panel .vacc-settings-tools,
+  #vaccination-panel .vacc-stats-metrics,
+  #vaccination-panel .vacc-stats-bar-row {
+    grid-template-columns: 1fr;
+  }
+  #vaccination-panel .vacc-slot {
+    grid-template-columns: 50px minmax(0, 1fr);
+  }
+  #vaccination-panel .vacc-appointment-main {
+    flex-direction: column;
+  }
+  #vaccination-panel .vacc-badges {
+    justify-content: start;
+    max-width: 100%;
+  }
+  #vaccination-panel .vacc-day-inventory,
+  #vaccination-panel .vacc-interest-inventory {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #vaccination-panel .vacc-schedule-slot-board {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #vaccination-panel .vacc-interest-tools {
+    grid-template-columns: 1fr;
+  }
+  #vaccination-panel .vacc-interest-table-head {
+    display: none;
+  }
+  #vaccination-panel .vacc-interest-row {
+    grid-template-columns: 1fr auto;
+  }
+  #vaccination-panel .vacc-interest-vaccines,
+  #vaccination-panel .vacc-interest-note,
+  #vaccination-panel .vacc-interest-actions {
+    grid-column: 1 / -1;
+    justify-content: start;
+  }
+}
+
+#vaccination-panel button:disabled {
+  border-style: dashed;
+}

@@ -16,7 +16,7 @@ test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 test('the static build produces every public page and generated module', () => {
   for (const file of [
-    'index.html', 'formulaire.html', 'intake.js', 'intake.css', 'connexion.html', 'equipe.html', 'staff-discovery.js',
+    'index.html', 'formulaire.html', 'intake.js', 'intake.css', 'date-input.js', 'connexion.html', 'equipe.html', 'staff-discovery.js',
     'inscription.html', 'register.js', 'invitation.html', 'invite-central.js', 'documents.html', 'llms.txt',
     'demo-origin.html', 'demo-origin.css', 'remise.html', 'remise.js', 'consultation-handoff.js', 'don.html', 'don.js', 'site-lang.js', '_redirects',
   ]) assert.ok(exists(file), file);
@@ -27,7 +27,8 @@ test('the static build produces every public page and generated module', () => {
   assert.equal(exists('nginx-mcp.conf'), false);
   for (const file of [
     'relay/v1/envelope.js', 'relay/v1/ics.js', 'relay/v1/relay-browser.js', 'relay/v1/ramq.js', 'relay/v1/clinical-metrics.js',
-    'relay/v1/central/i18n.js', 'relay/v1/central/definition.js',
+    'relay/v1/qr.js', 'relay/v1/vault-crypto.js',
+    'relay/v1/central/i18n.js', 'relay/v1/central/definition.js', 'relay/v1/central/handoff-definition.js',
     'relay/v1/central/consultation.css', 'relay/v1/central/invite-workspace.js',
   ]) assert.ok(exists(file), file);
   // The pharmacy-local workspace is served by each pharmacy, so the CDN must not ship its modules.
@@ -47,10 +48,14 @@ test('the generated page modules are valid JavaScript with the relay contract', 
   assert.deepEqual(definition.DEFINITION.locales, i18n.LOCALES);
   assert.ok(Array.isArray(definition.DEFINITION.questions));
   assert.equal(typeof definition.DEFINITION.opening?.fr, 'string');
-  // The static modules keep their relative-free browser import graph: envelope.js has no imports and
-  // relay-browser.js imports only the CDN path the page loads.
+  // The static modules keep their relative-free browser import graph: standalone modules have no
+  // imports and relay-browser.js imports only the CDN path the page loads.
   assert.doesNotMatch(read('relay/v1/envelope.js'), /^import /m);
+  assert.doesNotMatch(read('relay/v1/vault-crypto.js'), /^import /m);
+  assert.doesNotMatch(read('relay/v1/qr.js'), /^import /m);
   assert.match(read('relay/v1/relay-browser.js'), /from '\/relay\/v1\/envelope\.js'/);
+  const handoffDefs = await import(pathToFileURL(path.join(built, 'relay/v1/central/handoff-definition.js')).href);
+  assert.equal(typeof handoffDefs.STANDALONE_DEFINITIONS?.fr?.copy?.title, 'string');
 });
 
 test('_headers carries the strict policy and never caches a page', () => {
@@ -68,7 +73,7 @@ test('_headers carries the strict policy and never caches a page', () => {
 
 test('_routes.json keeps the CDN modules out of the API proxy function', () => {
   const routes = JSON.parse(read('_routes.json'));
-  assert.deepEqual(routes.include, ['/relay/v1/*', '/mcp', '/status', '/api/donate/*']);
+  assert.deepEqual(routes.include, ['/relay/v1/*', '/mcp', '/status', '/api/donate/*', '/api/ai/*', '/api/telnyx/*', '/p/*']);
   for (const file of ['/relay/v1/envelope.js', '/relay/v1/ramq.js', '/relay/v1/clinical-metrics.js']) {
     assert.ok(routes.exclude.includes(file), file);
   }
@@ -211,7 +216,7 @@ test('the CI workflow is least-privilege and runs the documented checks without 
 test('the public pages are copied byte-for-byte into the static build', () => {
   for (const file of [
     'formulaire.html', 'intake.js', 'patient.html', 'inscription.html', 'register.js',
-    'documents.html', 'equipe.html', 'invitation.html',
+    'documents.html', 'faq.html', 'equipe.html', 'invitation.html',
   ]) {
     assert.equal(read(file), fs.readFileSync(new URL(`../site/${file}`, import.meta.url), 'utf8'), file);
   }
@@ -277,4 +282,13 @@ test('the MCP proxy forwards the session and protocol-version response headers',
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test('the faq route gets strict no-store security headers and built output', () => {
+  const headers = read('_headers');
+  assert.match(headers, /^\/faq$/m);
+  assert.match(headers, /^\/faq\.html$/m);
+  const faq = read('faq.html');
+  assert.match(faq, /<link rel="canonical" href="https:\/\/pharmasoins\.ca\/faq\.html">/);
+  assert.match(faq, /data-cookie-preferences="inline"/);
 });

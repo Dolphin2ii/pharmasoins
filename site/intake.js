@@ -11,19 +11,17 @@ import { actualKeyId, normalizeKeyId } from '/relay/v1/relay-browser.js';
 import { buildCallbackIcs, googleCalendarUrl } from '/relay/v1/ics.js';
 import { deriveRamq } from '/relay/v1/ramq.js';
 import { parseWeightInput, parseHeightInput, formatWeightDual, formatHeightDual } from '/relay/v1/clinical-metrics.js';
+import { formatLiveRamq, formatLivePhone, attachLiveFormatter } from '/relay/v1/input-format.js';
+import { enhanceDateInput } from '/date-input.js';
 import { handoffCopy } from '/consultation-handoff-copy.js';
 import { bindHandoff, closedHandoff, drawHandoff, handoffFetch } from '/consultation-handoff.js';
-import { clearDraft, readContact, readDraft, saveDraft } from '/consultation-local.js';
+import { clearDraft, readContact, readDraft, saveDraft, saveLocalHandoff } from '/consultation-local.js';
 import { followupCopy, followupDate } from '/consultation-followup-copy.js';
 
 const $ = (id) => document.getElementById(id);
 const PUBLIC_OPERATIONS = new Set(['intake.verifyKey', 'intake.create', 'intake.load', 'intake.save', 'intake.submit', 'intake.slots', 'tracking.status']);
 const LANGUAGE_NAMES = { fr: 'Français', en: 'English', vi: 'Tiếng Việt', 'zh-Hans': '简体中文', 'zh-Hant': '繁體中文', es: 'Español', el: 'Ελληνικά', it: 'Italiano' };
 const LOCALES = Object.keys(LANGUAGE_NAMES);
-const STEP_COUNTER = {
-  fr: 'Étape {n} sur 5', en: 'Step {n} of 5', vi: 'Bước {n} trên 5', es: 'Paso {n} de 5',
-  el: 'Βήμα {n} από 5', it: 'Passo {n} di 5', 'zh-Hans': '第 {n} 步，共 5 步', 'zh-Hant': '第 {n} 步，共 5 步',
-};
 const TRACKING_KEY = 'aipharmagent.tracking';
 const PENDING_KEY = 'aipharmagent.pending-submit';
 const PIN_PREFIX = 'aipharmagent.key.';
@@ -248,14 +246,14 @@ for (const [locale, copy] of Object.entries(SLOT_COPY)) Object.assign(STATIC[loc
 
 // Compact identity helpers: date parts, the default "no allergies" choice and the receipt view link.
 const FIELD_UI = {
-  fr: { yearLabel: 'Année', monthLabel: 'Mois', dayLabel: 'Jour', allergyNone: 'Aucune', intoleranceNone: 'Aucune', yesChoice: 'Oui', finishEditing: 'Terminer', sexRequired: 'Indiquez votre sexe.', sexPlaceholder: 'Choisir', viewRequest: 'Voir ma demande', dueDateRequired: 'Indiquez la date d’accouchement prévue.' },
-  en: { yearLabel: 'Year', monthLabel: 'Month', dayLabel: 'Day', allergyNone: 'None', intoleranceNone: 'None', yesChoice: 'Yes', finishEditing: 'Finish', sexRequired: 'Select your sex.', sexPlaceholder: 'Choose', viewRequest: 'View my request', dueDateRequired: 'Enter the expected due date.' },
-  vi: { yearLabel: 'Năm', monthLabel: 'Tháng', dayLabel: 'Ngày', allergyNone: 'Không có', intoleranceNone: 'Không có', yesChoice: 'Có', finishEditing: 'Hoàn tất', sexRequired: 'Chọn giới tính.', sexPlaceholder: 'Chọn', viewRequest: 'Xem yêu cầu của tôi', dueDateRequired: 'Nhập ngày dự sinh.' },
-  es: { yearLabel: 'Año', monthLabel: 'Mes', dayLabel: 'Día', allergyNone: 'Ninguna', intoleranceNone: 'Ninguna', yesChoice: 'Sí', finishEditing: 'Terminar', sexRequired: 'Indique su sexo.', sexPlaceholder: 'Elegir', viewRequest: 'Ver mi solicitud', dueDateRequired: 'Indique la fecha probable de parto.' },
-  el: { yearLabel: 'Έτος', monthLabel: 'Μήνας', dayLabel: 'Ημέρα', allergyNone: 'Κανένα', intoleranceNone: 'Κανένα', yesChoice: 'Ναι', finishEditing: 'Ολοκλήρωση', sexRequired: 'Επιλέξτε φύλο.', sexPlaceholder: 'Επιλογή', viewRequest: 'Προβολή αιτήματος', dueDateRequired: 'Εισαγάγετε την αναμενόμενη ημερομηνία τοκετού.' },
-  it: { yearLabel: 'Anno', monthLabel: 'Mese', dayLabel: 'Giorno', allergyNone: 'Nessuna', intoleranceNone: 'Nessuna', yesChoice: 'Sì', finishEditing: 'Termina', sexRequired: 'Indichi il sesso.', sexPlaceholder: 'Scegli', viewRequest: 'Vedi la mia richiesta', dueDateRequired: 'Indichi la data presunta del parto.' },
-  'zh-Hans': { yearLabel: '年', monthLabel: '月', dayLabel: '日', allergyNone: '无', intoleranceNone: '无', yesChoice: '是', finishEditing: '完成', sexRequired: '请选择性别。', sexPlaceholder: '选择', viewRequest: '查看我的请求', dueDateRequired: '请输入预产期。' },
-  'zh-Hant': { yearLabel: '年', monthLabel: '月', dayLabel: '日', allergyNone: '無', intoleranceNone: '無', yesChoice: '是', finishEditing: '完成', sexRequired: '請選擇性別。', sexPlaceholder: '選擇', viewRequest: '查看我的請求', dueDateRequired: '請輸入預產期。' },
+  fr: { yearLabel: 'Année', monthLabel: 'Mois', dayLabel: 'Jour', allergyNone: 'Aucune', intoleranceNone: 'Non', yesChoice: 'Oui', finishEditing: 'Terminer', sexRequired: 'Indiquez votre sexe.', sexPlaceholder: 'Choisir', viewRequest: 'Voir ma demande', dueDateRequired: 'Indiquez la date d’accouchement prévue.', weightPlaceholder: 'ex. 72 kg / 160 lb', heightPlaceholder: 'ex. 175 cm / 5\'10"' },
+  en: { yearLabel: 'Year', monthLabel: 'Month', dayLabel: 'Day', allergyNone: 'None', intoleranceNone: 'No', yesChoice: 'Yes', finishEditing: 'Finish', sexRequired: 'Select your sex.', sexPlaceholder: 'Choose', viewRequest: 'View my request', dueDateRequired: 'Enter the expected due date.', weightPlaceholder: 'e.g. 72 kg / 160 lb', heightPlaceholder: 'e.g. 175 cm / 5\'10"' },
+  vi: { yearLabel: 'Năm', monthLabel: 'Tháng', dayLabel: 'Ngày', allergyNone: 'Không có', intoleranceNone: 'Không', yesChoice: 'Có', finishEditing: 'Hoàn tất', sexRequired: 'Chọn giới tính.', sexPlaceholder: 'Chọn', viewRequest: 'Xem yêu cầu của tôi', dueDateRequired: 'Nhập ngày dự sinh.', weightPlaceholder: 'vd. 72 kg / 160 lb', heightPlaceholder: 'vd. 175 cm / 5\'10"' },
+  es: { yearLabel: 'Año', monthLabel: 'Mes', dayLabel: 'Día', allergyNone: 'Ninguna', intoleranceNone: 'No', yesChoice: 'Sí', finishEditing: 'Terminar', sexRequired: 'Indique su sexo.', sexPlaceholder: 'Elegir', viewRequest: 'Ver mi solicitud', dueDateRequired: 'Indique la fecha probable de parto.', weightPlaceholder: 'p. ej. 72 kg / 160 lb', heightPlaceholder: 'p. ej. 175 cm / 5\'10"' },
+  el: { yearLabel: 'Έτος', monthLabel: 'Μήνας', dayLabel: 'Ημέρα', allergyNone: 'Κανένα', intoleranceNone: 'Όχι', yesChoice: 'Ναι', finishEditing: 'Ολοκλήρωση', sexRequired: 'Επιλέξτε φύλο.', sexPlaceholder: 'Επιλογή', viewRequest: 'Προβολή αιτήματος', dueDateRequired: 'Εισαγάγετε την αναμενόμενη ημερομηνία τοκετού.', weightPlaceholder: 'π.χ. 72 kg / 160 lb', heightPlaceholder: 'π.χ. 175 cm / 5\'10"' },
+  it: { yearLabel: 'Anno', monthLabel: 'Mese', dayLabel: 'Giorno', allergyNone: 'Nessuna', intoleranceNone: 'No', yesChoice: 'Sì', finishEditing: 'Termina', sexRequired: 'Indichi il sesso.', sexPlaceholder: 'Scegli', viewRequest: 'Vedi la mia richiesta', dueDateRequired: 'Indichi la data presunta del parto.', weightPlaceholder: 'es. 72 kg / 160 lb', heightPlaceholder: 'es. 175 cm / 5\'10"' },
+  'zh-Hans': { yearLabel: '年', monthLabel: '月', dayLabel: '日', allergyNone: '无', intoleranceNone: '无', yesChoice: '是', finishEditing: '完成', sexRequired: '请选择性别。', sexPlaceholder: '选择', viewRequest: '查看我的请求', dueDateRequired: '请输入预产期。', weightPlaceholder: '例如 72 kg / 160 lb', heightPlaceholder: '例如 175 cm / 5\'10"' },
+  'zh-Hant': { yearLabel: '年', monthLabel: '月', dayLabel: '日', allergyNone: '無', intoleranceNone: '無', yesChoice: '是', finishEditing: '完成', sexRequired: '請選擇性別。', sexPlaceholder: '選擇', viewRequest: '查看我的請求', dueDateRequired: '請輸入預產期。', weightPlaceholder: '例如 72 kg / 160 lb', heightPlaceholder: '例如 175 cm / 5\'10"' },
 };
 for (const [locale, copy] of Object.entries(FIELD_UI)) Object.assign(STATIC[locale], copy);
 
@@ -549,10 +547,10 @@ for (const [locale, copy] of Object.entries(UX)) Object.assign(STATIC[locale], c
 const LOCAL_UX = {
   fr: {
     saveLater: 'Enregistrer et continuer plus tard', savedLater: 'Brouillon enregistré dans ce navigateur.',
-    sharedDevice: 'Cet appareil est peut-être partagé. Vos réponses restent dans ce navigateur.',
-    clearDraft: 'Effacer le brouillon', draftCleared: 'Brouillon effacé.',
-    ramqNotSaved: 'Pour votre sécurité, votre numéro RAMQ n’est pas enregistré. Entrez-le de nouveau.',
-    draftResumed: 'Brouillon repris à l’étape enregistrée.',
+    sharedDevice: 'Vos réponses restent dans votre navigateur.',
+    clearDraft: 'Effacer la demande', draftCleared: 'Demande effacée.',
+    ramqNotSaved: 'Vos réponses restent dans votre navigateur.',
+    draftResumed: 'Vos réponses restent dans votre navigateur.',
     saveContact: 'Enregistrer mes coordonnées sur cet appareil', saveContactHelp: 'Pour la prochaine fois. Seulement dans ce navigateur.',
     contactSaved: 'Coordonnées enregistrées dans ce navigateur.', contactPrefill: 'Coordonnées préremplies depuis cet appareil. Cet appareil est peut-être partagé.',
     clearContact: 'Effacer mes coordonnées enregistrées', contactCleared: 'Coordonnées enregistrées effacées.',
@@ -561,10 +559,10 @@ const LOCAL_UX = {
   },
   en: {
     saveLater: 'Save and continue later', savedLater: 'Draft saved in this browser.',
-    sharedDevice: 'This device may be shared. Your answers stay in this browser.',
-    clearDraft: 'Clear the draft', draftCleared: 'Draft cleared.',
-    ramqNotSaved: 'For your security, your RAMQ number is not saved. Enter it again.',
-    draftResumed: 'Draft resumed at the saved step.',
+    sharedDevice: 'Your answers stay in your browser.',
+    clearDraft: 'Clear request', draftCleared: 'Request cleared.',
+    ramqNotSaved: 'Your answers stay in your browser.',
+    draftResumed: 'Your answers stay in your browser.',
     saveContact: 'Save my contact details on this device', saveContactHelp: 'For next time. Only in this browser.',
     contactSaved: 'Contact details saved in this browser.', contactPrefill: 'Contact details filled from this device. This device may be shared.',
     clearContact: 'Clear my saved contact details', contactCleared: 'Saved contact details cleared.',
@@ -573,10 +571,10 @@ const LOCAL_UX = {
   },
   vi: {
     saveLater: 'Lưu và tiếp tục sau', savedLater: 'Đã lưu bản nháp trong trình duyệt này.',
-    sharedDevice: 'Thiết bị này có thể được dùng chung. Câu trả lời của bạn chỉ ở trong trình duyệt này.',
-    clearDraft: 'Xóa bản nháp', draftCleared: 'Đã xóa bản nháp.',
-    ramqNotSaved: 'Vì sự an toàn của bạn, số RAMQ không được lưu. Hãy nhập lại.',
-    draftResumed: 'Đã tiếp tục bản nháp ở bước đã lưu.',
+    sharedDevice: 'Câu trả lời của bạn vẫn ở trong trình duyệt này.',
+    clearDraft: 'Xóa yêu cầu', draftCleared: 'Đã xóa yêu cầu.',
+    ramqNotSaved: 'Câu trả lời của bạn vẫn ở trong trình duyệt này.',
+    draftResumed: 'Câu trả lời của bạn vẫn ở trong trình duyệt này.',
     saveContact: 'Lưu thông tin liên hệ của tôi trên thiết bị này', saveContactHelp: 'Cho lần sau. Chỉ trong trình duyệt này.',
     contactSaved: 'Đã lưu thông tin liên hệ trong trình duyệt này.', contactPrefill: 'Thông tin liên hệ được điền từ thiết bị này. Thiết bị này có thể được dùng chung.',
     clearContact: 'Xóa thông tin liên hệ đã lưu', contactCleared: 'Đã xóa thông tin liên hệ đã lưu.',
@@ -585,10 +583,10 @@ const LOCAL_UX = {
   },
   es: {
     saveLater: 'Guardar y continuar más tarde', savedLater: 'Borrador guardado en este navegador.',
-    sharedDevice: 'Este dispositivo puede ser compartido. Sus respuestas quedan en este navegador.',
-    clearDraft: 'Borrar el borrador', draftCleared: 'Borrador borrado.',
-    ramqNotSaved: 'Por su seguridad, el número RAMQ no se guarda. Vuelva a introducirlo.',
-    draftResumed: 'Borrador reanudado en el paso guardado.',
+    sharedDevice: 'Sus respuestas permanecen en este navegador.',
+    clearDraft: 'Borrar la solicitud', draftCleared: 'Solicitud borrada.',
+    ramqNotSaved: 'Sus respuestas permanecen en este navegador.',
+    draftResumed: 'Sus respuestas permanecen en este navegador.',
     saveContact: 'Guardar mis datos de contacto en este dispositivo', saveContactHelp: 'Para la próxima vez. Solo en este navegador.',
     contactSaved: 'Datos de contacto guardados en este navegador.', contactPrefill: 'Datos de contacto completados desde este dispositivo. Este dispositivo puede ser compartido.',
     clearContact: 'Borrar mis datos de contacto guardados', contactCleared: 'Datos de contacto guardados borrados.',
@@ -597,10 +595,10 @@ const LOCAL_UX = {
   },
   el: {
     saveLater: 'Αποθήκευση και συνέχεια αργότερα', savedLater: 'Το πρόχειρο αποθηκεύτηκε σε αυτό το πρόγραμμα περιήγησης.',
-    sharedDevice: 'Αυτή η συσκευή μπορεί να είναι κοινή. Οι απαντήσεις σας μένουν σε αυτό το πρόγραμμα περιήγησης.',
-    clearDraft: 'Διαγραφή πρόχειρου', draftCleared: 'Το πρόχειρο διαγράφηκε.',
-    ramqNotSaved: 'Για την ασφάλειά σας, ο αριθμός RAMQ δεν αποθηκεύεται. Εισαγάγετέ τον ξανά.',
-    draftResumed: 'Το πρόχειρο συνεχίστηκε στο αποθηκευμένο βήμα.',
+    sharedDevice: 'Οι απαντήσεις σας παραμένουν σε αυτό το πρόγραμμα περιήγησης.',
+    clearDraft: 'Διαγραφή αιτήματος', draftCleared: 'Το αίτημα διαγράφηκε.',
+    ramqNotSaved: 'Οι απαντήσεις σας παραμένουν σε αυτό το πρόγραμμα περιήγησης.',
+    draftResumed: 'Οι απαντήσεις σας παραμένουν σε αυτό το πρόγραμμα περιήγησης.',
     saveContact: 'Αποθήκευση των στοιχείων επικοινωνίας μου σε αυτή τη συσκευή', saveContactHelp: 'Για την επόμενη φορά. Μόνο σε αυτό το πρόγραμμα περιήγησης.',
     contactSaved: 'Τα στοιχεία επικοινωνίας αποθηκεύτηκαν σε αυτό το πρόγραμμα περιήγησης.', contactPrefill: 'Τα στοιχεία επικοινωνίας συμπληρώθηκαν από αυτή τη συσκευή. Η συσκευή μπορεί να είναι κοινή.',
     clearContact: 'Διαγραφή αποθηκευμένων στοιχείων επικοινωνίας', contactCleared: 'Τα αποθηκευμένα στοιχεία επικοινωνίας διαγράφηκαν.',
@@ -609,10 +607,10 @@ const LOCAL_UX = {
   },
   it: {
     saveLater: 'Salva e continua più tardi', savedLater: 'Bozza salvata in questo browser.',
-    sharedDevice: 'Questo dispositivo potrebbe essere condiviso. Le risposte restano in questo browser.',
-    clearDraft: 'Cancella la bozza', draftCleared: 'Bozza cancellata.',
-    ramqNotSaved: 'Per la sua sicurezza, il numero RAMQ non viene salvato. Lo inserisca di nuovo.',
-    draftResumed: 'Bozza ripresa al passaggio salvato.',
+    sharedDevice: 'Le risposte restano in questo browser.',
+    clearDraft: 'Cancella la richiesta', draftCleared: 'Richiesta cancellata.',
+    ramqNotSaved: 'Le risposte restano in questo browser.',
+    draftResumed: 'Le risposte restano in questo browser.',
     saveContact: 'Salva i miei recapiti su questo dispositivo', saveContactHelp: 'Per la prossima volta. Solo in questo browser.',
     contactSaved: 'Recapiti salvati in questo browser.', contactPrefill: 'Recapiti compilati da questo dispositivo. Il dispositivo potrebbe essere condiviso.',
     clearContact: 'Cancella i miei recapiti salvati', contactCleared: 'Recapiti salvati cancellati.',
@@ -621,10 +619,10 @@ const LOCAL_UX = {
   },
   'zh-Hans': {
     saveLater: '保存并稍后继续', savedLater: '草稿已保存在此浏览器中。',
-    sharedDevice: '此设备可能与他人共用。您的回答仅保留在此浏览器中。',
-    clearDraft: '清除草稿', draftCleared: '草稿已清除。',
-    ramqNotSaved: '为了您的安全，RAMQ 号码不会被保存。请重新输入。',
-    draftResumed: '已从保存的步骤继续草稿。',
+    sharedDevice: '您的回答保留在此浏览器中。',
+    clearDraft: '清除请求', draftCleared: '请求已清除。',
+    ramqNotSaved: '您的回答保留在此浏览器中。',
+    draftResumed: '您的回答保留在此浏览器中。',
     saveContact: '在此设备上保存我的联系信息', saveContactHelp: '供下次使用。仅在此浏览器中。',
     contactSaved: '联系信息已保存在此浏览器中。', contactPrefill: '联系信息已从此设备填入。此设备可能与他人共用。',
     clearContact: '清除已保存的联系信息', contactCleared: '已清除保存的联系信息。',
@@ -633,10 +631,10 @@ const LOCAL_UX = {
   },
   'zh-Hant': {
     saveLater: '儲存並稍後繼續', savedLater: '草稿已儲存在此瀏覽器中。',
-    sharedDevice: '此裝置可能與他人共用。您的回答僅保留在此瀏覽器中。',
-    clearDraft: '清除草稿', draftCleared: '草稿已清除。',
-    ramqNotSaved: '為了您的安全，RAMQ 號碼不會被儲存。請重新輸入。',
-    draftResumed: '已從儲存的步驟繼續草稿。',
+    sharedDevice: '您的回答保留在此瀏覽器中。',
+    clearDraft: '清除請求', draftCleared: '請求已清除。',
+    ramqNotSaved: '您的回答保留在此瀏覽器中。',
+    draftResumed: '您的回答保留在此瀏覽器中。',
     saveContact: '在此裝置上儲存我的聯絡資訊', saveContactHelp: '供下次使用。僅在此瀏覽器中。',
     contactSaved: '聯絡資訊已儲存在此瀏覽器中。', contactPrefill: '聯絡資訊已從此裝置填入。此裝置可能與他人共用。',
     clearContact: '清除已儲存的聯絡資訊', contactCleared: '已清除儲存的聯絡資訊。',
@@ -645,6 +643,152 @@ const LOCAL_UX = {
   },
 };
 for (const [locale, copy] of Object.entries(LOCAL_UX)) Object.assign(STATIC[locale], copy);
+
+// Concise intake copy: one short browser note, request-clearing confirmation and the in-place review
+// editor. These values deliberately override the older verbose draft/RAMQ strings above.
+const INTAKE_UX = {
+  fr: {
+    draftNotice: 'Vos réponses restent dans votre navigateur.',
+    clearConfirmTitle: 'Effacer la demande ?',
+    clearConfirmBody: 'Toutes vos réponses seront supprimées de ce navigateur. Cette action est irréversible.',
+    clearConfirmCancel: 'Annuler', clearConfirmOk: 'Effacer la demande',
+    inlineEditSave: 'Enregistrer', inlineEditCancel: 'Annuler',
+    couDefaultReason: 'Contraception orale d’urgence (COU)',
+    newFileDefaultReason: 'Nouveau dossier patient',
+    standaloneStage0Title: 'Raison de la consultation', categoryLabel: 'Catégorie clinique',
+    aiLoading: 'Préparation des questions ciblées…', aiProtocol: 'Volet clinique : {topic}',
+    redFlagBanner: 'Attention : vous avez signalé un symptôme à surveiller rapidement. En cas de détresse urgente ou de difficulté à respirer, appelez le 911 ou Info-Santé 811.',
+    scaleGroupLabel: 'Intensité de 0 à 10', scaleSelected: 'Intensité sélectionnée : {n} / 10',
+  },
+  en: {
+    draftNotice: 'Your answers stay in your browser.',
+    clearConfirmTitle: 'Clear request?',
+    clearConfirmBody: 'All your answers will be removed from this browser. This cannot be undone.',
+    clearConfirmCancel: 'Cancel', clearConfirmOk: 'Clear request',
+    inlineEditSave: 'Save', inlineEditCancel: 'Cancel',
+    couDefaultReason: 'Emergency oral contraception (ECP)',
+    newFileDefaultReason: 'New patient file',
+    standaloneStage0Title: 'Reason for consultation', categoryLabel: 'Clinical category',
+    aiLoading: 'Tailoring clinical questions…', aiProtocol: 'Clinical focus: {topic}',
+    redFlagBanner: 'Attention: you reported a warning sign. A pharmacist will prioritize review. For urgent chest pain or breathing difficulty, call 911 or 811.',
+    scaleGroupLabel: 'Intensity 0 to 10', scaleSelected: 'Selected intensity: {n} / 10',
+  },
+  vi: {
+    draftNotice: 'Câu trả lời của bạn vẫn ở trong trình duyệt này.',
+    clearConfirmTitle: 'Xóa yêu cầu?',
+    clearConfirmBody: 'Tất cả câu trả lời sẽ bị xóa khỏi trình duyệt này. Không thể hoàn tác.',
+    clearConfirmCancel: 'Hủy', clearConfirmOk: 'Xóa yêu cầu',
+    inlineEditSave: 'Lưu', inlineEditCancel: 'Hủy',
+    couDefaultReason: 'Thuốc tránh thai khẩn cấp đường uống (ECP)',
+    newFileDefaultReason: 'Hồ sơ bệnh nhân mới',
+    standaloneStage0Title: 'Lý do tư vấn', categoryLabel: 'Loại tư vấn',
+    aiLoading: 'Đang chuẩn bị câu hỏi cần thiết…', aiProtocol: 'Trọng tâm lâm sàng: {topic}',
+    redFlagBanner: 'Lưu ý: bạn đã báo cáo dấu hiệu cần theo dõi. Dược sĩ sẽ ưu tiên xem xét. Nếu đau ngực dữ dội hoặc khó thở, hãy gọi 911 hoặc 811.',
+    scaleGroupLabel: 'Mức độ từ 0 đến 10', scaleSelected: 'Mức độ đã chọn: {n} / 10',
+  },
+  es: {
+    draftNotice: 'Sus respuestas permanecen en este navegador.',
+    clearConfirmTitle: '¿Borrar la solicitud?',
+    clearConfirmBody: 'Todas sus respuestas se eliminarán de este navegador. No se puede deshacer.',
+    clearConfirmCancel: 'Cancelar', clearConfirmOk: 'Borrar la solicitud',
+    inlineEditSave: 'Guardar', inlineEditCancel: 'Cancelar',
+    couDefaultReason: 'Anticoncepción oral de emergencia (AOE)',
+    newFileDefaultReason: 'Expediente de paciente nuevo',
+    standaloneStage0Title: 'Motivo de la consulta', categoryLabel: 'Categoría clínica',
+    aiLoading: 'Preparando preguntas específicas…', aiProtocol: 'Área clínica: {topic}',
+    redFlagBanner: 'Atención: ha indicado una señal de alarma. Un farmacéutico revisará su caso con prioridad. Si tiene dolor torácico intenso o dificultad para respirar, llame al 911 o al 811.',
+    scaleGroupLabel: 'Intensidad de 0 a 10', scaleSelected: 'Intensidad seleccionada: {n} / 10',
+  },
+  el: {
+    draftNotice: 'Οι απαντήσεις σας παραμένουν σε αυτό το πρόγραμμα περιήγησης.',
+    clearConfirmTitle: 'Διαγραφή αιτήματος;',
+    clearConfirmBody: 'Όλες οι απαντήσεις θα αφαιρεθούν από αυτό το πρόγραμμα περιήγησης. Δεν μπορεί να αναιρεθεί.',
+    clearConfirmCancel: 'Άκυρο', clearConfirmOk: 'Διαγραφή αιτήματος',
+    inlineEditSave: 'Αποθήκευση', inlineEditCancel: 'Άκυρο',
+    couDefaultReason: 'Επείγουσα από του στόματος αντισύλληψη (ECP)',
+    newFileDefaultReason: 'Νέος φάκελος ασθενούς',
+    standaloneStage0Title: 'Λόγος συμβουλευτικής', categoryLabel: 'Κλινική κατηγορία',
+    aiLoading: 'Προετοιμασία στοχευμένων ερωτήσεων…', aiProtocol: 'Κλινικό πεδίο: {topic}',
+    redFlagBanner: 'Προσοχή: δηλώσατε ένα προειδοποιητικό σημείο. Φαρμακοποιός θα το αξιολογήσει κατά προτεραιότητα. Για έντονο θωρακικό πόνο ή δυσκολία στην αναπνοή, καλέστε 911 ή 811.',
+    scaleGroupLabel: 'Ένταση από 0 έως 10', scaleSelected: 'Επιλεγμένη ένταση: {n} / 10',
+  },
+  it: {
+    draftNotice: 'Le risposte restano in questo browser.',
+    clearConfirmTitle: 'Cancellare la richiesta?',
+    clearConfirmBody: 'Tutte le risposte verranno rimosse da questo browser. L’operazione non può essere annullata.',
+    clearConfirmCancel: 'Annulla', clearConfirmOk: 'Cancella la richiesta',
+    inlineEditSave: 'Salva', inlineEditCancel: 'Annulla',
+    couDefaultReason: 'Contraccezione orale d’emergenza (COE)',
+    newFileDefaultReason: 'Nuova scheda paziente',
+    standaloneStage0Title: 'Motivo della consultazione', categoryLabel: 'Categoria clinica',
+    aiLoading: 'Preparazione delle domande mirate…', aiProtocol: 'Ambito clinico: {topic}',
+    redFlagBanner: 'Attenzione: ha segnalato un segno d’allarme. Un farmacista valuterà con priorità. In caso di forte dolore toracico o difficoltà respiratoria, chiami il 911 o l’811.',
+    scaleGroupLabel: 'Intensità da 0 a 10', scaleSelected: 'Intensità selezionata: {n} / 10',
+  },
+  'zh-Hans': {
+    draftNotice: '您的回答保留在此浏览器中。',
+    clearConfirmTitle: '清除请求？',
+    clearConfirmBody: '您的所有回答都将从此浏览器中删除，且无法撤销。',
+    clearConfirmCancel: '取消', clearConfirmOk: '清除请求',
+    inlineEditSave: '保存', inlineEditCancel: '取消',
+    couDefaultReason: '紧急口服避孕（ECP）',
+    newFileDefaultReason: '新患者档案',
+    standaloneStage0Title: '咨询原因', categoryLabel: '临床类别',
+    aiLoading: '正在准备针对性问题…', aiProtocol: '临床重点：{topic}',
+    redFlagBanner: '注意：您报告了需要警惕的症状。药剂师将优先审核。如有剧烈胸痛或呼吸困难，请拨打 911 或 811。',
+    scaleGroupLabel: '强度 0 到 10', scaleSelected: '已选强度：{n} / 10',
+  },
+  'zh-Hant': {
+    draftNotice: '您的回答保留在此瀏覽器中。',
+    clearConfirmTitle: '清除請求？',
+    clearConfirmBody: '您的所有回答將從此瀏覽器中刪除，且無法復原。',
+    clearConfirmCancel: '取消', clearConfirmOk: '清除請求',
+    inlineEditSave: '儲存', inlineEditCancel: '取消',
+    couDefaultReason: '緊急口服避孕（ECP）',
+    newFileDefaultReason: '新患者檔案',
+    standaloneStage0Title: '諮詢原因', categoryLabel: '臨床類別',
+    aiLoading: '正在準備針對性問題…', aiProtocol: '臨床重點：{topic}',
+    redFlagBanner: '注意：您報告了需要警惕的症狀。藥師將優先審核。如有劇烈胸痛或呼吸困難，請撥打 911 或 811。',
+    scaleGroupLabel: '強度 0 到 10', scaleSelected: '已選強度：{n} / 10',
+  },
+};
+for (const [locale, copy] of Object.entries(INTAKE_UX)) Object.assign(STATIC[locale], copy);
+
+const INLINE_UX = {
+  fr: { invalidFormat: 'Format invalide' },
+  en: { invalidFormat: 'Invalid format' },
+  vi: { invalidFormat: 'Định dạng không hợp lệ' },
+  es: { invalidFormat: 'Formato no válido' },
+  el: { invalidFormat: 'Μη έγκυρη μορφή' },
+  it: { invalidFormat: 'Formato non valido' },
+  'zh-Hans': { invalidFormat: '格式无效' },
+  'zh-Hant': { invalidFormat: '格式無效' },
+};
+for (const [locale, copy] of Object.entries(INLINE_UX)) Object.assign(STATIC[locale], copy);
+
+const COUNT_UX = {
+  fr: { requiredCount: 'Veuillez remplir {n} champ(s) obligatoire(s) en rouge.' },
+  en: { requiredCount: 'Please complete {n} highlighted required field(s).' },
+  vi: { requiredCount: 'Vui lòng điền {n} trường bắt buộc được đánh dấu.' },
+  es: { requiredCount: 'Complete {n} campo(s) obligatorio(s) resaltado(s).' },
+  el: { requiredCount: 'Συμπληρώστε {n} επισημασμένο/α υποχρεωτικό/ά πεδίο/α.' },
+  it: { requiredCount: 'Compili {n} campo/i obbligatorio/i evidenziato/i.' },
+  'zh-Hans': { requiredCount: '请填写 {n} 个标红的必填项。' },
+  'zh-Hant': { requiredCount: '請填寫 {n} 個標紅的必填項。' },
+};
+for (const [locale, copy] of Object.entries(COUNT_UX)) Object.assign(STATIC[locale], copy);
+
+const REVIEW_MISC_UX = {
+  fr: { photoAttached: 'Photo jointe', photoIncluded: 'Jointe (transmise chiffrée au pharmacien)' },
+  en: { photoAttached: 'Attached photo', photoIncluded: 'Included (encrypted for pharmacist only)' },
+  vi: { photoAttached: 'Ảnh đính kèm', photoIncluded: 'Đã gửi (mã hóa cho dược sĩ)' },
+  es: { photoAttached: 'Foto adjunta', photoIncluded: 'Incluida (cifrada para el farmacéutico)' },
+  el: { photoAttached: 'Συνημμένη φωτογραφία', photoIncluded: 'Περιλαμβάνεται (κρυπτογραφημένη για τον φαρμακοποιό)' },
+  it: { photoAttached: 'Foto allegata', photoIncluded: 'Inclusa (cifrata per il farmacista)' },
+  'zh-Hans': { photoAttached: '附上照片', photoIncluded: '已附上（仅药剂师可解密）' },
+  'zh-Hant': { photoAttached: '附上照片', photoIncluded: '已附上（僅藥師可解密）' },
+};
+for (const [locale, copy] of Object.entries(REVIEW_MISC_UX)) Object.assign(STATIC[locale], copy);
 
 // S4 remediation copy: submit-time identity check, claimed edit refusal, contact-storage failure and
 // the platform-versus-pharmacy retention distinction shown beside the storage consent.
@@ -794,6 +938,8 @@ const state = {
   editLoading: false,
   receiptRef: null,
   receiptCaseId: null,
+  receiptLocalId: null,
+  lastSubmittedForm: null,
   receiptHasEmail: false,
   resumedDraft: false,
   trackingBound: false,
@@ -802,6 +948,15 @@ const state = {
   slotsFor: null,
   slotsLoading: false,
   preferredBlockId: '',
+  kiosk: null,
+  offlineQr: false,
+  staticDefinitions: null,
+  standaloneBound: false,
+  directPharmacy: null,
+  aiQuestions: [],
+  aiQuestionsKey: '',
+  aiQuestionsLoading: false,
+  aiQuestionsAnswers: {},
 };
 
 function randomId(prefix = '') {
@@ -826,8 +981,10 @@ function sessionDelete(key) {
 }
 
 function preferredLocale() {
-  const fromUrl = new URLSearchParams(location.search).get('lang');
+  const params = new URLSearchParams(location.search);
+  const fromUrl = params.get('lang');
   if (LOCALES.includes(fromUrl)) return fromUrl;
+  if (params.get('kiosk') === '1') return 'fr';
   const stored = storageGet('aipharmagent.intake.lang');
   if (LOCALES.includes(stored)) return stored;
   const siteLang = storageGet('pharmasoins:lang');
@@ -837,6 +994,19 @@ function preferredLocale() {
 
 function t(key) {
   return state.copy?.[key] ?? STATIC[state.locale]?.[key] ?? STATIC.fr[key] ?? key;
+}
+
+// Newly authored strings must win over any older encrypted copy supplied by a connector.
+function staticText(key, locale = state.locale) {
+  return STATIC[locale]?.[key] ?? STATIC.fr[key] ?? key;
+}
+
+function foldText(value) {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
 }
 
 function setLocale(locale, { persist = true } = {}) {
@@ -889,7 +1059,16 @@ function setLocale(locale, { persist = true } = {}) {
   if (state.standalone) paintStandalone();
   else if (!$('view-closed').hidden) closedHandoff();
   if (state.standalone) paintLocalNotices();
-  if (state.receiptRef) paintReceiptActions();
+  if (state.receiptRef || state.receiptLocalId || state.lastSubmittedForm) paintReceiptActions();
+  paintClearUi();
+}
+
+async function loadStaticDefinitions() {
+  if (!state.staticDefinitions) {
+    const mod = await import('/relay/v1/central/handoff-definition.js');
+    state.staticDefinitions = mod.STANDALONE_DEFINITIONS;
+  }
+  return state.staticDefinitions;
 }
 
 // A language switch while the form is open is a normal patient action. The connector stores the new
@@ -897,6 +1076,16 @@ function setLocale(locale, { persist = true } = {}) {
 // exactly where they are, and the final submit uses the newest locale.
 async function switchLocale(locale) {
   if (!LOCALES.includes(locale)) return;
+  if (state.standalone && (state.kiosk || state.offlineQr)) {
+    const defs = await loadStaticDefinitions();
+    state.definition = defs[locale] ?? defs.fr;
+    setLocale(locale, { persist: !state.kiosk?.kioskTablet });
+    if ($('view-handoff').hidden) {
+      renderStage({ focusHeading: false });
+      void loadAdaptiveQuestionsForStage1({ force: true });
+    }
+    return;
+  }
   if (state.standalone) {
     const version = ++state.selectionGeneration;
     const result = await handoffFetch('config?lang=' + encodeURIComponent(locale));
@@ -905,8 +1094,12 @@ async function switchLocale(locale) {
       state.placesEnabled = Boolean(result.places?.enabled);
       state.placesStub = Boolean(result.places?.stub);
       state.definition = result.definition;
+      state.aiQuestionsKey = '';
       setLocale(locale);
-      if ($('view-handoff').hidden) renderStage({ focusHeading: false });
+      if ($('view-handoff').hidden) {
+        renderStage({ focusHeading: false });
+        void loadAdaptiveQuestionsForStage1({ force: true });
+      }
     } else {
       $('lang').value = state.locale;
       showLive(handoffCopy(state.locale).closed);
@@ -1499,13 +1692,16 @@ async function startCase() {
 // ---- form ----
 const SINGLE_LINE_FIELDS = new Set(['address', 'allergies', 'intolerances']);
 const DATE_FIELDS = new Set(['dateOfBirth', 'dueDate']);
-const TOGGLE_ENUMS = new Set(['pregnant', 'breastfeeding', 'forSelf', 'alreadyConsulted', 'familyDoctorAware', 'course',
+const TOGGLE_ENUMS = new Set(['sex', 'pregnant', 'breastfeeding', 'forSelf', 'alreadyConsulted', 'familyDoctorAware', 'course',
   'smoking', 'alcohol', 'otherPharmacy', 'medsChanged', 'otcNatural']);
 
 function buildToggleControl({ idPrefix, field, value, onInput }) {
   const group = document.createElement('div');
   group.className = 'toggle-group';
+  const isSex = field.id === 'sex';
+  if (isSex) group.classList.add('sex-toggle-group');
   group.setAttribute('role', 'group');
+  if (isSex && field.label) group.setAttribute('aria-label', field.label);
   group.tabIndex = -1;
   let current = value !== undefined && value !== null ? String(value) : '';
   const buttons = [];
@@ -1519,7 +1715,15 @@ function buildToggleControl({ idPrefix, field, value, onInput }) {
     btn.type = 'button';
     btn.className = 'toggle-pill';
     btn.dataset.value = option.value;
-    btn.textContent = option.label;
+    if (isSex) {
+      // Short visible labels keep the elderly identity form easy to scan; the full localized
+      // label stays available to screen readers and as a hover title.
+      btn.textContent = option.value === 'female' ? 'F' : option.value === 'male' ? 'M' : option.label;
+      btn.setAttribute('aria-label', option.label);
+      btn.title = option.label;
+    } else {
+      btn.textContent = option.label;
+    }
     btn.addEventListener('click', () => {
       if (btn.disabled) return;
       current = current === option.value && !field.required ? '' : option.value;
@@ -1553,10 +1757,9 @@ function bioLocale() {
 }
 
 function biometricPlaceholder(fieldId) {
-  if (fieldId === 'weightKg') {
-    return bioLocale() === 'en' ? 'e.g. 72 kg or 160 lb' : 'ex. 72 kg ou 160 lb';
-  }
-  return bioLocale() === 'en' ? 'e.g. 175 cm, 5\'10" or 69 in' : 'ex. 175 cm, 5\'10" ou 69 po';
+  const copy = STATIC[state.locale] ?? STATIC.fr;
+  const key = fieldId === 'weightKg' ? 'weightPlaceholder' : 'heightPlaceholder';
+  return copy[key] ?? (fieldId === 'weightKg' ? '72 kg / 160 lb' : '175 cm / 5\'10"');
 }
 
 function parseBiometricValue(fieldId, rawValue, preferredUnit = null) {
@@ -1595,9 +1798,7 @@ function syncBiometricUi(control, parsed) {
   if (!parsed.ok) {
     control.dataset.bioInvalid = '1';
     if (live) {
-      live.textContent = bioLocale() === 'en'
-        ? `Invalid format (${biometricPlaceholder(fieldId)})`
-        : `Format invalide (${biometricPlaceholder(fieldId)})`;
+      live.textContent = `${staticText('invalidFormat')} (${biometricPlaceholder(fieldId)})`;
       live.dataset.invalid = 'true';
     }
     return;
@@ -1637,6 +1838,7 @@ function attachBiometricUnitHelpers() {
         if (parsed.ok && !parsed.empty) state.privateAnswers[fieldId] = parsed.canonical;
         else delete state.privateAnswers[fieldId];
         control.removeAttribute('aria-invalid');
+        control.closest?.('.field')?.classList?.remove('field-invalid');
         state.controls[control.id]?.error?.setAttribute('hidden', '');
         syncBiometricUi(control, parsed);
         state.dirty = true;
@@ -1694,8 +1896,12 @@ function buildControl({ field, value, onInput, idPrefix }) {
     if (value !== undefined && value !== null) control.value = String(value);
   } else if (idPrefix === 'private' && DATE_FIELDS.has(field.id)) {
     control = document.createElement('input');
-    control.type = 'date';
+    control.type = 'text';
+    control.inputMode = 'numeric';
+    control.maxLength = 10;
+    control.placeholder = 'AAAA-MM-JJ';
     control.className = 'date-single';
+    control.dataset.smartDate = '1';
     if (value !== undefined && value !== null) control.value = String(value);
   } else if ((field.max ?? 0) > 240 && field.id !== 'email' && !SINGLE_LINE_FIELDS.has(field.id)) {
     control = document.createElement('textarea');
@@ -1717,6 +1923,9 @@ function buildControl({ field, value, onInput, idPrefix }) {
   if (autocomplete && 'autocomplete' in control) control.autocomplete = autocomplete;
   if (field.id === 'phone') control.inputMode = 'tel';
   if (field.id === 'postalCode') control.inputMode = 'text';
+  if (idPrefix === 'private' && DATE_FIELDS.has(field.id) && typeof enhanceDateInput === 'function') {
+    enhanceDateInput(control);
+  }
   if (!TOGGLE_ENUMS.has(field.id)) {
     control.addEventListener('input', () => onInput(control));
     control.addEventListener('change', () => onInput(control));
@@ -1742,6 +1951,9 @@ function fieldNode({ field, value, onInput, idPrefix, required }) {
   error.hidden = true;
   control.setAttribute('aria-describedby', [field.hint ? hint.id ||= `${control.id}-hint` : null, error.id].filter(Boolean).join(' '));
   wrap.append(label, control, hint, error);
+  if (idPrefix === 'private' && DATE_FIELDS.has(field.id) && typeof enhanceDateInput === 'function') {
+    enhanceDateInput(control);
+  }
   state.controls[control.id] = { control, error, field, required, layer: idPrefix };
   return wrap;
 }
@@ -1761,14 +1973,930 @@ const DEFAULT_CONDITIONAL_RULES = [
   { parent: 'otcNatural', when: ['yes'], detail: 'otcNaturalDetails' },
 ];
 
+// Standalone stage 2 asks five lifestyle questions that are almost always "no" for a new file.
+// One localized button avoids five repetitive taps, especially on a tablet at the counter.
+const HABITS_QUICK_KEYS = ['smoking', 'alcohol', 'otherPharmacy', 'medsChanged', 'otcNatural'];
+const HABITS_QUICK_DETAIL_KEYS = ['smokingAmount', 'alcoholPerWeek', 'otherPharmacyDetails', 'medsChangedDetails', 'otcNaturalDetails'];
+const HABITS_QUICK_LABELS = {
+  fr: 'Non à tout', en: 'No to all', vi: 'Không tất cả', es: 'No a todo',
+  el: 'Όχι σε όλα', it: 'No a tutto', 'zh-Hans': '全部选否', 'zh-Hant': '全部選否',
+};
+
 function conditionalRules() {
   const declared = state.definition?.conditionalRules;
   return Array.isArray(declared) && declared.length ? declared : DEFAULT_CONDITIONAL_RULES;
 }
 
 function stageForQuestion(id) {
+  if (state.standalone) {
+    if (id === 'reason') return 0;
+    if (['smoking', 'smokingAmount', 'alcohol', 'alcoholPerWeek', 'otherPharmacy', 'otherPharmacyDetails',
+      'medsChanged', 'medsChangedDetails', 'otcNatural', 'otcNaturalDetails'].includes(id)) {
+      return 2;
+    }
+    return 1;
+  }
   const index = QUESTION_STAGES.findIndex((group) => group.includes(id));
   return index === -1 ? 3 : index + 1;
+}
+
+const STANDALONE_STAGE_TITLES = {
+  fr: ['Raison', 'Questions', 'Santé', 'Identité', 'Révision'],
+  en: ['Reason', 'Questions', 'Health', 'Identity', 'Review'],
+  vi: ['Lý do', 'Câu hỏi', 'Sức khỏe', 'Danh tính', 'Xem lại'],
+  es: ['Motivo', 'Preguntas', 'Salud', 'Identidad', 'Revisión'],
+  el: ['Λόγος', 'Ερωτήσεις', 'Υγεία', 'Ταυτότητα', 'Ανασκόπηση'],
+  it: ['Motivo', 'Domande', 'Salute', 'Identità', 'Riepilogo'],
+  'zh-Hans': ['原因', '问题', '健康', '身份', '复核'],
+  'zh-Hant': ['原因', '問題', '健康', '身分', '覆核'],
+};
+
+const STANDALONE_SAFETY_IDS = new Set(['allergies', 'intolerances', 'pregnant', 'dueDate', 'breastfeeding', 'heightCm', 'weightKg']);
+
+const CATEGORY_COPY = {
+  consultation: {
+    fr: { title: 'Consultation', desc: 'Symptômes, affection mineure' },
+    en: { title: 'Consultation', desc: 'Symptoms, minor ailment' },
+    vi: { title: 'Tư vấn', desc: 'Triệu chứng, bệnh nhẹ' },
+    es: { title: 'Consulta', desc: 'Síntomas, afección leve' },
+    el: { title: 'Συμβουλευτική', desc: 'Συμπτώματα, ήπια πάθηση' },
+    it: { title: 'Consultazione', desc: 'Sintomi, disturbo minore' },
+    'zh-Hans': { title: '咨询', desc: '症状、轻微疾病' },
+    'zh-Hant': { title: '諮詢', desc: '症狀、輕微疾病' },
+  },
+  voyage: {
+    fr: { title: 'Santé voyage', desc: 'Destination, prévention et conseils' },
+    en: { title: 'Travel health', desc: 'Destination, prevention and advice' },
+    vi: { title: 'Sức khỏe du lịch', desc: 'Điểm đến, phòng ngừa và tư vấn' },
+    es: { title: 'Salud de viaje', desc: 'Destino, prevención y consejos' },
+    el: { title: 'Υγεία ταξιδιωτών', desc: 'Προορισμός, πρόληψη και συμβουλές' },
+    it: { title: 'Salute in viaggio', desc: 'Destinazione, prevenzione e consigli' },
+    'zh-Hans': { title: '旅行健康', desc: '目的地、预防和建议' },
+    'zh-Hant': { title: '旅行健康', desc: '目的地、預防和建議' },
+  },
+  cou: {
+    fr: { title: 'Contraception orale d’urgence', desc: 'Évaluation rapide et délivrance' },
+    en: { title: 'Emergency oral contraception', desc: 'Quick assessment and dispensing' },
+    vi: { title: 'Thuốc tránh thai khẩn cấp', desc: 'Đánh giá nhanh và cấp thuốc' },
+    es: { title: 'Anticoncepción oral de emergencia', desc: 'Evaluación rápida y dispensación' },
+    el: { title: 'Επείγουσα από του στόματος αντισύλληψη', desc: 'Γρήγορη αξιολόγηση και χορήγηση' },
+    it: { title: 'Contraccezione orale d’emergenza', desc: 'Valutazione rapida e dispensazione' },
+    'zh-Hans': { title: '紧急口服避孕', desc: '快速评估与配药' },
+    'zh-Hant': { title: '緊急口服避孕', desc: '快速評估與配藥' },
+  },
+  'nouveau-dossier': {
+    fr: { title: 'Nouveau dossier', desc: 'Ouverture de dossier et transfert pharmacie' },
+    en: { title: 'New patient file', desc: 'Open a pharmacy file and medication profile' },
+    vi: { title: 'Hồ sơ mới', desc: 'Mở hồ sơ nhà thuốc và lập hồ sơ thuốc' },
+    es: { title: 'Expediente nuevo', desc: 'Abrir expediente farmacéutico y perfil de medicamentos' },
+    el: { title: 'Νέος φάκελος', desc: 'Άνοιγμα φακέλου φαρμακείου και προφίλ φαρμάκων' },
+    it: { title: 'Nuova scheda', desc: 'Aprire una scheda in farmacia e il profilo farmacologico' },
+    'zh-Hans': { title: '新档案', desc: '建立药房档案和用药记录' },
+    'zh-Hant': { title: '新檔案', desc: '建立藥局檔案和用藥紀錄' },
+  },
+};
+
+const INTAKE_CATEGORIES = [
+  { id: 'consultation', intent: 'symptoms', icon: '🩺', slug: 'consultation', ...CATEGORY_COPY.consultation },
+  { id: 'nouveau-dossier', intent: 'other', icon: '🗂️', slug: 'nouveau-dossier', ...CATEGORY_COPY['nouveau-dossier'] },
+  { id: 'voyage', intent: 'prevention', icon: '✈️', slug: 'voyage', ...CATEGORY_COPY.voyage },
+  { id: 'cou', intent: 'other', icon: '💊', slug: 'cou', ...CATEGORY_COPY.cou },
+];
+
+function categoryCopy(cat, locale = state.locale) {
+  return cat?.[locale] ?? CATEGORY_COPY[cat?.id]?.[locale] ?? CATEGORY_COPY[cat?.id]?.fr ?? { title: cat?.id ?? '', desc: '' };
+}
+
+function defaultCouReason(locale = state.locale) {
+  return staticText('couDefaultReason', locale);
+}
+
+function defaultNewFileReason(locale = state.locale) {
+  return staticText('newFileDefaultReason', locale);
+}
+
+function paintDirectPharmacyBanner() {
+  const banner = $('direct-pharmacy-banner');
+  if (!banner) return;
+  const dp = state.directPharmacy;
+  if (!state.standalone || !dp?.id || state.kiosk || state.editCaseId) {
+    banner.hidden = true;
+    banner.textContent = '';
+    return;
+  }
+  const en = state.locale === 'en';
+  const addr = dp.address ? ` · ${dp.address}` : '';
+  banner.textContent = en
+    ? `Direct delivery: your request will go straight to ${dp.name || dp.id}${addr}.`
+    : `Envoi direct : votre demande sera transmise directement à ${dp.name || dp.id}${addr}.`;
+  banner.hidden = false;
+}
+
+async function resolveDirectPharmacyFromUrl() {
+  const raw = new URLSearchParams(location.search).get('pharmacy')?.trim() || '';
+  if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(raw) || state.kiosk || state.editCaseId) {
+    state.directPharmacy = null;
+    paintDirectPharmacyBanner();
+    return null;
+  }
+  const res = await handoffFetch('pharmacy-public?id=' + encodeURIComponent(raw));
+  if (res?.ok && res.pharmacy?.id) {
+    state.directPharmacy = res.pharmacy;
+  } else {
+    state.directPharmacy = null;
+  }
+  paintDirectPharmacyBanner();
+  handoff?.paint?.();
+  return state.directPharmacy;
+}
+
+function syncCategoryUi() {
+  if (!state.standalone) return;
+  const hideReason = state.answers.category === 'cou' || state.answers.category === 'nouveau-dossier';
+  const reason = $('public-reason');
+  const reasonField = reason?.closest?.('.field');
+  if (reasonField) reasonField.hidden = hideReason;
+  const assist = document.querySelector('.intake-assist-bar');
+  if (assist) assist.hidden = hideReason;
+  if (hideReason && reason) {
+    reason.removeAttribute('aria-invalid');
+    reasonField?.classList?.remove('field-invalid');
+    const entry = state.controls['public-reason'];
+    if (entry) { entry.error.textContent = ''; entry.error.hidden = true; }
+  }
+}
+
+function renderCategoryCards() {
+  const host = $('intake-category-cards');
+  if (!host || !state.standalone) return;
+  host.replaceChildren();
+  host.setAttribute('aria-label', staticText('categoryLabel'));
+  const selectedCat = state.answers.category || 'consultation';
+  if (!state.answers.category) state.answers.category = selectedCat;
+  for (const cat of INTAKE_CATEGORIES) {
+    const copy = categoryCopy(cat);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'category-card';
+    btn.dataset.category = cat.id;
+    btn.dataset.cat = cat.id;
+    btn.setAttribute('role', 'radio');
+    btn.setAttribute('aria-checked', String(selectedCat === cat.id));
+    const icon = document.createElement('span');
+    icon.className = 'category-card-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = cat.icon;
+    const title = document.createElement('strong');
+    title.className = 'category-card-title';
+    title.textContent = copy.title;
+    const desc = document.createElement('span');
+    desc.className = 'category-card-desc';
+    desc.textContent = copy.desc;
+    btn.append(icon, title, desc);
+    btn.addEventListener('click', () => {
+      state.answers.category = cat.id;
+      state.aiQuestionsKey = '';
+      if (!state.intent || ['symptoms', 'prevention', 'other'].includes(state.intent)) {
+        state.intent = cat.intent;
+        if ($('public-intent')) $('public-intent').value = cat.intent;
+      }
+      state.dirty = true;
+      scheduleSave();
+      renderCategoryCards();
+      syncCategoryUi();
+      if (cat.id === 'cou' || cat.id === 'nouveau-dossier') void loadAdaptiveQuestionsForStage1({ force: true });
+    });
+    host.append(btn);
+  }
+  syncCategoryUi();
+}
+
+function paintIntakePhotoPreview() {
+  const wrap = $('intake-photo-preview-wrap');
+  const thumb = $('intake-photo-thumb');
+  const meta = $('intake-photo-meta');
+  if (!wrap) return;
+  const photo = state.answers.photoAttachment;
+  if (!photo?.dataUrl) {
+    wrap.hidden = true;
+    if (thumb) thumb.removeAttribute('src');
+    if (meta) meta.textContent = '';
+    return;
+  }
+  if (thumb) thumb.src = photo.dataUrl;
+  if (meta) {
+    const kb = photo.bytes ? Math.max(1, Math.round(photo.bytes / 1024)) : Math.max(1, Math.round(photo.dataUrl.length / 1024));
+    meta.textContent = `${photo.width || '?'}×${photo.height || '?'} px · ~${kb} Ko`;
+  }
+  wrap.hidden = false;
+}
+
+async function compressIntakePhoto(file) {
+  const readAsDataUrl = (blob) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('read-failed'));
+    reader.readAsDataURL(blob);
+  });
+  const sourceUrl = await readAsDataUrl(file);
+  const img = await new Promise((resolve, reject) => {
+    const node = new Image();
+    node.onload = () => resolve(node);
+    node.onerror = () => reject(new Error('image-decode-failed'));
+    node.src = sourceUrl;
+  });
+  const maxDim = 800;
+  const ratio = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+  const width = Math.max(1, Math.round((img.width || 800) * ratio));
+  const height = Math.max(1, Math.round((img.height || 600) * ratio));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('canvas-unavailable');
+  ctx.drawImage(img, 0, 0, width, height);
+  let dataUrl = '';
+  for (const quality of [0.72, 0.58, 0.44, 0.34]) {
+    dataUrl = canvas.toDataURL('image/jpeg', quality);
+    if (dataUrl.length <= 210_000) break;
+  }
+  if (dataUrl.length > 218_000) throw new Error('photo-too-large');
+  return {
+    dataUrl,
+    mimeType: 'image/jpeg',
+    width,
+    height,
+    bytes: Math.round((dataUrl.split(',')[1]?.length ?? 0) * 0.75),
+  };
+}
+
+function bindClinixioStep0Tools() {
+  const dictateBtn = $('intake-dictate-btn');
+  const dictateStatus = $('intake-dictate-status');
+  if (dictateBtn && !dictateBtn.dataset.bound) {
+    dictateBtn.dataset.bound = '1';
+    let recognition = null;
+    dictateBtn.addEventListener('click', () => {
+      const Ctor = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+      if (!Ctor) {
+        if (dictateStatus) {
+          dictateStatus.textContent = state.locale === 'en'
+            ? 'Voice dictation is not supported on this browser.'
+            : 'La dictée vocale n’est pas disponible sur ce navigateur.';
+        }
+        return;
+      }
+      if (recognition) {
+        recognition.stop();
+        recognition = null;
+        dictateBtn.textContent = state.locale === 'en' ? 'Dictate' : 'Dicter';
+        if (dictateStatus) dictateStatus.textContent = '';
+        return;
+      }
+      recognition = new Ctor();
+      recognition.lang = state.locale === 'en' ? 'en-CA' : 'fr-CA';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      dictateBtn.textContent = state.locale === 'en' ? 'Stop' : 'Arrêter';
+      if (dictateStatus) dictateStatus.textContent = state.locale === 'en' ? 'Listening…' : 'Écoute en cours…';
+      recognition.onresult = (event) => {
+        const transcript = String(event?.results?.[0]?.[0]?.transcript ?? '').trim();
+        const reasonInput = $('public-reason');
+        if (transcript && reasonInput) {
+          const prev = String(reasonInput.value ?? '').trim();
+          reasonInput.value = prev ? `${prev} ${transcript}` : transcript;
+          state.answers.reason = reasonInput.value;
+          state.answers.dictationUsed = true;
+          reasonInput.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      };
+      recognition.onerror = () => {
+        if (dictateStatus) dictateStatus.textContent = state.locale === 'en' ? 'Dictation stopped.' : 'Dictée interrompue.';
+      };
+      recognition.onend = () => {
+        recognition = null;
+        dictateBtn.textContent = state.locale === 'en' ? 'Dictate' : 'Dicter';
+      };
+      try {
+        recognition.start();
+      } catch {
+        recognition = null;
+        dictateBtn.textContent = state.locale === 'en' ? 'Dictate' : 'Dicter';
+      }
+    });
+  }
+  const photoInput = $('intake-photo-input');
+  if (photoInput && !photoInput.dataset.bound) {
+    photoInput.dataset.bound = '1';
+    photoInput.addEventListener('change', async () => {
+      const file = photoInput.files?.[0];
+      if (!file) return;
+      try {
+        const compressed = await compressIntakePhoto(file);
+        state.answers.photoAttachment = compressed;
+        state.dirty = true;
+        paintIntakePhotoPreview();
+        scheduleSave();
+      } catch {
+        showError($('form-error'), state.locale === 'en'
+          ? 'Could not attach image. Please choose a smaller JPEG or PNG.'
+          : 'Impossible de joindre cette image. Choisissez une photo plus petite.');
+      } finally {
+        photoInput.value = '';
+      }
+    });
+  }
+  const photoRemove = $('intake-photo-remove');
+  if (photoRemove && !photoRemove.dataset.bound) {
+    photoRemove.dataset.bound = '1';
+    photoRemove.addEventListener('click', () => {
+      delete state.answers.photoAttachment;
+      if (photoInput) photoInput.value = '';
+      state.dirty = true;
+      paintIntakePhotoPreview();
+      scheduleSave();
+    });
+  }
+  const refreshBtn = $('ai-questions-refresh');
+  if (refreshBtn && !refreshBtn.dataset.bound) {
+    refreshBtn.dataset.bound = '1';
+    refreshBtn.addEventListener('click', () => {
+      void loadAdaptiveQuestionsForStage1({ force: true });
+    });
+  }
+}
+
+function syncDynamicQaAnswersArray() {
+  const out = [];
+  for (const q of state.aiQuestions ?? []) {
+    const val = state.aiQuestionsAnswers[q.id];
+    if (val === undefined || val === null || val === '' || (Array.isArray(val) && !val.length)) continue;
+    const answerStr = Array.isArray(val) ? val.join(', ') : String(val);
+    out.push({
+      id: q.id,
+      group: q.group || 'clinical',
+      question: q.label,
+      answer: answerStr,
+      isRedFlag: Boolean(q.redFlagIf),
+    });
+  }
+  if (out.length) state.answers.dynamicQa = out;
+  else delete state.answers.dynamicQa;
+  updateRedFlagAlert();
+}
+
+function isAffirmativeAnswer(value) {
+  const folded = foldText(value);
+  if (!folded) return false;
+  const yesLabels = new Set(Object.values(OFFLINE_ANSWER_LABELS.yes).map((label) => foldText(label)));
+  for (const label of ['yes', 'oui', 'true', '1', 'y']) yesLabels.add(label);
+  return yesLabels.has(folded);
+}
+
+function updateRedFlagAlert() {
+  const alertBox = $('intake-redflag-alert');
+  if (!alertBox) return;
+  const triggered = (state.aiQuestions ?? []).some((q) => {
+    if (!q.redFlagIf) return false;
+    const val = state.aiQuestionsAnswers[q.id];
+    const normalized = String(val ?? '').trim().toLowerCase();
+    return normalized === String(q.redFlagIf).trim().toLowerCase() || isAffirmativeAnswer(normalized);
+  });
+  if (!triggered) {
+    alertBox.hidden = true;
+    alertBox.textContent = '';
+    return;
+  }
+  alertBox.textContent = staticText('redFlagBanner');
+  alertBox.hidden = false;
+}
+
+const QA_GROUP_LABELS = {
+  fr: { red_flags: 'Signes à vérifier', clinical: 'Symptômes ciblés', context: 'Contexte', tried: 'Mesures essayées', timeline: 'Chronologie', severity: 'Gravité', followup: 'Suivi' },
+  en: { red_flags: 'Warning checks', clinical: 'Targeted symptoms', context: 'Context', tried: 'Tried so far', timeline: 'Timeline', severity: 'Severity', followup: 'Follow-up' },
+  vi: { red_flags: 'Dấu hiệu cần kiểm tra', clinical: 'Triệu chứng cần chú ý', context: 'Bối cảnh', tried: 'Đã thử', timeline: 'Diễn tiến', severity: 'Mức độ', followup: 'Theo dõi' },
+  es: { red_flags: 'Signos a revisar', clinical: 'Síntomas específicos', context: 'Contexto', tried: 'Lo que ya probó', timeline: 'Cronología', severity: 'Gravedad', followup: 'Seguimiento' },
+  el: { red_flags: 'Σημεία προς έλεγχο', clinical: 'Στοχευμένα συμπτώματα', context: 'Πλαίσιο', tried: 'Όσα έχετε δοκιμάσει', timeline: 'Χρονολόγιο', severity: 'Βαρύτητα', followup: 'Παρακολούθηση' },
+  it: { red_flags: 'Segnali da controllare', clinical: 'Sintomi mirati', context: 'Contesto', tried: 'Già provato', timeline: 'Cronologia', severity: 'Gravità', followup: 'Follow-up' },
+  'zh-Hans': { red_flags: '需核查的警示', clinical: '针对性症状', context: '背景', tried: '已尝试', timeline: '时间线', severity: '严重程度', followup: '随访' },
+  'zh-Hant': { red_flags: '需核查的警示', clinical: '針對性症狀', context: '背景', tried: '已嘗試', timeline: '時間線', severity: '嚴重程度', followup: '追蹤' },
+};
+
+const OFFLINE_ANSWER_LABELS = {
+  yes: { fr: 'Oui', en: 'Yes', vi: 'Có', es: 'Sí', el: 'Ναι', it: 'Sì', 'zh-Hans': '是', 'zh-Hant': '是' },
+  no: { fr: 'Non', en: 'No', vi: 'Không', es: 'No', el: 'Όχι', it: 'No', 'zh-Hans': '否', 'zh-Hant': '否' },
+  unknown: { fr: 'Je ne sais pas', en: 'Not sure', vi: 'Không chắc', es: 'No sé', el: 'Δεν γνωρίζω', it: 'Non so', 'zh-Hans': '不确定', 'zh-Hant': '不確定' },
+  unsure: { fr: 'À discuter', en: 'Maybe / discuss', vi: 'Cần trao đổi', es: 'Para comentar', el: 'Προς συζήτηση', it: 'Da discutere', 'zh-Hans': '待讨论', 'zh-Hant': '待討論' },
+};
+
+function offlineOptionLabel(key, locale) {
+  return OFFLINE_ANSWER_LABELS[key]?.[locale] ?? OFFLINE_ANSWER_LABELS[key]?.en ?? key;
+}
+
+function offlineYesNoUnknown(locale) {
+  return [
+    { value: 'yes', label: offlineOptionLabel('yes', locale) },
+    { value: 'no', label: offlineOptionLabel('no', locale) },
+    { value: 'unknown', label: offlineOptionLabel('unknown', locale) },
+  ];
+}
+
+// Localized deterministic fallback used whenever the AI relay/API is unavailable or returns nothing.
+// It mirrors the server's W1 question ids so already answered values are preserved across a reload or
+// a language switch. All labels and options are written in the eight patient languages.
+const OFFLINE_QUESTIONS = {
+  cou: {
+    topicLabel: { fr: 'Contraception orale d’urgence (COU)', en: 'Emergency oral contraception (ECP)', vi: 'Thuốc tránh thai khẩn cấp (ECP)', es: 'Anticoncepción oral de emergencia (AOE)', el: 'Επείγουσα από του στόματος αντισύλληψη (ECP)', it: 'Contraccezione orale d’emergenza (COE)', 'zh-Hans': '紧急口服避孕（ECP）', 'zh-Hant': '緊急口服避孕（ECP）' },
+    questions: [
+      {
+        id: 'cou_delay', group: 'timeline', type: 'single',
+        label: { fr: 'Depuis combien de temps le rapport non protégé (ou l’échec contraceptif) a-t-il eu lieu ?', en: 'How long ago did the unprotected intercourse (or contraceptive failure) occur?', vi: 'Quan hệ không bảo vệ (hoặc lỗi tránh thai) đã xảy ra cách đây bao lâu?', es: '¿Hace cuánto ocurrió la relación sin protección (o el fallo anticonceptivo)?', el: 'Πόσο καιρό πριν συνέβη η μη προφυλαγμένη επαφή (ή η αποτυχία αντισύλληψης);', it: 'Quanto tempo fa è avvenuto il rapporto non protetto (o il fallimento contraccettivo)?', 'zh-Hans': '无保护性行为（或避孕失败）发生在多久以前？', 'zh-Hant': '無保護性行為（或避孕失敗）發生在多久以前？' },
+        options: [
+          { value: 'lt24', label: { fr: 'Moins de 24 h', en: 'Less than 24 h', vi: 'Dưới 24 giờ', es: 'Menos de 24 h', el: 'Λιγότερο από 24 ώρες', it: 'Meno di 24 ore', 'zh-Hans': '少于 24 小时', 'zh-Hant': '少於 24 小時' } },
+          { value: '24_72', label: { fr: '24 à 72 h (1 à 3 jours)', en: '24 to 72 h (1 to 3 days)', vi: '24 đến 72 giờ (1 đến 3 ngày)', es: '24 a 72 h (1 a 3 días)', el: '24 έως 72 ώρες (1 έως 3 ημέρες)', it: 'Da 24 a 72 ore (1-3 giorni)', 'zh-Hans': '24 至 72 小时（1 至 3 天）', 'zh-Hant': '24 至 72 小時（1 至 3 天）' } },
+          { value: '72_120', label: { fr: '72 à 120 h (3 à 5 jours)', en: '72 to 120 h (3 to 5 days)', vi: '72 đến 120 giờ (3 đến 5 ngày)', es: '72 a 120 h (3 a 5 días)', el: '72 έως 120 ώρες (3 έως 5 ημέρες)', it: 'Da 72 a 120 ore (3-5 giorni)', 'zh-Hans': '72 至 120 小时（3 至 5 天）', 'zh-Hant': '72 至 120 小時（3 至 5 天）' } },
+          { value: 'gt120', label: { fr: 'Plus de 5 jours (> 120 h)', en: 'More than 5 days (> 120 h)', vi: 'Hơn 5 ngày (> 120 giờ)', es: 'Más de 5 días (> 120 h)', el: 'Περισσότερο από 5 ημέρες (> 120 ώρες)', it: 'Più di 5 giorni (> 120 ore)', 'zh-Hans': '超过 5 天（> 120 小时）', 'zh-Hant': '超過 5 天（> 120 小時）' } },
+          { value: 'unknown', label: OFFLINE_ANSWER_LABELS.unknown },
+        ],
+      },
+      {
+        id: 'cou_reason', group: 'context', type: 'single',
+        label: { fr: 'Quelle est la situation concernée ?', en: 'What happened?', vi: 'Tình huống nào đã xảy ra?', es: '¿Qué situación se produjo?', el: 'Ποια είναι η κατάσταση;', it: 'Qual è la situazione?', 'zh-Hans': '发生了哪种情况？', 'zh-Hant': '發生了哪種情況？' },
+        options: [
+          { value: 'no_method', label: { fr: 'Aucune contraception utilisée', en: 'No contraception used', vi: 'Không dùng biện pháp tránh thai', es: 'No se usó anticoncepción', el: 'Δεν χρησιμοποιήθηκε αντισύλληψη', it: 'Nessun contraccettivo usato', 'zh-Hans': '未使用避孕措施', 'zh-Hant': '未使用避孕措施' } },
+          { value: 'condom', label: { fr: 'Condom brisé ou glissé', en: 'Broken or slipped condom', vi: 'Bao cao su rách hoặc tuột', es: 'Preservativo roto o deslizado', el: 'Σπασμένο ή γλιστρημένο προφυλακτικό', it: 'Preservativo rotto o sfilato', 'zh-Hans': '避孕套破裂或滑脱', 'zh-Hant': '保險套破裂或滑脫' } },
+          { value: 'missed_pill', label: { fr: 'Oubli de pilule, timbre ou anneau', en: 'Missed pill, patch, or ring', vi: 'Quên thuốc, miếng dán hoặc vòng', es: 'Olvido de píldora, parche o anillo', el: 'Ξεχασμένο χάπι, έμπλαστρο ή δακτύλιος', it: 'Pillola, cerotto o anello dimenticato', 'zh-Hans': '漏服避孕药、贴片或阴道环', 'zh-Hant': '漏服避孕藥、貼片或陰道環' } },
+          { value: 'other', label: { fr: 'Autre méthode / échec', en: 'Other method / failure', vi: 'Phương pháp khác / thất bại', es: 'Otro método / fallo', el: 'Άλλη μέθοδος / αποτυχία', it: 'Altro metodo / fallimento', 'zh-Hans': '其他方法／失败', 'zh-Hant': '其他方法／失敗' } },
+        ],
+      },
+      {
+        id: 'cou_lmp', group: 'timeline', type: 'text',
+        label: { fr: 'Date du 1er jour des dernières règles normales et retard de règles ?', en: 'First day of your last normal period, and is your period late?', vi: 'Ngày đầu tiên của kỳ kinh bình thường gần nhất và bạn có bị trễ kinh không?', es: 'Primer día de su última regla normal y ¿tiene retraso?', el: 'Πρώτη ημέρα της τελευταίας κανονικής περιόδου και καθυστέρηση;', it: 'Primo giorno dell’ultima mestruazione normale e ritardo?', 'zh-Hans': '最近一次正常月经的第一天及是否月经推迟？', 'zh-Hant': '最近一次正常月經的第一天及是否月經延遲？' },
+        placeholder: { fr: 'ex. il y a 2 semaines, cycle régulier, aucun retard', en: 'e.g. 2 weeks ago, regular cycle, not late', vi: 'vd. 2 tuần trước, chu kỳ đều, không trễ', es: 'p. ej. hace 2 semanas, ciclo regular, sin retraso', el: 'π.χ. πριν 2 εβδομάδες, τακτικός κύκλος, χωρίς καθυστέρηση', it: 'es. 2 settimane fa, ciclo regolare, nessun ritardo', 'zh-Hans': '例如 2 周前，周期规律，未推迟', 'zh-Hant': '例如 2 週前，週期規律，未延遲' },
+      },
+      {
+        id: 'cou_pregnancy_test', group: 'red_flags', type: 'yesno', redFlagIf: 'yes',
+        label: { fr: 'Test de grossesse positif, retard inhabituel ou douleur abdominale intense ?', en: 'Positive pregnancy test, unusual missed period, or severe abdominal pain?', vi: 'Thử thai dương tính, trễ kinh bất thường hoặc đau bụng dữ dội?', es: '¿Prueba de embarazo positiva, retraso inusual o dolor abdominal intenso?', el: 'Θετικό τεστ εγκυμοσύνης, ασυνήθιστη καθυστέρηση ή έντονος κοιλιακός πόνος;', it: 'Test di gravidanza positivo, ritardo insolito o forte dolore addominale?', 'zh-Hans': '妊娠试验阳性、异常月经推迟或剧烈腹痛？', 'zh-Hant': '妊娠試驗陽性、異常月經延遲或劇烈腹痛？' },
+      },
+      {
+        id: 'cou_other_episodes', group: 'clinical', type: 'yesno',
+        label: { fr: 'Autres rapports non protégés durant le même cycle menstruel ?', en: 'Other unprotected intercourse during the same menstrual cycle?', vi: 'Có quan hệ không bảo vệ khác trong cùng chu kỳ kinh?', es: '¿Otras relaciones sin protección en el mismo ciclo menstrual?', el: 'Άλλες μη προφυλαγμένες επαφές στον ίδιο έμμηνο κύκλο;', it: 'Altri rapporti non protetti nello stesso ciclo mestruale?', 'zh-Hans': '同一月经周期内是否有其他无保护性行为？', 'zh-Hant': '同一月經週期內是否有其他無保護性行為？' },
+      },
+      {
+        id: 'cou_recent_hormones', group: 'clinical', type: 'yesno',
+        label: { fr: 'Contraception hormonale ou autre COU dans les 5 derniers jours ?', en: 'Hormonal contraception or another ECP in the past 5 days?', vi: 'Đã dùng tránh thai nội tiết hoặc ECP khác trong 5 ngày qua?', es: '¿Anticoncepción hormonal u otra AOE en los últimos 5 días?', el: 'Ορμονική αντισύλληψη ή άλλο ECP τις τελευταίες 5 ημέρες;', it: 'Contraccezione ormonale o altra COE negli ultimi 5 giorni?', 'zh-Hans': '过去 5 天内是否使用过激素避孕或其他紧急避孕药？', 'zh-Hant': '過去 5 天內是否使用過荷爾蒙避孕或其他緊急避孕藥？' },
+      },
+      {
+        id: 'cou_liver_meds', group: 'clinical', type: 'yesno',
+        label: { fr: 'Médicaments pour épilepsie, tuberculose, VIH, millepertuis ou asthme sévère ?', en: 'Medication for epilepsy, tuberculosis, HIV, St. John’s wort, or severe asthma?', vi: 'Thuốc trị động kinh, lao, HIV, cam thảo dương hay hen nặng?', es: '¿Medicamentos para epilepsia, tuberculosis, VIH, hierba de San Juan o asma grave?', el: 'Φάρμακα για επιληψία, φυματίωση, HIV, βάλσαμο του Αγίου Ιωάννη ή σοβαρό άσθμα;', it: 'Farmaci per epilessia, tubercolosi, HIV, iperico o asma grave?', 'zh-Hans': '是否服用癫痫、结核、HIV、圣约翰草药物，或有严重哮喘？', 'zh-Hant': '是否服用癲癇、結核、HIV、聖約翰草藥物，或有嚴重哮喘？' },
+      },
+      {
+        id: 'cou_followup_contraception', group: 'tried', type: 'single',
+        label: { fr: 'Souhaitez-vous aussi discuter d’une contraception régulière ou d’un dépistage ITSS ?', en: 'Would you also like to discuss regular contraception or STI screening?', vi: 'Bạn có muốn trao đổi thêm về tránh thai thường xuyên hoặc xét nghiệm STI?', es: '¿También desea hablar de anticoncepción regular o de pruebas de ITS?', el: 'Θέλετε επίσης να συζητήσετε τακτική αντισύλληψη ή εξέταση ΣΜΝ;', it: 'Desidera parlare anche di contraccezione regolare o screening IST?', 'zh-Hans': '您是否也希望讨论常规避孕或性传播感染筛查？', 'zh-Hant': '您是否也希望討論常規避孕或性傳染病篩查？' },
+        options: [
+          { value: 'yes', label: OFFLINE_ANSWER_LABELS.yes },
+          { value: 'no', label: OFFLINE_ANSWER_LABELS.no },
+          { value: 'unsure', label: OFFLINE_ANSWER_LABELS.unsure },
+        ],
+      },
+    ],
+  },
+  voyage: {
+    topicLabel: { fr: 'Santé voyage', en: 'Travel health', vi: 'Sức khỏe du lịch', es: 'Salud de viaje', el: 'Υγεία ταξιδιωτών', it: 'Salute in viaggio', 'zh-Hans': '旅行健康', 'zh-Hant': '旅行健康' },
+    questions: [
+      {
+        id: 'voy_destination', group: 'context', type: 'text',
+        label: { fr: 'Quelles destinations visitez-vous (pays / régions) ?', en: 'Which destinations are you visiting (countries / regions)?', vi: 'Bạn đến những điểm đến nào (quốc gia / khu vực)?', es: '¿Qué destinos visita (países / regiones)?', el: 'Ποιους προορισμούς επισκέπτεστε (χώρες / περιοχές);', it: 'Quali destinazioni visita (paesi / regioni)?', 'zh-Hans': '您将前往哪些目的地（国家／地区）？', 'zh-Hant': '您將前往哪些目的地（國家／地區）？' },
+        placeholder: { fr: 'ex. Mexique, Thaïlande…', en: 'e.g. Mexico, Thailand…', vi: 'vd. Mexico, Thái Lan…', es: 'p. ej. México, Tailandia…', el: 'π.χ. Μεξικό, Ταϊλάνδη…', it: 'es. Messico, Thailandia…', 'zh-Hans': '例如 墨西哥、泰国…', 'zh-Hant': '例如 墨西哥、泰國…' },
+      },
+      {
+        id: 'voy_departure', group: 'timeline', type: 'text',
+        label: { fr: 'Date de départ approximative et durée du séjour :', en: 'Approximate departure date and length of stay:', vi: 'Ngày khởi hành dự kiến và thời gian lưu trú:', es: 'Fecha aproximada de salida y duración de la estancia:', el: 'Κατά προσέγγιση ημερομηνία αναχώρησης και διάρκεια:', it: 'Data di partenza approssimativa e durata del soggiorno:', 'zh-Hans': '大致出发日期和停留时间：', 'zh-Hant': '大致出發日期和停留時間：' },
+        placeholder: { fr: 'ex. 15 janv., 2 semaines', en: 'e.g. Jan 15, 2 weeks', vi: 'vd. 15 thg 1, 2 tuần', es: 'p. ej. 15 ene., 2 semanas', el: 'π.χ. 15 Ιαν., 2 εβδομάδες', it: 'es. 15 gen., 2 settimane', 'zh-Hans': '例如 1 月 15 日，2 周', 'zh-Hant': '例如 1 月 15 日，2 週' },
+      },
+      {
+        id: 'voy_style', group: 'clinical', type: 'multi',
+        label: { fr: 'Type d’hébergement ou d’activités prévues :', en: 'Planned accommodation or activities:', vi: 'Loại nơi ở hoặc hoạt động dự kiến:', es: 'Tipo de alojamiento o actividades previstas:', el: 'Τύπος διαμονής ή προγραμματισμένες δραστηριότητες:', it: 'Tipo di alloggio o attività previste:', 'zh-Hans': '住宿类型或计划活动：', 'zh-Hant': '住宿類型或計劃活動：' },
+        options: [
+          { value: 'resort', label: { fr: 'Tout-inclus / hôtel', en: 'Resort / hotel', vi: 'Resort / khách sạn', es: 'Todo incluido / hotel', el: 'All-inclusive / ξενοδοχείο', it: 'Tutto incluso / hotel', 'zh-Hans': '全包度假村／酒店', 'zh-Hant': '全包度假村／飯店' } },
+          { value: 'urban', label: { fr: 'Séjour urbain', en: 'Urban travel', vi: 'Du lịch thành phố', es: 'Viaje urbano', el: 'Αστική διαμονή', it: 'Viaggio urbano', 'zh-Hans': '城市旅行', 'zh-Hant': '城市旅行' } },
+          { value: 'rural', label: { fr: 'Zone rurale / sac à dos', en: 'Rural / backpacking', vi: 'Vùng nông thôn / du lịch bụi', es: 'Zona rural / mochilero', el: 'Αγροτική περιοχή / backpacking', it: 'Zona rurale / zaino', 'zh-Hans': '乡村／背包旅行', 'zh-Hant': '鄉村／背包旅行' } },
+          { value: 'altitude', label: { fr: 'Haute altitude (> 2 500 m)', en: 'High altitude (> 2,500 m)', vi: 'Độ cao lớn (> 2.500 m)', es: 'Gran altitud (> 2.500 m)', el: 'Μεγάλο υψόμετρο (> 2.500 μ.)', it: 'Alta quota (> 2.500 m)', 'zh-Hans': '高海拔（> 2,500 米）', 'zh-Hant': '高海拔（> 2,500 公尺）' } },
+          { value: 'cruise', label: { fr: 'Croisière', en: 'Cruise', vi: 'Du thuyền', es: 'Crucero', el: 'Κρουαζιέρα', it: 'Crociera', 'zh-Hans': '邮轮', 'zh-Hant': '郵輪' } },
+        ],
+      },
+      {
+        id: 'voy_vaccines', group: 'clinical', type: 'multi',
+        label: { fr: 'Vaccins de voyage déjà reçus (si connus) :', en: 'Previous travel vaccines already received (if known):', vi: 'Vắc-xin du lịch đã tiêm trước đây (nếu biết):', es: 'Vacunas de viaje recibidas anteriormente (si las conoce):', el: 'Εμβόλια ταξιδιού που έχετε ήδη κάνει (αν γνωρίζετε):', it: 'Vaccini da viaggio già ricevuti (se noti):', 'zh-Hans': '已接种过的旅行疫苗（如知晓）：', 'zh-Hant': '已接種過的旅行疫苗（如知曉）：' },
+        options: [
+          { value: 'hepa', label: { fr: 'Hépatite A', en: 'Hepatitis A', vi: 'Viêm gan A', es: 'Hepatitis A', el: 'Ηπατίτιδα A', it: 'Epatite A', 'zh-Hans': '甲型肝炎', 'zh-Hant': 'A 型肝炎' } },
+          { value: 'hepb', label: { fr: 'Hépatite B', en: 'Hepatitis B', vi: 'Viêm gan B', es: 'Hepatitis B', el: 'Ηπατίτιδα B', it: 'Epatite B', 'zh-Hans': '乙型肝炎', 'zh-Hant': 'B 型肝炎' } },
+          { value: 'typhoid', label: { fr: 'Typhoïde', en: 'Typhoid', vi: 'Thương hàn', es: 'Tifoidea', el: 'Τυφοειδής πυρετός', it: 'Tifo', 'zh-Hans': '伤寒', 'zh-Hant': '傷寒' } },
+          { value: 'yellow_fever', label: { fr: 'Fièvre jaune', en: 'Yellow fever', vi: 'Sốt vàng', es: 'Fiebre amarilla', el: 'Κίτρινος πυρετός', it: 'Febbre gialla', 'zh-Hans': '黄热病', 'zh-Hant': '黃熱病' } },
+          { value: 'tetanus', label: { fr: 'Tétanos récent (< 10 ans)', en: 'Tetanus (< 10 yrs)', vi: 'Uốn ván (< 10 năm)', es: 'Tétanos (< 10 años)', el: 'Τέτανος (< 10 έτη)', it: 'Tetano (< 10 anni)', 'zh-Hans': '破伤风（10 年内）', 'zh-Hant': '破傷風（10 年內）' } },
+          { value: 'unknown', label: OFFLINE_ANSWER_LABELS.unknown },
+        ],
+      },
+      {
+        id: 'voy_malaria', group: 'red_flags', type: 'yesno', redFlagIf: 'yes',
+        label: { fr: 'Réaction allergique grave à un vaccin ou médicament immunosuppresseur ?', en: 'Severe allergic reaction to a vaccine, or taking immunosuppressants?', vi: 'Phản ứng dị ứng nặng với vắc-xin hoặc đang dùng thuốc ức chế miễn dịch?', es: '¿Reacción alérgica grave a una vacuna o toma inmunosupresores?', el: 'Σοβαρή αλλεργική αντίδραση σε εμβόλιο ή ανοσοκατασταλτικά;', it: 'Reazione allergica grave a un vaccino o assunzione di immunosoppressori?', 'zh-Hans': '对疫苗有严重过敏反应，或正在使用免疫抑制剂？', 'zh-Hant': '對疫苗有嚴重過敏反應，或正在使用免疫抑制劑？' },
+      },
+      {
+        id: 'voy_needs', group: 'tried', type: 'text',
+        label: { fr: 'Préoccupations particulières (diarrhée, paludisme, altitude, renouvellement) :', en: 'Specific concerns (diarrhea, malaria, altitude, refills):', vi: 'Mối quan tâm cụ thể (tiêu chảy, sốt rét, độ cao, cấp lại thuốc):', es: 'Preocupaciones concretas (diarrea, malaria, altitud, renovación):', el: 'Ειδικές ανησυχίες (διάρροια, ελονοσία, υψόμετρο, ανανέωση):', it: 'Preoccupazioni specifiche (diarrea, malaria, altitudine, rinnovo):', 'zh-Hans': '特别关注（腹泻、疟疾、高原、续药）：', 'zh-Hant': '特別關注（腹瀉、瘧疾、高原、續藥）：' },
+      },
+    ],
+  },
+  hypertension: {
+    topicLabel: { fr: 'Tension artérielle', en: 'Blood pressure', vi: 'Huyết áp', es: 'Presión arterial', el: 'Αρτηριακή πίεση', it: 'Pressione sanguigna', 'zh-Hans': '血压', 'zh-Hant': '血壓' },
+    questions: [
+      {
+        id: 'bp_reading', group: 'clinical', type: 'text',
+        label: { fr: 'Quelle est votre dernière tension artérielle (ex. 145/90) ?', en: 'What was your last blood pressure reading (e.g. 145/90)?', vi: 'Huyết áp gần nhất của bạn là bao nhiêu (vd. 145/90)?', es: '¿Cuál fue su última presión arterial (p. ej. 145/90)?', el: 'Ποια ήταν η τελευταία μέτρηση αρτηριακής πίεσης (π.χ. 145/90);', it: 'Qual è stata l’ultima pressione arteriosa (es. 145/90)?', 'zh-Hans': '您最近一次血压是多少（例如 145/90）？', 'zh-Hant': '您最近一次血壓是多少（例如 145/90）？' },
+        placeholder: { fr: 'ex. 145/90, prise ce matin', en: 'e.g. 145/90, taken this morning', vi: 'vd. 145/90, đo sáng nay', es: 'p. ej. 145/90, tomada esta mañana', el: 'π.χ. 145/90, πρωινή μέτρηση', it: 'es. 145/90, misurata stamattina', 'zh-Hans': '例如 145/90，今早测量', 'zh-Hant': '例如 145/90，今早測量' },
+      },
+      {
+        id: 'bp_meds', group: 'clinical', type: 'yesno',
+        label: { fr: 'Prenez-vous des médicaments pour la tension ?', en: 'Are you taking blood pressure medication?', vi: 'Bạn có đang dùng thuốc huyết áp không?', es: '¿Toma medicamentos para la presión?', el: 'Λαμβάνετε φάρμακα για την πίεση;', it: 'Sta assumendo farmaci per la pressione?', 'zh-Hans': '您是否正在服用降压药？', 'zh-Hant': '您是否正在服用降壓藥？' },
+      },
+      {
+        id: 'bp_missed', group: 'clinical', type: 'yesno',
+        label: { fr: 'Avez-vous oublié des doses récemment ?', en: 'Have you missed any doses recently?', vi: 'Gần đây bạn có bỏ liều nào không?', es: '¿Ha olvidado alguna dosis recientemente?', el: 'Έχετε ξεχάσει δόσεις πρόσφατα;', it: 'Ha dimenticato qualche dose di recente?', 'zh-Hans': '您最近是否漏服过药物？', 'zh-Hant': '您最近是否漏服過藥物？' },
+      },
+      {
+        id: 'bp_symptoms', group: 'red_flags', type: 'yesno', redFlagIf: 'yes',
+        label: { fr: 'Douleur thoracique, essoufflement, vision trouble ou mal de tête intense ?', en: 'Chest pain, shortness of breath, vision changes, or severe headache?', vi: 'Đau ngực, khó thở, thay đổi thị lực hoặc đau đầu dữ dội?', es: '¿Dolor torácico, falta de aire, cambios de visión o dolor de cabeza intenso?', el: 'Θωρακικός πόνος, δύσπνοια, αλλαγές όρασης ή έντονος πονοκέφαλος;', it: 'Dolore toracico, mancanza di respiro, disturbi visivi o forte mal di testa?', 'zh-Hans': '胸痛、气短、视力变化或剧烈头痛？', 'zh-Hant': '胸痛、氣短、視力變化或劇烈頭痛？' },
+      },
+      {
+        id: 'bp_side_effects', group: 'clinical', type: 'text',
+        label: { fr: 'Effets secondaires ressentis (étourdissements, chevilles enflées, toux) ?', en: 'Any side effects (dizziness, swollen ankles, cough)?', vi: 'Có tác dụng phụ nào (chóng mặt, sưng mắt cá, ho)?', es: '¿Algún efecto secundario (mareos, tobillos hinchados, tos)?', el: 'Παρενέργειες (ζάλη, πρησμένοι αστράγαλοι, βήχας);', it: 'Effetti collaterali (capogiri, caviglie gonfie, tosse)?', 'zh-Hans': '是否有副作用（头晕、脚踝肿胀、咳嗽）？', 'zh-Hant': '是否有副作用（頭暈、腳踝腫脹、咳嗽）？' },
+      },
+      {
+        id: 'bp_refill', group: 'tried', type: 'yesno',
+        label: { fr: 'Avez-vous besoin d’un renouvellement maintenant ?', en: 'Do you need a refill now?', vi: 'Bạn có cần cấp lại thuốc ngay bây giờ không?', es: '¿Necesita una renovación ahora?', el: 'Χρειάζεστε ανανέωση τώρα;', it: 'Ha bisogno di un rinnovo ora?', 'zh-Hans': '您现在需要续药吗？', 'zh-Hant': '您現在需要續藥嗎？' },
+      },
+    ],
+  },
+  'nouveau-dossier': {
+    topicLabel: { fr: 'Nouveau dossier — Collecte de données', en: 'New patient file — Data collection', vi: 'Hồ sơ mới — Thu thập dữ liệu', es: 'Expediente nuevo — Recolección de datos', el: 'Νέος φάκελος — Συλλογή δεδομένων', it: 'Nuova scheda — Raccolta dati', 'zh-Hans': '新档案 — 资料收集', 'zh-Hant': '新檔案 — 資料收集' },
+    questions: [
+      {
+        id: 'nd_conditions', group: 'context', type: 'text',
+        label: { fr: 'Avez-vous une maladie chronique (tension, diabète, asthme, thyroïde…) ?', en: 'Do you have a chronic condition (blood pressure, diabetes, asthma, thyroid…)?', vi: 'Bạn có bệnh mạn tính không (huyết áp, tiểu đường, hen suyễn, tuyến giáp…)?', es: '¿Tiene alguna enfermedad crónica (presión, diabetes, asma, tiroides…)?', el: 'Έχετε χρόνια πάθηση (πίεση, διαβήτης, άσθμα, θυρεοειδής…);', it: 'Ha una malattia cronica (pressione, diabete, asma, tiroide…)?', 'zh-Hans': '您有慢性病吗（血压、糖尿病、哮喘、甲状腺等）？', 'zh-Hant': '您有慢性病嗎（血壓、糖尿病、氣喘、甲狀腺等）？' },
+      },
+      {
+        id: 'nd_meds_current', group: 'context', type: 'text',
+        label: { fr: 'Quels médicaments prenez-vous chaque jour (comprimés, inhalateur, injection) ?', en: 'Which medications do you take every day (pills, inhaler, injection)?', vi: 'Bạn dùng thuốc nào hằng ngày (viên, thuốc hít, thuốc tiêm)?', es: '¿Qué medicamentos toma cada día (pastillas, inhalador, inyección)?', el: 'Ποια φάρμακα παίρνετε κάθε μέρα (χάπια, εισπνεόμενο, ένεση);', it: 'Quali farmaci assume ogni giorno (compresse, inalatore, iniezione)?', 'zh-Hans': '您每天服用哪些药（药片、吸入剂、注射剂）？', 'zh-Hant': '您每天服用哪些藥（藥片、吸入劑、注射劑）？' },
+      },
+      {
+        id: 'nd_prev_pharmacy', group: 'context', type: 'text',
+        label: { fr: 'Téléphone de votre ancienne pharmacie (si un transfert de dossier est nécessaire)', en: 'Previous pharmacy phone number (if a file transfer is needed)', vi: 'Số điện thoại nhà thuốc cũ (nếu cần chuyển hồ sơ)', es: 'Teléfono de su farmacia anterior (si se necesita transferir el expediente)', el: 'Τηλέφωνο του προηγούμενου φαρμακείου (αν χρειάζεται μεταφορά φακέλου)', it: 'Telefono della farmacia precedente (se serve il trasferimento della scheda)', 'zh-Hans': '上一家药房的电话（如需转移档案）', 'zh-Hant': '上一家藥局的電話（如需轉移檔案）' },
+      },
+      {
+        id: 'nd_family_doctor', group: 'context', type: 'text',
+        label: { fr: 'Nom de votre médecin de famille ou de votre clinique (si vous en avez un)', en: 'Family doctor or clinic name (if you have one)', vi: 'Tên bác sĩ gia đình hoặc phòng khám (nếu có)', es: 'Nombre de su médico de familia o clínica (si tiene)', el: 'Όνομα οικογενειακού γιατρού ή κλινικής (αν έχετε)', it: 'Nome del medico di famiglia o dell’ambulatorio (se ne ha uno)', 'zh-Hans': '家庭医生或诊所名称（如有）', 'zh-Hant': '家庭醫師或診所名稱（如有）' },
+      },
+      {
+        id: 'nd_adherence', group: 'context', type: 'single',
+        label: { fr: 'Comment préférez-vous organiser vos médicaments ?', en: 'How would you like to organize your medications?', vi: 'Bạn muốn sắp xếp thuốc như thế nào?', es: '¿Cómo prefiere organizar sus medicamentos?', el: 'Πώς προτιμάτε να οργανώνετε τα φάρμακά σας;', it: 'Come preferisce organizzare i farmaci?', 'zh-Hans': '您希望如何整理药物？', 'zh-Hant': '您希望如何整理藥物？' },
+        options: [
+          { value: 'easy', label: { fr: 'Facile — je gère mes flacons', en: 'Easy — I manage my vials', vi: 'Dễ — tôi tự quản lý lọ thuốc', es: 'Fácil — manejo mis frascos', el: 'Εύκολο — διαχειρίζομαι τα φιαλίδια', it: 'Facile — gestisco i flaconi', 'zh-Hans': '容易 — 我自己管理药瓶', 'zh-Hant': '容易 — 我自己管理藥瓶' } },
+          { value: 'some_difficulty', label: { fr: 'Un peu difficile — j’aimerais simplifier', en: 'A bit difficult — I would like to simplify', vi: 'Hơi khó — tôi muốn đơn giản hóa', es: 'Algo difícil — quisiera simplificar', el: 'Κάπως δύσκολο — θα ήθελα απλοποίηση', it: 'Un po’ difficile — vorrei semplificare', 'zh-Hans': '有些困难 — 希望简化', 'zh-Hant': '有些困難 — 希望簡化' } },
+          { value: 'pillbox', label: { fr: 'Pilulier / dosette souhaité', en: 'Pill organizer / blister pack preferred', vi: 'Muốn dùng hộp chia thuốc', es: 'Prefiero pastillero', el: 'Προτιμώ θήκη χαπιών', it: 'Preferisco il portapillole', 'zh-Hans': '希望使用分药盒', 'zh-Hant': '希望使用分藥盒' } },
+        ],
+      },
+      {
+        id: 'nd_recent_hospital', group: 'red_flags', type: 'yesno', redFlagIf: 'yes',
+        label: { fr: 'Avez-vous été hospitalisé ou consulté à l’urgence dans les 30 derniers jours ?', en: 'Have you been hospitalized or visited the ER in the past 30 days?', vi: 'Bạn có nhập viện hoặc đến phòng cấp cứu trong 30 ngày qua không?', es: '¿Ha estado hospitalizado o ha acudido a urgencias en los últimos 30 días?', el: 'Νοσηλευτήκατε ή επισκεφθήκατε τα επείγοντα τις τελευταίες 30 ημέρες;', it: 'È stato ricoverato o è andato al pronto soccorso negli ultimi 30 giorni?', 'zh-Hans': '过去30天内您是否住院或去过急诊？', 'zh-Hant': '過去30天內您是否住院或去過急診？' },
+      },
+      {
+        id: 'nd_delivery', group: 'followup', type: 'single',
+        label: { fr: 'Préférez-vous ramasser vos médicaments en pharmacie ou les faire livrer ?', en: 'Would you prefer to pick up your medications or have them delivered?', vi: 'Bạn muốn nhận thuốc tại nhà thuốc hay được giao tận nơi?', es: '¿Prefiere recoger sus medicamentos o recibirlos a domicilio?', el: 'Προτιμάτε να παραλαμβάνετε τα φάρμακα ή να σας παραδίδονται;', it: 'Preferisce ritirare i farmaci o riceverli a domicilio?', 'zh-Hans': '您希望在药房取药还是送货上门？', 'zh-Hant': '您希望在藥局取藥還是送貨到府？' },
+        options: [
+          { value: 'pickup', label: { fr: 'Ramassage en pharmacie', en: 'Pickup at the pharmacy', vi: 'Nhận tại nhà thuốc', es: 'Recoger en la farmacia', el: 'Παραλαβή από το φαρμακείο', it: 'Ritiro in farmacia', 'zh-Hans': '药房取药', 'zh-Hant': '藥局取藥' } },
+          { value: 'delivery', label: { fr: 'Livraison', en: 'Delivery', vi: 'Giao tận nơi', es: 'Entrega a domicilio', el: 'Παράδοση', it: 'Consegna a domicilio', 'zh-Hans': '送货上门', 'zh-Hant': '送貨到府' } },
+          { value: 'unsure', label: { fr: 'Je ne sais pas encore', en: 'Not sure yet', vi: 'Chưa chắc', es: 'No estoy seguro', el: 'Δεν είμαι σίγουρος/η', it: 'Non sono sicuro', 'zh-Hans': '还不确定', 'zh-Hant': '還不確定' } },
+        ],
+      },
+      {
+        id: 'nd_priority_question', group: 'followup', type: 'text',
+        label: { fr: 'Avez-vous des questions ou besoin d’un médicament aujourd’hui ?', en: 'Do you have questions or need a medication today?', vi: 'Hôm nay bạn có câu hỏi hoặc cần thuốc nào không?', es: '¿Tiene preguntas o necesita algún medicamento hoy?', el: 'Έχετε ερωτήσεις ή χρειάζεστε κάποιο φάρμακο σήμερα;', it: 'Ha domande o ha bisogno di un farmaco oggi?', 'zh-Hans': '您今天有疑问或需要某种药物吗？', 'zh-Hant': '您今天有疑問或需要某種藥物嗎？' },
+      },
+    ],
+  },
+  general: {
+    topicLabel: { fr: 'Questions générales', en: 'General questions', vi: 'Câu hỏi chung', es: 'Preguntas generales', el: 'Γενικές ερωτήσεις', it: 'Domande generali', 'zh-Hans': '一般问题', 'zh-Hant': '一般問題' },
+    questions: [
+      {
+        id: 'gen_duration', group: 'timeline', type: 'text',
+        label: { fr: 'Depuis combien de temps avez-vous ces symptômes ?', en: 'How long have you had these symptoms?', vi: 'Bạn có các triệu chứng này bao lâu rồi?', es: '¿Desde cuándo tiene estos síntomas?', el: 'Πόσο καιρό έχετε αυτά τα συμπτώματα;', it: 'Da quanto tempo ha questi sintomi?', 'zh-Hans': '您出现这些症状多久了？', 'zh-Hant': '您出現這些症狀多久了？' },
+        placeholder: { fr: 'ex. 3 jours', en: 'e.g. 3 days', vi: 'vd. 3 ngày', es: 'p. ej. 3 días', el: 'π.χ. 3 ημέρες', it: 'es. 3 giorni', 'zh-Hans': '例如 3 天', 'zh-Hant': '例如 3 天' },
+      },
+      {
+        id: 'gen_severity', group: 'severity', type: 'scale',
+        label: { fr: 'Intensité des symptômes (0 à 10)', en: 'Symptom intensity (0 to 10)', vi: 'Mức độ triệu chứng (0 đến 10)', es: 'Intensidad de los síntomas (0 a 10)', el: 'Ένταση συμπτωμάτων (0 έως 10)', it: 'Intensità dei sintomi (0-10)', 'zh-Hans': '症状强度（0 到 10）', 'zh-Hant': '症狀強度（0 到 10）' },
+      },
+      {
+        id: 'gen_redflag', group: 'red_flags', type: 'yesno', redFlagIf: 'yes',
+        label: { fr: 'Difficulté à respirer, douleur thoracique, confusion ou évanouissement ?', en: 'Difficulty breathing, chest pain, confusion, or fainting?', vi: 'Khó thở, đau ngực, lú lẫn hoặc ngất?', es: '¿Dificultad para respirar, dolor torácico, confusión o desmayo?', el: 'Δυσκολία στην αναπνοή, θωρακικός πόνος, σύγχυση ή λιποθυμία;', it: 'Difficoltà respiratoria, dolore toracico, confusione o svenimento?', 'zh-Hans': '呼吸困难、胸痛、意识混乱或晕厥？', 'zh-Hant': '呼吸困難、胸痛、意識混亂或暈厥？' },
+      },
+      {
+        id: 'gen_tried', group: 'tried', type: 'text',
+        label: { fr: 'Qu’avez-vous essayé jusqu’à maintenant ?', en: 'What have you tried so far?', vi: 'Bạn đã thử những gì cho đến nay?', es: '¿Qué ha probado hasta ahora?', el: 'Τι έχετε δοκιμάσει μέχρι τώρα;', it: 'Cosa ha provato finora?', 'zh-Hans': '到目前为止您尝试了什么？', 'zh-Hant': '到目前為止您嘗試了什麼？' },
+      },
+      {
+        id: 'gen_meds', group: 'clinical', type: 'yesno',
+        label: { fr: 'Prenez-vous des médicaments ou produits naturels pour cela ?', en: 'Are you taking medication or natural products for this?', vi: 'Bạn có dùng thuốc hoặc sản phẩm tự nhiên cho việc này không?', es: '¿Toma medicamentos o productos naturales para esto?', el: 'Λαμβάνετε φάρμακα ή φυσικά προϊόντα γι’ αυτό;', it: 'Sta assumendo farmaci o prodotti naturali per questo?', 'zh-Hans': '您是否为此服用药物或天然产品？', 'zh-Hant': '您是否為此服用藥物或天然產品？' },
+      },
+    ],
+  },
+};
+
+function detectOfflineTopic(category, motif) {
+  if (category === 'cou') return 'cou';
+  if (category === 'voyage') return 'voyage';
+  if (category === 'nouveau-dossier') return 'nouveau-dossier';
+  const folded = foldText(motif);
+  if (/(hypertension|hipertension|ipertensione|hipertensao|tension\s*arterielle|blood\s*pressure|presion\s*arterial|pressione\s*sanguigna|υπερταση|αρτηριακη\s*πιεση|高血压|高血壓|huyet\s*ap)/.test(folded)) {
+    return 'hypertension';
+  }
+  return 'general';
+}
+
+function offlineQuestionsFor(topic, locale = state.locale) {
+  const bank = OFFLINE_QUESTIONS[topic] ?? OFFLINE_QUESTIONS.general;
+  const pick = (map) => map?.[locale] ?? map?.en ?? map?.fr ?? '';
+  return {
+    topicLabel: pick(bank.topicLabel),
+    questions: bank.questions.map((q) => ({
+      id: q.id,
+      group: q.group,
+      type: q.type === 'yesno' ? 'single' : q.type,
+      label: pick(q.label),
+      ...(q.placeholder ? { placeholder: pick(q.placeholder) } : {}),
+      ...(q.redFlagIf ? { redFlagIf: q.redFlagIf } : {}),
+      ...(q.type === 'yesno' ? { options: offlineYesNoUnknown(locale) } : {}),
+      ...(q.options ? { options: q.options.map((opt) => ({ value: opt.value, label: pick(opt.label) })) } : {}),
+    })),
+  };
+}
+
+function migrateQuestionAnswers(previous, questions) {
+  if (!Array.isArray(previous) || !previous.length) return;
+  const previousById = new Map(previous.map((q) => [q.id, q]));
+  for (const q of questions) {
+    const stored = state.aiQuestionsAnswers[q.id];
+    if (stored === undefined || stored === null) continue;
+    const oldQ = previousById.get(q.id);
+    if (!oldQ || !Array.isArray(q.options) || !Array.isArray(oldQ.options)) continue;
+    const newLabels = new Set(q.options.map((o) => String(o.label ?? o.value)));
+    const mapValue = (value) => {
+      const text = String(value);
+      if (newLabels.has(text)) return text;
+      const oldOption = oldQ.options.find((o) => String(o.label ?? o.value) === text || String(o.value) === text);
+      if (!oldOption) return text;
+      const newOption = q.options.find((o) => String(o.value) === String(oldOption.value));
+      return newOption ? String(newOption.label ?? newOption.value) : text;
+    };
+    if (Array.isArray(stored)) state.aiQuestionsAnswers[q.id] = stored.map(mapValue);
+    else state.aiQuestionsAnswers[q.id] = mapValue(stored);
+  }
+}
+
+function localizeKnownQuestions(questions, topic, locale) {
+  const bank = OFFLINE_QUESTIONS[topic];
+  if (!bank) return questions;
+  const byId = new Map(bank.questions.map((q) => [q.id, q]));
+  return questions.map((q) => {
+    const known = byId.get(q.id);
+    if (!known) return q;
+    const pick = (map) => map?.[locale] ?? map?.en ?? map?.fr ?? '';
+    return {
+      ...q,
+      label: pick(known.label) || q.label,
+      ...(known.placeholder ? { placeholder: pick(known.placeholder) } : {}),
+      ...(known.type === 'yesno' && Array.isArray(q.options)
+        ? { options: offlineYesNoUnknown(locale) }
+        : known.options && Array.isArray(q.options)
+          ? {
+              options: q.options.map((opt) => {
+                const value = typeof opt === 'object' ? String(opt.value ?? opt.label ?? '') : String(opt);
+                const local = known.options.find((item) => item.value === value);
+                return { value, label: local ? pick(local.label) : (typeof opt === 'object' ? String(opt.label ?? value) : value) };
+              }),
+            }
+          : {}),
+    };
+  });
+}
+
+function renderAdaptiveQuestions() {
+  const host = $('ai-questions-host');
+  if (!host || !state.standalone) return;
+  host.replaceChildren();
+  const isNewDossier = state.answers.category === 'nouveau-dossier';
+  host.classList.toggle('is-new-dossier', isNewDossier);
+  const lang = state.locale;
+  const groupCopy = QA_GROUP_LABELS[lang] ?? QA_GROUP_LABELS.en;
+  for (const q of state.aiQuestions ?? []) {
+    const card = document.createElement('div');
+    card.className = 'ai-question-card';
+    card.dataset.questionId = q.id;
+    const label = document.createElement('p');
+    label.className = 'ai-question-label';
+    label.textContent = q.label;
+    // The new-file questionnaire already reads as one short list: repeating "Contexte" on every
+    // card is noise for elderly patients. Only red flags keep their tag so alerts stand out.
+    if (!isNewDossier || Boolean(q.redFlagIf)) {
+      const tag = document.createElement('span');
+      tag.className = q.redFlagIf ? 'ai-question-group-tag is-redflag' : 'ai-question-group-tag';
+      tag.textContent = groupCopy[q.group] || groupCopy.clinical;
+      card.append(tag);
+    }
+    card.append(label);
+
+    if (q.type === 'text') {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 300;
+      input.placeholder = q.placeholder || '';
+      input.value = String(state.aiQuestionsAnswers[q.id] ?? '');
+      input.addEventListener('input', () => {
+        if (input.value.trim()) state.aiQuestionsAnswers[q.id] = input.value.trim();
+        else delete state.aiQuestionsAnswers[q.id];
+        syncDynamicQaAnswersArray();
+        state.dirty = true;
+        scheduleSave();
+      });
+      card.append(input);
+    } else if (q.type === 'scale') {
+      const group = document.createElement('div');
+      group.className = 'toggle-group ai-scale-group';
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', q.label || staticText('scaleGroupLabel'));
+      const readout = document.createElement('p');
+      readout.className = 'ai-scale-value small';
+      readout.setAttribute('aria-live', 'polite');
+      const buttons = [];
+      const syncScale = () => {
+        const cur = String(state.aiQuestionsAnswers[q.id] ?? '').trim();
+        const matchedDigit = /^(\d{1,2})(?:\s*\/\s*10)?$/.exec(cur)?.[1] ?? '';
+        for (const b of buttons) {
+          b.setAttribute('aria-pressed', String(b.dataset.value === matchedDigit));
+        }
+        readout.textContent = matchedDigit !== ''
+          ? staticText('scaleSelected').replace('{n}', matchedDigit)
+          : '';
+      };
+      for (let n = 0; n <= 10; n += 1) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'toggle-pill';
+        btn.dataset.value = String(n);
+        btn.textContent = String(n);
+        btn.addEventListener('click', () => {
+          state.aiQuestionsAnswers[q.id] = `${n}/10`;
+          syncScale();
+          syncDynamicQaAnswersArray();
+          state.dirty = true;
+          scheduleSave();
+        });
+        buttons.push(btn);
+        group.append(btn);
+      }
+      syncScale();
+      card.append(group, readout);
+    } else {
+      const rawOptions = Array.isArray(q.options) && q.options.length
+        ? q.options
+        : [{ value: 'yes', label: offlineOptionLabel('yes', lang) }, { value: 'no', label: offlineOptionLabel('no', lang) }];
+      const options = rawOptions.map((opt) => (typeof opt === 'object' && opt !== null
+        ? { value: String(opt.value ?? opt.label ?? ''), label: String(opt.label ?? opt.value ?? '') }
+        : { value: String(opt), label: String(opt) }));
+      const isMulti = q.type === 'multi';
+      const group = document.createElement('div');
+      group.className = 'toggle-group';
+      group.setAttribute('role', 'group');
+      const buttons = [];
+      const syncBtns = () => {
+        const cur = state.aiQuestionsAnswers[q.id];
+        for (const b of buttons) {
+          const v = b.dataset.value;
+          const lbl = b.dataset.label;
+          const active = isMulti
+            ? (Array.isArray(cur) && (cur.includes(lbl) || cur.includes(v)))
+            : (cur === lbl || cur === v);
+          b.setAttribute('aria-pressed', String(active));
+        }
+      };
+      for (const opt of options) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'toggle-pill';
+        btn.dataset.value = opt.value;
+        btn.dataset.label = opt.label;
+        btn.textContent = opt.label;
+        btn.addEventListener('click', () => {
+          const storedVal = opt.label;
+          if (isMulti) {
+            const existing = Array.isArray(state.aiQuestionsAnswers[q.id]) ? [...state.aiQuestionsAnswers[q.id]] : [];
+            const idx = existing.indexOf(storedVal);
+            if (idx >= 0) existing.splice(idx, 1);
+            else existing.push(storedVal);
+            if (existing.length) state.aiQuestionsAnswers[q.id] = existing;
+            else delete state.aiQuestionsAnswers[q.id];
+          } else {
+            if (state.aiQuestionsAnswers[q.id] === storedVal) delete state.aiQuestionsAnswers[q.id];
+            else state.aiQuestionsAnswers[q.id] = storedVal;
+          }
+          syncBtns();
+          syncDynamicQaAnswersArray();
+          state.dirty = true;
+          scheduleSave();
+        });
+        buttons.push(btn);
+        group.append(btn);
+      }
+      syncBtns();
+      card.append(group);
+    }
+    host.append(card);
+  }
+  updateRedFlagAlert();
+}
+
+async function fetchAiQuestionsPayload(payload) {
+  const relayReply = await handoffFetch('ai-questions', payload);
+  if (relayReply?.ok && Array.isArray(relayReply.questions)) return relayReply;
+  if (Array.isArray(relayReply?.fallback)) return { ok: true, questions: relayReply.fallback };
+  if (Array.isArray(relayReply?.fallback?.questions)) {
+    return { ok: true, questions: relayReply.fallback.questions, topicLabel: relayReply.fallback.topicLabel };
+  }
+  try {
+    const resp = await fetch('/api/ai/questions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify(payload),
+    });
+    const parsed = await resp.json();
+    if (parsed?.ok && Array.isArray(parsed.questions)) return parsed;
+    if (Array.isArray(parsed?.fallback)) return { ok: true, questions: parsed.fallback };
+    if (Array.isArray(parsed?.fallback?.questions)) {
+      return { ok: true, questions: parsed.fallback.questions, topicLabel: parsed.fallback.topicLabel };
+    }
+  } catch { /* fallback handled below */ }
+  return null;
+}
+
+async function loadAdaptiveQuestionsForStage1({ force = false } = {}) {
+  if (!state.standalone) return;
+  const category = state.answers.category || 'consultation';
+  const motif = String(state.answers.reason ?? '').trim()
+    || (category === 'cou' ? defaultCouReason()
+      : category === 'nouveau-dossier' ? defaultNewFileReason() : '');
+  const locale = state.locale;
+  const topic = detectOfflineTopic(category, motif);
+  const key = `${locale}|${category}|${motif}`;
+  if (!force && state.aiQuestionsKey === key && state.aiQuestions.length) {
+    renderAdaptiveQuestions();
+    return;
+  }
+  state.aiQuestionsLoading = true;
+  if ($('ai-questions-status')) $('ai-questions-status').textContent = staticText('aiLoading');
+  // The new-file collection is a fixed, locally authored questionnaire: never let a generic or
+  // partial server reply replace its eight questions.
+  const res = category === 'nouveau-dossier'
+    ? null
+    : await fetchAiQuestionsPayload({ locale, category, motif });
+  if (state.aiQuestionsKey === key && !force) {
+    state.aiQuestionsLoading = false;
+    return;
+  }
+  state.aiQuestionsLoading = false;
+  state.aiQuestionsKey = key;
+  const fallback = offlineQuestionsFor(topic, locale);
+  const questions = Array.isArray(res?.questions) && res.questions.length
+    ? localizeKnownQuestions(res.questions, topic, locale)
+    : fallback.questions;
+  const previousQuestions = state.aiQuestions;
+  state.aiQuestions = questions;
+  migrateQuestionAnswers(previousQuestions, questions);
+  if (Array.isArray(state.answers.dynamicQa)) {
+    for (const qa of state.answers.dynamicQa) {
+      if (qa?.id && qa.answer && state.aiQuestionsAnswers[qa.id] === undefined) {
+        state.aiQuestionsAnswers[qa.id] = qa.answer;
+      }
+    }
+  }
+  syncDynamicQaAnswersArray();
+  if ($('ai-questions-status')) {
+    const topicLabel = res?.topicLabel || fallback.topicLabel;
+    $('ai-questions-status').textContent = topicLabel
+      ? staticText('aiProtocol').replace('{topic}', topicLabel)
+      : '';
+  }
+  renderAdaptiveQuestions();
 }
 
 // Standalone identity controls: name, phone and explicit sex choice are always required.
@@ -1790,6 +2918,7 @@ function attachIntakeIdentityControls() {
   const ramqField = ramq.closest('.field');
   const dobField = dob?.closest('.field');
   let initializing = true;
+  let lastRamqRaw = '';
   const markDirty = () => {
     if (initializing) return;
     state.dirty = true;
@@ -1800,10 +2929,7 @@ function attachIntakeIdentityControls() {
     const error = state.controls[`private-${id}`]?.error;
     if (error) { error.textContent = message || ''; error.hidden = !message; }
     const control = $(`private-${id}`);
-    if (control) {
-      if (message) control.setAttribute('aria-invalid', 'true');
-      else control.removeAttribute('aria-invalid');
-    }
+    markControlInvalid(control, Boolean(message));
   };
   const setRequired = (id, required) => {
     const entry = state.controls[`private-${id}`];
@@ -1845,6 +2971,7 @@ function attachIntakeIdentityControls() {
   }
 
   const applyRamq = (raw) => {
+    lastRamqRaw = raw;
     delete state.privateAnswers.dateOfBirth;
     if (dob) dob.value = '';
     centuryLine.textContent = '';
@@ -1907,6 +3034,7 @@ function attachIntakeIdentityControls() {
     setRequired('address', noCard);
     setRequired('postalCode', noCard);
     if (noCard) {
+      lastRamqRaw = '';
       if (reset || state.privateAnswers.ramq) {
         delete state.privateAnswers.ramq;
         delete state.privateAnswers.dateOfBirth;
@@ -1919,29 +3047,37 @@ function attachIntakeIdentityControls() {
         delete state.privateAnswers.dateOfBirth;
         if (dob) dob.value = '';
       }
-      if (state.privateAnswers.ramq) ramq.value = state.privateAnswers.ramq;
+      if (state.privateAnswers.ramq) ramq.value = formatLiveRamq(state.privateAnswers.ramq);
     }
     markDirty();
   };
 
-  ramq.addEventListener('input', () => {
-    applyRamq(ramq.value.toUpperCase().replace(/[^A-Z0-9]/g, ''));
-  });
-  ramq.addEventListener('change', () => {
-    const raw = ramq.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const syncRamqFromFormatted = (formatted) => {
+    const raw = String(formatted ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     const derived = deriveRamq(raw);
-    if (derived.ok && derived.ambiguous && choices.childElementCount
-      && state.privateAnswers.ramq === derived.normalized) return;
+    if (raw === lastRamqRaw && (!derived.ok || !derived.ambiguous || state.privateAnswers.dateOfBirth || choices.childElementCount > 0)) {
+      if (derived.ok && !toggle.checked) state.privateAnswers.ramq = derived.normalized;
+      return;
+    }
     applyRamq(raw);
+  };
+  attachLiveFormatter(ramq, formatLiveRamq, { onFormatted: syncRamqFromFormatted });
+  ramq.addEventListener('change', () => {
+    ramq.value = formatLiveRamq(ramq.value);
+    syncRamqFromFormatted(ramq.value);
   });
   toggle.checked = state.noRamq === true;
   toggle.addEventListener('change', () => applyMode({ reset: true }));
   if (state.privateAnswers.ramq && !state.noRamq) {
     const result = deriveRamq(state.privateAnswers.ramq);
-    ramq.value = state.privateAnswers.ramq;
-    if (result.ok && result.dob && !state.privateAnswers.dateOfBirth) {
-      state.privateAnswers.dateOfBirth = result.dob;
-      if (dob) dob.value = result.dob;
+    ramq.value = formatLiveRamq(state.privateAnswers.ramq);
+    if (result.ok) {
+      state.privateAnswers.ramq = result.normalized;
+      if (result.dob && !state.privateAnswers.dateOfBirth) {
+        state.privateAnswers.dateOfBirth = result.dob;
+        if (dob) dob.value = result.dob;
+      }
+      if (result.dob || state.privateAnswers.dateOfBirth) lastRamqRaw = result.normalized;
     }
   }
   applyMode();
@@ -2065,16 +3201,33 @@ function attachDateFields() {
   updateDue();
 }
 
+const NEGATIVE_CHOICE_VALUES = new Set([
+  'non', 'no', 'khong', 'οχι', '无', '無', 'aucune', 'aucun', 'aucune intolerance connue',
+  'no known intolerance', 'none', 'nil', 'n/a',
+]);
+
+function isNegativeChoice(value) {
+  if (value === undefined || value === null) return true;
+  const raw = String(value).trim();
+  if (!raw) return true;
+  if (raw.toLowerCase() === 'none') return true;
+  return NEGATIVE_CHOICE_VALUES.has(foldText(raw));
+}
+
 function attachChoicePair(fieldId, noneKey) {
   const text = $(`private-${fieldId}`);
   if (!text) return;
   const field = text.closest('.field');
-  const none = t(noneKey);
+  // The concise button label must win over any older server copy such as "Aucune intolérance connue".
+  const localeNone = FIELD_UI[state.locale]?.[noneKey] ?? STATIC[state.locale]?.[noneKey];
+  const none = fieldId === 'intolerances'
+    ? (localeNone || 'Non')
+    : (localeNone || t(noneKey));
   const yesLabel = state.definition?.identity?.find((item) => item.id === 'pregnant')
     ?.values?.find((item) => item.value === 'yes')?.label ?? t('yesChoice') ?? 'Oui';
   const noneLabels = new Set(LOCALES.map((code) => STATIC[code]?.[noneKey]).filter(Boolean));
   const current = state.privateAnswers[fieldId];
-  const isNone = !current || current === 'none' || noneLabels.has(current);
+  const isNone = isNegativeChoice(current) || noneLabels.has(current);
   let mode = isNone ? 'none' : 'yes';
 
   const choice = document.createElement('div');
@@ -2122,7 +3275,7 @@ function attachChoicePair(fieldId, noneKey) {
     text.hidden = !yes;
     if (yes) {
       const stored = state.privateAnswers[fieldId];
-      if (!stored || stored === 'none' || noneLabels.has(stored)) {
+      if (!stored || isNegativeChoice(stored) || noneLabels.has(stored)) {
         delete state.privateAnswers[fieldId];
         text.value = '';
       }
@@ -2151,29 +3304,16 @@ function attachIntoleranceChoice() {
 function attachPhoneFormat() {
   const phone = $('private-phone');
   if (!phone) return;
-  const format = (raw) => {
-    let digits = String(raw).replace(/\D/g, '');
-    if (digits.length === 11 && digits.startsWith('1')) digits = digits.slice(1);
-    // Keep an over-long number as typed so validation can refuse it; truncating an 11-digit value
-    // that does not start with 1 would silently turn it into a different, valid-looking number.
-    if (digits.length > 6) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
-    if (digits.length > 3) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
-    return digits;
-  };
-  phone.value = format(phone.value);
+  phone.value = formatLivePhone(phone.value);
   state.privateAnswers.phone = phone.value || undefined;
-  phone.addEventListener('input', () => {
-    const position = phone.selectionStart ?? phone.value.length;
-    const digitsBefore = phone.value.slice(0, position).replace(/\D/g, '').length;
-    phone.value = format(phone.value);
-    let seen = 0;
-    let cursor = 0;
-    while (cursor < phone.value.length && seen < digitsBefore) {
-      if (/\d/.test(phone.value[cursor])) seen += 1;
-      cursor += 1;
-    }
-    phone.setSelectionRange(cursor, cursor);
-    state.privateAnswers.phone = phone.value || undefined;
+  attachLiveFormatter(phone, formatLivePhone, {
+    onFormatted: (formatted) => {
+      state.privateAnswers.phone = formatted || undefined;
+      if (formatted) {
+        markControlInvalid(phone, false);
+        state.controls[phone.id]?.error?.setAttribute('hidden', '');
+      }
+    },
   });
 }
 
@@ -2250,14 +3390,120 @@ function renderIntent() {
   host.append(field);
 }
 
+function syncStandaloneSexVisibility() {
+  if (!state.standalone) return;
+  const isMale = state.privateAnswers?.sex === 'male';
+  for (const id of ['pregnant', 'breastfeeding']) {
+    const control = $(`private-${id}`);
+    const field = control?.closest?.('.field');
+    if (field) field.hidden = isMale;
+    if (isMale) {
+      delete state.privateAnswers[id];
+      if (control) control.value = '';
+    }
+  }
+  if (isMale) {
+    delete state.privateAnswers.dueDate;
+    const due = $('private-dueDate');
+    if (due) due.value = '';
+    const dueField = due?.closest?.('.field');
+    if (dueField) dueField.hidden = true;
+  }
+}
+
 function renderFormLabels() {
   if (!state.definition) return;
-  renderIntent();
   const identity = state.standalone
     ? state.definition.identity.filter((field) => field.id !== 'priorFile')
     : state.definition.identity;
+
+  if (state.standalone) {
+    if ($('clinixio-step0-host')) $('clinixio-step0-host').hidden = false;
+    if ($('clinixio-step1-host')) $('clinixio-step1-host').hidden = false;
+    if ($('safety-fields')) $('safety-fields').hidden = false;
+    if ($('clinixio-identity-slot')) $('clinixio-identity-slot').hidden = false;
+    const identityHost = $('identity-fields');
+    if (identityHost && $('clinixio-identity-slot') && identityHost.parentElement !== $('clinixio-identity-slot')) {
+      $('clinixio-identity-slot').append(identityHost);
+    }
+    const intentHost = $('intent-field');
+    const q1Host = $('question-fields-1');
+    if (intentHost) intentHost.hidden = true;
+    if (q1Host && $('clinixio-reason-slot') && q1Host.parentElement !== $('clinixio-reason-slot')) {
+      $('clinixio-reason-slot').append(q1Host);
+    }
+    renderCategoryCards();
+    const safetyFields = identity.filter((field) => STANDALONE_SAFETY_IDS.has(field.id));
+    const adminIdentityFields = identity.filter((field) => !STANDALONE_SAFETY_IDS.has(field.id));
+    renderInto('safety-fields', safetyFields, state.privateAnswers, 'private', true);
+    renderInto('identity-fields', adminIdentityFields, state.privateAnswers, 'private', true);
+    decorateIdentityFields();
+    syncStandaloneSexVisibility();
+    $('private-sex')?.addEventListener('change', syncStandaloneSexVisibility);
+    bindClinixioStep0Tools();
+    paintIntakePhotoPreview();
+    paintDirectPharmacyBanner();
+
+    const buckets = [[], [], [], []];
+    for (const field of state.definition.questions) {
+      buckets[stageForQuestion(field.id)]?.push(field);
+    }
+    const renderQuestionList = (container, fields) => {
+      if (!container) return;
+      container.replaceChildren();
+      for (const field of fields) {
+        container.append(fieldNode({
+          field: field.id === 'reason'
+            ? { ...field, label: handoffCopy(state.locale).consultationReason } : field,
+          value: state.answers[field.id], idPrefix: 'public', required: Boolean(field.required),
+          onInput: (control) => {
+            const value = control.value === '' ? undefined : (field.kind === 'number' ? Number(control.value) : control.value);
+            if (value === undefined || (field.kind === 'number' && !Number.isFinite(value))) delete state.answers[field.id];
+            else state.answers[field.id] = value;
+            control.removeAttribute('aria-invalid');
+        control.closest?.('.field')?.classList?.remove('field-invalid');
+            state.controls[control.id]?.error.setAttribute('hidden', '');
+            if (field.id === 'product') syncProductFollowUp();
+            if (conditionalRules().some((rule) => rule.parent === field.id)) {
+              syncConditionalQuestions({ focusParent: value === 'yes' ? field.id : null });
+            }
+            state.dirty = true;
+            if (!state.submitting) state.submissionId = null;
+            scheduleSave();
+          },
+        }));
+      }
+    };
+    renderQuestionList($('question-fields-1'), buckets[0]);
+    renderQuestionList($('clinixio-extra-symptoms'), buckets[1]);
+    renderQuestionList($('question-fields-2'), buckets[2]);
+    paintHabitsQuickBar();
+    if ($('question-fields-3')) $('question-fields-3').replaceChildren();
+    syncProductFollowUp();
+    syncConditionalQuestions();
+    syncCategoryUi();
+    paintClearUi();
+    return;
+  }
+
+  if ($('clinixio-step0-host')) $('clinixio-step0-host').hidden = true;
+  if ($('clinixio-step1-host')) $('clinixio-step1-host').hidden = true;
+  if ($('safety-fields')) { $('safety-fields').hidden = true; $('safety-fields').replaceChildren(); }
+  if ($('clinixio-identity-slot')) $('clinixio-identity-slot').hidden = true;
+  const identityHost = $('identity-fields');
+  if (identityHost && $('stage-0') && identityHost.parentElement !== $('stage-0')) {
+    $('stage-0').append(identityHost);
+  }
+  const intentHost = $('intent-field');
+  const q1Host = $('question-fields-1');
+  if (intentHost && $('stage-1') && intentHost.parentElement !== $('stage-1')) {
+    $('stage-1').append(intentHost);
+  }
+  if (q1Host && $('stage-1') && q1Host.parentElement !== $('stage-1')) {
+    $('stage-1').append(q1Host);
+  }
+  renderIntent();
   renderInto('identity-fields', identity, state.privateAnswers, 'private', true);
-  if (state.standalone) decorateIdentityFields();
   const buckets = [null, [], [], [], []];
   for (const field of state.definition.questions) buckets[stageForQuestion(field.id)]?.push(field);
   for (const [index, fields] of buckets.entries()) {
@@ -2266,14 +3512,14 @@ function renderFormLabels() {
     container.replaceChildren();
     for (const field of fields) {
       container.append(fieldNode({
-        field: state.standalone && field.id === 'reason'
-          ? { ...field, label: handoffCopy(state.locale).consultationReason } : field,
+        field,
         value: state.answers[field.id], idPrefix: 'public', required: Boolean(field.required),
         onInput: (control) => {
           const value = control.value === '' ? undefined : (field.kind === 'number' ? Number(control.value) : control.value);
           if (value === undefined || (field.kind === 'number' && !Number.isFinite(value))) delete state.answers[field.id];
           else state.answers[field.id] = value;
           control.removeAttribute('aria-invalid');
+        control.closest?.('.field')?.classList?.remove('field-invalid');
           state.controls[control.id]?.error.setAttribute('hidden', '');
           if (field.id === 'product') syncProductFollowUp();
           if (conditionalRules().some((rule) => rule.parent === field.id)) {
@@ -2324,6 +3570,49 @@ function syncConditionalQuestions({ focusParent = null } = {}) {
   }
 }
 
+function answerNoToAllHabits() {
+  for (const key of HABITS_QUICK_KEYS) {
+    state.answers[key] = 'no';
+    const control = $(`public-${key}`);
+    if (!control) continue;
+    control.value = 'no';
+    control.removeAttribute('aria-invalid');
+    control.closest?.('.field')?.classList?.remove('field-invalid');
+    state.controls[`public-${key}`]?.error?.setAttribute('hidden', '');
+  }
+  for (const key of HABITS_QUICK_DETAIL_KEYS) {
+    delete state.answers[key];
+    const control = $(`public-${key}`);
+    if (control) {
+      control.value = '';
+      control.removeAttribute('aria-invalid');
+    }
+  }
+  syncConditionalQuestions();
+  state.dirty = true;
+  if (!state.submitting) state.submissionId = null;
+  scheduleSave();
+}
+
+// Rebuilt on every standalone render; removing the previous bar first keeps a single instance.
+function paintHabitsQuickBar() {
+  if (!state.standalone) return;
+  const stage = $('stage-2');
+  const fields = $('question-fields-2');
+  if (!stage || !fields) return;
+  stage.querySelector('.habits-quick-bar')?.remove();
+  const bar = document.createElement('div');
+  bar.className = 'habits-quick-bar';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.id = 'intake-habits-none-all';
+  button.className = 'secondary';
+  button.textContent = HABITS_QUICK_LABELS[state.locale] ?? HABITS_QUICK_LABELS.fr;
+  button.addEventListener('click', answerNoToAllHabits);
+  bar.append(button);
+  stage.insertBefore(bar, fields);
+}
+
 let handoff;
 function paintStandalone() {
   const copy = handoffCopy(state.locale);
@@ -2331,7 +3620,7 @@ function paintStandalone() {
   handoff.paint();
 }
 
-function startStandalone(definition) {
+function startStandalone(definition, { offlineMode = null, customSubmit = null } = {}) {
   state.standalone = true;
   state.definition = definition;
   state.receiptHasEmail = false;
@@ -2340,7 +3629,7 @@ function startStandalone(definition) {
   state.editLoading = Boolean(state.editCaseId);
   state.editUnavailable = false;
   const resumeDraft = new URLSearchParams(location.search).get('reprendre') === '1';
-  if (!state.editCaseId) {
+  if (!state.kiosk && !state.editCaseId) {
     const draft = resumeDraft ? readDraft() : null;
     if (draft) {
       state.answers = draft.answers ?? {};
@@ -2352,23 +3641,62 @@ function startStandalone(definition) {
     }
   }
   handoff = bindHandoff({
-    getForm: () => ({
-      locale: state.locale, intent: state.intent, answers: state.answers,
-      identity: { ...state.privateAnswers },
-    }),
+    offlineMode,
+    customSubmit,
+    getDirectPharmacy: () => state.directPharmacy,
+    getForm: () => {
+      const answers = { ...state.answers };
+      if (answers.category === 'cou' && !String(answers.reason ?? '').trim()) {
+        answers.reason = defaultCouReason(state.locale);
+      }
+      if (answers.category === 'nouveau-dossier' && !String(answers.reason ?? '').trim()) {
+        answers.reason = defaultNewFileReason(state.locale);
+      }
+      return {
+        locale: state.locale, intent: state.intent, answers,
+        identity: { ...state.privateAnswers },
+      };
+    },
     showReceipt: (receipt, form) => {
       clearTimeout(state.saveTimer);
       state.saveTimer = null;
-      clearDraft();
+      const isKioskTablet = Boolean(state.kiosk?.kioskTablet);
+      if (!isKioskTablet) clearDraft();
       // Read the email flag before privateAnswers is cleared: the receipt decides whether to offer
       // emailing the case link, and the server re-reads the encrypted form when sending.
       state.receiptHasEmail = Boolean(form?.identity?.email);
-      state.receiptRef = receipt.ref;
+      state.receiptRef = receipt.ref ?? null;
       state.receiptCaseId = receipt.caseId ?? null;
+      if (!isKioskTablet && (receipt.kind === 'pin-qr' || receipt.kind === 'vault-qr')) {
+        state.lastSubmittedForm = {
+          locale: form.locale,
+          intent: form.intent ?? null,
+          answers: { ...(form.answers ?? {}) },
+          identity: { ...(form.identity ?? {}) },
+        };
+        const reasonField = state.definition?.questions?.find((entry) => entry.id === 'reason');
+        const reasonOption = reasonField?.values?.find((entry) => entry.value === form?.answers?.reason);
+        const saved = saveLocalHandoff({
+          id: state.receiptLocalId || undefined,
+          kind: receipt.kind,
+          url: receipt.url,
+          payload: receipt.payload,
+          pin: receipt.pin ?? '',
+          pharmacyName: receipt.pharmacyName ?? '',
+          reason: reasonOption?.label ?? String(form?.answers?.reason ?? ''),
+        });
+        state.receiptLocalId = saved?.id ?? null;
+      } else {
+        state.lastSubmittedForm = null;
+        state.receiptLocalId = null;
+      }
       state.resumedDraft = false;
       state.visitedReview = false;
       state.answers = {};
       state.privateAnswers = {};
+      state.aiQuestions = [];
+      state.aiQuestionsKey = '';
+      state.aiQuestionsAnswers = {};
       state.noRamq = false;
       state.intent = null;
       state.editCaseId = null;
@@ -2378,6 +3706,7 @@ function startStandalone(definition) {
       view('handoff');
       paintLocalNotices();
       paintReceiptActions();
+      if (isKioskTablet) scheduleKioskAutoReset(receipt.kind);
     },
     edit: () => { state.stage = 0; renderStage(); },
     getEditCaseId: () => state.editCaseId,
@@ -2385,13 +3714,263 @@ function startStandalone(definition) {
   });
   for (const id of ['standalone-intro', 'handoff-review']) $(id).hidden = false;
   for (const id of ['review-draft-notice', 'legacy-consent']) $(id).hidden = true;
-  $('handoff-email-send')?.addEventListener('click', () => { void sendReceiptEmail(); });
+  if (!state.standaloneBound) {
+    state.standaloneBound = true;
+    $('handoff-email-send')?.addEventListener('click', () => { void sendReceiptEmail(); });
+    $('receipt-edit')?.addEventListener('click', (event) => {
+      if (state.receiptCaseId || !state.lastSubmittedForm) return;
+      event.preventDefault();
+      const prev = state.lastSubmittedForm;
+      state.answers = { ...(prev.answers ?? {}) };
+      state.privateAnswers = { ...(prev.identity ?? {}) };
+      state.aiQuestionsKey = '';
+      state.aiQuestionsAnswers = Object.fromEntries(
+        (prev.answers?.dynamicQa ?? []).map((qa) => [qa.id, qa.answer]),
+      );
+      state.intent = prev.intent ?? null;
+      state.noRamq = !state.privateAnswers.ramq;
+      state.visitedReview = true;
+      state.stage = 0;
+      handoff?.reset?.();
+      renderFormLabels();
+      view('form');
+      renderStage();
+      paintLocalNotices();
+    });
+  }
   for (const node of document.querySelectorAll('[data-legacy-form]')) node.hidden = true;
-  setLocale(state.locale);
+  setLocale(state.locale, { persist: !state.kiosk?.kioskTablet });
   view('form', { focusHeading: false });
   renderStage({ focusHeading: false });
   paintLocalNotices();
   if (state.editCaseId) void loadEditCase();
+  if (!state.kiosk && !state.editCaseId) void resolveDirectPharmacyFromUrl();
+}
+
+function clearKioskTimers() {
+  if (state.kiosk?.countdownTimer) {
+    clearInterval(state.kiosk.countdownTimer);
+    state.kiosk.countdownTimer = null;
+  }
+  if (state.kiosk?.idleTimer) {
+    clearTimeout(state.kiosk.idleTimer);
+    state.kiosk.idleTimer = null;
+  }
+}
+
+function resetKioskForNextPatient() {
+  if (!state.kiosk) return;
+  clearKioskTimers();
+  clearTimeout(state.saveTimer);
+  state.saveTimer = null;
+  state.resumedDraft = false;
+  state.visitedReview = false;
+  state.answers = {};
+  state.privateAnswers = {};
+  state.aiQuestions = [];
+  state.aiQuestionsKey = '';
+  state.aiQuestionsAnswers = {};
+  state.noRamq = false;
+  state.intent = null;
+  state.editCaseId = null;
+  state.editUnavailable = false;
+  state.receiptRef = null;
+  state.receiptCaseId = null;
+  state.receiptLocalId = null;
+  state.lastSubmittedForm = null;
+  state.receiptHasEmail = false;
+  state.stage = 0;
+  handoff?.reset?.();
+  if ($('kiosk-reset-countdown')) $('kiosk-reset-countdown').textContent = '';
+  renderFormLabels();
+  $('review-summary').replaceChildren();
+  if (state.kiosk.initialLocale && state.locale !== state.kiosk.initialLocale) {
+    void switchLocale(state.kiosk.initialLocale);
+  }
+  view('form', { focusHeading: false });
+  renderStage({ focusHeading: false });
+  paintLocalNotices();
+}
+
+function scheduleKioskAutoReset(receiptKind) {
+  clearKioskTimers();
+  if (!state.kiosk) return;
+  if (receiptKind === 'kiosk-direct') {
+    let remaining = 5;
+    const renderCountdown = () => {
+      if ($('kiosk-reset-countdown')) {
+        $('kiosk-reset-countdown').textContent = `Nouveau formulaire prêt dans ${remaining} s…`;
+      }
+    };
+    renderCountdown();
+    state.kiosk.countdownTimer = setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        resetKioskForNextPatient();
+      } else {
+        renderCountdown();
+      }
+    }, 1000);
+  } else if (receiptKind === 'vault-qr') {
+    state.kiosk.idleTimer = setTimeout(() => resetKioskForNextPatient(), 180_000);
+  }
+}
+
+function parseKioskFromLocation() {
+  const params = new URLSearchParams(location.search);
+  const rawHash = (location.hash || '').replace(/^#/, '');
+  const hash = new URLSearchParams(rawHash);
+  const hasKioskParam = params.get('kiosk') === '1';
+  const patientPoster = hash.get('mode') === 'qr' && hash.get('patient') === '1';
+  if (!hasKioskParam && !patientPoster) return null;
+  const mode = hash.get('mode');
+  const vaultId = hash.get('v');
+  const publicKeyCompact = hash.get('pk');
+  const pharmacyName = hash.get('pn');
+  const token = hash.get('kt') || '';
+  history.replaceState(null, '', hasKioskParam ? `${location.pathname}?kiosk=1` : location.pathname);
+  if (!['lan', 'folder', 'qr'].includes(mode) || !vaultId || !publicKeyCompact || !pharmacyName) {
+    return { invalid: true };
+  }
+  if (mode === 'lan' && !token) return { invalid: true };
+  return {
+    invalid: false,
+    mode,
+    vaultId,
+    publicKeyCompact,
+    pharmacyName,
+    token,
+    patientPoster,
+    kioskTablet: !patientPoster,
+  };
+}
+
+async function startKioskMode(kioskConfig) {
+  state.kiosk = {
+    ...kioskConfig,
+    initialLocale: state.locale,
+    inboxAdapter: null,
+    countdownTimer: null,
+    idleTimer: null,
+  };
+  if (kioskConfig.kioskTablet) {
+    document.body?.classList?.add('kiosk-mode');
+  }
+  if ($('kiosk-header-bar')) $('kiosk-header-bar').hidden = false;
+  if ($('kiosk-pharmacy-name')) $('kiosk-pharmacy-name').textContent = kioskConfig.pharmacyName;
+  if ($('kiosk-status-badge')) {
+    $('kiosk-status-badge').textContent = kioskConfig.patientPoster
+      ? 'Code QR sans NIP'
+      : kioskConfig.mode === 'lan'
+        ? 'Envoi chiffré direct (LAN)'
+        : kioskConfig.mode === 'folder'
+          ? 'Dossier partagé à connecter'
+          : 'Mode kiosque QR';
+  }
+  const lanInsecure = kioskConfig.mode === 'lan' && !globalThis.crypto?.subtle;
+  if (lanInsecure && $('banner')) {
+    $('banner').textContent = 'Chiffrement indisponible sur HTTP non sécurisé. Lancez le serveur local avec --https pour utiliser un iPad sur le réseau local.';
+    $('banner').hidden = false;
+  }
+  if (kioskConfig.mode === 'folder') {
+    const connectBtn = $('kiosk-connect-inbox');
+    if (connectBtn) connectBtn.hidden = false;
+    try {
+      const { loadSavedDirectoryHandle, saveDirectoryHandle, SharedInboxAdapter } = await import('/vault-adapters.js');
+      const saved = await loadSavedDirectoryHandle('kiosk-inbox');
+      if (saved && typeof saved.queryPermission === 'function' && (await saved.queryPermission({ mode: 'readwrite' })) === 'granted') {
+        state.kiosk.inboxAdapter = new SharedInboxAdapter(saved);
+        if ($('kiosk-status-badge')) $('kiosk-status-badge').textContent = `Dossier connecté · ${saved.name || 'inbox'}`;
+      }
+      connectBtn?.addEventListener('click', async () => {
+        try {
+          const handle = await globalThis.showDirectoryPicker({ id: 'pharmasoins-kiosk-inbox', mode: 'readwrite' });
+          await saveDirectoryHandle(handle, 'kiosk-inbox');
+          state.kiosk.inboxAdapter = new SharedInboxAdapter(handle);
+          if ($('kiosk-status-badge')) $('kiosk-status-badge').textContent = `Dossier connecté · ${handle.name || 'inbox'}`;
+        } catch {
+          showLive('Connexion au dossier annulée.');
+        }
+      });
+    } catch { /* folder API unavailable */ }
+  }
+  $('kiosk-next-patient')?.addEventListener('click', resetKioskForNextPatient);
+  $('kiosk-qr-done')?.addEventListener('click', resetKioskForNextPatient);
+  const defs = await loadStaticDefinitions();
+  const def = defs[state.locale] ?? defs.fr;
+  startStandalone(def, {
+    offlineMode: `kiosk-${kioskConfig.mode}`,
+    customSubmit: async (form) => {
+      if (kioskConfig.mode === 'lan' && !globalThis.crypto?.subtle) {
+        return { ok: false, message: 'Chiffrement indisponible sur HTTP non sécurisé.' };
+      }
+      const { decodePublicKeyCompact, sealInboxSubmission, encodeVaultQr } = await import('/relay/v1/vault-crypto.js');
+      const recipientPublicJwk = decodePublicKeyCompact(kioskConfig.publicKeyCompact);
+      if (kioskConfig.mode === 'lan') {
+        const envelope = await sealInboxSubmission(recipientPublicJwk, kioskConfig.vaultId, {
+          form, approach: 'tablet', urgency: 'non-urgent',
+        });
+        const response = await fetch('/api/vault/inbox', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: `Bearer ${kioskConfig.token}`,
+          },
+          body: JSON.stringify(envelope),
+        });
+        if (!response.ok) return { ok: false, message: 'Envoi refusé par le serveur local de la pharmacie.' };
+        return { ok: true, kind: 'kiosk-direct', heading: `Demande envoyée à ${kioskConfig.pharmacyName}` };
+      }
+      if (kioskConfig.mode === 'folder') {
+        if (!state.kiosk.inboxAdapter || !(await state.kiosk.inboxAdapter.reconnect())) {
+          return { ok: false, message: 'Connectez le dossier de réception avant d’envoyer.' };
+        }
+        const envelope = await sealInboxSubmission(recipientPublicJwk, kioskConfig.vaultId, {
+          form, approach: 'tablet', urgency: 'non-urgent',
+        });
+        await state.kiosk.inboxAdapter.writeInboxSubmission(`${String(Date.now()).padStart(15, '0')}_${envelope.submissionId}.inbox.enc`, envelope);
+        return { ok: true, kind: 'kiosk-direct', heading: `Demande envoyée à ${kioskConfig.pharmacyName}` };
+      }
+      const payload = await encodeVaultQr(form, recipientPublicJwk, kioskConfig.vaultId);
+      const url = `${location.origin}/remise#v=${payload}`;
+      const { qrMatrixAuto } = await import('/relay/v1/qr.js');
+      return {
+        ok: true,
+        kind: 'vault-qr',
+        payload,
+        url,
+        kioskTablet: Boolean(kioskConfig.kioskTablet),
+        matrix: qrMatrixAuto(url).rows,
+        pharmacyName: kioskConfig.pharmacyName,
+      };
+    },
+  });
+}
+
+async function startOfflinePinQr() {
+  state.offlineQr = true;
+  if ($('lang')) $('lang').disabled = false;
+  const defs = await loadStaticDefinitions();
+  const def = defs[state.locale] ?? defs.fr;
+  startStandalone(def, {
+    offlineMode: 'pin-qr',
+    customSubmit: async (form) => {
+      const [{ encodePinQr }, { qrMatrixAuto }] = await Promise.all([
+        import('/relay/v1/vault-crypto.js'),
+        import('/relay/v1/qr.js'),
+      ]);
+      const { payload, pin } = await encodePinQr(form);
+      const url = `${location.origin}/remise#q=${payload}`;
+      return {
+        ok: true,
+        kind: 'pin-qr',
+        payload,
+        url,
+        pin,
+        matrix: qrMatrixAuto(url).rows,
+      };
+    },
+  });
 }
 
 async function loadEditCase() {
@@ -2437,7 +4016,7 @@ function hasDraftContent() {
 }
 
 function persistDraft({ announce = false } = {}) {
-  if (!state.standalone || state.editCaseId || state.editUnavailable) return;
+  if (!state.standalone || state.kiosk || state.editCaseId || state.editUnavailable) return;
   if (!$('view-handoff').hidden) return;
   if (!hasDraftContent()) return;
   saveDraft({
@@ -2450,23 +4029,126 @@ function persistDraft({ announce = false } = {}) {
 
 function paintLocalNotices() {
   if (!state.standalone) return;
+  if (state.kiosk) {
+    if ($('draft-notice')) $('draft-notice').hidden = true;
+    if ($('clear-draft')) $('clear-draft').hidden = true;
+    if ($('draft-clear')) $('draft-clear').hidden = true;
+    if ($('edit-notice')) $('edit-notice').hidden = true;
+    return;
+  }
   const draft = state.editCaseId ? null : readDraft();
   const notice = $('draft-notice');
   if (notice) {
-    const parts = [];
-    if (state.resumedDraft && draft) parts.push(t('draftResumed'));
-    if (draft && !draft.identity?.ramq && !state.noRamq) parts.push(t('ramqNotSaved'));
-    notice.textContent = [...parts, draft ? t('sharedDevice') : ''].filter(Boolean).join(' ');
+    notice.textContent = draft ? staticText('draftNotice') : '';
     notice.hidden = !notice.textContent;
   }
-  const clearDraftButton = $('clear-draft');
-  if (clearDraftButton) clearDraftButton.hidden = !draft;
+  for (const id of ['draft-clear', 'clear-draft']) {
+    const button = $(id);
+    if (button) button.hidden = !draft;
+  }
+  paintClearUi();
   const editNotice = $('edit-notice');
   if (editNotice) {
     editNotice.textContent = state.editUnavailable ? t('editClaimed')
       : (state.editCaseId && !state.editLoading) ? t('editNotice') : '';
     editNotice.hidden = !editNotice.textContent;
   }
+}
+
+function ensureClearDialog() {
+  let dialog = $('clear-confirm-dialog');
+  if (!dialog) {
+    dialog = document.createElement('dialog');
+    dialog.id = 'clear-confirm-dialog';
+    dialog.className = 'clear-confirm-dialog';
+    const title = document.createElement('h2');
+    title.id = 'clear-confirm-title';
+    const body = document.createElement('p');
+    body.id = 'clear-confirm-body';
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+    const cancel = document.createElement('button');
+    cancel.id = 'clear-confirm-cancel';
+    cancel.type = 'button';
+    cancel.className = 'secondary';
+    const ok = document.createElement('button');
+    ok.id = 'clear-confirm-ok';
+    ok.type = 'button';
+    ok.className = 'primary';
+    actions.append(cancel, ok);
+    dialog.append(title, body, actions);
+    document.body.append(dialog);
+  }
+  // The dialog may ship in formulaire.html; bind its controls once either way.
+  if (!dialog.dataset.clearBound) {
+    dialog.dataset.clearBound = 'true';
+    $('clear-confirm-cancel')?.addEventListener('click', () => closeClearDialog(dialog));
+    $('clear-confirm-ok')?.addEventListener('click', () => {
+      closeClearDialog(dialog);
+      clearRequest();
+    });
+  }
+  return dialog;
+}
+
+function closeClearDialog(dialog = $('clear-confirm-dialog')) {
+  if (!dialog) return;
+  if (typeof dialog.close === 'function') dialog.close();
+  else {
+    dialog.removeAttribute('open');
+    dialog.hidden = true;
+  }
+}
+
+function openClearDialog() {
+  const dialog = ensureClearDialog();
+  paintClearUi();
+  if (typeof dialog.showModal === 'function') {
+    try { dialog.showModal(); return; } catch { /* fall through */ }
+  }
+  dialog.hidden = false;
+  dialog.setAttribute('open', '');
+}
+
+function paintClearUi() {
+  const buttons = [$('draft-clear'), $('clear-draft')].filter(Boolean);
+  for (const button of buttons) {
+    button.textContent = staticText('clearDraft');
+    button.removeAttribute('data-i18n');
+  }
+  const dialog = $('clear-confirm-dialog');
+  if (!dialog) return;
+  const title = $('clear-confirm-title');
+  const body = $('clear-confirm-body');
+  const cancel = $('clear-confirm-cancel');
+  const ok = $('clear-confirm-ok');
+  if (title) title.textContent = staticText('clearConfirmTitle');
+  if (body) body.textContent = staticText('clearConfirmBody');
+  if (cancel) cancel.textContent = staticText('clearConfirmCancel');
+  if (ok) ok.textContent = staticText('clearConfirmOk');
+}
+
+function clearRequest() {
+  clearTimeout(state.saveTimer);
+  state.saveTimer = null;
+  clearDraft();
+  state.resumedDraft = false;
+  state.visitedReview = false;
+  state.answers = {};
+  state.privateAnswers = {};
+  state.aiQuestions = [];
+  state.aiQuestionsKey = '';
+  state.aiQuestionsAnswers = {};
+  state.intent = null;
+  state.noRamq = false;
+  state.stage = 0;
+  state.submissionId = null;
+  handoff?.reset?.();
+  renderFormLabels();
+  $('review-summary')?.replaceChildren();
+  renderStage({ focusHeading: false });
+  paintLocalNotices();
+  showLive(staticText('draftCleared'));
 }
 
 function paintReceiptEmergency(notice) {
@@ -2513,14 +4195,408 @@ function paintReceiptActions() {
     }
   }
   const caseId = state.receiptCaseId;
-  block.hidden = !(caseId && state.receiptRef);
-  if (!caseId) return;
+  if (caseId && state.receiptRef) {
+    block.hidden = false;
+    $('receipt-edit').hidden = false;
+    $('receipt-edit').textContent = handoffCopy(state.locale).edit;
+    $('receipt-edit').href = '/formulaire?modifier=' + caseId;
+    $('receipt-view').hidden = false;
+    $('receipt-view').textContent = t('viewRequest');
+    $('receipt-view').href = '/remise#case=' + caseId;
+    $('receipt-requests').textContent = followupCopy(state.locale).saved;
+    $('receipt-requests').href = '/demandes?lang=' + encodeURIComponent(state.locale);
+    return;
+  }
+  const hasLocalReceipt = !state.kiosk?.kioskTablet && Boolean(state.receiptLocalId || state.lastSubmittedForm);
+  block.hidden = !hasLocalReceipt;
+  if (!hasLocalReceipt) return;
+  $('receipt-edit').hidden = !state.lastSubmittedForm;
   $('receipt-edit').textContent = handoffCopy(state.locale).edit;
-  $('receipt-edit').href = '/formulaire?modifier=' + caseId;
-  $('receipt-view').textContent = t('viewRequest');
-  $('receipt-view').href = '/remise#case=' + caseId;
+  $('receipt-edit').href = '#modifier';
+  $('receipt-view').hidden = true;
   $('receipt-requests').textContent = followupCopy(state.locale).saved;
   $('receipt-requests').href = '/demandes?lang=' + encodeURIComponent(state.locale);
+}
+
+function reviewEditId(id) {
+  if (id === 'weightKg') return 'weight';
+  if (id === 'heightCm') return 'height';
+  if (id === 'reason') return 'motif';
+  if (id === 'dateOfBirth') return 'dob';
+  if (id === 'smoking') return 'smoker';
+  return id;
+}
+
+function resolvedEditFieldId(editId) {
+  return {
+    weight: 'weightKg', height: 'heightCm', motif: 'reason', dob: 'dateOfBirth', smoker: 'smoking',
+  }[editId] ?? editId;
+}
+
+function reviewEditButton(editId) {
+  const label = staticText('editAnswer');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'review-edit-btn edit-answer';
+  button.dataset.editId = editId;
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '16');
+  svg.setAttribute('height', '16');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'M10.8 1.9l3.3 3.3-8.4 8.4H2.4v-3.3l8.4-8.4zM9.6 3.1l3.3 3.3');
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '1.4');
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.append(path);
+  button.append(svg);
+  return button;
+}
+
+function fieldDefinition(id) {
+  const identity = state.definition?.identity?.find((entry) => entry.id === id);
+  if (identity) return { field: identity, private: true };
+  const question = state.definition?.questions?.find((entry) => entry.id === id);
+  if (question) return { field: question, private: false };
+  return null;
+}
+
+function reviewValidationMessage(field, value) {
+  const copy = handoffCopy(state.locale);
+  const controlEntry = field ? state.controls[`${state.definition?.identity?.some((entry) => entry.id === field.id) ? 'private' : 'public'}-${field.id}`] : null;
+  const required = Boolean(field?.required || controlEntry?.required);
+  if (required && (value === undefined || value === null || String(value).trim() === '')) {
+    const messages = {
+      reason: copy.reasonRequired, firstName: copy.nameRequired, lastName: copy.nameRequired,
+      phone: t('phoneRequired'), ramq: t('ramqInvalid'), sex: t('sexRequired'),
+      dateOfBirth: t('dobRequired'), dueDate: t('dueDateRequired'),
+      address: t('addressRequired'), postalCode: t('postalRequired'),
+    };
+    return messages[field.id] ?? t('required');
+  }
+  if (field?.id === 'dateOfBirth' || field?.id === 'dueDate') {
+    if (!validIdentityDate(value)) return field.id === 'dueDate' ? t('dueDateRequired') : t('dobRequired');
+  }
+  if (field?.id === 'postalCode' && !QC_POSTAL.test(String(value ?? '').toUpperCase())) {
+    return t('postalRequired');
+  }
+  if (field?.id === 'ramq' && value) {
+    const derived = deriveRamq(value);
+    if (!derived.ok || !derived.centuryCandidates.length) return t('ramqInvalid');
+  }
+  return null;
+}
+
+function closeReviewEditor(editor) {
+  editor?.remove?.();
+}
+
+function openReviewEditor(dd, editId) {
+  dd.querySelector('.review-inline-editor')?.remove();
+  const editor = document.createElement('div');
+  editor.className = 'review-inline-editor';
+  editor.dataset.editId = editId;
+  const inputs = [];
+  let saveHandler = null;
+
+  const addInput = (node) => {
+    inputs.push(node);
+    editor.append(node);
+    return node;
+  };
+
+  if (editId === 'category') {
+    const select = document.createElement('select');
+    for (const cat of INTAKE_CATEGORIES) {
+      const option = document.createElement('option');
+      option.value = cat.id;
+      option.textContent = categoryCopy(cat).title;
+      select.append(option);
+    }
+    select.value = state.answers.category || 'consultation';
+    addInput(select);
+    saveHandler = () => {
+      state.answers.category = select.value;
+      const cat = INTAKE_CATEGORIES.find((entry) => entry.id === select.value);
+      if (cat) {
+        state.intent = cat.intent;
+        if ($('public-intent')) $('public-intent').value = cat.intent;
+      }
+      state.aiQuestionsKey = '';
+      syncCategoryUi();
+      return { changed: true, refreshQuestions: true };
+    };
+  } else if (editId === 'intent') {
+    const select = document.createElement('select');
+    for (const option of state.definition?.intent?.allValues ?? state.definition?.intent?.values ?? []) {
+      const node = document.createElement('option');
+      node.value = option.value;
+      node.textContent = option.label;
+      select.append(node);
+    }
+    select.value = state.intent ?? '';
+    addInput(select);
+    saveHandler = () => {
+      state.intent = select.value || null;
+      return { changed: true };
+    };
+  } else if (editId === 'weight' || editId === 'height') {
+    const wrap = document.createElement('div');
+    wrap.className = 'review-inline-bio';
+    for (const [fieldId, key] of [['weightKg', 'weight'], ['heightCm', 'height']]) {
+      const label = document.createElement('label');
+      label.className = 'small';
+      const text = document.createElement('span');
+      text.textContent = fieldDefinition(fieldId)?.field?.label ?? (fieldId === 'weightKg' ? 'Weight' : 'Height');
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.inputMode = 'decimal';
+      input.dataset.inlineField = fieldId;
+      input.placeholder = biometricPlaceholder(fieldId);
+      input.value = state.privateAnswers[fieldId] ?? '';
+      label.append(text, input);
+      wrap.append(label);
+      inputs.push(input);
+    }
+    editor.append(wrap);
+    saveHandler = () => {
+      const parsedValues = {};
+      for (const input of inputs) {
+        const fieldId = input.dataset.inlineField;
+        const parsed = parseBiometricValue(fieldId, input.value, null);
+        if (!parsed.ok) return { error: `${staticText('invalidFormat')} (${biometricPlaceholder(fieldId)})` };
+        if (!parsed.empty) parsedValues[fieldId] = parsed.canonical;
+      }
+      for (const fieldId of ['weightKg', 'heightCm']) {
+        if (parsedValues[fieldId] !== undefined) state.privateAnswers[fieldId] = parsedValues[fieldId];
+        else delete state.privateAnswers[fieldId];
+        const control = $(`private-${fieldId}`);
+        if (control) control.value = parsedValues[fieldId] ?? '';
+      }
+      return { changed: true };
+    };
+  } else if (editId.startsWith('qa:')) {
+    const qaId = editId.slice(3);
+    const qa = Array.isArray(state.answers.dynamicQa)
+      ? state.answers.dynamicQa.find((entry) => entry.id === qaId) : null;
+    const q = state.aiQuestions.find((entry) => entry.id === qaId);
+    const current = state.aiQuestionsAnswers[qaId] ?? qa?.answer ?? '';
+    if (q?.type === 'multi' && Array.isArray(q?.options) && q.options.length) {
+      const group = document.createElement('div');
+      group.className = 'review-inline-multi';
+      const boxes = [];
+      const currentList = Array.isArray(current) ? current.map(String) : (current ? [String(current)] : []);
+      for (const option of q.options) {
+        const label = typeof option === 'object' ? String(option.label ?? option.value ?? '') : String(option);
+        const row = document.createElement('label');
+        row.className = 'small';
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.value = label;
+        box.checked = currentList.includes(label);
+        const text = document.createElement('span');
+        text.textContent = label;
+        row.append(box, text);
+        group.append(row);
+        boxes.push(box);
+      }
+      editor.append(group);
+      saveHandler = () => {
+        const values = boxes.filter((box) => box.checked).map((box) => box.value);
+        if (values.length) state.aiQuestionsAnswers[qaId] = values;
+        else delete state.aiQuestionsAnswers[qaId];
+        syncDynamicQaAnswersArray();
+        return { changed: true };
+      };
+    } else if (Array.isArray(q?.options) && q.options.length) {
+      const select = document.createElement('select');
+      const blank = document.createElement('option');
+      blank.value = '';
+      blank.textContent = '—';
+      select.append(blank);
+      for (const option of q.options) {
+        const node = document.createElement('option');
+        const label = typeof option === 'object' ? String(option.label ?? option.value ?? '') : String(option);
+        node.value = label;
+        node.textContent = label;
+        select.append(node);
+      }
+      select.value = String(current);
+      addInput(select);
+      saveHandler = () => {
+        const value = select.value;
+        if (value) state.aiQuestionsAnswers[qaId] = value;
+        else delete state.aiQuestionsAnswers[qaId];
+        syncDynamicQaAnswersArray();
+        return { changed: true };
+      };
+    } else {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 300;
+      input.value = String(current);
+      addInput(input);
+      saveHandler = () => {
+        const value = input.value.trim();
+        if (value) state.aiQuestionsAnswers[qaId] = value;
+        else delete state.aiQuestionsAnswers[qaId];
+        syncDynamicQaAnswersArray();
+        return { changed: true };
+      };
+    }
+  } else {
+    const targetId = resolvedEditFieldId(editId);
+    const found = fieldDefinition(targetId);
+    const field = found?.field;
+    const current = found?.private ? state.privateAnswers[targetId] : state.answers[targetId];
+    if (field?.kind === 'enum' && Array.isArray(field.values)) {
+      const select = document.createElement('select');
+      for (const option of field.values) {
+        const node = document.createElement('option');
+        node.value = String(option.value ?? option);
+        node.textContent = String(option.label ?? option.value ?? option);
+        select.append(node);
+      }
+      select.value = current !== undefined && current !== null ? String(current) : '';
+      addInput(select);
+      saveHandler = () => {
+        const value = select.value || undefined;
+        if (found.private) {
+          if (value === undefined) delete state.privateAnswers[targetId];
+          else state.privateAnswers[targetId] = value;
+          const control = $(`private-${targetId}`);
+          if (control) control.value = value ?? '';
+        } else {
+          if (value === undefined) delete state.answers[targetId];
+          else state.answers[targetId] = value;
+          const control = $(`public-${targetId}`);
+          if (control) control.value = value ?? '';
+        }
+        return { changed: true };
+      };
+    } else {
+      const useTextarea = field && (field.max ?? 0) > 240 && !SINGLE_LINE_FIELDS.has(targetId);
+      const input = document.createElement(useTextarea ? 'textarea' : 'input');
+      if (useTextarea) input.rows = 3;
+      else {
+        input.type = targetId === 'email' ? 'email' : targetId === 'phone' ? 'tel' : 'text';
+        if (DATE_FIELDS.has(targetId)) input.placeholder = 'AAAA-MM-JJ';
+      }
+      if (field?.max) input.maxLength = field.max;
+      input.value = current !== undefined && current !== null ? String(current) : '';
+      addInput(input);
+      saveHandler = () => {
+        let value = input.value.trim();
+        const message = reviewValidationMessage(field, value);
+        if (message) return { error: message };
+        if (targetId === 'ramq' && value) {
+          const derived = deriveRamq(value);
+          state.privateAnswers.ramq = derived.normalized;
+          if (derived.dob) {
+            state.privateAnswers.dateOfBirth = derived.dob;
+            const dob = $('private-dateOfBirth');
+            if (dob) dob.value = derived.dob;
+          }
+          const control = $('private-ramq');
+          if (control) control.value = derived.normalized;
+          return { changed: true };
+        }
+        if (!value) value = undefined;
+        if (found?.private) {
+          if (value === undefined) delete state.privateAnswers[targetId];
+          else state.privateAnswers[targetId] = value;
+          const control = $(`private-${targetId}`);
+          if (control) control.value = value ?? '';
+        } else {
+          if (value === undefined) delete state.answers[targetId];
+          else state.answers[targetId] = value;
+          const control = $(`public-${targetId}`);
+          if (control) control.value = value ?? '';
+        }
+        return { changed: true, refreshQuestions: targetId === 'reason' };
+      };
+    }
+  }
+
+  const error = document.createElement('p');
+  error.className = 'error small';
+  error.hidden = true;
+  editor.append(error);
+  const actions = document.createElement('div');
+  actions.className = 'review-inline-actions';
+  const save = document.createElement('button');
+  save.type = 'button';
+  save.className = 'review-inline-save';
+  save.textContent = '✓';
+  save.setAttribute('aria-label', staticText('inlineEditSave'));
+  save.title = staticText('inlineEditSave');
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'review-inline-cancel';
+  cancel.textContent = '✕';
+  cancel.setAttribute('aria-label', staticText('inlineEditCancel'));
+  cancel.title = staticText('inlineEditCancel');
+  actions.append(save, cancel);
+  editor.append(actions);
+
+  const commit = () => {
+    const result = saveHandler?.() ?? { changed: false };
+    if (result.error) {
+      error.textContent = result.error;
+      error.hidden = false;
+      return;
+    }
+    error.hidden = true;
+    state.dirty = true;
+    if (!state.submitting) state.submissionId = null;
+    scheduleSave();
+    persistDraft();
+    syncProductFollowUp();
+    syncConditionalQuestions();
+    syncStandaloneSexVisibility();
+    updateRedFlagAlert();
+    if (result.refreshQuestions) void loadAdaptiveQuestionsForStage1({ force: true });
+    if (editId === 'category') syncCategoryUi();
+    stageSummary();
+  };
+  save.addEventListener('click', commit);
+  cancel.addEventListener('click', () => closeReviewEditor(editor));
+  editor.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeReviewEditor(editor);
+      return;
+    }
+    if (event.key === 'Enter' && event.target?.tagName === 'INPUT') {
+      event.preventDefault();
+      commit();
+    }
+  });
+  dd.append(editor);
+  inputs[0]?.focus?.();
+}
+
+function appendReviewRow(list, dtText, valueText, editId) {
+  const dt = document.createElement('dt');
+  dt.textContent = dtText;
+  const dd = document.createElement('dd');
+  const value = document.createElement('span');
+  value.className = 'review-val';
+  value.textContent = valueText;
+  dd.append(value);
+  if (editId) {
+    const edit = reviewEditButton(editId);
+    edit.addEventListener('click', () => openReviewEditor(dd, editId));
+    dd.append(document.createTextNode(' '), edit);
+  }
+  list.append(dt, dd);
+  return dd;
 }
 
 function stageSummary() {
@@ -2528,58 +4604,57 @@ function stageSummary() {
   list.replaceChildren();
   const fields = [...(state.definition?.identity ?? []), ...(state.definition?.questions ?? [])];
   let any = false;
+  if (state.standalone && state.answers?.category) {
+    any = true;
+    const catMeta = INTAKE_CATEGORIES.find((c) => c.id === state.answers.category);
+    appendReviewRow(
+      list,
+      staticText('categoryLabel'),
+      catMeta ? categoryCopy(catMeta).title : state.answers.category,
+      'category',
+    );
+  }
   for (const field of fields) {
     const isPrivate = state.definition.identity.some((entry) => entry.id === field.id);
     const layer = isPrivate ? state.privateAnswers : state.answers;
     const value = layer[field.id];
     if (value === undefined || value === '') continue;
     any = true;
-    const fieldStage = isPrivate ? 0 : stageForQuestion(field.id);
-    const dt = document.createElement('dt');
     const copy = state.standalone ? handoffCopy(state.locale) : null;
-    dt.textContent = field.id === 'reason' ? copy?.consultationReason ?? field.label : field.label;
-    const dd = document.createElement('dd');
+    const dtText = field.id === 'reason' ? copy?.consultationReason ?? field.label : field.label;
     const option = field.values?.find((entry) => entry.value === value);
-    dd.textContent = field.id === 'ramq' && typeof value === 'string'
+    const valueText = field.id === 'ramq' && typeof value === 'string'
       ? `${value.slice(0, 4)} •••• ${value.slice(-4)}`
       : (field.id === 'dateOfBirth' || field.id === 'dueDate') && validIdentityDate(value)
         ? formatIdentityDate(value)
         : option?.label ?? String(value);
-    const edit = document.createElement('button');
-    edit.type = 'button';
-    edit.className = 'secondary edit-answer';
-    edit.dataset.editId = field.id;
-    edit.dataset.editStage = String(fieldStage);
-    edit.textContent = t('editAnswer');
-    edit.addEventListener('click', () => {
-      state.lastEdited = field.id;
-      state.stage = fieldStage;
-      renderStage();
-      $(`${isPrivate ? 'private' : 'public'}-${field.id}`)?.focus?.();
-    });
-    dd.append(' ', edit);
-    list.append(dt, dd);
+    const editId = reviewEditId(field.id);
+    appendReviewRow(list, dtText, valueText, editId);
   }
-  if (state.intent && state.definition?.intent) {
+  if (state.standalone && Array.isArray(state.answers?.dynamicQa)) {
+    for (const qa of state.answers.dynamicQa) {
+      any = true;
+      const q = state.aiQuestions.find((entry) => entry.id === qa.id);
+      const answer = state.aiQuestionsAnswers[qa.id] ?? qa.answer;
+      appendReviewRow(list, q?.label ?? qa.question, Array.isArray(answer) ? answer.join(', ') : String(answer ?? ''), `qa:${qa.id}`);
+    }
+  }
+  if (state.standalone && state.answers?.photoAttachment?.dataUrl) {
     any = true;
     const dt = document.createElement('dt');
-    dt.textContent = state.definition.intent.label;
+    dt.textContent = staticText('photoAttached');
     const dd = document.createElement('dd');
-    const option = state.definition.intent.values?.find((entry) => entry.value === state.intent);
-    dd.textContent = option?.label ?? state.intent;
-    const edit = document.createElement('button');
-    edit.type = 'button';
-    edit.className = 'secondary edit-answer';
-    edit.dataset.editId = 'intent';
-    edit.textContent = t('editAnswer');
-    edit.addEventListener('click', () => {
-      state.lastEdited = 'intent';
-      state.stage = 1;
-      renderStage();
-      $('public-intent')?.focus?.();
-    });
-    dd.append(' ', edit);
-    list.prepend(dt, dd);
+    const value = document.createElement('span');
+    value.className = 'review-val';
+    value.textContent = staticText('photoIncluded');
+    dd.append(value);
+    list.append(dt, dd);
+  }
+  if (state.intent && state.definition?.intent && !state.standalone) {
+    any = true;
+    const option = state.definition.intent.values?.find((entry) => entry.value === state.intent)
+      ?? state.definition.intent.allValues?.find((entry) => entry.value === state.intent);
+    appendReviewRow(list, state.definition.intent.label, option?.label ?? state.intent, 'intent');
   }
   if (!any) {
     const dt = document.createElement('dt');
@@ -2702,27 +4777,48 @@ function renderStage({ focusHeading = true } = {}) {
   const progress = $('form-progress-list') ?? $('form-progress');
   if (progress) progress.replaceChildren();
   const fill = $('progress-fill');
-  if (fill?.style) fill.style.width = `${((state.stage + 1) / ALL_STAGES) * 100}%`;
-  const labels = [t('identityTitle'), t('reasonTitle'), t('symptomsTitle'), t('otherInfoTitle'),
-    state.standalone ? handoffCopy(state.locale).review : t('reviewTitle')];
+  if (fill?.style) fill.style.width = `${Math.round(((state.stage + 1) / ALL_STAGES) * 100)}%`;
+  const labels = state.standalone
+    ? (STANDALONE_STAGE_TITLES[state.locale] ?? STANDALONE_STAGE_TITLES.en)
+    : [t('identityTitle'), t('reasonTitle'), t('symptomsTitle'), t('otherInfoTitle'), t('reviewTitle')];
+  if (state.standalone) {
+    const stage0 = $('stage-0-title');
+    if (stage0) {
+      stage0.textContent = staticText('standaloneStage0Title');
+      stage0.classList.add('sr-only');
+    }
+    for (let i = 1; i < 4; i += 1) {
+      const h = $(`stage-${i}-title`);
+      if (h) h.textContent = labels[i];
+    }
+    if ($('stage-review-title')) $('stage-review-title').textContent = labels[4];
+    if (state.stage === 1) void loadAdaptiveQuestionsForStage1();
+  }
   const count = $('step-count');
-  const stepText = (STEP_COUNTER[state.locale] ?? STEP_COUNTER.fr).replace('{n}', String(state.stage + 1));
+  const stepText = `${state.stage + 1}/${ALL_STAGES}`;
   if (count) {
     count.textContent = stepText;
     count.setAttribute('aria-valuenow', String(state.stage + 1));
-    count.setAttribute('aria-valuetext', stepText);
+    count.setAttribute('aria-valuemax', String(ALL_STAGES));
+    count.setAttribute('aria-valuetext', `${stepText} — ${labels[state.stage]}`);
   }
   for (let index = 0; index < ALL_STAGES; index += 1) {
     const item = document.createElement('li');
+    const dot = document.createElement('span');
+    dot.className = 'step-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('span');
+    label.className = 'step-label';
+    label.textContent = labels[index];
     if (index === state.stage) {
-      item.textContent = labels[index];
       item.setAttribute('aria-current', 'step');
+      item.append(dot, label);
     } else if (index < state.stage || state.visitedReview) {
       if (index < state.stage) item.dataset.done = 'true';
       const jump = document.createElement('button');
       jump.type = 'button';
-      jump.textContent = labels[index];
       jump.setAttribute('aria-label', labels[index]);
+      jump.append(dot, label);
       jump.addEventListener('click', () => {
         if (index > state.stage && !validateStage()) return;
         state.stage = index;
@@ -2732,7 +4828,7 @@ function renderStage({ focusHeading = true } = {}) {
       });
       item.append(jump);
     } else {
-      item.textContent = labels[index];
+      item.append(dot, label);
     }
     progress.append(item);
   }
@@ -2740,8 +4836,10 @@ function renderStage({ focusHeading = true } = {}) {
   $('stage-next').hidden = state.stage === last;
   if ($('stage-finish')) $('stage-finish').hidden = !state.visitedReview || state.stage === last;
   $('save').hidden = state.standalone || state.stage === last;
-  $('save-later').hidden = !state.standalone || Boolean(state.editCaseId) || state.editUnavailable;
+  $('save-later').hidden = !state.standalone || Boolean(state.editCaseId) || state.editUnavailable || Boolean(state.kiosk);
   $('submit').hidden = state.standalone || state.stage !== last;
+  // Keep the single clear button visible and localized at every stage, review included.
+  if (state.standalone) paintLocalNotices();
   if (state.stage === last) {
     stageSummary();
     if (!state.standalone) { renderRecipient(); void loadSlots(); }
@@ -2778,22 +4876,35 @@ function validIdentityDate(value) {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
+function markControlInvalid(control, invalid) {
+  if (!control) return;
+  const field = control.closest?.('.field') ?? control.closest?.('.consent');
+  if (invalid) {
+    control.setAttribute('aria-invalid', 'true');
+    field?.classList?.add('field-invalid');
+  } else {
+    control.removeAttribute('aria-invalid');
+    field?.classList?.remove('field-invalid');
+  }
+}
+
 function validateStage() {
   // Only the current stage is checked on "Continue"; hidden required fields are checked at submit.
   let firstInvalid = null;
+  let invalidCount = 0;
   for (const entry of Object.values(state.controls)) {
     const panel = entry.control.closest('.stage');
     if (panel && panel.hidden) continue;
     const id = entry.field.id;
+    if (state.standalone && entry.control.id === 'public-reason'
+      && (state.answers.category === 'cou' || state.answers.category === 'nouveau-dossier')) continue;
     const isInvalidBio = BIOMETRIC_FIELDS.has(id) && entry.control.dataset?.bioInvalid === '1';
     if (!entry.required && !isInvalidBio) continue;
     const value = entry.layer === 'private' ? state.privateAnswers[id] : state.answers[id];
     let invalid = isInvalidBio || value == null || value === '' || (state.standalone && typeof value === 'string' && !value.trim());
     let message = null;
     if (isInvalidBio) {
-      message = bioLocale() === 'en'
-        ? `Invalid format (${biometricPlaceholder(id)})`
-        : `Format invalide (${biometricPlaceholder(id)})`;
+      message = `${staticText('invalidFormat')} (${biometricPlaceholder(id)})`;
     } else if (state.standalone) {
       const copy = handoffCopy(state.locale);
       const messages = {
@@ -2836,11 +4947,22 @@ function validateStage() {
     }
     entry.error.textContent = invalid ? (message || t('required')) : '';
     entry.error.hidden = !invalid;
+    markControlInvalid(entry.control, invalid);
     if (invalid) {
-      entry.control.setAttribute('aria-invalid', 'true');
+      invalidCount += 1;
       firstInvalid ??= entry.control;
+    }
+  }
+  const formError = $('form-error');
+  if (formError) {
+    if (invalidCount > 0) {
+      formError.className = 'error form-missing-alert';
+      formError.textContent = staticText('requiredCount').replace('{n}', String(invalidCount));
+      formError.hidden = false;
     } else {
-      entry.control.removeAttribute('aria-invalid');
+      formError.className = 'error';
+      formError.textContent = '';
+      formError.hidden = true;
     }
   }
   firstInvalid?.focus();
@@ -2858,12 +4980,15 @@ function validateIdentityForSubmit() {
     return false;
   }
   const previous = state.stage;
-  state.stage = 0;
-  renderStage();
-  const valid = validateStage();
-  if (!valid) {
-    showLive(t('identityRequired'));
-    return false;
+  const stagesToCheck = state.standalone ? [2, 3] : [0];
+  for (const stageIndex of stagesToCheck) {
+    state.stage = stageIndex;
+    renderStage();
+    const valid = validateStage();
+    if (!valid) {
+      showLive(t('identityRequired'));
+      return false;
+    }
   }
   state.stage = previous;
   renderStage();
@@ -2891,6 +5016,7 @@ function renderInto(containerId, fields, target, prefix, isPrivate) {
           else target[field.id] = value;
         }
         control.removeAttribute('aria-invalid');
+        control.closest?.('.field')?.classList?.remove('field-invalid');
         state.controls[control.id]?.error.setAttribute('hidden', '');
         state.dirty = true;
         if (!state.submitting) state.submissionId = null;
@@ -2917,7 +5043,7 @@ function updateExpiry() {
 function scheduleSave() {
   clearTimeout(state.saveTimer);
   if (state.standalone) {
-    if (!$('view-handoff').hidden || !hasDraftContent()) return;
+    if (state.kiosk || !$('view-handoff').hidden || !hasDraftContent()) return;
     state.saveTimer = setTimeout(() => persistDraft(), 400);
     return;
   }
@@ -3232,20 +5358,20 @@ function validateForm() {
     const empty = value === undefined || value === null || value === '';
     entry.error.textContent = empty ? t('required') : '';
     entry.error.hidden = !empty;
+    markControlInvalid(entry.control, empty);
     if (empty) {
-      entry.control.setAttribute('aria-invalid', 'true');
       if (!firstInvalid) {
         firstInvalid = entry.control;
         firstStage = entry.layer === 'private' ? 0 : stageForQuestion(entry.field.id);
       }
-    } else {
-      entry.control.removeAttribute('aria-invalid');
     }
   }
   if (!$('consent').checked) {
+    markControlInvalid($('consent'), true);
     showError($('form-error'), t('consentRequired'));
     if (!firstInvalid) { firstInvalid = $('consent'); firstStage = ALL_STAGES - 1; }
   } else {
+    markControlInvalid($('consent'), false);
     showError($('form-error'), '');
   }
   if (firstInvalid) {
@@ -3783,16 +5909,32 @@ async function init() {
   });
   $('stage-back').addEventListener('click', () => goStage(-1));
   $('save-later')?.addEventListener('click', () => persistDraft({ announce: true }));
-  $('clear-draft')?.addEventListener('click', () => {
-    clearTimeout(state.saveTimer);
-    state.saveTimer = null;
-    clearDraft();
-    state.resumedDraft = false;
-    paintLocalNotices();
-    showLive(t('draftCleared'));
-  });
+  ensureClearDialog();
+  for (const id of ['draft-clear', 'clear-draft']) {
+    $(id)?.addEventListener('click', openClearDialog);
+  }
   const intakeForm = $('intake-form');
   intakeForm.addEventListener('submit', (event) => event.preventDefault());
+  $('offline-qr-open')?.addEventListener('click', () => { void startOfflinePinQr(); });
+
+  const kiosk = parseKioskFromLocation();
+  if (kiosk) {
+    if (kiosk.invalid) {
+      closedHandoff();
+      if ($('banner')) {
+        $('banner').textContent = 'Lien de tablette invalide ou incomplet. Scannez de nouveau le code QR de jumelage dans le Tableau de la pharmacie.';
+        $('banner').hidden = false;
+      }
+      return;
+    }
+    await startKioskMode(kiosk);
+    return;
+  }
+  if (new URLSearchParams(location.search).get('mode') === 'qr') {
+    await startOfflinePinQr();
+    return;
+  }
+
   const config = await loadClientConfig();
   const activeTracking = takeTrackingFromHash() ?? takeActiveTracking();
   const pending = readPendingSubmit();
@@ -3805,8 +5947,10 @@ async function init() {
       state.placesEnabled = Boolean(result.places?.enabled);
       state.placesStub = Boolean(result.places?.stub);
       startStandalone(result.definition);
-    } else {
+    } else if (result.code === 'handoff-disabled') {
       closedHandoff();
+    } else {
+      await startOfflinePinQr();
     }
     return;
   }

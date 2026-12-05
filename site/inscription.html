@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.svg?v=20261204-logo" type="image/svg+xml">
   <meta name="theme-color" content="#f6f9fc" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0B141B" media="(prefers-color-scheme: dark)">
   <meta name="robots" content="noindex">
   <title>Inscrire ma pharmacie — PharmaSoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261201-overhaul">
+  <link rel="stylesheet" href="/intake.css?v=20261204-v8">
   <script src="/theme.js?v=20261201-overhaul"></script>
 </head>
 <body class="discovery">
@@ -24,140 +24,102 @@
   <main id="main" class="wrap">
     <p class="eyebrow">Espace professionnel</p>
     <h1 id="register-title" tabindex="-1">Inscrire ma pharmacie</h1>
-    <p id="register-pending" class="banner" role="note" hidden>Une demande de consultation vous attend. Elle sera prête à ajouter à votre pharmacie dès la vérification terminée.</p>
+    <p id="register-pending" class="banner" role="note" hidden>Une demande de consultation vous attend. Elle sera prête à ajouter à votre pharmacie dès la confirmation terminée.</p>
     <p id="register-closed" class="notice" role="note" hidden>L’inscription en ligne n’est pas disponible dans cet environnement.</p>
-    <p id="register-verifying" class="note" role="status" aria-live="polite" hidden>Vérification en cours… Nous confirmons le numéro et l’adresse de votre pharmacie auprès de sources publiques du Québec.</p>
+    <p id="register-verifying" class="note" role="status" aria-live="polite" hidden>Traitement en cours…</p>
 
     <form id="register-form" novalidate hidden>
+      <aside id="register-trust-banner" class="signup-trust-banner" aria-label="Engagement de confidentialité">
+        <h2>Pourquoi créer un compte pharmacie ?</h2>
+        <ul>
+          <li><strong>Sécurité clinique uniquement</strong> — protège l’accès aux dossiers patients chiffrés.</li>
+          <li><strong>100 % gratuit</strong> — aucune carte de crédit, aucune commission.</li>
+          <li><strong>Aucune donnée collectée ni revendue</strong> — vos renseignements restent les vôtres.</li>
+          <li><strong>Projet à but non lucratif et entièrement open source</strong> — licence Apache 2.0.</li>
+        </ul>
+      </aside>
       <fieldset class="form-card">
-        <legend>1. Votre pharmacie</legend>
+        <legend>Compte de la pharmacie</legend>
+        <p class="hint">Inscription rapide : indiquez votre courriel et un mot de passe. Vous pourrez compléter l’adresse, le téléphone et les heures dans Paramètres.</p>
         <div class="field">
-          <label for="r-name">Nom de la pharmacie *</label>
-          <input id="r-name" name="name" autocomplete="organization" required maxlength="160">
-        </div>
-        <div id="address-search-field" class="field" hidden>
-          <label for="address-search">Chercher l’adresse de la pharmacie</label>
-          <div class="address-search-row">
-            <input id="address-search" type="search" autocomplete="off" placeholder="Numéro, rue, ville" aria-describedby="address-search-status">
-            <button id="address-search-button" type="button" class="secondary">Chercher</button>
-          </div>
-          <ul id="address-suggestions" class="address-suggestions" hidden></ul>
-          <p id="address-search-status" class="hint" role="status"></p>
-        </div>
-        <div class="field">
-          <label for="r-street">Rue *</label>
-          <input id="r-street" name="street" autocomplete="street-address" required maxlength="200">
-        </div>
-        <div class="field-grid">
-          <div class="field">
-            <label for="r-city">Ville *</label>
-            <input id="r-city" name="city" autocomplete="address-level2" required maxlength="120">
-          </div>
-          <div class="field">
-            <label for="r-province">Province *</label>
-            <select id="r-province" name="province" required><option value="QC" selected>Québec</option></select>
-          </div>
-          <div class="field field-postal">
-            <label for="r-postal">Code postal *</label>
-            <input id="r-postal" name="postalCode" autocomplete="postal-code" required maxlength="7" placeholder="A1A 1A1">
-          </div>
-        </div>
-      </fieldset>
-
-      <fieldset class="form-card">
-        <legend>2. Connexion et vérification</legend>
-        <div class="field-row register-phone">
-          <div class="field">
-            <label for="r-phone">Numéro de téléphone principal *</label>
-            <input id="r-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required>
-            <p class="hint">Sert d’identifiant et reçoit le code de vérification.</p>
-          </div>
-          <div class="field">
-            <label for="r-fax">Télécopieur (facultatif)</label>
-            <input id="r-fax" name="fax" type="tel" inputmode="tel" autocomplete="tel" maxlength="40">
-          </div>
-        </div>
-        <div class="field-row register-contact">
-          <div class="field">
-            <label for="r-email">Courriel principal *</label>
-            <input id="r-email" name="email" type="email" autocomplete="email" required maxlength="254">
-          </div>
-          <div class="field">
-            <label for="r-channel">Réception du code d’authentification</label>
-            <select id="r-channel"><option value="voice">Appel vocal (ligne fixe)</option><option value="sms">SMS</option></select>
-          </div>
+          <label for="r-email">Courriel *</label>
+          <input id="r-email" name="email" type="email" autocomplete="email" required maxlength="254">
         </div>
         <div class="field-row register-password">
           <div class="field">
             <label for="r-password">Mot de passe *</label>
-            <input id="r-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
-            <p class="hint">Au moins 12 caractères.</p>
+            <input id="r-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+            <p class="hint">Au moins 8 caractères, incluant au moins une majuscule, un chiffre et un symbole.</p>
           </div>
           <div class="field">
             <label for="r-password-confirm">Confirmer le mot de passe *</label>
-            <input id="r-password-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+            <input id="r-password-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
           </div>
         </div>
-      </fieldset>
-
-      <fieldset class="form-card consent-list">
-        <legend>3. Autorisation et conditions</legend>
         <div class="field">
-          <label for="r-applicant">Nom complet du pharmacien / responsable *</label>
-          <input id="r-applicant" name="applicantName" autocomplete="name" required maxlength="160">
+          <label for="r-name">Nom de la pharmacie (facultatif)</label>
+          <input id="r-name" name="name" autocomplete="organization" maxlength="160" placeholder="ex. Pharmacie du Quartier">
+        </div>
+        <div class="field">
+          <label for="r-address">Adresse (facultatif)</label>
+          <input id="r-address" name="address" type="text" autocomplete="street-address" maxlength="240" placeholder="Commencez à taper l’adresse ou le nom de la pharmacie…">
+          <ul id="r-address-suggestions" class="address-suggestions" role="listbox" hidden></ul>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="r-phone">Téléphone (facultatif)</label>
+            <input id="r-phone" name="phone" type="tel" autocomplete="tel" maxlength="32" placeholder="ex. 514 555-0199">
+          </div>
+          <div class="field">
+            <label for="r-fax">Télécopie (facultatif)</label>
+            <input id="r-fax" name="fax" type="tel" maxlength="32" placeholder="ex. 514 555-0198">
+          </div>
         </div>
         <label class="consent"><input type="checkbox" id="r-terms" required>
-          <span>J’ai lu et j’accepte les <a href="/conditions" target="_blank" rel="noopener noreferrer">conditions de participation</a> (version <span id="terms-version">2026-11-20-draft-1</span>).</span>
-        </label>
-        <label class="consent"><input type="checkbox" id="r-authority" required>
-          <span>Je confirme être autorisé à inscrire cette pharmacie.</span>
+          <span>J’ai lu et j’accepte les <a href="/conditions" target="_blank" rel="noopener noreferrer">conditions de participation</a> et je confirme être autorisé à inscrire cette pharmacie.</span><span id="terms-version" hidden>2026-12-04-v1</span>
         </label>
         <p class="error" id="register-error" role="alert" hidden></p>
         <div class="actions">
-          <button id="register-submit" type="submit" class="primary">Vérifier ma pharmacie et créer le compte</button>
+          <button id="register-submit" type="submit" class="primary">Créer mon compte</button>
           <a id="register-signin" class="button secondary" href="/connexion">J’ai déjà un compte — Se connecter</a>
         </div>
       </fieldset>
     </form>
 
-    <section id="register-verification" class="step-card" hidden aria-labelledby="verify-title">
-      <h2 id="verify-title" tabindex="-1">Vérifiez votre pharmacie</h2>
-      <p id="verify-branch"></p>
-      <p id="verify-sent" aria-live="polite"></p>
-      <p id="verify-local" class="note">Mode local : simulé — aucun code n’est envoyé.</p>
-      <div class="field">
-        <label for="verify-channel">Réception du code d’authentification</label>
-        <select id="verify-channel"><option value="voice">Appel vocal (ligne fixe)</option><option value="sms">SMS</option></select>
-      </div>
-      <div class="field">
-        <label for="verify-code">Code à 6 chiffres</label>
-        <input id="verify-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
-      </div>
+    <section id="register-email-sent" class="step-card" hidden aria-labelledby="email-sent-title">
+      <h2 id="email-sent-title" tabindex="-1">Vérifiez votre courriel</h2>
+      <p id="email-sent-desc"></p>
+      <p id="email-sent-local" class="note" hidden>Mode local simulé — utilisez le bouton ci-dessous pour activer votre compte immédiatement :</p>
+      <p><a id="dev-confirm-link" class="button primary" hidden href="#">Confirmer mon courriel</a></p>
       <div class="actions">
-        <button id="verify-confirm" type="button" class="primary">Confirmer le code</button>
-        <button id="verify-resend" type="button" class="secondary">Renvoyer le code</button>
+        <button id="resend-confirm-email" type="button" class="secondary">Renvoyer le courriel</button>
+        <a id="email-sent-signin" class="button ghost" href="/connexion">Se connecter</a>
       </div>
-      <p id="verify-status" role="status"></p>
+      <p id="resend-confirm-status" role="status"></p>
     </section>
 
-    <section id="register-manual" class="step-card" hidden aria-labelledby="manual-title">
-      <h2 id="manual-title" tabindex="-1">Vérification manuelle requise</h2>
-      <p id="manual-message">Nous n’avons pas pu confirmer automatiquement ce numéro avec l’adresse indiquée. Vérifiez vos coordonnées ou soumettez la demande pour examen manuel.</p>
-      <div class="actions">
-        <button id="manual-correct" type="button" class="secondary">Corriger mes informations</button>
-        <button id="manual-submit" type="button" class="primary">Soumettre pour vérification manuelle</button>
-        <a id="manual-preview" class="button secondary" href="/remise" hidden>Revenir à l’aperçu sans renseignements personnels</a>
-      </div>
-      <p id="manual-status" role="status"></p>
+    <section id="register-manual" class="step-card" hidden>
+      <a id="manual-preview" class="button secondary" href="/remise" hidden>Revenir à l’aperçu sans renseignements personnels</a>
     </section>
 
     <section id="register-success" class="step-card" hidden aria-labelledby="success-title">
       <h2 id="success-title" tabindex="-1">Votre pharmacie est inscrite.</h2>
       <p id="success-status"></p>
-      <a class="button primary" href="/tableau">Ouvrir le tableau de bord</a>
+      <div id="register-recovery-box" class="recovery-card" hidden>
+        <p class="eyebrow">Clé de récupération du coffre chiffré (conservez-la en lieu sûr)</p>
+        <p id="register-recovery-key" class="recovery-code" tabindex="0"></p>
+        <div class="actions">
+          <button type="button" id="register-recovery-copy" class="secondary">Copier la clé</button>
+        </div>
+        <label class="consent"><input type="checkbox" id="register-recovery-ack"> <span>J’ai sauvegardé la clé de récupération dans un endroit sûr.</span></label>
+      </div>
+      <div class="actions">
+        <button type="button" id="register-open-dashboard" class="primary" hidden>Ouvrir le tableau de bord</button>
+        <a id="register-dashboard-link" class="button primary" href="/tableau">Ouvrir le tableau de bord</a>
+      </div>
     </section>
   </main>
-  <script type="module" src="/register.js?v=20261130-s5a-r4"></script>
-  <script type="module" src="/site-lang.js?v=20261203-v3"></script>
+  <script type="module" src="/register.js?v=20261204-v8"></script>
+  <script type="module" src="/site-lang.js?v=20261203-v6"></script>
 </body>
 </html>

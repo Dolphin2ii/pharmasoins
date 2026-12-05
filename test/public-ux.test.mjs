@@ -18,7 +18,7 @@ test('public navigation keeps a way home and no retired writer or Reclamacie sur
   await assert.rejects(fs.access(new URL('../site/writer.html', import.meta.url)));
   await assert.rejects(fs.access(new URL('../site/writer.js', import.meta.url)));
   const professional = await site('professionnel.html');
-  assert.match(professional, /href="\/equipe"/);
+  assert.match(professional, /href="\/connexion"/);
   // The local workspace is served by each pharmacy, never by the central Pages site.
   assert.doesNotMatch(professional, /href="\/consultation\/(?:staff|equipe)"|href="\/collecte\//);
   assert.doesNotMatch(professional, /Groupes de travail/);
@@ -71,8 +71,9 @@ test('pharmacy registration is discoverable from the professional and staff page
   assert.match(localStaff, /id="register-link" href="\/inscription"/);
   const register = await site('inscription.html');
   assert.match(register, /id="register-form"/);
-  assert.match(register, /examen manuel/i);
-  assert.match(register, /Mode local : simulé — aucun code n’est envoyé/);
+  assert.match(register, /id="r-email"/);
+  assert.match(register, /id="register-email-sent"/);
+  assert.match(register, /Mode local simulé/);
   assert.match(register, /class="skip" href="#main"/);
   assert.match(register, /href="\/"/, 'registration page has a home path');
   assert.match(register, /href="\/connexion"/, 'registration page links to pharmacy sign-in');

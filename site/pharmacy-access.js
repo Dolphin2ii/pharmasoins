@@ -35,7 +35,9 @@ async function connect() {
     challenge = result.challenge;
     status.textContent = '';
     id('access-location').textContent = result.branch?.address ?? result.address;
-    id('access-code-display').textContent = 'Mode local : simulé — aucun code n’est envoyé.';
+    id('access-code-display').textContent = result.simulated === false
+      ? (result.channel === 'sms' ? 'Code envoyé par SMS.' : 'Appel vocal en cours avec votre code.')
+      : 'Mode local : simulé — aucun code n’est envoyé.';
     id('access-code').value = '';
     id('access-authorized').checked = false;
     id('access-verify').hidden = false;
@@ -62,6 +64,16 @@ async function connect() {
 
 if (app) void connect();
 const summary = id('pharmacy-access-summary');
-if (summary) void handoffFetch('pharmacy-config').then((reply) => {
-  if (reply.ok) summary.textContent = 'Numéro de téléphone de la pharmacie requis pour continuer.';
+if (summary) void handoffFetch('pharmacy-config').then(async (reply) => {
+  if (reply.ok) {
+    summary.textContent = 'Inscrivez votre pharmacie ou connectez-vous avec le numéro de téléphone de votre pharmacie.';
+    return;
+  }
+  if (String(location?.protocol ?? '').startsWith('http')) {
+    try {
+      const { LanVaultAdapter } = await import('/vault-adapters.js');
+      const lan = await LanVaultAdapter.detect();
+      if (lan.available) summary.textContent = 'Connectez-vous ou inscrivez votre pharmacie.';
+    } catch { /* stay quiet */ }
+  }
 });

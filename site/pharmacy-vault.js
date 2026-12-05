@@ -1,0 +1,1812 @@
+// Encrypted client-side Pharmacy Vault engine with event-sourced sync, deterministic
+// multi-workstation merging, kiosk inbox ingestion, encrypted backups/restores, and
+// a drop-in dispatcher for site/tableau.js. Zero external imports for Node & browser parity.
+
+const DEFAULT_HOURS = {
+  slotMinutes: 30,
+  days: {
+    mon: { open: true, start: '09:00', end: '18:00' },
+    tue: { open: true, start: '09:00', end: '18:00' },
+    wed: { open: true, start: '09:00', end: '18:00' },
+    thu: { open: true, start: '09:00', end: '18:00' },
+    fri: { open: true, start: '09:00', end: '18:00' },
+    sat: { open: true, start: '09:00', end: '17:00' },
+    sun: { open: true, start: '10:00', end: '17:00' },
+  },
+};
+
+const STATES = new Set(['received', 'callback', 'done', 'cancelled', 'unreachable', 'refused']);
+const APPROACHES = new Set(['counter', 'phone', 'assisted', 'tablet', 'web']);
+const URGENCIES = new Set(['urgent', 'semi-urgent', 'non-urgent']);
+const FOLLOWUP_STATUSES = new Set(['pending', 'completed', 'cancelled']);
+const WORKFLOW_STEPS = new Set([
+  'patient_form', 'tech_confirmed', 'pharmacist_eval', 'intervention', 'documentation', 'follow_up', 'completed',
+]);
+const PROGRESS_STEPS = [
+  { id: 'patient_form', label: 'Formulaire patient', target: 'section-patient-form' },
+  { id: 'tech_confirmed', label: 'Vérification Tech / ATP', target: 'section-tech-intake' },
+  { id: 'pharmacist_eval', label: 'Évaluation pharmacien', target: 'section-pharmacist-eval' },
+  { id: 'intervention', label: 'Intervention pharmacien', target: 'section-intervention' },
+  { id: 'follow_up', label: 'Suivi(s)', target: 'section-followups' },
+  { id: 'completed', label: 'Terminée', target: 'section-followups' },
+];
+const CATEGORY_LABELS = {
+  consultation: 'Consultation',
+  voyage: 'Santé voyage',
+  travel: 'Santé voyage',
+  vaccination: 'Vaccination',
+  cou: 'COU',
+  'nouveau-dossier': 'Nouveau dossier',
+  'new-rx': 'Nouveau dossier',
+};
+function categoryOf(c) {
+  const raw = String(c?.form?.answers?.category ?? c?.form?.intent ?? c?.category ?? 'consultation').trim().toLowerCase();
+  let key = Object.hasOwn(CATEGORY_LABELS, raw) ? raw : 'consultation';
+  if (key === 'travel') key = 'voyage';
+  if (key === 'new-rx') key = 'nouveau-dossier';
+  return { id: key, label: CATEGORY_LABELS[key] ?? 'Consultation' };
+}
+const PL67_STATES = new Set(['unknown', 'needs-information', 'pharmacist-confirmed', 'not-applicable']);
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const ASSISTED_INTENTS = new Set(['symptoms', 'renewal', 'chronic-followup', 'prevention', 'other', 'consultation', 'cou', 'vaccination']);
+const ASSISTED_ANSWER_ENUMS = {
+  forSelf: ['self', 'other'],
+  alreadyConsulted: ['yes', 'no', 'unknown'],
+  familyDoctorAware: ['yes', 'no', 'unknown'],
+  course: ['sudden', 'progressive', 'unknown'],
+  smoking: ['no', 'yes', 'former'],
+  alcohol: ['no', 'yes'],
+  otherPharmacy: ['no', 'yes'],
+  medsChanged: ['no', 'yes'],
+  otcNatural: ['no', 'yes'],
+};
+const ASSISTED_ANSWER_TEXT = {
+  reason: 1000, product: 300, productRecommendedBy: 200, onset: 200,
+  location: 200, quality: 200, onsetCircumstances: 300, aggravating: 300,
+  relieving: 300, associated: 1000, labs: 500, tried: 1000,
+  smokingAmount: 100, alcoholPerWeek: 100, otherPharmacyDetails: 500,
+  medsChangedDetails: 500, otcNaturalDetails: 500, other: 1000,
+};
+const EMAIL_BASIC = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const TERMS_VERSION = '2026-12-04-v1';
+const TERMS_HASH = 'vault-terms-2026-12-04-v1';
+
+const clone = (v) => structuredClone(v);
+const isObj = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+const cleanStr = (v, max = 500) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
+
+function randomHex(bytes = 8) {
+  const arr = crypto.getRandomValues(new Uint8Array(bytes));
+  return [...arr].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function monthKey(ms) {
+  const d = new Date(ms);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+function recentMonths(now = Date.now()) {
+  const d = new Date(now);
+  const curr = monthKey(now);
+  const prevDate = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1));
+  const prev = monthKey(prevDate.getTime());
+  return prev === curr ? [curr] : [prev, curr];
+}
+
+function addDaysIso(isoDate, days) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
+}
+
+function parseEventIdFromFilename(relPath) {
+  const slash = relPath.lastIndexOf('/');
+  const base = slash >= 0 ? relPath.slice(slash + 1) : relPath;
+  const under = base.lastIndexOf('_');
+  if (under < 0 || !base.endsWith('.enc')) return null;
+  return base.slice(under + 1, -4);
+}
+
+function deriveCaseCode(id) {
+  const h = String(id ?? '').replace(/[^a-f0-9]/gi, '').toUpperCase().padEnd(8, '0');
+  return `PS-${h.slice(0, 4)}-${h.slice(4, 8)}`;
+}
+
+function buildCaseSearchText(c) {
+  const parts = [c?.caseCode, c?.id];
+  const pushVals = (obj) => {
+    if (!obj || typeof obj !== 'object') return;
+    for (const val of Object.values(obj)) {
+      if (typeof val === 'string' && val.trim()) parts.push(val);
+      else if (typeof val === 'number' && Number.isFinite(val)) parts.push(String(val));
+      else if (Array.isArray(val)) {
+        for (const entry of val) {
+          if (typeof entry === 'string') parts.push(entry);
+          else if (entry && typeof entry === 'object') pushVals(entry);
+        }
+      }
+    }
+  };
+  pushVals(c?.form?.identity);
+  pushVals(c?.form?.answers);
+  pushVals(c?.clinical?.techComplements);
+  pushVals(c?.clinical?.evaluation);
+  pushVals(c?.clinical?.intervention);
+  pushVals(c?.clinical?.documentation);
+  for (const n of Array.isArray(c?.notes) ? c.notes : []) {
+    if (n?.text) parts.push(n.text);
+  }
+  for (const l of Array.isArray(c?.clinical?.labs) ? c.clinical.labs : []) {
+    if (l?.analyte) parts.push(l.analyte);
+    if (l?.value) parts.push(String(l.value));
+  }
+  for (const v of Array.isArray(c?.clinical?.vitals) ? c.clinical.vitals : []) {
+    if (v?.note) parts.push(v.note);
+  }
+  return parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim().slice(0, 6000);
+}
+
+function computeWorkflowSteps(c, followUpCount = 0) {
+  const stored = isObj(c.workflowSteps) ? c.workflowSteps : {};
+  const clinical = isObj(c.clinical) ? c.clinical : {};
+  const done = c.status === 'done';
+  // Legacy `documentation` progress is consolidated into the intervention step.
+  const documentationDone = Boolean(clinical.documentationSavedAt || clinical.documentation?.finalNote
+    || stored.documentation === true);
+  return {
+    patient_form: true,
+    tech_confirmed: Boolean(clinical.techConfirmedAt || c.approach === 'assisted' || stored.tech_confirmed === true || done),
+    pharmacist_eval: Boolean(clinical.evalSavedAt || clinical.evaluation?.assessment || clinical.pl67?.confirmed
+      || stored.pharmacist_eval === true || done),
+    intervention: Boolean(clinical.interventionSavedAt || clinical.intervention?.summary
+      || clinical.intervention?.patientSummary || stored.intervention === true || documentationDone || done),
+    follow_up: Boolean(followUpCount > 0 || clinical.noFollowUpRequired === true || stored.follow_up === true || done),
+    completed: Boolean(done || stored.completed === true),
+    // Backwards-compatible alias for older clients that still read the documentation flag.
+    documentation: documentationDone || Boolean(stored.documentation === true && stored.intervention === true),
+  };
+}
+
+// Public-facing alias used by the dashboard contract and tests.
+function computeAutoWorkflowSteps(c, followUpCount = 0) {
+  return computeWorkflowSteps(c, followUpCount);
+}
+
+let cachedModules = null;
+async function defaultBrowserModules() {
+  if (cachedModules) return cachedModules;
+  const [cryptoMod, metricsMod, defMod, vaccMod] = await Promise.all([
+    import('/relay/v1/vault-crypto.js'),
+    import('/relay/v1/clinical-metrics.js'),
+    import('/relay/v1/central/handoff-definition.js'),
+    import('/relay/v1/vaccination-domain.js'),
+  ]);
+  cachedModules = {
+    crypto: cryptoMod,
+    metrics: metricsMod,
+    definitions: defMod.STANDALONE_DEFINITIONS,
+    vaccDomain: vaccMod,
+  };
+  return cachedModules;
+}
+
+const VACC_BACKUP_FORMAT = 'pharmasoins-vaccination-encrypted';
+
+function createDefaultVaccinationState() {
+  return {
+    schemaVersion: 6,
+    manifestUpdatedAt: '1970-01-01T00:00:00.000Z',
+    settings: { pharmacistName: '', licenseNumber: '' },
+    settingsUpdatedAt: '',
+    appointments: {},
+    interests: {},
+  };
+}
+
+function parseVaccRevision(value) {
+  if (typeof value === 'number') return Number.isSafeInteger(value) && value >= 0 ? value : null;
+  if (typeof value === 'string' && /^(0|[1-9]\d*)$/.test(value)) {
+    const rev = Number(value);
+    return Number.isSafeInteger(rev) ? rev : null;
+  }
+  return null;
+}
+
+function mergeVaccRecords(targetMapObj, incomingMapObj) {
+  if (!isObj(incomingMapObj)) return;
+  for (const [id, rec] of Object.entries(incomingMapObj)) {
+    if (!id || !isObj(rec)) continue;
+    const prev = targetMapObj[id];
+    const nextRev = Number(rec.revision || 0);
+    const prevRev = Number(prev?.revision || 0);
+    if (!prev || nextRev > prevRev || (nextRev === prevRev && String(rec.updatedAt || '') > String(prev.updatedAt || ''))) {
+      targetMapObj[id] = clone(rec);
+    }
+  }
+}
+
+function mapVaccError(error) {
+  if (error?.code === 'BAD_REQUEST') {
+    return { ok: false, code: 'bad_request', message: error.message };
+  }
+  if (error?.code === 'CONFLICT') {
+    return {
+      ok: false,
+      code: 'conflict',
+      message: error.message,
+      ...(error.remoteRevision !== undefined ? { remoteRevision: error.remoteRevision } : {}),
+      ...(error.remoteUpdatedAt !== undefined ? { remoteUpdatedAt: error.remoteUpdatedAt } : {}),
+    };
+  }
+  if (error?.code === 'GONE') {
+    return { ok: false, code: 'gone', message: error.message };
+  }
+  throw error;
+}
+
+export class PharmacyVault {
+  constructor({
+    adapter,
+    meta,
+    vmk,
+    inboxPrivateJwk,
+    unlockedWith = 'passphrase',
+    modules,
+    deviceId = randomHex(6),
+    compactThreshold = 40,
+    idleTimeoutMs = 20 * 60_000,
+    onStatus = null,
+    onChange = null,
+    onInboxReceived = null,
+    onLock = null,
+  }) {
+    if (!adapter || !meta || !vmk || !inboxPrivateJwk || !modules?.crypto) {
+      throw new Error('vault-init-invalid');
+    }
+    this.adapter = adapter;
+    this.meta = meta;
+    this.vmk = vmk;
+    this.inboxPrivateJwk = inboxPrivateJwk;
+    this.unlockedWith = unlockedWith;
+    this.modules = modules;
+    this.crypto = modules.crypto;
+    this.metricsMod = modules.metrics ?? null;
+    this.definitions = modules.definitions ?? null;
+    this.vaccDomain = modules.vaccDomain ?? null;
+    this.deviceId = deviceId;
+    this.compactThreshold = compactThreshold;
+    this.idleTimeoutMs = idleTimeoutMs;
+
+    this.onStatus = onStatus;
+    this.onChange = onChange;
+    this.onInboxReceived = onInboxReceived;
+    this.onLock = onLock;
+
+    this.cases = new Map();
+    this.followUps = new Map();
+    this.openingHours = clone(DEFAULT_HOURS);
+    const parsedAddr = (() => {
+      const m = /^(.+?),\s*([^,]+?)(?:,\s*([A-Za-z]{2}))?\s+([GHJ]\d[A-Z]\s?\d[A-Z]\d)$/i.exec(cleanStr(meta.pharmacy?.address, 300));
+      return m ? {
+        street: cleanStr(m[1], 200),
+        city: cleanStr(m[2], 120),
+        province: (m[3] || 'QC').toUpperCase(),
+        postalCode: `${m[4].replace(/\s+/g, '').slice(0, 3)} ${m[4].replace(/\s+/g, '').slice(3)}`.toUpperCase(),
+      } : {};
+    })();
+    this.profile = {
+      name: cleanStr(meta.pharmacy?.name, 160),
+      street: cleanStr(meta.pharmacy?.street, 200) || parsedAddr.street || '',
+      city: cleanStr(meta.pharmacy?.city, 120) || parsedAddr.city || '',
+      province: cleanStr(meta.pharmacy?.province || parsedAddr.province || 'QC', 2).toUpperCase() || 'QC',
+      postalCode: cleanStr(meta.pharmacy?.postalCode, 12) || parsedAddr.postalCode || '',
+      address: cleanStr(meta.pharmacy?.address, 300),
+      phone: cleanStr(meta.pharmacy?.phone, 40),
+      fax: cleanStr(meta.pharmacy?.fax, 40),
+      email: cleanStr(meta.pharmacy?.email, 254),
+      applicantName: cleanStr(meta.pharmacy?.applicantName, 160),
+    };
+    this.settings = { acceptedTermsHash: TERMS_HASH, callbacks: false };
+    this.vaccination = createDefaultVaccinationState();
+    this.kiosk = clone(meta.kiosk ?? { enabled: false, mode: 'qr', pairingTokenHash: null, lanUrl: '', updatedAt: null });
+    this.seenEventIds = new Set();
+    this.ingestedSubmissions = new Set();
+    this.auditLog = [];
+    this.revision = 0;
+    this.uncompactedCount = 0;
+    this.snapshotCreatedAt = 0;
+    this.restoredAt = 0;
+    this.loadedSnapshotId = null;
+    this.lastSyncedAt = null;
+    this.syncState = 'syncing';
+    this.syncError = null;
+    this.locked = false;
+
+    this._syncInFlight = null;
+    this._syncQueued = false;
+    this._pollTimer = null;
+    this._unsubAdapter = null;
+    this._idleTimer = null;
+    this._visHandler = null;
+    this._onlineHandler = null;
+  }
+
+  static async create({
+    adapter,
+    pharmacy,
+    passphrase,
+    iterations,
+    modules = null,
+    deviceId,
+    compactThreshold,
+    idleTimeoutMs,
+    onStatus,
+    onChange,
+    onInboxReceived,
+    onLock,
+  }) {
+    const resolved = modules ?? await defaultBrowserModules();
+    const { meta, vmk, inboxPrivateJwk, recoveryKey } = await resolved.crypto.createVaultMeta({
+      pharmacy, passphrase, iterations,
+    });
+    await adapter.writeMeta(meta);
+    const vault = new PharmacyVault({
+      adapter, meta, vmk, inboxPrivateJwk, unlockedWith: 'passphrase',
+      modules: resolved, deviceId, compactThreshold, idleTimeoutMs,
+      onStatus, onChange, onInboxReceived, onLock,
+    });
+    vault.setStatus('synced');
+    return { vault, recoveryKey };
+  }
+
+  static async unlock({
+    adapter,
+    secret,
+    modules = null,
+    deviceId,
+    compactThreshold,
+    idleTimeoutMs,
+    onStatus,
+    onChange,
+    onInboxReceived,
+    onLock,
+  }) {
+    const resolved = modules ?? await defaultBrowserModules();
+    const meta = await adapter.readMeta();
+    if (!meta) throw new Error('vault-not-initialized');
+    const { vmk, inboxPrivateJwk, unlockedWith } = await resolved.crypto.unlockVaultMeta(meta, secret);
+    const vault = new PharmacyVault({
+      adapter, meta, vmk, inboxPrivateJwk, unlockedWith,
+      modules: resolved, deviceId, compactThreshold, idleTimeoutMs,
+      onStatus, onChange, onInboxReceived, onLock,
+    });
+    await vault.syncNow({ initial: true });
+    return vault;
+  }
+
+  setStatus(state, error = null) {
+    this.syncState = this.locked ? 'locked' : state;
+    this.syncError = error;
+    if (state === 'synced') this.lastSyncedAt = Date.now();
+    this.onStatus?.({
+      state: this.syncState,
+      error: this.syncError,
+      lastSyncedAt: this.lastSyncedAt,
+      revision: this.revision,
+      cases: this.cases.size,
+      followUps: this.followUps.size,
+      adapterKind: this.adapter.kind,
+      adapterLabel: this.adapter.label,
+    });
+  }
+
+  touchActivity() {
+    if (this.locked || this.idleTimeoutMs <= 0) return;
+    if (this._idleTimer) clearTimeout(this._idleTimer);
+    this._idleTimer = setTimeout(() => {
+      this.lock('idle-timeout');
+    }, this.idleTimeoutMs);
+  }
+
+  lock(reason = 'manual') {
+    if (this.locked) return;
+    this.locked = true;
+    this.stopSyncLoop();
+    if (this._idleTimer) {
+      clearTimeout(this._idleTimer);
+      this._idleTimer = null;
+    }
+    this.vmk = null;
+    this.inboxPrivateJwk = null;
+    this.cases.clear();
+    this.followUps.clear();
+    this.setStatus('locked');
+    this.onLock?.(reason);
+  }
+
+  exportPlainState({ snapshotId = this.loadedSnapshotId, restoredAt = this.restoredAt } = {}) {
+    return {
+      v: 1,
+      snapshotId: snapshotId || randomHex(8),
+      restoredAt: restoredAt || 0,
+      revision: this.revision,
+      createdAt: Date.now(),
+      seenEventIds: [...this.seenEventIds],
+      ingestedSubmissions: [...this.ingestedSubmissions],
+      profile: clone(this.profile),
+      openingHours: clone(this.openingHours),
+      settings: clone(this.settings),
+      kiosk: clone(this.kiosk),
+      vaccination: clone(this.vaccination),
+      cases: [...this.cases.values()].map(clone),
+      followUps: [...this.followUps.values()].map(clone),
+      auditLog: clone(this.auditLog.slice(-500)),
+    };
+  }
+
+  loadSnapshotObject(snap) {
+    if (!snap || typeof snap !== 'object') return;
+    this.cases = new Map((snap.cases ?? []).map((c) => [c.id, clone(c)]));
+    this.followUps = new Map((snap.followUps ?? []).map((f) => [f.id, clone(f)]));
+    if (isObj(snap.profile)) {
+      this.profile = { ...this.profile, ...clone(snap.profile) };
+      this.meta.pharmacy = { ...this.meta.pharmacy, ...this.profile };
+    }
+    if (isObj(snap.openingHours)) this.openingHours = clone(snap.openingHours);
+    if (isObj(snap.settings)) this.settings = clone(snap.settings);
+    if (isObj(snap.kiosk)) this.kiosk = clone(snap.kiosk);
+    if (isObj(snap.vaccination)) {
+      const def = createDefaultVaccinationState();
+      this.vaccination = {
+        ...def,
+        ...clone(snap.vaccination),
+        settings: isObj(snap.vaccination.settings) ? clone(snap.vaccination.settings) : def.settings,
+        appointments: isObj(snap.vaccination.appointments) ? clone(snap.vaccination.appointments) : {},
+        interests: isObj(snap.vaccination.interests) ? clone(snap.vaccination.interests) : {},
+      };
+    } else {
+      this.vaccination = createDefaultVaccinationState();
+    }
+    this.seenEventIds = new Set(Array.isArray(snap.seenEventIds) ? snap.seenEventIds : []);
+    this.ingestedSubmissions = new Set(Array.isArray(snap.ingestedSubmissions) ? snap.ingestedSubmissions : []);
+    this.auditLog = Array.isArray(snap.auditLog) ? clone(snap.auditLog) : [];
+    this.revision = Number.isInteger(snap.revision) ? snap.revision : 0;
+    this.snapshotCreatedAt = Number(snap.createdAt ?? 0);
+    this.restoredAt = Number(snap.restoredAt ?? 0);
+    this.loadedSnapshotId = snap.snapshotId ?? null;
+    this.uncompactedCount = 0;
+  }
+
+  recordAudit(event) {
+    this.auditLog.push({
+      ts: event.ts,
+      deviceId: event.deviceId,
+      type: event.type,
+      entityId: event.entityId ?? null,
+    });
+    if (this.auditLog.length > 1000) this.auditLog.splice(0, this.auditLog.length - 1000);
+  }
+
+  /**
+   * Apply a single event idempotently to in-memory state. Concurrent edits on different devices to
+   * different sections of the same dossier merge rather than overwriting each other.
+   */
+  applyEvent(event, { fromRemote = false } = {}) {
+    if (!event || !event.id || this.seenEventIds.has(event.id)) return false;
+    this.seenEventIds.add(event.id);
+    if (event.id !== 'boot') {
+      this.revision += 1;
+      this.uncompactedCount += 1;
+    }
+    this.recordAudit(event);
+
+    const p = event.payload ?? {};
+    switch (event.type) {
+      case 'case.upsert': {
+        const incoming = p.case;
+        if (!incoming?.id) break;
+        if (incoming.submissionId) this.ingestedSubmissions.add(incoming.submissionId);
+        const existing = this.cases.get(incoming.id);
+        if (!existing) {
+          this.cases.set(incoming.id, clone(incoming));
+        } else {
+          existing.updatedAt = Math.max(existing.updatedAt ?? 0, incoming.updatedAt ?? event.ts);
+          if (!existing.patientLinkId && incoming.patientLinkId) existing.patientLinkId = incoming.patientLinkId;
+        }
+        break;
+      }
+      case 'case.meta': {
+        const c = this.cases.get(p.id);
+        if (!c) break;
+        if (p.urgency && URGENCIES.has(p.urgency)) c.urgency = p.urgency;
+        if (p.approach && APPROACHES.has(p.approach)) c.approach = p.approach;
+        if (p.step && WORKFLOW_STEPS.has(p.step) && typeof p.done === 'boolean') {
+          c.workflowSteps = { ...(c.workflowSteps ?? {}), [p.step]: p.done };
+        }
+        if (p.note && p.note.text) {
+          c.notes = Array.isArray(c.notes) ? c.notes : [];
+          const dup = c.notes.some((n) => (p.note.id && n.id === p.note.id) || (n.at === p.note.at && n.text === p.note.text));
+          if (!dup) c.notes.push(clone(p.note));
+        }
+        c.updatedAt = Math.max(c.updatedAt ?? 0, event.ts);
+        break;
+      }
+      case 'case.clinical': {
+        const c = this.cases.get(p.id);
+        if (!c) break;
+        c.clinical = isObj(c.clinical) ? c.clinical : {};
+        if (p.vitals !== undefined) c.clinical.vitals = clone(p.vitals);
+        if (p.labs !== undefined) c.clinical.labs = clone(p.labs);
+        if (isObj(p.techBiometrics)) c.clinical.techBiometrics = { ...(c.clinical.techBiometrics ?? {}), ...clone(p.techBiometrics) };
+        if (isObj(p.techComplements)) c.clinical.techComplements = { ...(c.clinical.techComplements ?? {}), ...clone(p.techComplements) };
+        if (p.techConfirmedAt !== undefined) c.clinical.techConfirmedAt = p.techConfirmedAt;
+        if (p.techInitials !== undefined) c.clinical.techInitials = p.techInitials;
+        if (isObj(p.evaluation)) c.clinical.evaluation = { ...(c.clinical.evaluation ?? {}), ...clone(p.evaluation) };
+        if (p.evalSavedAt !== undefined) c.clinical.evalSavedAt = p.evalSavedAt;
+        if (isObj(p.pl67)) c.clinical.pl67 = { ...(c.clinical.pl67 ?? {}), ...clone(p.pl67) };
+        if (isObj(p.intervention)) c.clinical.intervention = { ...(c.clinical.intervention ?? {}), ...clone(p.intervention) };
+        if (p.interventionSavedAt !== undefined) c.clinical.interventionSavedAt = p.interventionSavedAt;
+        if (isObj(p.documentation)) c.clinical.documentation = { ...(c.clinical.documentation ?? {}), ...clone(p.documentation) };
+        if (p.documentationSavedAt !== undefined) c.clinical.documentationSavedAt = p.documentationSavedAt;
+        if (p.noFollowUpRequired !== undefined) c.clinical.noFollowUpRequired = Boolean(p.noFollowUpRequired);
+        if (p.pharmacistClarification !== undefined) c.clinical.pharmacistClarification = p.pharmacistClarification;
+        if (isObj(p.workflowSteps)) c.workflowSteps = { ...(c.workflowSteps ?? {}), ...p.workflowSteps };
+        c.updatedAt = Math.max(c.updatedAt ?? 0, event.ts);
+        break;
+      }
+      case 'case.state': {
+        const c = this.cases.get(p.id);
+        if (!c || !STATES.has(p.status)) break;
+        if (c.status !== p.status) c.updatedAt = Math.max(c.updatedAt ?? 0, event.ts);
+        c.status = p.status;
+        break;
+      }
+      case 'case.appointment': {
+        const c = this.cases.get(p.id);
+        if (!c) break;
+        c.appointmentAt = p.appointmentAt ?? null;
+        c.callback = p.appointmentAt !== null && p.appointmentAt !== undefined;
+        c.updatedAt = Math.max(c.updatedAt ?? 0, event.ts);
+        break;
+      }
+      case 'case.patientLink': {
+        const c = this.cases.get(p.id);
+        if (!c || typeof p.patientLinkId !== 'string') break;
+        c.patientLinkId = p.patientLinkId;
+        c.updatedAt = Math.max(c.updatedAt ?? 0, event.ts);
+        break;
+      }
+      case 'followup.upsert': {
+        for (const item of p.followUps ?? []) {
+          if (item?.id && !this.followUps.has(item.id)) this.followUps.set(item.id, clone(item));
+        }
+        break;
+      }
+      case 'followup.update': {
+        const f = this.followUps.get(p.id);
+        if (!f) break;
+        if (p.status && FOLLOWUP_STATUSES.has(p.status)) f.status = p.status;
+        if (p.dueOn && DATE_ONLY.test(p.dueOn)) f.dueOn = p.dueOn;
+        if (p.appointmentAt !== undefined) f.appointmentAt = p.appointmentAt;
+        f.updatedAt = Math.max(f.updatedAt ?? 0, event.ts);
+        break;
+      }
+      case 'hours.set': {
+        if (isObj(p.openingHours)) this.openingHours = clone(p.openingHours);
+        break;
+      }
+      case 'profile.set': {
+        if (isObj(p.profile)) {
+          this.profile = { ...this.profile, ...clone(p.profile) };
+          this.meta.pharmacy = { ...this.meta.pharmacy, ...clone(p.profile) };
+        }
+        break;
+      }
+      case 'settings.set': {
+        if (typeof p.callbacks === 'boolean') this.settings.callbacks = p.callbacks;
+        if (typeof p.acceptedTermsHash === 'string') this.settings.acceptedTermsHash = p.acceptedTermsHash;
+        break;
+      }
+      case 'kiosk.set': {
+        if (isObj(p.kiosk)) this.kiosk = clone(p.kiosk);
+        break;
+      }
+      case 'vacc.sync': {
+        if (p.replace === true && isObj(p.state)) {
+          const def = createDefaultVaccinationState();
+          this.vaccination = {
+            ...def,
+            ...clone(p.state),
+            settings: isObj(p.state.settings) ? clone(p.state.settings) : def.settings,
+            appointments: isObj(p.state.appointments) ? clone(p.state.appointments) : {},
+            interests: isObj(p.state.interests) ? clone(p.state.interests) : {},
+          };
+          break;
+        }
+        if (typeof p.manifestUpdatedAt === 'string'
+            && (!this.vaccination.manifestUpdatedAt || p.manifestUpdatedAt > this.vaccination.manifestUpdatedAt)) {
+          this.vaccination.manifestUpdatedAt = p.manifestUpdatedAt;
+        }
+        if (isObj(p.settings) && typeof p.settingsUpdatedAt === 'string'
+            && p.settingsUpdatedAt > (this.vaccination.settingsUpdatedAt || '')) {
+          this.vaccination.settings = clone(p.settings);
+          this.vaccination.settingsUpdatedAt = p.settingsUpdatedAt;
+        }
+        mergeVaccRecords(this.vaccination.appointments, p.appointments);
+        mergeVaccRecords(this.vaccination.interests, p.interests);
+        break;
+      }
+      default:
+        break;
+    }
+    return fromRemote;
+  }
+
+  async appendEvent(type, entityId, payload) {
+    if (this.locked) throw new Error('vault-locked');
+    this.touchActivity();
+    const ts = Date.now();
+    const id = randomHex(8);
+    const event = { id, ts, deviceId: this.deviceId, type, entityId, payload };
+    const relPath = `${monthKey(ts)}/${String(ts).padStart(15, '0')}_${this.deviceId}_${id}.enc`;
+    const sealed = await this.crypto.sealEvent(this.vmk, this.meta.vaultId, event);
+    this.setStatus('syncing');
+    await this.adapter.writeEventFile(relPath, sealed);
+    this.applyEvent(event, { fromRemote: false });
+    if (this.uncompactedCount >= this.compactThreshold) {
+      await this.compactNow({ quiet: true });
+    }
+    this.setStatus('synced');
+    return event;
+  }
+
+  async compactNow({ quiet = false } = {}) {
+    if (this.locked) return;
+    if (!quiet) this.setStatus('syncing');
+    const snap = this.exportPlainState();
+    const sealed = await this.crypto.sealSnapshot(this.vmk, this.meta.vaultId, snap);
+    await this.adapter.writeLatestSnapshot(sealed);
+    this.uncompactedCount = 0;
+    this.snapshotCreatedAt = snap.createdAt;
+    if (!quiet) this.setStatus('synced');
+  }
+
+  async derivePatientLink(form) {
+    const idLayer = form?.identity ?? {};
+    const ramq = cleanStr(idLayer.ramq, 14).replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    let raw = null;
+    if (ramq.length >= 12) {
+      raw = `${this.meta.vaultId}:ramq:${ramq}`;
+    } else {
+      const first = cleanStr(idLayer.firstName, 60).toLowerCase();
+      const last = cleanStr(idLayer.lastName, 60).toLowerCase();
+      const dob = String(idLayer.dateOfBirth ?? '');
+      if (first && last && DATE_ONLY.test(dob)) {
+        raw = `${this.meta.vaultId}:namedob:${first}|${last}|${dob}`;
+      }
+    }
+    if (!raw) return null;
+    const h = await this.crypto.sha256Hex(raw);
+    return `PAT-${h.slice(0, 8).toUpperCase()}`;
+  }
+
+  async ingestInboxFiles() {
+    const inboxNames = await this.adapter.listInboxFiles();
+    const received = [];
+    for (const name of inboxNames) {
+      const sealed = await this.adapter.readInboxFile(name);
+      if (!sealed) continue;
+      let submission;
+      try {
+        submission = await this.crypto.openInboxSubmission(this.inboxPrivateJwk, this.meta.vaultId, sealed);
+      } catch {
+        continue; // Ignore corrupt/unrelated inbox artifact safely.
+      }
+      const submissionId = String(submission.submissionId);
+      const caseId = await this.crypto.sha256Hex(`case:${submissionId}`);
+      if (!this.ingestedSubmissions.has(submissionId) && !this.cases.has(caseId)) {
+        const form = submission.form ?? {};
+        const now = Date.now();
+        const patientLinkId = await this.derivePatientLink(form);
+        const newCase = {
+          id: caseId,
+          submissionId,
+          caseCode: deriveCaseCode(caseId),
+          patientLinkId,
+          status: 'received',
+          approach: submission.approach && APPROACHES.has(submission.approach) ? submission.approach : 'tablet',
+          urgency: URGENCIES.has(submission.urgency) ? submission.urgency : 'non-urgent',
+          callback: false,
+          appointmentAt: null,
+          form,
+          clinical: {},
+          notes: [],
+          workflowSteps: { patient_form: true },
+          createdAt: submission.sentAt ? Date.parse(submission.sentAt) || now : now,
+          updatedAt: now,
+        };
+        await this.appendEvent('case.upsert', caseId, { case: newCase });
+        received.push(newCase);
+      }
+      await this.adapter.deleteInboxFile(name);
+    }
+    return received;
+  }
+
+  async syncNow({ initial = false } = {}) {
+    if (this.locked) return { changed: false, received: [] };
+    if (this._syncInFlight) {
+      this._syncQueued = true;
+      return this._syncInFlight;
+    }
+    this._syncInFlight = (async () => {
+      this.setStatus('syncing');
+      let changed = false;
+      let restored = false;
+      let received = [];
+      try {
+        // 1. Check for a newer remote snapshot (initial open or remote restore/compaction).
+        const sealedSnap = await this.adapter.readLatestSnapshot();
+        if (sealedSnap && sealedSnap.revision > this.revision) {
+          const snap = await this.crypto.openSnapshot(this.vmk, this.meta.vaultId, sealedSnap);
+          const wasEmpty = this.revision === 0 && this.cases.size === 0;
+          this.loadSnapshotObject(snap);
+          changed = true;
+          if (!wasEmpty) restored = true;
+        }
+
+        // 2. Pull any unseen encrypted events (full scan on first sync without snapshot, recent months afterward).
+        const months = initial && this.revision === 0 ? null : recentMonths();
+        const files = await this.adapter.listEventFiles(months);
+        const unseen = files.filter((relPath) => {
+          const id = parseEventIdFromFilename(relPath);
+          return !id || !this.seenEventIds.has(id);
+        });
+        if (unseen.length > 0) {
+          const loaded = [];
+          for (const relPath of unseen) {
+            const sealed = await this.adapter.readEventFile(relPath);
+            if (!sealed) continue;
+            try {
+              const ev = await this.crypto.openEvent(this.vmk, this.meta.vaultId, sealed);
+              loaded.push(ev);
+            } catch { /* skip unreadable event */ }
+          }
+          loaded.sort((a, b) => (a.ts - b.ts) || String(a.deviceId).localeCompare(String(b.deviceId)) || String(a.id).localeCompare(String(b.id)));
+          for (const ev of loaded) {
+            if (ev.type === 'snapshot.restore' && ev.payload?.snapshotId && ev.payload.snapshotId !== this.loadedSnapshotId) {
+              const newerSnap = await this.adapter.readLatestSnapshot();
+              if (newerSnap) {
+                const opened = await this.crypto.openSnapshot(this.vmk, this.meta.vaultId, newerSnap);
+                this.loadSnapshotObject(opened);
+                changed = true;
+                restored = true;
+              }
+            }
+            if (this.restoredAt && ev.ts < this.restoredAt) {
+              this.seenEventIds.add(ev.id);
+              continue;
+            }
+            if (this.applyEvent(ev, { fromRemote: true })) changed = true;
+          }
+        }
+
+        // 3. Process any encrypted iPad / kiosk inbox drops.
+        received = await this.ingestInboxFiles();
+        if (received.length > 0) changed = true;
+
+        this.setStatus('synced');
+        if (changed) {
+          this.onChange?.({ reason: restored ? 'restore' : (received.length ? 'inbox' : 'sync'), received });
+          for (const item of received) this.onInboxReceived?.(item);
+        }
+        return { changed, received };
+      } catch (err) {
+        this.setStatus('offline', err?.message || 'sync-failed');
+        return { changed: false, received: [], error: err };
+      } finally {
+        this._syncInFlight = null;
+        if (this._syncQueued && !this.locked) {
+          this._syncQueued = false;
+          queueMicrotask(() => { void this.syncNow(); });
+        }
+      }
+    })();
+    return this._syncInFlight;
+  }
+
+  startSyncLoop(intervalMs = 3000) {
+    this.stopSyncLoop();
+    this.touchActivity();
+    if (typeof this.adapter.subscribe === 'function') {
+      this._unsubAdapter = this.adapter.subscribe(() => { void this.syncNow(); });
+    }
+    this._pollTimer = setInterval(() => {
+      if (this.locked) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void this.syncNow();
+    }, intervalMs);
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      this._visHandler = () => {
+        if (!document.hidden && !this.locked) void this.syncNow();
+      };
+      document.addEventListener('visibilitychange', this._visHandler);
+    }
+    if (typeof globalThis.addEventListener === 'function') {
+      this._onlineHandler = () => { if (!this.locked) void this.syncNow(); };
+      globalThis.addEventListener('online', this._onlineHandler);
+    }
+  }
+
+  stopSyncLoop() {
+    if (this._pollTimer) { clearInterval(this._pollTimer); this._pollTimer = null; }
+    if (this._unsubAdapter) { try { this._unsubAdapter(); } catch { /* ignore */ } this._unsubAdapter = null; }
+    if (this._visHandler && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this._visHandler);
+      this._visHandler = null;
+    }
+    if (this._onlineHandler && typeof globalThis.removeEventListener === 'function') {
+      globalThis.removeEventListener('online', this._onlineHandler);
+      this._onlineHandler = null;
+    }
+  }
+
+  async exportBackup(backupPassphrase, iterations) {
+    if (this.locked) throw new Error('vault-locked');
+    this.touchActivity();
+    const opts = Number.isInteger(iterations) ? iterations : undefined;
+    const backup = await this.crypto.exportEncryptedBackup(this.exportPlainState(), this.meta, backupPassphrase, opts);
+    return JSON.stringify(backup, null, 2);
+  }
+
+  async previewBackup(jsonText, backupPassphrase) {
+    const obj = typeof jsonText === 'string' ? JSON.parse(jsonText) : jsonText;
+    return this.crypto.inspectAndOpenBackup(obj, backupPassphrase);
+  }
+
+  async restoreBackup(jsonText, backupPassphrase) {
+    if (this.locked) throw new Error('vault-locked');
+    this.touchActivity();
+    const { state } = await this.previewBackup(jsonText, backupPassphrase);
+    const nextRevision = Math.max(this.revision + 1, Number(state.revision ?? 0) + 1);
+    const snapshotId = randomHex(8);
+    const restoredAt = Date.now();
+    this.cases = new Map((state.cases ?? []).map((c) => [c.id, clone(c)]));
+    this.followUps = new Map((state.followUps ?? []).map((f) => [f.id, clone(f)]));
+    if (isObj(state.openingHours)) this.openingHours = clone(state.openingHours);
+    if (isObj(state.settings)) this.settings = clone(state.settings);
+    this.ingestedSubmissions = new Set(Array.isArray(state.ingestedSubmissions) ? state.ingestedSubmissions : []);
+    this.revision = nextRevision;
+    this.restoredAt = restoredAt;
+    this.loadedSnapshotId = snapshotId;
+    this.uncompactedCount = 0;
+
+    const snap = this.exportPlainState({ snapshotId, restoredAt });
+    const sealedSnap = await this.crypto.sealSnapshot(this.vmk, this.meta.vaultId, snap);
+    this.setStatus('syncing');
+    await this.adapter.writeLatestSnapshot(sealedSnap);
+    await this.appendEvent('snapshot.restore', null, { targetRevision: nextRevision, snapshotId });
+    this.onChange?.({ reason: 'restore', local: true, received: [] });
+    return { revision: nextRevision, cases: this.cases.size, followUps: this.followUps.size };
+  }
+
+  async changePassphrase(currentSecret, newPassphrase, iterations) {
+    if (this.locked) throw new Error('vault-locked');
+    const updated = await this.crypto.changeVaultPassphrase(this.meta, currentSecret, newPassphrase, iterations);
+    this.meta = updated;
+    await this.adapter.writeMeta(updated);
+    return true;
+  }
+
+  async configureKiosk({ enabled, mode, lanUrl = '', rotateToken = false }) {
+    if (this.locked) throw new Error('vault-locked');
+    const safeMode = ['lan', 'folder', 'qr'].includes(mode) ? mode : 'qr';
+    let pairingToken = null;
+    let pairingTokenHash = this.meta.kiosk?.pairingTokenHash ?? null;
+    if (safeMode === 'lan' && (rotateToken || !pairingTokenHash)) {
+      pairingToken = randomHex(24);
+      pairingTokenHash = await this.crypto.sha256Hex(pairingToken);
+    }
+    const kiosk = {
+      enabled: Boolean(enabled),
+      mode: safeMode,
+      lanUrl: String(lanUrl ?? '').trim().replace(/\/+$/, ''),
+      pairingTokenHash,
+      updatedAt: Date.now(),
+    };
+    this.kiosk = kiosk;
+    this.meta = { ...this.meta, kiosk };
+    await this.adapter.writeMeta(this.meta);
+    await this.appendEvent('kiosk.set', null, { kiosk });
+    return { kiosk, pairingToken };
+  }
+
+  buildKioskPairingUrl({ origin, mode, lanUrl = '', pairingToken = '' }) {
+    const targetOrigin = (mode === 'lan' && lanUrl ? lanUrl : origin).replace(/\/+$/, '');
+    const pub = this.crypto.encodePublicKeyCompact(this.meta.inboxIdentity.publicJwk);
+    const params = new URLSearchParams();
+    params.set('mode', mode);
+    params.set('v', this.meta.vaultId);
+    params.set('pk', pub);
+    params.set('pn', this.meta.pharmacy.name);
+    if (mode === 'lan' && pairingToken) params.set('kt', pairingToken);
+    return `${targetOrigin}/formulaire?kiosk=1#${params.toString()}`;
+  }
+
+  buildWaitingRoomUrl({ origin }) {
+    const base = String(origin ?? '').replace(/\/+$/, '');
+    const pub = this.crypto.encodePublicKeyCompact(this.meta.inboxIdentity.publicJwk);
+    const params = new URLSearchParams();
+    params.set('mode', 'qr');
+    params.set('patient', '1');
+    params.set('v', this.meta.vaultId);
+    params.set('pk', pub);
+    params.set('pn', this.meta.pharmacy.name);
+    return `${base}/formulaire#${params.toString()}`;
+  }
+
+  caseFollowUps(caseId) {
+    return [...this.followUps.values()].filter((f) => f.caseId === caseId);
+  }
+
+  buildCaseBundle(c) {
+    const now = Date.now();
+    const followUps = this.caseFollowUps(c.id);
+    const activeFollowUps = followUps.filter((f) => f.status !== 'cancelled').length;
+    const workflowSteps = computeAutoWorkflowSteps(c, activeFollowUps);
+    const clinical = isObj(c.clinical) ? c.clinical : {};
+    const m = this.metricsMod;
+    const metrics = m ? m.computeDashboardMetrics({ form: c.form, clinical, now: new Date(now) }) : null;
+    const aiBrief = m ? m.buildZeroPiiAiBrief({
+      caseCode: c.caseCode, patientLinkId: c.patientLinkId, form: c.form, clinical, metrics, followUps,
+    }) : null;
+    const aiBriefText = m && aiBrief ? m.formatZeroPiiAiBriefText(aiBrief) : '';
+    const dkgJsonLd = m ? m.projectDashboardCaseJsonLd({
+      caseCode: c.caseCode, patientLinkId: c.patientLinkId, pharmacyId: this.meta.vaultId,
+      form: c.form, status: c.status, approach: c.approach, urgency: c.urgency,
+      workflowSteps, clinical, metrics, followUps,
+      createdAt: new Date(c.createdAt ?? now).toISOString(),
+      updatedAt: new Date(c.updatedAt ?? now).toISOString(),
+    }) : null;
+    const localCopy = m ? m.buildLocalPharmacyCopy({
+      caseCode: c.caseCode, form: c.form, clinical, metrics, notes: c.notes ?? [], followUps,
+    }) : '';
+    const history = [...this.cases.values()]
+      .filter((other) => other.id !== c.id && c.patientLinkId && other.patientLinkId === c.patientLinkId)
+      .sort((a, b) => (b.updatedAt ?? b.createdAt) - (a.updatedAt ?? a.createdAt))
+      .map((other) => ({
+        id: other.id,
+        caseCode: other.caseCode,
+        createdAt: other.createdAt,
+        updatedAt: other.updatedAt,
+        reason: other.form?.answers?.reason ?? null,
+      }));
+    return { followUps, workflowSteps, metrics, aiBrief, aiBriefText, dkgJsonLd, localCopy, history };
+  }
+
+  /**
+   * Drop-in dispatcher mirroring the Cloudflare Worker /tableau API contract so site/tableau.js
+   * works seamlessly in zero-install vault mode.
+   */
+  async dispatch(action, payload) {
+    if (this.locked) return { ok: false, code: 'vault-locked' };
+    this.touchActivity();
+    const now = Date.now();
+    const body = payload ?? {};
+
+    if (action.startsWith('config')) {
+      const lang = new URLSearchParams(action.split('?')[1] ?? '').get('lang') || 'fr';
+      if (!this.definitions) {
+        const defMod = await import('/relay/v1/central/handoff-definition.js');
+        this.definitions = defMod.STANDALONE_DEFINITIONS;
+      }
+      return {
+        ok: true,
+        definition: this.definitions[lang] ?? this.definitions.fr,
+        places: { enabled: false, stub: false },
+      };
+    }
+
+    if (action === 'pharmacy-self') {
+      return {
+        ok: true,
+        mode: 'vault',
+        pharmacy: {
+          id: this.meta.vaultId,
+          ...clone(this.profile),
+          address: this.profile.address || this.profile.name,
+          phone: this.profile.phone || '',
+        },
+      };
+    }
+
+    if (action === 'pharmacy-profile') {
+      if (payload === undefined || payload === null) {
+        return {
+          ok: true,
+          pharmacy: {
+            id: this.meta.vaultId,
+            ...clone(this.profile),
+            address: this.profile.address || this.profile.name,
+          },
+        };
+      }
+      const name = cleanStr(body.name, 160);
+      const street = cleanStr(body.street, 200);
+      const city = cleanStr(body.city, 120);
+      const province = cleanStr(body.province || 'QC', 2).toUpperCase();
+      const compactPostal = cleanStr(body.postalCode, 12).toUpperCase().replace(/\s+/g, '');
+      const postalCode = /^[GHJ]\d[A-Z]\d[A-Z]\d$/.test(compactPostal)
+        ? `${compactPostal.slice(0, 3)} ${compactPostal.slice(3)}`
+        : '';
+      const rawPhone = cleanStr(body.phone, 40).replace(/\D/g, '');
+      const phone = rawPhone.length === 11 && rawPhone.startsWith('1') ? rawPhone.slice(1) : rawPhone;
+      const fax = cleanStr(body.fax, 40);
+      const email = cleanStr(body.email, 254).toLowerCase();
+      if (email && !EMAIL_BASIC.test(email)) return { ok: false, code: 'request-invalid' };
+      const applicantName = cleanStr(body.applicantName, 160);
+      const fallbackAddress = cleanStr(body.address ?? this.profile.address, 300);
+      const hasStructured = Boolean(street && city && province === 'QC' && postalCode);
+      if (!name || (!hasStructured && !fallbackAddress) || phone.length !== 10) {
+        return { ok: false, code: 'request-invalid' };
+      }
+      const address = hasStructured ? `${street}, ${city}, ${province} ${postalCode}` : fallbackAddress;
+      const nextProfile = { name, street, city, province, postalCode, address, phone, fax, email, applicantName };
+      await this.appendEvent('profile.set', null, { profile: nextProfile });
+      await this.adapter.writeMeta?.(this.meta).catch(() => {});
+      return { ok: true, pharmacy: { id: this.meta.vaultId, ...clone(this.profile) } };
+    }
+
+    if (action === 'pharmacy-terms') {
+      return {
+        ok: true,
+        version: TERMS_VERSION,
+        hash: TERMS_HASH,
+        accepted: this.settings.acceptedTermsHash === TERMS_HASH,
+        callbacks: Boolean(this.settings.callbacks),
+        address: this.profile.address || this.profile.name,
+      };
+    }
+
+    if (action === 'pharmacy-settings') {
+      await this.appendEvent('settings.set', null, {
+        callbacks: Boolean(body.callbacks),
+        acceptedTermsHash: body.accept === TERMS_HASH ? TERMS_HASH : this.settings.acceptedTermsHash,
+      });
+      return { ok: true };
+    }
+
+    if (action === 'pharmacy-hours') {
+      if (payload === undefined || payload === null) {
+        return { ok: true, openingHours: clone(this.openingHours) };
+      }
+      const next = body.openingHours ?? body;
+      if (!isObj(next)) return { ok: false, code: 'request-invalid' };
+      await this.appendEvent('hours.set', null, { openingHours: next });
+      return { ok: true, openingHours: clone(this.openingHours) };
+    }
+
+    if (action === 'pharmacy-cases') {
+      const list = [...this.cases.values()]
+        .sort((a, b) => (b.updatedAt ?? b.createdAt) - (a.updatedAt ?? a.createdAt))
+        .map((c) => {
+          const idLayer = c.form?.identity ?? {};
+          const clinical = c.clinical ?? {};
+          const activeFu = this.caseFollowUps(c.id).filter((f) => f.status !== 'cancelled').length;
+          return {
+            id: c.id,
+            caseCode: c.caseCode,
+            patientLinkId: c.patientLinkId ?? null,
+            status: c.status,
+            createdAt: c.createdAt,
+            updatedAt: c.updatedAt,
+            callback: Boolean(c.callback),
+            appointmentAt: c.appointmentAt ?? null,
+            approach: c.approach ?? 'web',
+            urgency: c.urgency ?? 'non-urgent',
+            intent: c.form?.intent ?? null,
+            category: categoryOf(c).id,
+            categoryLabel: categoryOf(c).label,
+            workflowSteps: computeAutoWorkflowSteps(c, activeFu),
+            hasVitals: Array.isArray(clinical.vitals) && clinical.vitals.length > 0,
+            hasLabs: Array.isArray(clinical.labs) && clinical.labs.length > 0,
+            hasIntervention: Boolean(clinical.interventionSavedAt || clinical.intervention?.summary || clinical.intervention?.patientSummary),
+            notesCount: Array.isArray(c.notes) ? c.notes.length : 0,
+            patientName: cleanStr(idLayer.fullName || `${idLayer.firstName ?? ''} ${idLayer.lastName ?? ''}`, 80)
+              || (() => {
+                const rawR = String(idLayer.ramq ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+                return rawR.length >= 8 ? rawR.replace(/(.{4})(?=.)/g, '$1 ').trim() : null;
+              })(),
+            phone: cleanStr(idLayer.phone ?? '', 40) || null,
+            reason: cleanStr(c.form?.answers?.reason ?? '', 120) || null,
+            searchText: buildCaseSearchText(c),
+          };
+        });
+      return { ok: true, cases: list };
+    }
+
+    if (action === 'pharmacy-case') {
+      const c = this.cases.get(body.id);
+      if (!c) return { ok: false, code: 'request-unavailable' };
+      const b = this.buildCaseBundle(c);
+      return {
+        ok: true,
+        form: clone(c.form),
+        status: c.status,
+        callback: Boolean(c.callback),
+        appointmentAt: c.appointmentAt ?? null,
+        approach: c.approach ?? 'web',
+        urgency: c.urgency ?? 'non-urgent',
+        category: categoryOf(c).id,
+        categoryLabel: categoryOf(c).label,
+        caseCode: c.caseCode,
+        patientLinkId: c.patientLinkId ?? null,
+        createdAt: c.createdAt,
+        updatedAt: c.updatedAt,
+        workflowSteps: b.workflowSteps,
+        clinical: clone(c.clinical ?? {}),
+        notes: clone(c.notes ?? []),
+        addenda: clone(c.addenda ?? []),
+        followUps: b.followUps,
+        patientHistory: b.history,
+        metrics: b.metrics,
+        aiBrief: b.aiBrief,
+        aiBriefText: b.aiBriefText,
+        dkgJsonLd: b.dkgJsonLd,
+        localCopy: b.localCopy,
+        hasPatientEmail: Boolean(c.form?.identity?.email),
+      };
+    }
+
+    if (action === 'pharmacy-case-create') {
+      const firstName = cleanStr(body.firstName, 60);
+      const lastName = cleanStr(body.lastName, 60);
+      const phone = cleanStr(body.phone, 40);
+      const ramqRaw = cleanStr(body.ramq, 20).toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const hasNamePhone = Boolean(firstName && lastName && phone);
+      const hasRamqPhone = Boolean(ramqRaw.length >= 12 && phone);
+      if (!hasNamePhone && !hasRamqPhone) return { ok: false, code: 'request-invalid' };
+      const approach = body.approach && APPROACHES.has(body.approach) ? body.approach : 'counter';
+      const urgency = body.urgency && URGENCIES.has(body.urgency) ? body.urgency : 'non-urgent';
+      const appointmentAt = body.appointmentAt ?? null;
+      const cleanEmail = cleanStr(body.email, 254).toLowerCase();
+      const compactPostal = cleanStr(body.postalCode, 12).toUpperCase().replace(/\s+/g, '');
+      const postalCode = /^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(compactPostal)
+        ? `${compactPostal.slice(0, 3)} ${compactPostal.slice(3)}`
+        : cleanStr(body.postalCode, 12);
+      const weightVal = Number(body.weightKg);
+      const heightVal = Number(body.heightCm);
+      const pregnant = ['yes', 'no', 'not-applicable', 'undisclosed'].includes(String(body.pregnant ?? ''))
+        ? String(body.pregnant) : '';
+      const breastfeeding = ['yes', 'no', 'not-applicable', 'undisclosed'].includes(String(body.breastfeeding ?? ''))
+        ? String(body.breastfeeding) : '';
+      const dueDate = pregnant === 'yes' && DATE_ONLY.test(String(body.dueDate ?? ''))
+        ? String(body.dueDate) : '';
+      const allergies = cleanStr(body.allergies, 1000);
+      const intolerances = cleanStr(body.intolerances, 1000);
+      const address = cleanStr(body.address, 300);
+      const fullName = [firstName, lastName].filter(Boolean).join(' ').trim();
+      const identity = {
+        ...(firstName ? { firstName } : {}),
+        ...(lastName ? { lastName } : {}),
+        ...(fullName ? { fullName } : {}),
+        phone,
+        ...(cleanEmail && EMAIL_BASIC.test(cleanEmail) ? { email: cleanEmail } : {}),
+        ...(ramqRaw ? { ramq: ramqRaw.slice(0, 12) } : {}),
+        ...(cleanStr(body.sex, 20) ? { sex: cleanStr(body.sex, 20) } : {}),
+        ...(DATE_ONLY.test(String(body.dateOfBirth ?? '')) ? { dateOfBirth: String(body.dateOfBirth) } : {}),
+        ...(address ? { address } : {}),
+        ...(postalCode ? { postalCode } : {}),
+        ...(Number.isFinite(weightVal) && weightVal > 0 && weightVal <= 400 ? { weightKg: Math.round(weightVal * 10) / 10 } : {}),
+        ...(Number.isFinite(heightVal) && heightVal > 0 && heightVal <= 300 ? { heightCm: Math.round(heightVal * 10) / 10 } : {}),
+        ...(allergies ? { allergies } : {}),
+        ...(intolerances ? { intolerances } : {}),
+        ...(pregnant ? { pregnant } : {}),
+        ...(dueDate ? { dueDate } : {}),
+        ...(breastfeeding ? { breastfeeding } : {}),
+      };
+      const rawAnswers = isObj(body.answers) ? body.answers : {};
+      const answers = {};
+      for (const [key, allowed] of Object.entries(ASSISTED_ANSWER_ENUMS)) {
+        if (typeof rawAnswers[key] === 'string' && allowed.includes(rawAnswers[key])) answers[key] = rawAnswers[key];
+      }
+      for (const [key, max] of Object.entries(ASSISTED_ANSWER_TEXT)) {
+        const cleaned = cleanStr(rawAnswers[key], max);
+        if (cleaned) answers[key] = cleaned;
+      }
+      if (rawAnswers.intensity !== undefined && rawAnswers.intensity !== null && rawAnswers.intensity !== '') {
+        const intensity = Number(rawAnswers.intensity);
+        if (Number.isInteger(intensity) && intensity >= 0 && intensity <= 10) answers.intensity = intensity;
+      }
+      const reason = cleanStr(body.reason ?? rawAnswers.reason, 1000);
+      if (reason) answers.reason = reason;
+      if (Array.isArray(rawAnswers.dynamicQa) && rawAnswers.dynamicQa.length) {
+        const cleanQa = rawAnswers.dynamicQa
+          .slice(0, 25)
+          .map((item) => ({
+            id: cleanStr(item?.id ?? '', 64) || undefined,
+            question: cleanStr(item?.question ?? '', 300),
+            answer: cleanStr(String(item?.answer ?? ''), 500),
+            isRedFlag: Boolean(item?.isRedFlag),
+          }))
+          .filter((item) => item.question && item.answer);
+        if (cleanQa.length) answers.dynamicQa = cleanQa;
+      }
+      if (!answers.product) delete answers.productRecommendedBy;
+      if (answers.smoking !== 'yes') delete answers.smokingAmount;
+      if (answers.alcohol !== 'yes') delete answers.alcoholPerWeek;
+      if (answers.otherPharmacy !== 'yes') delete answers.otherPharmacyDetails;
+      if (answers.medsChanged !== 'yes') delete answers.medsChangedDetails;
+      if (answers.otcNatural !== 'yes') delete answers.otcNaturalDetails;
+      const intent = ASSISTED_INTENTS.has(String(body.intent ?? '')) ? String(body.intent) : 'consultation';
+      const form = { version: 1, locale: 'fr', intent, identity, answers };
+      const id = randomHex(32);
+      const caseCode = deriveCaseCode(id);
+      const patientLinkId = await this.derivePatientLink(form);
+      const noteText = cleanStr(body.note, 2000);
+      const newCase = {
+        id,
+        caseCode,
+        patientLinkId,
+        status: appointmentAt ? 'callback' : 'received',
+        approach,
+        urgency,
+        callback: Boolean(appointmentAt),
+        appointmentAt,
+        form,
+        clinical: {},
+        notes: noteText ? [{ id: randomHex(8), text: noteText, at: now }] : [],
+        workflowSteps: approach === 'assisted' ? { patient_form: true, tech_confirmed: true } : { patient_form: true },
+        createdAt: now,
+        updatedAt: now,
+      };
+      await this.appendEvent('case.upsert', id, { case: newCase });
+      return { ok: true, id, caseCode, patientLinkId };
+    }
+
+    if (action === 'pharmacy-claim') {
+      const rawRef = String(body.ref ?? '').trim();
+      const ref = this.crypto.extractQrPayload?.(rawRef) ?? rawRef;
+      const kind = this.crypto.parseQrPayloadKind(ref);
+      let decoded;
+      let sourceKind = 'web';
+      let id;
+      try {
+        if (kind === 'pin-qr') {
+          const pin = String(body.pin ?? '').trim();
+          if (!pin) return { ok: false, code: 'pin-required' };
+          decoded = await this.crypto.decodePinQr(ref, pin);
+          id = await this.crypto.sha256Hex(`pinqr:${ref}`);
+        } else if (kind === 'vault-qr') {
+          decoded = await this.crypto.decodeVaultQr(ref, this.inboxPrivateJwk, this.meta.vaultId);
+          id = await this.crypto.sha256Hex(`vaultqr:${decoded.submissionId}`);
+          sourceKind = 'tablet';
+        } else {
+          return { ok: false, code: 'request-closed' };
+        }
+      } catch (err) {
+        return { ok: false, code: err?.message || 'claim-failed' };
+      }
+      if (this.cases.has(id)) return { ok: true, id };
+      const form = decoded.form ?? {};
+      const patientLinkId = await this.derivePatientLink(form);
+      const newCase = {
+        id,
+        caseCode: deriveCaseCode(id),
+        patientLinkId,
+        status: 'received',
+        approach: sourceKind,
+        urgency: 'non-urgent',
+        callback: false,
+        appointmentAt: null,
+        form,
+        clinical: {},
+        notes: [],
+        workflowSteps: { patient_form: true },
+        createdAt: decoded.createdAt ? Date.parse(decoded.createdAt) || now : now,
+        updatedAt: now,
+      };
+      await this.appendEvent('case.upsert', id, { case: newCase });
+      return { ok: true, id };
+    }
+
+    if (action === 'pharmacy-case-meta') {
+      const c = this.cases.get(body.id);
+      if (!c) return { ok: false, code: 'request-unavailable' };
+      if (body.step === 'patient_form' && body.done === false) return { ok: false, code: 'patient-form-immutable' };
+      const note = body.note ? { id: randomHex(8), text: cleanStr(body.note, 2000), at: now } : undefined;
+      await this.appendEvent('case.meta', c.id, {
+        id: c.id,
+        urgency: body.urgency,
+        approach: body.approach,
+        step: body.step,
+        done: body.done,
+        ...(note?.text ? { note } : {}),
+      });
+      const updated = this.cases.get(c.id);
+      return {
+        ok: true,
+        urgency: updated.urgency,
+        approach: updated.approach,
+        workflowSteps: computeAutoWorkflowSteps(updated, this.caseFollowUps(updated.id).filter((f) => f.status !== 'cancelled').length),
+        notes: clone(updated.notes ?? []),
+      };
+    }
+
+    if (action === 'pharmacy-case-note') {
+      const c = this.cases.get(body.id);
+      if (!c) return { ok: false, code: 'request-unavailable' };
+      const note = cleanStr(body.note, 2000);
+      if (!note) return { ok: false, code: 'request-invalid' };
+      await this.appendEvent('case.meta', c.id, {
+        id: c.id,
+        note: { id: randomHex(8), text: note, at: now },
+      });
+      const updated = this.cases.get(c.id);
+      return {
+        ok: true,
+        notes: clone(updated.notes ?? []),
+        workflowSteps: computeAutoWorkflowSteps(updated, this.caseFollowUps(updated.id).filter((f) => f.status !== 'cancelled').length),
+      };
+    }
+
+    if (action === 'pharmacy-case-status') {
+      const c = this.cases.get(body.id);
+      if (!c || !STATES.has(body.status)) return { ok: false, code: 'request-invalid' };
+      await this.appendEvent('case.state', c.id, { id: c.id, status: body.status });
+      const updated = this.cases.get(c.id);
+      return {
+        ok: true,
+        status: updated.status,
+        workflowSteps: computeAutoWorkflowSteps(updated, this.caseFollowUps(updated.id).filter((f) => f.status !== 'cancelled').length),
+      };
+    }
+
+    if (action === 'pharmacy-state') {
+      const c = this.cases.get(body.id);
+      if (!c || !STATES.has(body.status)) return { ok: false, code: 'request-invalid' };
+      await this.appendEvent('case.state', c.id, { id: c.id, status: body.status });
+      return { ok: true };
+    }
+
+    if (action === 'pharmacy-appointment') {
+      const c = this.cases.get(body.id);
+      if (!c) return { ok: false, code: 'request-unavailable' };
+      await this.appendEvent('case.appointment', c.id, { id: c.id, appointmentAt: body.appointmentAt ?? null });
+      return { ok: true, appointmentAt: body.appointmentAt ?? null };
+    }
+
+    if (action === 'pharmacy-case-clinical') {
+      const c = this.cases.get(body.id);
+      if (!c) return { ok: false, code: 'request-unavailable' };
+      const patch = { id: c.id };
+      const wf = {};
+      if (Array.isArray(body.vitals)) patch.vitals = body.vitals;
+      if (Array.isArray(body.labs)) patch.labs = body.labs;
+      if (isObj(body.techBiometrics)) patch.techBiometrics = body.techBiometrics;
+      if (isObj(body.techComplements)) patch.techComplements = body.techComplements;
+      if (body.techInitials !== undefined) patch.techInitials = cleanStr(body.techInitials, 16) || null;
+      if (body.confirmTech === true) {
+        patch.techConfirmedAt = now;
+        wf.tech_confirmed = true;
+      }
+      if (isObj(body.evaluation)) {
+        const evalKeys = Object.keys(body.evaluation);
+        const isCalcOnlyEval = body.calcOnly === true || evalKeys.every((k) => k === 'treatedHta' || k === 'frsModelAcknowledged');
+        patch.evaluation = { ...(isObj(c.clinical?.evaluation) ? c.clinical.evaluation : {}), ...body.evaluation };
+        if (!isCalcOnlyEval) {
+          patch.evalSavedAt = now;
+          wf.pharmacist_eval = true;
+        }
+      }
+      if (isObj(body.pl67)) {
+        const dims = {};
+        for (const [k, v] of Object.entries(body.pl67.dimensions ?? {})) {
+          dims[k] = { state: PL67_STATES.has(v?.state) ? v.state : 'unknown' };
+        }
+        patch.pl67 = {
+          activityCategory: body.pl67.activityCategory ?? null,
+          serviceDate: body.pl67.serviceDate ?? null,
+          authorityBasis: cleanStr(body.pl67.authorityBasis, 1000),
+          coverageBasis: cleanStr(body.pl67.coverageBasis, 1000),
+          activityRationale: cleanStr(body.pl67.activityRationale, 2000),
+          dimensions: dims,
+          confirmed: Boolean(body.pl67.confirmed),
+        };
+      }
+      if (isObj(body.intervention)) {
+        patch.intervention = body.intervention;
+        patch.interventionSavedAt = now;
+        wf.intervention = true;
+      }
+      if (isObj(body.documentation)) {
+        patch.documentation = body.documentation;
+        patch.documentationSavedAt = now;
+        wf.documentation = true;
+      }
+      if (body.noFollowUpRequired === true) {
+        patch.noFollowUpRequired = true;
+        wf.follow_up = true;
+      }
+      if (isObj(body.workflowSteps)) {
+        for (const [step, value] of Object.entries(body.workflowSteps)) {
+          if (WORKFLOW_STEPS.has(step) && typeof value === 'boolean') wf[step] = value;
+        }
+      }
+      if (Object.hasOwn(body, 'pharmacistClarification')) {
+        patch.pharmacistClarification = cleanStr(body.pharmacistClarification ?? '', 2000) || null;
+      }
+      if (Object.keys(wf).length) patch.workflowSteps = wf;
+      await this.appendEvent('case.clinical', c.id, patch);
+      const updated = this.cases.get(c.id);
+      const b = this.buildCaseBundle(updated);
+      return {
+        ok: true,
+        clinical: clone(updated.clinical ?? {}),
+        metrics: b.metrics,
+        workflowSteps: b.workflowSteps,
+        aiBrief: b.aiBrief,
+        aiBriefText: b.aiBriefText,
+        dkgJsonLd: b.dkgJsonLd,
+        localCopy: b.localCopy,
+      };
+    }
+
+    if (action === 'pharmacy-case-patient-link') {
+      const c = this.cases.get(body.id);
+      if (!c) return { ok: false, code: 'request-unavailable' };
+      let patientLinkId;
+      if (body.split === true) {
+        patientLinkId = `PAT-${c.id.slice(0, 8).toUpperCase()}`;
+      } else if (body.targetCaseId) {
+        const target = this.cases.get(body.targetCaseId);
+        if (!target) return { ok: false, code: 'request-unavailable' };
+        patientLinkId = target.patientLinkId || `PAT-${target.id.slice(0, 8).toUpperCase()}`;
+      } else {
+        return { ok: false, code: 'request-invalid' };
+      }
+      await this.appendEvent('case.patientLink', c.id, { id: c.id, patientLinkId });
+      return { ok: true, patientLinkId };
+    }
+
+    if (action === 'pharmacy-followups') {
+      const followUps = [...this.followUps.values()]
+        .sort((a, b) => String(a.dueOn ?? '').localeCompare(String(b.dueOn ?? '')) || (a.createdAt - b.createdAt))
+        .map(clone);
+      return { ok: true, followUps };
+    }
+
+    if (action === 'pharmacy-followup-create') {
+      const firstName = cleanStr(body.firstName, 60);
+      const lastName = cleanStr(body.lastName, 60);
+      const phone = cleanStr(body.phone, 40);
+      const ramq = cleanStr(body.ramq, 14).replace(/\s+/g, '').toUpperCase();
+      const hasNamePhone = Boolean(firstName && lastName && phone);
+      if ((ramq.length < 4 && !hasNamePhone) || !DATE_ONLY.test(String(body.firstDueOn ?? ''))) {
+        return { ok: false, code: 'request-invalid' };
+      }
+      const plannedCount = body.plannedCount === undefined ? 1 : Number(body.plannedCount);
+      const intervalDays = body.intervalDays === undefined || body.intervalDays === null ? 14 : Number(body.intervalDays);
+      const urgency = URGENCIES.has(body.urgency) ? body.urgency : 'non-urgent';
+      const caseId = body.caseId && this.cases.has(body.caseId) ? body.caseId : null;
+      const created = [];
+      for (let i = 0; i < plannedCount; i += 1) {
+        const id = randomHex(16);
+        const dueOn = i === 0 ? body.firstDueOn : addDaysIso(body.firstDueOn, i * intervalDays);
+        const appointmentAt = i === 0 ? (body.appointmentAt ?? null) : null;
+        created.push({
+          id,
+          caseId,
+          status: 'pending',
+          dueOn,
+          appointmentAt,
+          urgency,
+          createdAt: now,
+          updatedAt: now,
+          patientFirstName: firstName || null,
+          patientLastName: lastName || null,
+          patientPhone: phone || null,
+          patientRamq: ramq || null,
+          rxNumber: cleanStr(body.rxNumber, 64) || null,
+          rxRef: null,
+          actType: cleanStr(body.actType, 120) || 'suivi-clinique',
+          intervalDays,
+          plannedCount,
+          occurrenceIndex: i + 1,
+          initials: cleanStr(body.initials, 16) || null,
+          note: cleanStr(body.note, 1000) || null,
+        });
+      }
+      await this.appendEvent('followup.upsert', caseId, { followUps: created });
+      return { ok: true, followUps: created };
+    }
+
+    if (action === 'pharmacy-followup-create-by-case') {
+      const wantedCode = typeof body.caseCode === 'string' ? body.caseCode.trim().toUpperCase() : '';
+      const c = (body.id && this.cases.get(body.id))
+        || (wantedCode ? [...this.cases.values()].find((item) => String(item.caseCode ?? '').toUpperCase() === wantedCode) : null);
+      if (!c) return { ok: false, code: 'request-unavailable' };
+      if (!DATE_ONLY.test(String(body.firstDueOn ?? ''))) return { ok: false, code: 'request-invalid' };
+      const plannedCount = body.plannedCount === undefined ? 1 : Number(body.plannedCount);
+      const intervalDays = body.intervalDays === undefined || body.intervalDays === null ? 14 : Number(body.intervalDays);
+      if (!Number.isInteger(plannedCount) || plannedCount < 1 || plannedCount > 12) return { ok: false, code: 'request-invalid' };
+      const urgency = URGENCIES.has(body.urgency) ? body.urgency : 'non-urgent';
+      const idLayer = c.form?.identity ?? {};
+      const created = [];
+      for (let i = 0; i < plannedCount; i += 1) {
+        const id = randomHex(16);
+        const dueOn = i === 0 ? body.firstDueOn : addDaysIso(body.firstDueOn, i * intervalDays);
+        const appointmentAt = i === 0 ? (body.appointmentAt ?? null) : null;
+        created.push({
+          id,
+          caseId: c.id,
+          status: 'pending',
+          dueOn,
+          appointmentAt,
+          urgency,
+          createdAt: now,
+          updatedAt: now,
+          patientFirstName: cleanStr(idLayer.firstName, 60) || null,
+          patientLastName: cleanStr(idLayer.lastName, 60) || null,
+          patientPhone: cleanStr(idLayer.phone, 40) || null,
+          patientRamq: cleanStr(idLayer.ramq, 14).replace(/\s+/g, '').toUpperCase() || null,
+          rxNumber: cleanStr(body.rxNumber, 64) || null,
+          rxRef: null,
+          actType: cleanStr(body.actType, 120) || 'suivi-clinique',
+          intervalDays,
+          plannedCount,
+          occurrenceIndex: i + 1,
+          initials: cleanStr(body.initials, 16) || null,
+          note: cleanStr(body.note, 1000) || null,
+        });
+      }
+      await this.appendEvent('followup.upsert', c.id, { followUps: created });
+      return {
+        ok: true,
+        caseId: c.id,
+        caseCode: c.caseCode,
+        createdIds: created.map((f) => f.id),
+        followUps: created.map((f) => ({
+          id: f.id,
+          caseId: f.caseId,
+          status: f.status,
+          dueOn: f.dueOn,
+          appointmentAt: f.appointmentAt,
+          urgency: f.urgency,
+          actType: f.actType,
+          intervalDays: f.intervalDays,
+          plannedCount: f.plannedCount,
+          occurrenceIndex: f.occurrenceIndex,
+          note: f.note,
+          createdAt: f.createdAt,
+          updatedAt: f.updatedAt,
+        })),
+      };
+    }
+
+    if (action === 'pharmacy-followup-update') {
+      const f = this.followUps.get(body.id);
+      if (!f) return { ok: false, code: 'request-unavailable' };
+      await this.appendEvent('followup.update', f.id, {
+        id: f.id, status: body.status, dueOn: body.dueOn, appointmentAt: body.appointmentAt,
+      });
+      return { ok: true };
+    }
+
+    if (typeof action === 'string' && action.startsWith('pharmacy-vaccination-')) {
+      return await this.dispatchVaccination(action, payload);
+    }
+
+    if (action === 'pharmacy-signout') {
+      this.lock('signout');
+      return { ok: true };
+    }
+
+    return { ok: false, code: 'action-unsupported' };
+  }
+
+  async appendVaccDiff(before, after, entityId = null) {
+    const delta = { manifestUpdatedAt: after.manifestUpdatedAt };
+    if (after.settingsUpdatedAt !== before.settingsUpdatedAt
+        || JSON.stringify(after.settings) !== JSON.stringify(before.settings)) {
+      delta.settings = after.settings;
+      delta.settingsUpdatedAt = after.settingsUpdatedAt;
+    }
+    const apptDiff = {};
+    for (const [id, rec] of Object.entries(after.appointments)) {
+      const prev = before.appointments[id];
+      if (!prev || Number(prev.revision) !== Number(rec.revision) || Boolean(prev.deleted) !== Boolean(rec.deleted)
+          || prev.updatedAt !== rec.updatedAt || JSON.stringify(prev.vaccineDetails) !== JSON.stringify(rec.vaccineDetails)) {
+        apptDiff[id] = rec;
+      }
+    }
+    if (Object.keys(apptDiff).length) delta.appointments = apptDiff;
+    const intDiff = {};
+    for (const [id, rec] of Object.entries(after.interests)) {
+      const prev = before.interests[id];
+      if (!prev || Number(prev.revision) !== Number(rec.revision) || Boolean(prev.deleted) !== Boolean(rec.deleted)
+          || prev.status !== rec.status || prev.updatedAt !== rec.updatedAt
+          || JSON.stringify(prev.vaccineDetails) !== JSON.stringify(rec.vaccineDetails)) {
+        intDiff[id] = rec;
+      }
+    }
+    if (Object.keys(intDiff).length) delta.interests = intDiff;
+    await this.appendEvent('vacc.sync', entityId, delta);
+  }
+
+  async dispatchVaccination(action, payload) {
+    if (action === 'pharmacy-vaccination-backup-status') {
+      return { ok: true, configured: true, encryptedAtRest: true };
+    }
+    if (!this.vaccDomain && typeof globalThis.location?.protocol === 'string'
+        && globalThis.location.protocol.startsWith('http')) {
+      const mods = await defaultBrowserModules();
+      this.vaccDomain = mods.vaccDomain ?? null;
+    }
+    if (!this.vaccDomain?.VaccinationMemoryStore) {
+      return { ok: false, code: 'unavailable', message: 'Module de vaccination indisponible.' };
+    }
+    const body = isObj(payload) ? payload : {};
+    const hasBody = isObj(payload) && Object.keys(payload).length > 0;
+    try {
+      const store = new this.vaccDomain.VaccinationMemoryStore(this.meta.vaultId, clone(this.vaccination));
+      const before = store.toPlainState();
+
+      if (action === 'pharmacy-vaccination-bootstrap') {
+        return { ok: true, ...store.bootstrap() };
+      }
+      if (action === 'pharmacy-vaccination-manifest') {
+        return { ok: true, ...store.getManifest() };
+      }
+      if (action === 'pharmacy-vaccination-settings') {
+        if (!hasBody || (payload.settings === undefined && payload.baseUpdatedAt === undefined)) {
+          return { ok: true, ...store.getSettings() };
+        }
+        const res = store.putSettings(body.settings, body.baseUpdatedAt);
+        await this.appendVaccDiff(before, store.toPlainState(), 'settings');
+        return { ok: true, ...res };
+      }
+      if (action === 'pharmacy-vaccination-appointment-save') {
+        const appointment = body.appointment ?? body;
+        const id = String(body.id || appointment?.id || '');
+        const expected = parseVaccRevision(body.baseRevision ?? appointment?.revision ?? 0);
+        if (!id || expected === null) {
+          return { ok: false, code: 'bad_request', message: 'Identifiant ou révision invalide' };
+        }
+        let link = null;
+        if (body.interestId !== undefined && body.interestId !== null && body.interestId !== '') {
+          if (typeof body.interestId !== 'string' || body.interestId.length > 100) {
+            return { ok: false, code: 'bad_request', message: 'Identifiant de liste d’attente invalide' };
+          }
+          const interestRevision = parseVaccRevision(body.interestRevision);
+          if (interestRevision === null) {
+            return { ok: false, code: 'bad_request', message: 'Révision de liste d’attente requise et valide' };
+          }
+          link = { id: body.interestId, expectedRevision: interestRevision };
+        }
+        const res = store.putAppointment(appointment, id, expected, link);
+        await this.appendVaccDiff(before, store.toPlainState(), id);
+        return { ok: true, ...res };
+      }
+      if (action === 'pharmacy-vaccination-appointment-delete') {
+        const id = String(body.id || '');
+        const expected = parseVaccRevision(body.baseRevision);
+        if (!id || expected === null) {
+          return { ok: false, code: 'bad_request', message: 'Identifiant ou révision invalide' };
+        }
+        const res = store.deleteAppointment(id, expected);
+        await this.appendVaccDiff(before, store.toPlainState(), id);
+        return { ok: true, ...res };
+      }
+      if (action === 'pharmacy-vaccination-shingrix-second') {
+        const id = String(body.id || '');
+        const expected = parseVaccRevision(body.baseRevision);
+        if (!id || expected === null) {
+          return { ok: false, code: 'bad_request', message: 'Identifiant ou révision invalide' };
+        }
+        const res = store.scheduleShingrixSecondDose(id, expected);
+        await this.appendVaccDiff(before, store.toPlainState(), id);
+        return { ok: true, ...res };
+      }
+      if (action === 'pharmacy-vaccination-return-interest') {
+        const id = String(body.id || '');
+        const expected = parseVaccRevision(body.baseRevision);
+        if (!id || expected === null) {
+          return { ok: false, code: 'bad_request', message: 'Identifiant ou révision invalide' };
+        }
+        if (body.interestId !== undefined && (typeof body.interestId !== 'string' || !body.interestId || body.interestId.length > 100)) {
+          return { ok: false, code: 'bad_request', message: 'Identifiant de liste d’attente invalide' };
+        }
+        const interestRevision = body.interestRevision === undefined ? undefined : parseVaccRevision(body.interestRevision);
+        if (interestRevision === null) {
+          return { ok: false, code: 'bad_request', message: 'Révision de liste d’attente invalide' };
+        }
+        const res = store.returnAppointmentToInterest(body.appointment ?? body, id, expected, {
+          id: body.interestId,
+          expectedRevision: interestRevision,
+        });
+        await this.appendVaccDiff(before, store.toPlainState(), id);
+        return { ok: true, ...res };
+      }
+      if (action === 'pharmacy-vaccination-interest-save') {
+        const interest = body.interest ?? body;
+        const id = String(body.id || interest?.id || '');
+        const expected = parseVaccRevision(body.baseRevision ?? interest?.revision ?? 0);
+        if (!id || expected === null) {
+          return { ok: false, code: 'bad_request', message: 'Identifiant ou révision invalide' };
+        }
+        const res = store.putInterest(interest, id, expected);
+        await this.appendVaccDiff(before, store.toPlainState(), id);
+        return { ok: true, ...res };
+      }
+      if (action === 'pharmacy-vaccination-interest-delete') {
+        const id = String(body.id || '');
+        const expected = parseVaccRevision(body.baseRevision);
+        if (!id || expected === null) {
+          return { ok: false, code: 'bad_request', message: 'Identifiant ou révision invalide' };
+        }
+        const res = store.deleteInterest(id, expected);
+        await this.appendVaccDiff(before, store.toPlainState(), id);
+        return { ok: true, ...res };
+      }
+      if (action === 'pharmacy-vaccination-bulk-review') {
+        const res = store.bulkReviewPreImmunization(body);
+        await this.appendVaccDiff(before, store.toPlainState(), null);
+        return { ok: true, ...res };
+      }
+      if (action === 'pharmacy-vaccination-backup-export') {
+        const exportData = store.exportPayload();
+        const sealed = await this.crypto.sealSnapshot(this.vmk, this.meta.vaultId, {
+          revision: 0,
+          createdAt: exportData.exportedAt || new Date().toISOString(),
+          payload: exportData,
+        });
+        const stamp = String(exportData.exportedAt || new Date().toISOString()).replace(/[:.]/g, '-');
+        return {
+          ok: true,
+          filename: `vaccination-${this.meta.vaultId.slice(0, 12)}-${stamp}.json`,
+          envelope: { format: VACC_BACKUP_FORMAT, version: 1, cipher: sealed },
+        };
+      }
+      if (action === 'pharmacy-vaccination-backup-restore') {
+        const envObj = body.envelope;
+        if (!envObj || envObj.format !== VACC_BACKUP_FORMAT || envObj.version !== 1 || !isObj(envObj.cipher)) {
+          return { ok: false, code: 'backup-invalid', message: 'Sauvegarde chiffrée invalide ou créée pour une autre pharmacie.' };
+        }
+        let restorePayload;
+        try {
+          const opened = await this.crypto.openSnapshot(this.vmk, this.meta.vaultId, envObj.cipher);
+          restorePayload = opened?.payload;
+          if (!isObj(restorePayload)) throw new Error('invalid');
+        } catch {
+          return { ok: false, code: 'backup-invalid', message: 'Sauvegarde chiffrée invalide ou créée pour une autre pharmacie.' };
+        }
+        const replace = body.replace === true;
+        store.validateBackupPayload(restorePayload, { replace });
+        if (body.preview === true) {
+          return {
+            ok: true,
+            preview: true,
+            appointments: restorePayload.appointments.length,
+            interests: restorePayload.interests.length,
+            exportedAt: typeof restorePayload.exportedAt === 'string' ? restorePayload.exportedAt : null,
+          };
+        }
+        if (body.confirm !== true) {
+          return { ok: false, code: 'restore-unconfirmed', message: 'Confirmation explicite requise.' };
+        }
+        const res = store.importPayload(restorePayload, { replace });
+        const nextState = store.toPlainState();
+        if (replace) {
+          await this.appendEvent('vacc.sync', null, { replace: true, state: nextState });
+        } else {
+          await this.appendVaccDiff(before, nextState, null);
+        }
+        return { ok: true, ...res, exportedAt: typeof restorePayload.exportedAt === 'string' ? restorePayload.exportedAt : null };
+      }
+      return { ok: false, code: 'action-unsupported' };
+    } catch (error) {
+      return mapVaccError(error);
+    }
+  }
+}

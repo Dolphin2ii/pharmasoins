@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { randomBytes } from 'node:crypto';
+import fs from 'node:fs/promises';
+import vm from 'node:vm';
 import { onRequest } from '../functions/relay/v1/[[path]].js';
 import { purgeConsultations } from '../cloudflare/worker/consultation-handoff.mjs';
+import { qrMatrixAuto, qrMatrixH } from '../clinical/qr.mjs';
 import { consultationWorker, derivationKey, fixtureOtp, origin, prefix } from './helpers/consultation-handoff.mjs';
 
 let runner;
@@ -29,6 +32,36 @@ async function count() {
 }
 const cookieFrom = (response) => response.headers.get('set-cookie').split(';')[0];
 const begin = async () => cookieFrom(await send('session', {}));
+
+// Isolated-fixture pharmacy signup. No password is involved in this phone-OTP flow; if a future
+// fixture calls signup/reset with a password it must use the strong fixture value
+// `Fictional-Pass-2026!` rather than a weak literal.
+async function signUpPharmacy(phone) {
+  const begun = await send('pharmacy-start', { phone, flow: 'signup' });
+  assert.equal(begun.status, 200);
+  const { challenge } = await begun.json();
+  const code = await fixtureOtp(derivationKey, challenge);
+  const verified = await send('pharmacy-verify', { challenge, code, authorized: true });
+  assert.equal(verified.status, 200);
+  return cookieFrom(verified);
+}
+
+async function acceptPharmacyTerms(cookie) {
+  const terms = await (await send('pharmacy-terms', null, { cookie })).json();
+  assert.equal((await send('pharmacy-settings', { callbacks: true, accept: terms.hash }, { cookie })).status, 200);
+  return terms;
+}
+
+async function resetIsolatedState() {
+  await runner.db.batch([
+    runner.db.prepare('DELETE FROM consultation_handoffs'),
+    runner.db.prepare('DELETE FROM consultation_staff_sessions'),
+    runner.db.prepare('DELETE FROM consultation_phone_challenges'),
+    runner.db.prepare('DELETE FROM consultation_claim_attempts'),
+    runner.db.prepare('DELETE FROM consultation_pharmacies'),
+  ]);
+  await runner.set({});
+}
 
 test('connects fixture signup, exclusive claim, callback, dated history and one-time patient recovery in D1', async () => {
   assert.equal((await send('pharmacy-start', { phone: '5141111111', flow: 'signup' })).status, 404);
@@ -267,5 +300,197 @@ test('distinct first submissions require a browser session and remain owned by t
     assert.equal(response.headers.get('set-cookie'), null);
     const { ref } = await response.json();
     assert.equal((await send('patient', { ref }, { cookie })).status, 200);
+  }
+});
+
+test('qrMatrixH uses V10-H for <=119 bytes, V12-H for <=155 bytes, then falls back to auto-L and rejects empty input', () => {
+  const v10 = qrMatrixH('A'.repeat(119));
+  assert.equal(v10.version, 10);
+  assert.equal(v10.size, 57);
+  assert.equal(v10.rows.length, 57);
+  assert.equal(v10.rows[0].length, 57);
+
+  const v12Min = qrMatrixH('A'.repeat(120));
+  assert.equal(v12Min.version, 12);
+  assert.equal(v12Min.size, 65);
+  const v12Max = qrMatrixH('A'.repeat(155));
+  assert.equal(v12Max.version, 12);
+  assert.equal(v12Max.size, 65);
+
+  // Multi-byte characters are measured as UTF-8 bytes: 60 * 2 = 120 bytes -> V12-H.
+  const utf8 = qrMatrixH('é'.repeat(60));
+  assert.equal(utf8.version, 12);
+  assert.equal(utf8.size, 65);
+
+  // Beyond V12-H, the encoder keeps working through the auto level-L fallback.
+  const overflow = 'A'.repeat(156);
+  const auto = qrMatrixAuto(overflow);
+  const fallback = qrMatrixH(overflow);
+  assert.equal(fallback.version, auto.version);
+  assert.equal(fallback.size, auto.size);
+
+  assert.throws(() => qrMatrixH(''), /QR text required/);
+  assert.throws(() => qrMatrixH(null), /QR text required/);
+  assert.throws(() => qrMatrixH(42), /QR text required/);
+});
+
+test('COU intake stores a localized default motif and preview exposes the red flag', async () => {
+  await runner.set({ CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' });
+  try {
+    const owner = { cookie: await begin() };
+
+    const fr = await (await send('requests', {
+      ...makeForm(),
+      locale: 'fr',
+      answers: {
+        category: 'cou',
+        intensity: 0,
+        dynamicQa: [{ id: 'cou_pregnancy_test', group: 'red_flags', question: 'Test de grossesse ?', answer: 'Oui', isRedFlag: true }],
+      },
+    }, owner)).json();
+    const frPreviewResponse = await send('preview', { ref: fr.ref });
+    assert.equal(frPreviewResponse.status, 200);
+    const frPreview = (await frPreviewResponse.json()).preview;
+    assert.equal(frPreview.locale, 'fr');
+    assert.equal(frPreview.category, 'cou');
+    assert.equal(frPreview.motif, 'Contraception orale d’urgence');
+    assert.equal(frPreview.redFlag, true);
+    assert.ok(frPreview.dynamicQa.some((qa) => qa.id === 'cou_pregnancy_test'));
+
+    const en = await (await send('requests', {
+      ...makeForm(),
+      locale: 'en',
+      answers: {
+        category: 'cou',
+        intensity: 0,
+        dynamicQa: [{ id: 'cou_pregnancy_test', group: 'red_flags', question: 'Pregnancy test?', answer: 'No', isRedFlag: true }],
+      },
+    }, owner)).json();
+    const enPreview = (await (await send('preview', { ref: en.ref })).json()).preview;
+    assert.equal(enPreview.locale, 'en');
+    assert.equal(enPreview.category, 'cou');
+    assert.equal(enPreview.motif, 'Emergency oral contraception');
+    assert.equal(enPreview.redFlag, false);
+  } finally {
+    await resetIsolatedState();
+  }
+});
+
+test('relay ai-translate strips PII, returns 200, and rejects an invalid target locale', async () => {
+  const response = await send('ai-translate', {
+    sourceLocale: 'fr',
+    targetLocale: 'en',
+    motif: 'Mal de gorge. RAMQ ABCD95031500, courriel jean@example.com, tel 514-555-0199.',
+    identity: {
+      firstName: 'Jean', lastName: 'Secret', ramq: 'ABCD95031500',
+      phone: '514-555-0199', email: 'jean@example.com',
+    },
+    clinicalTexts: { onset: 'Depuis 2 jours', tried: '514-555-0199' },
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.privacyNotice, 'Jamais envoyé à l’IA : nom, RAMQ, téléphone, courriel, adresse et photos.');
+  const wire = JSON.stringify(body);
+  for (const secret of ['ABCD95031500', 'jean@example.com', '514-555-0199']) {
+    assert.ok(!wire.includes(secret), `translation response leaked ${secret}`);
+  }
+  assert.match(wire, /\[masqué\]/);
+
+  const invalid = await send('ai-translate', { targetLocale: 'de', motif: 'Test' });
+  assert.equal(invalid.status, 400);
+  assert.equal((await invalid.json()).code, 'locale-invalid');
+});
+
+test('pharmacy-refuse-ref claims the code as refused and the patient sees the explicit state', async () => {
+  await runner.set({ CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' });
+  try {
+    const cookie = await signUpPharmacy('5141111111');
+    await acceptPharmacyTerms(cookie);
+    const owner = { cookie: await begin() };
+    const { ref } = await (await send('requests', makeForm(), owner)).json();
+
+    const refused = await send('pharmacy-refuse-ref', { ref, confirm: true }, { cookie });
+    assert.equal(refused.status, 200);
+    const refusal = await refused.json();
+    assert.equal(refusal.ok, true);
+    assert.equal(refusal.status, 'refused');
+    assert.match(refusal.id, /^[a-f0-9]{64}$/);
+
+    // A retry is idempotent and returns the same case.
+    const retry = await send('pharmacy-refuse-ref', { ref, confirm: true }, { cookie });
+    assert.equal(retry.status, 200);
+    assert.equal((await retry.json()).id, refusal.id);
+
+    const caseDetail = await (await send('pharmacy-case', { id: refusal.id }, { cookie })).json();
+    assert.equal(caseDetail.status, 'refused');
+    assert.equal(caseDetail.form.identity.firstName, 'Fictional');
+
+    const patient = await (await send('patient', { ref }, owner)).json();
+    assert.equal(patient.status.state, 'refused');
+  } finally {
+    await resetIsolatedState();
+  }
+});
+
+// The worker keeps a short, localized preview motif for every intake category. Extract the frozen
+// map from source so the eight-locale contract is asserted without coupling to HTTP status codes.
+async function previewMotifs() {
+  const source = await fs.readFile(new URL('../cloudflare/worker/consultation-handoff.mjs', import.meta.url), 'utf8');
+  const marker = 'const PREVIEW_MOTIFS = Object.freeze(';
+  const start = source.indexOf(marker);
+  assert.ok(start >= 0, 'PREVIEW_MOTIFS must be declared in consultation-handoff.mjs');
+  const end = source.indexOf('\n});', start);
+  assert.ok(end > start, 'PREVIEW_MOTIFS object literal must be closed');
+  const literal = source.slice(start + marker.length, end + 2);
+  const context = vm.createContext({});
+  vm.runInContext(`globalThis.__motifs = (${literal});`, context);
+  return vm.runInContext('__motifs', context);
+}
+
+test('nouveau-dossier has an eight-locale preview motif alongside every intake category', async () => {
+  const motifs = await previewMotifs();
+  const locales = ['fr', 'en', 'vi', 'es', 'el', 'it', 'zh-Hans', 'zh-Hant'];
+  assert.deepEqual(Object.keys(motifs).sort(), [...locales].sort());
+
+  for (const locale of locales) {
+    for (const category of ['consultation', 'voyage', 'cou', 'vaccination', 'nouveau-dossier']) {
+      assert.equal(typeof motifs[locale][category], 'string', `${locale}/${category} motif must be a string`);
+      assert.ok(motifs[locale][category].trim().length > 0, `${locale}/${category} motif must not be empty`);
+    }
+  }
+
+  assert.equal(motifs.fr['nouveau-dossier'], 'Nouveau dossier');
+  assert.equal(motifs.en['nouveau-dossier'], 'New file');
+  assert.equal(motifs.vi['nouveau-dossier'], 'Hồ sơ mới');
+  assert.equal(motifs.es['nouveau-dossier'], 'Nuevo expediente');
+  assert.equal(motifs.el['nouveau-dossier'], 'Νέος φάκελος');
+  assert.equal(motifs.it['nouveau-dossier'], 'Nuovo fascicolo');
+  assert.equal(motifs['zh-Hans']['nouveau-dossier'], '新档案');
+  assert.equal(motifs['zh-Hant']['nouveau-dossier'], '新檔案');
+});
+
+test('nouveau-dossier intake is accepted, normalized and previewed with its default motif', async () => {
+  await runner.set({ CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' });
+  try {
+    const owner = { cookie: await begin() };
+    for (const [locale, expectedMotif] of [['fr', 'Nouveau dossier patient'], ['en', 'New patient file']]) {
+      const response = await send('requests', {
+        ...makeForm(),
+        locale,
+        answers: { category: 'nouveau-dossier', intensity: 0 },
+      }, owner);
+      assert.equal(response.status, 201, `${locale} nouveau-dossier intake must be accepted`);
+      const { ref } = await response.json();
+      const previewResponse = await send('preview', { ref });
+      assert.equal(previewResponse.status, 200);
+      const { preview } = await previewResponse.json();
+      assert.equal(preview.locale, locale);
+      assert.equal(preview.category, 'nouveau-dossier');
+      assert.equal(preview.motif, expectedMotif);
+      assert.equal(preview.redFlag, false);
+    }
+  } finally {
+    await resetIsolatedState();
   }
 });

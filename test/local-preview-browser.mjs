@@ -57,7 +57,7 @@ for (const [name, engine, options, width] of engines) {
     await page.locator('#private-lastName').fill('Exemple');
     await page.locator('#private-phone').fill('5145550199');
     await page.locator('#private-ramq').fill('ABCD95031500');
-    await page.locator('#private-sex').selectOption('female');
+    await page.locator('#private-sex button[data-value="female"]').click();
     await page.locator('#stage-next').click();
     await page.locator('#public-reason').fill('Question fictive pour vérifier le formulaire');
     await page.locator('#public-intent').selectOption('prevention');
@@ -97,11 +97,12 @@ for (const [name, engine, options, width] of engines) {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     const visitor = await browser.newContext();
     const scanned = await visitor.newPage();
-    let scanPosts = 0;
-    scanned.on('request', (request) => { if (request.method() === 'POST') scanPosts += 1; });
     await scanned.goto(link);
+    await scanned.locator('#apercu-panel').waitFor({ state: 'visible' });
+    assert.doesNotMatch(await scanned.locator('#apercu-panel').innerText(), /Camille|Exemple/);
+    assert.match(await scanned.locator('#apercu-panel').innerText(), /Question fictive/);
+    await scanned.locator('#apercu-signin').click();
     await scanned.waitForURL((url) => url.pathname === '/connexion');
-    assert.equal(scanPosts, 0);
     assert.equal(await scanned.locator('#connexion-pending').isVisible(), true);
     assert.doesNotMatch(await scanned.locator('body').innerText(), /Camille|Exemple|Question fictive/);
     await visitor.close();

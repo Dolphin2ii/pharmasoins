@@ -1,1 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="PharmaSoins"><rect width="64" height="64" rx="14" fill="#2459A2"/><path d="M26 14h12v12h12v12H38v12H26V38H14V26h12z" fill="#fff"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="PharmaSoins">
+  <defs>
+    <linearGradient id="ps-emblem" x1="5" y1="5" x2="59" y2="59" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#086b65"/>
+      <stop offset="0.52" stop-color="#156784"/>
+      <stop offset="1" stop-color="#2459a2"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#ps-emblem)"/>
+  <rect x="5" y="5" width="54" height="54" rx="13.5" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5"/>
+  <g fill="#ffffff">
+    <rect x="26" y="15" width="12" height="34" rx="4"/>
+    <rect x="15" y="26" width="34" height="12" rx="4"/>
+  </g>
+  <path d="M37.4 25.4C37.2 20.6 40.3 16.4 45.6 14.4C46.2 19.4 43.5 23.9 37.4 25.4Z" fill="#ffffff"/>
+  <path d="M38.9 23.9C40.3 20.8 42.5 18.3 44.6 16.7" fill="none" stroke="rgba(8,107,101,0.55)" stroke-width="0.9" stroke-linecap="round"/>
+</svg>

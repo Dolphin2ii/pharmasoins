@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.svg?v=20261204-logo" type="image/svg+xml">
   <meta name="theme-color" content="#f6f9fc" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0B141B" media="(prefers-color-scheme: dark)">
   <meta name="robots" content="noindex">
   <title>Se connecter — PharmaSoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261201-overhaul">
+  <link rel="stylesheet" href="/intake.css?v=20261204-v8">
   <script src="/theme.js?v=20261201-overhaul"></script>
 </head>
 <body class="discovery">
@@ -40,11 +40,47 @@
         <button id="login-submit" type="submit" class="primary">Se connecter</button>
         <a class="button secondary" href="/inscription">Inscrire ma pharmacie</a>
       </div>
-      <p id="connexion-test-hint" class="hint">Compte de test local : 514-111-1111 — code téléphonique non requis.</p>
-      <p><a href="/inscription">Mot de passe oublié? Inscrivez de nouveau votre pharmacie.</a></p>
+      <p id="login-status" class="status" role="status" aria-live="polite"></p>
+      <p id="connexion-vault-hint" class="hint" hidden></p>
+      <p><button type="button" id="forgot-password-toggle" class="link-button">Mot de passe oublié?</button></p>
+    </form>
+
+    <section id="reset-request-panel" class="step-card" hidden aria-labelledby="reset-request-title">
+      <h2 id="reset-request-title" tabindex="-1">Réinitialiser le mot de passe</h2>
+      <p id="reset-vault-note" class="note" hidden>En mode coffre chiffré local, déverrouillez avec votre clé de récupération (PS-…) depuis le tableau de bord si vous avez oublié votre phrase secrète.</p>
+      <form id="reset-request-form" novalidate>
+        <p class="hint">Si une adresse courriel est associée à votre compte pharmacie, un lien de réinitialisation vous sera envoyé par <strong>contact@pharmasoins.ca</strong>.</p>
+        <div class="field">
+          <label for="reset-identifier">Numéro de téléphone ou courriel</label>
+          <input id="reset-identifier" type="text" autocomplete="username" required>
+        </div>
+        <div class="actions">
+          <button id="reset-request-submit" type="submit" class="primary">Envoyer le lien par courriel</button>
+          <button id="reset-request-cancel" type="button" class="secondary">Retour à la connexion</button>
+        </div>
+        <p id="reset-request-status" class="status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <form id="reset-confirm-form" class="step-card" novalidate hidden aria-labelledby="reset-confirm-title">
+      <h2 id="reset-confirm-title" tabindex="-1">Nouveau mot de passe</h2>
+      <div class="field">
+        <label for="reset-new-password">Nouveau mot de passe *</label>
+        <input id="reset-new-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+        <p class="hint">Au moins 8 caractères, incluant une majuscule, un chiffre et un symbole.</p>
+      </div>
+      <div class="field">
+        <label for="reset-new-password-confirm">Confirmer le nouveau mot de passe *</label>
+        <input id="reset-new-password-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+      </div>
+      <p class="error" id="reset-confirm-error" role="alert" hidden></p>
+      <div class="actions">
+        <button id="reset-confirm-submit" type="submit" class="primary">Enregistrer le nouveau mot de passe</button>
+      </div>
+      <p id="reset-confirm-status" class="status" role="status" aria-live="polite"></p>
     </form>
   </main>
-  <script type="module" src="/connexion.js?v=20261130-s5a-r4"></script>
-  <script type="module" src="/site-lang.js?v=20261203-v3"></script>
+  <script type="module" src="/connexion.js?v=20261204-v8"></script>
+  <script type="module" src="/site-lang.js?v=20261203-v6"></script>
 </body>
 </html>

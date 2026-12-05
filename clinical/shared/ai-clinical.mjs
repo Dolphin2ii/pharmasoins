@@ -1,0 +1,1684 @@
+// Zero-PII Clinical AI Engine for PharmaSoins.
+// Runs identically in Node.js, Cloudflare Workers, and Cloudflare Pages Functions.
+// Strictly strips all identifying fields before any outbound AI request and verifies
+// every clinical citation against protocols/references-catalog.json.
+
+import { REFERENCES_CATALOG } from './references-catalog-data.mjs';
+import { searchReferences } from './references-catalog.mjs';
+import { AQPP_DISCLAIMER, matchAqppClaimabilityRules } from './aqpp-claimability-data.mjs';
+import {
+  SUPPORTED_LOCALES,
+  LOCALE_LANGUAGE_NAMES,
+  YES_NO_UNKNOWN,
+  AI_DISCLAIMERS,
+  getLocalizedCouProtocol,
+  getLocalizedHypertensionProtocol,
+  getLocalizedVoyageProtocol,
+  getLocalizedGeneralProtocol,
+} from './cou-questions-i18n.mjs';
+export {
+  assistConsultation,
+  generateTechGuidance,
+  generateEvaluationDraft,
+  generateInterventionDraft,
+  generateDocumentationDraft,
+  generateFollowUpSuggestion,
+  parseNaturalFollowUpText,
+  translateClinicalSummary,
+  ingestClinicalData,
+  formatStructuredClinicalNote,
+} from './ai-workflow-assist.mjs';
+
+export const AI_PRIVACY_NOTICE = 'Jamais envoyé à l’IA : nom, RAMQ, téléphone, courriel, adresse et photos.';
+export const OPENCODE_GO_DEFAULT_BASE_URL = 'https://opencode.ai/zen/go/v1';
+export const OPENCODE_GO_DEFAULT_MODEL = 'deepseek-v4.1-flash';
+
+const CATEGORIES = new Set(['consultation', 'voyage', 'cou', 'vaccination', 'nouveau-dossier']);
+const QUESTION_GROUPS = new Set(['red_flags', 'clinical', 'context', 'tried']);
+const QUESTION_TYPES = new Set(['yesno', 'single', 'multi', 'text', 'scale']);
+const TRIAGE_LEVELS = new Set(['pharmacy-treatable', 'further-assessment', 'medical-referral', 'emergency-911']);
+
+const RAMQ_TEXT_RE = /\b[A-Z]{4}\s?\d{4}\s?\d{4}\b/gi;
+const EMAIL_TEXT_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+const PHONE_TEXT_RE = /\b(?:\+?1[-.\s]?)?(?:\(?\d{3}\)?[-.\s]?)\d{3}[-.\s]\d{4}\b/g;
+const POSTAL_TEXT_RE = /\b[ABCEGHJKLMNPRSTVXY]\d[ABCEGHJKLMNPRSTVWXYZ]\s?\d[ABCEGHJKLMNPRSTVWXYZ]\d\b/gi;
+
+function isObj(v) {
+  return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+}
+
+function cleanStr(value, max = 500) {
+  if (typeof value !== 'string') return '';
+  return value.normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+const FALLBACK_YES_NO_UNKNOWN = {
+  fr: { yes: 'Oui', no: 'Non', unknown: 'Je ne sais pas' },
+  en: { yes: 'Yes', no: 'No', unknown: 'Not sure' },
+  vi: { yes: 'Có', no: 'Không', unknown: 'Không chắc' },
+  es: { yes: 'Sí', no: 'No', unknown: 'No estoy seguro' },
+  el: { yes: 'Ναι', no: 'Όχι', unknown: 'Δεν είμαι σίγουρος' },
+  it: { yes: 'Sì', no: 'No', unknown: 'Non sono sicuro' },
+  'zh-Hans': { yes: '是', no: '否', unknown: '不确定' },
+  'zh-Hant': { yes: '是', no: '否', unknown: '不確定' },
+};
+
+function localizedYesNoUnknown(locale) {
+  const fb = FALLBACK_YES_NO_UNKNOWN[locale] ?? FALLBACK_YES_NO_UNKNOWN.fr;
+  let raw = null;
+  try {
+    if (typeof YES_NO_UNKNOWN === 'function') raw = YES_NO_UNKNOWN(locale);
+    else if (isObj(YES_NO_UNKNOWN)) raw = YES_NO_UNKNOWN[locale] ?? null;
+  } catch {
+    raw = null;
+  }
+  const pick = (key, idx) => {
+    if (Array.isArray(raw)) {
+      const item = raw[idx];
+      if (typeof item === 'string' && item.trim()) return item;
+      if (isObj(item)) {
+        const val = item[key] ?? item.label ?? item[locale] ?? '';
+        if (typeof val === 'string' && val.trim()) return val;
+      }
+      return '';
+    }
+    if (isObj(raw)) {
+      const val = raw[key] ?? raw[`${key}Label`] ?? raw[`${key}_label`] ?? '';
+      if (typeof val === 'string' && val.trim()) return val;
+    }
+    return '';
+  };
+  return [
+    { value: 'yes', label: pick('yes', 0) || fb.yes },
+    { value: 'no', label: pick('no', 1) || fb.no },
+    { value: 'unknown', label: pick('unknown', 2) || fb.unknown },
+  ];
+}
+
+function languageNameFor(locale) {
+  let raw = '';
+  try {
+    if (typeof LOCALE_LANGUAGE_NAMES === 'function') raw = LOCALE_LANGUAGE_NAMES(locale);
+    else if (isObj(LOCALE_LANGUAGE_NAMES)) raw = LOCALE_LANGUAGE_NAMES[locale] ?? '';
+  } catch {
+    raw = '';
+  }
+  if (typeof raw === 'string' && raw.trim()) return raw.trim();
+  return locale === 'en' ? 'English' : 'French';
+}
+
+function disclaimerForLocale(locale) {
+  let raw = null;
+  try {
+    if (typeof AI_DISCLAIMERS === 'function') raw = AI_DISCLAIMERS(locale);
+    else if (isObj(AI_DISCLAIMERS)) raw = AI_DISCLAIMERS[locale] ?? null;
+  } catch {
+    raw = null;
+  }
+  const text = typeof raw === 'string' ? raw : (isObj(raw) ? (raw.text ?? raw.disclaimer ?? '') : '');
+  if (typeof text === 'string' && text.trim()) return text.trim();
+  return locale === 'en'
+    ? 'Questions are for pharmacist preparation only and do not establish a diagnosis.'
+    : 'Ces questions préparent l’évaluation du pharmacien et ne remplacent pas un avis clinique.';
+}
+
+function computeAgeYearsFromDob(dob) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dob ?? '').trim());
+  if (!m) return null;
+  const now = new Date();
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (year < 1900 || year > now.getUTCFullYear()) return null;
+  let age = now.getUTCFullYear() - year;
+  const curMonth = now.getUTCMonth() + 1;
+  if (curMonth < month || (curMonth === month && now.getUTCDate() < day)) age -= 1;
+  return age >= 0 && age <= 120 ? age : null;
+}
+
+export function scrubTextForAi(value, max = 1200, bannedTokens = []) {
+  const cleaned = cleanStr(String(value ?? ''), max);
+  if (!cleaned) return '';
+  let out = cleaned
+    .replace(RAMQ_TEXT_RE, '[masqué]')
+    .replace(EMAIL_TEXT_RE, '[masqué]')
+    .replace(PHONE_TEXT_RE, '[masqué]')
+    .replace(POSTAL_TEXT_RE, '[masqué]');
+  for (const token of bannedTokens) {
+    if (typeof token !== 'string' || token.length < 3) continue;
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(new RegExp(`\\b${escaped}\\b`, 'gi'), '[masqué]');
+  }
+  return out;
+}
+
+function normalizeCategory(raw) {
+  const val = String(raw ?? '').trim().toLowerCase();
+  if (CATEGORIES.has(val)) return val;
+  if (val === 'travel') return 'voyage';
+  if (val === 'ecp' || val === 'contraception') return 'cou';
+  if (val === 'vaccine' || val === 'prevention') return 'vaccination';
+  return 'consultation';
+}
+
+function sanitizeDynamicQa(list, bannedTokens = []) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const item of list.slice(0, 25)) {
+    if (!isObj(item)) continue;
+    const question = scrubTextForAi(item.question || item.label || '', 260, bannedTokens);
+    const answer = scrubTextForAi(
+      Array.isArray(item.answer) ? item.answer.join(', ') : String(item.answer ?? ''),
+      500,
+      bannedTokens,
+    );
+    if (!question && !answer) continue;
+    out.push({
+      id: cleanStr(String(item.id ?? `q${out.length + 1}`), 64) || `q${out.length + 1}`,
+      group: QUESTION_GROUPS.has(item.group) ? item.group : 'clinical',
+      question,
+      answer: answer || '—',
+      isRedFlag: Boolean(item.isRedFlag),
+    });
+  }
+  return out;
+}
+
+function sanitizeVitals(vitals) {
+  if (!Array.isArray(vitals)) return [];
+  return vitals.slice(0, 12).filter(isObj).map((v) => ({
+    kind: cleanStr(v.kind || '', 40),
+    measuredOn: cleanStr(v.measuredOn || '', 20),
+    sbp: Number.isFinite(Number(v.sbp)) ? Number(v.sbp) : null,
+    dbp: Number.isFinite(Number(v.dbp)) ? Number(v.dbp) : null,
+    glucose: Number.isFinite(Number(v.glucose)) ? Number(v.glucose) : null,
+    unit: cleanStr(v.unit || '', 16),
+  }));
+}
+
+function sanitizeLabs(labs) {
+  if (!Array.isArray(labs)) return [];
+  return labs.slice(0, 24).filter(isObj).map((l) => ({
+    name: scrubTextForAi(l.name || l.analyte || '', 80),
+    value: l.value !== undefined && l.value !== null ? scrubTextForAi(String(l.value), 32) : '',
+    unit: cleanStr(l.unit || '', 24),
+    date: cleanStr(l.date || '', 20),
+  })).filter((l) => l.name && l.value);
+}
+
+const IMAGE_DATA_URL_RE = /^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
+const MAX_IMAGE_CHARS = 950_000;
+
+/**
+ * Allowlist at most 4 safe, bounded image data URLs (png/jpeg/webp).
+ * Invalid, oversized or non-data-URL entries are dropped instead of failing the call.
+ */
+export function sanitizeImages(images) {
+  if (!Array.isArray(images)) return [];
+  const out = [];
+  for (const item of images) {
+    if (typeof item !== 'string') continue;
+    const value = item.trim();
+    if (!value || value.length > MAX_IMAGE_CHARS) continue;
+    if (!IMAGE_DATA_URL_RE.test(value)) continue;
+    out.push(value);
+    if (out.length >= 4) break;
+  }
+  return out;
+}
+
+function toNumber(raw) {
+  if (raw === undefined || raw === null || raw === '') return null;
+  const n = Number(String(raw).replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+}
+
+function todayIsoDate() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function normalizeIsoDate(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? '').trim());
+  return m ? m[0] : todayIsoDate();
+}
+
+const OFFLINE_LAB_DEFS = [
+  { key: 'creatinine', name: 'Créatinine', unit: 'µmol/L', re: /\b(?:cr[ée]atinine|creatinine)\b\s*(?:[:=]\s*)?(\d{1,4}(?:[.,]\d+)?)\s*(µmol\/l|umol\/l|mg\/dl)?/i },
+  { key: 'dfge', name: 'DFGe', unit: 'mL/min/1,73 m²', re: /\b(?:dfge|egfr|d[ée]bit de filtration glom[ée]rulaire|gfr)\b\s*(?:[:=]\s*)?(\d{1,3}(?:[.,]\d+)?)\s*(ml\/min(?:\/1[.,]?73\s*m[²2])?)?/i },
+  { key: 'potassium', name: 'Potassium', unit: 'mmol/L', re: /\b(?:potassium|k\+)\b\s*(?:[:=]\s*)?(\d{1,2}(?:[.,]\d+)?)\s*(mmol\/l|meq\/l)?/i },
+  { key: 'sodium', name: 'Sodium', unit: 'mmol/L', re: /\b(?:sodium|na\+)\b\s*(?:[:=]\s*)?(\d{2,3}(?:[.,]\d+)?)\s*(mmol\/l|meq\/l)?/i },
+  { key: 'hba1c', name: 'HbA1c', unit: '%', re: /\b(?:hba1c|a1c)\b\s*(?:[:=]\s*)?(\d{1,2}(?:[.,]\d+)?)\s*(%)?/i },
+  { key: 'glycemie-a-jeun', name: 'Glycémie à jeun', unit: 'mmol/L', re: /\bglyc[ée]mie\s+[àa]\s+jeun\b\s*(?:[:=]\s*)?(\d{1,2}(?:[.,]\d+)?)\s*(mmol\/l|g\/l)?/i },
+  { key: 'ldl', name: 'LDL', unit: 'mmol/L', re: /\bldl(?:[-\s]?c)?\b\s*(?:[:=]\s*)?(\d{1,2}(?:[.,]\d+)?)\s*(mmol\/l|g\/l)?/i },
+  { key: 'hdl', name: 'HDL', unit: 'mmol/L', re: /\bhdl(?:[-\s]?c)?\b\s*(?:[:=]\s*)?(\d{1,2}(?:[.,]\d+)?)\s*(mmol\/l|g\/l)?/i },
+  { key: 'cholesterol-total', name: 'Cholestérol total', unit: 'mmol/L', re: /\bcholest[ée]rol\s+total\b\s*(?:[:=]\s*)?(\d{1,2}(?:[.,]\d+)?)\s*(mmol\/l|g\/l)?/i },
+  { key: 'triglycerides', name: 'Triglycérides', unit: 'mmol/L', re: /\b(?:triglyc[ée]rides?|tg)\b\s*(?:[:=]\s*)?(\d{1,2}(?:[.,]\d+)?)\s*(mmol\/l|g\/l)?/i },
+  { key: 'tsh', name: 'TSH', unit: 'mUI/L', re: /\btsh\b\s*(?:[:=]\s*)?(\d{1,2}(?:[.,]\d+)?)\s*(mui\/l|miu\/l|ui\/l|mu\/l)?/i },
+  { key: 'inr', name: 'RIN / INR', unit: '', re: /\b(?:rin|inr)\b\s*(?:[:=]\s*)?(\d{1,2}(?:[.,]\d+)?)/i },
+  { key: 'alt', name: 'ALT', unit: 'U/L', re: /\b(?:alt|alat)\b\s*(?:[:=]\s*)?(\d{1,3}(?:[.,]\d+)?)\s*(u\/l|ui\/l|iu\/l)?/i },
+  { key: 'ast', name: 'AST', unit: 'U/L', re: /\b(?:ast|asat)\b\s*(?:[:=]\s*)?(\d{1,3}(?:[.,]\d+)?)\s*(u\/l|ui\/l|iu\/l)?/i },
+  { key: 'hemoglobine', name: 'Hémoglobine', unit: 'g/L', re: /\b(?:h[ée]moglobine|hb)\b\s*(?:[:=]\s*)?(\d{2,3}(?:[.,]\d+)?)\s*(g\/l|g\/dl)?/i },
+];
+
+const OFFLINE_CONDITION_DEFS = [
+  { re: /\b(?:hta|hypertension|tension art[ée]rielle [ée]lev[ée]e|high blood pressure)\b/i, label: 'Hypertension' },
+  { re: /\b(?:diab[èe]te|diabetes)\b/i, label: 'Diabète' },
+  { re: /\b(?:dyslipid[ée]mie|hypercholest[ée]rol[ée]mie)\b/i, label: 'Dyslipidémie' },
+  { re: /\b(?:hypothyro[ïi]die)\b/i, label: 'Hypothyroïdie' },
+  { re: /\b(?:asthme|asthma)\b/i, label: 'Asthme' },
+  { re: /\b(?:migraine)\b/i, label: 'Migraine' },
+  { re: /\b(?:mpoc|bpco|copd)\b/i, label: 'MPOC' },
+  { re: /\b(?:insuffisance cardiaque|heart failure)\b/i, label: 'Insuffisance cardiaque' },
+];
+
+const OFFLINE_MED_DEFS = [
+  { re: /\bamlodipine\b/i, label: 'Amlodipine' },
+  { re: /\b(?:metformine|metformin)\b/i, label: 'Metformine' },
+  { re: /\b(?:atorvastatine|atorvastatin)\b/i, label: 'Atorvastatine' },
+  { re: /\b(?:rosuvastatine|rosuvastatin)\b/i, label: 'Rosuvastatine' },
+  { re: /\bramipril\b/i, label: 'Ramipril' },
+  { re: /\blosartan\b/i, label: 'Losartan' },
+  { re: /\bvalsartan\b/i, label: 'Valsartan' },
+  { re: /\b(?:hydrochlorothiazide|hctz)\b/i, label: 'Hydrochlorothiazide' },
+  { re: /\bbisoprolol\b/i, label: 'Bisoprolol' },
+  { re: /\bmetoprolol\b/i, label: 'Metoprolol' },
+  { re: /\b(?:l[ée]vothyroxine|levothyroxine|synthroid)\b/i, label: 'Lévothyroxine' },
+  { re: /\bgliclazide\b/i, label: 'Gliclazide' },
+  { re: /\b(?:empagliflozine|empagliflozin)\b/i, label: 'Empagliflozine' },
+  { re: /\b(?:dapagliflozine|dapagliflozin)\b/i, label: 'Dapagliflozine' },
+  { re: /\b(?:sitagliptine|sitagliptin)\b/i, label: 'Sitagliptine' },
+  { re: /\b(?:warfarine|warfarin|coumadin)\b/i, label: 'Warfarine' },
+  { re: /\b(?:apixaban|eliquis)\b/i, label: 'Apixaban' },
+  { re: /\b(?:rivaroxaban|xarelto)\b/i, label: 'Rivaroxaban' },
+  { re: /\b(?:salbutamol|ventolin)\b/i, label: 'Salbutamol' },
+  { re: /\bfluticasone\b/i, label: 'Fluticasone' },
+  { re: /\bprednisone\b/i, label: 'Prednisone' },
+  { re: /\b(?:omeprazole|om[ée]prazole)\b/i, label: 'Oméprazole' },
+  { re: /\bpantoprazole\b/i, label: 'Pantoprazole' },
+  { re: /\bsertraline\b/i, label: 'Sertraline' },
+  { re: /\bcitalopram\b/i, label: 'Citalopram' },
+];
+
+/**
+ * Deterministic Québec DSQ / vital parser. Works with zero API key and zero network.
+ * Extracts BP, pulse, glycemia, temperature, weight/height, common DSQ labs,
+ * chronic conditions and current medications from free text.
+ */
+export function parseClinicalTextOffline(text, measuredDate) {
+  const raw = String(text ?? '');
+  const date = normalizeIsoDate(measuredDate);
+  const extractedVitals = [];
+
+  let bp = /\b(?:ta|t\.a\.|tension(?:\s+art[ée]rielle)?|pression\s+art[ée]rielle|bp|blood\s+pressure)\b\s*(?:[:=]\s*)?(\d{2,3})\s*[\/\\]\s*(\d{2,3})/i.exec(raw);
+  if (!bp) {
+    const bare = /\b(\d{2,3})\s*[\/\\]\s*(\d{2,3})\b/.exec(raw);
+    if (bare) {
+      const s = toNumber(bare[1]);
+      const d = toNumber(bare[2]);
+      if (s !== null && d !== null && s >= 70 && s <= 260 && d >= 40 && d <= 160 && s > d) bp = bare;
+    }
+  }
+  if (bp) {
+    const sbp = toNumber(bp[1]);
+    const dbp = toNumber(bp[2]);
+    if (sbp !== null && dbp !== null) {
+      extractedVitals.push({
+        kind: 'blood-pressure',
+        sbp,
+        dbp,
+        pulse: null,
+        glucose: null,
+        measuredOn: date,
+        note: `TA ${sbp}/${dbp} mmHg`,
+      });
+    }
+  }
+
+  const hr = /\b(?:pouls|fc|fr[ée]quence\s+cardiaque|heart\s+rate|hr)\b\s*(?:[:=]\s*)?(\d{2,3})\b/i.exec(raw);
+  if (hr) {
+    const pulse = toNumber(hr[1]);
+    if (pulse !== null && pulse >= 25 && pulse <= 240) {
+      extractedVitals.push({
+        kind: 'heart-rate',
+        sbp: null,
+        dbp: null,
+        pulse,
+        glucose: null,
+        measuredOn: date,
+        note: `Pouls ${pulse}/min`,
+      });
+    }
+  }
+
+  const gly = /\b(?:glyc[ée]mie(?:\s+[àa]\s+jeun)?|glucose|glycemia|blood\s+glucose)\b\s*(?:[:=]\s*)?(\d{1,2}(?:[.,]\d+)?)\s*(mmol\/l|g\/l)?/i.exec(raw);
+  if (gly) {
+    const glucose = toNumber(gly[1]);
+    if (glucose !== null && glucose > 0 && glucose < 50) {
+      extractedVitals.push({
+        kind: 'glycemia',
+        sbp: null,
+        dbp: null,
+        pulse: null,
+        glucose,
+        measuredOn: date,
+        note: `Glycémie ${glucose} ${cleanStr(gly[2] || 'mmol/L', 16)}`,
+      });
+    }
+  }
+
+  const temp = /\b(?:temp[ée]rature|temp|t°|fi[èe]vre)\b\s*(?:[:=]\s*)?(3[4-9](?:[.,]\d)?|4[0-3](?:[.,]\d)?)\s*(?:°\s*c|°c|celsius)?/i.exec(raw);
+  if (temp) {
+    const temperature = toNumber(temp[1]);
+    if (temperature !== null && temperature >= 34 && temperature <= 43) {
+      extractedVitals.push({
+        kind: 'temperature',
+        sbp: null,
+        dbp: null,
+        pulse: null,
+        glucose: null,
+        measuredOn: date,
+        note: `Température ${temperature} °C`,
+      });
+    }
+  }
+
+  let weightKg = null;
+  // Metric weight always wins when kg is explicitly present.
+  const weight = /\b(?:poids|weight)\b\s*(?:[:=]\s*)?(\d{2,3}(?:[.,]\d+)?)\s*kg/i.exec(raw)
+    || /\b(\d{2,3}(?:[.,]\d+)?)\s*kg\b/i.exec(raw);
+  if (weight) {
+    const w = toNumber(weight[1]);
+    if (w !== null && w >= 20 && w <= 350) weightKg = w;
+  }
+  // Imperial weight: pounds / livres (50 lbs, 160 lb, poids: 165 livres).
+  if (weightKg === null) {
+    const imperialWeight = /\b(?:poids|weight)\b\s*(?:[:=]\s*)?(\d{1,3}(?:[.,]\d+)?)\s*(?:lbs?|livres?)\b/i.exec(raw)
+      || /\b(\d{1,3}(?:[.,]\d+)?)\s*(?:lbs?|livres?)\b/i.exec(raw);
+    if (imperialWeight) {
+      const pounds = toNumber(imperialWeight[1]);
+      if (pounds !== null && pounds >= 5 && pounds <= 700) {
+        weightKg = Math.round((pounds / 2.2046226218) * 10) / 10;
+      }
+    }
+  }
+
+  let heightCm = null;
+  // Metric height always wins when cm is explicitly present (175cm or 175 cm).
+  const height = /\b(?:taille|height|grandeur)\b\s*(?:[:=]\s*)?(\d{2,3}(?:[.,]\d+)?)\s*cm/i.exec(raw)
+    || /\b(\d{2,3})\s*cm\b/i.exec(raw);
+  if (height) {
+    const h = toNumber(height[1]);
+    if (h !== null && h >= 100 && h <= 250) heightCm = h;
+  }
+  // Imperial height: feet/inches (5'10", 5' 10", 5 pi 10 po) then inches (69 po / 69 in),
+  // then meters (1.75 m — deliberately never matches mmHg / mmol / mL / min).
+  if (heightCm === null) {
+    const feetInches = /\b(\d{1,2})\s*(?:pi(?:eds?)?|ft|feet|['’])(?=\s|$|\d|["”])\s*(?:(\d{1,2})\s*(?:po(?:uces?)?|in(?:ches?)?|["”]))?/i.exec(raw);
+    if (feetInches) {
+      const feet = toNumber(feetInches[1]);
+      const inches = feetInches[2] !== undefined ? toNumber(feetInches[2]) : 0;
+      if (feet !== null && inches !== null && feet >= 3 && feet <= 8 && inches >= 0 && inches <= 11) {
+        const totalInches = feet * 12 + inches;
+        const cm = Math.round(totalInches * 2.54 * 10) / 10;
+        if (cm >= 100 && cm <= 250) heightCm = cm;
+      }
+    }
+  }
+  if (heightCm === null) {
+    const inchesOnly = /\b(\d{1,2}(?:[.,]\d+)?)\s*(?:po(?:uces?)?|in(?:ches?)?)\b/i.exec(raw)
+      || /(\d{1,2}(?:[.,]\d+)?)\s*["”]/.exec(raw);
+    if (inchesOnly) {
+      const inches = toNumber(inchesOnly[1]);
+      if (inches !== null && inches >= 20 && inches <= 100) {
+        const cm = Math.round(inches * 2.54 * 10) / 10;
+        if (cm >= 100 && cm <= 250) heightCm = cm;
+      }
+    }
+  }
+  if (heightCm === null) {
+    const meters = /(?:^|\s)(\d[.,]\d{1,2})\s*m(?:\b|\s|[.,;]|$)/i.exec(raw);
+    if (meters) {
+      const m = toNumber(meters[1]);
+      if (m !== null && m >= 1 && m <= 2.5) heightCm = Math.round(m * 100);
+    }
+  }
+
+  const extractedLabs = [];
+  for (const def of OFFLINE_LAB_DEFS) {
+    if (extractedLabs.some((l) => l.key === def.key)) continue;
+    const match = def.re.exec(raw);
+    if (!match) continue;
+    const value = toNumber(match[1]);
+    if (value === null) continue;
+    const unit = cleanStr(match[2] || def.unit || '', 24);
+    extractedLabs.push({
+      key: def.key,
+      name: def.name,
+      value: String(value),
+      unit,
+      date,
+    });
+  }
+
+  const extractedConditions = [...new Set(
+    OFFLINE_CONDITION_DEFS.filter((def) => def.re.test(raw)).map((def) => def.label),
+  )];
+  const extractedMeds = [...new Set(
+    OFFLINE_MED_DEFS.filter((def) => def.re.test(raw)).map((def) => def.label),
+  )];
+
+  const summaryBits = [];
+  const bpVital = extractedVitals.find((v) => v.kind === 'blood-pressure');
+  if (bpVital) summaryBits.push(`TA ${bpVital.sbp}/${bpVital.dbp}`);
+  const glyVital = extractedVitals.find((v) => v.kind === 'glycemia');
+  if (glyVital) summaryBits.push(`glycémie ${glyVital.glucose} mmol/L`);
+  const hrVital = extractedVitals.find((v) => v.kind === 'heart-rate');
+  if (hrVital) summaryBits.push(`pouls ${hrVital.pulse}/min`);
+  if (extractedLabs.length) summaryBits.push(`${extractedLabs.length} analyses (${extractedLabs.slice(0, 3).map((l) => l.name).join(', ')})`);
+  if (weightKg !== null) summaryBits.push(`poids ${weightKg} kg`);
+  if (heightCm !== null) summaryBits.push(`taille ${heightCm} cm`);
+  if (extractedConditions.length) summaryBits.push(`conditions : ${extractedConditions.join(', ')}`);
+  const imperialDetected = /\b(?:lbs?|livres?|pi(?:eds?)?|po(?:uces?)?|ft|pieds?|pouces?)\b/i.test(raw);
+  const summaryNote = summaryBits.length
+    ? `Ingestion : ${summaryBits.join(' ; ')}${imperialDetected ? ' (unités impériales converties en kg/cm)' : ''}.`
+    : 'Aucune donnée clinique structurée détectée dans le texte fourni.';
+
+  return {
+    summaryNote: cleanStr(summaryNote, 400),
+    extractedVitals,
+    extractedLabs,
+    extractedBiometrics: { weightKg, heightCm },
+    extractedConditions,
+    extractedMeds,
+  };
+}
+
+/**
+ * Strictly allowlist and scrub clinical fields for outbound AI processing.
+ * Explicitly excludes names, RAMQ, DOB, phone, email, address, postal code, and photos.
+ */
+export function scrubClinicalPayloadForAi(input = {}) {
+  const src = isObj(input) ? input : {};
+  const form = isObj(src.form) ? src.form : {};
+  const answers = isObj(src.answers) ? src.answers : (isObj(form.answers) ? form.answers : {});
+  const identity = isObj(src.identity) ? src.identity : (isObj(form.identity) ? form.identity : {});
+  const clinical = isObj(src.clinical) ? src.clinical : {};
+
+  const rawLocale = src.locale ?? form.locale;
+  const locale = SUPPORTED_LOCALES.includes(rawLocale) ? rawLocale : 'fr';
+  const category = normalizeCategory(src.category ?? answers.category ?? form.intent);
+  const bannedTokens = [...new Set(
+    [identity.firstName, identity.lastName, identity.fullName, src.firstName, src.lastName]
+      .flatMap((v) => String(v ?? '').split(/\s+/))
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 3),
+  )];
+  const motif = scrubTextForAi(
+    src.motif ?? answers.reason ?? '',
+    1000,
+    bannedTokens,
+  );
+  const rawAge = Number(src.ageYears);
+  const ageYears = Number.isInteger(rawAge) && rawAge >= 0 && rawAge <= 120
+    ? rawAge
+    : computeAgeYearsFromDob(identity.dateOfBirth);
+
+  const sexVal = String(src.sex ?? identity.sex ?? '').toLowerCase();
+  const sex = ['female', 'male', 'other'].includes(sexVal) ? sexVal : '';
+
+  const pickClean = (val, max = 300) => {
+    const cleaned = scrubTextForAi(val ?? '', max, bannedTokens);
+    return cleaned || '';
+  };
+
+  return {
+    locale,
+    category,
+    motif,
+    ageYears,
+    sex,
+    weightKg: Number.isFinite(Number(src.weightKg ?? identity.weightKg ?? clinical.weightKg))
+      ? Number(src.weightKg ?? identity.weightKg ?? clinical.weightKg) : null,
+    heightCm: Number.isFinite(Number(src.heightCm ?? identity.heightCm ?? clinical.heightCm))
+      ? Number(src.heightCm ?? identity.heightCm ?? clinical.heightCm) : null,
+    pregnant: pickClean(src.pregnant ?? identity.pregnant, 40),
+    breastfeeding: pickClean(src.breastfeeding ?? identity.breastfeeding, 40),
+    allergies: pickClean(src.allergies ?? identity.allergies ?? answers.allergies, 400),
+    intolerances: pickClean(src.intolerances ?? identity.intolerances ?? answers.intolerances, 400),
+    smoking: pickClean(src.smoking ?? answers.smoking, 80),
+    alcohol: pickClean(src.alcohol ?? answers.alcohol, 80),
+    otherPharmacy: pickClean(src.otherPharmacy ?? answers.otherPharmacyDetails ?? answers.otherPharmacy, 240),
+    medsChanged: pickClean(src.medsChanged ?? answers.medsChangedDetails ?? answers.medsChanged, 300),
+    otcNatural: pickClean(src.otcNatural ?? answers.otcNaturalDetails ?? answers.otcNatural, 300),
+    onset: pickClean(answers.onset, 120),
+    course: pickClean(answers.course, 80),
+    intensity: Number.isFinite(Number(answers.intensity)) ? Number(answers.intensity) : null,
+    location: pickClean(answers.location, 120),
+    tried: pickClean(answers.tried, 400),
+    associated: pickClean(answers.associated, 400),
+    dynamicQa: sanitizeDynamicQa(src.dynamicQa ?? answers.dynamicQa, bannedTokens),
+    conditions: Array.isArray(clinical.conditions)
+      ? clinical.conditions.slice(0, 12).map((c) => scrubTextForAi(String(c?.label ?? c ?? ''), 120, bannedTokens)).filter(Boolean)
+      : [],
+    vitals: sanitizeVitals(clinical.vitals ?? src.vitals),
+    labs: sanitizeLabs(clinical.labs ?? src.labs),
+    pharmacistClarification: scrubTextForAi(
+      src.pharmacistClarification ?? clinical.pharmacistClarification ?? '',
+      1500,
+      bannedTokens,
+    ),
+  };
+}
+
+function stripJsonFences(text) {
+  const raw = String(text ?? '').trim();
+  const match = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(raw);
+  return match ? match[1].trim() : raw;
+}
+
+/**
+ * Call OpenCode Go chat completions endpoint using DeepSeek V4.1 Flash (reasoning_effort: 'low').
+ * Returns parsed JSON object or null when unconfigured / unreachable / invalid.
+ */
+export async function callOpenCodeGo({ env, messages, maxTokens = 4000, fetchImpl = fetch } = {}) {
+  const apiKey = typeof env?.OPENCODE_GO_API_KEY === 'string' ? env.OPENCODE_GO_API_KEY.trim() : '';
+  if (apiKey.length < 8) return null;
+  const baseUrl = String(env?.OPENCODE_GO_BASE_URL || OPENCODE_GO_DEFAULT_BASE_URL).trim().replace(/\/+$/, '');
+  const model = String(env?.OPENCODE_GO_MODEL || OPENCODE_GO_DEFAULT_MODEL).trim() || OPENCODE_GO_DEFAULT_MODEL;
+  const sessionId = typeof globalThis.crypto?.randomUUID === 'function'
+    ? `ses_${globalThis.crypto.randomUUID().replace(/-/g, '')}`
+    : `ses_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+  try {
+    const res = await fetchImpl(`${baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${apiKey}`,
+        'content-type': 'application/json',
+        'x-opencode-session': sessionId,
+      },
+      body: JSON.stringify({
+        model,
+        reasoning_effort: 'low',
+        temperature: 0.2,
+        max_tokens: maxTokens,
+        response_format: { type: 'json_object' },
+        messages,
+      }),
+      signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(35_000) : undefined,
+    });
+    if (!res?.ok) return null;
+    const payload = await res.json().catch(() => null);
+    const content = payload?.choices?.[0]?.message?.content;
+    if (typeof content !== 'string' || !content.trim()) return null;
+    const parsed = JSON.parse(stripJsonFences(content));
+    return isObj(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function fold(str) {
+  return String(str ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+export function detectConsultationTopic(motif, category) {
+  if (category === 'voyage') return 'voyage';
+  if (category === 'cou') return 'cou';
+  if (category === 'vaccination') return 'vaccination';
+  if (category === 'nouveau-dossier') return 'nouveau-dossier';
+  const m = fold(motif);
+  if (/(hypertension|hipertension|ipertensione|υπερτασ|\bhta\b|tension art|pression art|blood pressure|high blood pressure|\bhbp\b|\bta elevee\b|presion arterial|huyet ap|αρτηριακη πιεση|pressione arteriosa|血压|血壓)/.test(m)) return 'hypertension';
+  if (/\b(cou|plan\s*b|ella|ulipristal|levonorgestrel)\b|contraception.*urgence|pilule du lendemain|morning.?after/.test(m)) return 'cou';
+  if (/(gorge|pharyng|angine|amygdal|avaler|mal de gorge|sore throat|throat|strep)/.test(m)) return 'pharyngitis';
+  if (/(urinaire|urine|uriner|brulure.*urin|cystite|vessie|uti|bladder|dysuri)/.test(m)) return 'uti';
+  if (/(oeil|yeux|paupiere|conjonctiv|vision|lentille|eye|pink eye|conjunctiv)/.test(m)) return 'eye';
+  if (/(peau|bouton|eruption|rougeur|demangeaison|eczema|zona|urticaire|psoriasis|rash|skin|itch|shingles)/.test(m)) return 'skin';
+  if (/(toux|rhume|sinus|nasal|congestion|bronch|poumon|asthme|respir|cough|sinusit|flu|grippe)/.test(m)) return 'respiratory';
+  if (/(ventre|estomac|nausee|vomis|diarrh|reflux|brulure.*estomac|constip|abdom|stomach|gi)/.test(m)) return 'gi';
+  if (/(tete|migraine|mal de dos|dos|entorse|douleur|articulation|headache|back pain|pain)/.test(m)) return 'pain';
+  return 'general';
+}
+
+function qItem(id, group, type, fr, en, extra = {}) {
+  const isEn = extra.locale === 'en';
+  const out = {
+    id,
+    group,
+    type,
+    label: isEn ? en : fr,
+  };
+  if (extra.options) out.options = extra.options.map((o) => ({ value: o.value, label: isEn ? o.en : o.fr }));
+  if (extra.redFlagIf !== undefined) out.redFlagIf = extra.redFlagIf;
+  if (extra.placeholder) out.placeholder = isEn ? (extra.placeholderEn || extra.placeholder) : extra.placeholder;
+  return out;
+}
+
+function deterministicQuestions(topic, locale) {
+  // Localized protocols shared with the multilingual intake questions bundle.
+  if (topic === 'cou') return getLocalizedCouProtocol(locale);
+  if (topic === 'hypertension') return getLocalizedHypertensionProtocol(locale);
+  if (topic === 'voyage') return getLocalizedVoyageProtocol(locale);
+  if (topic === 'general' || topic === 'pain' || (locale !== 'fr' && locale !== 'en')) {
+    return getLocalizedGeneralProtocol(locale);
+  }
+
+  const L = { locale };
+  const yns = {
+    ...L,
+    options: [
+      { value: 'yes', fr: 'Oui', en: 'Yes' },
+      { value: 'no', fr: 'Non', en: 'No' },
+      { value: 'unknown', fr: 'Je ne sais pas', en: 'Not sure' },
+    ],
+  };
+
+  if (topic === 'vaccination') {
+    return {
+      topicLabel: locale === 'en' ? 'Vaccination' : 'Vaccination',
+      questions: [
+        qItem('vax_target', 'clinical', 'multi', 'Quel(s) vaccin(s) souhaitez-vous recevoir ou vérifier ?', 'Which vaccine(s) would you like to receive or review?', {
+          ...L,
+          options: [
+            { value: 'influenza', fr: 'Grippe (influenza)', en: 'Influenza (flu)' },
+            { value: 'covid', fr: 'COVID-19', en: 'COVID-19' },
+            { value: 'shingles', fr: 'Zona (Shingrix)', en: 'Shingles (Shingrix)' },
+            { value: 'rsv', fr: 'VRS (virus respiratoire syncytial)', en: 'RSV' },
+            { value: 'pneumo', fr: 'Pneumocoque', en: 'Pneumococcal' },
+            { value: 'tdap', fr: 'Tétanos / dCaT', en: 'Tetanus / Tdap' },
+            { value: 'hpv', fr: 'VPH', en: 'HPV' },
+            { value: 'hep', fr: 'Hépatite A / B', en: 'Hepatitis A / B' },
+          ],
+        }),
+        qItem('vax_dose', 'context', 'single', 'S’agit-il d’une première dose ou d’un rappel ?', 'Is this a first dose or a booster / follow-up dose?', {
+          ...L,
+          options: [
+            { value: 'first', fr: 'Première dose / nouvelle série', en: 'First dose / new series' },
+            { value: 'booster', fr: 'Rappel / 2e dose', en: 'Booster / 2nd dose' },
+            { value: 'unsure', fr: 'À vérifier au dossier', en: 'Need pharmacy to check' },
+          ],
+        }),
+        qItem('vax_anaphylaxis', 'red_flags', 'yesno', 'Avez-vous déjà eu une réaction allergique grave (anaphylaxie) après un vaccin antérieur ?', 'Have you ever had a severe allergic reaction (anaphylaxis) after a prior vaccine?', { ...yns, redFlagIf: 'yes' }),
+        qItem('vax_fever', 'red_flags', 'yesno', 'Avez-vous de la fièvre (> 38,0 °C) ou une infection aiguë modérée à grave aujourd’hui ?', 'Do you have a fever (> 38.0 °C) or an acute moderate-to-severe illness today?', { ...yns, redFlagIf: 'yes' }),
+        qItem('vax_bleed_immune', 'clinical', 'yesno', 'Prenez-vous un anticoagulant ou un traitement affectant le système immunitaire ?', 'Do you take a blood thinner or medication affecting your immune system?', yns),
+        qItem('vax_notes', 'tried', 'text', 'Autre précision (lieu de vaccination souhaité, carnet antérieur) :', 'Additional note (preferred arm/timing, prior vaccine record):', L),
+      ],
+    };
+  }
+
+  if (topic === 'pharyngitis') {
+    return {
+      topicLabel: locale === 'en' ? 'Sore throat' : 'Mal de gorge',
+      questions: [
+        qItem('throat_breath', 'red_flags', 'yesno', 'Avez-vous une difficulté importante à respirer ?', 'Do you have significant difficulty breathing?', { ...yns, redFlagIf: 'yes' }),
+        qItem('throat_trismus', 'red_flags', 'yesno', 'Avez-vous de la difficulté à ouvrir complètement la bouche ?', 'Do you have difficulty opening your mouth fully?', { ...yns, redFlagIf: 'yes' }),
+        qItem('throat_saliva', 'red_flags', 'yesno', 'Êtes-vous incapable d’avaler votre salive ou votre voix est-elle étouffée (« patate chaude ») ?', 'Are you unable to swallow saliva or is your voice muffled?', { ...yns, redFlagIf: 'yes' }),
+        qItem('throat_neck', 'red_flags', 'yesno', 'Avez-vous de la difficulté à pencher la tête vers l’avant ou une raideur de la nuque ?', 'Do you have neck stiffness or difficulty bending your head forward?', { ...yns, redFlagIf: 'yes' }),
+        qItem('throat_fever', 'clinical', 'yesno', 'Avez-vous fait de la fièvre (≥ 38,0 °C) ?', 'Have you had a fever (≥ 38.0 °C)?', yns),
+        qItem('throat_cough', 'clinical', 'yesno', 'Avez-vous de la toux ?', 'Do you have a cough?', yns),
+        qItem('throat_nodes', 'clinical', 'yesno', 'Avez-vous des ganglions sensibles ou gonflés dans le cou ?', 'Do you have tender or swollen lymph nodes in your neck?', yns),
+        qItem('throat_exudate', 'clinical', 'yesno', 'Avez-vous observé des plaques blanches ou un dépôt sur les amygdales ?', 'Have you noticed white patches or exudates on your tonsils?', yns),
+        qItem('throat_course', 'context', 'single', 'Comment vos symptômes évoluent-ils ?', 'How are your symptoms evolving?', {
+          ...L,
+          options: [
+            { value: 'worsening', fr: 'En aggravation', en: 'Getting worse' },
+            { value: 'stable', fr: 'Stables', en: 'Stable' },
+            { value: 'improving', fr: 'En amélioration', en: 'Improving' },
+          ],
+        }),
+        qItem('throat_tried', 'tried', 'text', 'Qu’avez-vous déjà essayé pour vous soulager (ex. pastilles, Tylenol, Advil, eau salée) ?', 'What have you already tried for relief (e.g., lozenges, Tylenol, Advil, salt water)?', L),
+      ],
+    };
+  }
+
+  if (topic === 'uti') {
+    return {
+      topicLabel: locale === 'en' ? 'Urinary symptoms' : 'Symptômes urinaires',
+      questions: [
+        qItem('uti_flank', 'red_flags', 'yesno', 'Avez-vous une douleur dans le bas du dos / au flanc ou une fièvre / frissons ?', 'Do you have lower back / flank pain, fever, or chills?', { ...yns, redFlagIf: 'yes' }),
+        qItem('uti_blood_nausea', 'red_flags', 'yesno', 'Avez-vous des nausées/vomissements ou du sang visible dans l’urine ?', 'Do you have nausea/vomiting or visible blood in your urine?', { ...yns, redFlagIf: 'yes' }),
+        qItem('uti_burn_freq', 'clinical', 'yesno', 'Ressentez-vous une brûlure en urinant ou des envies fréquentes/urgentes d’uriner ?', 'Do you have burning on urination or frequent/urgent urination?', yns),
+        qItem('uti_onset', 'context', 'text', 'Depuis quand ces symptômes sont-ils présents ?', 'When did these symptoms start?', { ...L, placeholder: 'ex. depuis 24 heures', placeholderEn: 'e.g. 24 hours ago' }),
+        qItem('uti_recurrence', 'context', 'single', 'Avez-vous déjà eu une infection urinaire confirmée auparavant ?', 'Have you previously had a confirmed urinary tract infection?', {
+          ...L,
+          options: [
+            { value: 'prior_yes', fr: 'Oui, il y a plus d’un mois', en: 'Yes, over a month ago' },
+            { value: 'recent', fr: 'Oui, traitée récemment (< 30 jours)', en: 'Yes, treated recently (< 30 days)' },
+            { value: 'never', fr: 'Non, jamais', en: 'No, never' },
+          ],
+        }),
+        qItem('uti_tried', 'tried', 'text', 'Qu’avez-vous déjà pris pour soulager les symptômes ?', 'What have you already tried to relieve your symptoms?', L),
+      ],
+    };
+  }
+
+  if (topic === 'eye') {
+    return {
+      topicLabel: locale === 'en' ? 'Eye / conjunctivitis' : 'Œil / conjonctivite',
+      questions: [
+        qItem('eye_vision_pain', 'red_flags', 'yesno', 'Avez-vous une baisse de la vision, une douleur oculaire modérée à intense ou une sensibilité marquée à la lumière ?', 'Do you have decreased vision, moderate-to-severe eye pain, or marked sensitivity to light?', { ...yns, redFlagIf: 'yes' }),
+        qItem('eye_contacts', 'red_flags', 'yesno', 'Portez-vous des verres de contact ?', 'Do you wear contact lenses?', { ...yns, redFlagIf: 'yes' }),
+        qItem('eye_discharge', 'clinical', 'single', 'Quel type d’écoulement observez-vous ?', 'What type of discharge do you notice?', {
+          ...L,
+          options: [
+            { value: 'clear', fr: 'Clair / larmoiement + démangeaisons', en: 'Clear / watery + itching' },
+            { value: 'purulent', fr: 'Épais / jaunâtre (paupières collées)', en: 'Thick / yellowish (crusting eyelids)' },
+            { value: 'none', fr: 'Aucun écoulement', en: 'No discharge' },
+          ],
+        }),
+        qItem('eye_laterality', 'context', 'single', 'Un seul œil ou les deux yeux sont-ils touchés ?', 'Is one eye or both eyes affected?', {
+          ...L,
+          options: [
+            { value: 'one', fr: 'Un seul œil', en: 'One eye' },
+            { value: 'both', fr: 'Les deux yeux', en: 'Both eyes' },
+          ],
+        }),
+        qItem('eye_tried', 'tried', 'text', 'Gouttes ou compresses déjà utilisées :', 'Eye drops or compresses already used:', L),
+      ],
+    };
+  }
+
+  if (topic === 'skin') {
+    return {
+      topicLabel: locale === 'en' ? 'Skin condition' : 'Peau / éruption',
+      questions: [
+        qItem('skin_urgent', 'red_flags', 'yesno', 'L’éruption s’accompagne-t-elle de fièvre, d’un gonflement des lèvres/visage ou de cloques proches des yeux ?', 'Is the rash accompanied by fever, facial/lip swelling, or blisters near your eyes?', { ...yns, redFlagIf: 'yes' }),
+        qItem('skin_blisters', 'clinical', 'yesno', 'Observez-vous des vésicules / petites cloques groupées douloureuses d’un seul côté du corps ?', 'Are there painful grouped blisters/vesicles on one side of the body?', yns),
+        qItem('skin_itch', 'clinical', 'yesno', 'Est-ce que cela démange ou brûle ?', 'Does it itch or burn?', yns),
+        qItem('skin_location', 'context', 'text', 'Où se situent les lésions et depuis combien de temps ?', 'Where is the rash located and for how long?', L),
+        qItem('skin_new', 'context', 'text', 'Nouveau médicament, savon, crème ou aliment introduit récemment ?', 'Any new medication, soap, cream, or food recently started?', L),
+        qItem('skin_tried', 'tried', 'text', 'Crèmes ou antihistaminiques déjà essayés :', 'Creams or antihistamines already tried:', L),
+      ],
+    };
+  }
+
+  if (topic === 'respiratory') {
+    return {
+      topicLabel: locale === 'en' ? 'Respiratory / cough' : 'Respiratoire / toux',
+      questions: [
+        qItem('resp_dyspnea', 'red_flags', 'yesno', 'Avez-vous un essoufflement au repos, une douleur thoracique ou des crachats avec du sang ?', 'Do you have shortness of breath at rest, chest pain, or blood when coughing?', { ...yns, redFlagIf: 'yes' }),
+        qItem('resp_fever', 'clinical', 'yesno', 'Avez-vous de la fièvre depuis plus de 48 heures ?', 'Have you had a fever for more than 48 hours?', yns),
+        qItem('resp_asthma', 'clinical', 'yesno', 'Avez-vous un diagnostic d’asthme, de MPOC ou utilisez-vous une pompe ?', 'Do you have asthma/COPD or use an inhaler?', yns),
+        qItem('resp_duration', 'context', 'text', 'Depuis combien de jours avez-vous ces symptômes ?', 'How many days have you had these symptoms?', L),
+        qItem('resp_tried', 'tried', 'text', 'Médicaments en vente libre déjà essayés (ex. décongestionnant, sirop) :', 'Over-the-counter remedies already tried:', L),
+      ],
+    };
+  }
+
+  if (topic === 'gi') {
+    return {
+      topicLabel: locale === 'en' ? 'Digestive symptoms' : 'Symptômes digestifs',
+      questions: [
+        qItem('gi_redflag', 'red_flags', 'yesno', 'Avez-vous du sang dans les selles/vomissements, une douleur abdominale intense ou une incapacité à garder les liquides ?', 'Do you have blood in stool/vomit, severe abdominal pain, or inability to keep fluids down?', { ...yns, redFlagIf: 'yes' }),
+        qItem('gi_onset', 'context', 'text', 'Depuis quand les symptômes ont-ils commencé et quelle est leur fréquence ?', 'When did symptoms start and how frequent are they?', L),
+        qItem('gi_trigger', 'clinical', 'text', 'Lien avec un repas, un antibiotique récent ou un voyage ?', 'Link to a meal, recent antibiotic, or travel?', L),
+        qItem('gi_tried', 'tried', 'text', 'Solutions déjà essayées (hydratation, antiacide, etc.) :', 'What have you already tried (hydration, antacid, etc.)?', L),
+      ],
+    };
+  }
+
+  // General / pain fallback
+  return getLocalizedGeneralProtocol(locale);
+}
+
+/**
+ * Deterministically reject AI questions that duplicate later fixed intake steps.
+ * The intake form already collects pregnancy/breastfeeding, allergies/intolerances,
+ * height/weight/BMI, smoking, alcohol, other pharmacy, prescription changes and
+ * general OTC / natural products. COU keeps two clinically justified exceptions:
+ * a pregnancy test already done (positive) and the enzyme-inducer safety check.
+ */
+export function isDuplicateFixedFormQuestion(question, topic) {
+  const q = fold(question);
+  if (!q) return false;
+
+  if (topic === 'cou') {
+    const mentionsPregnancyTest = /(test de grossesse|pregnancy test|prueba de embarazo|test di gravidanza|τεστ εγκυμοσυν|thu que thai|thử que thai|验孕|驗孕)/.test(q);
+    const mentionsPositive = /(positif|positive|positivo|positiva|θετικ|duong tinh|dương tính|阳性|陽性)/.test(q);
+    if (mentionsPregnancyTest && mentionsPositive) return false;
+    if (/(epilep|antiepilep|tubercul|tuberkul|hiv|vih|millepertuis|st\.? john|rifampic|rifampin|asthme severe|severe uncontrolled asthma|enzyme inducer|inducteur enzymatique)/.test(q)) return false;
+  }
+
+  if (/(pregnan|grossess|enceinte|embaraz|thai ky|thai con|εγκυ|εγκυμοσυν|gravida|gestation|怀孕|懷孕|妊娠)/.test(q)) return true;
+  if (/(breastfeed|breast feeding|breast-fed|allait|lactation|amamant|θηλασ|θηλας|cho con bu|哺乳|母乳)/.test(q)) return true;
+
+  const isAllergicReaction = /(anaphyl|reaction allerg|allergic reaction|reaccion alerg|reazione allerg|严重过敏|嚴重過敏)/.test(q);
+  if (!isAllergicReaction && /(allergi|allergique|αλλεργ|di ung|dị ứng|过敏|過敏)/.test(q)) return true;
+  if (/(intoleran|δυσανεξ|khong dung nap|không dung nạp|不耐受)/.test(q)) return true;
+
+  if (/(\bheight\b|\btaille\b|\bestatura\b|\baltura\b|υψος|chieu cao|chiều cao|身高)/.test(q)) return true;
+  if (/(\bweight\b|\bpoids\b|\bkg\b|\bbmi\b|\bimc\b|\bpeso\b|βαρος|cân nặng|can nang|体重|體重)/.test(q)) return true;
+  if (/(\bsmok|\btabac|\bfum|\bcigarette|\btabaquismo|\bfumar|καπνισ|\bhut thuoc\b|\bhút thuốc\b|吸烟|吸菸|抽菸)/.test(q)) return true;
+  if (/(\balcool|\balcohol|\bdrink|\bdrinks\b|\bboisson|αλκοολ|\bruou\b|\brượu\b|酒精|饮酒|飲酒)/.test(q)) return true;
+  if (/(autre pharmac|other pharmac|different pharmac|otra farmacia|altra farmacia|αλλη φαρμακ|nha thuoc khac|nhà thuốc khác|其他药房|其他藥房)/.test(q)) return true;
+  if (/(nouvelle ordonnance|nouvelles ordonnances|new prescription|prescription change|change.*prescription|changement.*ordonnance|medication change|cambio.*receta|nuova prescrizione|νεα συνταγη|don thuoc moi|đơn thuốc mới|新处方|新處方)/.test(q)) return true;
+  if (/(\botc\b|over.?the.?counter|sans ordonnance|natural health|natural product|produit naturel|producto natural|prodott[oi] natural|φυσικο προϊον|thuoc khong ke don|thuốc không kê đơn|保健|非处方|非處方|自然疗法|自然療法)/.test(q)) return true;
+
+  return false;
+}
+
+function sanitizeAiQuestions(rawQuestions, locale, topic) {
+  if (!Array.isArray(rawQuestions)) return null;
+  const out = [];
+  for (const item of rawQuestions.slice(0, 12)) {
+    if (!isObj(item)) continue;
+    const label = cleanStr(item.label || item.question || '', 240);
+    if (label.length < 5) continue;
+    if (isDuplicateFixedFormQuestion(label, topic)) continue;
+    const type = QUESTION_TYPES.has(item.type) ? item.type : 'yesno';
+    const group = QUESTION_GROUPS.has(item.group) ? item.group : 'clinical';
+    const entry = {
+      id: cleanStr(String(item.id || `ai_q_${out.length + 1}`), 48).replace(/[^a-z0-9_-]/gi, '_') || `ai_q_${out.length + 1}`,
+      group,
+      type,
+      label,
+    };
+    if (type === 'yesno') {
+      entry.options = localizedYesNoUnknown(locale);
+      if (group === 'red_flags' || item.redFlagIf === 'yes') entry.redFlagIf = 'yes';
+    } else if ((type === 'single' || type === 'multi') && Array.isArray(item.options) && item.options.length >= 2) {
+      entry.options = item.options.slice(0, 10).map((opt, idx) => {
+        if (typeof opt === 'string') return { value: `opt_${idx + 1}`, label: cleanStr(opt, 100) };
+        return {
+          value: cleanStr(String(opt?.value || `opt_${idx + 1}`), 48),
+          label: cleanStr(String(opt?.label || opt?.value || ''), 100),
+        };
+      }).filter((opt) => opt.label);
+      if (entry.options.length < 2) entry.type = 'text';
+    }
+    if (item.placeholder) entry.placeholder = cleanStr(String(item.placeholder), 120);
+    out.push(entry);
+  }
+  return out.length ? out : null;
+}
+
+function topUpProtocolQuestions(aiQuestions, protocolQuestions, topic) {
+  const out = [...aiQuestions];
+  const seen = new Set(out.map((q) => fold(q.label)));
+  for (const q of Array.isArray(protocolQuestions) ? protocolQuestions : []) {
+    if (out.length >= 5) break;
+    if (!isObj(q)) continue;
+    const label = cleanStr(q.label ?? '', 240);
+    if (label.length < 5) continue;
+    const key = fold(label);
+    if (seen.has(key) || isDuplicateFixedFormQuestion(label, topic)) continue;
+    seen.add(key);
+    out.push(q);
+  }
+  return out;
+}
+
+/**
+ * Generate tailored intake follow-up questions for a patient's category and motif.
+ * Uses OpenCode Go DeepSeek V4.1 Flash (reasoning_effort: 'low') when OPENCODE_GO_API_KEY
+ * is set, falling back deterministically to structured Quebec pharmacy protocols.
+ */
+export async function generateAdaptiveQuestions(input = {}, { env = null, fetchImpl = fetch } = {}) {
+  const scrubbed = scrubClinicalPayloadForAi(input);
+  const { locale, category, motif } = scrubbed;
+  const topic = detectConsultationTopic(motif, category);
+  const fallback = deterministicQuestions(topic, locale);
+  const disclaimer = disclaimerForLocale(locale);
+
+  // COU always works locally, even with a blank motif, and returns the 8 localized questions.
+  if (topic === 'cou') {
+    return {
+      ok: true,
+      source: 'protocol-local',
+      model: 'protocol-qc-v1',
+      category,
+      topicLabel: fallback.topicLabel,
+      questions: fallback.questions,
+      disclaimer,
+      privacyNotice: AI_PRIVACY_NOTICE,
+    };
+  }
+
+  const languageName = languageNameFor(locale);
+  const fixedFormRule = 'NEVER ask about topics already collected in the later fixed intake form: pregnancy, breastfeeding, allergies (including the allergy list), intolerances, height, weight/BMI, smoking, alcohol, other pharmacy, prescription changes, or general OTC / natural health products.';
+  const couRule = topic === 'cou'
+    ? ' For emergency contraception, you may ONLY ask whether a positive pregnancy test was already done; never ask general pregnancy screening.'
+    : '';
+  const systemPrompt = `You are a Quebec clinical pharmacist preparing targeted intake questions. Write every question label, option label, topicLabel, and disclaimer ONLY in ${languageName}. Do not answer in French or English unless ${languageName} is that language. Output STRICT compact JSON only with keys: topicLabel (short string) and questions (5 to 7 short focused questions). Each question item: id, group ("red_flags"|"clinical"|"context"|"tried"), label (patient-friendly), type ("yesno"|"single"|"multi"|"text"|"scale"), redFlagIf ("yes" if group === "red_flags"), options (for single/multi: [{value, label}]). Red flags first, then clinical criteria, context, tried. ${fixedFormRule}${couRule}`;
+
+  const userPrompt = JSON.stringify({
+    category,
+    motif: motif || fallback.topicLabel,
+    locale,
+    languageName,
+  });
+
+  const aiReply = await callOpenCodeGo({
+    env,
+    fetchImpl,
+    maxTokens: 4000,
+    messages: [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userPrompt },
+    ],
+  });
+
+  const aiQuestions = sanitizeAiQuestions(aiReply?.questions, locale, topic);
+  if (aiQuestions) {
+    const questions = aiQuestions.length < 3
+      ? topUpProtocolQuestions(aiQuestions, fallback.questions, topic)
+      : aiQuestions;
+    if (questions.length >= 3) {
+      return {
+        ok: true,
+        source: 'opencode-go',
+        model: String(env?.OPENCODE_GO_MODEL || OPENCODE_GO_DEFAULT_MODEL),
+        category,
+        topicLabel: cleanStr(aiReply.topicLabel || fallback.topicLabel, 100) || fallback.topicLabel,
+        questions,
+        disclaimer,
+        privacyNotice: AI_PRIVACY_NOTICE,
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    source: 'protocol-local',
+    model: 'protocol-qc-v1',
+    category,
+    topicLabel: fallback.topicLabel,
+    questions: fallback.questions,
+    disclaimer,
+    privacyNotice: AI_PRIVACY_NOTICE,
+  };
+}
+
+const GENERAL_REFERENCE_IDS = [
+  'opq-ordre-des-pharmaciens-du-quebec',
+  'inesss-repertoire-des-guides-d-usage-optimal-et-publications',
+];
+
+export function gatherCandidateCatalogReferences(scrubbed, topic) {
+  const queriesByTopic = {
+    pharyngitis: ['pharyngite', 'streptocoque', 'strep-test', 'gorge'],
+    uti: ['infection urinaire', 'cystite', 'condition mineure'],
+    eye: ['conjonctivite', 'oculaire'],
+    skin: ['dermatite', 'zona', 'urticaire', 'peau'],
+    respiratory: ['asthme', 'toux', 'MPOC', 'sinusite'],
+    gi: ['diarrhee', 'reflux', 'gastro'],
+    voyage: ['voyage', 'vaccin', 'paludisme', 'diarrhée du voyageur', 'altitude'],
+    cou: ['contraception orale', 'contraception hormonale', 'contraception urgence', 'SOGC'],
+    hypertension: ['hypertension', 'tension artérielle', 'pression artérielle', 'Hypertension Canada', 'SQHA', 'HTA'],
+    diabetes: ['diabète', 'diabetes', 'Diabetes Canada', 'HbA1c', 'glycémie'],
+    dyslipidemia: ['dyslipidémie', 'lipides', 'cholestérol', 'statines', 'CCS'],
+    hypothyroidism: ['hypothyroïdie', 'TSH', 'HypoT4'],
+    asthma: ['asthme', 'MPOC', 'pneumologie', 'thoracologie', 'CTS'],
+    migraine: ['migraine', 'douleur', 'analgésie'],
+    anticoag: ['anticoagulation', 'anticoagulants', 'thrombose', 'INR', 'AOD', 'warfarine'],
+    'nouveau-dossier': ['OPQ', 'répertoire', 'bilan comparatif', 'RAMQ', 'DSQ'],
+    vaccination: ['PIQ', 'immunisation', 'vaccin', 'vaccination'],
+    pain: ['douleur', 'migraine', 'aines'],
+    general: ['INESSS', 'OPQ', 'condition mineure', 'RXVigilance'],
+  };
+  const knownTopic = Object.prototype.hasOwnProperty.call(queriesByTopic, topic) && topic !== 'general';
+  const terms = [
+    ...(queriesByTopic[topic] ?? []),
+    String(scrubbed?.motif ?? '').split(/\s+/).filter((w) => w.length >= 4).slice(0, 3),
+  ].flat();
+
+  const seen = new Set();
+  const picked = [];
+  const searchTopicTerm = (term) => {
+    const matches = searchReferences(REFERENCES_CATALOG, { query: term });
+    const f = fold(term);
+    // Very short abbreviations (HTA, CCS, TSH…) must match whole words so that
+    // e.g. "ophtalmologie" never matches "HTA" by substring.
+    if (f.length > 4 || !f) return matches;
+    const escaped = f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const boundary = new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`);
+    return matches.filter((ref) => boundary.test(fold([
+      ref.title, ref.authority, ref.category, ...(ref.tags || []),
+    ].join(' '))));
+  };
+  for (const term of terms) {
+    const matches = searchTopicTerm(term);
+    for (const ref of matches) {
+      if (seen.has(ref.id)) continue;
+      seen.add(ref.id);
+      picked.push(ref);
+      if (picked.length >= 8) return picked;
+    }
+  }
+
+  // A known clinical topic must not be padded with unrelated catalogue head entries
+  // (e.g. pure HTA must never surface Warfarine / Hypolipéiants / Pédiculose).
+  if (knownTopic) {
+    if (picked.length < 2) {
+      for (const id of GENERAL_REFERENCE_IDS) {
+        const ref = (REFERENCES_CATALOG.references ?? []).find((r) => r.id === id);
+        if (!ref || seen.has(ref.id)) continue;
+        seen.add(ref.id);
+        picked.push(ref);
+        if (picked.length >= 2) break;
+      }
+    }
+    return picked.slice(0, 8);
+  }
+
+  for (const ref of REFERENCES_CATALOG.references ?? []) {
+    if (seen.has(ref.id)) continue;
+    seen.add(ref.id);
+    picked.push(ref);
+    if (picked.length >= 6) break;
+  }
+  return picked;
+}
+
+function computeClinicalSignals(scrubbed, topic) {
+  const redFlagsPresent = [];
+  for (const qa of scrubbed.dynamicQa) {
+    const ansFold = fold(qa.answer);
+    if (qa.isRedFlag && (ansFold === 'oui' || ansFold === 'yes' || ansFold.startsWith('oui ') || ansFold.startsWith('yes '))) {
+      redFlagsPresent.push(`${qa.question} (${qa.answer})`);
+    }
+  }
+
+  const scores = [];
+  if (topic === 'pharyngitis') {
+    let centor = 0;
+    const qaMap = new Map(scrubbed.dynamicQa.map((q) => [q.id, fold(q.answer)]));
+    const hasYes = (id) => ['oui', 'yes'].includes(qaMap.get(id) ?? '');
+    if (hasYes('throat_fever')) centor += 1;
+    if (qaMap.get('throat_cough') === 'non' || qaMap.get('throat_cough') === 'no') centor += 1;
+    if (hasYes('throat_nodes')) centor += 1;
+    if (hasYes('throat_exudate')) centor += 1;
+    let ageAdj = 0;
+    if (scrubbed.ageYears !== null) {
+      if (scrubbed.ageYears >= 3 && scrubbed.ageYears <= 14) ageAdj = 1;
+      else if (scrubbed.ageYears >= 45) ageAdj = -1;
+    }
+    const mcisaac = centor + ageAdj;
+    const finalScore = scrubbed.ageYears !== null ? mcisaac : centor;
+    const scoreName = scrubbed.ageYears !== null ? 'Score de McIsaac (Centor ajusté âge)' : 'Score de Centor (critères cliniques)';
+    scores.push({
+      id: 'centor_mcisaac',
+      name: scoreName,
+      label: scoreName,
+      score: finalScore,
+      max: scrubbed.ageYears !== null ? 5 : 4,
+      value: String(finalScore),
+      interpretation: finalScore <= 1
+        ? 'Risque très faible (< 10 %) d’infection à streptocoque du groupe A.'
+        : finalScore <= 3
+          ? 'Risque intermédiaire — test rapide antigénique (RADT) indiqué avant toute antibiothérapie.'
+          : 'Risque élevé — test rapide streptococcique indiqué selon protocole québécois.',
+    });
+  }
+
+  const attentionPoints = [...redFlagsPresent];
+  if (!scrubbed.allergies || /voir dossier|non pr|unknown/i.test(scrubbed.allergies)) {
+    attentionPoints.push(scrubbed.locale === 'en' ? 'Verify allergies in pharmacy profile' : 'Allergies à valider au dossier pharmacie');
+  } else if (!/aucun|none|non/i.test(scrubbed.allergies)) {
+    attentionPoints.push(`${scrubbed.locale === 'en' ? 'Reported allergy' : 'Allergie déclarée'} : ${scrubbed.allergies}`);
+  }
+  if (/oui|yes/i.test(scrubbed.pregnant)) {
+    attentionPoints.push(scrubbed.locale === 'en' ? 'Pregnancy reported — check teratogenicity / PL 31 eligibility' : 'Grossesse déclarée — vérifier innocuité et encadrement');
+  }
+  if (/oui|yes/i.test(scrubbed.breastfeeding)) {
+    attentionPoints.push(scrubbed.locale === 'en' ? 'Breastfeeding reported — check lactation compatibility' : 'Allaitement déclaré — vérifier compatibilité');
+  }
+  if (topic === 'cou') {
+    const bmi = (Number(scrubbed.weightKg) > 0 && Number(scrubbed.heightCm) > 0)
+      ? scrubbed.weightKg / ((scrubbed.heightCm / 100) ** 2)
+      : null;
+    if ((Number(scrubbed.weightKg) >= 75) || (bmi !== null && bmi >= 25)) {
+      attentionPoints.push(
+        scrubbed.locale === 'en'
+          ? 'Weight ≥ 75 kg or BMI ≥ 25: reduced levonorgestrel efficacy — assess ulipristal (≤ 120 h) or copper IUD'
+          : 'Poids ≥ 75 kg ou IMC ≥ 25 : efficacité réduite du lévonorgestrel — évaluer ulipristal (≤ 120 h) ou stérilet au cuivre',
+      );
+    }
+  }
+  if (scrubbed.pharmacistClarification) {
+    attentionPoints.push(`Précision ajoutée : ${scrubbed.pharmacistClarification}`);
+  }
+
+  return { redFlagsPresent, scores, attentionPoints: [...new Set(attentionPoints)].slice(0, 6) };
+}
+
+function verifyCatalogReferences(rawRefs, fallbackCandidates, motif) {
+  const byId = new Map((REFERENCES_CATALOG.references ?? []).map((r) => [r.id, r]));
+  const byUrl = new Map((REFERENCES_CATALOG.references ?? []).map((r) => [r.url, r]));
+  const verified = [];
+  const seen = new Set();
+
+  if (Array.isArray(rawRefs)) {
+    for (const entry of rawRefs.slice(0, 6)) {
+      const refObj = (isObj(entry) && (byId.get(entry.id) || byUrl.get(entry.url)))
+        || (typeof entry === 'string' && (byId.get(entry) || byUrl.get(entry)));
+      if (!refObj || seen.has(refObj.id)) continue;
+      seen.add(refObj.id);
+      verified.push({
+        id: refObj.id,
+        title: refObj.title,
+        authority: refObj.authority,
+        url: refObj.url,
+        accessType: refObj.accessType,
+        whyRelevant: cleanStr(isObj(entry) ? entry.whyRelevant || '' : '', 240)
+          || `Référence officielle ${refObj.authority} pertinente pour : ${motif || refObj.category}.`,
+      });
+    }
+  }
+
+  for (const refObj of fallbackCandidates) {
+    if (verified.length >= 4) break;
+    if (seen.has(refObj.id)) continue;
+    seen.add(refObj.id);
+    verified.push({
+      id: refObj.id,
+      title: refObj.title,
+      authority: refObj.authority,
+      url: refObj.url,
+      accessType: refObj.accessType,
+      whyRelevant: `Référence officielle (${refObj.authority}) issue du catalogue Boîte à outils PharmaSoins.`,
+    });
+  }
+  return verified;
+}
+
+const TRIAGE_LABELS = {
+  fr: {
+    'pharmacy-treatable': 'Traitable en pharmacie',
+    'further-assessment': 'Évaluation complémentaire requise',
+    'medical-referral': 'Référence médicale recommandée',
+    'emergency-911': 'Urgence / 911',
+  },
+  en: {
+    'pharmacy-treatable': 'Manageable in pharmacy',
+    'further-assessment': 'Further assessment needed',
+    'medical-referral': 'Medical referral advised',
+    'emergency-911': 'Emergency / 911',
+  },
+};
+
+const GENERIC_NEW_FILE_MOTIF_RE = /^(?:nouveau(?:e)?\s+dossier(?:\s+(?:patient|pharmaceutique))?|ouverture\s+(?:de|d'un|d’un)\s+dossier(?:\s+pharmaceutique)?|transfert\s+(?:de|d'un|d’un)\s+(?:dossier|pharmacie)|new\s+(?:patient\s+)?file(?:\s+opening)?|file\s+transfer|pharmacy\s+transfer|transfer\s+of\s+(?:file|records?)|ho\s+so\s+benh\s+nhan\s+moi|expediente\s+de\s+paciente\s+nuevo|nuevo\s+expediente|νεος\s+φακελος\s+ασθενους|nuova\s+scheda\s+paziente|新患者档案|新患者檔案)$/;
+
+const TECH_LOGISTICS_RE = /(?:livraison|delivery|ramassage|pickup|transfert|transfer|pilulier|blister|dosette)/i;
+
+function isBlankOrNegativeAnswer(value) {
+  const text = fold(cleanStr(value, 400)).replace(/[.!;,]+$/g, '').trim();
+  if (!text) return true;
+  return /^(?:non|no|none|nil|aucun[e]?|ras|r\.a\.s\.?|rien(?:\s+[àa]\s+signaler)?|aucun[e]?\s+probl[eè]me|pas\s+de\s+probl[eè]me|n\/a|na|-|—|pas de question|aucune question|no question|nothing(?: to report)?|not applicable|unknown|je ne sais pas|i don'?t know|no concerns?)$/.test(text);
+}
+
+function newFileAnswer(scrubbed, id, questionRe) {
+  const list = Array.isArray(scrubbed?.dynamicQa) ? scrubbed.dynamicQa : [];
+  const qa = list.find((entry) => entry.id === id)
+    ?? list.find((entry) => questionRe && questionRe.test(fold(entry.question)));
+  return qa ? String(qa.answer ?? '') : '';
+}
+
+/**
+ * True only for a `nouveau-dossier` submission with no actual clinical complaint:
+ * generic/empty motif, no priority question, no associated/tried/other content and
+ * no red flag (including a recent hospital/ER answer). Any clinical detail keeps
+ * the case on the normal clinical path.
+ */
+export function isRoutineNewFileWithoutClinicalMotif(scrubbed, signals = {}) {
+  if (!isObj(scrubbed) || scrubbed.category !== 'nouveau-dossier') return false;
+  if ((signals?.redFlagsPresent?.length ?? 0) > 0) return false;
+  if (/^(?:oui|yes)\b/.test(fold(newFileAnswer(scrubbed, 'nd_recent_hospital')))) return false;
+
+  const motif = fold(cleanStr(scrubbed.motif, 400)).replace(/[.!;,]+$/g, '').replace(/\s+/g, ' ').trim();
+  if (motif && !GENERIC_NEW_FILE_MOTIF_RE.test(motif)) return false;
+
+  const priority = newFileAnswer(
+    scrubbed,
+    'nd_priority_question',
+    /questions?\s+pr[ée]cises|specific\s+questions|medicaments?\s+dont\s+vous\s+avez\s+besoin|medications?\s+you\s+need/,
+  );
+  if (!isBlankOrNegativeAnswer(priority)) return false;
+  if (!isBlankOrNegativeAnswer(scrubbed.nd_priority_question)) return false;
+  if (!isBlankOrNegativeAnswer(scrubbed.associated)) return false;
+  if (!isBlankOrNegativeAnswer(scrubbed.tried)) return false;
+  if (!isBlankOrNegativeAnswer(scrubbed.other)) return false;
+  if (!isBlankOrNegativeAnswer(scrubbed.otcNatural)) return false;
+  if (!isBlankOrNegativeAnswer(scrubbed.pharmacistClarification)) return false;
+  return true;
+}
+
+function isTechLogisticsPlanItem(item) {
+  if (!isObj(item)) return false;
+  return TECH_LOGISTICS_RE.test(fold([item.category, item.label, item.detail].map((v) => String(v ?? '')).join(' ')));
+}
+
+function deterministicAnalysis(scrubbed, topic, signals, candidateRefs, aqppCandidates = []) {
+  const isEn = scrubbed.locale === 'en';
+  const hasRedFlag = signals.redFlagsPresent.length > 0;
+  const routineNewFile = isRoutineNewFileWithoutClinicalMotif(scrubbed, signals);
+  let triage = hasRedFlag ? 'medical-referral' : 'further-assessment';
+  let headline = isEn ? 'Pharmacist clinical verification recommended' : 'Validation clinique en pharmacie requise';
+  let rationale = '';
+
+  if (hasRedFlag) {
+    const severeEmergency = /respirer|detresse|poitrine|thoracique|avaler.*salive|baver|confusion|anaphylax|breathing|chest pain|drooling|swallowing|syncope/i
+      .test(fold(signals.redFlagsPresent.join(' ')));
+    triage = severeEmergency ? 'emergency-911' : 'medical-referral';
+    headline = severeEmergency
+      ? (isEn ? 'Emergency red flag — refer to urgent care / 911 immediately' : 'Drapeau rouge — orientation immédiate (911 / urgence)')
+      : (isEn ? 'Warning signs reported — prompt medical assessment' : 'Signaux d’alarme présents — orientation médicale');
+    rationale = isEn
+      ? `Patient reported ${signals.redFlagsPresent.length} red-flag sign(s). Confirm severity immediately before management.`
+      : `${signals.redFlagsPresent.length} signal(aux) d’alarme signalé(s). Confirmer la sévérité avant toute prise en charge.`;
+  } else if (topic === 'pharyngitis') {
+    const scoreVal = Number(signals.scores[0]?.value ?? 0);
+    if (scoreVal <= 1) {
+      triage = 'pharmacy-treatable';
+      headline = isEn ? 'Likely viral pharyngitis (low Centor score)' : 'Pharyngite aiguë probablement virale';
+      rationale = isEn
+        ? 'Low Centor/McIsaac score and no red flags; symptomatic relief and safety netting after profile verification.'
+        : 'Score de Centor faible sans signal d’alarme : mesures de confort et validation allergies/DSQ.';
+    } else {
+      triage = 'further-assessment';
+      headline = isEn ? 'Possible strep pharyngitis — rapid strep test indicated' : 'Pharyngite à évaluer — test streptococcique (RADT) indiqué';
+      rationale = isEn
+        ? 'Centor/McIsaac score supports an on-site rapid strep test under Quebec protocol before prescribing.'
+        : 'Critères de Centor/McIsaac en faveur d’un test rapide antigénique (RADT) selon le protocole québécois.';
+    }
+  } else if (topic === 'cou') {
+    triage = 'pharmacy-treatable';
+    headline = isEn ? 'Emergency oral contraception (ECP) — rapid assessment' : 'Contraception orale d’urgence (COU) — évaluation rapide';
+    rationale = isEn
+      ? 'Confirm exact delay (≤ 72 h vs 72–120 h vs > 120 h), weight/BMI, CYP3A4 or recent progestin interactions, and regular contraception follow-up.'
+      : 'Vérifier le délai exact (≤ 72 h vs 72–120 h vs > 120 h), poids/IMC, interactions (CYP3A4 / progestatif récent) et suivi contraceptif.';
+  } else if (topic === 'voyage') {
+    triage = 'pharmacy-treatable';
+    headline = isEn ? 'Travel health pre-departure consultation' : 'Santé voyage — évaluation pré-départ';
+    rationale = isEn
+      ? 'Review destination risks, vaccine intervals and chemoprophylaxis eligibility against profile.'
+      : 'Valider risques selon destination, carnet vaccinal et prophylaxie admissible au dossier.';
+  } else if (topic === 'vaccination') {
+    triage = 'pharmacy-treatable';
+    headline = isEn ? 'Vaccination eligibility & PIQ screening' : 'Admissibilité vaccinale et dépistage (PIQ)';
+    rationale = isEn
+      ? 'Verify Quebec immunization registry, dose intervals and clinical precautions (anticoagulants, allergies).'
+      : 'Vérifier registre vaccinal (PIQ), intervalles entre doses et précautions cliniques.';
+  } else {
+    triage = 'further-assessment';
+    headline = isEn
+      ? `Targeted assessment: ${scrubbed.motif || topic}`
+      : `Évaluation ciblée : ${scrubbed.motif || topic}`;
+    rationale = isEn
+      ? 'No immediate red flags. Complete DSQ profile review, verify allergies and confirm PL 31 / PL 67 scope.'
+      : 'Aucun signal d’alarme immédiat. Valider DSQ, allergies et encadrement clinique (PL 31 / PL 67).';
+  }
+
+  if (routineNewFile) {
+    triage = 'pharmacy-treatable';
+    headline = isEn
+      ? 'New patient file — global counter review'
+      : 'Nouveau dossier — validation globale au comptoir';
+    rationale = isEn
+      ? 'No acute clinical concern was submitted. The pharmacist can validate the global profile without clinical intervention.'
+      : 'Aucun motif clinique aigu soumis. Le pharmacien peut valider le profil global sans intervention clinique requise.';
+  }
+
+  const factsUsed = [
+    scrubbed.motif ? `Motif : ${scrubbed.motif}` : null,
+    scrubbed.ageYears !== null ? `Âge : ${scrubbed.ageYears} ans` : null,
+    scrubbed.sex ? `Sexe : ${scrubbed.sex}` : null,
+    scrubbed.allergies ? `Allergies : ${scrubbed.allergies}` : 'Allergies : non documentées',
+    ...scrubbed.dynamicQa.slice(0, 6).map((q) => `${q.question} → ${q.answer}`),
+    scrubbed.pharmacistClarification ? `Note pharmacien : ${scrubbed.pharmacistClarification}` : null,
+  ].filter(Boolean);
+
+  const reasoningSteps = [
+    `1. Triage sécurité : ${hasRedFlag ? 'Signal d’alarme détecté — orientation prioritaire.' : 'Aucun signal d’alarme majeur rapporté par le patient.'}`,
+    signals.scores.length
+      ? `2. Score clinique : ${signals.scores.map((s) => `${s.label} = ${s.value} (${s.interpretation})`).join(' ; ')}.`
+      : `2. Contexte thérapeutique : profil clinique examiné pour ${scrubbed.category}.`,
+    '3. Conduite clinique : croiser avec les allergies, le dossier médicament (DSQ) et les lignes directrices québécoises (INESSS / OPQ / PIQ).',
+  ];
+
+  const missingInfo = [];
+  if (!scrubbed.allergies) missingInfo.push('Statut allergique confirmé au dossier pharmacie');
+  if (!scrubbed.medsChanged && !scrubbed.otherPharmacy) missingInfo.push('Liste complète des médicaments actifs (DSQ)');
+  if (scrubbed.ageYears === null) missingInfo.push('Âge / date de naissance pour posologie exacte');
+  if (!scrubbed.dynamicQa.length) missingInfo.push('Questions cliniques ciblées complémentaires');
+
+  const planRapide = routineNewFile
+    ? []
+    : (hasRedFlag
+      ? [
+          { id: 'plan_1', category: 'Triage', label: 'Évaluer immédiatement les signaux d’alarme et orienter (911/urgence si confirmé)', detail: cleanStr(signals.redFlagsPresent[0] || '', 95), selected: true },
+          { id: 'plan_2', category: 'Vérification', label: 'Confirmer allergies et médication active au DSQ avant tout conseil', detail: '', selected: true },
+          { id: 'plan_3', category: 'Documentation', label: 'Consigner l’orientation et les consignes de retour remises', detail: '', selected: true },
+        ]
+      : [
+          { id: 'plan_1', category: 'Évaluation', label: 'Valider profil DSQ complet, allergies et intolérances', detail: '', selected: true },
+          { id: 'plan_2', category: 'Décision', label: topic === 'pharyngitis' && Number(signals.scores[0]?.value ?? 0) > 1 ? 'Réaliser le test rapide streptococcique (RADT) selon protocole INESSS' : (topic === 'cou' ? 'Choisir l’option COU (lévonorgestrel, ulipristal ou stérilet) selon délai, poids/IMC et interactions' : 'Confirmer options non pharm. et pharm. (MVL ou PL 31 / PL 67)'), detail: '', selected: true },
+          { id: 'plan_3', category: 'Conseils', label: 'Remettre consignes, signaux d’alarme (48-72 h) et suivi requis', detail: '', selected: true },
+        ]).filter((item) => !isTechLogisticsPlanItem(item));
+
+  const patientSummaryLines = [
+    scrubbed.motif ? `Motif : ${scrubbed.motif}` : null,
+    scrubbed.dynamicQa.slice(0, 4).map((q) => `• ${q.question} : ${q.answer}`).join('\n') || null,
+    scrubbed.tried ? `Déjà essayé : ${scrubbed.tried}` : null,
+  ].filter(Boolean);
+
+  const topAqpp = aqppCandidates[0] ?? {
+    rule: 'Règle 41',
+    title: 'Demande de consultation pharmacologique',
+    defaultStatus: 'verify-criteria',
+    conditionsToVerify: ['Vérifier l’admissibilité RGAM et l’inscription au dossier selon l’acte posé.'],
+    exclusions: [],
+    sourceRef: 'AQPP–MSSS',
+  };
+  const claimStatus = topAqpp.defaultStatus || 'verify-criteria';
+  const CLAIM_LABELS = {
+    'potentially-claimable': isEn ? 'Potentially claimable (AQPP/RAMQ)' : 'Potentiellement réclamable (AQPP/RAMQ)',
+    'verify-criteria': isEn ? 'Criteria to verify at counter' : 'Critères à vérifier au comptoir',
+    'non-claimable': isEn ? 'Generally non-claimable RGAM' : 'Généralement non réclamable RGAM',
+  };
+
+  return {
+    decisionRapide: {
+      triage,
+      triageLabel: (TRIAGE_LABELS[scrubbed.locale] ?? TRIAGE_LABELS.fr)[triage],
+      headline: cleanStr(headline, 85),
+      rationale: cleanStr(rationale, 160),
+      attentionPoints: signals.attentionPoints.map((x) => cleanStr(x, 120)).slice(0, 3),
+      scores: signals.scores,
+    },
+    claimability: routineNewFile ? null : {
+      status: claimStatus,
+      statusLabel: CLAIM_LABELS[claimStatus] || CLAIM_LABELS['verify-criteria'],
+      rule: topAqpp.rule,
+      title: topAqpp.title,
+      rationale: cleanStr(topAqpp.matchReason || `${topAqpp.rule} — ${topAqpp.title}`, 220),
+      combinableHint: topAqpp.combinableHint || '',
+      conditionsToVerify: (topAqpp.conditionsToVerify ?? []).slice(0, 4),
+      exclusions: (topAqpp.exclusions ?? []).slice(0, 3),
+      sourceRef: topAqpp.sourceRef || 'AQPP–MSSS',
+      disclaimer: AQPP_DISCLAIMER,
+    },
+    patientSummary: patientSummaryLines.join('\n'),
+    planRapide: planRapide.slice(0, 4).map((p) => ({
+      ...p,
+      label: cleanStr(p.label, 110),
+      detail: cleanStr(p.detail, 100),
+    })),
+    explainer: {
+      factsUsed,
+      reasoningSteps,
+      missingInfo,
+      disclaimer: isEn
+        ? 'Clinical decision support for Quebec pharmacists only. Never replaces professional judgment.'
+        : 'Outil d’aide à la décision — le pharmacien vérifie l’applicabilité clinique au dossier complet.',
+    },
+    references: routineNewFile ? [] : verifyCatalogReferences([], candidateRefs, scrubbed.motif),
+  };
+}
+
+function normalizeExtractedVitals(list) {
+  if (!Array.isArray(list)) return [];
+  const kinds = new Set(['blood-pressure', 'glycemia', 'heart-rate', 'temperature']);
+  const out = [];
+  for (const v of list.slice(0, 8)) {
+    if (!isObj(v)) continue;
+    const kind = kinds.has(String(v.kind ?? '').trim()) ? String(v.kind).trim() : '';
+    if (!kind) continue;
+    out.push({
+      kind,
+      sbp: Number.isFinite(Number(v.sbp)) ? Number(v.sbp) : null,
+      dbp: Number.isFinite(Number(v.dbp)) ? Number(v.dbp) : null,
+      pulse: Number.isFinite(Number(v.pulse)) ? Number(v.pulse) : null,
+      glucose: Number.isFinite(Number(v.glucose)) ? Number(v.glucose) : null,
+      measuredOn: normalizeIsoDate(v.measuredOn),
+      note: cleanStr(v.note || '', 120),
+    });
+  }
+  return out;
+}
+
+function normalizeExtractedLabs(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const l of list.slice(0, 24)) {
+    if (!isObj(l)) continue;
+    const name = cleanStr(l.name || '', 80);
+    const value = l.value !== undefined && l.value !== null ? cleanStr(String(l.value), 32) : '';
+    if (!name || !value) continue;
+    out.push({
+      key: cleanStr(l.key || fold(name).replace(/[^a-z0-9]+/g, '-'), 60),
+      name,
+      value,
+      unit: cleanStr(l.unit || '', 24),
+      date: normalizeIsoDate(l.date),
+    });
+  }
+  return out;
+}
+
+function mergeClinicalExtraction(offline, aiReply) {
+  const aiVitals = normalizeExtractedVitals(aiReply?.extractedVitals);
+  const vitals = [...offline.extractedVitals];
+  for (const v of aiVitals) {
+    const duplicate = vitals.some((x) => x.kind === v.kind && x.measuredOn === v.measuredOn
+      && x.sbp === v.sbp && x.dbp === v.dbp && x.pulse === v.pulse && x.glucose === v.glucose);
+    if (!duplicate) vitals.push(v);
+  }
+
+  const aiLabs = normalizeExtractedLabs(aiReply?.extractedLabs);
+  const labs = [...offline.extractedLabs];
+  for (const l of aiLabs) {
+    const duplicate = labs.some((x) => x.key === l.key && x.date === l.date);
+    if (!duplicate) labs.push(l);
+  }
+
+  const aiWeight = Number(aiReply?.extractedBiometrics?.weightKg);
+  const aiHeight = Number(aiReply?.extractedBiometrics?.heightCm);
+  const weightKg = offline.extractedBiometrics.weightKg !== null
+    ? offline.extractedBiometrics.weightKg
+    : (Number.isFinite(aiWeight) ? aiWeight : null);
+  const heightCm = offline.extractedBiometrics.heightCm !== null
+    ? offline.extractedBiometrics.heightCm
+    : (Number.isFinite(aiHeight) ? aiHeight : null);
+
+  const aiConditions = Array.isArray(aiReply?.extractedConditions)
+    ? aiReply.extractedConditions.map((c) => cleanStr(String(c), 120)).filter(Boolean)
+    : [];
+  const aiMeds = Array.isArray(aiReply?.extractedMeds)
+    ? aiReply.extractedMeds.map((m) => cleanStr(String(m), 120)).filter(Boolean)
+    : [];
+
+  return {
+    extractedVitals: vitals.slice(0, 12),
+    extractedLabs: labs.slice(0, 24),
+    extractedBiometrics: { weightKg, heightCm },
+    extractedConditions: [...new Set([...offline.extractedConditions, ...aiConditions])].slice(0, 12),
+    extractedMeds: [...new Set([...offline.extractedMeds, ...aiMeds])].slice(0, 24),
+  };
+}
+
+/**
+ * Generate Décision rapide, Plan rapide, AQPP/RAMQ claimability RAG, verified official references
+ * and transparent explainer for a pharmacist dossier. Scrubs ALL PII locally before any AI call.
+ */
+export async function analyzeConsultation(input = {}, { env = null, fetchImpl = fetch } = {}) {
+  const scrubbed = scrubClinicalPayloadForAi(input);
+  const images = sanitizeImages(input?.images);
+  const topic = detectConsultationTopic(scrubbed.motif, scrubbed.category);
+  const signals = computeClinicalSignals(scrubbed, topic);
+  const routineNewFile = isRoutineNewFileWithoutClinicalMotif(scrubbed, signals);
+  const candidateRefs = gatherCandidateCatalogReferences(scrubbed, topic);
+  const aqppCandidates = matchAqppClaimabilityRules(scrubbed, topic);
+  const fallback = deterministicAnalysis(scrubbed, topic, signals, candidateRefs, aqppCandidates);
+  const extractionText = [
+    scrubbed.pharmacistClarification,
+    scrubbed.motif,
+    scrubbed.tried,
+    scrubbed.associated,
+    ...scrubbed.labs.map((l) => `${l.name} ${l.value} ${l.unit}`.trim()),
+    ...scrubbed.vitals.map((v) => [
+      v.sbp ? `TA ${v.sbp}/${v.dbp ?? '?'}` : '',
+      v.pulse ? `pouls ${v.pulse}` : '',
+      v.glucose ? `glycémie ${v.glucose}` : '',
+    ].filter(Boolean).join(' ')),
+  ].filter(Boolean).join(' ');
+  const offlineExtraction = parseClinicalTextOffline(extractionText, todayIsoDate());
+
+  const catalogOptions = candidateRefs.map((r) => ({
+    id: r.id,
+    title: r.title,
+    authority: r.authority,
+    url: r.url,
+    category: r.category,
+  }));
+
+  let systemPrompt = scrubbed.locale === 'en'
+    ? 'You assist a Quebec community pharmacist. From de-identified clinical facts, optional images, closed `catalogCandidates` and `aqppCandidates`, output STRICT JSON ONLY: patientSummary (concise string), decisionRapide ({ triage: "pharmacy-treatable"|"further-assessment"|"medical-referral"|"emergency-911", headline (<=85 chars), rationale (1-2 crisp sentences, <=160 chars), attentionPoints (max 3 short strings) }), claimability ({ status: "potentially-claimable"|"verify-criteria"|"non-claimable", rule, title, rationale (<=200 chars), conditionsToVerify (max 3 strings), combinableHint (optional short string) }), planRapide (3-4 short items { id, category, label (<=105 chars), detail (<=95 chars) }), explainer ({ factsUsed, reasoningSteps, missingInfo }), extractedVitals ([{ kind: "blood-pressure"|"glycemia"|"heart-rate"|"temperature", sbp, dbp, pulse, glucose, measuredOn, note }]), extractedLabs ([{ key, name, value, unit, date }]), extractedBiometrics ({ weightKg, heightCm }), references ([{ id, whyRelevant }] choosing ONLY ids from catalogCandidates).'
+    : 'Tu assistes un pharmacien communautaire au Québec (INESSS / OPQ / AQPP-MSSS / PL 67). Tu reçois UNIQUEMENT des faits dépersonnalisés, des images optionnelles, `catalogCandidates` (Boîte à outils) et `aqppCandidates` (règles AQPP/RAMQ). Sois TRÈS CONCIS dans Décision rapide. Réponds UNIQUEMENT en JSON valide : patientSummary (court résumé), decisionRapide ({ triage: "pharmacy-treatable"|"further-assessment"|"medical-referral"|"emergency-911", headline (max 85 car.), rationale (1-2 phrases courtes max 160 car.), attentionPoints (max 3 points brefs) }), claimability ({ status: "potentially-claimable"|"verify-criteria"|"non-claimable", rule (ex. "Règle 30"), title, rationale (max 200 car.), conditionsToVerify (max 3 conditions brèves), combinableHint (facultatif, court) }), planRapide (3 à 4 actions { id, category, label (max 105 car.), detail (max 95 car.) }), explainer ({ factsUsed, reasoningSteps, missingInfo }), extractedVitals ([{ kind: "blood-pressure"|"glycemia"|"heart-rate"|"temperature", sbp, dbp, pulse, glucose, measuredOn, note }]), extractedLabs ([{ key, name, value, unit, date }]), extractedBiometrics ({ weightKg, heightCm }), references ([{ id, whyRelevant }] en choisissant UNIQUEMENT des `id` de catalogCandidates).';
+
+  if (scrubbed.category === 'nouveau-dossier') {
+    systemPrompt += scrubbed.locale === 'en'
+      ? ' For a new patient file, planRapide must contain ONLY pharmacist clinical actions. Never return administrative or logistics tasks (delivery, pickup, transfer, pill organizer/blister pack) for the pharmacist — the technician/ATP handles these. Do not invent a clinical intervention, claimability rule or reference without a real clinical complaint.'
+      : ' Pour un nouveau dossier, planRapide ne doit contenir QUE des actions cliniques du pharmacien. Ne jamais retourner les tâches administratives ou logistiques (livraison, ramassage, transfert, pilulier, dosette) comme interventions pharmacien — le technicien/ATP s’en charge. Ne pas inventer d’intervention clinique, de règle de réclamation ni de référence sans motif clinique réel.';
+    if (routineNewFile) {
+      systemPrompt += scrubbed.locale === 'en'
+        ? ' No acute clinical concern was submitted: return planRapide: [], references: [], claimability: null, and a decisionRapide limited to global file verification.'
+        : ' Aucun motif clinique aigu n’a été soumis : retourner planRapide: [], references: [], claimability: null, et une decisionRapide limitée à la validation globale du dossier.';
+    }
+  }
+
+  const userPayload = JSON.stringify({
+    clinicalFacts: scrubbed,
+    computedSignals: signals,
+    routineNewFile,
+    catalogCandidates: catalogOptions,
+    aqppCandidates: aqppCandidates.map((r) => ({
+      rule: r.rule,
+      title: r.title,
+      category: r.category,
+      defaultStatus: r.defaultStatus,
+      conditionsToVerify: r.conditionsToVerify,
+      exclusions: r.exclusions,
+      combinableHint: r.combinableHint || '',
+    })),
+  });
+  const userContent = images.length
+    ? [
+        { type: 'text', text: userPayload },
+        ...images.map((url) => ({ type: 'image_url', image_url: { url } })),
+      ]
+    : userPayload;
+
+  const aiReply = await callOpenCodeGo({
+    env,
+    fetchImpl,
+    maxTokens: 3200,
+    messages: [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: userContent },
+    ],
+  });
+
+  const extraction = mergeClinicalExtraction(offlineExtraction, aiReply);
+  const VALID_CLAIM_STATUS = new Set(['potentially-claimable', 'verify-criteria', 'non-claimable']);
+  if (aiReply && isObj(aiReply.decisionRapide)) {
+    const rawTriage = String(aiReply.decisionRapide.triage ?? '').trim();
+    const triage = TRIAGE_LEVELS.has(rawTriage) ? rawTriage : fallback.decisionRapide.triage;
+    let planItems = Array.isArray(aiReply.planRapide) && aiReply.planRapide.length
+      ? aiReply.planRapide.slice(0, 4).filter(isObj).map((p, idx) => ({
+          id: cleanStr(String(p.id || `plan_${idx + 1}`), 48) || `plan_${idx + 1}`,
+          category: cleanStr(String(p.category || 'Action'), 40),
+          label: cleanStr(String(p.label || ''), 110),
+          detail: cleanStr(String(p.detail || ''), 100),
+          selected: true,
+        })).filter((p) => p.label)
+      : fallback.planRapide;
+    if (scrubbed.category === 'nouveau-dossier') {
+      // Administrative/logistics work (delivery, pickup, transfer, pill organizer) belongs
+      // to the technician/ATP and must never be presented as a pharmacist intervention.
+      planItems = planItems.filter((item) => !isTechLogisticsPlanItem(item));
+      if (!planItems.length && !routineNewFile) planItems = fallback.planRapide.filter((item) => !isTechLogisticsPlanItem(item));
+    }
+    if (routineNewFile) planItems = [];
+
+    const rawClaim = !routineNewFile && isObj(aiReply.claimability) ? aiReply.claimability : null;
+    const matchedAqpp = rawClaim?.rule
+      ? aqppCandidates.find((r) => fold(r.rule) === fold(rawClaim.rule))
+      : null;
+    const fallbackClaim = isObj(fallback.claimability) ? fallback.claimability : null;
+    const claimStatus = VALID_CLAIM_STATUS.has(String(rawClaim?.status ?? '').trim())
+      ? String(rawClaim.status).trim()
+      : (matchedAqpp?.defaultStatus || fallbackClaim?.status || 'verify-criteria');
+    const CLAIM_LABELS_MAP = scrubbed.locale === 'en'
+      ? {
+          'potentially-claimable': 'Potentially claimable (AQPP/RAMQ)',
+          'verify-criteria': 'Criteria to verify at counter',
+          'non-claimable': 'Generally non-claimable RGAM',
+        }
+      : {
+          'potentially-claimable': 'Potentiellement réclamable (AQPP/RAMQ)',
+          'verify-criteria': 'Critères à vérifier au comptoir',
+          'non-claimable': 'Généralement non réclamable RGAM',
+        };
+
+    return {
+      ok: true,
+      source: 'opencode-go',
+      model: String(env?.OPENCODE_GO_MODEL || OPENCODE_GO_DEFAULT_MODEL),
+      privacyNotice: AI_PRIVACY_NOTICE,
+      patientSummary: cleanStr(String(aiReply.patientSummary || fallback.patientSummary), 1200) || fallback.patientSummary,
+      decisionRapide: routineNewFile
+        ? { ...fallback.decisionRapide }
+        : {
+            triage,
+            triageLabel: (TRIAGE_LABELS[scrubbed.locale] ?? TRIAGE_LABELS.fr)[triage],
+            headline: cleanStr(String(aiReply.decisionRapide.headline || fallback.decisionRapide.headline), 85),
+            rationale: cleanStr(String(aiReply.decisionRapide.rationale || fallback.decisionRapide.rationale), 160),
+            attentionPoints: Array.isArray(aiReply.decisionRapide.attentionPoints)
+              ? aiReply.decisionRapide.attentionPoints.map((x) => cleanStr(String(x), 120)).filter(Boolean).slice(0, 3)
+              : fallback.decisionRapide.attentionPoints,
+            scores: signals.scores,
+          },
+      claimability: routineNewFile ? null : {
+        status: claimStatus,
+        statusLabel: CLAIM_LABELS_MAP[claimStatus] || fallbackClaim?.statusLabel,
+        rule: cleanStr(String(rawClaim?.rule || matchedAqpp?.rule || fallbackClaim?.rule || ''), 60),
+        title: cleanStr(String(rawClaim?.title || matchedAqpp?.title || fallbackClaim?.title || ''), 140),
+        rationale: cleanStr(String(rawClaim?.rationale || fallbackClaim?.rationale || ''), 240),
+        combinableHint: cleanStr(String(rawClaim?.combinableHint || matchedAqpp?.combinableHint || fallbackClaim?.combinableHint || ''), 220),
+        conditionsToVerify: Array.isArray(rawClaim?.conditionsToVerify) && rawClaim.conditionsToVerify.length
+          ? rawClaim.conditionsToVerify.map((x) => cleanStr(String(x), 140)).filter(Boolean).slice(0, 4)
+          : (fallbackClaim?.conditionsToVerify ?? []),
+        exclusions: matchedAqpp?.exclusions ?? fallbackClaim?.exclusions ?? [],
+        sourceRef: matchedAqpp?.sourceRef || fallbackClaim?.sourceRef || 'AQPP–MSSS',
+        disclaimer: AQPP_DISCLAIMER,
+      },
+      planRapide: routineNewFile ? [] : (planItems.length ? planItems : fallback.planRapide),
+      explainer: {
+        factsUsed: Array.isArray(aiReply.explainer?.factsUsed) && aiReply.explainer.factsUsed.length
+          ? aiReply.explainer.factsUsed.map((x) => cleanStr(String(x), 240)).filter(Boolean).slice(0, 10)
+          : fallback.explainer.factsUsed,
+        reasoningSteps: Array.isArray(aiReply.explainer?.reasoningSteps) && aiReply.explainer.reasoningSteps.length
+          ? aiReply.explainer.reasoningSteps.map((x) => cleanStr(String(x), 320)).filter(Boolean).slice(0, 8)
+          : fallback.explainer.reasoningSteps,
+        missingInfo: Array.isArray(aiReply.explainer?.missingInfo)
+          ? aiReply.explainer.missingInfo.map((x) => cleanStr(String(x), 220)).filter(Boolean).slice(0, 6)
+          : fallback.explainer.missingInfo,
+        disclaimer: fallback.explainer.disclaimer,
+      },
+      references: routineNewFile ? [] : verifyCatalogReferences(aiReply.references, candidateRefs, scrubbed.motif),
+      ...extraction,
+    };
+  }
+
+  return {
+    ok: true,
+    source: 'protocol-local',
+    model: 'protocol-qc-v1',
+    privacyNotice: AI_PRIVACY_NOTICE,
+    ...fallback,
+    ...extraction,
+  };
+}

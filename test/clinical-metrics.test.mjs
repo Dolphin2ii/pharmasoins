@@ -8,11 +8,22 @@ import {
   buildLocalPharmacyCopy,
   buildZeroPiiAiBrief,
   calculateBmi,
+  calculateBsaMosteller,
+  calculateCorrectedCalciumSi,
+  calculateCorrectedSodium,
   calculateEgfrCkdEpi2021,
+  calculateEstimatedAvgGlucose,
+  calculateFib4,
+  calculateIdealAndAdjustedWeight,
+  calculateMap,
+  calculateNonHdl,
+  ckdStageFromEgfr,
   computeDashboardMetrics,
   formatHeightDual,
+  formatSmartDateInput,
   formatWeightDual,
   formatZeroPiiAiBriefText,
+  isValidIsoDate,
   parseHeightInput,
   parseWeightInput,
   projectDashboardCaseJsonLd,
@@ -418,4 +429,100 @@ test('parseWeightInput and parseHeightInput auto-detect units and format dual va
   assert.equal(formatWeightDual(74.8, 'en'), '74.8 kg · 164.9 lb');
   assert.equal(formatHeightDual(177.8, 'fr'), '177,8 cm · 5 pi 10 po');
   assert.equal(formatHeightDual(177.8, 'en'), '177.8 cm · 5\' 10"');
+});
+
+test('smart date formatting and validation reject invalid calendar dates', () => {
+  assert.equal(formatSmartDateInput('20260101'), '2026-01-01');
+  assert.equal(formatSmartDateInput('202612'), '2026-12');
+  assert.equal(formatSmartDateInput('2026'), '2026');
+  assert.equal(formatSmartDateInput('2026-01-01abc99'), '2026-01-01');
+  assert.equal(isValidIsoDate('2026-01-01'), true);
+  assert.equal(isValidIsoDate('2026-02-29'), false);
+  assert.equal(isValidIsoDate('2024-02-29'), true);
+  assert.equal(isValidIsoDate('2026-13-01'), false);
+});
+
+test('extended clinical scores (IBW/AdjBW, BSA, CKD stage, Non-HDL, MAP, Ca corr, FIB-4, eAG, Na corr) compute accurately and refuse missing/invalid units', () => {
+  assert.equal(ckdStageFromEgfr(95), 'G1');
+  assert.equal(ckdStageFromEgfr(68), 'G2');
+  assert.equal(ckdStageFromEgfr(52), 'G3a');
+  assert.equal(ckdStageFromEgfr(36), 'G3b');
+  assert.equal(ckdStageFromEgfr(22), 'G4');
+  assert.equal(ckdStageFromEgfr(10), 'G5');
+
+  // Obese male (>120% IBW) triggers Adjusted Body Weight + clcrAdjusted in computeDashboardMetrics
+  const ibwMale = calculateIdealAndAdjustedWeight({ age: 50, sex: 'male', weightKg: 110, heightCm: 175 });
+  assert.equal(ibwMale.value, 70.5);
+  assert.equal(ibwMale.isObeseOver120Pct, true);
+  assert.equal(ibwMale.adjBwKg, 86.3);
+
+  const bsa = calculateBsaMosteller({ weightKg: 72, heightCm: 175 });
+  assert.equal(bsa.value, 1.87);
+
+  const nonHdl = calculateNonHdl({
+    cholTotalMmol: 6.2, hdlMmol: 1.1, cholDate: '2026-12-01', hdlDate: '2026-12-01',
+  });
+  assert.equal(nonHdl.value, 5.1);
+  assert.equal(nonHdl.cholHdlRatio, 5.6);
+
+  const map = calculateMap({ sbp: 140, dbp: 80, measuredOn: '2026-12-01' });
+  assert.equal(map.value, 100);
+  assert.equal(map.pulsePressure, 60);
+
+  const caCorr = calculateCorrectedCalciumSi({
+    calciumMmol: 2.05, albuminGL: 25, calciumDate: '2026-12-01', albuminDate: '2026-12-01',
+  });
+  assert.equal(caCorr.value, 2.35);
+
+  const fib4 = calculateFib4({
+    age: 55, astUL: 60, altUL: 40, platelets10e9L: 120,
+    astDate: '2026-12-01', altDate: '2026-12-01', pltDate: '2026-12-01',
+  });
+  assert.equal(fib4.value, 4.35);
+  assert.equal(fib4.category, 'high');
+
+  const eag = calculateEstimatedAvgGlucose({ hba1cPct: 7.0, collectedOn: '2026-12-01' });
+  assert.equal(eag.value, 8.5);
+
+  const naCorr = calculateCorrectedSodium({
+    sodiumMmol: 130, glucoseMmol: 25.6, sodiumDate: '2026-12-01', glucoseDate: '2026-12-01',
+  });
+  assert.equal(naCorr.value, 136);
+
+  // Unit mismatch must fail closed
+  const badCa = calculateCorrectedCalciumSi({
+    calciumMmol: 9.2, albuminGL: 2.5, calciumUnit: 'mg/dL', albuminUnit: 'g/dL',
+    calciumDate: '2026-12-01', albuminDate: '2026-12-01',
+  });
+  assert.equal(badCa.value, null);
+});
+
+test('computeDashboardMetrics calculates FRS automatically when clinical inputs + techComplements smoking are present without manual ack', () => {
+  const form = {
+    identity: { firstName: 'Luc', lastName: 'Bouchard', dateOfBirth: '1970-01-15', sex: 'male', weightKg: 110, heightCm: 175 },
+    answers: { reason: 'Suivi' },
+  };
+  const clinical = {
+    techComplements: { smoking: 'yes', allergies: 'Aucune allergie connue' },
+    vitals: [{ kind: 'blood-pressure', sbp: 145, dbp: 90, measuredOn: '2026-12-01' }],
+    labs: [
+      { analyte: 'creatinine', value: 95, unit: 'umol/L', collectedOn: '2026-12-01' },
+      { analyte: 'chol_total', value: 6.2, unit: 'mmol/L', collectedOn: '2026-12-01' },
+      { analyte: 'hdl', value: 1.1, unit: 'mmol/L', collectedOn: '2026-12-01' },
+      { analyte: 'hba1c', value: 7.0, unit: '%', collectedOn: '2026-12-01' },
+    ],
+    evaluation: { treatedHta: true }, // Note: frsModelAcknowledged omitted!
+  };
+  const metrics = computeDashboardMetrics({ form, clinical, now: new Date('2026-12-02T12:00:00Z') });
+  assert.ok(metrics.frs.score > 0);
+  assert.equal(metrics.clcrAdjusted.value > 0, true);
+  assert.equal(metrics.ckdStage, 'G2');
+  assert.equal(metrics.nonHdl.value, 5.1);
+  assert.equal(metrics.map.value, 108);
+  assert.equal(metrics.eag.value, 8.5);
+
+  const brief = buildZeroPiiAiBrief({ caseCode: 'PS-1111-2222', form, clinical, metrics });
+  assert.equal(brief.answers.smoking, 'yes');
+  assert.equal(brief.clinical.allergiesPresent, true);
+  assert.doesNotMatch(JSON.stringify(brief), /Bouchard|Luc/);
 });

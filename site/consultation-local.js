@@ -65,3 +65,55 @@ export function saveContact() {
 export function clearContact() {
   try { store()?.removeItem(CONTACT_KEY); } catch { /* storage blocked */ }
 }
+
+const LOCAL_HANDOFFS_KEY = 'pharmasoins.handoffs.v1';
+const MAX_LOCAL_HANDOFFS = 20;
+
+export function readLocalHandoffs() {
+  try {
+    const raw = store()?.getItem(LOCAL_HANDOFFS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((entry) => entry && typeof entry === 'object' && typeof entry.id === 'string' && typeof entry.payload === 'string')
+      .sort((a, b) => Number(b.updatedAt ?? b.createdAt ?? 0) - Number(a.updatedAt ?? a.createdAt ?? 0));
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalHandoff(entry) {
+  if (!entry || typeof entry !== 'object' || !entry.payload) return null;
+  const now = Date.now();
+  const id = String(entry.id || `h_${now.toString(36)}_${Math.random().toString(36).slice(2, 8)}`);
+  const existing = readLocalHandoffs().find((item) => item.id === id);
+  const clean = {
+    id,
+    kind: entry.kind === 'vault-qr' ? 'vault-qr' : 'pin-qr',
+    url: String(entry.url ?? ''),
+    payload: String(entry.payload),
+    pin: String(entry.pin ?? ''),
+    pharmacyName: String(entry.pharmacyName ?? ''),
+    reason: String(entry.reason ?? ''),
+    createdAt: Number(existing?.createdAt ?? entry.createdAt ?? now),
+    updatedAt: now,
+  };
+  const next = [clean, ...readLocalHandoffs().filter((item) => item.id !== id)].slice(0, MAX_LOCAL_HANDOFFS);
+  try { store()?.setItem(LOCAL_HANDOFFS_KEY, JSON.stringify(next)); } catch { /* storage blocked */ }
+  return clean;
+}
+
+export function getLocalHandoff(id) {
+  if (!id) return null;
+  return readLocalHandoffs().find((entry) => entry.id === id) ?? null;
+}
+
+export function deleteLocalHandoff(id) {
+  if (!id) return;
+  const next = readLocalHandoffs().filter((entry) => entry.id !== id);
+  try {
+    if (next.length) store()?.setItem(LOCAL_HANDOFFS_KEY, JSON.stringify(next));
+    else store()?.removeItem(LOCAL_HANDOFFS_KEY);
+  } catch { /* storage blocked */ }
+}

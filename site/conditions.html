@@ -1,106 +1,121 @@
 <!doctype html>
-<html lang="fr-CA">
+<html lang='fr-CA'>
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <meta name="theme-color" content="#f6f9fc" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0B141B" media="(prefers-color-scheme: dark)">
-  <meta name="robots" content="noindex">
+  <meta charset='utf-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1'>
+  <link rel='icon' href='/favicon.svg?v=20261204-logo' type='image/svg+xml'>
+  <meta name='theme-color' content='#f6f9fc' media='(prefers-color-scheme: light)'>
+  <meta name='theme-color' content='#0B141B' media='(prefers-color-scheme: dark)'>
+  <meta name='robots' content='noindex'>
   <title>Conditions de participation — PharmaSoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261201-overhaul">
-  <script src="/theme.js?v=20261201-overhaul"></script>
+  <link rel='stylesheet' href='/intake.css?v=20261201-overhaul'>
+  <script src='/theme.js?v=20261201-overhaul'></script>
 </head>
 <body>
-  <a class="skip" href="#main">Aller au contenu</a>
-  <header class="top">
-    <a class="brand" href="/">PharmaSoins</a>
-    <nav class="lang" aria-label="Navigation">
+  <a class='skip' href='#main'>Aller au contenu</a>
+  <header class='top'>
+    <a class='brand' href='/'>PharmaSoins</a>
+    <nav class='lang' aria-label='Navigation'>
       <a href="/inscription">Inscription d’une pharmacie</a>
-      <a href="/formulaire?lang=fr">Demander une consultation</a><button type="button" id="site-lang-toggle" class="site-lang-toggle" aria-label="Switch to English" title="Switch to English" aria-pressed="false"><span data-lang-opt="fr" class="is-active">FR</span><span class="site-lang-sep" aria-hidden="true">/</span><span data-lang-opt="en">EN</span></button><button type="button" id="theme-toggle" class="theme-toggle" aria-label="Passer au mode sombre" title="Passer au mode sombre" aria-pressed="false" data-label-dark="Passer au mode sombre" data-label-light="Passer au mode clair"><svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
+      <a href="/formulaire?lang=fr">Demander une consultation</a><button type="button" id="site-lang-toggle" class="site-lang-toggle" aria-label="Switch to English" title="Switch to English" aria-pressed="false"><span data-lang-opt="fr" class="is-active">FR</span><span class="site-lang-sep" aria-hidden="true">/</span><span data-lang-opt="en">EN</span></button><button type='button' id='theme-toggle' class='theme-toggle' aria-label='Passer au mode sombre' title='Passer au mode sombre' aria-pressed='false' data-label-dark='Passer au mode sombre' data-label-light='Passer au mode clair'><svg class='icon-moon' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'/></svg><svg class='icon-sun' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='4'/><path d='M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41'/></svg></button>
     </nav>
   </header>
-  <main id="main" class="wrap">
-    <h1 id="terms-title" tabindex="-1">Conditions de participation des pharmacies</h1>
-    <p class="note"><strong>Brouillon de travail — non validé par un conseiller juridique québécois.</strong>
-      Ce texte n’est pas un avis juridique et ne doit pas être présenté comme opposable. Version
-      <code>2026-11-20-draft-1</code>. L’identité légale de l’exploitant et le responsable de la
-      protection des renseignements personnels restent à finaliser.</p>
+  <main id='main' class='wrap'>
+    <h1 id='terms-title' tabindex='-1'>Conditions de participation des pharmacies</h1>
+    <p class='note'><strong>Version en vigueur : <code>2026-12-04-v1</code> · Statut : Active · Contact : info@pharmasoins.ca</strong></p>
 
-    <section aria-labelledby="nature">
-      <h2 id="nature">1. Nature et limites du service</h2>
+    <section aria-labelledby='nature'>
+      <h2 id='nature'>1. Nature et limites du service</h2>
       <p>PharmaSoins est un service technique de découverte et de transmission. Il ne fournit pas de
         soins, ne pose pas de diagnostic et ne remplace ni le jugement d’un pharmacien ni les obligations
         professionnelles de la pharmacie. Le service est complémentaire et <strong>non urgent</strong>.
-        Aucun délai de transmission, de réponse ou de prise en charge n’est garanti. Aucune disponibilité
-        continue n’est promise (aucun SLA).</p>
+        Il n’offre aucun délai de transmission, de réponse ou de prise en charge garanti, et aucune
+        disponibilité continue n’est promise (aucun SLA).</p>
       <p>La pharmacie maintient un processus téléphonique ou un autre moyen indépendant pour les patients
         qui ne peuvent pas ou ne veulent pas utiliser le service.</p>
+      <p>PharmaSoins est une plateforme québécoise gratuite, à but non lucratif et à code source ouvert sous
+        licence Apache 2.0. Le compte pharmacie sert strictement à la sécurité et à la confidentialité des
+        patients : la plateforme ne fait aucune collecte de données à des fins commerciales et ne vend ni ne
+        revend aucune donnée.</p>
     </section>
 
-    <section aria-labelledby="receipt">
-      <h2 id="receipt">2. Réception technique et révision clinique</h2>
+    <section aria-labelledby='receipt'>
+      <h2 id='receipt'>2. Réception technique et révision clinique</h2>
       <p>Un accusé technique (HTTP 202, sauvegarde locale, message « envoyé ») ne prouve pas que la
         pharmacie a reçu la demande ni qu’un membre du personnel l’a lue. La réception par le système de
         la pharmacie, la lecture par le personnel, l’assignation à un pharmacien et la révision clinique
         sont des états distincts.</p>
+      <p>Avant tout transfert, les réponses du patient sont conservées localement dans son navigateur. Une
+        demande non réclamée reste accessible par code QR pendant 48 heures; après ce délai le code QR
+        expire et le patient doit créer une nouvelle demande. Une fois la demande réclamée par une
+        pharmacie, le dossier suit le cycle de conservation de cette pharmacie, sous sa responsabilité,
+        jusqu’à sa fermeture ou son expiration.</p>
       <p>Si le lien avec la pharmacie est interrompu, le patient est orienté vers le téléphone de la
         pharmacie. Aucune file d’attente centrale indéfinie et aucun repli clinique central ne sont promis.</p>
     </section>
 
-    <section aria-labelledby="encryption">
-      <h2 id="encryption">3. Chiffrement et confiance</h2>
-      <p>Les enveloppes de demande et de réponse sont chiffrées entre le navigateur et le connecteur de la
-        pharmacie : le texte des enveloppes est chiffré de bout en bout, mais la plateforme ne garantit
-        pas un chiffrement de bout en bout du service complet. La plateforme relaie du texte chiffré et
-        voit des métadonnées d’acheminement. Elle distribue aussi la clé publique et le JavaScript
-        public : un poste central compromis pourrait techniquement substituer une clé ou lire le contenu
-        avant chiffrement. Les clés privées et les dossiers cliniques restent contrôlés par la pharmacie.</p>
-      <p>Le chiffrement ne protège pas contre un poste de pharmacie compromis, un navigateur compromis ou
-        une erreur de destination.</p>
+    <section aria-labelledby='encryption'>
+      <h2 id='encryption'>3. Chiffrement et confiance</h2>
+      <p>Les enveloppes de demande et de réponse sont chiffrées entre le navigateur et le connecteur de la pharmacie : le texte des enveloppes est chiffré de bout en bout, mais la plateforme ne garantit pas un chiffrement de bout en bout du service complet. La plateforme relaie du texte chiffré et voit des métadonnées d’acheminement.</p>
+      <p>La plateforme distribue la clé publique et le code JavaScript public : un poste central compromis pourrait techniquement substituer une clé ou lire le contenu avant chiffrement. Les clés privées et les dossiers cliniques restent contrôlés par la pharmacie.</p>
+      <p>Le chiffrement ne protège pas contre un poste de pharmacie compromis, un navigateur compromis ou une erreur de destination.</p>
     </section>
 
-    <section aria-labelledby="privacy">
-      <h2 id="privacy">4. Confidentialité et rôles</h2>
-      <p>La pharmacie demeure responsable des dossiers patients qu’elle contrôle et des décisions
-        cliniques. La plateforme ne reçoit pas les réponses cliniques, les mots de passe du personnel ni
-        les sessions cliniques.</p>
-      <p>Les renseignements d’inscription et les métadonnées opérationnelles sont traités par la
-        plateforme et ses fournisseurs d’hébergement. Une entente de confidentialité et une évaluation des
-        facteurs relatifs à la vie privée (EFVP), y compris pour tout traitement hors Québec, restent à
-        conclure et à documenter. Toute utilisation réelle auprès de patients exige les validations
-        juridiques, privées, cliniques et de sécurité nommées dans le dossier de préparation; aucune n’est
-        réputée acquise par une case à cocher.</p>
-      <p>Contact général : <a href="mailto:info@pharmasoins.ca">info@pharmasoins.ca</a>. N’envoyez jamais
-        de renseignements de santé ni de renseignements personnels sur un patient par courriel.</p>
+    <section aria-labelledby='privacy'>
+      <h2 id='privacy'>4. Confidentialité et rôles</h2>
+      <p>La pharmacie demeure responsable du traitement des dossiers patients qu’elle contrôle et des décisions
+        cliniques. La plateforme agit comme intermédiaire technique et ne reçoit pas les réponses cliniques,
+        les mots de passe du personnel ni les sessions cliniques.</p>
+      <p>Une assistance par intelligence artificielle (IA) peut faciliter certaines étapes du parcours :
+        pour le patient, en générant des questions cliniques ciblées pendant la saisie du formulaire; pour
+        l’équipe de la pharmacie ou du laboratoire, en préparant, structurant et traduisant les résumés
+        cliniques vers la langue du tableau de bord. Seuls des éléments cliniques dé-identifiés (motif de
+        consultation, symptômes, réponses structurées) peuvent être transmis à l’IA. Les renseignements
+        personnels identifiants — nom complet, numéro RAMQ, date de naissance, numéro de téléphone, adresse
+        courriel et adresse domiciliaire — ne doivent jamais entrer dans l’IA. L’assistance par IA suit donc
+        un flux sans renseignement personnel identifiant (zéro PII) : aucune donnée identifiante n’est
+        transmise ni conservée pour l’IA. L’IA ne sert jamais à poser un diagnostic : le pharmacien conserve
+        l’entière responsabilité clinique.</p>
+      <p>Le coffre-fort de la pharmacie — chiffré, installé sans déploiement lourd et contrôlé par la
+        pharmacie — ne conserve aucune donnée de santé de patient sur les serveurs centraux de la plateforme.</p>
+      <p>Les renseignements d’inscription et les métadonnées opérationnelles sont traités par la plateforme et
+        ses fournisseurs d’hébergement. Les questions relatives à la vie privée doivent être adressées à
+        <a href='mailto:info@pharmasoins.ca'>info@pharmasoins.ca</a>; il ne faut jamais envoyer de
+        renseignements de santé personnels (PHI) ni de renseignements personnels sur un patient par courriel.</p>
+      <p>La pharmacie et la plateforme doivent documenter une entente de confidentialité et une évaluation des
+        facteurs relatifs à la vie privée (EFVP), y compris pour tout traitement hors Québec. Une case à cocher
+        ne remplace ni ces documents, ni les décisions cliniques de la pharmacie.</p>
     </section>
 
-    <section aria-labelledby="responsibilities">
-      <h2 id="responsibilities">5. Responsabilités de la pharmacie</h2>
+    <section aria-labelledby='responsibilities'>
+      <h2 id='responsibilities'>5. Responsabilités de la pharmacie</h2>
       <p>La pharmacie confirme que la personne qui accepte est autorisée à l’engager et que les
         renseignements fournis sont exacts. Elle maintient ses obligations professionnelles, ses règles de
         conservation, sa vérification d’identité, ses procédures d’incident et ses moyens de secours.</p>
       <p>La pharmacie ne doit pas utiliser le service pour des situations urgentes. Les urgences relèvent
         du 911; les conseils non urgents peuvent passer par Info-Santé 811 ou la pharmacie.</p>
+      <p>Le pharmacien conserve son autonomie clinique complète. Il peut refuser une consultation, notamment
+        lorsqu’elle sort de son champ d’exercice, qu’elle soulève un risque clinique ou que les renseignements
+        sont insuffisants. En cas de refus, le patient en est avisé et est invité à consulter une autre
+        pharmacie.</p>
     </section>
 
-    <section aria-labelledby="mandatory">
-      <h2 id="mandatory">6. Droit impératif</h2>
+    <section aria-labelledby='mandatory'>
+      <h2 id='mandatory'>6. Droit impératif</h2>
       <p>Aucune clause ne vise à exclure ou limiter une responsabilité que la loi applicable interdit
         d’exclure ou de limiter, notamment en cas de préjudice corporel ou moral, de faute intentionnelle
         ou de faute lourde, ni à priver une personne d’un droit impératif. Les articles 1437, 1474, 1475
-        et 1476 du Code civil du Québec, et toute autre règle applicable, doivent être examinés par un
-        conseiller juridique qualifié avant toute version opposable.</p>
+        et 1476 du Code civil du Québec, et toute autre règle applicable, encadrent ces conditions.</p>
     </section>
 
-    <section aria-labelledby="acceptance">
-      <h2 id="acceptance">7. Acceptation</h2>
+    <section aria-labelledby='acceptance'>
+      <h2 id='acceptance'>7. Acceptation</h2>
       <p>L’acceptation doit être un geste explicite, non précoché, lié à la version et à l’empreinte
         exactes présentées, et horodatée par le serveur. Les acceptations antérieures ne sont ni déduites,
         ni reconstituées, ni remplacées par une nouvelle version. Une pharmacie existante sans acceptation
         reste sans acceptation.</p>
     </section>
   </main>
-  <script type="module" src="/site-lang.js?v=20261203-v3"></script>
+  <script type="module" src="/site-lang.js?v=20261204-v7"></script>
 </body>
 </html>

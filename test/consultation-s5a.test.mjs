@@ -4,12 +4,20 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import { sha256 } from '../cloudflare/worker/util.mjs';
+import { sendPasswordResetEmail } from '../cloudflare/worker/consultation-email.mjs';
+import { requestPasswordReset, confirmPasswordReset } from '../cloudflare/worker/consultation-phone.mjs';
+import { placesSearch, placesDetail, verifyPharmacyWithPlaces } from '../cloudflare/worker/consultation-places.mjs';
 import { renderAnswers } from '../site/consultation-display.js';
+import { sanitizeImages } from '../clinical/shared/ai-clinical.mjs';
 import { LOCALES, standaloneDefinition } from '../clinical/consultation/handoff-definition.mjs';
 import { consultationWorker, fixtureOtp, origin, prefix } from './helpers/consultation-handoff.mjs';
 
 let runner;
 const SECRET = 'a'.repeat(64);
+// Unified six-step dashboard workflow shared by the Worker and the pharmacy client.
+const WORKFLOW_STEP_KEYS = ['patient_form', 'tech_confirmed', 'pharmacist_eval', 'intervention', 'follow_up', 'completed'];
+const SORTED_WORKFLOW_STEP_KEYS = [...WORKFLOW_STEP_KEYS].sort();
+const SAMPLE_PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 const request = (action, body, cookie) => new Request(origin + (action.startsWith('/relay/v1/') ? action : prefix + action), {
   method: body ? 'POST' : 'GET',
   headers: { ...(body && { origin, 'content-type': 'application/json' }), ...(cookie && { cookie }) },
@@ -32,8 +40,8 @@ function profile(overrides = {}) {
   return {
     phone: '5145550100', flow: 'signup', channel: 'voice',
     branch: { name: 'Pharmacie Fictive Nord', street: '100 Rue Fictive', city: 'Montréal', province: 'QC', postalCode: 'H2X 1A1' },
-    email: 'fictional@example.invalid', fax: '', password: 'fictional-pass-2026', applicantName: 'Fictional Applicant',
-    authority: true, termsVersion: '2026-11-20-draft-1', ...overrides,
+    email: 'fictional@example.invalid', fax: '', password: 'Fictional-Pass-2026!', applicantName: 'Fictional Applicant',
+    authority: true, termsVersion: '2026-12-04-v1', ...overrides,
   };
 }
 
@@ -113,7 +121,7 @@ test('registration stores a pending profile, verifies the fixture OTP and never 
   const pending = await runner.db.prepare("SELECT eligible, verification_status, password_hash, password_salt FROM consultation_pharmacies WHERE phone = '5145550100'").first();
   assert.equal(pending.eligible, 0);
   assert.equal(pending.verification_status, 'pending');
-  assert.notEqual(pending.password_hash, 'fictional-pass-2026');
+  assert.notEqual(pending.password_hash, 'Fictional-Pass-2026!');
   assert.ok(pending.password_hash && pending.password_salt);
   const verified = await verify(started.challenge);
   assert.equal(verified.status, 200);
@@ -144,7 +152,7 @@ test('wrong branch, invalid password, sign-in lockout and good sign-in are deter
   }
   assert.equal((await send('pharmacy-signin', { phone: '5145550100', password: 'wrong-password' })).status, 429);
   await runner.db.prepare("DELETE FROM consultation_signin_attempts WHERE pharmacy_id = 'fx-qc-nord'").run();
-  const signedIn = await send('pharmacy-signin', { phone: '5145550100', password: 'fictional-pass-2026' });
+  const signedIn = await send('pharmacy-signin', { phone: '5145550100', password: 'Fictional-Pass-2026!' });
   assert.equal(signedIn.status, 200);
   const body = await signedIn.json();
   assert.equal('password_hash' in body.pharmacy, false);
@@ -289,7 +297,7 @@ function pageElement(tag = 'div') {
 
 // Runs a real site page script with a throwing sessionStorage (SecurityError-like) and a working
 // in-memory location/history so the un-storable pending claim path is exercised as production code.
-async function runPageScript(file, { hash = '', signedIn = false, configAvailable = true } = {}) {
+async function runPageScript(file, { hash = '', signedIn = false, configAvailable = true, followupData = null } = {}) {
   const source = (await fs.readFile(new URL('../site/' + file, import.meta.url), 'utf8'))
     .replace(/^import .*$/gm, '');
   const elements = new Map();
@@ -329,7 +337,23 @@ async function runPageScript(file, { hash = '', signedIn = false, configAvailabl
   };
   const handoffFetch = async (action) => {
     if (action === 'pharmacy-config') return { ok: configAvailable, fixtures: true };
+    if (action.startsWith('config?lang=')) {
+      return { ok: true, definition: { intent: { values: [] }, identity: [], questions: [] } };
+    }
     if (action === 'pharmacy-self') return { ok: signedIn, pharmacy: { address: '1 rue Fictive', phone: '5145550100' } };
+    if (action === 'followup') return followupData ?? { ok: false };
+    if (action === 'preview') {
+      return {
+        ok: true,
+        preview: {
+          locale: 'fr',
+          intent: 'symptoms',
+          caseCode: 'PS-TEST-0001',
+          answers: { reason: 'Motif apercu', intensity: 5 },
+          clinicalContext: {},
+        },
+      };
+    }
     if (action === 'pharmacy-cases' || action === 'pharmacy-terms') return { ok: false };
     return { ok: false };
   };
@@ -339,7 +363,16 @@ async function runPageScript(file, { hash = '', signedIn = false, configAvailabl
     handoffFetch, fetch: async () => ({ ok: false }), AbortSignal: globalThis.AbortSignal,
     URL, URLSearchParams, Intl, crypto: globalThis.crypto, Option, console,
     addEventListener() {}, setTimeout, clearTimeout,
-    handoffCopy: () => ({}), followupCopy: () => ({}),
+    handoffCopy: () => ({}),
+    followupCopy: () => ({
+      progressTitle: 'Progression de votre consultation',
+      stepForm: 'Formulaire envoyé', stepTech: 'Vérification équipe', stepEval: 'Évaluation pharmacien',
+      stepIntervention: 'Intervention pharmacien', stepFollowup: 'Suivi(s)', stepDone: 'Terminée',
+      interventionPrint: 'Imprimer / PDF', copySummaryBtn: 'Copier le résumé',
+      followupsTitle: 'Suivis', completedAccessNote: 'Consultation terminée.',
+      claimedTrackNote: 'Suivi par {pharmacy}', qrValidTrackNote: 'Code QR valide jusqu’au {date}',
+      waitPosition: 'Position {pos} sur {total}',
+    }),
     followupUrl: () => '', followupDate: () => '', preferredFollowupLocale: () => 'fr',
     statusLabel: () => '', renderAddenda() {}, renderAnswers() {}, drawHandoff() {},
     consultationStates: { received: 'Recue' }, needsIdentityConfirmation: () => false,
@@ -353,13 +386,18 @@ async function runPageScript(file, { hash = '', signedIn = false, configAvailabl
 }
 
 test('blocked sessionStorage keeps a validated claim reference in page memory and the handoff links', async () => {
-  // remise: the scan redirect target carries the reference itself when it cannot be stored.
+  // remise: guest scan reveals non-PII apercu and carries the reference on signup/signin links without sessionStorage.
   const guestScan = await runPageScript('remise.js', { hash: '#r=' + CLAIM_REF });
-  assert.deepEqual(guestScan.replacements, ['/connexion#r=' + CLAIM_REF]);
+  assert.equal(guestScan.elements.get('apercu-panel').hidden, false);
+  assert.equal(guestScan.elements.get('apercu-answers').hidden, false);
+  assert.equal(guestScan.elements.get('apercu-signin').href, '/connexion#r=' + CLAIM_REF);
+  assert.equal(guestScan.elements.get('apercu-signup').href, '/inscription#r=' + CLAIM_REF);
+  assert.deepEqual(guestScan.replacements, []);
   const signedInScan = await runPageScript('remise.js', { hash: '#r=' + CLAIM_REF, signedIn: true });
   assert.deepEqual(signedInScan.replacements, ['/tableau#r=' + CLAIM_REF]);
   const rejectedScan = await runPageScript('remise.js', { hash: '#r=not-a-valid-reference' });
   assert.deepEqual(rejectedScan.replacements, []);
+  assert.notEqual(rejectedScan.elements.get('apercu-panel')?.hidden, false);
 
   // connexion: keep the reference, reveal the pending banner and offer /inscription#r= after scrubbing.
   const connexion = await runPageScript('connexion.js', { hash: '#r=' + CLAIM_REF });
@@ -517,12 +555,29 @@ test('Worker places address mode and dashboard overhaul APIs persist encrypted c
     firstName: 'Fictional',
     lastName: 'Comptoir',
     phone: '5145550188',
+    email: 'Fictional@Example.COM',
     ramq: 'COMF90010100',
-    sex: 'M',
+    sex: 'female',
+    dateOfBirth: '1990-01-01',
+    address: '100 Rue Exemple',
+    postalCode: 'h2x1y4',
+    intent: 'symptoms',
+    allergies: 'Pénicilline',
+    pregnant: 'yes',
+    dueDate: '2026-10-15',
     approach: 'assisted',
     urgency: 'urgent',
     reason: 'Renouvellement synthétique au comptoir',
     appointmentAt: slotMs,
+    answers: {
+      product: 'Ibuprofène',
+      productRecommendedBy: 'Médecin',
+      smoking: 'no',
+      smokingAmount: 'should-be-dropped',
+      alcohol: 'yes',
+      alcoholPerWeek: '2/sem',
+      intensity: 6,
+    },
     note: 'Note initiale synthétique',
   }, staff);
   assert.equal(createdRes.status, 201);
@@ -535,7 +590,16 @@ test('Worker places address mode and dashboard overhaul APIs persist encrypted c
   assert.equal(detailBefore.workflowSteps.patient_form, true);
   assert.equal(detailBefore.workflowSteps.tech_confirmed, true);
   assert.equal(detailBefore.notes[0]?.text, 'Note initiale synthétique');
+  assert.equal(detailBefore.form.intent, 'symptoms');
   assert.equal(detailBefore.form.identity.firstName, 'Fictional');
+  assert.equal(detailBefore.form.identity.email, 'fictional@example.com');
+  assert.equal(detailBefore.form.identity.postalCode, 'H2X 1Y4');
+  assert.equal(detailBefore.form.identity.allergies, 'Pénicilline');
+  assert.equal(detailBefore.form.identity.dueDate, '2026-10-15');
+  assert.equal(detailBefore.form.answers.product, 'Ibuprofène');
+  assert.equal(detailBefore.form.answers.alcoholPerWeek, '2/sem');
+  assert.equal(detailBefore.form.answers.intensity, 6);
+  assert.equal(detailBefore.form.answers.smokingAmount, undefined);
 
   const metaRes = await send('pharmacy-case-meta', {
     id: caseId,
@@ -585,7 +649,7 @@ test('Worker places address mode and dashboard overhaul APIs persist encrypted c
   assert.equal(listedAfter.followUps.find((f) => f.id === createdFollowUps[0].id)?.status, 'completed');
 });
 
-test('clinical intake extensions, immutable patient_form, 7-step dossier, longitudinal linking, zero-PII AI and email links', async () => {
+test('clinical intake extensions, immutable patient_form, 6-step dossier, longitudinal linking, zero-PII AI and email links', async () => {
   // 1. Config exposes 5 simplified patient intents while accepting all 8 legacy PL67 intents.
   const cfg = await (await send('config?lang=fr')).json();
   assert.deepEqual(
@@ -637,7 +701,7 @@ test('clinical intake extensions, immutable patient_form, 7-step dossier, longit
   assert.equal(reopenAttempt.status, 409);
   assert.equal((await reopenAttempt.json()).code, 'patient-form-immutable');
 
-  // 3. pharmacy-case-clinical computes live BMI/ClCr/CKD-EPI/FRS and updates 7-step workflow.
+  // 3. pharmacy-case-clinical computes live BMI/ClCr/CKD-EPI/FRS and updates the 6-step workflow.
   const techSave = await send('pharmacy-case-clinical', {
     id: req1.caseId,
     techBiometrics: { weightKg: 68.0, heightCm: 165.5 },
@@ -660,6 +724,16 @@ test('clinical intake extensions, immutable patient_form, 7-step dossier, longit
   assert.equal(entryBefore.hasInterventionSummary, false);
 
   // Add pharmacist eval, intervention (split internal vs patient summary), documentation & noFollowUpRequired.
+  // Verify checking HTA traitée only (calcOnly) NEVER completes Validation pharmacien prematurely.
+  const htaCalcRes = await send('pharmacy-case-clinical', {
+    id: req1.caseId,
+    evaluation: { treatedHta: true, frsModelAcknowledged: true },
+    calcOnly: true,
+  }, staff);
+  assert.equal(htaCalcRes.status, 200);
+  const htaCalcBody = await htaCalcRes.json();
+  assert.equal(htaCalcBody.workflowSteps.pharmacist_eval, false);
+
   const clinSave = await send('pharmacy-case-clinical', {
     id: req1.caseId,
     evaluation: { assessment: 'Évaluation interne privée pour Camille Clinique', smoker: true, treatedHta: true, pharmInitials: 'PH' },
@@ -676,10 +750,12 @@ test('clinical intake extensions, immutable patient_form, 7-step dossier, longit
   const clinBody = await clinSave.json();
   assert.equal(clinBody.workflowSteps.pharmacist_eval, true);
   assert.equal(clinBody.workflowSteps.intervention, true);
-  assert.equal(clinBody.workflowSteps.documentation, true);
+  // The retired 7th `documentation` flag is folded into `intervention`; never exposed as a step.
+  assert.equal(clinBody.workflowSteps.documentation, undefined);
+  assert.deepEqual(Object.keys(clinBody.workflowSteps).sort(), SORTED_WORKFLOW_STEP_KEYS);
   assert.equal(clinBody.workflowSteps.follow_up, true);
 
-  // 4. Owner followup & saved now expose sanitized patient summary, 7-step progress, caseCode, and stripped conditional fields.
+  // 4. Owner followup & saved now expose sanitized patient summary, 6-step progress, caseCode, and stripped conditional fields.
   const fuView = await (await send('followup', { caseId: req1.caseId }, owner)).json();
   assert.match(fuView.caseCode, /^PS-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
   assert.equal(fuView.workflowSteps.intervention, true);
@@ -752,4 +828,827 @@ test('clinical intake extensions, immutable patient_form, 7-step dossier, longit
   assert.equal(aiCaseRaw.includes('Camille Clinique'), false);
   assert.equal(aiCaseRaw.includes('CLIC85561500'), false);
   assert.equal(aiCaseRaw.includes('camille@example.invalid'), false);
+
+  // 8. RAMQ + Téléphone only Mode assisté creation + zero-PII pharmacy-ai-assist + zero-PII followup-create-by-case.
+  const quickAssistedRes = await send('pharmacy-case-create', {
+    ramq: 'ABVD 1234 2345',
+    phone: '(514) 555-0199',
+    intent: 'cou',
+    approach: 'assisted',
+    urgency: 'urgent',
+    reason: 'Pharyngite aiguë (ABVD 1234 2345)',
+    answers: { dynamicQa: [{ id: 'q1', question: 'Fièvre ?', answer: 'Oui', isRedFlag: false }] },
+  }, staff);
+  assert.equal(quickAssistedRes.status, 201);
+  const quickAssisted = await quickAssistedRes.json();
+  assert.match(quickAssisted.caseCode, /^PS-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+
+  const assistOut = await (await send('pharmacy-ai-assist', {
+    id: quickAssisted.id,
+    mode: 'tech-guidance',
+  }, staff)).json();
+  assert.equal(assistOut.ok, true);
+  assert.equal(JSON.stringify(assistOut).includes('ABVD 1234 2345'), false);
+  assert.equal(JSON.stringify(assistOut).includes('514-555-0199'), false);
+
+  const fuByCase = await (await send('pharmacy-followup-create-by-case', {
+    caseCode: quickAssisted.caseCode,
+    firstDueOn: '2026-12-10',
+    plannedCount: 2,
+    intervalDays: 14,
+    actType: 'suivi-clinique',
+    urgency: 'urgent',
+    note: 'Contrôle à 72h',
+  }, staff)).json();
+  assert.equal(fuByCase.ok, true);
+  assert.equal(fuByCase.followUps.length, 2);
+  assert.equal(fuByCase.followUps[0].caseId, quickAssisted.id);
+  const fuRaw = JSON.stringify(fuByCase);
+  assert.equal(fuRaw.includes('ABVD12342345'), false);
+  assert.equal(fuRaw.includes('514-555-0199'), false);
+});
+
+test('legacy documentation saves fold into the six-step intervention workflow', async () => {
+  const created = await (await send('requests', patientForm(), owner)).json();
+  assert.equal((await send('pharmacy-claim', { ref: created.ref, confirm: true }, staff)).status, 200);
+
+  // A documentation-only save writes the legacy ciphertext but advances the unified intervention step.
+  const docSave = await send('pharmacy-case-clinical', {
+    id: created.caseId,
+    documentation: { finalNote: 'Note de documentation héritée.' },
+  }, staff);
+  assert.equal(docSave.status, 200);
+  const docBody = await docSave.json();
+  assert.deepEqual(Object.keys(docBody.workflowSteps).sort(), SORTED_WORKFLOW_STEP_KEYS);
+  assert.equal(docBody.workflowSteps.intervention, true);
+  assert.equal('documentation' in docBody.workflowSteps, false);
+
+  // The retired `documentation` step id is accepted as an alias for intervention on the meta endpoint.
+  const aliasCase = await (await send('requests', patientForm(), owner)).json();
+  assert.equal((await send('pharmacy-claim', { ref: aliasCase.ref, confirm: true }, staff)).status, 200);
+  const aliasOn = await send('pharmacy-case-meta', { id: aliasCase.caseId, step: 'documentation', done: true }, staff);
+  assert.equal(aliasOn.status, 200);
+  const aliasOnBody = await aliasOn.json();
+  assert.deepEqual(Object.keys(aliasOnBody.workflowSteps).sort(), SORTED_WORKFLOW_STEP_KEYS);
+  assert.equal(aliasOnBody.workflowSteps.intervention, true);
+  assert.equal('documentation' in aliasOnBody.workflowSteps, false);
+
+  const aliasOff = await send('pharmacy-case-meta', { id: aliasCase.caseId, step: 'documentation', done: false }, staff);
+  assert.equal(aliasOff.status, 200);
+  assert.equal((await aliasOff.json()).workflowSteps.intervention, false);
+});
+
+test('follow-up creation and updates live-sync workflowSteps.follow_up into the patient lookup', async () => {
+  const created = await (await send('requests', patientForm(), owner)).json();
+  assert.equal((await send('pharmacy-claim', { ref: created.ref, confirm: true }, staff)).status, 200);
+
+  const before = await (await send('followup', { caseId: created.caseId }, owner)).json();
+  assert.equal(before.workflowSteps.follow_up, false);
+
+  const createdFollowUp = await send('pharmacy-followup-create', {
+    firstName: 'Fictional',
+    lastName: 'Suivi direct',
+    phone: '5145550166',
+    firstDueOn: '2026-12-20',
+    plannedCount: 1,
+    intervalDays: 14,
+    actType: 'suivi-clinique',
+    caseId: created.caseId,
+  }, staff);
+  assert.equal(createdFollowUp.status, 201);
+  const followUp = (await createdFollowUp.json()).followUps[0];
+
+  const afterCreate = await (await send('followup', { caseId: created.caseId }, owner)).json();
+  assert.equal(afterCreate.workflowSteps.follow_up, true);
+  assert.equal(afterCreate.followUps.length, 1);
+  assert.equal(afterCreate.followUps[0].id, followUp.id);
+
+  const cancelled = await send('pharmacy-followup-update', { id: followUp.id, status: 'cancelled' }, staff);
+  assert.equal(cancelled.status, 200);
+  const afterCancel = await (await send('followup', { caseId: created.caseId }, owner)).json();
+  assert.equal(afterCancel.workflowSteps.follow_up, false);
+  assert.equal(afterCancel.followUps.length, 0);
+});
+
+test('pharmacy-ai-assist ingests bounded multimodal data without persisting images', async () => {
+  const form = patientForm();
+  form.identity.email = 'ingest@example.invalid';
+  const created = await (await send('requests', form, owner)).json();
+  assert.equal((await send('pharmacy-claim', { ref: created.ref, confirm: true }, staff)).status, 200);
+
+  const assist = await send('pharmacy-ai-assist', {
+    id: created.caseId,
+    mode: 'ingest-data',
+    role: 'tech',
+    text: 'TA 128/82 pouls 74 poids 80 kg taille 170 cm créatinine 78 µmol/L',
+    // More than the four-image cap: only the bounded valid images may reach the AI call.
+    images: Array.from({ length: 6 }, () => SAMPLE_PNG_DATA_URL),
+  }, staff);
+  assert.equal(assist.status, 200);
+  const body = await assist.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.source, 'protocol-local');
+  assert.equal(body.extractedBiometrics.weightKg, 80);
+  assert.equal(body.extractedBiometrics.heightCm, 170);
+  assert.ok(body.extractedVitals.some((v) => v.kind === 'blood-pressure' && v.sbp === 128 && v.dbp === 82));
+  assert.equal(JSON.stringify(body).includes('data:image'), false);
+
+  // The shared allowlist keeps only four bounded png/jpeg/webp data URLs.
+  assert.equal(sanitizeImages(Array.from({ length: 8 }, () => SAMPLE_PNG_DATA_URL)).length, 4);
+  assert.deepEqual(sanitizeImages(['not-an-image', SAMPLE_PNG_DATA_URL, 'data:text/plain;base64,AAAA']), [SAMPLE_PNG_DATA_URL]);
+
+  // Screenshots are transient AI input: neither notes nor the stored clinical payload keep them.
+  const [detail, row] = await Promise.all([
+    send('pharmacy-case', { id: created.caseId }, staff).then((response) => response.json()),
+    runner.db.prepare('SELECT notes_json, clinical_ciphertext FROM consultation_handoffs WHERE creation_hash = ?')
+      .bind(created.caseId).first(),
+  ]);
+  assert.equal(detail.notes.length, 0);
+  assert.equal(JSON.stringify(detail.clinical).includes('data:image'), false);
+  assert.equal(JSON.stringify(detail.notes).includes('data:image'), false);
+  assert.equal(String(row.notes_json ?? '').includes('data:image'), false);
+  assert.equal(String(row.clinical_ciphertext ?? '').includes('data:image'), false);
+});
+
+test("nouveau-dossier intake submits and its preview exposes the localized motif without identity", async () => {
+  for (const [locale, motif] of [['fr', 'Nouveau dossier patient'], ['en', 'New patient file']]) {
+    const form = { ...patientForm(), locale, intent: 'other', answers: { category: 'nouveau-dossier' } };
+    const created = await send('requests', form, owner);
+    assert.equal(created.status, 201, locale);
+    const { ref } = await created.json();
+    const preview = await (await send('preview', { ref })).json();
+    assert.equal(preview.preview.locale, locale);
+    assert.equal(preview.preview.category, 'nouveau-dossier');
+    assert.equal(preview.preview.motif, motif);
+    assert.equal(preview.preview.answers.reason, motif);
+    assert.equal(preview.preview.intent, 'other');
+    const wire = JSON.stringify(preview.preview);
+    assert.equal(wire.includes('Secret Name'), false);
+    assert.equal(wire.includes('ABCD95031500'), false);
+    assert.equal(wire.includes('5145550199'), false);
+  }
+});
+
+test('completed remise cases render all six steps with print, copy and email controls', async () => {
+  // The controls exist in the real page markup, not just in the script's synthetic DOM.
+  const remiseHtml = await fs.readFile(new URL('../site/remise.html', import.meta.url), 'utf8');
+  for (const id of ['print-patient-summary', 'copy-patient-summary', 'email-receipt-box']) {
+    assert.match(remiseHtml, new RegExp(`id="${id}"`), id);
+  }
+
+  const caseId = 'b'.repeat(64);
+  const workflowSteps = Object.fromEntries(WORKFLOW_STEP_KEYS.map((key) => [key, true]));
+  const completed = {
+    ok: true,
+    caseId,
+    caseCode: 'PS-ABCD-1234',
+    status: { state: 'done', updatedAt: Date.now() },
+    form: { locale: 'fr', identity: { email: 'patient@example.invalid' }, answers: { reason: 'Motif synthétique' } },
+    pharmacy: null,
+    history: [],
+    workflowSteps,
+    followUps: [],
+    interventionSummary: { text: 'Résumé patient synthétique.', actType: 'adaptation', recordedAt: Date.now() },
+    hasEmail: true,
+    appointmentAt: null,
+    waitPosition: null,
+    addenda: [],
+    availableUntil: Date.now() + 60_000,
+    qrExpiresAt: Date.now() + 60_000,
+    revoked: false,
+    expired: false,
+  };
+
+  const page = await runPageScript('remise.js', { hash: '#case=' + caseId, followupData: completed });
+  const steps = page.elements.get('patient-progress-list').children;
+  assert.equal(steps.length, 6);
+  assert.deepEqual(steps.map((step) => step.dataset.state), ['done', 'done', 'done', 'done', 'done', 'done']);
+  assert.equal(page.elements.get('print-patient-summary').textContent, 'Imprimer / PDF');
+  assert.equal(page.elements.get('copy-patient-summary').textContent, 'Copier le résumé');
+  assert.equal(page.elements.get('email-receipt-box').hidden, false);
+  assert.equal(page.elements.get('intervention-summary-block').hidden, false);
+  assert.equal(page.elements.get('completed-access-note').hidden, false);
+
+  const noEmail = await runPageScript('remise.js', { hash: '#case=' + caseId, followupData: { ...completed, hasEmail: false } });
+  assert.equal(noEmail.elements.get('email-receipt-box').hidden, true);
+
+  // A pending follow-up leaves the fifth step current; legacy documentation marks intervention done.
+  const pending = await runPageScript('remise.js', {
+    hash: '#case=' + caseId,
+    followupData: {
+      ...completed,
+      status: { state: 'received', updatedAt: Date.now() },
+      workflowSteps: { patient_form: true, documentation: true },
+      interventionSummary: null,
+    },
+  });
+  const pendingSteps = pending.elements.get('patient-progress-list').children;
+  assert.equal(pendingSteps[1].dataset.state, 'current');
+  assert.equal(pendingSteps[3].dataset.state, 'done');
+  assert.equal(pendingSteps[4].dataset.state, 'pending');
+  assert.equal(pendingSteps[5].dataset.state, 'pending');
+});
+
+test('Google Places autocomplete falls back to searchText for street addresses and verifyPharmacyWithPlaces matches operational QC pharmacies by phone', async () => {
+  const fakeEnv = { GOOGLE_PLACES_API_KEY: 'test-key-with-at-least-20-chars', PLACES_STUB: '' };
+  const samplePlace = {
+    id: 'ChIJRealPharmacy1',
+    displayName: { text: 'Pharmaprix Centre' },
+    formattedAddress: '390 Rue Sainte-Catherine Ouest, Montréal, QC H3B 1A1, Canada',
+    nationalPhoneNumber: '(514) 555-0177',
+    primaryType: 'pharmacy',
+    types: ['pharmacy', 'health', 'point_of_interest', 'establishment'],
+    businessStatus: 'OPERATIONAL',
+    googleMapsUri: 'https://maps.google.com/?cid=123',
+    addressComponents: [
+      { longText: '390', types: ['street_number'] },
+      { longText: 'Rue Sainte-Catherine Ouest', types: ['route'] },
+      { longText: 'Montréal', types: ['locality'] },
+      { shortText: 'QC', types: ['administrative_area_level_1'] },
+      { longText: 'H3B 1A1', types: ['postal_code'] },
+    ],
+  };
+  const calls = [];
+  const fetchMock = async (url, init = {}) => {
+    calls.push({ url, method: init.method ?? 'GET', body: init.body ? JSON.parse(init.body) : null });
+    if (url.endsWith(':autocomplete')) return Response.json({ suggestions: [] });
+    if (url.endsWith(':searchText')) return Response.json({ places: [samplePlace] });
+    if (url.includes('/places/ChIJRealPharmacy1')) return Response.json(samplePlace);
+    return new Response('not found', { status: 404 });
+  };
+
+  // Autocomplete returning [] for a street address falls back to searchText(includedType:'pharmacy').
+  const searchRes = await placesSearch(fakeEnv, { query: '390 Rue Sainte-Catherine Montreal' }, fetchMock);
+  assert.equal(searchRes.status, 200);
+  const searchJson = await searchRes.json();
+  assert.equal(searchJson.suggestions[0].placeId, 'ChIJRealPharmacy1');
+  assert.match(searchJson.suggestions[0].text, /Pharmaprix Centre/);
+
+  // Place detail returns both structured address and place phone/name metadata.
+  const detailRes = await placesDetail(fakeEnv, { placeId: 'ChIJRealPharmacy1' }, fetchMock);
+  assert.equal(detailRes.status, 200);
+  const detailJson = await detailRes.json();
+  assert.equal(detailJson.address.postalCode, 'H3B 1A1');
+  assert.equal(detailJson.place.phone, '5145550177');
+  assert.equal(detailJson.place.isPharmacy, true);
+
+  // Matching QC operational pharmacy + matching phone verifies deterministically (zero AI).
+  const okMatch = await verifyPharmacyWithPlaces(fakeEnv, {
+    name: 'Pharmaprix Centre', street: '390 Rue Sainte-Catherine Ouest', city: 'Montréal',
+    province: 'QC', postalCode: 'H3B 1A1', phone: '514-555-0177', placeId: 'ChIJRealPharmacy1',
+  }, fetchMock);
+  assert.equal(okMatch.outcome, 'match');
+  assert.equal(okMatch.rule, 'google-places-pharmacy-v1');
+
+  // Wrong phone refuses match -> manual review.
+  const wrongPhone = await verifyPharmacyWithPlaces(fakeEnv, {
+    name: 'Pharmaprix Centre', street: '390 Rue Sainte-Catherine Ouest', city: 'Montréal',
+    province: 'QC', postalCode: 'H3B 1A1', phone: '514-555-9999', placeId: 'ChIJRealPharmacy1',
+  }, fetchMock);
+  assert.equal(wrongPhone.outcome, 'manual-review');
+  assert.equal(wrongPhone.reason, 'google-places-no-phone-match');
+
+  // Non-pharmacy place or permanently closed place refuses match.
+  const nonPharmacyFetch = async () => Response.json({ places: [{ ...samplePlace, primaryType: 'restaurant', types: ['restaurant'] }] });
+  const badType = await verifyPharmacyWithPlaces(fakeEnv, {
+    name: 'Cafe', street: '390 Rue Sainte-Catherine Ouest', city: 'Montréal',
+    province: 'QC', postalCode: 'H3B 1A1', phone: '514-555-0177',
+  }, nonPharmacyFetch);
+  assert.equal(badType.outcome, 'manual-review');
+
+  const closedFetch = async () => Response.json({ places: [{ ...samplePlace, businessStatus: 'CLOSED_PERMANENTLY' }] });
+  const closedRes = await verifyPharmacyWithPlaces(fakeEnv, {
+    name: 'Pharmaprix Centre', street: '390 Rue Sainte-Catherine Ouest', city: 'Montréal',
+    province: 'QC', postalCode: 'H3B 1A1', phone: '514-555-0177',
+  }, closedFetch);
+  assert.equal(closedRes.outcome, 'manual-review');
+});
+
+test('password reset sends from contact@pharmasoins.ca, enforces single-use reset, and hides 514-111-1111 test hint', async () => {
+  // 1. UI copy no longer leaks 514-111-1111 hint or "Inscrivez de nouveau votre pharmacie".
+  const [connHtml, langJs] = await Promise.all([
+    fs.readFile(new URL('../site/connexion.html', import.meta.url), 'utf8'),
+    fs.readFile(new URL('../site/site-lang.js', import.meta.url), 'utf8'),
+  ]);
+  assert.doesNotMatch(connHtml, /514-111-1111|Inscrivez de nouveau votre pharmacie/);
+  assert.doesNotMatch(langJs, /514-111-1111|Register your pharmacy again/);
+  assert.match(connHtml, /contact@pharmasoins\.ca/);
+  assert.match(connHtml, /id="forgot-password-toggle"/);
+
+  // 2. Resend payload uses PharmaSoins <contact@pharmasoins.ca> by default.
+  const sentEmails = [];
+  const emailRes = await sendPasswordResetEmail(
+    { RESEND_API_KEY: 're_test_key_123456' },
+    { to: 'shared-address@example.invalid', url: 'https://pharmasoins.ca/connexion#reset=' + 'a'.repeat(64), pharmacyName: 'Pharmacie Fictive Voix', locale: 'fr' },
+    async (url, init) => {
+      sentEmails.push({ url, body: JSON.parse(init.body) });
+      return Response.json({ id: 'email_1' });
+    },
+  );
+  assert.equal(emailRes.ok, true);
+  assert.equal(sentEmails[0].body.from, 'PharmaSoins <contact@pharmasoins.ca>');
+  assert.deepEqual(sentEmails[0].body.to, ['shared-address@example.invalid']);
+
+  // 3. Unknown identifier still answers 200 without minting any token (anti-enumeration).
+  const unknownRes = await send('pharmacy-password-reset-request', { identifier: 'nobody@example.invalid', origin });
+  assert.equal(unknownRes.status, 200);
+  const resetCount = await runner.db.prepare('SELECT count(*) AS n FROM consultation_password_resets').first();
+  assert.equal(resetCount.n, 0);
+
+  // 4. Known verified pharmacy account receives reset link from contact@pharmasoins.ca and resets password once.
+  await clearChallenge('5145550109');
+  const smsSignup = await signup({
+    phone: '5145550109',
+    email: 'reset-sms@example.invalid',
+    branch: { name: 'Pharmacie Fictive SMS', street: '375 Rue Fictive', city: 'Montréal', province: 'QC', postalCode: 'H2X 1A4' },
+  });
+  assert.equal((await verify(smsSignup.challenge)).status, 200);
+
+  const deliveries = [];
+  const reqRes = await requestPasswordReset(
+    { RESEND_API_KEY: 're_test_key_123456' },
+    runner.db,
+    { identifier: 'reset-sms@example.invalid', origin, locale: 'fr' },
+    Date.now(),
+    async (_url, init) => {
+      deliveries.push(JSON.parse(init.body));
+      return Response.json({ id: 'email_2' });
+    },
+  );
+  assert.equal(reqRes.status, 200);
+  assert.equal(deliveries.length, 1);
+  assert.equal(deliveries[0].from, 'PharmaSoins <contact@pharmasoins.ca>');
+  assert.deepEqual(deliveries[0].to, ['reset-sms@example.invalid']);
+  const match = /#reset=([a-f0-9]{64})/.exec(deliveries[0].text);
+  assert.ok(match, 'reset link token embedded in email');
+  const token = match[1];
+
+  // Confirm reset sets the new password and invalidates prior sessions.
+  const confirmRes = await send('pharmacy-password-reset-confirm', { token, password: 'Fictional-Secret-Phrase-2026!' });
+  assert.equal(confirmRes.status, 200);
+
+  // Old password is refused, new password succeeds, and replaying the reset token fails closed.
+  const oldSignin = await send('pharmacy-signin', { phone: '5145550109', password: 'Fictional-Pass-2026!' });
+  assert.equal(oldSignin.status, 401);
+  const newSignin = await send('pharmacy-signin', { phone: 'reset-sms@example.invalid', password: 'Fictional-Secret-Phrase-2026!' });
+  assert.equal(newSignin.status, 200);
+  const replay = await confirmPasswordReset({}, runner.db, { token, password: 'Another-Secret-Phrase-2026!' }, Date.now());
+  assert.equal(replay.status, 403);
+  assert.equal((await replay.json()).code, 'reset-invalid');
+});
+
+test('unclaimed preview returns non-PII clinical apercu, pharmacy-profile updates editable fields, and RAMQ-only follow-ups work', async () => {
+  // 1. Create a fresh patient consultation and inspect public read-only preview.
+  const form = patientForm();
+  form.answers.reason = 'Toux sèche depuis 3 jours';
+  const created = await (await send('requests', form, owner)).json();
+  assert.equal(created.ok, true);
+
+  const previewRes = await send('preview', { ref: created.ref });
+  assert.equal(previewRes.status, 200);
+  const previewBody = await previewRes.json();
+  assert.equal(previewBody.ok, true);
+  assert.equal(previewBody.preview.intent, 'prevention');
+  assert.equal(previewBody.preview.answers.intensity, 7);
+  assert.equal(previewBody.preview.identity, undefined);
+  const rawPreview = JSON.stringify(previewBody.preview);
+  assert.equal(rawPreview.includes('5145550199'), false);
+  assert.equal(rawPreview.includes('ABCD95031500'), false);
+  assert.equal(rawPreview.includes('identity'), false);
+
+  // Claiming locks preview out with 409 already-claimed.
+  const claimRes = await send('pharmacy-claim', { ref: created.ref, confirm: true }, staff);
+  assert.equal(claimRes.status, 200);
+  const claimedPreview = await send('preview', { ref: created.ref });
+  assert.equal(claimedPreview.status, 409);
+  assert.equal((await claimedPreview.json()).code, 'already-claimed');
+
+  // Revoked request refuses preview with 410.
+  const revokedReq = await (await send('requests', patientForm(), owner)).json();
+  assert.equal((await send('revoke', { ref: revokedReq.ref }, owner)).status, 200);
+  const revokedPreview = await send('preview', { ref: revokedReq.ref });
+  assert.equal(revokedPreview.status, 410);
+
+  // 2. pharmacy-self & pharmacy-profile read/update all editable fields and reflect in receivedPharmacy.
+  const getProfileRes = await send('pharmacy-profile', null, staff);
+  assert.equal(getProfileRes.status, 200);
+  const currentProf = (await getProfileRes.json()).pharmacy;
+  assert.ok(currentProf.name);
+  assert.ok(currentProf.postalCode);
+
+  const badPostalRes = await send('pharmacy-profile', { ...currentProf, postalCode: 'INVALID' }, staff);
+  assert.equal(badPostalRes.status, 400);
+
+  const dupEmailRes = await send('pharmacy-profile', { ...currentProf, email: 'reset-sms@example.invalid' }, staff);
+  assert.equal(dupEmailRes.status, 409);
+
+  const updatedRes = await send('pharmacy-profile', {
+    ...currentProf,
+    name: 'Pharmacie Éditée Sud',
+    street: '450 Rue Éditée',
+    city: 'Québec',
+    postalCode: 'g1r 2b3',
+    fax: '4185550199',
+    applicantName: 'Dre Sophie Éditée',
+  }, staff);
+  assert.equal(updatedRes.status, 200);
+  const updatedBody = await updatedRes.json();
+  assert.equal(updatedBody.pharmacy.name, 'Pharmacie Éditée Sud');
+  assert.equal(updatedBody.pharmacy.postalCode, 'G1R 2B3');
+  assert.equal(updatedBody.pharmacy.fax, '4185550199');
+  assert.equal(updatedBody.pharmacy.applicantName, 'Dre Sophie Éditée');
+
+  const selfRes = await (await send('pharmacy-self', null, staff)).json();
+  assert.equal(selfRes.pharmacy.name, 'Pharmacie Éditée Sud');
+
+  const ownerCheck = await (await send('followup', { caseId: created.caseId }, owner)).json();
+  assert.equal(ownerCheck.pharmacy.name, 'Pharmacie Éditée Sud');
+  assert.match(ownerCheck.pharmacy.address, /450 Rue Éditée, Québec, QC G1R 2B3/);
+
+  // 3. RAMQ-only follow-up creation succeeds without firstName/lastName/phone, and legacy name+phone still works.
+  const ramqOnly = await send('pharmacy-followup-create', {
+    ramq: 'TEST80010101',
+    firstName: '',
+    lastName: '',
+    phone: '',
+    rxNumber: 'RX-700',
+    urgency: 'urgent',
+    actType: 'suivi-clinique',
+    firstDueOn: '2026-12-10',
+    plannedCount: 1,
+  }, staff);
+  assert.equal(ramqOnly.status, 201);
+  const ramqJson = await ramqOnly.json();
+  assert.equal(ramqJson.followUps[0].patientRamq, 'TEST80010101');
+  assert.equal(ramqJson.followUps[0].rxRef, null);
+
+  const missingBoth = await send('pharmacy-followup-create', {
+    ramq: 'AB',
+    firstName: '',
+    lastName: '',
+    phone: '',
+    firstDueOn: '2026-12-10',
+    plannedCount: 1,
+  }, staff);
+  assert.equal(missingBoth.status, 400);
+});
+
+test('Worker vaccination endpoints persist encrypted records, enforce concurrency, Shingrix 2nd dose, waitlist, and backup/restore', async () => {
+  const statusRes = await (await send('pharmacy-vaccination-backup-status', null, staff)).json();
+  assert.equal(statusRes.ok, true);
+  assert.equal(statusRes.configured, true);
+
+  const manifest1 = await (await send('pharmacy-vaccination-manifest', null, staff)).json();
+  const manifest2 = await (await send('pharmacy-vaccination-manifest', null, staff)).json();
+  assert.equal(manifest1.updatedAt, manifest2.updatedAt);
+
+  const boot1 = await (await send('pharmacy-vaccination-bootstrap', null, staff)).json();
+  assert.equal(boot1.ok, true);
+  assert.deepEqual(boot1.appointments, []);
+
+  // Save pharmacist settings + active vaccine lot, and reject stale baseUpdatedAt with 409.
+  const saveSettings = await send('pharmacy-vaccination-settings', {
+    settings: {
+      pharmacistName: 'Dre Claire Vaccin',
+      licenseNumber: '98765',
+      vaccineLots: [{ id: 'lot-fluviral', vaccine: 'grippe', product: 'regulier', lot: 'FLUV-2026', current: true, active: true }],
+    },
+    baseUpdatedAt: boot1.settingsUpdatedAt,
+  }, staff);
+  assert.equal(saveSettings.status, 200);
+  const settingsJson = await saveSettings.json();
+  assert.equal(settingsJson.settings.pharmacistName, 'Dre Claire Vaccin');
+  assert.equal(settingsJson.settings.vaccineLots.length, 1);
+
+  const staleSettings = await send('pharmacy-vaccination-settings', {
+    settings: { pharmacistName: 'Stale', licenseNumber: '111' },
+    baseUpdatedAt: boot1.settingsUpdatedAt,
+  }, staff);
+  assert.equal(staleSettings.status, 409);
+
+  // Create Shingrix dose 1 appointment & check D1 ciphertext-at-rest (zero plaintext PII).
+  const apptId = 'appt-' + randomBytes(6).toString('hex');
+  const saveAppt = await send('pharmacy-vaccination-appointment-save', {
+    id: apptId,
+    baseRevision: 0,
+    appointment: {
+      id: apptId,
+      date: '2026-12-12',
+      time: '10:00',
+      name: 'Fictional Vacc Patient',
+      phone: '514-555-0188',
+      ramq: 'VACP60050101',
+      birthDate: '1960-05-01',
+      vaccines: { grippe: true, zona: true },
+      vaccineDetails: { grippeProduct: 'regulier', shingrixDose: '1' },
+      status: 'planifie',
+      notes: 'Note sensible confid',
+    },
+  }, staff);
+  assert.equal(saveAppt.status, 200);
+  const savedAppt = (await saveAppt.json()).appointment;
+  assert.equal(savedAppt.revision, 1);
+
+  const d1Row = await runner.db.prepare('SELECT ciphertext FROM consultation_vaccination_appointments WHERE appointment_id = ?').bind(apptId).first();
+  assert.ok(d1Row.ciphertext.length > 20);
+  assert.equal(d1Row.ciphertext.includes('Fictional Vacc Patient'), false);
+  assert.equal(d1Row.ciphertext.includes('VACP60050101'), false);
+
+  // Stale revision update fails with 409 conflict.
+  const staleAppt = await send('pharmacy-vaccination-appointment-save', {
+    id: apptId,
+    baseRevision: 0,
+    appointment: { ...savedAppt, status: 'present' },
+  }, staff);
+  assert.equal(staleAppt.status, 409);
+
+  // Schedule Shingrix 2nd dose.
+  const secondDose = await send('pharmacy-vaccination-shingrix-second', {
+    id: apptId,
+    baseRevision: 1,
+  }, staff);
+  assert.equal(secondDose.status, 200);
+  const secondJson = await secondDose.json();
+  assert.equal(secondJson.appointment.vaccineDetails.shingrixDose, '2');
+
+  // Create interest, link/schedule to an appointment, then return to interest.
+  const intId = 'int-' + randomBytes(6).toString('hex');
+  const saveInt = await send('pharmacy-vaccination-interest-save', {
+    id: intId,
+    baseRevision: 0,
+    interest: {
+      id: intId,
+      name: 'Liste Attente Patient',
+      phone: '514-555-0177',
+      ramq: 'LIST75010101',
+      birthDate: '1975-01-01',
+      vaccines: { covid: true },
+      status: 'a_appeler',
+    },
+  }, staff);
+  assert.equal(saveInt.status, 200);
+
+  const scheduledId = 'appt-' + randomBytes(6).toString('hex');
+  const scheduleFromInt = await send('pharmacy-vaccination-appointment-save', {
+    id: scheduledId,
+    baseRevision: 0,
+    interestId: intId,
+    interestRevision: 1,
+    appointment: {
+      id: scheduledId,
+      date: '2026-12-14',
+      time: '11:00',
+      name: 'Liste Attente Patient',
+      phone: '514-555-0177',
+      ramq: 'LIST75010101',
+      birthDate: '1975-01-01',
+      vaccines: { covid: true },
+      status: 'planifie',
+    },
+  }, staff);
+  assert.equal(scheduleFromInt.status, 200);
+
+  const returned = await send('pharmacy-vaccination-return-interest', {
+    id: scheduledId,
+    baseRevision: 1,
+    interestId: intId,
+    interestRevision: 2,
+    appointment: (await scheduleFromInt.json()).appointment,
+  }, staff);
+  assert.equal(returned.status, 200);
+  assert.equal((await returned.json()).interest.status, 'a_appeler');
+
+  // Bulk pre-immunization review & encrypted backup export/restore.
+  const bulk = await send('pharmacy-vaccination-bulk-review', {
+    pharmacistName: 'Dre Claire Vaccin',
+    licenseNumber: '98765',
+  }, staff);
+  assert.equal(bulk.status, 200);
+  assert.ok((await bulk.json()).appointments >= 2);
+
+  const exported = await (await send('pharmacy-vaccination-backup-export', {}, staff)).json();
+  assert.equal(exported.ok, true);
+  assert.equal(exported.envelope.format, 'pharmasoins-vaccination-encrypted');
+
+  // Delete one appointment then preview & confirm replace-restore to bring everything back.
+  assert.equal((await send('pharmacy-vaccination-appointment-delete', {
+    id: secondJson.appointment.id,
+    baseRevision: secondJson.appointment.revision + 1,
+  }, staff)).status, 200);
+
+  const previewRestore = await send('pharmacy-vaccination-backup-restore', {
+    envelope: exported.envelope,
+    preview: true,
+    replace: true,
+  }, staff);
+  assert.equal(previewRestore.status, 200);
+  assert.ok((await previewRestore.json()).appointments >= 2);
+
+  const confirmRestore = await send('pharmacy-vaccination-backup-restore', {
+    envelope: exported.envelope,
+    confirm: true,
+    replace: true,
+  }, staff);
+  assert.equal(confirmRestore.status, 200);
+
+  const bootAfter = await (await send('pharmacy-vaccination-bootstrap', null, staff)).json();
+  assert.ok(bootAfter.appointments.some((a) => a.id === secondJson.appointment.id));
+});
+
+test('the password policy reports short passwords and each missing complexity class', async () => {
+  const cases = [
+    ['Aa1!b', 'password-too-short'],
+    ['lowercase-pass-2026!', 'password-requirements'],
+    ['Nodigit-Pass!', 'password-requirements'],
+    ['NoSymbolPass2026', 'password-requirements'],
+  ];
+  for (const [password, code] of cases) {
+    const response = await send('pharmacy-start', profile({ password }));
+    assert.equal(response.status, 400, password);
+    assert.equal((await response.json()).code, code, password);
+  }
+});
+
+test('pharmacy-signup-email stores the optional coordinates and refuses an already-owned phone', async () => {
+  const signupBody = {
+    email: 'email-signup@example.invalid',
+    password: 'Email-Signup-2026!',
+    pharmacyName: 'Pharmacie Courriel',
+    termsVersion: '2026-12-04-v1',
+    authority: true,
+    origin,
+    street: '500 Rue Courriel',
+    city: 'Montréal',
+    postalCode: 'h2x 1a9',
+    placeId: 'ChIJEmailSignup01',
+    phone: '(514) 555-0144',
+    fax: '5145550145',
+  };
+  const response = await send('pharmacy-signup-email', signupBody);
+  assert.equal(response.status, 200, JSON.stringify(await response.clone().json()));
+  const body = await response.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.pendingConfirmation, true);
+  assert.equal(body.email, 'email-signup@example.invalid');
+  assert.equal(body.simulated, true);
+  assert.match(body.devConfirmUrl, /#confirm=[a-f0-9]{64}$/);
+
+  const saved = await runner.db.prepare(`SELECT phone, address, street, city, province, postal_code, fax, email, verification_status, evidence_json
+    FROM consultation_pharmacies WHERE lower(email) = 'email-signup@example.invalid'`).first();
+  assert.equal(saved.phone, '5145550144');
+  assert.equal(saved.street, '500 Rue Courriel');
+  assert.equal(saved.city, 'Montréal');
+  assert.equal(saved.province, 'QC');
+  assert.equal(saved.postal_code, 'H2X 1A9');
+  assert.equal(saved.fax, '5145550145');
+  assert.equal(saved.address, '500 Rue Courriel, Montréal, QC H2X 1A9');
+  assert.equal(saved.verification_status, 'email-pending');
+  assert.equal(JSON.parse(saved.evidence_json).placeId, 'ChIJEmailSignup01');
+
+  // A free-form address alone is accepted and persisted when no structured street/city is sent.
+  const addressOnly = await send('pharmacy-signup-email', {
+    email: 'email-address-only@example.invalid',
+    password: 'Address-Only-2026!',
+    pharmacyName: 'Pharmacie Adresse',
+    authority: true,
+    origin,
+    address: '123 Rue Adresse Seule, Montréal, QC H2X 1A1',
+  });
+  assert.equal(addressOnly.status, 200);
+  const addressRow = await runner.db.prepare(`SELECT phone, address FROM consultation_pharmacies
+    WHERE lower(email) = 'email-address-only@example.invalid'`).first();
+  assert.equal(addressRow.address, '123 Rue Adresse Seule, Montréal, QC H2X 1A1');
+  assert.equal(addressRow.phone, 'email:email-address-only@example.invalid');
+
+  // An eligible pharmacy already owns 514-555-0100, so a second email signup cannot claim the number.
+  const duplicatePhone = await send('pharmacy-signup-email', {
+    email: 'email-phone-duplicate@example.invalid',
+    password: 'Duplicate-Phone-2026!',
+    pharmacyName: 'Pharmacie Duplicata',
+    authority: true,
+    origin,
+    phone: '5145550100',
+  });
+  assert.equal(duplicatePhone.status, 409);
+  assert.equal((await duplicatePhone.json()).code, 'phone-in-use');
+});
+
+test('pharmacy-refuse-ref claims the ref idempotently and the patient sees the refusing pharmacy', async () => {
+  const created = await send('requests', patientForm(), owner);
+  assert.equal(created.status, 201);
+  const { ref, caseId } = await created.json();
+
+  const refused = await send('pharmacy-refuse-ref', { ref, confirm: true }, staff);
+  assert.equal(refused.status, 200);
+  const refusedBody = await refused.json();
+  assert.equal(refusedBody.ok, true);
+  assert.equal(refusedBody.status, 'refused');
+  assert.equal(refusedBody.id, caseId);
+
+  // A retry after a lost response is idempotent and never re-claims another pharmacy's case.
+  const retry = await send('pharmacy-refuse-ref', { ref, confirm: true }, staff);
+  assert.equal(retry.status, 200);
+  const retryBody = await retry.json();
+  assert.equal(retryBody.status, 'refused');
+  assert.equal(retryBody.id, caseId);
+
+  const patientView = await (await send('followup', { caseId }, owner)).json();
+  assert.equal(patientView.status.state, 'refused');
+  const self = await (await send('pharmacy-self', null, staff)).json();
+  assert.equal(patientView.pharmacy.name, self.pharmacy.name);
+  assert.equal(patientView.pharmacy.address, self.pharmacy.address);
+
+  // pharmacy-state 'refused' also clears any appointment previously booked on the case.
+  const claimed = await (await send('requests', patientForm(), owner)).json();
+  assert.equal((await send('pharmacy-claim', { ref: claimed.ref, confirm: true }, staff)).status, 200);
+  assert.equal((await send('pharmacy-appointment', {
+    id: claimed.caseId, appointmentAt: Date.now() + 3_600_000,
+  }, staff)).status, 200);
+  const stateChange = await send('pharmacy-state', { id: claimed.caseId, status: 'refused' }, staff);
+  assert.equal(stateChange.status, 200);
+  const stored = await runner.db.prepare('SELECT status, appointment_at FROM consultation_handoffs WHERE creation_hash = ?')
+    .bind(claimed.caseId).first();
+  assert.equal(stored.status, 'refused');
+  assert.equal(stored.appointment_at, null);
+  const stateView = await (await send('followup', { caseId: claimed.caseId }, owner)).json();
+  assert.equal(stateView.status.state, 'refused');
+  assert.equal(stateView.appointmentAt, null);
+});
+
+test('a COU category preview shows its localized motif and the relay ai-translate route localizes clinical text', async () => {
+  const couQuestion = 'Quel est le délai depuis le rapport sexuel non protégé (ou l’échec contraceptif) ?';
+  const couForm = {
+    attempt: randomBytes(32).toString('hex'),
+    locale: 'fr',
+    intent: null,
+    storageConsent: true,
+    identity: {
+      firstName: 'Fictional', lastName: 'Secret Name', phone: '5145550199', ramq: 'ABCD95031500',
+      sex: 'female', dateOfBirth: '1995-03-15',
+    },
+    answers: { category: 'cou' },
+  };
+  const created = await send('requests', couForm, owner);
+  assert.equal(created.status, 201, JSON.stringify(await created.clone().json()));
+  const { ref } = await created.json();
+  const previewRes = await send('preview', { ref });
+  assert.equal(previewRes.status, 200);
+  const preview = await previewRes.json();
+  assert.equal(preview.preview.category, 'cou');
+  assert.equal(preview.preview.motif, 'Contraception orale d’urgence');
+  assert.equal(preview.preview.intent, null);
+  assert.equal(preview.preview.answers.reason, 'Contraception orale d’urgence (COU)');
+
+  const translateRes = await send('/relay/v1/handoff/ai-translate', {
+    sourceLocale: 'fr',
+    targetLocale: 'en',
+    dynamicQa: [{ id: 'cou_delay', question: couQuestion, answer: 'Non' }],
+    clinicalTexts: { intolerances: 'Aucune intolérance connue' },
+  });
+  assert.equal(translateRes.status, 200);
+  const translated = await translateRes.json();
+  assert.equal(translated.ok, true);
+  assert.equal(translated.translated, true);
+  assert.equal(translated.source, 'protocol-local');
+  assert.equal(translated.targetLocale, 'en');
+  assert.equal(translated.dynamicQa[0].question, 'How long ago did the unprotected intercourse (or contraceptive failure) occur?');
+  assert.equal(translated.dynamicQa[0].answer, 'No');
+  assert.equal(translated.clinicalTexts.intolerances, 'Aucune intolérance connue');
+
+  const badLocale = await send('/relay/v1/handoff/ai-translate', { sourceLocale: 'fr', targetLocale: 'de' });
+  assert.equal(badLocale.status, 400);
+  assert.equal((await badLocale.json()).code, 'locale-invalid');
+});
+
+test('pharmacy-ai-assist forwards a natural follow-up request and returns multi-item follow-ups', async () => {
+  const created = await (await send('requests', patientForm(), owner)).json();
+  assert.equal((await send('pharmacy-claim', { ref: created.ref, confirm: true }, staff)).status, 200);
+
+  const assist = await send('pharmacy-ai-assist', {
+    id: created.caseId,
+    mode: 'followup',
+    naturalRequest: 'suivi TA aux mois pour 2 reprises et prise de sang dans 8 semaines',
+  }, staff);
+  assert.equal(assist.status, 200);
+  const body = await assist.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.source, 'protocol-local');
+  assert.equal(body.recommended, true);
+  assert.equal(body.items.length, 2);
+
+  // The forwarded natural request becomes two distinct follow-up cadences.
+  assert.equal(body.items[0].actType, 'suivi-clinique');
+  assert.equal(body.items[0].firstDueInDays, 30);
+  assert.equal(body.items[0].intervalDays, 30);
+  assert.equal(body.items[0].plannedCount, 2);
+  assert.equal(body.items[1].actType, 'labo');
+  assert.equal(body.items[1].firstDueInDays, 56);
+  assert.equal(body.items[1].intervalDays, 56);
+  assert.equal(body.items[1].plannedCount, 1);
+
+  // Forwarding the request must not leak any stored patient identity back to the client.
+  const raw = JSON.stringify(body);
+  assert.equal(raw.includes('Secret Name'), false);
+  assert.equal(raw.includes('ABCD95031500'), false);
+  assert.equal(raw.includes('5145550199'), false);
 });
