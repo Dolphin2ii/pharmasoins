@@ -122,7 +122,7 @@ function normalizeLayer(fields, answers, required) {
   return Object.fromEntries(Object.entries(normalized).sort(([a], [b]) => a.localeCompare(b)));
 }
 
-const INTAKE_CATEGORIES = new Set(['consultation', 'voyage', 'vaccination']);
+const INTAKE_CATEGORIES = new Set(['consultation', 'voyage', 'cou', 'nouveau-dossier', 'vaccination']);
 const QA_GROUPS = new Set(['red_flags', 'clinical', 'context', 'tried']);
 const PHOTO_DATA_URL_RE = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]{16,220000}$/;
 
@@ -194,6 +194,18 @@ export function normalizeHandoff(body, { retainLegacy = false } = {}) {
     : CONSULTATION_QUESTIONS.filter((field) => !STANDALONE_EXCLUDED_QUESTIONS.has(field.id));
   const splitAnswers = extractAdaptiveAnswers(body.answers);
   if (!splitAnswers) return null;
+  if (splitAnswers.extra.category === 'cou' && !String(splitAnswers.rest.reason ?? '').trim()) {
+    splitAnswers.rest = {
+      ...splitAnswers.rest,
+      reason: body.locale === 'en' ? 'Emergency oral contraception (ECP)' : 'Contraception orale d’urgence (COU)',
+    };
+  }
+  if (splitAnswers.extra.category === 'nouveau-dossier' && !String(splitAnswers.rest.reason ?? '').trim()) {
+    splitAnswers.rest = {
+      ...splitAnswers.rest,
+      reason: body.locale === 'en' ? 'New patient file' : 'Nouveau dossier patient',
+    };
+  }
   const baseAnswers = normalizeLayer(questionFields, splitAnswers.rest, 'reason');
   if (!baseAnswers) return null;
   const answers = Object.fromEntries(

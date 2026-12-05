@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.svg?v=20261204-logo" type="image/svg+xml">
   <meta name="theme-color" content="#f6f9fc" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0B141B" media="(prefers-color-scheme: dark)">
   <meta name="robots" content="noindex">
   <title>Se connecter — PharmaSoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261203-v6">
+  <link rel="stylesheet" href="/intake.css?v=20261204-v8">
   <script src="/theme.js?v=20261201-overhaul"></script>
 </head>
 <body class="discovery">
@@ -66,12 +66,12 @@
       <h2 id="reset-confirm-title" tabindex="-1">Nouveau mot de passe</h2>
       <div class="field">
         <label for="reset-new-password">Nouveau mot de passe *</label>
-        <input id="reset-new-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
-        <p class="hint">Au moins 12 caractères.</p>
+        <input id="reset-new-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+        <p class="hint">Au moins 8 caractères, incluant une majuscule, un chiffre et un symbole.</p>
       </div>
       <div class="field">
         <label for="reset-new-password-confirm">Confirmer le nouveau mot de passe *</label>
-        <input id="reset-new-password-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+        <input id="reset-new-password-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
       </div>
       <p class="error" id="reset-confirm-error" role="alert" hidden></p>
       <div class="actions">
@@ -80,7 +80,7 @@
       <p id="reset-confirm-status" class="status" role="status" aria-live="polite"></p>
     </form>
   </main>
-  <script type="module" src="/connexion.js?v=20261203-v6"></script>
+  <script type="module" src="/connexion.js?v=20261204-v8"></script>
   <script type="module" src="/site-lang.js?v=20261203-v6"></script>
 </body>
 </html>

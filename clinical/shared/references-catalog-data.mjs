@@ -65,7 +65,8 @@ export const REFERENCES_CATALOG = {
       "tags": [
         "PL 67",
         "ABCPQ",
-        "conjunctivitis",
+        "conjonctivite bactérienne",
+        "bacterial conjunctivitis",
         "pink eye",
         "ophtalmologie"
       ],
@@ -82,9 +83,10 @@ export const REFERENCES_CATALOG = {
       "tags": [
         "PL 67",
         "ABCPQ",
+        "douleur",
         "pain",
-        "analgesia",
-        "mild-to-moderate pain"
+        "analgésie",
+        "analgesia"
       ],
       "language": "fr"
     },
@@ -99,8 +101,10 @@ export const REFERENCES_CATALOG = {
       "tags": [
         "PL 67",
         "ABCPQ",
+        "dysfonction érectile",
         "erectile dysfunction",
-        "ED"
+        "ED",
+        "santé masculine"
       ],
       "language": "fr"
     },
@@ -115,8 +119,9 @@ export const REFERENCES_CATALOG = {
       "tags": [
         "PL 67",
         "ABCPQ",
+        "impétigo",
         "impetigo",
-        "skin infection",
+        "infection cutanée",
         "dermatologie"
       ],
       "language": "fr"
@@ -132,9 +137,11 @@ export const REFERENCES_CATALOG = {
       "tags": [
         "PL 67",
         "ABCPQ",
-        "skin bites",
-        "animal bite",
-        "wound"
+        "morsures",
+        "bites",
+        "plaie",
+        "wound",
+        "dermatologie"
       ],
       "language": "fr"
     },
@@ -149,8 +156,10 @@ export const REFERENCES_CATALOG = {
       "tags": [
         "PL 67",
         "ABCPQ",
+        "onychomycose",
         "onychomycosis",
-        "fungal nail"
+        "champignon des ongles",
+        "dermatologie"
       ],
       "language": "fr"
     },
@@ -165,8 +174,10 @@ export const REFERENCES_CATALOG = {
       "tags": [
         "PL 67",
         "ABCPQ",
+        "pharyngite",
+        "streptocoque",
         "strep throat",
-        "pharyngitis",
+        "mal de gorge",
         "sore throat"
       ],
       "language": "fr"
@@ -182,7 +193,10 @@ export const REFERENCES_CATALOG = {
       "tags": [
         "PL 67",
         "ABCPQ",
-        "HIV PrEP",
+        "PrEP",
+        "VIH",
+        "HIV",
+        "prophylaxie pré-exposition",
         "pre-exposure prophylaxis"
       ],
       "language": "fr"
@@ -198,8 +212,10 @@ export const REFERENCES_CATALOG = {
       "tags": [
         "PL 67",
         "ABCPQ",
+        "sinusite",
         "sinusitis",
-        "acute bacterial rhinosinusitis"
+        "rhinosinusite",
+        "infection respiratoire"
       ],
       "language": "fr"
     },
@@ -214,9 +230,10 @@ export const REFERENCES_CATALOG = {
       "tags": [
         "PL 67",
         "ABCPQ",
+        "vaginose bactérienne",
         "bacterial vaginosis",
         "BV",
-        "vaginal discharge"
+        "santé féminine"
       ],
       "language": "fr"
     },
@@ -229,9 +246,12 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Dermatologie",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "acné",
+        "acne",
+        "dermatologie",
+        "peau"
       ],
       "language": "fr"
     },
@@ -244,9 +264,12 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Autres",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "aphtes",
+        "aphthous ulcers",
+        "ulcères buccaux",
+        "santé buccale"
       ],
       "language": "fr"
     },
@@ -259,10 +282,13 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Dermatologie",
-        "Infectiologie",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "candidose cutanée",
+        "cutaneous candidiasis",
+        "mycose",
+        "dermatologie",
+        "infectiologie"
       ],
       "language": "fr"
     },
@@ -275,9 +301,12 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Infectiologie",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "candidose orale",
+        "oral candidiasis",
+        "muguet",
+        "infectiologie"
       ],
       "language": "fr"
     },
@@ -290,9 +319,12 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Autres",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "cessation tabagique",
+        "smoking cessation",
+        "tabagisme",
+        "nicotine"
       ],
       "language": "fr"
     },
@@ -305,39 +337,47 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Allergie",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "conjonctivite allergique",
+        "allergic conjunctivitis",
+        "allergie",
+        "ophtalmologie"
       ],
       "language": "fr"
     },
     {
       "id": "abcpq-algo-contraception-hormonale-a-la-suite-dune-prescription-dun-medi",
-      "title": "Contraception hormonale (ABCPQ)",
+      "title": "Contraception hormonale à la suite d’une prescription d’un médicament requis à des fins de contraception orale d’urgence (ABCPQ)",
       "category": "algorithmes",
       "authority": "ABCPQ",
       "url": "https://abcpq.ca/algorithmes/contraception-hormonale-a-la-suite-dune-prescription-dun-medicament-requis-a-des-fins-de-contraception-orale-durgence/",
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Santé féminine",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "contraception hormonale",
+        "hormonal contraception",
+        "santé féminine"
       ],
       "language": "fr"
     },
     {
       "id": "abcpq-algo-contraception-orale-durgence",
-      "title": "Contraception orale d'urgence (ABCPQ)",
+      "title": "Contraception orale d’urgence (ABCPQ)",
       "category": "algorithmes",
       "authority": "ABCPQ",
       "url": "https://abcpq.ca/algorithmes/contraception-orale-durgence/",
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Santé féminine",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "contraception orale d’urgence",
+        "emergency contraception",
+        "pilule du lendemain",
+        "santé féminine"
       ],
       "language": "fr"
     },
@@ -350,9 +390,12 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Dermatologie",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "dermatite atopique",
+        "atopic dermatitis",
+        "eczéma",
+        "dermatologie"
       ],
       "language": "fr"
     },
@@ -365,9 +408,11 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Dermatologie",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "dermatite de contact",
+        "contact dermatitis",
+        "dermatologie"
       ],
       "language": "fr"
     },
@@ -380,9 +425,12 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Voyage",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "diarrhée du voyageur",
+        "traveler’s diarrhea",
+        "voyage",
+        "gastroentérologie"
       ],
       "language": "fr"
     },
@@ -395,9 +443,12 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Santé féminine",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "dysménorrhée",
+        "dysmenorrhea",
+        "menstruations",
+        "santé féminine"
       ],
       "language": "fr"
     },
@@ -410,9 +461,12 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Gastrologie",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "dyspepsie",
+        "reflux gastro-œsophagien",
+        "GERD",
+        "gastroentérologie"
       ],
       "language": "fr"
     },
@@ -425,15 +479,18 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Dermatologie",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "érythème fessier",
+        "diaper rash",
+        "dermatologie",
+        "pédiatrie"
       ],
       "language": "fr"
     },
     {
       "id": "abcpq-algo-gonorrhee-et-chlamydia-2",
-      "title": "Gonorrhée et Chlamydia (TAP) (ABCPQ)",
+      "title": "Gonorrhée et chlamydia (TAP) (ABCPQ)",
       "category": "algorithmes",
       "authority": "ABCPQ",
       "url": "https://abcpq.ca/algorithmes/gonorrhee-et-chlamydia-2/",
@@ -441,7 +498,11 @@ export const REFERENCES_CATALOG = {
       "accessType": "free-account-required",
       "tags": [
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "gonorrhée",
+        "chlamydia",
+        "ITSS",
+        "infectiologie"
       ],
       "language": "fr"
     },
@@ -454,9 +515,11 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Autres",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "hémorroïdes",
+        "hemorrhoids",
+        "gastroentérologie"
       ],
       "language": "fr"
     },
@@ -469,9 +532,12 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Infectiologie",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "herpès labial",
+        "cold sore",
+        "herpes labialis",
+        "infectiologie"
       ],
       "language": "fr"
     },
@@ -484,70 +550,86 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Santé féminine",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "infection urinaire",
+        "cystite",
+        "UTI",
+        "santé féminine"
       ],
       "language": "fr"
     },
     {
       "id": "abcpq-algo-influenza-prophylaxie-des-contacts",
-      "title": "Influenza - Prophylaxie des contacts (ABCPQ)",
+      "title": "Influenza — Prophylaxie des contacts (ABCPQ)",
       "category": "algorithmes",
       "authority": "ABCPQ",
       "url": "https://abcpq.ca/algorithmes/influenza-prophylaxie-des-contacts/",
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Infectiologie",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "influenza",
+        "grippe",
+        "prophylaxie",
+        "antiviral",
+        "infectiologie"
       ],
       "language": "fr"
     },
     {
       "id": "abcpq-algo-influenza-traitement-des-patients-a-risque",
-      "title": "Influenza - Traitement des patients à risque (ABCPQ)",
+      "title": "Influenza — Traitement des patients à risque (ABCPQ)",
       "category": "algorithmes",
       "authority": "ABCPQ",
       "url": "https://abcpq.ca/algorithmes/influenza-traitement-des-patients-a-risque/",
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Infectiologie",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "influenza",
+        "grippe",
+        "traitement",
+        "antiviral",
+        "infectiologie"
       ],
       "language": "fr"
     },
     {
       "id": "abcpq-algo-maladie-de-lyme",
-      "title": "Maladie de lyme (ABCPQ)",
+      "title": "Maladie de Lyme (ABCPQ)",
       "category": "algorithmes",
       "authority": "ABCPQ",
       "url": "https://abcpq.ca/algorithmes/maladie-de-lyme/",
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Dermatologie",
-        "Infectiologie",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "maladie de Lyme",
+        "Lyme disease",
+        "tique",
+        "infectiologie"
       ],
       "language": "fr"
     },
     {
       "id": "abcpq-algo-muguet",
-      "title": "Candidose orale résultant de l’utilisation d’inhalateur de corticostéroïdes (ABCPQ)",
+      "title": "Candidose orale résultant de l’utilisation d’un inhalateur de corticostéroïdes (ABCPQ)",
       "category": "algorithmes",
       "authority": "ABCPQ",
       "url": "https://abcpq.ca/algorithmes/muguet/",
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Infectiologie",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "candidose orale",
+        "muguet",
+        "corticostéroïdes inhalés",
+        "infectiologie"
       ],
       "language": "fr"
     },
@@ -561,7 +643,11 @@ export const REFERENCES_CATALOG = {
       "accessType": "free-account-required",
       "tags": [
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "nausées",
+        "vomissements",
+        "grossesse",
+        "santé féminine"
       ],
       "language": "fr"
     },
@@ -574,9 +660,11 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Gastrologie",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "nausées",
+        "vomissements",
+        "gastroentérologie"
       ],
       "language": "fr"
     },
@@ -589,9 +677,13 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Autres",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "pédiculose",
+        "poux",
+        "head lice",
+        "dermatologie",
+        "pédiatrie"
       ],
       "language": "fr"
     },
@@ -604,9 +696,12 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Infectiologie",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "prophylaxie antibiotique",
+        "endocardite",
+        "valve cardiaque",
+        "infectiologie"
       ],
       "language": "fr"
     },
@@ -619,9 +714,12 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Gastrologie",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "prophylaxie cytoprotectrice",
+        "AINS",
+        "gastroprotection",
+        "gastroentérologie"
       ],
       "language": "fr"
     },
@@ -634,9 +732,12 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Voyage",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "mal aigu des montagnes",
+        "altitude sickness",
+        "voyage",
+        "prévention"
       ],
       "language": "fr"
     },
@@ -649,9 +750,12 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Voyage",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "paludisme",
+        "malaria",
+        "prophylaxie",
+        "voyage"
       ],
       "language": "fr"
     },
@@ -664,9 +768,12 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Allergie",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "rhinite allergique",
+        "allergic rhinitis",
+        "allergie",
+        "ORL"
       ],
       "language": "fr"
     },
@@ -679,9 +786,13 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Autres",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "salbutamol",
+        "asthme",
+        "bronchospasme",
+        "urgence",
+        "pneumologie"
       ],
       "language": "fr"
     },
@@ -694,9 +805,12 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Autres",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "strep-test",
+        "streptocoque",
+        "pharyngite",
+        "test rapide"
       ],
       "language": "fr"
     },
@@ -709,9 +823,13 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Santé féminine",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "supplémentation vitaminique",
+        "périnatalité",
+        "acide folique",
+        "vitamine D",
+        "grossesse"
       ],
       "language": "fr"
     },
@@ -724,10 +842,12 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Infectiologie",
-        "Santé féminine",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "vaginite à levure",
+        "candidose vaginale",
+        "yeast infection",
+        "santé féminine"
       ],
       "language": "fr"
     },
@@ -740,9 +860,12 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Infectiologie",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "VIH",
+        "HIV",
+        "antirétroviral",
+        "infectiologie"
       ],
       "language": "fr"
     },
@@ -755,10 +878,13 @@ export const REFERENCES_CATALOG = {
       "isPdf": false,
       "accessType": "free-account-required",
       "tags": [
-        "Dermatologie",
-        "Infectiologie",
         "PL 41 / PL 31",
-        "ABCPQ"
+        "ABCPQ",
+        "zona",
+        "shingles",
+        "herpès zoster",
+        "dermatologie",
+        "infectiologie"
       ],
       "language": "fr"
     },
@@ -846,7 +972,9 @@ export const REFERENCES_CATALOG = {
       "accessType": "public",
       "tags": [
         "INESSS",
+        "guides d’usage optimal",
         "GUO",
+        "publications",
         "Québec"
       ],
       "language": "fr",
@@ -867,7 +995,7 @@ export const REFERENCES_CATALOG = {
       "id": "diabetes-canada-clinical-practice-guidelines"
     },
     {
-      "title": "Hypertension Canada — Clinical Guidelines",
+      "title": "Hypertension Canada — Lignes directrices hypertension artérielle",
       "category": "lignes-directrices",
       "authority": "Hypertension Canada",
       "url": "https://hypertension.ca/guidelines",
@@ -875,10 +1003,72 @@ export const REFERENCES_CATALOG = {
       "accessType": "public",
       "tags": [
         "hypertension",
+        "HTA",
+        "tension artérielle",
+        "pression artérielle",
+        "lignes directrices",
         "cardiovasculaire"
       ],
       "language": "en",
       "id": "hypertension-canada-clinical-guidelines"
+    },
+    {
+      "id": "sqha-hta-lignes-directrices",
+      "title": "SQHA — Société québécoise d’hypertension artérielle (Guides et outils HTA)",
+      "category": "lignes-directrices",
+      "authority": "SQHA",
+      "url": "https://sqha2.hypertension.qc.ca/publications-2/",
+      "isPdf": false,
+      "accessType": "public",
+      "tags": [
+        "hypertension",
+        "HTA",
+        "tension artérielle",
+        "pression artérielle",
+        "guides et outils",
+        "SQHA",
+        "Québec"
+      ],
+      "language": "fr"
+    },
+    {
+      "id": "inesss-pmn-ordonnances-associees",
+      "title": "INESSS — Protocoles médicaux nationaux et ordonnances associées",
+      "category": "lignes-directrices",
+      "authority": "INESSS",
+      "url": "https://www.inesss.qc.ca/thematiques/medicaments/protocoles-medicaux-nationaux-et-ordonnances-associees.html",
+      "isPdf": false,
+      "accessType": "public",
+      "tags": [
+        "INESSS",
+        "protocoles médicaux nationaux",
+        "PMN",
+        "ordonnances associées",
+        "ordonnance collective",
+        "maladies chroniques",
+        "Québec"
+      ],
+      "language": "fr"
+    },
+    {
+      "id": "inesss-protocole-medical-national-hta",
+      "title": "INESSS — Protocole médical national : Ajustement de la médication antihypertensive de première intention",
+      "category": "lignes-directrices",
+      "authority": "INESSS",
+      "url": "https://www.inesss.qc.ca/thematiques/medicaments/protocoles-medicaux-nationaux-et-ordonnances-associees/hypertension-arterielle.html",
+      "isPdf": false,
+      "accessType": "public",
+      "tags": [
+        "hypertension",
+        "HTA",
+        "antihypertenseurs",
+        "tension artérielle",
+        "pression artérielle",
+        "protocole médical national",
+        "INESSS",
+        "Québec"
+      ],
+      "language": "fr"
     },
     {
       "title": "Société canadienne de cardiologie (CCS) — Guidelines",
@@ -1107,6 +1297,172 @@ export const REFERENCES_CATALOG = {
       "id": "medscape-reference-clinique-et-interactions"
     },
     {
+      "id": "appsq-boite-a-outils-hta",
+      "title": "APPSQ — Boîte à outils : Ajustement des antihypertenseurs (HTA)",
+      "category": "outils-cliniques",
+      "authority": "APPSQ",
+      "url": "https://appsq.org/wp-content/uploads/2023/09/HTA-boite-a-outil.pdf",
+      "isPdf": true,
+      "accessType": "free-account-required",
+      "tags": [
+        "hypertension",
+        "HTA",
+        "antihypertenseurs",
+        "tension artérielle",
+        "ajustement",
+        "APPSQ"
+      ],
+      "language": "fr"
+    },
+    {
+      "id": "appsq-boite-a-outils-dm",
+      "title": "APPSQ — Boîte à outils : Diabète",
+      "category": "outils-cliniques",
+      "authority": "APPSQ",
+      "url": "https://appsq.org/wp-content/uploads/2023/09/DM-boite-a-outil.pdf",
+      "isPdf": true,
+      "accessType": "free-account-required",
+      "tags": [
+        "diabète",
+        "diabète de type 2",
+        "antidiabétiques",
+        "glycémie",
+        "HbA1c",
+        "ajustement",
+        "APPSQ"
+      ],
+      "language": "fr"
+    },
+    {
+      "id": "appsq-boite-a-outils-dlp",
+      "title": "APPSQ — Boîte à outils : Dyslipidémie",
+      "category": "outils-cliniques",
+      "authority": "APPSQ",
+      "url": "https://appsq.org/wp-content/uploads/2023/09/DLP-boite-a-outil.pdf",
+      "isPdf": true,
+      "accessType": "free-account-required",
+      "tags": [
+        "dyslipidémie",
+        "hypolipémiants",
+        "cholestérol",
+        "statine",
+        "LDL",
+        "triglycérides",
+        "APPSQ"
+      ],
+      "language": "fr"
+    },
+    {
+      "id": "appsq-boite-a-outils-asthme",
+      "title": "APPSQ — Boîte à outils : Asthme",
+      "category": "outils-cliniques",
+      "authority": "APPSQ",
+      "url": "https://appsq.org/wp-content/uploads/2025/03/Asthme-boite-a-outil-a-copier-Google-Documents.pdf",
+      "isPdf": true,
+      "accessType": "free-account-required",
+      "tags": [
+        "asthme",
+        "asthma",
+        "corticostéroïdes inhalés",
+        "bronchodilatateur",
+        "ajustement",
+        "APPSQ"
+      ],
+      "language": "fr"
+    },
+    {
+      "id": "appsq-boite-a-outils-mpoc",
+      "title": "APPSQ — Boîte à outils : MPOC",
+      "category": "outils-cliniques",
+      "authority": "APPSQ",
+      "url": "https://appsq.org/wp-content/uploads/2025/03/MPOC-boite-a-outil-a-copier.pdf",
+      "isPdf": true,
+      "accessType": "free-account-required",
+      "tags": [
+        "MPOC",
+        "COPD",
+        "bronchopneumopathie chronique obstructive",
+        "bronchodilatateur",
+        "exacerbation",
+        "APPSQ"
+      ],
+      "language": "fr"
+    },
+    {
+      "id": "appsq-boite-a-outils-migraine",
+      "title": "APPSQ — Boîte à outils : Migraine",
+      "category": "outils-cliniques",
+      "authority": "APPSQ",
+      "url": "https://appsq.org/wp-content/uploads/2023/09/Migraine-boite-a-outil.pdf",
+      "isPdf": true,
+      "accessType": "free-account-required",
+      "tags": [
+        "migraine",
+        "céphalée",
+        "prophylaxie",
+        "triptan",
+        "ajustement",
+        "APPSQ"
+      ],
+      "language": "fr"
+    },
+    {
+      "id": "appsq-boite-a-outils-tdah",
+      "title": "APPSQ — Boîte à outils : TDAH",
+      "category": "outils-cliniques",
+      "authority": "APPSQ",
+      "url": "https://appsq.org/wp-content/uploads/2024/06/TDAH-boite-a-outil.pdf",
+      "isPdf": true,
+      "accessType": "free-account-required",
+      "tags": [
+        "TDAH",
+        "ADHD",
+        "stimulants",
+        "méthylphénidate",
+        "amphétamine",
+        "ajustement",
+        "APPSQ"
+      ],
+      "language": "fr"
+    },
+    {
+      "id": "appsq-boite-a-outils-anticoag",
+      "title": "APPSQ — Boîte à outils : Anticoagulation (warfarine)",
+      "category": "outils-cliniques",
+      "authority": "APPSQ",
+      "url": "https://appsq.org/wp-content/uploads/2023/09/Anticoag-boite-a-outil.pdf",
+      "isPdf": true,
+      "accessType": "free-account-required",
+      "tags": [
+        "anticoagulation",
+        "warfarine",
+        "coumadin",
+        "INR",
+        "RNI",
+        "ajustement",
+        "APPSQ"
+      ],
+      "language": "fr"
+    },
+    {
+      "title": "APPSQ — Boîte à outils : Hypothyroïdie (HypoT4)",
+      "category": "outils-cliniques",
+      "authority": "APPSQ",
+      "url": "https://appsq.org/wp-content/uploads/2023/09/HypoT4-boite-a-outil.pdf",
+      "isPdf": true,
+      "accessType": "free-account-required",
+      "tags": [
+        "hypothyroïdie",
+        "HypoT4",
+        "lévothyroxine",
+        "TSH",
+        "ajustement",
+        "APPSQ"
+      ],
+      "language": "fr",
+      "id": "appsq-boite-a-outils-hypot4"
+    },
+    {
       "title": "CHU Sainte-Justine — Pédiatrie et périnatalité",
       "category": "populations-particulieres",
       "authority": "CHU Sainte-Justine",
@@ -1309,8 +1665,11 @@ export const REFERENCES_CATALOG = {
       "accessType": "public",
       "tags": [
         "warfarine",
+        "coumadin",
         "INR",
-        "PMN"
+        "RNI",
+        "anticoagulothérapie",
+        "anticoagulation"
       ],
       "language": "fr",
       "id": "inesss-protocole-medical-national-warfarine"
@@ -1319,12 +1678,17 @@ export const REFERENCES_CATALOG = {
       "title": "INESSS — Protocole médical national Hypolipémiants",
       "category": "populations-particulieres",
       "authority": "INESSS",
-      "url": "https://www.ciusss-capitalenationale.gouv.qc.ca/sites/d8/files/docs/ProfSante/OrdonnancesCollectives/INESSS_PMN_hypolipemiants.pdf",
+      "url": "https://www.inesss.qc.ca/fileadmin/doc/INESSS/Ordonnances_collectives/Hypolipemiants/INESSS_PMN_hypolipemiants.pdf",
       "isPdf": true,
       "accessType": "public",
       "tags": [
+        "dyslipidémie",
         "hypolipémiants",
-        "PMN"
+        "cholestérol",
+        "statine",
+        "LDL",
+        "triglycérides",
+        "ézétimibe"
       ],
       "language": "fr",
       "id": "inesss-protocole-medical-national-hypolipemiants"
@@ -1382,20 +1746,6 @@ export const REFERENCES_CATALOG = {
       ],
       "language": "en",
       "id": "idsa-infectious-diseases-guidelines"
-    },
-    {
-      "title": "APPSQ — Boîte à outils HypoT4",
-      "category": "populations-particulieres",
-      "authority": "APPSQ",
-      "url": "https://appsq.org/wp-content/uploads/2023/09/HypoT4-boite-a-outil.pdf",
-      "isPdf": true,
-      "accessType": "public",
-      "tags": [
-        "hypothyroïdie",
-        "TSH"
-      ],
-      "language": "fr",
-      "id": "appsq-boite-a-outils-hypot4"
     },
     {
       "title": "OPQ — Ordre des pharmaciens du Québec",

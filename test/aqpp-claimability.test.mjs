@@ -218,6 +218,26 @@ test('matchAqppClaimabilityRules classe la Règle 42 en premier pour la vaccinat
   );
 });
 
+test('category: cou / un motif COU correspond proprement à la Règle 31', () => {
+  const cases = [
+    // The worker passes the scrubbed category, so the category alone must score Règle 31.
+    { label: 'catégorie cou sans topic', payload: { category: 'cou' }, topic: '' },
+    { label: 'catégorie cou + motif COU', payload: { category: 'cou', motif: 'Contraception orale d’urgence' }, topic: 'cou' },
+    { label: 'motif COU sans catégorie', payload: { motif: 'COU — contraception orale d’urgence' }, topic: 'cou' },
+  ];
+
+  for (const { label, payload, topic } of cases) {
+    const matches = toMatches(matchAqppClaimabilityRules(payload, topic));
+    assert.ok(matches.length > 0, `${label}: au moins une règle attendue`);
+    assert.ok(
+      ruleNumbersOf(matches[0]).has(31),
+      `${label}: la Règle 31 doit être classée première, reçu: ${describeEntry(matches[0])}`,
+    );
+    assert.equal(matches[0].defaultStatus, 'verify-criteria', `${label}: statut à vérifier`);
+    assert.equal(matches[0].rule, 'Règle 31', `${label}: règle principale`);
+  }
+});
+
 test('HTA / diabète correspond à la Règle 32 ou à la Règle 38', () => {
   const matches = matchAny(
     { motif: 'HTA et diabète de type 2', category: 'consultation' },
@@ -331,5 +351,66 @@ test('Aucune fuite de données personnelles dans les correspondances retournées
         `Numéro de règle inattendu (identifier suspect): ${number}`,
       );
     }
+  }
+});
+
+test('les actes autonomes Règle 32 (PEC) et 38 (Ajustement) devancent la Règle 10 pour une HTA non contrôlée', () => {
+  const matches = toMatches(matchAqppClaimabilityRules(
+    { motif: 'HTA non contrôlée, suivi chronique, ajustement de dose', category: 'consultation' },
+    'hypertension',
+  ));
+  assert.ok(matches.length >= 2, 'un suivi chronique HTA doit retourner les actes autonomes');
+
+  const rules = matches.map((match) => match.rule);
+  assert.ok(
+    rules[0] === 'Règle 32' || rules[0] === 'Règle 38',
+    `Règle 32 ou 38 doit être classée première, reçu: ${rules.join(' > ')}`,
+  );
+  assert.ok(rules.includes('Règle 32'), 'Règle 32 (PEC) doit être proposée pour une HTA chronique');
+  assert.ok(rules.includes('Règle 38'), 'Règle 38 (Ajustement) doit être proposée pour une HTA chronique');
+
+  const firstTen = rules.indexOf('Règle 10');
+  const lastAutonomous = rules.reduce(
+    (acc, rule, index) => (rule === 'Règle 32' || rule === 'Règle 38' ? index : acc),
+    -1,
+  );
+  assert.ok(
+    firstTen === -1 || firstTen > lastAutonomous,
+    `La Règle 10 (opinion) ne doit jamais devancer 32/38 dans un suivi chronique, reçu: ${rules.join(' > ')}`,
+  );
+
+  const hint = matches[0].combinableHint;
+  assert.equal(typeof hint, 'string', 'combinableHint doit être exposé');
+  assert.match(hint, /Règle 32/, 'combinableHint doit nommer la Règle 32');
+  assert.match(hint, /Règle 38/, 'combinableHint doit nommer la Règle 38');
+  assert.match(hint, /Règle 10/, 'combinableHint doit expliquer le rapport à la Règle 10');
+});
+
+test('la Règle 10 remonte en tête lorsque contre-indication ou escalade au prescripteur est documentée', () => {
+  const plain = toMatches(matchAqppClaimabilityRules(
+    { motif: 'HTA non contrôlée, suivi chronique', category: 'consultation' },
+    'hypertension',
+  ));
+  assert.ok(
+    !plain.some((match) => match.rule === 'Règle 10'),
+    `Sans escalade explicite, la Règle 10 doit être reléguée, reçu: ${plain.map((m) => m.rule).join(' > ')}`,
+  );
+
+  const escalated = toMatches(matchAqppClaimabilityRules(
+    {
+      motif: 'Opinion pharmaceutique : contre-indication majeure, interaction majeure, prescripteur',
+      category: 'consultation',
+    },
+    'hypertension',
+  ));
+  const rules = escalated.map((match) => match.rule);
+  const indexTen = rules.indexOf('Règle 10');
+  assert.ok(indexTen >= 0, 'la Règle 10 doit réapparaître avec une contre-indication explicite');
+  assert.equal(indexTen, 0, `la Règle 10 doit être classée première, reçu: ${rules.join(' > ')}`);
+  assert.equal(escalated[0].defaultStatus, 'verify-criteria', 'la Règle 10 exige une vérification de critères');
+
+  for (const rule of ['Règle 32', 'Règle 38']) {
+    const index = rules.indexOf(rule);
+    assert.ok(index > indexTen, `${rule} doit suivre la Règle 10 en présence d’une escalade explicite`);
   }
 });

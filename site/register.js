@@ -4,6 +4,120 @@ const $ = (id) => document.getElementById(id);
 const form = $('register-form');
 const error = $('register-error');
 
+const PASSWORD_RULE_MESSAGE = 'Le mot de passe doit contenir au moins 8 caractères, dont une majuscule, un chiffre et un symbole.';
+
+function passwordProblem(password) {
+  if (typeof password !== 'string' || password.length < 8) return 'password-too-short';
+  if (password.length > 128) return 'password-too-long';
+  if (!/[A-Z]/.test(password) || !/\d/.test(password) || !/[^A-Za-z0-9\s]/.test(password)) return 'password-requirements';
+  return null;
+}
+
+const addressInput = $('r-address');
+const addressSuggestions = $('r-address-suggestions');
+let selectedAddress = null;
+let selectedAddressValue = '';
+let addressSearchTimer = null;
+let addressSearchSeq = 0;
+let addressSelectionSeq = 0;
+
+function currentLang() {
+  return document.documentElement.lang?.startsWith('en') ? 'en' : 'fr';
+}
+
+function hideAddressSuggestions() {
+  addressSearchSeq += 1;
+  if (addressSearchTimer) globalThis.clearTimeout?.(addressSearchTimer);
+  if (!addressSuggestions) return;
+  addressSuggestions.hidden = true;
+  addressSuggestions.replaceChildren();
+}
+
+async function selectAddressSuggestion(item) {
+  if (!addressInput || !item?.placeId) return;
+  hideAddressSuggestions();
+  const selection = ++addressSelectionSeq;
+  const detail = await handoffFetch('pharmacy-address-detail', { placeId: item.placeId }).catch(() => null);
+  // A manual edit, a newer selection or an unavailable Places service degrades to free-text.
+  if (selection !== addressSelectionSeq || detail?.code === 'places-unavailable') return;
+  if (!detail?.ok || !detail.address) return;
+  const street = String(detail.address.street ?? '').trim();
+  const city = String(detail.address.city ?? '').trim();
+  const postalCode = String(detail.address.postalCode ?? '').trim();
+  if (!street || !city) return;
+  const formatted = `${street}, ${city}, QC ${postalCode}`.replace(/\s+/g, ' ').trim();
+  addressInput.value = formatted;
+  selectedAddressValue = formatted;
+  selectedAddress = { street, city, postalCode, placeId: item.placeId };
+  const nameField = $('r-name');
+  const placeName = String(detail.place?.name ?? '').trim();
+  if (nameField && !nameField.value.trim() && placeName) nameField.value = placeName;
+  const phoneField = $('r-phone');
+  const placePhone = String(detail.place?.formattedPhone ?? detail.place?.phone ?? '').trim();
+  if (phoneField && !phoneField.value.trim() && placePhone) phoneField.value = placePhone;
+}
+
+function renderAddressSuggestions(items) {
+  if (!addressSuggestions) return;
+  addressSuggestions.replaceChildren();
+  for (const item of items.slice(0, 6)) {
+    if (!item?.placeId) continue;
+    const li = document.createElement('li');
+    li.setAttribute('role', 'option');
+    li.tabIndex = 0;
+    li.textContent = String(item.text ?? '').trim();
+    const choose = () => { void selectAddressSuggestion(item); };
+    li.addEventListener('click', choose);
+    li.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        choose();
+      }
+    });
+    addressSuggestions.append(li);
+  }
+  addressSuggestions.hidden = addressSuggestions.children.length === 0;
+}
+
+function initAddressAutocomplete() {
+  if (!addressInput || !addressSuggestions) return;
+  addressInput.setAttribute?.('aria-autocomplete', 'list');
+  addressInput.setAttribute?.('aria-controls', 'r-address-suggestions');
+  addressInput.addEventListener?.('keydown', (event) => {
+    if (event.key === 'Escape') hideAddressSuggestions();
+  });
+  document?.addEventListener?.('click', (event) => {
+    if (event.target !== addressInput && !addressSuggestions.contains?.(event.target)) hideAddressSuggestions();
+  });
+  addressInput.addEventListener?.('input', () => {
+    addressSelectionSeq += 1;
+    if (addressInput.value.trim() !== selectedAddressValue) {
+      selectedAddressValue = '';
+      selectedAddress = null;
+    }
+    hideAddressSuggestions();
+    const query = addressInput.value.trim();
+    if (query.length < 3 || typeof handoffFetch !== 'function') return;
+    const seq = ++addressSearchSeq;
+    addressSearchTimer = globalThis.setTimeout?.(async () => {
+      const result = await handoffFetch('pharmacy-address-search', { query, lang: currentLang() }).catch(() => null);
+      if (seq !== addressSearchSeq) return;
+      if (!result?.ok || !Array.isArray(result.suggestions)) { hideAddressSuggestions(); return; }
+      renderAddressSuggestions(result.suggestions);
+    }, 250);
+  });
+}
+
+function collectPharmacyFields() {
+  const address = ($('r-address')?.value ?? '').trim();
+  const phone = ($('r-phone')?.value ?? '').trim();
+  const fax = ($('r-fax')?.value ?? '').trim();
+  const structured = address && selectedAddress && address === selectedAddressValue ? selectedAddress : null;
+  return { address, phone, fax, structured };
+}
+
+initAddressAutocomplete();
+
 function parseInitialHash() {
   try {
     const h = new URLSearchParams(String(location.hash ?? '').replace(/^#/, ''));
@@ -130,7 +244,7 @@ async function confirmTokenFlow(token) {
   return false;
 }
 
-async function startVaultSignup({ email, password, name, termsVersion }) {
+async function startVaultSignup({ email, password, name, address = '', phone = '', fax = '', termsVersion }) {
   error.hidden = true;
   if ($('register-verifying')) {
     $('register-verifying').textContent = 'Création du coffre chiffré de votre pharmacie…';
@@ -153,8 +267,9 @@ async function startVaultSignup({ email, password, name, termsVersion }) {
       adapter: state.adapter,
       pharmacy: {
         name: name || 'Ma pharmacie',
-        address: '',
-        phone: '',
+        address,
+        phone,
+        ...(fax ? { fax } : {}),
         email,
         termsVersion,
       },
@@ -170,8 +285,11 @@ async function startVaultSignup({ email, password, name, termsVersion }) {
     if (pendingRef) stashPendingClaimRef(pendingRef);
     success(recoveryKey);
   } catch (err) {
-    if (err?.message === 'passphrase-too-short') fail('Utilisez au moins 12 caractères.');
-    else fail('Impossible de créer le coffre chiffré de la pharmacie.');
+    if (err?.message === 'vault-passphrase-too-short' || err?.message === 'passphrase-too-short') {
+      fail('Le coffre chiffré exige un mot de passe d’au moins 12 caractères.');
+    } else {
+      fail('Impossible de créer le coffre chiffré de la pharmacie.');
+    }
   } finally {
     if ($('register-verifying')) $('register-verifying').hidden = true;
     $('register-submit').disabled = false;
@@ -199,24 +317,31 @@ async function submitEmailSignup(payload) {
   }
   if (result.code === 'wait-before-resend') { fail('Patientez quelques secondes avant de renvoyer un courriel.'); return; }
   if (result.code === 'email-invalid') { fail('Indiquez une adresse courriel valide.'); return; }
-  if (result.code === 'password-too-short') { fail('Utilisez au moins 12 caractères.'); return; }
+  if (result.code === 'password-requirements' || result.code === 'password-too-short') { fail(PASSWORD_RULE_MESSAGE); return; }
   if (result.code === 'password-too-long') { fail('Utilisez au plus 128 caractères.'); return; }
   if (result.code === 'password-too-simple') { fail('Ce mot de passe est trop simple.'); return; }
+  if (result.code === 'phone-in-use') { fail('Ce numéro de téléphone est déjà associé à un autre compte.'); return; }
   fail('Impossible de créer le compte pour le moment. Réessayez.');
 }
 
 form?.addEventListener('submit', async (event) => {
   event.preventDefault();
   error.hidden = true;
+  const password = $('r-password').value;
+  if (password && passwordProblem(password)) {
+    fail(PASSWORD_RULE_MESSAGE);
+    $('r-password')?.focus();
+    return;
+  }
   if (!form.reportValidity()) return;
-  if ($('r-password').value !== $('r-password-confirm').value) return fail('Les mots de passe ne correspondent pas.');
+  if (password !== $('r-password-confirm').value) return fail('Les mots de passe ne correspondent pas.');
   if (!$('r-terms').checked) return fail('Vous devez accepter les conditions de participation.');
   const email = $('r-email').value.trim();
-  const password = $('r-password').value;
   const pharmacyName = ($('r-name')?.value ?? '').trim() || 'Ma pharmacie';
   const termsVersion = $('terms-version')?.textContent?.trim() || '';
+  const { address, phone, fax, structured } = collectPharmacyFields();
   if (vaultMode) {
-    await startVaultSignup({ email, password, name: pharmacyName, termsVersion });
+    await startVaultSignup({ email, password, name: pharmacyName, address, phone, fax, termsVersion });
     return;
   }
   lastSignupPayload = {
@@ -228,6 +353,15 @@ form?.addEventListener('submit', async (event) => {
     origin: location.origin,
     ...(pendingRef ? { pendingRef } : {}),
     locale: document.documentElement.lang?.startsWith('en') ? 'en' : 'fr',
+    ...(address ? { address } : {}),
+    ...(structured ? {
+      street: structured.street,
+      city: structured.city,
+      postalCode: structured.postalCode,
+      ...(structured.placeId ? { placeId: structured.placeId } : {}),
+    } : {}),
+    ...(phone ? { phone } : {}),
+    ...(fax ? { fax } : {}),
   };
   await submitEmailSignup(lastSignupPayload);
 });

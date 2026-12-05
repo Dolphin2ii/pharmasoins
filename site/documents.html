@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.svg?v=20261204-logo" type="image/svg+xml">
   <meta name="theme-color" content="#f6f9fc" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0B141B" media="(prefers-color-scheme: dark)">
   <title>Documents | PharmaSoins</title>
@@ -120,7 +120,7 @@
         <h3>4. Conservation</h3>
         <p>Formulaire chiffré non réclamé : jusqu’à 48 heures pour la fenêtre de réclamation et la conservation de la plateforme, avec suppression possible avant la fin; l’échéance de l’environnement local peut être plus courte. Après réclamation, la copie reçue par la pharmacie suit la conservation de son dossier; la plateforme conserve sa copie chiffrée selon sa propre échéance et ne prolonge pas le code. Brouillons dans le navigateur (<code>ps_consultation_draft_v1</code>) : 7 jours au plus, sans numéro RAMQ, effacés automatiquement à la prochaine lecture après l’échéance ou en effaçant les données du site. Coordonnées enregistrées : seulement si le patient choisit de les enregistrer, sans numéro RAMQ, jusqu’à leur effacement. Compte de pharmacie : pendant la durée du compte et selon les obligations applicables. Les durées définitives par parcours restent à confirmer par le RPRP avec le cadre juridique applicable.</p>
         <h3>5. Destinataires et fournisseurs</h3>
-        <p>La pharmacie qui réclame la demande avec le code, l’hébergement du site et du relais, et le service de courriel. Aucun fournisseur de messages textes n’est actif dans cet environnement. Les données de patients sont exclues du graphe, des outils MCP et du curateur.</p>
+        <p>La pharmacie qui réclame la demande avec le code, l’hébergement du site et du relais, et le service de courriel. Un service d’intelligence artificielle peut aussi recevoir uniquement des éléments cliniques dé-identifiés, jamais les renseignements identifiants. Aucun fournisseur de messages textes n’est actif dans cet environnement. Les données de patients sont exclues du graphe, des outils MCP et du curateur.</p>
         <h3 id="inscription-telephone">6. Accès à la pharmacie par téléphone</h3>
         <p>Le numéro saisi sert à retrouver la succursale et son adresse. Le code de vérification à usage unique a une échéance. La confirmation d’autorisation est distincte de la vérification du numéro. Le tableau de bord conserve le numéro et l’adresse de la pharmacie, la preuve d’acceptation des conditions et le choix d’accepter ou non les rappels. Aucun appel ou texto n’est envoyé dans ce parcours local.</p>
         <h3>7. Transfert hors Québec et garantie</h3>
@@ -131,8 +131,11 @@
         <p><button type="button" class="small-button" data-cookie-preferences="inline">Gérer mes préférences de témoins</button></p>
         <h3>9. Droits, retrait et plainte</h3>
         <p>Vous pouvez demander l’information, l’accès et la rectification des renseignements vous concernant, et retirer votre consentement. Une demande écrite peut être adressée au RPRP identifié ci-dessus. Vous pouvez aussi porter plainte à la Commission d’accès à l’information du Québec. Le projet n’est ni détenu ni exploité par une pharmacie participante : chaque pharmacie contrôle ses propres dossiers patients. L’application de la Loi sur les renseignements de santé et de services sociaux (LRSSS) au service clinique envisagé doit être tranchée par un avis juridique; la Loi 25 seule ne suffit pas. La LPRPDE (PIPEDA) est d’application conditionnelle; HIPAA et le RGPD ne sont pas des obligations québécoises par défaut. Ces renseignements sont généraux et ne constituent pas un avis juridique.</p>
-        <h3>10. Sécurité, date et avis</h3>
-        <p>Le projet ne se déclare pas conforme à la Loi 25 ou à la LRSSS, ni hébergé au Québec, ni chiffré de bout en bout. Le chiffrement du transport (TLS) et le chiffrement au repos ne sont pas du chiffrement de bout en bout. <strong>Aucune donnée réelle n’est utilisée dans cet environnement.</strong> Ce site ne fournit pas de conseil clinique personnalisé. Dernière mise à jour : 30 novembre 2026.</p>
+        <h3>10. Assistance par intelligence artificielle (IA)</h3>
+        <p>Une assistance par intelligence artificielle (IA) peut faciliter certaines étapes du parcours : pour le patient, en générant des questions cliniques ciblées pendant la saisie du formulaire; pour l’équipe de la pharmacie ou du laboratoire, en préparant, structurant et traduisant les résumés cliniques vers la langue du tableau de bord.</p>
+        <p>Seuls des éléments cliniques dé-identifiés (motif de consultation, symptômes, réponses structurées) peuvent être transmis à l’IA. Les renseignements personnels identifiants — nom complet, numéro RAMQ, date de naissance, numéro de téléphone, adresse courriel et adresse domiciliaire — ne doivent jamais entrer dans l’IA. L’IA ne sert jamais à poser un diagnostic : le pharmacien conserve l’entière responsabilité clinique.</p>
+        <h3>11. Sécurité, date et avis</h3>
+        <p>Le projet ne se déclare pas conforme à la Loi 25 ou à la LRSSS, ni hébergé au Québec, ni chiffré de bout en bout. Le chiffrement du transport (TLS) et le chiffrement au repos ne sont pas du chiffrement de bout en bout. <strong>Aucune donnée réelle n’est utilisée dans cet environnement.</strong> Ce site ne fournit pas de conseil clinique personnalisé. Dernière mise à jour : 4 décembre 2026.</p>
         <h3>Formulaire autonome et code QR</h3>
         <p>Le formulaire peut être enregistré localement dans ce navigateur (<code>ps_consultation_draft_v1</code>, 7 jours, sans numéro RAMQ) jusqu’à son envoi ou son effacement. Après vos choix de conservation et de partage, PharmaSoins conserve alors votre formulaire chiffré, y compris les coordonnées et réponses saisies. Le code QR contient seulement une référence. L’ouvrir ne transmet pas le formulaire. Une pharmacie autorisée qui accepte les conditions et ajoute la demande peut le consulter. « Rappel demandé » indique votre demande; « Rappel planifié » indique une mise à jour de la pharmacie.</p>
         <h3>Ancien formulaire de demande d’inscription manuelle</h3>

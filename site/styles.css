@@ -5,7 +5,7 @@
 .home .bar{position:static;max-width:1200px;margin:auto;min-height:104px;padding:24px 40px;border:0;background:#fff}
 .home .mark{font-size:18px;letter-spacing:-.025em}
 .home .mark small{font-size:10px;letter-spacing:.1em}
-.home-cross{display:grid;place-items:center;width:32px;height:40px;font-size:40px;line-height:1;font-weight:400;color:var(--blue)}
+.home-cross{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;font-size:0;line-height:0;color:transparent;background:url('/favicon.svg?v=20261204-logo') center / contain no-repeat;border-radius:9px;box-shadow:0 2px 6px rgba(8,107,101,.18)}
 .home .bar nav{display:flex;flex-wrap:wrap;gap:28px}
 .home .bar nav a{font-size:14px;color:var(--ink);padding:8px 0}
 .home-main{max-width:1200px;margin:auto;padding:0 40px}
@@ -727,18 +727,18 @@ h1, .home h1, .home .home-intro h1 {
 .home-cross {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
-  background: var(--ps-blue-600);
-  color: #ffffff;
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1;
+  flex: 0 0 34px;
+  font-size: 0;
+  line-height: 0;
+  color: transparent;
+  background: url('/favicon.svg?v=20261204-logo') center / contain no-repeat;
+  border-radius: 9px;
+  box-shadow: 0 2px 6px rgba(8, 107, 101, 0.18);
   display: inline-grid;
   place-items: center;
-  flex: none;
 }
 :root[data-theme="dark"] .home-cross {
-  color: #0B1524;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 .home .bar nav {
   display: flex;

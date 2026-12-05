@@ -20,7 +20,7 @@ async function intake(page, firstName, lastName, reason, callback, language = 'f
   await page.locator('#private-lastName').fill(lastName);
   await page.locator('#private-phone').fill('5145550199');
   await page.locator('#private-ramq').fill('ABCD95031500');
-  await page.locator('#private-sex').selectOption('female');
+  await page.locator(`#private-sex button[data-value="female"]`).click();
   await page.locator('#private-email').fill('invented@example.invalid');
   await page.locator('#stage-next').click();
   await page.locator('#stage-next').click();

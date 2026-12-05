@@ -21,6 +21,7 @@ const browser = await chromium.launch({
 });
 const errors = [];
 const aiPayloads = [];
+const aiResponses = [];
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -49,7 +50,9 @@ async function openContext(viewport = { width: 1440, height: 900 }) {
         request: new Request(url, { method: req.method(), headers: await req.allHeaders(), body: rawBody || undefined }),
         env: {},
       });
-      return route.fulfill({ status: result.status, headers: Object.fromEntries(result.headers), body: await result.text() });
+      const responseBody = await result.text();
+      if (url.pathname === '/api/ai/questions') aiResponses.push({ path: url.pathname, body: responseBody });
+      return route.fulfill({ status: result.status, headers: Object.fromEntries(result.headers), body: responseBody });
     }
     if (url.pathname.startsWith('/relay/v1/handoff/') || url.pathname === '/relay/v1/client-config' || url.pathname === '/relay/v1/terms') {
       const rawBody = req.postData() || '';
@@ -59,7 +62,9 @@ async function openContext(viewport = { width: 1440, height: 900 }) {
       const result = await runner.proxy(new Request(url, {
         method: req.method(), headers: await req.allHeaders(), body: rawBody || undefined,
       }));
-      return route.fulfill({ status: result.status, headers: Object.fromEntries(result.headers), body: await result.text() });
+      const responseBody = await result.text();
+      if (url.pathname.endsWith('/ai-questions')) aiResponses.push({ path: url.pathname, body: responseBody });
+      return route.fulfill({ status: result.status, headers: Object.fromEntries(result.headers), body: responseBody });
     }
     const requested = url.pathname === '/' ? '/index.html' : url.pathname;
     const file = path.join(out, path.extname(requested) ? requested : `${requested}.html`);
@@ -81,8 +86,8 @@ try {
   await staffPage.goto(`${origin}/inscription`);
   await staffPage.locator('#register-form').waitFor({ state: 'visible' });
   await staffPage.locator('#r-email').fill('clinixio.test@example.invalid');
-  await staffPage.locator('#r-password').fill('fictional-secret-2026!');
-  await staffPage.locator('#r-password-confirm').fill('fictional-secret-2026!');
+  await staffPage.locator('#r-password').fill('Fictional-Secret-2026!');
+  await staffPage.locator('#r-password-confirm').fill('Fictional-Secret-2026!');
   await staffPage.locator('#r-name').fill('Pharmacie Clinixio QC');
   await staffPage.locator('#r-terms').check();
   await staffPage.locator('#register-submit').click();
@@ -91,7 +96,7 @@ try {
   await staffPage.waitForURL((u) => u.pathname === '/tableau');
   await staffPage.locator('#dashboard').waitFor({ state: 'visible' });
 
-  // 2. Dual QR sharing dialog (?pharmacy=<id>, mailto:, sms:).
+  // 2. Dual QR sharing dialog (?pharmacy=<id>, mailto:, sms:) + direct-link Telnyx SMS & Resend Email.
   await staffPage.locator('#qr-print-open').click();
   await staffPage.locator('#patient-qr-dialog[open]').waitFor();
   const qrHref = await staffPage.locator('#patient-qr-link').getAttribute('href');
@@ -102,6 +107,21 @@ try {
   await staffPage.locator('#patient-qr-sms').click();
   const smsHref = await staffPage.locator('#patient-qr-sms').getAttribute('data-share-href');
   assert.match(smsHref ?? '', /^sms:/);
+  await staffPage.locator('#patient-qr-close').click();
+  await staffPage.locator('#patient-qr-dialog[open]').waitFor({ state: 'detached' });
+
+  // Direct-link button opens the same dialog focused on #direct-link-dest and dispatches SMS + Email.
+  await staffPage.locator('#direct-link-open').click();
+  await staffPage.locator('#patient-qr-dialog[open]').waitFor();
+  assert.equal(await staffPage.evaluate(() => document.activeElement?.id), 'direct-link-dest');
+  await staffPage.waitForFunction(() => /Mode simulation|prêt/i.test(document.getElementById('direct-link-channel-status')?.textContent ?? ''));
+  await staffPage.locator('#direct-link-dest').fill('5145550199');
+  await staffPage.locator('#direct-link-send-btn').click();
+  await staffPage.waitForFunction(() => /envoyé par SMS.*\/p\/ph-/i.test(document.getElementById('direct-link-status')?.textContent ?? ''));
+  await staffPage.locator('#direct-link-tab-email').click();
+  await staffPage.locator('#direct-link-dest').fill('patient.direct@example.invalid');
+  await staffPage.locator('#direct-link-send-btn').click();
+  await staffPage.waitForFunction(() => /envoyé par courriel.*\/p\/ph-/i.test(document.getElementById('direct-link-status')?.textContent ?? ''));
   await staffPage.locator('#patient-qr-close').click();
   await staffPage.locator('#patient-qr-dialog[open]').waitFor({ state: 'detached' });
 
@@ -131,6 +151,10 @@ try {
   await patientPage.locator('#ai-questions-host .ai-question-card').first().waitFor({ state: 'visible' });
   const questionCards = await patientPage.locator('#ai-questions-host .ai-question-card').count();
   assert.ok(questionCards >= 5, `expected >= 5 adaptive questions, got ${questionCards}`);
+  // The Wave 1 badges were removed from the patient step: no "Sans PII" chip and no model label.
+  assert.equal(await patientPage.locator('.ai-privacy-badge').count(), 0);
+  const step1Text = await patientPage.locator('body').innerText();
+  assert.doesNotMatch(step1Text, /Sans PII|IA OpenCode Go/);
   for (const [qid, choice] of [
     ['throat_breath', 'no'],
     ['throat_trismus', 'no'],
@@ -158,11 +182,14 @@ try {
   await patientPage.locator('#private-lastName').fill('Tremblay');
   await patientPage.locator('#private-phone').fill('5145550133');
   await patientPage.locator('#private-ramq').fill('TREL92051200');
-  await patientPage.locator('#private-sex').selectOption('female');
+  await patientPage.locator('#private-sex button[data-value="female"]').click();
   await patientPage.locator('#stage-next').click();
 
-  // Step 4: Review & direct send.
+  // Step 4: Review & direct send with the current two-button handoff.
   await patientPage.locator('#stage-review').waitFor({ state: 'visible' });
+  assert.equal((await patientPage.locator('#stage-review-title').innerText()).trim(), 'Révision');
+  assert.equal(await patientPage.locator('#handoff-submit').isVisible(), true);
+  assert.equal(await patientPage.locator('#handoff-callback-btn').count(), 1);
   const reviewText = await patientPage.locator('#review-summary').innerText();
   assert.match(reviewText, /Consultation/);
   assert.match(reviewText, /Photo jointe/);
@@ -187,6 +214,20 @@ try {
     throw new Error(`case-detail remained hidden: ${JSON.stringify(diag)} | errors=${JSON.stringify(errors)} | ${err.message}`);
   });
   assert.equal(await staffPage.locator('#cases-badge').isVisible(), false);
+
+  // Phase 2: the Progression rail is a fixed 6-step workflow, the legacy documentation/closure
+  // sections and the "nothing missing" shortcut are gone from the dossier.
+  assert.equal(await staffPage.locator('#workflow-progress-list li').count(), 6);
+  const railLabels = await staffPage.evaluate(() => Array.from(document.querySelectorAll('#workflow-progress-list li'))
+    .map((li) => li.querySelector('.workflow-step-label')?.childNodes?.[0]?.textContent?.trim() ?? ''));
+  assert.deepEqual(railLabels, [
+    'Formulaire patient', 'Vérification Tech / ATP', 'Évaluation pharmacien',
+    'Intervention pharmacien', 'Suivi(s)', 'Terminée',
+  ]);
+  for (const absentId of ['section-documentation', 'section-closure', 'workflow-jump-ai',
+    'tech-complements-none-missing', 'patient-link-select']) {
+    assert.equal(await staffPage.locator(`#${absentId}`).count(), 0, `#${absentId} must be absent`);
+  }
 
   // Verify unwrapped layout: #ai-clinical-panel inside #section-pharmacist-eval, scroll-to-top on open, labs collapsed, Progression right rail separate & clickable.
   const layoutCheck = await staffPage.evaluate(() => {
@@ -220,8 +261,69 @@ try {
   assert.ok(layoutCheck.activeRowHeight >= 0 && layoutCheck.activeRowHeight <= 2, `active card row should collapse vertically, got ${layoutCheck.activeRowHeight}`);
   assert.ok(layoutCheck.dupNameHeight >= 0 && layoutCheck.dupNameHeight <= 2, `duplicate patient name in summary should stay visually collapsed, got ${layoutCheck.dupNameHeight}`);
 
+  // Regrouped Tech AI guidance: at most two rows (vitals + labs), never the old missing-items list.
+  await staffPage.locator('#tech-ai-guidance').waitFor({ state: 'visible' });
+  await staffPage.waitForFunction(() => document.querySelectorAll('#tech-ai-guidance .tech-ai-group').length > 0);
+  assert.ok(await staffPage.locator('#tech-ai-guidance .tech-ai-group').count() <= 2,
+    `expected <= 2 grouped Tech AI rows, got ${await staffPage.locator('#tech-ai-guidance .tech-ai-group').count()}`);
+
+  // Tech "Ajouter des données" dropzone: one AI ingest fills vitals and labs automatically.
+  await staffPage.locator('#tech-capture-dropzone').waitFor({ state: 'visible' });
+  await staffPage.locator('#case-note-input').fill('TA 152/96 mmHg, pouls 88/min. Créatinine 84 µmol/L, HbA1c 7.1 %.');
+  await staffPage.locator('#save-case-note').click();
+  await staffPage.waitForFunction(() => /152\/96/.test(document.getElementById('vitals-list')?.textContent ?? ''));
+  await staffPage.waitForFunction(() => /Créatinine/.test(document.getElementById('labs-list')?.textContent ?? ''));
+  await staffPage.waitForFunction(() => /Données ajoutées/.test(document.getElementById('tech-ingest-status')?.textContent ?? ''));
+
+  // The consolidated Tech block keeps ingest above biometrics; complements auto-open only when incomplete.
+  const techLayout = await staffPage.evaluate(() => {
+    const complements = document.getElementById('tech-complements-details');
+    const ingest = document.getElementById('tech-ingest-block');
+    const biometrics = document.getElementById('tech-biometrics-details');
+    const summary = document.getElementById('tech-complements-summary');
+    const summaryText = summary?.textContent ?? '';
+    const completed = /\(complet\)/.test(summaryText);
+    return {
+      complementsOpen: complements?.open === true,
+      completed,
+      ingestBeforeBiometrics: Boolean(ingest && biometrics
+        && (ingest.compareDocumentPosition(biometrics) & Node.DOCUMENT_POSITION_FOLLOWING)),
+      summaryText,
+    };
+  });
+  assert.equal(techLayout.ingestBeforeBiometrics, true, '#tech-ingest-block must sit above #tech-biometrics-details');
+  assert.equal(techLayout.complementsOpen, !techLayout.completed,
+    `#tech-complements-details open=${techLayout.complementsOpen} must mirror missing=${!techLayout.completed} (${techLayout.summaryText})`);
+  assert.match(techLayout.summaryText, /\(complet\)|\(à compléter\)/);
+  assert.equal(await staffPage.locator('#tech-biometrics-details').evaluate((el) => el.open), false,
+    'biometrics stay compact until opened');
+
+  // Imperial biometrics are converted ("50lbs 175cm" -> 22.7 kg / 175 cm) by the same Tech ingest action.
+  await staffPage.locator('#case-note-input').fill('50lbs 175cm');
+  await staffPage.locator('#save-case-note').click();
+  await staffPage.waitForFunction(() => document.getElementById('tech-weight')?.value === '22.7');
+  assert.equal(await staffPage.locator('#tech-height').inputValue(), '175');
+  assert.equal(await staffPage.locator('#tech-biometrics-details').evaluate((el) => el.open), false,
+    'biometric auto-fill does not force the compact section open');
+
+  // Pharmacist AI panel: consolidated title/dropzone/reanalyze button and no privacy wall or model branding.
+  assert.equal((await staffPage.locator('#ai-panel-title').innerText()).trim(), 'Suggestion IA (pharmacien)');
+  await staffPage.locator('#pharm-capture-dropzone').waitFor({ state: 'visible' });
+  await staffPage.locator('#pharmacist-reanalyze-btn').waitFor({ state: 'visible' });
+  const aiPanelText = await staffPage.locator('#ai-clinical-panel').innerText();
+  assert.doesNotMatch(aiPanelText, /Sans PII|IA OpenCode Go/);
+  assert.ok((await staffPage.locator('#ai-disclaimer').innerText()).length < 240, 'AI disclaimer must stay short');
+  assert.equal(await staffPage.locator('#ai-explainer-details').evaluate((el) => el.open), false);
+
+  // Consolidated Intervention section carries the structured S/O/A/P note, patient summary and copies.
+  await staffPage.locator('#section-intervention').waitFor({ state: 'visible' });
+  assert.equal((await staffPage.locator('#intervention-ai-draft-btn').innerText()).trim(), 'Finaliser la note et résumé patient (IA)');
+  for (const presentId of ['eval-assessment', 'intervention-patient-summary', 'copy-local-btn', 'copy-ai-btn', 'print-case-btn']) {
+    assert.equal(await staffPage.locator(`#${presentId}`).count(), 1, `#${presentId} must exist`);
+  }
+
   // Clicking Progression rail navigates quickly to dossier sections; Labs open only when summary is clicked.
-  for (const label of ['Formulaire patient', 'Validation Tech / ATP', 'Validation pharmacien', 'Intervention']) {
+  for (const label of ['Formulaire patient', 'Vérification Tech / ATP', 'Évaluation pharmacien', 'Intervention pharmacien']) {
     await staffPage.locator('#workflow-progress-panel button', { hasText: label }).click();
   }
   await staffPage.locator('#tech-labs-summary').click();
@@ -237,12 +339,15 @@ try {
   // Verify Tech AI guidance, Pharmacist Decision Rapide & AQPP Claimability box, and workflow AI buttons.
   await staffPage.locator('#tech-ai-guidance').waitFor({ state: 'visible' });
   await staffPage.locator('#ai-decision-card').waitFor({ state: 'visible' });
-  assert.match(await staffPage.locator('#ai-privacy-pill').innerText(), /Zéro PII|Jamais envoyé/);
+  assert.equal(await staffPage.locator('#tech-ai-guidance .ai-privacy-badge, #assisted-ai-wrap .ai-privacy-badge').count(), 0);
+  assert.equal(await staffPage.locator('.ai-privacy-badge', { hasText: 'Sans PII' }).count(), 0);
+  const dashboardText = await staffPage.locator('body').innerText();
+  assert.doesNotMatch(dashboardText, /Sans PII|IA OpenCode Go/);
   assert.match(await staffPage.locator('#ai-scores-box').innerText(), /McIsaac|Centor/);
   assert.match(await staffPage.locator('#ai-attention-box').innerText(), /Pénicilline/);
   await staffPage.locator('#ai-claimability-box').waitFor({ state: 'visible' });
   assert.match(await staffPage.locator('#ai-claimability-rule').innerText(), /Règle|AQPP/i);
-  assert.match(await staffPage.locator('#ai-claimability-disclaimer').innerText(), /vérif/i);
+  assert.match(await staffPage.locator('#ai-claimability-box').innerText(), /vérif|Critères/i);
   assert.ok((await staffPage.locator('#ai-references-list li a').count()) >= 1);
   const firstRefHref = await staffPage.locator('#ai-references-list li a').first().getAttribute('href');
   assert.match(firstRefHref ?? '', /^https:\/\//);
@@ -255,24 +360,48 @@ try {
   await staffPage.waitForFunction(() => /Exsudat blanc/.test(document.getElementById('ai-facts-list')?.textContent ?? ''));
   await staffPage.locator('#ai-document-plan-btn').click();
   assert.match(await staffPage.locator('#eval-assessment').inputValue(), /Décision rapide/);
-  assert.match(await staffPage.locator('#intervention-summary').inputValue(), /Effectuer test strep rapide/);
+  assert.match(await staffPage.locator('#eval-assessment').inputValue(), /Effectuer test strep rapide/);
 
   await staffPage.locator('#eval-ai-generate-btn').click();
-  await staffPage.waitForFunction(() => /Ébauche générée sans PII/.test(document.getElementById('eval-message')?.textContent ?? ''));
-  assert.ok((await staffPage.locator('#eval-assessment').inputValue()).length > 20);
+  await staffPage.waitForFunction(() => /Ébauche générée/.test(document.getElementById('eval-message')?.textContent ?? ''));
+  const evalDraft = await staffPage.locator('#eval-assessment').inputValue();
+  assert.ok(evalDraft.length > 20);
+  for (const section of ['S — Subjectif :', 'O — Objectif :', 'A — Appréciation :', 'P — Plan :']) {
+    assert.ok(evalDraft.includes(section), `structured SOAP note must include ${section}`);
+  }
 
   await staffPage.locator('#intervention-ai-draft-btn').click();
-  await staffPage.waitForFunction(() => /Acte déduit/.test(document.getElementById('intervention-inferred-badge')?.textContent ?? '')
-    && (document.getElementById('intervention-patient-summary')?.value ?? '').trim().length > 10);
+  await staffPage.waitForFunction(() => (document.getElementById('intervention-patient-summary')?.value ?? '').trim().length > 10);
+  assert.match(await staffPage.locator('#intervention-message').innerText(), /Résumé patient/);
 
-  await staffPage.locator('#doc-ai-generate-btn').click();
-  await staffPage.waitForFunction(() => (document.getElementById('doc-final-note')?.value ?? '').includes('[Patient]'));
-  assert.doesNotMatch(await staffPage.locator('#doc-final-note').inputValue(), /Léa|Tremblay|TREL92051200/);
+  // Follow-up: the manual date field works when expanded and the AI plan button creates + saves items.
+  await staffPage.locator('#case-fu-manual-details summary').click();
+  assert.equal(await staffPage.locator('#case-fu-manual-details').evaluate((el) => el.open), true);
+  assert.equal(await staffPage.locator('#case-fu-date').isVisible(), true);
+  await staffPage.locator('#case-fu-date').fill('2026-01-15');
+  assert.equal(await staffPage.locator('#case-fu-date').inputValue(), '2026-01-15');
+  await staffPage.locator('#case-fu-manual-details summary').click();
+  assert.equal(await staffPage.locator('#case-fu-manual-details').evaluate((el) => el.open), false);
 
-  await staffPage.locator('#followup-ai-suggest-btn').click();
-  await staffPage.locator('#followup-ai-apply-btn').waitFor({ state: 'visible' });
-  await staffPage.locator('#followup-ai-apply-btn').click();
+  await staffPage.locator('#case-fu-nl-input').fill('Suivi de la tension dans 2 semaines puis prise de sang dans 8 semaines');
+  await staffPage.locator('#case-fu-ai-plan-btn').click();
+  await staffPage.waitForFunction(() => /Suivi\(s\) généré\(s\) et enregistré\(s\)/.test(document.getElementById('case-fu-message')?.textContent ?? ''));
   await staffPage.waitForFunction(() => (document.getElementById('case-followups-list')?.children?.length ?? 0) >= 1);
+  assert.match(await staffPage.locator('#case-followups-list').innerText(), /tension|prise de sang|suivi/i);
+  assert.equal(await staffPage.locator('#case-fu-nl-input').inputValue(), '');
+
+  // The suggestion flow still loads an explainable suggestion before saving it.
+  await staffPage.locator('#followup-ai-suggest-btn').click();
+  await staffPage.waitForFunction(() => /Suivi recommandé|Suivi conditionnel/.test(document.getElementById('followup-ai-rationale')?.textContent ?? '')
+    && (document.getElementById('case-fu-date')?.value ?? '').length === 10);
+  assert.equal(await staffPage.locator('#followup-ai-apply-btn').isVisible(), true);
+  await staffPage.locator('#followup-ai-apply-btn').click();
+  await staffPage.waitForFunction(() => /Suivi\(s\) enregistré\(s\)/.test(document.getElementById('case-fu-message')?.textContent ?? ''));
+
+  await staffPage.locator('#no-followup-btn').click();
+  await staffPage.locator('#complete-confirm-dialog[open]').waitFor();
+  await staffPage.locator('#complete-confirm-keep').click();
+  await staffPage.locator('#complete-confirm-dialog[open]').waitFor({ state: 'detached' });
 
   // Boîte à outils search + Vos références local bookmark add & remove.
   await staffPage.locator('#toolbox-open').click();
@@ -289,9 +418,26 @@ try {
   await staffPage.locator('#toolbox-close').click();
   await staffPage.locator('#toolbox-dialog[open]').waitFor({ state: 'detached' });
 
-  // Verify consultation card hover contrast in both light and dark modes (no invisible white-on-light or black-on-dark).
-  await staffPage.locator('#case-detail-close').click();
-  await staffPage.locator('#case-detail').waitFor({ state: 'hidden' });
+  // The old close button is gone: the identity bar minimizes/restores the dossier, and the timer
+  // and urgent toggle stay grouped in the context action bar.
+  assert.equal(await staffPage.locator('#case-detail-close').count(), 0);
+  const contextActions = staffPage.locator('.case-detail-context-actions');
+  assert.equal(await contextActions.locator('#case-elapsed-timer').count(), 1);
+  assert.equal(await contextActions.locator('#case-urgent-toggle').count(), 1);
+  await staffPage.locator('#case-detail-identity').click();
+  assert.equal(await staffPage.locator('#case-detail').evaluate((el) => el.classList.contains('is-minimized')), true);
+  assert.equal(await staffPage.locator('#case-detail-identity').getAttribute('aria-expanded'), 'false');
+  await staffPage.locator('#case-detail-identity').click();
+  assert.equal(await staffPage.locator('#case-detail').evaluate((el) => el.classList.contains('is-minimized')), false);
+  assert.equal(await staffPage.locator('#case-detail-identity').getAttribute('aria-expanded'), 'true');
+  // Back to the case list through the Consultations tab, then reset the filter: the active row is
+  // deliberately collapsed while a dossier is open, so the filter change is what restores the list.
+  await staffPage.locator('button[data-panel="schedule"]').click();
+  await staffPage.locator('button[data-panel="cases"]').click();
+  await staffPage.locator('#cases-panel').waitFor({ state: 'visible' });
+  await staffPage.locator('#case-group').selectOption('closed');
+  await staffPage.locator('#case-group').selectOption('open');
+  await staffPage.locator('#case-list .case-card-btn').first().waitFor({ state: 'visible' });
   const checkCardHoverContrast = async (themeMode) => {
     await staffPage.evaluate((mode) => {
       document.documentElement.dataset.theme = mode;
@@ -307,7 +453,29 @@ try {
         nameColor: getComputedStyle(name).color,
       };
     });
-    const parseRgb = (s) => (/rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(s) || []).slice(1, 4).map(Number);
+    const parseRgb = (s) => {
+      const rgba = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(s);
+      if (rgba) return rgba.slice(1, 4).map(Number);
+      const oklab = /oklab\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)/.exec(s);
+      if (oklab) {
+        const [L, a, b] = oklab.slice(1, 4).map(Number);
+        const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
+        const m_ = L - 0.1055613458 * a - 0.0638541728 * b;
+        const s_ = L - 0.0894841775 * a - 1.291485548 * b;
+        const [l, m, n] = [l_ ** 3, m_ ** 3, s_ ** 3];
+        const linear = [
+          4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * n,
+          -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * n,
+          -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * n,
+        ];
+        return linear.map((value) => {
+          const clamped = Math.max(0, Math.min(1, value));
+          const encoded = clamped <= 0.0031308 ? 12.92 * clamped : 1.055 * clamped ** (1 / 2.4) - 0.055;
+          return Math.round(encoded * 255);
+        });
+      }
+      return [0, 0, 0];
+    };
     const lum = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
     const bgLum = lum(parseRgb(styles.bg));
     const fgLum = lum(parseRgb(styles.nameColor));
@@ -316,6 +484,65 @@ try {
   await checkCardHoverContrast('light');
   await checkCardHoverContrast('dark');
   await staffPage.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+
+  // Phase 2 navigation: Patients tab + indexed panel, fast dossier-link dialog (no legacy
+  // <select>), Claim + QR studio inside Paramètres, and standout QR / assisted actions in Horaire.
+  // Dispatching the card's click opens the dossier even when the collapsed active row is clipped.
+  await staffPage.locator('#case-list .case-card-btn').first().dispatchEvent('click');
+  await staffPage.locator('#case-detail').waitFor({ state: 'visible' });
+
+  await staffPage.locator('#rail-patient-link-btn').click();
+  await staffPage.locator('#patient-link-dialog[open]').waitFor();
+  await staffPage.locator('#patient-link-details summary').click();
+  await staffPage.locator('#patient-link-search').fill('Léa');
+  await staffPage.waitForFunction(() => (document.getElementById('patient-link-results')?.children?.length ?? 0) > 0);
+  assert.equal(await staffPage.locator('#patient-link-select').count(), 0);
+  await staffPage.locator('#patient-link-search').fill('');
+  await staffPage.locator('#patient-link-close').click();
+  await staffPage.locator('#patient-link-dialog[open]').waitFor({ state: 'detached' });
+  // Minimizing then restoring keeps the dossier usable without a close button.
+  await staffPage.locator('#case-detail-identity').click();
+  assert.equal(await staffPage.locator('#case-detail').evaluate((el) => el.classList.contains('is-minimized')), true);
+  await staffPage.locator('#case-detail-identity').click();
+  assert.equal(await staffPage.locator('#case-detail').evaluate((el) => el.classList.contains('is-minimized')), false);
+  assert.equal(await staffPage.locator('#case-detail-identity').getAttribute('aria-expanded'), 'true');
+  await staffPage.locator('button[data-panel="patients"]').click();
+  await staffPage.locator('#patients-panel').waitFor({ state: 'visible' });
+  assert.match(await staffPage.locator('#patients-count').innerText(), /patient/);
+  assert.ok((await staffPage.locator('#patients-list li').count()) >= 1);
+
+  // Claim lives in its own dialog opened from Consultations, not inside Paramètres.
+  await staffPage.locator('button[data-panel="cases"]').click();
+  await staffPage.locator('#cases-panel').waitFor({ state: 'visible' });
+  await staffPage.locator('#cases-claim-open').click();
+  await staffPage.locator('#claim-dialog[open]').waitFor();
+  assert.equal(await staffPage.evaluate(() => Boolean(document.getElementById('claim-dialog')?.contains(document.getElementById('claim-panel')))), true);
+  assert.equal(await staffPage.locator('#claim-panel').isVisible(), true);
+  await staffPage.locator('#claim-close').click();
+  await staffPage.locator('#claim-dialog[open]').waitFor({ state: 'detached' });
+
+  await staffPage.locator('button[data-panel="settings"]').click();
+  await staffPage.locator('#settings-panel').waitFor({ state: 'visible' });
+  assert.equal(await staffPage.locator('#settings-posters-card').isVisible(), true);
+  assert.equal(await staffPage.evaluate(() => Boolean(document.getElementById('settings-panel')?.contains(document.getElementById('claim-panel')))), false);
+  await staffPage.locator('#settings-qr-open').click();
+  await staffPage.locator('#settings-qr-dialog[open]').waitFor();
+  assert.equal(await staffPage.locator('#settings-qr-studio').isVisible(), true);
+  assert.equal(await staffPage.evaluate(() => Boolean(document.getElementById('settings-qr-dialog')?.contains(document.getElementById('settings-qr-studio')))), true);
+  await staffPage.locator('#settings-qr-close').click();
+  await staffPage.locator('#settings-qr-dialog[open]').waitFor({ state: 'detached' });
+  await staffPage.locator('#settings-stats-section').waitFor({ state: 'visible' });
+  for (const id of ['stat-cases-open', 'stat-cases-done', 'stat-cases-urgent', 'stat-followups-count', 'stat-avg-duration']) {
+    assert.equal(await staffPage.locator(`#${id}`).count(), 1, `#${id} must exist`);
+    assert.ok((await staffPage.locator(`#${id}`).innerText()).trim().length > 0, `#${id} must render a value`);
+  }
+  assert.match(await staffPage.locator('#stat-cases-open').innerText(), /^\d+$/);
+  assert.match(await staffPage.locator('#stat-cases-done').innerText(), /^\d+$/);
+
+  await staffPage.locator('button[data-panel="schedule"]').click();
+  assert.equal(await staffPage.locator('#qr-print-open').evaluate((el) => el.classList.contains('btn-qr-standout')), true);
+  assert.equal(await staffPage.locator('#assisted-open').evaluate((el) => el.classList.contains('btn-assisted-standout')), true);
+  await staffPage.locator('button[data-panel="cases"]').click();
 
   // 5. Autonomous flow with 0-10 scale intensity persistence -> non-PII /remise Aperçu never leaks name, RAMQ, or photo.
   const autoPage = await patientCtx.newPage();
@@ -341,7 +568,7 @@ try {
   await autoPage.locator('#private-lastName').fill('Privee');
   await autoPage.locator('#private-phone').fill('5145550199');
   await autoPage.locator('#private-ramq').fill('PRIA90010100');
-  await autoPage.locator('#private-sex').selectOption('other');
+  await autoPage.locator('#private-sex button[data-value="other"]').click();
   await autoPage.locator('#stage-next').click();
   await autoPage.locator('#stage-review').waitFor({ state: 'visible' });
   assert.match(await autoPage.locator('#review-summary').innerText(), /7\/10/);
@@ -360,6 +587,72 @@ try {
   assert.match(apercuText, /Douleur au dos depuis 3 jours/);
   assert.doesNotMatch(apercuText, /Autonome|Privee|PRIA90010100|5145550199/);
   assert.doesNotMatch(apercuHtml, /data:image\//);
+
+  // 6. A live locale switch regenerates targeted AI questions and the disclaimer in the new language.
+  const localeCtx = await openContext({ width: 390, height: 844 });
+  const localePage = await localeCtx.newPage();
+  await localePage.goto(`${origin}/formulaire?lang=fr`);
+  await localePage.locator('#public-reason').waitFor({ state: 'visible' });
+  await localePage.locator('#public-reason').fill('Mal de gorge et fièvre depuis 2 jours');
+  await localePage.locator('#stage-next').click();
+  await localePage.locator('#ai-questions-host .ai-question-card').first().waitFor({ state: 'visible' });
+  const frQuestions = await localePage.locator('#ai-questions-host').innerText();
+  assert.match(frQuestions, /Avez-vous|Difficulté|Quelle|Depuis/i);
+  const payloadCountBefore = aiPayloads.length;
+  await localePage.locator('#lang').selectOption('vi');
+  await localePage.waitForFunction(() => document.documentElement.lang === 'vi');
+  await localePage.waitForFunction(() => /Trọng tâm lâm sàng|Đánh giá lâm sàng/.test(document.getElementById('ai-questions-status')?.textContent ?? ''));
+  await localePage.waitForFunction(() => document.querySelectorAll('#ai-questions-host .ai-question-card').length >= 3);
+  const viQuestions = await localePage.locator('#ai-questions-host').innerText();
+  assert.match(viQuestions, /[ăâđêôơư]/i);
+  assert.doesNotMatch(viQuestions, /Avez-vous|Depuis quand|Quelle est|Êtes-vous|Difficulté à respirer/);
+  const viPayload = aiPayloads.slice(payloadCountBefore)
+    .map((entry) => { try { return JSON.parse(entry.body); } catch { return null; } })
+    .find((entry) => entry?.locale === 'vi' && entry?.category);
+  assert.ok(viPayload, 'expected an AI question request in Vietnamese');
+  const viResponse = aiResponses
+    .map((entry) => { try { return JSON.parse(entry.body); } catch { return null; } })
+    .reverse()
+    .find((entry) => Array.isArray(entry?.questions) && /Những câu hỏi này/.test(entry?.disclaimer ?? ''));
+  assert.ok(viResponse, 'expected a Vietnamese AI disclaimer in the generated questions');
+  const viLabels = viResponse.questions.map((q) => q.label).join(' ');
+  assert.match(viLabels, /[ăâđêôơư]/i);
+  assert.doesNotMatch(viLabels, /Avez-vous|Depuis quand|Quelle est|Êtes-vous/);
+  await localeCtx.close();
+
+  // 7. COU hides the free-text reason, still loads targeted COU questions, and advances cleanly.
+  const couCtx = await openContext({ width: 390, height: 844 });
+  const couPage = await couCtx.newPage();
+  await couPage.goto(`${origin}/formulaire?lang=fr`);
+  await couPage.locator('#intake-category-cards button[data-category="cou"]').click();
+  assert.equal(await couPage.locator('#public-reason').isVisible(), false);
+  assert.equal(await couPage.locator('#public-reason').evaluate((el) => el.closest('.field')?.hidden === true), true);
+  await couPage.locator('#stage-next').click();
+  await couPage.locator('#stage-1').waitFor({ state: 'visible' });
+  await couPage.locator('#ai-questions-host .ai-question-card[data-question-id="cou_delay"]').waitFor({ state: 'visible' });
+  assert.equal(await couPage.locator('#form-error').isVisible(), false);
+  const couText = await couPage.locator('#ai-questions-host').innerText();
+  assert.match(couText, /délai|rapport|24 h/i);
+  assert.match(await couPage.locator('#ai-questions-status').innerText(), /Contraception orale d’urgence/i);
+  await couPage.locator('#stage-next').click();
+  await couPage.locator('#stage-2').waitFor({ state: 'visible' });
+  await couCtx.close();
+
+  // 8. Hypertension produces targeted blood-pressure questions without fixed-form safety topics.
+  const bpCtx = await openContext({ width: 390, height: 844 });
+  const bpPage = await bpCtx.newPage();
+  await bpPage.goto(`${origin}/formulaire?lang=fr`);
+  await bpPage.locator('#intake-category-cards button[data-category="consultation"]').click();
+  await bpPage.locator('#public-reason').fill('Tension artérielle élevée');
+  await bpPage.locator('#stage-next').click();
+  await bpPage.locator('#ai-questions-host .ai-question-card[data-question-id="bp_redflag"]').waitFor({ state: 'visible' });
+  assert.equal(await bpPage.locator('#ai-questions-host .ai-question-card').count(), 5);
+  const bpText = await bpPage.locator('#ai-questions-host').innerText();
+  assert.match(bpText, /tension|pression|systolique|diastolique/i);
+  assert.doesNotMatch(bpText, /grossesse|enceinte|allerg|intolér|taille|poids|tabac|alcool|fume|smok|pregnan|height|weight/i);
+  await bpPage.locator('#stage-next').click();
+  await bpPage.locator('#stage-2').waitFor({ state: 'visible' });
+  await bpCtx.close();
 
   assert.ok(aiPayloads.length >= 4, `expected captured AI endpoint calls, got ${aiPayloads.length}`);
   const combinedAiPayloads = aiPayloads.map((p) => `${p.path}:${p.body}`).join('\n');

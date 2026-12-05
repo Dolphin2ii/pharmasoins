@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.svg?v=20261204-logo" type="image/svg+xml">
   <meta name="theme-color" content="#f6f9fc" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0B141B" media="(prefers-color-scheme: dark)">
   <meta name="referrer" content="no-referrer">
   <title>PharmaSoins — Formulaire</title>
-  <link rel="stylesheet" href="/intake.css?v=20261204-v7">
+  <link rel="stylesheet" href="/intake.css?v=20261205-v11">
   <script src="/theme.js?v=20261202-clinical"></script>
 </head>
-<body>
+<body class="patient-intake">
   <a class="skip" href="#main" data-i18n="skipToContent">Aller au contenu</a>
   <header class="top">
     <a class="home-link brand" href="/"><span class="home-cross" aria-hidden="true">+</span><span>PharmaSoins <small>Pharmacie · Québec</small></span></a>
@@ -101,11 +101,15 @@
       </div>
       <p id="form-pharmacy" class="pharmacy"></p>
       <div id="form-expiry" class="note"></div>
-      <p id="draft-notice" class="note" role="note" hidden></p>
-      <p class="step-progress-text" id="step-count" role="progressbar" aria-labelledby="form-title" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1" aria-valuetext="Étape 1 sur 5">Étape 1 sur 5</p>
+      <p id="draft-notice" class="note" role="note" hidden>Vos réponses restent dans votre navigateur.</p>
       <div id="form-progress" class="progress-stack">
-        <div class="progress-track" aria-hidden="true"><span id="progress-fill"></span></div>
-        <ol id="form-progress-list" class="progress" tabindex="0" aria-label="Étapes du formulaire" data-i18n-aria-label="progressLabel"></ol>
+        <div class="progress-bar-row">
+          <div class="progress-track" aria-hidden="true">
+            <span id="progress-fill"></span>
+          </div>
+          <span id="step-count" class="step-progress-badge" role="progressbar" aria-labelledby="form-title" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1" aria-valuetext="1/5 — Raison">1/5</span>
+        </div>
+        <ol id="form-progress-list" class="progress" tabindex="0" data-i18n-aria-label="progressLabel" aria-label="Progression du formulaire"></ol>
       </div>
       <div id="conflict" class="conflict" role="alertdialog" aria-labelledby="conflict-title" hidden>
         <h2 id="conflict-title" data-i18n="conflict"></h2>
@@ -114,7 +118,7 @@
       </div>
       <form id="intake-form" novalidate>
         <section class="stage" id="stage-0" aria-labelledby="stage-0-title">
-          <h2 id="stage-0-title" tabindex="-1" data-i18n="identityTitle">Vos coordonnées</h2>
+          <h2 id="stage-0-title" class="sr-only" tabindex="-1">Raison de la consultation</h2>
           <p class="note" data-legacy-form data-i18n="identityNote"></p>
           <div id="identity-fields"></div>
           <div id="clinixio-step0-host" hidden>
@@ -144,7 +148,6 @@
           <div id="question-fields-1"></div>
           <div id="clinixio-step1-host" hidden>
             <div class="ai-questions-head">
-              <span class="ai-privacy-badge">Confidentiel : aucune donnée personnelle envoyée à l’IA</span>
               <button type="button" id="ai-questions-refresh" class="ghost">Actualiser les questions</button>
             </div>
             <p id="ai-questions-status" class="small muted" role="status" aria-live="polite"></p>
@@ -167,7 +170,7 @@
           <div id="question-fields-3"></div>
         </section>
         <section class="stage" id="stage-review" aria-labelledby="stage-review-title" hidden>
-          <h2 id="stage-review-title" tabindex="-1" data-i18n="review">Relire mes réponses</h2>
+          <h2 id="stage-review-title" tabindex="-1">Révision</h2>
           <p id="review-recipient" class="pharmacy"></p>
           <p class="note" id="review-draft-notice" data-i18n="reviewDraftNotice"></p>
           <dl class="review" id="review-summary"></dl>
@@ -180,24 +183,20 @@
           </div>
           <label id="legacy-consent" class="consent"><input type="checkbox" id="consent"> <span data-i18n="consent"></span></label>
           <div id="handoff-review" hidden>
-            <button type="button" class="ghost" id="edit-handoff"></button>
-            <label class="consent"><input id="storage-consent" type="checkbox"><span id="storage-label"></span></label>
-            <p id="retention-note" class="note"></p>
-            <a href="/documents#confidentialite" id="privacy-link" target="_blank" rel="noopener noreferrer"></a>
-            <div id="handoff-choices" hidden>
-              <div class="actions">
-                <label class="consent"><input id="visit-toggle" type="radio" name="handoff-method" checked><span id="visit-title"></span></label>
-                <label class="consent"><input id="callback-toggle" type="radio" name="handoff-method"><span id="callback-toggle-label"></span></label>
+            <label class="consent"><input id="storage-consent" type="checkbox"><span id="storage-label">Je confirme que ces renseignements sont exacts et j’accepte de les transmettre de façon chiffrée à la pharmacie de mon choix.</span></label>
+            <a href="/documents#confidentialite" id="privacy-link" target="_blank" rel="noopener noreferrer">Confidentialité</a>
+            <div id="handoff-choices">
+              <div class="handoff-action-row">
+                <button type="button" id="handoff-submit" class="primary" disabled>Je suis sur place</button>
+                <button type="button" id="handoff-callback-btn" class="secondary" disabled>Demander un rappel</button>
               </div>
               <div id="callback-picker" hidden>
                 <p id="callback-message" role="status"></p>
-                <div class="field" id="callback-select-field" hidden>
-                  <label id="callback-select-label" for="callback-pharmacy"></label>
+                <div id="callback-select-field" class="field" hidden>
+                  <label id="callback-select-label" for="callback-pharmacy">Choisir une pharmacie</label>
                   <select id="callback-pharmacy"></select>
                 </div>
-              </div>
-              <div id="qr-choice">
-                <button type="button" class="primary" id="handoff-submit"></button>
+                <button type="button" id="callback-confirm-submit" class="primary" hidden>Confirmer la demande de rappel</button>
               </div>
             </div>
           </div>
@@ -226,8 +225,6 @@
       <div id="qr-result" hidden>
         <p id="receipt-fallback" hidden></p>
         <p id="receipt-qr-expiry"></p>
-        <p id="handoff-qr-notice" class="note"></p>
-        <p id="handoff-code-notice" class="note"></p>
         <div id="handoff-qr-card" class="handoff-qr-card">
           <canvas id="handoff-qr" class="handoff-qr" role="img"></canvas>
           <div id="handoff-pin-box" class="handoff-pin-box" hidden>
@@ -235,7 +232,10 @@
             <p id="handoff-pin-code" class="handoff-pin-code"></p>
           </div>
         </div>
-        <p id="handoff-link-row"><a id="handoff-link" class="handoff-link"></a></p>
+        <div id="handoff-link-row" class="handoff-link-box">
+          <span id="handoff-link-label" class="handoff-link-label">Lien pour accéder à votre formulaire :</span>
+          <a id="handoff-link" class="handoff-link"></a>
+        </div>
         <div class="handoff-qr-actions actions">
           <button type="button" class="secondary" id="handoff-download-qr" hidden>Enregistrer le code QR</button>
           <button type="button" class="secondary" id="handoff-copy"></button>
@@ -258,16 +258,14 @@
           <button type="button" id="kiosk-next-patient" class="primary">Patient suivant</button>
         </div>
       </div>
-      <p><a id="open-receipt-followup"></a></p>
       <div id="handoff-email-box" class="email-receipt-row" hidden>
         <button type="button" class="secondary" id="handoff-email-send"></button>
         <p id="handoff-email-status" class="note" role="status" aria-live="polite"></p>
       </div>
-      <div id="receipt-patient-actions" class="actions" hidden>
-        <a id="receipt-edit" class="button secondary"></a>
-        <a id="receipt-view" class="button secondary"></a>
-        <a id="receipt-requests" class="button secondary"></a>
-        <a id="receipt-home" class="button ghost" href="/">Retour à l’accueil</a>
+      <div id="receipt-patient-actions" class="receipt-secondary-links" hidden>
+        <a id="receipt-edit" class="receipt-link"></a>
+        <a id="receipt-view" class="receipt-link"></a>
+        <a id="receipt-requests" class="receipt-link"></a>
       </div>
     </section>
 
@@ -318,7 +316,15 @@
         <p class="note" data-i18n="notificationsLimit"></p>
       </div>
     </section>
+    <dialog id="clear-confirm-dialog" class="intake-confirm-dialog" aria-labelledby="clear-confirm-title">
+      <p id="clear-confirm-title" class="confirm-dialog-title">Effacer la demande ?</p>
+      <p id="clear-confirm-body" class="confirm-dialog-body">Toutes les réponses saisies sur cet appareil seront supprimées.</p>
+      <div class="confirm-dialog-actions">
+        <button type="button" id="clear-confirm-cancel" class="secondary">Annuler</button>
+        <button type="button" id="clear-confirm-ok" class="danger">Effacer la demande</button>
+      </div>
+    </dialog>
   </main>
-  <script type="module" src="/intake.js?v=20261204-v7"></script>
+  <script type="module" src="/intake.js?v=20261205-v11"></script>
 </body>
 </html>

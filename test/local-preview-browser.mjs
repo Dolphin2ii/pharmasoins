@@ -57,7 +57,7 @@ for (const [name, engine, options, width] of engines) {
     await page.locator('#private-lastName').fill('Exemple');
     await page.locator('#private-phone').fill('5145550199');
     await page.locator('#private-ramq').fill('ABCD95031500');
-    await page.locator('#private-sex').selectOption('female');
+    await page.locator('#private-sex button[data-value="female"]').click();
     await page.locator('#stage-next').click();
     await page.locator('#public-reason').fill('Question fictive pour vérifier le formulaire');
     await page.locator('#public-intent').selectOption('prevention');

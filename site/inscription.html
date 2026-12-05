@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.svg?v=20261204-logo" type="image/svg+xml">
   <meta name="theme-color" content="#f6f9fc" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0B141B" media="(prefers-color-scheme: dark)">
   <meta name="robots" content="noindex">
   <title>Inscrire ma pharmacie — PharmaSoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261204-v7">
+  <link rel="stylesheet" href="/intake.css?v=20261204-v8">
   <script src="/theme.js?v=20261201-overhaul"></script>
 </head>
 <body class="discovery">
@@ -29,30 +29,54 @@
     <p id="register-verifying" class="note" role="status" aria-live="polite" hidden>Traitement en cours…</p>
 
     <form id="register-form" novalidate hidden>
+      <aside id="register-trust-banner" class="signup-trust-banner" aria-label="Engagement de confidentialité">
+        <h2>Pourquoi créer un compte pharmacie ?</h2>
+        <ul>
+          <li><strong>Sécurité clinique uniquement</strong> — protège l’accès aux dossiers patients chiffrés.</li>
+          <li><strong>100 % gratuit</strong> — aucune carte de crédit, aucune commission.</li>
+          <li><strong>Aucune donnée collectée ni revendue</strong> — vos renseignements restent les vôtres.</li>
+          <li><strong>Projet à but non lucratif et entièrement open source</strong> — licence Apache 2.0.</li>
+        </ul>
+      </aside>
       <fieldset class="form-card">
         <legend>Compte de la pharmacie</legend>
         <p class="hint">Inscription rapide : indiquez votre courriel et un mot de passe. Vous pourrez compléter l’adresse, le téléphone et les heures dans Paramètres.</p>
         <div class="field">
-          <label for="r-email">Courriel professionnel *</label>
+          <label for="r-email">Courriel *</label>
           <input id="r-email" name="email" type="email" autocomplete="email" required maxlength="254">
         </div>
         <div class="field-row register-password">
           <div class="field">
             <label for="r-password">Mot de passe *</label>
-            <input id="r-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
-            <p class="hint">Au moins 12 caractères.</p>
+            <input id="r-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+            <p class="hint">Au moins 8 caractères, incluant au moins une majuscule, un chiffre et un symbole.</p>
           </div>
           <div class="field">
             <label for="r-password-confirm">Confirmer le mot de passe *</label>
-            <input id="r-password-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+            <input id="r-password-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
           </div>
         </div>
         <div class="field">
           <label for="r-name">Nom de la pharmacie (facultatif)</label>
           <input id="r-name" name="name" autocomplete="organization" maxlength="160" placeholder="ex. Pharmacie du Quartier">
         </div>
+        <div class="field">
+          <label for="r-address">Adresse (facultatif)</label>
+          <input id="r-address" name="address" type="text" autocomplete="street-address" maxlength="240" placeholder="Commencez à taper l’adresse ou le nom de la pharmacie…">
+          <ul id="r-address-suggestions" class="address-suggestions" role="listbox" hidden></ul>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="r-phone">Téléphone (facultatif)</label>
+            <input id="r-phone" name="phone" type="tel" autocomplete="tel" maxlength="32" placeholder="ex. 514 555-0199">
+          </div>
+          <div class="field">
+            <label for="r-fax">Télécopie (facultatif)</label>
+            <input id="r-fax" name="fax" type="tel" maxlength="32" placeholder="ex. 514 555-0198">
+          </div>
+        </div>
         <label class="consent"><input type="checkbox" id="r-terms" required>
-          <span>J’ai lu et j’accepte les <a href="/conditions" target="_blank" rel="noopener noreferrer">conditions de participation</a> (version <span id="terms-version">2026-12-04-v1</span>) et je confirme être autorisé à inscrire cette pharmacie.</span>
+          <span>J’ai lu et j’accepte les <a href="/conditions" target="_blank" rel="noopener noreferrer">conditions de participation</a> et je confirme être autorisé à inscrire cette pharmacie.</span><span id="terms-version" hidden>2026-12-04-v1</span>
         </label>
         <p class="error" id="register-error" role="alert" hidden></p>
         <div class="actions">
@@ -95,7 +119,7 @@
       </div>
     </section>
   </main>
-  <script type="module" src="/register.js?v=20261204-v7"></script>
+  <script type="module" src="/register.js?v=20261204-v8"></script>
   <script type="module" src="/site-lang.js?v=20261203-v6"></script>
 </body>
 </html>

@@ -267,3 +267,86 @@ export async function sendSignupConfirmationEmail(env, {
   }
   return { ok: true, simulated: false, id: payload?.id ?? null };
 }
+
+const DIRECT_LINK_COPY = {
+  fr: {
+    subject: (name) => (name ? `Votre formulaire de consultation — ${name}` : 'Votre formulaire de consultation — PharmaSoins'),
+    greeting: 'Bonjour,',
+    lead: (name) => (name
+      ? `La pharmacie ${name} vous invite à remplir votre demande de consultation sécurisée avant votre visite :`
+      : 'Veuillez remplir votre demande de consultation sécurisée PharmaSoins avant votre visite :'),
+    cta: 'Remplir le formulaire sécurisé',
+    safety: 'Pour une urgence, composez le 911. Pour un avis infirmier, appelez Info-Santé 811, option 1.',
+    privacy: 'Ce courriel ne contient aucun renseignement clinique. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.',
+  },
+  en: {
+    subject: (name) => (name ? `Your consultation form — ${name}` : 'Your PharmaSoins consultation form'),
+    greeting: 'Hello,',
+    lead: (name) => (name
+      ? `${name} invites you to complete your secure consultation request before your visit:`
+      : 'Please complete your secure PharmaSoins consultation request before your visit:'),
+    cta: 'Open secure consultation form',
+    safety: 'For an emergency, call 911. For nurse advice, call Info-Santé 811, option 1.',
+    privacy: 'This email contains no clinical information. If you did not request this link, ignore this message.',
+  },
+};
+
+/**
+ * Send one zero-PHI direct intake link email via Resend.
+ * Accepts only { to, url, pharmacyName, locale } — ignores all other properties.
+ */
+export async function sendDirectLinkEmail(env, {
+  to, url, pharmacyName = null, locale = 'fr',
+} = {}, fetchImpl = fetch) {
+  if (typeof to !== 'string' || !EMAIL.test(to.trim())) return { ok: false, code: 'email-invalid' };
+  if (typeof url !== 'string' || !LINK.test(url.trim())) return { ok: false, code: 'url-invalid' };
+  const recipient = to.trim();
+  const cleanUrl = url.trim();
+  const pharmacy = typeof pharmacyName === 'string' && pharmacyName.trim() ? pharmacyName.trim().slice(0, 120) : null;
+  const copy = DIRECT_LINK_COPY[locale === 'en' ? 'en' : 'fr'];
+  const subject = copy.subject(pharmacy);
+  const text = [
+    copy.greeting,
+    '',
+    copy.lead(pharmacy),
+    cleanUrl,
+    '',
+    copy.safety,
+    copy.privacy,
+  ].join('\n');
+  const html = [
+    '<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;line-height:1.5;color:#12212b;max-width:560px">',
+    `<p>${escapeHtml(copy.greeting)}</p>`,
+    `<p>${escapeHtml(copy.lead(pharmacy))}</p>`,
+    `<p><a href="${escapeHtml(cleanUrl)}" style="display:inline-block;padding:10px 16px;background:#0b6e6e;color:#fff;text-decoration:none;border-radius:6px">${escapeHtml(copy.cta)}</a></p>`,
+    `<p style="font-size:13px;word-break:break-all"><a href="${escapeHtml(cleanUrl)}" style="color:#0b6e6e">${escapeHtml(cleanUrl)}</a></p>`,
+    `<p style="color:#5a6b74">${escapeHtml(copy.safety)}</p>`,
+    `<p style="color:#5a6b74;font-size:13px">${escapeHtml(copy.privacy)}</p>`,
+    '</div>',
+  ].join('');
+  const from = emailFrom(env);
+
+  if (!emailConfigured(env)) {
+    if (env?.CONSULTATION_PHARMACY_MODE === 'isolated-fixtures') {
+      return { ok: true, simulated: true, provider: 'resend', to: recipient, from, subject, url: cleanUrl };
+    }
+    return { ok: false, code: 'email-unavailable' };
+  }
+
+  let payload = null;
+  try {
+    const res = await fetchImpl(ENDPOINT, {
+      method: 'POST',
+      headers: {
+        authorization: 'Bearer ' + env.RESEND_API_KEY.trim(),
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ from, to: [recipient], subject, text, html }),
+    });
+    if (!res?.ok) return { ok: false, code: 'email-failed' };
+    try { payload = await res.json(); } catch { payload = null; }
+  } catch {
+    return { ok: false, code: 'email-failed' };
+  }
+  return { ok: true, simulated: false, provider: 'resend', id: payload?.id ?? null };
+}

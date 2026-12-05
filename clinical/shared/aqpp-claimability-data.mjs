@@ -2,7 +2,7 @@
 // Pure ESM, ZERO imports, ZERO PII. Documentation support only; pharmacist verification required.
 
 export const AQPP_DISCLAIMER =
-  'Aide documentaire AQPP/RAMQ uniquement : la vérification des critères d’admissibilité au comptoir et la soumission manuelle par le pharmacien demeurent toujours requises (aucune transmission automatique à la RAMQ).';
+  'Aide documentaire AQPP/RAMQ : vérification et soumission manuelle par le pharmacien requises.';
 
 function freezeRule(entry) {
   return Object.freeze({
@@ -66,10 +66,11 @@ export const AQPP_CLAIMABILITY_RULES = Object.freeze([
     title: 'Amorce d’une thérapie à titre préventif',
     category: 'prevention',
     defaultStatus: 'verify-criteria',
-    topics: ['voyage'],
+    topics: ['voyage', 'cou'],
     keywords: [
       'preventif', 'prophylaxie', 'voyage', 'diarrhee du voyageur', 'paludisme', 'malaria',
       'cessation tabagique', 'tabac', 'fumeur', 'prep', 'doxycycline', 'altitude', 'vitamines',
+      'cou', 'contraception', 'contraception orale', 'ulipristal', 'levonorgestrel', 'plan b', 'ella',
     ],
     conditionsToVerify: [
       'Situation admissible à titre préventif (ex. diarrhée du voyageur, cessation tabagique max 1x/an, prophylaxie VIH/ITS)',
@@ -87,7 +88,10 @@ export const AQPP_CLAIMABILITY_RULES = Object.freeze([
     title: 'Prise en charge de maladies chroniques ciblées (PEC)',
     category: 'chronic-care',
     defaultStatus: 'potentially-claimable',
-    topics: ['general', 'respiratory', 'pain'],
+    topics: [
+      'general', 'respiratory', 'pain',
+      'hypertension', 'diabetes', 'dyslipidemia', 'hypothyroidism', 'asthma', 'migraine',
+    ],
     keywords: [
       'pec', 'prise en charge', 'chronique', 'hta', 'hypertension', 'tension', 'diabete',
       'glycemie', 'hba1c', 'dyslipidemie', 'cholesterol', 'hypothyroidie', 'tsh', 'asthme',
@@ -189,7 +193,10 @@ export const AQPP_CLAIMABILITY_RULES = Object.freeze([
     title: 'Ajustement, modification de thérapie ou prescription chronique',
     category: 'adjustment',
     defaultStatus: 'potentially-claimable',
-    topics: ['general', 'respiratory', 'pain'],
+    topics: [
+      'general', 'respiratory', 'pain',
+      'hypertension', 'diabetes', 'dyslipidemia', 'hypothyroidism', 'asthma', 'migraine',
+    ],
     keywords: [
       'ajustement', 'ajuster', 'modifier', 'posologie', 'dose', 'titration', 'hta',
       'diabete', 'dyslipidemie', 'antibiotherapie', 'creatinine', 'dfge', 'chronique',
@@ -313,8 +320,8 @@ function collectSafeText(scrubbed) {
   return fold(parts.filter(Boolean).join(' '));
 }
 
-function toOutput(ruleEntry, defaultStatusOverride = null, matchReason = '') {
-  return {
+function toOutput(ruleEntry, defaultStatusOverride = null, matchReason = '', combinableHint = '') {
+  const out = {
     rule: ruleEntry.rule,
     title: ruleEntry.title,
     category: ruleEntry.category,
@@ -324,6 +331,32 @@ function toOutput(ruleEntry, defaultStatusOverride = null, matchReason = '') {
     sourceRef: ruleEntry.sourceRef,
     matchReason: matchReason || `${ruleEntry.rule} — ${ruleEntry.title}`,
   };
+  if (combinableHint) out.combinableHint = combinableHint;
+  return out;
+}
+
+const CHRONIC_TOPICS = new Set([
+  'hypertension', 'diabetes', 'dyslipidemia', 'hypothyroidism', 'asthma', 'migraine',
+]);
+const CHRONIC_BLOB_RE = /(hta|hypertension|diabete|dyslipidemie|hypothyroidie|asthme|migraine|chronique|glycemie|hba1c|tension art|pression art)/;
+// Only an explicit physician-only / contraindication trigger should let Règle 10 outrank
+// the autonomous adjustment and chronic-care acts (Règles 32 / 38).
+const EXPLICIT_PHYSICIAN_RE = /(contre.?indication|interaction majeure|physician.?only|medecin seulement|avis medical obligatoire|refus du pharmacien|necessite une opinion)/;
+
+function buildCombinableHint(codes, chronicCase) {
+  if (chronicCase && codes.has('32') && codes.has('38')) {
+    return 'Combinable selon critères : Règle 32 (PEC HTA/chronique) + Règle 38 (Ajustement de dose) avant d’envisager une opinion (Règle 10).';
+  }
+  if (chronicCase && (codes.has('32') || codes.has('38'))) {
+    return 'Combinable selon critères : Règle 32 (PEC chronique) ou Règle 38 (Ajustement de dose) avant d’envisager une opinion (Règle 10).';
+  }
+  if (codes.has('30') && codes.has('31')) {
+    return 'Combinable selon critères : Règle 30 (Condition mineure) et Règle 31 (Amorce préventive) si les deux volets sont documentés.';
+  }
+  if (codes.has('35') && (codes.has('32') || codes.has('38'))) {
+    return 'Combinable selon critères : Règle 35 (Prolongation) avec Règle 32/38 si une prise en charge ou un ajustement est documenté.';
+  }
+  return '';
 }
 
 /**
@@ -367,26 +400,30 @@ export function matchAqppClaimabilityRules(scrubbed = {}, topic = '') {
     ];
   }
 
-  if (['pharyngitis', 'uti', 'eye', 'skin'].includes(safeTopic) || /\b(gorge|pharyng\w*|strep\w*|angine|urinaire|cystite|impetigo|conjonctiv\w*|eczema|dermatit\w*|candidose|reflux|herpes|oxyurose|otite|sinusite)\b/.test(safeBlob)) {
-    // Wait: applied inside map below; handled directly in scored loop.
-  }
+  const minorAilmentCase = ['pharyngitis', 'uti', 'eye', 'skin'].includes(safeTopic)
+    || /\b(gorge|pharyng\w*|strep\w*|angine|urinaire|cystite|impetigo|conjonctiv\w*|eczema|dermatit\w*|candidose|reflux|herpes|oxyurose|otite|sinusite)\b/.test(safeBlob);
+  const preventiveCase = safeCategory === 'voyage' || safeCategory === 'cou' || safeTopic === 'cou' || safeTopic === 'voyage';
+  const renewalCase = safeIntent === 'renewal' || /prolong\w*|renouvel\w*|depannage/.test(safeBlob);
+  const chronicCase = CHRONIC_TOPICS.has(safeTopic)
+    || safeIntent === 'chronic-followup'
+    || CHRONIC_BLOB_RE.test(safeBlob);
+  const explicitPhysician = EXPLICIT_PHYSICIAN_RE.test(safeBlob);
+  const autonomousCase = minorAilmentCase || preventiveCase || renewalCase || chronicCase;
+
   const scored = AQPP_CLAIMABILITY_RULES.map((entry) => {
     let score = 0;
     const matchedKeywords = [];
 
     if (safeTopic && entry.topics.includes(safeTopic)) score += 12;
-    if (safeCategory === 'voyage' && entry.code === '31') score += 18;
+    if ((safeCategory === 'voyage' || safeCategory === 'cou' || safeTopic === 'cou' || safeTopic === 'voyage') && entry.code === '31') score += 18;
     if (safeIntent === 'renewal' && entry.code === '35') score += 20;
-    if ((safeIntent === 'chronic-followup' || /hta|hypertension|diabete|dyslipidemie|asthme|mpoc|hypothyroidie|chronique/.test(safeBlob))
-      && (entry.code === '32' || entry.code === '38')) {
+    if (chronicCase && (entry.code === '32' || entry.code === '38')) {
       score += 22;
     }
-    if ((['pharyngitis', 'uti', 'eye', 'skin'].includes(safeTopic)
-      || /(gorge|pharyng\w*|strep\w*|angine|urinaire|cystite|impetigo|conjonctiv\w*|eczema|dermatit\w*|candidose|reflux|herpes|oxyurose|otite|sinusite)/.test(safeBlob))
-      && entry.code === '30') {
+    if (minorAilmentCase && entry.code === '30') {
       score += 30;
     }
-    if (/prolong\w*|renouvel\w*|depannage/.test(safeBlob) && entry.code === '35') {
+    if (renewalCase && entry.code === '35') {
       score += 28;
     }
 
@@ -402,6 +439,16 @@ export function matchAqppClaimabilityRules(scrubbed = {}, topic = '') {
     if (isVaccination) {
       if (entry.code === '42') score += 80;
       if (entry.code === '31') score = -100;
+    }
+
+    // Autonomous pharmacist acts (PEC, dose/therapy adjustment, minor ailment,
+    // preventive start, prolongation) deliberately outrank an opinion request.
+    if (chronicCase && !explicitPhysician) {
+      if (entry.code === '32') score += 45;
+      if (entry.code === '38') score += 40;
+    }
+    if (autonomousCase && !explicitPhysician && entry.code === '10') {
+      score -= 45;
     }
 
     const matchReason = entry.code === '42' && isVaccination
@@ -427,5 +474,7 @@ export function matchAqppClaimabilityRules(scrubbed = {}, topic = '') {
     ];
   }
 
-  return top.map((item) => toOutput(item.entry, null, item.matchReason));
+  const topCodes = new Set(top.map((item) => item.entry.code));
+  const combinableHint = buildCombinableHint(topCodes, chronicCase);
+  return top.map((item) => toOutput(item.entry, null, item.matchReason, combinableHint));
 }

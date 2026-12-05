@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.svg?v=20261204-logo" type="image/svg+xml">
   <meta name="theme-color" content="#f6f9fc" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0B141B" media="(prefers-color-scheme: dark)">
   <title>PharmaSoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261202-clinical">
+  <link rel="stylesheet" href="/intake.css?v=20261204-v9">
   <script src="/theme.js?v=20261202-clinical"></script>
 </head>
 <body>
@@ -44,12 +44,18 @@
           <a id="apercu-signup" class="button primary" href="/inscription">Créer un compte pharmacie et assurer le suivi</a>
           <a id="apercu-signin" class="button secondary" href="/connexion">J’ai déjà un compte — Se connecter</a>
           <a id="apercu-vault" class="button secondary" href="/tableau" hidden>Ouvrir le tableau local (sans compte serveur)</a>
+          <p id="apercu-trust-note" class="note apercu-trust-note"></p>
+          <button type="button" id="apercu-refuse" class="ghost compact-btn danger-subtle" hidden>Refuser la consultation</button>
         </div>
       </section>
       <section id="patient-details" hidden>
         <p id="patient-emergency" class="safety" role="note"></p>
         <h2 id="prepared-status" tabindex="-1"></h2>
         <p id="receiving-pharmacy" hidden></p>
+        <div id="patient-refused-alert" class="patient-refused-alert" role="alert" hidden>
+          <strong id="patient-refused-title"></strong>
+          <p id="patient-refused-body"></p>
+        </div>
         <section id="patient-tracking-card" class="patient-tracking-card" hidden>
           <div class="tracking-card-head">
             <span id="patient-case-code" class="patient-case-badge" hidden></span>
@@ -64,40 +70,23 @@
             <p id="patient-notify-status" class="note" role="status" aria-live="polite"></p>
           </div>
         </section>
+        <dl class="review" id="answers"></dl>
+        <p id="qr-validity"></p>
+        <p id="completed-access-note" class="note" hidden></p>
         <section id="intervention-summary-block" class="intervention-summary-card" hidden>
           <div class="tracking-card-head">
             <h3 id="intervention-summary-title"></h3>
             <button type="button" id="print-patient-summary" class="secondary"></button>
+            <button type="button" id="copy-patient-summary" class="secondary"></button>
           </div>
           <p id="intervention-summary-meta" class="hint"></p>
           <p id="intervention-summary-text"></p>
+          <p id="copy-patient-summary-status" class="note" role="status" aria-live="polite"></p>
         </section>
         <section id="patient-followups-block" class="panel" hidden>
           <h3 id="patient-followups-title"></h3>
           <ul id="patient-followups-list" class="patient-followups-list"></ul>
         </section>
-        <p id="followup-expiry"></p>
-        <p id="qr-validity"></p>
-        <p id="code-notice" class="note"></p>
-        <p id="claimed-notice" class="banner" role="note" hidden></p>
-        <p><a id="new-request" class="button secondary" hidden>Créer une nouvelle demande</a></p>
-        <ol id="status-history" hidden></ol>
-        <p><a id="saved-link" href="/demandes">Mes demandes</a></p>
-        <p><button id="recover-request" type="button" hidden>Préparer un lien de récupération</button></p>
-        <p id="recovery-output" tabindex="-1"></p>
-        <div id="email-receipt-box" class="email-receipt-row" hidden>
-          <button type="button" id="email-receipt-btn" class="secondary"></button>
-          <p id="email-receipt-status" class="note" role="status" aria-live="polite"></p>
-        </div>
-        <dl class="review" id="answers"></dl>
-        <div class="actions" id="patient-actions">
-          <a id="edit-answers" class="button secondary" hidden>Modifier mes réponses</a>
-          <button type="button" id="delete-form" class="secondary" hidden>Supprimer ce formulaire</button>
-        </div>
-        <div class="actions" id="qr-actions">
-          <button type="button" id="replace" class="secondary"></button>
-          <button type="button" id="revoke" class="secondary"></button>
-        </div>
         <section id="addendum-block" hidden>
           <h3 id="addendum-title"></h3>
           <p id="addendum-help" class="hint"></p>
@@ -112,6 +101,23 @@
           <h3 id="addenda-title"></h3>
           <ol id="addenda"></ol>
         </section>
+        <p id="claimed-notice" class="banner" role="note" hidden></p>
+        <p><a id="new-request" class="button secondary" hidden>Créer une nouvelle demande</a></p>
+        <ol id="status-history" hidden></ol>
+        <p><button id="recover-request" type="button" hidden>Préparer un lien de récupération</button></p>
+        <p id="recovery-output" tabindex="-1"></p>
+        <div id="email-receipt-box" class="email-receipt-row" hidden>
+          <button type="button" id="email-receipt-btn" class="secondary"></button>
+          <p id="email-receipt-status" class="note" role="status" aria-live="polite"></p>
+        </div>
+        <div class="actions" id="patient-actions">
+          <a id="edit-answers" class="button secondary" hidden>Modifier mes réponses</a>
+          <button type="button" id="delete-form" class="secondary" hidden>Supprimer ce formulaire</button>
+        </div>
+        <div class="actions" id="qr-actions">
+          <button type="button" id="replace" class="secondary"></button>
+          <button type="button" id="revoke" class="secondary"></button>
+        </div>
       </section>
       <section id="new-code-block" hidden>
         <p id="new-code-message" role="status"></p>
@@ -123,8 +129,10 @@
       <div id="replacement" hidden>
         <h2 id="show-code" tabindex="-1"></h2>
         <canvas id="replacement-qr" class="handoff-qr" role="img"></canvas>
-        <p id="replacement-note" class="note"></p>
-        <p><a id="replacement-link" class="handoff-link"></a></p>
+        <p class="handoff-link-wrap">
+          <span id="replacement-link-label" class="handoff-link-label"></span>
+          <a id="replacement-link" class="handoff-link"></a>
+        </p>
         <button id="copy-replacement" type="button" class="secondary"></button>
         <p id="copy-status" role="status"></p>
       </div>
@@ -149,6 +157,6 @@
       </section>
     </section>
   </main>
-  <script type="module" src="/remise.js?v=20261202-clinical"></script>
+  <script type="module" src="/remise.js?v=20261204-v9"></script>
 </body>
 </html>

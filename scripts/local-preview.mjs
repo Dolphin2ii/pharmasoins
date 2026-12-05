@@ -19,6 +19,9 @@ import { onRequest as pagesDonateCheckout } from '../functions/api/donate/checko
 import { onRequest as pagesAiQuestions } from '../functions/api/ai/questions.js';
 import { onRequest as pagesAiAnalyze } from '../functions/api/ai/analyze.js';
 import { onRequest as pagesAiAssist } from '../functions/api/ai/assist.js';
+import { onRequest as pagesAiTranslate } from '../functions/api/ai/translate.js';
+import { onRequest as pagesShortLink } from '../functions/p/[id].js';
+import { decodeTelnyxPublicKey, onRequest as pagesTelnyxFaxWebhook } from '../functions/api/telnyx/fax-webhook.js';
 import { qrMatrix } from '../clinical/qr.mjs';
 import { purgeConsultations } from '../cloudflare/worker/consultation-handoff.mjs';
 
@@ -159,6 +162,10 @@ async function logOtp(result, derivationKey) {
   try {
     const body = await result.json();
     if (!body?.challenge) return;
+    if (body?.provider === 'telnyx-verify' || body?.simulated === false) {
+      console.log(`Live Telnyx Verify OTP requested (${body.channel || 'voice'})`);
+      return;
+    }
     const code = await fixtureOtp(derivationKey, body.challenge);
     const line = `${new Date().toISOString()} ${body.phone ?? ''} challenge=${body.challenge.slice(0, 8)} code=${code}\n`;
     console.log(`Local simulated OTP for ${body.phone ?? 'pharmacy'}: ${code}`);
@@ -173,6 +180,7 @@ const EMAIL_LOG_PATHS = new Set([
   '/relay/v1/handoff/pharmacy-case-email-summary',
   '/relay/v1/handoff/pharmacy-password-reset-request',
   '/relay/v1/handoff/pharmacy-signup-email',
+  '/relay/v1/handoff/pharmacy-send-direct-link',
 ]);
 
 async function logSimulatedEmail(result, pathname) {
@@ -326,6 +334,16 @@ async function serve({ replace = false } = {}) {
   const placesStub = process.env.LOCAL_PREVIEW_PLACES_STUB === '1' || !placesKey;
   const resendKey = process.env.RESEND_API_KEY || '';
   const resendFrom = process.env.RESEND_FROM || '';
+  const telnyxKey = process.env.TELNYX_API_KEY || '';
+  const telnyxFrom = process.env.TELNYX_FROM || '';
+  const telnyxProfileId = process.env.TELNYX_MESSAGING_PROFILE_ID || '';
+  const telnyxVerifyProfileId = process.env.TELNYX_VERIFY_PROFILE_ID || '';
+  const telnyxFaxAppId = process.env.TELNYX_FAX_APP_ID || '';
+  const telnyxPublicKey = process.env.TELNYX_PUBLIC_KEY || '';
+  const telnyxWebhookEnv = {
+    TELNYX_PUBLIC_KEY: telnyxPublicKey,
+    TELNYX_FAX_APP_ID: telnyxFaxAppId,
+  };
   const openCodeGoKey = process.env.OPENCODE_GO_API_KEY || '';
   const openCodeGoBaseUrl = process.env.OPENCODE_GO_BASE_URL || '';
   const openCodeGoModel = process.env.OPENCODE_GO_MODEL || '';
@@ -351,6 +369,10 @@ async function serve({ replace = false } = {}) {
     RESEND_API_KEY: resendKey,
     RESEND_FROM: resendFrom,
     RESEND_CONTACT_FROM: process.env.RESEND_CONTACT_FROM || '',
+    TELNYX_API_KEY: telnyxKey,
+    TELNYX_FROM: telnyxFrom,
+    TELNYX_MESSAGING_PROFILE_ID: telnyxProfileId,
+    TELNYX_VERIFY_PROFILE_ID: telnyxVerifyProfileId,
     CONSULTATION_FIXTURE_DRAFT_MINUTES: process.env.LOCAL_PREVIEW_DRAFT_MINUTES || '2880',
     CONSULTATION_FIXTURE_CASE_MINUTES: process.env.LOCAL_PREVIEW_CASE_MINUTES || '10080',
     CONSULTATION_FIXTURE_RECOVERY_MINUTES: process.env.LOCAL_PREVIEW_RECOVERY_MINUTES || '15',
@@ -362,6 +384,15 @@ async function serve({ replace = false } = {}) {
   });
   console.log(placesStub ? 'Places: local stub (set GOOGLE_PLACES_API_KEY to test live lookup)' : 'Places: live (Google Places key loaded)');
   console.log(resendKey.trim().length >= 10 ? 'Email: live (Resend key loaded)' : 'Email: simulated (set RESEND_API_KEY and optional RESEND_FROM for live mail)');
+  console.log(telnyxKey.trim().length >= 10 && (telnyxFrom.trim() || telnyxProfileId.trim())
+    ? 'SMS: live (Telnyx key loaded)'
+    : 'SMS: simulated (set TELNYX_API_KEY and TELNYX_FROM or TELNYX_MESSAGING_PROFILE_ID for live SMS)');
+  console.log(telnyxKey.trim().length >= 10 && telnyxVerifyProfileId.trim().length > 0
+    ? 'Verify: live (Telnyx Verify profile loaded)'
+    : 'Verify: simulated (set TELNYX_API_KEY and TELNYX_VERIFY_PROFILE_ID for live phone OTPs)');
+  console.log(decodeTelnyxPublicKey(telnyxPublicKey)
+    ? 'Fax webhook: ready (Telnyx public key loaded)'
+    : 'Fax webhook: disabled (set TELNYX_PUBLIC_KEY to verify Telnyx fax webhooks)');
   console.log(openCodeGoKey.trim().length >= 8
     ? `AI: live OpenCode Go (${openCodeGoModel || 'deepseek-v4.1-flash'})`
     : 'AI: local deterministic protocols (set OPENCODE_GO_API_KEY in .env for live DeepSeek V4.1 Flash)');
@@ -403,6 +434,20 @@ async function serve({ replace = false } = {}) {
         return response.writeHead(['reload', 'health'].includes(action) ? 200 : 404, security).end();
       }
       const write = !['GET', 'HEAD'].includes(request.method);
+      if (pathname === '/api/telnyx/fax-webhook') {
+        const webhookHeaders = new Headers();
+        for (const [name, value] of Object.entries(request.headers)) {
+          if (value !== undefined && name !== 'host') {
+            webhookHeaders.set(name, Array.isArray(value) ? value.join(', ') : value);
+          }
+        }
+        const webhookRequest = new Request(ORIGIN + url.pathname + url.search, {
+          method: request.method,
+          headers: webhookHeaders,
+          body: write ? await bodyOf(request) : undefined,
+        });
+        return await send(response, await pagesTelnyxFaxWebhook({ request: webhookRequest, env: telnyxWebhookEnv }), request.method);
+      }
       if (write && request.headers.origin !== ORIGIN) return response.writeHead(403, security).end();
       if (!write && Object.hasOwn(LEGACY_REDIRECTS, pathname)) {
         return response.writeHead(308, { ...security, 'cache-control': 'no-store', location: LEGACY_REDIRECTS[pathname] + url.search }).end();
@@ -423,6 +468,11 @@ async function serve({ replace = false } = {}) {
         return response.writeHead(200, headers).end(request.method === 'HEAD' ? undefined : fs.readFileSync(file));
       }
 
+      if (!write && /^\/p\/([^/]+)$/.test(pathname)) {
+        const shortMatch = /^\/p\/([^/]+)$/.exec(pathname);
+        const shortReq = new Request(ORIGIN + url.pathname + url.search, { method: request.method });
+        return await send(response, await pagesShortLink({ request: shortReq, params: { id: decodeURIComponent(shortMatch[1]) } }), request.method);
+      }
       if (pathname === '/api/donate/checkout') {
         const donateHeaders = new Headers();
         for (const [name, value] of Object.entries(request.headers)) {
@@ -435,7 +485,8 @@ async function serve({ replace = false } = {}) {
         });
         return await send(response, await pagesDonateCheckout({ request: donateRequest, env: donateEnv }), request.method);
       }
-      if (pathname === '/api/ai/questions' || pathname === '/api/ai/analyze' || pathname === '/api/ai/assist') {
+      if (pathname === '/api/ai/questions' || pathname === '/api/ai/analyze' || pathname === '/api/ai/assist'
+        || pathname === '/api/ai/translate') {
         const aiHeaders = new Headers();
         for (const [name, value] of Object.entries(request.headers)) {
           if (value !== undefined && name !== 'host') aiHeaders.set(name, value);
@@ -447,7 +498,9 @@ async function serve({ replace = false } = {}) {
         });
         const aiHandler = pathname === '/api/ai/questions'
           ? pagesAiQuestions
-          : (pathname === '/api/ai/assist' ? pagesAiAssist : pagesAiAnalyze);
+          : (pathname === '/api/ai/assist'
+            ? pagesAiAssist
+            : (pathname === '/api/ai/translate' ? pagesAiTranslate : pagesAiAnalyze));
         return await send(response, await aiHandler({ request: aiRequest, env: aiEnv }), request.method);
       }
       const headers = new Headers();

@@ -4,6 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { buildPages, CSP } from '../scripts/build-pages.mjs';
+import { onRequest as onAiAnalyze } from '../functions/api/ai/analyze.js';
+import { onRequest as onAiAssist } from '../functions/api/ai/assist.js';
 import { consultationWorker, fixtureOtp, origin, prefix } from './helpers/consultation-handoff.mjs';
 
 const runner = await consultationWorker();
@@ -13,7 +15,19 @@ const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'consultation-s5a-browser-')
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--no-sandbox'] });
 const out = buildPages({ outDir: path.join(dir, 'dist') });
 const errors = [];
+const translationPayloads = [];
 let lastChallenge = null;
+
+const ADDRESS_STUB = {
+  ok: true,
+  address: {
+    street: '1234 Rue Sainte-Catherine Ouest',
+    city: 'Montréal',
+    province: 'QC',
+    postalCode: 'H3G 1P1',
+  },
+  place: { name: 'Pharmacie Fictive Stub', formattedPhone: '514 555-0199' },
+};
 
 async function context(viewport = { width: 1440, height: 900 }) {
   const session = await browser.newContext({ viewport });
@@ -22,6 +36,35 @@ async function context(viewport = { width: 1440, height: 900 }) {
     const request = route.request();
     const url = new URL(request.url());
     if (url.origin !== origin) throw new Error('third-party request');
+    if (url.pathname === '/api/ai/assist' || url.pathname === '/api/ai/analyze') {
+      const rawBody = request.postData() || '';
+      const fn = url.pathname === '/api/ai/assist' ? onAiAssist : onAiAnalyze;
+      const result = await fn({
+        request: new Request(url, { method: request.method(), headers: await request.allHeaders(), body: rawBody || undefined }),
+        env: {},
+      });
+      return route.fulfill({ status: result.status, headers: Object.fromEntries(result.headers), body: await result.text() });
+    }
+    if (url.pathname.endsWith('/ai-translate') || url.pathname === '/api/ai/translate') {
+      translationPayloads.push(request.postData() || '');
+    }
+    if (url.pathname === '/relay/v1/handoff/pharmacy-address-search') {
+      const body = JSON.parse(request.postData() || '{}');
+      const query = String(body.query ?? '').trim();
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json; charset=utf-8',
+        body: JSON.stringify({
+          ok: true,
+          suggestions: query.length >= 3
+            ? [{ placeId: 'stub-addr-1', text: `${query} — 1234 Rue Sainte-Catherine Ouest, Montréal, QC H3G 1P1` }]
+            : [],
+        }),
+      });
+    }
+    if (url.pathname === '/relay/v1/handoff/pharmacy-address-detail') {
+      return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: JSON.stringify(ADDRESS_STUB) });
+    }
     if (url.pathname.startsWith('/relay/v1/handoff/') || url.pathname === '/relay/v1/client-config') {
       const result = await runner.proxy(new Request(url, {
         method: request.method(), headers: await request.allHeaders(), body: request.postData() || undefined,
@@ -110,10 +153,28 @@ try {
   const register = await registerContext.newPage();
   await register.goto(origin + '/inscription');
   await register.locator('#register-form').waitFor();
+  await register.locator('#register-trust-banner').waitFor({ state: 'visible' });
+  assert.match(await register.locator('#register-trust-banner').innerText(), /Sécurité clinique|gratuit|open source/i);
+  assert.equal((await register.locator('label[for="r-email"]').innerText()).trim(), 'Courriel *');
+  assert.doesNotMatch(await register.locator('#register-form').innerText(), /Courriel professionnel/i);
+  assert.match(await register.locator('.register-password .hint').innerText(), /majuscule[\s\S]*chiffre[\s\S]*symbole/i);
+  for (const id of ['r-name', 'r-address', 'r-phone', 'r-fax']) {
+    assert.equal(await register.locator(`#${id}`).isVisible(), true, `${id} should be optional and visible`);
+    assert.equal(await register.locator(`#${id}`).getAttribute('required'), null, `${id} should stay optional`);
+  }
+  assert.doesNotMatch(await register.locator('body').innerText(), /Version active/i);
   await register.locator('#r-email').fill('fictional.email@example.invalid');
-  await register.locator('#r-password').fill('fictional-pass-2026');
-  await register.locator('#r-password-confirm').fill('fictional-pass-2026');
-  await register.locator('#r-name').fill('Pharmacie Fictive Email');
+  await register.locator('#r-password').fill('Fictional-Pass-2026!');
+  await register.locator('#r-password-confirm').fill('Fictional-Pass-2026!');
+  // The Places stub fills the optional coordinates and prefills the pharmacy name/phone.
+  await register.locator('#r-address').fill('1234 Rue Sainte');
+  await register.locator('#r-address-suggestions li').first().waitFor({ state: 'visible' });
+  await register.locator('#r-address-suggestions li').first().click();
+  await register.waitForFunction(() => (document.getElementById('r-address')?.value ?? '').includes('1234 Rue Sainte-Catherine Ouest'));
+  assert.match(await register.locator('#r-address').inputValue(), /1234 Rue Sainte-Catherine Ouest, Montréal, QC H3G 1P1/);
+  assert.equal(await register.locator('#r-name').inputValue(), 'Pharmacie Fictive Stub');
+  assert.match(await register.locator('#r-phone').inputValue(), /514.?555.?0199/);
+  await register.locator('#r-fax').fill('5145550198');
   await register.locator('#r-terms').check();
   await register.locator('#register-submit').click();
   await register.locator('#register-email-sent').waitFor({ state: 'visible' });
@@ -121,6 +182,7 @@ try {
   await register.locator('#dev-confirm-link').click();
   await register.waitForURL((url) => url.pathname === '/tableau');
   await register.locator('#dashboard').waitFor();
+  assert.doesNotMatch(await register.locator('body').innerText(), /Version active/i);
   await registerContext.close();
 
   // Seed legacy phone-verified pharmacy fixture for Section 5 & Section 7 phone+password sign-in tests.
@@ -130,7 +192,7 @@ try {
     channel: 'voice',
     branch: { name: 'Pharmacie Fictive Nord', street: '100 Rue Fictive', city: 'Montréal', province: 'QC', postalCode: 'H2X 1A1' },
     email: 'fictional@example.invalid',
-    password: 'fictional-pass-2026',
+    password: 'Fictional-Pass-2026!',
     applicantName: 'Fictional Applicant',
     authority: true,
     termsVersion: '2026-12-04-v1',
@@ -151,7 +213,7 @@ try {
   await signin.goto(origin + '/connexion');
   await signin.locator('#connexion-form').waitFor();
   await signin.locator('#login-phone').fill('5145550100');
-  await signin.locator('#login-password').fill('fictional-pass-2026');
+  await signin.locator('#login-password').fill('Fictional-Pass-2026!');
   await signin.locator('#login-submit').click();
   await signin.waitForURL((url) => url.pathname === '/tableau');
   await signin.locator('#dashboard').waitFor();
@@ -159,6 +221,11 @@ try {
   assert.equal(await signin.locator('#phone-open').count(), 0);
   assert.equal(await signin.locator('#qr-print-open').isVisible(), true);
   assert.equal(await signin.locator('#assisted-open').isVisible(), true);
+  assert.equal(await signin.locator('#qr-print-open').evaluate((el) => el.classList.contains('btn-qr-standout')), true);
+  assert.equal(await signin.locator('#assisted-open').evaluate((el) => el.classList.contains('btn-assisted-standout')), true);
+  await signin.locator('button[data-panel="patients"]').click();
+  await signin.locator('#patients-panel').waitFor({ state: 'visible' });
+  await signin.locator('button[data-panel="schedule"]').click();
   assert.equal(await signin.locator('#quick-panel').isVisible(), true);
   assert.equal(await signin.locator('#quick-panel .eyebrow').count(), 0);
   assert.equal(await signin.locator('#quick-urgent-toggle').evaluate((node) => node.tagName), 'BUTTON');
@@ -240,13 +307,56 @@ try {
   await signin.locator('#assisted-consent').check();
   await signin.locator('#assisted-submit').click();
   await signin.locator('#case-detail').waitFor({ state: 'visible' });
+
+  // Phase 2 dossier: fixed 6-step rail, grouped Tech AI guidance, Tech AI ingest, consolidated
+  // pharmacist evaluation and Intervention sections, and removed legacy documentation/closure.
+  assert.equal(await signin.locator('#workflow-progress-list li').count(), 6);
+  const railLabels = await signin.evaluate(() => Array.from(document.querySelectorAll('#workflow-progress-list li'))
+    .map((li) => li.querySelector('.workflow-step-label')?.childNodes?.[0]?.textContent?.trim() ?? ''));
+  assert.deepEqual(railLabels, [
+    'Formulaire patient', 'Vérification Tech / ATP', 'Évaluation pharmacien',
+    'Intervention pharmacien', 'Suivi(s)', 'Terminée',
+  ]);
+  for (const absentId of ['section-documentation', 'section-closure', 'workflow-jump-ai',
+    'tech-complements-none-missing', 'patient-link-select']) {
+    assert.equal(await signin.locator(`#${absentId}`).count(), 0, `#${absentId} must be absent`);
+  }
+  // Right-rail utilities live under the progression list.
+  assert.equal(await signin.locator('#workflow-progress-panel #rail-toolbox-btn').count(), 1);
+  assert.equal(await signin.locator('#workflow-progress-panel #rail-scroll-top-btn').count(), 1);
+
+  await signin.locator('#tech-ai-guidance').waitFor({ state: 'visible' });
+  assert.ok(await signin.locator('#tech-ai-guidance .tech-ai-group').count() <= 2,
+    'Tech AI guidance must stay grouped to <= 2 rows');
+
+  await signin.locator('#tech-capture-dropzone').waitFor({ state: 'visible' });
+  await signin.locator('#case-note-input').fill('TA 138/86 mmHg, pouls 80/min. Créatinine 90 µmol/L, HbA1c 7.1 %.');
+  await signin.locator('#save-case-note').click();
+  await signin.waitForFunction(() => /138\/86/.test(document.getElementById('vitals-list')?.textContent ?? ''));
+  await signin.waitForFunction(() => /Créatinine/.test(document.getElementById('labs-list')?.textContent ?? ''));
+  await signin.waitForFunction(() => /Données ajoutées/.test(document.getElementById('tech-ingest-status')?.textContent ?? ''));
+
+  assert.equal((await signin.locator('#ai-panel-title').innerText()).trim(), 'Suggestion IA (pharmacien)');
+  await signin.locator('#pharm-capture-dropzone').waitFor({ state: 'visible' });
+  await signin.locator('#pharmacist-reanalyze-btn').waitFor({ state: 'visible' });
+  await signin.locator('#ai-decision-card').waitFor({ state: 'visible' });
+  assert.doesNotMatch(await signin.locator('#ai-clinical-panel').innerText(), /Sans PII|IA OpenCode Go/);
+  assert.ok((await signin.locator('#ai-disclaimer').innerText()).length < 240, 'AI disclaimer must stay short');
+  assert.equal(await signin.locator('#ai-explainer-details').evaluate((el) => el.open), false);
+
+  await signin.locator('#section-intervention').waitFor({ state: 'visible' });
+  assert.equal((await signin.locator('#intervention-ai-draft-btn').innerText()).trim(), 'Finaliser la note et résumé patient (IA)');
+  for (const presentId of ['eval-assessment', 'intervention-patient-summary', 'copy-local-btn', 'copy-ai-btn', 'print-case-btn']) {
+    assert.equal(await signin.locator(`#${presentId}`).count(), 1, `#${presentId} must exist`);
+  }
+
   const summaryText = await signin.locator('#case-answers').innerText();
   assert.match(summaryText, /Consultation/);
   assert.match(summaryText, /camille@example\.com/);
   assert.match(summaryText, /100 Rue Exemple, H2X 1Y4/);
   assert.match(summaryText, /Pénicilline/);
   assert.match(summaryText, /5 cig\/jour/);
-  assert.equal(await signin.locator('#workflow-progress-list li').count(), 7);
+  assert.equal(await signin.locator('#workflow-progress-list li').count(), 6);
   assert.equal(await signin.locator('#workflow-progress-list button', { hasText: 'Rouvrir' }).count(), 0);
   const railText = await signin.locator('#workflow-progress-list').innerText();
   assert.match(railText, /Suivi\(s\)/);
@@ -254,6 +364,14 @@ try {
   assert.equal((await signin.locator('label[for="case-group"]').innerText()).trim(), 'Filtrer');
   assert.equal(await signin.locator('#case-sort').inputValue(), 'urgency');
 
+  // Urgent toggle + elapsed timer moved into the case detail context actions (top right), not the tech section.
+  assert.equal(await signin.locator('#section-tech-intake #case-urgent-toggle').count(), 0);
+  assert.equal(await signin.locator('.case-detail-context-actions #case-urgent-toggle').isVisible(), true);
+  assert.equal(await signin.locator('.case-detail-context-actions #case-elapsed-timer').isVisible(), true);
+  assert.equal(await signin.locator('#case-elapsed-timer').getAttribute('data-stopped'), 'false');
+  const urgentTimerStart = await signin.locator('#case-elapsed-timer').innerText();
+  await signin.waitForTimeout(1100);
+  assert.notEqual(await signin.locator('#case-elapsed-timer').innerText(), urgentTimerStart);
   await signin.locator('#case-urgent-toggle').click();
   await signin.waitForFunction(() => document.getElementById('case-urgent-toggle')?.getAttribute('aria-pressed') === 'true');
   assert.equal((await signin.locator('#case-detail-urgency-badge').innerText()).trim(), 'Urgent');
@@ -266,6 +384,15 @@ try {
   await signin.locator('#vital-dbp').fill('82');
   await signin.locator('#vital-add').click();
   await signin.waitForFunction(() => /128\/82/.test(document.getElementById('vitals-list')?.textContent ?? ''));
+
+  await signin.locator('#eval-ai-generate-btn').click();
+  await signin.waitForFunction(() => /S — Subjectif/.test(document.getElementById('eval-assessment')?.value ?? ''));
+  const evalDraft = await signin.locator('#eval-assessment').inputValue();
+  for (const section of ['S — Subjectif :', 'O — Objectif :', 'A — Appréciation :', 'P — Plan :']) {
+    assert.ok(evalDraft.includes(section), `structured SOAP note must include ${section}`);
+  }
+  await signin.locator('#intervention-ai-draft-btn').click();
+  await signin.waitForFunction(() => (document.getElementById('intervention-patient-summary')?.value ?? '').trim().length > 10);
 
   await signin.locator('#intervention-patient-summary').fill('Conseil patient lecture seule');
   await signin.locator('#intervention-save-btn').click();
@@ -280,12 +407,25 @@ try {
   await signin.locator('#quick-rx').fill('RX-102');
   await signin.locator('#quick-urgent-toggle').click();
   assert.equal(await signin.locator('#quick-urgent-toggle').getAttribute('aria-pressed'), 'true');
+  // Recurrence inputs live in a collapsed details block in the quick follow-up form.
+  if (!(await signin.locator('#quick-manual-details').evaluate((el) => el.open))) {
+    await signin.locator('#quick-manual-details summary').click();
+  }
+  assert.equal(await signin.locator('#quick-manual-details').evaluate((el) => el.open), true);
   await signin.locator('#quick-count').fill('2');
   await signin.locator('#quick-save').click();
   await signin.waitForFunction(() => /Suivi\(s\) planifié\(s\)/.test(document.getElementById('quick-message')?.textContent ?? ''));
 
   await signin.locator('button[data-panel="settings"]').click();
   await signin.locator('#pharmacy-profile-section').waitFor({ state: 'visible' });
+  assert.equal(await signin.locator('#settings-panel').isVisible(), true);
+  await signin.locator('#settings-stats-section').waitFor({ state: 'visible' });
+  assert.equal(await signin.locator('#settings-qr-dialog #settings-qr-studio').isVisible(), false);
+  await signin.locator('#settings-qr-open').click();
+  await signin.locator('#settings-qr-dialog[open]').waitFor();
+  assert.equal(await signin.locator('#settings-qr-dialog #settings-qr-studio').isVisible(), true);
+  await signin.locator('#settings-qr-close').click();
+  await signin.locator('#settings-qr-dialog[open]').waitFor({ state: 'detached' });
   assert.equal(await signin.locator('#profile-name').inputValue(), 'Pharmacie Fictive Nord');
   await signin.locator('#profile-name').fill('Pharmacie Fictive Modifiée');
   await signin.locator('#profile-save').click();
@@ -370,7 +510,12 @@ try {
 
   await signin.goto(origin + '/remise?lang=fr#r=' + second.ref);
   await signin.waitForURL((url) => url.pathname === '/tableau');
+  await signin.locator('#claim-dialog[open]').waitFor();
   await signin.locator('#claim-ref').waitFor();
+  // A scanned /remise QR lands on Consultations with the claim modal, never on Paramètres.
+  assert.equal(await signin.locator('#cases-panel').isVisible(), true);
+  assert.equal(await signin.locator('#settings-panel').isVisible(), false);
+  assert.equal(await signin.locator('#claim-dialog #claim-panel').isVisible(), true);
   assert.equal((await signin.locator('#claim-heading').innerText()).trim(), 'Ajouter une demande de consultation');
   assert.equal(await signin.locator('label:has(#claim-terms) a[href="/conditions"]').count(), 1);
   assert.equal(await signin.locator('#claim-ref').inputValue(), second.ref);
@@ -380,12 +525,111 @@ try {
   await signin.locator('#case-detail').waitFor({ state: 'visible' });
   assert.equal(await signin.locator('#pl67-details').count(), 0);
   assert.equal(await signin.locator('#dkg-preview-details').count(), 0);
+
+  // The Consultations header button re-opens the claim dialog on demand.
+  await signin.locator('#cases-claim-open').click();
+  await signin.locator('#claim-dialog[open]').waitFor();
+  assert.equal(await signin.locator('#claim-dialog #claim-panel').isVisible(), true);
+  await signin.locator('#claim-close').click();
+  await signin.locator('#claim-dialog[open]').waitFor({ state: 'detached' });
+
+  // The right rail opens the patient history dialog; the dossier-link autocomplete still finds the other patient.
+  await signin.locator('#rail-patient-link-btn').click();
+  await signin.locator('#patient-link-dialog[open]').waitFor();
+  assert.equal(await signin.locator('#patient-link-dialog').isVisible(), true);
+  await signin.locator('#patient-link-details summary').click();
+  await signin.locator('#patient-link-search').fill('Camille');
+  await signin.waitForFunction(() => Boolean(document.getElementById('patient-link-results')?.querySelector?.('button[data-case-id]')));
+  assert.ok((await signin.locator('#patient-link-results button[data-case-id]').count()) >= 1);
+  assert.equal(await signin.locator('#patient-link-select').count(), 0);
+  await signin.locator('#patient-link-search').fill('');
+  await signin.locator('#patient-link-close').click();
+  await signin.locator('#patient-link-dialog[open]').waitFor({ state: 'detached' });
+
+  // Follow-up AI autofill and completion confirmation from both linked follow-up and "no follow-up".
+  await signin.locator('#followup-ai-suggest-btn').click();
+  await signin.waitForFunction(() => /Suivi recommandé|Suivi conditionnel/.test(document.getElementById('followup-ai-rationale')?.textContent ?? ''));
+  await signin.waitForFunction(() => (document.getElementById('case-fu-date')?.value ?? '').length === 10);
+  assert.equal(await signin.locator('#followup-ai-apply-btn').isVisible(), true);
+  // Manual follow-up inputs live in a collapsed details block; open it before using the date.
+  if (!(await signin.locator('#case-fu-manual-details').evaluate((el) => el.open))) {
+    await signin.locator('#case-fu-manual-details summary').click();
+  }
+  assert.equal(await signin.locator('#case-fu-manual-details').evaluate((el) => el.open), true);
+  await signin.locator('#case-fu-add').click();
+  await signin.locator('#complete-confirm-dialog[open]').waitFor();
+  await signin.locator('#complete-confirm-keep').click();
+  await signin.locator('#complete-confirm-dialog[open]').waitFor({ state: 'detached' });
+  await signin.locator('#no-followup-btn').click();
+  await signin.locator('#complete-confirm-dialog[open]').waitFor();
+  await signin.locator('#complete-confirm-keep').click();
+  await signin.locator('#complete-confirm-dialog[open]').waitFor({ state: 'detached' });
+
   await signin.locator('#intervention-patient-summary').fill('Conseil visible côté patient');
   await signin.locator('#intervention-save-btn').click();
   await signin.waitForFunction(() => /enregistrée/i.test(document.getElementById('intervention-message')?.textContent ?? ''));
+
+  // 5b. English intake -> French aperçu/dashboard clinical translation; the outbound payload is zero PII.
+  const englishForm = {
+    ...form(),
+    locale: 'en',
+    answers: {
+      category: 'cou',
+      reason: 'How long ago did the unprotected intercourse (or contraceptive failure) occur?',
+      dynamicQa: [
+        { id: 'cou_delay', group: 'timeline', question: 'How long ago did the unprotected intercourse (or contraceptive failure) occur?', answer: 'Less than 24 h' },
+        { id: 'cou_pregnancy_test', group: 'red_flags', question: 'Have you had a recent pregnancy test, and was it positive?', answer: 'No' },
+      ],
+    },
+  };
+  const englishReq = await (await api('requests', englishForm, owner)).json();
+  assert.equal(englishReq.ok, true);
+
+  const translationGuestContext = await context({ width: 1440, height: 900 });
+  const translationGuest = await translationGuestContext.newPage();
+  await translationGuest.goto(origin + '/remise?lang=fr#r=' + englishReq.ref);
+  await translationGuest.locator('#apercu-panel').waitFor({ state: 'visible' });
+  await translationGuest.locator('#apercu-translation-status').waitFor({ state: 'visible' });
+  await translationGuest.waitForFunction(() => /Traduit de : anglais/i.test(document.getElementById('apercu-translation-status')?.textContent ?? ''));
+  const translatedApercu = await translationGuest.locator('#apercu-answers').innerText();
+  assert.match(translatedApercu, /Moins de 24 h/);
+  assert.match(translatedApercu, /Quel est le délai|test de grossesse/i);
+  assert.doesNotMatch(translatedApercu, /Less than 24 h|How long ago/);
+  await translationGuestContext.close();
+
+  await signin.goto(origin + '/remise?lang=fr#r=' + englishReq.ref);
+  await signin.waitForURL((url) => url.pathname === '/tableau');
+  await signin.locator('#claim-dialog[open]').waitFor();
+  await signin.locator('#claim-ref').waitFor();
+  assert.equal(await signin.locator('#cases-panel').isVisible(), true);
+  assert.equal(await signin.locator('#settings-panel').isVisible(), false);
+  assert.equal(await signin.locator('#claim-dialog #claim-panel').isVisible(), true);
+  assert.equal(await signin.locator('#claim-ref').inputValue(), englishReq.ref);
+  await signin.locator('#claim-terms').check();
+  await signin.locator('#claim-confirm').click();
+  await signin.locator('#case-detail').waitFor({ state: 'visible' });
+  await signin.waitForFunction(() => /Moins de 24 h/.test(document.getElementById('case-answers')?.textContent ?? ''));
+  assert.doesNotMatch(await signin.locator('#case-answers').innerText(), /Less than 24 h|How long ago/);
+  assert.ok(translationPayloads.length >= 1, 'expected a clinical translation request');
+  assert.doesNotMatch(translationPayloads.join('\n'), /Fictional|Secret|5145550199|ABCD95031500/, 'zero-PII clinical translation payload');
+
+  // 5c. Pharmacist refusal through #case-refuse-btn sets the case refused cleanly.
+  signin.once('dialog', (dialog) => dialog.accept());
+  await signin.locator('#case-refuse-btn').waitFor({ state: 'visible' });
+  await signin.locator('#case-refuse-btn').click();
+  await signin.locator('#case-detail').waitFor({ state: 'hidden' });
   await signinContext.close();
 
-  // Claimed /remise#case= shows 911/811 banner, 7-step tracking, wait position and read-only patient intervention summary.
+  // The patient opening the refused case sees the explicit refusal alert, not a silent drop.
+  const refusedContext = await context({ width: 390, height: 844 });
+  await refusedContext.addCookies([{ name: '__Host-ps_consultation_owner', value: valueOf(owner), domain: 'pharmasoins.ca', path: '/', secure: true, httpOnly: true, sameSite: 'Strict' }]);
+  const refusedPage = await refusedContext.newPage();
+  await refusedPage.goto(origin + '/remise?lang=fr#case=' + englishReq.caseId);
+  await refusedPage.locator('#patient-refused-alert').waitFor({ state: 'visible' });
+  assert.match(await refusedPage.locator('#patient-refused-alert').innerText(), /ne peut pas prendre en charge|autre pharmacie/i);
+  await refusedContext.close();
+
+  // Claimed /remise#case= shows 911/811 banner, 6-step tracking, wait position and read-only patient intervention summary.
   const trackedContext = await context({ width: 390, height: 844 });
   await trackedContext.addCookies([{ name: '__Host-ps_consultation_owner', value: valueOf(owner), domain: 'pharmasoins.ca', path: '/', secure: true, httpOnly: true, sameSite: 'Strict' }]);
   const trackedPage = await trackedContext.newPage();
@@ -393,12 +637,13 @@ try {
   await trackedPage.locator('#patient-tracking-card').waitFor({ state: 'visible' });
   assert.match(await trackedPage.locator('#patient-emergency').innerText(), /911[\s\S]*811/);
   assert.match((await trackedPage.locator('#patient-case-code').innerText()).trim(), /PS-[A-Z0-9]{4}-[A-Z0-9]{4}/);
-  assert.equal(await trackedPage.locator('#patient-progress-list li').count(), 7);
+  assert.equal(await trackedPage.locator('#patient-progress-list li').count(), 6);
   await trackedPage.locator('#intervention-summary-block').waitFor({ state: 'visible' });
   assert.match(await trackedPage.locator('#intervention-summary-text').innerText(), /Conseil visible côté patient/);
   assert.equal(await trackedPage.locator('#print-patient-summary').isVisible(), true);
-  assert.equal(await trackedPage.locator('#patient-notify-box').isVisible(), true);
-  assert.equal(await trackedPage.locator('#patient-notify-btn').isVisible(), true);
+  const notifyAvailable = await trackedPage.evaluate(() => typeof Notification !== 'undefined' && Notification.permission !== 'denied');
+  assert.equal(await trackedPage.locator('#patient-notify-box').isVisible(), notifyAvailable);
+  if (notifyAvailable) assert.equal(await trackedPage.locator('#patient-notify-btn').isVisible(), true);
   await trackedContext.close();
 
   // 6. The intake receipt offers patient controls in the patient's own browser, suppresses stub address autocomplete, and uses 5 patient intents.
@@ -407,10 +652,12 @@ try {
   const intake = await intakeContext.newPage();
   await intake.goto(origin + '/formulaire?lang=fr');
   await intake.locator('#public-reason').waitFor();
-  assert.equal(await intake.locator('#public-intent option').count(), 6);
+  await intake.locator('#intake-category-cards button').first().waitFor();
+  assert.ok((await intake.locator('#intake-category-cards button').count()) >= 4, 'intake exposes the category cards');
   await intake.locator('#public-reason').fill('Fictional receipt reason');
   await intake.locator('#stage-next').click();
   await intake.locator('#stage-1').waitFor();
+  assert.match(await intake.locator('#stage-1-title').innerText(), /Questions/i);
   await intake.locator('#stage-next').click();
   await intake.locator('#stage-2').waitFor();
   await intake.locator('#private-heightCm').fill("5'10\"");
@@ -423,7 +670,7 @@ try {
   await intake.locator('#private-lastName').fill('Preview');
   await intake.locator('#private-phone').fill('5145550199');
   await intake.locator('#private-ramq').fill('ABCD95031500');
-  await intake.locator('#private-sex').selectOption('male');
+  await intake.locator('#private-sex button[data-value="male"]').click();
   await intake.locator('#private-address').fill('1234 Rue');
   await intake.waitForTimeout(350);
   assert.equal(await intake.locator('#private-address-suggestions').count(), 0);
@@ -465,13 +712,16 @@ try {
   assert.equal(await blocked.locator('#connexion-pending').isVisible(), true);
   assert.equal(await blocked.locator('a[href^="/inscription"]').first().getAttribute('href'), '/inscription#r=' + blockedRef);
   await blocked.locator('#login-phone').fill('5145550100');
-  await blocked.locator('#login-password').fill('fictional-pass-2026');
+  await blocked.locator('#login-password').fill('Fictional-Pass-2026!');
   await blocked.locator('#login-submit').click();
   await blocked.waitForURL((url) => url.pathname === '/tableau');
   await blocked.waitForFunction((ref) => location.hash === ''
     && document.getElementById('claim-ref')?.value === ref, blockedRef);
+  await blocked.locator('#claim-dialog[open]').waitFor();
   await blocked.locator('#claim-panel').waitFor();
-  assert.equal(await blocked.locator('#claim-panel').isVisible(), true);
+  assert.equal(await blocked.locator('#cases-panel').isVisible(), true);
+  assert.equal(await blocked.locator('#settings-panel').isVisible(), false);
+  assert.equal(await blocked.locator('#claim-dialog #claim-panel').isVisible(), true);
   assert.equal(await blocked.locator('#claim-ref').inputValue(), blockedRef);
   await blocked.goto(origin + '/inscription#r=' + blockedRef);
   await blocked.waitForFunction(() => location.hash === '' && !document.getElementById('register-pending').hidden);

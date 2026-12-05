@@ -379,3 +379,138 @@ test('workflow progress and urgency keep v2 review attestation intact and surviv
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('dashboard surface exposes the six-step workflow, modal dialogs, patients/settings panels and retired-section removal', () => {
+  const WORKFLOW_STEPS = ['patient_form', 'tech_confirmed', 'pharmacist_eval', 'intervention', 'follow_up', 'completed'];
+  const tableauHtml = fs.readFileSync(new URL('../site/tableau.html', import.meta.url), 'utf8');
+  const tableauJs = fs.readFileSync(new URL('../site/tableau.js', import.meta.url), 'utf8');
+  const vaultJs = fs.readFileSync(new URL('../site/pharmacy-vault.js', import.meta.url), 'utf8');
+
+  const progressSteps = (source) => {
+    const start = source.indexOf('const PROGRESS_STEPS = [');
+    assert.ok(start >= 0, 'PROGRESS_STEPS declaration');
+    const end = source.indexOf('];', start);
+    assert.ok(end > start, 'PROGRESS_STEPS close');
+    return [...source.slice(start, end).matchAll(/id:\s*'([^']+)'/g)].map((match) => match[1]);
+  };
+  assert.deepEqual(progressSteps(tableauJs), WORKFLOW_STEPS);
+  assert.deepEqual(progressSteps(vaultJs), WORKFLOW_STEPS);
+
+  // Resolve an element's character range from the marker index so containment and ordering
+  // can be asserted on the real markup (handles nested elements of the same tag).
+  const rangeFromIndex = (markerIndex) => {
+    if (markerIndex < 0) return null;
+    const openStart = tableauHtml.lastIndexOf('<', markerIndex);
+    const openEnd = tableauHtml.indexOf('>', markerIndex);
+    const tag = /^<([a-zA-Z0-9-]+)/.exec(tableauHtml.slice(openStart))?.[1]?.toLowerCase();
+    if (openStart < 0 || openEnd < 0 || !tag) return null;
+    const tagRe = new RegExp(`<(/?)${tag}\\b[^>]*>`, 'gi');
+    tagRe.lastIndex = openStart;
+    let depth = 0;
+    let match;
+    while ((match = tagRe.exec(tableauHtml))) {
+      if (match[1] === '/') {
+        depth -= 1;
+        if (depth === 0) {
+          return { start: openStart, innerStart: openEnd + 1, innerEnd: match.index, end: tagRe.lastIndex };
+        }
+      } else if (!/\/>$/.test(match[0])) {
+        depth += 1;
+      }
+    }
+    return { start: openStart, innerStart: openEnd + 1, innerEnd: tableauHtml.length, end: tableauHtml.length };
+  };
+  const byId = (id) => rangeFromIndex(tableauHtml.indexOf(`id="${id}"`));
+  const byClass = (className) => rangeFromIndex(tableauHtml.indexOf(`class="${className}"`));
+  const inside = (outer, inner, label) => {
+    assert.ok(outer, `missing container for ${label}`);
+    assert.ok(inner, `missing element for ${label}`);
+    assert.ok(inner.start > outer.innerStart && inner.end < outer.innerEnd, label);
+  };
+
+  // Patients tab/panel and the core capture dialogs are present in the markup.
+  assert.match(tableauHtml, /id="patients-panel"/);
+  assert.match(tableauHtml, /data-panel="patients"[^>]*>\s*Patients/);
+  assert.match(tableauHtml, /id="tech-capture-dropzone"/);
+  assert.match(tableauHtml, /id="pharm-capture-dropzone"/);
+  assert.match(tableauHtml, /id="complete-confirm-dialog"/);
+
+  // The claim workflow moved into its own modal, launched from the cases panel.
+  const claimDialog = byId('claim-dialog');
+  inside(claimDialog, byId('claim-panel'), '#claim-panel inside #claim-dialog');
+  inside(claimDialog, byId('claim-close'), '#claim-close inside #claim-dialog');
+  inside(byId('cases-panel'), byId('cases-claim-open'), '#cases-claim-open inside #cases-panel');
+
+  // Settings panel keeps the posters card, QR opener and all six KPI stats inline …
+  const settingsPanel = byId('settings-panel');
+  inside(settingsPanel, byId('settings-posters-card'), '#settings-posters-card inside #settings-panel');
+  inside(settingsPanel, byId('settings-qr-open'), '#settings-qr-open inside #settings-panel');
+  const statsSection = byId('settings-stats-section');
+  inside(settingsPanel, statsSection, '#settings-stats-section inside #settings-panel');
+  for (const statId of [
+    'stat-cases-open', 'stat-cases-done', 'stat-cases-urgent',
+    'stat-followups-count', 'stat-avg-duration', 'stat-categories-breakdown',
+  ]) {
+    inside(statsSection, byId(statId), `#${statId} inside #settings-stats-section`);
+  }
+  // … while the QR studio itself now lives inside its own dialog.
+  const qrDialog = byId('settings-qr-dialog');
+  const qrStudio = byId('settings-qr-studio');
+  inside(qrDialog, qrStudio, '#settings-qr-studio inside #settings-qr-dialog');
+  inside(qrDialog, byId('settings-qr-close'), '#settings-qr-close inside #settings-qr-dialog');
+  assert.ok(qrStudio.start < settingsPanel.start || qrStudio.end > settingsPanel.end,
+    '#settings-qr-studio must live outside #settings-panel');
+
+  // The case header is a collapsible identity row (no close button) with urgency + timer actions.
+  assert.ok(byId('case-detail-identity'), '#case-detail-identity exists');
+  assert.equal(tableauHtml.includes('id="case-detail-close"'), false, '#case-detail-close is retired');
+  const contextActions = byClass('case-detail-context-actions');
+  inside(contextActions, byId('case-urgent-toggle'), '#case-urgent-toggle inside .case-detail-context-actions');
+  inside(contextActions, byId('case-elapsed-timer'), '#case-elapsed-timer inside .case-detail-context-actions');
+
+  // Right rail hosts the toolbox, patient-history and scroll-top controls; the patient dialog exists.
+  const rail = byId('workflow-progress-panel');
+  for (const railId of ['rail-toolbox-btn', 'rail-patient-link-btn', 'rail-scroll-top-btn']) {
+    inside(rail, byId(railId), `#${railId} inside #workflow-progress-panel`);
+  }
+  assert.ok(byId('patient-link-dialog'), '#patient-link-dialog exists');
+
+  // Tech collection sections are ordered above the biometrics details.
+  const complements = byId('tech-complements-details');
+  const ingest = byId('tech-ingest-block');
+  const biometrics = byId('tech-biometrics-details');
+  assert.ok(complements.start < biometrics.start, '#tech-complements-details above #tech-biometrics-details');
+  assert.ok(ingest.start < biometrics.start, '#tech-ingest-block above #tech-biometrics-details');
+
+  // New-dossier validation and the hidden AI/manual follow-up controls are wired in the markup.
+  for (const id of [
+    'new-dossier-validate-btn', 'case-fu-nl-input', 'case-fu-ai-plan-btn', 'case-fu-manual-details',
+    'quick-ai-note', 'quick-ai-fill-btn', 'quick-ai-items', 'quick-manual-details',
+  ]) {
+    assert.ok(byId(id), `#${id} exists`);
+  }
+  assert.match(tableauHtml, /<input type="hidden" id="case-fu-act"/);
+  assert.match(tableauHtml, /<input type="hidden" id="quick-act-type"/);
+
+  // The dashboard script drives the modal/panel/rail controls and the six KPI stats.
+  for (const id of [
+    'claim-dialog', 'claim-panel', 'claim-close', 'cases-claim-open',
+    'settings-qr-open', 'settings-qr-dialog', 'settings-qr-close', 'settings-qr-studio',
+    'rail-toolbox-btn', 'rail-patient-link-btn', 'rail-scroll-top-btn', 'patient-link-dialog',
+    'case-detail-identity', 'case-urgent-toggle', 'case-elapsed-timer', 'new-dossier-validate-btn',
+    'case-fu-nl-input', 'case-fu-ai-plan-btn', 'quick-ai-note', 'quick-ai-fill-btn', 'quick-ai-items',
+    'stat-cases-open', 'stat-cases-done', 'stat-cases-urgent', 'stat-followups-count',
+    'stat-avg-duration', 'stat-categories-breakdown',
+  ]) {
+    assert.match(tableauJs, new RegExp(`['"]${id}['"]`), id);
+  }
+
+  // Retired sections/controls and the old "Sans PII" badge are gone from the rendered dashboard.
+  for (const id of ['section-documentation', 'section-closure', 'workflow-jump-ai', 'tech-complements-none-missing']) {
+    assert.equal(tableauHtml.includes(`id="${id}"`), false, id);
+  }
+  assert.doesNotMatch(tableauHtml, /Sans PII/);
+  assert.doesNotMatch(tableauJs, /Sans PII/);
+  assert.doesNotMatch(vaultJs, /Sans PII/);
+  assert.doesNotMatch(tableauJs, /section-documentation|section-closure/);
+});

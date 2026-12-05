@@ -7,11 +7,16 @@ import {
   OPENCODE_GO_DEFAULT_MODEL,
   scrubTextForAi,
   scrubClinicalPayloadForAi,
+  sanitizeImages,
+  parseClinicalTextOffline,
   callOpenCodeGo,
   detectConsultationTopic,
   gatherCandidateCatalogReferences,
 } from './ai-clinical.mjs';
 import { AQPP_DISCLAIMER, matchAqppClaimabilityRules } from './aqpp-claimability-data.mjs';
+import { SUPPORTED_LOCALES, translateProtocolQaItem } from './cou-questions-i18n.mjs';
+
+export { parseClinicalTextOffline, sanitizeImages };
 
 const VALID_TEMPLATES = new Set(['soap', 'plan-de-soins', 'dap', 'condition-mineure', 'ajustement']);
 const ACT_LABELS = {
@@ -50,6 +55,17 @@ function fold(str) {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
+}
+
+// Scrub identifiers on each line while preserving the clinical note's line breaks.
+function scrubMultilineText(value, max = 4500, bannedTokens = []) {
+  return String(value ?? '')
+    .normalize('NFC')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => scrubTextForAi(line, max, bannedTokens))
+    .join('\n')
+    .slice(0, max);
 }
 
 function extractBannedTokens(input = {}) {
@@ -96,7 +112,11 @@ function sanitizeExtraContext(input = {}, scrubbed, bannedTokens = []) {
       ? src.selectedPlan.slice(0, 8).map((p) => scrubTextForAi(p?.label ?? p, 160, bannedTokens)).filter(Boolean)
       : [],
     decisionHeadline: scrubTextForAi(src.decisionHeadline ?? '', 160, bannedTokens),
-    finalNoteExisting: scrubTextForAi(docObj.finalNote ?? '', 2500, bannedTokens),
+    finalNoteExisting: scrubMultilineText(
+      src.finalNoteExisting ?? src.finalizedNote ?? src.finalNote ?? docObj.finalNote ?? intObj.finalizedNote ?? '',
+      4000,
+      bannedTokens,
+    ),
     notes: notesArr,
     metrics: safeMetrics,
     followUpsCount: Array.isArray(src.followUps) ? src.followUps.length : 0,
@@ -124,35 +144,58 @@ function clampInt(value, fallback, min, max) {
   return Math.max(min, Math.min(max, n));
 }
 
+function compactGuidanceItem(value, max = 100) {
+  const text = cleanLine(value, max);
+  return text.replace(/^\s*(?:signes?\s+vitaux?|signe\s+vital|labo(?:ratoire)?(?:\s+dsq)?|labo\s+dsq)\s*[:\-–—]\s*/i, '');
+}
+
 function buildFallbackTechGuidance(scrubbed, topic, extra) {
   const textBlob = fold([scrubbed.motif, scrubbed.pharmacistClarification, extra.evalNotes, ...extra.notes].join(' '));
   const suggestedVitals = [];
   const suggestedLabs = [];
+  const hasCardioRisk = /(hta|tension|pression|hypertens|palpit|etourdis|vertig|cardiaq|dyslipid|cholesterol)/.test(textBlob);
+  const hasDiabetes = /(diabet|glycem|insuline|metform|sglt2|glp1|hba1c)/.test(textBlob);
 
-  if (/(hta|tension|pression|hypertens|palpit|etourdis|vertig|cardiaq)/.test(textBlob)) {
-    suggestedVitals.push('Tension artérielle (2 mesures assises)', 'Pouls / fréquence cardiaque');
-    suggestedLabs.push('Créatinine / DFGe et ionogramme (K+, Na+) récents au DSQ');
+  if (hasCardioRisk) {
+    suggestedVitals.push('Tension artérielle assise (2 mesures)', 'Pouls / FC', 'Poids', 'Tour de taille');
+    suggestedLabs.push('Créatinine / DFGe', 'Électrolytes (Na, K)', 'Glycémie / HbA1c', 'Bilan lipidique');
   }
-  if (/(diabet|glycem|insuline|metform|sglt2|glp1)/.test(textBlob)) {
-    suggestedVitals.push('Glycémie capillaire du jour', 'Poids (kg) si ajustement');
-    suggestedLabs.push('HbA1c des 3-6 derniers mois', 'Créatinine / DFGe et RAC urinaire');
+  if (hasDiabetes) {
+    suggestedVitals.push('Glycémie capillaire', 'Poids', 'Tour de taille');
+    suggestedLabs.push('HbA1c', 'Créatinine / DFGe', 'RAC urinaire', 'Bilan lipidique');
   }
   if (topic === 'pharyngitis' || /(fievre|infection|strep|angine|otite|sinus|urinaire|cystite)/.test(textBlob)) {
-    suggestedVitals.push('Température (°C) si suspicion infectieuse');
+    suggestedVitals.push('Température (°C)');
     if (topic === 'uti' || /(renal|rein|warfarin|anticoag|antibi)/.test(textBlob)) {
-      suggestedLabs.push('Créatinine / DFGe récent au DSQ pour choix et dose d’antibiotique');
+      suggestedLabs.push('Créatinine / DFGe');
     }
   }
   if (/(asthme|mpoc|essouffl|bronch|dyspnee)/.test(textBlob)) {
-    suggestedVitals.push('Fréquence respiratoire / SpO2 si disponible');
+    suggestedVitals.push('Fréquence respiratoire / SpO2');
   }
   if (/(antibi|ajustement|prolong|renouvel|chronique|anticoag|doac|apixaban|rivaroxaban)/.test(textBlob) && !suggestedLabs.length) {
-    suggestedLabs.push('Vérifier fonction rénale (créatinine / DFGe) et poids au DSQ');
+    suggestedLabs.push('Créatinine / DFGe');
   }
 
-  const uniqueVitals = [...new Set(suggestedVitals)].slice(0, 4);
-  const uniqueLabs = [...new Set(suggestedLabs)].slice(0, 4);
+  const uniqueVitals = [...new Set(suggestedVitals.map((v) => compactGuidanceItem(v)))].filter(Boolean).slice(0, 4);
+  const uniqueLabs = [...new Set(suggestedLabs.map((l) => compactGuidanceItem(l)))].filter(Boolean).slice(0, 4);
   const needsCollection = uniqueVitals.length > 0 || uniqueLabs.length > 0;
+
+  if (scrubbed.category === 'nouveau-dossier' && !needsCollection) {
+    const isEn = scrubbed.locale === 'en';
+    return {
+      needsCollection: false,
+      summary: isEn
+        ? 'New patient file: Tech/ATP confirms file opening, allergies, prior pharmacy transfer and DSQ profile; no vitals or labs needed.'
+        : 'Nouveau dossier : Tech/ATP valide ouverture, allergies, transfert de pharmacie et profil DSQ ; aucun signe vital ni bilan requis.',
+      suggestedVitals: [],
+      suggestedLabs: [],
+      rationale: isEn
+        ? 'No acute clinical concern or red flag: administrative and global-profile verification only.'
+        : 'Aucun motif clinique aigu ni drapeau rouge : vérification administrative et du profil global seulement.',
+    };
+  }
+
   const summary = needsCollection
     ? `Collecte ciblée recommandée avant validation pharmacien (${[...uniqueVitals, ...uniqueLabs].slice(0, 3).join(' ; ')}).`
     : 'Aucun signe vital ni bilan de laboratoire indispensable d’emblée : valider allergies, poids au besoin et DSQ avant transfert au pharmacien.';
@@ -189,10 +232,10 @@ export async function generateTechGuidance(input = {}, { env = null, fetchImpl =
 
   if (aiReply && typeof aiReply.summary === 'string' && aiReply.summary.trim()) {
     const suggestedVitals = Array.isArray(aiReply.suggestedVitals)
-      ? aiReply.suggestedVitals.map((s) => scrubTextForAi(String(s), 100, bannedTokens)).filter(Boolean).slice(0, 4)
+      ? aiReply.suggestedVitals.map((s) => compactGuidanceItem(scrubTextForAi(String(s), 100, bannedTokens))).filter(Boolean).slice(0, 4)
       : fallback.suggestedVitals;
     const suggestedLabs = Array.isArray(aiReply.suggestedLabs)
-      ? aiReply.suggestedLabs.map((s) => scrubTextForAi(String(s), 100, bannedTokens)).filter(Boolean).slice(0, 4)
+      ? aiReply.suggestedLabs.map((s) => compactGuidanceItem(scrubTextForAi(String(s), 100, bannedTokens))).filter(Boolean).slice(0, 4)
       : fallback.suggestedLabs;
     const needsCollection = typeof aiReply.needsCollection === 'boolean'
       ? aiReply.needsCollection
@@ -236,6 +279,69 @@ function summarizeClinicalLines(scrubbed, extra) {
   const labsStr = scrubbed.labs.map((l) => `${l.name} ${l.value}${l.unit ? ` ${l.unit}` : ''}`).slice(0, 4).join(', ');
   if (labsStr) bits.push(`Labos : ${labsStr}`);
   return bits;
+}
+
+const SOAP_CANONICAL_LABELS = {
+  S: 'S — Subjectif :',
+  O: 'O — Objectif :',
+  A: 'A — Appréciation :',
+  P: 'P — Plan :',
+};
+
+function soapKeyForLabel(label) {
+  const f = fold(label);
+  if (/^(subjectif|subjective)$/.test(f)) return 'S';
+  if (/^(objectif|objective)$/.test(f)) return 'O';
+  if (/^(appréciation|appreciation|assessment|évaluation|evaluation)$/.test(f)) return 'A';
+  if (/^plan$/.test(f)) return 'P';
+  return '';
+}
+
+/**
+ * Deterministic SOAP post-processor. Extracts any inline S/O/A/P markers and
+ * always re-emits clean, line-separated section headers instead of a wall of text.
+ */
+export function formatStructuredClinicalNote(text, template = 'soap') {
+  const raw = cleanMultiline(text, 4500);
+  if (!raw) return '';
+  if (template !== 'soap') return raw;
+
+  let working = raw;
+  const markerRe = /\b([SOAP])\b[ \t]*(?:[—–\-:(]+[ \t]*)?(Subjectif|Subjective|Objectif|Objective|Appréciation|Appreciation|Assessment|Plan)\b[ \t)—–\-:]*/gi;
+  working = working.replace(markerRe, (_m, letter, label) => `\n@@${soapKeyForLabel(label) || String(letter).toUpperCase()}@@\n`);
+
+  if (!/@@[SOAP]@@/.test(working)) {
+    const labelOnlyRe = /\b(Subjectif|Subjective|Objectif|Objective|Appréciation|Appreciation|Assessment|Plan)\b\s*[:—–-]\s*/gi;
+    working = working.replace(labelOnlyRe, (_m, label) => `\n@@${soapKeyForLabel(label) || 'S'}@@\n`);
+  }
+  if (!/@@[SOAP]@@/.test(working)) {
+    working = working.replace(/(?:^|\n)\s*([SOAP])\s*[:—–-]\s*/g, (_m, letter) => `\n@@${String(letter).toUpperCase()}@@\n`);
+  }
+
+  const parts = working.split(/@@([SOAP])@@/);
+  const map = new Map();
+  const order = [];
+  const preamble = cleanMultiline(parts[0] || '', 1200);
+  for (let i = 1; i < parts.length; i += 2) {
+    const key = parts[i];
+    const content = cleanMultiline(parts[i + 1] || '', 3000);
+    if (!map.has(key)) {
+      map.set(key, content);
+      order.push(key);
+    } else {
+      map.set(key, cleanMultiline(`${map.get(key)}\n${content}`, 3000));
+    }
+  }
+  if (!order.length) return raw;
+  if (preamble) {
+    const first = order[0];
+    map.set(first, cleanMultiline(`${preamble}\n${map.get(first)}`, 3000));
+  }
+  return order.map((key) => `${SOAP_CANONICAL_LABELS[key]}\n${map.get(key).trim()}`).join('\n\n');
+}
+
+function countSoapSections(text) {
+  return (String(text ?? '').match(/^(?:S|O|A|P) — /gm) || []).length;
 }
 
 function buildFallbackEvaluationDraft(scrubbed, topic, aqppTop, extra) {
@@ -301,7 +407,7 @@ export async function generateEvaluationDraft(input = {}, { env = null, fetchImp
   const aqppTop = aqppMatches[0] ?? null;
   const fallbackText = buildFallbackEvaluationDraft(scrubbed, topic, aqppTop, extra);
 
-  const systemPrompt = 'Tu es pharmacien clinicien au Québec. Rédige une ébauche concise, structurée et modifiable de l’évaluation clinique en français selon le gabarit demandé (soap, plan-de-soins, dap, condition-mineure, ou ajustement). STRICT ZÉRO PII : n’invente ni n’inclus AUCUN nom, RAMQ, téléphone, DDN ou adresse (utilise [Patient] au besoin). Réponds en JSON STRICT uniquement : { "template": string, "text": string }.';
+  const systemPrompt = 'Tu es pharmacien clinicien au Québec. Rédige une ébauche concise, structurée et modifiable de l’évaluation clinique en français selon le gabarit demandé (soap, plan-de-soins, dap, condition-mineure, ou ajustement). Pour le gabarit SOAP, sépare OBLIGATOIREMENT les sections par des sauts de ligne avec les en-têtes « S — Subjectif : », « O — Objectif : », « A — Appréciation : » et « P — Plan : »; n’écris jamais un paragraphe unique. Intègre proprement biométrie, signes vitaux, laboratoires (dont DFGe/IMC/FRS), médicaments et précisions du pharmacien. STRICT ZÉRO PII : n’invente ni n’inclus AUCUN nom, RAMQ, téléphone, DDN ou adresse (utilise [Patient] au besoin). Réponds en JSON STRICT uniquement : { "template": string, "text": string }.';
 
   const aiReply = await callOpenCodeGo({
     env,
@@ -323,13 +429,19 @@ export async function generateEvaluationDraft(input = {}, { env = null, fetchImp
   });
 
   if (aiReply && typeof aiReply.text === 'string' && aiReply.text.trim()) {
+    const resolvedTemplate = VALID_TEMPLATES.has(String(aiReply.template ?? '')) ? String(aiReply.template) : extra.template;
+    const scrubbedText = cleanMultiline(scrubMultilineText(aiReply.text, 4000, bannedTokens), 4000);
+    let formatted = formatStructuredClinicalNote(scrubbedText, resolvedTemplate);
+    if (resolvedTemplate === 'soap' && countSoapSections(formatted) < 2) {
+      formatted = formatStructuredClinicalNote(fallbackText, 'soap');
+    }
     return {
       ok: true,
       source: 'opencode-go',
       model: modelLabel(env),
       privacyNotice: AI_PRIVACY_NOTICE,
-      template: VALID_TEMPLATES.has(String(aiReply.template ?? '')) ? String(aiReply.template) : extra.template,
-      text: cleanMultiline(scrubTextForAi(aiReply.text, 4000, bannedTokens), 4000) || fallbackText,
+      template: resolvedTemplate,
+      text: formatted || fallbackText,
     };
   }
 
@@ -339,7 +451,7 @@ export async function generateEvaluationDraft(input = {}, { env = null, fetchImp
     model: 'protocol-qc-v1',
     privacyNotice: AI_PRIVACY_NOTICE,
     template: extra.template,
-    text: cleanMultiline(scrubTextForAi(fallbackText, 4000, bannedTokens), 4000),
+    text: formatStructuredClinicalNote(cleanMultiline(scrubMultilineText(fallbackText, 4000, bannedTokens), 4000), extra.template),
   };
 }
 
@@ -356,8 +468,35 @@ function inferActTypeFallback(scrubbed, topic, extra) {
   return 'consultation';
 }
 
+function simplifyPatientLanguage(text) {
+  return cleanMultiline(text, 1600)
+    .replace(/\bPRN\b/gi, 'au besoin')
+    .replace(/\bBID\b/gi, 'deux fois par jour')
+    .replace(/\bTID\b/gi, 'trois fois par jour')
+    .replace(/\bQID\b/gi, 'quatre fois par jour')
+    .replace(/\bQD\b/gi, 'une fois par jour')
+    .replace(/\bPO\b/gi, 'par la bouche')
+    .replace(/\bSC\b/gi, 'sous la peau')
+    .replace(/\bIM\b/gi, 'dans le muscle')
+    .replace(/\bHTA\b/gi, 'tension artérielle')
+    .replace(/\bHbA1c\b/gi, 'sucre moyen')
+    .replace(/\bDFGe\b/gi, 'fonction des reins')
+    .replace(/\bIMC\b/gi, 'poids santé')
+    .replace(/\bFRS\b/gi, 'risque cardiaque');
+}
+
+function buildFallbackFinalizedNote(scrubbed, topic, extra, aqppTop) {
+  const baseNote = extra.finalNoteExisting
+    || buildFallbackEvaluationDraft(scrubbed, topic, aqppTop, extra);
+  const combined = extra.interventionNotes && !baseNote.includes(extra.interventionNotes)
+    ? `${baseNote}\n- Intervention : ${extra.interventionNotes}`
+    : baseNote;
+  return formatStructuredClinicalNote(combined, extra.template);
+}
+
 /**
- * Infer intervention act type, preserve/refine optional pharmacist notes, and draft patient summary.
+ * Infer intervention act type, polish the structured SOAP note, preserve optional
+ * pharmacist notes, and draft a plain-language patient summary.
  */
 export async function generateInterventionDraft(input = {}, { env = null, fetchImpl = fetch } = {}) {
   const bannedTokens = extractBannedTokens(input);
@@ -365,15 +504,21 @@ export async function generateInterventionDraft(input = {}, { env = null, fetchI
   const topic = detectConsultationTopic(scrubbed.motif, scrubbed.category);
   const extra = sanitizeExtraContext(input, scrubbed, bannedTokens);
   const inferredAct = inferActTypeFallback(scrubbed, topic, extra);
+  const aqppTop = matchAqppClaimabilityRules(scrubbed, topic)[0] ?? null;
   const internalFallback = extra.interventionNotes
     || (extra.selectedPlan.length ? extra.selectedPlan.map((p) => `• ${p}`).join('\n') : `Acte réalisé pour : ${scrubbed.motif || 'motif clinique'}. Dossier et allergies vérifiés.`);
+  const finalizedFallback = buildFallbackFinalizedNote(scrubbed, topic, extra, aqppTop);
+  const planText = extra.selectedPlan.length
+    ? extra.selectedPlan.join(' ; ')
+    : (extra.interventionNotes ? 'les mesures convenues avec votre pharmacien' : 'les mesures discutées avec votre pharmacien');
   const patientFallback = [
-    `Résumé de votre rencontre en pharmacie concernant : ${scrubbed.motif || 'votre demande'}.`,
-    extra.interventionNotes ? `Recommandation principale : ${extra.interventionNotes}` : 'Mesures discutées avec votre pharmacien selon votre dossier médicament et vos allergies.',
-    'Signes à surveiller : communiquez avec la pharmacie si les symptômes s’aggravent ou ne s’améliorent pas après 48 à 72 h (ou composez le 811 / 911 en cas d’urgence).',
+    `Voici le résumé de votre rencontre en pharmacie au sujet de : ${scrubbed.motif || 'votre demande'}.`,
+    `Ce qui a été décidé : ${planText}.`,
+    'Ce que vous devez faire : suivez les indications remises et prenez vos médicaments comme convenu avec votre pharmacien.',
+    'Quand nous rappeler : si les symptômes s’aggravent, ne s’améliorent pas après 48 à 72 h, ou en cas d’urgence composez le 811 ou le 911.',
   ].join('\n');
 
-  const systemPrompt = 'Tu assistes un pharmacien du Québec à l’étape Intervention. À partir des notes cliniques dépersonnalisées, déduis le meilleur `actType` parmi ["consultation","adaptation","prolongation","minor-ailment","otc-recommendation","referral","vaccination","other"], peaufine brièvement les notes cliniques (`internalNotes`), et rédige un résumé clair, chaleureux et vulgarisé pour le patient (`patientSummary`, max 700 car., SANS aucune PII). Réponds en JSON STRICT : { "actType": string, "internalNotes": string, "patientSummary": string }.';
+  const systemPrompt = 'Tu assistes un pharmacien du Québec à l’étape Intervention. À partir des notes cliniques dépersonnalisées et du brouillon SOAP, (1) finalise la note clinique (`finalizedNote`) en conservant clairement les sections « S — Subjectif : », « O — Objectif : », « A — Appréciation : » et « P — Plan : » (surtout le Plan P), et (2) rédige un résumé patient (`patientSummary`) simple, chaleureux et sans jargon latin/ERP : ce qui a été décidé, ce qu’il doit prendre ou ajuster, et les signes d’alerte. Déduis aussi le meilleur `actType` parmi ["consultation","adaptation","prolongation","minor-ailment","otc-recommendation","referral","vaccination","other"]. SANS aucune PII. Réponds en JSON STRICT : { "actType": string, "finalizedNote": string, "internalNotes": string, "patientSummary": string }.';
 
   const aiReply = await callOpenCodeGo({
     env,
@@ -386,6 +531,7 @@ export async function generateInterventionDraft(input = {}, { env = null, fetchI
         content: JSON.stringify({
           clinicalFacts: scrubbed,
           evaluationSummary: extra.evalNotes.slice(0, 1200),
+          existingNote: extra.finalNoteExisting.slice(0, 1600),
           optionalPharmacistNotes: extra.interventionNotes,
           selectedPlan: extra.selectedPlan,
         }),
@@ -393,8 +539,17 @@ export async function generateInterventionDraft(input = {}, { env = null, fetchI
     ],
   });
 
-  if (aiReply && typeof aiReply.patientSummary === 'string' && aiReply.patientSummary.trim()) {
+  const hasAiReply = Boolean(aiReply) && ['patientSummary', 'finalizedNote', 'internalNotes']
+    .some((key) => typeof aiReply[key] === 'string' && aiReply[key].trim());
+  if (hasAiReply) {
     const actType = VALID_ACT_TYPES.has(String(aiReply.actType ?? '').trim()) ? String(aiReply.actType).trim() : inferredAct;
+    let finalizedNote = formatStructuredClinicalNote(
+      scrubMultilineText(aiReply.finalizedNote || finalizedFallback, 4000, bannedTokens),
+      extra.template,
+    );
+    if (extra.template === 'soap' && countSoapSections(finalizedNote) < 2) {
+      finalizedNote = formatStructuredClinicalNote(finalizedFallback, 'soap');
+    }
     return {
       ok: true,
       source: 'opencode-go',
@@ -402,8 +557,9 @@ export async function generateInterventionDraft(input = {}, { env = null, fetchI
       privacyNotice: AI_PRIVACY_NOTICE,
       actType,
       actLabel: ACT_LABELS[actType],
+      finalizedNote: finalizedNote || finalizedFallback,
       internalNotes: cleanMultiline(scrubTextForAi(aiReply.internalNotes || internalFallback, 2500, bannedTokens), 2500) || internalFallback,
-      patientSummary: cleanMultiline(scrubTextForAi(aiReply.patientSummary, 1600, bannedTokens), 1600) || patientFallback,
+      patientSummary: simplifyPatientLanguage(scrubTextForAi(aiReply.patientSummary || patientFallback, 1600, bannedTokens)) || patientFallback,
     };
   }
 
@@ -414,8 +570,9 @@ export async function generateInterventionDraft(input = {}, { env = null, fetchI
     privacyNotice: AI_PRIVACY_NOTICE,
     actType: inferredAct,
     actLabel: ACT_LABELS[inferredAct],
+    finalizedNote: finalizedFallback,
     internalNotes: cleanMultiline(scrubTextForAi(internalFallback, 2500, bannedTokens), 2500),
-    patientSummary: cleanMultiline(scrubTextForAi(patientFallback, 1600, bannedTokens), 1600),
+    patientSummary: simplifyPatientLanguage(scrubTextForAi(patientFallback, 1600, bannedTokens)),
   };
 }
 
@@ -493,9 +650,225 @@ export async function generateDocumentationDraft(input = {}, { env = null, fetch
   };
 }
 
+const FOLLOWUP_NEGATION_RE = /\b(?:aucun(?:e)?\s+suivi|pas\s+de\s+suivi|sans\s+suivi|aucun(?:e)?\s+controle|no\s+follow[\s-]?up|none\s+needed|not?\s+needed)\b/i;
+
+function followUpTokenNumber(token) {
+  const value = String(token ?? '').trim();
+  if (/^un[e]?$/i.test(value)) return 1;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function followUpHasCadence(text) {
+  const f = fold(text);
+  return /\b(?:demain|jour|jours|semaine|semaines|mois|mensuel|mensuelle|chaque|tous\s+les|toutes\s+les|aux|dans|tomorrow|day|days|week|weeks|month|months|every|in)\b/.test(f)
+    || /\b\d+\s*(?:j|sem|mois|w|d)\b/.test(f);
+}
+
+function followUpHasAct(text) {
+  return /\b(?:suivi|prise\s+de\s+sang|labo|vaccin|tension|ta|creatinin|dfge|inr|rin|hba1c|tsh|bilan|blood|test|monitor|pressure|controle)\b/.test(fold(text));
+}
+
+/**
+ * Split a free-text follow-up request into distinct cadence clauses. Hard separators
+ * (`;`, newline) always split; comma / `et` / `and` split only when both sides carry
+ * their own follow-up cadence, so "prise de sang et bilan dans 8 semaines" stays one item.
+ */
+function splitFollowUpClauses(text) {
+  const clauses = [];
+  for (const segment of String(text ?? '').split(/[;\n]+/)) {
+    const parts = segment.split(/,|\bet\b|\band\b/i).map((p) => cleanLine(p, 300)).filter(Boolean);
+    let current = '';
+    for (const part of parts) {
+      if (!current) {
+        current = part;
+      } else if (followUpHasCadence(part) && followUpHasCadence(current)) {
+        clauses.push(current);
+        current = part;
+      } else {
+        current = `${current} ${part}`;
+      }
+    }
+    if (current) clauses.push(current);
+  }
+  return clauses.filter(Boolean);
+}
+
+function followUpPlannedCount(text) {
+  const f = fold(text);
+  const patterns = [
+    /\bpour\s+(\d{1,2})\s*(?:reprises?|fois|times)\b/,
+    /\b(\d{1,2})\s*(?:reprises?|fois|times)\b/,
+    /\bx\s*(\d{1,2})\b/,
+  ];
+  for (const re of patterns) {
+    const m = re.exec(f);
+    if (!m) continue;
+    const n = Number(m[1]);
+    if (Number.isFinite(n)) return Math.max(1, Math.min(12, Math.round(n)));
+  }
+  return 1;
+}
+
+function followUpActTypeFor(text) {
+  const f = fold(text);
+  if (/(?:prise\s+de\s+sang|labo|creatinin|dfge|inr|\brin\b|hba1c|tsh|bilan)/.test(f)) return 'labo';
+  if (/vaccin/.test(f)) return 'vaccination';
+  return 'suivi-clinique';
+}
+
+function formatFollowUpDelay(days) {
+  if (days === 1) return 'demain';
+  if (days % 30 === 0) return `dans ${days / 30} mois`;
+  if (days % 7 === 0) return `dans ${days / 7} semaines`;
+  return `dans ${days} jours`;
+}
+
+function parseFollowUpCadenceDays(clause) {
+  const f = fold(clause);
+
+  if (/\b(?:demain|tomorrow)\b/.test(f)) return 1;
+
+  let m = /\b(?:aux|chaque|tous\s+les|toutes\s+les|every)\s*(?:(\d{1,2})\s*)?semaines?\b/.exec(f);
+  if (m) {
+    const weeks = m[1] ? Number(m[1]) : 1;
+    if (Number.isFinite(weeks) && weeks > 0) return weeks * 7;
+  }
+
+  m = /\b(?:dans\s+)?(\d{1,2}|une?)\s*semaines?\b/.exec(f);
+  if (m) {
+    const weeks = followUpTokenNumber(m[1]);
+    if (weeks !== null && weeks > 0) return weeks * 7;
+  }
+  if (/\b(?:chaque\s+semaine|toutes?\s+les\s+semaines?|every\s+week|weekly)\b/.test(f)) return 7;
+
+  m = /\b(?:aux|chaque|tous\s+les|toutes\s+les|every)\s*(?:(\d{1,2})\s*)?mois\b/.exec(f);
+  if (m) {
+    const months = m[1] ? Number(m[1]) : 1;
+    if (Number.isFinite(months) && months > 0) return months * 30;
+  }
+
+  m = /\b(?:dans\s+)?(\d{1,2}|une?)\s*mois\b/.exec(f);
+  if (m) {
+    const months = followUpTokenNumber(m[1]);
+    if (months !== null && months > 0) return months * 30;
+  }
+  if (/\b(?:mensuel(?:le)?|monthly|every\s+month|chaque\s+mois)\b/.test(f)) return 30;
+
+  m = /\b(?:dans\s+)?(\d{1,3}|un|une)\s*(?:jours?|j)\b/.exec(f);
+  if (m) {
+    const days = followUpTokenNumber(m[1]);
+    if (days !== null && days > 0) return days;
+  }
+
+  return null;
+}
+
+/**
+ * Deterministic French/English follow-up request parser (offline, zero API key).
+ * Returns both backward-compatible top-level fields (from items[0]) and the full
+ * `items` array used by the UI and tests.
+ */
+export function parseNaturalFollowUpText(text, scrubbed = {}) {
+  const isEn = scrubbed?.locale === 'en';
+  const source = cleanLine(text, 600);
+  if (!source) {
+    return {
+      ok: true,
+      recommended: false,
+      actType: 'suivi-clinique',
+      firstDueInDays: 0,
+      intervalDays: 0,
+      plannedCount: 0,
+      note: isEn ? 'No follow-up planned.' : 'Aucun suivi planifié.',
+      rationale: isEn ? 'No follow-up request was provided.' : 'Aucune demande de suivi fournie.',
+      items: [],
+      negated: false,
+    };
+  }
+
+  if (FOLLOWUP_NEGATION_RE.test(fold(source))) {
+    return {
+      ok: true,
+      recommended: false,
+      actType: 'suivi-clinique',
+      firstDueInDays: 0,
+      intervalDays: 0,
+      plannedCount: 0,
+      note: isEn ? 'No follow-up planned.' : 'Aucun suivi planifié.',
+      rationale: isEn
+        ? 'The pharmacist indicated that no follow-up is required.'
+        : 'Le pharmacien a indiqué qu’aucun suivi n’est requis.',
+      items: [],
+      negated: true,
+    };
+  }
+
+  const items = [];
+  for (const clause of splitFollowUpClauses(source)) {
+    if (items.length >= 4) break;
+    const days = parseFollowUpCadenceDays(clause);
+    if (!days) continue;
+    const actType = followUpActTypeFor(clause);
+    const plannedCount = followUpPlannedCount(clause);
+    const delay = formatFollowUpDelay(days);
+    const repeats = plannedCount > 1
+      ? (isEn ? ` — ${plannedCount} occurrences, every ${days} days` : ` — ${plannedCount} reprises, intervalle ${days} jours`)
+      : '';
+    const label = actType === 'labo'
+      ? (isEn ? 'Blood test / laboratory' : 'Prise de sang / laboratoire')
+      : actType === 'vaccination'
+        ? (isEn ? 'Vaccination follow-up' : 'Suivi vaccinal')
+        : (isEn ? 'Clinical follow-up' : 'Suivi clinique');
+    const note = actType === 'labo'
+      ? (isEn ? `Blood test / laboratory ${delay}${repeats}.` : `Prise de sang / laboratoire ${delay}${repeats}.`)
+      : actType === 'vaccination'
+        ? (isEn ? `Vaccination follow-up ${delay}${repeats}.` : `Suivi vaccinal ${delay}${repeats}.`)
+        : (isEn ? `Clinical follow-up ${delay}${repeats}.` : `Suivi clinique ${delay}${repeats}.`);
+    items.push({
+      label: cleanLine(label, 120),
+      note: cleanLine(note, 300),
+      actType,
+      firstDueInDays: days,
+      intervalDays: days,
+      plannedCount,
+    });
+  }
+
+  const first = items[0] ?? null;
+  const note = items.length
+    ? cleanLine(items.map((item) => item.note).join(' ; '), 300)
+    : (isEn
+        ? 'No precise follow-up cadence detected.'
+        : 'Aucune cadence de suivi précise détectée.');
+  const rationale = items.length
+    ? cleanLine(isEn
+        ? `Follow-up planned from the pharmacist request (${items.length} item${items.length > 1 ? 's' : ''}).`
+        : `Suivi planifié selon la demande du pharmacien (${items.length} élément${items.length > 1 ? 's' : ''}).`, 240)
+    : cleanLine(isEn
+        ? 'The request did not contain a recognisable follow-up delay or interval.'
+        : 'La demande ne contient aucun délai ou intervalle de suivi reconnaissable.', 240);
+
+  return {
+    ok: true,
+    recommended: items.length > 0,
+    actType: first?.actType ?? 'suivi-clinique',
+    firstDueInDays: first?.firstDueInDays ?? 0,
+    intervalDays: first?.intervalDays ?? 0,
+    plannedCount: first?.plannedCount ?? 0,
+    note,
+    rationale,
+    items,
+    negated: false,
+  };
+}
+
 function buildFallbackFollowUp(scrubbed, topic, extra) {
-  const blob = fold([scrubbed.motif, extra.evalNotes, extra.interventionNotes].join(' '));
-  if (scrubbed.category === 'vaccination' || topic === 'vaccination' || /\bvaccin/.test(blob)) {
+  const labsBlob = fold(scrubbed.labs.map((l) => `${l.name} ${l.value} ${l.unit}`).join(' '));
+  const vitalsBlob = fold(scrubbed.vitals.map((v) => [v.kind, v.sbp, v.dbp, v.pulse, v.glucose].filter(Boolean).join(' ')).join(' '));
+  const blob = fold([scrubbed.motif, extra.evalNotes, extra.interventionNotes, extra.finalNoteExisting, ...extra.notes].join(' '));
+  const combined = `${blob} ${labsBlob} ${vitalsBlob}`;
+  if (scrubbed.category === 'vaccination' || topic === 'vaccination' || /\bvaccin/.test(combined)) {
     return {
       recommended: true,
       actType: 'vaccination',
@@ -506,7 +879,7 @@ function buildFallbackFollowUp(scrubbed, topic, extra) {
       rationale: 'Suivi standard post-immunisation / calendrier vaccinal PIQ.',
     };
   }
-  if (/(labo|creatinin|dfge|hba1c|inr|bilan|ionogramme)/.test(blob)) {
+  if (/(labo|creatinin|dfge|egfr|clairance|clcr|ionogramme|potassium|sodium|electrolyte|hba1c|inr|bilan)/.test(combined)) {
     return {
       recommended: true,
       actType: 'labo',
@@ -514,10 +887,10 @@ function buildFallbackFollowUp(scrubbed, topic, extra) {
       intervalDays: 14,
       plannedCount: 1,
       note: 'Contrôler les résultats de laboratoire demandés au DSQ et ajuster si requis.',
-      rationale: 'Validation de sécurité biologique recommandée à 14 jours.',
+      rationale: 'Validation de sécurité biologique (rein/électrolytes ou cible) recommandée à 14 jours.',
     };
   }
-  if (/(hta|tension|diabet|chronique|ajust|asthme|mpoc|anticoag|deprescri)/.test(blob)) {
+  if (/(hta|tension|diabet|chronique|ajust|asthme|mpoc|anticoag|deprescri|dyslipid|hypothyroid|migraine)/.test(combined)) {
     return {
       recommended: true,
       actType: 'suivi-clinique',
@@ -528,7 +901,7 @@ function buildFallbackFollowUp(scrubbed, topic, extra) {
       rationale: 'Suivi structuré recommandé aux 2 semaines pour maladie chronique ou ajustement.',
     };
   }
-  if (['pharyngitis', 'uti', 'skin', 'eye', 'respiratory'].includes(topic) || /(antibio|infection|strep|fievre)/.test(blob)) {
+  if (['pharyngitis', 'uti', 'skin', 'eye', 'respiratory'].includes(topic) || /(antibio|infection|strep|fievre)/.test(combined)) {
     return {
       recommended: true,
       actType: 'suivi-clinique',
@@ -550,17 +923,68 @@ function buildFallbackFollowUp(scrubbed, topic, extra) {
   };
 }
 
+function normalizeFollowUpItems(rawItems, bannedTokens = []) {
+  if (!Array.isArray(rawItems)) return [];
+  const out = [];
+  for (const raw of rawItems.slice(0, 4)) {
+    if (!isObj(raw)) continue;
+    const actType = FOLLOWUP_TYPES.has(String(raw.actType ?? '').trim())
+      ? String(raw.actType).trim()
+      : 'suivi-clinique';
+    const label = scrubTextForAi(raw.label ?? '', 120, bannedTokens);
+    const note = scrubTextForAi(raw.note ?? '', 300, bannedTokens);
+    if (!label && !note) continue;
+    out.push({
+      label: label || note,
+      note: note || label,
+      actType,
+      firstDueInDays: clampInt(raw.firstDueInDays, 7, 1, 365),
+      intervalDays: clampInt(raw.intervalDays, 7, 1, 365),
+      plannedCount: clampInt(raw.plannedCount, 1, 1, 12),
+    });
+  }
+  return out;
+}
+
+function fallbackFollowUpItem(result) {
+  if (!result?.recommended) return [];
+  return [{
+    label: result.actType === 'labo'
+      ? 'Prise de sang / laboratoire'
+      : result.actType === 'vaccination'
+        ? 'Suivi vaccinal'
+        : 'Suivi clinique',
+    note: result.note,
+    actType: result.actType,
+    firstDueInDays: result.firstDueInDays,
+    intervalDays: result.intervalDays,
+    plannedCount: result.plannedCount,
+  }];
+}
+
 /**
  * Suggest follow-up timing, frequency, type and note (no PII).
+ * A `naturalRequest` (free-text pharmacist instruction) is parsed deterministically
+ * offline, and the same instruction is forwarded to the LLM which may return `items`.
  */
 export async function generateFollowUpSuggestion(input = {}, { env = null, fetchImpl = fetch } = {}) {
   const bannedTokens = extractBannedTokens(input);
   const scrubbed = scrubClinicalPayloadForAi(input);
   const topic = detectConsultationTopic(scrubbed.motif, scrubbed.category);
   const extra = sanitizeExtraContext(input, scrubbed, bannedTokens);
-  const fallback = buildFallbackFollowUp(scrubbed, topic, extra);
+  const rawNaturalRequest = cleanLine(
+    input?.naturalRequest ?? input?.followUpRequest ?? input?.clinical?.naturalRequest ?? '',
+    600,
+  );
+  const naturalRequest = rawNaturalRequest ? scrubTextForAi(rawNaturalRequest, 600, bannedTokens) : '';
+  const parsedNatural = naturalRequest ? parseNaturalFollowUpText(naturalRequest, scrubbed) : null;
+  const naturalHandled = Boolean(parsedNatural && (parsedNatural.negated || parsedNatural.items.length));
+  const fallback = naturalHandled ? parsedNatural : buildFallbackFollowUp(scrubbed, topic, extra);
 
-  const systemPrompt = 'Tu assistes un pharmacien du Québec pour planifier le suivi clinique. À partir de faits dépersonnalisés, réponds en JSON STRICT : { "recommended": boolean, "actType": "suivi-clinique"|"vaccination"|"labo"|"autre", "firstDueInDays": number (1..180), "intervalDays": number (1..180), "plannedCount": number (1..6), "note": string (max 300 car.), "rationale": string (max 240 car.) }.';
+  let systemPrompt = 'Tu assistes un pharmacien du Québec pour planifier le suivi clinique. À partir de la note SOAP finalisée, de l’intervention, des laboratoires et des signes vitaux dépersonnalisés, déduis le type d’acte de suivi, le délai et la fréquence. Réponds en JSON STRICT : { "recommended": boolean, "actType": "suivi-clinique"|"vaccination"|"labo"|"autre", "firstDueInDays": number (1..180), "intervalDays": number (1..180), "plannedCount": number (1..6), "note": string (max 300 car.), "rationale": string (max 240 car.), "items": [{ "label": string, "note": string, "actType": "suivi-clinique"|"vaccination"|"labo"|"autre", "firstDueInDays": number (1..180), "intervalDays": number (1..180), "plannedCount": number (1..6) }] }.';
+  if (naturalRequest) {
+    systemPrompt += ' Respecte la demande naturelle du pharmacien (`naturalRequest`) : chaque cadence distincte devient un élément de `items` (max 4), sans fusionner deux suivis différents. Une négation explicite (aucun suivi / pas de suivi / no follow-up) doit donner recommended: false et items: [].';
+  }
 
   const aiReply = await callOpenCodeGo({
     env,
@@ -572,36 +996,457 @@ export async function generateFollowUpSuggestion(input = {}, { env = null, fetch
         role: 'user',
         content: JSON.stringify({
           clinicalFacts: scrubbed,
+          finalizedNote: (extra.finalNoteExisting || extra.evalNotes).slice(0, 1200),
           evaluation: extra.evalNotes.slice(0, 800),
           intervention: extra.interventionNotes.slice(0, 800),
+          labs: scrubbed.labs,
+          vitals: scrubbed.vitals,
+          ...(naturalRequest ? { naturalRequest } : {}),
         }),
       },
     ],
   });
 
-  if (aiReply && typeof aiReply.note === 'string' && aiReply.note.trim()) {
-    const actType = FOLLOWUP_TYPES.has(String(aiReply.actType ?? '').trim()) ? String(aiReply.actType).trim() : fallback.actType;
+  const aiItems = normalizeFollowUpItems(aiReply?.items, bannedTokens);
+  const aiHasSingleReply = !naturalHandled && typeof aiReply?.note === 'string' && aiReply.note.trim();
+  if (aiReply && (aiItems.length || aiHasSingleReply)) {
+    const first = aiItems[0] ?? null;
+    const actType = first?.actType ?? (FOLLOWUP_TYPES.has(String(aiReply.actType ?? '').trim())
+      ? String(aiReply.actType).trim()
+      : fallback.actType);
+    const recommended = typeof aiReply.recommended === 'boolean'
+      ? aiReply.recommended
+      : (aiItems.length ? true : fallback.recommended);
+    const note = scrubTextForAi(aiReply.note, 350, bannedTokens)
+      || (aiItems.length ? cleanLine(aiItems.map((item) => item.note).join(' ; '), 300) : '')
+      || fallback.note;
     return {
       ok: true,
       source: 'opencode-go',
       model: modelLabel(env),
       privacyNotice: AI_PRIVACY_NOTICE,
-      recommended: typeof aiReply.recommended === 'boolean' ? aiReply.recommended : fallback.recommended,
+      recommended,
       actType,
-      firstDueInDays: clampInt(aiReply.firstDueInDays, fallback.firstDueInDays, 1, 365),
-      intervalDays: clampInt(aiReply.intervalDays, fallback.intervalDays, 1, 365),
-      plannedCount: clampInt(aiReply.plannedCount, fallback.plannedCount, 1, 12),
-      note: scrubTextForAi(aiReply.note, 350, bannedTokens) || fallback.note,
+      firstDueInDays: first?.firstDueInDays ?? clampInt(aiReply.firstDueInDays, fallback.firstDueInDays, 1, 365),
+      intervalDays: first?.intervalDays ?? clampInt(aiReply.intervalDays, fallback.intervalDays, 1, 365),
+      plannedCount: first?.plannedCount ?? clampInt(aiReply.plannedCount, fallback.plannedCount, 1, 12),
+      note,
       rationale: scrubTextForAi(aiReply.rationale || fallback.rationale, 260, bannedTokens) || fallback.rationale,
+      items: aiItems.length ? aiItems : (recommended ? fallbackFollowUpItem({ ...fallback, recommended, note, actType }) : []),
     };
   }
 
+  if (naturalHandled) {
+    return {
+      ok: true,
+      source: 'protocol-local',
+      model: 'protocol-qc-v1',
+      privacyNotice: AI_PRIVACY_NOTICE,
+      ...scrubAllStrings(parsedNatural, bannedTokens),
+    };
+  }
+
+  const local = scrubAllStrings(fallback, bannedTokens);
   return {
     ok: true,
     source: 'protocol-local',
     model: 'protocol-qc-v1',
     privacyNotice: AI_PRIVACY_NOTICE,
-    ...scrubAllStrings(fallback, bannedTokens),
+    ...local,
+    items: fallbackFollowUpItem(local),
+  };
+}
+
+const TRANSLATION_TEXT_KEYS = ['allergies', 'intolerances', 'onset', 'location', 'quality', 'associated', 'tried', 'other', 'product'];
+const NEGATIVE_ONLY_RE = /^(?:non|no|none|nil|n\/a|na|aucun[e]?|rien(?:\s+à\s+signaler)?|sans objet|unknown|inconnu[e]?|non connu[e]?|à valider|a valider|à vérifier|a verifier|sin datos|ninguno|ninguna|nessun[oa]?|όχι|κανένα|κανενα|không|khong|无|無|没有|沒有|não|nao|keine|non renseigné[e]?|non renseigne|aucune? allergie[s]?|aucune? intolérance[s]?|pas d'?allergie[s]?|no allerg(?:y|ies)|no known allergies|nkda|sin alergias|nessuna allergia|无过敏|無過敏|—|-|\.+)[\s.,;:!?…-]*$/i;
+
+function isNegativeOnlyText(value) {
+  const text = cleanLine(value, 220);
+  if (!text) return true;
+  return NEGATIVE_ONLY_RE.test(text);
+}
+
+function sanitizeTranslationDynamicQa(list, bannedTokens = []) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const item of list.slice(0, 40)) {
+    if (!isObj(item)) continue;
+    const question = scrubTextForAi(item.question ?? item.label ?? '', 300, bannedTokens);
+    const rawAnswer = Array.isArray(item.answer) ? item.answer.join(', ') : String(item.answer ?? '');
+    const answer = scrubTextForAi(rawAnswer, 600, bannedTokens);
+    if (!question && !answer) continue;
+    out.push({
+      id: cleanLine(item.id ?? `q${out.length + 1}`, 64) || `q${out.length + 1}`,
+      group: cleanLine(item.group ?? 'clinical', 32) || 'clinical',
+      question,
+      answer: answer || '—',
+      isRedFlag: Boolean(item.isRedFlag),
+    });
+  }
+  return out;
+}
+
+function sanitizeTranslationTexts(input, bannedTokens = []) {
+  const src = isObj(input) ? input : {};
+  const out = {};
+  for (const key of TRANSLATION_TEXT_KEYS) {
+    out[key] = scrubTextForAi(
+      src[key] ?? '',
+      key === 'allergies' || key === 'intolerances' ? 400 : 800,
+      bannedTokens,
+    );
+  }
+  return out;
+}
+
+function localProtocolTranslate(item, targetLocale) {
+  try {
+    const result = translateProtocolQaItem(item, targetLocale);
+    if (!isObj(result)) return null;
+    return {
+      question: typeof result.question === 'string' ? cleanLine(result.question, 300) : '',
+      answer: typeof result.answer === 'string' ? cleanLine(result.answer, 600) : '',
+      matchedQuestion: Boolean(result.matchedQuestion),
+      matchedAnswer: Boolean(result.matchedAnswer),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Translate a pharmacy clinical summary into English or French without ever sending PII.
+ * Prefers exact local protocol translations and only calls OpenCode Go for genuine free text.
+ */
+export async function translateClinicalSummary(input = {}, { env = null, fetchImpl = fetch } = {}) {
+  const src = isObj(input) ? input : {};
+  const bannedTokens = extractBannedTokens(src);
+  const rawLocale = String(src.sourceLocale ?? src.locale ?? 'fr').trim();
+  const sourceLocale = SUPPORTED_LOCALES.includes(rawLocale) ? rawLocale : 'fr';
+  const targetLocale = src.targetLocale === 'en' ? 'en' : 'fr';
+
+  const motif = scrubTextForAi(src.motif ?? '', 1000, bannedTokens);
+  const dynamicQa = sanitizeTranslationDynamicQa(src.dynamicQa, bannedTokens);
+  const clinicalTexts = sanitizeTranslationTexts(src.clinicalTexts, bannedTokens);
+
+  const base = {
+    ok: true,
+    translated: false,
+    source: 'noop',
+    model: null,
+    sourceLocale,
+    targetLocale,
+    privacyNotice: AI_PRIVACY_NOTICE,
+    motif,
+    dynamicQa,
+    clinicalTexts,
+  };
+
+  const hasAnyText = Boolean(motif)
+    || dynamicQa.some((q) => Boolean(q.question) || (q.answer && q.answer !== '—'))
+    || TRANSLATION_TEXT_KEYS.some((key) => Boolean(clinicalTexts[key]));
+
+  if (sourceLocale === targetLocale || !hasAnyText) return base;
+
+  const qaResults = dynamicQa.map((item) => {
+    const local = localProtocolTranslate(item, targetLocale);
+    const questionMatched = !item.question || Boolean(local?.matchedQuestion);
+    const answerNeedsTranslation = Boolean(item.answer && item.answer !== '—');
+    const answerMatched = !answerNeedsTranslation || Boolean(local?.matchedAnswer);
+    return {
+      item,
+      local,
+      questionMatched,
+      answerMatched,
+      translatedQuestion: questionMatched && local?.question ? local.question : item.question,
+      translatedAnswer: answerMatched && local?.answer ? local.answer : item.answer,
+    };
+  });
+
+  const motifLocal = motif ? localProtocolTranslate({ id: 'motif', question: motif, answer: '' }, targetLocale) : null;
+  const motifMatched = !motif || Boolean(motifLocal?.matchedQuestion);
+  const translatedMotif = motifMatched && motifLocal?.question ? motifLocal.question : motif;
+
+  const allQaMatched = qaResults.every((r) => r.questionMatched && r.answerMatched);
+  const textsAllLocal = TRANSLATION_TEXT_KEYS.every((key) => !clinicalTexts[key] || isNegativeOnlyText(clinicalTexts[key]));
+  const anyProtocolMatched = Boolean((motif && motifMatched) || qaResults.some((r) => r.questionMatched || r.answerMatched));
+
+  const localQa = qaResults.map((r) => ({
+    ...r.item,
+    question: scrubTextForAi(r.translatedQuestion, 300, bannedTokens),
+    answer: scrubTextForAi(r.translatedAnswer, 600, bannedTokens) || r.translatedAnswer,
+  }));
+
+  if (motifMatched && allQaMatched && textsAllLocal) {
+    return {
+      ...base,
+      translated: true,
+      source: 'protocol-local',
+      motif: scrubTextForAi(translatedMotif, 1000, bannedTokens),
+      dynamicQa: localQa,
+    };
+  }
+
+  const fallback = {
+    ...base,
+    translated: anyProtocolMatched,
+    source: anyProtocolMatched ? 'protocol-local' : 'noop',
+    motif: scrubTextForAi(translatedMotif, 1000, bannedTokens),
+    dynamicQa: localQa,
+  };
+
+  const remainingQa = qaResults
+    .map((r, index) => ({ r, index }))
+    .filter(({ r }) => !(r.questionMatched && r.answerMatched))
+    .map(({ r, index }) => ({ index, id: r.item.id, question: r.item.question, answer: r.item.answer }));
+  const remainingTexts = {};
+  for (const key of TRANSLATION_TEXT_KEYS) {
+    if (clinicalTexts[key] && !isNegativeOnlyText(clinicalTexts[key])) remainingTexts[key] = clinicalTexts[key];
+  }
+  const remainingMotif = motifMatched ? '' : motif;
+  if (!remainingMotif && !remainingQa.length && !Object.keys(remainingTexts).length) return fallback;
+
+  try {
+    const targetLanguage = targetLocale === 'en' ? 'English' : 'French (Quebec)';
+    const systemPrompt = `You are a professional medical translator for a Quebec community pharmacy. Translate ONLY the supplied clinical text into ${targetLanguage}. Respond with STRICT JSON only using this exact shape: {"motif": string, "dynamicQa": [{"index": number, "question": string, "answer": string}], "clinicalTexts": {${TRANSLATION_TEXT_KEYS.map((key) => `"${key}": string`).join(', ')}}}. Translate accurately, keep medication names, numbers, units and clinical meaning exact, and never add explanations or invent content. Never include patient identifiers.`;
+    const aiReply = await callOpenCodeGo({
+      env,
+      fetchImpl,
+      maxTokens: 4000,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        {
+          role: 'user',
+          content: JSON.stringify({
+            sourceLocale,
+            targetLocale,
+            targetLanguage,
+            motif: remainingMotif,
+            dynamicQa: remainingQa,
+            clinicalTexts: remainingTexts,
+          }),
+        },
+      ],
+    });
+    if (!aiReply) return fallback;
+
+    let changed = false;
+    const finalTexts = { ...clinicalTexts };
+    if (isObj(aiReply.clinicalTexts)) {
+      for (const key of TRANSLATION_TEXT_KEYS) {
+        if (!remainingTexts[key]) continue;
+        const translated = typeof aiReply.clinicalTexts[key] === 'string'
+          ? scrubTextForAi(aiReply.clinicalTexts[key], 800, bannedTokens)
+          : '';
+        if (translated && translated !== clinicalTexts[key]) {
+          finalTexts[key] = translated;
+          changed = true;
+        }
+      }
+    }
+
+    const aiQaByIndex = new Map();
+    if (Array.isArray(aiReply.dynamicQa)) {
+      aiReply.dynamicQa.forEach((entry, position) => {
+        if (!isObj(entry)) return;
+        const idx = Number.isInteger(entry.index) ? entry.index : remainingQa[position]?.index;
+        if (Number.isInteger(idx)) aiQaByIndex.set(idx, entry);
+      });
+    }
+
+    const finalQa = qaResults.map((r, index) => {
+      const localItem = localQa[index];
+      if (r.questionMatched && r.answerMatched) return localItem;
+      const ai = aiQaByIndex.get(index);
+      if (!ai) return localItem;
+      const question = r.questionMatched
+        ? localItem.question
+        : (scrubTextForAi(ai.question, 300, bannedTokens) || r.item.question);
+      const answer = r.answerMatched
+        ? localItem.answer
+        : (scrubTextForAi(ai.answer, 600, bannedTokens) || r.item.answer);
+      if (question !== r.item.question || answer !== r.item.answer) changed = true;
+      return { ...r.item, question, answer };
+    });
+
+    let finalMotif = translatedMotif;
+    if (remainingMotif) {
+      const aiMotif = scrubTextForAi(aiReply.motif, 1000, bannedTokens);
+      if (aiMotif && aiMotif !== motif) {
+        finalMotif = aiMotif;
+        changed = true;
+      }
+    }
+
+    if (!changed) return fallback;
+    return {
+      ...base,
+      translated: true,
+      source: 'opencode-go',
+      model: modelLabel(env),
+      motif: scrubTextForAi(finalMotif, 1000, bannedTokens),
+      dynamicQa: finalQa,
+      clinicalTexts: finalTexts,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function normalizeIngestVitals(list, date) {
+  if (!Array.isArray(list)) return [];
+  const kinds = new Set(['blood-pressure', 'glycemia', 'heart-rate', 'temperature']);
+  const out = [];
+  for (const v of list.slice(0, 12)) {
+    if (!isObj(v)) continue;
+    const kind = kinds.has(String(v.kind ?? '').trim()) ? String(v.kind).trim() : '';
+    if (!kind) continue;
+    out.push({
+      kind,
+      sbp: Number.isFinite(Number(v.sbp)) ? Number(v.sbp) : null,
+      dbp: Number.isFinite(Number(v.dbp)) ? Number(v.dbp) : null,
+      pulse: Number.isFinite(Number(v.pulse)) ? Number(v.pulse) : null,
+      glucose: Number.isFinite(Number(v.glucose)) ? Number(v.glucose) : null,
+      measuredOn: /^\d{4}-\d{2}-\d{2}$/.test(String(v.measuredOn ?? '')) ? String(v.measuredOn) : date,
+      note: cleanLine(v.note || '', 120),
+    });
+  }
+  return out;
+}
+
+function normalizeIngestLabs(list, date, bannedTokens) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const l of list.slice(0, 24)) {
+    if (!isObj(l)) continue;
+    const name = scrubTextForAi(l.name || '', 80, bannedTokens);
+    const value = l.value !== undefined && l.value !== null ? scrubTextForAi(String(l.value), 32, bannedTokens) : '';
+    if (!name || !value) continue;
+    out.push({
+      key: cleanLine(l.key || fold(name).replace(/[^a-z0-9]+/g, '-'), 60),
+      name,
+      value,
+      unit: cleanLine(l.unit || '', 24),
+      date: /^\d{4}-\d{2}-\d{2}$/.test(String(l.date ?? '')) ? String(l.date) : date,
+    });
+  }
+  return out;
+}
+
+function mergeIngestExtraction(offline, aiReply, bannedTokens, date) {
+  const aiVitals = normalizeIngestVitals(aiReply?.extractedVitals, date);
+  const vitals = [...offline.extractedVitals];
+  for (const v of aiVitals) {
+    const duplicate = vitals.some((x) => x.kind === v.kind && x.measuredOn === v.measuredOn
+      && x.sbp === v.sbp && x.dbp === v.dbp && x.pulse === v.pulse && x.glucose === v.glucose);
+    if (!duplicate) vitals.push(v);
+  }
+
+  const aiLabs = normalizeIngestLabs(aiReply?.extractedLabs, date, bannedTokens);
+  const labs = [...offline.extractedLabs];
+  for (const l of aiLabs) {
+    const duplicate = labs.some((x) => x.key === l.key && x.date === l.date);
+    if (!duplicate) labs.push(l);
+  }
+
+  const aiWeight = Number(aiReply?.extractedBiometrics?.weightKg);
+  const aiHeight = Number(aiReply?.extractedBiometrics?.heightCm);
+  const weightKg = offline.extractedBiometrics.weightKg !== null
+    ? offline.extractedBiometrics.weightKg
+    : (Number.isFinite(aiWeight) ? aiWeight : null);
+  const heightCm = offline.extractedBiometrics.heightCm !== null
+    ? offline.extractedBiometrics.heightCm
+    : (Number.isFinite(aiHeight) ? aiHeight : null);
+
+  const aiConditions = Array.isArray(aiReply?.extractedConditions)
+    ? aiReply.extractedConditions.map((c) => scrubTextForAi(String(c), 120, bannedTokens)).filter(Boolean)
+    : [];
+  const aiMeds = Array.isArray(aiReply?.extractedMeds)
+    ? aiReply.extractedMeds.map((m) => scrubTextForAi(String(m), 120, bannedTokens)).filter(Boolean)
+    : [];
+
+  return {
+    extractedVitals: vitals.slice(0, 12),
+    extractedLabs: labs.slice(0, 24),
+    extractedBiometrics: { weightKg, heightCm },
+    extractedConditions: [...new Set([...offline.extractedConditions, ...aiConditions])].slice(0, 12),
+    extractedMeds: [...new Set([...offline.extractedMeds, ...aiMeds])].slice(0, 24),
+  };
+}
+
+/**
+ * Ingest a tech/pharmacist clinical case (text + optional screenshots) into structured
+ * vitals, labs, biometrics, conditions and medications. Zero PII, offline-safe fallback.
+ */
+export async function ingestClinicalData(input = {}, { env = null, fetchImpl = fetch } = {}) {
+  const src = isObj(input) ? input : {};
+  const bannedTokens = extractBannedTokens(src);
+  const scrubbed = scrubClinicalPayloadForAi(src);
+  const images = sanitizeImages(src.images);
+  const role = String(src.role ?? '').trim().toLowerCase() === 'pharmacist' ? 'pharmacist' : 'tech';
+  const measuredDate = /^\d{4}-\d{2}-\d{2}$/.test(String(src.measuredDate ?? ''))
+    ? String(src.measuredDate)
+    : new Date().toISOString().slice(0, 10);
+  const rawText = [
+    src.text,
+    src.pharmacistClarification,
+    scrubbed.pharmacistClarification,
+    scrubbed.motif,
+    ...scrubbed.conditions,
+    ...scrubbed.labs.map((l) => `${l.name} ${l.value} ${l.unit}`.trim()),
+    ...scrubbed.vitals.map((v) => [
+      v.sbp ? `TA ${v.sbp}/${v.dbp ?? '?'}` : '',
+      v.pulse ? `pouls ${v.pulse}` : '',
+      v.glucose ? `glycémie ${v.glucose}` : '',
+    ].filter(Boolean).join(' ')),
+  ].filter((v) => typeof v === 'string' && v.trim()).join('\n');
+  const safeText = scrubTextForAi(rawText, 6000, bannedTokens);
+  const offline = parseClinicalTextOffline(safeText, measuredDate);
+
+  const systemPrompt = 'Tu aides un professionnel de pharmacie au Québec à structurer un dossier clinique (rôle tech ou pharmacien) à partir d’un texte dépersonnalisé et, si fournies, de captures DSQ. Réponds en JSON STRICT uniquement, SANS aucune PII : { "summaryNote": string (résumé clinique concis, zéro PII), "extractedVitals": [{ "kind": "blood-pressure"|"glycemia"|"heart-rate"|"temperature", "sbp": number|null, "dbp": number|null, "pulse": number|null, "glucose": number|null, "measuredOn": "YYYY-MM-DD", "note": string }], "extractedLabs": [{ "key": string, "name": string, "value": string, "unit": string, "date": "YYYY-MM-DD" }], "extractedBiometrics": { "weightKg": number|null, "heightCm": number|null }, "extractedConditions": string[], "extractedMeds": string[] }. Extrais tension artérielle, pouls/FC, glycémie, température, poids/taille et les laboratoires DSQ usuels (créatinine, DFGe, K+, Na+, HbA1c, glycémie à jeun, LDL, HDL, cholestérol total, triglycérides, TSH, RIN/INR, ALT, AST, hémoglobine). Convertis proprement les unités impériales en unités métriques pour `extractedBiometrics` : lb/lbs/livres -> weightKg (÷ 2,2046, 1 décimale) et pi/po/ft/in ou mètres -> heightCm (1 pi = 30,48 cm ; 1 po = 2,54 cm ; m × 100). N’invente aucune valeur absente.';
+  const payload = JSON.stringify({ role, text: safeText || '—', hasImages: images.length > 0 });
+
+  let aiReply = null;
+  if (safeText || images.length) {
+    const withImages = images.length
+      ? [
+          { type: 'text', text: payload },
+          ...images.map((url) => ({ type: 'image_url', image_url: { url } })),
+        ]
+      : payload;
+    aiReply = await callOpenCodeGo({
+      env,
+      fetchImpl,
+      maxTokens: 4000,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: withImages },
+      ],
+    });
+    // Vision unsupported / upstream failure: retry text-only before falling back offline.
+    if (!aiReply && images.length) {
+      aiReply = await callOpenCodeGo({
+        env,
+        fetchImpl,
+        maxTokens: 4000,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: payload },
+        ],
+      });
+    }
+  }
+
+  const extraction = mergeIngestExtraction(offline, aiReply, bannedTokens, measuredDate);
+  const summaryNote = scrubTextForAi(aiReply?.summaryNote || offline.summaryNote, 500, bannedTokens) || offline.summaryNote;
+
+  return {
+    ok: true,
+    source: aiReply ? 'opencode-go' : 'protocol-local',
+    model: aiReply ? modelLabel(env) : 'protocol-qc-v1',
+    privacyNotice: AI_PRIVACY_NOTICE,
+    summaryNote,
+    ...extraction,
   };
 }
 
@@ -610,10 +1455,12 @@ export async function generateFollowUpSuggestion(input = {}, { env = null, fetch
  */
 export async function assistConsultation(input = {}, opts = {}) {
   const mode = String(input?.mode ?? '').trim().toLowerCase();
+  if (mode === 'ingest-data') return ingestClinicalData(input, opts);
   if (mode === 'tech-guidance') return generateTechGuidance(input, opts);
   if (mode === 'evaluation') return generateEvaluationDraft(input, opts);
   if (mode === 'intervention') return generateInterventionDraft(input, opts);
   if (mode === 'documentation') return generateDocumentationDraft(input, opts);
   if (mode === 'followup') return generateFollowUpSuggestion(input, opts);
+  if (mode === 'translate-summary') return translateClinicalSummary(input, opts);
   return { ok: false, code: 'mode-invalid', message: 'Unsupported AI assist mode.' };
 }

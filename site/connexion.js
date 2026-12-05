@@ -206,8 +206,11 @@ $('reset-confirm-form')?.addEventListener?.('submit', async (event) => {
     if (errEl) { errEl.textContent = msg; errEl.hidden = false; }
     else if (status) status.textContent = msg;
   };
-  if (password.length < 12) return failReset('Utilisez au moins 12 caractères.');
+  if (password.length < 8) return failReset('Utilisez au moins 8 caractères.');
   if (password.length > 128) return failReset('Utilisez au plus 128 caractères.');
+  if (!/[A-Z]/.test(password) || !/\d/.test(password) || !/[^A-Za-z0-9\s]/.test(password)) {
+    return failReset('Le mot de passe doit inclure au moins une majuscule, un chiffre et un symbole.');
+  }
   if (password !== confirm) return failReset('Les mots de passe ne correspondent pas.');
   if (!activeResetToken) return failReset('Lien de réinitialisation invalide.');
   if ($('reset-confirm-submit')) $('reset-confirm-submit').disabled = true;
@@ -224,7 +227,10 @@ $('reset-confirm-form')?.addEventListener?.('submit', async (event) => {
     return;
   }
   if (reply?.code === 'password-too-simple') return failReset('Ce mot de passe est trop simple.');
-  if (reply?.code === 'password-too-short') return failReset('Utilisez au moins 12 caractères.');
+  if (reply?.code === 'password-requirements') {
+    return failReset('Le mot de passe doit contenir au moins 8 caractères, dont une majuscule, un chiffre et un symbole.');
+  }
+  if (reply?.code === 'password-too-short') return failReset('Utilisez au moins 8 caractères.');
   if (reply?.code === 'password-too-long') return failReset('Utilisez au plus 128 caractères.');
   failReset('Ce lien est invalide ou expiré. Demandez un nouveau lien.');
 });

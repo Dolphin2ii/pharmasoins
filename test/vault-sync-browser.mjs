@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
 import { buildPages } from '../scripts/build-pages.mjs';
 import { startVaultServer } from '../scripts/pharmacy-vault-server.mjs';
+import { analyzeConsultation, assistConsultation } from '../clinical/shared/ai-clinical.mjs';
 
 const require = createRequire(import.meta.url);
 const jsQR = require(process.env.JSQR_MODULE || 'jsqr');
@@ -36,6 +37,17 @@ async function openContext(viewport = { width: 1440, height: 900 }) {
       consoleErrors.push(text);
     });
   });
+  // Deterministic zero-PII AI: run the same local functions with no hosted-AI env.
+  await ctx.route('**/api/ai/assist', async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    const result = await assistConsultation(body, { env: {} });
+    await route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: JSON.stringify(result) });
+  });
+  await ctx.route('**/api/ai/analyze', async (route) => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    const result = await analyzeConsultation(body, { env: {} });
+    await route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: JSON.stringify(result) });
+  });
   return ctx;
 }
 
@@ -44,7 +56,7 @@ async function fillStageZeroPatient(page, { firstName, lastName, phone, ramq, se
   await page.locator('#private-lastName').fill(lastName);
   await page.locator('#private-phone').fill(phone);
   await page.locator('#private-ramq').fill(ramq);
-  await page.locator('#private-sex').selectOption(sex);
+  await page.locator(`#private-sex button[data-value="${sex}"]`).click();
 }
 
 function decodePngQr(pngBuffer) {
@@ -110,7 +122,6 @@ try {
   await walkin.locator('#handoff-copy').waitFor({ state: 'visible' });
   await walkin.locator('#receipt-edit').waitFor({ state: 'visible' });
   await walkin.locator('#receipt-requests').waitFor({ state: 'visible' });
-  await walkin.locator('#receipt-home').waitFor({ state: 'visible' });
 
   const qrBox = await walkin.locator('#handoff-qr').boundingBox();
   const pinBox = await walkin.locator('#handoff-pin-box').boundingBox();
@@ -167,6 +178,8 @@ try {
   await ws1.goto(decodedUrl1);
   await ws1.locator('#register-form').waitFor({ state: 'visible' });
   assert.match(ws1.url(), /\/inscription/);
+  await ws1.locator('#register-trust-banner').waitFor({ state: 'visible' });
+  assert.match(await ws1.locator('#register-trust-banner').innerText(), /Sécurité clinique|gratuit|open source/i);
   await ws1.locator('#register-pending').waitFor({ state: 'visible' });
   assert.equal(await ws1.locator('#register-closed').isVisible(), false);
 
@@ -190,7 +203,12 @@ try {
 
   await ws1.locator('#dashboard').waitFor({ state: 'visible' });
   await ws1.waitForFunction(() => document.getElementById('vault-sync-text')?.textContent === 'Synchronisé');
+  await ws1.locator('#claim-dialog[open]').waitFor();
   await ws1.locator('#claim-panel').waitFor({ state: 'visible' });
+  // A QR claim lands on Consultations, not Paramètres, with the claim panel inside the modal.
+  assert.equal(await ws1.locator('#cases-panel').isVisible(), true);
+  assert.equal(await ws1.locator('#settings-panel').isVisible(), false);
+  assert.equal(await ws1.locator('#claim-dialog #claim-panel').isVisible(), true);
   assert.ok((await ws1.locator('#claim-ref').inputValue()).startsWith('PSQ1:'), 'claim-ref prefilled after signup');
   await ws1.locator('#claim-pin-field').waitFor({ state: 'visible' });
   assert.equal(await ws1.locator('#claim-terms').isChecked(), true, 'terms pre-accepted after /inscription');
@@ -226,7 +244,11 @@ try {
   await scanPage.locator('#login-submit').click();
 
   await scanPage.locator('#dashboard').waitFor({ state: 'visible' });
+  await scanPage.locator('#claim-dialog[open]').waitFor();
   await scanPage.locator('#claim-panel').waitFor({ state: 'visible' });
+  assert.equal(await scanPage.locator('#cases-panel').isVisible(), true);
+  assert.equal(await scanPage.locator('#settings-panel').isVisible(), false);
+  assert.equal(await scanPage.locator('#claim-dialog #claim-panel').isVisible(), true);
   assert.ok((await scanPage.locator('#claim-ref').inputValue()).startsWith('PSQ1:'));
   await scanPage.locator('#claim-pin').fill(pinCode2);
   await scanPage.locator('#claim-confirm').click();
@@ -250,6 +272,8 @@ try {
 
   // 5. Workstation 1 creates an assisted case -> Workstation 2 shows it automatically without reload.
   await ws1.locator('button[data-panel="schedule"]').click();
+  assert.equal(await ws1.locator('#qr-print-open').evaluate((el) => el.classList.contains('btn-qr-standout')), true);
+  assert.equal(await ws1.locator('#assisted-open').evaluate((el) => el.classList.contains('btn-assisted-standout')), true);
   await ws1.locator('#assisted-open').click();
   await ws1.locator('#assisted-dialog[open]').waitFor();
   await ws1.locator('#assisted-no-ramq').check();
@@ -285,6 +309,14 @@ try {
   // 6. Waiting-room Poster QR (`PSV1:`, zero PIN): verify poster in Settings -> phone submit -> URL claim.
   await ws1.locator('button[data-panel="settings"]').click();
   await ws1.locator('#vault-kiosk-section').waitFor({ state: 'visible' });
+  // The QR studio is a modal opened from Paramètres; stats stay inline on Paramètres.
+  await ws1.locator('#settings-stats-section').waitFor({ state: 'visible' });
+  assert.equal(await ws1.locator('#settings-qr-dialog #settings-qr-studio').isVisible(), false);
+  await ws1.locator('#settings-qr-open').click();
+  await ws1.locator('#settings-qr-dialog[open]').waitFor();
+  assert.equal(await ws1.locator('#settings-qr-dialog #settings-qr-studio').isVisible(), true);
+  await ws1.locator('#settings-qr-close').click();
+  await ws1.locator('#settings-qr-dialog[open]').waitFor({ state: 'detached' });
   await ws1.locator('#poster-card').waitFor({ state: 'visible' });
   const posterCanvasSize = await ws1.locator('#poster-qr').evaluate((c) => ({ w: c.width, h: c.height }));
   assert.ok(posterCanvasSize.w > 0 && posterCanvasSize.h > 0, 'waiting-room poster QR rendered');
@@ -307,11 +339,16 @@ try {
     `expected waiting-room QR URL starting with ${srv.origin}/remise#v=PSV1:, got ${decodedVaultUrl}`);
   await posterPatientCtx.close();
 
-  await ws1.locator('button[data-panel="claim"]').click();
+  await ws1.locator('button[data-panel="cases"]').click();
+  await ws1.locator('#cases-claim-open').click();
+  await ws1.locator('#claim-dialog[open]').waitFor();
+  assert.equal(await ws1.locator('#claim-dialog #claim-panel').isVisible(), true);
   await ws1.locator('#claim-ref').fill(decodedVaultUrl);
   assert.equal(await ws1.locator('#claim-pin-field').isVisible(), false, 'PSV1 URL hides NIP field');
   await ws1.locator('#claim-confirm').click();
+  await ws1.locator('#claim-dialog[open]').waitFor({ state: 'detached' });
   await ws1.locator('#case-detail').waitFor({ state: 'visible' });
+  await ws1.waitForFunction(() => /Sophie SalleAttente/.test(document.getElementById('case-answers')?.innerText ?? ''));
   assert.match(await ws1.locator('#case-answers').innerText(), /Sophie SalleAttente/);
 
   // 7. Enable iPad Kiosk LAN mode -> submit from iPad viewport (zero QR, scrubbed URL, auto-ingest).
@@ -384,27 +421,72 @@ try {
   const detailHeadings = await ws1.locator('#case-detail').innerText();
   assert.doesNotMatch(detailHeadings, /Dossier de consultation|Collecte technicien|Évaluation du pharmacien|Conditions \/ problèmes actifs|Progression du dossier/);
   assert.match(detailHeadings, /Validation Technicien\(ne\) \/ ATP/);
-  assert.match(detailHeadings, /Validation pharmacien/);
+  assert.match(detailHeadings, /Évaluation pharmacien/);
   assert.match(detailHeadings, /Calculs cliniques/);
   assert.match(detailHeadings, /Précision du pharmacien/);
   assert.equal((await ws1.locator('#progress-title').innerText()).trim(), 'Progression');
 
-  // Identity alert moved inside #section-tech-intake; "Aucune intolérance connue" chip is green (ok); binary Urgent toggle works.
+  // Phase 2 dossier: fixed 6-step rail, grouped Tech AI guidance, consolidated AI/intervention
+  // panels, and removed documentation/closure/jump sections.
+  assert.equal(await ws1.locator('#workflow-progress-list li').count(), 6);
+  const railLabels = await ws1.evaluate(() => Array.from(document.querySelectorAll('#workflow-progress-list li'))
+    .map((li) => li.querySelector('.workflow-step-label')?.childNodes?.[0]?.textContent?.trim() ?? ''));
+  assert.deepEqual(railLabels, [
+    'Formulaire patient', 'Vérification Tech / ATP', 'Évaluation pharmacien',
+    'Intervention pharmacien', 'Suivi(s)', 'Terminée',
+  ]);
+  for (const absentId of ['section-documentation', 'section-closure', 'workflow-jump-ai',
+    'tech-complements-none-missing', 'patient-link-select']) {
+    assert.equal(await ws1.locator(`#${absentId}`).count(), 0, `#${absentId} must be absent`);
+  }
+  await ws1.locator('#tech-ai-guidance').waitFor({ state: 'visible' });
+  await ws1.waitForFunction(() => document.querySelectorAll('#tech-ai-guidance .tech-ai-group').length > 0);
+  assert.ok(await ws1.locator('#tech-ai-guidance .tech-ai-group').count() <= 2,
+    'Tech AI guidance must stay grouped to <= 2 rows');
+  await ws1.locator('#pharm-capture-dropzone').waitFor({ state: 'visible' });
+  await ws1.locator('#pharmacist-reanalyze-btn').waitFor({ state: 'visible' });
+  assert.equal((await ws1.locator('#ai-panel-title').innerText()).trim(), 'Suggestion IA (pharmacien)');
+  await ws1.locator('#ai-decision-card').waitFor({ state: 'visible' });
+  assert.doesNotMatch(await ws1.locator('#ai-clinical-panel').innerText(), /Sans PII|IA OpenCode Go/);
+  assert.ok((await ws1.locator('#ai-disclaimer').innerText()).length < 240, 'AI disclaimer must stay short');
+  assert.equal(await ws1.locator('#ai-explainer-details').evaluate((el) => el.open), false);
+  await ws1.locator('#section-intervention').waitFor({ state: 'visible' });
+  assert.equal((await ws1.locator('#intervention-ai-draft-btn').innerText()).trim(), 'Finaliser la note et résumé patient (IA)');
+  for (const presentId of ['eval-assessment', 'intervention-patient-summary', 'copy-local-btn', 'copy-ai-btn', 'print-case-btn']) {
+    assert.equal(await ws1.locator(`#${presentId}`).count(), 1, `#${presentId} must exist`);
+  }
+
+  // Identity alert stays inside #section-tech-intake; the binary Urgent toggle + elapsed timer
+  // now sit in the case detail context actions (top right), not in the tech section.
   assert.equal(await ws1.locator('#section-tech-intake #identity-alert').isVisible(), true);
-  assert.equal(await ws1.locator('#section-tech-intake #case-urgent-toggle').isVisible(), true);
+  assert.equal(await ws1.locator('#section-tech-intake #case-urgent-toggle').count(), 0);
+  assert.equal(await ws1.locator('.case-detail-context-actions #case-urgent-toggle').isVisible(), true);
+  assert.equal(await ws1.locator('.case-detail-context-actions #case-elapsed-timer').isVisible(), true);
+  assert.equal(await ws1.locator('#case-elapsed-timer').getAttribute('data-stopped'), 'false');
+  const timerBefore = await ws1.locator('#case-elapsed-timer').innerText();
+  await ws1.waitForTimeout(1100);
+  assert.notEqual(await ws1.locator('#case-elapsed-timer').innerText(), timerBefore, 'active case timer keeps running');
   const intolChipAlert = await ws1.locator('#case-answers .safety-chip', { hasText: 'Intolérances' }).getAttribute('data-alert');
   assert.equal(intolChipAlert, 'ok');
 
-  // Urgency change inside Tech validation updates context bar badge.
+  // Urgency change in the context bar updates the badge.
   await ws1.locator('#case-urgent-toggle').click();
   assert.equal(await ws1.locator('#case-detail-urgency-badge').innerText(), 'Urgent');
 
-  // Tech clinical complements ("Non aux éléments manquants" + smoking Oui for FRS) & collapsible biometrics.
-  await ws1.locator('#tech-complements-none-missing').click();
+  // Tech clinical complements are inline per theme (no global "nothing missing" shortcut) & collapsible biometrics.
+  // The details start open only while checks are missing; open it for editing if it is already complete.
+  if (!(await ws1.locator('#tech-complements-details').evaluate((el) => el.open))) {
+    await ws1.locator('#tech-complements-summary').click();
+  }
+  assert.equal(await ws1.locator('#tech-complements-details').evaluate((el) => el.open), true);
+  await ws1.locator('#tech-complements-grid [data-tech-comp-key="allergies"] button[data-val="no"]').click();
   await ws1.waitForFunction(() => /Vérifications enregistrées/.test(document.getElementById('tech-complements-status')?.textContent ?? ''));
   await ws1.locator('#tech-complements-grid [data-tech-comp-key="smoking"] button[data-val="yes"]').click();
   await ws1.waitForFunction(() => /Vérifications enregistrées/.test(document.getElementById('tech-complements-status')?.textContent ?? ''));
 
+  // Biométrie starts collapsed by default, even when empty.
+  assert.equal(await ws1.locator('#tech-biometrics-details').evaluate((el) => el.open), false);
+  await ws1.locator('#tech-biometrics-summary').click();
   assert.equal(await ws1.locator('#tech-biometrics-details').evaluate((el) => el.open), true);
   await ws1.locator('#tech-weight').fill('110');
   await ws1.locator('#tech-weight').dispatchEvent('change');
@@ -485,10 +567,27 @@ try {
   await ws1.locator('.calc-kpi-card', { hasText: 'PAM' }).locator('.calc-info-btn').hover();
   assert.equal(await ws1.locator('.calc-kpi-card', { hasText: 'PAM' }).locator('.calc-info-popover').isVisible(), true);
 
+  // Tech "Ajouter des données": one AI ingest from the dropzone fills vitals and labs automatically.
+  await ws1.waitForTimeout(900); // let the debounced lab save settle so ingest is not merged into a dirty draft
+  await ws1.locator('#tech-capture-dropzone').waitFor({ state: 'visible' });
+  await ws1.locator('#case-note-input').fill('TA 152/96 mmHg, pouls 88/min. Créatinine 84 µmol/L, HbA1c 7.1 %.');
+  await ws1.locator('#save-case-note').click();
+  await ws1.waitForFunction(() => /152\/96/.test(document.getElementById('vitals-list')?.textContent ?? ''));
+  await ws1.waitForFunction(() => /Créatinine/.test(document.getElementById('labs-list')?.textContent ?? ''));
+  await ws1.waitForFunction(() => /Données ajoutées/.test(document.getElementById('tech-ingest-status')?.textContent ?? ''));
+
   // Tech confirm + OPQ evaluation templates with non-destructive confirmation.
   await ws1.locator('#tech-initials').fill('AB');
   await ws1.locator('#tech-confirm-btn').click();
   await ws1.waitForFunction(() => /transmise au pharmacien/.test(document.getElementById('tech-message')?.textContent ?? ''));
+
+  await ws1.locator('#eval-ai-generate-btn').click();
+  await ws1.waitForFunction(() => /S — Subjectif/.test(document.getElementById('eval-assessment')?.value ?? ''));
+  const generatedSoap = await ws1.locator('#eval-assessment').inputValue();
+  for (const section of ['S — Subjectif :', 'O — Objectif :', 'A — Appréciation :', 'P — Plan :']) {
+    assert.ok(generatedSoap.includes(section), `structured SOAP note must include ${section}`);
+  }
+  await ws1.locator('#eval-assessment').fill('');
 
   await ws1.locator('#eval-template-bar button[data-eval-template="soap"]').click();
   assert.match(await ws1.locator('#eval-assessment').inputValue(), /S — SUBJECTIF[\s\S]*O — OBJECTIF/);
@@ -497,22 +596,67 @@ try {
   await ws1.locator('#eval-template-confirm').waitFor({ state: 'visible' });
   await ws1.locator('#eval-tpl-append').click();
   assert.match(await ws1.locator('#eval-assessment').inputValue(), /^Note clinique existante[\s\S]*D — DONNÉES/);
-  await ws1.locator('#eval-save-btn').click();
-  await ws1.waitForFunction(() => /Évaluation enregistrée/.test(document.getElementById('eval-message')?.textContent ?? ''));
+  await ws1.locator('#intervention-save-btn').click();
+  await ws1.waitForFunction(() => /Intervention et évaluation enregistrées/.test(document.getElementById('intervention-message')?.textContent ?? ''));
+
+  // Follow-up AI autofill and completion confirmation from linked follow-up and "no follow-up".
+  await ws1.locator('#followup-ai-suggest-btn').click();
+  await ws1.waitForFunction(() => /Suivi recommandé|Suivi conditionnel/.test(document.getElementById('followup-ai-rationale')?.textContent ?? ''));
+  await ws1.waitForFunction(() => (document.getElementById('case-fu-date')?.value ?? '').length === 10);
+  assert.equal(await ws1.locator('#followup-ai-apply-btn').isVisible(), true);
+  // Manual follow-up inputs live in a collapsed details block; open it before using the date.
+  if (!(await ws1.locator('#case-fu-manual-details').evaluate((el) => el.open))) {
+    await ws1.locator('#case-fu-manual-details summary').click();
+  }
+  assert.equal(await ws1.locator('#case-fu-manual-details').evaluate((el) => el.open), true);
+  await ws1.locator('#case-fu-add').click();
+  await ws1.locator('#complete-confirm-dialog[open]').waitFor();
+  await ws1.locator('#complete-confirm-keep').click();
+  await ws1.locator('#complete-confirm-dialog[open]').waitFor({ state: 'detached' });
+  await ws1.locator('#no-followup-btn').click();
+  await ws1.locator('#complete-confirm-dialog[open]').waitFor();
+  await ws1.locator('#complete-confirm-keep').click();
+  await ws1.locator('#complete-confirm-dialog[open]').waitFor({ state: 'detached' });
+
+  // The right rail opens the patient history dialog; the dossier-link autocomplete replaces the legacy <select>.
+  await ws1.locator('#rail-patient-link-btn').click();
+  await ws1.locator('#patient-link-dialog[open]').waitFor();
+  assert.equal(await ws1.locator('#patient-link-dialog').isVisible(), true);
+  await ws1.locator('#patient-link-details summary').click();
+  await ws1.locator('#patient-link-search').fill('Nadia');
+  await ws1.waitForFunction(() => Boolean(document.getElementById('patient-link-results')?.querySelector?.('button[data-case-id]')));
+  assert.ok((await ws1.locator('#patient-link-results button[data-case-id]').count()) >= 1);
+  assert.equal(await ws1.locator('#patient-link-select').count(), 0);
+  await ws1.locator('#patient-link-search').fill('');
+  await ws1.locator('#patient-link-close').click();
+  await ws1.locator('#patient-link-dialog[open]').waitFor({ state: 'detached' });
+  assert.equal(await ws1.locator('#workflow-progress-panel #rail-toolbox-btn').count(), 1);
+  assert.equal(await ws1.locator('#workflow-progress-panel #rail-scroll-top-btn').count(), 1);
 
   const detailOverflowDesktop = await ws1.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(detailOverflowDesktop <= 0, `/tableau open dossier overflows at 1440px by ${detailOverflowDesktop}px`);
 
-  await ws1.locator('#case-detail-close').click();
-  assert.equal(await ws1.locator('#case-detail').isVisible(), false);
-  assert.equal(await ws1.evaluate(() => document.getElementById('cases-panel')?.classList.contains('has-open-case')), false);
+  // #case-detail-close is retired: the identity header minimizes and restores the dossier.
+  await ws1.locator('#case-detail-identity').click();
+  assert.equal(await ws1.evaluate(() => document.getElementById('case-detail')?.classList.contains('is-minimized')), true);
+  assert.equal(await ws1.locator('#case-detail .dossier-grid').isVisible(), false);
+  await ws1.locator('#case-detail-identity').click();
+  assert.equal(await ws1.evaluate(() => document.getElementById('case-detail')?.classList.contains('is-minimized')), false);
+
+  // Patients top tab renders the indexed directory panel.
+  await ws1.locator('button[data-panel="patients"]').click();
+  await ws1.locator('#patients-panel').waitFor({ state: 'visible' });
+  assert.match(await ws1.locator('#patients-count').innerText(), /patient/);
+  assert.ok((await ws1.locator('#patients-list li').count()) >= 1);
+  await ws1.locator('button[data-panel="cases"]').click();
 
   // Mobile (390px) open dossier layout check + zero overflow.
   await ws2.locator('#case-list .case-card-btn', { hasText: 'Léo Tablette' }).click();
   await ws2.locator('#case-detail').waitFor({ state: 'visible' });
   const detailOverflowMobile = await ws2.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.ok(detailOverflowMobile <= 0, `/tableau open dossier overflows at 390px by ${detailOverflowMobile}px`);
-  await ws2.locator('#case-detail-close').click();
+  await ws2.locator('#case-detail-identity').click();
+  assert.equal(await ws2.evaluate(() => document.getElementById('case-detail')?.classList.contains('is-minimized')), true);
 
   // 8. Encrypted backup `.psbackup.enc` export, extra mutation, then verify + restore across workstations.
   await ws1.locator('button[data-panel="settings"]').click();
@@ -542,6 +686,16 @@ try {
   await ws1.locator('#assisted-submit').click();
   await ws1.locator('#case-detail').waitFor({ state: 'visible' });
   await ws2.waitForFunction(() => /Temporaire Effacée/.test(document.getElementById('case-list')?.textContent ?? ''));
+
+  // Completing a consultation stops the elapsed timer (data-stopped="true") and freezes its display.
+  await ws1.locator('#no-followup-btn').click();
+  await ws1.locator('#complete-confirm-dialog[open]').waitFor();
+  await ws1.locator('#complete-confirm-ok').click();
+  await ws1.locator('#complete-confirm-dialog[open]').waitFor({ state: 'detached' });
+  await ws1.waitForFunction(() => document.getElementById('case-elapsed-timer')?.dataset?.stopped === 'true');
+  const stoppedTimer = await ws1.locator('#case-elapsed-timer').innerText();
+  await ws1.waitForTimeout(1100);
+  assert.equal(await ws1.locator('#case-elapsed-timer').innerText(), stoppedTimer, 'completed case timer stays frozen');
 
   await ws1.locator('button[data-panel="settings"]').click();
   await ws1.locator('#vault-restore-file').setInputFiles(backupPath);

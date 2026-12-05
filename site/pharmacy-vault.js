@@ -15,13 +15,37 @@ const DEFAULT_HOURS = {
   },
 };
 
-const STATES = new Set(['received', 'callback', 'done', 'cancelled', 'unreachable']);
+const STATES = new Set(['received', 'callback', 'done', 'cancelled', 'unreachable', 'refused']);
 const APPROACHES = new Set(['counter', 'phone', 'assisted', 'tablet', 'web']);
 const URGENCIES = new Set(['urgent', 'semi-urgent', 'non-urgent']);
 const FOLLOWUP_STATUSES = new Set(['pending', 'completed', 'cancelled']);
 const WORKFLOW_STEPS = new Set([
   'patient_form', 'tech_confirmed', 'pharmacist_eval', 'intervention', 'documentation', 'follow_up', 'completed',
 ]);
+const PROGRESS_STEPS = [
+  { id: 'patient_form', label: 'Formulaire patient', target: 'section-patient-form' },
+  { id: 'tech_confirmed', label: 'Vérification Tech / ATP', target: 'section-tech-intake' },
+  { id: 'pharmacist_eval', label: 'Évaluation pharmacien', target: 'section-pharmacist-eval' },
+  { id: 'intervention', label: 'Intervention pharmacien', target: 'section-intervention' },
+  { id: 'follow_up', label: 'Suivi(s)', target: 'section-followups' },
+  { id: 'completed', label: 'Terminée', target: 'section-followups' },
+];
+const CATEGORY_LABELS = {
+  consultation: 'Consultation',
+  voyage: 'Santé voyage',
+  travel: 'Santé voyage',
+  vaccination: 'Vaccination',
+  cou: 'COU',
+  'nouveau-dossier': 'Nouveau dossier',
+  'new-rx': 'Nouveau dossier',
+};
+function categoryOf(c) {
+  const raw = String(c?.form?.answers?.category ?? c?.form?.intent ?? c?.category ?? 'consultation').trim().toLowerCase();
+  let key = Object.hasOwn(CATEGORY_LABELS, raw) ? raw : 'consultation';
+  if (key === 'travel') key = 'voyage';
+  if (key === 'new-rx') key = 'nouveau-dossier';
+  return { id: key, label: CATEGORY_LABELS[key] ?? 'Consultation' };
+}
 const PL67_STATES = new Set(['unknown', 'needs-information', 'pharmacist-confirmed', 'not-applicable']);
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const ASSISTED_INTENTS = new Set(['symptoms', 'renewal', 'chronic-followup', 'prevention', 'other', 'consultation', 'cou', 'vaccination']);
@@ -126,18 +150,26 @@ function computeWorkflowSteps(c, followUpCount = 0) {
   const stored = isObj(c.workflowSteps) ? c.workflowSteps : {};
   const clinical = isObj(c.clinical) ? c.clinical : {};
   const done = c.status === 'done';
+  // Legacy `documentation` progress is consolidated into the intervention step.
+  const documentationDone = Boolean(clinical.documentationSavedAt || clinical.documentation?.finalNote
+    || stored.documentation === true);
   return {
     patient_form: true,
-    tech_confirmed: Boolean(clinical.techConfirmedAt || c.approach === 'assisted' || stored.tech_confirmed === true),
+    tech_confirmed: Boolean(clinical.techConfirmedAt || c.approach === 'assisted' || stored.tech_confirmed === true || done),
     pharmacist_eval: Boolean(clinical.evalSavedAt || clinical.evaluation?.assessment || clinical.pl67?.confirmed
       || stored.pharmacist_eval === true || done),
     intervention: Boolean(clinical.interventionSavedAt || clinical.intervention?.summary
-      || clinical.intervention?.patientSummary || stored.intervention === true || done),
-    documentation: Boolean(clinical.documentationSavedAt || clinical.documentation?.finalNote
-      || stored.documentation === true || done),
-    follow_up: Boolean(followUpCount > 0 || clinical.noFollowUpRequired === true || stored.follow_up === true),
+      || clinical.intervention?.patientSummary || stored.intervention === true || documentationDone || done),
+    follow_up: Boolean(followUpCount > 0 || clinical.noFollowUpRequired === true || stored.follow_up === true || done),
     completed: Boolean(done || stored.completed === true),
+    // Backwards-compatible alias for older clients that still read the documentation flag.
+    documentation: documentationDone || Boolean(stored.documentation === true && stored.intervention === true),
   };
+}
+
+// Public-facing alias used by the dashboard contract and tests.
+function computeAutoWorkflowSteps(c, followUpCount = 0) {
+  return computeWorkflowSteps(c, followUpCount);
 }
 
 let cachedModules = null;
@@ -921,7 +953,7 @@ export class PharmacyVault {
     const now = Date.now();
     const followUps = this.caseFollowUps(c.id);
     const activeFollowUps = followUps.filter((f) => f.status !== 'cancelled').length;
-    const workflowSteps = computeWorkflowSteps(c, activeFollowUps);
+    const workflowSteps = computeAutoWorkflowSteps(c, activeFollowUps);
     const clinical = isObj(c.clinical) ? c.clinical : {};
     const m = this.metricsMod;
     const metrics = m ? m.computeDashboardMetrics({ form: c.form, clinical, now: new Date(now) }) : null;
@@ -1073,7 +1105,9 @@ export class PharmacyVault {
             approach: c.approach ?? 'web',
             urgency: c.urgency ?? 'non-urgent',
             intent: c.form?.intent ?? null,
-            workflowSteps: computeWorkflowSteps(c, activeFu),
+            category: categoryOf(c).id,
+            categoryLabel: categoryOf(c).label,
+            workflowSteps: computeAutoWorkflowSteps(c, activeFu),
             hasVitals: Array.isArray(clinical.vitals) && clinical.vitals.length > 0,
             hasLabs: Array.isArray(clinical.labs) && clinical.labs.length > 0,
             hasIntervention: Boolean(clinical.interventionSavedAt || clinical.intervention?.summary || clinical.intervention?.patientSummary),
@@ -1103,6 +1137,8 @@ export class PharmacyVault {
         appointmentAt: c.appointmentAt ?? null,
         approach: c.approach ?? 'web',
         urgency: c.urgency ?? 'non-urgent',
+        category: categoryOf(c).id,
+        categoryLabel: categoryOf(c).label,
         caseCode: c.caseCode,
         patientLinkId: c.patientLinkId ?? null,
         createdAt: c.createdAt,
@@ -1292,8 +1328,37 @@ export class PharmacyVault {
         ok: true,
         urgency: updated.urgency,
         approach: updated.approach,
-        workflowSteps: computeWorkflowSteps(updated, this.caseFollowUps(updated.id).filter((f) => f.status !== 'cancelled').length),
+        workflowSteps: computeAutoWorkflowSteps(updated, this.caseFollowUps(updated.id).filter((f) => f.status !== 'cancelled').length),
         notes: clone(updated.notes ?? []),
+      };
+    }
+
+    if (action === 'pharmacy-case-note') {
+      const c = this.cases.get(body.id);
+      if (!c) return { ok: false, code: 'request-unavailable' };
+      const note = cleanStr(body.note, 2000);
+      if (!note) return { ok: false, code: 'request-invalid' };
+      await this.appendEvent('case.meta', c.id, {
+        id: c.id,
+        note: { id: randomHex(8), text: note, at: now },
+      });
+      const updated = this.cases.get(c.id);
+      return {
+        ok: true,
+        notes: clone(updated.notes ?? []),
+        workflowSteps: computeAutoWorkflowSteps(updated, this.caseFollowUps(updated.id).filter((f) => f.status !== 'cancelled').length),
+      };
+    }
+
+    if (action === 'pharmacy-case-status') {
+      const c = this.cases.get(body.id);
+      if (!c || !STATES.has(body.status)) return { ok: false, code: 'request-invalid' };
+      await this.appendEvent('case.state', c.id, { id: c.id, status: body.status });
+      const updated = this.cases.get(c.id);
+      return {
+        ok: true,
+        status: updated.status,
+        workflowSteps: computeAutoWorkflowSteps(updated, this.caseFollowUps(updated.id).filter((f) => f.status !== 'cancelled').length),
       };
     }
 
@@ -1362,6 +1427,11 @@ export class PharmacyVault {
       if (body.noFollowUpRequired === true) {
         patch.noFollowUpRequired = true;
         wf.follow_up = true;
+      }
+      if (isObj(body.workflowSteps)) {
+        for (const [step, value] of Object.entries(body.workflowSteps)) {
+          if (WORKFLOW_STEPS.has(step) && typeof value === 'boolean') wf[step] = value;
+        }
       }
       if (Object.hasOwn(body, 'pharmacistClarification')) {
         patch.pharmacistClarification = cleanStr(body.pharmacistClarification ?? '', 2000) || null;

@@ -4,6 +4,8 @@
 // Zero external imports so the same file ships as a standalone browser module.
 const ECL_M_BITS = 0;
 const ECL_L_BITS = 1;
+// ISO/IEC 18004 Level H (binary `10`): 30% error recovery, used for offline care QRs.
+const ECL_H_BITS = 2;
 
 const SPEC_V10_M = {
   version: 10,
@@ -12,6 +14,29 @@ const SPEC_V10_M = {
   ecPerBlock: 26,
   blockLengths: [43, 43, 43, 43, 44],
   alignment: [6, 28, 50],
+};
+
+// Level-H specs keep the same block schema as `renderQrSpec`; the byte capacity is
+// `Math.floor((dataCodewords * 8 - 20) / 8)` because byte mode needs a 4-bit mode
+// indicator plus a 16-bit length for versions 10 and up.
+const SPEC_V10_H = {
+  version: 10,
+  size: 57,
+  eclBits: ECL_H_BITS,
+  ecPerBlock: 28,
+  blockLengths: [15, 15, 15, 15, 15, 15, 16, 16],
+  maxBytes: 119,
+  alignment: [6, 28, 50],
+};
+
+const SPEC_V12_H = {
+  version: 12,
+  size: 65,
+  eclBits: ECL_H_BITS,
+  ecPerBlock: 28,
+  blockLengths: [14, 14, 14, 14, 14, 14, 14, 15, 15, 15, 15],
+  maxBytes: 155,
+  alignment: [6, 32, 58],
 };
 
 function makeSpec(version, ecPerBlock, groups, alignment) {
@@ -320,6 +345,18 @@ function renderQrSpec(bytes, spec) {
 export function qrMatrix(text) {
   if (typeof text !== 'string' || !text) throw new Error('QR text required');
   return renderQrSpec(new TextEncoder().encode(text), SPEC_V10_M);
+}
+
+export function qrMatrixH(text) {
+  if (typeof text !== 'string' || !text) throw new Error('QR text required');
+  const bytes = new TextEncoder().encode(text);
+  const spec = bytes.length <= SPEC_V10_H.maxBytes
+    ? SPEC_V10_H
+    : bytes.length <= SPEC_V12_H.maxBytes
+      ? SPEC_V12_H
+      : null;
+  if (!spec) return qrMatrixAuto(text);
+  return renderQrSpec(bytes, spec);
 }
 
 export function qrMatrixAuto(text) {

@@ -23,7 +23,7 @@ after(async () => { await runner?.mf.dispose(); });
 
 test('email-only signup confirms single-use link, signs in, masks placeholder phone, and receives direct QR submissions', async () => {
   const email = 'pharmacien.direct@example.invalid';
-  const password = 'fictional-secret-2026!';
+  const password = 'Fictional-Secret-2026!';
   const signupRes = await send('pharmacy-signup-email', {
     email,
     password,
@@ -138,6 +138,13 @@ test('email-only signup confirms single-use link, signs in, masks placeholder ph
   assert.equal(list.cases.length, 1);
   assert.equal(list.cases[0].id, submitted.caseId);
   assert.equal(list.cases[0].status, 'received');
+  // The dashboard list already speaks the unified six-step contract (no legacy documentation step).
+  assert.deepEqual(
+    Object.keys(list.cases[0].workflowSteps).sort(),
+    ['completed', 'follow_up', 'intervention', 'patient_form', 'pharmacist_eval', 'tech_confirmed'],
+  );
+  assert.equal(list.cases[0].workflowSteps.patient_form, true);
+  assert.equal('documentation' in list.cases[0].workflowSteps, false);
 
   // Pharmacy runs AI analysis and persists pharmacist clarification.
   const analyzeRes = await send('pharmacy-ai-analyze', {

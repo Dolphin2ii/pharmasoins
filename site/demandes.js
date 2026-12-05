@@ -106,9 +106,28 @@ async function renderSent() {
       + (entry.appointmentAt ? ' · ' + copy.confirmedAppt + ' · ' + compactStamp(entry.appointmentAt) : '')
       + (entry.pharmacy ? ' · ' + entry.pharmacy.name : '');
     item.append(link);
-    const deadline = document.createElement('small');
-    deadline.textContent = copy.availableUntil + ' ' + followupDate(entry.availableUntil, locale);
-    item.append(' · ', deadline);
+    const available = entry.availableUntil ? new Date(entry.availableUntil) : null;
+    if (available && Number.isFinite(available.getTime())) {
+      const deadline = document.createElement('small');
+      deadline.textContent = copy.availableUntil + ' ' + followupDate(entry.availableUntil, locale);
+      item.append(' · ', deadline);
+    }
+    if (entry.pharmacy) {
+      const pharmacyBadge = document.createElement('span');
+      pharmacyBadge.className = 'urgency-pill';
+      pharmacyBadge.dataset.status = entry.state === 'refused'
+        ? 'refused'
+        : (entry.hasInterventionSummary || entry.state === 'done' ? 'completed' : 'pending');
+      pharmacyBadge.textContent = copy.pharmacyDossier;
+      item.append(' ', pharmacyBadge);
+    }
+    if (entry.state === 'refused') {
+      const refusedBadge = document.createElement('span');
+      refusedBadge.className = 'urgency-pill';
+      refusedBadge.dataset.status = 'refused';
+      refusedBadge.textContent = copy.statusRefused;
+      item.append(' ', refusedBadge);
+    }
     if (entry.hasInterventionSummary) {
       const badge = document.createElement('span');
       badge.className = 'urgency-pill';

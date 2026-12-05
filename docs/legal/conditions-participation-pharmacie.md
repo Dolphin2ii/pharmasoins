@@ -10,9 +10,13 @@ PharmaSoins est un service technique de découverte et de transmission. Il ne fo
 
 La pharmacie maintient un processus téléphonique ou un autre moyen indépendant pour les patients qui ne peuvent pas ou ne veulent pas utiliser le service.
 
+PharmaSoins est une plateforme québécoise gratuite, à but non lucratif et à code source ouvert sous licence Apache 2.0. Le compte pharmacie sert strictement à la sécurité et à la confidentialité des patients : la plateforme ne fait aucune collecte de données à des fins commerciales et ne vend ni ne revend aucune donnée.
+
 ## 2. Réception technique et révision clinique
 
 Un accusé technique (HTTP 202, sauvegarde locale, message « envoyé ») ne prouve pas que la pharmacie a reçu la demande ni qu’un membre du personnel l’a lue. La réception par le système de la pharmacie, la lecture par le personnel, l’assignation à un pharmacien et la révision clinique sont des états distincts.
+
+Avant tout transfert, les réponses du patient sont conservées localement dans son navigateur. Une demande non réclamée reste accessible par code QR pendant 48 heures; après ce délai le code QR expire et le patient doit créer une nouvelle demande. Une fois la demande réclamée par une pharmacie, le dossier suit le cycle de conservation de cette pharmacie, sous sa responsabilité, jusqu’à sa fermeture ou son expiration.
 
 Si le lien avec la pharmacie est interrompu, le patient est orienté vers le téléphone de la pharmacie. Aucune file d’attente centrale indéfinie et aucun repli clinique central ne sont promis.
 
@@ -26,7 +30,9 @@ Le chiffrement ne protège pas contre un poste de pharmacie compromis, un naviga
 
 La pharmacie demeure responsable du traitement des dossiers patients qu’elle contrôle et des décisions cliniques. La plateforme agit comme intermédiaire technique et ne reçoit pas les réponses cliniques, les mots de passe du personnel ni les sessions cliniques.
 
-Aucune donnée permettant d’identifier un patient ne doit être transmise aux assistants d’IA. Le coffre-fort de la pharmacie — chiffré, installé sans déploiement lourd et contrôlé par la pharmacie — ne conserve aucune donnée de santé de patient sur les serveurs centraux de la plateforme.
+Une assistance par intelligence artificielle (IA) peut faciliter certaines étapes du parcours : pour le patient, en générant des questions cliniques ciblées pendant la saisie du formulaire; pour l’équipe de la pharmacie ou du laboratoire, en préparant, structurant et traduisant les résumés cliniques vers la langue du tableau de bord. Seuls des éléments cliniques dé-identifiés (motif de consultation, symptômes, réponses structurées) peuvent être transmis à l’IA. Les renseignements personnels identifiants — nom complet, numéro RAMQ, date de naissance, numéro de téléphone, adresse courriel et adresse domiciliaire — ne doivent jamais entrer dans l’IA. L’assistance par IA suit donc un flux sans renseignement personnel identifiant (zéro PII) : aucune donnée identifiante n’est transmise ni conservée pour l’IA. L’IA ne sert jamais à poser un diagnostic : le pharmacien conserve l’entière responsabilité clinique.
+
+Le coffre-fort de la pharmacie — chiffré, installé sans déploiement lourd et contrôlé par la pharmacie — ne conserve aucune donnée de santé de patient sur les serveurs centraux de la plateforme.
 
 Les renseignements d’inscription et les métadonnées opérationnelles sont traités par la plateforme et ses fournisseurs d’hébergement. Les questions relatives à la vie privée doivent être adressées à info@pharmasoins.ca; il ne faut jamais envoyer de renseignements de santé personnels (PHI) par courriel.
 
@@ -37,6 +43,8 @@ La pharmacie et la plateforme doivent documenter une entente de confidentialité
 La pharmacie confirme que la personne qui accepte est autorisée à l’engager et que les renseignements fournis sont exacts. Elle maintient ses obligations professionnelles, ses règles de conservation, sa vérification d’identité, ses procédures d’incident et ses moyens de secours.
 
 La pharmacie ne doit pas utiliser le service pour des situations urgentes. Les urgences relèvent du 911; les conseils non urgents peuvent passer par Info-Santé 811 ou la pharmacie.
+
+Le pharmacien conserve son autonomie clinique complète. Il peut refuser une consultation, notamment lorsqu’elle sort de son champ d’exercice, qu’elle soulève un risque clinique ou que les renseignements sont insuffisants. En cas de refus, le patient en est avisé et est invité à consulter une autre pharmacie.
 
 ## 6. Droit impératif
 

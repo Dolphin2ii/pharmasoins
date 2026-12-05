@@ -1,5 +1,5 @@
-import { qrMatrix } from '../../clinical/qr.mjs';
-import { generateAdaptiveQuestions } from '../../clinical/shared/ai-clinical.mjs';
+import { qrMatrixH } from '../../clinical/qr.mjs';
+import { generateAdaptiveQuestions, translateClinicalSummary } from '../../clinical/shared/ai-clinical.mjs';
 import { LOCALES, normalizeHandoff, record, standaloneDefinition } from '../../clinical/consultation/handoff-definition.mjs';
 import { constantTimeEqual, hex, json, readJson, sha256 } from './util.mjs';
 import { isolatedPharmacyEnabled, phoneAction, purgePharmacySessions } from './consultation-phone.mjs';
@@ -40,14 +40,16 @@ export async function purgeConsultations(env, now = Date.now()) {
     db.prepare('UPDATE consultation_handoffs SET recovery_hash = NULL, recovery_until = NULL WHERE recovery_until <= ?').bind(now),
     db.prepare('DELETE FROM consultation_addenda WHERE creation_hash NOT IN (SELECT creation_hash FROM consultation_handoffs)'),
     db.prepare('DELETE FROM consultation_claim_attempts WHERE attempted_at <= ?').bind(now - 24 * 60 * 60_000),
+    db.prepare('DELETE FROM consultation_direct_link_sends WHERE sent_at <= ?').bind(now - 24 * 60 * 60_000),
   ]);
   if (isolatedPharmacyEnabled(env)) await purgePharmacySessions(env.CONSULTATION_DB, now);
 }
 
 function draw(ref) {
   // A fragment is used to keep the opaque reference out of server access logs and referrers.
+  // Level-H error recovery (30 %) keeps the handoff QR readable behind the central PharmaSoins logo.
   const url = ORIGIN + '/remise#r=' + ref;
-  return { url, matrix: qrMatrix(url).rows };
+  return { url, matrix: qrMatrixH(url).rows };
 }
 
 function ownerCookie(request) {
@@ -402,6 +404,125 @@ async function receivedPharmacy(db, id) {
   return row ? { name: row.name || pharmacyName(id), address: row.address } : null;
 }
 
+const INTAKE_CATEGORIES = new Set(['consultation', 'voyage', 'cou', 'vaccination', 'nouveau-dossier']);
+// Short clinical motifs keep the preview readable when the intake only supplied a category.
+const PREVIEW_MOTIFS = Object.freeze({
+  fr: {
+    consultation: 'Consultation', voyage: 'Santé voyage',
+    cou: 'Contraception orale d’urgence', vaccination: 'Vaccination', 'nouveau-dossier': 'Nouveau dossier',
+  },
+  en: {
+    consultation: 'Consultation', voyage: 'Travel health',
+    cou: 'Emergency oral contraception', vaccination: 'Vaccination', 'nouveau-dossier': 'New file',
+  },
+  vi: {
+    consultation: 'Tư vấn', voyage: 'Sức khỏe du lịch',
+    cou: 'Thuốc tránh thai khẩn cấp', vaccination: 'Tiêm chủng', 'nouveau-dossier': 'Hồ sơ mới',
+  },
+  es: {
+    consultation: 'Consulta', voyage: 'Salud de viaje',
+    cou: 'Anticoncepción oral de emergencia', vaccination: 'Vacunación', 'nouveau-dossier': 'Nuevo expediente',
+  },
+  el: {
+    consultation: 'Συμβουλευτική', voyage: 'Υγεία ταξιδιωτών',
+    cou: 'Επείγουσα αντισύλληψη από του στόματος', vaccination: 'Εμβολιασμός', 'nouveau-dossier': 'Νέος φάκελος',
+  },
+  it: {
+    consultation: 'Consultazione', voyage: 'Salute in viaggio',
+    cou: 'Contraccezione orale d’emergenza', vaccination: 'Vaccinazione', 'nouveau-dossier': 'Nuovo fascicolo',
+  },
+  'zh-Hans': {
+    consultation: '咨询', voyage: '旅行健康',
+    cou: '紧急口服避孕', vaccination: '疫苗接种', 'nouveau-dossier': '新档案',
+  },
+  'zh-Hant': {
+    consultation: '諮詢', voyage: '旅行健康',
+    cou: '緊急口服避孕藥', vaccination: '疫苗接種', 'nouveau-dossier': '新檔案',
+  },
+});
+// normalizeHandoff inserts one of these when a COU intake omitted its reason.
+const DEFAULT_COU_REASONS = new Set([
+  'Contraception orale d’urgence (COU)',
+  'Emergency oral contraception (ECP)',
+]);
+const PREVIEW_TEXT_FIELDS = ['onset', 'location', 'quality', 'associated', 'tried', 'product'];
+const TRANSLATE_FIELDS = ['sourceLocale', 'targetLocale', 'motif', 'dynamicQa', 'clinicalTexts'];
+const TRANSLATE_PII_FIELDS = new Set([
+  'name', 'firstname', 'lastname', 'fullname', 'ramq', 'phone', 'email', 'address',
+  'postalcode', 'dob', 'dateofbirth', 'birthdate', 'photoattachment',
+]);
+
+function previewCategory(form) {
+  const category = form?.answers?.category;
+  if (INTAKE_CATEGORIES.has(category)) return category;
+  return INTAKE_CATEGORIES.has(form?.intent) ? form.intent : null;
+}
+
+function previewMotif(category, reason, locale) {
+  const labels = PREVIEW_MOTIFS[locale] ?? PREVIEW_MOTIFS.fr;
+  const trimmed = typeof reason === 'string' ? reason.trim() : '';
+  if (!category) return trimmed || null;
+  if (category === 'cou' && (!trimmed || DEFAULT_COU_REASONS.has(trimmed))) return labels.cou;
+  return trimmed || labels[category] || null;
+}
+
+function previewClinicalTexts(answers, identity) {
+  const texts = {};
+  const set = (key, value) => {
+    if (typeof value === 'string' && value.trim()) texts[key] = value.trim();
+  };
+  set('reason', answers?.reason);
+  for (const field of PREVIEW_TEXT_FIELDS) set(field, answers?.[field]);
+  for (const field of ['allergies', 'intolerances']) set(field, identity?.[field] || answers?.[field]);
+  return texts;
+}
+
+// `isRedFlag` marks the question as a warning-sign prompt; the flag is active only when the
+// patient actually answered yes, matching the clinical display rule.
+function previewRedFlag(dynamicQa) {
+  const affirmative = /^(?:yes|oui|true|1)\b/i;
+  return Array.isArray(dynamicQa) && dynamicQa.some((qa) => {
+    if (!qa || !(qa.isRedFlag || qa.group === 'red_flags')) return false;
+    return affirmative.test(String(qa.answer ?? '').trim());
+  });
+}
+
+// The relay translate route accepts the same allowlist as the Pages Function. Identifier keys are
+// removed recursively so a caller cannot smuggle PII through nested clinical objects.
+function withoutPii(value, depth = 0) {
+  if (depth > 5) return undefined;
+  if (Array.isArray(value)) {
+    return value.slice(0, 50)
+      .map((entry) => withoutPii(entry, depth + 1))
+      .filter((entry) => entry !== undefined);
+  }
+  if (!record(value)) return value;
+  const clean = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (TRANSLATE_PII_FIELDS.has(key.toLowerCase())) continue;
+    const next = withoutPii(entry, depth + 1);
+    if (next !== undefined) clean[key] = next;
+  }
+  return clean;
+}
+
+function translatePayload(body) {
+  const source = record(body) ? body : {};
+  let targetLocale = 'fr';
+  if (source.targetLocale !== undefined && source.targetLocale !== null && source.targetLocale !== '') {
+    const normalized = typeof source.targetLocale === 'string' ? source.targetLocale.trim().toLowerCase() : '';
+    if (normalized !== 'fr' && normalized !== 'en') return null;
+    targetLocale = normalized;
+  }
+  const payload = { targetLocale };
+  for (const field of TRANSLATE_FIELDS) {
+    if (field === 'targetLocale' || source[field] === undefined) continue;
+    const clean = withoutPii(source[field]);
+    if (clean !== undefined) payload[field] = clean;
+  }
+  return payload;
+}
+
 async function previewByRef(env, body, now) {
   if (!record(body) || Object.keys(body).length !== 1
       || typeof body.ref !== 'string' || !TOKEN.test(body.ref)) {
@@ -416,10 +537,27 @@ async function previewByRef(env, body, now) {
   if (row.expires_at <= now) return fail(410, 'expired');
   if (row.pharmacy_id) return fail(409, 'already-claimed');
   const form = JSON.parse(await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash, row.ciphertext, true));
+  const locale = LOCALES.includes(form?.locale) ? form.locale : 'fr';
+  const category = previewCategory(form);
+  const motif = previewMotif(category, form?.answers?.reason, locale);
+  const dynamicQa = Array.isArray(form?.answers?.dynamicQa)
+    ? form.answers.dynamicQa.slice(0, 25).map((qa) => ({
+        id: qa?.id ?? '',
+        group: qa?.group ?? 'clinical',
+        question: qa?.question ?? '',
+        answer: qa?.answer ?? '',
+        isRedFlag: Boolean(qa?.isRedFlag),
+      }))
+    : null;
   return json(200, {
     ok: true,
     preview: {
-      locale: form?.locale === 'en' ? 'en' : 'fr',
+      locale,
+      category,
+      motif,
+      redFlag: previewRedFlag(dynamicQa),
+      dynamicQa,
+      clinicalTexts: previewClinicalTexts(form?.answers, form?.identity),
       intent: form?.intent ?? null,
       caseCode: row.case_code || deriveCaseCode(row.creation_hash),
       createdAt: row.created_at,
@@ -427,15 +565,7 @@ async function previewByRef(env, body, now) {
       answers: {
         category: form?.answers?.category ?? null,
         reason: form?.answers?.reason ?? null,
-        dynamicQa: Array.isArray(form?.answers?.dynamicQa)
-          ? form.answers.dynamicQa.slice(0, 25).map((qa) => ({
-              id: qa?.id ?? '',
-              group: qa?.group ?? 'clinical',
-              question: qa?.question ?? '',
-              answer: qa?.answer ?? '',
-              isRedFlag: Boolean(qa?.isRedFlag),
-            }))
-          : null,
+        dynamicQa,
         onset: form?.answers?.onset ?? null,
         course: form?.answers?.course ?? null,
         intensity: form?.answers?.intensity ?? null,
@@ -512,7 +642,7 @@ export async function handleConsultation(request, env, url, path, now = Date.now
     }
     if (action === 'pharmacy-self') return phoneAction(action, env, env.CONSULTATION_DB, null, request, now, end);
     if (['pharmacy-terms', 'pharmacy-cases', 'pharmacy-hours', 'pharmacy-profile', 'pharmacy-followups', 'pharmacy-ai-queue',
-      ...VACCINATION_GET_ACTIONS].includes(action)) {
+      'pharmacy-direct-link-status', ...VACCINATION_GET_ACTIONS].includes(action)) {
       return pharmacyCaseAction(action, env, request, null, now, caseExpiresAt, openForm, (row) => readAddenda(env, row.creation_hash), cryptoOps, derive);
     }
     if (action === 'config') {
@@ -534,15 +664,18 @@ export async function handleConsultation(request, env, url, path, now = Date.now
     'pharmacy-password-reset-request', 'pharmacy-password-reset-confirm',
   ].includes(action);
   const caseWrite = cases && !['pharmacy-terms', 'pharmacy-cases', 'pharmacy-followups', 'pharmacy-ai-queue',
+    'pharmacy-direct-link-status',
     'pharmacy-vaccination-bootstrap', 'pharmacy-vaccination-manifest', 'pharmacy-vaccination-backup-status'].includes(action);
   const publicPlaces = ['address-search', 'address-detail'].includes(action);
   if (!pharmacyWrite && !caseWrite && !recovery && !publicPlaces
-      && !['session', 'preview', 'ai-questions', 'requests', 'patient', 'revoke', 'replace', 'saved', 'followup', 'edit', 'delete',
+      && !['session', 'preview', 'ai-questions', 'ai-translate', 'requests', 'patient', 'revoke', 'replace', 'saved', 'followup', 'edit', 'delete',
         'addendum', 'archive', 'renew', 'email-receipt', 'pharmacy-address-search', 'pharmacy-address-detail'].includes(action)) return fail(404, 'not-found');
   const hasPhotoCap = action === 'requests' || action === 'pharmacy-assisted-intake';
+  // Multimodal screenshot passes (up to 4 bounded images) need room; every other write stays tight.
+  const hasAiVision = action === 'pharmacy-ai-assist' || action === 'pharmacy-ai-analyze';
   const maxBody = action === 'pharmacy-vaccination-backup-restore'
     ? 4 * 1024 * 1024
-    : (hasPhotoCap ? 256 * 1024 : (action === 'pharmacy-ai-analyze' ? 64 * 1024 : 32 * 1024));
+    : (hasAiVision ? 4 * 1024 * 1024 : (hasPhotoCap ? 256 * 1024 : 32 * 1024));
   const body = await readJson(request, maxBody);
   if (hasPhotoCap && record(body)) {
     const rawPhoto = body?.answers?.photoAttachment;
@@ -559,6 +692,11 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   }
   if (action === 'preview') return previewByRef(env, body, now);
   if (action === 'ai-questions') return json(200, await generateAdaptiveQuestions(body ?? {}, { env }));
+  if (action === 'ai-translate') {
+    const payload = translatePayload(body);
+    if (!payload) return fail(400, 'locale-invalid');
+    return json(200, await translateClinicalSummary(payload, { env }));
+  }
   if (action === 'address-search') return placesSearch(env, body, fetch, { mode: 'address' });
   if (action === 'address-detail') return placesDetail(env, body);
   if (action === 'pharmacy-address-search') return placesSearch(env, body, fetch, { mode: 'pharmacy' });
@@ -684,9 +822,12 @@ export async function handleConsultation(request, env, url, path, now = Date.now
       const index = sorted.findIndex((item) => item.creation_hash === row.creation_hash);
       if (index >= 0) waitPosition = { position: index + 1, totalWaiting: sorted.length };
     }
+    // A refused case still belongs to the pharmacy that refused it: the patient keeps seeing the
+    // explicit `refused` state and the refusing pharmacy's name/address so they can consult elsewhere.
+    const state = row.status === 'refused' ? 'refused' : row.status;
     return json(200, { ok: true, caseId: row.creation_hash,
       caseCode: row.case_code || deriveCaseCode(row.creation_hash),
-      status: { state: row.status, updatedAt: row.updated_at },
+      status: { state, updatedAt: row.updated_at },
       appointmentAt: row.appointment_at ?? null,
       history: history.results, form,
       pharmacy: await receivedPharmacy(db, row.pharmacy_id),
