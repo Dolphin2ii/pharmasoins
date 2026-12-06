@@ -19,10 +19,13 @@ test('the static build produces every public page and generated module', () => {
     'index.html', 'formulaire.html', 'intake.js', 'intake.css', 'date-input.js', 'connexion.html', 'equipe.html', 'staff-discovery.js',
     'inscription.html', 'register.js', 'invitation.html', 'invite-central.js', 'documents.html', 'llms.txt',
     'demo-origin.html', 'demo-origin.css', 'remise.html', 'remise.js', 'consultation-handoff.js', 'don.html', 'don.js', 'site-lang.js', '_redirects',
+    'robots.txt', 'sitemap.xml', '404.html', '_headers',
   ]) assert.ok(exists(file), file);
   const redirects = read('_redirects');
   assert.ok(redirects.includes('/soutenir /don 308'), redirects);
   assert.ok(redirects.includes('/soutenir.html /don 308'), redirects);
+  for (const rule of ['/comment /documents 308', '/comment.html /documents 308']) assert.ok(redirects.includes(rule), rule);
+  assert.equal(exists('comment.html'), false);
   // The nginx include is deployment configuration, not a public asset.
   assert.equal(exists('nginx-mcp.conf'), false);
   for (const file of [
@@ -61,7 +64,7 @@ test('the generated page modules are valid JavaScript with the relay contract', 
 test('_headers carries the strict policy and never caches a page', () => {
   const headers = read('_headers');
   assert.ok(headers.includes(`Content-Security-Policy: ${CSP}`), 'strict CSP');
-  for (const line of ['X-Frame-Options: DENY', 'X-Content-Type-Options: nosniff', 'Referrer-Policy: no-referrer']) {
+  for (const line of ['X-Frame-Options: DENY', 'X-Content-Type-Options: nosniff', 'Referrer-Policy: no-referrer', 'Strict-Transport-Security: max-age=31536000']) {
     assert.ok(headers.includes(line), line);
   }
   for (const page of ['/formulaire.html', '/connexion.html', '/equipe.html', '/inscription.html', '/invitation.html', '/remise', '/remise.html', '/', '/formulaire']) {
@@ -69,6 +72,74 @@ test('_headers carries the strict policy and never caches a page', () => {
     assert.match(block.split('\n\n')[0], /Cache-Control: no-store/, page);
   }
   assert.doesNotMatch(CSP, /unsafe-inline|unsafe-eval/);
+});
+
+test('the build ships crawl assets and a real 404 without inline code', () => {
+  const robots = read('robots.txt');
+  assert.match(robots, /^User-agent: \*$/m);
+  assert.match(robots, /^Allow: \/$/m);
+  for (const route of ['/tableau', '/demandes', '/remise', '/invitation', '/relay/', '/api/', '/mcp', '/status']) {
+    assert.match(robots, new RegExp(`^Disallow: ${route.replace(/[/]/g, '\\/')}$`, 'm'), route);
+  }
+  assert.match(robots, /^Sitemap: https:\/\/pharmasoins\.ca\/sitemap\.xml$/m);
+
+  const sitemap = read('sitemap.xml');
+  assert.match(sitemap, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
+  const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+  assert.deepEqual(locs, [
+    'https://pharmasoins.ca/', 'https://pharmasoins.ca/patient', 'https://pharmasoins.ca/professionnel',
+    'https://pharmasoins.ca/agent', 'https://pharmasoins.ca/documents', 'https://pharmasoins.ca/faq',
+    'https://pharmasoins.ca/don', 'https://pharmasoins.ca/formulaire',
+  ]);
+  assert.doesNotMatch(sitemap, /\.html<\/loc>/);
+  // A sitemap URL that is also noindex is flagged by search consoles as contradictory.
+  for (const loc of locs) {
+    const page = new URL(loc).pathname.slice(1) || 'index';
+    assert.doesNotMatch(read(`${page}.html`), /<meta name="robots" content="noindex/, `${loc} is in the sitemap but noindex`);
+  }
+
+  const notFound = read('404.html');
+  assert.match(notFound, /<html lang="fr-CA">/);
+  assert.match(notFound, /<meta name="robots" content="noindex">/);
+  assert.match(notFound, /<h1[^>]*>Page introuvable\.<\/h1>/);
+  assert.match(notFound, /href="\/">/);
+  assert.match(notFound, /href="\/patient">/);
+  assert.match(notFound, /styles\.css\?v=20261130-s5a-r4/);
+  assert.match(notFound, /theme\.js\?v=20261130-s5a-r4/);
+  assert.doesNotMatch(notFound, /<style\b|<script(?![^>]*\bsrc=)/i);
+  assert.doesNotMatch(notFound, /\son[a-z]+=/i);
+});
+
+test('public pages canonicalize to clean URLs and carry complete metadata', () => {
+  const canonicals = {
+    'index.html': 'https://pharmasoins.ca/',
+    'patient.html': 'https://pharmasoins.ca/patient',
+    'professionnel.html': 'https://pharmasoins.ca/professionnel',
+    'agent.html': 'https://pharmasoins.ca/agent',
+    'documents.html': 'https://pharmasoins.ca/documents',
+    'faq.html': 'https://pharmasoins.ca/faq',
+    'conditions.html': 'https://pharmasoins.ca/conditions',
+    'don.html': 'https://pharmasoins.ca/don',
+    'formulaire.html': 'https://pharmasoins.ca/formulaire',
+    'inscription.html': 'https://pharmasoins.ca/inscription',
+    'connexion.html': 'https://pharmasoins.ca/connexion',
+    'equipe.html': 'https://pharmasoins.ca/equipe',
+  };
+  for (const [file, expected] of Object.entries(canonicals)) {
+    const html = read(file);
+    assert.equal(html.match(/<link rel="canonical" href="([^"]+)">/)?.[1], expected, file);
+    assert.doesNotMatch(html, /rel="canonical" href="https:\/\/pharmasoins\.ca\/[a-z-]+\.html"/, file);
+    const ogUrl = html.match(/<meta property="og:url" content="([^"]+)">/)?.[1];
+    if (ogUrl) assert.equal(ogUrl, expected, `${file} og:url`);
+  }
+  for (const file of ['conditions.html', 'formulaire.html', 'connexion.html', 'inscription.html', 'equipe.html']) {
+    const description = read(file).match(/<meta name="description" content="([^"]+)">/)?.[1];
+    assert.ok(description, `${file} description`);
+    assert.ok(description.length >= 120 && description.length <= 160, `${file} description length ${description.length}`);
+  }
+  for (const file of ['tableau.html', 'demandes.html', 'invitation.html']) {
+    assert.match(read(file), /<meta name="robots" content="noindex/, file);
+  }
 });
 
 test('_routes.json keeps the CDN modules out of the API proxy function', () => {
@@ -289,6 +360,6 @@ test('the faq route gets strict no-store security headers and built output', () 
   assert.match(headers, /^\/faq$/m);
   assert.match(headers, /^\/faq\.html$/m);
   const faq = read('faq.html');
-  assert.match(faq, /<link rel="canonical" href="https:\/\/pharmasoins\.ca\/faq\.html">/);
+  assert.match(faq, /<link rel="canonical" href="https:\/\/pharmasoins\.ca\/faq">/);
   assert.match(faq, /data-cookie-preferences="inline"/);
 });

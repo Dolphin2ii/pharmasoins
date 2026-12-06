@@ -17,7 +17,7 @@ const ids = (html) => [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match
 test('page d’explication : langue, titre, canonique et structure', () => {
   assert.match(page, /<html lang="fr-CA">/);
   assert.match(page, /<title>Documents \| PharmaSoins<\/title>/);
-  assert.match(page, /<link rel="canonical" href="https:\/\/pharmasoins\.ca\/documents\.html">/);
+  assert.match(page, /<link rel="canonical" href="https:\/\/pharmasoins\.ca\/documents">/);
   assert.match(page, /<meta name="description" content="Préparer sa consultation, comprendre les références/);
   assert.equal((page.match(/<h1\b/g) || []).length, 1);
   assert.match(page, /<main id="main"[^>]*tabindex="-1"/);

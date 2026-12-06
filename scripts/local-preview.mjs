@@ -83,6 +83,8 @@ const LEGACY_REDIRECTS = Object.freeze({
   '/invite.html': '/invitation',
   '/soutenir': '/don',
   '/soutenir.html': '/don',
+  '/comment': '/documents',
+  '/comment.html': '/documents',
 });
 const secret = () => randomBytes(32).toString('hex');
 

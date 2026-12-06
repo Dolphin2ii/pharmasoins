@@ -124,7 +124,7 @@ test('public copy keeps clinical limits honest without the retired writer or Rec
 
 test('public branding is PharmaSoins on pharmasoins.ca while the clinical graph id stays aipharmagent', async () => {
   const read = (name) => fs.readFile(new URL(`../site/${name}`, import.meta.url), 'utf8');
-  const pages = ['index', 'patient', 'professionnel', 'agent', 'documents', 'comment', 'demo-origin', 'formulaire', 'equipe', 'inscription', 'invitation', 'patient-demo'];
+  const pages = ['index', 'patient', 'professionnel', 'agent', 'documents', 'demo-origin', 'formulaire', 'equipe', 'inscription', 'invitation', 'patient-demo'];
   for (const name of pages) {
     const html = await read(`${name}.html`);
     assert.doesNotMatch(html, /AI PharmAgent/, name);
@@ -218,7 +218,7 @@ test('home offers patient and pharmacist choices on the same lane and keeps the 
     assert.match(professionnel, new RegExp(`id="${id}"`), id);
   }
   assert.doesNotMatch(professionnel, /<details[^>]*\bopen\b/);
-  // Every audience page reaches the other two, /comment.html and home, and keeps the skip link.
+  // Every audience page reaches the other two, /documents.html and home, and keeps the skip link.
   for (const [name, html] of Object.entries({ patient, professionnel, agent })) {
     assert.match(html, /<a class="skip" href="#main">Aller au contenu<\/a>/, name);
     assert.match(html, /href="\/"/, name);
