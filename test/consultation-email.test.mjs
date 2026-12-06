@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { emailConfigured, emailFrom, sendOpaqueLinkEmail } from '../cloudflare/worker/consultation-email.mjs';
+import { emailConfigured, emailFrom, receiptEmailFrom, sendOpaqueLinkEmail } from '../cloudflare/worker/consultation-email.mjs';
+import { onRequest as emailReceiptOnRequest } from '../functions/api/email-receipt.js';
 
 test('emailConfigured and emailFrom detect credentials cleanly', () => {
   assert.equal(emailConfigured({}), false);
@@ -9,6 +10,8 @@ test('emailConfigured and emailFrom detect credentials cleanly', () => {
 
   assert.equal(emailFrom({}), 'PharmaSoins <noreply@pharmasoins.ca>');
   assert.equal(emailFrom({ RESEND_FROM: 'Équipe <clinique@pharmasoins.ca>' }), 'Équipe <clinique@pharmasoins.ca>');
+  assert.equal(receiptEmailFrom({}), 'PharmaSoins <suivi@pharmasoins.ca>');
+  assert.equal(receiptEmailFrom({ RESEND_RECEIPT_FROM: 'Suivi <custom@pharmasoins.ca>' }), 'Suivi <custom@pharmasoins.ca>');
 });
 
 test('sendOpaqueLinkEmail simulates only in isolated-fixtures mode without key, fails closed otherwise', async () => {
@@ -85,4 +88,67 @@ test('sendOpaqueLinkEmail posts strictly zero-PHI HTML & text payloads to Resend
     caseCode: 'PS-AAAA-BBBB',
   }, async () => new Response('upstream error', { status: 500 }));
   assert.deepEqual(failing, { ok: false, code: 'email-failed' });
+});
+
+test('sendOpaqueLinkEmail defaults to suivi@pharmasoins.ca and /api/email-receipt enforces strict zero-PHI validation', async () => {
+  const defaultCalls = [];
+  const res = await sendOpaqueLinkEmail({ RESEND_API_KEY: 're_secret_test_key' }, {
+    to: 'patient@example.invalid',
+    url: 'https://pharmasoins.ca/remise#q=ABCDEFGHIJKL',
+    caseCode: 'QR',
+    locale: 'fr',
+  }, async (endpoint, init) => {
+    defaultCalls.push(JSON.parse(init.body));
+    return new Response(JSON.stringify({ id: 're_msg_default' }), { status: 200 });
+  });
+  assert.equal(res.ok, true);
+  assert.equal(defaultCalls[0].from, 'PharmaSoins <suivi@pharmasoins.ca>');
+
+  const methodDenied = await emailReceiptOnRequest({
+    request: new Request('https://pharmasoins.ca/api/email-receipt', { method: 'GET' }),
+    env: {},
+  });
+  assert.equal(methodDenied.status, 405);
+
+  const originDenied = await emailReceiptOnRequest({
+    request: new Request('https://pharmasoins.ca/api/email-receipt', {
+      method: 'POST',
+      headers: { origin: 'https://evil.invalid', 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'patient@example.invalid', url: 'https://pharmasoins.ca/remise#q=ABCDEFGHIJKL' }),
+    }),
+    env: {},
+  });
+  assert.equal(originDenied.status, 403);
+
+  const badUrl = await emailReceiptOnRequest({
+    request: new Request('https://pharmasoins.ca/api/email-receipt', {
+      method: 'POST',
+      headers: { origin: 'https://pharmasoins.ca', 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'patient@example.invalid', url: 'https://evil.invalid/remise#q=ABCDEFGHIJKL' }),
+    }),
+    env: { CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' },
+  });
+  assert.equal(badUrl.status, 400);
+  assert.equal((await badUrl.json()).code, 'url-invalid');
+
+  const extraField = await emailReceiptOnRequest({
+    request: new Request('https://pharmasoins.ca/api/email-receipt', {
+      method: 'POST',
+      headers: { origin: 'https://pharmasoins.ca', 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'patient@example.invalid', url: 'https://pharmasoins.ca/remise#q=ABCDEFGHIJKL', ramq: 'ABCD95031500' }),
+    }),
+    env: { CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' },
+  });
+  assert.equal(extraField.status, 400);
+
+  const simulatedOk = await emailReceiptOnRequest({
+    request: new Request('https://pharmasoins.ca/api/email-receipt', {
+      method: 'POST',
+      headers: { origin: 'https://pharmasoins.ca', 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'patient@example.invalid', url: 'https://pharmasoins.ca/remise#q=ABCDEFGHIJKL', locale: 'fr', caseCode: 'QR' }),
+    }),
+    env: { CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' },
+  });
+  assert.equal(simulatedOk.status, 200);
+  assert.deepEqual(await simulatedOk.json(), { ok: true, sent: true, simulated: true, caseCode: 'QR' });
 });

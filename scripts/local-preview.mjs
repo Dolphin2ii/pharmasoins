@@ -16,6 +16,7 @@ import { onRequest as pagesProxy } from '../functions/relay/v1/[[path]].js';
 import { onRequest as pagesStatus } from '../functions/status.js';
 import { onRequest as pagesMcp } from '../functions/mcp.js';
 import { onRequest as pagesDonateCheckout } from '../functions/api/donate/checkout.js';
+import { onRequest as pagesEmailReceipt } from '../functions/api/email-receipt.js';
 import { onRequest as pagesAiQuestions } from '../functions/api/ai/questions.js';
 import { onRequest as pagesAiAnalyze } from '../functions/api/ai/analyze.js';
 import { onRequest as pagesAiAssist } from '../functions/api/ai/assist.js';
@@ -486,6 +487,24 @@ async function serve({ replace = false } = {}) {
           body: write ? await bodyOf(request) : undefined,
         });
         return await send(response, await pagesDonateCheckout({ request: donateRequest, env: donateEnv }), request.method);
+      }
+      if (pathname === '/api/email-receipt') {
+        const emailHeaders = new Headers();
+        for (const [name, value] of Object.entries(request.headers)) {
+          if (value !== undefined && name !== 'host') emailHeaders.set(name, value);
+        }
+        const emailRequest = new Request(ORIGIN + url.pathname + url.search, {
+          method: request.method,
+          headers: emailHeaders,
+          body: write ? await bodyOf(request) : undefined,
+        });
+        const emailEnv = {
+          RESEND_API_KEY: resendKey,
+          RESEND_FROM: resendFrom,
+          RESEND_RECEIPT_FROM: process.env.RESEND_RECEIPT_FROM || '',
+          CONSULTATION_PHARMACY_MODE: 'isolated-fixtures',
+        };
+        return await send(response, await pagesEmailReceipt({ request: emailRequest, env: emailEnv }), request.method);
       }
       if (pathname === '/api/ai/questions' || pathname === '/api/ai/analyze' || pathname === '/api/ai/assist'
         || pathname === '/api/ai/translate') {

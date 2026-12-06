@@ -49,7 +49,7 @@ test('accueil : entrées d’audience et liens d’explication résolus', () => 
   assert.match(home, /<a href="\/documents\.html">Documents<\/a>/);
   // The five explanation links left the landing page; their sections all remain, and the audience pages carry the live ones.
   for (const id of ['fonctionnement', 'pour-qui', 'questions', 'collaboration']) assert.ok(pageIds.includes(id), `missing /documents.html#${id}`);
-  assert.match(professional, /href="\/documents\.html#fonctionnement"/);
+  assert.match(agent, /href="\/documents\.html#fonctionnement"/);
   assert.doesNotMatch(patient, /#pour-qui|À qui s’adresse le projet/);
   for (const id of ['patient', 'professionnel', 'comment-ca-marche', 'pl67', 'a-propos']) assert.ok(homeIds.includes(id), `missing home #${id}`);
   assert.ok(!professionalIds.includes('obsidian'), 'retired professionnel #obsidian must not return');
@@ -80,7 +80,7 @@ test('statut automatique, vérification humaine et évaluation du pharmacien', (
 
 test('mémoire privée, mémoire partagée et absence de brouillons', () => {
   assert.match(page, /mémoire de travail privée/);
-  for (const html of [agent, page, professional]) assert.match(html, /mémoire partagée/);
+  for (const html of [agent, page]) assert.match(html, /mémoire partagée/);
   for (const html of [agent, page]) assert.match(html, /brouillons privés/);
   assert.match(agent, /aucune donnée patient dans les outils MCP ou le Web/);
   assert.match(agent, /<textarea id="prompt" readonly/);
@@ -163,7 +163,8 @@ test('avis de confidentialité : droits, cadres applicables et non-garanties', (
 });
 
 test('les pages publiques expliquent les sigles et identifient les détails techniques', () => {
-  for (const html of [professional, agent]) assert.match(html, />Pour les équipes techniques<\/h2>/);
+  assert.match(agent, />Pour les équipes techniques<\/h2>/);
+  assert.doesNotMatch(professional, /Pour les équipes techniques|État documentaire de la base/);
   assert.match(page, />Des sources vérifiées avant de partager<\/h2>/);
   for (const html of [page, professional]) assert.ok(html.includes('Ordre des pharmaciens du Québec (OPQ)'));
   assert.ok(page.includes('Loi sur les renseignements de santé et de services sociaux (LRSSS)'));

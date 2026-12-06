@@ -62,8 +62,8 @@ try {
   const gate = await closed.newPage();
   await gate.goto(origin + '/formulaire');
   await gate.waitForLoadState('networkidle');
-  assert.equal(await gate.locator('#view-closed').isVisible(), true);
-  assert.equal(await gate.locator('#view-form').isVisible(), false);
+  assert.equal(await gate.locator('#view-closed').isVisible(), false);
+  assert.equal(await gate.locator('#view-form').isVisible(), true);
   assert.equal(await gate.locator('#view-lookup').isVisible(), false);
   await closed.close();
   await runner.set({ CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' });

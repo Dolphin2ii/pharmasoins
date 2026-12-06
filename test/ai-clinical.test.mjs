@@ -6,6 +6,7 @@ import {
   analyzeConsultation,
   assistConsultation,
   detectConsultationTopic,
+  ensureSevenDimensions,
   gatherCandidateCatalogReferences,
   generateAdaptiveQuestions,
   isDuplicateFixedFormQuestion,
@@ -22,6 +23,7 @@ import {
 } from '../clinical/shared/ai-workflow-assist.mjs';
 import {
   AI_DISCLAIMERS,
+  SEVEN_DIMENSION_IDS,
   SUPPORTED_LOCALES,
   getLocalizedCouProtocol,
   getLocalizedGeneralProtocol,
@@ -1063,4 +1065,63 @@ test('parseNaturalFollowUpText splits multi-cadence requests and honours explici
   assert.equal(negatedAssist.ok, true);
   assert.equal(negatedAssist.recommended, false);
   assert.deepEqual(negatedAssist.items, []);
+});
+
+test('all symptom consultation protocols and mocked OpenCode Go output include the 7 OPQ dimensions', async () => {
+  const expectedDims = ['gen_onset', 'gen_location', 'gen_quality', 'gen_intensity', 'gen_circumstances', 'gen_factors', 'gen_associated'];
+  assert.deepEqual([...SEVEN_DIMENSION_IDS], expectedDims);
+
+  const symptomMotifs = [
+    'Mal de gorge depuis 2 jours',
+    'Brûlures mictionnelles',
+    'Oeil rouge et larmoiement',
+    'Éruption cutanée sur le bras',
+    'Toux sèche nocturne',
+    'Nausées et diarrhée aiguë',
+    'Consultation générale',
+  ];
+  for (const motif of symptomMotifs) {
+    const out = await generateAdaptiveQuestions({ category: 'consultation', motif, locale: 'fr' });
+    assert.equal(out.ok, true, motif);
+    const ids = new Set(out.questions.map((q) => q.id));
+    for (const dim of expectedDims) {
+      assert.ok(ids.has(dim), `${motif} missing dimension ${dim}`);
+    }
+    const intensity = out.questions.find((q) => q.id === 'gen_intensity');
+    assert.equal(intensity?.type, 'scale');
+    assert.match(intensity?.label ?? '', /1\s*(?:à|to|-)\s*10/);
+  }
+
+  // Mocked OpenCode Go returns personalized wording for 2 dimensions + an extra question;
+  // ensureSevenDimensions keeps the AI labels intact and appends any missing dimensions.
+  const mockFetch = async () => new Response(JSON.stringify({
+    choices: [{
+      message: {
+        content: JSON.stringify({
+          topicLabel: 'Évaluation mal de gorge',
+          questions: [
+            { id: 'gen_onset', group: 'context', label: 'Depuis exactement combien d’heures avez-vous mal à la gorge ?', type: 'text' },
+            { id: 'gen_location', group: 'clinical', label: 'La douleur est-elle d’un seul côté de la gorge ?', type: 'single', options: ['Oui', 'Des deux côtés'] },
+            { id: 'ai_fever_check', group: 'red_flags', label: 'Avez-vous mesuré votre température ?', type: 'boolean' },
+          ],
+        }),
+      },
+    }],
+  }), { status: 200, headers: { 'content-type': 'application/json' } });
+
+  const live = await generateAdaptiveQuestions(
+    { category: 'consultation', motif: 'Mal de gorge intense', locale: 'fr' },
+    { env: { OPENCODE_GO_API_KEY: 'sk-test-opencode-key-1234' }, fetchImpl: mockFetch },
+  );
+  assert.equal(live.ok, true);
+  assert.equal(live.source, 'opencode-go');
+  const byId = new Map(live.questions.map((q) => [q.id, q]));
+  assert.equal(byId.get('gen_onset')?.label, 'Depuis exactement combien d’heures avez-vous mal à la gorge ?');
+  assert.equal(byId.get('ai_fever_check')?.label, 'Avez-vous mesuré votre température ?');
+  for (const dim of expectedDims) {
+    assert.ok(byId.has(dim), `OpenCode Go output missing ${dim}`);
+  }
+  const padded = ensureSevenDimensions([{ id: 'gen_onset', label: 'Custom', type: 'text' }], 'en');
+  assert.equal(padded[0].label, 'Custom');
+  assert.equal(new Set(padded.map((q) => q.id)).size, expectedDims.length);
 });

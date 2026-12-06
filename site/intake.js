@@ -16,7 +16,7 @@ import { enhanceDateInput } from '/date-input.js';
 import { handoffCopy } from '/consultation-handoff-copy.js';
 import { bindHandoff, closedHandoff, drawHandoff, handoffFetch } from '/consultation-handoff.js';
 import { clearDraft, readContact, readDraft, saveDraft, saveLocalHandoff } from '/consultation-local.js';
-import { followupCopy, followupDate } from '/consultation-followup-copy.js';
+import { followupCopy, followupDate, statusLabel } from '/consultation-followup-copy.js';
 
 const $ = (id) => document.getElementById(id);
 const PUBLIC_OPERATIONS = new Set(['intake.verifyKey', 'intake.create', 'intake.load', 'intake.save', 'intake.submit', 'intake.slots', 'tracking.status']);
@@ -941,6 +941,14 @@ const state = {
   receiptLocalId: null,
   lastSubmittedForm: null,
   receiptHasEmail: false,
+  receiptEmail: '',
+  receiptUrl: '',
+  receiptCaseCode: '',
+  receiptPollTimer: null,
+  receiptLastSig: null,
+  receiptLastState: null,
+  receiptLastAppt: null,
+  receiptLastSummary: false,
   resumedDraft: false,
   trackingBound: false,
   trackingActiveKey: 'aipharmagent.tracking.active',
@@ -1059,7 +1067,7 @@ function setLocale(locale, { persist = true } = {}) {
   if (state.standalone) paintStandalone();
   else if (!$('view-closed').hidden) closedHandoff();
   if (state.standalone) paintLocalNotices();
-  if (state.receiptRef || state.receiptLocalId || state.lastSubmittedForm) paintReceiptActions();
+  if (state.receiptRef || state.receiptLocalId || state.lastSubmittedForm || state.receiptUrl) paintReceiptActions();
   paintClearUi();
 }
 
@@ -2585,32 +2593,65 @@ const OFFLINE_QUESTIONS = {
     ],
   },
   general: {
-    topicLabel: { fr: 'Questions générales', en: 'General questions', vi: 'Câu hỏi chung', es: 'Preguntas generales', el: 'Γενικές ερωτήσεις', it: 'Domande generali', 'zh-Hans': '一般问题', 'zh-Hant': '一般問題' },
+    topicLabel: { fr: 'Évaluation clinique générale', en: 'General clinical assessment', vi: 'Đánh giá lâm sàng tổng quát', es: 'Evaluación clínica general', el: 'Γενική κλινική αξιολόγηση', it: 'Valutazione clinica generale', 'zh-Hans': '一般临床评估', 'zh-Hant': '一般臨床評估' },
     questions: [
       {
-        id: 'gen_duration', group: 'timeline', type: 'text',
-        label: { fr: 'Depuis combien de temps avez-vous ces symptômes ?', en: 'How long have you had these symptoms?', vi: 'Bạn có các triệu chứng này bao lâu rồi?', es: '¿Desde cuándo tiene estos síntomas?', el: 'Πόσο καιρό έχετε αυτά τα συμπτώματα;', it: 'Da quanto tempo ha questi sintomi?', 'zh-Hans': '您出现这些症状多久了？', 'zh-Hant': '您出現這些症狀多久了？' },
-        placeholder: { fr: 'ex. 3 jours', en: 'e.g. 3 days', vi: 'vd. 3 ngày', es: 'p. ej. 3 días', el: 'π.χ. 3 ημέρες', it: 'es. 3 giorni', 'zh-Hans': '例如 3 天', 'zh-Hant': '例如 3 天' },
-      },
-      {
-        id: 'gen_severity', group: 'severity', type: 'scale',
-        label: { fr: 'Intensité des symptômes (0 à 10)', en: 'Symptom intensity (0 to 10)', vi: 'Mức độ triệu chứng (0 đến 10)', es: 'Intensidad de los síntomas (0 a 10)', el: 'Ένταση συμπτωμάτων (0 έως 10)', it: 'Intensità dei sintomi (0-10)', 'zh-Hans': '症状强度（0 到 10）', 'zh-Hant': '症狀強度（0 到 10）' },
-      },
-      {
         id: 'gen_redflag', group: 'red_flags', type: 'yesno', redFlagIf: 'yes',
-        label: { fr: 'Difficulté à respirer, douleur thoracique, confusion ou évanouissement ?', en: 'Difficulty breathing, chest pain, confusion, or fainting?', vi: 'Khó thở, đau ngực, lú lẫn hoặc ngất?', es: '¿Dificultad para respirar, dolor torácico, confusión o desmayo?', el: 'Δυσκολία στην αναπνοή, θωρακικός πόνος, σύγχυση ή λιποθυμία;', it: 'Difficoltà respiratoria, dolore toracico, confusione o svenimento?', 'zh-Hans': '呼吸困难、胸痛、意识混乱或晕厥？', 'zh-Hant': '呼吸困難、胸痛、意識混亂或暈厥？' },
+        label: { fr: 'Avez-vous des signes graves ou soudains (douleur thoracique, essoufflement, confusion, faiblesse d’un côté, fièvre élevée) ?', en: 'Do you have severe or sudden warning signs (chest pain, shortness of breath, confusion, one-sided weakness, high fever)?', vi: 'Bạn có dấu hiệu nặng hoặc đột ngột không (đau ngực, khó thở, lú lẫn, yếu một bên người, sốt cao)?', es: '¿Tiene signos graves o súbitos (dolor en el pecho, falta de aire, confusión, debilidad en un lado, fiebre alta)?', el: 'Έχετε σοβαρά ή ξαφνικά προειδοποιητικά σημεία (πόνο στο στήθος, δύσπνοια, σύγχυση, αδυναμία στη μία πλευρά, υψηλό πυρετό);', it: 'Ha segni gravi o improvvisi (dolore al petto, mancanza di respiro, confusione, debolezza a un lato, febbre alta)?', 'zh-Hans': '您是否有严重或突发的警示症状（胸痛、呼吸困难、意识混乱、一侧无力、高烧）？', 'zh-Hant': '您是否有嚴重或突發的警示症狀（胸痛、呼吸困難、意識混亂、一側無力、高燒）？' },
+      },
+      {
+        id: 'gen_onset', group: 'clinical', type: 'text',
+        label: { fr: 'Chronologie d’apparition : depuis quand avez-vous ces symptômes et comment évoluent-ils ?', en: 'Onset timeline: when did these symptoms start and how are they changing?', vi: 'Thời gian khởi phát: các triệu chứng này bắt đầu từ khi nào và diễn biến ra sao?', es: 'Cronología de aparición: ¿desde cuándo tiene estos síntomas y cómo evolucionan?', el: 'Χρονολογία εμφάνισης: από πότε έχετε αυτά τα συμπτώματα και πώς εξελίσσονται;', it: 'Cronologia di comparsa: da quanto tempo ha questi sintomi e come stanno evolvendo?', 'zh-Hans': '出现时间：这些症状从何时开始，以及如何变化？', 'zh-Hant': '出現時間：這些症狀從何時開始，以及如何變化？' },
+        placeholder: { fr: 'ex. depuis 3 jours, en augmentation', en: 'e.g. 3 days ago, worsening', vi: 'vd. từ 3 ngày nay', es: 'p. ej. hace 3 días', el: 'π.χ. εδώ και 3 ημέρες', it: 'es. da 3 giorni', 'zh-Hans': '例如 3 天前开始', 'zh-Hant': '例如 3 天前開始' },
+      },
+      {
+        id: 'gen_location', group: 'clinical', type: 'text',
+        label: { fr: 'Localisation : à quel endroit précis se manifestent vos symptômes ?', en: 'Location: where exactly do your symptoms appear?', vi: 'Vị trí: các triệu chứng xuất hiện chính xác ở đâu?', es: 'Localización: ¿en qué lugar exacto se manifiestan sus síntomas?', el: 'Εντόπιση: σε ποιο ακριβώς σημείο εμφανίζονται τα συμπτώματά σας;', it: 'Localizzazione: in quale punto preciso si manifestano i sintomi?', 'zh-Hans': '部位：您的症状具体出现在哪里？', 'zh-Hant': '部位：您的症狀具體出現在哪裡？' },
+      },
+      {
+        id: 'gen_quality', group: 'clinical', type: 'text',
+        label: { fr: 'Qualité : comment décrivez-vous vos symptômes (à quoi ressemblent-ils) ?', en: 'Quality: how would you describe your symptoms or what do they feel like?', vi: 'Tính chất: bạn mô tả các triệu chứng như thế nào?', es: 'Calidad: ¿cómo describiría sus síntomas o a qué se parecen?', el: 'Ποιότητα: πώς περιγράφετε τα συμπτώματά σας και με τι μοιάζουν;', it: 'Qualità: come descriverebbe i sintomi o a cosa assomigliano?', 'zh-Hans': '性质：您如何描述这些症状（感觉像什么）？', 'zh-Hant': '性質：您如何描述這些症狀（感覺像什麼）？' },
+      },
+      {
+        id: 'gen_intensity', group: 'clinical', type: 'scale',
+        label: { fr: 'Quantité / intensité : évaluez vos symptômes sur une échelle de 1 à 10 :', en: 'Quantity / severity: rate your symptom intensity on a 1 to 10 scale:', vi: 'Mức độ (thang điểm 1 đến 10): cường độ triệu chứng hiện tại:', es: 'Cantidad / intensidad: califique sus síntomas en una escala de 1 a 10:', el: 'Ποσότητα / ένταση: βαθμολογήστε τα συμπτώματα σε κλίμακα 1 έως 10:', it: 'Quantità / intensità: valuti i sintomi su una scala da 1 a 10:', 'zh-Hans': '严重程度（1 至 10 分）：症状强度与范围：', 'zh-Hant': '嚴重程度（1 至 10 分）：症狀強度與範圍：' },
+      },
+      {
+        id: 'gen_circumstances', group: 'clinical', type: 'text',
+        label: { fr: 'Circonstance d’apparition : à la suite de quoi ou comment sont-ils apparus ?', en: 'Onset circumstances: how did your symptoms start or what triggered them?', vi: 'Hoàn cảnh khởi phát: triệu chứng xuất hiện sau sự việc gì hoặc bắt đầu như thế nào?', es: 'Circunstancia de aparición: ¿tras qué situación o cómo aparecieron sus síntomas?', el: 'Συνθήκες εμφάνισης: έπειτα από τι ή πώς ξεκίνησαν τα συμπτώματά σας;', it: 'Circostanze di comparsa: in seguito a cosa o come sono iniziati i sintomi?', 'zh-Hans': '诱因与经过：症状是在什么情况下或如何开始的？', 'zh-Hant': '誘因與經過：症狀是在什麼情況下或如何開始的？' },
+      },
+      {
+        id: 'gen_factors', group: 'clinical', type: 'text',
+        label: { fr: 'Éléments aggravants ou atténuants : qu’est-ce qui augmente ou soulage vos symptômes ?', en: 'Aggravating or relieving factors: what makes your symptoms worse or better?', vi: 'Yếu tố làm tăng hoặc giảm: điều gì khiến triệu chứng nặng hơn hoặc đỡ hơn?', es: 'Factores que agravan o alivian: ¿qué empeora o mejora sus síntomas?', el: 'Επιβαρυντικοί ή ανακουφιστικοί παράγοντες: τι επιδεινώνει ή βελτιώνει τα συμπτώματά σας;', it: 'Fattori aggravanti o allevianti: cosa peggiora o migliora i sintomi?', 'zh-Hans': '加重或缓解因素：什么会让症状加重或减轻？', 'zh-Hant': '加重或緩解因素：什麼會讓症狀加重或減輕？' },
+      },
+      {
+        id: 'gen_associated', group: 'context', type: 'text',
+        label: { fr: 'Symptômes associés : avez-vous d’autres symptômes présents ou signaux d’alarme ?', en: 'Associated symptoms: do you have any other symptoms or warning signs?', vi: 'Triệu chứng đi kèm: bạn có triệu chứng nào khác hay dấu hiệu báo động không?', es: 'Síntomas asociados: ¿presenta otros síntomas o señales de alarma?', el: 'Συνοδά συμπτώματα: έχετε άλλα συμπτώματα ή προειδοποιητικά σημεία;', it: 'Sintomi associati: ha altri sintomi o segnali d’allarme?', 'zh-Hans': '伴随症状：您是否还有其他伴随症状或警示信号？', 'zh-Hant': '伴隨症狀：您是否還有其他伴隨症狀或警示訊號？' },
       },
       {
         id: 'gen_tried', group: 'tried', type: 'text',
-        label: { fr: 'Qu’avez-vous essayé jusqu’à maintenant ?', en: 'What have you tried so far?', vi: 'Bạn đã thử những gì cho đến nay?', es: '¿Qué ha probado hasta ahora?', el: 'Τι έχετε δοκιμάσει μέχρι τώρα;', it: 'Cosa ha provato finora?', 'zh-Hans': '到目前为止您尝试了什么？', 'zh-Hant': '到目前為止您嘗試了什麼？' },
-      },
-      {
-        id: 'gen_meds', group: 'clinical', type: 'yesno',
-        label: { fr: 'Prenez-vous des médicaments ou produits naturels pour cela ?', en: 'Are you taking medication or natural products for this?', vi: 'Bạn có dùng thuốc hoặc sản phẩm tự nhiên cho việc này không?', es: '¿Toma medicamentos o productos naturales para esto?', el: 'Λαμβάνετε φάρμακα ή φυσικά προϊόντα γι’ αυτό;', it: 'Sta assumendo farmaci o prodotti naturali per questo?', 'zh-Hans': '您是否为此服用药物或天然产品？', 'zh-Hant': '您是否為此服用藥物或天然產品？' },
+        label: { fr: 'Traitements déjà essayés (médicaments, mesures non pharmacologiques, durée et efficacité) :', en: 'Treatments already tried (medications, non-drug measures, duration, and relief):', vi: 'Những cách đã thử (thuốc hoặc biện pháp khác, thời gian dùng và hiệu quả):', es: 'Tratamientos probados (medicamentos, medidas no farmacológicas, duración y tolerancia):', el: 'Θεραπείες που δοκιμάστηκαν (φάρμακα ή μη φαρμακευτικά μέτρα, διάρκεια και αποτέλεσμα):', it: 'Trattamenti già provati (farmaci, rimedi non farmacologici, durata ed efficacia):', 'zh-Hans': '已尝试的处理方式（药物或非药物措施、使用时长及效果）：', 'zh-Hant': '已嘗試的處理方式（藥物或非藥物措施、使用時長及效果）：' },
       },
     ],
   },
 };
+
+const SEVEN_DIMENSION_CLIENT_IDS = new Set([
+  'gen_onset', 'gen_location', 'gen_quality', 'gen_intensity',
+  'gen_circumstances', 'gen_factors', 'gen_associated',
+]);
+
+function ensureSevenDimensionsClient(questions, locale) {
+  const list = Array.isArray(questions) ? [...questions] : [];
+  const present = new Set(list.map((q) => String(q?.id ?? '').trim()));
+  const baseSeven = offlineQuestionsFor('general', locale).questions
+    .filter((q) => SEVEN_DIMENSION_CLIENT_IDS.has(q.id));
+  const missing = baseSeven.filter((q) => !present.has(q.id));
+  if (!missing.length) return list;
+  const triedIdx = list.findIndex((q) => q?.group === 'tried');
+  if (triedIdx === -1) return [...list, ...missing];
+  return [...list.slice(0, triedIdx), ...missing, ...list.slice(triedIdx)];
+}
 
 function detectOfflineTopic(category, motif) {
   if (category === 'cou') return 'cou';
@@ -2876,9 +2917,12 @@ async function loadAdaptiveQuestionsForStage1({ force = false } = {}) {
   state.aiQuestionsLoading = false;
   state.aiQuestionsKey = key;
   const fallback = offlineQuestionsFor(topic, locale);
-  const questions = Array.isArray(res?.questions) && res.questions.length
-    ? localizeKnownQuestions(res.questions, topic, locale)
+  let questions = Array.isArray(res?.questions) && res.questions.length
+    ? (res.source === 'opencode-go' ? res.questions : localizeKnownQuestions(res.questions, topic, locale))
     : fallback.questions;
+  if (category === 'consultation' && topic !== 'cou' && topic !== 'hypertension') {
+    questions = ensureSevenDimensionsClient(questions, locale);
+  }
   const previousQuestions = state.aiQuestions;
   state.aiQuestions = questions;
   migrateQuestionAnswers(previousQuestions, questions);
@@ -3624,6 +3668,10 @@ function startStandalone(definition, { offlineMode = null, customSubmit = null }
   state.standalone = true;
   state.definition = definition;
   state.receiptHasEmail = false;
+  state.receiptEmail = '';
+  state.receiptUrl = '';
+  state.receiptCaseCode = '';
+  stopHandoffPolling();
   const requestedEdit = new URLSearchParams(location.search).get('modifier');
   state.editCaseId = /^[a-f0-9]{64}$/.test(requestedEdit ?? '') ? requestedEdit : null;
   state.editLoading = Boolean(state.editCaseId);
@@ -3660,13 +3708,18 @@ function startStandalone(definition, { offlineMode = null, customSubmit = null }
     showReceipt: (receipt, form) => {
       clearTimeout(state.saveTimer);
       state.saveTimer = null;
+      stopHandoffPolling();
       const isKioskTablet = Boolean(state.kiosk?.kioskTablet);
       if (!isKioskTablet) clearDraft();
-      // Read the email flag before privateAnswers is cleared: the receipt decides whether to offer
-      // emailing the case link, and the server re-reads the encrypted form when sending.
-      state.receiptHasEmail = Boolean(form?.identity?.email);
+      // Read the email flag and initial receipt metadata before privateAnswers is cleared: the
+      // receipt pre-fills the customizable email input and tracks live pharmacy updates.
+      state.receiptEmail = String(form?.identity?.email ?? '').trim();
+      state.receiptHasEmail = Boolean(state.receiptEmail);
       state.receiptRef = receipt.ref ?? null;
       state.receiptCaseId = receipt.caseId ?? null;
+      state.receiptUrl = String(receipt.url ?? '');
+      state.receiptCaseCode = String(receipt.caseCode ?? '');
+      if ($('handoff-email-input')) $('handoff-email-input').value = '';
       if (!isKioskTablet && (receipt.kind === 'pin-qr' || receipt.kind === 'vault-qr')) {
         state.lastSubmittedForm = {
           locale: form.locale,
@@ -3717,9 +3770,32 @@ function startStandalone(definition, { offlineMode = null, customSubmit = null }
   if (!state.standaloneBound) {
     state.standaloneBound = true;
     $('handoff-email-send')?.addEventListener('click', () => { void sendReceiptEmail(); });
+    $('handoff-notify-btn')?.addEventListener('click', () => {
+      const followup = followupCopy(state.locale);
+      if (typeof Notification !== 'function') {
+        if ($('handoff-notify-status')) $('handoff-notify-status').textContent = followup.notifyUnsupported;
+        return;
+      }
+      Notification.requestPermission().then(() => {
+        syncHandoffNotifyUi(state.receiptLastState ? { status: { state: state.receiptLastState } } : null);
+      }).catch(() => {
+        if ($('handoff-notify-status')) $('handoff-notify-status').textContent = followup.notifyUnsupported;
+      });
+    });
+    document.addEventListener?.('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && state.receiptCaseId && !$('view-handoff')?.hidden) {
+        void pollHandoffProgress();
+      }
+    });
     $('receipt-edit')?.addEventListener('click', (event) => {
       if (state.receiptCaseId || !state.lastSubmittedForm) return;
       event.preventDefault();
+      stopHandoffPolling();
+      state.receiptUrl = '';
+      state.receiptCaseCode = '';
+      state.receiptEmail = '';
+      state.receiptHasEmail = false;
+      if ($('handoff-email-input')) $('handoff-email-input').value = '';
       const prev = state.lastSubmittedForm;
       state.answers = { ...(prev.answers ?? {}) };
       state.privateAnswers = { ...(prev.identity ?? {}) };
@@ -3761,6 +3837,7 @@ function clearKioskTimers() {
 function resetKioskForNextPatient() {
   if (!state.kiosk) return;
   clearKioskTimers();
+  stopHandoffPolling();
   clearTimeout(state.saveTimer);
   state.saveTimer = null;
   state.resumedDraft = false;
@@ -3779,7 +3856,11 @@ function resetKioskForNextPatient() {
   state.receiptLocalId = null;
   state.lastSubmittedForm = null;
   state.receiptHasEmail = false;
+  state.receiptEmail = '';
+  state.receiptUrl = '';
+  state.receiptCaseCode = '';
   state.stage = 0;
+  if ($('handoff-email-input')) $('handoff-email-input').value = '';
   handoff?.reset?.();
   if ($('kiosk-reset-countdown')) $('kiosk-reset-countdown').textContent = '';
   renderFormLabels();
@@ -4132,6 +4213,7 @@ function clearRequest() {
   clearTimeout(state.saveTimer);
   state.saveTimer = null;
   clearDraft();
+  stopHandoffPolling();
   state.resumedDraft = false;
   state.visitedReview = false;
   state.answers = {};
@@ -4143,6 +4225,15 @@ function clearRequest() {
   state.noRamq = false;
   state.stage = 0;
   state.submissionId = null;
+  state.receiptRef = null;
+  state.receiptCaseId = null;
+  state.receiptLocalId = null;
+  state.lastSubmittedForm = null;
+  state.receiptHasEmail = false;
+  state.receiptEmail = '';
+  state.receiptUrl = '';
+  state.receiptCaseCode = '';
+  if ($('handoff-email-input')) $('handoff-email-input').value = '';
   handoff?.reset?.();
   renderFormLabels();
   $('review-summary')?.replaceChildren();
@@ -4166,30 +4257,237 @@ function paintReceiptEmergency(notice) {
   notice.append(info, followup.emergencyBannerTail ?? '');
 }
 
+const HANDOFF_PROGRESS_STEPS = ['patient_form', 'tech_confirmed', 'pharmacist_eval', 'intervention', 'follow_up', 'completed'];
+const HANDOFF_PROGRESS_COPY = ['stepForm', 'stepTech', 'stepEval', 'stepIntervention', 'stepFollowup', 'stepDone'];
+const HANDOFF_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const HANDOFF_TERMINAL_STATES = new Set(['done', 'cancelled', 'refused', 'unreachable']);
+
+function handoffStepDone(workflowSteps, key) {
+  if (!workflowSteps) return false;
+  if (workflowSteps[key] === true) return true;
+  return key === 'intervention' && workflowSteps.intervention !== true && workflowSteps.documentation === true;
+}
+
+function isHandoffTerminal(data) {
+  return Boolean(data?.expired || data?.revoked || HANDOFF_TERMINAL_STATES.has(data?.status?.state));
+}
+
+function handoffTrackingSig(data) {
+  const steps = HANDOFF_PROGRESS_STEPS.map((key) => (handoffStepDone(data?.workflowSteps, key) ? '1' : '0')).join('');
+  return [
+    data?.status?.state ?? '',
+    data?.appointmentAt ?? '',
+    data?.waitPosition?.position ?? '',
+    data?.interventionSummary?.text ? '1' : '0',
+    steps,
+  ].join('|');
+}
+
+function stopHandoffPolling() {
+  if (state.receiptPollTimer && typeof clearInterval === 'function') clearInterval(state.receiptPollTimer);
+  state.receiptPollTimer = null;
+  state.receiptLastSig = null;
+  state.receiptLastState = null;
+  state.receiptLastAppt = null;
+  state.receiptLastSummary = false;
+}
+
+function renderHandoffProgress(workflowSteps = null, refused = false, caseCode = state.receiptCaseCode) {
+  const card = $('handoff-tracking-card');
+  const list = $('handoff-progress-list');
+  if (!card || !list) return;
+  if (state.kiosk?.kioskTablet) {
+    card.hidden = true;
+    list.replaceChildren();
+    return;
+  }
+  const followup = followupCopy(state.locale);
+  card.hidden = false;
+  if ($('handoff-progress-title')) $('handoff-progress-title').textContent = followup.progressTitle ?? '';
+  const badge = $('handoff-case-code');
+  if (badge) {
+    badge.hidden = !caseCode;
+    badge.textContent = caseCode ? `${followup.caseCodeLabel} · ${caseCode}` : '';
+  }
+  const resolved = workflowSteps ?? { patient_form: true };
+  const done = HANDOFF_PROGRESS_STEPS.map((key) => handoffStepDone(resolved, key));
+  const current = done.findIndex((value) => !value);
+  list.replaceChildren();
+  HANDOFF_PROGRESS_STEPS.forEach((key, index) => {
+    const item = document.createElement('li');
+    const nodeMark = document.createElement('span');
+    nodeMark.className = 'step-node';
+    const caption = document.createElement('span');
+    caption.className = 'step-caption';
+    caption.textContent = followup[HANDOFF_PROGRESS_COPY[index]] ?? '';
+    const sub = document.createElement('span');
+    sub.className = 'step-status';
+    const stepState = done[index]
+      ? 'done'
+      : index === current
+        ? (refused ? 'refused' : 'current')
+        : 'pending';
+    item.dataset.state = stepState;
+    sub.textContent = stepState === 'done'
+      ? (followup.stepDoneSub ?? '')
+      : stepState === 'refused'
+        ? (followup.stepRefusedSub ?? '')
+        : stepState === 'current'
+          ? (followup.stepCurrentSub ?? '')
+          : (followup.stepPendingSub ?? '');
+    item.append(nodeMark, caption, sub);
+    list.append(item);
+  });
+}
+
+function syncHandoffNotifyUi(data = null) {
+  const box = $('handoff-notify-box');
+  const btn = $('handoff-notify-btn');
+  const status = $('handoff-notify-status');
+  if (!box || !btn || !status) return;
+  const terminal = Boolean(data && (data.status?.state === 'done' || data.status?.state === 'refused'));
+  if (state.kiosk?.kioskTablet || typeof Notification === 'undefined'
+    || Notification.permission === 'denied' || terminal) {
+    box.hidden = true;
+    return;
+  }
+  const followup = followupCopy(state.locale);
+  box.hidden = false;
+  if (Notification.permission === 'granted') {
+    btn.textContent = followup.notifyActive ?? '';
+    btn.disabled = true;
+    status.textContent = followup.notifyHintOpenTab ?? '';
+  } else {
+    btn.textContent = followup.notifyEnable ?? '';
+    btn.disabled = false;
+    status.textContent = followup.notifyHintOpenTab ?? '';
+  }
+}
+
+function emitHandoffNotification(prevAppt, prevSummary, nextData, prevState) {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  const followup = followupCopy(state.locale);
+  const refusedNow = nextData?.status?.state === 'refused' && prevState !== 'refused';
+  const body = refusedNow
+    ? followup.refusedNotification
+    : (!prevSummary && nextData?.interventionSummary?.text
+      ? followup.notifySummaryReady
+      : (!prevAppt && nextData?.appointmentAt
+        ? followup.notifyApptConfirmed
+        : `${followup.notifyUpdated} ${statusLabel(followup, nextData?.status?.state)}`));
+  try {
+    new Notification('PharmaSoins', {
+      body,
+      tag: 'pharmasoins-case-' + (nextData?.caseCode || state.receiptCaseCode || 'update'),
+    });
+  } catch { /* notifications blocked or unsupported in this browser */ }
+}
+
+async function pollHandoffProgress() {
+  if (!state.receiptCaseId || state.kiosk?.kioskTablet || $('view-handoff')?.hidden) return;
+  const caseId = state.receiptCaseId;
+  const next = await handoffFetch('followup', { caseId }).catch(() => null);
+  if (!next?.ok || state.receiptCaseId !== caseId) return;
+  if (next.caseCode) state.receiptCaseCode = next.caseCode;
+  renderHandoffProgress(next.workflowSteps ?? null, next.status?.state === 'refused', state.receiptCaseCode);
+  syncHandoffNotifyUi(next);
+  const nextSig = handoffTrackingSig(next);
+  if (state.receiptLastSig !== null && nextSig !== state.receiptLastSig) {
+    emitHandoffNotification(state.receiptLastAppt, state.receiptLastSummary, next, state.receiptLastState);
+  }
+  state.receiptLastSig = nextSig;
+  state.receiptLastState = next.status?.state ?? null;
+  state.receiptLastAppt = next.appointmentAt ?? null;
+  state.receiptLastSummary = Boolean(next.interventionSummary?.text);
+  if (isHandoffTerminal(next)) stopHandoffPolling();
+}
+
+function startHandoffPolling() {
+  if (!state.receiptCaseId || state.kiosk?.kioskTablet || typeof setInterval !== 'function') return;
+  if (!state.receiptPollTimer) {
+    void pollHandoffProgress();
+    state.receiptPollTimer = setInterval(() => {
+      if (!$('view-handoff')?.hidden) void pollHandoffProgress();
+    }, 15_000);
+  }
+}
+
 async function sendReceiptEmail() {
   const button = $('handoff-email-send');
   const status = $('handoff-email-status');
-  if (!state.receiptCaseId || !status) return;
+  const input = $('handoff-email-input');
+  if (!status || (!state.receiptCaseId && !state.receiptUrl)) return;
+  const followup = followupCopy(state.locale);
+  const email = (input ? input.value : state.receiptEmail).trim();
+  if (!HANDOFF_EMAIL_RE.test(email)) {
+    status.textContent = followup.emailInvalid ?? t('receiptEmailMissing');
+    input?.focus?.();
+    return;
+  }
+  state.receiptEmail = email;
   if (button) button.disabled = true;
-  const result = await handoffFetch('email-receipt', { caseId: state.receiptCaseId, origin: location.origin });
+  let result;
+  if (state.receiptCaseId) {
+    result = await handoffFetch('email-receipt', { caseId: state.receiptCaseId, origin: location.origin, email });
+  } else {
+    let absoluteUrl = '';
+    try { absoluteUrl = new URL(state.receiptUrl, location.origin).href; } catch { absoluteUrl = ''; }
+    try {
+      const response = await fetch('/api/email-receipt', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          url: absoluteUrl,
+          locale: state.locale,
+          caseCode: state.receiptCaseCode || 'QR',
+        }),
+      });
+      result = await response.json().catch(() => null);
+    } catch {
+      result = null;
+    }
+  }
   if (button) button.disabled = false;
   if (result?.ok) {
     status.textContent = t('receiptEmailSent')
       + (result.simulated === true ? t('receiptEmailSimulatedSuffix') : '');
+  } else if (result?.code === 'email-invalid') {
+    status.textContent = followup.emailInvalid ?? t('receiptEmailFailed');
+  } else if (result?.code === 'email-unavailable') {
+    status.textContent = followup.emailUnavailable ?? t('receiptEmailFailed');
+  } else if (result?.code === 'patient-email-missing') {
+    status.textContent = t('receiptEmailMissing');
   } else {
-    status.textContent = result?.code === 'patient-email-missing' ? t('receiptEmailMissing') : t('receiptEmailFailed');
+    status.textContent = t('receiptEmailFailed');
   }
 }
 
 function paintReceiptActions() {
   const block = $('receipt-patient-actions');
   if (!block) return;
+  const isKioskTablet = Boolean(state.kiosk?.kioskTablet);
+  const followup = followupCopy(state.locale);
   paintReceiptEmergency($('handoff-emergency'));
+  renderHandoffProgress();
+  syncHandoffNotifyUi();
+  if (state.receiptCaseId && !isKioskTablet && !state.receiptPollTimer) startHandoffPolling();
   const emailBox = $('handoff-email-box');
   if (emailBox) {
-    const offer = Boolean(state.receiptHasEmail && state.receiptCaseId);
+    let hasRemiseUrl = false;
+    if (state.receiptUrl) {
+      try {
+        hasRemiseUrl = /^\/remise$/i.test(new URL(state.receiptUrl, location.origin).pathname);
+      } catch { hasRemiseUrl = false; }
+    }
+    const offer = !isKioskTablet && Boolean(state.receiptCaseId || hasRemiseUrl);
     emailBox.hidden = !offer;
     if (offer) {
+      const input = $('handoff-email-input');
+      if (input) {
+        input.placeholder = followup.emailInputPlaceholder ?? '';
+        if (!input.value && state.receiptEmail) input.value = state.receiptEmail;
+      }
       $('handoff-email-send').textContent = t('receiptEmailSend');
       $('handoff-email-status').textContent = '';
     }
@@ -4203,18 +4501,18 @@ function paintReceiptActions() {
     $('receipt-view').hidden = false;
     $('receipt-view').textContent = t('viewRequest');
     $('receipt-view').href = '/remise#case=' + caseId;
-    $('receipt-requests').textContent = followupCopy(state.locale).saved;
+    $('receipt-requests').textContent = followup.saved;
     $('receipt-requests').href = '/demandes?lang=' + encodeURIComponent(state.locale);
     return;
   }
-  const hasLocalReceipt = !state.kiosk?.kioskTablet && Boolean(state.receiptLocalId || state.lastSubmittedForm);
+  const hasLocalReceipt = !isKioskTablet && Boolean(state.receiptLocalId || state.lastSubmittedForm);
   block.hidden = !hasLocalReceipt;
   if (!hasLocalReceipt) return;
   $('receipt-edit').hidden = !state.lastSubmittedForm;
   $('receipt-edit').textContent = handoffCopy(state.locale).edit;
   $('receipt-edit').href = '#modifier';
   $('receipt-view').hidden = true;
-  $('receipt-requests').textContent = followupCopy(state.locale).saved;
+  $('receipt-requests').textContent = followup.saved;
   $('receipt-requests').href = '/demandes?lang=' + encodeURIComponent(state.locale);
 }
 
@@ -5915,7 +6213,6 @@ async function init() {
   }
   const intakeForm = $('intake-form');
   intakeForm.addEventListener('submit', (event) => event.preventDefault());
-  $('offline-qr-open')?.addEventListener('click', () => { void startOfflinePinQr(); });
 
   const kiosk = parseKioskFromLocation();
   if (kiosk) {
@@ -5947,8 +6244,6 @@ async function init() {
       state.placesEnabled = Boolean(result.places?.enabled);
       state.placesStub = Boolean(result.places?.stub);
       startStandalone(result.definition);
-    } else if (result.code === 'handoff-disabled') {
-      closedHandoff();
     } else {
       await startOfflinePinQr();
     }

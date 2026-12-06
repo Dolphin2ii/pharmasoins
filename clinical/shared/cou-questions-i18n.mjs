@@ -5,6 +5,10 @@
 // translated patient-facing wording that still requires qualified clinical review before production.
 
 export const SUPPORTED_LOCALES = ['fr', 'en', 'vi', 'es', 'el', 'it', 'zh-Hans', 'zh-Hant'];
+export const SEVEN_DIMENSION_IDS = Object.freeze([
+  'gen_onset', 'gen_location', 'gen_quality', 'gen_intensity',
+  'gen_circumstances', 'gen_factors', 'gen_associated',
+]);
 
 export const LOCALE_LANGUAGE_NAMES = {
   fr: 'French (Québec)',
@@ -106,8 +110,12 @@ const PROTOCOL_STRUCTURES = {
   general: {
     questions: [
       { id: 'gen_redflag', group: 'red_flags', type: 'yesno', redFlagIf: 'yes' },
-      { id: 'gen_onset', group: 'timeline', type: 'text' },
-      { id: 'gen_intensity', group: 'severity', type: 'scale' },
+      { id: 'gen_onset', group: 'clinical', type: 'text' },
+      { id: 'gen_location', group: 'clinical', type: 'text' },
+      { id: 'gen_quality', group: 'clinical', type: 'text' },
+      { id: 'gen_intensity', group: 'clinical', type: 'scale' },
+      { id: 'gen_circumstances', group: 'clinical', type: 'text' },
+      { id: 'gen_factors', group: 'clinical', type: 'text' },
       { id: 'gen_associated', group: 'context', type: 'text' },
       { id: 'gen_tried', group: 'tried', type: 'text' },
     ],
@@ -219,10 +227,14 @@ const PROTOCOL_TEXT = {
       topicLabel: 'Évaluation clinique générale',
       questions: {
         gen_redflag: 'Avez-vous des signes graves ou soudains (douleur thoracique, essoufflement, confusion, faiblesse d’un côté, fièvre élevée) ?',
-        gen_onset: 'Depuis quand ce problème est-il apparu et comment évolue-t-il ?',
-        gen_intensity: 'Intensité de la gêne (1 = légère, 10 = maximale) :',
-        gen_associated: 'Autres symptômes associés ou éléments importants à signaler :',
-        gen_tried: 'Qu’avez-vous déjà essayé jusqu’ici ?',
+        gen_onset: 'Chronologie d’apparition : depuis quand avez-vous ces symptômes et comment évoluent-ils ?',
+        gen_location: 'Localisation : à quel endroit précis se manifestent vos symptômes ?',
+        gen_quality: 'Qualité : comment décrivez-vous vos symptômes (à quoi ressemblent-ils) ?',
+        gen_intensity: 'Quantité / intensité : évaluez vos symptômes sur une échelle de 1 à 10 :',
+        gen_circumstances: 'Circonstance d’apparition : à la suite de quoi ou comment sont-ils apparus ?',
+        gen_factors: 'Éléments aggravants ou atténuants : qu’est-ce qui augmente ou soulage vos symptômes ?',
+        gen_associated: 'Symptômes associés : avez-vous d’autres symptômes présents ou signaux d’alarme ?',
+        gen_tried: 'Traitements déjà essayés (médicaments, mesures non pharmacologiques, durée et efficacité) :',
       },
       placeholders: {},
       options: {},
@@ -346,10 +358,14 @@ const PROTOCOL_TEXT = {
       topicLabel: 'General clinical assessment',
       questions: {
         gen_redflag: 'Do you have severe or sudden warning signs (chest pain, shortness of breath, confusion, one-sided weakness, high fever)?',
-        gen_onset: 'When did this start and how is it changing?',
-        gen_intensity: 'Discomfort intensity (1 = mild, 10 = worst):',
-        gen_associated: 'Other associated symptoms or helpful context:',
-        gen_tried: 'What have you already tried so far?',
+        gen_onset: 'Onset timeline: when did these symptoms start and how are they changing?',
+        gen_location: 'Location: where exactly do your symptoms appear?',
+        gen_quality: 'Quality: how would you describe your symptoms or what do they feel like?',
+        gen_intensity: 'Quantity / severity: rate your symptom intensity on a 1 to 10 scale:',
+        gen_circumstances: 'Onset circumstances: how did your symptoms start or what triggered them?',
+        gen_factors: 'Aggravating or relieving factors: what makes your symptoms worse or better?',
+        gen_associated: 'Associated symptoms: do you have any other symptoms or warning signs?',
+        gen_tried: 'Treatments already tried (medications, non-drug measures, duration, and relief):',
       },
       placeholders: {},
       options: {},
@@ -473,10 +489,14 @@ const PROTOCOL_TEXT = {
       topicLabel: 'Đánh giá lâm sàng tổng quát',
       questions: {
         gen_redflag: 'Bạn có dấu hiệu nặng hoặc đột ngột không (đau ngực, khó thở, lú lẫn, yếu một bên người, sốt cao)?',
-        gen_onset: 'Vấn đề này bắt đầu từ khi nào và đang thay đổi như thế nào?',
-        gen_intensity: 'Mức độ khó chịu (1 = nhẹ, 10 = tối đa):',
-        gen_associated: 'Các triệu chứng khác đi kèm hoặc thông tin quan trọng cần nêu:',
-        gen_tried: 'Đến nay bạn đã thử những gì?',
+        gen_onset: 'Thời gian khởi phát: các triệu chứng này bắt đầu từ khi nào và diễn biến ra sao?',
+        gen_location: 'Vị trí: các triệu chứng xuất hiện chính xác ở đâu?',
+        gen_quality: 'Tính chất: bạn mô tả các triệu chứng như thế nào?',
+        gen_intensity: 'Mức độ (thang điểm 1 đến 10): cường độ triệu chứng hiện tại:',
+        gen_circumstances: 'Hoàn cảnh khởi phát: triệu chứng xuất hiện sau sự việc gì hoặc bắt đầu như thế nào?',
+        gen_factors: 'Yếu tố làm tăng hoặc giảm: điều gì khiến triệu chứng nặng hơn hoặc đỡ hơn?',
+        gen_associated: 'Triệu chứng đi kèm: bạn có triệu chứng nào khác hay dấu hiệu báo động không?',
+        gen_tried: 'Những cách đã thử (thuốc hoặc biện pháp khác, thời gian dùng và hiệu quả):',
       },
       placeholders: {},
       options: {},
@@ -600,10 +620,14 @@ const PROTOCOL_TEXT = {
       topicLabel: 'Evaluación clínica general',
       questions: {
         gen_redflag: '¿Tiene signos graves o súbitos (dolor en el pecho, falta de aire, confusión, debilidad en un lado, fiebre alta)?',
-        gen_onset: '¿Desde cuándo comenzó este problema y cómo está evolucionando?',
-        gen_intensity: 'Intensidad de la molestia (1 = leve, 10 = máxima):',
-        gen_associated: 'Otros síntomas asociados o datos importantes que señalar:',
-        gen_tried: '¿Qué ha probado hasta ahora?',
+        gen_onset: 'Cronología de aparición: ¿desde cuándo tiene estos síntomas y cómo evolucionan?',
+        gen_location: 'Localización: ¿en qué lugar exacto se manifiestan sus síntomas?',
+        gen_quality: 'Calidad: ¿cómo describiría sus síntomas o a qué se parecen?',
+        gen_intensity: 'Cantidad / intensidad: califique sus síntomas en una escala de 1 a 10:',
+        gen_circumstances: 'Circunstancia de aparición: ¿tras qué situación o cómo aparecieron sus síntomas?',
+        gen_factors: 'Factores que agravan o alivian: ¿qué empeora o mejora sus síntomas?',
+        gen_associated: 'Síntomas asociados: ¿presenta otros síntomas o señales de alarma?',
+        gen_tried: 'Tratamientos probados (medicamentos, medidas no farmacológicas, duración y tolerancia):',
       },
       placeholders: {},
       options: {},
@@ -727,10 +751,14 @@ const PROTOCOL_TEXT = {
       topicLabel: 'Γενική κλινική αξιολόγηση',
       questions: {
         gen_redflag: 'Έχετε σοβαρά ή ξαφνικά προειδοποιητικά σημεία (πόνο στο στήθος, δύσπνοια, σύγχυση, αδυναμία στη μία πλευρά, υψηλό πυρετό);',
-        gen_onset: 'Από πότε ξεκίνησε αυτό το πρόβλημα και πώς εξελίσσεται;',
-        gen_intensity: 'Ένταση της ενόχλησης (1 = ήπια, 10 = μέγιστη):',
-        gen_associated: 'Άλλα συνοδά συμπτώματα ή σημαντικές πληροφορίες:',
-        gen_tried: 'Τι έχετε δοκιμάσει μέχρι τώρα;',
+        gen_onset: 'Χρονολογία εμφάνισης: από πότε έχετε αυτά τα συμπτώματα και πώς εξελίσσονται;',
+        gen_location: 'Εντόπιση: σε ποιο ακριβώς σημείο εμφανίζονται τα συμπτώματά σας;',
+        gen_quality: 'Ποιότητα: πώς περιγράφετε τα συμπτώματά σας και με τι μοιάζουν;',
+        gen_intensity: 'Ποσότητα / ένταση: βαθμολογήστε τα συμπτώματα σε κλίμακα 1 έως 10:',
+        gen_circumstances: 'Συνθήκες εμφάνισης: έπειτα από τι ή πώς ξεκίνησαν τα συμπτώματά σας;',
+        gen_factors: 'Επιβαρυντικοί ή ανακουφιστικοί παράγοντες: τι επιδεινώνει ή βελτιώνει τα συμπτώματά σας;',
+        gen_associated: 'Συνοδά συμπτώματα: έχετε άλλα συμπτώματα ή προειδοποιητικά σημεία;',
+        gen_tried: 'Θεραπείες που δοκιμάστηκαν (φάρμακα ή μη φαρμακευτικά μέτρα, διάρκεια και αποτέλεσμα):',
       },
       placeholders: {},
       options: {},
@@ -854,10 +882,14 @@ const PROTOCOL_TEXT = {
       topicLabel: 'Valutazione clinica generale',
       questions: {
         gen_redflag: 'Ha segni gravi o improvvisi (dolore al petto, mancanza di respiro, confusione, debolezza a un lato, febbre alta)?',
-        gen_onset: 'Da quando è iniziato questo problema e come sta evolvendo?',
-        gen_intensity: 'Intensità del fastidio (1 = lieve, 10 = massima):',
-        gen_associated: 'Altri sintomi associati o elementi importanti da segnalare:',
-        gen_tried: 'Cosa ha già provato finora?',
+        gen_onset: 'Cronologia di comparsa: da quanto tempo ha questi sintomi e come stanno evolvendo?',
+        gen_location: 'Localizzazione: in quale punto preciso si manifestano i sintomi?',
+        gen_quality: 'Qualità: come descriverebbe i sintomi o a cosa assomigliano?',
+        gen_intensity: 'Quantità / intensità: valuti i sintomi su una scala da 1 a 10:',
+        gen_circumstances: 'Circostanze di comparsa: in seguito a cosa o come sono iniziati i sintomi?',
+        gen_factors: 'Fattori aggravanti o allevianti: cosa peggiora o migliora i sintomi?',
+        gen_associated: 'Sintomi associati: ha altri sintomi o segnali d’allarme?',
+        gen_tried: 'Trattamenti già provati (farmaci, rimedi non farmacologici, durata ed efficacia):',
       },
       placeholders: {},
       options: {},
@@ -981,10 +1013,14 @@ const PROTOCOL_TEXT = {
       topicLabel: '一般临床评估',
       questions: {
         gen_redflag: '您是否有严重或突发的警示症状（胸痛、呼吸困难、意识混乱、一侧无力、高烧）？',
-        gen_onset: '这个问题从何时开始？目前如何变化？',
-        gen_intensity: '不适程度（1＝轻微，10＝最严重）：',
-        gen_associated: '其他伴随症状或需要说明的重要情况：',
-        gen_tried: '到目前为止您已经尝试过什么？',
+        gen_onset: '出现时间：这些症状从何时开始，以及如何变化？',
+        gen_location: '部位：您的症状具体出现在哪里？',
+        gen_quality: '性质：您如何描述这些症状（感觉像什么）？',
+        gen_intensity: '严重程度（1 至 10 分）：症状强度与范围：',
+        gen_circumstances: '诱因与经过：症状是在什么情况下或如何开始的？',
+        gen_factors: '加重或缓解因素：什么会让症状加重或减轻？',
+        gen_associated: '伴随症状：您是否还有其他伴随症状或警示信号？',
+        gen_tried: '已尝试的处理方式（药物或非药物措施、使用时长及效果）：',
       },
       placeholders: {},
       options: {},
@@ -1108,10 +1144,14 @@ const PROTOCOL_TEXT = {
       topicLabel: '一般臨床評估',
       questions: {
         gen_redflag: '您是否有嚴重或突發的警示症狀（胸痛、呼吸困難、意識混亂、一側無力、高燒）？',
-        gen_onset: '這個問題從何時開始？目前如何變化？',
-        gen_intensity: '不適程度（1＝輕微，10＝最嚴重）：',
-        gen_associated: '其他伴隨症狀或需要說明的重要情況：',
-        gen_tried: '到目前為止您已經嘗試過什麼？',
+        gen_onset: '出現時間：這些症狀從何時開始，以及如何變化？',
+        gen_location: '部位：您的症狀具體出現在哪裡？',
+        gen_quality: '性質：您如何描述這些症狀（感覺像什麼）？',
+        gen_intensity: '嚴重程度（1 至 10 分）：症狀強度與範圍：',
+        gen_circumstances: '誘因與經過：症狀是在什麼情況下或如何開始的？',
+        gen_factors: '加重或緩解因素：什麼會讓症狀加重或減輕？',
+        gen_associated: '伴隨症狀：您是否還有其他伴隨症狀或警示訊號？',
+        gen_tried: '已嘗試的處理方式（藥物或非藥物措施、使用時長及效果）：',
       },
       placeholders: {},
       options: {},
@@ -1193,6 +1233,10 @@ export function getLocalizedVoyageProtocol(locale) {
 
 export function getLocalizedGeneralProtocol(locale) {
   return buildProtocol('general', locale);
+}
+
+export function getSevenDimensionQuestions(locale) {
+  return getLocalizedGeneralProtocol(locale).questions.filter((q) => SEVEN_DIMENSION_IDS.includes(q.id));
 }
 
 export function getLocalizedNewFileProtocol(locale) {

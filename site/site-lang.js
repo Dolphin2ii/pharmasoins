@@ -102,7 +102,7 @@ export const SITE_PAGE_EN = Object.freeze({
     safetyHtml: 'Emergency: <a href="tel:911">911</a>. Non-urgent situation: Info-Santé <a href="tel:811">811</a>, option 1.',
     step1: 'Fill out the form.',
     step2: 'Show your QR code at the pharmacy.',
-    step3: 'Your pharmacist sees your answers.',
+    step3: 'Your pharmacist reviews and answers your request.',
     fine: 'Does your pharmacy not use PharmaSoins yet? Show them your QR code anyway: they can preview your request and create an account if they wish to follow up.',
   },
   professionnel: {
@@ -114,14 +114,31 @@ export const SITE_PAGE_EN = Object.freeze({
     register: 'Register my pharmacy',
     accessNote: 'Register your pharmacy or sign in to access the pharmacist dashboard and manage follow-ups.',
     step1Title: 'Requests and callbacks',
-    step1Desc: 'View incoming requests and schedule a callback.',
+    step1Desc: 'Review structured requests as they arrive, prioritize clinical cases, add a team note, and schedule an appointment or callback.',
     step2Title: 'Worksheet',
     step2Desc: 'The pharmacist separately records clinical judgment, professional authorization to verify, reimbursement conditions, and any claim status. This tool calculates no fees and transmits no claims to RAMQ.',
-    step3Title: 'Information and access',
-    step3Html: 'Read the <a href="/documents.html#confidentialite">privacy notice</a> to see who receives which information.',
+    step3Title: 'Follow-ups & longitudinal history',
+    step3Html: 'Manage clinical follow-ups, assessments, and vaccination records in a continuous history, with a clear patient summary under the <a href="/documents.html#confidentialite">privacy notice</a>.',
+    previewHeading: 'Inside the pharmacy dashboard',
+    previewLede: 'An interface designed to streamline triage, guide every clinical step, and centralize counter vaccination.',
+    shot1Alt: 'Active consultation queue sorted by urgency inside the pharmacy dashboard',
+    shot1Html: '<strong>Active queue &amp; triage</strong> — See incoming requests, prioritize urgent cases, and filter by status or appointment.',
+    shot2Alt: 'Structured patient dossier with targeted answers and six-step progress rail',
+    shot2Html: '<strong>Six-step clinical dossier</strong> — Review structured patient answers and track case progress from intake to closure.',
+    shot3Alt: 'Vaccination clinic panel with schedule, recorded lots, and daily appointments',
+    shot3Html: '<strong>Vaccination &amp; group tracking</strong> — Manage daily appointments, vaccine lots, and pre-immunization screening at a glance.',
+    benefitsHeading: 'Why register your pharmacy?',
+    b1Title: 'Complete intake before the conversation',
+    b1Desc: 'Patients answer structured questions in their preferred language covering onset, location, severity, and context before you even call.',
+    b2Title: 'Clear technician & pharmacist handoff',
+    b2Desc: 'Support staff verify contact details, allergies, and vitals; pharmacists retain clinical decisions, structured notes, and worksheets.',
+    b3Title: 'Longitudinal follow-up & patient summary',
+    b3Desc: 'Every intervention, recurring follow-up, and vaccination visit builds a clear history with a readable summary shared back to the patient.',
+    b4Title: 'Built for Quebec pharmacy practice',
+    b4Desc: 'Encrypted health records under your pharmacy’s control, transparent official references, and quick workspace activation.',
+    ctaTitle: 'Ready to activate your pharmacy space?',
+    ctaDesc: 'Create your pharmacy account in a few minutes or sign in to open your dashboard.',
     referencesTitle: 'Point-of-care references',
-    technicalHeading: 'For technical teams',
-    statusSummary: 'Database documentary status',
   },
   agent: {
     pageTitle: 'Reference access for AI tools | PharmaSoins',
@@ -374,8 +391,41 @@ function applyProfessionnelPage(lang) {
     setHtml(cards[2].querySelector('p'), c.step3Html, lang);
   }
   setText(document.querySelector('#references h2'), c.referencesTitle, lang);
-  setText(document.getElementById('technical-heading'), c.technicalHeading, lang);
-  setText(document.querySelector('details summary'), c.statusSummary, lang);
+  setText(document.getElementById('apercu-heading'), c.previewHeading, lang);
+  setText(document.querySelector('#apercu-tableau .pro-section-lede'), c.previewLede, lang);
+  const shots = document.querySelectorAll('#apercu-tableau .pro-shot');
+  const shotData = [
+    [c.shot1Alt, c.shot1Html],
+    [c.shot2Alt, c.shot2Html],
+    [c.shot3Alt, c.shot3Html],
+  ];
+  shotData.forEach(([alt, html], i) => {
+    const card = shots[i];
+    if (!card) return;
+    const img = card.querySelector('img');
+    if (img) {
+      if (!img.dataset.frAlt) img.dataset.frAlt = img.getAttribute('alt') || '';
+      img.setAttribute('alt', lang === 'en' ? alt : img.dataset.frAlt);
+    }
+    setHtml(card.querySelector('figcaption'), html, lang);
+  });
+  setText(document.getElementById('avantages-heading'), c.benefitsHeading, lang);
+  const benefitCards = document.querySelectorAll('#avantages-pharmacie .pro-benefit-card');
+  const benefitData = [
+    [c.b1Title, c.b1Desc],
+    [c.b2Title, c.b2Desc],
+    [c.b3Title, c.b3Desc],
+    [c.b4Title, c.b4Desc],
+  ];
+  benefitData.forEach(([title, desc], i) => {
+    if (!benefitCards[i]) return;
+    setText(benefitCards[i].querySelector('h3'), title, lang);
+    setText(benefitCards[i].querySelector('p'), desc, lang);
+  });
+  setText(document.getElementById('pro-cta-heading'), c.ctaTitle, lang);
+  setText(document.querySelector('.pro-cta-band p'), c.ctaDesc, lang);
+  setText(document.querySelector('.pro-cta-actions a[href="/inscription"]'), c.register, lang);
+  setText(document.querySelector('.pro-cta-actions a[href="/connexion"]'), c.signIn, lang);
 }
 
 function applyAgentPage(lang) {

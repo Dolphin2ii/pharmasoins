@@ -727,7 +727,7 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   if (action === 'email-receipt') {
     if (!record(body)) return fail(400, 'request-invalid');
     const keys = Object.keys(body);
-    if (!keys.every((key) => ['caseId', 'origin'].includes(key)) || typeof body.caseId !== 'string' || !TOKEN.test(body.caseId)) {
+    if (!keys.every((key) => ['caseId', 'origin', 'email'].includes(key)) || typeof body.caseId !== 'string' || !TOKEN.test(body.caseId)) {
       return fail(400, 'request-invalid');
     }
     const requested = body.origin === undefined || body.origin === null ? ORIGIN : localOrProdOrigin(body.origin);
@@ -736,7 +736,8 @@ export async function handleConsultation(request, env, url, path, now = Date.now
     if (!receiptRow?.ciphertext || !constantTimeEqual(receiptRow.owner_hash, ownerHash)) return fail(403, 'patient-access-required');
     if ((receiptRow.case_expires_at ?? receiptRow.draft_expires_at) <= now) return fail(410, 'expired');
     const receiptForm = await openForm(receiptRow);
-    const to = receiptForm?.identity?.email;
+    const customEmail = typeof body.email === 'string' ? body.email.trim() : '';
+    const to = customEmail || receiptForm?.identity?.email;
     if (!to) return fail(409, 'patient-email-missing');
     // /remise#case= doubles as the QR page while unclaimed and the tracking/summary page once claimed.
     const url = requested + '/remise#case=' + receiptRow.creation_hash;
@@ -748,7 +749,7 @@ export async function handleConsultation(request, env, url, path, now = Date.now
       pharmacyName: receiptRow.pharmacy_id ? pharmacyName(receiptRow.pharmacy_id) : null,
       locale: receiptForm?.locale === 'en' ? 'en' : 'fr',
     });
-    if (!sent.ok) return fail(sent.code === 'email-unavailable' ? 503 : 502, sent.code);
+    if (!sent.ok) return fail(sent.code === 'email-invalid' ? 400 : (sent.code === 'email-unavailable' ? 503 : 502), sent.code);
     return json(200, { ok: true, sent: true, simulated: sent.simulated === true, caseCode: receiptRow.case_code || deriveCaseCode(receiptRow.creation_hash) });
   }
   if (action === 'requests') return create(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseExpiresAt);
