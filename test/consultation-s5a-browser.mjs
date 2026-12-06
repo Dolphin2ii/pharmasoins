@@ -637,6 +637,88 @@ try {
   assert.ok(translationPayloads.length >= 1, 'expected a clinical translation request');
   assert.doesNotMatch(translationPayloads.join('\n'), /Fictional|Secret|5145550199|ABCD95031500/, 'zero-PII clinical translation payload');
 
+  // 5b-ii. Spanish free-text intake (via #r= and offline PSQ1: #q=) re-translates back to French
+  // while opening #apercu-translation-original by default for verification.
+  const spanishForm = {
+    ...form(),
+    locale: 'es',
+    identity: {
+      ...form().identity,
+      firstName: 'María',
+      lastName: 'González',
+      allergies: 'Penicilina (urticaria)',
+    },
+    answers: {
+      category: 'consultation',
+      reason: 'Dolor de garganta muy fuerte desde hace 3 días',
+      tried: 'Ibuprofeno 400 mg sin alivio',
+      dynamicQa: [
+        { id: 'ai_q_fever', group: 'clinical', question: '¿Tiene fiebre superior a 38 °C?', answer: 'Sí, 38,9 °C desde ayer' },
+      ],
+    },
+  };
+  const spanishReq = await (await api('requests', spanishForm, owner)).json();
+  assert.equal(spanishReq.ok, true);
+
+  const esCapturedPayloads = [];
+  const esGuestCtx = await context({ width: 1440, height: 900 });
+  const esGuestPage = await esGuestCtx.newPage();
+  await esGuestPage.route('**/relay/v1/handoff/ai-translate', async (route) => {
+    const raw = route.request().postData() || '';
+    esCapturedPayloads.push(raw);
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json; charset=utf-8',
+      body: JSON.stringify({
+        ok: true,
+        translated: true,
+        source: 'opencode-go',
+        model: 'deepseek-v4.1-flash',
+        sourceLocale: 'es',
+        targetLocale: 'fr',
+        motif: 'Mal de gorge très intense depuis 3 jours',
+        dynamicQa: [
+          { id: 'ai_q_fever', group: 'clinical', question: 'Avez-vous de la fièvre supérieure à 38 °C ?', answer: 'Oui, 38,9 °C depuis hier' },
+        ],
+        clinicalTexts: {
+          reason: 'Mal de gorge très intense depuis 3 jours',
+          allergies: 'Pénicilline (urticaire)',
+          tried: 'Ibuprofène 400 mg sans soulagement',
+        },
+      }),
+    });
+  });
+  await esGuestPage.goto(origin + '/remise?lang=fr#r=' + spanishReq.ref);
+  await esGuestPage.locator('#apercu-panel').waitFor({ state: 'visible' });
+  await esGuestPage.waitForFunction(() => /Traduit de : espagnol/i.test(document.getElementById('apercu-translation-status')?.textContent ?? ''));
+  const esFrText = await esGuestPage.locator('#apercu-answers').innerText();
+  assert.match(esFrText, /Mal de gorge très intense depuis 3 jours/);
+  assert.match(esFrText, /Avez-vous de la fièvre supérieure à 38 °C \?/);
+  assert.match(esFrText, /Oui, 38,9 °C depuis hier/);
+  assert.match(esFrText, /Pénicilline \(urticaire\)/);
+  assert.match(esFrText, /Ibuprofène 400 mg sans soulagement/);
+  assert.equal(await esGuestPage.locator('#apercu-translation-original').isVisible(), true);
+  assert.equal(await esGuestPage.locator('#apercu-translation-original').evaluate((el) => el.open), true);
+  assert.equal((await esGuestPage.locator('#apercu-translation-original summary').innerText()).trim(), 'Voir le texte original (espagnol)');
+  const esOrigText = await esGuestPage.locator('#apercu-translation-original').innerText();
+  assert.match(esOrigText, /Dolor de garganta muy fuerte desde hace 3 días/);
+  assert.match(esOrigText, /¿Tiene fiebre superior a 38 °C\?/);
+  assert.match(esOrigText, /Sí, 38,9 °C desde ayer/);
+  assert.match(esOrigText, /Penicilina \(urticaria\)/);
+  assert.match(esOrigText, /Ibuprofeno 400 mg sin alivio/);
+
+  const esPinQr = await encodePinQr(spanishForm, { pin: '551199' });
+  await esGuestPage.goto(origin + '/remise?lang=fr#q=' + encodeURIComponent(esPinQr.payload));
+  await esGuestPage.locator('#apercu-pin-input').fill('551199');
+  await esGuestPage.locator('#apercu-pin-unlock').click();
+  await esGuestPage.waitForFunction(() => /Traduit de : espagnol/i.test(document.getElementById('apercu-translation-status')?.textContent ?? ''));
+  assert.match(await esGuestPage.locator('#apercu-answers').innerText(), /Mal de gorge très intense depuis 3 jours/);
+  assert.equal(await esGuestPage.locator('#apercu-translation-original').evaluate((el) => el.open), true);
+  assert.match(await esGuestPage.locator('#apercu-translation-original').innerText(), /Dolor de garganta muy fuerte desde hace 3 días/);
+  assert.ok(esCapturedPayloads.length >= 2, 'expected both #r= and #q= Spanish aperçus to call ai-translate');
+  assert.doesNotMatch(esCapturedPayloads.join('\n'), /María|González|5145550199|ABCD95031500/, 'zero-PII Spanish aperçu translation payload');
+  await esGuestCtx.close();
+
   // 5c. Pharmacist refusal through #case-refuse-btn sets the case refused cleanly.
   signin.once('dialog', (dialog) => dialog.accept());
   await signin.locator('#case-refuse-btn').waitFor({ state: 'visible' });

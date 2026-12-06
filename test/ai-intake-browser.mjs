@@ -620,6 +620,40 @@ try {
   assert.doesNotMatch(viLabels, /Avez-vous|Depuis quand|Quelle est|Êtes-vous/);
   await localeCtx.close();
 
+  // 6b. Switching from French to Spanish localizes every stage, AI Q&A, extra details & receipt with zero French leaks.
+  const esCtx = await openContext({ width: 390, height: 844 });
+  const esPage = await esCtx.newPage();
+  const ES_FR_LEAK_RE = /Pharmacie · Québec|Mes demandes|Accueil|Dicter|Ajouter une photo|Retirer la photo|Actualiser les questions|Précisions complémentaires|Enregistrer le code QR|Pour quelle raison|Avez-vous|Depuis quand|Effacer le brouillon/;
+  await esPage.goto(`${origin}/formulaire?lang=fr`);
+  await esPage.locator('#public-reason').waitFor({ state: 'visible' });
+  await esPage.locator('#lang').selectOption('es');
+  await esPage.waitForFunction(() => document.documentElement.lang === 'es');
+  assert.doesNotMatch(await esPage.locator('body').innerText(), ES_FR_LEAK_RE, 'Stage 0 Spanish has zero French chrome');
+  await esPage.locator('#public-reason').fill('Dolor de garganta fuerte desde hace 3 días');
+  await esPage.locator('#stage-next').click();
+  await esPage.locator('#ai-questions-host .ai-question-card').first().waitFor({ state: 'visible' });
+  await esPage.locator('#intake-classic-symptoms summary').click();
+  assert.doesNotMatch(await esPage.locator('body').innerText(), ES_FR_LEAK_RE, 'Stage 1 Spanish has zero French chrome');
+  await esPage.locator('#stage-next').click();
+  await esPage.locator('#stage-2').waitFor({ state: 'visible' });
+  assert.doesNotMatch(await esPage.locator('body').innerText(), ES_FR_LEAK_RE, 'Stage 2 Spanish has zero French chrome');
+  await esPage.locator('#stage-next').click();
+  await esPage.locator('#private-firstName').waitFor({ state: 'visible' });
+  assert.doesNotMatch(await esPage.locator('body').innerText(), ES_FR_LEAK_RE, 'Stage 3 Spanish has zero French chrome');
+  await esPage.locator('#private-firstName').fill('Carlos');
+  await esPage.locator('#private-lastName').fill('Mendoza');
+  await esPage.locator('#private-phone').fill('5145550177');
+  await esPage.locator('#private-ramq').fill('MENC95031500');
+  await esPage.locator('#private-sex button[data-value="male"]').click();
+  await esPage.locator('#stage-next').click();
+  await esPage.locator('#stage-review').waitFor({ state: 'visible' });
+  assert.doesNotMatch(await esPage.locator('body').innerText(), ES_FR_LEAK_RE, 'Stage 4 review Spanish has zero French chrome');
+  await esPage.locator('#storage-consent').check();
+  await esPage.locator('#handoff-submit').click();
+  await esPage.locator('#handoff-link').waitFor({ state: 'visible' });
+  assert.doesNotMatch(await esPage.locator('body').innerText(), ES_FR_LEAK_RE, 'Receipt Spanish has zero French chrome');
+  await esCtx.close();
+
   // 7. COU hides the free-text reason, still loads targeted COU questions, and advances cleanly.
   const couCtx = await openContext({ width: 390, height: 844 });
   const couPage = await couCtx.newPage();

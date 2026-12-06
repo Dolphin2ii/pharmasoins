@@ -591,6 +591,16 @@ export async function callOpenCodeGo({ env, messages, maxTokens = 4000, timeoutM
   const sessionId = typeof globalThis.crypto?.randomUUID === 'function'
     ? `ses_${globalThis.crypto.randomUUID().replace(/-/g, '')}`
     : `ses_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller
+    ? globalThis.setTimeout(() => {
+        try {
+          controller.abort(new DOMException('Timeout', 'TimeoutError'));
+        } catch {
+          controller.abort();
+        }
+      }, boundedTimeout)
+    : null;
   try {
     const res = await fetchImpl(`${baseUrl}/chat/completions`, {
       method: 'POST',
@@ -607,7 +617,7 @@ export async function callOpenCodeGo({ env, messages, maxTokens = 4000, timeoutM
         response_format: { type: 'json_object' },
         messages,
       }),
-      signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(boundedTimeout) : undefined,
+      ...(controller ? { signal: controller.signal } : {}),
     });
     if (!res?.ok) return null;
     const payload = await res.json().catch(() => null);
@@ -617,6 +627,8 @@ export async function callOpenCodeGo({ env, messages, maxTokens = 4000, timeoutM
     return isObj(parsed) ? parsed : null;
   } catch {
     return null;
+  } finally {
+    if (timer !== null) globalThis.clearTimeout(timer);
   }
 }
 
@@ -939,7 +951,7 @@ function topUpProtocolQuestions(aiQuestions, protocolQuestions, topic) {
  * Uses OpenCode Go DeepSeek V4.1 Flash (reasoning_effort: 'low') when OPENCODE_GO_API_KEY
  * is set, falling back deterministically to structured Quebec pharmacy protocols.
  */
-export async function generateAdaptiveQuestions(input = {}, { env = null, fetchImpl = fetch, timeoutMs = 8_000 } = {}) {
+export async function generateAdaptiveQuestions(input = {}, { env = null, fetchImpl = fetch, timeoutMs = 15_000 } = {}) {
   const scrubbed = scrubClinicalPayloadForAi(input);
   const { locale, category, motif } = scrubbed;
   const topic = detectConsultationTopic(motif, category);

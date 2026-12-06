@@ -889,6 +889,106 @@ const RECEIPT_UX = {
 };
 for (const [locale, copy] of Object.entries(RECEIPT_UX)) Object.assign(STATIC[locale], copy);
 
+const FORM_CHROME_UX = {
+  fr: {
+    brandSub: 'Pharmacie · Québec', navPatient: 'Patient', navMyRequests: 'Mes demandes', navHome: 'Accueil',
+    dictateBtn: 'Dicter', dictateStop: 'Arrêter', dictateListening: 'Écoute en cours…',
+    dictateStopped: 'Dictée interrompue.', dictateUnsupported: 'La dictée vocale n’est pas disponible sur ce navigateur.',
+    addPhotoBtn: 'Ajouter une photo', photoPrivacyNote: 'Photo transmise uniquement au pharmacien — jamais envoyée à l’IA.',
+    removePhotoBtn: 'Retirer la photo', photoError: 'Impossible de joindre cette image. Choisissez une photo plus petite.',
+    refreshQuestionsBtn: 'Actualiser les questions', extraSymptomsSummary: 'Précisions complémentaires (facultatif)',
+    pinLabel: 'NIP', downloadQrBtn: 'Enregistrer le code QR',
+    directSentTitle: 'Demande transmise directement à la pharmacie',
+    directBanner: 'Envoi direct : votre demande sera transmise directement à {pharmacy}.',
+    addressStubHint: 'Saisie libre de l’adresse (autocomplétion Google Places inactive en aperçu local).',
+  },
+  en: {
+    brandSub: 'Pharmacy · Quebec', navPatient: 'Patient', navMyRequests: 'My requests', navHome: 'Home',
+    dictateBtn: 'Dictate', dictateStop: 'Stop', dictateListening: 'Listening…',
+    dictateStopped: 'Dictation stopped.', dictateUnsupported: 'Voice dictation is not supported on this browser.',
+    addPhotoBtn: 'Add photo', photoPrivacyNote: 'Photo shared with your pharmacist only — never sent to AI.',
+    removePhotoBtn: 'Remove photo', photoError: 'Could not attach image. Please choose a smaller JPEG or PNG.',
+    refreshQuestionsBtn: 'Refresh questions', extraSymptomsSummary: 'Additional details (optional)',
+    pinLabel: 'PIN', downloadQrBtn: 'Save QR code',
+    directSentTitle: 'Request sent directly to your pharmacy',
+    directBanner: 'Direct delivery: your request will go straight to {pharmacy}.',
+    addressStubHint: 'Enter your address manually (Google Places autocomplete inactive in local preview).',
+  },
+  vi: {
+    brandSub: 'Nhà thuốc · Québec', navPatient: 'Bệnh nhân', navMyRequests: 'Yêu cầu của tôi', navHome: 'Trang chủ',
+    dictateBtn: 'Đọc chính tả', dictateStop: 'Dừng', dictateListening: 'Đang nghe…',
+    dictateStopped: 'Đã dừng đọc chính tả.', dictateUnsupported: 'Trình duyệt này không hỗ trợ nhập bằng giọng nói.',
+    addPhotoBtn: 'Thêm ảnh', photoPrivacyNote: 'Ảnh chỉ gửi cho dược sĩ — không bao giờ gửi cho AI.',
+    removePhotoBtn: 'Xóa ảnh', photoError: 'Không thể đính kèm ảnh. Hãy chọn ảnh JPEG hoặc PNG nhỏ hơn.',
+    refreshQuestionsBtn: 'Làm mới câu hỏi', extraSymptomsSummary: 'Chi tiết bổ sung (không bắt buộc)',
+    pinLabel: 'Mã PIN', downloadQrBtn: 'Lưu mã QR',
+    directSentTitle: 'Yêu cầu đã được gửi trực tiếp đến nhà thuốc',
+    directBanner: 'Gửi trực tiếp: yêu cầu của bạn sẽ được gửi thẳng đến {pharmacy}.',
+    addressStubHint: 'Nhập địa chỉ thủ công (gợi ý Google Places không hoạt động ở chế độ xem trước cục bộ).',
+  },
+  es: {
+    brandSub: 'Farmacia · Québec', navPatient: 'Paciente', navMyRequests: 'Mis solicitudes', navHome: 'Inicio',
+    dictateBtn: 'Dictar', dictateStop: 'Detener', dictateListening: 'Escuchando…',
+    dictateStopped: 'Dictado interrumpido.', dictateUnsupported: 'El dictado por voz no está disponible en este navegador.',
+    addPhotoBtn: 'Añadir foto', photoPrivacyNote: 'Foto enviada solo al farmacéutico — nunca se envía a la IA.',
+    removePhotoBtn: 'Quitar foto', photoError: 'No se pudo adjuntar la imagen. Elija una foto más pequeña.',
+    refreshQuestionsBtn: 'Actualizar preguntas', extraSymptomsSummary: 'Detalles adicionales (opcional)',
+    pinLabel: 'PIN', downloadQrBtn: 'Guardar código QR',
+    directSentTitle: 'Solicitud enviada directamente a la farmacia',
+    directBanner: 'Envío directo: su solicitud se enviará directamente a {pharmacy}.',
+    addressStubHint: 'Escriba su dirección manualmente (autocompletado desactivado en vista local).',
+  },
+  el: {
+    brandSub: 'Φαρμακείο · Κεμπέκ', navPatient: 'Ασθενής', navMyRequests: 'Τα αιτήματά μου', navHome: 'Αρχική',
+    dictateBtn: 'Υπαγόρευση', dictateStop: 'Διακοπή', dictateListening: 'Ακρόαση…',
+    dictateStopped: 'Η υπαγόρευση διακόπηκε.', dictateUnsupported: 'Η φωνητική υπαγόρευση δεν υποστηρίζεται σε αυτό το πρόγραμμα περιήγησης.',
+    addPhotoBtn: 'Προσθήκη φωτογραφίας', photoPrivacyNote: 'Η φωτογραφία αποστέλλεται μόνο στον φαρμακοποιό — ποτέ στην ΤΝ.',
+    removePhotoBtn: 'Αφαίρεση φωτογραφίας', photoError: 'Δεν ήταν δυνατή η επισύναψη. Επιλέξτε μικρότερη εικόνα.',
+    refreshQuestionsBtn: 'Ανανέωση ερωτήσεων', extraSymptomsSummary: 'Πρόσθετες διευκρινίσεις (προαιρετικά)',
+    pinLabel: 'PIN', downloadQrBtn: 'Αποθήκευση κωδικού QR',
+    directSentTitle: 'Το αίτημα στάλθηκε απευθείας στο φαρμακείο',
+    directBanner: 'Άμεση αποστολή: το αίτημά σας θα σταλεί απευθείας στο {pharmacy}.',
+    addressStubHint: 'Εισαγάγετε τη διεύθυνση χειροκίνητα (η αυτόματη συμπλήρωση είναι ανενεργή τοπικά).',
+  },
+  it: {
+    brandSub: 'Farmacia · Québec', navPatient: 'Paziente', navMyRequests: 'Le mie richieste', navHome: 'Home',
+    dictateBtn: 'Dettare', dictateStop: 'Ferma', dictateListening: 'Ascolto in corso…',
+    dictateStopped: 'Dettatura interrotta.', dictateUnsupported: 'La dettatura vocale non è disponibile su questo browser.',
+    addPhotoBtn: 'Aggiungi foto', photoPrivacyNote: 'Foto inviata solo al farmacista — mai all’IA.',
+    removePhotoBtn: 'Rimuovi foto', photoError: 'Impossibile allegare l’immagine. Scelga un file più piccolo.',
+    refreshQuestionsBtn: 'Aggiorna domande', extraSymptomsSummary: 'Ulteriori dettagli (facoltativo)',
+    pinLabel: 'PIN', downloadQrBtn: 'Salva codice QR',
+    directSentTitle: 'Richiesta inviata direttamente alla farmacia',
+    directBanner: 'Invio diretto: la sua richiesta verrà trasmessa direttamente a {pharmacy}.',
+    addressStubHint: 'Inserisca l’indirizzo manualmente (autocompletamento non attivo in anteprima locale).',
+  },
+  'zh-Hans': {
+    brandSub: '药房 · 魁北克', navPatient: '患者', navMyRequests: '我的请求', navHome: '首页',
+    dictateBtn: '语音输入', dictateStop: '停止', dictateListening: '正在聆听…',
+    dictateStopped: '语音输入已停止。', dictateUnsupported: '此浏览器不支持语音输入。',
+    addPhotoBtn: '添加照片', photoPrivacyNote: '照片仅传送给药剂师 — 绝不发送给 AI。',
+    removePhotoBtn: '移除照片', photoError: '无法附上图片，请选择较小的照片。',
+    refreshQuestionsBtn: '刷新问题', extraSymptomsSummary: '补充说明（选填）',
+    pinLabel: 'PIN 码', downloadQrBtn: '保存二维码',
+    directSentTitle: '请求已直接发送至药房',
+    directBanner: '直接发送：您的请求将直接发送至 {pharmacy}。',
+    addressStubHint: '请手动输入地址（本地预览未启用地址自动补全）。',
+  },
+  'zh-Hant': {
+    brandSub: '藥局 · 魁北克', navPatient: '患者', navMyRequests: '我的請求', navHome: '首頁',
+    dictateBtn: '語音輸入', dictateStop: '停止', dictateListening: '正在聆聽…',
+    dictateStopped: '語音輸入已停止。', dictateUnsupported: '此瀏覽器不支援語音輸入。',
+    addPhotoBtn: '新增照片', photoPrivacyNote: '照片僅傳送給藥師 — 絕不傳送給 AI。',
+    removePhotoBtn: '移除照片', photoError: '無法附上圖片，請選擇較小的照片。',
+    refreshQuestionsBtn: '重新整理問題', extraSymptomsSummary: '補充說明（選填）',
+    pinLabel: 'PIN 碼', downloadQrBtn: '儲存 QR 碼',
+    directSentTitle: '請求已直接傳送至藥局',
+    directBanner: '直接傳送：您的請求將直接傳送至 {pharmacy}。',
+    addressStubHint: '請手動輸入地址（本機預覽未啟用地址自動補全）。',
+  },
+};
+for (const [locale, copy] of Object.entries(FORM_CHROME_UX)) Object.assign(STATIC[locale], copy);
+
 const state = {
   locale: 'fr',
   copy: STATIC.fr,
@@ -1089,10 +1189,14 @@ async function switchLocale(locale) {
   if (state.standalone && (state.kiosk || state.offlineQr)) {
     const defs = await loadStaticDefinitions();
     state.definition = defs[locale] ?? defs.fr;
+    state.aiQuestionsKey = '';
     setLocale(locale, { persist: !state.kiosk?.kioskTablet });
     if ($('view-handoff').hidden) {
       renderStage({ focusHeading: false });
-      void loadAdaptiveQuestionsForStage1({ force: true });
+      const cat = state.answers.category || 'consultation';
+      if (state.stage === 1 || cat === 'cou' || cat === 'nouveau-dossier') {
+        void loadAdaptiveQuestionsForStage1({ force: true });
+      }
     }
     return;
   }
@@ -1108,7 +1212,10 @@ async function switchLocale(locale) {
       setLocale(locale);
       if ($('view-handoff').hidden) {
         renderStage({ focusHeading: false });
-        void loadAdaptiveQuestionsForStage1({ force: true });
+        const cat = state.answers.category || 'consultation';
+        if (state.stage === 1 || cat === 'cou' || cat === 'nouveau-dossier') {
+          void loadAdaptiveQuestionsForStage1({ force: true });
+        }
       }
     } else {
       $('lang').value = state.locale;
@@ -2094,11 +2201,9 @@ function paintDirectPharmacyBanner() {
     banner.textContent = '';
     return;
   }
-  const en = state.locale === 'en';
   const addr = dp.address ? ` · ${dp.address}` : '';
-  banner.textContent = en
-    ? `Direct delivery: your request will go straight to ${dp.name || dp.id}${addr}.`
-    : `Envoi direct : votre demande sera transmise directement à ${dp.name || dp.id}${addr}.`;
+  banner.textContent = staticText('directBanner')
+    .replace('{pharmacy}', `${dp.name || dp.id}${addr}`);
   banner.hidden = false;
 }
 
@@ -2240,6 +2345,11 @@ async function compressIntakePhoto(file) {
   };
 }
 
+const SPEECH_LOCALE_TAGS = {
+  fr: 'fr-CA', en: 'en-CA', vi: 'vi-VN', es: 'es-ES',
+  el: 'el-GR', it: 'it-IT', 'zh-Hans': 'zh-CN', 'zh-Hant': 'zh-TW',
+};
+
 function bindClinixioStep0Tools() {
   const dictateBtn = $('intake-dictate-btn');
   const dictateStatus = $('intake-dictate-status');
@@ -2249,26 +2359,22 @@ function bindClinixioStep0Tools() {
     dictateBtn.addEventListener('click', () => {
       const Ctor = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
       if (!Ctor) {
-        if (dictateStatus) {
-          dictateStatus.textContent = state.locale === 'en'
-            ? 'Voice dictation is not supported on this browser.'
-            : 'La dictée vocale n’est pas disponible sur ce navigateur.';
-        }
+        if (dictateStatus) dictateStatus.textContent = staticText('dictateUnsupported');
         return;
       }
       if (recognition) {
         recognition.stop();
         recognition = null;
-        dictateBtn.textContent = state.locale === 'en' ? 'Dictate' : 'Dicter';
+        dictateBtn.textContent = staticText('dictateBtn');
         if (dictateStatus) dictateStatus.textContent = '';
         return;
       }
       recognition = new Ctor();
-      recognition.lang = state.locale === 'en' ? 'en-CA' : 'fr-CA';
+      recognition.lang = SPEECH_LOCALE_TAGS[state.locale] ?? 'fr-CA';
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
-      dictateBtn.textContent = state.locale === 'en' ? 'Stop' : 'Arrêter';
-      if (dictateStatus) dictateStatus.textContent = state.locale === 'en' ? 'Listening…' : 'Écoute en cours…';
+      dictateBtn.textContent = staticText('dictateStop');
+      if (dictateStatus) dictateStatus.textContent = staticText('dictateListening');
       recognition.onresult = (event) => {
         const transcript = String(event?.results?.[0]?.[0]?.transcript ?? '').trim();
         const reasonInput = $('public-reason');
@@ -2281,17 +2387,17 @@ function bindClinixioStep0Tools() {
         }
       };
       recognition.onerror = () => {
-        if (dictateStatus) dictateStatus.textContent = state.locale === 'en' ? 'Dictation stopped.' : 'Dictée interrompue.';
+        if (dictateStatus) dictateStatus.textContent = staticText('dictateStopped');
       };
       recognition.onend = () => {
         recognition = null;
-        dictateBtn.textContent = state.locale === 'en' ? 'Dictate' : 'Dicter';
+        dictateBtn.textContent = staticText('dictateBtn');
       };
       try {
         recognition.start();
       } catch {
         recognition = null;
-        dictateBtn.textContent = state.locale === 'en' ? 'Dictate' : 'Dicter';
+        dictateBtn.textContent = staticText('dictateBtn');
       }
     });
   }
@@ -2308,9 +2414,7 @@ function bindClinixioStep0Tools() {
         paintIntakePhotoPreview();
         scheduleSave();
       } catch {
-        showError($('form-error'), state.locale === 'en'
-          ? 'Could not attach image. Please choose a smaller JPEG or PNG.'
-          : 'Impossible de joindre cette image. Choisissez une photo plus petite.');
+        showError($('form-error'), staticText('photoError'));
       } finally {
         photoInput.value = '';
       }
@@ -2868,7 +2972,7 @@ function renderAdaptiveQuestions() {
   updateRedFlagAlert();
 }
 
-async function fetchAiQuestionsPayload(payload, { timeoutMs = 9_000 } = {}) {
+async function fetchAiQuestionsPayload(payload, { timeoutMs = 16_000 } = {}) {
   const relayReply = await handoffFetch('ai-questions', payload, { timeoutMs });
   if (relayReply?.ok && Array.isArray(relayReply.questions)) return relayReply;
   if (Array.isArray(relayReply?.fallback)) return { ok: true, questions: relayReply.fallback };
@@ -2966,7 +3070,7 @@ async function loadAdaptiveQuestionsForStage1({ force = false } = {}) {
 
   let res = null;
   try {
-    res = await fetchAiQuestionsPayload({ locale, category, motif }, { timeoutMs: 9_000 });
+    res = await fetchAiQuestionsPayload({ locale, category, motif }, { timeoutMs: 16_000 });
   } finally {
     globalThis.clearTimeout(fallbackTimer);
   }
@@ -3184,9 +3288,7 @@ function attachAddressAutocomplete() {
     if (state.placesStub) {
       const hint = address.closest?.('.field')?.querySelector?.('.hint');
       if (hint) {
-        hint.textContent = state.locale === 'en'
-          ? 'Enter your address manually (Google Places autocomplete inactive in local preview).'
-          : 'Saisie libre de l’adresse (autocomplétion Google Places inactive en aperçu local).';
+        hint.textContent = staticText('addressStubHint');
       }
     }
     return;
