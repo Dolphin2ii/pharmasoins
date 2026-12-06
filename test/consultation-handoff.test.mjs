@@ -494,3 +494,43 @@ test('nouveau-dossier intake is accepted, normalized and previewed with its defa
     await resetIsolatedState();
   }
 });
+
+test('live production mode operates without a 7-day cutoff and blocks isolated fixtures', async () => {
+  await runner.set({
+    CONSULTATION_MODE: 'live',
+    CONSULTATION_PHARMACY_MODE: 'live',
+    CONSULTATION_EXPIRES_AT: '',
+  });
+  try {
+    const configRes = await send('config?lang=fr');
+    assert.equal(configRes.status, 200);
+
+    const pharmacyConfigRes = await send('pharmacy-config');
+    assert.equal(pharmacyConfigRes.status, 200);
+    const pharmacyConfig = await pharmacyConfigRes.json();
+    assert.equal(pharmacyConfig.ok, true);
+    assert.equal(pharmacyConfig.fixtures, false);
+    assert.equal(pharmacyConfig.live, true);
+
+    const beforeCreate = Date.now();
+    const owner = await begin();
+    const created = await send('requests', makeForm(), { cookie: owner });
+    assert.equal(created.status, 201);
+    const body = await created.json();
+    assert.ok(Number.isFinite(body.expiresAt));
+    assert.ok(body.expiresAt >= beforeCreate + 47 * 60 * 60_000);
+    assert.ok(body.expiresAt <= Date.now() + 49 * 60 * 60_000);
+
+    const preview = await send('preview', { ref: body.ref });
+    assert.equal(preview.status, 200);
+
+    await runner.set({
+      CONSULTATION_MODE: 'live',
+      CONSULTATION_PHARMACY_MODE: 'isolated-fixtures',
+      CONSULTATION_EXPIRES_AT: '',
+    });
+    assert.equal((await send('config?lang=fr')).status, 404);
+  } finally {
+    await resetIsolatedState();
+  }
+});

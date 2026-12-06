@@ -2,7 +2,7 @@ import { qrMatrixH } from '../../clinical/qr.mjs';
 import { generateAdaptiveQuestions, translateClinicalSummary } from '../../clinical/shared/ai-clinical.mjs';
 import { LOCALES, normalizeHandoff, record, standaloneDefinition } from '../../clinical/consultation/handoff-definition.mjs';
 import { constantTimeEqual, hex, json, readJson, sha256 } from './util.mjs';
-import { isolatedPharmacyEnabled, phoneAction, purgePharmacySessions } from './consultation-phone.mjs';
+import { isolatedPharmacyEnabled, pharmacyAccessEnabled, phoneAction, purgePharmacySessions } from './consultation-phone.mjs';
 import { placesDetail, placesEnabled, placesSearch } from './consultation-places.mjs';
 import { CASE_ACTIONS, callbackDirectory, computeAutoWorkflowSteps, deriveCaseCode, derivePatientLink, pharmacyCaseAction, pharmacyName } from './consultation-cases.mjs';
 import { VACCINATION_GET_ACTIONS } from './consultation-vaccination.mjs';
@@ -15,6 +15,8 @@ const COOKIE = '__Host-ps_consultation_owner';
 // S4: the QR claim window is 48 hours. Draft and case lifetimes stay separate clocks.
 const TTL_MS = 48 * 60 * 60 * 1000;
 const COOKIE_MAX_AGE_S = 48 * 60 * 60;
+const LIVE_CASE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+const LIVE_MAX_ACTIVE_HANDOFFS = 100_000;
 const ADDENDUM_MAX = 2000;
 const TOKEN = /^[a-f0-9]{64}$/;
 const encoder = new TextEncoder();
@@ -42,7 +44,7 @@ export async function purgeConsultations(env, now = Date.now()) {
     db.prepare('DELETE FROM consultation_claim_attempts WHERE attempted_at <= ?').bind(now - 24 * 60 * 60_000),
     db.prepare('DELETE FROM consultation_direct_link_sends WHERE sent_at <= ?').bind(now - 24 * 60 * 60_000),
   ]);
-  if (isolatedPharmacyEnabled(env)) await purgePharmacySessions(env.CONSULTATION_DB, now);
+  if (pharmacyAccessEnabled(env)) await purgePharmacySessions(env.CONSULTATION_DB, now);
 }
 
 function draw(ref) {
@@ -70,7 +72,8 @@ function localOrProdOrigin(value) {
 }
 
 function scope(env) {
-  return env.CONSULTATION_MODE === 'open'
+  return (env.CONSULTATION_MODE === 'open' || env.CONSULTATION_MODE === 'live')
+    && !(env.CONSULTATION_MODE === 'live' && env.CONSULTATION_PHARMACY_MODE === 'isolated-fixtures')
     && typeof env.CONSULTATION_DB?.prepare === 'function'
     && TOKEN.test(env.CONSULTATION_DERIVATION_KEY || '')
     && TOKEN.test(env.CONSULTATION_ENCRYPTION_KEY || '')
@@ -108,11 +111,11 @@ function fixtureMinutes(value, min, max) {
 async function create(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseExpiresAt, parseOptions = {}) {
   if (!record(body)) return fail(400, 'request-invalid');
   const { callbackPharmacy, targetPharmacy, ...answers } = body;
-  if (callbackPharmacy !== undefined && (!isolatedPharmacyEnabled(env)
+  if (callbackPharmacy !== undefined && (!pharmacyAccessEnabled(env)
       || typeof callbackPharmacy !== 'string' || !/^[a-z0-9-]{1,63}$/.test(callbackPharmacy))) {
     return fail(400, 'request-invalid');
   }
-  if (targetPharmacy !== undefined && (!isolatedPharmacyEnabled(env)
+  if (targetPharmacy !== undefined && (!pharmacyAccessEnabled(env)
       || typeof targetPharmacy !== 'string' || !/^[a-z0-9-]{1,63}$/.test(targetPharmacy))) {
     return fail(400, 'request-invalid');
   }
@@ -143,13 +146,14 @@ async function create(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseEx
   const ciphertext = await crypt(env.CONSULTATION_ENCRYPTION_KEY, creationHash, serialized);
   const refCiphertext = await crypt(env.CONSULTATION_ENCRYPTION_KEY, creationHash + ':ref', ref);
   const termsHash = callbackPharmacy ? (await currentTerms()).hash : null;
+  const maxActive = env.CONSULTATION_MODE === 'live' ? LIVE_MAX_ACTIVE_HANDOFFS : 100;
   const written = await db.prepare(`
     INSERT INTO consultation_handoffs (ref_hash, creation_hash, owner_hash, payload_mac, ciphertext,
       expires_at, updated_at, pharmacy_id, status, callback_requested, ref_ciphertext,
       created_at, shared_at, draft_expires_at, case_expires_at,
       case_code, patient_link_id, patient_key_hash)
     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-    WHERE (SELECT count(*) FROM consultation_handoffs WHERE COALESCE(case_expires_at, draft_expires_at) > ?) < 100
+    WHERE (SELECT count(*) FROM consultation_handoffs WHERE COALESCE(case_expires_at, draft_expires_at) > ?) < ?
       AND (? IS NULL OR EXISTS (
         SELECT 1 FROM consultation_pharmacies WHERE id = ? AND eligible = 1 AND callbacks = 1 AND terms_hash = ?
       ))
@@ -157,7 +161,7 @@ async function create(owner, env, body, now, qrExpiresAt, draftExpiresAt, caseEx
   `).bind(refHash, creationHash, ownerHash, payloadMac, ciphertext, qrExpiresAt, now, assignedPharmacyId,
     assignedPharmacyId ? 'received' : 'prepared', Number(Boolean(callbackPharmacy)), refCiphertext, now, now,
     draftExpiresAt, assignedPharmacyId ? caseExpiresAt : null, caseCode, patientLinkId, patientKeyHash, now,
-    callbackPharmacy ?? null, callbackPharmacy ?? null, termsHash).run();
+    maxActive, callbackPharmacy ?? null, callbackPharmacy ?? null, termsHash).run();
   const saved = await db.prepare('SELECT * FROM consultation_handoffs WHERE creation_hash = ?').bind(creationHash).first();
   if (!saved) return callbackPharmacy ? fail(409, 'callback-unavailable') : fail(429, 'rate-limited');
   if (!saved.ciphertext || !constantTimeEqual(saved.owner_hash, ownerHash) || saved.ref_hash !== refHash || !constantTimeEqual(saved.payload_mac, payloadMac)
@@ -586,21 +590,25 @@ async function previewByRef(env, body, now) {
 }
 
 export async function handleConsultation(request, env, url, path, now = Date.now()) {
-  const end = cutoff(env);
-  if (!scope(env) || url.origin !== ORIGIN || now >= end || !Number.isFinite(end)
-      || end - now > 7 * 24 * 60 * 60_000) return fail(404, 'handoff-disabled');
+  const live = env.CONSULTATION_MODE === 'live';
+  const end = live ? Number.POSITIVE_INFINITY : cutoff(env);
+  if (!scope(env) || url.origin !== ORIGIN || (!live && (now >= end || !Number.isFinite(end)
+      || end - now > 7 * 24 * 60 * 60_000))) return fail(404, 'handoff-disabled');
 
   const directory = path === '/relay/v1/directory';
   const fixture = isolatedPharmacyEnabled(env);
+  const pharmacyEnabled = pharmacyAccessEnabled(env);
   const draftMinutes = fixture ? fixtureMinutes(env.CONSULTATION_FIXTURE_DRAFT_MINUTES, 30, 2880) : 2880;
   const caseMinutes = fixture ? fixtureMinutes(env.CONSULTATION_FIXTURE_CASE_MINUTES, 31, 10080) : null;
   const recoveryMinutes = fixture ? fixtureMinutes(env.CONSULTATION_FIXTURE_RECOVERY_MINUTES, 1, 30) : 30;
   if (!draftMinutes || (fixture && (!caseMinutes || !recoveryMinutes))) return fail(404, 'handoff-disabled');
   const qrExpiresAt = Math.min(end, now + TTL_MS);
   const draftExpiresAt = Math.min(end, now + draftMinutes * 60_000);
-  // A claimed case keeps its own clock. Without a fixture override it lives to the deployment cutoff,
-  // never shorter than the QR window it came from.
-  const caseExpiresAt = caseMinutes ? Math.min(end, now + caseMinutes * 60_000) : end;
+  // A claimed case keeps its own clock. Without a fixture override it lives to the deployment cutoff
+  // (or 90 days in live mode), never shorter than the QR window it came from.
+  const caseExpiresAt = caseMinutes
+    ? Math.min(end, now + caseMinutes * 60_000)
+    : (live ? now + LIVE_CASE_TTL_MS : end);
   const action = path.slice(PREFIX.length);
   const cases = CASE_ACTIONS.includes(action);
   const pharmacy = cases || ['pharmacy-config', 'pharmacy-public', 'pharmacy-self', 'pharmacy-start', 'pharmacy-verify',
@@ -608,7 +616,7 @@ export async function handleConsultation(request, env, url, path, now = Date.now
     'pharmacy-password-reset-request', 'pharmacy-password-reset-confirm',
     'pharmacy-address-search', 'pharmacy-address-detail'].includes(action);
   const recovery = action === 'recover' || action === 'redeem';
-  if ((pharmacy || recovery) && !isolatedPharmacyEnabled(env)) return fail(404, 'handoff-disabled');
+  if ((pharmacy || recovery) && !pharmacyEnabled) return fail(404, 'handoff-disabled');
   const db = env.CONSULTATION_DB;
   const openForm = async (row) => JSON.parse(await crypt(env.CONSULTATION_ENCRYPTION_KEY, row.creation_hash, row.ciphertext, true));
   const cryptoOps = {
@@ -617,9 +625,9 @@ export async function handleConsultation(request, env, url, path, now = Date.now
   };
   const derive = await signer(env);
   if (request.method === 'GET') {
-    if (directory) return json(200, { ok: true, pharmacies: isolatedPharmacyEnabled(env) ? await callbackDirectory(db) : [] });
+    if (directory) return json(200, { ok: true, pharmacies: pharmacyEnabled ? await callbackDirectory(db) : [] });
     if (action === 'pharmacy-config') {
-      return json(200, { ok: true, fixtures: isolatedPharmacyEnabled(env),
+      return json(200, { ok: true, fixtures: fixture, live: env.CONSULTATION_PHARMACY_MODE === 'live',
         places: { enabled: placesEnabled(env), stub: env.PLACES_STUB === '1' } });
     }
     if (action === 'pharmacy-public') {

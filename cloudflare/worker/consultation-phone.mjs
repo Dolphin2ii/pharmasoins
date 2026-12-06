@@ -18,10 +18,10 @@ const MAX_OTP_ATTEMPTS = 5;
 const TELNYX_VERIFY_PROOF_PREFIX = 'telnyx-verify:';
 const MAX_SIGNIN_FAILURES = 5;
 const SIGNIN_WINDOW = 15 * 60 * 1000;
-const PASSWORD_KDF = 'pbkdf2-sha256-210000';
-// Local preview and tests use 210,000 iterations. Cloudflare production WebCrypto caps PBKDF2 at
-// 100,000, so the production value must be re-measured and capped before any remote deploy.
-const PASSWORD_ITERATIONS = 210_000;
+const PASSWORD_KDF = 'pbkdf2-sha256-100000';
+// Cloudflare Workers WebCrypto caps PBKDF2 at 100,000 iterations; kdfIterations preserves backward
+// compatibility when verifying existing rows hashed under earlier iteration counts.
+const PASSWORD_ITERATIONS = 100_000;
 const TOKEN = /^[a-f0-9]{64}$/;
 const QC_POSTAL = /^[GHJ]\d[A-Z]\s?\d[A-Z]\d$/i;
 const encoder = new TextEncoder();
@@ -30,6 +30,11 @@ const refuse = (status, code, extra = {}) => json(status, { ok: false, code, ...
 
 export function isolatedPharmacyEnabled(env) {
   return env.CONSULTATION_PHARMACY_MODE === 'isolated-fixtures';
+}
+
+export function pharmacyAccessEnabled(env) {
+  return env.CONSULTATION_PHARMACY_MODE === 'isolated-fixtures'
+    || env.CONSULTATION_PHARMACY_MODE === 'live';
 }
 
 const OTP_RANGE = Math.floor(0x1_0000_0000 / 1_000_000) * 1_000_000;
@@ -65,10 +70,16 @@ async function hmac(keyValue, value) {
   return hex(await crypto.subtle.sign('HMAC', key, encoder.encode(value)));
 }
 
-async function derivePassword(password, saltHex) {
+function kdfIterations(kdf) {
+  const match = typeof kdf === 'string' && /^pbkdf2-sha256-(\d+)$/.exec(kdf);
+  const parsed = match ? Number(match[1]) : PASSWORD_ITERATIONS;
+  return Number.isInteger(parsed) && parsed >= 100_000 && parsed <= 300_000 ? parsed : PASSWORD_ITERATIONS;
+}
+
+async function derivePassword(password, saltHex, iterations = PASSWORD_ITERATIONS) {
   const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits({
-    name: 'PBKDF2', salt: unhex(saltHex), iterations: PASSWORD_ITERATIONS, hash: 'SHA-256',
+    name: 'PBKDF2', salt: unhex(saltHex), iterations, hash: 'SHA-256',
   }, key, 256);
   return hex(bits);
 }
@@ -114,6 +125,14 @@ function demoPhones(env) {
 }
 
 async function sourceMatch(env, phone, branch, channel, now, fetchImpl = fetch) {
+  if (!isolatedPharmacyEnabled(env)) {
+    if (branch) {
+      const placesMatch = await verifyPharmacyWithPlaces(env, { ...branch, phone }, fetchImpl);
+      if (placesMatch) return placesMatch;
+      return matchPharmacyPhone({ phone, branchId: 'live-places', address: branch.address }, { now, records: [] });
+    }
+    return matchPharmacyPhone({ phone, branchId: '', address: '' }, { now, records: [] });
+  }
   const known = PHONE_FIXTURES.find((entry) => entry.phone === phone);
   const demo = demoPhones(env).has(phone);
   const records = demo ? [...PHONE_FIXTURES, {
@@ -268,7 +287,8 @@ async function issueChallenge(env, db, phone, flow, match, channel, now, end, fe
     };
   }
 
-  const code = isolatedPharmacyEnabled(env) ? await fixtureOtp(env.CONSULTATION_DERIVATION_KEY, challenge) : randomOtp();
+  if (!isolatedPharmacyEnabled(env)) return { error: 'verify-unavailable' };
+  const code = await fixtureOtp(env.CONSULTATION_DERIVATION_KEY, challenge);
   const proofHash = await hmac(env.CONSULTATION_DERIVATION_KEY, challenge + ':' + code);
   const result = await db.prepare(`
     INSERT INTO consultation_phone_challenges (
@@ -305,7 +325,7 @@ async function begin(env, db, body, now, end, fetchImpl = fetch) {
   if (!phone) return refuse(400, 'request-invalid');
   const channel = body.channel === 'sms' ? 'sms' : 'voice';
   const branch = normalizeBranch(body.branch);
-  const account = await db.prepare(`SELECT id, phone, address, name, eligible, verification_status, password_hash, password_salt
+  const account = await db.prepare(`SELECT id, phone, address, name, eligible, verification_status, password_hash, password_salt, password_kdf
     FROM consultation_pharmacies WHERE phone = ?`).bind(phone).first();
 
   if (body.flow === 'signup' && branch) {
@@ -323,7 +343,7 @@ async function begin(env, db, body, now, end, fetchImpl = fetch) {
     if (match.outcome !== 'match') return refuse(422, 'manual-review', { evidence: match });
     if (account?.eligible) return refuse(409, 'pharmacy-exists');
     if (account && account.password_hash) {
-      const candidate = await derivePassword(body.password, account.password_salt);
+      const candidate = await derivePassword(body.password, account.password_salt, kdfIterations(account.password_kdf));
       if (!constantTimeEqual(candidate, account.password_hash)) return refuse(409, 'pharmacy-exists');
     }
     const email = text(body.email, 254);
@@ -427,7 +447,7 @@ async function signin(env, db, body, now, end) {
     const session = await createSession(db, fixture.id, now, end);
     return sessionResponse(fixture, session.session, session.expires, now, { bypass: true });
   }
-  const columns = `id, phone, address, name, eligible, verification_status, phone_control, password_hash, password_salt`;
+  const columns = `id, phone, address, name, eligible, verification_status, phone_control, password_hash, password_salt, password_kdf`;
   const account = phone
     ? await db.prepare(`SELECT ${columns} FROM consultation_pharmacies WHERE phone = ? AND eligible = 1`).bind(phone).first()
     : await db.prepare(`SELECT ${columns} FROM consultation_pharmacies WHERE lower(email) = ? AND eligible = 1`).bind(email).first();
@@ -441,7 +461,7 @@ async function signin(env, db, body, now, end) {
   if (Number(failures?.n ?? 0) >= MAX_SIGNIN_FAILURES) return refuse(429, 'signin-locked');
   let matched = false;
   if (account?.password_hash) {
-    const candidate = await derivePassword(body.password, account.password_salt);
+    const candidate = await derivePassword(body.password, account.password_salt, kdfIterations(account.password_kdf));
     matched = constantTimeEqual(candidate, account.password_hash);
   } else {
     // Equalize the response time with a real derivation when no eligible account matches.
