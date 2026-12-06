@@ -5,17 +5,33 @@ const $ = (id) => document.getElementById(id);
 const root = '/relay/v1/handoff/';
 const text = () => handoffCopy(document.documentElement.lang);
 
-export async function handoffFetch(action, payload) {
+export async function handoffFetch(action, payload, { timeoutMs } = {}) {
+  const hasTimeout = Number.isFinite(timeoutMs) && timeoutMs > 0;
+  const controller = hasTimeout && typeof AbortController === 'function' ? new AbortController() : null;
+  let timer = null;
+  let didTimeout = false;
+  if (controller) {
+    timer = globalThis.setTimeout(() => {
+      didTimeout = true;
+      controller.abort();
+    }, timeoutMs);
+  }
   try {
     const response = await fetch(root + action, {
       cache: 'no-store',
+      ...(controller ? { signal: controller.signal } : {}),
       ...(payload === undefined ? {} : {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
       }),
     });
     return await response.json();
-  } catch {
+  } catch (err) {
+    if (didTimeout || err?.name === 'TimeoutError' || err?.name === 'AbortError') {
+      return { ok: false, code: 'timeout', timedOut: true };
+    }
     return { ok: false, code: 'intake-unavailable' };
+  } finally {
+    if (timer !== null) globalThis.clearTimeout(timer);
   }
 }
 

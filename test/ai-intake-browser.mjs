@@ -654,6 +654,27 @@ try {
   await bpPage.locator('#stage-2').waitFor({ state: 'visible' });
   await bpCtx.close();
 
+  // 9. When /ai-questions stalls, Stage 1 renders localized fallback questions via the 1.5s grace timer.
+  const slowCtx = await openContext({ width: 390, height: 844 });
+  const slowPage = await slowCtx.newPage();
+  let slowClosed = false;
+  await slowPage.route('**/relay/v1/handoff/ai-questions', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 3500));
+    if (slowClosed) return route.abort().catch(() => {});
+    return route.fallback().catch(() => {});
+  });
+  await slowPage.goto(`${origin}/formulaire?lang=fr`);
+  await slowPage.locator('#intake-category-cards button[data-category="consultation"]').click();
+  await slowPage.locator('#public-reason').fill('Mal de gorge et fièvre depuis 2 jours');
+  const stageStartedAt = Date.now();
+  await slowPage.locator('#stage-next').click();
+  await slowPage.locator('#ai-questions-host .ai-question-card').first().waitFor({ state: 'visible', timeout: 2800 });
+  const elapsedMs = Date.now() - stageStartedAt;
+  assert.ok(elapsedMs < 2800, `expected Stage 1 grace fallback < 2800ms, got ${elapsedMs}ms`);
+  assert.ok(await slowPage.locator('#ai-questions-host .ai-question-card').count() >= 5);
+  slowClosed = true;
+  await slowCtx.close();
+
   assert.ok(aiPayloads.length >= 4, `expected captured AI endpoint calls, got ${aiPayloads.length}`);
   const combinedAiPayloads = aiPayloads.map((p) => `${p.path}:${p.body}`).join('\n');
   assert.doesNotMatch(

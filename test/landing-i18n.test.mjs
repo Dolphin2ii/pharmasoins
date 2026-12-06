@@ -64,3 +64,13 @@ test('site-lang.js defines English translations for landing keys without technic
   const homeEnText = Object.values(SITE_PAGE_EN.landing).join(' ');
   assert.doesNotMatch(homeEnText, /\b(?:MCP|graphe)\b/i);
 });
+
+test('professionnel.html language toggle matches current DOM hooks without stale #technical-heading', async () => {
+  const proHtml = await fs.readFile(new URL('../site/professionnel.html', import.meta.url), 'utf8');
+  const langJs = await fs.readFile(new URL('../site/site-lang.js', import.meta.url), 'utf8');
+  assert.match(proHtml, /id="register-link"/);
+  assert.match(proHtml, /id="apercu-tableau"/);
+  assert.match(proHtml, /id="espace"/);
+  assert.doesNotMatch(langJs, /getElementById\('technical-heading'\)/);
+  assert.equal(typeof SITE_PAGE_EN.professionnel.teamSpace, 'string');
+});

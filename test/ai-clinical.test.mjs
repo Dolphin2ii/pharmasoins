@@ -110,6 +110,24 @@ test('generateAdaptiveQuestions returns tailored local protocols for consultatio
   assert.ok(vaccine.questions.length >= 4);
 });
 
+test('generateAdaptiveQuestions bounds stalled OpenCode Go calls cleanly and falls back to protocol-local', async () => {
+  const slowFetch = (_url, init) => new Promise((_resolve, reject) => {
+    const onAbort = () => reject(init?.signal?.reason || new DOMException('Aborted', 'TimeoutError'));
+    if (init?.signal?.aborted) return onAbort();
+    init?.signal?.addEventListener('abort', onAbort, { once: true });
+  });
+  const startedAt = Date.now();
+  const result = await generateAdaptiveQuestions(
+    { locale: 'fr', category: 'consultation', motif: 'Mal de gorge et fièvre depuis 2 jours' },
+    { env: { OPENCODE_GO_API_KEY: 'sk-test-opencode-key-1234' }, fetchImpl: slowFetch, timeoutMs: 120 },
+  );
+  const elapsed = Date.now() - startedAt;
+  assert.ok(elapsed < 1000, `expected bounded abort fallback < 1000ms, got ${elapsed}ms`);
+  assert.equal(result.ok, true);
+  assert.equal(result.source, 'protocol-local');
+  assert.ok(result.questions.some((q) => String(q.id).startsWith('throat_')));
+});
+
 test('analyzeConsultation computes Centor/McIsaac score, escalates red flags, and filters non-catalog URLs', async () => {
   const analysis = await analyzeConsultation({
     form: {

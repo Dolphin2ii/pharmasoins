@@ -6,6 +6,7 @@ import { chromium } from 'playwright';
 import { buildPages, CSP } from '../scripts/build-pages.mjs';
 import { onRequest as onAiAnalyze } from '../functions/api/ai/analyze.js';
 import { onRequest as onAiAssist } from '../functions/api/ai/assist.js';
+import { encodePinQr } from '../clinical/shared/vault-crypto.mjs';
 import { consultationWorker, fixtureOtp, origin, prefix } from './helpers/consultation-handoff.mjs';
 
 const runner = await consultationWorker();
@@ -147,6 +148,29 @@ try {
   await guest.waitForURL((url) => url.pathname === '/connexion');
   await guest.locator('#connexion-pending').waitFor({ state: 'visible' });
   await guestContext.close();
+
+  // 2b. Signed-out PSQ1: PIN-QR scan still offers the #apercu-pin-box preview when pharmacy-config is 200.
+  const pinQr = await encodePinQr(form(), { pin: '482910' });
+  const pinGuestContext = await context({ width: 1440, height: 900 });
+  const pinGuest = await pinGuestContext.newPage();
+  await pinGuest.goto(origin + '/remise?lang=fr#q=' + encodeURIComponent(pinQr.payload));
+  await pinGuest.locator('#apercu-panel').waitFor({ state: 'visible' });
+  assert.equal(new URL(pinGuest.url()).pathname, '/remise');
+  await pinGuest.locator('#apercu-pin-box').waitFor({ state: 'visible' });
+  await pinGuest.locator('#apercu-pin-input').fill('000000');
+  await pinGuest.locator('#apercu-pin-unlock').click();
+  await pinGuest.waitForFunction(() => /invalide/i.test(document.getElementById('apercu-pin-status')?.textContent ?? ''));
+  await pinGuest.locator('#apercu-pin-input').fill('482910');
+  await pinGuest.locator('#apercu-pin-unlock').click();
+  await pinGuest.locator('#apercu-answers').waitFor({ state: 'visible' });
+  const pinApercu = await pinGuest.locator('#apercu-panel').innerText();
+  assert.match(pinApercu, /Fictional secret reason/);
+  assert.match(pinApercu, /7 \/ 10/);
+  assert.doesNotMatch(pinApercu, /5145550199|514-555-0199|ABCD95031500|Fictional Secret\b/);
+  await pinGuest.locator('#apercu-signin').click();
+  await pinGuest.waitForURL((url) => url.pathname === '/connexion');
+  await pinGuest.locator('#connexion-pending').waitFor({ state: 'visible' });
+  await pinGuestContext.close();
 
   // 3. Simplified email-only registration + confirmation link, plus fixture pharmacy seed for phone sign-in.
   const registerContext = await context({ width: 390, height: 844 });

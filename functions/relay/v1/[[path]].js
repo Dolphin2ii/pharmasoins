@@ -117,14 +117,24 @@ export const onRequest = async ({ request, env }) => {
     const rawText = await upstream.text();
     let payload = null;
     try { payload = JSON.parse(rawText); } catch { payload = null; }
-    if (payload && typeof payload === 'object' && payload.terms?.version && payload.terms.version !== TERMS_VERSION) {
-      payload.terms = await currentTerms();
-      responseHeaders.set('content-type', 'application/json; charset=utf-8');
-      responseHeaders.delete('content-length');
-      return new Response(JSON.stringify(payload), {
-        status: upstream.status,
-        headers: responseHeaders,
-      });
+    if (payload && typeof payload === 'object') {
+      let mutated = false;
+      if (payload.terms?.version && payload.terms.version !== TERMS_VERSION) {
+        payload.terms = await currentTerms();
+        mutated = true;
+      }
+      if (typeof payload.termsVersion === 'string' && payload.termsVersion !== TERMS_VERSION) {
+        payload.termsVersion = TERMS_VERSION;
+        mutated = true;
+      }
+      if (mutated) {
+        responseHeaders.set('content-type', 'application/json; charset=utf-8');
+        responseHeaders.delete('content-length');
+        return new Response(JSON.stringify(payload), {
+          status: upstream.status,
+          headers: responseHeaders,
+        });
+      }
     }
     return new Response(rawText, {
       status: upstream.status,

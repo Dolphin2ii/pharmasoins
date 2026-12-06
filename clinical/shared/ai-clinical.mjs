@@ -582,9 +582,10 @@ function stripJsonFences(text) {
  * Call OpenCode Go chat completions endpoint using DeepSeek V4.1 Flash (reasoning_effort: 'low').
  * Returns parsed JSON object or null when unconfigured / unreachable / invalid.
  */
-export async function callOpenCodeGo({ env, messages, maxTokens = 4000, fetchImpl = fetch } = {}) {
+export async function callOpenCodeGo({ env, messages, maxTokens = 4000, timeoutMs = 35_000, fetchImpl = fetch } = {}) {
   const apiKey = typeof env?.OPENCODE_GO_API_KEY === 'string' ? env.OPENCODE_GO_API_KEY.trim() : '';
   if (apiKey.length < 8) return null;
+  const boundedTimeout = Math.max(100, Number(timeoutMs) || 35_000);
   const baseUrl = String(env?.OPENCODE_GO_BASE_URL || OPENCODE_GO_DEFAULT_BASE_URL).trim().replace(/\/+$/, '');
   const model = String(env?.OPENCODE_GO_MODEL || OPENCODE_GO_DEFAULT_MODEL).trim() || OPENCODE_GO_DEFAULT_MODEL;
   const sessionId = typeof globalThis.crypto?.randomUUID === 'function'
@@ -606,7 +607,7 @@ export async function callOpenCodeGo({ env, messages, maxTokens = 4000, fetchImp
         response_format: { type: 'json_object' },
         messages,
       }),
-      signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(35_000) : undefined,
+      signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(boundedTimeout) : undefined,
     });
     if (!res?.ok) return null;
     const payload = await res.json().catch(() => null);
@@ -938,7 +939,7 @@ function topUpProtocolQuestions(aiQuestions, protocolQuestions, topic) {
  * Uses OpenCode Go DeepSeek V4.1 Flash (reasoning_effort: 'low') when OPENCODE_GO_API_KEY
  * is set, falling back deterministically to structured Quebec pharmacy protocols.
  */
-export async function generateAdaptiveQuestions(input = {}, { env = null, fetchImpl = fetch } = {}) {
+export async function generateAdaptiveQuestions(input = {}, { env = null, fetchImpl = fetch, timeoutMs = 8_000 } = {}) {
   const scrubbed = scrubClinicalPayloadForAi(input);
   const { locale, category, motif } = scrubbed;
   const topic = detectConsultationTopic(motif, category);
@@ -980,6 +981,7 @@ export async function generateAdaptiveQuestions(input = {}, { env = null, fetchI
     env,
     fetchImpl,
     maxTokens: 4000,
+    timeoutMs,
     messages: [
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },

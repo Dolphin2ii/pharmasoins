@@ -713,6 +713,48 @@ function renderApercuData(preview, pendingRef, hashKey = 'r', { allowVault = fal
   void syncApercuRefuse(pendingRef, hashKey);
 }
 
+function showPinQrApercu(qrValue, nav, { allowVault = false } = {}) {
+  $('apercu-banner').textContent = followup.previewBanner || 'Aperçu partiel. La demande n’a pas été acceptée.';
+  $('apercu-subtext').textContent = followup.previewSubtext || '';
+  if ($('apercu-pin-status')) $('apercu-pin-status').textContent = '';
+  $('apercu-pin-box').hidden = false;
+  $('apercu-answers').hidden = true;
+  bindApercuLinks(qrValue, 'q', { allowVault, signupVisible: true });
+  $('apercu-panel').hidden = false;
+  $('apercu-pin-input')?.focus?.();
+  $('apercu-pin-unlock').onclick = async () => {
+    const pin = ($('apercu-pin-input')?.value ?? '').trim();
+    if (!pin) {
+      $('apercu-pin-status').textContent = 'Entrez le NIP à 6 chiffres fourni par le patient.';
+      return;
+    }
+    $('apercu-pin-unlock').disabled = true;
+    try {
+      const { decodePinQr } = await import('/relay/v1/vault-crypto.js');
+      const decoded = await decodePinQr(qrValue, pin);
+      if (nav !== navigation) return;
+      const form = decoded?.form ?? {};
+      $('apercu-pin-status').textContent = '';
+      $('apercu-pin-box').hidden = true;
+      renderApercuData({
+        locale: form.locale === 'en' ? 'en' : 'fr',
+        intent: form.intent ?? null,
+        answers: form.answers ?? {},
+        clinicalContext: {
+          allergies: form.identity?.allergies || form.answers?.allergies || null,
+          intolerances: form.identity?.intolerances || form.answers?.intolerances || null,
+          pregnant: form.identity?.pregnant ?? null,
+          breastfeeding: form.identity?.breastfeeding ?? null,
+        },
+      }, qrValue, 'q', { allowVault });
+    } catch {
+      $('apercu-pin-status').textContent = 'NIP invalide ou code QR illisible.';
+    } finally {
+      if ($('apercu-pin-unlock')) $('apercu-pin-unlock').disabled = false;
+    }
+  };
+}
+
 async function openQrScan(qrValue, qrKind) {
   const nav = navigation;
   const hashKey = qrKind === 'vault-qr' ? 'v' : 'q';
@@ -729,7 +771,15 @@ async function openQrScan(qrValue, qrKind) {
   if (config.ok) {
     const account = await handoffFetch('pharmacy-self');
     if (nav !== navigation) return;
-    forwardTo(account.ok ? '/tableau' : '/connexion');
+    if (account.ok) {
+      forwardTo('/tableau');
+      return;
+    }
+    if (qrKind === 'pin-qr' && $('apercu-panel')) {
+      showPinQrApercu(qrValue, nav, { allowVault: false });
+      return;
+    }
+    forwardTo('/connexion');
     return;
   }
   if (!String(location?.protocol ?? '').startsWith('http')) {
@@ -743,42 +793,7 @@ async function openQrScan(qrValue, qrKind) {
     const vaultState = await detectVaultState();
     if (nav !== navigation) return;
     if (qrKind === 'pin-qr' && !vaultState.lan?.available && !vaultState.hasMeta && $('apercu-panel')) {
-      $('apercu-banner').textContent = followup.previewBanner || 'Aperçu partiel. La demande n’a pas été acceptée.';
-      $('apercu-subtext').textContent = followup.previewSubtext || '';
-      $('apercu-pin-box').hidden = false;
-      $('apercu-answers').hidden = true;
-      bindApercuLinks(qrValue, 'q', { allowVault: true, signupVisible: true });
-      $('apercu-panel').hidden = false;
-      $('apercu-pin-unlock').onclick = async () => {
-        const pin = ($('apercu-pin-input')?.value ?? '').trim();
-        if (!pin) {
-          $('apercu-pin-status').textContent = 'Entrez le NIP à 6 chiffres fourni par le patient.';
-          return;
-        }
-        $('apercu-pin-unlock').disabled = true;
-        try {
-          const { decodePinQr } = await import('/relay/v1/vault-crypto.js');
-          const decoded = await decodePinQr(qrValue, pin);
-          if (nav !== navigation) return;
-          const form = decoded?.form ?? {};
-          $('apercu-pin-status').textContent = '';
-          renderApercuData({
-            locale: form.locale === 'en' ? 'en' : 'fr',
-            intent: form.intent ?? null,
-            answers: form.answers ?? {},
-            clinicalContext: {
-              allergies: form.identity?.allergies || form.answers?.allergies || null,
-              intolerances: form.identity?.intolerances || form.answers?.intolerances || null,
-              pregnant: form.identity?.pregnant ?? null,
-              breastfeeding: form.identity?.breastfeeding ?? null,
-            },
-          }, qrValue, 'q', { allowVault: true });
-        } catch {
-          $('apercu-pin-status').textContent = 'NIP invalide ou code QR illisible.';
-        } finally {
-          if ($('apercu-pin-unlock')) $('apercu-pin-unlock').disabled = false;
-        }
-      };
+      showPinQrApercu(qrValue, nav, { allowVault: true });
       return;
     }
     forwardTo(vaultState.hasMeta ? '/connexion' : '/inscription');

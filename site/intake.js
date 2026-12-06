@@ -963,6 +963,8 @@ const state = {
   directPharmacy: null,
   aiQuestions: [],
   aiQuestionsKey: '',
+  aiQuestionsPendingKey: '',
+  aiQuestionsSeq: 0,
   aiQuestionsLoading: false,
   aiQuestionsAnswers: {},
 };
@@ -2866,18 +2868,22 @@ function renderAdaptiveQuestions() {
   updateRedFlagAlert();
 }
 
-async function fetchAiQuestionsPayload(payload) {
-  const relayReply = await handoffFetch('ai-questions', payload);
+async function fetchAiQuestionsPayload(payload, { timeoutMs = 9_000 } = {}) {
+  const relayReply = await handoffFetch('ai-questions', payload, { timeoutMs });
   if (relayReply?.ok && Array.isArray(relayReply.questions)) return relayReply;
   if (Array.isArray(relayReply?.fallback)) return { ok: true, questions: relayReply.fallback };
   if (Array.isArray(relayReply?.fallback?.questions)) {
     return { ok: true, questions: relayReply.fallback.questions, topicLabel: relayReply.fallback.topicLabel };
   }
+  if (relayReply?.timedOut) return null;
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? globalThis.setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
     const resp = await fetch('/api/ai/questions', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       cache: 'no-store',
+      ...(controller ? { signal: controller.signal } : {}),
       body: JSON.stringify(payload),
     });
     const parsed = await resp.json();
@@ -2886,7 +2892,9 @@ async function fetchAiQuestionsPayload(payload) {
     if (Array.isArray(parsed?.fallback?.questions)) {
       return { ok: true, questions: parsed.fallback.questions, topicLabel: parsed.fallback.topicLabel };
     }
-  } catch { /* fallback handled below */ }
+  } catch { /* fallback handled below */ } finally {
+    if (timer !== null) globalThis.clearTimeout(timer);
+  }
   return null;
 }
 
@@ -2903,44 +2911,78 @@ async function loadAdaptiveQuestionsForStage1({ force = false } = {}) {
     renderAdaptiveQuestions();
     return;
   }
-  state.aiQuestionsLoading = true;
-  if ($('ai-questions-status')) $('ai-questions-status').textContent = staticText('aiLoading');
-  // The new-file collection is a fixed, locally authored questionnaire: never let a generic or
-  // partial server reply replace its eight questions.
-  const res = category === 'nouveau-dossier'
-    ? null
-    : await fetchAiQuestionsPayload({ locale, category, motif });
-  if (state.aiQuestionsKey === key && !force) {
-    state.aiQuestionsLoading = false;
+  if (!force && state.aiQuestionsLoading && state.aiQuestionsPendingKey === key) {
     return;
   }
-  state.aiQuestionsLoading = false;
-  state.aiQuestionsKey = key;
+  const seq = (state.aiQuestionsSeq || 0) + 1;
+  state.aiQuestionsSeq = seq;
+  state.aiQuestionsPendingKey = key;
+  state.aiQuestionsLoading = true;
+  if ($('ai-questions-status')) $('ai-questions-status').textContent = staticText('aiLoading');
   const fallback = offlineQuestionsFor(topic, locale);
-  let questions = Array.isArray(res?.questions) && res.questions.length
-    ? (res.source === 'opencode-go' ? res.questions : localizeKnownQuestions(res.questions, topic, locale))
-    : fallback.questions;
-  if (category === 'consultation' && topic !== 'cou' && topic !== 'hypertension') {
-    questions = ensureSevenDimensionsClient(questions, locale);
-  }
-  const previousQuestions = state.aiQuestions;
-  state.aiQuestions = questions;
-  migrateQuestionAnswers(previousQuestions, questions);
-  if (Array.isArray(state.answers.dynamicQa)) {
-    for (const qa of state.answers.dynamicQa) {
-      if (qa?.id && qa.answer && state.aiQuestionsAnswers[qa.id] === undefined) {
-        state.aiQuestionsAnswers[qa.id] = qa.answer;
+
+  const applyQuestions = (rawQuestions, topicLabel, source) => {
+    let questions = Array.isArray(rawQuestions) && rawQuestions.length
+      ? (source === 'opencode-go' ? rawQuestions : localizeKnownQuestions(rawQuestions, topic, locale))
+      : fallback.questions;
+    if (category === 'consultation' && topic !== 'cou' && topic !== 'hypertension') {
+      questions = ensureSevenDimensionsClient(questions, locale);
+    }
+    const previousQuestions = state.aiQuestions;
+    state.aiQuestions = questions;
+    migrateQuestionAnswers(previousQuestions, questions);
+    if (Array.isArray(state.answers.dynamicQa)) {
+      for (const qa of state.answers.dynamicQa) {
+        if (qa?.id && qa.answer && state.aiQuestionsAnswers[qa.id] === undefined) {
+          state.aiQuestionsAnswers[qa.id] = qa.answer;
+        }
       }
     }
+    syncDynamicQaAnswersArray();
+    if ($('ai-questions-status')) {
+      const label = topicLabel || fallback.topicLabel;
+      $('ai-questions-status').textContent = label
+        ? staticText('aiProtocol').replace('{topic}', label)
+        : '';
+    }
+    renderAdaptiveQuestions();
+  };
+
+  // The new-file collection is a fixed, locally authored questionnaire: never let a generic or
+  // partial server reply replace its eight questions.
+  if (category === 'nouveau-dossier') {
+    state.aiQuestionsLoading = false;
+    state.aiQuestionsKey = key;
+    applyQuestions(fallback.questions, fallback.topicLabel, 'protocol-local');
+    return;
   }
-  syncDynamicQaAnswersArray();
-  if ($('ai-questions-status')) {
-    const topicLabel = res?.topicLabel || fallback.topicLabel;
-    $('ai-questions-status').textContent = topicLabel
-      ? staticText('aiProtocol').replace('{topic}', topicLabel)
-      : '';
+
+  let fallbackApplied = false;
+  const fallbackTimer = globalThis.setTimeout(() => {
+    if (seq !== state.aiQuestionsSeq) return;
+    fallbackApplied = true;
+    applyQuestions(fallback.questions, fallback.topicLabel, 'protocol-local');
+  }, 1500);
+
+  let res = null;
+  try {
+    res = await fetchAiQuestionsPayload({ locale, category, motif }, { timeoutMs: 9_000 });
+  } finally {
+    globalThis.clearTimeout(fallbackTimer);
   }
-  renderAdaptiveQuestions();
+  if (seq !== state.aiQuestionsSeq) return;
+  state.aiQuestionsLoading = false;
+  state.aiQuestionsKey = key;
+
+  const hasUserAnswers = Object.values(state.aiQuestionsAnswers || {}).some(
+    (v) => v !== '' && v !== undefined && v !== null && (!Array.isArray(v) || v.length > 0),
+  );
+  if (!fallbackApplied) {
+    const questions = Array.isArray(res?.questions) && res.questions.length ? res.questions : fallback.questions;
+    applyQuestions(questions, res?.topicLabel || fallback.topicLabel, res?.source || 'protocol-local');
+  } else if (Array.isArray(res?.questions) && res.questions.length && !hasUserAnswers) {
+    applyQuestions(res.questions, res.topicLabel || fallback.topicLabel, res.source || 'protocol-local');
+  }
 }
 
 // Standalone identity controls: name, phone and explicit sex choice are always required.
