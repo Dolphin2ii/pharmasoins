@@ -298,7 +298,7 @@ export function closedHandoff() {
   $('closed-message').textContent = text().closed;
   for (const section of document.querySelectorAll('main .step-card')) section.hidden = section.id !== 'view-closed';
   $('view-closed').hidden = false;
-  document.title = 'PharmaSoins - ' + text().title;
+  document.title = text().title + ' — PharmaSoins';
 }
 
 export function bindHandoff({

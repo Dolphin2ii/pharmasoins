@@ -287,9 +287,13 @@ test('the CI workflow is least-privilege and runs the documented checks without 
 test('the public pages are copied byte-for-byte into the static build', () => {
   for (const file of [
     'formulaire.html', 'intake.js', 'patient.html', 'inscription.html', 'register.js',
-    'documents.html', 'faq.html', 'equipe.html', 'invitation.html',
+    'documents.html', 'faq.html', 'equipe.html', 'invitation.html', 'index.html', 'don.html', 'conditions.html',
   ]) {
     assert.equal(read(file), fs.readFileSync(new URL(`../site/${file}`, import.meta.url), 'utf8'), file);
+  }
+  // Cloudflare must receive the email_off markers untouched so it leaves the addresses alone.
+  for (const file of ['index.html', 'documents.html', 'don.html', 'conditions.html']) {
+    assert.match(read(file), /<!--email_off-->[\s\S]*@pharmasoins\.ca[\s\S]*?<!--\/email_off-->/, file);
   }
 });
 

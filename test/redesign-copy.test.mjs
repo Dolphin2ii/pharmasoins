@@ -57,6 +57,7 @@ test('all eight locales carry the S1/S2 consultation copy and truthful consent w
   }
   const fr = copy('fr');
   assert.equal(fr.title, 'Demande de consultation');
+  assert.equal(copy('en').title, 'Consultation request');
   assert.equal(fr.intro, 'Remplissez le formulaire et remettez-le à votre pharmacien.');
   assert.equal(fr.create, 'Finaliser mon formulaire');
   assert.equal(fr.visit, 'Je suis sur place');
