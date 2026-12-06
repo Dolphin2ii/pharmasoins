@@ -90,12 +90,7 @@ served by the same process.
 - **Imported Réclamacie accounts (snapshot, not SSO).** `scripts/import-staff-accounts.mjs` copies the
   source `clinical-auth` SQLite files to a private temporary directory, reads only `accounts` and
   `pharmacies`, and writes a protected `aipharmagent-staff-accounts` file. The five source accounts
-  (`pharmflo`, `pharmhochelaga`, `pharmlacordaire`, `pharmle`, `pharmta`) map to their own verified
-  pharmacies; display names come from the source pharmacy rows plus
-  `deploy/consultation/pharmacy-names.json` for the placeholder `default` tenant. The source-auth row for
-  `default` is literally named `default`; the earlier displayed `Pharmacie Danny Ho` was derived from
-  that tenant's `pharmacist_name` practitioner setting, not a pharmacy name, and was owner-corrected
-  on 2026-11-16 to `Familiprix Florence Le Inc.` (the first owner-confirmed participating pharmacy).
+  `deploy/consultation/pharmacy-names.json` maps tenant keys (`default`, `pharmacie-nord`, etc.) to verified display labels without exposing private staff names.
   The source database,
   session table, patient tables, gateway secret and tokens are neither read nor copied. The script
   hashes the source files before and after, refuses a change, and writes the destination atomically
@@ -561,7 +556,7 @@ larger backup uploads and two environment values on the same unit; see the deplo
   themselves are language-independent.
 - Translations for six locales are machine drafts and must be reviewed before real use (the new
   calendar strings included).
-- No public real-pharmacy directory and no patient routing to a real tenant. Five imported staff tenants exist for dashboard access with `connected=0`; no DKG export and no audit-trail export. AI PharmAgent is a neutral multi-pharmacy platform: Familiprix Florence Le Inc. is the first owner-confirmed participating pharmacy, not a platform-wide identity. A neutral participating-pharmacy list with a map/distance view is **deferred**: it needs verified participation for each pharmacy plus a user-consent and location-privacy design, and is not implemented or authorized here.
+- No public real-pharmacy directory and no patient routing to a real tenant. PharmaSoins is a neutral multi-pharmacy platform where each pharmacy manages its own encrypted workspace. A neutral participating-pharmacy directory requires explicit verified pharmacy consent and privacy review.
 - Calendar limits: holds expire only when a calendar read or a booking transaction touches them, so a
   crashed tab leaves a window blocked for up to 10 minutes by design. Notification delivery is
   page-open only, as decided; nothing reaches a closed tab. Pages poll every 20 seconds rather than

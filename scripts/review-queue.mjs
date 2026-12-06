@@ -100,7 +100,7 @@ export function parseEvents(stdout) {
 
 // Extraction backend selection. `hermes` is the default: a direct, tool-free
 // chat-completion call using the same versioned prompt (see curator-backend-hermes.mjs).
-// `opencode` keeps the original OpenChamber/OpenCode subprocess path available for rollback.
+// `opencode` keeps the optional subprocess extractor backend available.
 export const CURATOR_BACKEND = process.env.AIPHARM_CURATOR_BACKEND || "hermes";
 
 // A router outage, a timeout or a truncated envelope says nothing about the document, so it must

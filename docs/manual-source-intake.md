@@ -17,8 +17,7 @@ Automation never bypasses access controls. Sources behind a Cloudflare Managed C
      --slug ramq-manuel
    ```
 
-   The Obsidian folder `/home/miniclaw/Documents/notebot/AI PharmAgent/` is the only vault folder the
-   vault stage reads. Never place patient information there.
+   The folder configured by `AIPHARM_VAULT_FOLDER` is the only folder the vault stage reads. Never place patient information there.
 4. `intake.mjs` writes a private draft, a receipt and the source SHA-256. Curation, reuse checks and
    publication stay separate; nothing is shared automatically.
 

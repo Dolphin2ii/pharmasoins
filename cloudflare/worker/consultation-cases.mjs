@@ -264,6 +264,28 @@ async function readClinical(row, cryptoOps) {
   } catch { return {}; }
 }
 
+async function readNotes(row, cryptoOps, creationHash = row?.creation_hash, rawOverride = undefined) {
+  const raw = rawOverride !== undefined ? rawOverride : (row?.notes_json ?? row?.notesJson);
+  if (typeof raw !== 'string' || !raw) return [];
+  if (raw.startsWith('enc:v1:')) {
+    if (!cryptoOps?.open || !creationHash) return [];
+    try {
+      return safeJsonArr(await cryptoOps.open(`${creationHash}:notes`, raw.slice(7)));
+    } catch { return []; }
+  }
+  return safeJsonArr(raw);
+}
+
+async function sealNotes(cryptoOps, creationHash, notes) {
+  const list = Array.isArray(notes) ? notes : [];
+  if (!list.length) return null;
+  const serialized = JSON.stringify(list);
+  if (cryptoOps?.seal && creationHash) {
+    return 'enc:v1:' + (await cryptoOps.seal(`${creationHash}:notes`, serialized));
+  }
+  return serialized;
+}
+
 const hasVitals = (clinical) => Array.isArray(clinical?.vitals) && clinical.vitals.length > 0;
 const hasLabs = (clinical) => Array.isArray(clinical?.labs) && clinical.labs.length > 0;
 const hasIntervention = (clinical) => Boolean(clinical?.interventionSavedAt
@@ -558,6 +580,7 @@ async function caseDetailBundle(db, row, pharmacy, form, cryptoOps, now) {
     };
   }));
   const asIso = (value) => (typeof value === 'number' ? new Date(value).toISOString() : (typeof value === 'string' ? value : null));
+  const notes = await readNotes(row, cryptoOps);
   const bundle = dashboardBundle({
     form,
     clinical,
@@ -569,12 +592,12 @@ async function caseDetailBundle(db, row, pharmacy, form, cryptoOps, now) {
     approach,
     workflowSteps,
     now,
-    notes: safeJsonArr(row.notes_json),
+    notes,
     followUps,
     createdAt: asIso(row.created_at),
     updatedAt: asIso(row.updated_at),
   });
-  return { clinical, workflowSteps, caseCode, urgency, approach, ...bundle, followUps, linkedFollowUpCount: linkedFollowUps.results.length };
+  return { clinical, workflowSteps, notes, caseCode, urgency, approach, ...bundle, followUps, linkedFollowUpCount: linkedFollowUps.results.length };
 }
 
 async function patientHistory(db, pharmacy, patientLinkId, currentHash, now, openForm, cryptoOps) {
@@ -812,7 +835,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
         } catch { /* unreadable row keeps summary null */ }
       }
       const clinical = await readClinical(row, cryptoOps);
-      const notes = safeJsonArr(row.notesJson);
+      const notes = await readNotes(row, cryptoOps);
       const workflowSteps = workflowContext(row, clinical, followCounts.get(row.creation_hash) ?? 0);
       const caseCode = row.caseCode || deriveCaseCode(row.creation_hash);
       return {
@@ -937,7 +960,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     const caseCode = deriveCaseCode(creationHash);
     const { patientKeyHash, patientLinkId } = await derivePatientLink(derive, pharmacy.id, form);
     const initialNote = cleanStr(body?.note, 2000);
-    const notesJson = initialNote ? JSON.stringify([{ text: initialNote, at: now }]) : null;
+    const notesJson = initialNote ? await sealNotes(cryptoOps, creationHash, [{ text: initialNote, at: now }]) : null;
     const workflowStepsJson = approach === 'assisted' ? JSON.stringify({ patient_form: true, tech_confirmed: true }) : null;
     const status = STATES.includes(body?.status) ? body.status : (appointmentAt ? 'callback' : 'received');
     await db.prepare(`
@@ -1169,7 +1192,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
         locale: body?.locale ?? form?.locale ?? 'fr',
         form,
         clinical,
-        notes: safeJsonArr(existing.notes_json),
+        notes: await readNotes(existing, cryptoOps),
         pharmacistClarification: body?.pharmacistClarification ?? clinical?.pharmacistClarification ?? '',
         evalNotes: body?.evalNotes ?? clinical?.evaluation?.assessment ?? '',
         interventionNotes: body?.interventionNotes ?? clinical?.intervention?.summary ?? '',
@@ -1440,7 +1463,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     let nextUrgency = URGENCIES.includes(existing.urgency) ? existing.urgency : 'non-urgent';
     let nextApproach = APPROACHES.includes(existing.approach) ? existing.approach : 'web';
     const nextSteps = normalizeWorkflowSteps(existing.workflow_steps_json);
-    const nextNotes = safeJsonArr(existing.notes_json);
+    const nextNotes = await readNotes(existing, cryptoOps);
     if (body.urgency !== undefined) {
       if (!URGENCIES.includes(body.urgency)) return refuse(400, 'request-invalid');
       nextUrgency = body.urgency;
@@ -1461,10 +1484,11 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       nextNotes.push({ text: noteText, at: now });
       if (nextNotes.length > 100) nextNotes.shift();
     }
+    const sealedNotes = await sealNotes(cryptoOps, body.id, nextNotes);
     await db.prepare(`
       UPDATE consultation_handoffs SET urgency = ?, approach = ?, workflow_steps_json = ?, notes_json = ?, updated_at = ?
       WHERE creation_hash = ? AND pharmacy_id = ? AND case_expires_at > ?
-    `).bind(nextUrgency, nextApproach, JSON.stringify(nextSteps), JSON.stringify(nextNotes), now, body.id, pharmacy.id, now).run();
+    `).bind(nextUrgency, nextApproach, JSON.stringify(nextSteps), sealedNotes, now, body.id, pharmacy.id, now).run();
     const clinical = await readClinical(existing, cryptoOps);
     const workflowSteps = computeAutoWorkflowSteps({
       row: { status: existing.status, approach: nextApproach, workflow_steps_json: JSON.stringify(nextSteps) },
@@ -1639,7 +1663,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
       approach,
       workflowSteps,
       now,
-      notes: safeJsonArr(existing.notes_json),
+      notes: await readNotes(existing, cryptoOps),
       followUps: fuRows.results.map((item) => ({ status: item.status })),
       createdAt: asIso(existing.created_at),
       updatedAt: asIso(existing.updated_at),
@@ -1749,7 +1773,7 @@ export async function pharmacyCaseAction(action, env, request, body, now, caseEx
     updatedAt: row.updated_at,
     workflowSteps: detail.workflowSteps,
     clinical: detail.clinical,
-    notes: safeJsonArr(row.notes_json),
+    notes: detail.notes,
     addenda: readAddenda ? await readAddenda(row) : [],
     followUps: detail.followUps,
     patientHistory: history,

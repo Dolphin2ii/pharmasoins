@@ -1,6 +1,6 @@
 # Patient conversation and callback workflow
 
-2026-10-30. Engineering implementation boundary, not clinical evidence. Operator details supplied by owner: Familiprix Florence Le Inc., 2500 Rue Jean-Talon E, Montréal, QC H2A 1T7, phone 514-727-8967, fax 514-727-8965. Responsible pharmacist still needs explicit confirmation.
+2026-10-30. Engineering implementation boundary, not clinical evidence. PharmaSoins operates as a neutral multi-pharmacy platform; each participating pharmacy manages its own workspace and responsible pharmacist confirmation.
 
 ## Intended service
 
@@ -27,7 +27,7 @@ The production objective is encrypted transfer and storage, no use of patient in
 - HTTPS protects transfer only; clinical storage, backups, keys, rotation, recovery and authenticated pharmacist access require separate verification.
 - No training claim requires an approved processing environment and applicable provider/account retention and training terms. An ordinary development-agent subscription does not establish clinical authorization.
 - Necessary infrastructure/AI processors and exceptional technical access must be disclosed accurately. Do not promise that only one person can technically see the data unless enforceable and verified.
-- Never put patient records in graph tools, source intake, OpenCode/OpenChamber prompts/tasks, logs, development notes or conversation exports. These workspaces are development tools, not an authorized clinical record system.
+- Never put patient records in graph tools, source intake, external AI prompts/tasks, logs, development notes or conversation exports. These workspaces are development tools, not an authorized clinical record system.
 
 ## Questioning reference
 
@@ -46,13 +46,13 @@ Code-only inspection of Réclamacie collecte clinique (`outils/collecte-clinique
 
 Synthetic data only. The public demo uses predefined fictional choices and an optional bounded fictional narrative; never enter real names, identifiers or health information. Answers remain in page memory, without storage, transmission or model processing, and handoff/appointment are explicitly simulated. The separate workflow core is not exposed by the production HTTP service. It tests encrypted local persistence, atomic inbox/reservation, duplicate/conflict handling and encrypted restore with synthetic fixtures. It does not establish clinical hosting authorization, real delivery, provider training policy or an external-calendar connection.
 
-Project-local questioning and scheduling agent definitions, if supported by the installed OpenCode/OpenChamber, are synthetic development assistants only. Their visibility does not make them persistent workers, authorize patient processing or book real appointments. Do not export patient details into their activity list.
+Local agent presets used during prototyping are synthetic development assistants only and cannot access or process real patient records.
 
 ## Implemented and checked
 
 - `site/patient-demo.html`, `.js`, `.css`: French fictional interview expanded with optional narrative (1,500 characters), onset/evolution, symptom/intensity/impact, separate medications and allergies, other products/adherence, attempted measures and expectations. Unknown/refused answers, review/edit and unchecked confirmations remain distinct. The pharmacist preview separates reported facts, missing details, undetermined consultation relevance, unavailable treatment recommendations and billing checks. It is a deterministic presentation, not an AI clinical assessment. No clinical API, persistent storage or external AI call; CSP disables connections/form submission. Fictional text must stay in browser memory; no patient records belong in this prototype. Current verification/deployment is recorded in `dev-memory.md`. Browser static requests do not establish a clinical no-training/privacy policy.
 - `clinical/workflow.mjs`: offline synthetic-only AES-256-GCM state and backups bound to pharmacy; explicit external 32-byte key; atomic inbox/reservation transaction, configured future slots, duplicate/conflict protection, exclusive lock and validated merge restore. Seven tests cover encryption, validation, consent, concurrency, duplicates, conflicts and corrupt/wrong-tenant/wrong-key backup refusal. No production route, authentication, notifications, real calendar, deletion or retention implemented. Preserve the key; stale locks require confirmed stopped writers before manual recovery.
-- `.opencode/agents/aipharmagent-patient-questioning.md` and `aipharmagent-appointment-manager.md`: project-scoped visible synthetic subagents with denied tools. Installed OpenCode v2.2.1 / OpenChamber 2.5.3 supports these definitions. Actual directory-scoped `/api/agent` discovery returned both `mode:subagent`, `hidden:false` profiles with deny-all rules after inherited allows. Both ran fictional rehearsals as child sessions. OpenChamber visual list display not independently browser-verified. These are profiles/rehearsals, not clinical automation services.
+- Synthetic agent profiles (removed before public archival) were development-only rehearsals with denied tools, not clinical automation services.
 - `npm test`: **233/233 passed**; `npm run check` passed. No real patient records, calendar writes, clinical approvals or graph writes used.
 
 ## Required owner decisions before real launch

@@ -19,7 +19,7 @@ PharmaSoins exists as an open-source, free-forever alternative to closed commerc
 Because the patient record lives locally on the pharmacy's work computer and the reference knowledge lives separately in the public `/mcp` **PharmaSoins context graph**:
 
 1. **Deterministic first ($0, 100% auditable):** Clinical calculators (CrCl, CKD-EPI 2021, FRS, unit conversions) and structured intake triage run directly inside the browser with no external AI calls.
-2. **Zero-PII AI preparation:** Pharmacists can strip identifying fields locally (`Copier pour IA`) or query their preferred local/external AI harness (Claude, OpenCode, OpenChamber, Cursor, local Ollama, etc.) connected to `https://pharmasoins.ca/mcp` using **general, non-identifying clinical queries** only.
+2. **Zero-PII AI preparation:** Pharmacists can strip identifying fields locally (`Copier pour IA`) or query their preferred local/external AI harness (Claude, OpenCode, Cursor, local Ollama, etc.) connected to `https://pharmasoins.ca/mcp` using **general, non-identifying clinical queries** only.
 3. **Full traceability:** Every answer retrieved through `/mcp` links back to verifiable official citations and states whether an excerpt is `automatically curated; not human verified` or human-verified.
 
 ---

@@ -36,8 +36,42 @@
         <button type="button" id="vault-reconnect-dir" class="secondary" hidden>Reconnecter le dossier mémorisé</button>
         <button type="button" id="vault-use-lan" class="secondary" hidden>Serveur local de la pharmacie (LAN)</button>
         <button type="button" id="vault-use-browser" class="secondary">Ouvrir dans ce navigateur (local / essai)</button>
+        <button type="button" id="vault-gate-restore-open" class="secondary">Restaurer depuis une sauvegarde</button>
       </div>
       <p id="vault-backend-badge" class="note" hidden></p>
+
+      <div id="vault-gate-restore-panel" class="vault-auth-panel vault-gate-restore-panel" hidden>
+        <h3>Restaurer une pharmacie depuis une sauvegarde (<code>.psbackup.enc</code>)</h3>
+        <p class="muted small">Utile sur un nouvel ordinateur ou après un nettoyage du navigateur. Déchiffrez avec la phrase secrète du coffre ou sa clé de récupération (<code>PS-…</code>).</p>
+        <div id="vault-gate-checkpoints-wrap" hidden>
+          <p class="small"><strong>Points de reprise trouvés dans ce navigateur :</strong></p>
+          <div id="vault-gate-checkpoints-list" class="vault-backup-list"></div>
+        </div>
+        <div class="two-columns">
+          <div class="field"><label for="vault-gate-restore-file">Fichier de sauvegarde (.psbackup.enc)</label><input id="vault-gate-restore-file" type="file" accept=".enc,.json"></div>
+          <div class="field"><label for="vault-gate-restore-secret">Phrase secrète ou clé de récupération (PS-…)</label><input id="vault-gate-restore-secret" type="password" autocomplete="current-password"></div>
+        </div>
+        <div class="two-columns">
+          <div class="field">
+            <label for="vault-gate-restore-target">Destination du coffre restauré</label>
+            <select id="vault-gate-restore-target">
+              <option value="browser" selected>Ce navigateur (IndexedDB local)</option>
+              <option value="folder">Dossier partagé chiffré (Chrome / Edge)</option>
+              <option value="lan" hidden>Serveur local de la pharmacie (LAN)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="vault-gate-restore-newpass">Nouvelle phrase secrète pour ce poste (facultatif, 12 car. min.)</label>
+            <input id="vault-gate-restore-newpass" type="password" autocomplete="new-password" minlength="12">
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" id="vault-gate-restore-preview" class="secondary">Vérifier la sauvegarde</button>
+          <button type="button" id="vault-gate-restore-confirm" class="primary" hidden>Restaurer et ouvrir le tableau</button>
+          <button type="button" id="vault-gate-restore-cancel" class="secondary">Annuler</button>
+        </div>
+        <p id="vault-gate-restore-summary" class="note" hidden></p>
+      </div>
 
       <div id="vault-auth-panel" class="vault-auth-panel" hidden>
         <form id="vault-create-form" novalidate hidden>
@@ -93,6 +127,15 @@
           <button id="vault-lock" type="button" class="secondary" hidden>Verrouiller</button>
           <button id="signout" type="button" class="secondary">Se déconnecter</button>
         </nav>
+      </div>
+
+      <div id="vault-backup-reminder" class="vault-backup-reminder" role="status" aria-live="polite" hidden>
+        <p id="vault-backup-reminder-text" class="small"></p>
+        <div class="vault-backup-reminder-actions">
+          <button type="button" id="vault-reminder-export" class="primary small-button">Sauvegarder maintenant</button>
+          <button type="button" id="vault-reminder-settings" class="secondary small-button">Configurer les sauvegardes</button>
+          <button type="button" id="vault-reminder-dismiss" class="secondary small-button">Plus tard</button>
+        </div>
       </div>
 
       <div id="incoming-toast" class="incoming-toast" role="status" aria-live="polite" hidden>
@@ -899,21 +942,95 @@
           <div class="actions">
             <button type="button" id="vault-sync-now" class="secondary">Synchroniser maintenant</button>
             <button type="button" id="vault-compact-now" class="secondary">Compacter l’instantané</button>
+            <button type="button" id="vault-migrate-folder" class="secondary">Migrer vers un dossier partagé</button>
+            <button type="button" id="vault-migrate-browser" class="secondary" hidden>Copier vers ce navigateur</button>
           </div>
+
+          <div id="vault-autobackup-box" class="vault-backup-card">
+            <h4>Sauvegardes automatiques &amp; points de reprise locaux</h4>
+            <p id="vault-backup-health" class="muted small"></p>
+            <div class="actions">
+              <button type="button" id="vault-backup-pick-dir" class="secondary">Choisir un dossier de sauvegarde auto (OneDrive / NAS / disque)</button>
+              <button type="button" id="vault-backup-reconnect-dir" class="secondary" hidden>Réautoriser le dossier de sauvegarde</button>
+              <button type="button" id="vault-backup-clear-dir" class="secondary" hidden>Déconnecter le dossier</button>
+              <button type="button" id="vault-backup-run-now" class="primary">Sauvegarder maintenant</button>
+            </div>
+            <div class="vault-backup-prefs-grid">
+              <div class="field">
+                <label for="vault-backup-schedule">Fréquence automatique</label>
+                <select id="vault-backup-schedule">
+                  <option value="off">Désactivée (manuel seulement)</option>
+                  <option value="on-change">À chaque modification (délai 30 s)</option>
+                  <option value="hourly">Toutes les heures</option>
+                  <option value="daily" selected>Une fois par jour (recommandé)</option>
+                  <option value="on-lock">Au verrouillage du tableau</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="vault-backup-retention">Rétention dossier auto</label>
+                <select id="vault-backup-retention">
+                  <option value="10">10 dernières sauvegardes</option>
+                  <option value="30" selected>30 dernières sauvegardes</option>
+                  <option value="60">60 dernières sauvegardes</option>
+                  <option value="90">90 dernières sauvegardes</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="vault-backup-remind-days">Rappel copie externe</label>
+                <select id="vault-backup-remind-days">
+                  <option value="0">Aucun rappel</option>
+                  <option value="3">Après 3 jours</option>
+                  <option value="7" selected>Après 7 jours</option>
+                  <option value="14">Après 14 jours</option>
+                  <option value="30">Après 30 jours</option>
+                </select>
+              </div>
+            </div>
+            <div class="vault-checkpoints-bar">
+              <p id="vault-checkpoints-status" class="muted small"></p>
+              <button type="button" id="vault-checkpoint-now" class="secondary">Créer un point de reprise local</button>
+            </div>
+          </div>
+
+          <div class="vault-quick-export-box">
+            <h4>Télécharger une sauvegarde</h4>
+            <p class="muted small">Téléchargez un fichier chiffré <code>.psbackup.enc</code> en un clic (déchiffrable avec la phrase secrète de la pharmacie ou sa clé de récupération), ou créez une archive avec une phrase secrète distincte.</p>
+            <div class="actions">
+              <button type="button" id="vault-quick-export" class="primary">Télécharger une sauvegarde rapide (.psbackup.enc)</button>
+            </div>
+          </div>
+
           <div class="two-columns vault-backup-row">
             <div class="field">
-              <label for="vault-export-passphrase">Phrase secrète de sauvegarde (12 car. min.)</label>
+              <label for="vault-export-passphrase">Sauvegarde portable · phrase secrète distincte (12 car. min.)</label>
               <input id="vault-export-passphrase" type="password" autocomplete="new-password" minlength="12">
             </div>
             <div class="field field-aligned">
-              <button type="button" id="vault-export-backup" class="primary">Télécharger une sauvegarde chiffrée</button>
+              <button type="button" id="vault-export-backup" class="secondary">Télécharger avec phrase distincte</button>
             </div>
           </div>
+
           <div class="vault-restore-box">
-            <h4>Restaurer une sauvegarde chiffrée (<code>.psbackup.enc</code>)</h4>
+            <h4>Restaurer facilement une sauvegarde (<code>.psbackup.enc</code>)</h4>
+            <p class="muted small">Avant chaque restauration, un point de reprise automatique de l’état actuel est créé localement.</p>
+            <div id="vault-folder-backups-wrap" hidden>
+              <p class="small"><strong>Sauvegardes dans le dossier connecté :</strong></p>
+              <div id="vault-folder-backups-list" class="vault-backup-list"></div>
+            </div>
+            <div id="vault-checkpoints-wrap" hidden>
+              <p class="small"><strong>Points de reprise dans ce navigateur :</strong></p>
+              <div id="vault-checkpoints-list" class="vault-backup-list"></div>
+            </div>
             <div class="two-columns">
               <div class="field"><label for="vault-restore-file">Fichier de sauvegarde</label><input id="vault-restore-file" type="file" accept=".enc,.json"></div>
-              <div class="field"><label for="vault-restore-passphrase">Phrase secrète de la sauvegarde</label><input id="vault-restore-passphrase" type="password" autocomplete="current-password"></div>
+              <div class="field"><label for="vault-restore-passphrase">Phrase secrète ou clé PS-… (facultative si même coffre)</label><input id="vault-restore-passphrase" type="password" autocomplete="current-password"></div>
+            </div>
+            <div class="field">
+              <label for="vault-restore-mode">Mode de restauration</label>
+              <select id="vault-restore-mode">
+                <option value="replace" selected>Remplacer le coffre actuel (restauration complète)</option>
+                <option value="merge">Fusionner avec les dossiers actuels (ajouter sans perdre l’existant)</option>
+              </select>
             </div>
             <div class="actions">
               <button type="button" id="vault-restore-preview" class="secondary">Vérifier la sauvegarde</button>

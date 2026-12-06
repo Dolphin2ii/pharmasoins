@@ -7,7 +7,7 @@ import { isIP } from "node:net";
 import { stageContribution } from "./scripts/contribution.mjs";
 import { MAX_BYTES, MAX_FILE_BYTES } from "./scripts/intake.mjs";
 
-const TRUSTED_PROXIES = new Set((process.env.AIPHARM_TRUSTED_PROXIES || "127.0.0.1,::1,::ffff:127.0.0.1,172.18.0.1,::ffff:172.18.0.1")
+const TRUSTED_PROXIES = new Set((process.env.AIPHARM_TRUSTED_PROXIES || "127.0.0.1,::1,::ffff:127.0.0.1")
   .split(",").map((value) => value.trim()).filter(Boolean));
 
 // Forwarded client addresses are trusted only from the local reverse proxy; direct peers cannot rotate X-Real-IP.
@@ -30,7 +30,7 @@ export function mountWriter(app, ingest) {
   app.use("/writer-api", (req, res, next) => {
     res.set("Cache-Control", "no-store");
     if (req.method !== "POST") return res.sendStatus(405);
-    if (req.headers.origin && req.headers.origin !== "https://aipharmagent.com") return res.sendStatus(403);
+    if (req.headers.origin && req.headers.origin !== "https://pharmasoins.ca") return res.sendStatus(403);
     const now = Date.now();
     for (const [key, value] of attempts) if (value.until <= now) attempts.delete(key);
     const address = rateLimitKey(req);

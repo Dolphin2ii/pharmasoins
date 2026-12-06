@@ -71,7 +71,7 @@ async function submitVaultSignin(error) {
     const state = await detectVaultState();
     const meta = state.meta ?? (await state.adapter.readMeta().catch(() => null));
     if (!meta) {
-      error.textContent = 'Aucune pharmacie inscrite. Inscrivez votre pharmacie pour commencer.';
+      error.textContent = 'Aucun coffre local trouvé dans ce navigateur. Inscrivez votre pharmacie ou ouvrez un dossier / restaurez une sauvegarde dans le tableau de bord.';
       error.hidden = false;
       $('login-error').focus?.();
       return;
@@ -258,7 +258,7 @@ async function init() {
     else showSigninForm();
     return;
   }
-  if (!String(location?.protocol ?? '').startsWith('http') || hasWorkerRelay) {
+  if (!String(location?.protocol ?? '').startsWith('http') || (!config.localFirst && hasWorkerRelay)) {
     $('connexion-closed').hidden = false;
     return;
   }
@@ -267,10 +267,18 @@ async function init() {
     const state = await detectVaultState();
     vaultMode = true;
     if ($('connexion-vault-hint')) {
-      $('connexion-vault-hint').textContent = state.hasMeta
-        ? 'Connectez-vous avec le téléphone ou courriel et la phrase secrète de votre pharmacie.'
-        : 'Aucune pharmacie inscrite pour le moment. Cliquez sur « Inscrire ma pharmacie ».';
-      $('connexion-vault-hint').hidden = false;
+      const hint = $('connexion-vault-hint');
+      hint.replaceChildren();
+      if (state.hasMeta) {
+        hint.textContent = 'Connectez-vous avec le téléphone ou courriel et la phrase secrète de votre pharmacie.';
+      } else {
+        hint.append('Aucun coffre local détecté dans ce navigateur. Cliquez sur « Inscrire ma pharmacie » ou ');
+        const link = document.createElement('a');
+        link.href = '/tableau';
+        link.textContent = 'ouvrez un dossier partagé / restaurez une sauvegarde →';
+        hint.append(link);
+      }
+      hint.hidden = false;
     }
     showSigninForm();
   } catch {

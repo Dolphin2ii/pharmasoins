@@ -616,6 +616,33 @@ test('Worker places address mode and dashboard overhaul APIs persist encrypted c
   assert.equal(metaBody.workflowSteps.pharmacist_eval, true);
   assert.equal(metaBody.notes.length, 2);
 
+  // `notes_json` must be encrypted at rest in D1 (`enc:v1:...`), while still supporting legacy JSON reads.
+  const rawRow = await runner.db.prepare('SELECT notes_json FROM consultation_handoffs WHERE creation_hash = ?').bind(caseId).first();
+  assert.ok(typeof rawRow?.notes_json === 'string' && rawRow.notes_json.startsWith('enc:v1:'), `expected enc:v1 prefix, got ${rawRow?.notes_json}`);
+  assert.equal(rawRow.notes_json.includes('Note initiale'), false);
+  assert.equal(rawRow.notes_json.includes('Évaluation effectuée'), false);
+
+  const listAfter = await (await send('pharmacy-cases', null, staff)).json();
+  const listedCase = listAfter.cases.find((item) => item.id === caseId);
+  assert.equal(listedCase?.notesCount, 2);
+  const detailAfter = await (await send('pharmacy-case', { id: caseId }, staff)).json();
+  assert.deepEqual(detailAfter.notes.map((n) => n.text), ['Note initiale synthétique', 'Évaluation effectuée.']);
+
+  const savedRawNotes = rawRow.notes_json;
+  await runner.db.prepare('UPDATE consultation_handoffs SET notes_json = ? WHERE creation_hash = ?')
+    .bind(JSON.stringify([{ text: 'Legacy plaintext note', at: 1000 }]), caseId)
+    .run();
+  const legacyDetail = await (await send('pharmacy-case', { id: caseId }, staff)).json();
+  assert.equal(legacyDetail.notes[0]?.text, 'Legacy plaintext note');
+  const upgradedRes = await send('pharmacy-case-meta', { id: caseId, note: 'Upgrade to enc' }, staff);
+  assert.equal(upgradedRes.status, 200);
+  const upgradedRow = await runner.db.prepare('SELECT notes_json FROM consultation_handoffs WHERE creation_hash = ?').bind(caseId).first();
+  assert.ok(String(upgradedRow?.notes_json ?? '').startsWith('enc:v1:'));
+  assert.equal(String(upgradedRow?.notes_json ?? '').includes('Upgrade to enc'), false);
+  await runner.db.prepare('UPDATE consultation_handoffs SET notes_json = ? WHERE creation_hash = ?')
+    .bind(savedRawNotes, caseId)
+    .run();
+
   // Standalone follow-ups (multiple occurrences spaced by intervalDays) + status update.
   const fuCreate = await send('pharmacy-followup-create', {
     firstName: 'Fictional',

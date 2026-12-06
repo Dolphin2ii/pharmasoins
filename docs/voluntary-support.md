@@ -5,9 +5,8 @@ public donation UI was created, and none is assumed to exist.
 
 ## What the project is
 
-AI PharmAgent is a neutral, multi-pharmacy platform. The first participating pharmacy is Familiprix
-Florence Le Inc.; the software is designed so another pharmacy can run its own connector and its own
-database, and a fork can self-host its own relay. Care itself is never paid for or gated here.
+PharmaSoins is a neutral, open-source, multi-pharmacy platform; each participating pharmacy can run
+its own encrypted local workspace or self-hosted connector/relay. Care itself is never paid for or gated here.
 
 ## GitHub Sponsors (if the owner chooses)
 

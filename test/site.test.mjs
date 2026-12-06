@@ -34,11 +34,12 @@ test('base facts render aggregates without echoing operational content or claimi
   assert.equal(get('independent-needs').textContent, '1');
   assert.doesNotMatch(get('status-message').textContent, /prête|validés/);
   assert.doesNotMatch(get('pipeline-date').textContent, /PRIVATE|patient/);
-  // Technical inventory block lives on agent.html only; professionnel.html stays product-focused without documentary counters.
+  // Technical inventory and #references blocks were removed from professionnel.html; it keeps clinical/billing honesty.
   const html = await fs.readFile(new URL('../site/professionnel.html', import.meta.url), 'utf8');
-  assert.doesNotMatch(html, /Pour les équipes techniques|État documentaire de la base|site\.js/);
-  assert.match(html, /pas une validation clinique/);
-  assert.match(html, /réclamation réellement transmise ou payée sont distincts/);
+  assert.doesNotMatch(html, /Pour les équipes techniques|État documentaire de la base|site\.js|id="references"/);
+  assert.match(html, /ne calcule aucun montant et ne transmet aucune demande à la Régie de l’assurance maladie du Québec \(RAMQ\)/);
+  const docs = await fs.readFile(new URL('../site/documents.html', import.meta.url), 'utf8');
+  assert.match(docs, /ne détecte pas les actes facturables/);
 });
 
 test('pipeline aggregates distinguish critical from degraded and do not render an incomplete old shape', async () => {
@@ -97,25 +98,24 @@ test('public pages retain review boundaries without exposing private paths or un
   assert.match(html, /contextGraphId vaut exactement aipharmagent/);
   assert.match(html, /Accès gratuit en lecture seule[\s\S]*sans jeton requis/);
   assert.match(html, /list_topics[\s\S]*search_catalog[\s\S]*get_document[\s\S]*search_products/);
-  assert.match(professional, /extraits de sources admissibles/);
   assert.match(html, /automatically curated; not human verified/);
   assert.match(html, /search_evidence puis get_evidence/);
   assert.match(html, /graphe est vide ou inaccessible/);
   assert.doesNotMatch(professional, /Réclamacie|reclamacie/i);
   assert.match(html, /Authorization: Bearer/);
-  assert.match(professional, /acte permis[\s\S]*remboursement[\s\S]*transmise ou payée sont distincts/);
+  assert.match(professional, /ne calcule aucun montant et ne transmet aucune demande à la Régie de l’assurance maladie du Québec \(RAMQ\)/);
   assert.match(html, /Une vérification humaine, lorsqu’elle existe, est distincte et liée au contenu exact/);
 });
 
 test('public copy keeps clinical limits honest without the retired writer or Reclamacie branding', async () => {
   const read = (name) => fs.readFile(new URL(`../site/${name}.html`, import.meta.url), 'utf8');
   const [patient, documents, professionnel] = await Promise.all([read('patient'), read('documents'), read('professionnel')]);
-  assert.match(documents, /Ce site ne fournit pas de conseil clinique personnalisé/);
+  assert.match(documents, /ce site ne fournit pas de conseil clinique personnalisé/);
   assert.doesNotMatch(patient, /conseil/i);
   assert.match(patient, /Remplissez le formulaire en quelques minutes/);
   assert.match(patient, /Préparez votre consultation/);
   assert.doesNotMatch(patient, /Familiprix|727-8967|view=signin/);
-  assert.match(professionnel, /acte permis[\s\S]*remboursement[\s\S]*transmise ou payée sont distincts/);
+  assert.match(professionnel, /jugement clinique[\s\S]*activité professionnelle[\s\S]*critères de couverture[\s\S]*suivi administratif/);
   for (const html of [patient, documents, professionnel]) {
     assert.doesNotMatch(html, /href="\/writer|Dépôt de sources|Réclamacie|reclamacie/i);
   }
@@ -155,12 +155,12 @@ test('the privacy notice names PharmaSoins and its privacy contact without attri
   // must not return as the project's privacy contact.
   assert.doesNotMatch(documents, /Familiprix Florence Le Inc\., 2500 Rue Jean-Talon E/);
   assert.doesNotMatch(documents, /514-727-8967/);
-  // Registration personal information is disclosed instead of a blanket "no personal information".
-  assert.match(documents, /Accès à la pharmacie par téléphone/);
-  assert.match(documents, /Ancien formulaire de demande d’inscription manuelle/);
-  assert.match(documents, /référence OPQ facultative/);
-  assert.match(documents, /durée de conservation n’est pas encore fixée/);
-  assert.match(documents, /trois décimales/);
+  // Local-first pharmacy vault architecture and privacy notices replace legacy relay contact forms.
+  assert.match(documents, /Coffre chiffré local de la pharmacie et sauvegardes/);
+  assert.match(documents, /Compte et accès local de la pharmacie/);
+  assert.match(documents, /Aucun fournisseur de messages textes n’est actif actuellement/);
+  assert.match(documents, /hébergement privé avec relais optionnel/);
+  assert.match(documents, /ps_consultation_draft_v1/);
   assert.doesNotMatch(documents, /certification (?:Loi 25|LRSSS)/);
 });
 
@@ -260,10 +260,10 @@ test('home offers patient and pharmacist choices on the same lane and keeps the 
   assert.match(demoHtml, /form-action 'none'/);
   assert.doesNotMatch(demoHtml, /<(?:form|input)\b|contenteditable/i);
   assert.doesNotMatch(demoJs, /\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|sendBeacon)\b/);
-  // The professional entry point opens the centralized staff path; the local workspace is pharmacy-hosted.
+  // The professional entry point opens the local-first pharmacy vault workspace.
   assert.match(professionnel, /class="button" href="\/connexion">Se connecter</);
   assert.match(professionnel, /id="register-link" href="\/inscription">Inscrire ma pharmacie</);
-  assert.match(professionnel, /Inscrivez votre pharmacie ou connectez-vous pour accéder au tableau de bord et assurer les suivis/);
+  assert.match(professionnel, /Créez le coffre chiffré local de votre pharmacie ou connectez-vous pour ouvrir le tableau de bord et gérer vos suivis/);
   assert.doesNotMatch(professionnel, /L’inscription en ligne n’est pas disponible/);
   assert.doesNotMatch(professionnel, /J’ai déjà un lien d’accès/);
   assert.doesNotMatch(professionnel, /class="button[^"]*" href="\/equipe"/);
@@ -272,14 +272,14 @@ test('home offers patient and pharmacist choices on the same lane and keeps the 
   assert.doesNotMatch(professionnel, /essai|fictif|démonstration|synthétique/i);
   // The page's above-fold purpose is the pharmacist workspace, not the source inventory.
   assert.match(professionnel, /<h1 id="title">Espace pharmacie<\/h1>/);
-  assert.match(professionnel, /décision clinique[\s\S]*autorisation professionnelle[\s\S]*conditions de remboursement[\s\S]*état d’une éventuelle réclamation/);
+  assert.match(professionnel, /jugement clinique[\s\S]*activité professionnelle[\s\S]*critères de couverture[\s\S]*suivi administratif/);
   assert.match(professionnel, /ne calcule aucun montant et ne transmet aucune demande à la Régie de l’assurance maladie du Québec \(RAMQ\)/);
   assert.doesNotMatch(professionnel, /Votre espace de travail pharmacien|appuyez vos décisions cliniques et vos réclamations/);
   assert.doesNotMatch(professionnel, /<h1[^>]*>Les sources professionnelles/);
   assert.doesNotMatch(professionnel, /Groupes de travail/);
-  assert.match(professionnel, /id="references"/);
+  assert.doesNotMatch(professionnel, /id="references"/);
   assert.doesNotMatch(professionnel, /href="\/collecte\/"/);
-  assert.match(professionnel, /Suivis et historique longitudinal/);
+  assert.match(professionnel, /Suivis et base locale chiffrée/);
   assert.match(professionnel, /id="apercu-tableau"/);
   assert.match(professionnel, /id="avantages-pharmacie"/);
   for (const shot of ['/img/dashboard-queue.png', '/img/dashboard-dossier.png', '/img/dashboard-vaccination.png']) {

@@ -62,7 +62,7 @@ its exact capability and the request's owning key.
    ```sh
    npx wrangler@4 secret put OPERATOR_TOKEN
    ```
-   Do not reuse the DKG node-operator token, a TRACaBot/marketing credential or a local relay
+   Do not reuse the DKG node-operator token, external service credentials, or a local relay
    credential. The token is not printed by the CLI.
 4. Deploy the Worker and bind it to Pages:
    ```sh

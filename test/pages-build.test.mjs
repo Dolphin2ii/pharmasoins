@@ -460,6 +460,34 @@ test('the relay proxy upgrades stale draft terms to operational v1 and enforces 
   }
 });
 
+test('relay proxy defaults to local-first 404 for handoff routes unless CONSULTATION_CLOUD_ENABLED=true', async () => {
+  const { onRequest } = await import('../functions/relay/v1/[[path]].js');
+  const upstream = { fetch: async (req) => Response.json({ ok: true, pharmacyIntake: true, seen: new URL(req.url).pathname }) };
+
+  const disabledRes = await onRequest({
+    request: new Request('https://pharmasoins.ca/relay/v1/handoff/pharmacy-config', { method: 'GET' }),
+    env: { CONSULTATION: upstream, RELAY: upstream },
+  });
+  assert.equal(disabledRes.status, 404);
+  assert.deepEqual(await disabledRes.json(), { ok: false, code: 'handoff-disabled', localFirst: true });
+
+  const cfgRes = await onRequest({
+    request: new Request('https://pharmasoins.ca/relay/v1/client-config', { method: 'GET' }),
+    env: { RELAY: upstream },
+  });
+  assert.equal(cfgRes.status, 200);
+  const cfgBody = await cfgRes.json();
+  assert.equal(cfgBody.pharmacyIntake, false);
+  assert.equal(cfgBody.localFirst, true);
+
+  const enabledRes = await onRequest({
+    request: new Request('https://pharmasoins.ca/relay/v1/handoff/pharmacy-config', { method: 'GET' }),
+    env: { CONSULTATION: upstream, RELAY: upstream, CONSULTATION_CLOUD_ENABLED: 'true' },
+  });
+  assert.equal(enabledRes.status, 200);
+  assert.equal((await enabledRes.json()).seen, '/relay/v1/handoff/pharmacy-config');
+});
+
 test('all Pages Functions emit Strict-Transport-Security and anti-sniff/framing headers', async () => {
   const cases = [
     ['../functions/status.js', () => new Request('https://pharmasoins.ca/status', { method: 'GET' }), {}],

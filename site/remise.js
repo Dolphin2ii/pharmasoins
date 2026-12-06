@@ -982,7 +982,9 @@ async function openScan(scanRef) {
   const config = await handoffFetch('pharmacy-config');
   if (nav !== navigation) return;
   if (!config.ok) {
-    $('message').textContent = copy.professionalClosed;
+    $('message').textContent = config.localFirst
+      ? 'Mode local chiffré actif : demandez au patient son code QR chiffré (NIP) ou utilisez le code QR affiché à la pharmacie.'
+      : copy.professionalClosed;
     $('message').focus?.();
     return;
   }

@@ -62,8 +62,8 @@ export const onRequest = async ({ request, env }) => {
   const directory = path === '/relay/v1/handoff/directory'
     || (path === '/relay/v1/directory' && url.searchParams.get('purpose') === 'consultation-callback');
   const consultation = directory || path.startsWith('/relay/v1/handoff/');
-  if (consultation && (url.origin !== DEFAULT_PUBLIC_ORIGIN || !env?.CONSULTATION)) {
-    return Response.json({ ok: false, code: 'handoff-disabled' }, {
+  if (consultation && (url.origin !== DEFAULT_PUBLIC_ORIGIN || !env?.CONSULTATION || env?.CONSULTATION_CLOUD_ENABLED !== 'true')) {
+    return Response.json({ ok: false, code: 'handoff-disabled', localFirst: true }, {
       status: 404, headers: closedHeaders,
     });
   }
@@ -125,6 +125,11 @@ export const onRequest = async ({ request, env }) => {
       }
       if (typeof payload.termsVersion === 'string' && payload.termsVersion !== TERMS_VERSION) {
         payload.termsVersion = TERMS_VERSION;
+        mutated = true;
+      }
+      if (path === '/relay/v1/client-config' && env?.CONSULTATION_CLOUD_ENABLED !== 'true') {
+        if (payload.pharmacyIntake === true) payload.pharmacyIntake = false;
+        payload.localFirst = true;
         mutated = true;
       }
       if (mutated) {

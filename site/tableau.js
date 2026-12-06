@@ -145,6 +145,12 @@ let vaultModules = null;
 let selectedAdapter = null;
 let currentKioskToken = null;
 let pendingRestore = null;
+let backupDirAdapter = null;
+let checkpointStore = null;
+let backupScheduleTimer = null;
+let backupDebounceTimer = null;
+let backupReminderDismissed = false;
+let pendingGateRestore = null;
 let scanStream = null;
 let scanActive = false;
 let syncRefreshQueue = Promise.resolve();
@@ -4301,6 +4307,287 @@ function updateVaultSyncUi(status) {
   renderVaultStorageMeta(status);
 }
 
+function downloadBackupFile(jsonText, fileName) {
+  const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body?.append?.(anchor);
+  anchor.click?.();
+  anchor.remove?.();
+  globalThis.setTimeout?.(() => URL.revokeObjectURL(url), 10_000);
+}
+
+function formatBackupSummaryText(summary) {
+  const h = summary?.header ?? {};
+  const casesCount = h.counts?.cases ?? summary?.state?.cases?.length ?? 0;
+  const followUpsCount = h.counts?.followUps ?? summary?.state?.followUps?.length ?? 0;
+  const formatLabel = h.version === 2 ? 'Format coffre v2' : 'Format portable v1';
+  return `Sauvegarde vérifiée (SHA-256 · ${formatLabel}) · ${h.pharmacy?.name ?? 'Pharmacie'} · ${casesCount} consultation(s) · ${followUpsCount} suivi(s) · Créée le ${compactWhen(h.exportedAt)}`;
+}
+
+async function ensureCheckpointStore() {
+  const mods = await loadVaultModules();
+  if (!checkpointStore && mods?.LocalCheckpointStore) {
+    checkpointStore = new mods.LocalCheckpointStore();
+  }
+  return checkpointStore;
+}
+
+function currentBackupPrefs() {
+  if (!activeVault?.meta?.vaultId || !vaultModules?.readBackupPrefs) {
+    return { schedule: 'daily', maxFiles: 30, checkpointsMax: 15, remindAfterDays: 7, lastAutoBackupAt: null, lastManualExportAt: null, lastCheckpointAt: null, lastAutoError: null };
+  }
+  return vaultModules.readBackupPrefs(activeVault.meta.vaultId);
+}
+
+function saveBackupPrefs(patch) {
+  if (!activeVault?.meta?.vaultId || !vaultModules?.writeBackupPrefs) return currentBackupPrefs();
+  return vaultModules.writeBackupPrefs(activeVault.meta.vaultId, patch);
+}
+
+function backupIntervalMs(schedule) {
+  if (schedule === 'hourly') return 3600_000;
+  if (schedule === 'daily') return 86_400_000;
+  return 0;
+}
+
+const BACKUP_REASON_LABELS = {
+  auto: 'Automatique',
+  'on-change': 'Auto (modification)',
+  'on-lock': 'Auto (verrouillage)',
+  'pre-restore': 'Avant restauration',
+  manual: 'Manuel',
+};
+
+async function renderVaultBackupUi() {
+  if (!activeVault || activeVault.locked || !vaultModules) return;
+  const prefs = currentBackupPrefs();
+  if ($('vault-backup-schedule')) $('vault-backup-schedule').value = prefs.schedule;
+  if ($('vault-backup-retention')) $('vault-backup-retention').value = String(prefs.maxFiles);
+  if ($('vault-backup-remind-days')) $('vault-backup-remind-days').value = String(prefs.remindAfterDays);
+  if ($('vault-migrate-browser')) $('vault-migrate-browser').hidden = activeVault.adapter?.kind === 'browser';
+  if ($('vault-migrate-folder')) $('vault-migrate-folder').disabled = !vaultModules.hasDirectoryPickerSupport?.();
+  if ($('vault-backup-pick-dir')) $('vault-backup-pick-dir').disabled = !vaultModules.hasDirectoryPickerSupport?.();
+
+  let folderPerm = null;
+  if (backupDirAdapter) {
+    folderPerm = await backupDirAdapter.checkPermission({ prompt: false }).catch(() => 'prompt');
+  }
+  if ($('vault-backup-reconnect-dir')) {
+    $('vault-backup-reconnect-dir').hidden = !backupDirAdapter || folderPerm === 'granted';
+  }
+  if ($('vault-backup-clear-dir')) {
+    $('vault-backup-clear-dir').hidden = !backupDirAdapter;
+  }
+
+  const fmtStamp = (ts) => (ts ? compactWhen(new Date(ts).toISOString()) : 'aucune');
+  const folderStatus = !backupDirAdapter
+    ? 'Aucun dossier automatique configuré'
+    : (folderPerm === 'granted' ? `Dossier auto : ${backupDirAdapter.label}` : `Dossier à réautoriser : ${backupDirAdapter.label}`);
+  text('vault-backup-health', `${folderStatus} · Dernière auto : ${fmtStamp(prefs.lastAutoBackupAt)} · Dernier fichier téléchargé : ${fmtStamp(prefs.lastManualExportAt)}`);
+
+  const store = await ensureCheckpointStore();
+  const checkpoints = store ? await store.listCheckpoints(activeVault.meta.vaultId).catch(() => []) : [];
+  text('vault-checkpoints-status', `${checkpoints.length} point(s) de reprise chiffré(s) conservé(s) dans ce navigateur (dernier : ${fmtStamp(prefs.lastCheckpointAt)}).`);
+
+  const cpWrap = $('vault-checkpoints-wrap');
+  const cpList = $('vault-checkpoints-list');
+  if (cpWrap && cpList) {
+    cpList.replaceChildren();
+    cpWrap.hidden = checkpoints.length === 0;
+    for (const cp of checkpoints.slice(0, 8)) {
+      const row = el('div', 'vault-backup-item');
+      const metaBox = el('div', 'vault-backup-item-meta');
+      const label = BACKUP_REASON_LABELS[cp.reason] ?? 'Point de reprise';
+      metaBox.append(
+        el('strong', '', `${label} · ${compactWhen(cp.exportedAt)}`),
+        el('span', '', `${cp.counts?.cases ?? 0} consultation(s) · ${cp.counts?.followUps ?? 0} suivi(s) · Rév. ${cp.revision ?? 0}`),
+      );
+      const btn = el('button', 'secondary small-button', 'Prévisualiser');
+      btn.type = 'button';
+      btn.addEventListener('click', () => {
+        void loadBackupTextForPreview(JSON.stringify(cp.backup), '', 'Point de reprise sélectionné.');
+      });
+      row.append(metaBox, btn);
+      cpList.append(row);
+    }
+  }
+
+  const fbWrap = $('vault-folder-backups-wrap');
+  const fbList = $('vault-folder-backups-list');
+  if (fbWrap && fbList) {
+    fbList.replaceChildren();
+    if (backupDirAdapter && folderPerm === 'granted') {
+      const files = await backupDirAdapter.listBackupFiles().catch(() => []);
+      fbWrap.hidden = files.length === 0;
+      for (const fileInfo of files.slice(0, 8)) {
+        const row = el('div', 'vault-backup-item');
+        const metaBox = el('div', 'vault-backup-item-meta');
+        const when = fileInfo.lastModified ? compactWhen(new Date(fileInfo.lastModified).toISOString()) : '—';
+        metaBox.append(el('strong', '', fileInfo.name), el('span', '', `Modifié le ${when}`));
+        const btn = el('button', 'secondary small-button', 'Prévisualiser');
+        btn.type = 'button';
+        btn.addEventListener('click', async () => {
+          try {
+            const obj = await backupDirAdapter.readBackupFile(fileInfo.name);
+            if (!obj) return text('vault-settings-message', 'Fichier introuvable.');
+            await loadBackupTextForPreview(JSON.stringify(obj), '', `Sauvegarde ${fileInfo.name} prête à restaurer.`);
+          } catch {
+            text('vault-settings-message', 'Impossible de lire cette sauvegarde du dossier.');
+          }
+        });
+        row.append(metaBox, btn);
+        fbList.append(row);
+      }
+    } else {
+      fbWrap.hidden = true;
+    }
+  }
+
+  const reminderEl = $('vault-backup-reminder');
+  if (reminderEl) {
+    const remindDays = prefs.remindAfterDays ?? 7;
+    const lastExternal = Math.max(prefs.lastAutoBackupAt ?? 0, prefs.lastManualExportAt ?? 0);
+    const createdMs = activeVault.meta?.createdAt ? Date.parse(activeVault.meta.createdAt) : 0;
+    const overdueExternal = remindDays > 0 && activeVault.cases.size > 0 && (
+      (lastExternal > 0 && (Date.now() - lastExternal) >= remindDays * 86_400_000)
+      || (!lastExternal && createdMs > 0 && (Date.now() - createdMs) >= remindDays * 86_400_000)
+    );
+    const needsPerm = Boolean(backupDirAdapter && folderPerm && folderPerm !== 'granted' && activeVault.cases.size > 0);
+    const shouldShow = !backupReminderDismissed && (overdueExternal || needsPerm);
+    reminderEl.hidden = !shouldShow;
+    if (shouldShow) {
+      text('vault-backup-reminder-text', needsPerm
+        ? `Le dossier de sauvegarde automatique (${backupDirAdapter.label}) demande une réautorisation pour enregistrer vos copies chiffrées.`
+        : (lastExternal
+          ? `Aucune sauvegarde externe depuis le ${compactWhen(new Date(lastExternal).toISOString())}. Gardez une copie récente sur votre ordinateur ou OneDrive.`
+          : 'Pensez à sauvegarder votre coffre chiffré : aucune copie externe n’a encore été enregistrée pour ces consultations.'));
+    }
+  }
+}
+
+async function loadBackupTextForPreview(fileText, pass = '', okMessage = '') {
+  if (!activeVault) return false;
+  try {
+    const summary = await activeVault.previewBackup(fileText, pass);
+    pendingRestore = { fileText, pass };
+    if ($('vault-restore-summary')) {
+      $('vault-restore-summary').textContent = formatBackupSummaryText(summary);
+      $('vault-restore-summary').hidden = false;
+    }
+    if ($('vault-restore-confirm')) $('vault-restore-confirm').hidden = false;
+    text('vault-settings-message', okMessage);
+    return true;
+  } catch {
+    pendingRestore = null;
+    if ($('vault-restore-confirm')) $('vault-restore-confirm').hidden = true;
+    if ($('vault-restore-summary')) $('vault-restore-summary').hidden = true;
+    text('vault-settings-message', 'Sauvegarde invalide ou phrase secrète incorrecte.');
+    return false;
+  }
+}
+
+async function runAutoBackup({ reason = 'auto', writeFolder = true, writeCheckpoint = true, interactive = false } = {}) {
+  if (!activeVault || activeVault.locked || !vaultModules) return { ok: false };
+  const prefs = currentBackupPrefs();
+  const { backup, fileName } = await activeVault.exportQuickBackup();
+  const now = Date.now();
+  const patch = {};
+  if (writeCheckpoint) {
+    const store = await ensureCheckpointStore();
+    if (store) {
+      await store.saveCheckpoint(activeVault.meta.vaultId, backup, {
+        reason,
+        maxCheckpoints: prefs.checkpointsMax,
+      });
+      patch.lastCheckpointAt = now;
+    }
+  }
+  let folderWritten = false;
+  let permissionNeeded = false;
+  if (writeFolder && backupDirAdapter) {
+    const perm = await backupDirAdapter.checkPermission({ prompt: interactive }).catch(() => 'denied');
+    if (perm === 'granted') {
+      const autoName = fileName.replace('pharmasoins-sauvegarde-', 'pharmasoins-auto-');
+      await backupDirAdapter.writeBackupFile(autoName, backup);
+      await backupDirAdapter.pruneBackups(prefs.maxFiles);
+      patch.lastAutoBackupAt = now;
+      patch.lastAutoError = null;
+      folderWritten = true;
+    } else {
+      patch.lastAutoError = 'permission-needed';
+      permissionNeeded = true;
+    }
+  }
+  saveBackupPrefs(patch);
+  await renderVaultBackupUi();
+  return { ok: true, folderWritten, permissionNeeded, fileName };
+}
+
+async function maybeRunScheduledBackup() {
+  if (!activeVault || activeVault.locked) return;
+  const prefs = currentBackupPrefs();
+  const interval = backupIntervalMs(prefs.schedule);
+  if (!interval) return;
+  const last = prefs.lastAutoBackupAt ?? 0;
+  if ((Date.now() - last) < interval) return;
+  await runAutoBackup({ reason: 'auto', writeFolder: Boolean(backupDirAdapter), writeCheckpoint: true, interactive: false }).catch(() => null);
+}
+
+function handleVaultMutation() {
+  if (!activeVault || activeVault.locked) return;
+  if (backupDebounceTimer) globalThis.clearTimeout?.(backupDebounceTimer);
+  const prefs = currentBackupPrefs();
+  if (prefs.schedule === 'on-change') {
+    backupDebounceTimer = globalThis.setTimeout?.(() => {
+      backupDebounceTimer = null;
+      void runAutoBackup({ reason: 'on-change', writeFolder: Boolean(backupDirAdapter), writeCheckpoint: true, interactive: false });
+    }, 25_000);
+    return;
+  }
+  const sinceCp = Date.now() - (prefs.lastCheckpointAt ?? 0);
+  if (sinceCp >= 10 * 60_000) {
+    backupDebounceTimer = globalThis.setTimeout?.(() => {
+      backupDebounceTimer = null;
+      void runAutoBackup({ reason: 'auto', writeFolder: false, writeCheckpoint: true, interactive: false });
+    }, 5_000);
+  }
+}
+
+async function initBackupSubsystem() {
+  if (!activeVault || activeVault.locked) return;
+  const mods = await loadVaultModules();
+  backupReminderDismissed = false;
+  await ensureCheckpointStore();
+  const savedBackupHandle = await mods.loadSavedDirectoryHandle?.('backup').catch(() => null);
+  backupDirAdapter = savedBackupHandle && mods.BackupDirectoryAdapter
+    ? new mods.BackupDirectoryAdapter(savedBackupHandle)
+    : null;
+  await renderVaultBackupUi();
+  if (backupScheduleTimer) globalThis.clearInterval?.(backupScheduleTimer);
+  backupScheduleTimer = globalThis.setInterval?.(() => {
+    void maybeRunScheduledBackup();
+  }, 5 * 60_000);
+  globalThis.setTimeout?.(() => {
+    void maybeRunScheduledBackup();
+  }, 3_000);
+}
+
+function stopBackupSubsystem() {
+  if (backupScheduleTimer) {
+    globalThis.clearInterval?.(backupScheduleTimer);
+    backupScheduleTimer = null;
+  }
+  if (backupDebounceTimer) {
+    globalThis.clearTimeout?.(backupDebounceTimer);
+    backupDebounceTimer = null;
+  }
+  backupDirAdapter = null;
+  if ($('vault-backup-reminder')) $('vault-backup-reminder').hidden = true;
+}
+
 function handleVaultChange(event) {
   syncRefreshQueue = syncRefreshQueue.then(async () => {
     if (!activeVault || activeVault.locked) return;
@@ -4956,12 +5243,13 @@ async function saveKioskConfig(rotateToken = false) {
 
 async function loadVaultModules() {
   if (!vaultModules) {
-    const [adapters, engine, qr] = await Promise.all([
+    const [adapters, engine, qr, crypto] = await Promise.all([
       import('/vault-adapters.js'),
       import('/pharmacy-vault.js'),
       import('/relay/v1/qr.js'),
+      import('/relay/v1/vault-crypto.js'),
     ]);
-    vaultModules = { ...adapters, ...engine, ...qr };
+    vaultModules = { ...adapters, ...engine, ...qr, ...crypto };
   }
   return vaultModules;
 }
@@ -4973,6 +5261,7 @@ async function prepareAdapter(adapter) {
     $('vault-backend-badge').textContent = adapter.label;
     $('vault-backend-badge').hidden = false;
   }
+  if ($('vault-gate-restore-panel')) $('vault-gate-restore-panel').hidden = true;
   if ($('vault-auth-panel')) $('vault-auth-panel').hidden = false;
   if ($('vault-recovery-panel')) $('vault-recovery-panel').hidden = true;
   if ($('vault-recovery-key')) $('vault-recovery-key').textContent = '';
@@ -5003,6 +5292,7 @@ async function handleVaultLock(reason = 'manual') {
   currentAiRequestSeq += 1;
   vaccController?.reset?.();
   const prevAdapter = activeVault?.adapter ?? selectedAdapter;
+  stopBackupSubsystem();
   activeVault = null;
   currentKioskToken = null;
   pendingRestore = null;
@@ -5041,8 +5331,39 @@ async function initVaultGate() {
   const mods = await loadVaultModules();
   const {
     SharedDirectoryAdapter, LanVaultAdapter, BrowserOnlyAdapter, PharmacyVault,
-    hasDirectoryPickerSupport, loadSavedDirectoryHandle, saveDirectoryHandle,
+    hasDirectoryPickerSupport, loadSavedDirectoryHandle, saveDirectoryHandle, inspectAndOpenBackup,
   } = mods;
+
+  const refreshGateCheckpoints = async () => {
+    const wrap = $('vault-gate-checkpoints-wrap');
+    const list = $('vault-gate-checkpoints-list');
+    if (!wrap || !list) return;
+    const store = await ensureCheckpointStore();
+    const all = store ? await store.listCheckpoints().catch(() => []) : [];
+    list.replaceChildren();
+    wrap.hidden = all.length === 0;
+    for (const cp of all.slice(0, 6)) {
+      const row = el('div', 'vault-backup-item');
+      const metaBox = el('div', 'vault-backup-item-meta');
+      metaBox.append(
+        el('strong', '', `${cp.backup?.pharmacy?.name ?? 'Pharmacie'} · ${compactWhen(cp.exportedAt)}`),
+        el('span', '', `${BACKUP_REASON_LABELS[cp.reason] ?? 'Point de reprise'} · ${cp.counts?.cases ?? 0} consultation(s) · ${cp.counts?.followUps ?? 0} suivi(s)`),
+      );
+      const btn = el('button', 'secondary small-button', 'Sélectionner');
+      btn.type = 'button';
+      btn.addEventListener('click', () => {
+        pendingGateRestore = { fileText: JSON.stringify(cp.backup), secret: '' };
+        if ($('vault-gate-restore-confirm')) $('vault-gate-restore-confirm').hidden = true;
+        if ($('vault-gate-restore-summary')) {
+          $('vault-gate-restore-summary').textContent = 'Point de reprise sélectionné. Entrez votre phrase secrète (ou clé PS-…) puis cliquez sur « Vérifier la sauvegarde ».';
+          $('vault-gate-restore-summary').hidden = false;
+        }
+        $('vault-gate-restore-secret')?.focus?.();
+      });
+      row.append(metaBox, btn);
+      list.append(row);
+    }
+  };
 
   if (!vaultGateBound) {
     vaultGateBound = true;
@@ -5050,6 +5371,118 @@ async function initVaultGate() {
       $('vault-pick-dir').disabled = true;
       text('vault-gate-message', 'Pour connecter un dossier partagé directement sans serveur, utilisez Chrome ou Edge. En alternative, utilisez le mode navigateur local ou le serveur local LAN.');
     }
+    const folderTargetOpt = $('vault-gate-restore-target')?.querySelector('option[value="folder"]');
+    if (folderTargetOpt && !hasDirectoryPickerSupport()) folderTargetOpt.disabled = true;
+
+    $('vault-gate-restore-open')?.addEventListener('click', () => {
+      pendingGateRestore = null;
+      if ($('vault-auth-panel')) $('vault-auth-panel').hidden = true;
+      if ($('vault-gate-restore-panel')) $('vault-gate-restore-panel').hidden = false;
+      if ($('vault-gate-restore-confirm')) $('vault-gate-restore-confirm').hidden = true;
+      if ($('vault-gate-restore-summary')) $('vault-gate-restore-summary').hidden = true;
+      if ($('vault-gate-restore-file')) $('vault-gate-restore-file').value = '';
+      if ($('vault-gate-restore-secret')) $('vault-gate-restore-secret').value = '';
+      if ($('vault-gate-restore-newpass')) $('vault-gate-restore-newpass').value = '';
+      text('vault-gate-message', '');
+      void refreshGateCheckpoints();
+    });
+    $('vault-gate-restore-cancel')?.addEventListener('click', () => {
+      pendingGateRestore = null;
+      if ($('vault-gate-restore-panel')) $('vault-gate-restore-panel').hidden = true;
+      if (selectedAdapter && $('vault-auth-panel')) $('vault-auth-panel').hidden = false;
+    });
+    $('vault-gate-restore-preview')?.addEventListener('click', async () => {
+      const file = $('vault-gate-restore-file')?.files?.[0];
+      const secret = $('vault-gate-restore-secret')?.value ?? '';
+      let fileText = '';
+      if (file) {
+        fileText = await file.text();
+      } else if (pendingGateRestore?.fileText) {
+        fileText = pendingGateRestore.fileText;
+      } else {
+        return text('vault-gate-message', 'Sélectionnez un fichier .psbackup.enc ou un point de reprise.');
+      }
+      if (!secret) return text('vault-gate-message', 'Entrez la phrase secrète ou la clé de récupération (PS-…).');
+      text('vault-gate-message', 'Vérification de la sauvegarde…');
+      try {
+        const summary = await inspectAndOpenBackup(JSON.parse(fileText), secret);
+        pendingGateRestore = { fileText, secret };
+        if ($('vault-gate-restore-summary')) {
+          $('vault-gate-restore-summary').textContent = formatBackupSummaryText(summary);
+          $('vault-gate-restore-summary').hidden = false;
+        }
+        if ($('vault-gate-restore-confirm')) $('vault-gate-restore-confirm').hidden = false;
+        text('vault-gate-message', '');
+      } catch {
+        pendingGateRestore = null;
+        if ($('vault-gate-restore-confirm')) $('vault-gate-restore-confirm').hidden = true;
+        if ($('vault-gate-restore-summary')) $('vault-gate-restore-summary').hidden = true;
+        text('vault-gate-message', 'Sauvegarde invalide ou phrase secrète / clé incorrecte.');
+      }
+    });
+    $('vault-gate-restore-confirm')?.addEventListener('click', async () => {
+      if (!pendingGateRestore) return;
+      const target = $('vault-gate-restore-target')?.value || 'browser';
+      const newPass = ($('vault-gate-restore-newpass')?.value ?? '').trim();
+      if (newPass && newPass.length < 12) {
+        return text('vault-gate-message', 'La nouvelle phrase secrète doit compter au moins 12 caractères.');
+      }
+      let targetAdapter;
+      if (target === 'folder') {
+        try {
+          const handle = await globalThis.showDirectoryPicker({ id: 'pharmasoins-vault', mode: 'readwrite' });
+          await saveDirectoryHandle(handle, 'vault');
+          targetAdapter = new SharedDirectoryAdapter(handle);
+        } catch (err) {
+          if (err?.name !== 'AbortError') text('vault-gate-message', 'Impossible d’ouvrir le dossier sélectionné.');
+          return;
+        }
+      } else if (target === 'lan') {
+        targetAdapter = new LanVaultAdapter();
+      } else {
+        targetAdapter = new BrowserOnlyAdapter();
+      }
+      if ($('vault-gate-restore-confirm')) $('vault-gate-restore-confirm').disabled = true;
+      text('vault-gate-message', 'Restauration du coffre chiffré…');
+      try {
+        const { vault, recoveryKey } = await PharmacyVault.bootstrapFromBackup({
+          adapter: targetAdapter,
+          jsonText: pendingGateRestore.fileText,
+          secret: pendingGateRestore.secret,
+          newPassphrase: newPass,
+          onStatus: updateVaultSyncUi,
+          onChange: handleVaultChange,
+          onInboxReceived: handleVaultInboxReceived,
+          onLock: (reason) => { void handleVaultLock(reason); },
+          onMutation: () => handleVaultMutation(),
+        });
+        pendingGateRestore = null;
+        selectedAdapter = targetAdapter;
+        activeVault = vault;
+        if ($('vault-gate-restore-file')) $('vault-gate-restore-file').value = '';
+        if ($('vault-gate-restore-secret')) $('vault-gate-restore-secret').value = '';
+        if ($('vault-gate-restore-newpass')) $('vault-gate-restore-newpass').value = '';
+        if ($('vault-gate-restore-panel')) $('vault-gate-restore-panel').hidden = true;
+        text('vault-gate-message', '');
+        if (recoveryKey) {
+          if ($('vault-auth-panel')) $('vault-auth-panel').hidden = false;
+          if ($('vault-create-form')) $('vault-create-form').hidden = true;
+          if ($('vault-unlock-form')) $('vault-unlock-form').hidden = true;
+          if ($('vault-recovery-key')) $('vault-recovery-key').textContent = recoveryKey;
+          if ($('vault-recovery-ack')) $('vault-recovery-ack').checked = false;
+          if ($('vault-recovery-continue')) $('vault-recovery-continue').disabled = true;
+          if ($('vault-recovery-panel')) $('vault-recovery-panel').hidden = false;
+          return;
+        }
+        activeVault.startSyncLoop(3000);
+        await launchDashboard(activeVault.meta.pharmacy);
+      } catch {
+        text('vault-gate-message', 'Impossible de restaurer cette sauvegarde vers la destination choisie.');
+      } finally {
+        if ($('vault-gate-restore-confirm')) $('vault-gate-restore-confirm').disabled = false;
+      }
+    });
+
     $('vault-pick-dir')?.addEventListener('click', async () => {
       try {
         const handle = await globalThis.showDirectoryPicker({ id: 'pharmasoins-vault', mode: 'readwrite' });
@@ -5100,6 +5533,7 @@ async function initVaultGate() {
           onChange: handleVaultChange,
           onInboxReceived: handleVaultInboxReceived,
           onLock: (reason) => { void handleVaultLock(reason); },
+          onMutation: () => handleVaultMutation(),
         });
         activeVault = vault;
         if ($('vault-create-passphrase')) $('vault-create-passphrase').value = '';
@@ -5133,6 +5567,7 @@ async function initVaultGate() {
           onChange: handleVaultChange,
           onInboxReceived: handleVaultInboxReceived,
           onLock: (reason) => { void handleVaultLock(reason); },
+          onMutation: () => handleVaultMutation(),
         });
         activeVault = vault;
         if ($('vault-unlock-secret')) $('vault-unlock-secret').value = '';
@@ -5171,6 +5606,7 @@ async function initVaultGate() {
             onChange: handleVaultChange,
             onInboxReceived: handleVaultInboxReceived,
             onLock: (reason) => { void handleVaultLock(reason); },
+            onMutation: () => handleVaultMutation(),
           });
           selectedAdapter = handoffAdapter;
           activeVault = vault;
@@ -5204,6 +5640,8 @@ async function initVaultGate() {
     const lan = await LanVaultAdapter.detect();
     if (lan.available) {
       if ($('vault-use-lan')) $('vault-use-lan').hidden = false;
+      const lanOpt = $('vault-gate-restore-target')?.querySelector('option[value="lan"]');
+      if (lanOpt) lanOpt.hidden = false;
       await prepareAdapter(new LanVaultAdapter());
     }
   } catch { /* LAN server not running */ }
@@ -6156,7 +6594,14 @@ function bindDashboardOnce() {
   });
 
   // Vault storage, backups, restore, passphrase & kiosk settings
-  $('vault-lock')?.addEventListener('click', () => activeVault?.lock('manual'));
+  const lockWithOptionalBackup = async (reason) => {
+    if (!activeVault) return;
+    if (currentBackupPrefs().schedule === 'on-lock') {
+      await runAutoBackup({ reason: 'on-lock', writeFolder: Boolean(backupDirAdapter), writeCheckpoint: true, interactive: false }).catch(() => null);
+    }
+    activeVault.lock(reason);
+  };
+  $('vault-lock')?.addEventListener('click', () => { void lockWithOptionalBackup('manual'); });
   onClick('vault-sync-now', async () => {
     if (!activeVault) return;
     await activeVault.syncNow();
@@ -6169,6 +6614,124 @@ function bindDashboardOnce() {
     renderVaultStorageMeta();
     text('vault-settings-message', 'Instantané chiffré compacté.');
   });
+  onClick('vault-migrate-folder', async () => {
+    if (!activeVault) return;
+    const mods = await loadVaultModules();
+    if (!mods.hasDirectoryPickerSupport?.()) {
+      return text('vault-settings-message', 'Utilisez Chrome ou Edge pour relier un dossier partagé.');
+    }
+    try {
+      const handle = await globalThis.showDirectoryPicker({ id: 'pharmasoins-vault', mode: 'readwrite' });
+      await mods.saveDirectoryHandle(handle, 'vault');
+      const nextAdapter = new mods.SharedDirectoryAdapter(handle);
+      await activeVault.migrateToAdapter(nextAdapter);
+      selectedAdapter = nextAdapter;
+      renderVaultStorageMeta();
+      await renderVaultBackupUi();
+      text('vault-settings-message', `Coffre migré vers ${nextAdapter.label}.`);
+    } catch (err) {
+      if (err?.name !== 'AbortError') text('vault-settings-message', 'Impossible de migrer vers ce dossier.');
+    }
+  });
+  onClick('vault-migrate-browser', async () => {
+    if (!activeVault) return;
+    const mods = await loadVaultModules();
+    try {
+      const nextAdapter = new mods.BrowserOnlyAdapter();
+      await activeVault.migrateToAdapter(nextAdapter);
+      selectedAdapter = nextAdapter;
+      renderVaultStorageMeta();
+      await renderVaultBackupUi();
+      text('vault-settings-message', 'Copie chiffrée enregistrée dans ce navigateur.');
+    } catch {
+      text('vault-settings-message', 'Impossible de copier le coffre vers ce navigateur.');
+    }
+  });
+  onClick('vault-backup-pick-dir', async () => {
+    if (!activeVault) return;
+    const mods = await loadVaultModules();
+    if (!mods.hasDirectoryPickerSupport?.()) {
+      return text('vault-settings-message', 'Utilisez Chrome ou Edge pour choisir un dossier automatique.');
+    }
+    try {
+      const handle = await globalThis.showDirectoryPicker({ id: 'pharmasoins-backup', mode: 'readwrite' });
+      await mods.saveDirectoryHandle(handle, 'backup');
+      backupDirAdapter = new mods.BackupDirectoryAdapter(handle);
+      const res = await runAutoBackup({ reason: 'manual', writeFolder: true, writeCheckpoint: true, interactive: true });
+      text('vault-settings-message', res.folderWritten
+        ? `Dossier de sauvegarde connecté (${backupDirAdapter.label}) et première sauvegarde enregistrée.`
+        : `Dossier connecté (${backupDirAdapter.label}).`);
+    } catch (err) {
+      if (err?.name !== 'AbortError') text('vault-settings-message', 'Impossible d’ouvrir le dossier de sauvegarde.');
+    }
+  });
+  onClick('vault-backup-reconnect-dir', async () => {
+    if (!activeVault || !backupDirAdapter) return;
+    const ok = await backupDirAdapter.reconnect();
+    if (!ok) return text('vault-settings-message', 'Autorisation du dossier refusée.');
+    await runAutoBackup({ reason: 'manual', writeFolder: true, writeCheckpoint: false, interactive: true });
+    text('vault-settings-message', 'Dossier de sauvegarde réautorisé et sauvegardé.');
+  });
+  onClick('vault-backup-clear-dir', async () => {
+    const mods = await loadVaultModules();
+    await mods.clearSavedDirectoryHandle?.('backup').catch(() => null);
+    backupDirAdapter = null;
+    await renderVaultBackupUi();
+    text('vault-settings-message', 'Dossier de sauvegarde automatique déconnecté.');
+  });
+  onClick('vault-backup-run-now', async () => {
+    if (!activeVault) return;
+    text('vault-settings-message', 'Sauvegarde en cours…');
+    try {
+      const res = await runAutoBackup({ reason: 'manual', writeFolder: Boolean(backupDirAdapter), writeCheckpoint: true, interactive: true });
+      text('vault-settings-message', res.folderWritten
+        ? 'Sauvegarde enregistrée dans le dossier automatique et en point de reprise local.'
+        : 'Point de reprise chiffré enregistré dans ce navigateur.');
+    } catch {
+      text('vault-settings-message', 'Impossible d’exécuter la sauvegarde.');
+    }
+  });
+  onClick('vault-checkpoint-now', async () => {
+    if (!activeVault) return;
+    await runAutoBackup({ reason: 'manual', writeFolder: false, writeCheckpoint: true, interactive: false });
+    text('vault-settings-message', 'Point de reprise enregistré dans ce navigateur.');
+  });
+  $('vault-backup-schedule')?.addEventListener('change', () => {
+    saveBackupPrefs({ schedule: $('vault-backup-schedule').value });
+    text('vault-settings-message', 'Fréquence de sauvegarde enregistrée.');
+  });
+  $('vault-backup-retention')?.addEventListener('change', () => {
+    saveBackupPrefs({ maxFiles: Number($('vault-backup-retention').value || 30) });
+    text('vault-settings-message', 'Rétention des sauvegardes enregistrée.');
+  });
+  $('vault-backup-remind-days')?.addEventListener('change', async () => {
+    saveBackupPrefs({ remindAfterDays: Number($('vault-backup-remind-days').value || 0) });
+    await renderVaultBackupUi();
+    text('vault-settings-message', 'Rappel de sauvegarde mis à jour.');
+  });
+  const triggerQuickDownload = async () => {
+    if (!activeVault) return;
+    text('vault-settings-message', 'Génération de la sauvegarde rapide…');
+    try {
+      const { json, fileName } = await activeVault.exportQuickBackup();
+      downloadBackupFile(json, fileName);
+      saveBackupPrefs({ lastManualExportAt: Date.now() });
+      await renderVaultBackupUi();
+      text('vault-settings-message', `Sauvegarde rapide téléchargée (${fileName}).`);
+    } catch {
+      text('vault-settings-message', 'Impossible de générer la sauvegarde rapide.');
+    }
+  };
+  onClick('vault-quick-export', triggerQuickDownload);
+  onClick('vault-reminder-export', triggerQuickDownload);
+  onClick('vault-reminder-settings', () => {
+    panel('settings');
+    $('vault-storage-section')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  });
+  onClick('vault-reminder-dismiss', () => {
+    backupReminderDismissed = true;
+    if ($('vault-backup-reminder')) $('vault-backup-reminder').hidden = true;
+  });
   onClick('vault-export-backup', async () => {
     if (!activeVault) return;
     const pass = $('vault-export-passphrase')?.value ?? '';
@@ -6178,16 +6741,10 @@ function bindDashboardOnce() {
     text('vault-settings-message', 'Génération de la sauvegarde chiffrée…');
     try {
       const jsonText = await activeVault.exportBackup(pass);
-      const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `pharmasoins-backup-${dayKey(new Date())}.psbackup.enc`;
-      document.body?.append?.(anchor);
-      anchor.click?.();
-      anchor.remove?.();
-      globalThis.setTimeout?.(() => URL.revokeObjectURL(url), 10_000);
+      downloadBackupFile(jsonText, `pharmasoins-backup-${dayKey(new Date())}.psbackup.enc`);
       if ($('vault-export-passphrase')) $('vault-export-passphrase').value = '';
+      saveBackupPrefs({ lastManualExportAt: Date.now() });
+      await renderVaultBackupUi();
       text('vault-settings-message', 'Sauvegarde chiffrée téléchargée.');
     } catch {
       text('vault-settings-message', 'Impossible de générer la sauvegarde.');
@@ -6197,32 +6754,21 @@ function bindDashboardOnce() {
     if (!activeVault) return;
     const file = $('vault-restore-file')?.files?.[0];
     const pass = $('vault-restore-passphrase')?.value ?? '';
-    if (!file) return text('vault-settings-message', 'Sélectionnez un fichier de sauvegarde .psbackup.enc.');
-    if (!pass) return text('vault-settings-message', 'Entrez la phrase secrète de la sauvegarde.');
-    try {
-      const fileText = await file.text();
-      const summary = await activeVault.previewBackup(fileText, pass);
-      pendingRestore = { fileText, pass };
-      const h = summary?.header ?? {};
-      const casesCount = h.counts?.cases ?? summary?.state?.cases?.length ?? 0;
-      const followUpsCount = h.counts?.followUps ?? summary?.state?.followUps?.length ?? 0;
-      if ($('vault-restore-summary')) {
-        $('vault-restore-summary').textContent = `Sauvegarde vérifiée (SHA-256) · ${h.pharmacy?.name ?? 'Pharmacie'} · ${casesCount} consultation(s) · ${followUpsCount} suivi(s) · Créée le ${compactWhen(h.exportedAt)}`;
-        $('vault-restore-summary').hidden = false;
-      }
-      if ($('vault-restore-confirm')) $('vault-restore-confirm').hidden = false;
-      text('vault-settings-message', '');
-    } catch {
-      pendingRestore = null;
-      if ($('vault-restore-confirm')) $('vault-restore-confirm').hidden = true;
-      if ($('vault-restore-summary')) $('vault-restore-summary').hidden = true;
-      text('vault-settings-message', 'Sauvegarde invalide ou phrase secrète incorrecte.');
+    if (!file) return text('vault-settings-message', 'Sélectionnez un fichier .psbackup.enc ou choisissez un point de reprise ci-dessus.');
+    const fileText = await file.text();
+    let parsed = null;
+    try { parsed = JSON.parse(fileText); } catch { parsed = null; }
+    if (!pass && parsed?.version !== 2) {
+      return text('vault-settings-message', 'Entrez la phrase secrète de la sauvegarde.');
     }
+    await loadBackupTextForPreview(fileText, pass, '');
   });
   onClick('vault-restore-confirm', async () => {
     if (!activeVault || !pendingRestore) return;
     try {
-      const res = await activeVault.restoreBackup(pendingRestore.fileText, pendingRestore.pass);
+      const mode = $('vault-restore-mode')?.value === 'merge' ? 'merge' : 'replace';
+      await runAutoBackup({ reason: 'pre-restore', writeFolder: false, writeCheckpoint: true, interactive: false }).catch(() => null);
+      const res = await activeVault.restoreBackup(pendingRestore.fileText, pendingRestore.pass, { mode });
       pendingRestore = null;
       if ($('vault-restore-file')) $('vault-restore-file').value = '';
       if ($('vault-restore-passphrase')) $('vault-restore-passphrase').value = '';
@@ -6236,7 +6782,12 @@ function bindDashboardOnce() {
       await refreshAll();
       await settings();
       await loadHours();
-      text('vault-settings-message', `Restauration terminée (${res.cases} dossier(s), révision ${res.revision}).`);
+      await renderKioskSettings();
+      await renderVaultBackupUi();
+      if ($('vaccination-panel') && !$('vaccination-panel').hidden) {
+        void vaccController?.refresh?.();
+      }
+      text('vault-settings-message', `Restauration terminée (${res.mode === 'merge' ? 'fusion' : 'remplacement'} · ${res.cases} dossier(s), révision ${res.revision}). Un point de reprise a été conservé.`);
     } catch {
       text('vault-settings-message', 'Impossible de restaurer cette sauvegarde.');
     }
@@ -6763,6 +7314,9 @@ function bindDashboardOnce() {
     stopIncomingPoll();
     vaccController?.reset?.();
     if (activeVault) {
+      if (currentBackupPrefs().schedule === 'on-lock') {
+        await runAutoBackup({ reason: 'on-lock', writeFolder: Boolean(backupDirAdapter), writeCheckpoint: true, interactive: false }).catch(() => null);
+      }
       activeVault.lock('signout');
       return;
     }
@@ -6807,6 +7361,7 @@ async function launchDashboard(pharmacy) {
       adapterLabel: activeVault.adapter?.label,
     });
     await renderKioskSettings();
+    await initBackupSubsystem();
   }
   if ($('dashboard')) $('dashboard').hidden = false;
   if (pending) {

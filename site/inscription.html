@@ -32,17 +32,17 @@
 
     <form id="register-form" novalidate hidden>
       <aside id="register-trust-banner" class="signup-trust-banner" aria-label="Engagement de confidentialité">
-        <h2>Pourquoi créer un compte pharmacie ?</h2>
+        <h2>Pourquoi créer votre espace pharmacie ?</h2>
         <ul>
-          <li><strong>Sécurité clinique uniquement</strong> — protège l’accès aux dossiers patients chiffrés.</li>
-          <li><strong>100 % gratuit</strong> — aucune carte de crédit, aucune commission.</li>
-          <li><strong>Aucune donnée collectée ni revendue</strong> — vos renseignements restent les vôtres.</li>
-          <li><strong>Projet à but non lucratif et entièrement open source</strong> — licence Apache 2.0.</li>
+          <li><strong>Coffre chiffré localement</strong> — vos dossiers patients restent chez vous (navigateur, dossier partagé ou serveur local).</li>
+          <li><strong>100 % gratuit</strong> — aucune carte de crédit, aucun abonnement ni frais par consultation.</li>
+          <li><strong>Aucune donnée collectée ni revendue</strong> — vos dossiers et vos clés demeurent sous votre contrôle.</li>
+          <li><strong>Projet à but non lucratif et open source</strong> — code transparent sous licence Apache 2.0.</li>
         </ul>
       </aside>
       <fieldset class="form-card">
-        <legend>Compte de la pharmacie</legend>
-        <p class="hint">Inscription rapide : indiquez votre courriel et un mot de passe. Vous pourrez compléter l’adresse, le téléphone et les heures dans Paramètres.</p>
+        <legend>Coffre chiffré de la pharmacie</legend>
+        <p id="register-fieldset-hint" class="hint">Inscription rapide : entrez votre courriel et créez votre phrase secrète. Vous pourrez compléter l’adresse, le téléphone et les heures d’ouverture dans Paramètres.</p>
         <div class="field">
           <label for="r-email">Courriel *</label>
           <input id="r-email" name="email" type="email" autocomplete="email" required maxlength="254">
@@ -51,7 +51,7 @@
           <div class="field">
             <label for="r-password">Mot de passe *</label>
             <input id="r-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
-            <p class="hint">Au moins 8 caractères, incluant au moins une majuscule, un chiffre et un symbole.</p>
+            <p id="register-password-hint" class="hint">Au moins 8 caractères, incluant au moins une majuscule, un chiffre et un symbole.</p>
           </div>
           <div class="field">
             <label for="r-password-confirm">Confirmer le mot de passe *</label>

@@ -42,32 +42,21 @@
     </section>
 
     <section aria-labelledby='receipt'>
-      <h2 id='receipt'>2. Réception technique et révision clinique</h2>
-      <p>Un accusé technique (HTTP 202, sauvegarde locale, message « envoyé ») ne prouve pas que la
-        pharmacie a reçu la demande ni qu’un membre du personnel l’a lue. La réception par le système de
-        la pharmacie, la lecture par le personnel, l’assignation à un pharmacien et la révision clinique
-        sont des états distincts.</p>
-      <p>Avant tout transfert, les réponses du patient sont conservées localement dans son navigateur. Une
-        demande non réclamée reste accessible par code QR pendant 48 heures; après ce délai le code QR
-        expire et le patient doit créer une nouvelle demande. Une fois la demande réclamée par une
-        pharmacie, le dossier suit le cycle de conservation de cette pharmacie, sous sa responsabilité,
-        jusqu’à sa fermeture ou son expiration.</p>
-      <p>Si le lien avec la pharmacie est interrompu, le patient est orienté vers le téléphone de la
-        pharmacie. Aucune file d’attente centrale indéfinie et aucun repli clinique central ne sont promis.</p>
+      <h2 id='receipt'>2. Réception locale et révision clinique</h2>
+      <p>Un code QR généré par le patient ou un message « envoyé » sur une tablette au comptoir ne prouve pas à lui seul qu’un pharmacien a déjà ouvert ou lu la demande. La réception au comptoir, la vérification technique, l’assignation à un pharmacien et la décision clinique demeurent des étapes distinctes.</p>
+      <p>Sur pharmasoins.ca, aucune base centrale de dossiers patients n’est conservée : les réponses du patient restent dans son navigateur (chiffrement AES-256-GCM en code QR <code>PSQ1:</code> ou <code>PSV1:</code>). Une fois ajoutée au comptoir, la consultation relève uniquement du coffre chiffré local de la pharmacie, sous sa responsabilité et sa politique de conservation.</p>
+      <p>En cas de difficulté technique ou d’interruption, le patient est invité à appeler directement la pharmacie.</p>
     </section>
 
     <section aria-labelledby='encryption'>
       <h2 id='encryption'>3. Chiffrement et confiance</h2>
-      <p>Les enveloppes de demande et de réponse sont chiffrées entre le navigateur et le connecteur de la pharmacie : le texte des enveloppes est chiffré de bout en bout, mais la plateforme ne garantit pas un chiffrement de bout en bout du service complet. La plateforme relaie du texte chiffré et voit des métadonnées d’acheminement.</p>
-      <p>La plateforme distribue la clé publique et le code JavaScript public : un poste central compromis pourrait techniquement substituer une clé ou lire le contenu avant chiffrement. Les clés privées et les dossiers cliniques restent contrôlés par la pharmacie.</p>
-      <p>Le chiffrement ne protège pas contre un poste de pharmacie compromis, un navigateur compromis ou une erreur de destination.</p>
+      <p>Les formulaires chiffrés par code QR, tablette au comptoir et coffre local de la pharmacie utilisent un chiffrement AES-256-GCM dont les clés (phrase secrète PBKDF2 à 600 000 itérations, clé de récupération ou NIP à 6 chiffres) demeurent du côté du patient ou de la pharmacie.</p>
+      <p>Dans le cas d’un déploiement en mode relais autonome, les enveloppes de demande et de réponse sont chiffrées entre le navigateur et le connecteur de la pharmacie, mais la plateforme distribue le code JavaScript public et ne garantit pas un chiffrement de bout en bout du service complet : un poste central compromis pourrait techniquement substituer une clé publique ou altérer le code servi. Le chiffrement ne protège pas non plus contre un poste de pharmacie compromis, un navigateur compromis ni une erreur d’aiguillage humain.</p>
     </section>
 
     <section aria-labelledby='privacy'>
       <h2 id='privacy'>4. Confidentialité et rôles</h2>
-      <p>La pharmacie demeure responsable du traitement des dossiers patients qu’elle contrôle et des décisions
-        cliniques. La plateforme agit comme intermédiaire technique et ne reçoit pas les réponses cliniques,
-        les mots de passe du personnel ni les sessions cliniques.</p>
+      <p>La pharmacie demeure responsable de ses dossiers patients locaux, de ses sauvegardes (automatiques ou manuelles) et de ses décisions cliniques. La plateforme n’héberge aucune base centrale des dossiers patients, mots de passe ou sessions locales du coffre de la pharmacie.</p>
       <p>Une assistance par intelligence artificielle (IA) peut faciliter certaines étapes du parcours :
         pour le patient, en générant des questions cliniques ciblées pendant la saisie du formulaire; pour
         l’équipe de la pharmacie ou du laboratoire, en préparant, structurant et traduisant les résumés

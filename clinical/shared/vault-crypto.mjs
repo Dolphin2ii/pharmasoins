@@ -402,15 +402,12 @@ export async function openSnapshot(vmk, vaultId, sealed) {
   return snapshot;
 }
 
-export async function exportEncryptedBackup(state, meta, backupPassphrase, iterations = DEFAULT_KDF_ITERATIONS) {
-  validatePassphrase(backupPassphrase);
-  if (!meta || !TOKEN_32.test(meta.vaultId ?? '')) throw new Error('vault-meta-invalid');
-  const payload = canonicalJson(state);
-  const sha256 = await sha256Hex(payload);
-  const salt = randomBytes(16);
-  const header = {
+function buildBackupHeader(state, meta, sha256, extra) {
+  return {
     format: 'pharmasoins-vault-backup',
-    version: VAULT_FORMAT_VERSION,
+    version: extra.version,
+    ...(extra.authMode ? { authMode: extra.authMode } : {}),
+    ...(extra.compression ? { compression: extra.compression } : {}),
     vaultId: meta.vaultId,
     pharmacy: meta.pharmacy,
     exportedAt: new Date().toISOString(),
@@ -419,17 +416,116 @@ export async function exportEncryptedBackup(state, meta, backupPassphrase, itera
       cases: Array.isArray(state.cases) ? state.cases.length : 0,
       followUps: Array.isArray(state.followUps) ? state.followUps.length : 0,
     },
-    kdf: { name: 'PBKDF2', hash: 'SHA-256', iterations, salt: toBase64Url(salt) },
+    ...(extra.kdf ? { kdf: extra.kdf } : {}),
+    ...(extra.vaultMeta ? { vaultMeta: extra.vaultMeta } : {}),
+    ...(extra.vmkWrap ? { vmkWrap: extra.vmkWrap } : {}),
     sha256,
   };
+}
+
+export async function exportEncryptedBackup(state, meta, backupPassphrase, iterations = DEFAULT_KDF_ITERATIONS) {
+  validatePassphrase(backupPassphrase);
+  if (!meta || !TOKEN_32.test(meta.vaultId ?? '')) throw new Error('vault-meta-invalid');
+  const payload = canonicalJson(state);
+  const sha256 = await sha256Hex(payload);
+  const salt = randomBytes(16);
+  const header = buildBackupHeader(state, meta, sha256, {
+    version: VAULT_FORMAT_VERSION,
+    kdf: { name: 'PBKDF2', hash: 'SHA-256', iterations, salt: toBase64Url(salt) },
+  });
   const key = await derivePbkdf2AesKey(backupPassphrase, salt, iterations, ['encrypt']);
   const sealed = await encryptAesGcm(key, canonicalJson(header), enc.encode(payload));
   return { ...header, ...sealed };
 }
 
-export async function inspectAndOpenBackup(backupObj, backupPassphrase) {
-  if (!backupObj || backupObj.format !== 'pharmasoins-vault-backup' || backupObj.version !== VAULT_FORMAT_VERSION
-      || !TOKEN_64.test(backupObj.sha256 ?? '') || !backupObj.kdf) {
+/**
+ * Create a self-contained v2 encrypted backup bound to the pharmacy's Vault Master Key.
+ * Allows instant automatic/1-click backups without asking for a second passphrase and restores
+ * seamlessly using either the vault passphrase, offline recovery key, or an unlocked VMK.
+ */
+export async function exportVaultKeyBackup(state, meta, vmk) {
+  if (!meta || !TOKEN_32.test(meta.vaultId ?? '') || !vmk || !meta.passphraseWrap || !meta.recoveryWrap) {
+    throw new Error('vault-meta-invalid');
+  }
+  const payload = canonicalJson(state);
+  const sha256 = await sha256Hex(payload);
+  const rawDataKey = randomBytes(32);
+  let header;
+  let sealed;
+  try {
+    const dataKey = await importAesGcmKey(rawDataKey);
+    const vmkWrap = await encryptAesGcm(vmk, `backup-vmk|${meta.vaultId}|${sha256}`, rawDataKey);
+    const compression = typeof CompressionStream === 'function' ? 'deflate-raw' : 'none';
+    const compressed = compression === 'deflate-raw' ? await compressBytes(enc.encode(payload)) : enc.encode(payload);
+    header = buildBackupHeader(state, meta, sha256, {
+      version: 2,
+      authMode: 'vault-key',
+      compression,
+      vaultMeta: meta,
+      vmkWrap,
+    });
+    sealed = await encryptAesGcm(dataKey, canonicalJson(header), compressed);
+  } finally {
+    rawDataKey.fill(0);
+  }
+  return { ...header, ...sealed };
+}
+
+export async function inspectAndOpenBackup(backupObj, backupPassphrase = '', opts = {}) {
+  if (!backupObj || backupObj.format !== 'pharmasoins-vault-backup' || !TOKEN_64.test(backupObj.sha256 ?? '')) {
+    throw new Error('backup-invalid');
+  }
+  if (backupObj.version === 2 && backupObj.authMode === 'vault-key') {
+    if (!TOKEN_32.test(backupObj.vaultId ?? '') || !backupObj.vaultMeta || !backupObj.vmkWrap) {
+      throw new Error('backup-invalid');
+    }
+    const header = {
+      format: backupObj.format,
+      version: backupObj.version,
+      authMode: backupObj.authMode,
+      compression: backupObj.compression,
+      vaultId: backupObj.vaultId,
+      pharmacy: backupObj.pharmacy,
+      exportedAt: backupObj.exportedAt,
+      revision: backupObj.revision,
+      counts: backupObj.counts,
+      vaultMeta: backupObj.vaultMeta,
+      vmkWrap: backupObj.vmkWrap,
+      sha256: backupObj.sha256,
+    };
+    const aadVmk = `backup-vmk|${backupObj.vaultId}|${backupObj.sha256}`;
+    let rawDataKey = null;
+    if (opts?.vmk && (!opts.expectedVaultId || opts.expectedVaultId === backupObj.vaultId)) {
+      try {
+        rawDataKey = await decryptAesGcm(opts.vmk, aadVmk, backupObj.vmkWrap.iv, backupObj.vmkWrap.ct);
+      } catch {
+        rawDataKey = null;
+      }
+    }
+    if (!rawDataKey && String(backupPassphrase ?? '')) {
+      try {
+        const unlocked = await unlockVaultMeta(backupObj.vaultMeta, backupPassphrase);
+        rawDataKey = await decryptAesGcm(unlocked.vmk, aadVmk, backupObj.vmkWrap.iv, backupObj.vmkWrap.ct);
+      } catch {
+        rawDataKey = null;
+      }
+    }
+    if (!rawDataKey) throw new Error('backup-decrypt-failed');
+    let plainText;
+    try {
+      const dataKey = await importAesGcmKey(rawDataKey);
+      const rawBytes = await decryptAesGcm(dataKey, canonicalJson(header), backupObj.iv, backupObj.ct);
+      const outBytes = backupObj.compression === 'deflate-raw' ? await decompressBytes(rawBytes) : rawBytes;
+      plainText = dec.decode(outBytes);
+    } catch {
+      throw new Error('backup-decrypt-failed');
+    } finally {
+      rawDataKey.fill(0);
+    }
+    if ((await sha256Hex(plainText)) !== backupObj.sha256) throw new Error('backup-corrupted');
+    return { header, state: JSON.parse(plainText) };
+  }
+  if (backupObj.version !== VAULT_FORMAT_VERSION || !backupObj.kdf) {
     throw new Error('backup-invalid');
   }
   const header = {

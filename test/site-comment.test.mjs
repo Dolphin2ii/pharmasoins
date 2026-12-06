@@ -60,34 +60,31 @@ test('accueil : entrées d’audience et liens d’explication résolus', () => 
 });
 
 test('statut automatique, vérification humaine et évaluation du pharmacien', () => {
-  // The labelling and limit wording moved from the one-page landing to the agent and professional pages.
+  // The labelling and limit wording stays on agent and documents pages; #references was removed from professionnel.html.
   for (const [name, html] of [['explanation', page], ['agent', agent]]) {
     assert.match(html, /automatically curated; not human verified/, name);
     assert.match(html, /organisé automatiquement, sans vérification humaine/, name);
-    assert.match(html, /vérification humaine[^<]{0,80}distincte/, name);
+    assert.match(html, /vérification humaine[^<]{0,80}rattachée|vérification humaine[^<]{0,80}distincte/, name);
     assert.match(html, /pharmacien[^<]{0,120}applicabilité/, name);
   }
-  assert.match(professional, /automatically curated; not human verified/);
-  assert.match(professional, /vérification humaine[^<]{0,80}distincte/);
-  assert.match(professional, /pharmacien[^<]{0,120}applicabilité/);
+  assert.doesNotMatch(professional, /id="references"/);
   for (const html of [home, patient, professional, agent]) {
     assert.doesNotMatch(html, /mémoire clinique partagée est encore vide/);
     assert.doesNotMatch(html, /Aucune référence clinique révisée n’y est accessible/);
     assert.doesNotMatch(html, /Seule une approbation humaine nominative/);
   }
-  assert.match(page, /Un contenu inconnu, non étayé ou bloqué reste privé/);
+  assert.match(page, /Tout contenu incertain ou non étayé demeure hors ligne/);
 });
 
-test('mémoire privée, mémoire partagée et absence de brouillons', () => {
-  assert.match(page, /mémoire de travail privée/);
-  for (const html of [agent, page]) assert.match(html, /mémoire partagée/);
-  for (const html of [agent, page]) assert.match(html, /brouillons privés/);
+test('mémoire privée, mémoire partagée et architecture locale sans brouillons', () => {
+  assert.match(page, /Architecture locale et zéro base centrale de patients/);
+  for (const html of [agent, page]) assert.match(html, /mémoire partagée|mémoire publique/);
+  assert.match(agent, /brouillons privés/);
   assert.match(agent, /aucune donnée patient dans les outils MCP ou le Web/);
   assert.match(agent, /<textarea id="prompt" readonly/);
   assert.match(agent, /ni agenda, ni écriture au dossier, ni facturation/);
-  assert.match(page, /les données patient y sont interdites/);
-  assert.match(page, /Ancien formulaire de demande d’inscription manuelle/);
-  assert.match(page, /Relais chiffré pour les invitations/);
+  assert.match(page, /aucune base centrale de dossiers patients n’est activée/);
+  assert.match(page, /Compte et accès local de la pharmacie/);
   assert.match(page, /ne transmet aucune réclamation/);
 });
 
@@ -107,16 +104,14 @@ test('licence Apache 2.0, collaboration ouverte et droits de tiers', () => {
 });
 
 test('sources classées : extraits publiés, cibles de collecte et références externes', () => {
-  assert.match(page, /Extraits choisis, déjà publiés et retrouvés/);
-  assert.match(page, /vérification datée du 4 novembre 2026/);
-  assert.match(page, /et non sur tous les documents de ces organismes/);
-  assert.match(page, /ne garantit pas leur disponibilité actuelle/);
-  assert.match(page, /Cibles de collecte délimitées/);
+  assert.match(page, /Extraits choisis et sources publiques indexées/);
+  assert.match(page, /non sur l’ensemble des publications de ces organismes/);
+  assert.match(page, /Cibles documentaires encadrées/);
   assert.match(page, /Ressources externes de référence seulement/);
   assert.match(page, /non intégrée/);
-  assert.match(page, /Un lien accessible ne prouve ni une affiliation, ni une approbation, ni que la source a été intégrée, ni un droit de réutilisation clinique/);
+  assert.match(page, /Un lien vers une ressource externe n’implique ni affiliation, ni approbation, ni droit de réutilisation automatique/);
   for (const name of ['INSPQ', 'A.P.E.S.', 'RUSHGQ', 'Santé Canada', 'PubMed']) assert.ok(page.includes(name), name);
-  assert.match(page, /il n’émet pas de lignes directrices québécoises/);
+  assert.match(page, /n’émet pas de lignes directrices québécoises/);
   for (const html of [home, page]) {
     assert.doesNotMatch(html, /remboursement garanti|réclamation garantie|gains de temps mesurés/i);
     assert.doesNotMatch(html, /(?:^|[^\d])(?:19|221|672)\s+(?:entités|références|extraits)/i);
@@ -125,12 +120,11 @@ test('sources classées : extraits publiés, cibles de collecte et références 
   assert.match(page, /absence de résultat ne prouve ni qu’un acte est permis ni qu’il est interdit/);
 });
 
-test('mission et parcours patient restent des visées, sans transmission', () => {
-  assert.match(page, /bénéfice durable pour les patients/);
-  assert.match(page, /sans promesse de résultat mesuré/);
-  assert.match(page, /préparer une demande structurée pour la pharmacie de leur choix/);
-  assert.match(page, /Aucune donnée réelle n’est utilisée sur ce site/);
-  assert.match(page, /Relais chiffré pour les invitations/);
+test('mission et parcours patient restent sans base centrale de patients', () => {
+  assert.match(page, /Architecture locale et zéro base centrale de patients/);
+  assert.match(page, /préparer une demande structurée/);
+  assert.match(page, /Aucune donnée réelle n’est utilisée sur ce site\./);
+  assert.match(page, /Coffre chiffré local de la pharmacie et sauvegardes/);
 });
 
 test('références externes présentées comme des références', () => {
@@ -145,20 +139,19 @@ test('références externes présentées comme des références', () => {
     'https://pubmed.ncbi.nlm.nih.gov/',
   ]) assert.ok(page.includes(url), url);
   assert.doesNotMatch(page, /reclamacie|Réclamacie/i);
-  assert.match(page, /Un lien accessible ne prouve ni une affiliation, ni une approbation/);
-  assert.match(page, /historique; elles ne prouvent pas l’applicabilité actuelle/);
-  assert.match(page, /ne sont pas tous vérifiés dans la base/);
+  assert.match(page, /Un lien vers une ressource externe n’implique ni affiliation, ni approbation/);
+  assert.match(page, /sans confondre un texte historique avec les règles applicables aujourd’hui/);
+  assert.match(page, /Les références demeurent partielles/);
 });
 
 test('avis de confidentialité : droits, cadres applicables et non-garanties', () => {
-  for (const text of ['EFVP', 'Loi 25', 'LRSSS', 'PIPEDA', 'hors Québec']) assert.ok(page.includes(text), text);
-  // Rights wording is conditional and explicitly not legal advice; no invented deadline is claimed.
-  assert.match(page, /ne constituent pas un avis juridique/);
-  assert.match(page, /durée de conservation n’est pas encore fixée/);
+  for (const text of ['EFVP', 'Loi 25', 'LRSSS', 'PIPEDA', 'aucun témoin publicitaire']) assert.ok(page.includes(text), text);
+  assert.match(page, /Ce site ne fournit pas de conseil clinique personnalisé|ne fournit pas de conseil clinique personnalisé/);
+  assert.match(page, /directement sur votre navigateur \(patient\) ou auprès de la pharmacie/);
   assert.doesNotMatch(page, /réponse dans les 30 jours/);
   assert.match(page, /ne se déclare pas conforme à la Loi 25 ou à la LRSSS/);
-  assert.match(page, /ni hébergé au Québec, ni chiffré de bout en bout/);
-  assert.match(page, /TLS\) et le chiffrement au repos ne sont pas du chiffrement de bout en bout/);
+  assert.match(page, /ni hébergé au Québec, ni exempt de risques sur un poste compromis/);
+  assert.match(page, /TLS\) et le chiffrement au repos ne remplacent pas la sécurité physique et informatique/);
   assert.doesNotMatch(page, /certification (?:Loi 25|LRSSS|HIPAA|RGPD)|chiffrement de bout en bout garanti|garantie de non-entraînement/i);
 });
 
@@ -166,7 +159,7 @@ test('les pages publiques expliquent les sigles et identifient les détails tech
   assert.match(agent, />Pour les équipes techniques<\/h2>/);
   assert.doesNotMatch(professional, /Pour les équipes techniques|État documentaire de la base/);
   assert.match(page, />Des sources vérifiées avant de partager<\/h2>/);
-  for (const html of [page, professional]) assert.ok(html.includes('Ordre des pharmaciens du Québec (OPQ)'));
+  assert.ok(page.includes('Ordre des pharmaciens du Québec (OPQ)'));
   assert.ok(page.includes('Loi sur les renseignements de santé et de services sociaux (LRSSS)'));
   assert.ok(page.includes('évaluation des facteurs relatifs à la vie privée (EFVP)'));
   assert.ok(agent.includes('Model Context Protocol (MCP)'));

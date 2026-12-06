@@ -59,7 +59,7 @@ Stock Claude Desktop `claude_desktop_config.json` launches local stdio commands 
 }
 ```
 
-### OpenCode / OpenChamber
+### OpenCode / CLI Harnesses
 See [`docs/examples/mcp/opencode.json`](examples/mcp/opencode.json):
 ```json
 {
@@ -92,7 +92,7 @@ See [`docs/examples/mcp/generic-streamable-http.json`](examples/mcp/generic-stre
 
 ## Self-Hosting / Local Fork Startup
 
-By default, `server.mjs` binds `AIPHARM_MCP_HOST=172.18.0.1` and port `AIPHARM_MCP_PORT=27133`. When running a fork locally on loopback:
+By default, `server.mjs` binds `AIPHARM_MCP_HOST=127.0.0.1` and port `AIPHARM_MCP_PORT=27133`. When running a fork locally on loopback:
 
 ```bash
 # Required env vars in private .env or process environment (never commit real tokens):

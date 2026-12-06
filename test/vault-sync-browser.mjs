@@ -720,6 +720,72 @@ try {
 
   await ws2.waitForFunction(() => !/Temporaire Effacée/.test(document.getElementById('case-list')?.textContent ?? ''));
 
+  // 9. Quick v2 `.psbackup.enc` export (no separate passphrase), merge restore + pre-restore checkpoint, and gate recovery.
+  await ws1.locator('button[data-panel="settings"]').click();
+  await ws1.locator('#vault-quick-export').waitFor({ state: 'visible' });
+  const [quickDownload] = await Promise.all([
+    ws1.waitForEvent('download'),
+    ws1.locator('#vault-quick-export').click(),
+  ]);
+  const quickBackupPath = path.join(dir, 'quick-v2.psbackup.enc');
+  await quickDownload.saveAs(quickBackupPath);
+  const quickJson = JSON.parse(await fs.readFile(quickBackupPath, 'utf8'));
+  assert.equal(quickJson.format, 'pharmasoins-vault-backup');
+  assert.equal(quickJson.version, 2);
+  assert.equal(quickJson.authMode, 'vault-key');
+  assert.equal(quickJson.counts.cases, 5);
+
+  await ws1.locator('button[data-panel="schedule"]').click();
+  await ws1.locator('#assisted-open').click();
+  await ws1.locator('#assisted-dialog[open]').waitFor();
+  await ws1.locator('#assisted-no-ramq').check();
+  await ws1.locator('#assisted-first-name').fill('Fusion');
+  await ws1.locator('#assisted-last-name').fill('Garde');
+  await ws1.locator('#assisted-phone').fill('5145550133');
+  await ws1.locator('#assisted-sex').selectOption('female');
+  await ws1.locator('#assisted-dob').fill('1991-03-03');
+  await ws1.locator('#assisted-reason').fill('Test fusion sauvegarde');
+  await ws1.locator('#assisted-consent').check();
+  await ws1.locator('#assisted-submit').click();
+  await ws1.locator('#case-detail').waitFor({ state: 'visible' });
+
+  await ws1.locator('button[data-panel="settings"]').click();
+  await ws1.locator('#vault-restore-mode').selectOption('merge');
+  await ws1.locator('#vault-restore-file').setInputFiles(quickBackupPath);
+  await ws1.locator('#vault-restore-passphrase').fill('');
+  await ws1.locator('#vault-restore-preview').click();
+  await ws1.locator('#vault-restore-confirm').waitFor({ state: 'visible' });
+  assert.match(await ws1.locator('#vault-restore-summary').innerText(), /Format coffre v2.*5 consultation/);
+  await ws1.locator('#vault-restore-confirm').click();
+  await ws1.waitForFunction(() => /Restauration terminée/.test(document.getElementById('vault-settings-message')?.textContent ?? ''));
+  await ws1.locator('#vault-checkpoints-wrap').waitFor({ state: 'visible' });
+  assert.match(await ws1.locator('#vault-checkpoints-list').innerText(), /Avant restauration/);
+
+  await ws1.locator('button[data-panel="cases"]').click();
+  const mergedList = await ws1.locator('#case-list').innerText();
+  assert.match(mergedList, /Camille Synchronisée/);
+  assert.match(mergedList, /Fusion Garde/);
+
+  const ws3Ctx = await openContext({ width: 1280, height: 860 });
+  const ws3 = await ws3Ctx.newPage();
+  await ws3.goto(`${srv.origin}/tableau`);
+  await ws3.locator('#vault-gate-restore-open').waitFor({ state: 'visible' });
+  await ws3.locator('#vault-gate-restore-open').click();
+  await ws3.locator('#vault-gate-restore-panel').waitFor({ state: 'visible' });
+  await ws3.locator('#vault-gate-restore-file').setInputFiles(quickBackupPath);
+  await ws3.locator('#vault-gate-restore-secret').fill(PASS);
+  await ws3.locator('#vault-gate-restore-target').selectOption('browser');
+  await ws3.locator('#vault-gate-restore-preview').click();
+  await ws3.locator('#vault-gate-restore-confirm').waitFor({ state: 'visible' });
+  assert.match(await ws3.locator('#vault-gate-restore-summary').innerText(), /5 consultation/);
+  await ws3.locator('#vault-gate-restore-confirm').click();
+  await ws3.locator('#dashboard').waitFor({ state: 'visible' });
+  await ws3.locator('button[data-panel="cases"]').click();
+  const recoveredList = await ws3.locator('#case-list').innerText();
+  assert.match(recoveredList, /Camille Synchronisée/);
+  assert.match(recoveredList, /Sophie SalleAttente/);
+  await ws3Ctx.close();
+
   await ws1Ctx.close();
   await ws2Ctx.close();
   assert.deepEqual(pageErrors, [], `unexpected page errors: ${pageErrors.join(' | ')}`);

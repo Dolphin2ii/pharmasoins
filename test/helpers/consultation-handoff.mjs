@@ -46,6 +46,7 @@ export async function consultationWorker({ beforeMigration } = {}) {
         method: req.method, headers: Object.fromEntries(req.headers),
         body: req.body ? await req.text() : undefined,
       }) },
+      CONSULTATION_CLOUD_ENABLED: 'true',
       RELAY: { fetch: () => Response.json({ ok: true }) },
     },
   });

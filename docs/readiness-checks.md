@@ -8,7 +8,7 @@ node --env-file=.env scripts/readiness.mjs http://127.0.0.1:27133 25000
 node --test test/readiness.test.mjs
 ```
 
-The optional first argument is an **exact** allowlisted origin: `http://172.18.0.1:27133` (default), `http://127.0.0.1:27133`, `http://localhost:27133`, or `https://aipharmagent.com`. No trailing slash, URL credentials, path, alternate port, alternate hostname or HTTP public origin is accepted. Local aliases only work if the existing service listens there. Redirects are disabled for every request, including `/status`; never change the allowlist to test an untrusted destination. Local-address/DNS integrity remains an operator responsibility.
+The optional first argument is an **exact** allowlisted origin: `http://127.0.0.1:27133` (default), `http://localhost:27133`, or `https://pharmasoins.ca`. No trailing slash, URL credentials, path, alternate port, alternate hostname or HTTP public origin is accepted. Local aliases only work if the existing service listens there. Redirects are disabled for every request, including `/status`; never change the allowlist to test an untrusted destination. Local-address/DNS integrity remains an operator responsibility.
 
 The optional second argument is the per-request timeout in milliseconds (integer 1–30000; default 25000). There are at most three sequential HTTP requests, no retries and no concurrency/load generation. Responses are bounded to 512 KiB each. There is no latency pass/fail budget; output measures each check's elapsed milliseconds, not capacity or a performance guarantee.
 

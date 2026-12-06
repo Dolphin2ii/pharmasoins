@@ -316,7 +316,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     check(`professionnel ${width}px production entry and four-state separation`,
       pro.overflow <= 1
         && pro.title === 'Espace pharmacie'
-        && pro.body.includes('Inscrivez votre pharmacie ou connectez-vous')
+        && pro.body.includes('Créez le coffre chiffré local de votre pharmacie ou connectez-vous')
         && !pro.body.includes('J’ai déjà un lien d’accès')
         && !pro.body.includes('L’inscription en ligne n’est pas disponible')
         && !/essai|fictif|démonstration|synthétique/i.test(pro.body)
@@ -369,7 +369,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     }));
     check(`home ${width}px lede above entrance cards`,
       homePos.ledeY < homePos.navY && homePos.text.includes('gratuite et open source')
-        && homePos.patient.includes('Préparez votre consultation'), JSON.stringify(homePos));
+        && homePos.patient.includes('Préparer ma consultation'), JSON.stringify(homePos));
     await context.close();
   }
   {
