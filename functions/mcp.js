@@ -8,7 +8,44 @@ const SECURITY_HEADERS = {
   'x-content-type-options': 'nosniff',
   'x-frame-options': 'DENY',
   'referrer-policy': 'no-referrer',
+  'strict-transport-security': 'max-age=31536000',
 };
+const MAX_JSON_BODY_BYTES = 64 * 1024;
+const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
+
+const jsonError = (status, code, message) => new Response(
+  JSON.stringify({ jsonrpc: '2.0', error: { code, message }, id: null }),
+  {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      ...SECURITY_HEADERS,
+    },
+  },
+);
+
+async function readBoundedBytes(request, limit) {
+  const declared = Number(request.headers.get('content-length') ?? 0);
+  if (Number.isFinite(declared) && declared > limit) throw new Error('body-too-large');
+  if (!request.body) throw new Error('body-invalid');
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      try { await reader.cancel(); } catch { /* ignore */ }
+      throw new Error('body-too-large');
+    }
+    chunks.push(value);
+  }
+  const buf = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) { buf.set(c, off); off += c.byteLength; }
+  return buf;
+}
 
 const unavailable = () => new Response(JSON.stringify({ ok: false, code: 'mcp-unavailable' }), {
   status: 503,
@@ -31,15 +68,41 @@ export const onRequest = async ({ request, env }) => {
     headers.set('x-pharmasoins-client-ip', clientIp.trim());
   }
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
+  const contentType = (request.headers.get('content-type') || '').toLowerCase().split(';')[0].trim();
+  let forwardBody;
+  if (hasBody) {
+    if (contentType === 'application/json') {
+      let rawBytes;
+      try {
+        rawBytes = await readBoundedBytes(request, MAX_JSON_BODY_BYTES);
+        JSON.parse(utf8Decoder.decode(rawBytes));
+      } catch (err) {
+        if (err?.message === 'body-too-large') return jsonError(413, -32700, 'Payload too large');
+        return jsonError(400, -32700, 'Invalid JSON');
+      }
+      forwardBody = rawBytes;
+    } else {
+      forwardBody = await request.arrayBuffer();
+    }
+  }
   let upstream;
   try {
     upstream = await fetch(`${origin}/mcp`, {
       method: request.method,
       headers,
-      body: hasBody ? await request.arrayBuffer() : undefined,
+      body: forwardBody,
     });
   } catch {
     return unavailable();
+  }
+  const upstreamType = (upstream.headers.get('content-type') || '').toLowerCase();
+  if (upstream.status >= 400 && upstreamType.includes('text/html')) {
+    try { await upstream.body?.cancel?.(); } catch { /* ignore */ }
+    const rpcCode = upstream.status === 400 || upstream.status === 413 ? -32700 : -32603;
+    const message = upstream.status === 400
+      ? 'Invalid JSON'
+      : (upstream.status === 413 ? 'Payload too large' : 'MCP upstream error');
+    return jsonError(upstream.status, rpcCode, message);
   }
   // Streamed through: an MCP Streamable HTTP response can be server-sent events that stay open.
   // The session and negotiated protocol version live in response headers, so a client cannot keep a

@@ -7,6 +7,7 @@ const SECURITY_HEADERS = {
   'x-content-type-options': 'nosniff',
   'x-frame-options': 'DENY',
   'referrer-policy': 'no-referrer',
+  'strict-transport-security': 'max-age=31536000',
 };
 
 const unavailable = () => new Response(JSON.stringify({ ok: false, code: 'mcp-unavailable' }), {

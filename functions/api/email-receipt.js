@@ -8,9 +8,10 @@ const SECURITY_HEADERS = {
   'x-content-type-options': 'nosniff',
   'x-frame-options': 'DENY',
   'referrer-policy': 'no-referrer',
+  'strict-transport-security': 'max-age=31536000',
 };
 const MAX_BODY_BYTES = 4096;
-const ALLOWED_HASH = /^#(?:case=[a-f0-9]{64}|r=[a-f0-9]{64}|[qv]=[A-Za-z0-9_-]{8,})$/;
+const ALLOWED_HASH = /^#(?:case=[a-f0-9]{64}|r=[a-f0-9]{64}|q=(?:PSQ1(?::|%3[Aa]))?[A-Za-z0-9_-]{8,}|v=(?:PSV1(?::|%3[Aa]))?[A-Za-z0-9_-]{8,})$/;
 
 function json(status, payload) {
   return new Response(JSON.stringify(payload), {

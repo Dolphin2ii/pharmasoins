@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { createHash, timingSafeEqual } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createMcpExpressApp } from "@modelcontextprotocol/sdk/server/express.js";
@@ -279,10 +281,41 @@ function createApp() {
       if (!res.headersSent) res.status(500).json({ error: error.message || "mcp failed" });
     }
   });
+  app.use("/mcp", (err, _req, res, next) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+    res.set({
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+    if (err?.type === "entity.too.large" || err?.status === 413) {
+      res.status(413).json({
+        jsonrpc: "2.0",
+        error: { code: -32700, message: "Payload too large" },
+        id: null,
+      });
+      return;
+    }
+    if (err instanceof SyntaxError || err?.type === "entity.parse.failed" || err?.status === 400) {
+      res.status(400).json({
+        jsonrpc: "2.0",
+        error: { code: -32700, message: "Invalid JSON" },
+        id: null,
+      });
+      return;
+    }
+    res.status(500).json({
+      jsonrpc: "2.0",
+      error: { code: -32603, message: "Internal error" },
+      id: null,
+    });
+  });
   return app;
 }
 
-if (process.argv[1] && import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   if (!publicReadEnabled() && !READER_TOKEN) {
     console.error("Set AIPHARM_READER_TOKEN or enable AIPHARM_PUBLIC_READ");
     process.exit(1);

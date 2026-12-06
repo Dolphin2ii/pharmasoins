@@ -722,6 +722,11 @@ export async function handleConsultation(request, env, url, path, now = Date.now
       'set-cookie': COOKIE + '=' + token + '; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=' + maxAge,
     });
   }
+  if (action === 'saved' && !owner) {
+    return record(body) && !Object.keys(body).length
+      ? json(200, { ok: true, requests: [] })
+      : fail(400, 'request-invalid');
+  }
   if (!owner) return fail(403, 'patient-access-required');
   const ownerHash = await sha256(owner);
   if (action === 'email-receipt') {

@@ -152,3 +152,44 @@ test('sendOpaqueLinkEmail defaults to suivi@pharmasoins.ca and /api/email-receip
   assert.equal(simulatedOk.status, 200);
   assert.deepEqual(await simulatedOk.json(), { ok: true, sent: true, simulated: true, caseCode: 'QR' });
 });
+
+test('/api/email-receipt accepts prefixed PSQ1:/PSV1: offline QR hashes and emits HSTS', async () => {
+  for (const hash of [
+    '#q=PSQ1:eyJ2IjoxLCJwaW4iOiIxMjM0NTYifQ',
+    '#q=PSQ1%3AeyJ2IjoxLCJwaW4iOiIxMjM0NTYifQ',
+    '#v=PSV1:eyJ2IjoxLCJwYXlsb2FkIjoiYWJjZGVmIn0',
+  ]) {
+    const response = await emailReceiptOnRequest({
+      request: new Request('https://pharmasoins.ca/api/email-receipt', {
+        method: 'POST',
+        headers: { origin: 'https://pharmasoins.ca', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          email: 'patient@example.invalid',
+          url: `https://pharmasoins.ca/remise${hash}`,
+          locale: 'fr',
+          caseCode: 'QR',
+        }),
+      }),
+      env: { CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' },
+    });
+    assert.equal(response.status, 200, `expected 200 for ${hash}`);
+    assert.equal(response.headers.get('strict-transport-security'), 'max-age=31536000', hash);
+    assert.deepEqual(await response.json(), { ok: true, sent: true, simulated: true, caseCode: 'QR' });
+  }
+
+  const invalidColon = await emailReceiptOnRequest({
+    request: new Request('https://pharmasoins.ca/api/email-receipt', {
+      method: 'POST',
+      headers: { origin: 'https://pharmasoins.ca', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        email: 'patient@example.invalid',
+        url: 'https://pharmasoins.ca/remise#q=PSQ1:bad:colon',
+        locale: 'fr',
+      }),
+    }),
+    env: { CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' },
+  });
+  assert.equal(invalidColon.status, 400);
+  assert.equal(invalidColon.headers.get('strict-transport-security'), 'max-age=31536000');
+  assert.equal((await invalidColon.json()).code, 'url-invalid');
+});

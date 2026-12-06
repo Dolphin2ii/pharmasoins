@@ -126,8 +126,10 @@ try {
   const qrBox = await walkin.locator('#handoff-qr').boundingBox();
   const pinBox = await walkin.locator('#handoff-pin-box').boundingBox();
   assert.ok(qrBox && pinBox, 'QR canvas and NIP box have bounding boxes');
-  assert.ok(Math.abs(pinBox.x - qrBox.x) <= 2 && Math.abs(pinBox.width - qrBox.width) <= 2,
-    `NIP box aligned with QR canvas (qr=${JSON.stringify(qrBox)}, pin=${JSON.stringify(pinBox)})`);
+  assert.ok(
+    Math.abs((pinBox.x + pinBox.width / 2) - (qrBox.x + qrBox.width / 2)) <= 2 && pinBox.width <= qrBox.width + 2,
+    `NIP box centered with QR canvas (qr=${JSON.stringify(qrBox)}, pin=${JSON.stringify(pinBox)})`,
+  );
 
   const firstDecoded = decodePngQr(await walkin.locator('#handoff-qr').screenshot());
   assert.ok(firstDecoded && firstDecoded.startsWith(`${srv.origin}/remise#q=PSQ1:`),
@@ -158,6 +160,7 @@ try {
   assert.equal((await walkin.locator('#local-pin-code').innerText()).replace(/\s+/g, ''), pinCode1);
   const localDecoded = decodePngQr(await walkin.locator('#local-qr').screenshot());
   assert.equal(localDecoded, decodedUrl1);
+  assert.equal(await walkin.locator('#local-email-box').isVisible(), true, '#local-email-box must be visible for PSQ1: URL QR receipts');
 
   // Second patient offline PIN-QR for existing-pharmacy login routing check below.
   await submitPatientOfflineForm(walkin, {

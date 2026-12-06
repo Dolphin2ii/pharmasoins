@@ -534,3 +534,9 @@ test('live production mode operates without a 7-day cutoff and blocks isolated f
     await resetIsolatedState();
   }
 });
+
+test('unauthenticated saved query returns an empty request list without 403', async () => {
+  const res = await send('saved', {});
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, requests: [] });
+});

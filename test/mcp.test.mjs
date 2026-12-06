@@ -267,3 +267,39 @@ test("owner and reader tool surfaces, get_evidence, 401 and capacity over Stream
     await new Promise((resolve) => stub.close(resolve));
   }
 });
+
+test("POST /mcp rejects malformed JSON and oversized payloads with bounded JSON errors and no stack traces", async () => {
+  const server = await appServer();
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const malformed = await fetch(`${base}/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+      body: '{"broken":',
+    });
+    assert.equal(malformed.status, 400);
+    assert.match(malformed.headers.get("content-type") || "", /^application\/json/);
+    const malformedText = await malformed.text();
+    assert.doesNotMatch(malformedText, /SyntaxError|node_modules|body-parser|<pre>/i);
+    const malformedJson = JSON.parse(malformedText);
+    assert.equal(malformedJson.jsonrpc, "2.0");
+    assert.equal(malformedJson.error?.code, -32700);
+    assert.equal(malformedJson.id, null);
+
+    const oversized = await fetch(`${base}/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ pad: "a".repeat(110 * 1024) }),
+    });
+    assert.equal(oversized.status, 413);
+    assert.match(oversized.headers.get("content-type") || "", /^application\/json/);
+    const oversizedText = await oversized.text();
+    assert.doesNotMatch(oversizedText, /PayloadTooLargeError|node_modules|<pre>/i);
+    const oversizedJson = JSON.parse(oversizedText);
+    assert.equal(oversizedJson.jsonrpc, "2.0");
+    assert.equal(oversizedJson.error?.code, -32700);
+    assert.equal(oversizedJson.id, null);
+  } finally {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+});
