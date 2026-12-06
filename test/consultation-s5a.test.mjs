@@ -1652,3 +1652,77 @@ test('pharmacy-ai-assist forwards a natural follow-up request and returns multi-
   assert.equal(raw.includes('ABCD95031500'), false);
   assert.equal(raw.includes('5145550199'), false);
 });
+
+test('live pharmacy mode disables fixture bypasses, fails closed on missing keys, and verifies 100k and legacy 210k PBKDF2', async () => {
+  await runner.set({
+    CONSULTATION_MODE: 'live',
+    CONSULTATION_PHARMACY_MODE: 'live',
+    CONSULTATION_EXPIRES_AT: '',
+    RESEND_API_KEY: '',
+    GOOGLE_PLACES_API_KEY: '',
+    PLACES_STUB: '',
+  });
+  try {
+    // 5141111111 demo bypass must not sign in during live mode.
+    const bypassRes = await send('pharmacy-signin', { phone: '5141111111', password: 'Fictional-Pass-2026!' });
+    assert.equal(bypassRes.status, 401);
+    assert.equal((await bypassRes.json()).code, 'credentials-invalid');
+    assert.equal(bypassRes.headers.get('set-cookie'), null);
+
+    // Fixture phones and fixture branches do not match in live mode without Places.
+    const startFounder = await send('pharmacy-start', profile({ phone: '5141111111' }));
+    assert.equal(startFounder.status, 422);
+    assert.equal((await startFounder.json()).code, 'manual-review');
+
+    const startNord = await send('pharmacy-start', profile({ phone: '5145550100' }));
+    assert.equal(startNord.status, 422);
+    assert.equal((await startNord.json()).code, 'manual-review');
+
+    // pharmacy-signup-email without RESEND_API_KEY fails closed (never simulated) and stores 100k KDF.
+    const email = 'live-kdf-100k@example.invalid';
+    const signupRes = await send('pharmacy-signup-email', {
+      email,
+      password: 'Live-Phrase-2026!',
+      pharmacyName: 'Pharmacie Test Live',
+      authority: true,
+    });
+    assert.equal(signupRes.status, 503);
+    assert.equal((await signupRes.json()).code, 'email-unavailable');
+
+    const row100k = await runner.db.prepare(
+      'SELECT id, password_kdf FROM consultation_pharmacies WHERE lower(email) = lower(?)',
+    ).bind(email).first();
+    assert.equal(row100k?.password_kdf, 'pbkdf2-sha256-100000');
+
+    await runner.db.prepare('UPDATE consultation_pharmacies SET eligible = 1 WHERE id = ?').bind(row100k.id).run();
+    const signin100k = await send('pharmacy-signin', { phone: email, password: 'Live-Phrase-2026!' });
+    assert.equal(signin100k.status, 200);
+
+    // Legacy pbkdf2-sha256-210000 hashes remain verifiable after capping new hashes at 100,000.
+    const legacyEmail = 'legacy-kdf-210k@example.invalid';
+    const legacySaltHex = randomBytes(16).toString('hex');
+    const legacyPassword = 'Legacy-Phrase-2026!';
+    const keyMaterial = await crypto.subtle.importKey(
+      'raw', new TextEncoder().encode(legacyPassword), 'PBKDF2', false, ['deriveBits'],
+    );
+    const legacyBits = await crypto.subtle.deriveBits({
+      name: 'PBKDF2',
+      salt: Uint8Array.from(legacySaltHex.match(/../g), (b) => parseInt(b, 16)),
+      iterations: 210_000,
+      hash: 'SHA-256',
+    }, keyMaterial, 256);
+    const legacyHashHex = Array.from(new Uint8Array(legacyBits), (b) => b.toString(16).padStart(2, '0')).join('');
+    await runner.db.prepare(`
+      INSERT INTO consultation_pharmacies
+        (id, phone, address, created_at, eligible, name, email, password_hash, password_salt, password_kdf, verification_status)
+      VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, 'pbkdf2-sha256-210000', 'email-verified')
+    `).bind('ph-legacy-210k', `email:${legacyEmail}`, 'Montréal, QC', Date.now(), 'Pharmacie Legacy', legacyEmail, legacyHashHex, legacySaltHex).run();
+
+    const signin210k = await send('pharmacy-signin', { phone: legacyEmail, password: legacyPassword });
+    assert.equal(signin210k.status, 200);
+  } finally {
+    await runner.db.prepare("DELETE FROM consultation_staff_sessions WHERE pharmacy_id IN ('ph-legacy-210k') OR pharmacy_id IN (SELECT id FROM consultation_pharmacies WHERE lower(email) = 'live-kdf-100k@example.invalid')").run();
+    await runner.db.prepare("DELETE FROM consultation_pharmacies WHERE id = 'ph-legacy-210k' OR lower(email) = 'live-kdf-100k@example.invalid'").run();
+    await runner.set({ CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' });
+  }
+});
