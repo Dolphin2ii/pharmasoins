@@ -174,6 +174,6 @@ test('page sans script inline, formulaire ni ressource tierce', () => {
   assert.doesNotMatch(page, /<form|<input|<textarea|<select(?! id="theme-select")/i);
   assert.doesNotMatch(page, /patient-demo\.html|\.zip|releases/i);
   assert.doesNotMatch(page, /@import|fonts\.googleapis|cdn\./i);
-  assert.match(page, /<link rel="stylesheet" href="\/styles\.css\?v=20261130-s5a-r4">/);
+  assert.match(page, /<link rel="stylesheet" href="\/styles\.css\?v=20261206-ux1">/);
   assert.match(styles, /\.comment \.comment-intro/);
 });

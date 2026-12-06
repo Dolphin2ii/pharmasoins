@@ -2352,7 +2352,15 @@ const SPEECH_LOCALE_TAGS = {
 
 function bindClinixioStep0Tools() {
   const dictateBtn = $('intake-dictate-btn');
+  const dictateLabel = $('intake-dictate-label') || dictateBtn;
   const dictateStatus = $('intake-dictate-status');
+  const setDictateState = (listening) => {
+    if (dictateLabel) dictateLabel.textContent = staticText(listening ? 'dictateStop' : 'dictateBtn');
+    if (dictateBtn) {
+      dictateBtn.classList.toggle('is-listening', listening);
+      dictateBtn.setAttribute('aria-pressed', listening ? 'true' : 'false');
+    }
+  };
   if (dictateBtn && !dictateBtn.dataset.bound) {
     dictateBtn.dataset.bound = '1';
     let recognition = null;
@@ -2365,7 +2373,7 @@ function bindClinixioStep0Tools() {
       if (recognition) {
         recognition.stop();
         recognition = null;
-        dictateBtn.textContent = staticText('dictateBtn');
+        setDictateState(false);
         if (dictateStatus) dictateStatus.textContent = '';
         return;
       }
@@ -2373,7 +2381,7 @@ function bindClinixioStep0Tools() {
       recognition.lang = SPEECH_LOCALE_TAGS[state.locale] ?? 'fr-CA';
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
-      dictateBtn.textContent = staticText('dictateStop');
+      setDictateState(true);
       if (dictateStatus) dictateStatus.textContent = staticText('dictateListening');
       recognition.onresult = (event) => {
         const transcript = String(event?.results?.[0]?.[0]?.transcript ?? '').trim();
@@ -2391,13 +2399,13 @@ function bindClinixioStep0Tools() {
       };
       recognition.onend = () => {
         recognition = null;
-        dictateBtn.textContent = staticText('dictateBtn');
+        setDictateState(false);
       };
       try {
         recognition.start();
       } catch {
         recognition = null;
-        dictateBtn.textContent = staticText('dictateBtn');
+        setDictateState(false);
       }
     });
   }

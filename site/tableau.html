@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex">
   <title>Tableau de la pharmacie — PharmaSoins</title>
   <link rel="icon" href="/favicon.svg?v=20261204-logo" type="image/svg+xml">
-  <link rel="stylesheet" href="/intake.css?v=20261205-v11">
+  <link rel="stylesheet" href="/intake.css?v=20261206-ux1">
   <link rel="stylesheet" href="/vaccination.css?v=20261204-v1">
   <script src="/theme.js?v=20261202-clinical"></script>
 </head>
@@ -111,10 +111,15 @@
     </section>
 
     <div id="dashboard" hidden>
-      <div class="dashboard-topbar">
+      <div class="dashboard-topbar dashboard-workspace-topbar">
         <div class="topbar-identity">
           <p id="address" class="muted"></p>
           <span id="vault-sync-pill" class="sync-pill is-synced" role="status" aria-live="polite" hidden><span class="sync-dot" aria-hidden="true"></span><span id="vault-sync-text">Synchronisé</span></span>
+        </div>
+        <div class="topbar-utilities">
+          <button id="toolbox-open" type="button" class="secondary">Boîte à outils</button>
+          <button id="vault-lock" type="button" class="secondary" hidden>Verrouiller</button>
+          <button id="signout" type="button" class="secondary">Se déconnecter</button>
         </div>
         <nav class="view-tabs" aria-label="Tableau">
           <button type="button" class="tab" data-panel="schedule" aria-pressed="true">Horaire</button>
@@ -123,9 +128,6 @@
           <button type="button" class="tab" data-panel="patients" aria-pressed="false">Patients</button>
           <button type="button" class="tab" data-panel="history" aria-pressed="false">Historique</button>
           <button type="button" class="tab" data-panel="settings" aria-pressed="false">Paramètres</button>
-          <button id="toolbox-open" type="button" class="secondary">Boîte à outils</button>
-          <button id="vault-lock" type="button" class="secondary" hidden>Verrouiller</button>
-          <button id="signout" type="button" class="secondary">Se déconnecter</button>
         </nav>
       </div>
 
@@ -269,14 +271,16 @@
                   </div>
                 </div>
                 <input type="hidden" id="quick-act-type" value="suivi-clinique">
-                <div class="field">
-                  <label for="quick-ai-note">Description libre du suivi (IA)</label>
-                  <textarea id="quick-ai-note" rows="2" maxlength="600" placeholder="ex. : suivi TA aux mois pour 2 reprises et prise de sang dans 8 semaines"></textarea>
+                <div class="quick-ai-card">
+                  <div class="field">
+                    <label for="quick-ai-note">Description libre du suivi (IA)</label>
+                    <textarea id="quick-ai-note" rows="2" maxlength="600" placeholder="ex. : suivi TA aux mois pour 2 reprises et prise de sang dans 8 semaines"></textarea>
+                  </div>
+                  <div class="actions">
+                    <button type="button" id="quick-ai-fill-btn" class="secondary">Générer et planifier (IA)</button>
+                  </div>
+                  <ul id="quick-ai-items" class="ai-followup-items-preview" hidden></ul>
                 </div>
-                <div class="actions">
-                  <button type="button" id="quick-ai-fill-btn" class="secondary">Générer et planifier (IA)</button>
-                </div>
-                <ul id="quick-ai-items" class="ai-followup-items-preview" hidden></ul>
                 <div class="two-columns">
                   <div class="field">
                     <label for="quick-date">Date</label>
@@ -335,8 +339,10 @@
       <section id="cases-panel" hidden>
         <div class="dashboard-card">
           <div class="cases-head-bar">
-            <h2>Consultations</h2>
-            <button type="button" id="cases-claim-open" class="primary cases-claim-open-btn">+ Ajouter une demande de consultation</button>
+            <div class="cases-title-row">
+              <h2>Consultations</h2>
+              <button type="button" id="cases-claim-open" class="primary cases-claim-open-btn">+ Ajouter une demande de consultation</button>
+            </div>
             <div class="priority-legend cases-priority-legend" aria-label="Légende des files de priorité">
               <span class="priority-legend-pill" data-priority-lane="onsite-urgent">Sur place / Urgent</span>
               <span class="priority-legend-pill" data-priority-lane="phone-callback">Rappel téléphonique</span>
@@ -1550,6 +1556,6 @@
   </dialog>
 
   <script type="module" src="/tableau.js?v=20261205-v11"></script>
-  <script type="module" src="/site-lang.js?v=20261204-v7"></script>
+  <script type="module" src="/site-lang.js?v=20261206-ux1"></script>
 </body>
 </html>

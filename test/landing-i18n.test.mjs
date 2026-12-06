@@ -72,6 +72,9 @@ test('professionnel.html language toggle matches current DOM hooks without stale
   assert.match(proHtml, /id="register-link"/);
   assert.match(proHtml, /id="apercu-tableau"/);
   assert.match(proHtml, /id="espace"/);
+  assert.match(proHtml, /id="communaute-github"/);
   assert.doesNotMatch(langJs, /getElementById\('technical-heading'\)/);
   assert.equal(typeof SITE_PAGE_EN.professionnel.teamSpace, 'string');
+  assert.equal(typeof SITE_PAGE_EN.professionnel.commHeading, 'string');
+  assert.equal(typeof SITE_PAGE_EN.patient.examplesHeading, 'string');
 });

@@ -188,7 +188,7 @@ test('agent workflow keeps patient documents outside the knowledge service and b
     assert.match(text, /réglages sécurisés/);
   }
   assert.match(html, /site\.js\?v=20261128-public-ux/);
-  assert.match(html, /styles\.css\?v=20261130-s5a-r4/);
+  assert.match(html, /styles\.css\?v=20261206-ux1/);
 });
 
 test('home offers patient and pharmacist choices on the same lane and keeps the status inventory on the professional page', async () => {
@@ -285,6 +285,9 @@ test('home offers patient and pharmacist choices on the same lane and keeps the 
   for (const shot of ['/img/dashboard-queue.png', '/img/dashboard-dossier.png', '/img/dashboard-vaccination.png']) {
     assert.ok(professionnel.includes(`src="${shot}"`), `professionnel missing ${shot}`);
   }
+  assert.match(patient, /id="exemples-patient"/);
+  assert.match(professionnel, /id="communaute-github"/);
+  assert.match(professionnel, /href="https:\/\/github\.com\/pharmasoins\/pharmasoins"/);
   assert.doesNotMatch(professionnel, /Pour les équipes techniques|État documentaire de la base|\/site\.js/);
   assert.match(agent, /href="\/llms\.txt">Consignes pour votre agent/);
   assert.match(agent, /<dt>Serveur<\/dt>/);
@@ -304,7 +307,7 @@ test('audience pages share one asset version and no page repeats an element id',
     const script = html.match(/src="\/site\.js\?v=([^"]+)"/);
     if (script) scripts.add(script[1]);
   }
-  assert.deepEqual([...styles], ['20261130-s5a-r4']);
+  assert.deepEqual([...styles], ['20261206-ux1']);
   assert.deepEqual([...scripts], ['20261128-public-ux']);
 });
 

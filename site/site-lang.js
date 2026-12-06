@@ -26,47 +26,47 @@ export const SITE_PAGE_EN = Object.freeze({
     pageDescription: 'PharmaSoins is a free, open-source platform built in Quebec by a pharmacist to simplify pharmacy consultations.',
     homeAria: 'PharmaSoins, home',
     navAria: 'Main navigation',
-    heroPill: 'Free · Open source · Built in Quebec',
+    heroPill: 'Prepare your visit · No account required',
     heroTitleTop: 'Pharmacy care,',
     heroTitleAccent: 'adapted to your needs.',
-    heroLede: 'A completely free, open-source platform designed in Quebec by a pharmacist to make pharmacy consultations simpler, clearer, and 100% private.',
+    heroLede: 'Explain your symptoms calmly on your phone before coming to the counter, then show your QR code to the pharmacist — a free, open-source Quebec platform in 8 languages.',
     entrancesAria: 'Choose your workspace',
     patientTag: 'Form',
     patientTitle: 'Patient',
-    patientDesc: 'Prepare your consultation in minutes and show your encrypted QR code at the pharmacy.',
+    patientDesc: 'Skip explaining personal symptoms out loud in line. Answer a few simple questions in 2 minutes and get your QR code for the counter.',
     patientCta: 'Prepare my consultation',
     proTag: 'Dashboard',
     proTitle: 'Pharmacist',
-    proDesc: 'Scan requests, follow up with patients, keep an encrypted local history, and access official references.',
+    proDesc: 'Receive structured symptoms, allergies, and medication history, document interventions, and plan follow-ups locally on your devices.',
     proCta: 'Open pharmacy space',
     trustAria: 'Platform principles',
     trust1: '100% free',
-    trust2: 'Open source (Apache 2.0)',
-    trust3: 'Local-first privacy',
+    trust2: 'In 8 languages',
+    trust3: 'Built in Quebec',
     trust4: 'No patient account required',
-    howEyebrow: 'Simple and fast',
+    howEyebrow: 'In 2 minutes',
     howTitle: 'How PharmaSoins works',
-    howLede: 'Three simple steps, from preparing at home to local encrypted follow-up at the pharmacy.',
+    howLede: 'From your phone to the pharmacy counter in three clear steps.',
     step1Title: 'Prepare your request',
-    step1Desc: 'Answer a quick questionnaire in your language right in your browser, with no account or server storage.',
+    step1Desc: 'Answer in a few minutes in your own language, without creating an account. Your answers stay on your phone until the counter.',
     step2Title: 'Show your QR code',
-    step2Desc: 'An encrypted QR code and PIN transmit your form directly at the counter — nothing transits through a central server.',
-    step3Title: 'Your pharmacist follows up',
-    step3Desc: 'The pharmacy saves the dossier in its own encrypted local vault, plans callbacks, and tracks follow-ups.',
-    pl67Eyebrow: 'Bill 67',
-    pl67Title: 'Built for Quebec pharmacy practice',
-    pl67Lede: 'Structure clinical information clearly, keep consultation history locally under the pharmacy’s control, and review official references.',
-    pl67PatientTitle: 'For patients',
-    pl67PatientLead: 'Explain your situation calmly before stepping up to the counter.',
-    pl67Patient1: 'No account, password, or server database.',
-    pl67Patient2: 'Available in 8 languages with automatic French translation for the pharmacy.',
-    pl67Patient3: 'Your encrypted request stays on your device until you show your QR code at the counter.',
+    step2Desc: 'An encrypted QR code sends your form to your chosen pharmacy without storing a patient file on our servers.',
+    step3Title: 'Your pharmacist gets straight to helping you',
+    step3Desc: 'Your pharmacist already has your symptoms, allergies, and medications in view to assess your needs faster and plan follow-ups.',
+    pl67Eyebrow: 'Everyday examples',
+    pl67Title: 'Why prepare your visit with PharmaSoins?',
+    pl67Lede: 'Less waiting and more privacy for patients at the counter, and clear information from minute one for your pharmacist.',
+    pl67PatientTitle: 'When to use it as a patient',
+    pl67PatientLead: 'Helpful whenever you want to explain your situation calmly before stepping up to the counter:',
+    pl67Patient1: 'Common symptoms (sore throat, urinary infection, red eyes, skin rash, or allergies).',
+    pl67Patient2: 'Confidential needs like emergency oral contraception, completed calmly in 8 languages.',
+    pl67Patient3: 'Travel preparation or opening a new file: your answers stay on your device, with no account needed.',
     pl67PatientLink: 'Explore patient workflow',
-    pl67ProTitle: 'For pharmacists',
-    pl67ProLead: 'Start every interaction with clarity while keeping full clinical judgment and sole custody of data.',
-    pl67Pro1: 'Structured requests, team notes, and follow-up calendar inside your local workspace.',
-    pl67Pro2: 'Encrypted local database on your pharmacy’s devices or shared folder, with automatic backups.',
-    pl67Pro3: 'Verifiable OPQ, INESSS, and RAMQ references with zero per-case fees.',
+    pl67ProTitle: 'What it improves for your pharmacy',
+    pl67ProLead: 'Start every call or consultation with the essentials already gathered while keeping full clinical judgment.',
+    pl67Pro1: 'Structured requests, team notes, and follow-up callbacks together in your dashboard.',
+    pl67Pro2: 'Records and history encrypted locally at the pharmacy, with easy backups and restore.',
+    pl67Pro3: 'Verifiable OPQ, INESSS, and RAMQ references for Bill 67 care with zero per-case fees.',
     pl67ProLink: 'Explore pharmacy space',
     aboutEyebrow: 'About',
     aboutTitle: 'Free, open source, and built here',
@@ -97,14 +97,26 @@ export const SITE_PAGE_EN = Object.freeze({
     pageTitle: 'Prepare your consultation | PharmaSoins',
     eyebrow: 'Patient',
     title: 'Prepare your consultation.',
-    lede: 'Fill out the form in a few minutes. Your answers stay on your device until you visit the counter.',
+    lede: 'Fill out the form in a few minutes on your phone so you do not have to explain symptoms in line, then show your QR code at the counter.',
     ctaPrimary: 'Fill out the form',
     ctaRequests: 'My requests',
     safetyHtml: 'Emergency: <a href="tel:911">911</a>. Non-urgent situation: Info-Santé <a href="tel:811">811</a>, option 1.',
     step1: 'Fill out the form.',
-    step2: 'Show your encrypted QR code and PIN at the pharmacy.',
-    step3: 'Your pharmacist reviews your answers and records the follow-up.',
-    fine: 'Your answers stay in your browser and are never stored on PharmaSoins servers. Even if your pharmacy is new to PharmaSoins, they can read your QR code at the counter or open a local encrypted workspace in minutes.',
+    step1Desc: 'Takes about 2 minutes in your language (8 languages), with no account or password.',
+    step2: 'Show your encrypted QR code at the pharmacy.',
+    step2Desc: 'Your answers stay on your phone until you present your code at the counter.',
+    step3: 'Your pharmacist reviews and answers your request.',
+    step3Desc: 'Your pharmacist already has your symptoms, allergies, and medications in view.',
+    examplesHeading: 'When is this form helpful?',
+    ex1Title: 'Common symptom or minor ailment',
+    ex1Desc: 'Sore throat, cough, urinary infection, red eyes, skin issue, allergy, or recent pain.',
+    ex2Title: 'Private counter request',
+    ex2Desc: 'Emergency oral contraception or a personal question you prefer writing calmly.',
+    ex3Title: 'Travel health',
+    ex3Desc: 'Destination, travel dates, and prevention or vaccines to review before your trip.',
+    ex4Title: 'New pharmacy file',
+    ex4Desc: 'Transfer your file or summarize your current medications and allergies before visiting.',
+    fine: 'Even if your pharmacy does not use PharmaSoins yet, show them your QR code: they can preview your request on site or activate their encrypted local space for free.',
   },
   professionnel: {
     pageTitle: 'Pharmacy space | PharmaSoins',
@@ -138,6 +150,19 @@ export const SITE_PAGE_EN = Object.freeze({
     b3Desc: 'Schedule encrypted backups to a folder of your choice, keep browser checkpoints, or download a backup file in one click to restore or move PCs.',
     b4Title: 'Built for Quebec pharmacy practice',
     b4Desc: 'Clear separation between technician and pharmacist tasks, longitudinal follow-ups, vaccination tracking, and verifiable OPQ, INESSS, and RAMQ references.',
+    commEyebrow: 'Open project · Co-designed with pharmacists',
+    commHeading: 'Share your feedback or contribute directly on GitHub',
+    commLede: 'PharmaSoins is built with and for community pharmacy teams. Any pharmacist or pharmacy staff member is welcome to share feedback, suggest clinical or UI/UX improvements, or even submit changes directly on the PharmaSoins GitHub repository.',
+    comm1Title: 'Share field feedback',
+    comm1Desc: 'Flag any counter friction, wording to clarify, or workflow to streamline for your team.',
+    comm2Title: 'Suggest improvements',
+    comm2Desc: 'Propose new clinical note templates, targeted questions, follow-up tools, or Quebec references.',
+    comm3Title: 'Submit changes on GitHub',
+    comm3Desc: 'Browse the public source code, open an issue, or submit a pull request directly.',
+    commGithubLabel: 'View project on GitHub',
+    commIssuesBtn: 'Suggest an improvement →',
+    commEmailPrefix: 'Prefer email? Reach us at',
+    commEmailSuffix: '(no patient data).',
     ctaTitle: 'Ready to set up your pharmacy workspace?',
     ctaDesc: 'Create your local encrypted database in minutes or unlock an existing workspace from your dashboard.',
   },
@@ -367,8 +392,23 @@ function applyPatientPage(lang) {
   setText(reqLink, c.ctaRequests, lang);
   setAttr(reqLink, 'href', '/demandes?lang=en', lang);
   setHtml(document.querySelector('.safety'), c.safetyHtml, lang);
-  const steps = document.querySelectorAll('.flow-steps .flow-step h2');
-  [c.step1, c.step2, c.step3].forEach((txt, i) => setText(steps[i], txt, lang));
+  const stepTitles = document.querySelectorAll('.flow-steps .flow-step h2');
+  [c.step1, c.step2, c.step3].forEach((txt, i) => setText(stepTitles[i], txt, lang));
+  const stepDescs = document.querySelectorAll('.flow-steps .flow-step .flow-step-desc');
+  [c.step1Desc, c.step2Desc, c.step3Desc].forEach((txt, i) => setText(stepDescs[i], txt, lang));
+  setText(document.getElementById('patient-examples-title'), c.examplesHeading, lang);
+  const exampleCards = document.querySelectorAll('#exemples-patient .patient-example-card');
+  const exampleData = [
+    [c.ex1Title, c.ex1Desc],
+    [c.ex2Title, c.ex2Desc],
+    [c.ex3Title, c.ex3Desc],
+    [c.ex4Title, c.ex4Desc],
+  ];
+  exampleData.forEach(([title, desc], i) => {
+    if (!exampleCards[i]) return;
+    setText(exampleCards[i].querySelector('strong'), title, lang);
+    setText(exampleCards[i].querySelector('span'), desc, lang);
+  });
   setText(document.querySelector('.page-body .fine'), c.fine, lang);
 }
 
@@ -426,6 +466,19 @@ function applyProfessionnelPage(lang) {
     setText(benefitCards[i].querySelector('h3'), title, lang);
     setText(benefitCards[i].querySelector('p'), desc, lang);
   });
+  setText(document.getElementById('communaute-eyebrow'), c.commEyebrow, lang);
+  setText(document.getElementById('communaute-heading'), c.commHeading, lang);
+  setText(document.getElementById('communaute-lede'), c.commLede, lang);
+  setText(document.getElementById('comm-1-h'), c.comm1Title, lang);
+  setText(document.getElementById('comm-1-p'), c.comm1Desc, lang);
+  setText(document.getElementById('comm-2-h'), c.comm2Title, lang);
+  setText(document.getElementById('comm-2-p'), c.comm2Desc, lang);
+  setText(document.getElementById('comm-3-h'), c.comm3Title, lang);
+  setText(document.getElementById('comm-3-p'), c.comm3Desc, lang);
+  setText(document.getElementById('communaute-github-label'), c.commGithubLabel, lang);
+  setText(document.getElementById('communaute-issues-btn'), c.commIssuesBtn, lang);
+  setText(document.getElementById('communaute-email-prefix'), c.commEmailPrefix, lang);
+  setText(document.getElementById('communaute-email-suffix'), c.commEmailSuffix, lang);
   setText(document.getElementById('pro-cta-heading'), c.ctaTitle, lang);
   setText(document.querySelector('.pro-cta-band p'), c.ctaDesc, lang);
   setText(document.querySelector('.pro-cta-actions a[href="/inscription"]'), c.register, lang);
