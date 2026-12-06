@@ -6,33 +6,24 @@ import path from 'node:path';
 const root = path.resolve(import.meta.dirname, '..');
 const readSite = (name) => fs.readFileSync(path.join(root, 'site', name), 'utf8');
 
-test('theme.js implements Quebec Law 25 cookie banner, bilingual copy, and opt-in defaults without demo storage', () => {
+test('theme.js removes unnecessary cookie consent UI and clears any legacy consent key without demo storage', () => {
   const themeJs = readSite('theme.js');
-  for (const requiredCopy of [
-    'Nous utilisons des témoins de connexion',
-    'Nous utilisons des témoins nécessaires au fonctionnement et à la sécurité de notre site Web. Avec votre consentement, nous utilisons également des témoins non nécessaires pour analyser l’utilisation de notre site et améliorer votre expérience.',
-    'Vous pouvez accepter tous les témoins, refuser les témoins non nécessaires ou gérer vos préférences. Vous pouvez modifier vos choix en tout temps.',
-    'Politique de confidentialité',
+  for (const forbidden of [
+    '#ps-cookie-banner',
+    '#ps-cookie-dialog',
+    'pharmasoinsConsent',
     'Accepter tous les témoins',
-    'Refuser les témoins non nécessaires',
-    'Gérer mes préférences',
-    'Gérer les témoins',
-    'pharmasoins:cookie-consent',
-    '/patient-demo',
-    'Cookie preferences',
-    'Accept all cookies',
-    'Decline non-essential cookies',
-    'Manage my preferences',
+    'data-cookie-preferences',
   ]) {
-    assert.ok(themeJs.includes(requiredCopy), `missing cookie copy in theme.js: ${requiredCopy}`);
+    assert.ok(!themeJs.includes(forbidden), `unexpected cookie consent artifact in theme.js: ${forbidden}`);
   }
   assert.doesNotMatch(themeJs, /conseil/i);
-  assert.match(themeJs, /essentialInput\.disabled\s*=\s*true/);
-  assert.match(themeJs, /essentialInput\.checked\s*=\s*true/);
-  assert.match(themeJs, /analytics:\s*Boolean\(/);
+  assert.ok(themeJs.includes('pharmasoins:cookie-consent'));
+  assert.ok(themeJs.includes('/patient-demo'));
+  assert.match(themeJs, /removeItem\(COOKIE_KEY\)/);
 });
 
-test('faq.html covers all core categories, strict CSP constraints, email protection, and bilingual keys', () => {
+test('faq.html covers all core categories, strict CSP constraints, email protection, and accurate zero-tracker bilingual keys', () => {
   const faqHtml = readSite('faq.html');
   const siteLangJs = readSite('site-lang.js');
 
@@ -53,8 +44,9 @@ test('faq.html covers all core categories, strict CSP constraints, email protect
   const outsideEmailOff = faqHtml.replace(/<!--email_off-->[\s\S]*?<!--\/email_off-->/g, '');
   assert.doesNotMatch(outsideEmailOff, /contact@pharmasoins\.ca/, 'every contact@pharmasoins.ca occurrence must be inside email_off');
 
-  assert.ok(faqHtml.includes('data-cookie-preferences="inline"'));
-  assert.ok(faqHtml.includes('data-cookie-preferences="footer"'));
+  assert.doesNotMatch(faqHtml, /data-cookie-preferences|footer-cookie-btn/);
+  assert.match(faqHtml, /aucun témoin publicitaire/i);
+  assert.ok(faqHtml.includes('data-faq="btnCookieDetails"'));
 
   const faqKeys = [...faqHtml.matchAll(/data-faq="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(faqKeys.length >= 30);
@@ -63,19 +55,21 @@ test('faq.html covers all core categories, strict CSP constraints, email protect
   }
 });
 
-test('public pages expose FAQ links and footer/privacy cookie triggers while preserving documents.html invariants', () => {
+test('public pages expose FAQ links, omit unnecessary cookie triggers, and documents.html accurately lists session cookies', () => {
   for (const page of ['index.html', 'patient.html', 'professionnel.html', 'agent.html', 'documents.html', 'don.html']) {
     const html = readSite(page);
     assert.ok(html.includes('href="/faq.html"'), `${page} should link /faq.html`);
   }
 
   for (const page of ['index.html', 'documents.html', 'faq.html']) {
-    assert.ok(readSite(page).includes('data-cookie-preferences="footer"'), `${page} footer should include cookie trigger`);
+    assert.doesNotMatch(readSite(page), /data-cookie-preferences|footer-cookie-btn/, `${page} should not include cookie preference triggers`);
   }
 
   const docsHtml = readSite('documents.html');
   assert.doesNotMatch(docsHtml, /analytics|<form\b|<input\b/i);
-  assert.ok(docsHtml.includes('data-cookie-preferences="inline"'));
+  assert.ok(docsHtml.includes('__Host-ps_consultation_owner'));
+  assert.ok(docsHtml.includes('__Host-ps_consultation_staff'));
+  assert.match(docsHtml, /aucun témoin publicitaire/i);
 
   const donJs = readSite('don.js');
   const navFaqMatches = donJs.match(/navFaq:\s*'FAQ'/g) || [];

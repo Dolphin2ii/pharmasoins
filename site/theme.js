@@ -137,50 +137,6 @@
   }
 
   var COOKIE_KEY = 'pharmasoins:cookie-consent';
-  var consentUi = null;
-
-  var CONSENT_COPY = {
-    fr: {
-      title: 'Nous utilisons des témoins de connexion',
-      body1: 'Nous utilisons des témoins nécessaires au fonctionnement et à la sécurité de notre site Web. Avec votre consentement, nous utilisons également des témoins non nécessaires pour analyser l’utilisation de notre site et améliorer votre expérience.',
-      body2: 'Vous pouvez accepter tous les témoins, refuser les témoins non nécessaires ou gérer vos préférences. Vous pouvez modifier vos choix en tout temps.',
-      policy: 'Politique de confidentialité',
-      accept: 'Accepter tous les témoins',
-      refuse: 'Refuser les témoins non nécessaires',
-      manage: 'Gérer mes préférences',
-      footerBtn: 'Gérer les témoins',
-      inlineBtn: 'Gérer mes préférences de témoins',
-      dialogTitle: 'Préférences de témoins de connexion',
-      closeLabel: 'Fermer',
-      essentialTitle: 'Témoins nécessaires',
-      essentialBadge: 'Toujours actifs',
-      essentialDesc: 'Indispensables au fonctionnement du site, à la sécurité des sessions, au choix de langue ou de thème et à la mémorisation de vos préférences.',
-      analyticsTitle: 'Témoins non nécessaires',
-      analyticsBadge: 'Optionnels',
-      analyticsDesc: 'Avec votre accord, servent uniquement à analyser l’utilisation du site Web et à améliorer votre expérience. Aucun renseignement de santé ou dossier patient n’est transmis.',
-      save: 'Enregistrer mes préférences',
-    },
-    en: {
-      title: 'We use cookies',
-      body1: 'We use essential cookies needed for the operation and security of our website. With your consent, we also use non-essential cookies to analyze how our site is used and improve your experience.',
-      body2: 'You can accept all cookies, decline non-essential cookies, or manage your preferences. You can change your choices at any time.',
-      policy: 'Privacy policy',
-      accept: 'Accept all cookies',
-      refuse: 'Decline non-essential cookies',
-      manage: 'Manage my preferences',
-      footerBtn: 'Cookie preferences',
-      inlineBtn: 'Manage cookie preferences',
-      dialogTitle: 'Cookie preferences',
-      closeLabel: 'Close',
-      essentialTitle: 'Essential cookies',
-      essentialBadge: 'Always active',
-      essentialDesc: 'Required for core site functionality, session security, language and theme selection, and saving your cookie choices.',
-      analyticsTitle: 'Non-essential cookies',
-      analyticsBadge: 'Optional',
-      analyticsDesc: 'With your consent, used only to understand website usage and improve your experience. No health information or patient record is ever shared.',
-      save: 'Save my preferences',
-    },
-  };
 
   function isDemoPage() {
     try {
@@ -190,291 +146,14 @@
     }
   }
 
-  function readConsent() {
-    if (isDemoPage()) return null;
+  function clearLegacyCookieConsent() {
+    if (isDemoPage()) return;
     try {
-      var raw = window.localStorage.getItem(COOKIE_KEY);
-      if (!raw) return null;
-      var parsed = JSON.parse(raw);
-      if (!parsed || parsed.version !== 1 || typeof parsed.analytics !== 'boolean') return null;
-      return {
-        version: 1,
-        essential: true,
-        analytics: Boolean(parsed.analytics),
-        updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
-      };
-    } catch (error) {
-      return null;
-    }
-  }
-
-  function writeConsent(analytics) {
-    var record = {
-      version: 1,
-      essential: true,
-      analytics: Boolean(analytics),
-      updatedAt: new Date().toISOString(),
-    };
-    try {
-      window.localStorage.setItem(COOKIE_KEY, JSON.stringify(record));
-    } catch (error) { /* blocked storage keeps UI dismissed for current view */ }
-    syncBannerVisibility(true);
-    try {
-      window.dispatchEvent(new CustomEvent('pharmasoins:consentchange', { detail: record }));
-    } catch (error) { /* ignore */ }
-    return record;
-  }
-
-  function syncBannerVisibility(forceHide) {
-    if (!consentUi) return;
-    var decided = Boolean(forceHide) || Boolean(readConsent());
-    consentUi.banner.hidden = decided;
-    document.documentElement.classList.toggle('has-cookie-banner', !decided);
-    if (document.body) document.body.classList.toggle('has-cookie-banner', !decided);
-  }
-
-  function makeEl(tag, cls, textValue) {
-    var node = document.createElement(tag);
-    if (cls) node.className = cls;
-    if (textValue !== undefined) node.textContent = textValue;
-    return node;
-  }
-
-  function openPreferencesModal() {
-    if (!consentUi) return;
-    var saved = readConsent();
-    consentUi.analyticsInput.checked = Boolean(saved && saved.analytics);
-    if (typeof consentUi.dialog.showModal === 'function') {
-      if (!consentUi.dialog.open) consentUi.dialog.showModal();
-    } else {
-      consentUi.dialog.setAttribute('open', '');
-    }
-    consentUi.closeBtn.focus();
-  }
-
-  function closePreferencesModal() {
-    if (!consentUi) return;
-    if (typeof consentUi.dialog.close === 'function') {
-      if (consentUi.dialog.open) consentUi.dialog.close();
-    } else {
-      consentUi.dialog.removeAttribute('open');
-    }
-  }
-
-  function bindCookieTrigger(node) {
-    if (!node || node.dataset.cookieBound === '1') return;
-    node.dataset.cookieBound = '1';
-    node.addEventListener('click', function onOpenCookiePrefs(event) {
-      event.preventDefault();
-      openPreferencesModal();
-    });
-  }
-
-  function updateConsentUi() {
-    var copy = CONSENT_COPY[currentLang === 'en' ? 'en' : 'fr'];
-    if (consentUi) {
-      consentUi.title.textContent = copy.title;
-      consentUi.body1.textContent = copy.body1;
-      consentUi.body2.textContent = copy.body2;
-      consentUi.policy.textContent = copy.policy;
-      consentUi.accept.textContent = copy.accept;
-      consentUi.refuse.textContent = copy.refuse;
-      consentUi.manage.textContent = copy.manage;
-      consentUi.dialogTitle.textContent = copy.dialogTitle;
-      consentUi.closeBtn.setAttribute('aria-label', copy.closeLabel);
-      consentUi.essentialTitle.textContent = copy.essentialTitle;
-      consentUi.essentialBadge.textContent = copy.essentialBadge;
-      consentUi.essentialDesc.textContent = copy.essentialDesc;
-      consentUi.analyticsTitle.textContent = copy.analyticsTitle;
-      consentUi.analyticsBadge.textContent = copy.analyticsBadge;
-      consentUi.analyticsDesc.textContent = copy.analyticsDesc;
-      consentUi.dialogPolicy.textContent = copy.policy;
-      consentUi.dialogRefuse.textContent = copy.refuse;
-      consentUi.dialogSave.textContent = copy.save;
-      consentUi.dialogAccept.textContent = copy.accept;
-    }
-    var triggers = document.querySelectorAll('[data-cookie-preferences]');
-    for (var i = 0; i < triggers.length; i += 1) {
-      var btn = triggers[i];
-      bindCookieTrigger(btn);
-      btn.textContent = btn.getAttribute('data-cookie-preferences') === 'inline' ? copy.inlineBtn : copy.footerBtn;
-    }
-  }
-
-  function buildConsentUi() {
-    if (isDemoPage() || !document.body || consentUi) return;
-
-    var footer = document.querySelector('footer.footer, footer.site-footer');
-    if (footer && !footer.querySelector('[data-cookie-preferences]')) {
-      var footerBtn = makeEl('button', 'footer-cookie-btn');
-      footerBtn.type = 'button';
-      footerBtn.setAttribute('data-cookie-preferences', 'footer');
-      if (footer.classList.contains('site-footer')) {
-        var infoList = footer.querySelector('.footer-col:nth-child(3) ul') || footer.querySelector('.footer-bottom');
-        if (infoList && infoList.tagName === 'UL') {
-          var li = makeEl('li');
-          li.append(footerBtn);
-          infoList.append(li);
-        } else {
-          footer.append(footerBtn);
-        }
-      } else {
-        footer.append(footerBtn);
+      if (window.localStorage.getItem(COOKIE_KEY) !== null) {
+        window.localStorage.removeItem(COOKIE_KEY);
       }
-    }
-
-    var banner = makeEl('aside', 'ps-cookie-banner');
-    banner.id = 'ps-cookie-banner';
-    banner.setAttribute('role', 'region');
-    banner.setAttribute('aria-labelledby', 'ps-cookie-title');
-
-    var title = makeEl('h2');
-    title.id = 'ps-cookie-title';
-    var body1 = makeEl('p', 'ps-cookie-copy');
-    var body2 = makeEl('p', 'ps-cookie-copy');
-    var policyWrap = makeEl('p', 'ps-cookie-policy-wrap');
-    var policy = makeEl('a');
-    policy.id = 'ps-cookie-policy';
-    policy.href = '/documents.html#confidentialite';
-    policyWrap.append(policy);
-
-    var actions = makeEl('div', 'ps-cookie-actions');
-    var accept = makeEl('button', 'ps-cookie-btn ps-cookie-btn-primary');
-    accept.id = 'ps-cookie-accept';
-    accept.type = 'button';
-    var refuse = makeEl('button', 'ps-cookie-btn ps-cookie-btn-secondary');
-    refuse.id = 'ps-cookie-refuse';
-    refuse.type = 'button';
-    var manage = makeEl('button', 'ps-cookie-btn ps-cookie-btn-ghost');
-    manage.id = 'ps-cookie-manage';
-    manage.type = 'button';
-    actions.append(accept, refuse, manage);
-    banner.append(title, body1, body2, policyWrap, actions);
-
-    var dialog = makeEl('dialog', 'ps-cookie-dialog');
-    dialog.id = 'ps-cookie-dialog';
-    dialog.setAttribute('aria-labelledby', 'ps-cookie-dialog-title');
-
-    var dialogHead = makeEl('div', 'ps-cookie-dialog-head');
-    var dialogTitle = makeEl('h2');
-    dialogTitle.id = 'ps-cookie-dialog-title';
-    var closeBtn = makeEl('button', 'ps-cookie-close', '×');
-    closeBtn.id = 'ps-cookie-close';
-    closeBtn.type = 'button';
-    dialogHead.append(dialogTitle, closeBtn);
-
-    var essentialCard = makeEl('div', 'ps-cookie-cat');
-    var essentialLabel = makeEl('label', 'ps-cookie-cat-head');
-    var essentialInput = makeEl('input');
-    essentialInput.id = 'ps-cookie-essential';
-    essentialInput.type = 'checkbox';
-    essentialInput.checked = true;
-    essentialInput.disabled = true;
-    var essentialTitle = makeEl('strong');
-    var essentialBadge = makeEl('span', 'ps-cookie-badge');
-    essentialLabel.append(essentialInput, essentialTitle, essentialBadge);
-    var essentialDesc = makeEl('p', 'ps-cookie-cat-desc');
-    essentialCard.append(essentialLabel, essentialDesc);
-
-    var analyticsCard = makeEl('div', 'ps-cookie-cat');
-    var analyticsLabel = makeEl('label', 'ps-cookie-cat-head');
-    var analyticsInput = makeEl('input');
-    analyticsInput.id = 'ps-cookie-analytics';
-    analyticsInput.type = 'checkbox';
-    var analyticsTitle = makeEl('strong');
-    var analyticsBadge = makeEl('span', 'ps-cookie-badge optional');
-    analyticsLabel.append(analyticsInput, analyticsTitle, analyticsBadge);
-    var analyticsDesc = makeEl('p', 'ps-cookie-cat-desc');
-    analyticsCard.append(analyticsLabel, analyticsDesc);
-
-    var dialogPolicyWrap = makeEl('p', 'ps-cookie-policy-wrap');
-    var dialogPolicy = makeEl('a');
-    dialogPolicy.id = 'ps-cookie-dialog-policy';
-    dialogPolicy.href = '/documents.html#confidentialite';
-    dialogPolicyWrap.append(dialogPolicy);
-
-    var dialogActions = makeEl('div', 'ps-cookie-dialog-actions');
-    var dialogRefuse = makeEl('button', 'ps-cookie-btn ps-cookie-btn-secondary');
-    dialogRefuse.id = 'ps-cookie-dialog-refuse';
-    dialogRefuse.type = 'button';
-    var dialogSave = makeEl('button', 'ps-cookie-btn ps-cookie-btn-secondary');
-    dialogSave.id = 'ps-cookie-dialog-save';
-    dialogSave.type = 'button';
-    var dialogAccept = makeEl('button', 'ps-cookie-btn ps-cookie-btn-primary');
-    dialogAccept.id = 'ps-cookie-dialog-accept';
-    dialogAccept.type = 'button';
-    dialogActions.append(dialogRefuse, dialogSave, dialogAccept);
-
-    dialog.append(dialogHead, essentialCard, analyticsCard, dialogPolicyWrap, dialogActions);
-    document.body.append(banner, dialog);
-
-    consentUi = {
-      banner: banner,
-      title: title,
-      body1: body1,
-      body2: body2,
-      policy: policy,
-      accept: accept,
-      refuse: refuse,
-      manage: manage,
-      dialog: dialog,
-      dialogTitle: dialogTitle,
-      closeBtn: closeBtn,
-      essentialTitle: essentialTitle,
-      essentialBadge: essentialBadge,
-      essentialDesc: essentialDesc,
-      analyticsInput: analyticsInput,
-      analyticsTitle: analyticsTitle,
-      analyticsBadge: analyticsBadge,
-      analyticsDesc: analyticsDesc,
-      dialogPolicy: dialogPolicy,
-      dialogRefuse: dialogRefuse,
-      dialogSave: dialogSave,
-      dialogAccept: dialogAccept,
-    };
-
-    accept.addEventListener('click', function onAcceptAll() {
-      writeConsent(true);
-      closePreferencesModal();
-    });
-    refuse.addEventListener('click', function onRefuseOptional() {
-      writeConsent(false);
-      closePreferencesModal();
-    });
-    manage.addEventListener('click', openPreferencesModal);
-    closeBtn.addEventListener('click', closePreferencesModal);
-    dialog.addEventListener('click', function onBackdropClick(event) {
-      if (event.target === dialog) closePreferencesModal();
-    });
-    dialogAccept.addEventListener('click', function onDialogAccept() {
-      writeConsent(true);
-      closePreferencesModal();
-    });
-    dialogRefuse.addEventListener('click', function onDialogRefuse() {
-      writeConsent(false);
-      closePreferencesModal();
-    });
-    dialogSave.addEventListener('click', function onDialogSave() {
-      writeConsent(Boolean(analyticsInput.checked));
-      closePreferencesModal();
-    });
-
-    updateConsentUi();
-    syncBannerVisibility(false);
+    } catch (error) { /* ignore */ }
   }
-
-  window.pharmasoinsConsent = {
-    get: readConsent,
-    hasDecided: function hasConsentDecided() { return Boolean(readConsent()); },
-    hasAnalyticsConsent: function hasAnalyticsConsent() {
-      var saved = readConsent();
-      return Boolean(saved && saved.analytics);
-    },
-    acceptAll: function acceptAllConsent() { closePreferencesModal(); return writeConsent(true); },
-    refuseOptional: function refuseOptionalConsent() { closePreferencesModal(); return writeConsent(false); },
-    save: function saveConsent(opts) { closePreferencesModal(); return writeConsent(Boolean(opts && opts.analytics)); },
-    openPreferences: openPreferencesModal,
-  };
 
   function applyTheme(value) {
     currentTheme = ALLOWED_THEMES[value] ? value : 'light';
@@ -498,7 +177,6 @@
     syncLangButton(document.getElementById('site-lang-toggle'));
     syncThemeButton(document.getElementById('theme-toggle'));
     applyDocumentsFallback(currentLang);
-    updateConsentUi();
     try {
       window.dispatchEvent(new CustomEvent('pharmasoins:langchange', { detail: { lang: currentLang } }));
     } catch (error) { /* ignore in constrained contexts */ }
@@ -530,7 +208,7 @@
         window.pharmasoinsSiteLang.toggle();
       });
     }
-    buildConsentUi();
+    clearLegacyCookieConsent();
     if (currentLang === 'en' && document.getElementById('site-lang-toggle')) {
       applyLang('en', { persist: false });
     }
