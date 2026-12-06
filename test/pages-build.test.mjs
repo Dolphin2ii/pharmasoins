@@ -88,7 +88,7 @@ test('the build ships crawl assets and a real 404 without inline code', () => {
   const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
   assert.deepEqual(locs, [
     'https://pharmasoins.ca/', 'https://pharmasoins.ca/patient', 'https://pharmasoins.ca/professionnel',
-    'https://pharmasoins.ca/agent', 'https://pharmasoins.ca/documents',
+    'https://pharmasoins.ca/agent', 'https://pharmasoins.ca/documents', 'https://pharmasoins.ca/faq',
     'https://pharmasoins.ca/don', 'https://pharmasoins.ca/formulaire',
   ]);
   assert.doesNotMatch(sitemap, /\.html<\/loc>/);
@@ -117,6 +117,7 @@ test('public pages canonicalize to clean URLs and carry complete metadata', () =
     'professionnel.html': 'https://pharmasoins.ca/professionnel',
     'agent.html': 'https://pharmasoins.ca/agent',
     'documents.html': 'https://pharmasoins.ca/documents',
+    'faq.html': 'https://pharmasoins.ca/faq',
     'conditions.html': 'https://pharmasoins.ca/conditions',
     'don.html': 'https://pharmasoins.ca/don',
     'formulaire.html': 'https://pharmasoins.ca/formulaire',
@@ -359,6 +360,6 @@ test('the faq route gets strict no-store security headers and built output', () 
   assert.match(headers, /^\/faq$/m);
   assert.match(headers, /^\/faq\.html$/m);
   const faq = read('faq.html');
-  assert.match(faq, /<link rel="canonical" href="https:\/\/pharmasoins\.ca\/faq\.html">/);
+  assert.match(faq, /<link rel="canonical" href="https:\/\/pharmasoins\.ca\/faq">/);
   assert.match(faq, /data-cookie-preferences="inline"/);
 });
