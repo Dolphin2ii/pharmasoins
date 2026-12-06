@@ -1735,3 +1735,138 @@ details.faq-item summary:hover {
     font-size: 15px;
   }
 }
+
+/* Espace pharmacie: dashboard showcase, value proposition cards, and CTA band */
+.pro-section-lede {
+  margin: 0 0 18px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ps-body, var(--muted));
+  max-width: 66ch;
+}
+.pro-shot-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 16px 0 8px;
+}
+.pro-shot {
+  margin: 0;
+  background: var(--ps-surface, #fff);
+  border: 1px solid var(--ps-line, var(--line));
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--ps-shadow, 0 2px 10px rgba(15, 35, 55, 0.06));
+  display: flex;
+  flex-direction: column;
+}
+.pro-shot-frame {
+  border-bottom: 1px solid var(--ps-line, var(--line));
+  background: var(--ps-canvas, #f3f6f8);
+  aspect-ratio: 1200 / 760;
+  overflow: hidden;
+}
+.pro-shot-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+.pro-shot figcaption {
+  padding: 14px 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ps-body, var(--muted));
+}
+.pro-shot figcaption strong {
+  color: var(--ps-ink, var(--ink));
+}
+.pro-benefit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 16px 0 24px;
+}
+.pro-benefit-card {
+  background: var(--ps-surface, #fff);
+  border: 1px solid var(--ps-line, var(--line));
+  border-radius: 10px;
+  padding: 18px 20px;
+  box-shadow: var(--ps-shadow, 0 2px 8px rgba(15, 35, 55, 0.05));
+}
+.pro-benefit-card h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ps-ink, var(--ink));
+}
+.pro-benefit-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ps-body, var(--muted));
+}
+.pro-cta-band {
+  margin-top: 20px;
+  padding: 24px 26px;
+  border-radius: 14px;
+  background: var(--ps-blue-050, #eaf1fa);
+  border: 1px solid var(--ps-line, var(--line));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 22px;
+}
+.pro-cta-band h3 {
+  margin: 0 0 4px;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--ps-ink, var(--ink));
+}
+.pro-cta-band p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ps-body, var(--muted));
+}
+.pro-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+:root[data-theme="dark"] .pro-shot,
+:root[data-theme="dark"] .pro-benefit-card {
+  background: var(--paper);
+  border-color: var(--line);
+}
+:root[data-theme="dark"] .pro-cta-band {
+  background: #162535;
+  border-color: var(--line);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .pro-shot,
+  :root[data-theme="system"] .pro-benefit-card {
+    background: var(--paper);
+    border-color: var(--line);
+  }
+  :root[data-theme="system"] .pro-cta-band {
+    background: #162535;
+    border-color: var(--line);
+  }
+}
+@media (max-width: 860px) {
+  .pro-shot-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 720px) {
+  .pro-benefit-grid {
+    grid-template-columns: 1fr;
+  }
+  .pro-cta-band {
+    padding: 20px;
+  }
+}

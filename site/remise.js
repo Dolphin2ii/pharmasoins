@@ -117,8 +117,14 @@ function clearDetails() {
   $('intervention-summary-block').hidden = true;
   $('patient-followups-block').hidden = true;
   $('email-receipt-box').hidden = true;
+  if ($('email-receipt-input')) $('email-receipt-input').value = '';
   if ($('patient-notify-box')) $('patient-notify-box').hidden = true;
   if ($('patient-notify-btn')) $('patient-notify-btn').disabled = false;
+  if ($('local-tracking-card')) $('local-tracking-card').hidden = true;
+  if ($('local-notify-box')) $('local-notify-box').hidden = true;
+  if ($('local-notify-btn')) $('local-notify-btn').disabled = false;
+  if ($('local-email-box')) $('local-email-box').hidden = true;
+  if ($('local-email-input')) $('local-email-input').value = '';
   if (pollTimer && typeof clearInterval === 'function') clearInterval(pollTimer);
   pollTimer = null;
   lastTrackSignature = null;
@@ -135,7 +141,8 @@ function clearDetails() {
     'new-code-message', 'patient-emergency', 'patient-case-code', 'patient-appointment-banner', 'patient-wait-position',
     'patient-wait-note', 'patient-progress-list', 'patient-notify-btn', 'patient-notify-status', 'intervention-summary-title',
     'intervention-summary-meta', 'intervention-summary-text', 'patient-followups-title', 'patient-followups-list',
-    'email-receipt-btn', 'email-receipt-status'])
+    'email-receipt-btn', 'email-receipt-status', 'local-progress-title', 'local-progress-list',
+    'local-notify-btn', 'local-notify-status', 'local-email-btn', 'local-email-status'])
     $(name)?.replaceChildren();
   $('replacement-link').removeAttribute('href');
   $('replacement-link').textContent = '';
@@ -813,6 +820,64 @@ async function openLocalReceipt(localId) {
     }
     $('local-requests').href = followupUrl('/demandes', locale);
     $('local-new').href = followupUrl('/formulaire', locale);
+    if ($('local-tracking-card')) {
+      $('local-tracking-card').hidden = false;
+      if ($('local-progress-title')) $('local-progress-title').textContent = followup.progressTitle ?? '';
+      renderProgressList($('local-progress-list'), { patient_form: true }, false);
+    }
+    syncNotifyControl($('local-notify-box'), $('local-notify-btn'), $('local-notify-status'), true);
+    if ($('local-notify-btn')) {
+      $('local-notify-btn').onclick = () => {
+        if (typeof Notification !== 'function') {
+          if ($('local-notify-status')) $('local-notify-status').textContent = followup.notifyUnsupported;
+          return;
+        }
+        Notification.requestPermission().then(() => {
+          syncNotifyControl($('local-notify-box'), $('local-notify-btn'), $('local-notify-status'), true);
+        }).catch(() => {
+          if ($('local-notify-status')) $('local-notify-status').textContent = followup.notifyUnsupported;
+        });
+      };
+    }
+    let resolvedEmailUrl = '';
+    if (entry.url || qrTarget) {
+      try {
+        const parsedUrl = new URL(entry.url || qrTarget, location.origin);
+        if (parsedUrl.pathname === '/remise' && /^#(?:case=[a-f0-9]{64}|r=[a-f0-9]{64}|[qv]=[A-Za-z0-9_-]{8,})$/.test(parsedUrl.hash)) {
+          resolvedEmailUrl = parsedUrl.href;
+        }
+      } catch { resolvedEmailUrl = ''; }
+    }
+    if ($('local-email-box')) {
+      $('local-email-box').hidden = !resolvedEmailUrl;
+      if (resolvedEmailUrl) {
+        if ($('local-email-input')) {
+          $('local-email-input').placeholder = followup.emailInputPlaceholder ?? '';
+          $('local-email-input').value = '';
+        }
+        if ($('local-email-btn')) $('local-email-btn').textContent = followup.emailSend;
+        if ($('local-email-status')) $('local-email-status').textContent = '';
+        if ($('local-email-btn')) {
+          $('local-email-btn').onclick = () => void submitEmailReceipt({
+            inputEl: $('local-email-input'),
+            btnEl: $('local-email-btn'),
+            statusEl: $('local-email-status'),
+            sendFn: async (email) => {
+              try {
+                const res = await fetch('/api/email-receipt', {
+                  method: 'POST',
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({ email, url: resolvedEmailUrl, locale, caseCode: 'QR' }),
+                });
+                return await res.json().catch(() => null);
+              } catch {
+                return null;
+              }
+            },
+          });
+        }
+      }
+    }
     $('local-download').onclick = () => {
       const fileName = entry.kind === 'vault-qr' ? 'pharmasoins-comptoir-qr.png' : 'pharmasoins-demande-qr.png';
       downloadQrPng($('local-qr'), fileName);
@@ -1000,15 +1065,71 @@ function progressStepDone(workflowSteps, key) {
   return key === 'intervention' && workflowSteps.intervention !== true && workflowSteps.documentation === true;
 }
 
-function syncNotifyUi(data) {
-  const box = $('patient-notify-box');
-  const btn = $('patient-notify-btn');
-  const status = $('patient-notify-status');
+const REMISE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function renderProgressList(listEl, workflowSteps, refused = false) {
+  if (!listEl) return;
+  listEl.replaceChildren();
+  if (!workflowSteps) return;
+  const done = PROGRESS_STEPS.map((key) => progressStepDone(workflowSteps, key));
+  const current = done.findIndex((value) => !value);
+  PROGRESS_STEPS.forEach((key, index) => {
+    const item = document.createElement('li');
+    const nodeMark = document.createElement('span');
+    nodeMark.className = 'step-node';
+    const caption = document.createElement('span');
+    caption.className = 'step-caption';
+    caption.textContent = followup[PROGRESS_COPY[index]];
+    const sub = document.createElement('span');
+    sub.className = 'step-status';
+    const stepState = done[index]
+      ? 'done'
+      : index === current
+        ? (refused ? 'refused' : 'current')
+        : 'pending';
+    item.dataset.state = stepState;
+    sub.textContent = stepState === 'done'
+      ? (followup.stepDoneSub ?? '')
+      : stepState === 'refused'
+        ? (followup.stepRefusedSub ?? '')
+        : stepState === 'current'
+          ? (followup.stepCurrentSub ?? '')
+          : (followup.stepPendingSub ?? '');
+    item.append(nodeMark, caption, sub);
+    listEl.append(item);
+  });
+}
+
+async function submitEmailReceipt({ inputEl, btnEl, statusEl, sendFn }) {
+  if (!statusEl) return;
+  let customEmail;
+  if (inputEl) {
+    customEmail = String(inputEl.value ?? '').trim();
+    if (!REMISE_EMAIL_RE.test(customEmail)) {
+      statusEl.textContent = followup.emailInvalid ?? followup.emailFailed;
+      inputEl.focus?.();
+      return;
+    }
+  }
+  if (btnEl) btnEl.disabled = true;
+  const result = await sendFn(customEmail);
+  if (btnEl) btnEl.disabled = false;
+  if (result?.ok) {
+    statusEl.textContent = result.simulated === true ? followup.emailSimulated : followup.emailSent;
+  } else if (result?.code === 'email-invalid') {
+    statusEl.textContent = followup.emailInvalid ?? followup.emailFailed;
+  } else if (result?.code === 'email-unavailable') {
+    statusEl.textContent = followup.emailUnavailable ?? followup.emailFailed;
+  } else {
+    statusEl.textContent = followup.emailFailed;
+  }
+}
+
+function syncNotifyControl(box, btn, status, available) {
   if (!box || !btn || !status) return;
   // Never surface "notifications blocked" clutter: hide the whole row when the browser has no
   // Notification API, permission is denied, or a claimed case is already terminal.
-  if (typeof Notification === 'undefined' || !caseId || Notification.permission === 'denied'
-    || (claimed && isCaseTerminal(data))) {
+  if (typeof Notification === 'undefined' || !available || Notification.permission === 'denied') {
     box.hidden = true;
     return;
   }
@@ -1022,6 +1143,15 @@ function syncNotifyUi(data) {
     btn.disabled = false;
     status.textContent = followup.notifyHintOpenTab;
   }
+}
+
+function syncNotifyUi(data) {
+  syncNotifyControl(
+    $('patient-notify-box'),
+    $('patient-notify-btn'),
+    $('patient-notify-status'),
+    Boolean(caseId) && !(claimed && isCaseTerminal(data)),
+  );
 }
 
 function emitTrackingNotification(prevAppt, prevSummary, nextData, prevState = lastTrackState) {
@@ -1104,24 +1234,7 @@ async function openPatient(data, before, { preserveFocus = false } = {}) {
     ? followup.waitPosition.replace('{pos}', String(waiting.position)).replace('{total}', String(waiting.totalWaiting))
     : '';
   $('patient-wait-note').textContent = waiting ? followup.waitPriorityNote : '';
-  const progressList = $('patient-progress-list');
-  progressList.replaceChildren();
-  if (workflowSteps) {
-    const done = PROGRESS_STEPS.map((key) => progressStepDone(workflowSteps, key));
-    const current = done.findIndex((value) => !value);
-    PROGRESS_STEPS.forEach((key, index) => {
-      const item = document.createElement('li');
-      const nodeMark = document.createElement('span');
-      nodeMark.className = 'step-node';
-      const caption = document.createElement('span');
-      caption.className = 'step-caption';
-      caption.textContent = followup[PROGRESS_COPY[index]];
-      item.append(nodeMark, caption);
-      item.dataset.state = done[index] ? 'done' : index === current ? 'current' : 'pending';
-      if (refused && index === current) item.dataset.state = 'refused';
-      progressList.append(item);
-    });
-  }
+  renderProgressList($('patient-progress-list'), workflowSteps, refused);
   $('patient-tracking-card').hidden = !(caseCode || claimed || workflowSteps);
   const completed = status?.state === 'done' || progressStepDone(workflowSteps, 'completed');
   $('intervention-summary-title').textContent = followup.interventionTitle;
@@ -1156,7 +1269,12 @@ async function openPatient(data, before, { preserveFocus = false } = {}) {
     followupCount += 1;
   }
   $('patient-followups-block').hidden = followupCount === 0;
-  $('email-receipt-box').hidden = !(data.hasEmail && caseId);
+  $('email-receipt-box').hidden = !caseId;
+  if ($('email-receipt-input')) {
+    $('email-receipt-input').placeholder = followup.emailInputPlaceholder ?? '';
+    const savedEmail = String(form?.identity?.email ?? '').trim();
+    if (!$('email-receipt-input').value && savedEmail) $('email-receipt-input').value = savedEmail;
+  }
   $('email-receipt-btn').textContent = followup.emailSend;
   $('email-receipt-status').textContent = '';
   if ($('followup-expiry')) { $('followup-expiry').hidden = true; $('followup-expiry').textContent = ''; }
@@ -1261,15 +1379,18 @@ $('copy-patient-summary')?.addEventListener('click', async () => {
     $('intervention-summary-text')?.focus?.();
   }
 });
-$('email-receipt-btn').addEventListener('click', async () => {
+$('email-receipt-btn').addEventListener('click', () => {
   if (!caseId) return;
-  const status = $('email-receipt-status');
-  $('email-receipt-btn').disabled = true;
-  const result = await handoffFetch('email-receipt', { caseId, origin: location.origin });
-  $('email-receipt-btn').disabled = false;
-  status.textContent = result?.ok
-    ? (result.simulated === true ? followup.emailSimulated : followup.emailSent)
-    : followup.emailFailed;
+  void submitEmailReceipt({
+    inputEl: $('email-receipt-input'),
+    btnEl: $('email-receipt-btn'),
+    statusEl: $('email-receipt-status'),
+    sendFn: (email) => handoffFetch('email-receipt', {
+      caseId,
+      origin: location.origin,
+      ...(email ? { email } : {}),
+    }),
+  });
 });
 $('patient-notify-btn')?.addEventListener('click', () => {
   if (typeof Notification !== 'function') {

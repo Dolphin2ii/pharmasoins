@@ -13,7 +13,10 @@ const SHARED = {
   '/relay/v1/input-format.js': '../clinical/shared/input-format.mjs',
   '/relay/v1/clinical-metrics.js': '../clinical/shared/clinical-metrics.mjs',
 };
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml',
+};
 let statusMode = 'ok';
 const status = (overrides = {}) => ({ officialDocuments: 42, sourceSegments: 221, candidateCount: 42, proposals: 5, sharedClinicalReady: false, updatedAt: '2026-11-07T12:00:00.000Z', sourceVersion: 12, pipeline: { status: 'failed', lastCompletedAt: '2026-11-07T11:00:00.000Z', criticalStages: 2, degradedStages: 1, totalStages: 6 }, reviewedCoverage: { status: 'reported', total: 31, unknown: 31, reviewed: 0 }, independentSourceNeeds: 1, ...overrides });
 const server = http.createServer(async (req, res) => {
@@ -36,8 +39,10 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/refused.js') return req.socket.destroy();
     let name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
     if (!path.extname(name)) name = `${name}.html`;
-    if (!name || name.includes('/') || name.includes('..')) { res.writeHead(404); return res.end(); }
-    const data = await fs.readFile(path.join(ROOT, name));
+    if (!name || name.includes('..') || name.includes('\\')) { res.writeHead(404); return res.end(); }
+    const resolved = path.resolve(ROOT, name);
+    if (!resolved.startsWith(ROOT + path.sep)) { res.writeHead(404); return res.end(); }
+    const data = await fs.readFile(resolved);
     res.writeHead(200, { 'content-type': TYPES[path.extname(name)] || 'application/octet-stream', 'content-security-policy': name === 'patient-demo.html' ? "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'none'; font-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'" : '' });
     res.end(data);
   } catch { res.writeHead(404); res.end(); }
@@ -103,7 +108,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
           && await page.locator('#a-propos').isVisible());
       check(`home ${width}px plain language`, !/\b(?:MCP|graphe)\b/i.test(await page.locator('body').innerText()));
     }
-    if (['/professionnel.html', '/agent.html'].includes(route)) {
+    if (route === '/agent.html') {
       check(`${route} ${width}px technical heading`, await page.getByRole('heading', { name: 'Pour les équipes techniques' }).isVisible());
     }
     if (route === '/documents.html') {
@@ -117,10 +122,19 @@ for (const width of [320, 390, 768, 1024, 1440]) {
         && (await page.locator('meta[name="description"]').getAttribute('content')).includes('intelligence artificielle'));
     }
     if (route === '/professionnel.html') {
-      check(`professionnel ${width}px status displayed`, (await page.locator('#count-documents').textContent()) === '42');
-      check(`professionnel ${width}px pipeline critical/degraded aggregate`, (await page.locator('#pipeline-stages').textContent()) === '2 étapes en échec sur 6 · 1 étape dégradée');
-      check(`professionnel ${width}px pipeline failed status`, (await page.locator('#pipeline-date').textContent()).includes('Cycle en échec'));
-      check(`professionnel ${width}px clinical non-claim`, (await page.locator('#status-message').textContent()).includes('ne démontre pas'));
+      await page.locator('#apercu-tableau').scrollIntoViewIfNeeded();
+      await page.waitForFunction(() => {
+        const imgs = Array.from(document.querySelectorAll('#apercu-tableau img'));
+        return imgs.length === 3 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+      });
+      const proChecks = await page.evaluate(() => ({
+        shots: Array.from(document.querySelectorAll('#apercu-tableau img')).every((img) => img.complete && img.naturalWidth > 0),
+        benefits: Boolean(document.querySelector('#avantages-pharmacie')),
+        body: document.body.textContent ?? '',
+      }));
+      check(`professionnel ${width}px showcase screenshots loaded`, proChecks.shots);
+      check(`professionnel ${width}px benefits section visible`, proChecks.benefits && await page.locator('#avantages-pharmacie').isVisible());
+      check(`professionnel ${width}px hides technical documentary section`, !proChecks.body.includes('Pour les équipes techniques') && !proChecks.body.includes('État documentaire de la base'));
     }
     if (route === '/patient-demo.html') check(`demo ${width}px no storage`, metrics.storage === 0);
     await context.close();
@@ -239,15 +253,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   await context.close();
 }
 
-// Status failure and malformed responses stay explicit.
-for (const mode of ['unavailable', 'bad']) {
-  statusMode = mode;
-  const { context, page } = await pageAt(390, 900, '/professionnel.html');
-  const text = await page.locator('#status-message').textContent();
-  check(`professionnel status ${mode} is explicit`, /Impossible de charger|ne présume/i.test(text), text);
-  await context.close();
-}
-statusMode = 'ok';
+// Status failure and malformed responses for /status stay verified in test/site.test.mjs.
 
 // A different socket reset (an unrelated asset) is still collected, unlike the mocked writer reset.
 {

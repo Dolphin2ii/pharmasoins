@@ -402,7 +402,7 @@ export function bindHandoff({
         $('callback-receipt').hidden = true;
         $('callback-unscheduled').hidden = true;
         $('handoff-updated').hidden = true;
-        if ($('handoff-email-box')) $('handoff-email-box').hidden = true;
+        if ($('handoff-email-box')) $('handoff-email-box').hidden = Boolean(receipt.kioskTablet);
         if ($('receipt-patient-actions')) $('receipt-patient-actions').hidden = true;
         if ($('kiosk-sent-box')) $('kiosk-sent-box').hidden = false;
       } else if (receipt.kind === 'pin-qr' || receipt.kind === 'vault-qr') {
@@ -413,7 +413,7 @@ export function bindHandoff({
         $('callback-unscheduled').hidden = true;
         $('receipt-fallback').hidden = true;
         $('handoff-updated').hidden = true;
-        if ($('handoff-email-box')) $('handoff-email-box').hidden = true;
+        if ($('handoff-email-box')) $('handoff-email-box').hidden = Boolean(receipt.kioskTablet);
         if ($('receipt-patient-actions')) $('receipt-patient-actions').hidden = true;
         $('receipt-qr-expiry').textContent = receipt.kind === 'pin-qr'
           ? 'Code chiffré avec votre NIP.'
@@ -469,6 +469,8 @@ export function bindHandoff({
     $('form-error').hidden = true;
     $('qr-result').hidden = true;
     if ($('handoff-pin-box')) $('handoff-pin-box').hidden = true;
+    if ($('handoff-tracking-card')) $('handoff-tracking-card').hidden = true;
+    if ($('handoff-email-box')) $('handoff-email-box').hidden = true;
     if ($('kiosk-sent-box')) $('kiosk-sent-box').hidden = true;
     if ($('direct-sent-box')) $('direct-sent-box').hidden = true;
     if ($('kiosk-qr-actions')) $('kiosk-qr-actions').hidden = true;

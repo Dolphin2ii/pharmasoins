@@ -2176,106 +2176,55 @@ button.chip.template-chip {
   padding: 0.55rem 0.8rem; margin: 0.6rem 0; font-weight: 600;
 }
 .patient-wait-banner { border-left-color: var(--ps-warn-border); background: var(--ps-warn-bg); color: var(--ps-warn); }
-/* Patient tracking: horizontal stepper on wide screens, compact left-rail stepper on phones. */
+/* Patient tracking: six-step card stepper matching the pharmacy dashboard workflow. */
 .patient-progress {
-  --step-size: 32px;
-  --step-gap: 19px;
+  --step-size: 28px;
   list-style: none;
   counter-reset: patient-step;
-  display: flex;
-  align-items: flex-start;
-  gap: 0;
-  margin: 0.9rem 0 0.35rem;
-  padding: 0.35rem 0 0.25rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 0.9rem 0 0.45rem;
+  padding: 0;
 }
 .patient-progress li {
   counter-increment: patient-step;
   position: relative;
-  flex: 1 1 0;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: var(--step-size) minmax(0, 1fr);
+  grid-template-rows: auto auto;
   align-items: center;
-  gap: 0.42rem;
-  padding: 0 0.35rem;
-  border: 0;
-  background: transparent;
-  color: var(--ps-muted);
-  font-size: 0.78rem;
+  column-gap: 0.55rem;
+  row-gap: 0.08rem;
+  padding: 0.55rem 0.68rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 12px;
+  background: var(--ps-canvas);
+  color: var(--ps-ink);
+  font-size: 0.84rem;
   font-weight: 600;
   line-height: 1.3;
-  text-align: center;
+  text-align: left;
 }
-.patient-progress li::before {
-  content: counter(patient-step);
-  position: relative;
-  z-index: 2;
-  width: var(--step-size);
-  height: var(--step-size);
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  border: 2px solid var(--ps-line);
-  border-radius: 50%;
-  background: var(--ps-surface);
-  color: var(--ps-muted);
-  font-size: 0.82rem;
-  font-weight: 800;
-  line-height: 1;
-  box-shadow: 0 0 0 3px var(--ps-surface);
-}
-.patient-progress li::after {
-  content: "";
-  position: absolute;
-  top: calc(var(--step-size) / 2 - 1px);
-  left: calc(50% + var(--step-gap));
-  right: calc(-50% + var(--step-gap));
-  z-index: 1;
-  height: 3px;
-  border-radius: 999px;
-  background: var(--ps-line);
-}
-.patient-progress li:last-child::after { display: none; }
-.patient-progress li[data-state="done"]::before,
-.patient-progress li[data-done="true"]::before {
-  content: "✓";
-  border-color: var(--ps-green);
+.patient-progress li[data-state="done"],
+.patient-progress li[data-done="true"] {
   background: var(--ps-green-bg);
-  color: var(--ps-green);
-}
-.patient-progress li[data-state="done"]::after,
-.patient-progress li[data-done="true"]::after {
-  background: color-mix(in srgb, var(--ps-green) 55%, var(--ps-line));
+  border-color: var(--ps-green);
 }
 .patient-progress li[data-state="current"],
-.patient-progress li[aria-current="step"] { color: var(--ps-teal-ink); }
-.patient-progress li[data-state="current"]::before,
-.patient-progress li[aria-current="step"]::before {
-  background: var(--ps-teal-600);
-  border-color: var(--ps-teal-600);
-  color: #ffffff;
-  box-shadow: 0 0 0 3px var(--ps-surface), 0 0 0 6px color-mix(in srgb, var(--ps-teal-600) 24%, transparent);
-  animation: patientStepPulse 2.4s ease-out infinite;
+.patient-progress li[aria-current="step"] {
+  background: var(--ps-blue-050);
+  border-color: var(--ps-blue-600);
 }
-.patient-progress li[data-state="current"]::after,
-.patient-progress li[aria-current="step"]::after {
-  background: color-mix(in srgb, var(--ps-teal-600) 42%, var(--ps-line));
-}
-.patient-progress li[data-state="refused"] { color: var(--ps-danger); }
-.patient-progress li[data-state="refused"]::before {
-  content: "✕";
-  border-color: var(--ps-danger);
+.patient-progress li[data-state="refused"] {
   background: var(--ps-danger-bg);
+  border-color: var(--ps-danger);
   color: var(--ps-danger);
 }
-.patient-progress li[data-state="refused"]::after {
-  background: color-mix(in srgb, var(--ps-danger) 42%, var(--ps-line));
-}
-/* Optional explicit marker span (works with or without a generated ::before). */
-.patient-progress li:has(> .step-node)::before { display: none; }
 .patient-progress .step-node {
-  position: relative;
-  z-index: 2;
+  grid-column: 1;
+  grid-row: 1 / span 2;
   width: var(--step-size);
   height: var(--step-size);
   flex: none;
@@ -2285,95 +2234,78 @@ button.chip.template-chip {
   border-radius: 50%;
   background: var(--ps-surface);
   color: var(--ps-muted);
-  font-size: 0.82rem;
-  font-weight: 800;
+  font-size: 0.78rem;
+  font-weight: 700;
   line-height: 1;
-  box-shadow: 0 0 0 3px var(--ps-surface);
 }
 .patient-progress .step-node:empty::before { content: counter(patient-step); }
-.patient-progress li[data-state="done"] .step-node {
+.patient-progress li[data-state="done"] .step-node,
+.patient-progress li[data-done="true"] .step-node {
   border-color: var(--ps-green);
-  background: var(--ps-green-bg);
-  color: var(--ps-green);
+  background: var(--ps-green);
+  color: var(--accent-ink);
 }
-.patient-progress li[data-state="done"] .step-node:empty::before { content: "✓"; }
-.patient-progress li[data-state="current"] .step-node {
-  border-color: var(--ps-teal-600);
-  background: var(--ps-teal-600);
-  color: #ffffff;
-  box-shadow: 0 0 0 3px var(--ps-surface), 0 0 0 6px color-mix(in srgb, var(--ps-teal-600) 24%, transparent);
-  animation: patientStepPulse 2.4s ease-out infinite;
+.patient-progress li[data-state="done"] .step-node:empty::before,
+.patient-progress li[data-done="true"] .step-node:empty::before { content: "✓"; }
+.patient-progress li[data-state="current"] .step-node,
+.patient-progress li[aria-current="step"] .step-node {
+  border-color: var(--ps-blue-600);
+  background: var(--ps-blue-600);
+  color: var(--accent-ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ps-blue-600) 20%, transparent);
 }
 .patient-progress li[data-state="refused"] .step-node {
   border-color: var(--ps-danger);
-  background: var(--ps-danger-bg);
-  color: var(--ps-danger);
+  background: var(--ps-danger);
+  color: var(--accent-ink);
 }
 .patient-progress li[data-state="refused"] .step-node:empty::before { content: "✕"; }
-@keyframes patientStepPulse {
-  0% { box-shadow: 0 0 0 3px var(--ps-surface), 0 0 0 5px color-mix(in srgb, var(--ps-teal-600) 34%, transparent); }
-  65% { box-shadow: 0 0 0 3px var(--ps-surface), 0 0 0 11px transparent; }
-  100% { box-shadow: 0 0 0 3px var(--ps-surface), 0 0 0 5px transparent; }
+.patient-progress .step-caption {
+  grid-column: 2;
+  grid-row: 1;
+  font-weight: 600;
+  color: var(--ps-ink);
+  overflow-wrap: anywhere;
 }
-:root[data-theme="dark"] .patient-progress li[data-state="current"]::before,
-:root[data-theme="dark"] .patient-progress li[aria-current="step"]::before,
-:root[data-theme="dark"] .patient-progress li[data-state="current"] .step-node { color: #06231F; }
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="system"] .patient-progress li[data-state="current"]::before,
-  :root[data-theme="system"] .patient-progress li[aria-current="step"]::before,
-  :root[data-theme="system"] .patient-progress li[data-state="current"] .step-node { color: #06231F; }
+.patient-progress li[data-state="refused"] .step-caption {
+  color: var(--ps-danger);
 }
-@media (max-width: 679px) {
+.patient-progress .step-status {
+  grid-column: 2;
+  grid-row: 2;
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--ps-muted);
+}
+@media (max-width: 780px) {
   .patient-progress {
-    --step-size: 28px;
-    flex-direction: column;
-    gap: 0;
-    margin: 0.85rem 0 0.3rem;
-    padding: 0.1rem 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .patient-progress li {
-    flex: none;
-    display: grid;
-    grid-template-columns: var(--step-size) minmax(0, 1fr);
-    align-items: center;
-    column-gap: 0.7rem;
-    row-gap: 0;
-    padding: 0.34rem 0;
-    font-size: 0.86rem;
-    text-align: left;
+}
+@media (max-width: 540px) {
+  .patient-progress {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
   }
-  .patient-progress li::before {
-    grid-column: 1;
-    grid-row: 1;
-    width: var(--step-size);
-    height: var(--step-size);
-    box-shadow: 0 0 0 2px var(--ps-surface);
+  .patient-progress li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: calc(0.68rem + var(--step-size) / 2 - 1px);
+    top: calc(100% + 1px);
+    width: 2px;
+    height: 0.5rem;
+    background: var(--ps-line);
   }
-  .patient-progress li::after {
-    top: calc(var(--step-size) + 0.34rem);
-    bottom: -0.1rem;
-    left: calc(var(--step-size) / 2 - 1.5px);
-    right: auto;
-    width: 3px;
-    height: auto;
-  }
-  .patient-progress .step-node {
-    grid-column: 1;
-    grid-row: 1;
-    width: var(--step-size);
-    height: var(--step-size);
+  .patient-progress li[data-state="done"]:not(:last-child)::after,
+  .patient-progress li[data-done="true"]:not(:last-child)::after {
+    background: var(--ps-green);
   }
 }
 @media (prefers-contrast: more) {
-  .patient-progress li::before,
-  .patient-progress .step-node { border-width: 3px; }
-  .patient-progress li::after { height: 4px; }
-  .patient-progress li[data-state="pending"] { color: var(--ps-ink); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .patient-progress li[data-state="current"]::before,
-  .patient-progress li[aria-current="step"]::before,
-  .patient-progress li[data-state="current"] .step-node { animation: none; }
+  .patient-progress li,
+  .patient-progress .step-node { border-width: 2px; }
+  .patient-progress li[data-state="pending"] .step-status { color: var(--ps-ink); }
 }
 .intervention-summary-card {
   border: 1px solid var(--ps-line); border-left: 4px solid var(--ps-blue-600);
@@ -2381,7 +2313,8 @@ button.chip.template-chip {
   padding: 0.7rem 0.9rem; margin: 0.75rem 0;
 }
 .intervention-summary-card h3, .intervention-summary-card h4, .intervention-summary-card h5 { margin-top: 0; }
-.email-receipt-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.85rem; margin: 0.5rem 0; color: var(--ps-muted); }
+.email-receipt-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.85rem; margin: 0.6rem 0; color: var(--ps-muted); }
+.email-receipt-row input[type="email"] { flex: 1 1 210px; min-height: 44px; min-width: 0; }
 .bio-unit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: 0.25rem; }
 .bio-unit-pills { display: inline-flex; gap: 0.2rem; }
 .bio-unit-pill {
@@ -2642,8 +2575,10 @@ body.kiosk-mode .top nav.lang a[href="/"] {
   border: 1px solid var(--ps-line);
 }
 .handoff-qr-card .handoff-pin-box {
-  margin: 0;
-  width: 100%;
+  margin: 0 auto;
+  width: fit-content;
+  min-width: 9.5rem;
+  max-width: 100%;
   box-sizing: border-box;
 }
 .handoff-qr-actions {
@@ -2671,19 +2606,28 @@ body.kiosk-mode .top nav.lang a[href="/"] {
   border: 1px solid var(--ps-line);
 }
 .handoff-pin-box {
-  margin: 0.75rem 0 1rem;
-  padding: 0.85rem 1rem;
-  border-radius: 12px;
+  margin: 0.65rem auto 0.85rem;
+  padding: 0.42rem 0.95rem;
+  width: fit-content;
+  min-width: 9.5rem;
+  max-width: 100%;
+  border-radius: 10px;
   border: 2px solid var(--ps-blue-600);
   background: var(--ps-blue-050);
   text-align: center;
 }
+.handoff-pin-box .eyebrow {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.15;
+}
 .handoff-pin-code {
-  margin: 0.2rem 0 0;
+  margin: 0.1rem 0 0;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 1.9rem;
   font-weight: 800;
   letter-spacing: 0.14em;
+  line-height: 1.15;
   color: var(--ps-ink);
 }
 .kiosk-sent-box {
@@ -4271,12 +4215,13 @@ button.ghost.compact-btn.danger-subtle:focus-visible {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.3rem 0.85rem;
+  gap: 0.35rem 1.25rem;
   margin: 0.65rem 0 0;
   padding-top: 0.6rem;
   border-top: 1px solid var(--ps-line);
 }
 .receipt-link {
+  position: relative;
   color: var(--ps-muted);
   font-size: 0.82rem;
   font-weight: 600;
@@ -4284,11 +4229,15 @@ button.ghost.compact-btn.danger-subtle:focus-visible {
   text-decoration: none;
   border-bottom: 1px solid transparent;
 }
-.receipt-link + .receipt-link::before {
+.receipt-link:not([hidden]) ~ .receipt-link:not([hidden])::before {
   content: "·";
-  margin-right: 0.7rem;
+  position: absolute;
+  left: -0.72rem;
+  top: 0;
   color: var(--ps-muted);
   opacity: 0.65;
+  pointer-events: none;
+  text-decoration: none;
 }
 .receipt-link:hover,
 .receipt-link:focus-visible {

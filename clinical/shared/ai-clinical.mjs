@@ -11,10 +11,12 @@ import {
   LOCALE_LANGUAGE_NAMES,
   YES_NO_UNKNOWN,
   AI_DISCLAIMERS,
+  SEVEN_DIMENSION_IDS,
   getLocalizedCouProtocol,
   getLocalizedHypertensionProtocol,
   getLocalizedVoyageProtocol,
   getLocalizedGeneralProtocol,
+  getSevenDimensionQuestions,
 } from './cou-questions-i18n.mjs';
 export {
   assistConsultation,
@@ -709,7 +711,7 @@ function deterministicQuestions(topic, locale) {
   }
 
   if (topic === 'pharyngitis') {
-    return {
+    const out = {
       topicLabel: locale === 'en' ? 'Sore throat' : 'Mal de gorge',
       questions: [
         qItem('throat_breath', 'red_flags', 'yesno', 'Avez-vous une difficulté importante à respirer ?', 'Do you have significant difficulty breathing?', { ...yns, redFlagIf: 'yes' }),
@@ -731,10 +733,11 @@ function deterministicQuestions(topic, locale) {
         qItem('throat_tried', 'tried', 'text', 'Qu’avez-vous déjà essayé pour vous soulager (ex. pastilles, Tylenol, Advil, eau salée) ?', 'What have you already tried for relief (e.g., lozenges, Tylenol, Advil, salt water)?', L),
       ],
     };
+    return { ...out, questions: ensureSevenDimensions(out.questions, locale) };
   }
 
   if (topic === 'uti') {
-    return {
+    const out = {
       topicLabel: locale === 'en' ? 'Urinary symptoms' : 'Symptômes urinaires',
       questions: [
         qItem('uti_flank', 'red_flags', 'yesno', 'Avez-vous une douleur dans le bas du dos / au flanc ou une fièvre / frissons ?', 'Do you have lower back / flank pain, fever, or chills?', { ...yns, redFlagIf: 'yes' }),
@@ -752,10 +755,11 @@ function deterministicQuestions(topic, locale) {
         qItem('uti_tried', 'tried', 'text', 'Qu’avez-vous déjà pris pour soulager les symptômes ?', 'What have you already tried to relieve your symptoms?', L),
       ],
     };
+    return { ...out, questions: ensureSevenDimensions(out.questions, locale) };
   }
 
   if (topic === 'eye') {
-    return {
+    const out = {
       topicLabel: locale === 'en' ? 'Eye / conjunctivitis' : 'Œil / conjonctivite',
       questions: [
         qItem('eye_vision_pain', 'red_flags', 'yesno', 'Avez-vous une baisse de la vision, une douleur oculaire modérée à intense ou une sensibilité marquée à la lumière ?', 'Do you have decreased vision, moderate-to-severe eye pain, or marked sensitivity to light?', { ...yns, redFlagIf: 'yes' }),
@@ -778,10 +782,11 @@ function deterministicQuestions(topic, locale) {
         qItem('eye_tried', 'tried', 'text', 'Gouttes ou compresses déjà utilisées :', 'Eye drops or compresses already used:', L),
       ],
     };
+    return { ...out, questions: ensureSevenDimensions(out.questions, locale) };
   }
 
   if (topic === 'skin') {
-    return {
+    const out = {
       topicLabel: locale === 'en' ? 'Skin condition' : 'Peau / éruption',
       questions: [
         qItem('skin_urgent', 'red_flags', 'yesno', 'L’éruption s’accompagne-t-elle de fièvre, d’un gonflement des lèvres/visage ou de cloques proches des yeux ?', 'Is the rash accompanied by fever, facial/lip swelling, or blisters near your eyes?', { ...yns, redFlagIf: 'yes' }),
@@ -792,10 +797,11 @@ function deterministicQuestions(topic, locale) {
         qItem('skin_tried', 'tried', 'text', 'Crèmes ou antihistaminiques déjà essayés :', 'Creams or antihistamines already tried:', L),
       ],
     };
+    return { ...out, questions: ensureSevenDimensions(out.questions, locale) };
   }
 
   if (topic === 'respiratory') {
-    return {
+    const out = {
       topicLabel: locale === 'en' ? 'Respiratory / cough' : 'Respiratoire / toux',
       questions: [
         qItem('resp_dyspnea', 'red_flags', 'yesno', 'Avez-vous un essoufflement au repos, une douleur thoracique ou des crachats avec du sang ?', 'Do you have shortness of breath at rest, chest pain, or blood when coughing?', { ...yns, redFlagIf: 'yes' }),
@@ -805,10 +811,11 @@ function deterministicQuestions(topic, locale) {
         qItem('resp_tried', 'tried', 'text', 'Médicaments en vente libre déjà essayés (ex. décongestionnant, sirop) :', 'Over-the-counter remedies already tried:', L),
       ],
     };
+    return { ...out, questions: ensureSevenDimensions(out.questions, locale) };
   }
 
   if (topic === 'gi') {
-    return {
+    const out = {
       topicLabel: locale === 'en' ? 'Digestive symptoms' : 'Symptômes digestifs',
       questions: [
         qItem('gi_redflag', 'red_flags', 'yesno', 'Avez-vous du sang dans les selles/vomissements, une douleur abdominale intense ou une incapacité à garder les liquides ?', 'Do you have blood in stool/vomit, severe abdominal pain, or inability to keep fluids down?', { ...yns, redFlagIf: 'yes' }),
@@ -817,6 +824,7 @@ function deterministicQuestions(topic, locale) {
         qItem('gi_tried', 'tried', 'text', 'Solutions déjà essayées (hydratation, antiacide, etc.) :', 'What have you already tried (hydration, antacid, etc.)?', L),
       ],
     };
+    return { ...out, questions: ensureSevenDimensions(out.questions, locale) };
   }
 
   // General / pain fallback
@@ -862,7 +870,7 @@ export function isDuplicateFixedFormQuestion(question, topic) {
 function sanitizeAiQuestions(rawQuestions, locale, topic) {
   if (!Array.isArray(rawQuestions)) return null;
   const out = [];
-  for (const item of rawQuestions.slice(0, 12)) {
+  for (const item of rawQuestions.slice(0, 14)) {
     if (!isObj(item)) continue;
     const label = cleanStr(item.label || item.question || '', 240);
     if (label.length < 5) continue;
@@ -892,6 +900,21 @@ function sanitizeAiQuestions(rawQuestions, locale, topic) {
     out.push(entry);
   }
   return out.length ? out : null;
+}
+
+/**
+ * Ensure symptom consultations always ask the 7 clinical dimensions (OPQ consultation form),
+ * preserving AI personalization whenever a dimension ID is already answered/tailored and inserting
+ * localized defaults right before the "tried" step for any missing dimension.
+ */
+export function ensureSevenDimensions(questions, locale) {
+  const list = Array.isArray(questions) ? [...questions] : [];
+  const present = new Set(list.map((q) => String(q?.id ?? '').trim()));
+  const missing = getSevenDimensionQuestions(locale).filter((q) => !present.has(q.id));
+  if (!missing.length) return list;
+  const triedIdx = list.findIndex((q) => q?.group === 'tried');
+  if (triedIdx === -1) return [...list, ...missing];
+  return [...list.slice(0, triedIdx), ...missing, ...list.slice(triedIdx)];
 }
 
 function topUpProtocolQuestions(aiQuestions, protocolQuestions, topic) {
@@ -941,7 +964,10 @@ export async function generateAdaptiveQuestions(input = {}, { env = null, fetchI
   const couRule = topic === 'cou'
     ? ' For emergency contraception, you may ONLY ask whether a positive pregnancy test was already done; never ask general pregnancy screening.'
     : '';
-  const systemPrompt = `You are a Quebec clinical pharmacist preparing targeted intake questions. Write every question label, option label, topicLabel, and disclaimer ONLY in ${languageName}. Do not answer in French or English unless ${languageName} is that language. Output STRICT compact JSON only with keys: topicLabel (short string) and questions (5 to 7 short focused questions). Each question item: id, group ("red_flags"|"clinical"|"context"|"tried"), label (patient-friendly), type ("yesno"|"single"|"multi"|"text"|"scale"), redFlagIf ("yes" if group === "red_flags"), options (for single/multi: [{value, label}]). Red flags first, then clinical criteria, context, tried. ${fixedFormRule}${couRule}`;
+  const sevenDimRule = (category === 'consultation' && topic !== 'cou' && topic !== 'hypertension')
+    ? ` For clinical symptom consultations, ALWAYS include the 7 assessment dimensions using these exact IDs so the pharmacist gets a complete OPQ workup, personalizing each question's phrasing/placeholder to the patient's reason: ${SEVEN_DIMENSION_IDS.join(', ')} (gen_onset chronology, gen_location location, gen_quality quality/character, gen_intensity quantity with type "scale", gen_circumstances onset circumstances, gen_factors aggravating/relieving factors, gen_associated associated symptoms/red flags), plus 1 to 3 targeted red-flag or tried questions.`
+    : '';
+  const systemPrompt = `You are a Quebec clinical pharmacist preparing targeted intake questions. Write every question label, option label, topicLabel, and disclaimer ONLY in ${languageName}. Do not answer in French or English unless ${languageName} is that language. Output STRICT compact JSON only with keys: topicLabel (short string) and questions (5 to 12 short focused questions). Each question item: id, group ("red_flags"|"clinical"|"context"|"tried"), label (patient-friendly), type ("yesno"|"single"|"multi"|"text"|"scale"), redFlagIf ("yes" if group === "red_flags"), options (for single/multi: [{value, label}]). Red flags first, then clinical criteria, context, tried. ${fixedFormRule}${couRule}${sevenDimRule}`;
 
   const userPrompt = JSON.stringify({
     category,
@@ -962,9 +988,12 @@ export async function generateAdaptiveQuestions(input = {}, { env = null, fetchI
 
   const aiQuestions = sanitizeAiQuestions(aiReply?.questions, locale, topic);
   if (aiQuestions) {
-    const questions = aiQuestions.length < 3
+    let questions = aiQuestions.length < 3
       ? topUpProtocolQuestions(aiQuestions, fallback.questions, topic)
       : aiQuestions;
+    if (category === 'consultation' && topic !== 'cou' && topic !== 'hypertension') {
+      questions = ensureSevenDimensions(questions, locale);
+    }
     if (questions.length >= 3) {
       return {
         ok: true,

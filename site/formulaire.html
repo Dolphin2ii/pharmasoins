@@ -41,9 +41,6 @@
     <section id="view-closed" class="step-card" aria-labelledby="closed-title" hidden>
       <h1 id="closed-title" tabindex="-1">Demande de consultation</h1>
       <p id="closed-message"></p>
-      <div class="actions">
-        <button type="button" id="offline-qr-open" class="primary">Remplir le formulaire</button>
-      </div>
     </section>
 
     <section id="view-lookup" class="step-card" aria-labelledby="lookup-title" hidden>
@@ -260,7 +257,19 @@
           <button type="button" id="kiosk-next-patient" class="primary">Patient suivant</button>
         </div>
       </div>
+      <section id="handoff-tracking-card" class="patient-tracking-card" hidden>
+        <div class="tracking-card-head">
+          <span id="handoff-case-code" class="patient-case-badge" hidden></span>
+          <h2 id="handoff-progress-title"></h2>
+        </div>
+        <ol id="handoff-progress-list" class="patient-progress"></ol>
+        <div id="handoff-notify-box" class="email-receipt-row" hidden>
+          <button type="button" id="handoff-notify-btn" class="secondary"></button>
+          <p id="handoff-notify-status" class="note" role="status" aria-live="polite"></p>
+        </div>
+      </section>
       <div id="handoff-email-box" class="email-receipt-row" hidden>
+        <input id="handoff-email-input" type="email" autocomplete="email" inputmode="email" placeholder="votre@courriel.ca">
         <button type="button" class="secondary" id="handoff-email-send"></button>
         <p id="handoff-email-status" class="note" role="status" aria-live="polite"></p>
       </div>

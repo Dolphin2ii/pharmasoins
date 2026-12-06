@@ -34,10 +34,9 @@ test('base facts render aggregates without echoing operational content or claimi
   assert.equal(get('independent-needs').textContent, '1');
   assert.doesNotMatch(get('status-message').textContent, /prête|validés/);
   assert.doesNotMatch(get('pipeline-date').textContent, /PRIVATE|patient/);
-  // The inventory block moved from the one-page landing to the professional page; its ids are unchanged.
+  // Technical inventory block lives on agent.html only; professionnel.html stays product-focused without documentary counters.
   const html = await fs.readFile(new URL('../site/professionnel.html', import.meta.url), 'utf8');
-  assert.match(html, /État documentaire de la base/);
-  assert.match(html, /Étapes en échec ou dégradées/);
+  assert.doesNotMatch(html, /Pour les équipes techniques|État documentaire de la base|site\.js/);
   assert.match(html, /pas une validation clinique/);
   assert.match(html, /réclamation réellement transmise ou payée sont distincts/);
 });
@@ -210,14 +209,14 @@ test('home offers patient and pharmacist choices on the same lane and keeps the 
   for (const href of ['/#a-propos', '/documents.html', '/documents.html#confidentialite', '/conditions.html', 'https://github.com/pharmasoins/pharmasoins']) {
     assert.ok(footer.includes(`href="${href}"`), `footer link ${href}`);
   }
-  // The landing page carries no inventory, form or prose block; every counter id now lives once, on professionnel.html.
+  // The landing and professional pages carry no documentary inventory counters.
   assert.doesNotMatch(index, /<details|<table|<textarea|<form|Notre objectif :/);
   for (const id of ['status-date', 'status-message', 'count-documents', 'count-segments', 'count-candidates',
     'count-proposals', 'base-version', 'pipeline-date', 'pipeline-stages', 'coverage-unknown', 'independent-needs']) {
     assert.doesNotMatch(index, new RegExp(`id="${id}"`), id);
-    assert.match(professionnel, new RegExp(`id="${id}"`), id);
+    assert.doesNotMatch(professionnel, new RegExp(`id="${id}"`), id);
   }
-  assert.doesNotMatch(professionnel, /<details[^>]*\bopen\b/);
+  assert.doesNotMatch(professionnel, /<details|Pour les équipes techniques|État documentaire de la base/);
   // Every audience page reaches the other two, /documents.html and home, and keeps the skip link.
   for (const [name, html] of Object.entries({ patient, professionnel, agent })) {
     assert.match(html, /<a class="skip" href="#main">Aller au contenu<\/a>/, name);
@@ -280,7 +279,13 @@ test('home offers patient and pharmacist choices on the same lane and keeps the 
   assert.doesNotMatch(professionnel, /Groupes de travail/);
   assert.match(professionnel, /id="references"/);
   assert.doesNotMatch(professionnel, /href="\/collecte\/"/);
-  assert.match(professionnel, /<details><summary>État documentaire de la base<\/summary>/);
+  assert.match(professionnel, /Suivis et historique longitudinal/);
+  assert.match(professionnel, /id="apercu-tableau"/);
+  assert.match(professionnel, /id="avantages-pharmacie"/);
+  for (const shot of ['/img/dashboard-queue.png', '/img/dashboard-dossier.png', '/img/dashboard-vaccination.png']) {
+    assert.ok(professionnel.includes(`src="${shot}"`), `professionnel missing ${shot}`);
+  }
+  assert.doesNotMatch(professionnel, /Pour les équipes techniques|État documentaire de la base|\/site\.js/);
   assert.match(agent, /href="\/llms\.txt">Consignes pour votre agent/);
   assert.match(agent, /<dt>Serveur<\/dt>/);
   assert.match(agent, /<textarea id="prompt"[^>]*>[^<]*\(Streamable HTTP\)/);

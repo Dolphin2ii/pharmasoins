@@ -144,7 +144,7 @@ test('public pages canonicalize to clean URLs and carry complete metadata', () =
 
 test('_routes.json keeps the CDN modules out of the API proxy function', () => {
   const routes = JSON.parse(read('_routes.json'));
-  assert.deepEqual(routes.include, ['/relay/v1/*', '/mcp', '/status', '/api/donate/*', '/api/ai/*', '/api/telnyx/*', '/p/*']);
+  assert.deepEqual(routes.include, ['/relay/v1/*', '/mcp', '/status', '/api/donate/*', '/api/email-receipt', '/api/ai/*', '/api/telnyx/*', '/p/*']);
   for (const file of ['/relay/v1/envelope.js', '/relay/v1/ramq.js', '/relay/v1/clinical-metrics.js']) {
     assert.ok(routes.exclude.includes(file), file);
   }

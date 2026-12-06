@@ -368,6 +368,8 @@ async function runPageScript(file, { hash = '', signedIn = false, configAvailabl
       progressTitle: 'Progression de votre consultation',
       stepForm: 'Formulaire envoyé', stepTech: 'Vérification équipe', stepEval: 'Évaluation pharmacien',
       stepIntervention: 'Intervention pharmacien', stepFollowup: 'Suivi(s)', stepDone: 'Terminée',
+      stepDoneSub: 'Terminé', stepCurrentSub: 'En cours', stepPendingSub: 'À venir', stepRefusedSub: 'Refusée',
+      emailInputPlaceholder: 'votre@courriel.ca', emailInvalid: 'Courriel invalide.', emailUnavailable: 'Indisponible.',
       interventionPrint: 'Imprimer / PDF', copySummaryBtn: 'Copier le résumé',
       followupsTitle: 'Suivis', completedAccessNote: 'Consultation terminée.',
       claimedTrackNote: 'Suivi par {pharmacy}', qrValidTrackNote: 'Code QR valide jusqu’au {date}',
@@ -1023,14 +1025,17 @@ test('completed remise cases render all six steps with print, copy and email con
   const steps = page.elements.get('patient-progress-list').children;
   assert.equal(steps.length, 6);
   assert.deepEqual(steps.map((step) => step.dataset.state), ['done', 'done', 'done', 'done', 'done', 'done']);
+  assert.equal(steps[0].children[2].textContent, 'Terminé');
   assert.equal(page.elements.get('print-patient-summary').textContent, 'Imprimer / PDF');
   assert.equal(page.elements.get('copy-patient-summary').textContent, 'Copier le résumé');
   assert.equal(page.elements.get('email-receipt-box').hidden, false);
+  assert.equal(page.elements.get('email-receipt-input').value, 'patient@example.invalid');
   assert.equal(page.elements.get('intervention-summary-block').hidden, false);
   assert.equal(page.elements.get('completed-access-note').hidden, false);
 
-  const noEmail = await runPageScript('remise.js', { hash: '#case=' + caseId, followupData: { ...completed, hasEmail: false } });
-  assert.equal(noEmail.elements.get('email-receipt-box').hidden, true);
+  const noEmail = await runPageScript('remise.js', { hash: '#case=' + caseId, followupData: { ...completed, hasEmail: false, form: { locale: 'fr', identity: {}, answers: { reason: 'Motif synthétique' } } } });
+  assert.equal(noEmail.elements.get('email-receipt-box').hidden, false);
+  assert.equal(noEmail.elements.get('email-receipt-input').value, '');
 
   // A pending follow-up leaves the fifth step current; legacy documentation marks intervention done.
   const pending = await runPageScript('remise.js', {
@@ -1044,8 +1049,10 @@ test('completed remise cases render all six steps with print, copy and email con
   });
   const pendingSteps = pending.elements.get('patient-progress-list').children;
   assert.equal(pendingSteps[1].dataset.state, 'current');
+  assert.equal(pendingSteps[1].children[2].textContent, 'En cours');
   assert.equal(pendingSteps[3].dataset.state, 'done');
   assert.equal(pendingSteps[4].dataset.state, 'pending');
+  assert.equal(pendingSteps[4].children[2].textContent, 'À venir');
   assert.equal(pendingSteps[5].dataset.state, 'pending');
 });
 

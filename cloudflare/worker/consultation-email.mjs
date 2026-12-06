@@ -8,6 +8,7 @@
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const LINK = /^https?:\/\//;
 const FALLBACK_FROM = 'PharmaSoins <noreply@pharmasoins.ca>';
+const RECEIPT_FROM = 'PharmaSoins <suivi@pharmasoins.ca>';
 const CONTACT_FROM = 'PharmaSoins <contact@pharmasoins.ca>';
 const ENDPOINT = 'https://api.resend.com/emails';
 
@@ -58,6 +59,13 @@ export function emailConfigured(env) {
 
 export function emailFrom(env) {
   return typeof env?.RESEND_FROM === 'string' && env.RESEND_FROM.trim() ? env.RESEND_FROM.trim() : FALLBACK_FROM;
+}
+
+export function receiptEmailFrom(env) {
+  if (typeof env?.RESEND_RECEIPT_FROM === 'string' && env.RESEND_RECEIPT_FROM.trim()) {
+    return env.RESEND_RECEIPT_FROM.trim();
+  }
+  return typeof env?.RESEND_FROM === 'string' && env.RESEND_FROM.trim() ? env.RESEND_FROM.trim() : RECEIPT_FROM;
 }
 
 export function contactEmailFrom(env) {
@@ -112,7 +120,7 @@ export async function sendOpaqueLinkEmail(env, {
 
   if (!emailConfigured(env)) {
     if (env?.CONSULTATION_PHARMACY_MODE === 'isolated-fixtures') {
-      return { ok: true, simulated: true, to: recipient, from: emailFrom(env), subject, url, caseCode: code };
+      return { ok: true, simulated: true, to: recipient, from: receiptEmailFrom(env), subject, url, caseCode: code };
     }
     return { ok: false, code: 'email-unavailable' };
   }
@@ -125,7 +133,7 @@ export async function sendOpaqueLinkEmail(env, {
         authorization: 'Bearer ' + env.RESEND_API_KEY.trim(),
         'content-type': 'application/json',
       },
-      body: JSON.stringify({ from: emailFrom(env), to: [recipient], subject, text, html }),
+      body: JSON.stringify({ from: receiptEmailFrom(env), to: [recipient], subject, text, html }),
     });
     if (!res?.ok) return { ok: false, code: 'email-failed' };
     try { payload = await res.json(); } catch { payload = null; }
