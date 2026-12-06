@@ -1022,100 +1022,36 @@ for (const scenario of ['pending', 'normal', 'delayed', 'failed']) {
 
 // S5A registration has no geolocation capture.
 
-// Law 25 cookie consent banner, preferences dialog, zero-demo storage, and /faq.html audits.
+// Zero-tracker policy check: no cookie consent banner/modal/triggers and legacy consent cleanup.
 {
   const { context, page, errors } = await pageAt(1440, 900, '/');
   const initial = await page.evaluate(() => ({
-    stored: localStorage.getItem('pharmasoins:cookie-consent'),
-    bannerVisible: Boolean(document.getElementById('ps-cookie-banner') && !document.getElementById('ps-cookie-banner').hidden),
-    bannerText: document.getElementById('ps-cookie-banner')?.innerText || '',
-    dialogOpen: Boolean(document.getElementById('ps-cookie-dialog')?.open),
+    bannerCount: document.querySelectorAll('#ps-cookie-banner').length,
+    dialogCount: document.querySelectorAll('#ps-cookie-dialog').length,
+    triggerCount: document.querySelectorAll('[data-cookie-preferences]').length,
+    consentGlobal: typeof window.pharmasoinsConsent,
+    localStorageLength: localStorage.length,
+    sessionStorageLength: sessionStorage.length,
   }));
-  check('cookie banner renders requested French Law 25 copy with zero initial storage',
-    initial.stored === null
-      && initial.bannerVisible
-      && initial.bannerText.includes('Nous utilisons des témoins de connexion')
-      && initial.bannerText.includes('Nous utilisons des témoins nécessaires au fonctionnement et à la sécurité de notre site Web.')
-      && initial.bannerText.includes('Accepter tous les témoins')
-      && initial.bannerText.includes('Refuser les témoins non nécessaires')
-      && initial.bannerText.includes('Gérer mes préférences')
-      && !initial.dialogOpen
-      && !/conseil/i.test(initial.bannerText),
-    JSON.stringify(initial));
+  check('/ renders without cookie consent banner, modal, preference triggers, or initial storage',
+    initial.bannerCount === 0
+      && initial.dialogCount === 0
+      && initial.triggerCount === 0
+      && initial.consentGlobal === 'undefined'
+      && initial.localStorageLength === 0
+      && initial.sessionStorageLength === 0
+      && errors.length === 0,
+    JSON.stringify({ initial, errors }));
 
-  await page.click('#ps-cookie-manage');
-  await page.waitForTimeout(100);
-  const dialogFr = await page.evaluate(() => {
-    const essential = document.getElementById('ps-cookie-essential');
-    const optional = document.getElementById('ps-cookie-analytics');
-    const essentialStyle = essential ? getComputedStyle(essential) : null;
-    return {
-      open: Boolean(document.getElementById('ps-cookie-dialog')?.open),
-      essentialChecked: Boolean(essential?.checked),
-      essentialDisabled: Boolean(essential?.disabled),
-      essentialOpacity: essentialStyle ? Number.parseFloat(essentialStyle.opacity) : 1,
-      essentialBorderStyle: essentialStyle?.borderStyle || '',
-      analyticsChecked: Boolean(optional?.checked),
-      title: document.getElementById('ps-cookie-dialog-title')?.textContent || '',
-    };
+  await page.evaluate(() => {
+    localStorage.setItem('pharmasoins:cookie-consent', '{"version":1,"analytics":false}');
   });
-  check('cookie preferences modal opens with disabled essential checkbox and opt-in analytics unchecked',
-    dialogFr.open && dialogFr.essentialChecked && dialogFr.essentialDisabled
-      && dialogFr.essentialOpacity < 0.85 && dialogFr.essentialBorderStyle === 'dashed'
-      && !dialogFr.analyticsChecked && dialogFr.title === 'Préférences de témoins de connexion',
-    JSON.stringify(dialogFr));
-
-  const modalContrast = await auditRenderedContrast(page);
-  check('cookie preferences modal passes rendered contrast in light theme',
-    modalContrast.failures.length === 0, JSON.stringify(modalContrast.failures.slice(0, 3)));
-
-  await page.click('#ps-cookie-close');
-  await page.click('#site-lang-toggle');
-  await page.waitForTimeout(100);
-  const bannerEn = await page.evaluate(() => document.getElementById('ps-cookie-banner')?.innerText || '');
-  check('cookie banner translates to English when switching FR/EN',
-    bannerEn.includes('We use cookies') && bannerEn.includes('Accept all cookies')
-      && bannerEn.includes('Decline non-essential cookies') && bannerEn.includes('Manage my preferences'),
-    bannerEn);
-
-  await page.click('#ps-cookie-manage');
-  await page.click('#ps-cookie-analytics');
-  await page.click('#ps-cookie-dialog-save');
-  await page.waitForTimeout(100);
-  const savedAfterAccept = await page.evaluate(() => ({
-    bannerHidden: Boolean(document.getElementById('ps-cookie-banner')?.hidden),
-    dialogOpen: Boolean(document.getElementById('ps-cookie-dialog')?.open),
-    raw: localStorage.getItem('pharmasoins:cookie-consent'),
-    hasAnalytics: window.pharmasoinsConsent?.hasAnalyticsConsent?.(),
-  }));
-  check('saving analytics preference hides banner and persists consent',
-    savedAfterAccept.bannerHidden && !savedAfterAccept.dialogOpen
-      && savedAfterAccept.hasAnalytics === true && JSON.parse(savedAfterAccept.raw || '{}').analytics === true,
-    JSON.stringify(savedAfterAccept));
-
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(100);
-  const afterReload = await page.evaluate(() => ({
-    bannerHidden: Boolean(document.getElementById('ps-cookie-banner')?.hidden),
-    footerTriggerCount: document.querySelectorAll('[data-cookie-preferences="footer"]').length,
-  }));
-  check('cookie banner stays dismissed after reload and footer trigger remains present',
-    afterReload.bannerHidden && afterReload.footerTriggerCount >= 1,
-    JSON.stringify(afterReload));
-
-  await page.click('[data-cookie-preferences="footer"]');
-  await page.waitForTimeout(100);
-  await page.click('#ps-cookie-dialog-refuse');
-  await page.waitForTimeout(100);
-  const afterRefuse = await page.evaluate(() => ({
-    hasAnalytics: window.pharmasoinsConsent?.hasAnalyticsConsent?.(),
-    raw: localStorage.getItem('pharmasoins:cookie-consent'),
-    errors: [],
-  }));
-  check('reopening via footer button and refusing revokes optional cookies',
-    afterRefuse.hasAnalytics === false && JSON.parse(afterRefuse.raw || '{}').analytics === false
-      && errors.length === 0,
-    JSON.stringify({ afterRefuse, errors }));
+  const afterLegacyCleanup = await page.evaluate(() => localStorage.getItem('pharmasoins:cookie-consent'));
+  check('legacy pharmasoins:cookie-consent key is removed automatically on reload',
+    afterLegacyCleanup === null && errors.length === 0,
+    JSON.stringify({ afterLegacyCleanup, errors }));
   await context.close();
 }
 
@@ -1180,16 +1116,17 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     await page.locator('[data-faq="chipPrivacy"]').click();
     const privacySummary = page.locator('#faq-confidentialite details.faq-item').nth(1).locator('summary');
     await privacySummary.click();
-    await page.click('[data-cookie-preferences="inline"]');
     await page.waitForTimeout(100);
-    const modalOpenEn = await page.evaluate(() => ({
-      open: Boolean(document.getElementById('ps-cookie-dialog')?.open),
-      title: document.getElementById('ps-cookie-dialog-title')?.textContent || '',
+    const faqCheck = await page.evaluate(() => ({
+      q16Answer: document.querySelector('#faq-confidentialite [data-faq="a16"]')?.textContent || '',
+      dialogCount: document.querySelectorAll('#ps-cookie-dialog').length,
+      triggerCount: document.querySelectorAll('[data-cookie-preferences]').length,
     }));
-    check('/faq.html accordion, EN toggle, and inline cookie dialog trigger work cleanly',
+    check('/faq.html accordion, EN toggle, and accurate zero-tracker cookie disclosure work cleanly',
       isSecondOpen && enTitle?.trim() === 'Frequently asked questions'
-        && modalOpenEn.open && modalOpenEn.title === 'Cookie preferences',
-      JSON.stringify({ isSecondOpen, enTitle, modalOpenEn }));
+        && faqCheck.q16Answer.includes('No. PharmaSoins uses no advertising cookies')
+        && faqCheck.dialogCount === 0 && faqCheck.triggerCount === 0,
+      JSON.stringify({ isSecondOpen, enTitle, faqCheck }));
   }
   await context.close();
 }

@@ -365,5 +365,6 @@ test('the faq route gets strict no-store security headers and built output', () 
   assert.match(headers, /^\/faq\.html$/m);
   const faq = read('faq.html');
   assert.match(faq, /<link rel="canonical" href="https:\/\/pharmasoins\.ca\/faq">/);
-  assert.match(faq, /data-cookie-preferences="inline"/);
+  assert.doesNotMatch(faq, /data-cookie-preferences/);
+  assert.match(faq, /aucun témoin publicitaire/i);
 });
