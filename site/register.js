@@ -428,10 +428,15 @@ async function checkWorkerRelay() {
 }
 
 async function init() {
-  fetch('/relay/v1/terms', { cache: 'no-store', signal: AbortSignal.timeout(10_000) })
-    .then((response) => response.ok ? response.json() : null)
+  fetch('/relay/v1/terms', { cache: 'no-store', signal: AbortSignal.timeout(3000) })
+    .then((response) => (response.ok ? response.json() : null))
     .then((answer) => {
-      if (answer?.terms?.version && $('terms-version')) $('terms-version').textContent = answer.terms.version;
+      const el = $('terms-version');
+      const nextVersion = typeof answer?.terms?.version === 'string' ? answer.terms.version.trim() : '';
+      const currentVersion = (el?.textContent ?? '').trim();
+      if (el && nextVersion && !nextVersion.includes('draft') && (!currentVersion || nextVersion >= currentVersion)) {
+        el.textContent = nextVersion;
+      }
     })
     .catch(() => { /* the form still validates locally */ });
   const [config, hasWorkerRelay] = await Promise.all([

@@ -368,3 +368,119 @@ test('the faq route gets strict no-store security headers and built output', () 
   assert.doesNotMatch(faq, /data-cookie-preferences/);
   assert.match(faq, /aucun témoin publicitaire/i);
 });
+
+test('the MCP proxy rejects invalid or oversized JSON locally and sanitizes upstream HTML errors', async () => {
+  const mcp = await import('../functions/mcp.js');
+  const realFetch = globalThis.fetch;
+  let fetchCalled = 0;
+  try {
+    globalThis.fetch = async () => {
+      fetchCalled += 1;
+      return new Response('<pre>SyntaxError: leak /srv/mcp</pre>', {
+        status: 400,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      });
+    };
+
+    const badJson = new Request('https://pharmasoins.ca/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"broken":',
+    });
+    const badRes = await mcp.onRequest({ request: badJson, env: { MCP_ORIGIN: 'https://mcp.pharmasoins.ca' } });
+    assert.equal(badRes.status, 400);
+    assert.equal(fetchCalled, 0);
+    assert.equal(badRes.headers.get('strict-transport-security'), 'max-age=31536000');
+    assert.deepEqual(await badRes.json(), { jsonrpc: '2.0', error: { code: -32700, message: 'Invalid JSON' }, id: null });
+
+    const bigJson = new Request('https://pharmasoins.ca/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ pad: 'x'.repeat(65 * 1024) }),
+    });
+    const bigRes = await mcp.onRequest({ request: bigJson, env: { MCP_ORIGIN: 'https://mcp.pharmasoins.ca' } });
+    assert.equal(bigRes.status, 413);
+    assert.equal(fetchCalled, 0);
+    assert.deepEqual(await bigRes.json(), { jsonrpc: '2.0', error: { code: -32700, message: 'Payload too large' }, id: null });
+
+    const upstreamHtml = new Request('https://pharmasoins.ca/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain' },
+      body: 'not json',
+    });
+    const sanitized = await mcp.onRequest({ request: upstreamHtml, env: { MCP_ORIGIN: 'https://mcp.pharmasoins.ca' } });
+    assert.equal(sanitized.status, 400);
+    assert.equal(fetchCalled, 1);
+    assert.match(sanitized.headers.get('content-type') || '', /^application\/json/);
+    const bodyText = await sanitized.text();
+    assert.doesNotMatch(bodyText, /SyntaxError|\/srv\/mcp|<pre>/);
+    assert.deepEqual(JSON.parse(bodyText), { jsonrpc: '2.0', error: { code: -32700, message: 'Invalid JSON' }, id: null });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('the relay proxy upgrades stale draft terms to operational v1 and enforces HSTS', async () => {
+  const { onRequest } = await import('../functions/relay/v1/[[path]].js');
+  const { TERMS_VERSION } = await import('../cloudflare/worker/terms.mjs');
+  const staleTerms = {
+    version: '2026-11-20-draft-1',
+    status: 'draft-pending-quebec-legal-review',
+    hash: '0'.repeat(64),
+  };
+  const binding = {
+    fetch: async (request) => {
+      const { pathname } = new URL(request.url);
+      if (pathname === '/relay/v1/terms') {
+        return Response.json({ ok: true, terms: staleTerms });
+      }
+      return Response.json({ ok: true, pharmacyIntake: false, terms: staleTerms });
+    },
+  };
+
+  for (const path of ['/relay/v1/terms', '/relay/v1/client-config']) {
+    const res = await onRequest({
+      request: new Request(`https://pharmasoins.ca${path}`, { method: 'GET' }),
+      env: { RELAY: binding },
+    });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('strict-transport-security'), 'max-age=31536000', path);
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff', path);
+    assert.equal(res.headers.get('x-frame-options'), 'DENY', path);
+    assert.equal(res.headers.get('referrer-policy'), 'no-referrer', path);
+    assert.equal(res.headers.get('cache-control'), 'no-store', path);
+    const body = await res.json();
+    assert.equal(body.terms.version, TERMS_VERSION, path);
+    assert.equal(body.terms.status, 'active', path);
+    assert.match(body.terms.hash, /^[a-f0-9]{64}$/, path);
+  }
+});
+
+test('all Pages Functions emit Strict-Transport-Security and anti-sniff/framing headers', async () => {
+  const cases = [
+    ['../functions/status.js', () => new Request('https://pharmasoins.ca/status', { method: 'GET' }), {}],
+    ['../functions/mcp.js', () => new Request('https://pharmasoins.ca/mcp', { method: 'POST', body: '{}' }), {}],
+    ['../functions/p/[id].js', () => new Request('https://pharmasoins.ca/p/demo-pharm', { method: 'GET' }), { id: 'demo-pharm' }],
+    ['../functions/relay/v1/[[path]].js', () => new Request('https://pharmasoins.ca/relay/v1/terms', { method: 'GET' }), {}],
+    ['../functions/api/donate/checkout.js', () => new Request('https://pharmasoins.ca/api/donate/checkout', { method: 'GET' }), {}],
+    ['../functions/api/email-receipt.js', () => new Request('https://pharmasoins.ca/api/email-receipt', { method: 'GET' }), {}],
+    ['../functions/api/ai/questions.js', () => new Request('https://pharmasoins.ca/api/ai/questions', { method: 'GET' }), {}],
+    ['../functions/api/ai/analyze.js', () => new Request('https://pharmasoins.ca/api/ai/analyze', { method: 'GET' }), {}],
+    ['../functions/api/ai/assist.js', () => new Request('https://pharmasoins.ca/api/ai/assist', { method: 'GET' }), {}],
+    ['../functions/api/ai/translate.js', () => new Request('https://pharmasoins.ca/api/ai/translate', { method: 'GET' }), {}],
+    ['../functions/api/telnyx/fax-webhook.js', () => new Request('https://pharmasoins.ca/api/telnyx/fax-webhook', { method: 'GET' }), {}],
+  ];
+  for (const [modPath, makeReq, params] of cases) {
+    const mod = await import(modPath);
+    const res = await mod.onRequest({ request: makeReq(), env: {}, params });
+    for (const [name, value] of [
+      ['strict-transport-security', 'max-age=31536000'],
+      ['x-content-type-options', 'nosniff'],
+      ['x-frame-options', 'DENY'],
+      ['referrer-policy', 'no-referrer'],
+      ['cache-control', 'no-store'],
+    ]) {
+      assert.equal(res.headers.get(name), value, `${modPath} missing ${name}`);
+    }
+  }
+});

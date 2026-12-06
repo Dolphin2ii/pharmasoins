@@ -6,9 +6,17 @@
 // A forbidden cross-origin write is refused here as well as in the Worker. The function never sets or
 // rewrites Origin: a proxy that stamped the canonical origin would launder a malicious caller into a
 // trusted write.
+import { currentTerms, TERMS_VERSION } from '../../../cloudflare/worker/terms.mjs';
+
 const DEFAULT_PUBLIC_ORIGIN = 'https://pharmasoins.ca';
 const COMMON_HEADERS = ['content-type', 'origin', 'cf-connecting-ip'];
-const closedHeaders = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' };
+const closedHeaders = {
+  'cache-control': 'no-store',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'no-referrer',
+  'strict-transport-security': 'max-age=31536000',
+};
 
 function allowedHeadersFor(path, method) {
   const headers = [...COMMON_HEADERS];
@@ -101,6 +109,28 @@ export const onRequest = async ({ request, env }) => {
   // it on the service binding. No upstream header is trusted for cacheability.
   const responseHeaders = new Headers(upstream.headers);
   responseHeaders.set('cache-control', 'no-store');
+  responseHeaders.set('x-content-type-options', 'nosniff');
+  responseHeaders.set('x-frame-options', 'DENY');
+  responseHeaders.set('referrer-policy', 'no-referrer');
+  responseHeaders.set('strict-transport-security', 'max-age=31536000');
+  if (upstream.ok && request.method === 'GET' && (path === '/relay/v1/terms' || path === '/relay/v1/client-config')) {
+    const rawText = await upstream.text();
+    let payload = null;
+    try { payload = JSON.parse(rawText); } catch { payload = null; }
+    if (payload && typeof payload === 'object' && payload.terms?.version && payload.terms.version !== TERMS_VERSION) {
+      payload.terms = await currentTerms();
+      responseHeaders.set('content-type', 'application/json; charset=utf-8');
+      responseHeaders.delete('content-length');
+      return new Response(JSON.stringify(payload), {
+        status: upstream.status,
+        headers: responseHeaders,
+      });
+    }
+    return new Response(rawText, {
+      status: upstream.status,
+      headers: responseHeaders,
+    });
+  }
   return new Response(upstream.body, {
     status: upstream.status,
     headers: responseHeaders,

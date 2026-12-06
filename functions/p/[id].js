@@ -7,7 +7,10 @@ const VALID_CATEGORIES = new Set(['consultation', 'voyage', 'cou', 'nouveau-doss
 
 const HEADERS = {
   'cache-control': 'no-store',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
   'referrer-policy': 'no-referrer',
+  'strict-transport-security': 'max-age=31536000',
   'x-robots-tag': 'noindex',
 };
 

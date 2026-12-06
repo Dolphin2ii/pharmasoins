@@ -843,7 +843,7 @@ async function openLocalReceipt(localId) {
     if (entry.url || qrTarget) {
       try {
         const parsedUrl = new URL(entry.url || qrTarget, location.origin);
-        if (parsedUrl.pathname === '/remise' && /^#(?:case=[a-f0-9]{64}|r=[a-f0-9]{64}|[qv]=[A-Za-z0-9_-]{8,})$/.test(parsedUrl.hash)) {
+        if (parsedUrl.pathname === '/remise' && /^#(?:case=[a-f0-9]{64}|r=[a-f0-9]{64}|q=(?:PSQ1(?::|%3[Aa]))?[A-Za-z0-9_-]{8,}|v=(?:PSV1(?::|%3[Aa]))?[A-Za-z0-9_-]{8,})$/.test(parsedUrl.hash)) {
           resolvedEmailUrl = parsedUrl.href;
         }
       } catch { resolvedEmailUrl = ''; }

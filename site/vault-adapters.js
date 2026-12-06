@@ -371,6 +371,12 @@ export class LanVaultAdapter {
 
   static async detect(baseUrl = '') {
     const base = String(baseUrl || '').replace(/\/+$/, '');
+    if (!base) {
+      const host = String(globalThis.location?.hostname ?? '').toLowerCase();
+      if (host === 'pharmasoins.ca' || host.endsWith('.pharmasoins.ca') || host.endsWith('.pages.dev')) {
+        return { available: false };
+      }
+    }
     try {
       const res = await fetch(`${base}/api/vault/health`, { cache: 'no-store' });
       if (!res.ok) return { available: false };
