@@ -9,6 +9,7 @@ let viewLang = detectViewLang();
 const locale = preferredFollowupLocale();
 document.documentElement.lang = locale;
 const copy = handoffCopy(locale);
+document.title = copy.title + ' — PharmaSoins';
 const followup = followupCopy(locale);
 let ref;
 let caseId;

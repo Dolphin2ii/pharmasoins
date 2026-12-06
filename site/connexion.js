@@ -190,7 +190,7 @@ $('reset-request-form')?.addEventListener?.('submit', async (event) => {
     status.textContent = 'Si un courriel est associé à ce compte pharmacie, un lien de réinitialisation vient d’être envoyé par contact@pharmasoins.ca.';
   } else {
     status.textContent = reply?.code === 'email-unavailable'
-      ? 'L’envoi de courriel n’est pas configuré dans cet environnement.'
+      ? 'L’envoi de courriel n’est pas activé actuellement.'
       : 'Impossible d’envoyer le lien pour le moment. Réessayez.';
   }
 });

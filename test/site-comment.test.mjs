@@ -129,7 +129,7 @@ test('mission et parcours patient restent des visées, sans transmission', () =>
   assert.match(page, /bénéfice durable pour les patients/);
   assert.match(page, /sans promesse de résultat mesuré/);
   assert.match(page, /préparer une demande structurée pour la pharmacie de leur choix/);
-  assert.match(page, /Aucune donnée réelle n’est utilisée dans cet environnement/);
+  assert.match(page, /Aucune donnée réelle n’est utilisée sur ce site/);
   assert.match(page, /Relais chiffré pour les invitations/);
 });
 

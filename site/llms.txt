@@ -61,7 +61,7 @@ Le site propose une demande de consultation sans compte : le patient choisit une
 
 L’espace pharmacien n’est pas authentifié à cette adresse : la page centrale de découverte indique l’adresse propre de chaque pharmacie publiée, et le navigateur s’y connecte directement en HTTPS. Le mot de passe est vérifié sur le serveur de la pharmacie, qui conserve aussi les dossiers, les sessions et les sauvegardes. Le relais central ne reçoit ni mot de passe, ni session, ni dossier; il ne voit que des enveloppes chiffrées pour les demandes sans compte et les formulaires QR en pharmacie. Les fenêtres de rappel sont des plages horaires configurées par chaque pharmacie (10 à 60 minutes) selon ses disponibilités. Les alertes de navigateur ne fonctionnent que si la page de suivi reste ouverte; il n’y a ni notification poussée, ni courriel, ni SMS. Un mot de passe oublié se réinitialise avec un code remis par l’administrateur de la pharmacie; aucun courriel n’est envoyé par la plateforme.
 
-Aucune pharmacie réelle n’est activée pour les patients dans cet environnement, et aucune préparation clinique de production n’est revendiquée. L’absence de frais de plateforme envisagée ne garantit pas la gratuité des soins ou des médicaments.
+Aucune pharmacie réelle n’est activée pour les patients sur ce site, et aucune préparation clinique de production n’est revendiquée. L’absence de frais de plateforme envisagée ne garantit pas la gratuité des soins ou des médicaments.
 
 ## Espace pharmacie dépersonnalisé (OpenBot / MCP)
 

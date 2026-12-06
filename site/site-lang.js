@@ -140,7 +140,7 @@ export const SITE_PAGE_EN = Object.freeze({
     eyebrow: 'Professional space',
     title: 'Pharmacy sign-in',
     pending: 'A consultation request is waiting for you. It will be ready to add to your pharmacy once signed in.',
-    closed: 'Pharmacy sign-in is not available in this environment.',
+    closed: 'Online pharmacy sign-in is not open yet.',
     phoneLabel: 'Phone number or email',
     passwordLabel: 'Password',
     submit: 'Sign in',
@@ -152,7 +152,7 @@ export const SITE_PAGE_EN = Object.freeze({
     eyebrow: 'Professional space',
     title: 'Register my pharmacy',
     pending: 'A consultation request is waiting for you. It will be ready to add to your pharmacy once verification completes.',
-    closed: 'Online registration is not available in this environment.',
+    closed: 'Online pharmacy registration is not open yet.',
   },
   tableau: {
     pageTitle: 'Pharmacy dashboard — PharmaSoins',

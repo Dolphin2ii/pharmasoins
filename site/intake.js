@@ -1024,7 +1024,7 @@ function setLocale(locale, { persist = true } = {}) {
     node.textContent = t(node.dataset.i18n);
   }
   // Keep the translated warning in reading order and make only the two public numbers callable.
-  document.title = 'PharmaSoins — ' + t('title');
+  document.title = handoffCopy(state.locale).title + ' — PharmaSoins';
   // The search placeholder and the home-link label follow the patient language too: they are visible
   // before any pharmacy is chosen and must never stay in the previous language.
   for (const node of document.querySelectorAll('[data-i18n-placeholder]')) {
@@ -3616,7 +3616,7 @@ function paintHabitsQuickBar() {
 let handoff;
 function paintStandalone() {
   const copy = handoffCopy(state.locale);
-  document.title = 'PharmaSoins — ' + copy.title;
+  document.title = copy.title + ' — PharmaSoins';
   handoff.paint();
 }
 

@@ -144,7 +144,8 @@ async function render() {
   const hasDraft = renderDraft();
   const sent = await renderSent();
   $('empty-state').hidden = hasDraft || sent > 0;
-  $('message').textContent = hasDraft || sent > 0 ? '' : copy.emptyTwo;
+  // The empty state already explains the absence of requests; keep the status line for actions only.
+  $('message').textContent = '';
 }
 
 if (/^[a-f0-9]{64}$/.test(proof ?? '')) {
