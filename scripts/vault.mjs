@@ -12,7 +12,7 @@ import { convertPolicy } from "./hermes-convert.mjs";
 import { verifyIntakeCheckpoint } from './checkpoint-integrity.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const VAULT_FOLDER = "/home/miniclaw/Documents/notebot/AI PharmAgent";
+export const VAULT_FOLDER = process.env.AIPHARM_VAULT_FOLDER || path.join(root, "inbox", "vault-source");
 const extensions = new Set([".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".txt", ".md", ".html", ".csv"]);
 const textExtensions = new Set([".md", ".txt", ".html", ".csv"]);
 

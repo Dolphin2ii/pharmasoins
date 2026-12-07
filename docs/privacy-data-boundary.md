@@ -56,13 +56,13 @@ claims is not defined and no automatic purge is promised; that remains a launch 
 implemented policy. The public privacy contact is the project maintainer, identified without inventing a
 personal name, professional designation or legal entity:
 
-> Responsable de la protection des renseignements personnels — Projet PharmaSoins
+> Responsable de la protection des renseignements personnels — Projet Pharmasoins
 > info@pharmasoins.ca
 
-PharmaSoins is an independent, open-source, donation-supported project. It is not owned or operated by
-Familiprix Florence Le Inc. or by any participating pharmacy, and each pharmacy controls its own patient
-records. The formal legal operator identity is still to be finalized. Donations do not imply charity or
-tax status, and the MIT licence does not make any private repository public.
+Pharmasoins is an independent, open-source, donation-supported project. It is not owned or operated by
+any single pharmacy, and each pharmacy controls its own encrypted patient records locally. The formal
+legal operator identity is still to be finalized. Donations do not imply charity or tax status, and
+the Apache 2.0 licence governs public open-source code.
 
 A hosted synthetic demo of the staff application is served at `https://demo.aipharmagent.com`; browser
 TLS ends at the Cloudflare edge and the edge→origin leg is the encrypted Cloudflare Tunnel. The app and

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Local, read-only MCP bridge for the PharmaSoins pharmacy workspace. It never writes a case, a note,
+// Local, read-only MCP bridge for the Pharmasoins pharmacy workspace. It never writes a case, a note,
 // a booking or a claim. Every payload leaving the workspace is stripped of nominative fields and then
 // asserted again, so a schema drift fails closed instead of forwarding a name or a health identifier.
 //

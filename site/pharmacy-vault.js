@@ -225,6 +225,55 @@ function mergeVaccRecords(targetMapObj, incomingMapObj) {
   }
 }
 
+function normalizeVaccSnapshot(incoming) {
+  const def = createDefaultVaccinationState();
+  if (!isObj(incoming)) return def;
+  return {
+    ...def,
+    ...clone(incoming),
+    settings: isObj(incoming.settings) ? clone(incoming.settings) : def.settings,
+    appointments: isObj(incoming.appointments) ? clone(incoming.appointments) : {},
+    interests: isObj(incoming.interests) ? clone(incoming.interests) : {},
+  };
+}
+
+function mergeVaccSnapshot(target, incoming) {
+  if (!isObj(incoming)) return;
+  if (typeof incoming.manifestUpdatedAt === 'string'
+      && (!target.manifestUpdatedAt || incoming.manifestUpdatedAt > target.manifestUpdatedAt)) {
+    target.manifestUpdatedAt = incoming.manifestUpdatedAt;
+  }
+  if (isObj(incoming.settings) && typeof incoming.settingsUpdatedAt === 'string'
+      && incoming.settingsUpdatedAt > (target.settingsUpdatedAt || '')) {
+    target.settings = clone(incoming.settings);
+    target.settingsUpdatedAt = incoming.settingsUpdatedAt;
+  }
+  mergeVaccRecords(target.appointments, incoming.appointments);
+  mergeVaccRecords(target.interests, incoming.interests);
+}
+
+function mergeCaseRecord(existing, incoming) {
+  if (!existing) return clone(incoming);
+  const newerIncoming = (incoming.updatedAt ?? 0) > (existing.updatedAt ?? 0);
+  const base = newerIncoming ? clone(incoming) : clone(existing);
+  const older = newerIncoming ? existing : incoming;
+  if (!base.patientLinkId && older.patientLinkId) base.patientLinkId = older.patientLinkId;
+  const noteSeen = new Set((base.notes ?? []).map((n) => n.id || `${n.at}|${n.text}`));
+  for (const note of older.notes ?? []) {
+    const key = note.id || `${note.at}|${note.text}`;
+    if (!noteSeen.has(key)) {
+      base.notes = Array.isArray(base.notes) ? base.notes : [];
+      base.notes.push(clone(note));
+      noteSeen.add(key);
+    }
+  }
+  if (isObj(older.workflowSteps)) {
+    base.workflowSteps = { ...clone(older.workflowSteps), ...(base.workflowSteps ?? {}) };
+  }
+  base.updatedAt = Math.max(existing.updatedAt ?? 0, incoming.updatedAt ?? 0);
+  return base;
+}
+
 function mapVaccError(error) {
   if (error?.code === 'BAD_REQUEST') {
     return { ok: false, code: 'bad_request', message: error.message };
@@ -259,6 +308,7 @@ export class PharmacyVault {
     onChange = null,
     onInboxReceived = null,
     onLock = null,
+    onMutation = null,
   }) {
     if (!adapter || !meta || !vmk || !inboxPrivateJwk || !modules?.crypto) {
       throw new Error('vault-init-invalid');
@@ -281,6 +331,7 @@ export class PharmacyVault {
     this.onChange = onChange;
     this.onInboxReceived = onInboxReceived;
     this.onLock = onLock;
+    this.onMutation = onMutation;
 
     this.cases = new Map();
     this.followUps = new Map();
@@ -344,6 +395,7 @@ export class PharmacyVault {
     onChange,
     onInboxReceived,
     onLock,
+    onMutation,
   }) {
     const resolved = modules ?? await defaultBrowserModules();
     const { meta, vmk, inboxPrivateJwk, recoveryKey } = await resolved.crypto.createVaultMeta({
@@ -353,7 +405,7 @@ export class PharmacyVault {
     const vault = new PharmacyVault({
       adapter, meta, vmk, inboxPrivateJwk, unlockedWith: 'passphrase',
       modules: resolved, deviceId, compactThreshold, idleTimeoutMs,
-      onStatus, onChange, onInboxReceived, onLock,
+      onStatus, onChange, onInboxReceived, onLock, onMutation,
     });
     vault.setStatus('synced');
     return { vault, recoveryKey };
@@ -370,6 +422,7 @@ export class PharmacyVault {
     onChange,
     onInboxReceived,
     onLock,
+    onMutation,
   }) {
     const resolved = modules ?? await defaultBrowserModules();
     const meta = await adapter.readMeta();
@@ -378,10 +431,74 @@ export class PharmacyVault {
     const vault = new PharmacyVault({
       adapter, meta, vmk, inboxPrivateJwk, unlockedWith,
       modules: resolved, deviceId, compactThreshold, idleTimeoutMs,
-      onStatus, onChange, onInboxReceived, onLock,
+      onStatus, onChange, onInboxReceived, onLock, onMutation,
     });
     await vault.syncNow({ initial: true });
     return vault;
+  }
+
+  /**
+   * Restore an encrypted `.psbackup.enc` archive (v1 or v2) directly onto a fresh adapter — e.g.
+   * on a brand-new computer or cleared browser — without requiring a pre-initialized vault.
+   */
+  static async bootstrapFromBackup({
+    adapter,
+    jsonText,
+    secret = '',
+    newPassphrase = '',
+    modules = null,
+    deviceId,
+    compactThreshold,
+    idleTimeoutMs,
+    onStatus,
+    onChange,
+    onInboxReceived,
+    onLock,
+    onMutation,
+  }) {
+    if (!adapter) throw new Error('vault-adapter-required');
+    const resolved = modules ?? await defaultBrowserModules();
+    const obj = typeof jsonText === 'string' ? JSON.parse(jsonText) : jsonText;
+    const { header, state } = await resolved.crypto.inspectAndOpenBackup(obj, secret);
+    let meta;
+    let vmk;
+    let inboxPrivateJwk;
+    let recoveryKey = null;
+    let unlockedWith = 'passphrase';
+    if (header.version === 2 && header.authMode === 'vault-key' && isObj(header.vaultMeta)) {
+      const nextPass = String(newPassphrase ?? '').trim();
+      meta = nextPass
+        ? await resolved.crypto.changeVaultPassphrase(header.vaultMeta, secret, nextPass)
+        : clone(header.vaultMeta);
+      const opened = await resolved.crypto.unlockVaultMeta(meta, nextPass || secret);
+      vmk = opened.vmk;
+      inboxPrivateJwk = opened.inboxPrivateJwk;
+      unlockedWith = nextPass ? 'passphrase' : (opened.unlockedWith ?? 'passphrase');
+    } else {
+      const pass = String(newPassphrase ?? '').trim() || String(secret ?? '');
+      const pharmacy = isObj(header.pharmacy) && header.pharmacy.name ? header.pharmacy : { name: 'Ma pharmacie' };
+      const created = await resolved.crypto.createVaultMeta({ pharmacy, passphrase: pass });
+      meta = created.meta;
+      vmk = created.vmk;
+      inboxPrivateJwk = created.inboxPrivateJwk;
+      recoveryKey = created.recoveryKey;
+    }
+    const vault = new PharmacyVault({
+      adapter, meta, vmk, inboxPrivateJwk, unlockedWith,
+      modules: resolved, deviceId, compactThreshold, idleTimeoutMs,
+      onStatus, onChange, onInboxReceived, onLock, onMutation,
+    });
+    vault.loadSnapshotObject(state);
+    vault.revision = Math.max(vault.revision + 1, Number(state.revision ?? 0) + 1);
+    vault.restoredAt = Date.now();
+    vault.loadedSnapshotId = randomHex(8);
+    vault.uncompactedCount = 0;
+    await adapter.writeMeta(meta);
+    const snap = vault.exportPlainState({ snapshotId: vault.loadedSnapshotId, restoredAt: vault.restoredAt });
+    const sealedSnap = await resolved.crypto.sealSnapshot(vmk, meta.vaultId, snap);
+    await adapter.writeLatestSnapshot(sealedSnap);
+    vault.setStatus('synced');
+    return { vault, recoveryKey, header };
   }
 
   setStatus(state, error = null) {
@@ -455,18 +572,9 @@ export class PharmacyVault {
     if (isObj(snap.openingHours)) this.openingHours = clone(snap.openingHours);
     if (isObj(snap.settings)) this.settings = clone(snap.settings);
     if (isObj(snap.kiosk)) this.kiosk = clone(snap.kiosk);
-    if (isObj(snap.vaccination)) {
-      const def = createDefaultVaccinationState();
-      this.vaccination = {
-        ...def,
-        ...clone(snap.vaccination),
-        settings: isObj(snap.vaccination.settings) ? clone(snap.vaccination.settings) : def.settings,
-        appointments: isObj(snap.vaccination.appointments) ? clone(snap.vaccination.appointments) : {},
-        interests: isObj(snap.vaccination.interests) ? clone(snap.vaccination.interests) : {},
-      };
-    } else {
-      this.vaccination = createDefaultVaccinationState();
-    }
+    this.vaccination = isObj(snap.vaccination)
+      ? normalizeVaccSnapshot(snap.vaccination)
+      : createDefaultVaccinationState();
     this.seenEventIds = new Set(Array.isArray(snap.seenEventIds) ? snap.seenEventIds : []);
     this.ingestedSubmissions = new Set(Array.isArray(snap.ingestedSubmissions) ? snap.ingestedSubmissions : []);
     this.auditLog = Array.isArray(snap.auditLog) ? clone(snap.auditLog) : [];
@@ -613,27 +721,10 @@ export class PharmacyVault {
       }
       case 'vacc.sync': {
         if (p.replace === true && isObj(p.state)) {
-          const def = createDefaultVaccinationState();
-          this.vaccination = {
-            ...def,
-            ...clone(p.state),
-            settings: isObj(p.state.settings) ? clone(p.state.settings) : def.settings,
-            appointments: isObj(p.state.appointments) ? clone(p.state.appointments) : {},
-            interests: isObj(p.state.interests) ? clone(p.state.interests) : {},
-          };
+          this.vaccination = normalizeVaccSnapshot(p.state);
           break;
         }
-        if (typeof p.manifestUpdatedAt === 'string'
-            && (!this.vaccination.manifestUpdatedAt || p.manifestUpdatedAt > this.vaccination.manifestUpdatedAt)) {
-          this.vaccination.manifestUpdatedAt = p.manifestUpdatedAt;
-        }
-        if (isObj(p.settings) && typeof p.settingsUpdatedAt === 'string'
-            && p.settingsUpdatedAt > (this.vaccination.settingsUpdatedAt || '')) {
-          this.vaccination.settings = clone(p.settings);
-          this.vaccination.settingsUpdatedAt = p.settingsUpdatedAt;
-        }
-        mergeVaccRecords(this.vaccination.appointments, p.appointments);
-        mergeVaccRecords(this.vaccination.interests, p.interests);
+        mergeVaccSnapshot(this.vaccination, p);
         break;
       }
       default:
@@ -657,6 +748,7 @@ export class PharmacyVault {
       await this.compactNow({ quiet: true });
     }
     this.setStatus('synced');
+    if (type !== 'snapshot.restore') this.onMutation?.(event);
     return event;
   }
 
@@ -859,23 +951,69 @@ export class PharmacyVault {
     return JSON.stringify(backup, null, 2);
   }
 
-  async previewBackup(jsonText, backupPassphrase) {
-    const obj = typeof jsonText === 'string' ? JSON.parse(jsonText) : jsonText;
-    return this.crypto.inspectAndOpenBackup(obj, backupPassphrase);
-  }
-
-  async restoreBackup(jsonText, backupPassphrase) {
+  /**
+   * Create a v2 `.psbackup.enc` backup locked to the pharmacy's Vault Master Key without prompting
+   * for a second passphrase. Returns `{ backup, json, fileName }`.
+   */
+  async exportQuickBackup() {
     if (this.locked) throw new Error('vault-locked');
     this.touchActivity();
+    const backup = await this.crypto.exportVaultKeyBackup(this.exportPlainState(), this.meta, this.vmk);
+    const stamp = String(backup.exportedAt || new Date().toISOString())
+      .replace(/[:.]/g, '-')
+      .replace('T', '_')
+      .slice(0, 19);
+    const fileName = `pharmasoins-sauvegarde-${stamp}.psbackup.enc`;
+    return { backup, json: JSON.stringify(backup, null, 2), fileName };
+  }
+
+  async previewBackup(jsonText, backupPassphrase = '') {
+    const obj = typeof jsonText === 'string' ? JSON.parse(jsonText) : jsonText;
+    return this.crypto.inspectAndOpenBackup(obj, backupPassphrase, {
+      vmk: this.vmk,
+      expectedVaultId: this.meta?.vaultId,
+    });
+  }
+
+  async restoreBackup(jsonText, backupPassphrase = '', { mode = 'replace' } = {}) {
+    if (this.locked) throw new Error('vault-locked');
+    this.touchActivity();
+    const safeMode = mode === 'merge' ? 'merge' : 'replace';
     const { state } = await this.previewBackup(jsonText, backupPassphrase);
     const nextRevision = Math.max(this.revision + 1, Number(state.revision ?? 0) + 1);
     const snapshotId = randomHex(8);
     const restoredAt = Date.now();
-    this.cases = new Map((state.cases ?? []).map((c) => [c.id, clone(c)]));
-    this.followUps = new Map((state.followUps ?? []).map((f) => [f.id, clone(f)]));
-    if (isObj(state.openingHours)) this.openingHours = clone(state.openingHours);
-    if (isObj(state.settings)) this.settings = clone(state.settings);
-    this.ingestedSubmissions = new Set(Array.isArray(state.ingestedSubmissions) ? state.ingestedSubmissions : []);
+    if (safeMode === 'merge') {
+      for (const c of state.cases ?? []) {
+        if (!c?.id) continue;
+        this.cases.set(c.id, mergeCaseRecord(this.cases.get(c.id), c));
+      }
+      for (const f of state.followUps ?? []) {
+        if (!f?.id) continue;
+        const prev = this.followUps.get(f.id);
+        if (!prev || (f.updatedAt ?? 0) > (prev.updatedAt ?? 0)) {
+          this.followUps.set(f.id, clone(f));
+        }
+      }
+      for (const sid of Array.isArray(state.ingestedSubmissions) ? state.ingestedSubmissions : []) {
+        this.ingestedSubmissions.add(sid);
+      }
+      if (isObj(state.vaccination)) mergeVaccSnapshot(this.vaccination, state.vaccination);
+    } else {
+      this.cases = new Map((state.cases ?? []).map((c) => [c.id, clone(c)]));
+      this.followUps = new Map((state.followUps ?? []).map((f) => [f.id, clone(f)]));
+      if (isObj(state.profile)) {
+        this.profile = { ...this.profile, ...clone(state.profile) };
+        this.meta.pharmacy = { ...this.meta.pharmacy, ...this.profile };
+      }
+      if (isObj(state.openingHours)) this.openingHours = clone(state.openingHours);
+      if (isObj(state.settings)) this.settings = clone(state.settings);
+      if (isObj(state.kiosk)) this.kiosk = clone(state.kiosk);
+      this.vaccination = isObj(state.vaccination)
+        ? normalizeVaccSnapshot(state.vaccination)
+        : createDefaultVaccinationState();
+      this.ingestedSubmissions = new Set(Array.isArray(state.ingestedSubmissions) ? state.ingestedSubmissions : []);
+    }
     this.revision = nextRevision;
     this.restoredAt = restoredAt;
     this.loadedSnapshotId = snapshotId;
@@ -884,10 +1022,34 @@ export class PharmacyVault {
     const snap = this.exportPlainState({ snapshotId, restoredAt });
     const sealedSnap = await this.crypto.sealSnapshot(this.vmk, this.meta.vaultId, snap);
     this.setStatus('syncing');
+    if (safeMode === 'replace') {
+      if (isObj(state.kiosk)) this.meta.kiosk = clone(this.kiosk);
+      if (isObj(state.profile) || isObj(state.kiosk)) await this.adapter.writeMeta(this.meta);
+    }
     await this.adapter.writeLatestSnapshot(sealedSnap);
     await this.appendEvent('snapshot.restore', null, { targetRevision: nextRevision, snapshotId });
     this.onChange?.({ reason: 'restore', local: true, received: [] });
-    return { revision: nextRevision, cases: this.cases.size, followUps: this.followUps.size };
+    return { revision: nextRevision, cases: this.cases.size, followUps: this.followUps.size, mode: safeMode };
+  }
+
+  /**
+   * Copy vault metadata and a fresh encrypted snapshot to a new storage adapter (e.g. from browser
+   * IndexedDB to a shared folder or LAN server) and hot-swap the active adapter.
+   */
+  async migrateToAdapter(newAdapter) {
+    if (this.locked) throw new Error('vault-locked');
+    if (!newAdapter) throw new Error('vault-adapter-required');
+    this.touchActivity();
+    const wasRunning = Boolean(this._pollTimer || this._unsubAdapter);
+    this.stopSyncLoop();
+    await newAdapter.writeMeta(this.meta);
+    const snap = this.exportPlainState();
+    const sealedSnap = await this.crypto.sealSnapshot(this.vmk, this.meta.vaultId, snap);
+    await newAdapter.writeLatestSnapshot(sealedSnap);
+    this.adapter = newAdapter;
+    if (wasRunning) this.startSyncLoop();
+    this.setStatus('synced');
+    return { ok: true, kind: newAdapter.kind, label: newAdapter.label };
   }
 
   async changePassphrase(currentSecret, newPassphrase, iterations) {

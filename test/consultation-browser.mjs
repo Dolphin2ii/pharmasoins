@@ -93,7 +93,7 @@ const sessionKey = randomBytes(32);
 const collecteStore = new CollecteStore(dbFile);
 const consultationStore = new ConsultationStore(dbFile);
 const collecteService = createCollecteService({
-  pharmacyId: PHARMACY, name: 'Pharmacie PharmaSoins',
+  pharmacyId: PHARMACY, name: 'Pharmacie Pharmasoins',
   displayBaseUrl: 'https://aipharmagent.com/collecte/p', store: collecteStore,
 });
 const otherCollecteService = createCollecteService({

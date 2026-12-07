@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://aipharmagent.com/schema/product-metadata.schema.json",
-  "title": "PharmaSoins ProductMetadata (OGL-Canada v2.0)",
+  "title": "Pharmasoins ProductMetadata (OGL-Canada v2.0)",
   "type": "object",
   "additionalProperties": false,
   "required": [

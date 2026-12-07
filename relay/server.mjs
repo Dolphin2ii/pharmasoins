@@ -32,7 +32,7 @@ const INVITE_BOOT = fileURLToPath(new URL('../site/invite-central.js', import.me
 // deployment's local workspace, so their module imports must not collide with the local app's
 // /consultation/ routes.
 const CENTRAL_INVITE_WORKSPACE = fileURLToPath(new URL('../site/central-invite.js', import.meta.url));
-const TRUSTED_PROXIES = new Set((process.env.AIPHARM_TRUSTED_PROXIES || '127.0.0.1,::1,::ffff:127.0.0.1,172.18.0.1,::ffff:172.18.0.1')
+const TRUSTED_PROXIES = new Set((process.env.AIPHARM_TRUSTED_PROXIES || '127.0.0.1,::1,::ffff:127.0.0.1')
   .split(',').map((value) => value.trim()).filter(Boolean));
 const ID = /^[A-Za-z0-9_-]{8,128}$/;
 const PHARMACY = /^[a-z0-9][a-z0-9-]{0,62}$/;

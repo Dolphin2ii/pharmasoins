@@ -1,10 +1,10 @@
-# Code of Conduct — PharmaSoins
+# Code of Conduct — Pharmasoins
 
 ## Our Pledge
 
-We as members, contributors, and maintainers pledge to make participation in the **PharmaSoins** open-source community a harassment-free experience for everyone, regardless of age, body size, visible or invisible disability, ethnicity, sex characteristics, gender identity and expression, level of experience, education, socio-economic status, nationality, personal appearance, race, caste, color, religion, or sexual identity and orientation.
+We as members, contributors, and maintainers pledge to make participation in the **Pharmasoins** open-source community a harassment-free experience for everyone, regardless of age, body size, visible or invisible disability, ethnicity, sex characteristics, gender identity and expression, level of experience, education, socio-economic status, nationality, personal appearance, race, caste, color, religion, or sexual identity and orientation.
 
-Because PharmaSoins serves healthcare professionals and patients in Québec and beyond, we also commit to strict respect for patient privacy and honest, evidence-based clinical collaboration.
+Because Pharmasoins serves healthcare professionals and patients in Québec and beyond, we also commit to strict respect for patient privacy and honest, evidence-based clinical collaboration.
 
 ## Our Standards
 

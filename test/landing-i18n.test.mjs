@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import { SITE_PAGE_EN } from '../site/site-lang.js';
 
 const MAIN_PAGES = [
-  'index.html', 'patient.html', 'professionnel.html', 'agent.html',
+  'index.html', 'patient.html', 'professionnel.html',
   'documents.html', 'don.html', 'connexion.html', 'inscription.html',
   'tableau.html', 'conditions.html',
 ];
@@ -20,17 +20,22 @@ test('landing page keeps updated tags, concise QR copy, history benefit, and hea
   assert.match(proCard, />Tableau de bord</);
   assert.doesNotMatch(proCard, /Équipes du Québec/);
 
-  assert.match(html, /Un code QR permet de transmettre votre formulaire à votre pharmacie choisie/);
+  assert.match(html, /Un code QR chiffré transmet votre formulaire à la pharmacie de votre choix/);
   assert.doesNotMatch(html, /Un code QR temporaire permet de transmettre le résumé structuré/);
 
-  assert.match(html, /conservés de façon continue[\s\S]*référence future[\s\S]*meilleurs suivis/);
-  assert.match(html, /historique complet et traçable/i);
+  assert.match(html, /Vos réponses restent sur votre appareil/);
+  assert.match(html, /Données chiffrées et locales/);
+  assert.match(html, /<a href="\/don\.html">Don<\/a>/);
   assert.doesNotMatch(html, /sans appel inutile|de bout en bout/);
 
   assert.match(html, /id="site-lang-toggle"/);
   assert.doesNotMatch(html, /<select id="lang"/);
   assert.doesNotMatch(html, /<form\b/i);
   assert.match(html, /src="\/site-lang\.js\?v=[^"]+"/);
+  assert.doesNotMatch(html, /href="\/agent\.html"/);
+  assert.match(html, /Conçu par un pharmacien communautaire/);
+  assert.match(html, /Pensé pour les officines du Québec et les activités encadrées par les Projets de Loi 31, 41 et 67\./);
+  assert.match(html, /Code transparent sous licence Apache 2\.0, auditable et ouvert au grand public sur GitHub\./);
 });
 
 test('all main pages expose the shared FR/EN toggle while patient form keeps 8-language support', async () => {
@@ -71,6 +76,9 @@ test('professionnel.html language toggle matches current DOM hooks without stale
   assert.match(proHtml, /id="register-link"/);
   assert.match(proHtml, /id="apercu-tableau"/);
   assert.match(proHtml, /id="espace"/);
+  assert.match(proHtml, /id="communaute-github"/);
   assert.doesNotMatch(langJs, /getElementById\('technical-heading'\)/);
   assert.equal(typeof SITE_PAGE_EN.professionnel.teamSpace, 'string');
+  assert.equal(typeof SITE_PAGE_EN.professionnel.commHeading, 'string');
+  assert.equal(typeof SITE_PAGE_EN.patient.examplesHeading, 'string');
 });

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://pharmasoins.ca/schemas/references-catalog.schema.json",
-  "title": "PharmaSoins Clinical References Toolbox Catalog",
+  "title": "Pharmasoins Clinical References Toolbox Catalog",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "updatedAt", "categories", "references"],

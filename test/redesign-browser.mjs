@@ -11,7 +11,7 @@ import { buildPages, CSP } from '../scripts/build-pages.mjs';
 import { consultationWorker, origin as workerOrigin } from './helpers/consultation-handoff.mjs';
 
 const pages = ['/', '/patient', '/formulaire', '/documents', '/remise', '/demandes', '/professionnel',
-  '/inscription', '/connexion', '/tableau', '/agent', '/conditions', '/equipe'];
+  '/inscription', '/connexion', '/tableau', '/conditions', '/equipe'];
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
@@ -86,6 +86,7 @@ try {
       await page.waitForLoadState('domcontentloaded');
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       assert.ok(overflow <= 0, `${path} overflows at ${width}px by ${overflow}px`);
+      if (path === '/') assert.equal(await page.locator('header nav a[href="/agent.html"]').count(), 0);
       if (path === '/formulaire') await page.locator('#public-reason').waitFor();
       const toggle = page.locator('#theme-toggle');
       assert.equal(await toggle.count(), 1, `${path} has one theme toggle at ${width}px`);
@@ -357,27 +358,22 @@ try {
     await page.locator('#stage-finish').click();
     await page.locator('#stage-review').waitFor();
 
-    // A two-button handoff: both disabled until the single consent is checked.
+    // When no pharmacy accepts callbacks yet, #handoff-callback-btn stays cleanly hidden
+    // and the primary button uses copy.create until the single consent is checked.
     assert.equal(await page.locator('#storage-consent').isChecked(), false);
     assert.equal(await page.locator('#share-consent').count(), 0);
     assert.equal(await page.locator('#visit-toggle').count(), 0);
     assert.equal(await page.locator('#storage-label').innerText(),
       'Je confirme que ces renseignements sont exacts et j’accepte de les transmettre de façon chiffrée à la pharmacie de mon choix.');
-    assert.equal(await page.locator('#handoff-submit').innerText(), 'Je suis sur place');
-    assert.equal(await page.locator('#handoff-callback-btn').innerText(), 'Demander un rappel');
+    assert.equal(await page.locator('#handoff-submit').innerText(), 'Finaliser mon formulaire');
+    assert.equal(await page.locator('#handoff-callback-btn').isVisible(), false);
+    assert.equal(await page.locator('#callback-picker').isVisible(), false);
     assert.equal(await page.locator('#handoff-submit').isDisabled(), true);
-    assert.equal(await page.locator('#handoff-callback-btn').isDisabled(), true);
     await page.locator('#storage-consent').check();
     assert.equal(await page.locator('#handoff-submit').isDisabled(), false);
-    assert.equal(await page.locator('#handoff-callback-btn').isDisabled(), false);
     await page.locator('#storage-consent').uncheck();
     assert.equal(await page.locator('#handoff-submit').isDisabled(), true);
-    assert.equal(await page.locator('#handoff-callback-btn').isDisabled(), true);
     await page.locator('#storage-consent').check();
-    await page.locator('#handoff-callback-btn').click();
-    assert.equal(await page.locator('#callback-picker').isVisible(), true);
-    await page.waitForFunction(() => document.querySelector('#callback-message').textContent.includes('Aucune pharmacie n’offre de rappel'));
-    assert.match(await page.locator('#callback-message').innerText(), /Présentez votre formulaire à une pharmacie/);
 
     // Submit on site and verify the decluttered QR receipt.
     const [receipt] = await Promise.all([
@@ -387,6 +383,7 @@ try {
     assert.equal(receipt.status(), 201);
     await page.locator('#view-handoff').waitFor();
     await page.locator('#handoff-link').waitFor();
+    assert.equal((await page.locator('#handoff-email-send').innerText()).trim(), 'M’envoyer le formulaire par courriel');
     for (const id of ['handoff-qr-notice', 'handoff-code-notice', 'open-receipt-followup', 'receipt-home']) {
       assert.equal(await page.locator(`#${id}`).count(), 0, id);
     }
@@ -401,7 +398,7 @@ try {
     assert.match(await page.locator('#receipt-edit').getAttribute('href'), /^\/formulaire\?modifier=[a-f0-9]{64}$/);
     assert.match(await page.locator('#receipt-view').getAttribute('href'), /^\/remise#case=[a-f0-9]{64}$/);
     assert.equal(await page.locator('#receipt-requests').getAttribute('href'), '/demandes?lang=fr');
-    // The QR canvas keeps the centred PharmaSoins emblem.
+    // The QR canvas keeps the centred Pharmasoins emblem.
     const emblem = await page.locator('#handoff-qr').evaluate((canvas) => {
       const ctx = canvas.getContext('2d');
       const { width, height } = canvas;

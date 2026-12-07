@@ -6,7 +6,7 @@ import { searchEvidence } from '../evidence.mjs';
 import { parseSourceEvidence } from './source-evidence.mjs';
 import { assertPublicIds, INTAKE_PHI } from './curate.mjs';
 
-const ORIGINS = new Set(['http://172.18.0.1:27133', 'http://127.0.0.1:27133', 'http://localhost:27133', 'https://aipharmagent.com']);
+const ORIGINS = new Set(['http://127.0.0.1:27133', 'http://localhost:27133', 'https://pharmasoins.ca']);
 const MAX_BYTES = 512 * 1024;
 const LIMIT = 3;
 
@@ -40,7 +40,7 @@ async function readResponse(response) {
   return JSON.parse(text);
 }
 
-export async function runReadiness({ origin = 'http://172.18.0.1:27133', token = process.env.AIPHARM_READER_TOKEN, timeoutMs = 25000, request = fetch, search = searchEvidence } = {}) {
+export async function runReadiness({ origin = 'http://127.0.0.1:27133', token = process.env.AIPHARM_READER_TOKEN, timeoutMs = 25000, request = fetch, search = searchEvidence } = {}) {
   trustedOrigin(origin);
   assert(Number.isInteger(timeoutMs) && timeoutMs >= 1 && timeoutMs <= 30000, 'Timeout must be 1..30000 ms');
   const report = { ready: false, operationalReady: false, evidenceRetrievalReady: false, clinicalReady: false, checks: [], counts: {} };
@@ -155,7 +155,7 @@ export async function runReadiness({ origin = 'http://172.18.0.1:27133', token =
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     assert(process.argv.length <= 4, 'Too many arguments');
-    const report = await runReadiness({ origin: process.argv[2] || 'http://172.18.0.1:27133', timeoutMs: process.argv[3] === undefined ? 25000 : Number(process.argv[3]) });
+    const report = await runReadiness({ origin: process.argv[2] || 'http://127.0.0.1:27133', timeoutMs: process.argv[3] === undefined ? 25000 : Number(process.argv[3]) });
     console.log(JSON.stringify(report, null, 2));
     process.exitCode = report.ready ? 0 : 1;
   } catch {

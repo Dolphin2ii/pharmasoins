@@ -11,7 +11,7 @@ WorkingDirectory=/opt/aipharmagent-collecte
 # Collecte-only env file: staff hash + independent session secret. Never the project .env.
 EnvironmentFile=/etc/aipharmagent-collecte/env
 Environment=AIPHARM_COLLECTE_PORT=27134
-Environment=AIPHARM_COLLECTE_HOST=172.18.0.1
+Environment=AIPHARM_COLLECTE_HOST=127.0.0.1
 Environment=AIPHARM_COLLECTE_DB=/var/lib/aipharmagent-collecte/collecte-test.sqlite
 Environment=AIPHARM_COLLECTE_PHARMACY_ID=pharmacie-test-synthetique
 Environment="AIPHARM_COLLECTE_PHARMACY_NAME=Pharmacie de test — données fictives"
@@ -24,7 +24,7 @@ Environment=AIPHARM_CONSULTATION_STAFF_FILE=/var/lib/aipharmagent-collecte/staff
 # in the backup directory, the database or the download.
 Environment=AIPHARM_CONSULTATION_BACKUP_DIR=/var/lib/aipharmagent-collecte/backups
 # The reverse proxy overwrites X-Real-IP; only these peers may supply it.
-Environment=AIPHARM_TRUSTED_PROXIES=127.0.0.1,::1,::ffff:127.0.0.1,172.18.0.1,172.18.0.2,::ffff:172.18.0.1,::ffff:172.18.0.2
+Environment=AIPHARM_TRUSTED_PROXIES=127.0.0.1,::1,::ffff:127.0.0.1
 ExecStart=/usr/bin/node /opt/aipharmagent-collecte/clinical/collecte-server.mjs
 Restart=on-failure
 RestartSec=3

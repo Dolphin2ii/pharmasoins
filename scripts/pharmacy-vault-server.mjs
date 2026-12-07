@@ -1,4 +1,4 @@
-// Optional zero-install-on-workstation LAN Vault server for PharmaSoins.
+// Optional zero-install-on-workstation LAN Vault server for Pharmasoins.
 // Stores ONLY client-encrypted files on disk (same directory layout as Chrome/Edge Shared Folder mode):
 //   <dir>/vault.meta.json
 //   <dir>/events/YYYY-MM/<ts>_<device>_<id>.enc
@@ -134,7 +134,7 @@ function ensureSelfSignedCert(vaultDir, lanIps) {
     'distinguished_name = dn',
     'x509_extensions = v3_ext',
     '[dn]',
-    'CN = PharmaSoins Local Vault',
+    'CN = Pharmasoins Local Vault',
     '[v3_ext]',
     `subjectAltName = ${sanEntries}`,
     'keyUsage = digitalSignature, keyEncipherment',
@@ -581,7 +581,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   loadLocalEnv(ROOT);
   const cliOpts = parseCliArgs(process.argv.slice(2));
   const started = await startVaultServer(cliOpts);
-  console.log(`PharmaSoins Vault LAN Server (${started.https ? 'HTTPS' : 'HTTP'})`);
+  console.log(`Pharmasoins Vault LAN Server (${started.https ? 'HTTPS' : 'HTTP'})`);
   console.log(`Vault folder : ${started.vaultDir}`);
   console.log(`Local URL    : ${started.origin}/tableau`);
   if (started.lanUrls.length) {

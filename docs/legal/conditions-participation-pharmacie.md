@@ -6,11 +6,11 @@ Le texte servi par l’API (`/relay/v1/terms`) et son empreinte SHA-256 constitu
 
 ## 1. Nature et limites du service
 
-PharmaSoins est un service technique de découverte et de transmission. Il ne fournit pas de soins, ne pose pas de diagnostic et ne remplace ni le jugement d’un pharmacien ni les obligations professionnelles de la pharmacie. Le service est complémentaire et **non urgent**. Il n’offre aucun délai de transmission, de réponse ou de prise en charge garanti, et aucune disponibilité continue n’est promise (aucun SLA).
+Pharmasoins est un service technique de découverte et de transmission. Il ne fournit pas de soins, ne pose pas de diagnostic et ne remplace ni le jugement d’un pharmacien ni les obligations professionnelles de la pharmacie. Le service est complémentaire et **non urgent**. Il n’offre aucun délai de transmission, de réponse ou de prise en charge garanti, et aucune disponibilité continue n’est promise (aucun SLA).
 
 La pharmacie maintient un processus téléphonique ou un autre moyen indépendant pour les patients qui ne peuvent pas ou ne veulent pas utiliser le service.
 
-PharmaSoins est une plateforme québécoise gratuite, à but non lucratif et à code source ouvert sous licence Apache 2.0. Le compte pharmacie sert strictement à la sécurité et à la confidentialité des patients : la plateforme ne fait aucune collecte de données à des fins commerciales et ne vend ni ne revend aucune donnée.
+Pharmasoins est une plateforme québécoise gratuite, à but non lucratif et à code source ouvert sous licence Apache 2.0. Le compte pharmacie sert strictement à la sécurité et à la confidentialité des patients : la plateforme ne fait aucune collecte de données à des fins commerciales et ne vend ni ne revend aucune donnée.
 
 ## 2. Réception technique et révision clinique
 

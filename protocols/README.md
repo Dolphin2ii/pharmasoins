@@ -1,6 +1,6 @@
 # Community Clinical Protocols & RAMQ Reference Schemas
 
-Welcome to PharmaSoins' open, auditable clinical rule layer. Any Québec pharmacist or contributor can propose updates to condition screening rules, deterministic red flags, and RAMQ billing code guides via Pull Request **without writing JavaScript**.
+Welcome to Pharmasoins' open, auditable clinical rule layer. Any Québec pharmacist or contributor can propose updates to condition screening rules, deterministic red flags, and RAMQ billing code guides via Pull Request **without writing JavaScript**.
 
 ## Design Principles
 

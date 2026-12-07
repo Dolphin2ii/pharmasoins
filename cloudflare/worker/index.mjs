@@ -1,4 +1,4 @@
-// PharmaSoins central relay on Cloudflare Workers. Public static pages remain on Pages; this Worker
+// Pharmasoins central relay on Cloudflare Workers. Public static pages remain on Pages; this Worker
 // owns the API, D1 authority and per-pharmacy Durable Objects. It holds no clinical database, no
 // pharmacy private key and no plaintext envelope: requests and responses are opaque ciphertext.
 //

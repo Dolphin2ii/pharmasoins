@@ -1,4 +1,4 @@
-// Search, validation, and pharmacy-local merge helpers for the PharmaSoins
+// Search, validation, and pharmacy-local merge helpers for the Pharmasoins
 // Boite a outils / References pratiques catalog. Zero external imports.
 
 export const REFERENCES_SCHEMA_VERSION = 'pharmasoins-references-v1';

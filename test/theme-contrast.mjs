@@ -136,6 +136,18 @@ export async function auditRenderedContrast(page, {
     '.channel-badge', '.state-badge', '.sync-status', '.slot-state', '.tag', '#theme-select', '#theme-toggle',
   ],
 } = {}) {
+  await page.evaluate(async () => {
+    const settling = (document.getAnimations?.() ?? []).filter((anim) => {
+      const timing = anim.effect?.getComputedTiming?.();
+      return anim.playState === 'running' && timing && Number.isFinite(timing.endTime);
+    });
+    if (settling.length > 0) {
+      await Promise.race([
+        Promise.allSettled(settling.map((anim) => anim.finished)),
+        new Promise((resolve) => setTimeout(resolve, 600)),
+      ]);
+    }
+  });
   return page.evaluate(IN_PAGE, { textMin, uiMin, uiSelectors });
 }
 

@@ -71,7 +71,7 @@ async function pageAt(width, height, route, { javaScriptEnabled = true } = {}) {
 }
 
 for (const width of [320, 390, 768, 1024, 1440]) {
-  for (const route of ['/', '/patient.html', '/professionnel.html', '/agent.html', '/documents.html', '/patient-demo.html']) {
+  for (const route of ['/', '/patient.html', '/professionnel.html', '/documents.html', '/patient-demo.html']) {
     const { context, page, errors, requests } = await pageAt(width, 900, route);
     const metrics = await page.evaluate(() => ({ overflow: document.documentElement.scrollWidth - innerWidth, h1: document.querySelectorAll('h1').length, skip: Boolean(document.querySelector('a.skip')), storage: localStorage.length + sessionStorage.length }));
     check(`${route} ${width}px no horizontal overflow`, metrics.overflow <= 1, String(metrics.overflow));
@@ -134,13 +134,15 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       }));
       check(`professionnel ${width}px showcase screenshots loaded`, proChecks.shots);
       check(`professionnel ${width}px benefits section visible`, proChecks.benefits && await page.locator('#avantages-pharmacie').isVisible());
+      check(`professionnel ${width}px GitHub community section visible`, await page.locator('#communaute-github').isVisible());
       check(`professionnel ${width}px hides technical documentary section`, !proChecks.body.includes('Pour les équipes techniques') && !proChecks.body.includes('État documentaire de la base'));
       if (width === 390 || width === 1440) {
         await page.locator('#site-lang-toggle').click();
         await page.waitForFunction(() => document.getElementById('title')?.textContent === 'Pharmacy space');
-        check(`professionnel ${width}px switches heading & dashboard preview to English`,
+        check(`professionnel ${width}px switches heading, dashboard preview & GitHub invitation to English`,
           (await page.locator('#title').textContent()) === 'Pharmacy space'
-            && (await page.locator('#apercu-heading').textContent()) === 'Inside the pharmacy dashboard');
+            && (await page.locator('#apercu-heading').textContent()) === 'Inside the pharmacy dashboard'
+            && (await page.locator('#communaute-heading').textContent()) === 'Share your feedback or contribute directly on GitHub');
         await page.locator('#site-lang-toggle').click();
         await page.waitForFunction(() => document.getElementById('title')?.textContent === 'Espace pharmacie');
         check(`professionnel ${width}px switches back to French`,
@@ -158,7 +160,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
   check(`patient ${width}px primary action opens the redesigned intake`,
     await page.locator('main a.button').first().getAttribute('href') === '/formulaire?lang=fr'
       && !/joindre votre pharmacie|Comment joindre|annuaire/i.test(bodyText ?? '')
-      && !/Pharmacies disponibles|Pharmacie PharmaSoins|514-555-0142/.test(bodyText ?? ''));
+      && !/Pharmacies disponibles|Pharmacie Pharmasoins|514-555-0142/.test(bodyText ?? ''));
   const cta = await page.locator('.cta-row').boundingBox();
   const steps = await page.locator('.flow-steps').boundingBox();
   const safetyBox = await page.locator('.safety').boundingBox();
@@ -208,16 +210,20 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     choices: [...document.querySelectorAll('nav.entrances a')].map((a) => a.getAttribute('href')),
     inventory: document.querySelectorAll('.inventory, #count-documents, #status-message').length,
   }));
-  check('landing header nav reaches the three pages and /documents.html',
-    ['/patient.html', '/professionnel.html', '/agent.html', '/documents.html'].every((href) => landing.nav.includes(href)), landing.nav.join(','));
+  check('landing header nav reaches the public pages without /agent.html',
+    ['/patient.html', '/professionnel.html', '/documents.html'].every((href) => landing.nav.includes(href))
+      && !landing.nav.includes('/agent.html'),
+    landing.nav.join(','));
   check('landing has exactly two audience choices', landing.choices.join(',') === '/patient.html,/professionnel.html', landing.choices.join(','));
   check('landing shows no status inventory', landing.inventory === 0, String(landing.inventory));
   await context.close();
-  for (const route of ['/patient.html', '/professionnel.html', '/agent.html']) {
+  for (const route of ['/patient.html', '/professionnel.html']) {
     const { context: pageContext, page: audiencePage } = await pageAt(1440, 900, route);
     const nav = await audiencePage.evaluate(() => [...document.querySelectorAll('header nav a')].map((a) => a.getAttribute('href')));
-    check(`${route} header nav reaches the three pages and /documents.html`,
-      ['/patient.html', '/professionnel.html', '/agent.html', '/documents.html'].every((href) => nav.includes(href)), nav.join(','));
+    check(`${route} header nav reaches the public pages without /agent.html`,
+      ['/patient.html', '/professionnel.html', '/documents.html'].every((href) => nav.includes(href))
+        && !nav.includes('/agent.html'),
+      nav.join(','));
     if (route === '/patient.html') {
       check('patient primary action opens the redesigned intake', await audiencePage.locator('main a.button').first().getAttribute('href') === '/formulaire?lang=fr');
       check('patient secondary action is a discreet requests link', await audiencePage.locator('.cta-row .text-link').getAttribute('href') === '/demandes');
@@ -316,7 +322,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     check(`professionnel ${width}px production entry and four-state separation`,
       pro.overflow <= 1
         && pro.title === 'Espace pharmacie'
-        && pro.body.includes('Inscrivez votre pharmacie ou connectez-vous')
+        && pro.body.includes('Créez le coffre chiffré local de votre pharmacie ou connectez-vous')
         && !pro.body.includes('J’ai déjà un lien d’accès')
         && !pro.body.includes('L’inscription en ligne n’est pas disponible')
         && !/essai|fictif|démonstration|synthétique/i.test(pro.body)
@@ -369,7 +375,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     }));
     check(`home ${width}px lede above entrance cards`,
       homePos.ledeY < homePos.navY && homePos.text.includes('gratuite et open source')
-        && homePos.patient.includes('Préparez votre consultation'), JSON.stringify(homePos));
+        && homePos.patient.includes('Préparer ma consultation'), JSON.stringify(homePos));
     await context.close();
   }
   {
@@ -546,7 +552,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
 }
 // #51, #52, #57: accessible >=44x44 tap targets, >=16px notices / >=14px fine print, and clean print chrome across 5 widths.
 for (const width of [320, 390, 768, 1024, 1440]) {
-  for (const route of ['/', '/patient.html', '/professionnel.html', '/agent.html', '/documents.html', '/connexion.html', '/equipe.html', '/inscription.html', '/formulaire.html?lang=fr']) {
+  for (const route of ['/', '/patient.html', '/professionnel.html', '/documents.html', '/connexion.html', '/equipe.html', '/inscription.html', '/formulaire.html?lang=fr']) {
     const { context, page, errors } = await pageAt(width, 900, route);
     const ux = await page.evaluate(() => {
       const overflow = document.documentElement.scrollWidth - innerWidth;
@@ -1141,7 +1147,7 @@ for (const width of [1440, 1024, 768, 390, 320]) {
     }));
     check('/faq.html accordion, EN toggle, and accurate zero-tracker cookie disclosure work cleanly',
       isSecondOpen && enTitle?.trim() === 'Frequently asked questions'
-        && faqCheck.q16Answer.includes('No. PharmaSoins uses no advertising cookies')
+        && faqCheck.q16Answer.includes('No. Pharmasoins uses no advertising cookies')
         && faqCheck.dialogCount === 0 && faqCheck.triggerCount === 0,
       JSON.stringify({ isSecondOpen, enTitle, faqCheck }));
   }

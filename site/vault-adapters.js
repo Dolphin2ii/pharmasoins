@@ -7,9 +7,13 @@
 
 const MONTH_DIR_RE = /^\d{4}-\d{2}$/;
 const SAFE_FILE_RE = /^[A-Za-z0-9._-]+\.(?:enc|json)$/;
+const BACKUP_FILE_RE = /^[A-Za-z0-9._-]+\.(?:psbackup\.enc|json)$/;
 const HANDLE_DB = 'pharmasoins_vault_handles_v1';
 const CACHE_DB = 'pharmasoins_vault_cache_v1';
 const BROWSER_DB = 'pharmasoins_vault_browser_v1';
+const CHECKPOINT_DB = 'pharmasoins_vault_checkpoints_v1';
+const BACKUP_PREFS_PREFIX = 'ps_vault_backup_prefs_v1:';
+const BACKUP_SCHEDULES = new Set(['off', 'on-change', 'hourly', 'daily', 'on-lock']);
 
 function assertRelEventPath(relPath) {
   const parts = String(relPath ?? '').split('/');
@@ -183,7 +187,7 @@ export class SharedDirectoryAdapter {
     if (!handle) throw new Error('directory-handle-required');
     this.kind = 'directory';
     this.handle = handle;
-    this.label = `Dossier partagé · ${handle.name || 'PharmaSoins'}`;
+    this.label = `Dossier partagé · ${handle.name || 'Pharmasoins'}`;
   }
 
   async reconnect() {
@@ -768,6 +772,193 @@ export function takePendingClaimRef() {
   const found = peekPendingClaimRef();
   try { sessionStorage.removeItem(PENDING_CLAIM_SESSION_KEY); } catch { /* ignore */ }
   return found;
+}
+
+export function defaultBackupPrefs() {
+  return {
+    schedule: 'daily',
+    maxFiles: 30,
+    checkpointsMax: 15,
+    remindAfterDays: 7,
+    lastAutoBackupAt: null,
+    lastManualExportAt: null,
+    lastCheckpointAt: null,
+    lastAutoError: null,
+  };
+}
+
+export function readBackupPrefs(vaultId) {
+  const base = defaultBackupPrefs();
+  if (!vaultId || typeof globalThis.localStorage?.getItem !== 'function') return base;
+  try {
+    const raw = globalThis.localStorage.getItem(`${BACKUP_PREFS_PREFIX}${vaultId}`);
+    if (!raw) return base;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return base;
+    return {
+      schedule: BACKUP_SCHEDULES.has(parsed.schedule) ? parsed.schedule : base.schedule,
+      maxFiles: Number.isInteger(parsed.maxFiles) && parsed.maxFiles >= 1 && parsed.maxFiles <= 365 ? parsed.maxFiles : base.maxFiles,
+      checkpointsMax: Number.isInteger(parsed.checkpointsMax) && parsed.checkpointsMax >= 1 && parsed.checkpointsMax <= 50 ? parsed.checkpointsMax : base.checkpointsMax,
+      remindAfterDays: Number.isInteger(parsed.remindAfterDays) && parsed.remindAfterDays >= 0 && parsed.remindAfterDays <= 90 ? parsed.remindAfterDays : base.remindAfterDays,
+      lastAutoBackupAt: typeof parsed.lastAutoBackupAt === 'number' ? parsed.lastAutoBackupAt : null,
+      lastManualExportAt: typeof parsed.lastManualExportAt === 'number' ? parsed.lastManualExportAt : null,
+      lastCheckpointAt: typeof parsed.lastCheckpointAt === 'number' ? parsed.lastCheckpointAt : null,
+      lastAutoError: typeof parsed.lastAutoError === 'string' ? parsed.lastAutoError : null,
+    };
+  } catch {
+    return base;
+  }
+}
+
+export function writeBackupPrefs(vaultId, patch) {
+  if (!vaultId || typeof globalThis.localStorage?.setItem !== 'function') return defaultBackupPrefs();
+  const next = { ...readBackupPrefs(vaultId), ...(patch && typeof patch === 'object' ? patch : {}) };
+  if (!BACKUP_SCHEDULES.has(next.schedule)) next.schedule = 'daily';
+  try {
+    globalThis.localStorage.setItem(`${BACKUP_PREFS_PREFIX}${vaultId}`, JSON.stringify(next));
+  } catch { /* quota or blocked storage */ }
+  return next;
+}
+
+/**
+ * Backup folder adapter over the browser File System Access API (`slot = 'backup'`).
+ * Writes timestamped `.psbackup.enc` files into a chosen local/cloud-synced folder (OneDrive,
+ * Google Drive, NAS, external drive) and automatically prunes older backups beyond retention.
+ */
+export class BackupDirectoryAdapter {
+  constructor(handle) {
+    if (!handle) throw new Error('backup-directory-handle-required');
+    this.kind = 'backup-directory';
+    this.handle = handle;
+    this.label = handle.name || 'Dossier de sauvegarde';
+  }
+
+  async checkPermission({ prompt = false } = {}) {
+    if (typeof this.handle.queryPermission !== 'function') return 'granted';
+    const opts = { mode: 'readwrite' };
+    const status = await this.handle.queryPermission(opts).catch(() => 'prompt');
+    if (status === 'granted') return 'granted';
+    if (prompt && typeof this.handle.requestPermission === 'function') {
+      return await this.handle.requestPermission(opts).catch(() => 'denied');
+    }
+    return status;
+  }
+
+  async reconnect() {
+    return (await this.checkPermission({ prompt: true })) === 'granted';
+  }
+
+  async writeBackupFile(fileName, obj) {
+    const clean = String(fileName ?? '');
+    if (!BACKUP_FILE_RE.test(clean) || clean.includes('..') || clean.includes('/') || clean.includes('\\')) {
+      throw new Error('backup-path-invalid');
+    }
+    await writeJsonToHandle(this.handle, clean, obj);
+  }
+
+  async listBackupFiles() {
+    const items = [];
+    for await (const [name, entry] of this.handle.entries()) {
+      if (entry?.kind !== 'file' || !BACKUP_FILE_RE.test(name)) continue;
+      let size = null;
+      let lastModified = null;
+      try {
+        const file = await entry.getFile();
+        size = file.size;
+        lastModified = file.lastModified;
+      } catch { /* ignore file stat failure */ }
+      items.push({ name, size, lastModified });
+    }
+    items.sort((a, b) => b.name.localeCompare(a.name));
+    return items;
+  }
+
+  async readBackupFile(name) {
+    const clean = String(name ?? '');
+    if (!BACKUP_FILE_RE.test(clean) || clean.includes('..') || clean.includes('/') || clean.includes('\\')) {
+      throw new Error('backup-path-invalid');
+    }
+    return readJsonFromHandle(this.handle, clean);
+  }
+
+  async pruneBackups(maxFiles = 30) {
+    const limit = Math.max(1, Number(maxFiles) || 30);
+    const items = await this.listBackupFiles();
+    for (const stale of items.slice(limit)) {
+      try { await this.handle.removeEntry(stale.name); } catch { /* ignore */ }
+    }
+  }
+}
+
+/**
+ * Local IndexedDB encrypted checkpoint ring buffer so accidental edits, browser folder hiccups,
+ * or restore operations always keep recent recoverable snapshots inside this browser.
+ */
+export class LocalCheckpointStore {
+  constructor() {
+    this.mem = new Map();
+  }
+
+  async saveCheckpoint(vaultId, backupObj, { reason = 'auto', maxCheckpoints = 15 } = {}) {
+    if (!vaultId || !backupObj) return null;
+    const ts = Date.now();
+    const cleanReason = String(reason || 'auto').replace(/[^a-z0-9_-]/gi, '').slice(0, 24) || 'auto';
+    const id = `${vaultId}:${String(ts).padStart(15, '0')}_${cleanReason}`;
+    const entry = {
+      id,
+      vaultId,
+      ts,
+      reason: cleanReason,
+      exportedAt: backupObj.exportedAt ?? new Date(ts).toISOString(),
+      revision: Number(backupObj.revision ?? 0),
+      counts: backupObj.counts ?? { cases: 0, followUps: 0 },
+      backup: backupObj,
+    };
+    this.mem.set(id, entry);
+    await idbSet(CHECKPOINT_DB, 'checkpoints', id, entry);
+    await this.pruneCheckpoints(vaultId, maxCheckpoints);
+    return entry;
+  }
+
+  async listCheckpoints(vaultId = null) {
+    const rows = await idbEntries(CHECKPOINT_DB, 'checkpoints');
+    const combined = new Map();
+    if (rows) {
+      for (const [k, v] of rows) {
+        if (typeof k === 'string' && v && typeof v === 'object') combined.set(k, v);
+      }
+    }
+    for (const [k, v] of this.mem.entries()) combined.set(k, v);
+    const prefix = vaultId ? `${vaultId}:` : '';
+    const out = [];
+    for (const [key, val] of combined.entries()) {
+      if (prefix && !key.startsWith(prefix)) continue;
+      out.push(val);
+    }
+    out.sort((a, b) => (b.ts ?? 0) - (a.ts ?? 0));
+    return out;
+  }
+
+  async getCheckpoint(id) {
+    if (!id) return null;
+    const stored = await idbGet(CHECKPOINT_DB, 'checkpoints', id);
+    if (stored) return stored;
+    return this.mem.get(id) ?? null;
+  }
+
+  async deleteCheckpoint(id) {
+    if (!id) return;
+    this.mem.delete(id);
+    await idbDelete(CHECKPOINT_DB, 'checkpoints', id);
+  }
+
+  async pruneCheckpoints(vaultId, maxCheckpoints = 15) {
+    const limit = Math.max(1, Number(maxCheckpoints) || 15);
+    const items = await this.listCheckpoints(vaultId);
+    for (const stale of items.slice(limit)) {
+      await this.deleteCheckpoint(stale.id);
+    }
+  }
 }
 
 /**

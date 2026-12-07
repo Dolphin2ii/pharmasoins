@@ -7,16 +7,16 @@
   <meta name='theme-color' content='#f6f9fc' media='(prefers-color-scheme: light)'>
   <meta name='theme-color' content='#0B141B' media='(prefers-color-scheme: dark)'>
   <meta name="robots" content="noindex">
-  <meta name="description" content="Conditions de participation des pharmacies à PharmaSoins : nature du service, réception des demandes, chiffrement, confidentialité et responsabilités.">
+  <meta name="description" content="Conditions de participation des pharmacies à Pharmasoins : nature du service, réception des demandes, chiffrement, confidentialité et responsabilités.">
   <link rel="canonical" href="https://pharmasoins.ca/conditions">
-  <title>Conditions de participation — PharmaSoins</title>
-  <link rel='stylesheet' href='/intake.css?v=20261201-overhaul'>
+  <title>Conditions de participation — Pharmasoins</title>
+  <link rel='stylesheet' href='/intake.css?v=20261206-ux1'>
   <script src='/theme.js?v=20261201-overhaul'></script>
 </head>
 <body>
   <a class='skip' href='#main'>Aller au contenu</a>
   <header class='top'>
-    <a class='brand' href='/'>PharmaSoins</a>
+    <a class='brand' href='/'>Pharmasoins</a>
     <nav class='lang' aria-label='Navigation'>
       <a href="/inscription">Inscription d’une pharmacie</a>
       <a href="/formulaire?lang=fr">Demander une consultation</a><button type="button" id="site-lang-toggle" class="site-lang-toggle" aria-label="Switch to English" title="Switch to English" aria-pressed="false"><span data-lang-opt="fr" class="is-active">FR</span><span class="site-lang-sep" aria-hidden="true">/</span><span data-lang-opt="en">EN</span></button><button type='button' id='theme-toggle' class='theme-toggle' aria-label='Passer au mode sombre' title='Passer au mode sombre' aria-pressed='false' data-label-dark='Passer au mode sombre' data-label-light='Passer au mode clair'><svg class='icon-moon' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'/></svg><svg class='icon-sun' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><circle cx='12' cy='12' r='4'/><path d='M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41'/></svg></button>
@@ -28,46 +28,35 @@
 
     <section aria-labelledby='nature'>
       <h2 id='nature'>1. Nature et limites du service</h2>
-      <p>PharmaSoins est un service technique de découverte et de transmission. Il ne fournit pas de
+      <p>Pharmasoins est un service technique de découverte et de transmission. Il ne fournit pas de
         soins, ne pose pas de diagnostic et ne remplace ni le jugement d’un pharmacien ni les obligations
         professionnelles de la pharmacie. Le service est complémentaire et <strong>non urgent</strong>.
         Il n’offre aucun délai de transmission, de réponse ou de prise en charge garanti, et aucune
         disponibilité continue n’est promise (aucun SLA).</p>
       <p>La pharmacie maintient un processus téléphonique ou un autre moyen indépendant pour les patients
         qui ne peuvent pas ou ne veulent pas utiliser le service.</p>
-      <p>PharmaSoins est une plateforme québécoise gratuite, à but non lucratif et à code source ouvert sous
+      <p>Pharmasoins est une plateforme québécoise gratuite, à but non lucratif et à code source ouvert sous
         licence Apache 2.0. Le compte pharmacie sert strictement à la sécurité et à la confidentialité des
         patients : la plateforme ne fait aucune collecte de données à des fins commerciales et ne vend ni ne
         revend aucune donnée.</p>
     </section>
 
     <section aria-labelledby='receipt'>
-      <h2 id='receipt'>2. Réception technique et révision clinique</h2>
-      <p>Un accusé technique (HTTP 202, sauvegarde locale, message « envoyé ») ne prouve pas que la
-        pharmacie a reçu la demande ni qu’un membre du personnel l’a lue. La réception par le système de
-        la pharmacie, la lecture par le personnel, l’assignation à un pharmacien et la révision clinique
-        sont des états distincts.</p>
-      <p>Avant tout transfert, les réponses du patient sont conservées localement dans son navigateur. Une
-        demande non réclamée reste accessible par code QR pendant 48 heures; après ce délai le code QR
-        expire et le patient doit créer une nouvelle demande. Une fois la demande réclamée par une
-        pharmacie, le dossier suit le cycle de conservation de cette pharmacie, sous sa responsabilité,
-        jusqu’à sa fermeture ou son expiration.</p>
-      <p>Si le lien avec la pharmacie est interrompu, le patient est orienté vers le téléphone de la
-        pharmacie. Aucune file d’attente centrale indéfinie et aucun repli clinique central ne sont promis.</p>
+      <h2 id='receipt'>2. Réception locale et révision clinique</h2>
+      <p>Un code QR généré par le patient ou un message « envoyé » sur une tablette au comptoir ne prouve pas à lui seul qu’un pharmacien a déjà ouvert ou lu la demande. La réception au comptoir, la vérification technique, l’assignation à un pharmacien et la décision clinique demeurent des étapes distinctes.</p>
+      <p>Sur pharmasoins.ca, aucune base centrale de dossiers patients n’est conservée : les réponses du patient restent dans son navigateur (chiffrement AES-256-GCM en code QR <code>PSQ1:</code> ou <code>PSV1:</code>). Une fois ajoutée au comptoir, la consultation relève uniquement du coffre chiffré local de la pharmacie, sous sa responsabilité et sa politique de conservation.</p>
+      <p>En cas de difficulté technique ou d’interruption, le patient est invité à appeler directement la pharmacie.</p>
     </section>
 
     <section aria-labelledby='encryption'>
       <h2 id='encryption'>3. Chiffrement et confiance</h2>
-      <p>Les enveloppes de demande et de réponse sont chiffrées entre le navigateur et le connecteur de la pharmacie : le texte des enveloppes est chiffré de bout en bout, mais la plateforme ne garantit pas un chiffrement de bout en bout du service complet. La plateforme relaie du texte chiffré et voit des métadonnées d’acheminement.</p>
-      <p>La plateforme distribue la clé publique et le code JavaScript public : un poste central compromis pourrait techniquement substituer une clé ou lire le contenu avant chiffrement. Les clés privées et les dossiers cliniques restent contrôlés par la pharmacie.</p>
-      <p>Le chiffrement ne protège pas contre un poste de pharmacie compromis, un navigateur compromis ou une erreur de destination.</p>
+      <p>Les formulaires chiffrés par code QR, tablette au comptoir et coffre local de la pharmacie utilisent un chiffrement AES-256-GCM dont les clés (phrase secrète PBKDF2 à 600 000 itérations, clé de récupération ou NIP à 6 chiffres) demeurent du côté du patient ou de la pharmacie.</p>
+      <p>Dans le cas d’un déploiement en mode relais autonome, les enveloppes de demande et de réponse sont chiffrées entre le navigateur et le connecteur de la pharmacie, mais la plateforme distribue le code JavaScript public et ne garantit pas un chiffrement de bout en bout du service complet : un poste central compromis pourrait techniquement substituer une clé publique ou altérer le code servi. Le chiffrement ne protège pas non plus contre un poste de pharmacie compromis, un navigateur compromis ni une erreur d’aiguillage humain.</p>
     </section>
 
     <section aria-labelledby='privacy'>
       <h2 id='privacy'>4. Confidentialité et rôles</h2>
-      <p>La pharmacie demeure responsable du traitement des dossiers patients qu’elle contrôle et des décisions
-        cliniques. La plateforme agit comme intermédiaire technique et ne reçoit pas les réponses cliniques,
-        les mots de passe du personnel ni les sessions cliniques.</p>
+      <p>La pharmacie demeure responsable de ses dossiers patients locaux, de ses sauvegardes (automatiques ou manuelles) et de ses décisions cliniques. La plateforme n’héberge aucune base centrale des dossiers patients, mots de passe ou sessions locales du coffre de la pharmacie.</p>
       <p>Une assistance par intelligence artificielle (IA) peut faciliter certaines étapes du parcours :
         pour le patient, en générant des questions cliniques ciblées pendant la saisie du formulaire; pour
         l’équipe de la pharmacie ou du laboratoire, en préparant, structurant et traduisant les résumés
@@ -118,6 +107,6 @@
         reste sans acceptation.</p>
     </section>
   </main>
-  <script type="module" src="/site-lang.js?v=20261204-v7"></script>
+  <script type="module" src="/site-lang.js?v=20261206-ux1"></script>
 </body>
 </html>

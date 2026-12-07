@@ -74,7 +74,7 @@ function validateCitations(list, path, errors) {
 }
 
 /**
- * Validate a clinical protocol object against the PharmaSoins v1 schema and PII guards.
+ * Validate a clinical protocol object against the Pharmasoins v1 schema and PII guards.
  */
 export function validateClinicalProtocol(protocol) {
   const errors = [];
@@ -144,7 +144,7 @@ export function validateClinicalProtocol(protocol) {
 }
 
 /**
- * Validate a RAMQ billing code catalog against the PharmaSoins v1 schema and PII guards.
+ * Validate a RAMQ billing code catalog against the Pharmasoins v1 schema and PII guards.
  */
 export function validateRamqCodeCatalog(catalog) {
   const errors = [];

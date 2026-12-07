@@ -3137,14 +3137,6 @@ button.tab[aria-pressed="true"] .tab-badge {
   border: 1px solid var(--line);
 }
 .intake-photo-meta-col { display: flex; flex-direction: column; gap: 0.25rem; align-items: flex-start; }
-.ai-questions-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
-}
 .ai-privacy-badge {
   display: inline-flex;
   align-items: center;
@@ -5807,5 +5799,450 @@ textarea#quick-ai-note {
   :root[data-theme="system"] #quick-manual-details {
     background: var(--ps-surface);
     border-color: var(--ps-line);
+  }
+}
+
+.vault-backup-reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  margin-bottom: 0.85rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--warn-border);
+  border-radius: 12px;
+  background: var(--warn-bg);
+  color: var(--ink);
+}
+.vault-backup-reminder p {
+  margin: 0;
+  flex: 1 1 16rem;
+}
+.vault-backup-reminder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.vault-backup-card,
+.vault-quick-export-box {
+  margin-top: 0.9rem;
+  padding: 0.95rem 1rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 12px;
+  background: var(--ps-canvas);
+}
+.vault-backup-card h4,
+.vault-quick-export-box h4 {
+  margin: 0 0 0.45rem;
+}
+.vault-backup-prefs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.65rem;
+  margin-top: 0.65rem;
+}
+.vault-checkpoints-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px dashed var(--ps-line);
+}
+.vault-checkpoints-bar p {
+  margin: 0;
+}
+.vault-backup-list {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.45rem 0 0.75rem;
+  max-height: 14rem;
+  overflow-y: auto;
+}
+.vault-backup-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 10px;
+  background: var(--ps-surface);
+  min-width: 0;
+}
+.vault-backup-item-meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vault-backup-item-meta strong {
+  display: block;
+  font-size: 0.9rem;
+}
+.vault-backup-item-meta span {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.vault-gate-restore-panel h3 {
+  margin-top: 0;
+}
+
+/* ==========================================================================
+   2026-12-06 UX Overhaul — Patient Intake Mobile Accessibility &
+   Pharmacist Dashboard Declutter
+   ========================================================================== */
+
+/* ---- Patient intake: prominent language bar, tactile 2x2 cards, 44px controls ---- */
+body.patient-intake .intake-preferences {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 0.9rem;
+}
+body.patient-intake .intake-preferences .lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.3rem 0.4rem 0.3rem 0.75rem;
+  border: 1px solid var(--ps-line);
+  border-radius: 999px;
+  background: var(--ps-surface);
+  box-shadow: 0 1px 2px rgba(20, 36, 58, 0.04);
+}
+body.patient-intake .lang-globe-icon {
+  flex: none;
+  color: var(--accent);
+}
+body.patient-intake .intake-preferences .lang select {
+  min-height: 44px;
+  border: 1px solid var(--ps-border-ui);
+  border-radius: 999px;
+  padding: 0.3rem 0.75rem;
+  font-weight: 600;
+}
+body.patient-intake .category-card {
+  position: relative;
+}
+body.patient-intake .category-card-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  font-size: 1.28rem;
+  line-height: 1;
+}
+body.patient-intake .category-card .category-card-title {
+  padding-right: 1.85rem;
+}
+body.patient-intake .category-card[aria-checked="true"]::after {
+  content: "✓";
+  position: absolute;
+  top: 0.72rem;
+  right: 0.72rem;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  display: grid;
+  place-items: center;
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1;
+}
+:root[data-theme="dark"] body.patient-intake .category-card[aria-checked="true"]::after {
+  color: #08121d;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] body.patient-intake .category-card[aria-checked="true"]::after {
+    color: #08121d;
+  }
+}
+body.patient-intake .intake-assist-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 48px;
+}
+body.patient-intake .assist-icon {
+  flex: none;
+}
+body.patient-intake #intake-dictate-btn.is-listening {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+body.patient-intake .review-edit-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+body.patient-intake .review-inline-save,
+body.patient-intake .review-inline-cancel {
+  min-width: 44px;
+  min-height: 44px;
+}
+body.patient-intake .stage-actions {
+  border-top: 1px solid var(--line);
+  padding-top: 1.05rem;
+  margin-top: 1.35rem;
+  gap: 0.6rem;
+}
+body.patient-intake .stage-actions .primary {
+  min-height: 48px;
+  padding-inline: 1.35rem;
+}
+body.patient-intake .stage-actions #stage-next {
+  margin-left: auto;
+}
+@media (max-width: 600px) {
+  body.patient-intake .top {
+    padding: 0.5rem 0.85rem;
+    gap: 0.4rem 0.65rem;
+  }
+  body.patient-intake .top .brand small {
+    display: none;
+  }
+  body.patient-intake .top .lang a {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.45rem 0.55rem;
+    font-size: 0.92rem;
+  }
+  body.patient-intake .intake-preferences {
+    justify-content: stretch;
+  }
+  body.patient-intake .intake-preferences .lang {
+    width: 100%;
+    justify-content: space-between;
+  }
+  body.patient-intake .intake-preferences .lang select {
+    flex: 1 1 auto;
+    max-width: 14rem;
+  }
+  body.patient-intake .toggle-pill {
+    min-height: 46px;
+  }
+}
+@media (max-width: 520px) {
+  body.patient-intake .intake-assist-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+  body.patient-intake .intake-assist-bar > .small {
+    grid-column: 1 / -1;
+  }
+  body.patient-intake .intake-assist-btn {
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+  }
+  body.patient-intake .stage-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  body.patient-intake .stage-actions > button {
+    width: 100%;
+    margin-left: 0;
+  }
+  body.patient-intake .stage-actions #stage-next,
+  body.patient-intake .stage-actions #submit,
+  body.patient-intake .stage-actions #stage-finish {
+    order: 1;
+  }
+  body.patient-intake .stage-actions #stage-back {
+    order: 2;
+  }
+  body.patient-intake .stage-actions #save,
+  body.patient-intake .stage-actions #save-later {
+    order: 3;
+  }
+  body.patient-intake .stage-actions #clear-draft {
+    order: 4;
+  }
+}
+
+/* ---- Pharmacist dashboard: two-zone topbar, clear cards, sticky dossier bar ---- */
+body.consultation-dashboard .dashboard-workspace-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 0.9rem;
+  margin: 0 0 0.75rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--ps-line);
+}
+body.consultation-dashboard .topbar-identity {
+  flex: 1 1 16rem;
+}
+body.consultation-dashboard .topbar-utilities {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-left: auto;
+}
+body.consultation-dashboard .topbar-utilities button {
+  min-height: 40px;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.86rem;
+}
+body.consultation-dashboard .dashboard-workspace-topbar .view-tabs {
+  order: 3;
+  flex: 1 0 100%;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem;
+  border-radius: 14px;
+  background: var(--ps-surface);
+  border: 1px solid var(--ps-line);
+  box-shadow: 0 1px 2px rgba(20, 36, 58, 0.04);
+}
+body.consultation-dashboard .dashboard-workspace-topbar .view-tabs .tab {
+  min-height: 38px;
+  padding: 0.28rem 0.95rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+body.consultation-dashboard .vault-gate {
+  max-width: 52rem;
+  margin: 1.25rem auto;
+  padding: 1.35rem 1.5rem;
+}
+body.consultation-dashboard .schedule-head-bar {
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--ps-line);
+  margin-bottom: 0.65rem;
+}
+body.consultation-dashboard .quick-ai-card {
+  padding: 0.7rem 0.8rem;
+  margin: 0.45rem 0 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--ps-teal-600) 35%, var(--ps-line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ps-teal-050) 55%, var(--ps-surface));
+}
+body.consultation-dashboard .quick-ai-card .actions {
+  margin: 0.45rem 0 0;
+}
+body.consultation-dashboard .cases-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.85rem;
+}
+body.consultation-dashboard #case-detail .case-detail-context-bar {
+  position: sticky;
+  top: 62px;
+  z-index: 6;
+  background: var(--ps-surface);
+  border: 1px solid var(--ps-line);
+  border-radius: 12px;
+  padding: 0.6rem 0.85rem;
+  box-shadow: 0 4px 12px rgba(20, 36, 58, 0.07);
+}
+body.consultation-dashboard #case-detail.is-minimized .case-detail-context-bar {
+  position: static;
+  padding-bottom: 0.6rem;
+  box-shadow: none;
+}
+@media (max-width: 860px) {
+  body.consultation-dashboard .dashboard-workspace-topbar .view-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    justify-content: flex-start;
+  }
+  body.consultation-dashboard .dashboard-workspace-topbar .view-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  body.consultation-dashboard .topbar-utilities {
+    margin-left: 0;
+  }
+  body.consultation-dashboard #case-detail .case-detail-context-bar {
+    position: static;
+  }
+}
+@media (max-width: 600px) {
+  body.consultation-dashboard .wrap.dashboard-wrap {
+    padding: 0.45rem 0.7rem 2rem;
+  }
+  body.consultation-dashboard .vault-gate {
+    padding: 1rem;
+  }
+  body.consultation-dashboard .cases-title-row .cases-claim-open-btn {
+    width: 100%;
+  }
+  body.consultation-dashboard .topbar-utilities {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+@media print {
+  body.consultation-dashboard .topbar-utilities,
+  body.consultation-dashboard .dashboard-workspace-topbar {
+    display: none !important;
+  }
+}
+
+/* ---- Stage 1 AI loading skeleton & initial boot state ---- */
+.ai-questions-skeleton {
+  display: grid;
+  gap: 0.65rem;
+}
+.ai-skeleton-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 0.85rem 0.95rem;
+}
+.ai-skeleton-line {
+  height: 0.85rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--line) 65%, var(--surface));
+}
+.ai-skeleton-line + .ai-skeleton-line {
+  margin-top: 0.55rem;
+}
+.ai-skeleton-line--tag {
+  width: 6.5rem;
+  height: 0.65rem;
+}
+.ai-skeleton-line--title {
+  width: 82%;
+}
+.ai-skeleton-line--short {
+  width: 54%;
+}
+.intake-boot-loading {
+  margin: 0.75rem 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ai-skeleton-line {
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--line) 55%, var(--surface)) 0%,
+      color-mix(in srgb, var(--line) 25%, var(--surface)) 50%,
+      color-mix(in srgb, var(--line) 55%, var(--surface)) 100%
+    );
+    background-size: 200% 100%;
+    animation: aiSkeletonShimmer 1.35s ease-in-out infinite;
+  }
+  @keyframes aiSkeletonShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
   }
 }

@@ -30,7 +30,7 @@ body:
         - Patient portal & form (/formulaire, /remise)
         - Pharmacist dashboard & local vault (/tableau)
         - Public directory & Workers
-        - PharmaSoins context graph & MCP (/mcp)
+        - Pharmasoins context graph & MCP (/mcp)
         - Build / CI / Windows or Linux setup
     validations:
       required: true

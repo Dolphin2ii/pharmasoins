@@ -177,19 +177,8 @@ Required properties:
 ## Hosted synthetic demo deployment (2026-11-17)
 
 - Origin: `https://demo.aipharmagent.com/` → `/consultation/staff`. DNS is a proxied CNAME to the
-  existing Cloudflare Tunnel; the edge certificate covers `*.aipharmagent.com` (verified, no bypass).
-  The tunnel has one added ingress rule for this hostname; all pre-existing rules were retained and
-  compared. NPM has one host-scoped `proxy_host/12.conf` serving `/` (honest notice) and
-  `/consultation/` (plus the backup upload bound) to the app; `/connector/status`, config and unknown
-  paths are 404. The app binds a private Docker-bridge address for the colocated terminator; it is not
-  public. No zone-wide SSL mode change, new provider/cost, origin private key or real pharmacy was added.
-- Runtime source `6e792c8` deployed to `/opt/aipharmagent-relay` and
-  `/opt/aipharmagent-demo-connector`; source dirs and the public webroot allowlist were byte-compared.
-  Only relay and demo connector were restarted; collecte was untouched.
-- Private backup before change:
-  `/root/.config/aipharmagent/release-demo-20261117T171002Z/` (quiesced runtime/config/DB tar with
-  SQLite integrity checks, prior NPM/tunnel/DNS state). Rollback removes the demo DNS/ingress/NPM host
-  and restores the previous trees; additive tables and accepted synthetic records are preserved.
+- Edge reverse-proxy configuration serves `/` (honest notice) and `/consultation/` (with bounded upload limit), returning 404 on `/connector/status`, config, and unknown paths. The local app binds a private loopback or LAN interface rather than public exposure without a tunnel.
+- Deployment checklists preserve backups outside Git and run SQLite integrity checks before swaps.
 - Live checks: trusted certificate and redirect; wrong/right login, cookie flags, CSRF, cross-origin,
   logout/session invalidation, private-path denials; central discovery → demo origin; full synthetic
   patient intake to receipt/tracking; QR form-only phone page; desktop and 390 px. Admin reset/owner
@@ -235,11 +224,4 @@ clinical review. Do not describe any of those as done.
 
 ## Deployed state (2026-11-18, synthetic demo)
 
-- Live assets are served from the two pharmacy services only: `aipharmagent-relay` and
-  `aipharmagent-demo-connector`, with the public pages mirrored in `/root/npm/data/aipharmagent.com/`.
-  The staff app cache version is `?v=20261118w8`; central intake assets are `20261118-ux-5`.
-- Live Playwright verification on `demo.aipharmagent.com` and `aipharmagent.com`: 75 checks, 0 failed
-  (QR counter journey, staff-assisted submission, phone slot, public self-booking, security negatives,
-  responsive widths). Synthetic data only; `clinicalReady:false`, `realPatientData:false`.
-- The demo document upload is proxied with a bounded 3 MiB `documents` location while every other route
-  keeps the 64k default. Rollback material is under `/root/.config/aipharmagent/release-wave3-*`.
+- Live checks verify synthetic demo assets served cleanly with CSP headers, bounded 3 MiB document uploads, and rollback checkpoints maintained outside the Git repository.

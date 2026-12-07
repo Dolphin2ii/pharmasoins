@@ -4,10 +4,15 @@ const $ = (id) => document.getElementById(id);
 const form = $('register-form');
 const error = $('register-error');
 
-const PASSWORD_RULE_MESSAGE = 'Le mot de passe doit contenir au moins 8 caractères, dont une majuscule, un chiffre et un symbole.';
+function passwordRuleMessage() {
+  return vaultMode
+    ? 'Le mot de passe doit contenir au moins 12 caractères, dont une majuscule, un chiffre et un symbole.'
+    : 'Le mot de passe doit contenir au moins 8 caractères, dont une majuscule, un chiffre et un symbole.';
+}
 
 function passwordProblem(password) {
-  if (typeof password !== 'string' || password.length < 8) return 'password-too-short';
+  const minLen = vaultMode ? 12 : 8;
+  if (typeof password !== 'string' || password.length < minLen) return 'password-too-short';
   if (password.length > 128) return 'password-too-long';
   if (!/[A-Z]/.test(password) || !/\d/.test(password) || !/[^A-Za-z0-9\s]/.test(password)) return 'password-requirements';
   return null;
@@ -317,7 +322,7 @@ async function submitEmailSignup(payload) {
   }
   if (result.code === 'wait-before-resend') { fail('Patientez quelques secondes avant de renvoyer un courriel.'); return; }
   if (result.code === 'email-invalid') { fail('Indiquez une adresse courriel valide.'); return; }
-  if (result.code === 'password-requirements' || result.code === 'password-too-short') { fail(PASSWORD_RULE_MESSAGE); return; }
+  if (result.code === 'password-requirements' || result.code === 'password-too-short') { fail(passwordRuleMessage()); return; }
   if (result.code === 'password-too-long') { fail('Utilisez au plus 128 caractères.'); return; }
   if (result.code === 'password-too-simple') { fail('Ce mot de passe est trop simple.'); return; }
   if (result.code === 'phone-in-use') { fail('Ce numéro de téléphone est déjà associé à un autre compte.'); return; }
@@ -329,7 +334,7 @@ form?.addEventListener('submit', async (event) => {
   error.hidden = true;
   const password = $('r-password').value;
   if (password && passwordProblem(password)) {
-    fail(PASSWORD_RULE_MESSAGE);
+    fail(passwordRuleMessage());
     $('r-password')?.focus();
     return;
   }
@@ -453,7 +458,7 @@ async function init() {
     showForm();
     return;
   }
-  if (!String(location?.protocol ?? '').startsWith('http') || hasWorkerRelay) {
+  if (!String(location?.protocol ?? '').startsWith('http') || (!config.localFirst && hasWorkerRelay)) {
     show($('register-closed'));
     return;
   }
@@ -461,6 +466,11 @@ async function init() {
     const { detectVaultState } = await import('/vault-adapters.js');
     await detectVaultState();
     vaultMode = true;
+    if ($('r-password')) $('r-password').minLength = 12;
+    if ($('r-password-confirm')) $('r-password-confirm').minLength = 12;
+    if ($('register-password-hint')) {
+      $('register-password-hint').textContent = 'Au moins 12 caractères, incluant au moins une majuscule, un chiffre et un symbole.';
+    }
     showForm();
   } catch {
     show($('register-closed'));

@@ -1,6 +1,6 @@
 # Patient service: clinical boundary and implementation gate
 
-Updated 2026-10-30. User direction: three audiences (patient, professional, AI agent); patient questionnaire with pharmacist callback, limited to verified covered services. Reuse the proven Réclamacie vaccination/collecte-clinique storage and export/import design in an isolated AI PharmAgent implementation. User-confirmed operator: Familiprix Florence Le Inc., 2500 Rue Jean-Talon E, Montréal, QC H2A 1T7; phone 514-727-8967, fax 514-727-8965. These are owner-supplied details, not an independently verified account binding; the responsible pharmacist's identity remains to be confirmed.
+Updated 2026-10-30. Architecture design notes for three audiences (patient, professional, AI agent) in an isolated local-first Pharmasoins implementation. Each participating pharmacy confirms its own operator details, responsible pharmacist, and local encrypted workspace before clinical use.
 
 ## Separate products, one entrance
 

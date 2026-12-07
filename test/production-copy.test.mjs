@@ -54,19 +54,19 @@ test('/demandes shows the empty-state message once and keeps the non-empty state
 });
 
 test('page titles use one descriptive order and separator', async () => {
-  assert.match(await read('remise.html'), /<title>Demande de consultation — PharmaSoins<\/title>/);
-  assert.match(await read('invitation.html'), /<title>Formulaire de consultation — PharmaSoins<\/title>/);
-  assert.match(await read('formulaire.html'), /<title>Demande de consultation — PharmaSoins<\/title>/);
+  assert.match(await read('remise.html'), /<title>Demande de consultation — Pharmasoins<\/title>/);
+  assert.match(await read('invitation.html'), /<title>Formulaire de consultation — Pharmasoins<\/title>/);
+  assert.match(await read('formulaire.html'), /<title>Demande de consultation — Pharmasoins<\/title>/);
 
   const handoff = await read('consultation-handoff.js');
-  assert.match(handoff, /document\.title = text\(\)\.title \+ ' — PharmaSoins';/);
-  assert.doesNotMatch(handoff, /PharmaSoins - /);
+  assert.match(handoff, /document\.title = text\(\)\.title \+ ' — Pharmasoins';/);
+  assert.doesNotMatch(handoff, /Pharmasoins - /);
 
   const intake = await read('intake.js');
-  assert.match(intake, /document\.title = handoffCopy\(state\.locale\)\.title \+ ' — PharmaSoins';/);
-  assert.match(intake, /document\.title = copy\.title \+ ' — PharmaSoins';/);
-  assert.doesNotMatch(intake, /'PharmaSoins — ' \+/);
+  assert.match(intake, /document\.title = handoffCopy\(state\.locale\)\.title \+ ' — Pharmasoins';/);
+  assert.match(intake, /document\.title = copy\.title \+ ' — Pharmasoins';/);
+  assert.doesNotMatch(intake, /'Pharmasoins — ' \+/);
 
   const remise = await read('remise.js');
-  assert.match(remise, /document\.title = copy\.title \+ ' — PharmaSoins';/);
+  assert.match(remise, /document\.title = copy\.title \+ ' — Pharmasoins';/);
 });

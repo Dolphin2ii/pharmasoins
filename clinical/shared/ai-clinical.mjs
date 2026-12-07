@@ -1,4 +1,4 @@
-// Zero-PII Clinical AI Engine for PharmaSoins.
+// Zero-PII Clinical AI Engine for Pharmasoins.
 // Runs identically in Node.js, Cloudflare Workers, and Cloudflare Pages Functions.
 // Strictly strips all identifying fields before any outbound AI request and verifies
 // every clinical citation against protocols/references-catalog.json.
@@ -16,6 +16,7 @@ import {
   getLocalizedHypertensionProtocol,
   getLocalizedVoyageProtocol,
   getLocalizedGeneralProtocol,
+  getLocalizedNewFileProtocol,
   getSevenDimensionQuestions,
 } from './cou-questions-i18n.mjs';
 export {
@@ -676,6 +677,7 @@ function deterministicQuestions(topic, locale) {
   if (topic === 'cou') return getLocalizedCouProtocol(locale);
   if (topic === 'hypertension') return getLocalizedHypertensionProtocol(locale);
   if (topic === 'voyage') return getLocalizedVoyageProtocol(locale);
+  if (topic === 'nouveau-dossier') return getLocalizedNewFileProtocol(locale);
   if (topic === 'general' || topic === 'pain' || (locale !== 'fr' && locale !== 'en')) {
     return getLocalizedGeneralProtocol(locale);
   }
@@ -946,6 +948,52 @@ function topUpProtocolQuestions(aiQuestions, protocolQuestions, topic) {
   return out;
 }
 
+const FRENCH_INTERROGATIVE_RE = /\b(avez-vous|etes-vous|depuis quand|souhaitez-vous|prenez-vous|ressentez-vous|observez-vous|qu['’]avez-vous|evaluation clinique|symptomes|fievre|douleur|demangeaisons|essoufflement|ordonnance)\b/i;
+const VI_DIACRITICS_RE = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
+
+function textMatchesLocale(text, locale) {
+  const sample = String(text ?? '').trim();
+  if (!sample) return false;
+  const folded = fold(sample);
+  if (locale === 'zh-Hans' || locale === 'zh-Hant') {
+    const hanCount = (sample.match(/[\u4e00-\u9fff]/g) ?? []).length;
+    if (hanCount === 0) return false;
+    const latinCount = (sample.match(/[A-Za-z]/g) ?? []).length;
+    const total = hanCount + latinCount;
+    if (total > 0 && latinCount / total > 0.6) return false;
+    return !FRENCH_INTERROGATIVE_RE.test(folded);
+  }
+  if (locale === 'el') {
+    const greekCount = (sample.match(/[\u0370-\u03ff\u1f00-\u1fff]/g) ?? []).length;
+    if (greekCount === 0) return false;
+    return !FRENCH_INTERROGATIVE_RE.test(folded);
+  }
+  if (locale === 'vi') {
+    if (FRENCH_INTERROGATIVE_RE.test(folded) && !VI_DIACRITICS_RE.test(sample)) return false;
+    return true;
+  }
+  if (locale === 'en' || locale === 'es' || locale === 'it') {
+    return !FRENCH_INTERROGATIVE_RE.test(folded);
+  }
+  return true;
+}
+
+/**
+ * Verify that generated AI follow-up questions are actually written in the requested patient locale
+ * rather than leaking French (or non-target scripts) into another language.
+ */
+export function questionsMatchLocale(questions, locale) {
+  if (!Array.isArray(questions) || !questions.length) return false;
+  const joined = questions.map((q) => String(q?.label ?? '')).filter(Boolean).join(' ');
+  if (!textMatchesLocale(joined, locale)) return false;
+  if (locale !== 'fr') {
+    for (const q of questions) {
+      if (FRENCH_INTERROGATIVE_RE.test(fold(String(q?.label ?? '')))) return false;
+    }
+  }
+  return true;
+}
+
 /**
  * Generate tailored intake follow-up questions for a patient's category and motif.
  * Uses OpenCode Go DeepSeek V4.1 Flash (reasoning_effort: 'low') when OPENCODE_GO_API_KEY
@@ -980,7 +1028,7 @@ export async function generateAdaptiveQuestions(input = {}, { env = null, fetchI
   const sevenDimRule = (category === 'consultation' && topic !== 'cou' && topic !== 'hypertension')
     ? ` For clinical symptom consultations, ALWAYS include the 7 assessment dimensions using these exact IDs so the pharmacist gets a complete OPQ workup, personalizing each question's phrasing/placeholder to the patient's reason: ${SEVEN_DIMENSION_IDS.join(', ')} (gen_onset chronology, gen_location location, gen_quality quality/character, gen_intensity quantity with type "scale", gen_circumstances onset circumstances, gen_factors aggravating/relieving factors, gen_associated associated symptoms/red flags), plus 1 to 3 targeted red-flag or tried questions.`
     : '';
-  const systemPrompt = `You are a Quebec clinical pharmacist preparing targeted intake questions. Write every question label, option label, topicLabel, and disclaimer ONLY in ${languageName}. Do not answer in French or English unless ${languageName} is that language. Output STRICT compact JSON only with keys: topicLabel (short string) and questions (5 to 12 short focused questions). Each question item: id, group ("red_flags"|"clinical"|"context"|"tried"), label (patient-friendly), type ("yesno"|"single"|"multi"|"text"|"scale"), redFlagIf ("yes" if group === "red_flags"), options (for single/multi: [{value, label}]). Red flags first, then clinical criteria, context, tried. ${fixedFormRule}${couRule}${sevenDimRule}`;
+  const systemPrompt = `You are a Quebec clinical pharmacist preparing targeted intake questions. Even if the patient's motif is short keywords or written in another language, write EVERY topicLabel, question label, placeholder, and option label ONLY in ${languageName} (locale: ${locale}). NEVER answer in French or English unless ${languageName} is that language. Output STRICT compact JSON only with keys: topicLabel (short string) and questions (5 to 12 short focused questions). Each question item: id, group ("red_flags"|"clinical"|"context"|"tried"), label (patient-friendly), type ("yesno"|"single"|"multi"|"text"|"scale"), redFlagIf ("yes" if group === "red_flags"), options (for single/multi: [{value, label}]). Red flags first, then clinical criteria, context, tried. ${fixedFormRule}${couRule}${sevenDimRule}`;
 
   const userPrompt = JSON.stringify({
     category,
@@ -1001,7 +1049,7 @@ export async function generateAdaptiveQuestions(input = {}, { env = null, fetchI
   });
 
   const aiQuestions = sanitizeAiQuestions(aiReply?.questions, locale, topic);
-  if (aiQuestions) {
+  if (aiQuestions && questionsMatchLocale(aiQuestions, locale)) {
     let questions = aiQuestions.length < 3
       ? topUpProtocolQuestions(aiQuestions, fallback.questions, topic)
       : aiQuestions;
@@ -1009,12 +1057,16 @@ export async function generateAdaptiveQuestions(input = {}, { env = null, fetchI
       questions = ensureSevenDimensions(questions, locale);
     }
     if (questions.length >= 3) {
+      const rawTopicLabel = cleanStr(aiReply.topicLabel || '', 100);
+      const safeTopicLabel = rawTopicLabel && textMatchesLocale(rawTopicLabel, locale)
+        ? rawTopicLabel
+        : fallback.topicLabel;
       return {
         ok: true,
         source: 'opencode-go',
         model: String(env?.OPENCODE_GO_MODEL || OPENCODE_GO_DEFAULT_MODEL),
         category,
-        topicLabel: cleanStr(aiReply.topicLabel || fallback.topicLabel, 100) || fallback.topicLabel,
+        topicLabel: safeTopicLabel,
         questions,
         disclaimer,
         privacyNotice: AI_PRIVACY_NOTICE,
@@ -1221,7 +1273,7 @@ function verifyCatalogReferences(rawRefs, fallbackCandidates, motif) {
       authority: refObj.authority,
       url: refObj.url,
       accessType: refObj.accessType,
-      whyRelevant: `Référence officielle (${refObj.authority}) issue du catalogue Boîte à outils PharmaSoins.`,
+      whyRelevant: `Référence officielle (${refObj.authority}) issue du catalogue Boîte à outils Pharmasoins.`,
     });
   }
   return verified;

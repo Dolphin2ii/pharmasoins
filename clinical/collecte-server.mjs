@@ -28,15 +28,15 @@ try {
 }
 
 const PORT = Number(process.env.AIPHARM_COLLECTE_PORT || 27134);
-const HOST = process.env.AIPHARM_COLLECTE_HOST || '172.18.0.1';
+const HOST = process.env.AIPHARM_COLLECTE_HOST || '127.0.0.1';
 const DB = process.env.AIPHARM_COLLECTE_DB || '/var/lib/aipharmagent-collecte/collecte-test.sqlite';
 const PHARMACY_ID = (process.env.AIPHARM_COLLECTE_PHARMACY_ID || 'pharmacie-test-synthetique').trim();
-const PHARMACY_NAME = (process.env.AIPHARM_COLLECTE_PHARMACY_NAME || 'Pharmacie PharmaSoins').trim();
+const PHARMACY_NAME = (process.env.AIPHARM_COLLECTE_PHARMACY_NAME || 'Pharmacie Pharmasoins').trim();
 const STAFF_HASH = (process.env.AIPHARM_COLLECTE_STAFF_HASH || '').trim();
 const STAFF_USER = (process.env.AIPHARM_COLLECTE_STAFF_USER || 'owner').trim();
 // Independent signing secret. Never derive this from the MCP owner token or any other service.
 const SECRET = (process.env.AIPHARM_COLLECTE_SESSION_SECRET || '').trim();
-const ORIGIN = (process.env.AIPHARM_COLLECTE_ORIGIN || 'https://aipharmagent.com').replace(/\/$/, '');
+const ORIGIN = (process.env.AIPHARM_COLLECTE_ORIGIN || 'https://pharmasoins.ca').replace(/\/$/, '');
 const BASE_URL = (process.env.AIPHARM_COLLECTE_BASE_URL || `${ORIGIN}/collecte/p`).trim();
 // Optional protected snapshot of the Réclamacie staff accounts. Without it the consultation
 // workspace keeps its single local test account; with it every login is bound to its verified

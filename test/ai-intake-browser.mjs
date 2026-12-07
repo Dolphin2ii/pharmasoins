@@ -147,7 +147,8 @@ try {
   await patientPage.locator('#intake-photo-preview-wrap').waitFor({ state: 'visible' });
   await patientPage.locator('#stage-next').click();
 
-  // Step 1: Adaptive targeted questions + 1-click pill answers.
+  // Step 1: Adaptive targeted questions + 1-click pill answers (no refresh button).
+  assert.equal(await patientPage.locator('#ai-questions-refresh').count(), 0);
   await patientPage.locator('#ai-questions-host .ai-question-card').first().waitFor({ state: 'visible' });
   const questionCards = await patientPage.locator('#ai-questions-host .ai-question-card').count();
   assert.ok(questionCards >= 5, `expected >= 5 adaptive questions, got ${questionCards}`);
@@ -588,42 +589,110 @@ try {
   assert.doesNotMatch(apercuText, /Autonome|Privee|PRIA90010100|5145550199/);
   assert.doesNotMatch(apercuHtml, /data:image\//);
 
-  // 6. A live locale switch regenerates targeted AI questions and the disclaimer in the new language.
+  // 6. Language selection works at Stage 0, locks/hides after leaving Stage 0, and translated controls
+  // (Dicter, Ajouter une photo, Précisions complémentaires, targeted AI questions) load cleanly in target language.
   const localeCtx = await openContext({ width: 390, height: 844 });
   const localePage = await localeCtx.newPage();
   await localePage.goto(`${origin}/formulaire?lang=fr`);
   await localePage.locator('#public-reason').waitFor({ state: 'visible' });
-  await localePage.locator('#public-reason').fill('Mal de gorge et fièvre depuis 2 jours');
-  await localePage.locator('#stage-next').click();
-  await localePage.locator('#ai-questions-host .ai-question-card').first().waitFor({ state: 'visible' });
-  const frQuestions = await localePage.locator('#ai-questions-host').innerText();
-  assert.match(frQuestions, /Avez-vous|Difficulté|Quelle|Depuis/i);
+  await localePage.locator('#lang').selectOption('zh-Hans');
+  await localePage.waitForFunction(() => document.documentElement.lang === 'zh-Hans');
+  assert.equal((await localePage.locator('#intake-dictate-label').innerText()).trim(), '语音输入');
+  assert.equal((await localePage.locator('#intake-photo-label-text').innerText()).trim(), '添加照片');
+  await localePage.locator('#public-reason').fill('喉咙痛和发烧2天');
   const payloadCountBefore = aiPayloads.length;
-  await localePage.locator('#lang').selectOption('vi');
-  await localePage.waitForFunction(() => document.documentElement.lang === 'vi');
-  await localePage.waitForFunction(() => /Trọng tâm lâm sàng|Đánh giá lâm sàng/.test(document.getElementById('ai-questions-status')?.textContent ?? ''));
-  await localePage.waitForFunction(() => document.querySelectorAll('#ai-questions-host .ai-question-card').length >= 3);
-  const viQuestions = await localePage.locator('#ai-questions-host').innerText();
+  await localePage.locator('#stage-next').click();
+  await localePage.locator('#stage-1').waitFor({ state: 'visible' });
+  assert.equal(await localePage.locator('#lang').isDisabled(), true, 'lang selector locked after Stage 0');
+  assert.equal(await localePage.locator('#intake-preferences').isVisible(), false, 'lang selector hidden after Stage 0');
+  await localePage.locator('#ai-questions-host .ai-question-card').first().waitFor({ state: 'visible' });
+  await localePage.locator('#intake-classic-symptoms summary').click();
+  const stage1ZhText = await localePage.locator('#stage-1').innerText();
+  assert.match(stage1ZhText, /补充说明（选填）/);
+  assert.doesNotMatch(stage1ZhText, /Précisions complémentaires|Actualiser les questions|Avez-vous|Depuis quand/);
+  const zhQuestions = await localePage.locator('#ai-questions-host').innerText();
+  assert.match(zhQuestions, /[\u4e00-\u9fff]/);
+  assert.doesNotMatch(zhQuestions, /Avez-vous|Depuis quand|Quelle est|Êtes-vous|Difficulté à respirer/);
+  const zhPayload = aiPayloads.slice(payloadCountBefore)
+    .map((entry) => { try { return JSON.parse(entry.body); } catch { return null; } })
+    .find((entry) => entry?.locale === 'zh-Hans' && entry?.category);
+  assert.ok(zhPayload, 'expected an AI question request in Simplified Chinese');
+
+  // Verify Vietnamese also switches cleanly at Stage 0 and produces Vietnamese Stage 1 Q&A + Dicter/Photo.
+  const viPage = await localeCtx.newPage();
+  await viPage.goto(`${origin}/formulaire?lang=fr`);
+  await viPage.locator('#public-reason').waitFor({ state: 'visible' });
+  await viPage.locator('#lang').selectOption('vi');
+  await viPage.waitForFunction(() => document.documentElement.lang === 'vi');
+  assert.equal((await viPage.locator('#intake-dictate-label').innerText()).trim(), 'Đọc chính tả');
+  assert.equal((await viPage.locator('#intake-photo-label-text').innerText()).trim(), 'Thêm ảnh');
+  await viPage.locator('#public-reason').fill('Đau họng và sốt 2 ngày');
+  await viPage.locator('#stage-next').click();
+  await viPage.locator('#stage-1').waitFor({ state: 'visible' });
+  await viPage.locator('#ai-questions-host .ai-question-card').first().waitFor({ state: 'visible' });
+  const viQuestions = await viPage.locator('#ai-questions-host').innerText();
   assert.match(viQuestions, /[ăâđêôơư]/i);
   assert.doesNotMatch(viQuestions, /Avez-vous|Depuis quand|Quelle est|Êtes-vous|Difficulté à respirer/);
-  const viPayload = aiPayloads.slice(payloadCountBefore)
-    .map((entry) => { try { return JSON.parse(entry.body); } catch { return null; } })
-    .find((entry) => entry?.locale === 'vi' && entry?.category);
-  assert.ok(viPayload, 'expected an AI question request in Vietnamese');
-  const viResponse = aiResponses
-    .map((entry) => { try { return JSON.parse(entry.body); } catch { return null; } })
-    .reverse()
-    .find((entry) => Array.isArray(entry?.questions) && /Những câu hỏi này/.test(entry?.disclaimer ?? ''));
-  assert.ok(viResponse, 'expected a Vietnamese AI disclaimer in the generated questions');
-  const viLabels = viResponse.questions.map((q) => q.label).join(' ');
-  assert.match(viLabels, /[ăâđêôơư]/i);
-  assert.doesNotMatch(viLabels, /Avez-vous|Depuis quand|Quelle est|Êtes-vous/);
+  assert.equal((await viPage.locator('#intake-classic-symptoms-summary').innerText()).trim(), 'Chi tiết bổ sung (không bắt buộc)');
   await localeCtx.close();
 
-  // 6b. Switching from French to Spanish localizes every stage, AI Q&A, extra details & receipt with zero French leaks.
+  // 6c. Voice dictation works across all 8 languages and falls back across BCP-47 tags on language-not-supported.
+  const speechCtx = await openContext({ width: 390, height: 844 });
+  const speechPage = await speechCtx.newPage();
+  await speechPage.addInitScript(() => {
+    window.__speechCalls = [];
+    window.SpeechRecognition = class MockSpeechRecognition {
+      constructor() {
+        this.lang = '';
+        this.onresult = null;
+        this.onerror = null;
+        this.onend = null;
+      }
+      start() {
+        window.__speechCalls.push(this.lang);
+        if (this.lang === 'zh-CN') {
+          queueMicrotask(() => this.onerror?.({ error: 'language-not-supported' }));
+          return;
+        }
+        queueMicrotask(() => {
+          const sampleByLang = {
+            'vi-VN': 'đau đầu nhẹ',
+            'cmn-Hans-CN': '喉咙痛',
+            'es-ES': 'dolor de cabeza',
+            'el-GR': 'πονόλαιμος',
+          };
+          const text = sampleByLang[this.lang] || 'symptom';
+          this.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: text } }] });
+          this.onend?.();
+        });
+      }
+      stop() { this.onend?.(); }
+      abort() {}
+    };
+  });
+  for (const [loc, expectedLangs, expectedText] of [
+    ['vi', ['vi-VN'], 'đau đầu nhẹ'],
+    ['zh-Hans', ['zh-CN', 'cmn-Hans-CN'], '喉咙痛'],
+    ['es', ['es-ES'], 'dolor de cabeza'],
+    ['el', ['el-GR'], 'πονόλαιμος'],
+  ]) {
+    await speechPage.goto(`${origin}/formulaire?lang=${loc}`);
+    await speechPage.locator('#intake-dictate-btn').waitFor({ state: 'visible' });
+    await speechPage.evaluate(() => { window.__speechCalls = []; });
+    await speechPage.locator('#intake-dictate-btn').click();
+    await speechPage.waitForFunction(
+      (needle) => (document.getElementById('public-reason')?.value ?? '').includes(needle),
+      expectedText,
+    );
+    const calls = await speechPage.evaluate(() => window.__speechCalls);
+    assert.deepEqual(calls, expectedLangs, `expected SpeechRecognition tags for ${loc}`);
+  }
+  await speechCtx.close();
+
+  // 6b. Selecting Spanish on Stage 0 localizes every stage, AI Q&A, extra details & receipt with zero French leaks.
   const esCtx = await openContext({ width: 390, height: 844 });
   const esPage = await esCtx.newPage();
-  const ES_FR_LEAK_RE = /Pharmacie · Québec|Mes demandes|Accueil|Dicter|Ajouter une photo|Retirer la photo|Actualiser les questions|Précisions complémentaires|Enregistrer le code QR|Pour quelle raison|Avez-vous|Depuis quand|Effacer le brouillon/;
+  const ES_FR_LEAK_RE = /Pharmacie · Québec|Mes demandes|Accueil|Dicter|Ajouter une photo|Retirer la photo|Actualiser les questions|Précisions complémentaires|Enregistrer le code QR|Pour quelle raison|Avez-vous|Depuis quand|Effacer le brouillon|M’envoyer le formulaire/;
   await esPage.goto(`${origin}/formulaire?lang=fr`);
   await esPage.locator('#public-reason').waitFor({ state: 'visible' });
   await esPage.locator('#lang').selectOption('es');
@@ -651,6 +720,7 @@ try {
   await esPage.locator('#storage-consent').check();
   await esPage.locator('#handoff-submit').click();
   await esPage.locator('#handoff-link').waitFor({ state: 'visible' });
+  assert.equal((await esPage.locator('#handoff-email-send').innerText()).trim(), 'Enviarme el formulario por correo');
   assert.doesNotMatch(await esPage.locator('body').innerText(), ES_FR_LEAK_RE, 'Receipt Spanish has zero French chrome');
   await esCtx.close();
 
@@ -688,24 +758,27 @@ try {
   await bpPage.locator('#stage-2').waitFor({ state: 'visible' });
   await bpCtx.close();
 
-  // 9. When /ai-questions stalls, Stage 1 renders localized fallback questions via the 1.5s grace timer.
+  // 9. When /ai-questions is slow, Stage 1 displays a localized loading skeleton without French flash,
+  // then renders target-language questions once the response arrives.
   const slowCtx = await openContext({ width: 390, height: 844 });
   const slowPage = await slowCtx.newPage();
   let slowClosed = false;
   await slowPage.route('**/relay/v1/handoff/ai-questions', async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 3500));
+    await new Promise((resolve) => setTimeout(resolve, 1800));
     if (slowClosed) return route.abort().catch(() => {});
     return route.fallback().catch(() => {});
   });
-  await slowPage.goto(`${origin}/formulaire?lang=fr`);
+  await slowPage.goto(`${origin}/formulaire?lang=zh-Hans`);
   await slowPage.locator('#intake-category-cards button[data-category="consultation"]').click();
-  await slowPage.locator('#public-reason').fill('Mal de gorge et fièvre depuis 2 jours');
-  const stageStartedAt = Date.now();
+  await slowPage.locator('#public-reason').fill('喉咙痛');
   await slowPage.locator('#stage-next').click();
-  await slowPage.locator('#ai-questions-host .ai-question-card').first().waitFor({ state: 'visible', timeout: 2800 });
-  const elapsedMs = Date.now() - stageStartedAt;
-  assert.ok(elapsedMs < 2800, `expected Stage 1 grace fallback < 2800ms, got ${elapsedMs}ms`);
+  await slowPage.locator('#ai-questions-host .ai-questions-skeleton').waitFor({ state: 'visible', timeout: 2500 });
+  assert.equal(await slowPage.locator('#ai-questions-host').getAttribute('aria-busy'), 'true');
+  assert.equal(await slowPage.locator('#ai-questions-host .ai-question-card').count(), 0);
+  await slowPage.locator('#ai-questions-host .ai-question-card').first().waitFor({ state: 'visible', timeout: 5000 });
+  assert.equal(await slowPage.locator('#ai-questions-host').getAttribute('aria-busy'), 'false');
   assert.ok(await slowPage.locator('#ai-questions-host .ai-question-card').count() >= 5);
+  assert.doesNotMatch(await slowPage.locator('#ai-questions-host').innerText(), /Avez-vous|Depuis quand/);
   slowClosed = true;
   await slowCtx.close();
 

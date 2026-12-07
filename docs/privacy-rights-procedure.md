@@ -6,7 +6,7 @@ counsel. The accountable owner and the legal operator identity remain **TBD**.
 ## Who to contact
 
 Current general/privacy contact: `Responsable de la protection des renseignements personnels — Projet
-PharmaSoins`, `info@pharmasoins.ca`. Email is a general channel only: tell the requester **not** to send
+Pharmasoins`, `info@pharmasoins.ca`. Email is a general channel only: tell the requester **not** to send
 health information, a RAMQ number, a date of birth or clinical documents by email.
 
 ## Intake
@@ -21,7 +21,7 @@ health information, a RAMQ number, a date of birth or clinical documents by emai
 
 - Use a proportionate, documented method. For a pharmacy registration claim, verify against the official
   establishment phone/contact already recorded or an independent official source.
-- For a patient, PharmaSoins holds no central clinical record. Direct the request to the pharmacy that
+- For a patient, Pharmasoins holds no central clinical record. Direct the request to the pharmacy that
   controls the record. Do not ask the patient to send a RAMQ number or clinical details by email.
 - If identity cannot be verified, record the refusal and the reason. Do not disclose or correct data on
   an unverified request.

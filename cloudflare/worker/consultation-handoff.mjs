@@ -49,7 +49,7 @@ export async function purgeConsultations(env, now = Date.now()) {
 
 function draw(ref) {
   // A fragment is used to keep the opaque reference out of server access logs and referrers.
-  // Level-H error recovery (30 %) keeps the handoff QR readable behind the central PharmaSoins logo.
+  // Level-H error recovery (30 %) keeps the handoff QR readable behind the central Pharmasoins logo.
   const url = ORIGIN + '/remise#r=' + ref;
   return { url, matrix: qrMatrixH(url).rows };
 }
@@ -752,7 +752,7 @@ export async function handleConsultation(request, env, url, path, now = Date.now
       url,
       caseCode: receiptRow.case_code || deriveCaseCode(receiptRow.creation_hash),
       pharmacyName: receiptRow.pharmacy_id ? pharmacyName(receiptRow.pharmacy_id) : null,
-      locale: receiptForm?.locale === 'en' ? 'en' : 'fr',
+      locale: LOCALES.includes(receiptForm?.locale) ? receiptForm.locale : 'fr',
     });
     if (!sent.ok) return fail(sent.code === 'email-invalid' ? 400 : (sent.code === 'email-unavailable' ? 503 : 502), sent.code);
     return json(200, { ok: true, sent: true, simulated: sent.simulated === true, caseCode: receiptRow.case_code || deriveCaseCode(receiptRow.creation_hash) });

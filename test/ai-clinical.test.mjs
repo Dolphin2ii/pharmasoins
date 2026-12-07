@@ -12,6 +12,7 @@ import {
   isDuplicateFixedFormQuestion,
   parseClinicalTextOffline,
   parseNaturalFollowUpText,
+  questionsMatchLocale,
   sanitizeImages,
   scrubClinicalPayloadForAi,
   scrubTextForAi,
@@ -1142,4 +1143,42 @@ test('all symptom consultation protocols and mocked OpenCode Go output include t
   const padded = ensureSevenDimensions([{ id: 'gen_onset', label: 'Custom', type: 'text' }], 'en');
   assert.equal(padded[0].label, 'Custom');
   assert.equal(new Set(padded.map((q) => q.id)).size, expectedDims.length);
+});
+
+test('generateAdaptiveQuestions rejects French-leaked LLM output for non-French locales and supports 8-locale nouveau-dossier', async () => {
+  const frenchLeakFetch = async () => new Response(JSON.stringify({
+    choices: [{
+      message: {
+        content: JSON.stringify({
+          topicLabel: 'Mal de gorge',
+          questions: [
+            { id: 'gen_onset', group: 'clinical', type: 'text', label: 'Depuis quand avez-vous mal à la gorge ?' },
+            { id: 'q_fever', group: 'clinical', type: 'yesno', label: 'Avez-vous de la fièvre ?' },
+            { id: 'q_cough', group: 'clinical', type: 'yesno', label: 'Avez-vous de la toux ?' },
+          ],
+        }),
+      },
+    }],
+  }), { status: 200, headers: { 'content-type': 'application/json' } });
+
+  for (const locale of ['zh-Hans', 'zh-Hant', 'vi', 'el']) {
+    const out = await generateAdaptiveQuestions(
+      { category: 'consultation', motif: 'Mal de gorge', locale },
+      { env: { OPENCODE_GO_API_KEY: 'sk-test-opencode-key-1234' }, fetchImpl: frenchLeakFetch },
+    );
+    assert.equal(out.ok, true, locale);
+    assert.equal(out.source, 'protocol-local', `${locale} must discard leaked French AI output`);
+    assert.equal(questionsMatchLocale(out.questions, locale), true, locale);
+    assert.doesNotMatch(JSON.stringify(out), FRENCH_LEAK, `${locale} must contain zero French leaks`);
+  }
+
+  for (const locale of SUPPORTED_LOCALES) {
+    const out = await generateAdaptiveQuestions({ category: 'nouveau-dossier', motif: '', locale });
+    assert.equal(out.ok, true, locale);
+    assert.equal(out.source, 'protocol-local', locale);
+    assert.equal(out.questions.length, 8, locale);
+    if (locale !== 'fr') {
+      assert.doesNotMatch(JSON.stringify(out), FRENCH_LEAK, `nouveau-dossier ${locale} must contain zero French leaks`);
+    }
+  }
 });

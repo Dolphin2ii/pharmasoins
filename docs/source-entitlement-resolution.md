@@ -1,8 +1,8 @@
-# Lawful Source Entitlement Resolution — PharmaSoins / AI PharmAgent
+# Lawful Source Entitlement Resolution — Pharmasoins / AI PharmAgent
 
 Updated: 2026-11-23. **Operational engineering & rights-triage record only; not legal advice.**
 
-This document records the live public licensing/copyright/robots checks, read-only inbox triage measurements, lawful entitlement pathways, and draft written authorization requests for PharmaSoins clinical reference ingestion.
+This document records the live public licensing/copyright/robots checks, read-only inbox triage measurements, lawful entitlement pathways, and draft written authorization requests for Pharmasoins clinical reference ingestion.
 
 ## Hard Non-Negotiable Boundaries
 
@@ -72,12 +72,12 @@ Until blanket institutional licences are returned in writing:
 ### Draft A — INESSS (DAIS — `droitdauteur@inesss.qc.ca`)
 
 - **Destinataire** : Direction des affaires institutionnelles et stratégiques (DAIS), Institut national d'excellence en santé et en services sociaux (`droitdauteur@inesss.qc.ca`)
-- **Objet** : Demande d'autorisation de droit d'auteur — Référencement clinique non commercial avec attribution et lien vers la source (Projet PharmaSoins / AI PharmAgent)
+- **Objet** : Demande d'autorisation de droit d'auteur — Référencement clinique non commercial avec attribution et lien vers la source (Projet Pharmasoins / AI PharmAgent)
 
 ```text
 Bonjour,
 
-Dans le cadre du projet PharmaSoins (https://pharmasoins.ca), nous développons un outil d'aide à la décision au point de service destiné aux pharmaciens du Québec afin de faciliter la consultation des guides d'usage optimal, protocoles médicaux nationaux (PMN) et outils cliniques publiés par l'INESSS, avec mention systématique de la source et hyperlien vers le document officiel original.
+Dans le cadre du projet Pharmasoins (https://pharmasoins.ca), nous développons un outil d'aide à la décision au point de service destiné aux pharmaciens du Québec afin de faciliter la consultation des guides d'usage optimal, protocoles médicaux nationaux (PMN) et outils cliniques publiés par l'INESSS, avec mention systématique de la source et hyperlien vers le document officiel original.
 
 Nous notons que vos avis d'utilisation autorisent déjà la reproduction totale ou partielle à des fins non commerciales, éducatives ou de recherche avec mention de la source, et que toute utilisation commerciale, modification ou demande de licence relève de la DAIS depuis les normes du 15 novembre 2022.
 
@@ -94,7 +94,7 @@ Merci de nous indiquer la marche à suivre, les conditions ou les frais applicab
 
 Cordialement,
 [NOM COMPLET / TITRE]
-Projet PharmaSoins — info@pharmasoins.ca
+Projet Pharmasoins — info@pharmasoins.ca
 ```
 
 ---
@@ -102,12 +102,12 @@ Projet PharmaSoins — info@pharmasoins.ca
 ### Draft B — Ordre des pharmaciens du Québec (OPQ)
 
 - **Destinataire** : Direction des communications / Affaires juridiques, Ordre des pharmaciens du Québec (`opq.org`)
-- **Objet** : Demande d'autorisation de reproduction partielle et d'indexation structurée de guides et normes d'exercice (Projet PharmaSoins)
+- **Objet** : Demande d'autorisation de reproduction partielle et d'indexation structurée de guides et normes d'exercice (Projet Pharmasoins)
 
 ```text
 Bonjour,
 
-Dans le cadre du projet PharmaSoins (https://pharmasoins.ca), outil d'aide à la décision destiné aux pharmaciens du Québec (vérification de l'admissibilité clinique, plan de traitement et repérage réglementaire au point de service), nous souhaitons confirmer par écrit l'étendue des droits de reproduction applicables aux publications publiques de l'Ordre des pharmaciens du Québec (https://www.opq.org).
+Dans le cadre du projet Pharmasoins (https://pharmasoins.ca), outil d'aide à la décision destiné aux pharmaciens du Québec (vérification de l'admissibilité clinique, plan de traitement et repérage réglementaire au point de service), nous souhaitons confirmer par écrit l'étendue des droits de reproduction applicables aux publications publiques de l'Ordre des pharmaciens du Québec (https://www.opq.org).
 
 Plusieurs guides d'exercice et normes de l'OPQ portent la mention « La reproduction partielle de ce document est autorisée à condition d'en mentionner la source. » Nous souhaitons solliciter une autorisation écrite claire couvrant :
 1. La conservation privée (non rediffusée intégralement) de documents PDF publics aux fins de vérification d'intégrité et d'exactitude des citations;
@@ -121,7 +121,7 @@ Nous demeurons disponibles pour préciser le périmètre technique (aucune donn�
 
 Cordialement,
 [NOM COMPLET / TITRE]
-Projet PharmaSoins — info@pharmasoins.ca
+Projet Pharmasoins — info@pharmasoins.ca
 ```
 
 ---

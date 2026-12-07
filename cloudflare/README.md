@@ -1,6 +1,6 @@
-# PharmaSoins central relay — Cloudflare target
+# Pharmasoins central relay — Cloudflare target
 
-Status: **deployed to the PharmaSoins Cloudflare account (synthetic-only); last Worker deploy 2026-11-22,
+Status: **deployed to the Pharmasoins Cloudflare account (synthetic-only); last Worker deploy 2026-11-22,
 production version `70ffffae-0957-427c-ad85-32cb8568ab52`, preview `8f2054b9-b84f-40c1-b006-12860a44d2af`.**
 Production and preview D1 databases, Durable Object namespaces, the Worker and its cron exist. The
 **Git-linked project `pharmasoins-git`** (production branch `main`, build `npm run build:pages`) serves
@@ -62,7 +62,7 @@ its exact capability and the request's owning key.
    ```sh
    npx wrangler@4 secret put OPERATOR_TOKEN
    ```
-   Do not reuse the DKG node-operator token, a TRACaBot/marketing credential or a local relay
+   Do not reuse the DKG node-operator token, external service credentials, or a local relay
    credential. The token is not printed by the CLI.
 4. Deploy the Worker and bind it to Pages:
    ```sh

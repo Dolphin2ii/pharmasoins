@@ -87,19 +87,19 @@ export function toGsm7Safe(value, maxLen = 40) {
 }
 
 /** Build a guaranteed <= 160-char GSM-7 zero-PHI SMS body for direct patient intake links. */
-export function composeDirectLinkSms({ url, pharmacyName = 'PharmaSoins', locale = 'fr' } = {}) {
+export function composeDirectLinkSms({ url, pharmacyName = 'Pharmasoins', locale = 'fr' } = {}) {
   const isEn = locale === 'en';
   const build = (namePart) => (isEn
-    ? `${namePart}: fill your PharmaSoins form here: ${url} (Emergency 911)`
-    : `${namePart} : remplissez votre formulaire PharmaSoins ici : ${url} (Urgence 911)`);
-  let safeName = toGsm7Safe(pharmacyName, 40) || 'PharmaSoins';
+    ? `${namePart}: fill your Pharmasoins form here: ${url} (Emergency 911)`
+    : `${namePart} : remplissez votre formulaire Pharmasoins ici : ${url} (Urgence 911)`);
+  let safeName = toGsm7Safe(pharmacyName, 40) || 'Pharmasoins';
   let text = build(safeName);
   if (text.length > 160) {
     const budget = Math.max(0, 160 - build('').length);
     safeName = budget >= 4 ? toGsm7Safe(pharmacyName, budget) || 'Rx' : '';
     text = safeName
       ? build(safeName)
-      : (isEn ? `Fill your PharmaSoins form: ${url} (911)` : `Formulaire PharmaSoins : ${url} (911)`).slice(0, 160);
+      : (isEn ? `Fill your Pharmasoins form: ${url} (911)` : `Formulaire Pharmasoins : ${url} (911)`).slice(0, 160);
   }
   return text;
 }
@@ -115,7 +115,7 @@ export async function sendDirectLinkSms(env, {
   if (!destination) return { ok: false, code: 'phone-invalid' };
   if (typeof url !== 'string' || !LINK.test(url.trim())) return { ok: false, code: 'url-invalid' };
   const cleanUrl = url.trim();
-  const label = typeof pharmacyName === 'string' && pharmacyName.trim() ? pharmacyName.trim() : 'PharmaSoins';
+  const label = typeof pharmacyName === 'string' && pharmacyName.trim() ? pharmacyName.trim() : 'Pharmasoins';
   const text = composeDirectLinkSms({ url: cleanUrl, pharmacyName: label, locale });
   const gsm7 = isGsm7(text);
   const from = smsFrom(env);

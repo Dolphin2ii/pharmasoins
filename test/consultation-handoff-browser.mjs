@@ -109,15 +109,10 @@ try {
     assert.equal(await page.locator('#stage-review-title').innerText(), 'Révision');
     assert.match(await page.locator('#review-summary').innerText(), /Fictional/);
     assert.match(await page.locator('#review-summary').innerText(), /Browser/);
-    assert.equal(await page.locator('#handoff-callback-btn').isVisible(), true);
+    assert.equal(await page.locator('#handoff-callback-btn').isVisible(), false);
     assert.equal(await page.locator('#handoff-submit').isDisabled(), true);
-    assert.equal(await page.locator('#handoff-callback-btn').isDisabled(), true);
     await page.locator('#storage-consent').check();
     assert.equal(await page.locator('#handoff-submit').isDisabled(), false);
-    assert.equal(await page.locator('#handoff-callback-btn').isDisabled(), false);
-    await page.locator('#handoff-callback-btn').click();
-    assert.equal(await page.locator('#callback-picker').isVisible(), true);
-    await page.waitForFunction(() => document.querySelector('#callback-message').textContent.includes('Aucune pharmacie'));
     assert.equal(await page.locator('#handoff-submit').isVisible(), true);
     // Two tabs start with no owner cookie, then submit different requests together.
     const sibling = await owner.newPage();

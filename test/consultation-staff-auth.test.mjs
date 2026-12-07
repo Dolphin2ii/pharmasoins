@@ -150,7 +150,7 @@ test('the import script copies only auth identifiers and hashes, is idempotent a
     }
     // The active source override pins the owner-confirmed label for the placeholder `default` tenant.
     const repoNames = JSON.parse(fs.readFileSync(new URL('../deploy/consultation/pharmacy-names.json', import.meta.url), 'utf8'));
-    assert.equal(repoNames.default, 'Familiprix Florence Le Inc.');
+    assert.equal(repoNames.default, 'Pharmacie Exemple Centre');
     if (process.platform !== 'win32') {
       assert.equal(fs.statSync(out).mode & 0o777, 0o600);
     }

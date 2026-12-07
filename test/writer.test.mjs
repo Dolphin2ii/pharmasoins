@@ -10,7 +10,7 @@ import { mountWriter, rateLimitKey, verifyPassword } from '../writer.mjs';
 test('rate limiting trusts X-Real-IP only from the local reverse proxy', () => {
   const request = (remoteAddress, forwarded) => ({ socket: { remoteAddress }, headers: forwarded === undefined ? {} : { 'x-real-ip': forwarded } });
   assert.equal(rateLimitKey(request('127.0.0.1', '198.51.100.7')), '198.51.100.7');
-  assert.equal(rateLimitKey(request('::ffff:172.18.0.1', '2001:db8::1')), '2001:db8::1');
+  assert.equal(rateLimitKey(request('::ffff:127.0.0.1', '2001:db8::1')), '2001:db8::1');
   assert.equal(rateLimitKey(request('192.0.2.44', '198.51.100.7')), '192.0.2.44');
   assert.equal(rateLimitKey(request('192.0.2.44', 'not-an-ip')), '192.0.2.44');
   assert.equal(rateLimitKey(request('192.0.2.44')), '192.0.2.44');

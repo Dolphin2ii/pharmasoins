@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Tableau de la pharmacie — PharmaSoins</title>
+  <title>Tableau de la pharmacie — Pharmasoins</title>
   <link rel="icon" href="/favicon.svg?v=20261204-logo" type="image/svg+xml">
-  <link rel="stylesheet" href="/intake.css?v=20261205-v11">
+  <link rel="stylesheet" href="/intake.css?v=20261206-ux1">
   <link rel="stylesheet" href="/vaccination.css?v=20261204-v1">
   <script src="/theme.js?v=20261202-clinical"></script>
 </head>
 <body class="consultation-dashboard">
   <a class="skip" href="#main">Aller au contenu</a>
   <header class="top">
-    <a class="brand" href="/"><span class="home-cross" aria-hidden="true">+</span><span>PharmaSoins <small>Pharmacie · Québec</small></span></a>
+    <a class="brand" href="/"><span class="home-cross" aria-hidden="true">+</span><span>Pharmasoins <small>Pharmacie · Québec</small></span></a>
     <nav class="lang" aria-label="Navigation">
       <a href="/patient.html">Patient</a>
       <a href="/professionnel.html">Pharmacien</a>
@@ -30,14 +30,48 @@
     <section id="vault-gate" class="dashboard-card vault-gate" aria-labelledby="vault-gate-title" hidden>
       <p class="eyebrow">100 % web · Sans installation · Chiffrement local</p>
       <h2 id="vault-gate-title">Coffre chiffré de la pharmacie</h2>
-      <p class="muted">Aucune donnée patient n’est stockée sur PharmaSoins.ca. Connectez votre dossier partagé ou le serveur local de votre pharmacie pour synchroniser tous vos postes.</p>
+      <p class="muted">Aucune donnée patient n’est stockée sur Pharmasoins.ca. Connectez votre dossier partagé ou le serveur local de votre pharmacie pour synchroniser tous vos postes.</p>
       <div class="vault-mode-grid">
         <button type="button" id="vault-pick-dir" class="primary">Connecter un dossier partagé chiffré</button>
         <button type="button" id="vault-reconnect-dir" class="secondary" hidden>Reconnecter le dossier mémorisé</button>
         <button type="button" id="vault-use-lan" class="secondary" hidden>Serveur local de la pharmacie (LAN)</button>
         <button type="button" id="vault-use-browser" class="secondary">Ouvrir dans ce navigateur (local / essai)</button>
+        <button type="button" id="vault-gate-restore-open" class="secondary">Restaurer depuis une sauvegarde</button>
       </div>
       <p id="vault-backend-badge" class="note" hidden></p>
+
+      <div id="vault-gate-restore-panel" class="vault-auth-panel vault-gate-restore-panel" hidden>
+        <h3>Restaurer une pharmacie depuis une sauvegarde (<code>.psbackup.enc</code>)</h3>
+        <p class="muted small">Utile sur un nouvel ordinateur ou après un nettoyage du navigateur. Déchiffrez avec la phrase secrète du coffre ou sa clé de récupération (<code>PS-…</code>).</p>
+        <div id="vault-gate-checkpoints-wrap" hidden>
+          <p class="small"><strong>Points de reprise trouvés dans ce navigateur :</strong></p>
+          <div id="vault-gate-checkpoints-list" class="vault-backup-list"></div>
+        </div>
+        <div class="two-columns">
+          <div class="field"><label for="vault-gate-restore-file">Fichier de sauvegarde (.psbackup.enc)</label><input id="vault-gate-restore-file" type="file" accept=".enc,.json"></div>
+          <div class="field"><label for="vault-gate-restore-secret">Phrase secrète ou clé de récupération (PS-…)</label><input id="vault-gate-restore-secret" type="password" autocomplete="current-password"></div>
+        </div>
+        <div class="two-columns">
+          <div class="field">
+            <label for="vault-gate-restore-target">Destination du coffre restauré</label>
+            <select id="vault-gate-restore-target">
+              <option value="browser" selected>Ce navigateur (IndexedDB local)</option>
+              <option value="folder">Dossier partagé chiffré (Chrome / Edge)</option>
+              <option value="lan" hidden>Serveur local de la pharmacie (LAN)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="vault-gate-restore-newpass">Nouvelle phrase secrète pour ce poste (facultatif, 12 car. min.)</label>
+            <input id="vault-gate-restore-newpass" type="password" autocomplete="new-password" minlength="12">
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" id="vault-gate-restore-preview" class="secondary">Vérifier la sauvegarde</button>
+          <button type="button" id="vault-gate-restore-confirm" class="primary" hidden>Restaurer et ouvrir le tableau</button>
+          <button type="button" id="vault-gate-restore-cancel" class="secondary">Annuler</button>
+        </div>
+        <p id="vault-gate-restore-summary" class="note" hidden></p>
+      </div>
 
       <div id="vault-auth-panel" class="vault-auth-panel" hidden>
         <form id="vault-create-form" novalidate hidden>
@@ -77,10 +111,15 @@
     </section>
 
     <div id="dashboard" hidden>
-      <div class="dashboard-topbar">
+      <div class="dashboard-topbar dashboard-workspace-topbar">
         <div class="topbar-identity">
           <p id="address" class="muted"></p>
           <span id="vault-sync-pill" class="sync-pill is-synced" role="status" aria-live="polite" hidden><span class="sync-dot" aria-hidden="true"></span><span id="vault-sync-text">Synchronisé</span></span>
+        </div>
+        <div class="topbar-utilities">
+          <button id="toolbox-open" type="button" class="secondary">Boîte à outils</button>
+          <button id="vault-lock" type="button" class="secondary" hidden>Verrouiller</button>
+          <button id="signout" type="button" class="secondary">Se déconnecter</button>
         </div>
         <nav class="view-tabs" aria-label="Tableau">
           <button type="button" class="tab" data-panel="schedule" aria-pressed="true">Horaire</button>
@@ -89,10 +128,16 @@
           <button type="button" class="tab" data-panel="patients" aria-pressed="false">Patients</button>
           <button type="button" class="tab" data-panel="history" aria-pressed="false">Historique</button>
           <button type="button" class="tab" data-panel="settings" aria-pressed="false">Paramètres</button>
-          <button id="toolbox-open" type="button" class="secondary">Boîte à outils</button>
-          <button id="vault-lock" type="button" class="secondary" hidden>Verrouiller</button>
-          <button id="signout" type="button" class="secondary">Se déconnecter</button>
         </nav>
+      </div>
+
+      <div id="vault-backup-reminder" class="vault-backup-reminder" role="status" aria-live="polite" hidden>
+        <p id="vault-backup-reminder-text" class="small"></p>
+        <div class="vault-backup-reminder-actions">
+          <button type="button" id="vault-reminder-export" class="primary small-button">Sauvegarder maintenant</button>
+          <button type="button" id="vault-reminder-settings" class="secondary small-button">Configurer les sauvegardes</button>
+          <button type="button" id="vault-reminder-dismiss" class="secondary small-button">Plus tard</button>
+        </div>
       </div>
 
       <div id="incoming-toast" class="incoming-toast" role="status" aria-live="polite" hidden>
@@ -226,14 +271,16 @@
                   </div>
                 </div>
                 <input type="hidden" id="quick-act-type" value="suivi-clinique">
-                <div class="field">
-                  <label for="quick-ai-note">Description libre du suivi (IA)</label>
-                  <textarea id="quick-ai-note" rows="2" maxlength="600" placeholder="ex. : suivi TA aux mois pour 2 reprises et prise de sang dans 8 semaines"></textarea>
+                <div class="quick-ai-card">
+                  <div class="field">
+                    <label for="quick-ai-note">Description libre du suivi (IA)</label>
+                    <textarea id="quick-ai-note" rows="2" maxlength="600" placeholder="ex. : suivi TA aux mois pour 2 reprises et prise de sang dans 8 semaines"></textarea>
+                  </div>
+                  <div class="actions">
+                    <button type="button" id="quick-ai-fill-btn" class="secondary">Générer et planifier (IA)</button>
+                  </div>
+                  <ul id="quick-ai-items" class="ai-followup-items-preview" hidden></ul>
                 </div>
-                <div class="actions">
-                  <button type="button" id="quick-ai-fill-btn" class="secondary">Générer et planifier (IA)</button>
-                </div>
-                <ul id="quick-ai-items" class="ai-followup-items-preview" hidden></ul>
                 <div class="two-columns">
                   <div class="field">
                     <label for="quick-date">Date</label>
@@ -292,8 +339,10 @@
       <section id="cases-panel" hidden>
         <div class="dashboard-card">
           <div class="cases-head-bar">
-            <h2>Consultations</h2>
-            <button type="button" id="cases-claim-open" class="primary cases-claim-open-btn">+ Ajouter une demande de consultation</button>
+            <div class="cases-title-row">
+              <h2>Consultations</h2>
+              <button type="button" id="cases-claim-open" class="primary cases-claim-open-btn">+ Ajouter une demande de consultation</button>
+            </div>
             <div class="priority-legend cases-priority-legend" aria-label="Légende des files de priorité">
               <span class="priority-legend-pill" data-priority-lane="onsite-urgent">Sur place / Urgent</span>
               <span class="priority-legend-pill" data-priority-lane="phone-callback">Rappel téléphonique</span>
@@ -899,21 +948,95 @@
           <div class="actions">
             <button type="button" id="vault-sync-now" class="secondary">Synchroniser maintenant</button>
             <button type="button" id="vault-compact-now" class="secondary">Compacter l’instantané</button>
+            <button type="button" id="vault-migrate-folder" class="secondary">Migrer vers un dossier partagé</button>
+            <button type="button" id="vault-migrate-browser" class="secondary" hidden>Copier vers ce navigateur</button>
           </div>
+
+          <div id="vault-autobackup-box" class="vault-backup-card">
+            <h4>Sauvegardes automatiques &amp; points de reprise locaux</h4>
+            <p id="vault-backup-health" class="muted small"></p>
+            <div class="actions">
+              <button type="button" id="vault-backup-pick-dir" class="secondary">Choisir un dossier de sauvegarde auto (OneDrive / NAS / disque)</button>
+              <button type="button" id="vault-backup-reconnect-dir" class="secondary" hidden>Réautoriser le dossier de sauvegarde</button>
+              <button type="button" id="vault-backup-clear-dir" class="secondary" hidden>Déconnecter le dossier</button>
+              <button type="button" id="vault-backup-run-now" class="primary">Sauvegarder maintenant</button>
+            </div>
+            <div class="vault-backup-prefs-grid">
+              <div class="field">
+                <label for="vault-backup-schedule">Fréquence automatique</label>
+                <select id="vault-backup-schedule">
+                  <option value="off">Désactivée (manuel seulement)</option>
+                  <option value="on-change">À chaque modification (délai 30 s)</option>
+                  <option value="hourly">Toutes les heures</option>
+                  <option value="daily" selected>Une fois par jour (recommandé)</option>
+                  <option value="on-lock">Au verrouillage du tableau</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="vault-backup-retention">Rétention dossier auto</label>
+                <select id="vault-backup-retention">
+                  <option value="10">10 dernières sauvegardes</option>
+                  <option value="30" selected>30 dernières sauvegardes</option>
+                  <option value="60">60 dernières sauvegardes</option>
+                  <option value="90">90 dernières sauvegardes</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="vault-backup-remind-days">Rappel copie externe</label>
+                <select id="vault-backup-remind-days">
+                  <option value="0">Aucun rappel</option>
+                  <option value="3">Après 3 jours</option>
+                  <option value="7" selected>Après 7 jours</option>
+                  <option value="14">Après 14 jours</option>
+                  <option value="30">Après 30 jours</option>
+                </select>
+              </div>
+            </div>
+            <div class="vault-checkpoints-bar">
+              <p id="vault-checkpoints-status" class="muted small"></p>
+              <button type="button" id="vault-checkpoint-now" class="secondary">Créer un point de reprise local</button>
+            </div>
+          </div>
+
+          <div class="vault-quick-export-box">
+            <h4>Télécharger une sauvegarde</h4>
+            <p class="muted small">Téléchargez un fichier chiffré <code>.psbackup.enc</code> en un clic (déchiffrable avec la phrase secrète de la pharmacie ou sa clé de récupération), ou créez une archive avec une phrase secrète distincte.</p>
+            <div class="actions">
+              <button type="button" id="vault-quick-export" class="primary">Télécharger une sauvegarde rapide (.psbackup.enc)</button>
+            </div>
+          </div>
+
           <div class="two-columns vault-backup-row">
             <div class="field">
-              <label for="vault-export-passphrase">Phrase secrète de sauvegarde (12 car. min.)</label>
+              <label for="vault-export-passphrase">Sauvegarde portable · phrase secrète distincte (12 car. min.)</label>
               <input id="vault-export-passphrase" type="password" autocomplete="new-password" minlength="12">
             </div>
             <div class="field field-aligned">
-              <button type="button" id="vault-export-backup" class="primary">Télécharger une sauvegarde chiffrée</button>
+              <button type="button" id="vault-export-backup" class="secondary">Télécharger avec phrase distincte</button>
             </div>
           </div>
+
           <div class="vault-restore-box">
-            <h4>Restaurer une sauvegarde chiffrée (<code>.psbackup.enc</code>)</h4>
+            <h4>Restaurer facilement une sauvegarde (<code>.psbackup.enc</code>)</h4>
+            <p class="muted small">Avant chaque restauration, un point de reprise automatique de l’état actuel est créé localement.</p>
+            <div id="vault-folder-backups-wrap" hidden>
+              <p class="small"><strong>Sauvegardes dans le dossier connecté :</strong></p>
+              <div id="vault-folder-backups-list" class="vault-backup-list"></div>
+            </div>
+            <div id="vault-checkpoints-wrap" hidden>
+              <p class="small"><strong>Points de reprise dans ce navigateur :</strong></p>
+              <div id="vault-checkpoints-list" class="vault-backup-list"></div>
+            </div>
             <div class="two-columns">
               <div class="field"><label for="vault-restore-file">Fichier de sauvegarde</label><input id="vault-restore-file" type="file" accept=".enc,.json"></div>
-              <div class="field"><label for="vault-restore-passphrase">Phrase secrète de la sauvegarde</label><input id="vault-restore-passphrase" type="password" autocomplete="current-password"></div>
+              <div class="field"><label for="vault-restore-passphrase">Phrase secrète ou clé PS-… (facultative si même coffre)</label><input id="vault-restore-passphrase" type="password" autocomplete="current-password"></div>
+            </div>
+            <div class="field">
+              <label for="vault-restore-mode">Mode de restauration</label>
+              <select id="vault-restore-mode">
+                <option value="replace" selected>Remplacer le coffre actuel (restauration complète)</option>
+                <option value="merge">Fusionner avec les dossiers actuels (ajouter sans perdre l’existant)</option>
+              </select>
             </div>
             <div class="actions">
               <button type="button" id="vault-restore-preview" class="secondary">Vérifier la sauvegarde</button>
@@ -1064,7 +1187,7 @@
       </div>
       <div class="settings-qr-preview-stage">
         <div id="settings-qr-sheet" class="settings-qr-sheet" data-qr-template="poster-full">
-          <p class="settings-qr-brand">PharmaSoins</p>
+          <p class="settings-qr-brand">Pharmasoins</p>
           <canvas id="settings-qr-canvas" class="settings-qr-canvas" role="img" aria-label="Aperçu du code QR de la salle d’attente"></canvas>
           <h4 id="settings-qr-headline" class="settings-qr-headline">Scannez pour remplir votre demande de consultation</h4>
           <ol id="settings-qr-steps" class="settings-qr-steps">
@@ -1134,7 +1257,7 @@
     <div class="qr-preview-stage">
       <div id="patient-qr-sheet" class="patient-qr-sheet" data-print-format="letter">
         <div class="qr-sheet-head">
-          <p class="qr-sheet-brand">PharmaSoins</p>
+          <p class="qr-sheet-brand">Pharmasoins</p>
           <p class="qr-sheet-pharmacy" id="patient-qr-pharmacy-name"></p>
           <p class="qr-sheet-phone" id="patient-qr-pharmacy-phone"></p>
         </div>
@@ -1173,7 +1296,7 @@
         <input id="direct-link-dest" type="tel" inputmode="tel" autocomplete="off" maxlength="160" placeholder="514-555-0199" aria-label="Numéro de cellulaire ou courriel du patient">
         <button type="button" id="direct-link-send-btn" class="primary">Envoyer par SMS</button>
       </div>
-      <p id="direct-link-hint" class="small muted">Aucun renseignement clinique n’est inclus. Lien court sécurisé PharmaSoins.</p>
+      <p id="direct-link-hint" class="small muted">Aucun renseignement clinique n’est inclus. Lien court sécurisé Pharmasoins.</p>
       <p id="direct-link-status" class="status small" role="status" aria-live="polite"></p>
     </section>
     <p class="small muted qr-direct-link-row">Lien direct : <a id="patient-qr-link" class="handoff-link" target="_blank" rel="noopener noreferrer"></a></p>
@@ -1433,6 +1556,6 @@
   </dialog>
 
   <script type="module" src="/tableau.js?v=20261205-v11"></script>
-  <script type="module" src="/site-lang.js?v=20261204-v7"></script>
+  <script type="module" src="/site-lang.js?v=20261206-ux1"></script>
 </body>
 </html>
