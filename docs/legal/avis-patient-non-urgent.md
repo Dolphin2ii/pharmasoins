@@ -2,7 +2,7 @@
 
 **Statut : brouillon, non validé par un juriste. Ne pas présenter comme un avis juridique.**
 
-PharmaSoins permet de transmettre une demande à une pharmacie participante. Ce service est
+Pharmasoins permet de transmettre une demande à une pharmacie participante. Ce service est
 **complémentaire et non urgent**.
 
 - **Aucun délai garanti.** Aucun délai de transmission, de lecture, de réponse ou de prise en charge

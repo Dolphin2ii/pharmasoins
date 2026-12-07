@@ -1,4 +1,4 @@
-# PharmaSoins central relay — Cloudflare Worker + D1 + per-pharmacy Durable Objects.
+# Pharmasoins central relay — Cloudflare Worker + D1 + per-pharmacy Durable Objects.
 # This file prepares resources; it does not create or upgrade anything by itself.
 # Production and preview MUST use different D1 databases, Durable Object namespaces and secrets.
 name = "pharmasoins-relay"

@@ -7,16 +7,18 @@
   <meta name="theme-color" content="#f6f9fc" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0B141B" media="(prefers-color-scheme: dark)">
   <meta name="referrer" content="no-referrer">
-  <title>Demande de consultation — PharmaSoins</title>
-  <link rel="stylesheet" href="/intake.css?v=20261206-ux1">
+  <title>Demande de consultation — Pharmasoins</title>
+  <link rel="stylesheet" href="/intake.css?v=20261206-ux2">
+  <link rel="modulepreload" href="/intake.js?v=20261206-ux2">
+  <link rel="modulepreload" href="/relay/v1/central/handoff-definition.js">
   <script src="/theme.js?v=20261202-clinical"></script>
-  <meta name="description" content="Formulaire de consultation PharmaSoins : choisissez votre pharmacie, décrivez votre besoin et transmettez votre demande de façon sécurisée.">
+  <meta name="description" content="Formulaire de consultation Pharmasoins : choisissez votre pharmacie, décrivez votre besoin et transmettez votre demande de façon sécurisée.">
   <link rel="canonical" href="https://pharmasoins.ca/formulaire">
 </head>
 <body class="patient-intake">
   <a class="skip" href="#main" data-i18n="skipToContent">Aller au contenu</a>
   <header class="top">
-    <a class="home-link brand" href="/"><span class="home-cross" aria-hidden="true">+</span><span>PharmaSoins <small data-i18n="brandSub">Pharmacie · Québec</small></span></a>
+    <a class="home-link brand" href="/"><span class="home-cross" aria-hidden="true">+</span><span>Pharmasoins <small data-i18n="brandSub">Pharmacie · Québec</small></span></a>
     <nav class="lang" aria-label="Navigation">
       <a href="/patient.html" data-i18n="navPatient">Patient</a>
       <a href="/demandes" data-i18n="navMyRequests">Mes demandes</a>
@@ -30,7 +32,7 @@
       <span id="kiosk-status-badge" class="muted small"></span>
       <button type="button" id="kiosk-connect-inbox" class="secondary" hidden>Connecter le dossier de réception</button>
     </div>
-    <div class="intake-preferences">
+    <div id="intake-preferences" class="intake-preferences">
       <label class="lang" for="lang"><svg class="lang-globe-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span data-i18n="language">Langue</span>
         <select id="lang" autocomplete="off"></select>
       </label>
@@ -150,9 +152,6 @@
           <div id="intent-field"></div>
           <div id="question-fields-1"></div>
           <div id="clinixio-step1-host" hidden>
-            <div class="ai-questions-head">
-              <button type="button" id="ai-questions-refresh" class="ghost" data-i18n="refreshQuestionsBtn">Actualiser les questions</button>
-            </div>
             <p id="ai-questions-status" class="small muted" role="status" aria-live="polite"></p>
             <div id="intake-redflag-alert" class="warning-callout" role="alert" hidden></div>
             <div id="ai-questions-host"></div>
@@ -340,6 +339,6 @@
       </div>
     </dialog>
   </main>
-  <script type="module" src="/intake.js?v=20261206-ux1"></script>
+  <script type="module" src="/intake.js?v=20261206-ux2"></script>
 </body>
 </html>

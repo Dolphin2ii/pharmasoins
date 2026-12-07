@@ -15,7 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_STATE = path.join(ROOT, 'data/collector/topic-scrapers-state.json');
 const DEFAULT_ITEMS = path.join(ROOT, 'data/collector/topic-items-state.json');
 const DEFAULT_LOCK = path.join(ROOT, 'data/collector/.topics.lock');
-const BOT_UA = 'PharmaSoinsBot/1.0 (+https://pharmasoins.ca)';
+const BOT_UA = 'PharmasoinsBot/1.0 (+https://pharmasoins.ca)';
 const MAX_HTML_BYTES = 2 * 1024 * 1024;
 const DEFAULT_DELAY_MS = 1500;
 

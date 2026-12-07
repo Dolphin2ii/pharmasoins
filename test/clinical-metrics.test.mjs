@@ -298,7 +298,7 @@ test('pharmacy-mcp bridge refuses PII fields and serves de-identified queue, cas
         workflowSteps: { patient_form: true, intervention: true, completed: true },
         metrics: { age: 40 },
         aiBrief: { format: 'pharmasoins-zero-pii-brief-v1', zeroPii: true, caseCode: 'PS-1111-2222' },
-        aiBriefText: 'PharmaSoins — brief IA sans données identifiantes (v1)',
+        aiBriefText: 'Pharmasoins — brief IA sans données identifiantes (v1)',
         dkgJsonLd: { '@graph': [{ '@type': 'pharm:ClinicalCase', 'pharm:dkgUal': null }] },
         linkedCaseCodes: ['PS-0000-9999'],
       }), { status: 200, headers: { 'content-type': 'application/json' } });

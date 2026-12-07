@@ -8,7 +8,7 @@ readContact();
 const locale = preferredFollowupLocale();
 const copy = followupCopy(locale);
 document.documentElement.lang = locale;
-document.title = copy.saved + ' — PharmaSoins';
+document.title = copy.saved + ' — Pharmasoins';
 $('saved-title').textContent = copy.saved;
 $('prepare').textContent = copy.prepare;
 $('prepare').href = followupUrl('/formulaire', locale);

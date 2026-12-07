@@ -7,43 +7,259 @@
 // an accidental spread. The email therefore never becomes a second copy of the dossier.
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const LINK = /^https?:\/\//;
-const FALLBACK_FROM = 'PharmaSoins <noreply@pharmasoins.ca>';
-const RECEIPT_FROM = 'PharmaSoins <suivi@pharmasoins.ca>';
-const CONTACT_FROM = 'PharmaSoins <contact@pharmasoins.ca>';
+const FALLBACK_FROM = 'Pharmasoins <noreply@pharmasoins.ca>';
+const RECEIPT_FROM = 'Pharmasoins <suivi@pharmasoins.ca>';
+const CONTACT_FROM = 'Pharmasoins <contact@pharmasoins.ca>';
 const ENDPOINT = 'https://api.resend.com/emails';
 
 const COPY = {
   fr: {
+    brandSub: 'Pharmacie · Québec',
+    caseBadgePrefix: 'Dossier',
+    greeting: 'Bonjour,',
     receipt: {
-      subject: (code) => `Votre lien sécurisé PharmaSoins — ${code}`,
+      subject: (code) => `Votre lien sécurisé Pharmasoins — ${code}`,
+      title: 'Votre formulaire de consultation est prêt',
       lead: (code) => `Votre demande de consultation ${code} est enregistrée.`,
-      action: 'Ouvrez le lien sécurisé ci-dessous pour retrouver votre code QR, l’état de votre demande, le résumé de l’intervention et vos suivis :',
+      action: 'Ouvrez votre page sécurisée ci-dessous pour retrouver votre code QR, le statut de votre demande, le résumé de l’intervention et vos suivis :',
+      cta: 'Ouvrir mon formulaire →',
     },
     summary: {
-      subject: (code) => `Votre résumé de consultation PharmaSoins — ${code}`,
+      subject: (code) => `Votre résumé de consultation Pharmasoins — ${code}`,
+      title: 'Votre résumé de consultation est prêt',
       lead: (code) => `Le résumé de votre consultation ${code} est disponible.`,
-      action: 'Ouvrez le lien sécurisé ci-dessous pour consulter l’état de votre demande, le résumé de l’intervention et vos suivis :',
+      action: 'Ouvrez votre page sécurisée ci-dessous pour consulter l’état de votre demande, le résumé de l’intervention et vos suivis :',
+      cta: 'Ouvrir mon résumé →',
     },
     pharmacy: (name) => `Pharmacie : ${name}`,
+    previewHeader: 'Aperçu · Page de consultation sécurisée',
+    previewDomain: 'pharmasoins.ca/remise',
+    previewLock: 'Chiffré · Aucun renseignement clinique ici',
+    previewQrCaption: 'Code QR & accès chiffré',
+    previewSteps: ['Formulaire préparé', 'Présentation en pharmacie', 'Évaluation pharmacien', 'Résumé & suivis'],
+    previewDone: 'Fait',
+    previewActive: 'Prochaine étape',
+    previewPending: 'À venir',
+    fallbackLabel: 'Lien direct si le bouton ne s’ouvre pas :',
     safety: 'Pour une urgence, composez le 911. Pour un avis infirmier, appelez Info-Santé 811, option 1.',
     privacy: 'Ce courriel ne contient aucun renseignement clinique. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.',
-    greeting: 'Bonjour,',
   },
   en: {
+    brandSub: 'Pharmacy · Quebec',
+    caseBadgePrefix: 'Request',
+    greeting: 'Hello,',
     receipt: {
-      subject: (code) => `Your secure PharmaSoins link — ${code}`,
+      subject: (code) => `Your secure Pharmasoins link — ${code}`,
+      title: 'Your consultation form is ready',
       lead: (code) => `Your consultation request ${code} has been recorded.`,
-      action: 'Open the secure link below to view your QR code, your request status, the intervention summary and your follow-ups:',
+      action: 'Open your secure page below to view your QR code, your request status, the intervention summary and your follow-ups:',
+      cta: 'Open my form →',
     },
     summary: {
-      subject: (code) => `Your PharmaSoins consultation summary — ${code}`,
+      subject: (code) => `Your Pharmasoins consultation summary — ${code}`,
+      title: 'Your consultation summary is ready',
       lead: (code) => `The summary of your consultation ${code} is available.`,
-      action: 'Open the secure link below to view your request status, the intervention summary and your follow-ups:',
+      action: 'Open your secure page below to view your request status, the intervention summary and your follow-ups:',
+      cta: 'Open my summary →',
     },
     pharmacy: (name) => `Pharmacy: ${name}`,
+    previewHeader: 'Preview · Secure consultation page',
+    previewDomain: 'pharmasoins.ca/remise',
+    previewLock: 'Encrypted · No clinical data here',
+    previewQrCaption: 'QR code & encrypted access',
+    previewSteps: ['Form prepared', 'Present at pharmacy', 'Pharmacist assessment', 'Summary & follow-ups'],
+    previewDone: 'Done',
+    previewActive: 'Next step',
+    previewPending: 'Upcoming',
+    fallbackLabel: 'Direct link if the button does not open:',
     safety: 'For an emergency, call 911. For nurse advice, call Info-Santé 811, option 1.',
     privacy: 'This email contains no clinical information. If you did not make this request, ignore this message.',
-    greeting: 'Hello,',
+  },
+  vi: {
+    brandSub: 'Nhà thuốc · Québec',
+    caseBadgePrefix: 'Hồ sơ',
+    greeting: 'Xin chào,',
+    receipt: {
+      subject: (code) => `Liên kết bảo mật Pharmasoins của bạn — ${code}`,
+      title: 'Biểu mẫu tư vấn của bạn đã sẵn sàng',
+      lead: (code) => `Yêu cầu tư vấn ${code} của bạn đã được ghi nhận.`,
+      action: 'Mở trang bảo mật bên dưới để xem mã QR, trạng thái yêu cầu, tóm tắt xử trí và lịch theo dõi của bạn:',
+      cta: 'Mở biểu mẫu của tôi →',
+    },
+    summary: {
+      subject: (code) => `Tóm tắt buổi tư vấn Pharmasoins — ${code}`,
+      title: 'Tóm tắt buổi tư vấn đã sẵn sàng',
+      lead: (code) => `Tóm tắt cho buổi tư vấn ${code} của bạn đã có sẵn.`,
+      action: 'Mở trang bảo mật bên dưới để xem trạng thái yêu cầu, tóm tắt xử trí và lịch theo dõi của bạn:',
+      cta: 'Mở tóm tắt của tôi →',
+    },
+    pharmacy: (name) => `Nhà thuốc: ${name}`,
+    previewHeader: 'Xem trước · Trang tư vấn bảo mật',
+    previewDomain: 'pharmasoins.ca/remise',
+    previewLock: 'Đã mã hóa · Không chứa dữ liệu y tế',
+    previewQrCaption: 'Mã QR & truy cập mã hóa',
+    previewSteps: ['Đã chuẩn bị biểu mẫu', 'Xuất trình tại nhà thuốc', 'Dược sĩ đánh giá', 'Tóm tắt & theo dõi'],
+    previewDone: 'Xong',
+    previewActive: 'Bước tiếp theo',
+    previewPending: 'Sắp tới',
+    fallbackLabel: 'Liên kết trực tiếp nếu nút không mở được:',
+    safety: 'Khẩn cấp: gọi 911. Tư vấn điều dưỡng: gọi Info-Santé 811, lựa chọn 1.',
+    privacy: 'Email này không chứa bất kỳ thông tin lâm sàng nào. Nếu bạn không gửi yêu cầu này, hãy bỏ qua thư.',
+  },
+  es: {
+    brandSub: 'Farmacia · Québec',
+    caseBadgePrefix: 'Solicitud',
+    greeting: 'Hola,',
+    receipt: {
+      subject: (code) => `Su enlace seguro de Pharmasoins — ${code}`,
+      title: 'Su formulario de consulta está listo',
+      lead: (code) => `Su solicitud de consulta ${code} ha sido registrada.`,
+      action: 'Abra su página segura a continuación para ver su código QR, el estado de su solicitud, el resumen de la intervención y sus seguimientos:',
+      cta: 'Abrir mi formulario →',
+    },
+    summary: {
+      subject: (code) => `Su resumen de consulta Pharmasoins — ${code}`,
+      title: 'Su resumen de consulta está disponible',
+      lead: (code) => `El resumen de su consulta ${code} ya está disponible.`,
+      action: 'Abra su página segura a continuación para consultar el estado de su solicitud, el resumen de la intervención y sus seguimientos:',
+      cta: 'Abrir mi resumen →',
+    },
+    pharmacy: (name) => `Farmacia: ${name}`,
+    previewHeader: 'Vista previa · Página segura de consulta',
+    previewDomain: 'pharmasoins.ca/remise',
+    previewLock: 'Cifrado · Sin datos clínicos aquí',
+    previewQrCaption: 'Código QR y acceso cifrado',
+    previewSteps: ['Formulario preparado', 'Presentar en farmacia', 'Evaluación farmacéutica', 'Resumen y seguimiento'],
+    previewDone: 'Listo',
+    previewActive: 'Siguiente paso',
+    previewPending: 'Pendiente',
+    fallbackLabel: 'Enlace directo si el botón no se abre:',
+    safety: 'En caso de emergencia, llame al 911. Para orientación de enfermería, llame al 811, opción 1.',
+    privacy: 'Este correo no contiene información clínica. Si usted no hizo esta solicitud, ignore este mensaje.',
+  },
+  el: {
+    brandSub: 'Φαρμακείο · Κεμπέκ',
+    caseBadgePrefix: 'Αίτημα',
+    greeting: 'Γεια σας,',
+    receipt: {
+      subject: (code) => `Ο ασφαλής σύνδεσμός σας Pharmasoins — ${code}`,
+      title: 'Η φόρμα συμβουλευτικής σας είναι έτοιμη',
+      lead: (code) => `Το αίτημα συμβουλευτικής σας ${code} καταχωρίστηκε.`,
+      action: 'Ανοίξτε την ασφαλή σελίδα παρακάτω για να δείτε τον κωδικό QR, την κατάσταση του αιτήματος, τη σύνοψη και τις επανεξετάσεις σας:',
+      cta: 'Άνοιγμα της φόρμας μου →',
+    },
+    summary: {
+      subject: (code) => `Η σύνοψη συμβουλευτικής Pharmasoins — ${code}`,
+      title: 'Η σύνοψη συμβουλευτικής σας είναι διαθέσιμη',
+      lead: (code) => `Η σύνοψη της συμβουλευτικής σας ${code} είναι διαθέσιμη.`,
+      action: 'Ανοίξτε την ασφαλή σελίδα παρακάτω για να δείτε την κατάσταση του αιτήματος, τη σύνοψη και τις επανεξετάσεις σας:',
+      cta: 'Άνοιγμα της σύνοψής μου →',
+    },
+    pharmacy: (name) => `Φαρμακείο: ${name}`,
+    previewHeader: 'Προεπισκόπηση · Ασφαλής σελίδα συμβουλευτικής',
+    previewDomain: 'pharmasoins.ca/remise',
+    previewLock: 'Κρυπτογραφημένο · Χωρίς κλινικά δεδομένα εδώ',
+    previewQrCaption: 'Κωδικός QR & ασφαλής πρόσβαση',
+    previewSteps: ['Φόρμα έτοιμη', 'Παρουσίαση στο φαρμακείο', 'Αξιολόγηση φαρμακοποιού', 'Σύνοψη & παρακολούθηση'],
+    previewDone: 'Ολοκληρώθηκε',
+    previewActive: 'Επόμενο βήμα',
+    previewPending: 'Αναμονή',
+    fallbackLabel: 'Άμεσος σύνδεσμος αν δεν ανοίξει το κουμπί:',
+    safety: 'Για επείγον περιστατικό καλέστε το 911. Για νοσηλευτική συμβουλή καλέστε το 811, επιλογή 1.',
+    privacy: 'Αυτό το email δεν περιέχει καμία κλινική πληροφορία. Αν δεν υποβάλατε αυτό το αίτημα, αγνοήστε το μήνυμα.',
+  },
+  it: {
+    brandSub: 'Farmacia · Québec',
+    caseBadgePrefix: 'Richiesta',
+    greeting: 'Buongiorno,',
+    receipt: {
+      subject: (code) => `Il suo link sicuro Pharmasoins — ${code}`,
+      title: 'Il suo modulo di consulenza è pronto',
+      lead: (code) => `La sua richiesta di consulenza ${code} è stata registrata.`,
+      action: 'Apra la pagina sicura qui sotto per visualizzare il codice QR, lo stato della richiesta, il riepilogo dell’intervento e i follow-up:',
+      cta: 'Apri il mio modulo →',
+    },
+    summary: {
+      subject: (code) => `Il riepilogo della consulenza Pharmasoins — ${code}`,
+      title: 'Il riepilogo della consulenza è pronto',
+      lead: (code) => `Il riepilogo della sua consulenza ${code} è disponibile.`,
+      action: 'Apra la pagina sicura qui sotto per visualizzare lo stato della richiesta, il riepilogo dell’intervento e i follow-up:',
+      cta: 'Apri il mio riepilogo →',
+    },
+    pharmacy: (name) => `Farmacia: ${name}`,
+    previewHeader: 'Anteprima · Pagina sicura di consulenza',
+    previewDomain: 'pharmasoins.ca/remise',
+    previewLock: 'Cifrato · Nessun dato clinico qui',
+    previewQrCaption: 'Codice QR e accesso cifrato',
+    previewSteps: ['Modulo preparato', 'Presentazione in farmacia', 'Valutazione farmacista', 'Riepilogo e follow-up'],
+    previewDone: 'Fatto',
+    previewActive: 'Prossimo passo',
+    previewPending: 'In attesa',
+    fallbackLabel: 'Link diretto se il pulsante non si apre:',
+    safety: 'In caso di emergenza chiami il 911. Per consulenza infermieristica chiami l’811, opzione 1.',
+    privacy: 'Questa email non contiene dati clinici. Se non ha effettuato questa richiesta, ignori questo messaggio.',
+  },
+  'zh-Hans': {
+    brandSub: '药房 · 魁北克',
+    caseBadgePrefix: '档案编号',
+    greeting: '您好：',
+    receipt: {
+      subject: (code) => `您的 Pharmasoins 安全链接 — ${code}`,
+      title: '您的咨询表单已准备好',
+      lead: (code) => `您的咨询请求 ${code} 已保存。`,
+      action: '请打开下方安全页面查看您的二维码、请求进度、药剂师评估摘要及随访安排：',
+      cta: '打开我的表单 →',
+    },
+    summary: {
+      subject: (code) => `您的 Pharmasoins 咨询摘要 — ${code}`,
+      title: '您的咨询摘要已就绪',
+      lead: (code) => `您的咨询 ${code} 摘要已可查看。`,
+      action: '请打开下方安全页面查看您的请求进度、药剂师评估摘要及随访安排：',
+      cta: '打开我的摘要 →',
+    },
+    pharmacy: (name) => `药房：${name}`,
+    previewHeader: '页面预览 · 加密咨询与进度页',
+    previewDomain: 'pharmasoins.ca/remise',
+    previewLock: '已加密 · 此邮件不含临床隐私信息',
+    previewQrCaption: '二维码与加密访问',
+    previewSteps: ['表单已准备', '到店出示代码', '药剂师评估', '摘要与随访'],
+    previewDone: '已完成',
+    previewActive: '下一步',
+    previewPending: '待进行',
+    fallbackLabel: '如果按钮无法打开，请使用直接链接：',
+    safety: '如遇紧急情况，请拨打 911。非紧急护理咨询请拨打 Info-Santé 811，按 1。',
+    privacy: '本电子邮件不包含任何临床或健康隐私信息。若非本人操作，请忽略此邮件。',
+  },
+  'zh-Hant': {
+    brandSub: '藥局 · 魁北克',
+    caseBadgePrefix: '檔案編號',
+    greeting: '您好：',
+    receipt: {
+      subject: (code) => `您的 Pharmasoins 安全連結 — ${code}`,
+      title: '您的諮詢表單已準備就緒',
+      lead: (code) => `您的諮詢請求 ${code} 已儲存。`,
+      action: '請開啟下方安全頁面查看您的 QR 碼、請求進度、藥師評估摘要與追蹤安排：',
+      cta: '開啟我的表單 →',
+    },
+    summary: {
+      subject: (code) => `您的 Pharmasoins 諮詢摘要 — ${code}`,
+      title: '您的諮詢摘要已就緒',
+      lead: (code) => `您的諮詢 ${code} 摘要已可查看。`,
+      action: '請開啟下方安全頁面查看您的請求進度、藥師評估摘要與追蹤安排：',
+      cta: '開啟我的摘要 →',
+    },
+    pharmacy: (name) => `藥局：${name}`,
+    previewHeader: '頁面預覽 · 加密諮詢與進度頁',
+    previewDomain: 'pharmasoins.ca/remise',
+    previewLock: '已加密 · 本信件不含臨床隱私資料',
+    previewQrCaption: 'QR 碼與加密存取',
+    previewSteps: ['表單已準備', '到店出示代碼', '藥師評估', '摘要與追蹤'],
+    previewDone: '已完成',
+    previewActive: '下一步',
+    previewPending: '待進行',
+    fallbackLabel: '若按鈕無法開啟，請使用直接連結：',
+    safety: '如遇緊急情況，請撥打 911。非緊急護理諮詢請撥打 Info-Santé 811，按 1。',
+    privacy: '此電子郵件不包含任何臨床或健康隱私資訊。若非本人操作，請忽略此郵件。',
   },
 };
 
@@ -73,32 +289,147 @@ export function contactEmailFrom(env) {
     ? env.RESEND_CONTACT_FROM.trim() : CONTACT_FROM;
 }
 
+function renderMiniQrGraphic() {
+  const cell = (filled) => `<td style="width:8px;height:8px;padding:0;background:${filled ? '#086b65' : '#e6eef3'};border-radius:1px"></td>`;
+  const grid = [
+    [1, 1, 1, 0, 1, 0, 1, 1, 1],
+    [1, 0, 1, 0, 0, 1, 1, 0, 1],
+    [1, 1, 1, 0, 1, 0, 1, 1, 1],
+    [0, 0, 0, 1, 0, 1, 0, 0, 0],
+    [1, 0, 1, 0, 1, 0, 1, 1, 0],
+    [0, 0, 0, 1, 1, 0, 0, 1, 0],
+    [1, 1, 1, 0, 0, 1, 1, 0, 1],
+    [1, 0, 1, 0, 1, 0, 0, 1, 0],
+    [1, 1, 1, 0, 1, 1, 1, 0, 1],
+  ];
+  return '<table role="presentation" cellpadding="0" cellspacing="2" style="margin:0 auto;background:#ffffff;padding:8px;border-radius:8px;border:1px solid #d5e2ea">'
+    + grid.map((row) => `<tr>${row.map(cell).join('')}</tr>`).join('')
+    + '</table>';
+}
+
+function renderPreviewStepsHtml(copy, isSummary) {
+  const states = isSummary
+    ? ['done', 'done', 'done', 'active']
+    : ['done', 'active', 'pending', 'pending'];
+  return (copy.previewSteps || []).map((label, idx) => {
+    const stepState = states[idx] || 'pending';
+    const dotBg = stepState === 'done' ? '#086b65' : (stepState === 'active' ? '#e6f4f3' : '#edf2f7');
+    const dotBorder = stepState === 'done' ? '#086b65' : (stepState === 'active' ? '#086b65' : '#cbd5e1');
+    const dotColor = stepState === 'done' ? '#ffffff' : (stepState === 'active' ? '#086b65' : '#64748b');
+    const dotSymbol = stepState === 'done' ? '&#10003;' : (stepState === 'active' ? '&#9679;' : String(idx + 1));
+    const subText = stepState === 'done' ? copy.previewDone : (stepState === 'active' ? copy.previewActive : copy.previewPending);
+    const labelColor = stepState === 'pending' ? '#5a6b74' : '#12212b';
+    return '<tr>'
+      + '<td style="padding:5px 0;vertical-align:top;width:28px">'
+      + `<span style="display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:999px;font-size:11px;font-weight:700;background:${dotBg};border:1px solid ${dotBorder};color:${dotColor}">${dotSymbol}</span>`
+      + '</td>'
+      + '<td style="padding:4px 0 6px 8px;vertical-align:top">'
+      + `<div style="font-size:13px;font-weight:600;color:${labelColor};line-height:1.35">${escapeHtml(label)}</div>`
+      + `<div style="font-size:11px;color:#5a6b74;line-height:1.25">${escapeHtml(subText)}</div>`
+      + '</td>'
+      + '</tr>';
+  }).join('');
+}
+
 function compose({ kind, url, caseCode, pharmacyName, locale }) {
-  const copy = COPY[locale === 'en' ? 'en' : 'fr'];
-  const chosen = kind === 'summary' ? copy.summary : copy.receipt;
+  const copy = COPY[locale] ?? COPY.fr;
+  const isSummary = kind === 'summary';
+  const chosen = isSummary ? copy.summary : copy.receipt;
   const subject = chosen.subject(caseCode);
+  const safeUrl = escapeHtml(url);
+  const safeCode = escapeHtml(caseCode);
   const lines = [
     copy.greeting,
     '',
     chosen.lead(caseCode),
+    ...(pharmacyName ? [copy.pharmacy(pharmacyName)] : []),
     chosen.action,
     url,
-    ...(pharmacyName ? ['', copy.pharmacy(pharmacyName)] : []),
     '',
     copy.safety,
     copy.privacy,
   ];
   const text = lines.join('\n');
   const html = [
-    '<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;line-height:1.5;color:#12212b;max-width:560px">',
-    `<p>${escapeHtml(copy.greeting)}</p>`,
-    `<p>${escapeHtml(chosen.lead(caseCode))}</p>`,
-    `<p>${escapeHtml(chosen.action)}</p>`,
-    `<p><a href="${escapeHtml(url)}" style="color:#0b6e6e">${escapeHtml(url)}</a></p>`,
-    ...(pharmacyName ? [`<p>${escapeHtml(copy.pharmacy(pharmacyName))}</p>`] : []),
-    `<p style="color:#5a6b74">${escapeHtml(copy.safety)}</p>`,
-    `<p style="color:#5a6b74;font-size:13px">${escapeHtml(copy.privacy)}</p>`,
+    '<!doctype html><html><body style="margin:0;padding:0;background:#f4f7fa;color:#12212b;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif">',
+    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#f4f7fa;padding:24px 12px">',
+    '<tr><td align="center">',
+    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;background:#ffffff;border:1px solid #d9e4ec;border-radius:16px;overflow:hidden">',
+    // Header bar
+    '<tr><td style="background:#086b65;padding:18px 24px">',
+    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>',
+    '<td style="vertical-align:middle">',
+    '<span style="display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;border-radius:8px;background:rgba(255,255,255,0.18);color:#ffffff;font-weight:800;font-size:18px;vertical-align:middle;margin-right:10px">+</span>',
+    '<span style="display:inline-block;vertical-align:middle">',
+    '<span style="display:block;color:#ffffff;font-size:17px;font-weight:700;line-height:1.2">Pharmasoins</span>',
+    `<span style="display:block;color:#d6efec;font-size:12px;line-height:1.25">${escapeHtml(copy.brandSub)}</span>`,
+    '</span>',
+    '</td>',
+    '<td align="right" style="vertical-align:middle">',
+    `<span style="display:inline-block;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.3);color:#ffffff;font-size:12px;font-weight:700;letter-spacing:0.03em">${escapeHtml(copy.caseBadgePrefix)} · ${safeCode}</span>`,
+    '</td>',
+    '</tr></table>',
+    '</td></tr>',
+    // Intro copy
+    '<tr><td style="padding:24px 24px 12px">',
+    `<p style="margin:0 0 8px;font-size:15px;color:#3e5260">${escapeHtml(copy.greeting)}</p>`,
+    `<h1 style="margin:0 0 8px;font-size:21px;line-height:1.28;color:#0e2534;font-weight:700">${escapeHtml(chosen.title)}</h1>`,
+    `<p style="margin:0 0 10px;font-size:15px;line-height:1.5;color:#273c4a">${escapeHtml(chosen.lead(caseCode))}</p>`,
+    ...(pharmacyName
+      ? [`<p style="margin:0 0 12px"><span style="display:inline-block;padding:6px 12px;border-radius:8px;background:#eef6f6;border:1px solid #cce3e1;color:#086b65;font-size:13px;font-weight:600">${escapeHtml(copy.pharmacy(pharmacyName))}</span></p>`]
+      : []),
+    `<p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#3e5260">${escapeHtml(chosen.action)}</p>`,
+    '</td></tr>',
+    // Visual Zero-PHI Consultation Page Preview Card
+    '<tr><td style="padding:0 24px 20px">',
+    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#f8fbfd;border:1px solid #d5e2ea;border-radius:12px;overflow:hidden">',
+    '<tr><td style="padding:10px 14px;background:#eef4f8;border-bottom:1px solid #d5e2ea">',
+    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>',
+    `<td style="font-size:12px;font-weight:700;color:#12212b">${escapeHtml(copy.previewHeader)}</td>`,
+    `<td align="right" style="font-size:11px;font-weight:600;color:#086b65">${escapeHtml(copy.previewLock)}</td>`,
+    '</tr></table>',
+    '</td></tr>',
+    '<tr><td style="padding:16px 14px">',
+    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>',
+    // Left column: secure QR & encrypted summary placeholder
+    '<td width="44%" style="vertical-align:top;padding:10px;background:#ffffff;border:1px solid #dce6ee;border-radius:10px;text-align:center">',
+    renderMiniQrGraphic(),
+    `<div style="margin-top:8px;font-size:12px;font-weight:700;color:#12212b">${escapeHtml(copy.previewQrCaption)}</div>`,
+    `<div style="margin-top:3px;font-size:11px;color:#5a6b74">${escapeHtml(copy.previewDomain)}</div>`,
+    '<div style="margin:10px auto 0;max-width:120px">',
+    '<div style="height:6px;border-radius:3px;background:#dce6ee;margin-bottom:5px"></div>',
+    '<div style="height:6px;width:78%;margin:0 auto 5px;border-radius:3px;background:#e4edf3"></div>',
+    '<div style="height:6px;width:60%;margin:0 auto;border-radius:3px;background:#edf3f7"></div>',
     '</div>',
+    '</td>',
+    '<td width="4%" style="font-size:0;line-height:0">&nbsp;</td>',
+    // Right column: 4-step consultation tracker preview
+    '<td width="52%" style="vertical-align:top;padding:6px 4px 6px 6px">',
+    `<table role="presentation" cellpadding="0" cellspacing="0" width="100%">${renderPreviewStepsHtml(copy, isSummary)}</table>`,
+    '</td>',
+    '</tr></table>',
+    '</td></tr>',
+    '</table>',
+    '</td></tr>',
+    // Primary CTA Button
+    '<tr><td align="center" style="padding:4px 24px 20px">',
+    `<a href="${safeUrl}" style="display:inline-block;padding:14px 28px;background:#086b65;color:#ffffff;font-size:16px;font-weight:700;line-height:1.25;text-decoration:none;border-radius:10px">${escapeHtml(chosen.cta)}</a>`,
+    '</td></tr>',
+    // Direct URL fallback
+    '<tr><td style="padding:0 24px 18px">',
+    '<div style="padding:12px 14px;background:#f4f7fa;border:1px solid #e1e9f0;border-radius:8px">',
+    `<div style="font-size:12px;color:#5a6b74;margin-bottom:4px">${escapeHtml(copy.fallbackLabel)}</div>`,
+    `<div style="font-size:12px;word-break:break-all"><a href="${safeUrl}" style="color:#086b65;text-decoration:underline">${safeUrl}</a></div>`,
+    '</div>',
+    '</td></tr>',
+    // 911 / 811 safety banner + Zero-PHI footer
+    '<tr><td style="padding:14px 24px 22px;border-top:1px solid #e6edf3;background:#fbfcfd">',
+    `<p style="margin:0 0 8px;padding:10px 12px;border-radius:8px;background:#fff8eb;border:1px solid #ecd49a;color:#573e09;font-size:13px;line-height:1.45">${escapeHtml(copy.safety)}</p>`,
+    `<p style="margin:0;color:#5a6b74;font-size:12px;line-height:1.45">${escapeHtml(copy.privacy)}</p>`,
+    '</td></tr>',
+    '</table>',
+    '</td></tr></table>',
+    '</body></html>',
   ].join('');
   return { subject, text, html };
 }
@@ -145,20 +476,20 @@ export async function sendOpaqueLinkEmail(env, {
 
 const RESET_COPY = {
   fr: {
-    subject: 'Réinitialisation de votre mot de passe — PharmaSoins',
+    subject: 'Réinitialisation de votre mot de passe — Pharmasoins',
     greeting: 'Bonjour,',
     lead: (name) => name
       ? `Une réinitialisation de mot de passe a été demandée pour le compte pharmacie ${name}.`
-      : 'Une réinitialisation de mot de passe a été demandée pour votre compte pharmacie PharmaSoins.',
+      : 'Une réinitialisation de mot de passe a été demandée pour votre compte pharmacie Pharmasoins.',
     action: 'Utilisez le lien ci-dessous dans les 30 prochaines minutes pour choisir un nouveau mot de passe :',
     ignore: 'Si vous n’êtes pas à l’origine de cette demande, vous pouvez ignorer ce courriel : votre mot de passe actuel reste inchangé.',
   },
   en: {
-    subject: 'Reset your PharmaSoins password',
+    subject: 'Reset your Pharmasoins password',
     greeting: 'Hello,',
     lead: (name) => name
       ? `A password reset was requested for pharmacy account ${name}.`
-      : 'A password reset was requested for your PharmaSoins pharmacy account.',
+      : 'A password reset was requested for your Pharmasoins pharmacy account.',
     action: 'Open the link below within the next 30 minutes to choose a new password:',
     ignore: 'If you did not request this reset, you may ignore this email and your current password will stay unchanged.',
   },
@@ -212,20 +543,20 @@ export async function sendPasswordResetEmail(env, {
 
 const SIGNUP_CONFIRM_COPY = {
   fr: {
-    subject: 'Confirmez votre compte pharmacie — PharmaSoins',
+    subject: 'Confirmez votre compte pharmacie — Pharmasoins',
     greeting: 'Bonjour,',
     lead: (name) => name
-      ? `Activez votre espace pharmacie PharmaSoins pour ${name} en confirmant votre adresse courriel :`
-      : 'Activez votre espace pharmacie PharmaSoins en confirmant votre adresse courriel :',
+      ? `Activez votre espace pharmacie Pharmasoins pour ${name} en confirmant votre adresse courriel :`
+      : 'Activez votre espace pharmacie Pharmasoins en confirmant votre adresse courriel :',
     cta: 'Confirmer mon courriel et ouvrir le tableau de bord',
     ignore: 'Ce lien est valide 24 heures. Si vous n’avez pas demandé d’inscription, ignorez ce message.',
   },
   en: {
-    subject: 'Confirm your PharmaSoins pharmacy account',
+    subject: 'Confirm your Pharmasoins pharmacy account',
     greeting: 'Hello,',
     lead: (name) => name
-      ? `Activate your PharmaSoins workspace for ${name} by confirming your email address:`
-      : 'Activate your PharmaSoins workspace by confirming your email address:',
+      ? `Activate your Pharmasoins workspace for ${name} by confirming your email address:`
+      : 'Activate your Pharmasoins workspace by confirming your email address:',
     cta: 'Confirm email and open dashboard',
     ignore: 'This link expires in 24 hours. If you did not sign up, ignore this message.',
   },
@@ -278,21 +609,21 @@ export async function sendSignupConfirmationEmail(env, {
 
 const DIRECT_LINK_COPY = {
   fr: {
-    subject: (name) => (name ? `Votre formulaire de consultation — ${name}` : 'Votre formulaire de consultation — PharmaSoins'),
+    subject: (name) => (name ? `Votre formulaire de consultation — ${name}` : 'Votre formulaire de consultation — Pharmasoins'),
     greeting: 'Bonjour,',
     lead: (name) => (name
       ? `La pharmacie ${name} vous invite à remplir votre demande de consultation sécurisée avant votre visite :`
-      : 'Veuillez remplir votre demande de consultation sécurisée PharmaSoins avant votre visite :'),
+      : 'Veuillez remplir votre demande de consultation sécurisée Pharmasoins avant votre visite :'),
     cta: 'Remplir le formulaire sécurisé',
     safety: 'Pour une urgence, composez le 911. Pour un avis infirmier, appelez Info-Santé 811, option 1.',
     privacy: 'Ce courriel ne contient aucun renseignement clinique. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.',
   },
   en: {
-    subject: (name) => (name ? `Your consultation form — ${name}` : 'Your PharmaSoins consultation form'),
+    subject: (name) => (name ? `Your consultation form — ${name}` : 'Your Pharmasoins consultation form'),
     greeting: 'Hello,',
     lead: (name) => (name
       ? `${name} invites you to complete your secure consultation request before your visit:`
-      : 'Please complete your secure PharmaSoins consultation request before your visit:'),
+      : 'Please complete your secure Pharmasoins consultation request before your visit:'),
     cta: 'Open secure consultation form',
     safety: 'For an emergency, call 911. For nurse advice, call Info-Santé 811, option 1.',
     privacy: 'This email contains no clinical information. If you did not request this link, ignore this message.',

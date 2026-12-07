@@ -31,7 +31,7 @@ test('sendDirectLinkEmail sends live zero-PHI Resend payload and ignores injecte
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, 'https://api.resend.com/emails');
   assert.equal(calls[0].init.headers.authorization, 'Bearer re_test_key_12345');
-  assert.equal(calls[0].init.body.from, 'PharmaSoins <noreply@pharmasoins.ca>');
+  assert.equal(calls[0].init.body.from, 'Pharmasoins <noreply@pharmasoins.ca>');
   assert.deepEqual(calls[0].init.body.to, ['patient.fictif@example.invalid']);
   assert.match(calls[0].init.body.subject, /Pharmacie Fictive/);
   assert.match(calls[0].init.body.text, /https:\/\/pharmasoins\.ca\/p\/ph-demo-1/);

@@ -56,10 +56,10 @@ claims is not defined and no automatic purge is promised; that remains a launch 
 implemented policy. The public privacy contact is the project maintainer, identified without inventing a
 personal name, professional designation or legal entity:
 
-> Responsable de la protection des renseignements personnels — Projet PharmaSoins
+> Responsable de la protection des renseignements personnels — Projet Pharmasoins
 > info@pharmasoins.ca
 
-PharmaSoins is an independent, open-source, donation-supported project. It is not owned or operated by
+Pharmasoins is an independent, open-source, donation-supported project. It is not owned or operated by
 any single pharmacy, and each pharmacy controls its own encrypted patient records locally. The formal
 legal operator identity is still to be finalized. Donations do not imply charity or tax status, and
 the Apache 2.0 licence governs public open-source code.

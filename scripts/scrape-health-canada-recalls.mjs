@@ -12,7 +12,7 @@ import { DPD_LICENCE_MANIFEST } from './health-canada-dpd.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_STATE = path.join(ROOT, 'data/collector/recalls-state.json');
 export const RECALLS_OPENDATA_URL = 'https://recalls-rappels.canada.ca/sites/default/files/opendata-donneesouvertes/SCRSAMDonneesOuvertes.json';
-const UA = 'PharmaSoinsBot/1.0 (+https://pharmasoins.ca)';
+const UA = 'PharmasoinsBot/1.0 (+https://pharmasoins.ca)';
 const MAX_JSON_BYTES = 32 * 1024 * 1024;
 const REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
 

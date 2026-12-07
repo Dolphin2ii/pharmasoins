@@ -9,7 +9,7 @@ let viewLang = detectViewLang();
 const locale = preferredFollowupLocale();
 document.documentElement.lang = locale;
 const copy = handoffCopy(locale);
-document.title = copy.title + ' — PharmaSoins';
+document.title = copy.title + ' — Pharmasoins';
 const followup = followupCopy(locale);
 let ref;
 let caseId;
@@ -1241,7 +1241,7 @@ function emitTrackingNotification(prevAppt, prevSummary, nextData, prevState = l
         ? followup.notifyApptConfirmed
         : `${followup.notifyUpdated} ${statusLabel(followup, nextData?.status?.state)}`));
   try {
-    new Notification('PharmaSoins', {
+    new Notification('Pharmasoins', {
       body,
       tag: 'pharmasoins-case-' + (nextData?.caseCode || 'update'),
     });

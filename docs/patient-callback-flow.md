@@ -1,6 +1,6 @@
 # Patient conversation and callback workflow
 
-2026-10-30. Engineering implementation boundary, not clinical evidence. PharmaSoins operates as a neutral multi-pharmacy platform; each participating pharmacy manages its own workspace and responsible pharmacist confirmation.
+2026-10-30. Engineering implementation boundary, not clinical evidence. Pharmasoins operates as a neutral multi-pharmacy platform; each participating pharmacy manages its own workspace and responsible pharmacist confirmation.
 
 ## Intended service
 

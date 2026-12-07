@@ -104,7 +104,7 @@ test('the central staff discovery page is a clean Québec-French document with r
   assert.doesNotMatch(html, /class="shell"/, 'no two-column dashboard grid on a discovery page');
   assert.doesNotMatch(html, /Accueil \/ Home|Home \/ Accueil/, 'no bilingual duplicated labels');
   assert.doesNotMatch(html, /<main[^>]*>[\s\S]*<header/, 'the top bar is outside main, so it cannot overlap');
-  assert.match(html, /<header class="top">[\s\S]*class="brand-mark"[^>]*>\+<\/span> PharmaSoins[\s\S]*Pharmacie · Québec/);
+  assert.match(html, /<header class="top">[\s\S]*class="brand-mark"[^>]*>\+<\/span> Pharmasoins[\s\S]*Pharmacie · Québec/);
   assert.match(html, /<nav class="lang"[^>]*>[\s\S]*Patient[\s\S]*Pharmacien[\s\S]*Accueil/);
   assert.match(html, /class="pharmacy-cards" id="staff-origins"/, 'cards, not a bare link list');
   assert.match(html, /id="staff-retry"/);

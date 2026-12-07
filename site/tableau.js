@@ -4718,7 +4718,7 @@ function syncPatientQrPrintSheet() {
 
   if (patientQrFormat === 'letter') {
     const header = el('div', 'qr-print-text');
-    header.append(el('p', 'qr-sheet-brand', 'PharmaSoins'));
+    header.append(el('p', 'qr-sheet-brand', 'Pharmasoins'));
     header.append(el('p', 'qr-sheet-pharmacy', pharmacyName));
     if (phone) header.append(el('p', 'qr-sheet-phone', phone));
     header.append(el('h2', 'qr-sheet-heading', 'Scannez pour remplir le formulaire de consultation'));
@@ -4741,7 +4741,7 @@ function syncPatientQrPrintSheet() {
   }
 
   const copy = el('div', 'qr-print-text');
-  if (patientQrFormat === 'receipt') copy.append(el('p', 'qr-sheet-brand', 'PharmaSoins'));
+  if (patientQrFormat === 'receipt') copy.append(el('p', 'qr-sheet-brand', 'Pharmasoins'));
   copy.append(el('p', 'qr-sheet-pharmacy', pharmacyName));
   if (phone) copy.append(el('p', 'qr-sheet-phone', phone));
   copy.append(
@@ -5167,7 +5167,7 @@ function printSettingsQrStudio() {
   sheet.setAttribute('style', 'position:fixed;inset:0;z-index:2147483647;background:#fff;color:#111;padding:32px;display:flex;flex-direction:column;align-items:center;gap:14px;font-family:system-ui,sans-serif;text-align:center;');
   const brand = document.createElement('p');
   brand.setAttribute('style', 'margin:0;font-weight:700;letter-spacing:.08em;text-transform:uppercase;');
-  brand.textContent = 'PharmaSoins';
+  brand.textContent = 'Pharmasoins';
   const pharmacy = document.createElement('p');
   pharmacy.setAttribute('style', 'margin:0;font-size:1.1rem;font-weight:600;');
   pharmacy.textContent = copy.pharmacyName;

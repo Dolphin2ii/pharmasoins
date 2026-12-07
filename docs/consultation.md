@@ -556,7 +556,7 @@ larger backup uploads and two environment values on the same unit; see the deplo
   themselves are language-independent.
 - Translations for six locales are machine drafts and must be reviewed before real use (the new
   calendar strings included).
-- No public real-pharmacy directory and no patient routing to a real tenant. PharmaSoins is a neutral multi-pharmacy platform where each pharmacy manages its own encrypted workspace. A neutral participating-pharmacy directory requires explicit verified pharmacy consent and privacy review.
+- No public real-pharmacy directory and no patient routing to a real tenant. Pharmasoins is a neutral multi-pharmacy platform where each pharmacy manages its own encrypted workspace. A neutral participating-pharmacy directory requires explicit verified pharmacy consent and privacy review.
 - Calendar limits: holds expire only when a calendar read or a booking transaction touches them, so a
   crashed tab leaves a window blocked for up to 10 minutes by design. Notification delivery is
   page-open only, as decided; nothing reaches a closed tab. Pages poll every 20 seconds rather than

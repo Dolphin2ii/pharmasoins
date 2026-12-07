@@ -5,6 +5,7 @@ Disallow: /tableau
 Disallow: /demandes
 Disallow: /remise
 Disallow: /invitation
+Disallow: /agent
 Disallow: /relay/
 Disallow: /api/
 Disallow: /mcp

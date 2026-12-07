@@ -56,7 +56,7 @@ test('faq.html covers all core categories, strict CSP constraints, email protect
 });
 
 test('public pages expose FAQ links, omit unnecessary cookie triggers, and documents.html accurately lists session cookies', () => {
-  for (const page of ['index.html', 'patient.html', 'professionnel.html', 'agent.html', 'documents.html', 'don.html']) {
+  for (const page of ['index.html', 'patient.html', 'professionnel.html', 'documents.html', 'don.html']) {
     const html = readSite(page);
     assert.ok(html.includes('href="/faq.html"'), `${page} should link /faq.html`);
   }

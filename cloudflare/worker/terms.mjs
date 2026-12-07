@@ -17,7 +17,7 @@ const BODY = Object.freeze({
     note: 'Version opérationnelle en vigueur (droit applicable : Québec, Loi 25 et C.c.Q. arts. 1437, 1474, 1475 et 1476).',
   },
   nature: [
-    'PharmaSoins est un service technique de transmission et de découverte. Il ne fournit pas de soins, ne donne aucun avis médical, ne pose pas de diagnostic et ne remplace ni le jugement d’un pharmacien ni les obligations professionnelles de la pharmacie.',
+    'Pharmasoins est un service technique de transmission et de découverte. Il ne fournit pas de soins, ne donne aucun avis médical, ne pose pas de diagnostic et ne remplace ni le jugement d’un pharmacien ni les obligations professionnelles de la pharmacie.',
     'Le service est complémentaire et non urgent. Il n’offre aucun délai de transmission, de réponse ou de prise en charge garanti, et aucune disponibilité continue (aucun SLA).',
     'La pharmacie doit conserver un processus téléphonique ou un autre moyen indépendant pour les patients qui ne peuvent pas ou ne veulent pas utiliser le service.',
   ],

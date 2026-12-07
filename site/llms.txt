@@ -1,4 +1,4 @@
-# PharmaSoins
+# Pharmasoins
 
 Référentiel de pharmacie au Québec en construction. Le MCP est gratuit, public en lecture seule (aucun jeton requis pour consulter la mémoire partagée; en-tête Authorization: Bearer optionnel pour un jeton lecteur dédié ou le dépôt propriétaire). La mémoire partagée sert à découvrir et à consulter des connaissances appuyées par des sources; elle ne certifie pas leur exactitude clinique. Sa disponibilité et son contenu doivent être vérifiés par les outils, sans supposer qu’ils sont complets. Aucun dossier patient n’est accepté.
 

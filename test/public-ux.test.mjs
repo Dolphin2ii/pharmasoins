@@ -10,7 +10,7 @@ import { approveKeyWithRegistration } from './helpers/relay-registration-fixture
 const site = (name) => fs.readFile(new URL(`../site/${name}`, import.meta.url), 'utf8');
 
 test('public navigation keeps a way home and no retired writer or Reclamacie surface', async () => {
-  for (const name of ['index.html', 'patient.html', 'professionnel.html', 'agent.html', 'documents.html']) {
+  for (const name of ['index.html', 'patient.html', 'professionnel.html', 'documents.html']) {
     const html = await site(name);
     assert.match(html, /href="\/"/, name);
     assert.doesNotMatch(html, /href="\/writer|Dépôt de sources|Réclamacie|reclamacie/i, name);
@@ -137,7 +137,7 @@ function listForbidden(payload, id) {
 test('the hosted demo staff origin states its synthetic and hosted-TLS limits', async () => {
   const html = await site('demo-origin.html');
   assert.match(html, /Espace du personnel de la pharmacie/);
-  assert.match(html, /Pharmacie PharmaSoins/);
+  assert.match(html, /Pharmacie Pharmasoins/);
   assert.match(html, /Cloudflare Tunnel/);
   assert.match(html, /pas sur un serveur de pharmacie/i);
   assert.match(html, /base SQLite locale/i);

@@ -20,7 +20,7 @@ const engines = [
   ...(origin === loopback ? [['Firefox mobile viewport', firefox, {}, 390]] : []),
 ];
 
-for (const page of ['/', '/patient', '/formulaire', '/remise', '/professionnel', '/connexion', '/documents', '/agent', '/invitation']) {
+for (const page of ['/', '/patient', '/formulaire', '/remise', '/professionnel', '/connexion', '/documents', '/invitation']) {
   const response = await fetch(origin + page);
   assert.equal(response.status, 200, page);
   assert.equal(response.headers.get('content-security-policy'), CSP, page);
@@ -67,9 +67,9 @@ for (const [name, engine, options, width] of engines) {
     assert.equal(await page.locator('#validation-notice').isVisible(), false);
     assert.equal(await page.locator('#view-lookup').isVisible(), false);
     await page.locator('#storage-consent').check();
-    await page.locator('#handoff-callback-btn').click();
-    await page.waitForFunction(() => document.querySelector('#callback-message').textContent.includes('Aucune pharmacie'));
+    assert.equal(await page.locator('#handoff-callback-btn').isVisible(), false);
     assert.equal(await page.locator('#handoff-submit').isVisible(), true);
+    assert.equal(await page.locator('#handoff-submit').isDisabled(), false);
     const [created] = await Promise.all([
       page.waitForResponse((res) => res.url().endsWith('/handoff/requests')),
       page.locator('#handoff-submit').click(),

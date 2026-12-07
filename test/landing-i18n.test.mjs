@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import { SITE_PAGE_EN } from '../site/site-lang.js';
 
 const MAIN_PAGES = [
-  'index.html', 'patient.html', 'professionnel.html', 'agent.html',
+  'index.html', 'patient.html', 'professionnel.html',
   'documents.html', 'don.html', 'connexion.html', 'inscription.html',
   'tableau.html', 'conditions.html',
 ];
@@ -32,6 +32,10 @@ test('landing page keeps updated tags, concise QR copy, history benefit, and hea
   assert.doesNotMatch(html, /<select id="lang"/);
   assert.doesNotMatch(html, /<form\b/i);
   assert.match(html, /src="\/site-lang\.js\?v=[^"]+"/);
+  assert.doesNotMatch(html, /href="\/agent\.html"/);
+  assert.match(html, /Conçu par un pharmacien communautaire/);
+  assert.match(html, /Pensé pour les officines du Québec et les activités encadrées par les Projets de Loi 31, 41 et 67\./);
+  assert.match(html, /Code transparent sous licence Apache 2\.0, auditable et ouvert au grand public sur GitHub\./);
 });
 
 test('all main pages expose the shared FR/EN toggle while patient form keeps 8-language support', async () => {

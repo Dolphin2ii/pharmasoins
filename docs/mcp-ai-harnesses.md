@@ -1,6 +1,6 @@
-# Connect Any AI Harness to the PharmaSoins Context Graph (`/mcp`)
+# Connect Any AI Harness to the Pharmasoins Context Graph (`/mcp`)
 
-The **PharmaSoins context graph** (`aipharmagent`) is exposed as a **public, free, read-only, auditable Model Context Protocol (MCP)** endpoint over **Streamable HTTP**. Any pharmacy, developer, or researcher can connect it to their preferred AI client—or fork and self-host the entire stack—while keeping **all patient files strictly local on the pharmacy's work computer**.
+The **Pharmasoins context graph** (`aipharmagent`) is exposed as a **public, free, read-only, auditable Model Context Protocol (MCP)** endpoint over **Streamable HTTP**. Any pharmacy, developer, or researcher can connect it to their preferred AI client—or fork and self-host the entire stack—while keeping **all patient files strictly local on the pharmacy's work computer**.
 
 ---
 
@@ -112,12 +112,12 @@ Then point any client URL above from `https://pharmasoins.ca/mcp` to `http://127
 To analyze a consultation file or review an algorithm safely:
 
 1. **Keep patient records strictly local:** Open the patient profile or encrypted local record (`PharmacyVault` / workstation folder) **only inside local tools or a local model on your own hardware** if sending raw file contents.
-2. **Send zero patient identifiers to `/mcp`:** Query the **PharmaSoins context graph** only with **general, non-identifying clinical terms** (e.g., `"pharyngite streptocoque criteres PL 67"`, `"warfarine suivi INR INESSS"`, `"conjonctivite bacterienne porteurs lentilles"`).
+2. **Send zero patient identifiers to `/mcp`:** Query the **Pharmasoins context graph** only with **general, non-identifying clinical terms** (e.g., `"pharyngite streptocoque criteres PL 67"`, `"warfarine suivi INR INESSS"`, `"conjonctivite bacterienne porteurs lentilles"`).
 3. **Inspect provenance every time:** Keep exact `sourceQuote`, `sourceDocument` / official URL, effective date, and verification status (`"automatically curated; not human verified"` vs. pharmacist-verified).
 
 ## Catalog Metadata Indexing vs. Local PDFs
 
-The **PharmaSoins context graph** separates **public metadata discovery** from **third-party PDF hosting**:
+The **Pharmasoins context graph** separates **public metadata discovery** from **third-party PDF hosting**:
 
 - Public tools (`search_catalog`, `get_document`) index **document titles, authorities, categories, topics, and official URLs** so any AI harness can immediately locate the exact official source page or PDF needed for a clinical decision.
-- Third-party documents that require a member login or carry no-republication/no-modification restrictions are **indexed by title, authority, and official URL** only—full downloaded PDFs remain on the pharmacist's local work computer and are never redistributed publicly on PharmaSoins servers without explicit authorization from the publisher.
+- Third-party documents that require a member login or carry no-republication/no-modification restrictions are **indexed by title, authority, and official URL** only—full downloaded PDFs remain on the pharmacist's local work computer and are never redistributed publicly on Pharmasoins servers without explicit authorization from the publisher.

@@ -174,7 +174,7 @@ function wrapText(pen, value, maxWidth) {
 
 // The emblem is drawn with Canvas2D primitives only: no Image load, so a card can call
 // canvas.toDataURL() immediately without racing an asynchronous logo decode.
-export function drawPharmaSoinsMark(pen, x, y, size) {
+export function drawPharmasoinsMark(pen, x, y, size) {
   if (!pen || !(size > 0)) return;
   const radius = size * 0.24;
   const gradient = pen.createLinearGradient(x, y, x + size, y + size);
@@ -253,7 +253,7 @@ export function drawHandoff(canvas, rows, { withLogo = true, targetPx = 300 } = 
       Math.round(badgeSize * 0.26));
     pen.fillStyle = '#fff';
     pen.fill();
-    drawPharmaSoinsMark(pen, bx, by, badgeSize);
+    drawPharmasoinsMark(pen, bx, by, badgeSize);
   } catch {
     // A minimal context keeps the plain QR rather than failing the receipt.
   }
@@ -296,7 +296,7 @@ export function downloadQrPng(canvas, fileName = 'pharmasoins-qr.png', meta = {}
   pen.stroke();
 
   try {
-    drawPharmaSoinsMark(pen, 48, 40, 48);
+    drawPharmasoinsMark(pen, 48, 40, 48);
   } catch {
     // Keep the card usable if the context lacks gradient support.
   }
@@ -304,7 +304,7 @@ export function downloadQrPng(canvas, fileName = 'pharmasoins-qr.png', meta = {}
   pen.textBaseline = 'alphabetic';
   pen.fillStyle = '#192f40';
   pen.font = `700 30px ${FONT}`;
-  pen.fillText('PharmaSoins.ca', 112, 66);
+  pen.fillText('Pharmasoins.ca', 112, 66);
   pen.fillStyle = '#526575';
   pen.font = `500 17px ${FONT}`;
   pen.fillText(copy.qrCardSub, 112, 92);
@@ -414,7 +414,7 @@ export function closedHandoff() {
   $('closed-message').textContent = text().closed;
   for (const section of document.querySelectorAll('main .step-card')) section.hidden = section.id !== 'view-closed';
   $('view-closed').hidden = false;
-  document.title = text().title + ' — PharmaSoins';
+  document.title = text().title + ' — Pharmasoins';
 }
 
 export function bindHandoff({
@@ -434,9 +434,9 @@ export function bindHandoff({
   const selection = $('callback-pharmacy');
   const currentEdit = () => (typeof getEditCaseId === 'function' ? getEditCaseId() : editCaseId);
   const directPharmacy = () => (offlineMode || currentEdit() || typeof getDirectPharmacy !== 'function' ? null : getDirectPharmacy());
-  const callbackAvailable = () => !offlineMode && !currentEdit() && !directPharmacy();
+  const callbackAvailable = () => !offlineMode && !currentEdit() && !directPharmacy() && listed && pharmacies.length > 0;
   const chosen = () => (callbackAvailable() && callbackOpen ? selection.value : '');
-  const duringSubmit = ['lang', 'stage-back', 'storage-consent', 'handoff-submit',
+  const duringSubmit = ['stage-back', 'storage-consent', 'handoff-submit',
     'handoff-callback-btn', 'callback-confirm-submit', 'callback-pharmacy'];
 
   function paint() {
@@ -464,7 +464,7 @@ export function bindHandoff({
         ? `Send directly to ${direct.name || 'the pharmacy'}`
         : `Envoyer directement à ${direct.name || 'la pharmacie'}`;
     } else {
-      $('handoff-submit').textContent = copy.visit;
+      $('handoff-submit').textContent = callbackAvailable() ? copy.visit : copy.create;
     }
     $('handoff-callback-btn').hidden = !callbackAvailable();
     $('form-error').textContent = failed ? (customFailure || copy.createFailed) : '';
@@ -579,6 +579,9 @@ export function bindHandoff({
     customFailure = '';
     busy = false;
     callbackOpen = false;
+    listed = false;
+    loading = false;
+    pharmacies = [];
     if ($('callback-picker')) $('callback-picker').hidden = true;
     if ($('callback-message')) $('callback-message').textContent = '';
     if ($('storage-consent')) $('storage-consent').checked = false;
@@ -597,17 +600,24 @@ export function bindHandoff({
     paint();
   }
 
-  async function loadDirectory() {
-    if (offlineMode || !$('storage-consent').checked || !callbackOpen || listed || loading) return;
+  async function loadDirectory({ force = false } = {}) {
+    if (offlineMode || currentEdit() || directPharmacy() || loading || (listed && !force)) return;
     loading = true;
     paint();
-    const result = await handoffFetch('directory');
-    pharmacies = result.ok ? result.pharmacies : [];
+    const result = await handoffFetch('directory', undefined, { timeoutMs: 3000 });
+    const nextPharmacies = result.ok && Array.isArray(result.pharmacies) ? result.pharmacies : [];
+    const prevValue = selection.value;
+    pharmacies = nextPharmacies;
     selection.replaceChildren(new Option('', ''), ...pharmacies.map(({ id, name, address }) => new Option(name + ' · ' + address, id)));
     const presetPharmacy = new URLSearchParams(location.search).get('pharmacy');
-    if (presetPharmacy && pharmacies.some((entry) => entry.id === presetPharmacy) && !selection.value) {
+    if (prevValue && pharmacies.some((entry) => entry.id === prevValue)) {
+      selection.value = prevValue;
+    } else if (presetPharmacy && pharmacies.some((entry) => entry.id === presetPharmacy)) {
       selection.value = presetPharmacy;
+    } else {
+      selection.value = '';
     }
+    if (pharmacies.length === 0) callbackOpen = false;
     listed = true;
     loading = false;
     paint();
@@ -693,5 +703,9 @@ export function bindHandoff({
       $('handoff-link').focus();
     }
   });
-  return { paint, reset };
+  const hasDirectParam = /^[a-z0-9][a-z0-9-]{0,62}$/.test(new URLSearchParams(location.search).get('pharmacy')?.trim() || '');
+  if (!offlineMode && !currentEdit() && !directPharmacy() && !hasDirectParam) {
+    void loadDirectory();
+  }
+  return { paint, reset, refreshDirectory: () => loadDirectory({ force: true }) };
 }

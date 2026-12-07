@@ -11,6 +11,7 @@ const SECURITY_HEADERS = {
   'strict-transport-security': 'max-age=31536000',
 };
 const MAX_BODY_BYTES = 4096;
+const ALLOWED_LOCALES = new Set(['fr', 'en', 'vi', 'es', 'el', 'it', 'zh-Hans', 'zh-Hant']);
 const ALLOWED_HASH = /^#(?:case=[a-f0-9]{64}|r=[a-f0-9]{64}|q=(?:PSQ1(?::|%3[Aa]))?[A-Za-z0-9_-]{8,}|v=(?:PSV1(?::|%3[Aa]))?[A-Za-z0-9_-]{8,})$/;
 
 function json(status, payload) {
@@ -93,7 +94,7 @@ export const onRequest = async ({ request, env = {} }) => {
     kind: 'receipt',
     url: safeUrl,
     caseCode: cleanCode,
-    locale: body.locale === 'en' ? 'en' : 'fr',
+    locale: ALLOWED_LOCALES.has(body.locale) ? body.locale : 'fr',
   });
   if (!sent.ok) {
     const status = sent.code === 'email-invalid' ? 400 : (sent.code === 'email-unavailable' ? 503 : 502);

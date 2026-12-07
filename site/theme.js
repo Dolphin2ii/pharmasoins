@@ -88,17 +88,16 @@
   function applyDocumentsFallback(lang) {
     if (!document.body || !document.body.classList.contains('comment') || !document.getElementById('confidentialite')) return;
     if (!cachedFrText.has(document)) cachedFrText.set(document, document.title);
-    document.title = lang === 'en' ? 'Documents | PharmaSoins' : cachedFrText.get(document);
+    document.title = lang === 'en' ? 'Documents | Pharmasoins' : cachedFrText.get(document);
     var pairs = [
       ['a.skip', 'Skip to content'],
       ['.mark small', 'Pharmacy · Quebec'],
       ['header nav a[href="/"]', 'Home'],
       ['header nav a[href="/patient.html"]', 'Patient'],
       ['header nav a[href="/professionnel.html"]', 'Pharmacist'],
-      ['header nav a[href="/agent.html"]', 'Technical tools'],
       ['header nav a[href="/documents.html"]', 'Documents'],
       ['#title', 'Prepare a consultation. Understand your references.'],
-      ['.comment-intro .home-lede', 'PharmaSoins helps patients prepare a consultation request and gives Quebec pharmacists verifiable references. Free. No account for patients.'],
+      ['.comment-intro .home-lede', 'Pharmasoins helps patients prepare a consultation request and gives Quebec pharmacists verifiable references. Free. No account for patients.'],
       ['.doc-cards a[href^="/formulaire"] .eyebrow', 'For patients'],
       ['.doc-cards a[href^="/formulaire"] strong', 'Fill out the form'],
       ['.doc-cards a[href^="/formulaire"] span:last-child', 'No account required. Your pharmacist reviews your answers when you present your code.'],

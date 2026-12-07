@@ -1169,7 +1169,7 @@ test('password reset sends from contact@pharmasoins.ca, enforces single-use rese
   assert.match(connHtml, /contact@pharmasoins\.ca/);
   assert.match(connHtml, /id="forgot-password-toggle"/);
 
-  // 2. Resend payload uses PharmaSoins <contact@pharmasoins.ca> by default.
+  // 2. Resend payload uses Pharmasoins <contact@pharmasoins.ca> by default.
   const sentEmails = [];
   const emailRes = await sendPasswordResetEmail(
     { RESEND_API_KEY: 're_test_key_123456' },
@@ -1180,7 +1180,7 @@ test('password reset sends from contact@pharmasoins.ca, enforces single-use rese
     },
   );
   assert.equal(emailRes.ok, true);
-  assert.equal(sentEmails[0].body.from, 'PharmaSoins <contact@pharmasoins.ca>');
+  assert.equal(sentEmails[0].body.from, 'Pharmasoins <contact@pharmasoins.ca>');
   assert.deepEqual(sentEmails[0].body.to, ['shared-address@example.invalid']);
 
   // 3. Unknown identifier still answers 200 without minting any token (anti-enumeration).
@@ -1211,7 +1211,7 @@ test('password reset sends from contact@pharmasoins.ca, enforces single-use rese
   );
   assert.equal(reqRes.status, 200);
   assert.equal(deliveries.length, 1);
-  assert.equal(deliveries[0].from, 'PharmaSoins <contact@pharmasoins.ca>');
+  assert.equal(deliveries[0].from, 'Pharmasoins <contact@pharmasoins.ca>');
   assert.deepEqual(deliveries[0].to, ['reset-sms@example.invalid']);
   const match = /#reset=([a-f0-9]{64})/.exec(deliveries[0].text);
   assert.ok(match, 'reset link token embedded in email');

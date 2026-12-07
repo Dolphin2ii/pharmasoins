@@ -54,14 +54,16 @@ async function intake(page, firstName, lastName, reason, callback, language = 'f
   await popup.close();
   assert.match(await page.locator('#review-summary').innerText(), new RegExp(reason));
   assert.match(await page.locator('#storage-label').innerText(), /chiffrée|encrypted/i);
-  assert.equal(await page.locator('#handoff-submit').isDisabled(), true);
-  assert.equal(await page.locator('#handoff-callback-btn').isDisabled(), true);
-  await page.locator('#storage-consent').check();
-  assert.equal(await page.locator('#handoff-submit').isDisabled(), false);
-  assert.equal(await page.locator('#handoff-callback-btn').isDisabled(), false);
-  await page.locator('#handoff-callback-btn').click();
-  await page.locator('#callback-picker').waitFor({ state: 'visible' });
   if (callback) {
+    await page.locator('#handoff-callback-btn').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#handoff-submit').innerText(), language === 'fr' ? 'Je suis sur place' : 'I am at the pharmacy');
+    assert.equal(await page.locator('#handoff-submit').isDisabled(), true);
+    assert.equal(await page.locator('#handoff-callback-btn').isDisabled(), true);
+    await page.locator('#storage-consent').check();
+    assert.equal(await page.locator('#handoff-submit').isDisabled(), false);
+    assert.equal(await page.locator('#handoff-callback-btn').isDisabled(), false);
+    await page.locator('#handoff-callback-btn').click();
+    await page.locator('#callback-picker').waitFor({ state: 'visible' });
     const option = page.locator('#callback-pharmacy option').nth(1);
     await option.waitFor({ state: 'attached' });
     assert.equal(await page.locator('#callback-select-label').innerText(), 'Choisir une pharmacie');
@@ -79,7 +81,11 @@ async function intake(page, firstName, lastName, reason, callback, language = 'f
     assert.equal(await page.locator('#callback-confirm-submit').isDisabled(), false);
     await page.locator('#callback-confirm-submit').click();
   } else {
-    await page.getByText(language === 'fr' ? /Aucune pharmacie n’offre de rappel/ : /No pharmacy offers callbacks/).waitFor();
+    assert.equal(await page.locator('#handoff-submit').isDisabled(), true);
+    assert.equal(await page.locator('#handoff-callback-btn').isVisible(), false);
+    assert.equal(await page.locator('#handoff-submit').innerText(), language === 'fr' ? 'Finaliser mon formulaire' : 'Finalize my form');
+    await page.locator('#storage-consent').check();
+    assert.equal(await page.locator('#handoff-submit').isDisabled(), false);
     await page.locator('#handoff-submit').click();
   }
   await page.locator('#handoff-link').waitFor();

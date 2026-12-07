@@ -3137,14 +3137,6 @@ button.tab[aria-pressed="true"] .tab-badge {
   border: 1px solid var(--line);
 }
 .intake-photo-meta-col { display: flex; flex-direction: column; gap: 0.25rem; align-items: flex-start; }
-.ai-questions-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
-}
 .ai-privacy-badge {
   display: inline-flex;
   align-items: center;
@@ -6201,5 +6193,56 @@ body.consultation-dashboard #case-detail.is-minimized .case-detail-context-bar {
   body.consultation-dashboard .topbar-utilities,
   body.consultation-dashboard .dashboard-workspace-topbar {
     display: none !important;
+  }
+}
+
+/* ---- Stage 1 AI loading skeleton & initial boot state ---- */
+.ai-questions-skeleton {
+  display: grid;
+  gap: 0.65rem;
+}
+.ai-skeleton-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 0.85rem 0.95rem;
+}
+.ai-skeleton-line {
+  height: 0.85rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--line) 65%, var(--surface));
+}
+.ai-skeleton-line + .ai-skeleton-line {
+  margin-top: 0.55rem;
+}
+.ai-skeleton-line--tag {
+  width: 6.5rem;
+  height: 0.65rem;
+}
+.ai-skeleton-line--title {
+  width: 82%;
+}
+.ai-skeleton-line--short {
+  width: 54%;
+}
+.intake-boot-loading {
+  margin: 0.75rem 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ai-skeleton-line {
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--line) 55%, var(--surface)) 0%,
+      color-mix(in srgb, var(--line) 25%, var(--surface)) 50%,
+      color-mix(in srgb, var(--line) 55%, var(--surface)) 100%
+    );
+    background-size: 200% 100%;
+    animation: aiSkeletonShimmer 1.35s ease-in-out infinite;
+  }
+  @keyframes aiSkeletonShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
   }
 }

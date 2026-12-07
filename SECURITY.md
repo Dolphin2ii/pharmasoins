@@ -1,6 +1,6 @@
 # Security policy
 
-PharmaSoins is a small, independently maintained project. This policy covers the code in this
+Pharmasoins is a small, independently maintained project. This policy covers the code in this
 repository, not a participating pharmacy's own systems or clinical practice.
 
 ## Reporting a vulnerability

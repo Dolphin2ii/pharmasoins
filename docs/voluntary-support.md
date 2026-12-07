@@ -5,7 +5,7 @@ public donation UI was created, and none is assumed to exist.
 
 ## What the project is
 
-PharmaSoins is a neutral, open-source, multi-pharmacy platform; each participating pharmacy can run
+Pharmasoins is a neutral, open-source, multi-pharmacy platform; each participating pharmacy can run
 its own encrypted local workspace or self-hosted connector/relay. Care itself is never paid for or gated here.
 
 ## GitHub Sponsors (if the owner chooses)

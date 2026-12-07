@@ -1,4 +1,4 @@
-# PharmaSoins
+# Pharmasoins
 
 Plateforme gratuite et open source conçue au Québec par un pharmacien pour simplifier les consultations en pharmacie communautaire, la vaccination et les suivis cliniques — avec une architecture **100 % locale par défaut** (aucune base de données centrale de renseignements de santé).
 
@@ -81,6 +81,6 @@ Consultez [`.env.example`](.env.example) pour la liste des variables de configur
 
 ## Avertissement clinique
 
-PharmaSoins organise les renseignements fournis par le patient et facilite l’accès aux sources officielles. Il ne pose aucun diagnostic, ne constitue pas un avis médical ni un triage d’urgence et ne transmet aucune réclamation à la RAMQ. Le pharmacien demeure seul responsable de l’évaluation clinique au comptoir. En cas d’urgence : **911**. Situations non urgentes : **Info-Santé 811**.
+Pharmasoins organise les renseignements fournis par le patient et facilite l’accès aux sources officielles. Il ne pose aucun diagnostic, ne constitue pas un avis médical ni un triage d’urgence et ne transmet aucune réclamation à la RAMQ. Le pharmacien demeure seul responsable de l’évaluation clinique au comptoir. En cas d’urgence : **911**. Situations non urgentes : **Info-Santé 811**.
 
 Pour toute question ou signalement : [`SECURITY.md`](SECURITY.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md).

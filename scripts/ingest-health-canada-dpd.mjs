@@ -17,7 +17,7 @@ import { INTAKE_PHI } from './curate.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_SEED = path.join(ROOT, 'health-canada-dpd-seed.json');
 const DEFAULT_STATE = path.join(ROOT, 'data/collector/dpd-state.json');
-const UA = 'PharmaSoinsBot/1.0 (+https://pharmasoins.ca)';
+const UA = 'PharmasoinsBot/1.0 (+https://pharmasoins.ca)';
 const REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
 
 const sleep = (ms) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve());

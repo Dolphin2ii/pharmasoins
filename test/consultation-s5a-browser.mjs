@@ -851,7 +851,7 @@ try {
   assert.equal(await storage.evaluate(() => localStorage.getItem('ps_consultation_contact_v1')), null);
   await storageContext.close();
 
-  // 9. The allergy none/yes choice survives live language switches instead of flipping on a stale word.
+  // 9. Language picker locks after Stage 0, and switching language at Stage 0 keeps allergy choices & detail intact.
   const allergyContext = await context({ width: 390, height: 844 });
   const allergy = await allergyContext.newPage();
   await allergy.goto(origin + '/formulaire?lang=fr');
@@ -860,11 +860,18 @@ try {
   await allergy.locator('#stage-next').click();
   await allergy.locator('#stage-next').click();
   await allergy.locator('#private-allergies-choice').waitFor();
+  assert.equal(await allergy.locator('#lang').isDisabled(), true);
+  assert.equal(await allergy.locator('#intake-preferences').isVisible(), false);
   assert.equal(await allergy.locator('#private-allergies-choice button[data-value="none"]').getAttribute('aria-pressed'), 'true');
   assert.equal(await allergy.locator('#private-allergies').isVisible(), false);
   for (const lang of ['en', 'zh-Hans', 'el', 'fr']) {
+    await allergy.locator('#stage-back').click();
+    await allergy.locator('#stage-back').click();
     await allergy.locator('#lang').selectOption(lang);
     await allergy.waitForFunction((code) => document.documentElement.lang === code, lang);
+    await allergy.locator('#stage-next').click();
+    await allergy.locator('#stage-next').click();
+    await allergy.locator('#private-allergies-choice').waitFor();
     assert.equal(await allergy.locator('#private-allergies-choice button[data-value="none"]').getAttribute('aria-pressed'), 'true', lang);
     assert.equal(await allergy.locator('#private-allergies').isVisible(), false, lang);
   }
@@ -872,8 +879,13 @@ try {
   await allergy.locator('#private-allergies').fill('Pénicilline');
   assert.equal(await allergy.locator('#private-allergies').isVisible(), true);
   for (const lang of ['en', 'es']) {
+    await allergy.locator('#stage-back').click();
+    await allergy.locator('#stage-back').click();
     await allergy.locator('#lang').selectOption(lang);
     await allergy.waitForFunction((code) => document.documentElement.lang === code, lang);
+    await allergy.locator('#stage-next').click();
+    await allergy.locator('#stage-next').click();
+    await allergy.locator('#private-allergies-choice').waitFor();
     assert.equal(await allergy.locator('#private-allergies-choice button[data-value="yes"]').getAttribute('aria-pressed'), 'true', lang);
     assert.equal(await allergy.locator('#private-allergies').isVisible(), true, lang);
     assert.equal(await allergy.locator('#private-allergies').inputValue(), 'Pénicilline', lang);

@@ -484,56 +484,56 @@ for (const [locale, copy] of Object.entries(PENDING)) Object.assign(STATIC[local
 // changed after the form is open, so every one of these views has to be fully localizable.
 const UX = {
   fr: {
-    homeLabel: 'Accueil PharmaSoins',
+    homeLabel: 'Accueil Pharmasoins',
     pendingHoldNote: 'Ne fermez pas cette page avant d’avoir vérifié. Aucun nouveau formulaire ne sera créé automatiquement.',
     pharmacistLink: 'Vous êtes pharmacien ? Inscrire votre pharmacie',
     ramqAmbiguous: 'Deux dates sont possibles avec ce numéro. Laquelle est la bonne?',
     ramqDerived: 'Date et sexe dérivés de la RAMQ. Vérifiez.', noRamqLabel: 'Je n’ai pas de carte RAMQ', phoneRequired: 'Indiquez votre numéro de téléphone.', ramqInvalid: 'Vérifiez votre numéro RAMQ.', dobRequired: 'Indiquez votre date de naissance.', addressRequired: 'Indiquez votre adresse.', postalRequired: 'Indiquez un code postal valide (A1A 1A1).', verify: 'Vérifiez.', editRamq: 'Modifier',
   },
   en: {
-    homeLabel: 'PharmaSoins home',
+    homeLabel: 'Pharmasoins home',
     pendingHoldNote: 'Do not close this page before checking. No new form is created automatically.',
     pharmacistLink: 'Are you a pharmacist? Register your pharmacy',
     ramqAmbiguous: 'Two dates are possible with this number. Which one is correct?',
     ramqDerived: 'Date and sex derived from the RAMQ. Please verify.', noRamqLabel: 'I do not have a RAMQ card', phoneRequired: 'Enter your phone number.', ramqInvalid: 'Check your RAMQ number.', dobRequired: 'Enter your date of birth.', addressRequired: 'Enter your address.', postalRequired: 'Enter a valid postal code (A1A 1A1).', verify: 'Please verify.', editRamq: 'Edit',
   },
   vi: {
-    homeLabel: 'Trang chủ PharmaSoins',
+    homeLabel: 'Trang chủ Pharmasoins',
     pendingHoldNote: 'Không đóng trang này trước khi kiểm tra. Không có biểu mẫu mới nào được tạo tự động.',
     pharmacistLink: 'Bạn là dược sĩ? Đăng ký nhà thuốc của bạn',
     ramqAmbiguous: 'Số này có thể ứng với hai ngày. Ngày nào đúng?',
     ramqDerived: 'Ngày sinh và giới tính suy ra từ RAMQ. Vui lòng kiểm tra.', noRamqLabel: 'Tôi không có thẻ RAMQ', phoneRequired: 'Hãy nhập số điện thoại của bạn.', ramqInvalid: 'Hãy kiểm tra số RAMQ.', dobRequired: 'Hãy nhập ngày sinh.', addressRequired: 'Hãy nhập địa chỉ.', postalRequired: 'Hãy nhập mã bưu chính hợp lệ (A1A 1A1).', verify: 'Vui lòng kiểm tra.', editRamq: 'Sửa',
   },
   es: {
-    homeLabel: 'Inicio de PharmaSoins',
+    homeLabel: 'Inicio de Pharmasoins',
     pendingHoldNote: 'No cierre esta página antes de verificar. No se crea un formulario nuevo automáticamente.',
     pharmacistLink: '¿Es farmacéutico? Inscriba su farmacia',
     ramqAmbiguous: 'Dos fechas son posibles con este número. ¿Cuál es la correcta?',
     ramqDerived: 'Fecha y sexo derivados del RAMQ. Verifique.', noRamqLabel: 'No tengo tarjeta RAMQ', phoneRequired: 'Indique su número de teléfono.', ramqInvalid: 'Verifique su número RAMQ.', dobRequired: 'Indique su fecha de nacimiento.', addressRequired: 'Indique su dirección.', postalRequired: 'Indique un código postal válido (A1A 1A1).', verify: 'Verifique.', editRamq: 'Modificar',
   },
   el: {
-    homeLabel: 'Αρχική PharmaSoins',
+    homeLabel: 'Αρχική Pharmasoins',
     pendingHoldNote: 'Μην κλείσετε αυτή τη σελίδα πριν ελέγξετε. Δεν δημιουργείται νέα φόρμα αυτόματα.',
     pharmacistLink: 'Είστε φαρμακοποιός; Καταχωρίστε το φαρμακείο σας',
     ramqAmbiguous: 'Δύο ημερομηνίες είναι δυνατές με αυτόν τον αριθμό. Ποια είναι σωστή;',
     ramqDerived: 'Ημερομηνία και φύλο από το RAMQ. Ελέγξτε τα.', noRamqLabel: 'Δεν έχω κάρτα RAMQ', phoneRequired: 'Εισαγάγετε τον αριθμό τηλεφώνου σας.', ramqInvalid: 'Ελέγξτε τον αριθμό RAMQ.', dobRequired: 'Εισαγάγετε την ημερομηνία γέννησης.', addressRequired: 'Εισαγάγετε τη διεύθυνσή σας.', postalRequired: 'Εισαγάγετε έγκυρο ταχυδρομικό κώδικα (A1A 1A1).', verify: 'Ελέγξτε.', editRamq: 'Αλλαγή',
   },
   it: {
-    homeLabel: 'Home di PharmaSoins',
+    homeLabel: 'Home di Pharmasoins',
     pendingHoldNote: 'Non chiudere questa pagina prima di aver verificato. Nessun nuovo modulo viene creato automaticamente.',
     pharmacistLink: 'Sei un farmacista? Registra la tua farmacia',
     ramqAmbiguous: 'Due date sono possibili con questo numero. Quale è corretta?',
     ramqDerived: 'Data e sesso derivati dal RAMQ. Verifica.', noRamqLabel: 'Non ho una tessera RAMQ', phoneRequired: 'Indichi il suo numero di telefono.', ramqInvalid: 'Verifichi il numero RAMQ.', dobRequired: 'Indichi la data di nascita.', addressRequired: 'Indichi il suo indirizzo.', postalRequired: 'Indichi un codice postale valido (A1A 1A1).', verify: 'Verifichi.', editRamq: 'Modifica',
   },
   'zh-Hans': {
-    homeLabel: 'PharmaSoins 首页',
+    homeLabel: 'Pharmasoins 首页',
     pendingHoldNote: '核对前请勿关闭此页面。不会自动创建新表格。',
     pharmacistLink: '您是药剂师？注册您的药房',
     ramqAmbiguous: '此号码可能对应两个日期。哪一个是正确的？',
     ramqDerived: '日期和性别来自 RAMQ，请核对。', noRamqLabel: '我没有 RAMQ 卡', phoneRequired: '请输入您的电话号码。', ramqInvalid: '请核对 RAMQ 号码。', dobRequired: '请输入出生日期。', addressRequired: '请输入地址。', postalRequired: '请输入有效的邮政编码（A1A 1A1）。', verify: '请核对。', editRamq: '修改',
   },
   'zh-Hant': {
-    homeLabel: 'PharmaSoins 首頁',
+    homeLabel: 'Pharmasoins 首頁',
     pendingHoldNote: '核對前請勿關閉此頁面。不會自動建立新表格。',
     pharmacistLink: '您是藥師？註冊您的藥局',
     ramqAmbiguous: '此號碼可能對應兩個日期。哪一個是正確的？',
@@ -847,42 +847,42 @@ for (const [locale, copy] of Object.entries(LOCAL_UX2)) Object.assign(STATIC[loc
 // Post-submission receipt additions: the 911/811 notice and the optional email of the case link.
 const RECEIPT_UX = {
   fr: {
-    receiptEmailSend: 'Recevoir mon lien et code QR par courriel', receiptEmailSent: 'Courriel envoyé à votre adresse.',
+    receiptEmailSend: 'M’envoyer le formulaire par courriel', receiptEmailSent: 'Courriel envoyé à votre adresse.',
     receiptEmailSimulatedSuffix: ' (mode local simulé)', receiptEmailFailed: 'Impossible d’envoyer le courriel pour le moment.',
     receiptEmailMissing: 'Aucune adresse courriel n’est enregistrée dans ce formulaire.',
   },
   en: {
-    receiptEmailSend: 'Email me my link and QR code', receiptEmailSent: 'Email sent to your address.',
+    receiptEmailSend: 'Email me the form', receiptEmailSent: 'Email sent to your address.',
     receiptEmailSimulatedSuffix: ' (local simulated mode)', receiptEmailFailed: 'Could not send the email right now.',
     receiptEmailMissing: 'No email address is recorded in this form.',
   },
   vi: {
-    receiptEmailSend: 'Gửi liên kết và mã QR của tôi qua email', receiptEmailSent: 'Đã gửi email đến địa chỉ của bạn.',
+    receiptEmailSend: 'Gửi biểu mẫu qua email', receiptEmailSent: 'Đã gửi email đến địa chỉ của bạn.',
     receiptEmailSimulatedSuffix: ' (chế độ mô phỏng cục bộ)', receiptEmailFailed: 'Không thể gửi email lúc này.',
     receiptEmailMissing: 'Biểu mẫu này không có địa chỉ email.',
   },
   es: {
-    receiptEmailSend: 'Recibir mi enlace y código QR por correo', receiptEmailSent: 'Correo enviado a su dirección.',
+    receiptEmailSend: 'Enviarme el formulario por correo', receiptEmailSent: 'Correo enviado a su dirección.',
     receiptEmailSimulatedSuffix: ' (modo local simulado)', receiptEmailFailed: 'No se pudo enviar el correo en este momento.',
     receiptEmailMissing: 'Este formulario no tiene dirección de correo.',
   },
   el: {
-    receiptEmailSend: 'Λήψη του συνδέσμου και του κωδικού QR με email', receiptEmailSent: 'Το email στάλθηκε στη διεύθυνσή σας.',
+    receiptEmailSend: 'Αποστολή της φόρμας με email', receiptEmailSent: 'Το email στάλθηκε στη διεύθυνσή σας.',
     receiptEmailSimulatedSuffix: ' (τοπική προσομοίωση)', receiptEmailFailed: 'Δεν ήταν δυνατή η αποστολή email αυτή τη στιγμή.',
     receiptEmailMissing: 'Δεν υπάρχει διεύθυνση email σε αυτή τη φόρμα.',
   },
   it: {
-    receiptEmailSend: 'Ricevi il mio link e codice QR via email', receiptEmailSent: 'Email inviata al tuo indirizzo.',
+    receiptEmailSend: 'Inviami il modulo via email', receiptEmailSent: 'Email inviata al tuo indirizzo.',
     receiptEmailSimulatedSuffix: ' (modalità locale simulata)', receiptEmailFailed: 'Impossibile inviare l’email in questo momento.',
     receiptEmailMissing: 'Questo modulo non contiene un indirizzo email.',
   },
   'zh-Hans': {
-    receiptEmailSend: '通过电子邮件接收我的链接和二维码', receiptEmailSent: '邮件已发送到您的地址。',
+    receiptEmailSend: '将表单发送到我的邮箱', receiptEmailSent: '邮件已发送到您的地址。',
     receiptEmailSimulatedSuffix: '（本地模拟模式）', receiptEmailFailed: '目前无法发送电子邮件。',
     receiptEmailMissing: '此表单未记录电子邮件地址。',
   },
   'zh-Hant': {
-    receiptEmailSend: '透過電子郵件接收我的連結和 QR 碼', receiptEmailSent: '郵件已傳送到您的地址。',
+    receiptEmailSend: '將表單傳送到我的信箱', receiptEmailSent: '郵件已傳送到您的地址。',
     receiptEmailSimulatedSuffix: '（本機模擬模式）', receiptEmailFailed: '目前無法傳送電子郵件。',
     receiptEmailMissing: '此表單未記錄電子郵件地址。',
   },
@@ -894,9 +894,14 @@ const FORM_CHROME_UX = {
     brandSub: 'Pharmacie · Québec', navPatient: 'Patient', navMyRequests: 'Mes demandes', navHome: 'Accueil',
     dictateBtn: 'Dicter', dictateStop: 'Arrêter', dictateListening: 'Écoute en cours…',
     dictateStopped: 'Dictée interrompue.', dictateUnsupported: 'La dictée vocale n’est pas disponible sur ce navigateur.',
+    dictatePermissionDenied: 'Autorisation du microphone refusée. Vérifiez les réglages du navigateur.',
+    dictateNoSpeech: 'Aucune voix détectée. Parlez plus près du microphone et réessayez.',
+    dictateNoMic: 'Aucun microphone détecté sur cet appareil.',
+    dictateLangUnsupported: 'La dictée vocale n’est pas offerte dans cette langue sur ce navigateur.',
     addPhotoBtn: 'Ajouter une photo', photoPrivacyNote: 'Photo transmise uniquement au pharmacien — jamais envoyée à l’IA.',
     removePhotoBtn: 'Retirer la photo', photoError: 'Impossible de joindre cette image. Choisissez une photo plus petite.',
-    refreshQuestionsBtn: 'Actualiser les questions', extraSymptomsSummary: 'Précisions complémentaires (facultatif)',
+    photoPreviewAlt: 'Aperçu de la photo jointe', photoSizeUnit: 'Ko', datePlaceholder: 'AAAA-MM-JJ',
+    extraSymptomsSummary: 'Précisions complémentaires (facultatif)',
     pinLabel: 'NIP', downloadQrBtn: 'Enregistrer le code QR',
     directSentTitle: 'Demande transmise directement à la pharmacie',
     directBanner: 'Envoi direct : votre demande sera transmise directement à {pharmacy}.',
@@ -906,9 +911,14 @@ const FORM_CHROME_UX = {
     brandSub: 'Pharmacy · Quebec', navPatient: 'Patient', navMyRequests: 'My requests', navHome: 'Home',
     dictateBtn: 'Dictate', dictateStop: 'Stop', dictateListening: 'Listening…',
     dictateStopped: 'Dictation stopped.', dictateUnsupported: 'Voice dictation is not supported on this browser.',
+    dictatePermissionDenied: 'Microphone permission was denied. Check your browser settings.',
+    dictateNoSpeech: 'No speech detected. Speak closer to your microphone and try again.',
+    dictateNoMic: 'No microphone was detected on this device.',
+    dictateLangUnsupported: 'Voice dictation is not available in this language on this browser.',
     addPhotoBtn: 'Add photo', photoPrivacyNote: 'Photo shared with your pharmacist only — never sent to AI.',
     removePhotoBtn: 'Remove photo', photoError: 'Could not attach image. Please choose a smaller JPEG or PNG.',
-    refreshQuestionsBtn: 'Refresh questions', extraSymptomsSummary: 'Additional details (optional)',
+    photoPreviewAlt: 'Attached photo preview', photoSizeUnit: 'KB', datePlaceholder: 'YYYY-MM-DD',
+    extraSymptomsSummary: 'Additional details (optional)',
     pinLabel: 'PIN', downloadQrBtn: 'Save QR code',
     directSentTitle: 'Request sent directly to your pharmacy',
     directBanner: 'Direct delivery: your request will go straight to {pharmacy}.',
@@ -918,9 +928,14 @@ const FORM_CHROME_UX = {
     brandSub: 'Nhà thuốc · Québec', navPatient: 'Bệnh nhân', navMyRequests: 'Yêu cầu của tôi', navHome: 'Trang chủ',
     dictateBtn: 'Đọc chính tả', dictateStop: 'Dừng', dictateListening: 'Đang nghe…',
     dictateStopped: 'Đã dừng đọc chính tả.', dictateUnsupported: 'Trình duyệt này không hỗ trợ nhập bằng giọng nói.',
+    dictatePermissionDenied: 'Quyền micro bị từ chối. Hãy kiểm tra cài đặt trình duyệt.',
+    dictateNoSpeech: 'Không phát hiện giọng nói. Hãy nói gần micro hơn và thử lại.',
+    dictateNoMic: 'Không tìm thấy micro trên thiết bị này.',
+    dictateLangUnsupported: 'Trình duyệt này không hỗ trợ đọc chính tả cho ngôn ngữ này.',
     addPhotoBtn: 'Thêm ảnh', photoPrivacyNote: 'Ảnh chỉ gửi cho dược sĩ — không bao giờ gửi cho AI.',
     removePhotoBtn: 'Xóa ảnh', photoError: 'Không thể đính kèm ảnh. Hãy chọn ảnh JPEG hoặc PNG nhỏ hơn.',
-    refreshQuestionsBtn: 'Làm mới câu hỏi', extraSymptomsSummary: 'Chi tiết bổ sung (không bắt buộc)',
+    photoPreviewAlt: 'Xem trước ảnh đã đính kèm', photoSizeUnit: 'KB', datePlaceholder: 'YYYY-MM-DD',
+    extraSymptomsSummary: 'Chi tiết bổ sung (không bắt buộc)',
     pinLabel: 'Mã PIN', downloadQrBtn: 'Lưu mã QR',
     directSentTitle: 'Yêu cầu đã được gửi trực tiếp đến nhà thuốc',
     directBanner: 'Gửi trực tiếp: yêu cầu của bạn sẽ được gửi thẳng đến {pharmacy}.',
@@ -930,9 +945,14 @@ const FORM_CHROME_UX = {
     brandSub: 'Farmacia · Québec', navPatient: 'Paciente', navMyRequests: 'Mis solicitudes', navHome: 'Inicio',
     dictateBtn: 'Dictar', dictateStop: 'Detener', dictateListening: 'Escuchando…',
     dictateStopped: 'Dictado interrumpido.', dictateUnsupported: 'El dictado por voz no está disponible en este navegador.',
+    dictatePermissionDenied: 'Se denegó el permiso del micrófono. Revise los ajustes del navegador.',
+    dictateNoSpeech: 'No se detectó voz. Hable más cerca del micrófono e inténtelo de nuevo.',
+    dictateNoMic: 'No se detectó ningún micrófono en este dispositivo.',
+    dictateLangUnsupported: 'El dictado por voz no está disponible para este idioma en este navegador.',
     addPhotoBtn: 'Añadir foto', photoPrivacyNote: 'Foto enviada solo al farmacéutico — nunca se envía a la IA.',
     removePhotoBtn: 'Quitar foto', photoError: 'No se pudo adjuntar la imagen. Elija una foto más pequeña.',
-    refreshQuestionsBtn: 'Actualizar preguntas', extraSymptomsSummary: 'Detalles adicionales (opcional)',
+    photoPreviewAlt: 'Vista previa de la foto adjunta', photoSizeUnit: 'KB', datePlaceholder: 'AAAA-MM-JJ',
+    extraSymptomsSummary: 'Detalles adicionales (opcional)',
     pinLabel: 'PIN', downloadQrBtn: 'Guardar código QR',
     directSentTitle: 'Solicitud enviada directamente a la farmacia',
     directBanner: 'Envío directo: su solicitud se enviará directamente a {pharmacy}.',
@@ -942,9 +962,14 @@ const FORM_CHROME_UX = {
     brandSub: 'Φαρμακείο · Κεμπέκ', navPatient: 'Ασθενής', navMyRequests: 'Τα αιτήματά μου', navHome: 'Αρχική',
     dictateBtn: 'Υπαγόρευση', dictateStop: 'Διακοπή', dictateListening: 'Ακρόαση…',
     dictateStopped: 'Η υπαγόρευση διακόπηκε.', dictateUnsupported: 'Η φωνητική υπαγόρευση δεν υποστηρίζεται σε αυτό το πρόγραμμα περιήγησης.',
+    dictatePermissionDenied: 'Απορρίφθηκε η άδεια μικροφώνου. Ελέγξτε τις ρυθμίσεις του προγράμματος περιήγησης.',
+    dictateNoSpeech: 'Δεν εντοπίστηκε ομιλία. Μιλήστε πιο κοντά στο μικρόφωνο και δοκιμάστε ξανά.',
+    dictateNoMic: 'Δεν εντοπίστηκε μικρόφωνο σε αυτή τη συσκευή.',
+    dictateLangUnsupported: 'Η φωνητική υπαγόρευση δεν είναι διαθέσιμη για αυτή τη γλώσσα σε αυτό το πρόγραμμα περιήγησης.',
     addPhotoBtn: 'Προσθήκη φωτογραφίας', photoPrivacyNote: 'Η φωτογραφία αποστέλλεται μόνο στον φαρμακοποιό — ποτέ στην ΤΝ.',
     removePhotoBtn: 'Αφαίρεση φωτογραφίας', photoError: 'Δεν ήταν δυνατή η επισύναψη. Επιλέξτε μικρότερη εικόνα.',
-    refreshQuestionsBtn: 'Ανανέωση ερωτήσεων', extraSymptomsSummary: 'Πρόσθετες διευκρινίσεις (προαιρετικά)',
+    photoPreviewAlt: 'Προεπισκόπηση συνημμένης φωτογραφίας', photoSizeUnit: 'KB', datePlaceholder: 'YYYY-MM-DD',
+    extraSymptomsSummary: 'Πρόσθετες διευκρινίσεις (προαιρετικά)',
     pinLabel: 'PIN', downloadQrBtn: 'Αποθήκευση κωδικού QR',
     directSentTitle: 'Το αίτημα στάλθηκε απευθείας στο φαρμακείο',
     directBanner: 'Άμεση αποστολή: το αίτημά σας θα σταλεί απευθείας στο {pharmacy}.',
@@ -954,9 +979,14 @@ const FORM_CHROME_UX = {
     brandSub: 'Farmacia · Québec', navPatient: 'Paziente', navMyRequests: 'Le mie richieste', navHome: 'Home',
     dictateBtn: 'Dettare', dictateStop: 'Ferma', dictateListening: 'Ascolto in corso…',
     dictateStopped: 'Dettatura interrotta.', dictateUnsupported: 'La dettatura vocale non è disponibile su questo browser.',
+    dictatePermissionDenied: 'Autorizzazione al microfono negata. Controlli le impostazioni del browser.',
+    dictateNoSpeech: 'Nessuna voce rilevata. Parli più vicino al microfono e riprovi.',
+    dictateNoMic: 'Nessun microfono rilevato su questo dispositivo.',
+    dictateLangUnsupported: 'La dettatura vocale non è disponibile per questa lingua in questo browser.',
     addPhotoBtn: 'Aggiungi foto', photoPrivacyNote: 'Foto inviata solo al farmacista — mai all’IA.',
     removePhotoBtn: 'Rimuovi foto', photoError: 'Impossibile allegare l’immagine. Scelga un file più piccolo.',
-    refreshQuestionsBtn: 'Aggiorna domande', extraSymptomsSummary: 'Ulteriori dettagli (facoltativo)',
+    photoPreviewAlt: 'Anteprima della foto allegata', photoSizeUnit: 'KB', datePlaceholder: 'AAAA-MM-JJ',
+    extraSymptomsSummary: 'Ulteriori dettagli (facoltativo)',
     pinLabel: 'PIN', downloadQrBtn: 'Salva codice QR',
     directSentTitle: 'Richiesta inviata direttamente alla farmacia',
     directBanner: 'Invio diretto: la sua richiesta verrà trasmessa direttamente a {pharmacy}.',
@@ -966,9 +996,14 @@ const FORM_CHROME_UX = {
     brandSub: '药房 · 魁北克', navPatient: '患者', navMyRequests: '我的请求', navHome: '首页',
     dictateBtn: '语音输入', dictateStop: '停止', dictateListening: '正在聆听…',
     dictateStopped: '语音输入已停止。', dictateUnsupported: '此浏览器不支持语音输入。',
+    dictatePermissionDenied: '麦克风权限被拒绝。请检查浏览器设置。',
+    dictateNoSpeech: '未检测到语音。请靠近麦克风说话后重试。',
+    dictateNoMic: '未在此设备上检测到麦克风。',
+    dictateLangUnsupported: '此浏览器暂不支持该语言的语音输入。',
     addPhotoBtn: '添加照片', photoPrivacyNote: '照片仅传送给药剂师 — 绝不发送给 AI。',
     removePhotoBtn: '移除照片', photoError: '无法附上图片，请选择较小的照片。',
-    refreshQuestionsBtn: '刷新问题', extraSymptomsSummary: '补充说明（选填）',
+    photoPreviewAlt: '已附照片预览', photoSizeUnit: 'KB', datePlaceholder: 'YYYY-MM-DD',
+    extraSymptomsSummary: '补充说明（选填）',
     pinLabel: 'PIN 码', downloadQrBtn: '保存二维码',
     directSentTitle: '请求已直接发送至药房',
     directBanner: '直接发送：您的请求将直接发送至 {pharmacy}。',
@@ -978,9 +1013,14 @@ const FORM_CHROME_UX = {
     brandSub: '藥局 · 魁北克', navPatient: '患者', navMyRequests: '我的請求', navHome: '首頁',
     dictateBtn: '語音輸入', dictateStop: '停止', dictateListening: '正在聆聽…',
     dictateStopped: '語音輸入已停止。', dictateUnsupported: '此瀏覽器不支援語音輸入。',
+    dictatePermissionDenied: '麥克風權限被拒絕。請檢查瀏覽器設定。',
+    dictateNoSpeech: '未偵測到語音。請靠近麥克風說話後重試。',
+    dictateNoMic: '未在此裝置上偵測到麥克風。',
+    dictateLangUnsupported: '此瀏覽器暫不支援該語言的語音輸入。',
     addPhotoBtn: '新增照片', photoPrivacyNote: '照片僅傳送給藥師 — 絕不傳送給 AI。',
     removePhotoBtn: '移除照片', photoError: '無法附上圖片，請選擇較小的照片。',
-    refreshQuestionsBtn: '重新整理問題', extraSymptomsSummary: '補充說明（選填）',
+    photoPreviewAlt: '已附照片預覽', photoSizeUnit: 'KB', datePlaceholder: 'YYYY-MM-DD',
+    extraSymptomsSummary: '補充說明（選填）',
     pinLabel: 'PIN 碼', downloadQrBtn: '儲存 QR 碼',
     directSentTitle: '請求已直接傳送至藥局',
     directBanner: '直接傳送：您的請求將直接傳送至 {pharmacy}。',
@@ -1058,6 +1098,8 @@ const state = {
   preferredBlockId: '',
   kiosk: null,
   offlineQr: false,
+  localFirst: false,
+  booting: false,
   staticDefinitions: null,
   standaloneBound: false,
   directPharmacy: null,
@@ -1119,6 +1161,43 @@ function foldText(value) {
     .trim();
 }
 
+function syncClinixioChromeText() {
+  const dictateBtn = $('intake-dictate-btn');
+  const dictateLabel = $('intake-dictate-label');
+  if (dictateLabel) {
+    const listening = Boolean(dictateBtn?.classList?.contains('is-listening'));
+    dictateLabel.textContent = staticText(listening ? 'dictateStop' : 'dictateBtn');
+  }
+  const photoLabel = $('intake-photo-label-text');
+  if (photoLabel) photoLabel.textContent = staticText('addPhotoBtn');
+  const photoPrivacy = $('intake-photo-privacy');
+  if (photoPrivacy) photoPrivacy.textContent = staticText('photoPrivacyNote');
+  const photoRemove = $('intake-photo-remove');
+  if (photoRemove) photoRemove.textContent = staticText('removePhotoBtn');
+  const photoThumb = $('intake-photo-thumb');
+  if (photoThumb) photoThumb.alt = staticText('photoPreviewAlt');
+  const extraSummary = $('intake-classic-symptoms-summary');
+  if (extraSummary) extraSummary.textContent = staticText('extraSymptomsSummary');
+}
+
+function canSwitchLanguage() {
+  if (!state.standalone) {
+    return $('view-receipt')?.hidden !== false
+      && $('view-tracking')?.hidden !== false
+      && $('view-pending')?.hidden !== false;
+  }
+  if (state.booting || state.editCaseId) return false;
+  return $('view-form')?.hidden === false && Number(state.stage) === 0;
+}
+
+function syncLanguagePickerLock() {
+  const allowed = canSwitchLanguage();
+  const select = $('lang');
+  if (select) select.disabled = !allowed;
+  const prefs = $('intake-preferences') ?? document.querySelector?.('.intake-preferences');
+  if (prefs) prefs.hidden = Boolean(state.standalone && !allowed);
+}
+
 function setLocale(locale, { persist = true } = {}) {
   state.locale = LOCALES.includes(locale) ? locale : 'fr';
   state.copy = state.copyOverride ?? state.definition?.copy ?? STATIC[state.locale] ?? STATIC.fr;
@@ -1134,7 +1213,7 @@ function setLocale(locale, { persist = true } = {}) {
     node.textContent = t(node.dataset.i18n);
   }
   // Keep the translated warning in reading order and make only the two public numbers callable.
-  document.title = handoffCopy(state.locale).title + ' — PharmaSoins';
+  document.title = handoffCopy(state.locale).title + ' — Pharmasoins';
   // The search placeholder and the home-link label follow the patient language too: they are visible
   // before any pharmacy is chosen and must never stay in the previous language.
   for (const node of document.querySelectorAll('[data-i18n-placeholder]')) {
@@ -1170,6 +1249,8 @@ function setLocale(locale, { persist = true } = {}) {
   else if (!$('view-closed').hidden) closedHandoff();
   if (state.standalone) paintLocalNotices();
   if (state.receiptRef || state.receiptLocalId || state.lastSubmittedForm || state.receiptUrl) paintReceiptActions();
+  syncClinixioChromeText();
+  if ($('intake-dictate-status')) $('intake-dictate-status').textContent = '';
   paintClearUi();
 }
 
@@ -1181,45 +1262,28 @@ async function loadStaticDefinitions() {
   return state.staticDefinitions;
 }
 
-// A language switch while the form is open is a normal patient action. The connector stores the new
-// case language and returns the localized strings; answers, private answers and the current stage stay
-// exactly where they are, and the final submit uses the newest locale.
-async function switchLocale(locale) {
+// Language selection for the standalone patient form happens at Stage 0 (before starting clinical
+// steps) so switching never races an open Stage 1/2 step or gets overwritten mid-form.
+async function switchLocale(locale, { force = false } = {}) {
   if (!LOCALES.includes(locale)) return;
-  if (state.standalone && (state.kiosk || state.offlineQr)) {
-    const defs = await loadStaticDefinitions();
-    state.definition = defs[locale] ?? defs.fr;
-    state.aiQuestionsKey = '';
-    setLocale(locale, { persist: !state.kiosk?.kioskTablet });
-    if ($('view-handoff').hidden) {
-      renderStage({ focusHeading: false });
-      const cat = state.answers.category || 'consultation';
-      if (state.stage === 1 || cat === 'cou' || cat === 'nouveau-dossier') {
-        void loadAdaptiveQuestionsForStage1({ force: true });
-      }
-    }
+  if (!force && !canSwitchLanguage()) {
+    if ($('lang')) $('lang').value = state.locale;
     return;
   }
   if (state.standalone) {
-    const version = ++state.selectionGeneration;
-    const result = await handoffFetch('config?lang=' + encodeURIComponent(locale));
-    if (version !== state.selectionGeneration) return;
-    if (result.ok) {
-      state.placesEnabled = Boolean(result.places?.enabled);
-      state.placesStub = Boolean(result.places?.stub);
-      state.definition = result.definition;
-      state.aiQuestionsKey = '';
-      setLocale(locale);
-      if ($('view-handoff').hidden) {
-        renderStage({ focusHeading: false });
-        const cat = state.answers.category || 'consultation';
-        if (state.stage === 1 || cat === 'cou' || cat === 'nouveau-dossier') {
-          void loadAdaptiveQuestionsForStage1({ force: true });
-        }
-      }
-    } else {
-      $('lang').value = state.locale;
-      showLive(handoffCopy(state.locale).closed);
+    stopActiveDictation();
+    state.aiQuestionsSeq = (state.aiQuestionsSeq || 0) + 1;
+    state.aiQuestions = [];
+    state.aiQuestionsKey = '';
+    state.aiQuestionsPendingKey = '';
+    state.aiQuestionsLoading = false;
+    if ($('ai-questions-host')) $('ai-questions-host').replaceChildren();
+    const defs = await loadStaticDefinitions();
+    state.definition = defs[locale] ?? defs.fr;
+    state.copyOverride = null;
+    setLocale(locale, { persist: !state.kiosk?.kioskTablet });
+    if ($('view-handoff')?.hidden !== false) {
+      renderStage({ focusHeading: false });
     }
     return;
   }
@@ -1282,6 +1346,7 @@ function view(name, { focusHeading = true } = {}) {
   if (notice) notice.hidden = name !== 'lookup';
   const heading = $(name === 'handoff' ? 'handoff-heading' : name + '-title');
   if (focusHeading) heading?.focus();
+  syncLanguagePickerLock();
 }
 
 function setBusy(button, busy, label, restore) {
@@ -1628,12 +1693,18 @@ async function requestDirectoryKey(pharmacy = state.pharmacy, generation = state
   }
 }
 
-async function loadClientConfig() {
+async function loadClientConfig({ timeoutMs = 2500 } = {}) {
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? globalThis.setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
-    const response = await fetch('/relay/v1/client-config', { cache: 'no-store' });
+    const response = await fetch('/relay/v1/client-config', {
+      cache: 'no-store',
+      ...(controller ? { signal: controller.signal } : {}),
+    });
     const body = await response.json().catch(() => null);
     // Only the loopback synthetic test relay reports this; anything else stays fail-closed.
     state.synthetic = Boolean(response.ok && body?.ok && body.synthetic === true);
+    state.localFirst = Boolean(body?.localFirst === true);
     // Operator-supplied notice shown before data entry (for example a hosted-access note).
     if (typeof body?.demoNotice === 'string' && body.demoNotice) {
       const notice = document.createElement('p');
@@ -1647,7 +1718,10 @@ async function loadClientConfig() {
     return body;
   } catch {
     state.synthetic = false;
+    state.localFirst = false;
     return null;
+  } finally {
+    if (timer !== null) globalThis.clearTimeout(timer);
   }
 }
 
@@ -2016,7 +2090,7 @@ function buildControl({ field, value, onInput, idPrefix }) {
     control.type = 'text';
     control.inputMode = 'numeric';
     control.maxLength = 10;
-    control.placeholder = 'AAAA-MM-JJ';
+    control.placeholder = staticText('datePlaceholder');
     control.className = 'date-single';
     control.dataset.smartDate = '1';
     if (value !== undefined && value !== null) control.value = String(value);
@@ -2298,10 +2372,13 @@ function paintIntakePhotoPreview() {
     if (meta) meta.textContent = '';
     return;
   }
-  if (thumb) thumb.src = photo.dataUrl;
+  if (thumb) {
+    thumb.src = photo.dataUrl;
+    thumb.alt = staticText('photoPreviewAlt');
+  }
   if (meta) {
     const kb = photo.bytes ? Math.max(1, Math.round(photo.bytes / 1024)) : Math.max(1, Math.round(photo.dataUrl.length / 1024));
-    meta.textContent = `${photo.width || '?'}×${photo.height || '?'} px · ~${kb} Ko`;
+    meta.textContent = `${photo.width || '?'}×${photo.height || '?'} px · ~${kb} ${staticText('photoSizeUnit')}`;
   }
   wrap.hidden = false;
 }
@@ -2345,10 +2422,21 @@ async function compressIntakePhoto(file) {
   };
 }
 
-const SPEECH_LOCALE_TAGS = {
-  fr: 'fr-CA', en: 'en-CA', vi: 'vi-VN', es: 'es-ES',
-  el: 'el-GR', it: 'it-IT', 'zh-Hans': 'zh-CN', 'zh-Hant': 'zh-TW',
+const SPEECH_LOCALE_CANDIDATES = {
+  fr: ['fr-CA', 'fr-FR', 'fr'],
+  en: ['en-CA', 'en-US', 'en'],
+  vi: ['vi-VN', 'vi'],
+  es: ['es-ES', 'es-419', 'es-US', 'es'],
+  el: ['el-GR', 'el'],
+  it: ['it-IT', 'it'],
+  'zh-Hans': ['zh-CN', 'cmn-Hans-CN', 'zh'],
+  'zh-Hant': ['zh-TW', 'cmn-Hant-TW', 'zh-HK', 'zh'],
 };
+
+let activeDictationStop = null;
+function stopActiveDictation() {
+  if (typeof activeDictationStop === 'function') activeDictationStop();
+}
 
 function bindClinixioStep0Tools() {
   const dictateBtn = $('intake-dictate-btn');
@@ -2364,6 +2452,105 @@ function bindClinixioStep0Tools() {
   if (dictateBtn && !dictateBtn.dataset.bound) {
     dictateBtn.dataset.bound = '1';
     let recognition = null;
+    let userStopped = false;
+    const stopCurrent = ({ clearStatus = true } = {}) => {
+      userStopped = true;
+      const current = recognition;
+      recognition = null;
+      activeDictationStop = null;
+      setDictateState(false);
+      if (clearStatus && dictateStatus) dictateStatus.textContent = '';
+      try { current?.stop?.(); } catch { /* ignore */ }
+    };
+    const startAttempt = (Ctor, candidates, candidateIdx) => {
+      if (candidateIdx >= candidates.length) {
+        recognition = null;
+        activeDictationStop = null;
+        setDictateState(false);
+        if (dictateStatus) dictateStatus.textContent = staticText('dictateLangUnsupported');
+        return;
+      }
+      userStopped = false;
+      let retrying = false;
+      const instance = new Ctor();
+      recognition = instance;
+      activeDictationStop = () => stopCurrent({ clearStatus: true });
+      instance.lang = candidates[candidateIdx];
+      instance.continuous = false;
+      instance.interimResults = false;
+      instance.maxAlternatives = 1;
+      setDictateState(true);
+      if (dictateStatus) dictateStatus.textContent = staticText('dictateListening');
+      instance.onresult = (event) => {
+        const startIdx = Math.max(0, Number(event?.resultIndex) || 0);
+        const parts = [];
+        const list = event?.results ?? [];
+        for (let i = startIdx; i < list.length; i += 1) {
+          const entry = list[i];
+          if (entry && entry.isFinal === false) continue;
+          const piece = String(entry?.[0]?.transcript ?? '').trim();
+          if (piece) parts.push(piece);
+        }
+        const cjk = String(state.locale).startsWith('zh');
+        const transcript = parts.join(cjk ? '' : ' ').trim();
+        const reasonInput = $('public-reason');
+        if (transcript && reasonInput) {
+          const prev = String(reasonInput.value ?? '').trim();
+          reasonInput.value = prev ? `${prev}${cjk ? '' : ' '}${transcript}` : transcript;
+          state.answers.reason = reasonInput.value;
+          state.answers.dictationUsed = true;
+          if (dictateStatus) dictateStatus.textContent = '';
+          reasonInput.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      };
+      instance.onerror = (event) => {
+        const err = String(event?.error || '').toLowerCase();
+        if (err === 'language-not-supported' && candidateIdx + 1 < candidates.length) {
+          retrying = true;
+          recognition = null;
+          try { instance.abort?.(); } catch { /* ignore */ }
+          startAttempt(Ctor, candidates, candidateIdx + 1);
+          return;
+        }
+        if (dictateStatus) {
+          if (err === 'not-allowed' || err === 'service-not-allowed') {
+            dictateStatus.textContent = staticText('dictatePermissionDenied');
+          } else if (err === 'no-speech') {
+            dictateStatus.textContent = staticText('dictateNoSpeech');
+          } else if (err === 'audio-capture') {
+            dictateStatus.textContent = staticText('dictateNoMic');
+          } else if (err === 'language-not-supported') {
+            dictateStatus.textContent = staticText('dictateLangUnsupported');
+          } else if (err === 'aborted' && userStopped) {
+            dictateStatus.textContent = '';
+          } else {
+            dictateStatus.textContent = staticText('dictateStopped');
+          }
+        }
+      };
+      instance.onend = () => {
+        if (retrying) return;
+        if (recognition === instance) {
+          recognition = null;
+          activeDictationStop = null;
+          setDictateState(false);
+        }
+      };
+      try {
+        instance.start();
+      } catch {
+        if (candidateIdx + 1 < candidates.length) {
+          retrying = true;
+          recognition = null;
+          startAttempt(Ctor, candidates, candidateIdx + 1);
+        } else {
+          recognition = null;
+          activeDictationStop = null;
+          setDictateState(false);
+          if (dictateStatus) dictateStatus.textContent = staticText('dictateStopped');
+        }
+      }
+    };
     dictateBtn.addEventListener('click', () => {
       const Ctor = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
       if (!Ctor) {
@@ -2371,42 +2558,11 @@ function bindClinixioStep0Tools() {
         return;
       }
       if (recognition) {
-        recognition.stop();
-        recognition = null;
-        setDictateState(false);
-        if (dictateStatus) dictateStatus.textContent = '';
+        stopCurrent({ clearStatus: true });
         return;
       }
-      recognition = new Ctor();
-      recognition.lang = SPEECH_LOCALE_TAGS[state.locale] ?? 'fr-CA';
-      recognition.interimResults = false;
-      recognition.maxAlternatives = 1;
-      setDictateState(true);
-      if (dictateStatus) dictateStatus.textContent = staticText('dictateListening');
-      recognition.onresult = (event) => {
-        const transcript = String(event?.results?.[0]?.[0]?.transcript ?? '').trim();
-        const reasonInput = $('public-reason');
-        if (transcript && reasonInput) {
-          const prev = String(reasonInput.value ?? '').trim();
-          reasonInput.value = prev ? `${prev} ${transcript}` : transcript;
-          state.answers.reason = reasonInput.value;
-          state.answers.dictationUsed = true;
-          reasonInput.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-      };
-      recognition.onerror = () => {
-        if (dictateStatus) dictateStatus.textContent = staticText('dictateStopped');
-      };
-      recognition.onend = () => {
-        recognition = null;
-        setDictateState(false);
-      };
-      try {
-        recognition.start();
-      } catch {
-        recognition = null;
-        setDictateState(false);
-      }
+      const candidates = SPEECH_LOCALE_CANDIDATES[state.locale] ?? ['fr-CA', 'fr'];
+      startAttempt(Ctor, candidates, 0);
     });
   }
   const photoInput = $('intake-photo-input');
@@ -2437,13 +2593,6 @@ function bindClinixioStep0Tools() {
       state.dirty = true;
       paintIntakePhotoPreview();
       scheduleSave();
-    });
-  }
-  const refreshBtn = $('ai-questions-refresh');
-  if (refreshBtn && !refreshBtn.dataset.bound) {
-    refreshBtn.dataset.bound = '1';
-    refreshBtn.addEventListener('click', () => {
-      void loadAdaptiveQuestionsForStage1({ force: true });
     });
   }
 }
@@ -2848,6 +2997,7 @@ function localizeKnownQuestions(questions, topic, locale) {
 function renderAdaptiveQuestions() {
   const host = $('ai-questions-host');
   if (!host || !state.standalone) return;
+  host.setAttribute?.('aria-busy', 'false');
   host.replaceChildren();
   const isNewDossier = state.answers.category === 'nouveau-dossier';
   host.classList.toggle('is-new-dossier', isNewDossier);
@@ -2980,14 +3130,71 @@ function renderAdaptiveQuestions() {
   updateRedFlagAlert();
 }
 
-async function fetchAiQuestionsPayload(payload, { timeoutMs = 16_000 } = {}) {
-  const relayReply = await handoffFetch('ai-questions', payload, { timeoutMs });
-  if (relayReply?.ok && Array.isArray(relayReply.questions)) return relayReply;
-  if (Array.isArray(relayReply?.fallback)) return { ok: true, questions: relayReply.fallback };
-  if (Array.isArray(relayReply?.fallback?.questions)) {
-    return { ok: true, questions: relayReply.fallback.questions, topicLabel: relayReply.fallback.topicLabel };
+const CLIENT_FRENCH_INTERROGATIVE_RE = /\b(avez-vous|etes-vous|depuis quand|souhaitez-vous|prenez-vous|ressentez-vous|observez-vous|qu['’]avez-vous|evaluation clinique|symptomes|fievre|douleur|demangeaisons|essoufflement|ordonnance)\b/i;
+const CLIENT_VI_DIACRITICS_RE = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
+
+function clientQuestionsMatchLocale(questions, locale) {
+  if (!Array.isArray(questions) || !questions.length) return false;
+  const joined = questions.map((q) => String(q?.label ?? '')).filter(Boolean).join(' ').trim();
+  if (!joined) return false;
+  const folded = foldText(joined);
+  if (locale === 'zh-Hans' || locale === 'zh-Hant') {
+    const hanCount = (joined.match(/[\u4e00-\u9fff]/g) ?? []).length;
+    if (hanCount === 0) return false;
+    const latinCount = (joined.match(/[A-Za-z]/g) ?? []).length;
+    const total = hanCount + latinCount;
+    if (total > 0 && latinCount / total > 0.6) return false;
+    return !CLIENT_FRENCH_INTERROGATIVE_RE.test(folded);
   }
-  if (relayReply?.timedOut) return null;
+  if (locale === 'el') {
+    const greekCount = (joined.match(/[\u0370-\u03ff\u1f00-\u1fff]/g) ?? []).length;
+    if (greekCount === 0) return false;
+    return !CLIENT_FRENCH_INTERROGATIVE_RE.test(folded);
+  }
+  if (locale === 'vi') {
+    if (CLIENT_FRENCH_INTERROGATIVE_RE.test(folded) && !CLIENT_VI_DIACRITICS_RE.test(joined)) return false;
+    return true;
+  }
+  if (locale !== 'fr') {
+    for (const q of questions) {
+      if (CLIENT_FRENCH_INTERROGATIVE_RE.test(foldText(String(q?.label ?? '')))) return false;
+    }
+  }
+  return true;
+}
+
+function renderAiQuestionsSkeleton() {
+  const host = $('ai-questions-host');
+  if (!host || !state.standalone) return;
+  host.setAttribute?.('aria-busy', 'true');
+  const wrap = document.createElement('div');
+  wrap.className = 'ai-questions-skeleton';
+  wrap.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 3; i += 1) {
+    const card = document.createElement('div');
+    card.className = 'ai-skeleton-card';
+    const tag = document.createElement('div');
+    tag.className = 'ai-skeleton-line ai-skeleton-line--tag';
+    const line1 = document.createElement('div');
+    line1.className = 'ai-skeleton-line ai-skeleton-line--title';
+    const line2 = document.createElement('div');
+    line2.className = 'ai-skeleton-line ai-skeleton-line--short';
+    card.append(tag, line1, line2);
+    wrap.append(card);
+  }
+  host.replaceChildren(wrap);
+}
+
+async function fetchAiQuestionsPayload(payload, { timeoutMs = 9_000 } = {}) {
+  if (!state.offlineQr && !state.localFirst) {
+    const relayReply = await handoffFetch('ai-questions', payload, { timeoutMs });
+    if (relayReply?.ok && Array.isArray(relayReply.questions)) return relayReply;
+    if (Array.isArray(relayReply?.fallback)) return { ok: true, questions: relayReply.fallback };
+    if (Array.isArray(relayReply?.fallback?.questions)) {
+      return { ok: true, questions: relayReply.fallback.questions, topicLabel: relayReply.fallback.topicLabel };
+    }
+    if (relayReply?.timedOut) return null;
+  }
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = controller ? globalThis.setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
@@ -3029,8 +3236,6 @@ async function loadAdaptiveQuestionsForStage1({ force = false } = {}) {
   const seq = (state.aiQuestionsSeq || 0) + 1;
   state.aiQuestionsSeq = seq;
   state.aiQuestionsPendingKey = key;
-  state.aiQuestionsLoading = true;
-  if ($('ai-questions-status')) $('ai-questions-status').textContent = staticText('aiLoading');
   const fallback = offlineQuestionsFor(topic, locale);
 
   const applyQuestions = (rawQuestions, topicLabel, source) => {
@@ -3060,40 +3265,30 @@ async function loadAdaptiveQuestionsForStage1({ force = false } = {}) {
     renderAdaptiveQuestions();
   };
 
-  // The new-file collection is a fixed, locally authored questionnaire: never let a generic or
-  // partial server reply replace its eight questions.
-  if (category === 'nouveau-dossier') {
+  // Fixed protocols (new-file & emergency contraception) render immediately in the chosen locale.
+  if (category === 'nouveau-dossier' || topic === 'cou') {
     state.aiQuestionsLoading = false;
     state.aiQuestionsKey = key;
     applyQuestions(fallback.questions, fallback.topicLabel, 'protocol-local');
     return;
   }
 
-  let fallbackApplied = false;
-  const fallbackTimer = globalThis.setTimeout(() => {
-    if (seq !== state.aiQuestionsSeq) return;
-    fallbackApplied = true;
-    applyQuestions(fallback.questions, fallback.topicLabel, 'protocol-local');
-  }, 1500);
+  // Clear previous-language cards immediately and show a localized loading skeleton until ready.
+  state.aiQuestions = [];
+  state.aiQuestionsLoading = true;
+  if ($('ai-questions-status')) $('ai-questions-status').textContent = staticText('aiLoading');
+  renderAiQuestionsSkeleton();
 
-  let res = null;
-  try {
-    res = await fetchAiQuestionsPayload({ locale, category, motif }, { timeoutMs: 16_000 });
-  } finally {
-    globalThis.clearTimeout(fallbackTimer);
-  }
+  const res = await fetchAiQuestionsPayload({ locale, category, motif }, { timeoutMs: 9_000 });
   if (seq !== state.aiQuestionsSeq) return;
   state.aiQuestionsLoading = false;
   state.aiQuestionsKey = key;
 
-  const hasUserAnswers = Object.values(state.aiQuestionsAnswers || {}).some(
-    (v) => v !== '' && v !== undefined && v !== null && (!Array.isArray(v) || v.length > 0),
-  );
-  if (!fallbackApplied) {
-    const questions = Array.isArray(res?.questions) && res.questions.length ? res.questions : fallback.questions;
-    applyQuestions(questions, res?.topicLabel || fallback.topicLabel, res?.source || 'protocol-local');
-  } else if (Array.isArray(res?.questions) && res.questions.length && !hasUserAnswers) {
-    applyQuestions(res.questions, res.topicLabel || fallback.topicLabel, res.source || 'protocol-local');
+  const rawQuestions = Array.isArray(res?.questions) && res.questions.length ? res.questions : null;
+  if (rawQuestions && clientQuestionsMatchLocale(rawQuestions, locale)) {
+    applyQuestions(rawQuestions, res?.topicLabel || fallback.topicLabel, res?.source || 'protocol-local');
+  } else {
+    applyQuestions(fallback.questions, fallback.topicLabel, 'protocol-local');
   }
 }
 
@@ -3678,6 +3873,7 @@ function renderFormLabels() {
     syncProductFollowUp();
     syncConditionalQuestions();
     syncCategoryUi();
+    syncClinixioChromeText();
     paintClearUi();
     return;
   }
@@ -3812,7 +4008,7 @@ function paintHabitsQuickBar() {
 let handoff;
 function paintStandalone() {
   const copy = handoffCopy(state.locale);
-  document.title = copy.title + ' — PharmaSoins';
+  document.title = copy.title + ' — Pharmasoins';
   handoff.paint();
 }
 
@@ -3967,9 +4163,11 @@ function startStandalone(definition, { offlineMode = null, customSubmit = null }
     });
   }
   for (const node of document.querySelectorAll('[data-legacy-form]')) node.hidden = true;
+  state.booting = false;
   setLocale(state.locale, { persist: !state.kiosk?.kioskTablet });
   view('form', { focusHeading: false });
   renderStage({ focusHeading: false });
+  syncLanguagePickerLock();
   paintLocalNotices();
   if (state.editCaseId) void loadEditCase();
   if (!state.kiosk && !state.editCaseId) void resolveDirectPharmacyFromUrl();
@@ -3988,6 +4186,7 @@ function clearKioskTimers() {
 
 function resetKioskForNextPatient() {
   if (!state.kiosk) return;
+  stopActiveDictation();
   clearKioskTimers();
   stopHandoffPolling();
   clearTimeout(state.saveTimer);
@@ -4018,7 +4217,7 @@ function resetKioskForNextPatient() {
   renderFormLabels();
   $('review-summary').replaceChildren();
   if (state.kiosk.initialLocale && state.locale !== state.kiosk.initialLocale) {
-    void switchLocale(state.kiosk.initialLocale);
+    void switchLocale(state.kiosk.initialLocale, { force: true });
   }
   view('form', { focusHeading: false });
   renderStage({ focusHeading: false });
@@ -4362,6 +4561,7 @@ function paintClearUi() {
 }
 
 function clearRequest() {
+  stopActiveDictation();
   clearTimeout(state.saveTimer);
   state.saveTimer = null;
   clearDraft();
@@ -4528,7 +4728,7 @@ function emitHandoffNotification(prevAppt, prevSummary, nextData, prevState) {
         ? followup.notifyApptConfirmed
         : `${followup.notifyUpdated} ${statusLabel(followup, nextData?.status?.state)}`));
   try {
-    new Notification('PharmaSoins', {
+    new Notification('Pharmasoins', {
       body,
       tag: 'pharmasoins-case-' + (nextData?.caseCode || state.receiptCaseCode || 'update'),
     });
@@ -5224,6 +5424,8 @@ function renderStage({ focusHeading = true } = {}) {
     const panel = $(review ? 'stage-review' : `stage-${index}`);
     panel.hidden = index !== state.stage;
   }
+  if (state.stage !== 0) stopActiveDictation();
+  syncLanguagePickerLock();
   const progress = $('form-progress-list') ?? $('form-progress');
   if (progress) progress.replaceChildren();
   const fill = $('progress-fill');
@@ -5292,7 +5494,8 @@ function renderStage({ focusHeading = true } = {}) {
   if (state.standalone) paintLocalNotices();
   if (state.stage === last) {
     stageSummary();
-    if (!state.standalone) { renderRecipient(); void loadSlots(); }
+    if (state.standalone) handoff?.refreshDirectory?.();
+    else { renderRecipient(); void loadSlots(); }
   }
   // Leaving a review edit returns focus to the edited item on desktop; on a phone the step heading is
   // the reliable landmark because the review list is no longer on screen.
@@ -6205,7 +6408,7 @@ function notifyStatus(status) {
   const granted = typeof Notification === 'function' && Notification.permission === 'granted';
   if (!granted) return;
   const label = state.copy?.status?.[status] ?? status;
-  try { new Notification('PharmaSoins', { body: label, tag: 'aipharmagent-intake-status' }); } catch { /* unsupported */ }
+  try { new Notification('Pharmasoins', { body: label, tag: 'aipharmagent-intake-status' }); } catch { /* unsupported */ }
 }
 
 function renderTimeline(result) {
@@ -6340,12 +6543,15 @@ async function init() {
     select.append(option);
   }
   state.locale = preferredLocale();
+  state.booting = true;
+  select.disabled = true;
   select.addEventListener('change', () => {
-    // Live switching: the form stays open, answers and stage are preserved, and the connector records
-    // the new language so the submitted case and its tracking page use it.
+    // Language switching for standalone intake is locked cleanly to Stage 0 to avoid mid-form
+    // translation races; legacy connector cases still support live reload.
     void switchLocale(select.value);
   });
   setLocale(state.locale, { persist: false });
+  syncLanguagePickerLock();
   // Safe to run in the background: it only reports the relay's synthetic flag and fiction label, and
   // an HTTPS relay keeps both the unverified path and any fiction label off by configuration.
   $('stage-next').addEventListener('click', () => {
@@ -6369,6 +6575,8 @@ async function init() {
   const kiosk = parseKioskFromLocation();
   if (kiosk) {
     if (kiosk.invalid) {
+      state.booting = false;
+      syncLanguagePickerLock();
       closedHandoff();
       if ($('banner')) {
         $('banner').textContent = 'Lien de tablette invalide ou incomplet. Scannez de nouveau le code QR de jumelage dans le Tableau de la pharmacie.';
@@ -6384,14 +6592,19 @@ async function init() {
     return;
   }
 
-  const config = await loadClientConfig();
+  const [config] = await Promise.all([
+    loadClientConfig({ timeoutMs: 2500 }),
+    loadStaticDefinitions().catch(() => null),
+  ]);
   const activeTracking = takeTrackingFromHash() ?? takeActiveTracking();
   const pending = readPendingSubmit();
   if (config?.pharmacyIntake !== true && !activeTracking && !pending) {
+    if (config?.localFirst === true || !config?.ok) {
+      await startOfflinePinQr();
+      return;
+    }
     const locale = state.locale;
-    $('lang').disabled = true;
-    const result = await handoffFetch('config?lang=' + encodeURIComponent(locale));
-    $('lang').disabled = false;
+    const result = await handoffFetch('config?lang=' + encodeURIComponent(locale), undefined, { timeoutMs: 3000 });
     if (result.ok) {
       state.placesEnabled = Boolean(result.places?.enabled);
       state.placesStub = Boolean(result.places?.stub);
@@ -6401,6 +6614,7 @@ async function init() {
     }
     return;
   }
+  state.booting = false;
   $('lookup-form').addEventListener('submit', lookup);
   $('more-pharmacies')?.addEventListener('click', () => { void loadMorePharmacies(); });
   $('prior-continue').addEventListener('click', priorContinue);
@@ -6513,12 +6727,15 @@ async function init() {
     state.pendingSubmit = pending;
     state.pharmacy = pending.pharmacy;
     showPending(t('pendingChecking'), { retryable: false });
+    syncLanguagePickerLock();
     void reconcilePending();
   } else if (activeTracking?.pharmacyId && activeTracking?.token) {
     setLocale(state.locale, { persist: false });
+    syncLanguagePickerLock();
     openTracking(activeTracking);
   } else {
     view(config?.pharmacyIntake === true ? 'lookup' : 'closed', { focusHeading: false });
+    syncLanguagePickerLock();
   }
 }
 

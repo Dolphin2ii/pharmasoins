@@ -16,7 +16,7 @@ const ids = (html) => [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match
 
 test('page d’explication : langue, titre, canonique et structure', () => {
   assert.match(page, /<html lang="fr-CA">/);
-  assert.match(page, /<title>Documents \| PharmaSoins<\/title>/);
+  assert.match(page, /<title>Documents \| Pharmasoins<\/title>/);
   assert.match(page, /<link rel="canonical" href="https:\/\/pharmasoins\.ca\/documents">/);
   assert.match(page, /<meta name="description" content="Préparer sa consultation, comprendre les références/);
   assert.equal((page.match(/<h1\b/g) || []).length, 1);
@@ -92,7 +92,7 @@ test('licence Apache 2.0, collaboration ouverte et droits de tiers', () => {
   assert.match(license, /^\s*Apache License\b/);
   assert.match(license, /Version 2\.0, January 2004/);
   assert.match(license, /http:\/\/www\.apache\.org\/licenses\/LICENSE-2\.0/);
-  assert.match(license, /Copyright 2026 PharmaSoins \/ brxtrac and contributors/);
+  assert.match(license, /Copyright 2026 Pharmasoins \/ brxtrac and contributors/);
   assert.match(license, /Third-party documents,\s+excerpts and other content retain their own terms/);
   assert.doesNotMatch(license, /MIT License/);
   assert.match(page, /licence Apache 2\.0/);

@@ -31,7 +31,7 @@ const PORT = Number(process.env.AIPHARM_COLLECTE_PORT || 27134);
 const HOST = process.env.AIPHARM_COLLECTE_HOST || '127.0.0.1';
 const DB = process.env.AIPHARM_COLLECTE_DB || '/var/lib/aipharmagent-collecte/collecte-test.sqlite';
 const PHARMACY_ID = (process.env.AIPHARM_COLLECTE_PHARMACY_ID || 'pharmacie-test-synthetique').trim();
-const PHARMACY_NAME = (process.env.AIPHARM_COLLECTE_PHARMACY_NAME || 'Pharmacie PharmaSoins').trim();
+const PHARMACY_NAME = (process.env.AIPHARM_COLLECTE_PHARMACY_NAME || 'Pharmacie Pharmasoins').trim();
 const STAFF_HASH = (process.env.AIPHARM_COLLECTE_STAFF_HASH || '').trim();
 const STAFF_USER = (process.env.AIPHARM_COLLECTE_STAFF_USER || 'owner').trim();
 // Independent signing secret. Never derive this from the MCP owner token or any other service.

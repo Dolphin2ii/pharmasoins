@@ -8,9 +8,9 @@ test('emailConfigured and emailFrom detect credentials cleanly', () => {
   assert.equal(emailConfigured({ RESEND_API_KEY: 'short' }), false);
   assert.equal(emailConfigured({ RESEND_API_KEY: 're_test_key_123456' }), true);
 
-  assert.equal(emailFrom({}), 'PharmaSoins <noreply@pharmasoins.ca>');
+  assert.equal(emailFrom({}), 'Pharmasoins <noreply@pharmasoins.ca>');
   assert.equal(emailFrom({ RESEND_FROM: 'Équipe <clinique@pharmasoins.ca>' }), 'Équipe <clinique@pharmasoins.ca>');
-  assert.equal(receiptEmailFrom({}), 'PharmaSoins <suivi@pharmasoins.ca>');
+  assert.equal(receiptEmailFrom({}), 'Pharmasoins <suivi@pharmasoins.ca>');
   assert.equal(receiptEmailFrom({ RESEND_RECEIPT_FROM: 'Suivi <custom@pharmasoins.ca>' }), 'Suivi <custom@pharmasoins.ca>');
 });
 
@@ -49,7 +49,7 @@ test('sendOpaqueLinkEmail posts strictly zero-PHI HTML & text payloads to Resend
     calls.push({ endpoint, init });
     return new Response(JSON.stringify({ id: 're_msg_001' }), { status: 200 });
   };
-  const env = { RESEND_API_KEY: 're_secret_test_key', RESEND_FROM: 'PharmaSoins <noreply@pharmasoins.ca>' };
+  const env = { RESEND_API_KEY: 're_secret_test_key', RESEND_FROM: 'Pharmasoins <noreply@pharmasoins.ca>' };
   const result = await sendOpaqueLinkEmail(env, {
     to: 'patient@example.invalid',
     kind: 'summary',
@@ -71,12 +71,16 @@ test('sendOpaqueLinkEmail posts strictly zero-PHI HTML & text payloads to Resend
 
   const rawBody = calls[0].init.body;
   const payload = JSON.parse(rawBody);
-  assert.equal(payload.from, 'PharmaSoins <noreply@pharmasoins.ca>');
+  assert.equal(payload.from, 'Pharmasoins <noreply@pharmasoins.ca>');
   assert.deepEqual(payload.to, ['patient@example.invalid']);
   assert.match(payload.subject, /PS-AAAA-BBBB/);
   assert.match(payload.text, /911/);
   assert.match(payload.text, /811/);
   assert.match(payload.html, /Pharmacie du Centre &amp; Co/);
+  assert.match(payload.html, /pharmasoins\.ca\/remise/);
+  assert.match(payload.html, /Encrypted · No clinical data here/);
+  assert.match(payload.html, /Open my summary/);
+  assert.match(payload.html, /href="https:\/\/pharmasoins\.ca\/remise#case=/);
   for (const phi of ['Jean-Secret', 'SECR80010100', 'Douleur thoracique', 'Pénicilline']) {
     assert.equal(rawBody.includes(phi), false, `Email body must never include ${phi}`);
   }
@@ -102,7 +106,7 @@ test('sendOpaqueLinkEmail defaults to suivi@pharmasoins.ca and /api/email-receip
     return new Response(JSON.stringify({ id: 're_msg_default' }), { status: 200 });
   });
   assert.equal(res.ok, true);
-  assert.equal(defaultCalls[0].from, 'PharmaSoins <suivi@pharmasoins.ca>');
+  assert.equal(defaultCalls[0].from, 'Pharmasoins <suivi@pharmasoins.ca>');
 
   const methodDenied = await emailReceiptOnRequest({
     request: new Request('https://pharmasoins.ca/api/email-receipt', { method: 'GET' }),
@@ -192,4 +196,54 @@ test('/api/email-receipt accepts prefixed PSQ1:/PSV1: offline QR hashes and emit
   assert.equal(invalidColon.status, 400);
   assert.equal(invalidColon.headers.get('strict-transport-security'), 'max-age=31536000');
   assert.equal((await invalidColon.json()).code, 'url-invalid');
+});
+
+test('sendOpaqueLinkEmail and /api/email-receipt localize the zero-PHI preview email across all 8 locales', async () => {
+  const expectedByLocale = {
+    fr: { subject: /Votre lien sécurisé Pharmasoins/, cta: /Ouvrir mon formulaire/, lock: /Aucun renseignement clinique/ },
+    en: { subject: /Your secure Pharmasoins link/, cta: /Open my form/, lock: /No clinical data/ },
+    vi: { subject: /Liên kết bảo mật Pharmasoins/, cta: /Mở biểu mẫu của tôi/, lock: /Không chứa dữ liệu y tế/ },
+    es: { subject: /Su enlace seguro de Pharmasoins/, cta: /Abrir mi formulario/, lock: /Sin datos clínicos/ },
+    el: { subject: /Ο ασφαλής σύνδεσμός σας Pharmasoins/, cta: /Άνοιγμα της φόρμας μου/, lock: /Χωρίς κλινικά δεδομένα/ },
+    it: { subject: /Il suo link sicuro Pharmasoins/, cta: /Apri il mio modulo/, lock: /Nessun dato clinico/ },
+    'zh-Hans': { subject: /您的 Pharmasoins 安全链接/, cta: /打开我的表单/, lock: /不含临床隐私信息/ },
+    'zh-Hant': { subject: /您的 Pharmasoins 安全連結/, cta: /開啟我的表單/, lock: /不含臨床隱私資料/ },
+  };
+  for (const [locale, expected] of Object.entries(expectedByLocale)) {
+    let posted = null;
+    const res = await sendOpaqueLinkEmail({ RESEND_API_KEY: 're_secret_test_key' }, {
+      to: 'patient@example.invalid',
+      kind: 'receipt',
+      url: 'https://pharmasoins.ca/remise#case=' + 'c'.repeat(64),
+      caseCode: 'PS-1234-5678',
+      locale,
+    }, async (_url, init) => {
+      posted = JSON.parse(init.body);
+      return new Response(JSON.stringify({ id: `re_${locale}` }), { status: 200 });
+    });
+    assert.equal(res.ok, true, locale);
+    assert.match(posted.subject, expected.subject, locale);
+    assert.match(posted.html, expected.cta, locale);
+    assert.match(posted.html, expected.lock, locale);
+    assert.match(posted.html, /pharmasoins\.ca\/remise/, locale);
+    assert.match(posted.html, /PS-1234-5678/, locale);
+    assert.match(posted.html, /911/, locale);
+    assert.match(posted.html, /811/, locale);
+
+    const apiResp = await emailReceiptOnRequest({
+      request: new Request('https://pharmasoins.ca/api/email-receipt', {
+        method: 'POST',
+        headers: { origin: 'https://pharmasoins.ca', 'content-type': 'application/json' },
+        body: JSON.stringify({
+          email: 'patient@example.invalid',
+          url: 'https://pharmasoins.ca/remise#q=PSQ1:eyJ2IjoxLCJwaW4iOiIxMjM0NTYifQ',
+          locale,
+          caseCode: 'QR',
+        }),
+      }),
+      env: { CONSULTATION_PHARMACY_MODE: 'isolated-fixtures' },
+    });
+    assert.equal(apiResp.status, 200, locale);
+    assert.equal((await apiResp.json()).ok, true, locale);
+  }
 });

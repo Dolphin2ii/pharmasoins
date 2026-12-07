@@ -82,7 +82,7 @@ export function verifyTotp(secret, token, { at = Date.now(), window = 1 } = {}) 
   return null;
 }
 
-export const MFA_ISSUER = 'PharmaSoins';
+export const MFA_ISSUER = 'Pharmasoins';
 
 export function otpauthUri({ secret, username, issuer = MFA_ISSUER }) {
   const label = encodeURIComponent(`${issuer}:${username ?? ''}`);

@@ -1,4 +1,4 @@
--- Cloudflare D1 schema for the PharmaSoins central relay.
+-- Cloudflare D1 schema for the Pharmasoins central relay.
 -- D1 holds only public directory facts, registration/enrollment/key metadata (hashes and public keys),
 -- terms-acceptance evidence and a routing index for the short-lived encrypted envelopes. Ciphertext
 -- envelopes live in one Durable Object per pharmacy; no patient field and no private key exists here.

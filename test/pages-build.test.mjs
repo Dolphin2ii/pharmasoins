@@ -24,8 +24,9 @@ test('the static build produces every public page and generated module', () => {
   const redirects = read('_redirects');
   assert.ok(redirects.includes('/soutenir /don 308'), redirects);
   assert.ok(redirects.includes('/soutenir.html /don 308'), redirects);
-  for (const rule of ['/comment /documents 308', '/comment.html /documents 308']) assert.ok(redirects.includes(rule), rule);
+  for (const rule of ['/comment /documents 308', '/comment.html /documents 308', '/agent / 302', '/agent.html / 302']) assert.ok(redirects.includes(rule), rule);
   assert.equal(exists('comment.html'), false);
+  assert.equal(exists('agent.html'), false);
   // The nginx include is deployment configuration, not a public asset.
   assert.equal(exists('nginx-mcp.conf'), false);
   for (const file of [
@@ -78,7 +79,7 @@ test('the build ships crawl assets and a real 404 without inline code', () => {
   const robots = read('robots.txt');
   assert.match(robots, /^User-agent: \*$/m);
   assert.match(robots, /^Allow: \/$/m);
-  for (const route of ['/tableau', '/demandes', '/remise', '/invitation', '/relay/', '/api/', '/mcp', '/status']) {
+  for (const route of ['/tableau', '/demandes', '/remise', '/invitation', '/agent', '/relay/', '/api/', '/mcp', '/status']) {
     assert.match(robots, new RegExp(`^Disallow: ${route.replace(/[/]/g, '\\/')}$`, 'm'), route);
   }
   assert.match(robots, /^Sitemap: https:\/\/pharmasoins\.ca\/sitemap\.xml$/m);
@@ -88,7 +89,7 @@ test('the build ships crawl assets and a real 404 without inline code', () => {
   const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
   assert.deepEqual(locs, [
     'https://pharmasoins.ca/', 'https://pharmasoins.ca/patient', 'https://pharmasoins.ca/professionnel',
-    'https://pharmasoins.ca/agent', 'https://pharmasoins.ca/documents', 'https://pharmasoins.ca/faq',
+    'https://pharmasoins.ca/documents', 'https://pharmasoins.ca/faq',
     'https://pharmasoins.ca/don', 'https://pharmasoins.ca/formulaire',
   ]);
   assert.doesNotMatch(sitemap, /\.html<\/loc>/);
@@ -115,7 +116,6 @@ test('public pages canonicalize to clean URLs and carry complete metadata', () =
     'index.html': 'https://pharmasoins.ca/',
     'patient.html': 'https://pharmasoins.ca/patient',
     'professionnel.html': 'https://pharmasoins.ca/professionnel',
-    'agent.html': 'https://pharmasoins.ca/agent',
     'documents.html': 'https://pharmasoins.ca/documents',
     'faq.html': 'https://pharmasoins.ca/faq',
     'conditions.html': 'https://pharmasoins.ca/conditions',

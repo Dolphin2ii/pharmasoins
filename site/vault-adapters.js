@@ -187,7 +187,7 @@ export class SharedDirectoryAdapter {
     if (!handle) throw new Error('directory-handle-required');
     this.kind = 'directory';
     this.handle = handle;
-    this.label = `Dossier partagé · ${handle.name || 'PharmaSoins'}`;
+    this.label = `Dossier partagé · ${handle.name || 'Pharmasoins'}`;
   }
 
   async reconnect() {

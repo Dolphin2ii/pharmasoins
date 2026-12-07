@@ -1,7 +1,7 @@
-# Contributor & Agent Guidelines — PharmaSoins
+# Contributor & Agent Guidelines — Pharmasoins
 
 1. **Privacy & Local-First Invariants:**
-   - PharmaSoins operates in **local-first mode** by default (`functions/relay/v1/[[path]].js` fails closed with `404 { ok: false, code: 'handoff-disabled', localFirst: true }` unless an operator explicitly enables `CONSULTATION_CLOUD_ENABLED=true` on a self-hosted private deployment).
+   - Pharmasoins operates in **local-first mode** by default (`functions/relay/v1/[[path]].js` fails closed with `404 { ok: false, code: 'handoff-disabled', localFirst: true }` unless an operator explicitly enables `CONSULTATION_CLOUD_ENABLED=true` on a self-hosted private deployment).
    - Never log, persist server-side, or transmit real patient names, RAMQ numbers, phone numbers, or clinical narratives in central logs, analytics, or AI MCP tools.
    - Keep `pharmacyVault` encryption (`clinical/shared/vault-crypto.mjs`, `site/pharmacy-vault.js`) purely client-side under keys controlled by the pharmacy.
 

@@ -1,6 +1,6 @@
 # Patient service: clinical boundary and implementation gate
 
-Updated 2026-10-30. Architecture design notes for three audiences (patient, professional, AI agent) in an isolated local-first PharmaSoins implementation. Each participating pharmacy confirms its own operator details, responsible pharmacist, and local encrypted workspace before clinical use.
+Updated 2026-10-30. Architecture design notes for three audiences (patient, professional, AI agent) in an isolated local-first Pharmasoins implementation. Each participating pharmacy confirms its own operator details, responsible pharmacist, and local encrypted workspace before clinical use.
 
 ## Separate products, one entrance
 

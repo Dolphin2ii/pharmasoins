@@ -962,7 +962,7 @@ export function formatZeroPiiAiBriefText(brief = {}) {
     if (value === null || value === undefined || value === '') return;
     lines.push(`${label}: ${value}`);
   };
-  lines.push('PharmaSoins — brief IA sans données identifiantes (v1)');
+  lines.push('Pharmasoins — brief IA sans données identifiantes (v1)');
   add('Dossier', brief.caseCode);
   add('Lien patient', brief.patientLinkId);
   add('Profil', [

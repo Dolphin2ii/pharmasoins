@@ -62,9 +62,16 @@ test('every data-i18n key used by the intake page exists in all eight patient lo
   for (const locale of LOCALES) {
     assert.ok(STATIC[locale], locale);
     assert.ok(INTAKE_COPY[locale], locale);
-    for (const extraKey of ['lookupError', 'directoryEmpty', 'noMatch']) {
+    for (const extraKey of [
+      'lookupError', 'directoryEmpty', 'noMatch',
+      'dictateBtn', 'dictateStop', 'dictateListening', 'dictateStopped', 'dictateUnsupported',
+      'dictatePermissionDenied', 'dictateNoSpeech', 'dictateNoMic', 'dictateLangUnsupported',
+      'addPhotoBtn', 'photoPrivacyNote', 'removePhotoBtn', 'photoPreviewAlt', 'photoSizeUnit', 'datePlaceholder',
+      'extraSymptomsSummary', 'receiptEmailSend',
+    ]) {
       assert.ok(STATIC[locale][extraKey], `${locale}:${extraKey}`);
     }
+    assert.equal(STATIC[locale].refreshQuestionsBtn, undefined, `${locale}: refreshQuestionsBtn removed`);
     assert.match(STATIC[locale].nonUrgentNotice, /911/);
     assert.match(STATIC[locale].nonUrgentNotice, /811/);
     // A page label resolves either from the static pre-form copy or from the encrypted definition copy.
@@ -78,6 +85,11 @@ test('every data-i18n key used by the intake page exists in all eight patient lo
   assert.notEqual(STATIC.fr.directoryEmpty, STATIC.fr.noMatch);
   assert.notEqual(STATIC.fr.noMatch, STATIC.fr.lookupError);
   assert.notEqual(STATIC.fr.directoryEmpty, STATIC.fr.lookupError);
+  assert.equal(html.includes('ai-questions-refresh'), false, 'formulaire.html must remove ai-questions-refresh');
+  assert.equal(STATIC.fr.receiptEmailSend, 'M’envoyer le formulaire par courriel');
+  assert.equal(STATIC.en.receiptEmailSend, 'Email me the form');
+  assert.doesNotMatch(STATIC.en.receiptEmailSend, /\bQR\b/);
+  assert.doesNotMatch(STATIC.fr.receiptEmailSend, /\bQR\b/);
 });
 
 test('intake no longer carries the pre-entry validation banner; the no-real-data notice stays in Documents', async () => {
@@ -89,7 +101,7 @@ test('intake no longer carries the pre-entry validation banner; the no-real-data
   }
   const documents = await fs.readFile(new URL('../site/documents.html', import.meta.url), 'utf8');
   const patient = await fs.readFile(new URL('../site/patient.html', import.meta.url), 'utf8');
-  assert.match(documents, /Projet PharmaSoins/);
+  assert.match(documents, /Projet Pharmasoins/);
   assert.match(documents, /Aucune donnée réelle/);
   assert.ok(documents.indexOf('Aucune donnée réelle') > documents.indexOf('id="confidentialite"'),
     'the no-real-data notice lives only inside the privacy section');
