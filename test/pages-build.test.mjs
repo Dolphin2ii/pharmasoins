@@ -434,7 +434,7 @@ test('the relay proxy upgrades stale draft terms to operational v1 and enforces 
       if (pathname === '/relay/v1/terms') {
         return Response.json({ ok: true, terms: staleTerms });
       }
-      return Response.json({ ok: true, pharmacyIntake: false, terms: staleTerms });
+      return Response.json({ ok: true, pharmacyIntake: false, termsVersion: staleTerms.version });
     },
   };
 
@@ -450,9 +450,13 @@ test('the relay proxy upgrades stale draft terms to operational v1 and enforces 
     assert.equal(res.headers.get('referrer-policy'), 'no-referrer', path);
     assert.equal(res.headers.get('cache-control'), 'no-store', path);
     const body = await res.json();
-    assert.equal(body.terms.version, TERMS_VERSION, path);
-    assert.equal(body.terms.status, 'active', path);
-    assert.match(body.terms.hash, /^[a-f0-9]{64}$/, path);
+    if (path === '/relay/v1/terms') {
+      assert.equal(body.terms.version, TERMS_VERSION, path);
+      assert.equal(body.terms.status, 'active', path);
+      assert.match(body.terms.hash, /^[a-f0-9]{64}$/, path);
+    } else {
+      assert.equal(body.termsVersion, TERMS_VERSION, path);
+    }
   }
 });
 

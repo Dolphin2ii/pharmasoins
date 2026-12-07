@@ -197,13 +197,31 @@ export function normalizeHandoff(body, { retainLegacy = false } = {}) {
   if (splitAnswers.extra.category === 'cou' && !String(splitAnswers.rest.reason ?? '').trim()) {
     splitAnswers.rest = {
       ...splitAnswers.rest,
-      reason: body.locale === 'en' ? 'Emergency oral contraception (ECP)' : 'Contraception orale d’urgence (COU)',
+      reason: {
+        fr: 'Contraception orale d’urgence (COU)',
+        en: 'Emergency oral contraception (ECP)',
+        vi: 'Thuốc tránh thai khẩn cấp đường uống (ECP)',
+        es: 'Anticoncepción oral de emergencia (AOE)',
+        el: 'Επείγουσα από του στόματος αντισύλληψη (ECP)',
+        it: 'Contraccezione orale d’emergenza (COE)',
+        'zh-Hans': '紧急口服避孕（ECP）',
+        'zh-Hant': '緊急口服避孕（ECP）',
+      }[body.locale] || 'Contraception orale d’urgence (COU)',
     };
   }
   if (splitAnswers.extra.category === 'nouveau-dossier' && !String(splitAnswers.rest.reason ?? '').trim()) {
     splitAnswers.rest = {
       ...splitAnswers.rest,
-      reason: body.locale === 'en' ? 'New patient file' : 'Nouveau dossier patient',
+      reason: {
+        fr: 'Nouveau dossier patient',
+        en: 'New patient file',
+        vi: 'Hồ sơ bệnh nhân mới',
+        es: 'Expediente de paciente nuevo',
+        el: 'Νέος φάκελος ασθενούς',
+        it: 'Nuova scheda paziente',
+        'zh-Hans': '新患者档案',
+        'zh-Hant': '新患者檔案',
+      }[body.locale] || 'Nouveau dossier patient',
     };
   }
   const baseAnswers = normalizeLayer(questionFields, splitAnswers.rest, 'reason');

@@ -135,6 +135,17 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       check(`professionnel ${width}px showcase screenshots loaded`, proChecks.shots);
       check(`professionnel ${width}px benefits section visible`, proChecks.benefits && await page.locator('#avantages-pharmacie').isVisible());
       check(`professionnel ${width}px hides technical documentary section`, !proChecks.body.includes('Pour les équipes techniques') && !proChecks.body.includes('État documentaire de la base'));
+      if (width === 390 || width === 1440) {
+        await page.locator('#site-lang-toggle').click();
+        await page.waitForFunction(() => document.getElementById('title')?.textContent === 'Pharmacy space');
+        check(`professionnel ${width}px switches heading & dashboard preview to English`,
+          (await page.locator('#title').textContent()) === 'Pharmacy space'
+            && (await page.locator('#apercu-heading').textContent()) === 'Inside the pharmacy dashboard');
+        await page.locator('#site-lang-toggle').click();
+        await page.waitForFunction(() => document.getElementById('title')?.textContent === 'Espace pharmacie');
+        check(`professionnel ${width}px switches back to French`,
+          (await page.locator('#title').textContent()) === 'Espace pharmacie');
+      }
     }
     if (route === '/patient-demo.html') check(`demo ${width}px no storage`, metrics.storage === 0);
     await context.close();

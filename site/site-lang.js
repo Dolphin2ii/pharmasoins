@@ -112,6 +112,7 @@ export const SITE_PAGE_EN = Object.freeze({
     lede: 'Review requests, add a clarification, and schedule a callback.',
     signIn: 'Sign in',
     register: 'Register my pharmacy',
+    teamSpace: 'Team space',
     accessNote: 'Register your pharmacy or sign in to access the pharmacist dashboard and manage follow-ups.',
     step1Title: 'Requests and callbacks',
     step1Desc: 'Review structured requests as they arrive, prioritize clinical cases, add a team note, and schedule an appointment or callback.',
@@ -376,6 +377,7 @@ function applyProfessionnelPage(lang) {
   setText(document.querySelector('.home-lede'), c.lede, lang);
   setText(document.querySelector('.cta-row a[href="/connexion"]'), c.signIn, lang);
   setText(document.getElementById('register-link'), c.register, lang);
+  setText(document.querySelector('.home-intro a[href="/equipe"]'), c.teamSpace, lang);
   setText(document.getElementById('pharmacy-access-summary'), c.accessNote, lang);
   const cards = document.querySelectorAll('#espace .flow-step');
   if (cards[0]) {
@@ -527,7 +529,7 @@ export function applySitePageLanguage(lang) {
     applyFaqPage(active);
   } else if (document.body?.classList.contains('patient-page')) {
     applyPatientPage(active);
-  } else if (document.getElementById('register-link') && document.getElementById('technical-heading')) {
+  } else if (document.getElementById('register-link') && (document.getElementById('apercu-tableau') || document.getElementById('espace'))) {
     applyProfessionnelPage(active);
   } else if (document.getElementById('equipes-techniques') && document.getElementById('ia-pharmacie')) {
     applyAgentPage(active);

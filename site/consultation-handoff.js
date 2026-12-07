@@ -5,17 +5,133 @@ const $ = (id) => document.getElementById(id);
 const root = '/relay/v1/handoff/';
 const text = () => handoffCopy(document.documentElement.lang);
 
-export async function handoffFetch(action, payload) {
+const RECEIPT_EXTRA = {
+  fr: {
+    directSentHeading: 'Demande transmise directement à la pharmacie',
+    directSentNote: 'Votre dossier confidentiel a été transmis à {pharmacy}.',
+    directSentCode: 'Référence : {code}',
+    pinQrHeading: 'Présentez ce code QR et ce NIP au comptoir',
+    vaultQrHeading: 'Présentez ce code QR au comptoir',
+    pinQrExpiry: 'Code chiffré avec votre NIP.',
+    vaultQrExpiry: 'Pour {pharmacy}.',
+    defaultPharmacy: 'votre pharmacie',
+    copyEncrypted: 'Copier le code chiffré',
+    copiedEncrypted: 'Code chiffré copié.',
+  },
+  en: {
+    directSentHeading: 'Request sent directly to your pharmacy',
+    directSentNote: 'Your confidential dossier was delivered to {pharmacy}.',
+    directSentCode: 'Reference: {code}',
+    pinQrHeading: 'Present this QR code and PIN at the counter',
+    vaultQrHeading: 'Present this QR code at the counter',
+    pinQrExpiry: 'Code encrypted with your PIN.',
+    vaultQrExpiry: 'For {pharmacy}.',
+    defaultPharmacy: 'your pharmacy',
+    copyEncrypted: 'Copy encrypted code',
+    copiedEncrypted: 'Encrypted code copied.',
+  },
+  vi: {
+    directSentHeading: 'Yêu cầu đã được gửi trực tiếp đến nhà thuốc',
+    directSentNote: 'Hồ sơ bảo mật của bạn đã được chuyển đến {pharmacy}.',
+    directSentCode: 'Mã tham chiếu: {code}',
+    pinQrHeading: 'Xuất trình mã QR và mã PIN này tại quầy',
+    vaultQrHeading: 'Xuất trình mã QR này tại quầy',
+    pinQrExpiry: 'Mã được mã hóa bằng mã PIN của bạn.',
+    vaultQrExpiry: 'Dành cho {pharmacy}.',
+    defaultPharmacy: 'nhà thuốc của bạn',
+    copyEncrypted: 'Sao chép mã đã mã hóa',
+    copiedEncrypted: 'Đã sao chép mã đã mã hóa.',
+  },
+  es: {
+    directSentHeading: 'Solicitud enviada directamente a la farmacia',
+    directSentNote: 'Su expediente confidencial se ha enviado a {pharmacy}.',
+    directSentCode: 'Referencia: {code}',
+    pinQrHeading: 'Presente este código QR y este PIN en el mostrador',
+    vaultQrHeading: 'Presente este código QR en el mostrador',
+    pinQrExpiry: 'Código cifrado con su PIN.',
+    vaultQrExpiry: 'Para {pharmacy}.',
+    defaultPharmacy: 'su farmacia',
+    copyEncrypted: 'Copiar código cifrado',
+    copiedEncrypted: 'Código cifrado copiado.',
+  },
+  el: {
+    directSentHeading: 'Το αίτημα στάλθηκε απευθείας στο φαρμακείο',
+    directSentNote: 'Ο εμπιστευτικός σας φάκελος διαβιβάστηκε στο {pharmacy}.',
+    directSentCode: 'Αναφορά: {code}',
+    pinQrHeading: 'Παρουσιάστε αυτόν τον κωδικό QR και το PIN στο ταμείο',
+    vaultQrHeading: 'Παρουσιάστε αυτόν τον κωδικό QR στο ταμείο',
+    pinQrExpiry: 'Κωδικός κρυπτογραφημένος με το PIN σας.',
+    vaultQrExpiry: 'Για {pharmacy}.',
+    defaultPharmacy: 'το φαρμακείο σας',
+    copyEncrypted: 'Αντιγραφή κρυπτογραφημένου κωδικού',
+    copiedEncrypted: 'Ο κρυπτογραφημένος κωδικός αντιγράφηκε.',
+  },
+  it: {
+    directSentHeading: 'Richiesta inviata direttamente alla farmacia',
+    directSentNote: 'Il suo fascicolo riservato è stato trasmesso a {pharmacy}.',
+    directSentCode: 'Riferimento: {code}',
+    pinQrHeading: 'Presenti questo codice QR e questo PIN al banco',
+    vaultQrHeading: 'Presenti questo codice QR al banco',
+    pinQrExpiry: 'Codice cifrato con il suo PIN.',
+    vaultQrExpiry: 'Per {pharmacy}.',
+    defaultPharmacy: 'la sua farmacia',
+    copyEncrypted: 'Copia codice cifrato',
+    copiedEncrypted: 'Codice cifrato copiato.',
+  },
+  'zh-Hans': {
+    directSentHeading: '请求已直接发送至药房',
+    directSentNote: '您的保密档案已发送至 {pharmacy}。',
+    directSentCode: '参考编号：{code}',
+    pinQrHeading: '请在柜台出示此二维码和 PIN 码',
+    vaultQrHeading: '请在柜台出示此二维码',
+    pinQrExpiry: '已使用您的 PIN 码加密。',
+    vaultQrExpiry: '致 {pharmacy}。',
+    defaultPharmacy: '您的药房',
+    copyEncrypted: '复制加密代码',
+    copiedEncrypted: '加密代码已复制。',
+  },
+  'zh-Hant': {
+    directSentHeading: '請求已直接傳送至藥局',
+    directSentNote: '您的機密檔案已傳送至 {pharmacy}。',
+    directSentCode: '參考編號：{code}',
+    pinQrHeading: '請在櫃台出示此 QR 碼和 PIN 碼',
+    vaultQrHeading: '請在櫃台出示此 QR 碼',
+    pinQrExpiry: '已使用您的 PIN 碼加密。',
+    vaultQrExpiry: '致 {pharmacy}。',
+    defaultPharmacy: '您的藥局',
+    copyEncrypted: '複製加密代碼',
+    copiedEncrypted: '加密代碼已複製。',
+  },
+};
+const extraText = (locale) => RECEIPT_EXTRA[locale] ?? RECEIPT_EXTRA.fr;
+
+export async function handoffFetch(action, payload, { timeoutMs } = {}) {
+  const hasTimeout = Number.isFinite(timeoutMs) && timeoutMs > 0;
+  const controller = hasTimeout && typeof AbortController === 'function' ? new AbortController() : null;
+  let timer = null;
+  let didTimeout = false;
+  if (controller) {
+    timer = globalThis.setTimeout(() => {
+      didTimeout = true;
+      controller.abort();
+    }, timeoutMs);
+  }
   try {
     const response = await fetch(root + action, {
       cache: 'no-store',
+      ...(controller ? { signal: controller.signal } : {}),
       ...(payload === undefined ? {} : {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
       }),
     });
     return await response.json();
-  } catch {
+  } catch (err) {
+    if (didTimeout || err?.name === 'TimeoutError' || err?.name === 'AbortError') {
+      return { ok: false, code: 'timeout', timedOut: true };
+    }
     return { ok: false, code: 'intake-unavailable' };
+  } finally {
+    if (timer !== null) globalThis.clearTimeout(timer);
   }
 }
 
@@ -375,29 +491,29 @@ export function bindHandoff({
       if ($('handoff-link-row')) $('handoff-link-row').hidden = false;
       if (receipt.directPharmacy) {
         const dp = receipt.directPharmacy;
-        $('handoff-heading').textContent = locale === 'en'
-          ? 'Request sent directly to your pharmacy'
-          : 'Demande transmise directement à la pharmacie';
+        const extra = extraText(locale);
+        $('handoff-heading').textContent = extra.directSentHeading;
         $('qr-result').hidden = true;
         $('callback-receipt').hidden = true;
         $('callback-unscheduled').hidden = true;
         $('receipt-fallback').hidden = true;
         $('handoff-updated').hidden = true;
+        if ($('direct-sent-title')) $('direct-sent-title').textContent = extra.directSentHeading;
         if ($('direct-sent-box')) {
           $('direct-sent-box').hidden = false;
           if ($('direct-sent-note')) {
-            $('direct-sent-note').textContent = locale === 'en'
-              ? `Your confidential dossier was delivered to ${dp.name}${dp.address ? ` (${dp.address})` : ''}.`
-              : `Votre dossier confidentiel a été transmis à ${dp.name}${dp.address ? ` (${dp.address})` : ''}.`;
+            const pharm = `${dp.name}${dp.address ? ` (${dp.address})` : ''}`;
+            $('direct-sent-note').textContent = extra.directSentNote.replace('{pharmacy}', pharm);
           }
           if ($('direct-sent-code')) {
             $('direct-sent-code').textContent = receipt.caseCode
-              ? (locale === 'en' ? `Reference: ${receipt.caseCode}` : `Référence : ${receipt.caseCode}`)
+              ? extra.directSentCode.replace('{code}', receipt.caseCode)
               : '';
           }
         }
       } else if (receipt.kind === 'kiosk-direct') {
-        $('handoff-heading').textContent = receipt.heading || 'Demande transmise à la pharmacie';
+        const extra = extraText(locale);
+        $('handoff-heading').textContent = receipt.heading || extra.directSentHeading;
         $('qr-result').hidden = true;
         $('callback-receipt').hidden = true;
         $('callback-unscheduled').hidden = true;
@@ -406,9 +522,10 @@ export function bindHandoff({
         if ($('receipt-patient-actions')) $('receipt-patient-actions').hidden = true;
         if ($('kiosk-sent-box')) $('kiosk-sent-box').hidden = false;
       } else if (receipt.kind === 'pin-qr' || receipt.kind === 'vault-qr') {
+        const extra = extraText(locale);
         $('handoff-heading').textContent = receipt.kind === 'pin-qr'
-          ? 'Présentez ce code QR et ce NIP au comptoir'
-          : 'Présentez ce code QR au comptoir';
+          ? extra.pinQrHeading
+          : extra.vaultQrHeading;
         $('callback-receipt').hidden = true;
         $('callback-unscheduled').hidden = true;
         $('receipt-fallback').hidden = true;
@@ -416,8 +533,8 @@ export function bindHandoff({
         if ($('handoff-email-box')) $('handoff-email-box').hidden = Boolean(receipt.kioskTablet);
         if ($('receipt-patient-actions')) $('receipt-patient-actions').hidden = true;
         $('receipt-qr-expiry').textContent = receipt.kind === 'pin-qr'
-          ? 'Code chiffré avec votre NIP.'
-          : `Pour ${receipt.pharmacyName || 'votre pharmacie'}.`;
+          ? extra.pinQrExpiry
+          : extra.vaultQrExpiry.replace('{pharmacy}', receipt.pharmacyName || extra.defaultPharmacy);
         $('qr-result').hidden = false;
         if ($('handoff-pin-box')) $('handoff-pin-box').hidden = receipt.kind !== 'pin-qr';
         if (receipt.kind === 'pin-qr' && $('handoff-pin-code')) {
@@ -429,7 +546,7 @@ export function bindHandoff({
         if ($('handoff-link-row')) $('handoff-link-row').hidden = true;
         if ($('handoff-link-label')) $('handoff-link-label').textContent = copy.linkLabel;
         $('handoff-qr').setAttribute('aria-label', copy.qrLabel);
-        $('handoff-copy').textContent = receipt.url ? copy.copyLink : 'Copier le code chiffré';
+        $('handoff-copy').textContent = receipt.url ? copy.copyLink : extra.copyEncrypted;
         drawHandoff($('handoff-qr'), receipt.matrix);
       } else {
         const callback = receipt.callback;
@@ -569,7 +686,9 @@ export function bindHandoff({
     try {
       const copyTarget = receipt?.url ?? receipt?.payload ?? '';
       await navigator.clipboard.writeText(copyTarget);
-      $('handoff-copy-result').textContent = receipt?.url ? text().copied : 'Code chiffré copié.';
+      $('handoff-copy-result').textContent = receipt?.url
+        ? text().copied
+        : extraText(document.documentElement.lang).copiedEncrypted;
     } catch {
       $('handoff-link').focus();
     }

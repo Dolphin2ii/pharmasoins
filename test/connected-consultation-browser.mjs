@@ -9,20 +9,9 @@ const recoveryBrowser = await firefox.launch();
 
 async function intake(page, firstName, lastName, reason, callback, language = 'fr') {
   await page.goto(`${origin}/formulaire?lang=${language}`);
-  const firstField = page.locator('#private-firstName');
-  await firstField.waitFor();
+  await page.locator('#public-reason').waitFor();
   assert.equal(await page.locator('#private-priorFile').count(), 0);
   assert.equal(await page.locator('#non-urgent-notice').count(), 0);
-  await page.locator('#stage-next').click();
-  assert.equal(await firstField.getAttribute('aria-invalid'), 'true');
-  assert.ok((await page.locator('#private-firstName-error').innerText()).trim().length > 0);
-  await firstField.fill(firstName);
-  await page.locator('#private-lastName').fill(lastName);
-  await page.locator('#private-phone').fill('5145550199');
-  await page.locator('#private-ramq').fill('ABCD95031500');
-  await page.locator(`#private-sex button[data-value="female"]`).click();
-  await page.locator('#private-email').fill('invented@example.invalid');
-  await page.locator('#stage-next').click();
   await page.locator('#stage-next').click();
   assert.equal(await page.locator('#public-reason').getAttribute('aria-invalid'), 'true');
   assert.equal(
@@ -30,12 +19,25 @@ async function intake(page, firstName, lastName, reason, callback, language = 'f
     language === 'fr' ? 'Indiquez le motif de la consultation.' : 'Enter the reason for the consultation.',
   );
   await page.locator('#public-reason').fill(reason);
-  await page.locator('#public-intent').selectOption('prevention');
-  for (let stage = 1; stage < 4; stage += 1) await page.locator('#stage-next').click();
-  assert.match(await page.locator('#form-progress').innerText(), language === 'fr' ? /Relire mes réponses/ : /Review/);
+  await page.locator('.category-card[data-category="voyage"]').click();
+  for (let stage = 0; stage < 3; stage += 1) await page.locator('#stage-next').click();
+  const firstField = page.locator('#private-firstName');
+  await firstField.waitFor();
+  await page.locator('#stage-next').click();
+  assert.equal(await firstField.getAttribute('aria-invalid'), 'true');
+  assert.ok((await page.locator('#private-firstName-error').innerText()).trim().length > 0);
+  await firstField.fill(firstName);
+  await page.locator('#private-lastName').fill(lastName);
+  await page.locator('#private-phone').fill('5145550199');
+  await page.locator('#private-ramq').fill('ABCD95031500');
+  await page.locator('#private-sex button[data-value="female"]').click();
+  await page.locator('#private-email').fill('invented@example.invalid');
+  await page.locator('#stage-next').click();
+  await page.locator('#stage-review').waitFor();
+  assert.match(await page.locator('#form-progress').innerText(), language === 'fr' ? /Révision/ : /Review/);
   const summary = await page.locator('#review-summary').innerText();
   if (language === 'fr') {
-    for (const label of ['Prénom', 'Nom', 'Motif de la consultation', 'Type de consultation']) {
+    for (const label of ['Catégorie clinique', 'Prénom', 'Nom', 'Motif de la consultation']) {
       assert.ok(summary.includes(label), `review summary includes ${label}`);
     }
   }
@@ -51,30 +53,35 @@ async function intake(page, firstName, lastName, reason, callback, language = 'f
   assert.doesNotMatch(await popup.locator('#confidentialite').innerText(), /données de test/);
   await popup.close();
   assert.match(await page.locator('#review-summary').innerText(), new RegExp(reason));
-  assert.match(await page.locator('#storage-label').innerText(), /48 (heures|hours)/i);
+  assert.match(await page.locator('#storage-label').innerText(), /chiffrée|encrypted/i);
+  assert.equal(await page.locator('#handoff-submit').isDisabled(), true);
+  assert.equal(await page.locator('#handoff-callback-btn').isDisabled(), true);
   await page.locator('#storage-consent').check();
-  assert.equal(await page.locator('#visit-toggle').isChecked(), true);
-  await page.locator('#callback-toggle').focus();
-  await page.keyboard.press('Space');
-  assert.equal(await page.locator('#callback-toggle').isChecked(), true);
+  assert.equal(await page.locator('#handoff-submit').isDisabled(), false);
+  assert.equal(await page.locator('#handoff-callback-btn').isDisabled(), false);
+  await page.locator('#handoff-callback-btn').click();
+  await page.locator('#callback-picker').waitFor({ state: 'visible' });
   if (callback) {
     const option = page.locator('#callback-pharmacy option').nth(1);
     await option.waitFor({ state: 'attached' });
     assert.equal(await page.locator('#callback-select-label').innerText(), 'Choisir une pharmacie');
     assert.equal(await page.locator('#callback-pharmacy option').first().innerText(), 'Sélectionnez une pharmacie');
     assert.match(await option.innerText(), /Pharmacie du (Centre|Sud) · /);
-    assert.equal(await page.locator('#visit-toggle').isVisible(), true);
-    assert.equal(await page.locator('#handoff-submit').isDisabled(), true);
+    assert.equal(await page.locator('#callback-confirm-submit').isVisible(), true);
+    assert.equal(await page.locator('#callback-confirm-submit').isDisabled(), true);
     await page.locator('#callback-pharmacy').selectOption(await option.getAttribute('value'));
+    assert.equal(await page.locator('#callback-confirm-submit').isDisabled(), false);
+    await page.locator('#storage-consent').uncheck();
+    assert.equal(await page.locator('#callback-confirm-submit').isDisabled(), true);
+    await page.locator('#storage-consent').check();
+    await page.locator('#handoff-callback-btn').click();
+    await page.locator('#callback-pharmacy').selectOption(await option.getAttribute('value'));
+    assert.equal(await page.locator('#callback-confirm-submit').isDisabled(), false);
+    await page.locator('#callback-confirm-submit').click();
   } else {
     await page.getByText(language === 'fr' ? /Aucune pharmacie n’offre de rappel/ : /No pharmacy offers callbacks/).waitFor();
+    await page.locator('#handoff-submit').click();
   }
-  assert.equal(await page.locator('#handoff-submit').isDisabled(), false);
-  await page.locator('#storage-consent').uncheck();
-  assert.equal(await page.locator('#handoff-submit').isDisabled(), true);
-  await page.locator('#storage-consent').check();
-  assert.equal(await page.locator('#handoff-submit').isDisabled(), false);
-  await page.locator('#handoff-submit').click();
   await page.locator('#handoff-link').waitFor();
   const qr = await page.locator('#handoff-link').getAttribute('href');
   const png = PNG.sync.read(await page.locator('#handoff-qr').screenshot());
@@ -123,7 +130,8 @@ try {
     await page.goto(origin + original.caseHref);
     await page.locator('#patient-details').waitFor();
     assert.equal(await page.locator(':focus').getAttribute('id'), 'prepared-status');
-    assert.match(await page.locator('#answers').innerText(), /Camille[\s\S]*Exemple/);
+    assert.match(await page.locator('#answers').innerText(), /C••••[\s\S]*E••••/);
+    assert.doesNotMatch(await page.locator('#answers').innerText(), /Camille|Exemple/);
 
     await page.locator('#replace').click();
     await page.waitForFunction(
@@ -139,9 +147,10 @@ try {
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), replacement);
 
     await page.evaluate((hash) => { location.hash = hash; }, '#' + other.caseHref.split('#')[1]);
-    await page.waitForFunction(() => !document.querySelector('#patient-details')?.hidden
-      && document.querySelector('#answers')?.innerText.includes('Alex'));
-    assert.match(await page.locator('#answers').innerText(), /Alex/);
+    await page.waitForFunction((expected) => !document.querySelector('#patient-details')?.hidden
+      && (document.querySelector('#answers')?.innerText ?? '').includes(expected), otherReason);
+    assert.match(await page.locator('#answers').innerText(), /A••••[\s\S]*E••••/);
+    assert.doesNotMatch(await page.locator('#answers').innerText(), /Alex|Exemple/);
     const oldStatus = await page.evaluate(async (oldRef) => {
       const response = await fetch('/relay/v1/handoff/patient', {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ref: oldRef }),
@@ -151,6 +160,10 @@ try {
     assert.equal(oldStatus, 403);
 
     await pharmacy.goto(replacement);
+    await pharmacy.locator('#apercu-panel').waitFor({ state: 'visible' });
+    assert.doesNotMatch(await pharmacy.locator('#apercu-panel').innerText(), new RegExp(`Camille|Exemple`));
+    assert.match(await pharmacy.locator('#apercu-panel').innerText(), new RegExp(originalReason));
+    await pharmacy.locator('#apercu-signin').click();
     await pharmacy.waitForURL((url) => url.pathname === '/connexion');
     await pharmacy.locator('#connexion-pending').waitFor();
     assert.equal(await pharmacy.locator('#connexion-pending').isVisible(), true);
@@ -161,13 +174,14 @@ try {
     const claimPath = '/relay/v1/handoff/pharmacy-claim';
     const claimRef = pharmacy.locator('#claim-ref');
     const confirmClaim = pharmacy.locator('#claim-confirm');
+    await pharmacy.locator('#claim-dialog[open]').waitFor();
     await pharmacy.locator('#claim-panel').waitFor();
     assert.equal(await pharmacy.locator('#claim-panel').isVisible(), true);
     assert.equal(await claimRef.inputValue(), ref);
     await pharmacy.locator('#claim-terms').check();
     await claimRef.fill('0'.repeat(64));
     await confirmClaim.click();
-    await pharmacy.getByText('Cette demande ne peut pas être ajoutée.', { exact: true }).waitFor();
+    await pharmacy.locator('#claim-status').filter({ hasText: 'Cette demande ne peut pas être ajoutée.' }).waitFor();
     await claimRef.fill(ref);
     let firstClaim;
     await pharmacy.route('**' + claimPath, async (route) => {
@@ -179,7 +193,7 @@ try {
       }
     }, { times: 1 });
     await confirmClaim.click();
-    await pharmacy.getByText('Impossible de confirmer l’ajout. Réessayez.', { exact: true }).waitFor();
+    await pharmacy.locator('#claim-status').filter({ hasText: 'Impossible de confirmer l’ajout. Réessayez.' }).waitFor();
     assert.equal(firstClaim.status(), 200);
     assert.equal(await claimRef.inputValue(), ref);
     const retried = pharmacy.waitForResponse((response) => new URL(response.url()).pathname === claimPath);
@@ -189,15 +203,11 @@ try {
     assert.deepEqual(await retry.json(), await firstClaim.json());
     await pharmacy.locator('#case-detail').waitFor();
     assert.equal(await pharmacy.locator('#identity-alert').isVisible(), true);
-    assert.match(await pharmacy.locator('#identity-alert').innerText(), /Le patient n’a pas fourni son adresse/);
+    assert.match(await pharmacy.locator('#identity-alert').innerText(), /Identité à confirmer \(sans adresse\)/);
     assert.equal(await pharmacy.locator('#case-list button', { hasText: originalReason }).count(), 1);
     assert.equal(await pharmacy.locator(':focus').getAttribute('id'), 'result');
     assert.match(await pharmacy.locator('#case-answers').innerText(), new RegExp(`Camille[\\s\\S]*Exemple[\\s\\S]*${originalReason}`));
     assert.match(await pharmacy.locator('#case-answers').innerText(), /Prévention/);
-    await pharmacy.locator('#case-state').selectOption('callback');
-    await pharmacy.locator('#save-state').click();
-    await pharmacy.getByText('État enregistré.').waitFor();
-    assert.equal(await pharmacy.locator(':focus').getAttribute('id'), 'result');
 
     await page.goto(`${origin}/demandes`);
     const list = page.locator('.request-followup');
@@ -206,10 +216,10 @@ try {
     const labels = await list.allTextContents();
     assert.notEqual(labels[0].split(' · ')[0], labels[1].split(' · ')[0]);
     assert.ok(labels.every((label) => /^Demande (?:PS-[A-Z0-9]{4}-[A-Z0-9]{4}|[0-9A-F]{10}) · /.test(label) && !label.includes('Exemple')));
-    await list.filter({ hasText: 'Rappel planifié' }).click();
+    await list.filter({ hasText: 'Reçue par la pharmacie' }).click();
     await page.locator('#patient-details').waitFor();
     const history = await page.locator('#status-history li').allTextContents();
-    assert.deepEqual(history.map((item) => item.split(' · ')[0]), ['Reçue par la pharmacie', 'Rappel planifié']);
+    assert.deepEqual(history.map((item) => item.split(' · ')[0]), ['Reçue par la pharmacie']);
     assert.equal(await page.locator('#recover-request').isVisible(), false);
     assert.equal(await page.locator('#qr-actions').isVisible(), false);
 
@@ -254,9 +264,11 @@ try {
     await pharmacy.locator('#case-list button', { hasText: cbReason }).first().click();
     await pharmacy.locator('#case-detail').waitFor();
     assert.match(await pharmacy.locator('#case-answers').innerText(), new RegExp(`Sam[\\s\\S]*Exemple[\\s\\S]*${cbReason}`));
-    await pharmacy.locator('#case-state').selectOption('done');
-    await pharmacy.locator('#save-state').click();
-    await pharmacy.getByText('État enregistré.').waitFor();
+    await pharmacy.locator('#no-followup-btn').click();
+    await pharmacy.locator('#complete-confirm-dialog[open]').waitFor();
+    await pharmacy.locator('#complete-confirm-ok').click();
+    await pharmacy.locator('#complete-confirm-dialog[open]').waitFor({ state: 'detached' });
+    await pharmacy.getByText('Consultation terminée.').waitFor();
     await pharmacy.locator('#case-group').selectOption('closed');
     await pharmacy.locator('#case-list button', { hasText: cbReason }).waitFor();
 
@@ -279,7 +291,7 @@ try {
     assert.match(await pharmacy.locator('#case-answers').innerText(), /Sam[\s\S]*Exemple/);
     assert.match(await pharmacy.locator('#case-addenda').innerText(), /Précision post-fermeture/);
 
-    await page.locator('#saved-link').click();
+    await page.locator('header nav a[href="/demandes"]').click();
     await page.locator('.request-followup').filter({ hasText: 'Terminée' }).first().click();
     await page.locator('#patient-details').waitFor();
     assert.match(await page.locator('#status-history').innerText(), /Rappel demandé[\s\S]*Terminée/);
@@ -307,7 +319,7 @@ try {
       await page.goto(englishCase.href);
       await page.locator('#patient-details').waitFor();
       assert.match(await page.locator('#prepared-status').innerText(), /^Prepared · /);
-      await page.locator('#saved-link').click();
+      await page.goto(`${origin}/demandes?lang=en`);
       await page.getByRole('heading', { name: 'My requests' }).waitFor();
       assert.equal(await page.locator('#saved-title').innerText(), 'My requests');
       const translated = await page.evaluate(async () => {

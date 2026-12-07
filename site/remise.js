@@ -96,6 +96,7 @@ function clearDetails() {
   if ($('apercu-translation-original')) {
     $('apercu-translation-original').hidden = true;
     $('apercu-translation-original').open = false;
+    delete $('apercu-translation-original').dataset.translationKey;
     $('apercu-translation-original').querySelector('dl')?.replaceChildren();
   }
   resetApercuState();
@@ -281,17 +282,52 @@ function detectViewLang() {
   return html.startsWith('en') ? 'en' : 'fr';
 }
 
+const SUPPORTED_APERCU_LOCALES = ['fr', 'en', 'vi', 'es', 'el', 'it', 'zh-Hans', 'zh-Hant'];
+
 function normalizeApercuLocale(value) {
-  return value === 'en' ? 'en' : 'fr';
+  const raw = String(value ?? '').trim().replace(/_/g, '-');
+  if (!raw) return 'fr';
+  const exact = SUPPORTED_APERCU_LOCALES.find((code) => code.toLowerCase() === raw.toLowerCase());
+  if (exact) return exact;
+  const lower = raw.toLowerCase();
+  if (lower.startsWith('zh-hans') || lower === 'zh-cn' || lower === 'zh-sg') return 'zh-Hans';
+  if (lower.startsWith('zh-hant') || lower === 'zh-tw' || lower === 'zh-hk') return 'zh-Hant';
+  const base = lower.split('-')[0];
+  if (['fr', 'en', 'vi', 'es', 'el', 'it'].includes(base)) return base;
+  return 'fr';
 }
 
 function apercuSourceLocale() {
   return normalizeApercuLocale(apercu.preview?.locale);
 }
 
+const APERCU_SOURCE_LABELS = {
+  fr: {
+    fr: 'français',
+    en: 'anglais',
+    vi: 'vietnamien',
+    es: 'espagnol',
+    el: 'grec',
+    it: 'italien',
+    'zh-Hans': 'chinois simplifié',
+    'zh-Hant': 'chinois traditionnel',
+  },
+  en: {
+    fr: 'French',
+    en: 'English',
+    vi: 'Vietnamese',
+    es: 'Spanish',
+    el: 'Greek',
+    it: 'Italian',
+    'zh-Hans': 'Simplified Chinese',
+    'zh-Hant': 'Traditional Chinese',
+  },
+};
+
 function apercuSourceLabel(source, target) {
-  if (target === 'en') return source === 'fr' ? 'French' : 'English';
-  return source === 'en' ? 'anglais' : 'français';
+  const lang = target === 'en' ? 'en' : 'fr';
+  const normalized = normalizeApercuLocale(source);
+  return APERCU_SOURCE_LABELS[lang]?.[normalized] ?? normalized;
 }
 
 function ensureApercuTranslationNodes() {
@@ -367,16 +403,21 @@ function paintApercuTranslation() {
     }
     addOriginal(labels.onset, originalAnswers.onset);
     addOriginal(labels.course, originalAnswers.course);
-    addOriginal(labels.intensity, originalAnswers.intensity);
+    addOriginal(labels.intensity, Number.isInteger(originalAnswers.intensity) ? `${originalAnswers.intensity} / 10` : originalAnswers.intensity);
     addOriginal(labels.location, originalAnswers.location);
     addOriginal(labels.characteristics, originalAnswers.quality);
     addOriginal(labels.associated, originalAnswers.associated);
     addOriginal(labels.tried, originalAnswers.tried);
     addOriginal(labels.product, originalAnswers.product);
+    addOriginal(viewLang === 'en' ? 'Other' : 'Autres renseignements', originalAnswers.other);
     addOriginal(labels.allergies, originalCtx.allergies);
     addOriginal(labels.intolerances, originalCtx.intolerances);
   }
   details.hidden = false;
+  if (details.dataset.translationKey !== (apercu.translationKey || '')) {
+    details.open = true;
+    details.dataset.translationKey = apercu.translationKey || '';
+  }
 }
 
 function mergeApercuTranslation(preview, translation) {
@@ -467,8 +508,23 @@ function hasTranslatableContent(payload) {
   return Boolean(payload?.motif || payload?.dynamicQa?.length || Object.keys(payload?.clinicalTexts ?? {}).length);
 }
 
+function needsAiTranslationUpgrade(payload, data) {
+  if (data?.source === 'opencode-go') return false;
+  const texts = payload?.clinicalTexts && typeof payload.clinicalTexts === 'object'
+    ? payload.clinicalTexts : {};
+  const hasFreeTexts = Object.entries(texts).some(
+    ([key, value]) => key !== 'reason' && typeof value === 'string' && value.trim().length > 0,
+  );
+  if (hasFreeTexts) return true;
+  if (payload?.motif && String(data?.motif ?? '').trim() === String(payload.motif).trim()) {
+    return true;
+  }
+  return false;
+}
+
 async function requestApercuTranslation(payload) {
   const body = JSON.stringify(payload);
+  let bestFallback = null;
   for (const endpoint of ['/relay/v1/handoff/ai-translate', '/api/ai/translate']) {
     try {
       const response = await fetch(endpoint, {
@@ -479,10 +535,13 @@ async function requestApercuTranslation(payload) {
       });
       if (!response.ok) continue;
       const data = await response.json().catch(() => null);
-      if (data?.ok && data.translated) return data;
+      if (data?.ok && data.translated) {
+        if (!needsAiTranslationUpgrade(payload, data)) return data;
+        if (!bestFallback || data.source === 'opencode-go') bestFallback = data;
+      }
     } catch { /* try the next endpoint */ }
   }
-  return null;
+  return bestFallback;
 }
 
 function extractApercuTranslation(data) {
@@ -687,7 +746,7 @@ function renderApercuData(preview, pendingRef, hashKey = 'r', { allowVault = fal
   if (Array.isArray(a.dynamicQa)) {
     for (const qa of a.dynamicQa) {
       if (!qa?.question || !qa?.answer) continue;
-      const flag = qa.isRedFlag && /^(oui|yes)\b/i.test(String(qa.answer)) ? ` ${labels.redFlag}` : '';
+      const flag = qa.isRedFlag && /^(oui|yes|s[ií]|c[oó]|ναι|是)\b/i.test(String(qa.answer)) ? ` ${labels.redFlag}` : '';
       addRow(qa.question, `${qa.answer}${flag}`);
     }
   }
@@ -713,6 +772,48 @@ function renderApercuData(preview, pendingRef, hashKey = 'r', { allowVault = fal
   void syncApercuRefuse(pendingRef, hashKey);
 }
 
+function showPinQrApercu(qrValue, nav, { allowVault = false } = {}) {
+  $('apercu-banner').textContent = followup.previewBanner || 'Aperçu partiel. La demande n’a pas été acceptée.';
+  $('apercu-subtext').textContent = followup.previewSubtext || '';
+  if ($('apercu-pin-status')) $('apercu-pin-status').textContent = '';
+  $('apercu-pin-box').hidden = false;
+  $('apercu-answers').hidden = true;
+  bindApercuLinks(qrValue, 'q', { allowVault, signupVisible: true });
+  $('apercu-panel').hidden = false;
+  $('apercu-pin-input')?.focus?.();
+  $('apercu-pin-unlock').onclick = async () => {
+    const pin = ($('apercu-pin-input')?.value ?? '').trim();
+    if (!pin) {
+      $('apercu-pin-status').textContent = 'Entrez le NIP à 6 chiffres fourni par le patient.';
+      return;
+    }
+    $('apercu-pin-unlock').disabled = true;
+    try {
+      const { decodePinQr } = await import('/relay/v1/vault-crypto.js');
+      const decoded = await decodePinQr(qrValue, pin);
+      if (nav !== navigation) return;
+      const form = decoded?.form ?? {};
+      $('apercu-pin-status').textContent = '';
+      $('apercu-pin-box').hidden = true;
+      renderApercuData({
+        locale: normalizeApercuLocale(form.locale),
+        intent: form.intent ?? null,
+        answers: form.answers ?? {},
+        clinicalContext: {
+          allergies: form.identity?.allergies || form.answers?.allergies || null,
+          intolerances: form.identity?.intolerances || form.answers?.intolerances || null,
+          pregnant: form.identity?.pregnant ?? null,
+          breastfeeding: form.identity?.breastfeeding ?? null,
+        },
+      }, qrValue, 'q', { allowVault });
+    } catch {
+      $('apercu-pin-status').textContent = 'NIP invalide ou code QR illisible.';
+    } finally {
+      if ($('apercu-pin-unlock')) $('apercu-pin-unlock').disabled = false;
+    }
+  };
+}
+
 async function openQrScan(qrValue, qrKind) {
   const nav = navigation;
   const hashKey = qrKind === 'vault-qr' ? 'v' : 'q';
@@ -729,7 +830,15 @@ async function openQrScan(qrValue, qrKind) {
   if (config.ok) {
     const account = await handoffFetch('pharmacy-self');
     if (nav !== navigation) return;
-    forwardTo(account.ok ? '/tableau' : '/connexion');
+    if (account.ok) {
+      forwardTo('/tableau');
+      return;
+    }
+    if (qrKind === 'pin-qr' && $('apercu-panel')) {
+      showPinQrApercu(qrValue, nav, { allowVault: false });
+      return;
+    }
+    forwardTo('/connexion');
     return;
   }
   if (!String(location?.protocol ?? '').startsWith('http')) {
@@ -743,42 +852,7 @@ async function openQrScan(qrValue, qrKind) {
     const vaultState = await detectVaultState();
     if (nav !== navigation) return;
     if (qrKind === 'pin-qr' && !vaultState.lan?.available && !vaultState.hasMeta && $('apercu-panel')) {
-      $('apercu-banner').textContent = followup.previewBanner || 'Aperçu partiel. La demande n’a pas été acceptée.';
-      $('apercu-subtext').textContent = followup.previewSubtext || '';
-      $('apercu-pin-box').hidden = false;
-      $('apercu-answers').hidden = true;
-      bindApercuLinks(qrValue, 'q', { allowVault: true, signupVisible: true });
-      $('apercu-panel').hidden = false;
-      $('apercu-pin-unlock').onclick = async () => {
-        const pin = ($('apercu-pin-input')?.value ?? '').trim();
-        if (!pin) {
-          $('apercu-pin-status').textContent = 'Entrez le NIP à 6 chiffres fourni par le patient.';
-          return;
-        }
-        $('apercu-pin-unlock').disabled = true;
-        try {
-          const { decodePinQr } = await import('/relay/v1/vault-crypto.js');
-          const decoded = await decodePinQr(qrValue, pin);
-          if (nav !== navigation) return;
-          const form = decoded?.form ?? {};
-          $('apercu-pin-status').textContent = '';
-          renderApercuData({
-            locale: form.locale === 'en' ? 'en' : 'fr',
-            intent: form.intent ?? null,
-            answers: form.answers ?? {},
-            clinicalContext: {
-              allergies: form.identity?.allergies || form.answers?.allergies || null,
-              intolerances: form.identity?.intolerances || form.answers?.intolerances || null,
-              pregnant: form.identity?.pregnant ?? null,
-              breastfeeding: form.identity?.breastfeeding ?? null,
-            },
-          }, qrValue, 'q', { allowVault: true });
-        } catch {
-          $('apercu-pin-status').textContent = 'NIP invalide ou code QR illisible.';
-        } finally {
-          if ($('apercu-pin-unlock')) $('apercu-pin-unlock').disabled = false;
-        }
-      };
+      showPinQrApercu(qrValue, nav, { allowVault: true });
       return;
     }
     forwardTo(vaultState.hasMeta ? '/connexion' : '/inscription');

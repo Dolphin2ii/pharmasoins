@@ -6,6 +6,7 @@ import { chromium } from 'playwright';
 import { buildPages, CSP } from '../scripts/build-pages.mjs';
 import { onRequest as onAiAnalyze } from '../functions/api/ai/analyze.js';
 import { onRequest as onAiAssist } from '../functions/api/ai/assist.js';
+import { encodePinQr } from '../clinical/shared/vault-crypto.mjs';
 import { consultationWorker, fixtureOtp, origin, prefix } from './helpers/consultation-handoff.mjs';
 
 const runner = await consultationWorker();
@@ -147,6 +148,29 @@ try {
   await guest.waitForURL((url) => url.pathname === '/connexion');
   await guest.locator('#connexion-pending').waitFor({ state: 'visible' });
   await guestContext.close();
+
+  // 2b. Signed-out PSQ1: PIN-QR scan still offers the #apercu-pin-box preview when pharmacy-config is 200.
+  const pinQr = await encodePinQr(form(), { pin: '482910' });
+  const pinGuestContext = await context({ width: 1440, height: 900 });
+  const pinGuest = await pinGuestContext.newPage();
+  await pinGuest.goto(origin + '/remise?lang=fr#q=' + encodeURIComponent(pinQr.payload));
+  await pinGuest.locator('#apercu-panel').waitFor({ state: 'visible' });
+  assert.equal(new URL(pinGuest.url()).pathname, '/remise');
+  await pinGuest.locator('#apercu-pin-box').waitFor({ state: 'visible' });
+  await pinGuest.locator('#apercu-pin-input').fill('000000');
+  await pinGuest.locator('#apercu-pin-unlock').click();
+  await pinGuest.waitForFunction(() => /invalide/i.test(document.getElementById('apercu-pin-status')?.textContent ?? ''));
+  await pinGuest.locator('#apercu-pin-input').fill('482910');
+  await pinGuest.locator('#apercu-pin-unlock').click();
+  await pinGuest.locator('#apercu-answers').waitFor({ state: 'visible' });
+  const pinApercu = await pinGuest.locator('#apercu-panel').innerText();
+  assert.match(pinApercu, /Fictional secret reason/);
+  assert.match(pinApercu, /7 \/ 10/);
+  assert.doesNotMatch(pinApercu, /5145550199|514-555-0199|ABCD95031500|Fictional Secret\b/);
+  await pinGuest.locator('#apercu-signin').click();
+  await pinGuest.waitForURL((url) => url.pathname === '/connexion');
+  await pinGuest.locator('#connexion-pending').waitFor({ state: 'visible' });
+  await pinGuestContext.close();
 
   // 3. Simplified email-only registration + confirmation link, plus fixture pharmacy seed for phone sign-in.
   const registerContext = await context({ width: 390, height: 844 });
@@ -612,6 +636,88 @@ try {
   assert.doesNotMatch(await signin.locator('#case-answers').innerText(), /Less than 24 h|How long ago/);
   assert.ok(translationPayloads.length >= 1, 'expected a clinical translation request');
   assert.doesNotMatch(translationPayloads.join('\n'), /Fictional|Secret|5145550199|ABCD95031500/, 'zero-PII clinical translation payload');
+
+  // 5b-ii. Spanish free-text intake (via #r= and offline PSQ1: #q=) re-translates back to French
+  // while opening #apercu-translation-original by default for verification.
+  const spanishForm = {
+    ...form(),
+    locale: 'es',
+    identity: {
+      ...form().identity,
+      firstName: 'María',
+      lastName: 'González',
+      allergies: 'Penicilina (urticaria)',
+    },
+    answers: {
+      category: 'consultation',
+      reason: 'Dolor de garganta muy fuerte desde hace 3 días',
+      tried: 'Ibuprofeno 400 mg sin alivio',
+      dynamicQa: [
+        { id: 'ai_q_fever', group: 'clinical', question: '¿Tiene fiebre superior a 38 °C?', answer: 'Sí, 38,9 °C desde ayer' },
+      ],
+    },
+  };
+  const spanishReq = await (await api('requests', spanishForm, owner)).json();
+  assert.equal(spanishReq.ok, true);
+
+  const esCapturedPayloads = [];
+  const esGuestCtx = await context({ width: 1440, height: 900 });
+  const esGuestPage = await esGuestCtx.newPage();
+  await esGuestPage.route('**/relay/v1/handoff/ai-translate', async (route) => {
+    const raw = route.request().postData() || '';
+    esCapturedPayloads.push(raw);
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json; charset=utf-8',
+      body: JSON.stringify({
+        ok: true,
+        translated: true,
+        source: 'opencode-go',
+        model: 'deepseek-v4.1-flash',
+        sourceLocale: 'es',
+        targetLocale: 'fr',
+        motif: 'Mal de gorge très intense depuis 3 jours',
+        dynamicQa: [
+          { id: 'ai_q_fever', group: 'clinical', question: 'Avez-vous de la fièvre supérieure à 38 °C ?', answer: 'Oui, 38,9 °C depuis hier' },
+        ],
+        clinicalTexts: {
+          reason: 'Mal de gorge très intense depuis 3 jours',
+          allergies: 'Pénicilline (urticaire)',
+          tried: 'Ibuprofène 400 mg sans soulagement',
+        },
+      }),
+    });
+  });
+  await esGuestPage.goto(origin + '/remise?lang=fr#r=' + spanishReq.ref);
+  await esGuestPage.locator('#apercu-panel').waitFor({ state: 'visible' });
+  await esGuestPage.waitForFunction(() => /Traduit de : espagnol/i.test(document.getElementById('apercu-translation-status')?.textContent ?? ''));
+  const esFrText = await esGuestPage.locator('#apercu-answers').innerText();
+  assert.match(esFrText, /Mal de gorge très intense depuis 3 jours/);
+  assert.match(esFrText, /Avez-vous de la fièvre supérieure à 38 °C \?/);
+  assert.match(esFrText, /Oui, 38,9 °C depuis hier/);
+  assert.match(esFrText, /Pénicilline \(urticaire\)/);
+  assert.match(esFrText, /Ibuprofène 400 mg sans soulagement/);
+  assert.equal(await esGuestPage.locator('#apercu-translation-original').isVisible(), true);
+  assert.equal(await esGuestPage.locator('#apercu-translation-original').evaluate((el) => el.open), true);
+  assert.equal((await esGuestPage.locator('#apercu-translation-original summary').innerText()).trim(), 'Voir le texte original (espagnol)');
+  const esOrigText = await esGuestPage.locator('#apercu-translation-original').innerText();
+  assert.match(esOrigText, /Dolor de garganta muy fuerte desde hace 3 días/);
+  assert.match(esOrigText, /¿Tiene fiebre superior a 38 °C\?/);
+  assert.match(esOrigText, /Sí, 38,9 °C desde ayer/);
+  assert.match(esOrigText, /Penicilina \(urticaria\)/);
+  assert.match(esOrigText, /Ibuprofeno 400 mg sin alivio/);
+
+  const esPinQr = await encodePinQr(spanishForm, { pin: '551199' });
+  await esGuestPage.goto(origin + '/remise?lang=fr#q=' + encodeURIComponent(esPinQr.payload));
+  await esGuestPage.locator('#apercu-pin-input').fill('551199');
+  await esGuestPage.locator('#apercu-pin-unlock').click();
+  await esGuestPage.waitForFunction(() => /Traduit de : espagnol/i.test(document.getElementById('apercu-translation-status')?.textContent ?? ''));
+  assert.match(await esGuestPage.locator('#apercu-answers').innerText(), /Mal de gorge très intense depuis 3 jours/);
+  assert.equal(await esGuestPage.locator('#apercu-translation-original').evaluate((el) => el.open), true);
+  assert.match(await esGuestPage.locator('#apercu-translation-original').innerText(), /Dolor de garganta muy fuerte desde hace 3 días/);
+  assert.ok(esCapturedPayloads.length >= 2, 'expected both #r= and #q= Spanish aperçus to call ai-translate');
+  assert.doesNotMatch(esCapturedPayloads.join('\n'), /María|González|5145550199|ABCD95031500/, 'zero-PII Spanish aperçu translation payload');
+  await esGuestCtx.close();
 
   // 5c. Pharmacist refusal through #case-refuse-btn sets the case refused cleanly.
   signin.once('dialog', (dialog) => dialog.accept());
